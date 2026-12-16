@@ -108,6 +108,11 @@ internal static partial class ProjectSettings
                 project.File.At(project.File.Root),
                 $"{Path.GetFileName(project.File.Path)} names no DSP, the platform it targets, which a build requires (MSB4044); its compatibility level is not known unless CompatibilityMode gives it."));
         }
+        else if (dsp is { Length: > 0 } && !TargetPlatform.IsSqlServer(dsp))
+        {
+            // Its scripts say NOT ENFORCED where a key is, as a warehouse requires, so SyntaxReader already reads no such key as holding.
+            diagnostics.Add(SourceCodes.OtherPlatform.At(project.File.At(project.File.Root), TargetPlatform.Warning(Path.GetFileName(project.File.Path), dsp)));
+        }
 
         if (mode is { Length: > 0 })
         {

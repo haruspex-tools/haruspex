@@ -138,14 +138,14 @@ public static class SyntaxReader
         ArgumentNullException.ThrowIfNull(span);
 
         // Declared on the table, or on a column. SQL Server refuses a table with two primary keys, so collecting
-        // every one only matters for a script that would not deploy.
+        // every one only matters for a script that would not deploy. One declared NOT ENFORCED proves its columns nothing (Key).
         var primaryKey = definition.TableConstraints
             .OfType<UniqueConstraintDefinition>()
-            .Where(u => u.IsPrimaryKey)
+            .Where(u => u.IsPrimaryKey && Enforced(u))
             .SelectMany(u => u.Columns)
             .Select(c => c.Column.MultiPartIdentifier.Identifiers[^1].Value)
             .Concat(definition.ColumnDefinitions
-                .Where(c => c.Constraints.OfType<UniqueConstraintDefinition>().Any(u => u.IsPrimaryKey))
+                .Where(c => c.Constraints.OfType<UniqueConstraintDefinition>().Any(u => u.IsPrimaryKey && Enforced(u)))
                 .Select(c => c.ColumnIdentifier.Value))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -212,12 +212,25 @@ public static class SyntaxReader
             span.At(key))
         {
             IgnoresDuplicates = IgnoresDuplicates(key.IndexOptions),
+            DisabledAt = Enforced(key) ? null : span.At(key),
         };
     }
 
     /// <summary>A primary key or unique constraint declared on a column.</summary>
     private static UniqueKey ColumnKey(UniqueConstraintDefinition key, string column, SourceSpan span) =>
-        new(key.ConstraintIdentifier?.Value, [column], key.IsPrimaryKey, span.At(key)) { IgnoresDuplicates = IgnoresDuplicates(key.IndexOptions) };
+        new(key.ConstraintIdentifier?.Value, [column], key.IsPrimaryKey, span.At(key))
+        {
+            IgnoresDuplicates = IgnoresDuplicates(key.IndexOptions),
+            DisabledAt = Enforced(key) ? null : span.At(key),
+        };
+
+    /// <summary>
+    /// Whether the engine checks the key: not when it is declared <c>NOT ENFORCED</c>, Azure Synapse's and Fabric Warehouse's form,
+    /// where rows may share it. SQL Server refuses the clause (Msg 40514, observed: <c>A_key_declared_not_enforced_is_refused</c>),
+    /// so only a source written for another platform, or one that would not deploy, holds it. Such a key is kept, with its own
+    /// place as where it stops holding (<see cref="UniqueKey.DisabledAt"/>), so that it is still shown.
+    /// </summary>
+    private static bool Enforced(UniqueConstraintDefinition key) => key.IsEnforced != false;
 
     /// <summary>
     /// A unique index declared in the table (<c>INDEX … UNIQUE</c>), or on <paramref name="column"/> (<c>id int INDEX ux UNIQUE</c>,

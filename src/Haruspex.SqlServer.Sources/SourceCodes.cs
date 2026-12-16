@@ -133,4 +133,11 @@ public static class SourceCodes
     /// (docs/decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md).
     /// </summary>
     public static DiagnosticCode NumberNotRead { get; } = new(1025, DiagnosticSeverity.Warning, "A numbered procedure that isn't read");
+
+    /// <summary>
+    /// A project or package built for a platform other than SQL Server or Azure SQL Database, by its DSP (<see cref="TargetPlatform"/>):
+    /// it is read with SQL Server's rules, which may not hold there. A package's keys are read as not holding, since on a warehouse
+    /// every key is <c>NOT ENFORCED</c> and a package doesn't say so in a form haruspex reads.
+    /// </summary>
+    public static DiagnosticCode OtherPlatform { get; } = new(1026, DiagnosticSeverity.Warning, "A source built for a platform other than SQL Server");
 }

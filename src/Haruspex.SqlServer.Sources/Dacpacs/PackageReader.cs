@@ -53,7 +53,11 @@ internal static class PackageReader
     {
         var elements = package.Model.Elements(ModelXml.Name("Element")).ToList();
         var parts = elements.Where(e => TableParts.Contains(ModelXml.TypeOf(e))).ToLookup(Owner, StringComparer.Ordinal);
-        var tables = new TableReader(package.Name, package.Origin, declaredBuild || package.Origin == PackageOrigin.Built, into.Diagnostics);
+        // A package built for a warehouse holds keys the engine never checks, and no property haruspex reads says so, so none holds.
+        var sqlServer = package.Dsp.Length == 0 || TargetPlatform.IsSqlServer(package.Dsp);
+        if (!sqlServer)
+            into.Diagnostics.Add(SourceCodes.OtherPlatform.At(new FileLocation(package.Path), TargetPlatform.Warning(package.Name, package.Dsp) + " Its keys are read as not holding."));
+        var tables = new TableReader(package.Name, package.Origin, sqlServer && (declaredBuild || package.Origin == PackageOrigin.Built), into.Diagnostics, sqlServer);
         var modules = new List<XElement>();
         var ddlTriggers = new List<XElement>();
         var notModelled = new SortedDictionary<string, int>(StringComparer.Ordinal);

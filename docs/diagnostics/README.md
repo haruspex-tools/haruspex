@@ -59,6 +59,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR1023](HAR1023.md) | error | Two of the source's folders hold the same scripts |
 | [HAR1024](HAR1024.md) | note | A description that isn't read |
 | [HAR1025](HAR1025.md) | warning | A numbered procedure that isn't read |
+| [HAR1026](HAR1026.md) | warning | A source built for a platform other than SQL Server |
 
 ## Inference
 

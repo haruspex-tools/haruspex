@@ -92,6 +92,7 @@ public partial class RefinementTests
     [InlineData("ALTER TABLE dbo.k WITH NOCHECK ADD CONSTRAINT uq_k_code UNIQUE (code);", IrCardinality.AtMostOne)]
     [InlineData("ALTER TABLE dbo.k ADD UNIQUE CLUSTERED (code), CONSTRAINT ck_k_id CHECK (id > 0);", IrCardinality.AtMostOne)]
     [InlineData("ALTER TABLE dbo.k ADD CONSTRAINT pk_k PRIMARY KEY (id, code);", IrCardinality.Many)]
+    [InlineData("ALTER TABLE dbo.k ADD CONSTRAINT uq_k_code UNIQUE (code) NOT ENFORCED;", IrCardinality.Many)]
     [InlineData("ALTER TABLE dbo.k ADD CONSTRAINT uq_k_code UNIQUE (code);\nGO\nALTER INDEX uq_k_code ON dbo.k DISABLE;", IrCardinality.Many)]
     [InlineData("ALTER TABLE dbo.k ADD CONSTRAINT uq_k_code UNIQUE (code), CONSTRAINT uq_k_code_too UNIQUE (missing);", IrCardinality.AtMostOne)]
     [InlineData("ALTER TABLE dbo.k ADD CONSTRAINT uq_k_missing UNIQUE (missing);", IrCardinality.Many)]
@@ -108,6 +109,24 @@ public partial class RefinementTests
         var doc = Infer(
             ("k.sql", "CREATE TABLE dbo.k (id int NOT NULL, code int NOT NULL);\nGO\nCREATE TABLE dbo.other (id int NOT NULL, code int NOT NULL);"),
             ("alter.sql", alter),
+            ("p.sql", "CREATE PROCEDURE dbo.p @x int AS SELECT k.id FROM dbo.k AS k WHERE k.code = @x;"));
+
+        Assert.Equal(expected, doc.Objects.Single(o => o.Id == "dbo.p").Results!.Single().Cardinality);
+    }
+
+    [Theory]
+    [InlineData("code int NOT NULL, CONSTRAINT pk_k PRIMARY KEY NONCLUSTERED (code) NOT ENFORCED", IrCardinality.Many)]
+    [InlineData("code int NOT NULL, CONSTRAINT uq_k UNIQUE (code) NOT ENFORCED", IrCardinality.Many)]
+    [InlineData("code int NOT NULL PRIMARY KEY NONCLUSTERED NOT ENFORCED", IrCardinality.Many)]
+    [InlineData("code int NOT NULL UNIQUE NOT ENFORCED", IrCardinality.Many)]
+    [InlineData("code int NOT NULL, CONSTRAINT uq_k UNIQUE (code)", IrCardinality.AtMostOne)]
+    public void A_key_declared_not_enforced_is_no_key(string columns, IrCardinality expected)
+    {
+        // A warehouse's form (Azure Synapse, Fabric Warehouse), where the engine never checks the key, so rows may share it. SQL
+        // Server refuses the clause (observed: A_key_declared_not_enforced_is_refused, Msg 40514), so it is read only in a project
+        // of another platform, or one that would not deploy.
+        var doc = Infer(
+            ("k.sql", $"CREATE TABLE dbo.k (id int NOT NULL, {columns});"),
             ("p.sql", "CREATE PROCEDURE dbo.p @x int AS SELECT k.id FROM dbo.k AS k WHERE k.code = @x;"));
 
         Assert.Equal(expected, doc.Objects.Single(o => o.Id == "dbo.p").Results!.Single().Cardinality);

@@ -34,6 +34,27 @@ public class SqlScriptFolderTests
         Assert.Equal("qty", Assert.Single(type.Checks).Column);
     }
 
+    [Fact]
+    public void A_key_declared_not_enforced_is_kept_as_one_that_need_not_hold()
+    {
+        // Kept, so that explain still shows it, but with where it is declared as where it stops holding, as for a key an index
+        // disable may undo. A primary key that isn't enforced proves its columns nothing either.
+        using var dir = new TempDirectory();
+        dir.File("t.sql", """
+            CREATE TABLE dbo.gadget (id int NULL, code int NOT NULL UNIQUE NOT ENFORCED, CONSTRAINT pk_gadget PRIMARY KEY NONCLUSTERED (id) NOT ENFORCED);
+            GO
+            ALTER TABLE dbo.gadget ADD CONSTRAINT uq_gadget UNIQUE (id, code) NOT ENFORCED;
+            """);
+
+        var read = SqlScriptFolder.Read(dir.Path);
+        var table = read.Model.FindTable(new ObjectName("dbo", "gadget"))!;
+
+        Assert.Empty(read.Diagnostics);
+        Assert.Empty(table.PrimaryKey);
+        Assert.Equal([(1, 57), (1, 78), (3, 28)], table.UniqueKeys.Select(k => (k.DisabledAt!.Line, k.DisabledAt.Column)));
+        Assert.Equal(table.UniqueKeys.Select(k => k.At), table.UniqueKeys.Select(k => k.DisabledAt));
+    }
+
     private const string Ingot = "CREATE TABLE dbo.ingot (id int NOT NULL, weight int NOT NULL CONSTRAINT ck_weight CHECK (weight BETWEEN 1 AND 500));";
 
     [Fact]

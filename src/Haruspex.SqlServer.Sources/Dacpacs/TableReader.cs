@@ -38,7 +38,11 @@ namespace Haruspex.SqlServer.Sources.Dacpacs;
 /// Whether its primary keys and unique constraints hold: when it is a build, or the config file declares it one (<c>builds</c>).
 /// </param>
 /// <param name="diagnostics">Where an expression that doesn't parse is reported.</param>
-internal sealed class TableReader(string package, PackageOrigin origin, bool keysHold, ICollection<Diagnostic> diagnostics)
+/// <param name="sqlServer">
+/// Whether the package is built for SQL Server or Azure SQL Database (<see cref="TargetPlatform"/>). When it isn't, no key of a
+/// table holds, unique indexes included: a warehouse checks none, and the package says so in no property read here.
+/// </param>
+internal sealed class TableReader(string package, PackageOrigin origin, bool keysHold, ICollection<Diagnostic> diagnostics, bool sqlServer = true)
 {
     /// <summary>The table, from its element and the parts that name it, in <c>model.xml</c>'s order; and the foreign keys on it with an action.</summary>
     public (Table Table, IReadOnlyList<CascadingKey> Keys) Read(XElement element, IReadOnlyList<XElement> parts)
@@ -88,7 +92,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
                     break;
                 case ModelXml.SqlIndex when ModelXml.IsTrue(part, ModelXml.IsUnique) && ModelXml.Property(part, ModelXml.FilterPredicate) is null:
                     // A filtered index is unique only among the rows its filter keeps.
-                    keys.Add(new UniqueKey(PartName(part), KeyColumns(part), false, at) { DisabledAt = ModelXml.IsTrue(part, ModelXml.IsDisabled) ? at : null });
+                    keys.Add(new UniqueKey(PartName(part), KeyColumns(part), false, at) { DisabledAt = !sqlServer || ModelXml.IsTrue(part, ModelXml.IsDisabled) ? at : null });
                     break;
                 case ModelXml.SqlFullTextIndex when ModelXml.References(part, ModelXml.KeyName).FirstOrDefault() is { } key:
                     // KeyName names the key index as schema and name for a constraint, and as schema, table and name for an index

@@ -149,11 +149,11 @@ public class DiagnosticMessagesTests
     /// A run of the CLI on the project file <c>db/db.sqlproj</c>, a <c>Microsoft.Build.Sql</c> project of the standard tables and
     /// <see cref="GetBook"/> whose properties and items are <paramref name="inside"/>.
     /// </summary>
-    private static string[] Project(string inside, string sdk = "Microsoft.Build.Sql/2.3.0", string[]? sql = null) =>
+    private static string[] Project(string inside, string sdk = "Microsoft.Build.Sql/2.3.0", string[]? sql = null, string dsp = "Sql170DatabaseSchemaProvider") =>
         Cli(sql ?? [GetBook], args: ["db/db.sqlproj", "--include", "*.*", "--out", "out"], arrange: f => f.File("db/db.sqlproj", $"""
             <Project Sdk="{sdk}">
               <PropertyGroup>
-                <DSP>Microsoft.Data.Tools.Schema.Sql.Sql170DatabaseSchemaProvider</DSP>
+                <DSP>Microsoft.Data.Tools.Schema.Sql.{dsp}</DSP>
               </PropertyGroup>
               {inside}
             </Project>
@@ -271,6 +271,7 @@ public class DiagnosticMessagesTests
         (1023, () => Cli([GetBook], args: ["db", "db/inner", "--include", "*.*", "--out", "out"], arrange: f => f.File("db/inner/p9.sql", "CREATE PROCEDURE lib.r AS SELECT 1 AS one;"))),
         (1024, () => Cli([GetBook, "EXEC sp_addextendedproperty 'MS_Description', 'A book.', 'SCHEMA', 'lib', 'TABLE', 'book';\nGO\nEXEC sp_addextendedproperty 'MS_Description', 'A volume.', 'SCHEMA', 'lib', 'TABLE', 'book';"])),
         (1025, () => Cli([GetBook, "CREATE PROCEDURE lib.get_book;2 AS SELECT b.title FROM lib.book AS b;"])),
+        (1026, () => Project("", dsp: "SqlDwDatabaseSchemaProvider")),
 
         (2001, () => Cli(["CREATE PROCEDURE lib.p AS SET NOCOUNT, NOEXEC ON;\nSELECT b.id FROM lib.book AS b;"])),
         (2003, () => Cli(["CREATE PROCEDURE lib.p AS SELECT b.id FROM lib.book AS b;", "ALTER PROCEDURE lib.p AS SELECT b.title AS id FROM lib.book AS b;"])),

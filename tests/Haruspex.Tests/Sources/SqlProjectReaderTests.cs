@@ -496,6 +496,25 @@ public partial class SqlProjectReaderTests
         Assert.Empty(cloud.Diagnostics);
     }
 
+    [Theory]
+    [InlineData("SqlDwDatabaseSchemaProvider")]
+    [InlineData("SqlDwUnifiedDatabaseSchemaProvider")]
+    public void A_project_built_for_a_warehouse_is_read_with_a_warning_and_its_keys_not_enforced_hold_nothing(string provider)
+    {
+        // On a warehouse every key is NOT ENFORCED, so its scripts say so, and the key is read as one that need not hold.
+        using var folder = new TempDirectory();
+        var read = Read(
+            folder,
+            Sdk(properties: $"<DSP>Microsoft.Data.Tools.Schema.Sql.{provider}</DSP>"),
+            ("p/t.sql", "CREATE TABLE dbo.gadget (id int NOT NULL, CONSTRAINT pk_gadget PRIMARY KEY NONCLUSTERED (id) NOT ENFORCED);"));
+
+        var warning = Assert.Single(read.Diagnostics);
+        Assert.Equal(SourceCodes.OtherPlatform, warning.Code);
+        Assert.Equal(new SourceLocation("p.sqlproj", 1, 2), warning.At);
+        Assert.Contains($"p.sqlproj is built for Microsoft.Data.Tools.Schema.Sql.{provider}, which isn't SQL Server", warning.Message, StringComparison.Ordinal);
+        Assert.NotNull(Assert.Single(read.Model.FindTable(new ObjectName("dbo", "gadget"))!.UniqueKeys).DisabledAt);
+    }
+
     [Fact]
     public void A_setting_from_the_nearest_directory_build_props_is_read_and_one_further_up_only_if_it_imports_it()
     {

@@ -322,6 +322,17 @@ public partial class RefinementObservationTests(SqlServerFixture server)
         Assert.Equal("n: 2", (await Run([.. added, "ALTER INDEX uq_obs_late ON dbo.obs_late DISABLE;"], "INSERT INTO dbo.obs_late VALUES (1, NULL), (2, NULL); SELECT COUNT(*) AS n FROM dbo.obs_late;")).ToString());
     }
 
+    [Theory]
+    [InlineData("CREATE TABLE dbo.obs_ne (id int NOT NULL, CONSTRAINT pk_obs_ne PRIMARY KEY NONCLUSTERED (id) NOT ENFORCED);")]
+    [InlineData("CREATE TABLE dbo.obs_ne (id int NOT NULL, code int NOT NULL, CONSTRAINT uq_obs_ne UNIQUE (code) NOT ENFORCED);")]
+    [InlineData("CREATE TABLE dbo.obs_ne (id int NOT NULL PRIMARY KEY NONCLUSTERED NOT ENFORCED);")]
+    [InlineData("CREATE TABLE dbo.obs_ne (id int NOT NULL); ALTER TABLE dbo.obs_ne ADD CONSTRAINT pk_obs_ne PRIMARY KEY NONCLUSTERED (id) NOT ENFORCED;")]
+    // NOT ENFORCED is Azure Synapse's and Fabric Warehouse's, where the key is never checked. SQL Server refuses it ("'NOT
+    // ENFORCED' is not supported in this version of SQL Server"), so a key that says it describes no SQL Server table, and is
+    // read as one that need not hold.
+    public async Task A_key_declared_not_enforced_is_refused(string declaration) =>
+        Assert.Equal(40514, (await Run([], declaration)).Error);
+
     [Fact]
     public async Task A_unique_index_created_after_its_table_is_enforced_as_one_the_table_declares()
     {

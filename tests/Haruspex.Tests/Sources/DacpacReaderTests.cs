@@ -546,6 +546,34 @@ public partial class DacpacReaderTests
     }
 
     [Fact]
+    public void A_package_built_for_a_warehouse_is_read_with_a_warning_and_none_of_its_keys_holds()
+    {
+        // atelier as built, its model's provider renamed: a warehouse checks no key, and the package says so in no property read.
+        using var dir = new TempDirectory();
+        var path = Path.Combine(dir.Path, "atelier.dacpac");
+        File.Copy(Path.Combine(Packages, "atelier", "atelier.dacpac"), path);
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Update))
+        {
+            var entry = zip.GetEntry("model.xml")!;
+            string text;
+            using (var reader = new StreamReader(entry.Open()))
+                text = reader.ReadToEnd();
+            entry.Delete();
+            using var writer = new StreamWriter(zip.CreateEntry("model.xml").Open(), new UTF8Encoding(false));
+            writer.Write(Regex.Replace(text, @"DspName=""[^""]*""", @"DspName=""Microsoft.Data.Tools.Schema.Sql.SqlDwDatabaseSchemaProvider"""));
+        }
+
+        var read = DacpacReader.Read(path);
+
+        var warning = Assert.Single(read.Diagnostics, d => d.Code == SourceCodes.OtherPlatform);
+        Assert.Equal(new FileLocation(path), warning.At);
+        Assert.EndsWith("Its keys are read as not holding.", warning.Message, StringComparison.Ordinal);
+        Assert.All(KeysHeld(read).Values, Assert.False);
+        Assert.Contains(true, KeysHeld(Atelier.Value).Values);
+        Assert.DoesNotContain(Atelier.Value.Diagnostics, d => d.Code == SourceCodes.OtherPlatform);
+    }
+
+    [Fact]
     public void A_package_neither_built_nor_extracted_as_far_as_its_origin_says_trusts_no_unmarked_check_and_no_key_constraint()
     {
         // A build marks no check added WITH NOCHECK, so a package not positively an extract must not trust one (ck_kiln_late); an

@@ -22,6 +22,7 @@ HAR1022 E Names that differ only in case [Haruspex.SqlServer.Sources.SourceCodes
 HAR1023 E Two of the source's folders hold the same scripts [Haruspex.SqlServer.Sources.SourceCodes.FoldersOverlap]
 HAR1024 N A description that isn't read [Haruspex.SqlServer.Sources.SourceCodes.DescriptionNotRead]
 HAR1025 W A numbered procedure that isn't read [Haruspex.SqlServer.Sources.SourceCodes.NumberNotRead]
+HAR1026 W A source built for a platform other than SQL Server [Haruspex.SqlServer.Sources.SourceCodes.OtherPlatform]
 HAR2001 N A statement that isn't modelled yet [Haruspex.SqlServer.Inference.InferenceCodes.UnsupportedStatement]
 HAR2002 N Results from code outside the project (retired) [Haruspex.SqlServer.Inference.InferenceCodes.ExternalCode]
 HAR2003 N An object whose definition depends on the order of scripts [Haruspex.SqlServer.Inference.InferenceCodes.Redefined]

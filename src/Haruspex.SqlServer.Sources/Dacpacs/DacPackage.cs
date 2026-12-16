@@ -27,8 +27,12 @@ namespace Haruspex.SqlServer.Sources.Dacpacs;
 /// Its pre- and post-deployment scripts (<c>predeploy.sql</c>, <c>postdeploy.sql</c>), each by its part's name with its text, in
 /// that order: a build writes each with the files it includes by <c>:r</c> already in its text.
 /// </param>
-internal sealed class DacPackage(string Path, string Sha256, PackageOrigin Origin, XElement Model, IReadOnlyList<PackageReference> References, int? CompatibilityMode, IReadOnlyList<(string Part, string Text)> Deployment)
+/// <param name="Dsp">The platform its model is built for, as <c>model.xml</c>'s <c>DspName</c> names it (<see cref="TargetPlatform"/>); empty when it names none.</param>
+internal sealed class DacPackage(string Path, string Sha256, PackageOrigin Origin, XElement Model, IReadOnlyList<PackageReference> References, int? CompatibilityMode, IReadOnlyList<(string Part, string Text)> Deployment, string Dsp)
 {
+    /// <summary>The platform its model is built for, by the provider's name; empty when it names none.</summary>
+    public string Dsp { get; } = Dsp;
+
     /// <summary>The parts of a package that hold its deployment scripts, in the order a deployment runs them.</summary>
     private static readonly string[] DeploymentParts = ["predeploy.sql", "postdeploy.sql"];
 
@@ -83,7 +87,8 @@ internal sealed class DacPackage(string Path, string Sha256, PackageOrigin Origi
                 elements,
                 [.. Header(root)],
                 HeaderCompatibility(root) ?? ProviderLevel(root),
-                [.. DeploymentScripts(zip)]);
+                [.. DeploymentScripts(zip)],
+                (string?)root.Attribute("DspName") ?? "");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or XmlException)
         {
