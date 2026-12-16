@@ -65,7 +65,9 @@ public sealed partial class Binder
                 return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, $"The column {name} is ambiguous: more than one table in scope has it.", at));
             if (sure.Count == 1)
                 return FromSource(sure[0].Source, name, at);
-            if (matches.Count == 1 && !Further(s.Parent, x => x.Sources.Any(y => IsUnlisted(y) || Outranks(matches[0].Source, y, name))))
+            // A source of this scope whose columns aren't known may have the name as written, and is then the one read (or the
+            // reference is ambiguous): an unsettled match is no better than it.
+            if (matches.Count == 1 && !s.Sources.Any(IsUnlisted) && !Further(s.Parent, x => x.Sources.Any(y => IsUnlisted(y) || Outranks(matches[0].Source, y, name))))
                 return FromSource(matches[0].Source, name, at);
             if (matches.Count > 0)
                 return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, Unsettled(name, matches.Select(m => Spelling(m.Source, name))), at));
@@ -270,7 +272,7 @@ public sealed partial class Binder
 
     /// <summary>Why a name is unknown that the collation may or may not take for each of <paramref name="candidates"/>.</summary>
     private string Unsettled(string name, IEnumerable<string> candidates) =>
-        $"{name} may be {string.Join(" or ", candidates)}, or a name further out: which depends on how {Model.Names.Describe} compares names, which haruspex doesn't model.";
+        $"{name} may be {string.Join(" or ", candidates)}, or a column of another source, beside it or further out: which depends on how {Model.Names.Describe} compares names, which haruspex doesn't model.";
 
     private Resolution FromSource(BoundSource source, string name, SourceLocation at)
     {

@@ -78,6 +78,43 @@ public partial class ConstructTests
         Assert.IsType<IrUnknownType>(field.Type);
     }
 
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AS", "CREATE TABLE dbo.ct (café varchar(11) NOT NULL);", "cafe")]
+    [InlineData(null, "CREATE TABLE dbo.ct (code varchar(11) NOT NULL);", "Code")]
+    // Another source of the same scope whose columns aren't known may have the name as written: café is not cafe where accents
+    // count, so the server reads otherdb's cafe; where case counts, it reads otherdb's Code (observed on the reviewer's
+    // container). So a column the collation only may take for the name is unknown beside it.
+    public void A_column_the_collation_only_may_match_is_unknown_beside_a_source_whose_columns_are_not_known(string? collation, string table, string written)
+    {
+        var doc = InferProcedure.InferUnder(collation, "*.*", ("tables.sql", table), ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT {written} FROM dbo.ct CROSS JOIN otherdb.dbo.x;"));
+
+        Assert.IsType<IrUnknownType>(Assert.Single(Fields(doc)).Type);
+    }
+
+    [Fact]
+    public void A_qualifier_that_differs_only_in_case_from_an_inner_alias_is_unknown_where_an_outer_alias_is_spelt_as_written()
+    {
+        // With no collation, X may be the inner x where case is ignored, and is the outer X where it counts.
+        var field = Spelt(null, "CREATE PROCEDURE dbo.p AS SELECT (SELECT TOP (1) X.code FROM dbo.inner_t AS x) AS v FROM dbo.outer_t AS X;", "v");
+
+        Assert.IsType<IrUnknownType>(field.Type);
+    }
+
+    [Fact]
+    public void A_name_that_differs_only_in_case_from_an_inner_and_an_outer_column_is_unknown_under_a_collation_haruspex_does_not_model()
+    {
+        // Turkish_100_CI_AS keeps I apart from i, so Id is the outer ID and not the inner id (observed on the reviewer's
+        // container): the case-only narrowing holds only where the collation is not known.
+        // Each table has the one column, so no other column the collation may take for the name hides the rule.
+        var doc = InferProcedure.InferUnder(
+            "Turkish_100_CI_AS",
+            "*.*",
+            ("tables.sql", "CREATE TABLE dbo.ti (id int NOT NULL);\nGO\nCREATE TABLE dbo.tu (ID varchar(30) NOT NULL);"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT (SELECT TOP (1) Id FROM dbo.ti) AS v FROM dbo.tu;"));
+
+        Assert.IsType<IrUnknownType>(Assert.Single(Fields(doc)).Type);
+    }
+
     private const string InSchemaOrDbo = "CREATE PROCEDURE sales.p AS SELECT total FROM Orders;";
 
     [Fact]
