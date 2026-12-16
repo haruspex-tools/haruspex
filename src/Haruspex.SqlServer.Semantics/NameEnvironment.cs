@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Haruspex.Collections;
+using Haruspex.SqlServer.Model;
 
 namespace Haruspex.SqlServer.Semantics;
 
@@ -16,7 +17,10 @@ namespace Haruspex.SqlServer.Semantics;
 /// </remarks>
 public sealed class NameEnvironment : IEquatable<NameEnvironment>
 {
-    private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
+    // inserted and deleted are found ignoring case under every collation; a CTE is kept under its name as written, without its
+    // trailing spaces, and found by the database's collation (NameComparison).
+    private static readonly StringComparer Pseudo = NameComparison.Folded;
+    private static readonly StringComparer Written = new TrimmedOrdinal();
 
     private readonly ImmutableDictionary<string, PseudoTable> pseudo;
     private readonly ImmutableDictionary<string, CommonTable> ctes;
@@ -37,8 +41,8 @@ public sealed class NameEnvironment : IEquatable<NameEnvironment>
 
     /// <summary>No relations of the body's own.</summary>
     public static NameEnvironment Empty { get; } = new(
-        ImmutableDictionary.Create<string, PseudoTable>(Names),
-        ImmutableDictionary.Create<string, CommonTable>(Names),
+        ImmutableDictionary.Create<string, PseudoTable>(Pseudo),
+        ImmutableDictionary.Create<string, CommonTable>(Written),
         [],
         []);
 
@@ -87,20 +91,41 @@ public sealed class NameEnvironment : IEquatable<NameEnvironment>
     /// The relation a one-part name in FROM means here; null for a name the body defines no relation of, which then means an
     /// object of the schema, or for a table variable the body doesn't declare.
     /// </summary>
+    /// <remarks>
+    /// A CTE is found only where the collation surely takes the name for it; one it only may (<see cref="MayBeCtes"/>) is the
+    /// caller's to weigh against the schema's objects.
+    /// </remarks>
     /// <param name="name">The name as written, with its sigil.</param>
-    public RelationSymbol? Find(string name)
+    /// <param name="names">How the database compares names.</param>
+    public RelationSymbol? Find(string name, NameComparison names)
     {
         ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(names);
         if (pseudo.TryGetValue(name, out var table))
             return table;
         if (ctes.TryGetValue(name, out var cte))
             return cte;
+        if (ctes.Values.Where(c => names.Compare(c.Name, name) == NameMatch.Same).ToList() is [var same])
+            return same;
         var local = new LocalName(name);
         if (local.IsVariable)
             return tableVariables.TryGetValue(local, out var variable) ? variable : null;
         if (local.IsTemporary)
             return new TemporaryTable(name, temporaryColumns.TryGetValue(local, out var columns) ? columns : null);
         return null;
+    }
+
+    /// <summary>
+    /// The CTEs a one-part name may mean under a collation haruspex doesn't settle for it, where none surely takes the name
+    /// (<see cref="Find"/>); empty when there are none.
+    /// </summary>
+    /// <param name="name">The name as written.</param>
+    /// <param name="names">How the database compares names.</param>
+    public IReadOnlyList<CommonTable> MayBeCtes(string name, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(names);
+        return [.. ctes.Values.Where(c => names.Compare(c.Name, name) == NameMatch.Unsure)];
     }
 
     /// <summary>The table variable of this name, as declared; null when the body declares none.</summary>
@@ -140,4 +165,13 @@ public sealed class NameEnvironment : IEquatable<NameEnvironment>
 
     private static bool Same(IReadOnlyList<string>? a, IReadOnlyList<string>? b) =>
         ReferenceEquals(a, b) || (a is not null && b is not null && a.SequenceEqual(b, StringComparer.Ordinal));
+
+    private sealed class TrimmedOrdinal : StringComparer
+    {
+        public override int Compare(string? x, string? y) => string.CompareOrdinal(x?.TrimEnd(' '), y?.TrimEnd(' '));
+
+        public override bool Equals(string? x, string? y) => string.Equals(x?.TrimEnd(' '), y?.TrimEnd(' '), StringComparison.Ordinal);
+
+        public override int GetHashCode(string obj) => Ordinal.GetHashCode(obj.TrimEnd(' '));
+    }
 }

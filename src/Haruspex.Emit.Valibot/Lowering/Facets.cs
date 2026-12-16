@@ -58,18 +58,18 @@ internal static partial class Facets
     public static ValibotExpression String(IrScalar scalar)
     {
         var facets = scalar.Facets;
-        if (facets?.Values is { Match: IrValueMatch.Exact } exact && exact.Items.All(i => i.IsString))
+        if (facets?.Values is { Match: IrExactMatch } exact && exact.Items.All(i => i.IsString))
             return exact.Items.Count == 0 ? V("never") : V("picklist", new ArrayLiteral([.. exact.Items.Select(i => new Text(i.Text))]));
 
-        if (facets?.Values is { Match: IrValueMatch.Canonical, Fold: { } fold } canonical && canonical.Items.All(i => i.IsString))
+        if (facets?.Values is { Match: IrCanonicalMatch { FoldName: var fold } } canonical && canonical.Items.All(i => i.IsString))
             return new Canonical(fold, [.. canonical.Items.Select(i => i.Text)]);
 
         ValibotExpression code = V("string");
         var notes = new List<ValibotNote>();
-        if (facets?.Values is { Match: IrValueMatch.Collation } set)
+        if (facets?.Values is { Match: IrCollationMatch } set)
             notes.Add(new ValibotNote($"One of {string.Join(", ", set.Items.Select(i => Quoted(i.Text)))}, as the database compares strings.", ValibotCaveat.CollationValueSets));
 
-        if (facets?.Values is { Match: IrValueMatch.Padded } padded && padded.Items.All(i => i.IsString))
+        if (facets?.Values is { Match: IrPaddedMatch } padded && padded.Items.All(i => i.IsString))
         {
             // Trimmed again, although the IR stores them trimmed: an item's own trailing spaces would make the regex
             // require them, and a value without them is in the set ('a' = 'a ').
@@ -251,7 +251,7 @@ internal static partial class Facets
 
             case IrFormat.Int64 when !json:
                 // The driver delivers a bigint as the string of its digits, so its values are strings too.
-                if (facets?.Values is { Match: IrValueMatch.Exact } strings && strings.Items.All(i => !i.IsString))
+                if (facets?.Values is { Match: IrExactMatch } strings && strings.Items.All(i => !i.IsString))
                     return strings.Items.Count == 0 ? V("never") : V("picklist", new ArrayLiteral([.. strings.Items.Select(i => new Text(i.Text))]));
                 return BigIntText(IntegerBound(facets?.Min, lower: true) ?? long.MinValue, IntegerBound(facets?.Max, lower: false) ?? long.MaxValue, received: true);
 
@@ -532,7 +532,7 @@ internal static partial class Facets
 
     /// <summary><c>v.picklist([…])</c> for an exact set of numbers; null when there is none.</summary>
     private static Call? ExactNumbers(IrFacets? facets) =>
-        facets?.Values is { Match: IrValueMatch.Exact } set && set.Items.All(i => !i.IsString)
+        facets?.Values is { Match: IrExactMatch } set && set.Items.All(i => !i.IsString)
             ? set.Items.Count == 0 ? V("never") : V("picklist", new ArrayLiteral([.. set.Items.Select(i => new Number(i.Text))]))
             : null;
 

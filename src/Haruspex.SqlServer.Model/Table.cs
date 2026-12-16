@@ -57,8 +57,8 @@ public sealed record Table(
     /// unknown (decision 0107).
     /// </summary>
     public Column? Column(string name) =>
-        Columns.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        Columns.FirstOrDefault(c => NameComparison.Folds(c.Name, name));
 
     /// <summary>Whether the column is part of the primary key, ignoring case.</summary>
-    public bool IsInPrimaryKey(string column) => PrimaryKey.Contains(column, StringComparer.OrdinalIgnoreCase);
+    public bool IsInPrimaryKey(string column) => PrimaryKey.Contains(column, NameComparison.Folded);
 }

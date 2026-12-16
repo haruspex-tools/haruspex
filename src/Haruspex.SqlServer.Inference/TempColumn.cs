@@ -28,7 +28,7 @@ internal sealed record TempColumn(string Name, Value Value, DeclaredTable? Decla
     /// identity column (observed: Insert_exec_maps_the_callees_columns_to_the_targets_by_position). A column
     /// <c>SELECT … INTO</c> made is never one.
     /// </summary>
-    public bool IsComputed => Declaration?.Columns.Any(c => c.IsComputed && string.Equals(c.Name, Name, StringComparison.OrdinalIgnoreCase)) == true;
+    public bool IsComputed => Declaration?.Columns.Any(c => c.IsComputed && NameComparison.Folds(c.Name, Name)) == true;
 
     /// <summary>
     /// Whether a primary key added after the column was made covers it, so that it refuses NULL whatever a write tries: SQL Server

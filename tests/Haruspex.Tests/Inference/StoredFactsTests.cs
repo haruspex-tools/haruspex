@@ -106,16 +106,16 @@ public class StoredFactsTests
     // ---- what an insert stores: the value converted ------------------------------------------------------------------
 
     [Theory]
-    [InlineData("DECLARE @t TABLE (c char(4) NULL)", "@t", IrValueMatch.Exact, "G   ")]
-    [InlineData("CREATE TABLE #t (c char(4) NOT NULL)", "#t", IrValueMatch.Exact, "G   ")]
-    [InlineData("CREATE TABLE #t (c char(4) NULL)", "#t", IrValueMatch.Padded, "G")]
-    [InlineData("CREATE TABLE #t (c varchar(4) NOT NULL)", "#t", IrValueMatch.Padded, "G")]
-    [InlineData("DECLARE @t TABLE (c nchar(3) NULL)", "@t", IrValueMatch.Exact, "G  ")]
-    public void A_string_is_stored_padded_to_a_fixed_length_and_a_temporary_table_may_lose_its_trailing_spaces(string declare, string table, IrValueMatch match, string item)
+    [InlineData("DECLARE @t TABLE (c char(4) NULL)", "@t", IrValueMatchName.Exact, "G   ")]
+    [InlineData("CREATE TABLE #t (c char(4) NOT NULL)", "#t", IrValueMatchName.Exact, "G   ")]
+    [InlineData("CREATE TABLE #t (c char(4) NULL)", "#t", IrValueMatchName.Padded, "G")]
+    [InlineData("CREATE TABLE #t (c varchar(4) NOT NULL)", "#t", IrValueMatchName.Padded, "G")]
+    [InlineData("DECLARE @t TABLE (c nchar(3) NULL)", "@t", IrValueMatchName.Exact, "G  ")]
+    public void A_string_is_stored_padded_to_a_fixed_length_and_a_temporary_table_may_lose_its_trailing_spaces(string declare, string table, IrValueMatchName match, string item)
     {
         var doc = Procedure($"{declare}; INSERT {table} (c) VALUES ('G'); SELECT t.c FROM {table} AS t;");
 
-        Holds(doc, "c", match, item);
+        Holds(doc, "c", match == IrValueMatchName.Exact ? IrValueMatch.Exact : IrValueMatch.Padded, item);
     }
 
     [Fact]

@@ -23,6 +23,11 @@ public static partial class IrCombination
         /// <summary>Where each pair of a combined type and a baseline's type was first met, for a possible rename found between them.</summary>
         private readonly Dictionary<(string Combined, string Baseline), (string Object, IrPathSegment[] Path)> met = [];
 
+        /// <summary>The folds each document's sets carry, by name, gathered once (<see cref="SameFold"/>).</summary>
+        private readonly EquatableMap<string, IrFold> baselineFolds = IrDocumentFolds.Of(baseline);
+
+        private readonly EquatableMap<string, IrFold> candidateFolds = IrDocumentFolds.Of(candidate);
+
         /// <summary>
         /// The widest type of both at one place in a result: a value of either is a value of it. Two object types are merged into
         /// the candidate's, by name; two of another kind become a union of both; one unknown in either is unknown.
@@ -269,7 +274,7 @@ public static partial class IrCombination
         /// <summary>The type with each scalar's value set dropped where its fold isn't the same in both documents.</summary>
         private IrType Folded(IrType type) => type switch
         {
-            IrScalar { Facets.Values.Fold: { } fold } scalar when !SameFold(fold) => scalar with { Facets = scalar.Facets with { Values = null } },
+            IrScalar { Facets.Values.Match: IrCanonicalMatch { FoldName: var fold } } scalar when !SameFold(fold) => scalar with { Facets = scalar.Facets with { Values = null } },
             IrArray array => array with { Items = Folded(array.Items) },
             IrTuple tuple => new IrTuple([.. tuple.Items.Select(e => e with { Type = Folded(e.Type) })]),
             IrRecord record => record with { Values = Folded(record.Values) },
@@ -280,7 +285,7 @@ public static partial class IrCombination
 
         /// <summary>Whether a fold of the baseline's means what the candidate's of the same name means, or the candidate has none.</summary>
         private bool SameFold(string fold) =>
-            !candidate.Folds.TryGetValue(fold, out var now) || (baseline.Folds.TryGetValue(fold, out var was) && was == now);
+            !candidateFolds.TryGetValue(fold, out var now) || (baselineFolds.TryGetValue(fold, out var was) && was == now);
 
         /// <summary>
         /// The reasons a value may be null or a result missing, of either: the other's, and each of the baseline's for a rule the
@@ -514,10 +519,5 @@ public static partial class IrCombination
         /// (<see cref="IrFieldSide.Joined"/>).
         /// </summary>
         private static IrFieldSide BaselineSide(Widening field) => IrFieldSide.Joined([.. field.Baseline.Select(b => b.Field)]);
-
-        /// <summary>The folds the combined document's value sets name, each as the candidate defines it, or the baseline where it doesn't.</summary>
-        private EquatableMap<string, IrFold> Folds(IrDocument combined) =>
-            IrDocumentFolds.Named(combined).Order(StringComparer.Ordinal)
-                .ToEquatableMap(f => f, f => candidate.Folds.TryGetValue(f, out var fold) ? fold : baseline.Folds[f]);
     }
 }

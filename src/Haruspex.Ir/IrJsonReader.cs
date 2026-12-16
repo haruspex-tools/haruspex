@@ -54,13 +54,13 @@ public static class IrJsonReader
 
         using (parsed)
         {
-            var document = Document(IrJsonObject.At(parsed.RootElement, "$"));
+            var document = Document(IrJsonObject.At(parsed.RootElement, "$"), out var folds);
             RequireNamedOnce(document);
             RequireReferencesResolve(document);
             RequireUnnamedInRows(document);
-            RequireFoldsResolve(document);
             RequireTableTypesResolve(document);
             RequireUserTypesResolve(document);
+            RequireFoldsNamed(document, folds);
             return document;
         }
     }
@@ -139,16 +139,6 @@ public static class IrJsonReader
         }
     }
 
-    /// <summary>Every value set's fold names a fold of the document, found as the references are, in the document read.</summary>
-    private static void RequireFoldsResolve(IrDocument document)
-    {
-        foreach (var (path, scalar) in IrDocumentScalars.Of(document))
-        {
-            if (scalar.Facets?.Values?.Fold is { } name && !document.Folds.ContainsKey(name))
-                throw new IrFormatException(path + ".values.fold", $"is \"{name}\", which names no fold in $.folds.");
-        }
-    }
-
     /// <summary>
     /// The version a file says it is (<c>irVersion</c>), read without the rest of it, so that a program can tell a file of another
     /// version from one that is broken before it reads either. Null when the text isn't JSON, its root isn't an object, or it has
@@ -178,7 +168,7 @@ public static class IrJsonReader
         }
     }
 
-    private static IrDocument Document(IrJsonObject json)
+    private static IrDocument Document(IrJsonObject json, out EquatableMap<string, IrFold> folds)
     {
         // The version first: a file of another version may differ anywhere, so nothing else in it is read.
         var version = json.Optional("irVersion") is { } found
@@ -198,15 +188,19 @@ public static class IrJsonReader
         var clrTypes = OptionalDefinitions(json, "clrTypes");
         var assemblies = OptionalDefinitions(json, "assemblies");
 
+        // The folds before the types, since a canonical value set holds its fold, found by the name the set gives.
+        folds = Folds(json.Object("folds"));
+
+        // A copy, since a lambda can't use an out parameter.
+        var table = folds;
         var document = new IrDocument(
             DocumentSource(source) with { Baseline = baseline is null ? null : Baseline(baseline) },
-            [.. json.Array("objects").Select(o => Object(IrJsonObject.At(o.Item, o.Path)))],
-            Types(json.Object("types")),
+            [.. json.Array("objects").Select(o => Object(IrJsonObject.At(o.Item, o.Path), table))],
+            Types(json.Object("types"), table),
             [.. json.Array("unknowns").Select(u => Unknown(IrJsonObject.At(u.Item, u.Path)))])
         {
             Overrides = [.. json.Array("overrides").Select(o => Override(IrJsonObject.At(o.Item, o.Path)))],
-            Folds = Folds(json.Object("folds")),
-            TableTypes = tableTypes is null ? [] : TableTypes(tableTypes),
+            TableTypes = tableTypes is null ? [] : TableTypes(tableTypes, table),
             XmlSchemaCollections = collections is null ? [] : Definitions(collections, XmlSchemaCollection),
             ClrTypes = clrTypes is null ? [] : Definitions(clrTypes, ClrType),
             Assemblies = assemblies is null ? [] : Definitions(assemblies, Assembly),
@@ -226,6 +220,17 @@ public static class IrJsonReader
             throw new IrFormatException(elsewhere + ".rule", $"is \"{IrWireNames.Of(IrNullRule.NullAccepted)}\", a reason only a parameter is given.");
         AsLabelled(document, version);
         return document;
+    }
+
+    /// <summary>
+    /// Every fold in the file's table is one a canonical value set names: the writer writes exactly those
+    /// (<see cref="IrDocumentFolds"/>), so a file with another wouldn't be written back as it was read.
+    /// </summary>
+    private static void RequireFoldsNamed(IrDocument document, EquatableMap<string, IrFold> folds)
+    {
+        var named = IrDocumentFolds.Of(document);
+        foreach (var name in folds.Keys.Order(StringComparer.Ordinal).Where(n => !named.ContainsKey(n)))
+            throw new IrFormatException("$.folds" + IrPath.Key(name), "is named by no canonical value set: folds holds exactly the folds the sets name.");
     }
 
     /// <summary>
@@ -630,19 +635,19 @@ public static class IrJsonReader
         return assembly;
     }
 
-    private static EquatableMap<string, IrTableType> TableTypes(IrJsonObject json)
+    private static EquatableMap<string, IrTableType> TableTypes(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
-        var types = json.Names.ToList().ToEquatableMap(name => name, name => TableType(json.Object(name)));
+        var types = json.Names.ToList().ToEquatableMap(name => name, name => TableType(json.Object(name), folds));
         json.End();
         return types;
     }
 
-    private static IrTableType TableType(IrJsonObject json)
+    private static IrTableType TableType(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
         var type = new IrTableType(
             json.String("schema"),
             json.String("name"),
-            [.. json.Array("columns").Select(c => TableColumn(IrJsonObject.At(c.Item, c.Path)))],
+            [.. json.Array("columns").Select(c => TableColumn(IrJsonObject.At(c.Item, c.Path), folds))],
             json.String("at"))
         {
             Keys = [.. json.Array("keys").Select(k => TableKey(IrJsonObject.At(k.Item, k.Path)))],
@@ -663,13 +668,13 @@ public static class IrJsonReader
         return type;
     }
 
-    private static IrTableColumn TableColumn(IrJsonObject json)
+    private static IrTableColumn TableColumn(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
         var column = new IrTableColumn(json.String("name"), json.OptionalString("sql"), json.Boolean("nullable"))
         {
             // A scalar, or JSON text (0.49): a json or vector column is typed as a parameter of its type is.
             Type = json.OptionalObject("type") is { } type
-                ? Type(type) switch
+                ? Type(type, folds) switch
                 {
                     IrScalar scalar => scalar,
                     IrJsonText text => text,
@@ -777,7 +782,7 @@ public static class IrJsonReader
         }
     }
 
-    private static IrObject Object(IrJsonObject json)
+    private static IrObject Object(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
         var results = json.Required("results");
         var kind = json.Name<IrObjectKind>("kind", IrWireNames.TryParse, "an object's kind");
@@ -793,12 +798,12 @@ public static class IrJsonReader
             json.String("name"),
             kind,
             json.String("at"),
-            [.. json.Array("parameters").Select(p => Parameter(IrJsonObject.At(p.Item, p.Path)))],
+            [.. json.Array("parameters").Select(p => Parameter(IrJsonObject.At(p.Item, p.Path), folds))],
 
             // Null, not empty, when the results can't be listed: the writer's distinction, kept.
             results.ValueKind == JsonValueKind.Null
                 ? null
-                : [.. IrJsonObject.Items(results, json.PathOf("results")).Select(r => Result(IrJsonObject.At(r.Item, r.Path)))])
+                : [.. IrJsonObject.Items(results, json.PathOf("results")).Select(r => Result(IrJsonObject.At(r.Item, r.Path), folds))])
         {
             Text = text,
             ReturnsCode = json.Boolean("returnsCode"),
@@ -823,18 +828,18 @@ public static class IrJsonReader
             throw new IrFormatException(json.PathOf("results"), $"names two sets \"{twice.Key}\"; each set's name is its own.");
     }
 
-    private static IrParameter Parameter(IrJsonObject json)
+    private static IrParameter Parameter(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
         var name = json.String("name");
-        var type = Type(json.Object("type"));
+        var type = Type(json.Object("type"), folds);
         var hasDefault = json.Boolean("hasDefault");
         var output = json.Boolean("output");
         var tableType = json.OptionalString("tableType");
         if (output && tableType is not null)
             throw new IrFormatException(json.PathOf("output"), "is true for a table-valued parameter, which SQL Server can't declare OUTPUT (error 352: it must be READONLY, and READONLY OUTPUT is a syntax error).");
         var description = Description(json);
-        var content = json.Optional("content") is null ? null : Type(json.Object("content"));
-        var inferred = json.Optional("inferredContent") is null ? null : Type(json.Object("inferredContent"));
+        var content = json.Optional("content") is null ? null : Type(json.Object("content"), folds);
+        var inferred = json.Optional("inferredContent") is null ? null : Type(json.Object("inferredContent"), folds);
         var notInferred = json.Optional("contentNotInferred") is null ? null : NotInferred(json.Object("contentNotInferred"));
 
         // One of the three at most (0.49): a declaration's content, an inferred one, or why none is inferred.
@@ -925,12 +930,12 @@ public static class IrJsonReader
         return refusal;
     }
 
-    private static IrResult Result(IrJsonObject json)
+    private static IrResult Result(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
         var type = json.Object("type");
         var result = new IrResult(
             json.Name<IrEncoding>("encoding", IrWireNames.TryParse, "a result's encoding"),
-            Type(type),
+            Type(type, folds),
             OfRules(json, "absentBecause", Reasons(json, "mayBeAbsent", "absentBecause"), IrNullRule.NoRows))
         {
             MissingBecause = OfRules(json, "missingBecause", Reasons(json, "mayBeMissing", "missingBecause"), IrNullRule.NotRun, IrNullRule.NotInBoth, IrNullRule.Declared),
@@ -983,12 +988,12 @@ public static class IrJsonReader
         return name;
     }
 
-    private static Dictionary<string, IrObjectType> Types(IrJsonObject json)
+    private static Dictionary<string, IrObjectType> Types(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
         // A name given twice is refused when the object is read (IrJsonObject), so each name here is one type.
         var types = new Dictionary<string, IrObjectType>(StringComparer.Ordinal);
         foreach (var name in json.Names.ToList())
-            types.Add(name, ObjectType(json.Object(name)));
+            types.Add(name, ObjectType(json.Object(name), folds));
         json.End();
         return types;
     }
@@ -1010,13 +1015,13 @@ public static class IrJsonReader
         return fold;
     }
 
-    private static IrObjectType ObjectType(IrJsonObject json)
+    private static IrObjectType ObjectType(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
         var kind = json.String("kind");
         if (kind != "object")
             throw new IrFormatException(json.PathOf("kind"), $"is \"{kind}\", but a named type is always \"object\".");
 
-        var type = new IrObjectType([.. json.Array("fields").Select(f => Field(IrJsonObject.At(f.Item, f.Path)))])
+        var type = new IrObjectType([.. json.Array("fields").Select(f => Field(IrJsonObject.At(f.Item, f.Path), folds))])
         {
             // Left out when false: a type that is not recursive says nothing.
             Recursive = json.OptionalBoolean("recursive") ?? false,
@@ -1042,7 +1047,7 @@ public static class IrJsonReader
         return identity;
     }
 
-    private static IrField Field(IrJsonObject json)
+    private static IrField Field(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
         // A column without a name (0.44) says so, and has no name, not an empty one: SQL Server refuses an empty column name
         // (1038), so a column's name is never "", which a reader by name keys the unnamed ones by (IrKeyedRow).
@@ -1062,7 +1067,7 @@ public static class IrJsonReader
             throw new IrFormatException(json.PathOf("mayBeRequired"), "is given on a key that is always there: it says of an optional key that a read may require it.");
         var field = new IrField(
             name,
-            Type(json.Object("type")),
+            Type(json.Object("type"), folds),
             presence,
             Reasons(json, "nullable", "nullableBecause"))
         {
@@ -1144,7 +1149,7 @@ public static class IrJsonReader
         return reason;
     }
 
-    private static IrType Type(IrJsonObject json)
+    private static IrType Type(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
         // A reference is the one node without a kind.
         if (json.Has("ref"))
@@ -1157,12 +1162,12 @@ public static class IrJsonReader
         var kind = json.String("kind");
         IrType type = kind switch
         {
-            _ when IrWireNames.TryParse(kind, out IrScalarKind scalar) => Scalar(json, scalar),
-            "array" => Array(json),
-            "tuple" => new IrTuple([.. json.Array("items").Select(e => Element(IrJsonObject.At(e.Item, e.Path)))]),
-            "record" => new IrRecord(Type(json.Object("values")), Reasons(json, "valuesNullable", "valuesNullableBecause")),
-            "union" => Union(json),
-            "json-text" => new IrJsonText(json.OptionalObject("content") is { } content ? Type(content) : null),
+            _ when IrWireNames.TryParse(kind, out IrScalarKind scalar) => Scalar(json, scalar, folds),
+            "array" => Array(json, folds),
+            "tuple" => new IrTuple([.. json.Array("items").Select(e => Element(IrJsonObject.At(e.Item, e.Path), folds))]),
+            "record" => new IrRecord(Type(json.Object("values"), folds), Reasons(json, "valuesNullable", "valuesNullableBecause")),
+            "union" => Union(json, folds),
+            "json-text" => new IrJsonText(json.OptionalObject("content") is { } content ? Type(content, folds) : null),
             "any-json" => new IrAnyJson(json.OptionalBoolean("objectOrArray") ?? false),
             "import" => new IrImport(json.String("name"), json.String("from")),
             "unknown" => new IrUnknownType(json.Name<IrUnknownReason>("reason", IrWireNames.TryParse, "an unknown's reason")),
@@ -1172,17 +1177,17 @@ public static class IrJsonReader
         return type;
     }
 
-    private static IrUnion Union(IrJsonObject json)
+    private static IrUnion Union(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
-        EquatableArray<IrType> variants = [.. json.Array("variants").Select(v => Type(IrJsonObject.At(v.Item, v.Path)))];
+        EquatableArray<IrType> variants = [.. json.Array("variants").Select(v => Type(IrJsonObject.At(v.Item, v.Path), folds))];
         return variants.Count >= 2
             ? new IrUnion(variants)
             : throw new IrFormatException(json.PathOf("variants"), "must have at least two variants: a value of one type is that type, not a union.");
     }
 
-    private static IrArray Array(IrJsonObject json)
+    private static IrArray Array(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
-        var array = new IrArray(Type(json.Object("items")))
+        var array = new IrArray(Type(json.Object("items"), folds))
         {
             // Left out when no item is ever null, as FOR JSON's arrays are.
             ItemsNullableBecause = Reasons(json, "itemsNullable", "itemsNullableBecause", flagOptional: true),
@@ -1199,20 +1204,20 @@ public static class IrJsonReader
         return array with { ItemsMayBeNonNull = mayBeNonNull == true };
     }
 
-    private static IrElement Element(IrJsonObject json)
+    private static IrElement Element(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
-        var element = new IrElement(Type(json.Object("type")), Reasons(json, "nullable", "nullableBecause"));
+        var element = new IrElement(Type(json.Object("type"), folds), Reasons(json, "nullable", "nullableBecause"));
         json.End();
         return element;
     }
 
-    private static IrScalar Scalar(IrJsonObject json, IrScalarKind kind)
+    private static IrScalar Scalar(IrJsonObject json, IrScalarKind kind, EquatableMap<string, IrFold> folds)
     {
         var scalar = new IrScalar(
             kind,
             json.OptionalName<IrFormat>("format", IrWireNames.TryParse, "a scalar's format"),
             json.OptionalString("sql"),
-            Facets(json));
+            Facets(json, folds));
         if (scalar.Facets?.Whole is not null && kind != IrScalarKind.Number)
             throw new IrFormatException(json.PathOf("whole"), $"is given on a value of kind \"{IrWireNames.Of(kind)}\": only a number is whole.");
         if (scalar.Facets?.Step is not null && kind != IrScalarKind.Number)
@@ -1262,7 +1267,7 @@ public static class IrJsonReader
     }
 
     /// <summary>The facets, which the writer puts beside the scalar's kind rather than in an object of their own.</summary>
-    private static IrFacets Facets(IrJsonObject json)
+    private static IrFacets Facets(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
         if (json.Has("length") && json.Has("maxLength"))
             throw new IrFormatException(json.Path, "has both length and maxLength: a string's length is fixed or a maximum, not both.");
@@ -1275,7 +1280,7 @@ public static class IrJsonReader
             json.OptionalObject("digits") is { } digits ? Digits(digits) : null,
             json.OptionalObject("min") is { } min ? Bound(min) : null,
             json.OptionalObject("max") is { } max ? Bound(max) : null,
-            json.OptionalObject("values") is { } values ? ValueSet(values) : null,
+            json.OptionalObject("values") is { } values ? ValueSet(values, folds) : null,
             json.OptionalObject("whole") is { } whole ? Whole(whole) : null,
             json.OptionalObject("step") is { } step ? Step(step) : null);
     }
@@ -1336,17 +1341,23 @@ public static class IrJsonReader
         return bound;
     }
 
-    private static IrValueSet ValueSet(IrJsonObject json)
+    private static IrValueSet ValueSet(IrJsonObject json, EquatableMap<string, IrFold> folds)
     {
-        var set = new IrValueSet(
-            [.. json.Array("items").Select(i => i.Item.ValueKind == JsonValueKind.String ? new IrValue(IrJsonObject.AsString(i.Item, i.Path), IsString: true) : new IrValue(Number(i.Item, i.Path), IsString: false))],
-            json.Name<IrValueMatch>("match", IrWireNames.TryParse, "a value set's match"),
-            [.. json.Array("from").Select(f => Source(IrJsonObject.At(f.Item, f.Path)))],
-            json.OptionalString("fold"));
-        if (set.Match == IrValueMatch.Canonical ? set.Fold is null : set.Fold is not null)
-            throw new IrFormatException(json.PathOf("fold"), "names the fold of a canonical value set, and is there exactly when the match is canonical.");
+        EquatableArray<IrValue> items = [.. json.Array("items").Select(i => i.Item.ValueKind == JsonValueKind.String ? new IrValue(IrJsonObject.AsString(i.Item, i.Path), IsString: true) : new IrValue(Number(i.Item, i.Path), IsString: false))];
+        var match = json.Name<IrValueMatchName>("match", IrWireNames.TryParse, "a value set's match");
+        EquatableArray<IrFactSource> from = [.. json.Array("from").Select(f => Source(IrJsonObject.At(f.Item, f.Path)))];
+
+        // The fold agrees with the match before its name is looked up, as each case below says: a canonical match has one, no other does.
+        IrValueMatch built = (match, json.OptionalString("fold")) switch
+        {
+            (IrValueMatchName.Exact, null) => IrValueMatch.Exact,
+            (IrValueMatchName.Collation, null) => IrValueMatch.Collation,
+            (IrValueMatchName.Padded, null) => IrValueMatch.Padded,
+            (IrValueMatchName.Canonical, { } name) => new IrCanonicalMatch(name, folds.TryGetValue(name, out var fold) ? fold : throw new IrFormatException(json.PathOf("fold"), $"is \"{name}\", which names no fold in $.folds.")),
+            _ => throw new IrFormatException(json.PathOf("fold"), "names the fold of a canonical value set, and is there exactly when the match is canonical."),
+        };
         json.End();
-        return set;
+        return new IrValueSet(items, built, from);
     }
 
     /// <summary>A number as its exact decimal text, never through a double, in the plain form the writer writes.</summary>

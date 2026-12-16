@@ -191,6 +191,7 @@ syslanguages
 sysname
 sysutcdatetime
 tablesample
+Tamazight
 tablock
 tempdb
 textptr

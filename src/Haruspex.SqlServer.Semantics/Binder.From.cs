@@ -73,7 +73,7 @@ public sealed partial class Binder
                     variable.Alias?.Value ?? variable.Variable.Name,
                     adding.Names.Declarations.Variable(new LocalName(variable.Variable.Name)) is CaseVariantVariable variants
                         ? new UnresolvedTarget(Problem(BindingProblemKind.UnsupportedSource, variants.Why, At(reference)))
-                        : adding.Names.Find(variable.Variable.Name) is { } relation
+                        : adding.Names.Find(variable.Variable.Name, Model.Names) is { } relation
                             ? new RelationTarget(relation)
                             : new UnresolvedTarget(Problem(BindingProblemKind.UnsupportedSource, $"The table variable {variable.Variable.Name} is not modelled here.", At(reference))),
                     optional,
@@ -185,7 +185,7 @@ public sealed partial class Binder
             {
                 // Its alias is required, and names it in this scope only.
                 var query = Bind(derived.QueryExpression, adding.Outer, adding.Names);
-                return (derived.Alias?.Value, new DerivedTable(derived, query, query.Listed([.. derived.Columns.Select(c => c.Value)])));
+                return (derived.Alias?.Value, new DerivedTable(derived, query, query.Listed([.. derived.Columns.Select(c => c.Value)], Model.Names)));
             }
 
             case SchemaObjectFunctionTableReference call:
@@ -212,7 +212,7 @@ public sealed partial class Binder
                 // distinct names.
                 var names = values.Columns.Select(c => c.Value).ToList();
                 var listed = names.Count > 0 && values.RowValues.All(r => r.ColumnValues.Count == names.Count)
-                    && names.Distinct(StringComparer.OrdinalIgnoreCase).Count() == names.Count;
+                    && names.Distinct(NameComparison.Folded).Count() == names.Count;
                 return (values.Alias?.Value, new ValuesTable(values, QueryScope.Empty(adding.Outer, adding.Names), listed ? [.. names] : null));
             }
 
@@ -221,7 +221,7 @@ public sealed partial class Binder
                 List<string> names = openJson.SchemaDeclarationItems.Count == 0
                     ? ["key", "value", "type"]
                     : [.. openJson.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
-                return (openJson.Alias?.Value, new OpenJsonCall(openJson, QueryScope.Empty(adding.Outer, adding.Names), names.Distinct(StringComparer.OrdinalIgnoreCase).Count() == names.Count ? [.. names] : null));
+                return (openJson.Alias?.Value, new OpenJsonCall(openJson, QueryScope.Empty(adding.Outer, adding.Names), names.Distinct(NameComparison.Folded).Count() == names.Count ? [.. names] : null));
             }
 
             case OpenXmlTableReference openXml:
@@ -319,13 +319,15 @@ public sealed partial class Binder
         var one = name.BaseIdentifier.Value;
         if (name.SchemaIdentifier is { Value: var schema })
             return new ExposedName(schema, one);
-        if (names.Find(one) is { } relation)
+        if (names.Find(one, Model.Names) is { } relation)
             return relation is TemporaryTable ? new ExposedName(null, one) : null;
-        return SchemaNames.Resolve(Readable(), one, search, Model.NameChangesIn(NameSet.Objects)) switch
+        if (names.MayBeCtes(one, Model.Names).Count > 0)
+            return null;
+        return SchemaNames.Resolve(Readable(), one, search, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
         {
             OneObject only => new ExposedName(only.Named.Name.Schema, only.Named.Name.Name),
             NoObject none => new ExposedName(none.InDbo.Schema, none.InDbo.Name),
-            SeveralObjects or ChangedName => null,
+            SeveralObjects or UnsureObjects or ChangedName => null,
         };
     }
 
@@ -335,7 +337,7 @@ public sealed partial class Binder
     /// </summary>
     private bool IsSynonym(SchemaObjectName name, NameEnvironment names)
     {
-        if (Temporary(name) is not null || (IsOnePart(name) && names.Find(name.BaseIdentifier.Value) is not null) || name.ServerIdentifier is not null)
+        if (Temporary(name) is not null || (IsOnePart(name) && (names.Find(name.BaseIdentifier.Value, Model.Names) is not null || names.MayBeCtes(name.BaseIdentifier.Value, Model.Names).Count > 0)) || name.ServerIdentifier is not null)
             return false;
         if (name.DatabaseIdentifier is { Value: var database })
         {
@@ -346,11 +348,11 @@ public sealed partial class Binder
 
         ObjectName? objectName = name.SchemaIdentifier is not null
             ? SyntaxReader.Name(name)
-            : SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects)) switch
+            : SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
             {
                 OneObject one => one.Named.Name,
                 NoObject none => none.InDbo,
-                SeveralObjects or ChangedName => null,
+                SeveralObjects or UnsureObjects or ChangedName => null,
             };
         return objectName is { } found && Model.FindReadable(found) is Synonym;
     }
@@ -363,12 +365,26 @@ public sealed partial class Binder
         UnresolvedTarget Unresolved(BindingProblemKind kind, string detail) => new(Problem(kind, detail, at));
 
         // A temporary table, however its name is qualified (see Temporary), is the body's own.
-        if (Temporary(name) is { } temporary && names.Find(temporary.Text) is { } own)
+        if (Temporary(name) is { } temporary && names.Find(temporary.Text, Model.Names) is { } own)
             return new RelationTarget(own);
 
         // A CTE hides a table of the same name, but only a one-part name can mean it.
-        if (IsOnePart(name) && names.Find(name.BaseIdentifier.Value) is { } relation)
+        if (IsOnePart(name) && names.Find(name.BaseIdentifier.Value, Model.Names) is { } relation)
             return new RelationTarget(relation);
+
+        // A CTE the collation only may take the name for is read only where nothing else may be: no object of the schema
+        // may take the name, and no part of the schema was left unread.
+        if (IsOnePart(name) && names.MayBeCtes(name.BaseIdentifier.Value, Model.Names) is { Count: > 0 } mayBe)
+        {
+            var one = name.BaseIdentifier.Value;
+            var objects = SchemaNames.Resolve(Readable(), one, search, Model.NameChangesIn(NameSet.Objects), Model.Names);
+            if (mayBe is [var only] && objects is NoObject && Model.Unread.Count == 0)
+                return new RelationTarget(only);
+            var alternatives = mayBe.Select(c => $"the CTE {c.Name}").Concat(objects is NoObject ? [] : ["an object of the schema"]);
+            return Unresolved(
+                BindingProblemKind.UnresolvedTable,
+                $"{one} may be {string.Join(" or ", alternatives)}: which depends on how {Model.Names.Describe} compares names, which haruspex doesn't model.");
+        }
 
         // Another database is read only through a reference the source holds for it, by the very name the body writes: a
         // variable ([$(Ledger)]) never as a database of that literal name, a literal only as a reference's literal.
@@ -387,13 +403,14 @@ public sealed partial class Binder
             return InSchema(SyntaxReader.Name(name), at);
 
         // Views, synonyms and functions count too: a body may read one of them instead of a table.
-        return SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects)) switch
+        return SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
         {
             OneObject one => InSchema(one.Named.Name, at),
             NoObject none => InSchema(none.InDbo, at),
             SeveralObjects several => Unresolved(
                 BindingProblemKind.UnresolvedTable,
                 $"{name.BaseIdentifier.Value} is not schema-qualified, and {string.Join(" and ", several.Candidates.Select(c => $"the {SchemaNames.Kind(c)} {c.Name}"))} have that name: which is read depends on the caller's default schema."),
+            UnsureObjects unsure => Unresolved(BindingProblemKind.UnresolvedTable, unsure.Why(name.BaseIdentifier.Value)),
             ChangedName changed => Changed(name.BaseIdentifier.Value, changed.Changes[0]),
         };
     }
@@ -446,7 +463,7 @@ public sealed partial class Binder
             // A target without a schema is the synonym's schema's, or else dbo's, whoever reads it (see SchemaSearch); a script
             // that deploys has one object of a name in a schema. A statement that may change which object that is leaves it unknown.
             if (target.Schema is null
-                && SchemaNames.Resolve(Readable(), target.Name, SchemaSearch.Within(synonym), Model.NameChangesIn(NameSet.Objects)) is ChangedName changed)
+                && SchemaNames.Resolve(Readable(), target.Name, SchemaSearch.Within(synonym), Model.NameChangesIn(NameSet.Objects), Model.Names) is ChangedName changed)
             {
                 return Changed($"{target.Name}, the target of the synonym {synonym.Name},", changed.Changes[0]);
             }
@@ -518,7 +535,7 @@ public sealed partial class Binder
             return null;
         var binder = bindings.For(view.Span, SchemaSearch.Within(view));
         var names = binder.BindWith(view.Query.WithCtesAndXmlNamespaces, NameEnvironment.Empty).Names;
-        return binder.Bind(query, null, names).Listed(view.Columns);
+        return binder.Bind(query, null, names).Listed(view.Columns, Model.Names);
     });
 
     /// <summary>
@@ -546,13 +563,44 @@ public sealed partial class Binder
         // (observed: A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines).
         if (SystemRowsetCall.Called(name) is not null)
             return new MissingCallee();
-        return SchemaNames.Resolve(Model.Functions, name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects)) switch
+        // An object of any kind takes the name, not only a function, and a synonym is read through (observed:
+        // A_call_in_from_without_a_schema_reads_whatever_object_takes_the_name).
+        return SchemaNames.Resolve(Readable().Concat(Model.Procedures), name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
         {
-            OneObject one => new KnownCallee((Function)one.Named),
-            SeveralObjects several => new AmbiguousCallee(name.BaseIdentifier.Value, [.. several.Candidates.Cast<Function>()]),
+            OneObject { Named: Function function } => new KnownCallee(function),
+            OneObject { Named: Synonym synonym } => CalleeThrough(synonym),
+            OneObject { Named: var other } => new NotAFunctionCallee(other, null),
+            SeveralObjects several => new AmbiguousCallee(name.BaseIdentifier.Value, [.. several.Candidates]),
+            UnsureObjects unsure => new AmbiguousCallee(name.BaseIdentifier.Value, [.. unsure.Candidates]) { Why = unsure.Why(name.BaseIdentifier.Value) },
             NoObject => new MissingCallee(),
             ChangedName changed => new ChangedCallee(changed.Changes[0]),
         };
+    }
+
+    /// <summary>
+    /// The function a synonym a call names stands for, by the rule <see cref="Through"/> reads a synonym in FROM by: its target's
+    /// schema, or else the synonym's own and then <c>dbo</c>.
+    /// </summary>
+    private Callee CalleeThrough(Synonym synonym)
+    {
+        var target = synonym.For;
+        if (target.Server is not null || target.Database is not null)
+            return new ForeignCallee();
+        if (target.Schema is null
+            && SchemaNames.Resolve(Readable(), target.Name, SchemaSearch.Within(synonym), Model.NameChangesIn(NameSet.Objects), Model.Names) is ChangedName changed)
+        {
+            return new ChangedCallee(changed.Changes[0]);
+        }
+
+        var name = target.Schema is { } schema ? new ObjectName(schema, target.Name) : ResolveWritten(synonym) is [var only] ? only : (ObjectName?)null;
+        if (name is not { } found)
+            return new MissingCallee();
+        if (Model.Replaced(NameSet.Objects, found) is { } replaced)
+            return new ChangedCallee(replaced);
+        if (Model.FindFunction(found) is { } function)
+            return new KnownCallee(function);
+        var other = Model.FindReadable(found) ?? (SchemaObject?)Model.FindTable(found) ?? Model.FindProcedure(found);
+        return other is null ? new MissingCallee() : new NotAFunctionCallee(other, synonym);
     }
 
     /// <summary>
@@ -572,7 +620,7 @@ public sealed partial class Binder
                     return null;
                 var binder = bindings.For(inline.Span, SchemaSearch.Within(inline));
                 var names = binder.BindWith(inline.Query.WithCtesAndXmlNamespaces, NameEnvironment.Empty.WithDeclarations(bindings.Declarations(inline.Parameters, null, null, inline.Span, SchemaSearch.Within(inline)))).Names;
-                return binder.Bind(query, null, names).Listed([]);
+                return binder.Bind(query, null, names).Listed([], Model.Names);
             }),
 
             // Every table function has a column, so one whose declaration lists none is one that couldn't be read: its columns

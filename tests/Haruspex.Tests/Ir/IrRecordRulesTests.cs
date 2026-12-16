@@ -61,8 +61,6 @@ public class IrRecordRulesTests
     private static readonly Dictionary<string, Func<string>> Refused = new(StringComparer.Ordinal)
     {
         ["a refused default on a parameter with no default"] = () => WithParameter(p => p with { HasDefault = false, Passing = new IrPassedIn(new IrNullRefused(p.RefusedBy, defaultRefused: true)) }),
-        ["a fold given with a match that isn't canonical"] = () => WithValueSet(set => set["match"] = "exact"),
-        ["a canonical match without its fold"] = () => WithValueSet(set => set.Remove("fold")),
         ["an object that names one of its result sets and not another"] = () =>
         {
             var json = JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryPaths.Fixtures, "apply", "expected", "mart.customer_activity.ir.verified.json")))!;
@@ -89,6 +87,19 @@ public class IrRecordRulesTests
         Assert.True(IrSamples.Refusing.Objects.Single(o => o.Id == "sales.get_order").Parameters[0].RefusesNull);
         return IrJsonWriter.Write(document);
     }
+
+    /// <summary>
+    /// A fold apart from a canonical match: no record can hold either now (<c>IrValueMatchTypeTests</c>), but a file can, and the
+    /// schema refuses both, as the reader does (<c>IrJsonReaderTests</c>).
+    /// </summary>
+    public static TheoryData<string> FoldsApartFromACanonicalMatch { get; } = ["a fold given with a match that isn't canonical", "a canonical match without its fold"];
+
+    [Theory]
+    [MemberData(nameof(FoldsApartFromACanonicalMatch))]
+    public void A_fold_apart_from_a_canonical_match_is_refused_by_the_schema_though_no_record_holds_it(string name) =>
+        Assert.IsType<RuleBroken>(HaruspexSchema.Ir.Check(name == "a canonical match without its fold"
+            ? WithValueSet(set => set.Remove("fold"))
+            : WithValueSet(set => set["match"] = "exact")));
 
     /// <summary>A fixture's IR that holds a value set matched by a collation's fold, with the first such set changed by <paramref name="change"/>.</summary>
     private static string WithValueSet(Action<JsonObject> change)

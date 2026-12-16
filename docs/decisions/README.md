@@ -187,6 +187,8 @@ no record was deleted to make them.
 | [0216](0216-a-ddl-trigger-counts-where-the-project-has-it.md) | 14 Dec 2026 | A DDL trigger counts where the project has it |
 | [0217](0217-what-the-project-s-code-does-counts-wherever-it-is-written.md) | 15 Dec 2026 | What the project's code does counts wherever it is written |
 | [0218](0218-json-a-parameter-sends-is-the-value-checked.md) | 15 Dec 2026 | JSON a parameter sends is the value checked: a `toJSON` is refused |
+| [0219](0219-a-statement-that-assigns-a-variable-it-reads-assumes-no-order.md) | 15 Dec 2026 | A statement that assigns a variable it reads assumes no order |
+| [0220](0220-names-are-compared-as-the-collation-compares-them.md) | 15 Dec 2026 | Names are compared as the collation compares them |
 | [0222](0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md) | 16 Dec 2026 | A procedure is executed by its name with every part bracketed |
 
 ## Writing a record

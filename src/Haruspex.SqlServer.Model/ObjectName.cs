@@ -15,20 +15,20 @@ namespace Haruspex.SqlServer.Model;
 /// </param>
 public readonly record struct ObjectName(string Schema, string Name, string? Database = null)
 {
-    private static readonly StringComparer Comparer = StringComparer.OrdinalIgnoreCase;
+    private static readonly StringComparer Comparer = NameComparison.Folded;
 
-    /// <summary>Whether every part is equal, ignoring case.</summary>
+    /// <summary>Whether every part is equal, ignoring case and trailing spaces (<see cref="NameComparison.Folded"/>).</summary>
     public bool Equals(ObjectName other) =>
         Comparer.Equals(Schema, other.Schema) && Comparer.Equals(Name, other.Name) && Comparer.Equals(Database, other.Database);
 
-    /// <summary>A hash code consistent with the case-insensitive <see cref="Equals(ObjectName)"/>.</summary>
+    /// <summary>A hash code consistent with <see cref="Equals(ObjectName)"/>.</summary>
     public override int GetHashCode() =>
         HashCode.Combine(Comparer.GetHashCode(Schema ?? ""), Comparer.GetHashCode(Name ?? ""), Comparer.GetHashCode(Database ?? ""));
 
     /// <summary>
-    /// The name as the IR writes it, bracketing a part only where the IR's rule needs it (a dot or bracket in it), and a database's where
-    /// it is a SQLCMD variable too, as a body must write one. T-SQL needs brackets for more (a space, a hyphen, a quote, a semicolon), so
-    /// this is the IR's id, not a name to send: the database module brackets every part itself
+    /// The name as the IR writes it, bracketing a part only where it must be (a dot or bracket in it, or a space at its end), and a
+    /// database's where it is a SQLCMD variable too, as a body must write one. T-SQL needs brackets for more (a space anywhere, a hyphen,
+    /// a quote, a semicolon), so this is the IR's id, not a name to send: the database module brackets every part itself
     /// (docs/decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md).
     /// </summary>
     public override string ToString() => DatabasePrefix + Quote(Schema) + "." + Quote(Name);
@@ -37,7 +37,7 @@ public readonly record struct ObjectName(string Schema, string Name, string? Dat
     public string DatabasePrefix => Database is null ? "" : QuoteDatabase(Database) + ".";
 
     private static string Quote(string part) =>
-        part.Length == 0 || part.Contains('.', StringComparison.Ordinal) || part.Contains('[', StringComparison.Ordinal) || part.Contains(']', StringComparison.Ordinal)
+        part.Length == 0 || part.EndsWith(' ') || part.Contains('.', StringComparison.Ordinal) || part.Contains('[', StringComparison.Ordinal) || part.Contains(']', StringComparison.Ordinal)
             ? Bracketed(part)
             : part;
 

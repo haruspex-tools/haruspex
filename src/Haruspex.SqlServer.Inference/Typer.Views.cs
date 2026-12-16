@@ -158,7 +158,7 @@ internal sealed partial class Typer
         if (table.Columns.Count == 0 || table.RowValues.Any(r => r.ColumnValues.Count != table.Columns.Count))
             return Fails("a VALUES list needs a name for each column and as many values in each row.");
         var names = table.Columns.Select(c => c.Value).ToList();
-        if (names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count)
+        if (names.Distinct(NameComparison.Folded).Count() != names.Count)
             return Fails("its column names are not distinct.");
 
         // Its rows are read with no FROM of their own: an enclosing query's columns, or an APPLY's left input's.
@@ -272,7 +272,7 @@ internal sealed partial class Typer
                     return Fails("a view whose query is FOR XML or FOR JSON is not modelled yet.");
                 var bound = binder.Bind(query, null, scope.Names);
                 var row = Query(bound, scope);
-                return Holds(bound.Listed(view.Columns), row) is { } relation
+                return Holds(bound.Listed(view.Columns, model.Names), row) is { } relation
                     ? relation with
                     {
                         Rows = row.Rows,
@@ -316,7 +316,7 @@ internal sealed partial class Typer
             foreach (var name in key.Columns)
             {
                 var ordinal = row.Columns.ToList().FindIndex(c => c.Origin is { } origin && ReferenceEquals(origin.Source, source)
-                    && origin.Column.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+                    && NameComparison.Folds(origin.Column.Name, name));
                 if (ordinal < 0 || SchemaRules.ResolveType(model, table.Column(name)?.Type)?.Type is not { } type)
                     break;
                 ordinals.Add(ordinal);

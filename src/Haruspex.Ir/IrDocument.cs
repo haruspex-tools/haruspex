@@ -4,9 +4,10 @@ namespace Haruspex.Ir;
 
 /// <summary>The inferred shapes of a set of database objects.</summary>
 /// <remarks>
-/// Two documents are equal when the IR's JSON says the same of them: the same source, objects, named types, unknowns, overrides,
-/// folds and table types, in any order where the file's order is a sort (<see cref="IrDocumentOrder"/>), with each record compared by
-/// value. So a document read back from its file equals the one written, and that is the round trip the format promises.
+/// Two documents are equal when the IR's JSON says the same of them: the same source, objects, named types, unknowns, overrides
+/// and table types, in any order where the file's order is a sort (<see cref="IrDocumentOrder"/>), with each record compared by
+/// value. Its folds are equal too, since each canonical value set carries its own (<see cref="IrDocumentFolds"/>). So a document
+/// read back from its file equals the one written, and that is the round trip the format promises.
 /// </remarks>
 /// <param name="Source">Where the shapes were inferred from.</param>
 /// <param name="Objects">The objects typed: procedures and query files.</param>
@@ -238,12 +239,6 @@ public sealed record IrDocument(
     /// </summary>
     public EquatableArray<IrOverride> Overrides { get; init; } = [];
 
-    /// <summary>
-    /// The folds the canonical value sets name, by name: how each collation the document relies on compares strings (0.20).
-    /// Empty when no set is canonical.
-    /// </summary>
-    public EquatableMap<string, IrFold> Folds { get; init; } = [];
-
     /// <summary>Whether <paramref name="other"/> says the same, as the remarks above define it.</summary>
     public bool Equals(IrDocument? other) =>
         other is not null
@@ -253,7 +248,6 @@ public sealed record IrDocument(
         && Types.All(t => other.Types.TryGetValue(t.Key, out var type) && t.Value == type)
         && IrDocumentOrder.Unknowns(this).SequenceEqual(IrDocumentOrder.Unknowns(other))
         && IrDocumentOrder.Overrides(this).SequenceEqual(IrDocumentOrder.Overrides(other))
-        && Folds == other.Folds
         && TableTypes == other.TableTypes
         && XmlSchemaCollections == other.XmlSchemaCollections
         && ClrTypes == other.ClrTypes

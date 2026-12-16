@@ -106,10 +106,11 @@ public sealed partial class Binder
         // By the caller's rule, a function is read, never written: every table, view or synonym of the name may be what is
         // written. In a module's definition the name means its schema's object, or dbo's, whatever it is, a function included.
         var objects = searched.Own is null ? Readable().Where(o => o is not Function) : Readable();
-        return SchemaNames.Resolve(objects, name, searched, Model.NameChangesIn(NameSet.Objects)) switch
+        return SchemaNames.Resolve(objects, name, searched, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
         {
             OneObject one => [one.Named.Name],
             SeveralObjects several => [.. several.Candidates.Select(c => c.Name)],
+            UnsureObjects unsure => [.. unsure.Candidates.Select(c => c.Name)],
             NoObject none => [none.InDbo],
             ChangedName changed => [.. MayMean(changed, name, searched, Readable())],
         };
@@ -131,7 +132,7 @@ public sealed partial class Binder
             {
                 each = each.Append(from);
                 if (change.FromAnySchema)
-                    each = each.Concat(objects.Where(o => o.Name.Name.Equals(from.Name, StringComparison.OrdinalIgnoreCase)).Select(o => o.Name));
+                    each = each.Concat(objects.Where(o => NameComparison.Folds(o.Name.Name, from.Name)).Select(o => o.Name));
             }
         }
 
@@ -158,7 +159,7 @@ public sealed partial class Binder
             return null;
         if (name.SchemaIdentifier is not null)
             return Model.Replaced(NameSet.Objects, SyntaxReader.Name(name)) is null ? Model.FindSequence(SyntaxReader.Name(name)) : null;
-        return SchemaNames.Resolve(Model.Sequences, name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects)) is OneObject { Named: Sequence one } ? one : null;
+        return SchemaNames.Resolve(Model.Sequences, name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects), Model.Names) is OneObject { Named: Sequence one } ? one : null;
     }
 
     /// <summary>Every object a FROM clause could read: the tables, and the views, synonyms and functions.</summary>
@@ -235,15 +236,40 @@ public sealed partial class Binder
                 : new UnknowableCall(UnknowableCallKind.MissingProcedure, objectName, Missing(objectName, text), at);
         }
 
-        // Observed: An_exec_or_dynamic_sql_in_a_procedure_follows_the_caller. The module's own schema is passed over.
-        return SchemaNames.Resolve(Model.Procedures, own, SchemaSearch.Caller, Model.NameChangesIn(NameSet.Objects)) switch
+        // Observed: An_exec_or_dynamic_sql_in_a_procedure_follows_the_caller. The module's own schema is passed over. The name is
+        // looked for among every object of the schema's namespace, not only procedures: the first schema searched that has an
+        // object of that name decides, whatever its kind (observed: An_exec_without_a_schema_runs_whatever_object_takes_the_name).
+        return SchemaNames.Resolve(Readable().Concat(Model.Procedures), own, SchemaSearch.Caller, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
         {
             ChangedName changed => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(own, changed.Changes[0])}", at),
-            OneObject one => new ProcedureCall((Procedure)one.Named, at),
+            OneObject { Named: Procedure procedure } => new ProcedureCall(procedure, at),
+            OneObject { Named: var found } => new UnknowableCall(UnknowableCallKind.MissingProcedure, found.Name, NotAProcedure(found, text), at),
             SeveralObjects several => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null,
-                $"{text} names {own} without a schema, and {string.Join(" and ", several.Candidates.Select(c => c.Name))} have that name: which runs depends on the caller's default schema.", at),
+                $"{text} names {own} without a schema, and {Candidates(several.Candidates)} have that name: which runs depends on the caller's default schema.", at),
+            UnsureObjects unsure => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {unsure.Why(own)}", at),
             NoObject none => new UnknowableCall(UnknowableCallKind.MissingProcedure, none.InDbo, Missing(none.InDbo, text), at),
         };
+    }
+
+    /// <summary>
+    /// Why an EXEC of an object that is no procedure has no results the project can say: a synonym runs what it stands for, which
+    /// is not followed; a scalar function runs and returns no result set; a table, a view or a table-valued function is refused
+    /// (2809), so the call never runs (observed: An_exec_without_a_schema_runs_whatever_object_takes_the_name).
+    /// </summary>
+    private static string NotAProcedure(SchemaObject named, string text) => named switch
+    {
+        Synonym => $"{text} runs the synonym {named.Name}, which is not modelled yet.",
+        ScalarFunction => $"{text} runs the function {named.Name}, which returns no result set, and that is not modelled yet.",
+        _ => $"{text} names the {SchemaNames.Kind(named)} {named.Name}, which SQL Server refuses to run (2809).",
+    };
+
+    /// <summary>
+    /// The candidates for a name, as a message lists them: by name alone when all are procedures, and otherwise each with its kind.
+    /// </summary>
+    private static string Candidates(IEnumerable<SchemaObject> candidates)
+    {
+        var all = candidates.ToList();
+        return string.Join(" and ", all.All(c => c is Procedure) ? all.Select(c => c.Name.ToString()) : all.Select(c => $"the {SchemaNames.Kind(c)} {c.Name}"));
     }
 
     private string Missing(ObjectName name, string text) => Model.FindReadable(name) is Synonym

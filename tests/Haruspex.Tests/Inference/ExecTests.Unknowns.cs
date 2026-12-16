@@ -117,6 +117,44 @@ public partial class ExecTests
         Assert.Equal(IrUnknownReason.Redefined, why.Reason);
     }
 
+    // An EXEC without a schema looks for an object of any kind, not only a procedure: the first schema searched that has one decides
+    // (observed: An_exec_without_a_schema_runs_whatever_object_takes_the_name). Each case has a procedure of the name in another
+    // schema, which main took.
+    [Theory]
+    [InlineData("CREATE SYNONYM sales.report FOR dbo.other_report;", "the synonym sales.report")]
+    [InlineData("CREATE FUNCTION sales.report() RETURNS int AS BEGIN RETURN 1; END;", "the function sales.report")]
+    [InlineData("CREATE TABLE sales.report (a int NOT NULL);", "the table sales.report")]
+    public void An_exec_without_a_schema_passes_over_no_object_another_schema_has_of_the_name(string rival, string named)
+    {
+        // A caller whose default schema is sales runs sales's object; one whose default is dbo, dbo's procedure.
+        var why = ResultsUnknown(Infer(
+            ("other", "CREATE PROCEDURE dbo.other_report AS SELECT CAST('x' AS varchar(5)) AS b;"),
+            ("report", "CREATE PROCEDURE dbo.report AS SELECT CAST(1 AS int) AS a;"),
+            ("rival", $"CREATE SCHEMA sales;\nGO\n{rival}"),
+            ("p", "CREATE PROCEDURE dbo.p AS EXEC report;")));
+
+        Assert.Equal(IrUnknownReason.AmbiguousProcedure, why.Reason);
+        Assert.Contains(named, why.Detail, StringComparison.Ordinal);
+        Assert.Contains("the procedure dbo.report", why.Detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("CREATE SYNONYM dbo.report FOR dbo.other_report;", "runs the synonym dbo.report")]
+    [InlineData("CREATE SYNONYM sales.report FOR dbo.other_report;", "runs the synonym sales.report")]
+    [InlineData("CREATE FUNCTION sales.report() RETURNS int AS BEGIN RETURN 1; END;", "runs the function sales.report, which returns no result set")]
+    [InlineData("CREATE FUNCTION sales.report() RETURNS TABLE AS RETURN SELECT 1 AS a;", "names the function sales.report, which SQL Server refuses to run")]
+    [InlineData("CREATE TABLE sales.report (a int NOT NULL);", "names the table sales.report, which SQL Server refuses to run")]
+    public void An_exec_without_a_schema_of_one_object_that_is_no_procedure_is_unknown(string only, string detail)
+    {
+        var why = ResultsUnknown(Infer(
+            ("other", "CREATE PROCEDURE dbo.other_report AS SELECT CAST('x' AS varchar(5)) AS b;"),
+            ("only", $"CREATE SCHEMA sales;\nGO\n{only}"),
+            ("p", "CREATE PROCEDURE dbo.p AS EXEC report;")));
+
+        Assert.Equal(IrUnknownReason.MissingProcedure, why.Reason);
+        Assert.Contains(detail, why.Detail, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void An_exec_of_a_name_two_schemas_have_names_both_in_name_order_whatever_order_they_are_defined_in()
     {

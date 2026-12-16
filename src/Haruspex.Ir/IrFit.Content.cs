@@ -917,7 +917,7 @@ public static partial class IrFit
                     return false;
                 if (now.MinLength is { } least && was.MinLength?.Implies(least) != true)
                     return false;
-                if (now.Values is { } values && !(was.Values is { Match: IrValueMatch.Exact } own
+                if (now.Values is { } values && !(was.Values is { Match: IrExactMatch } own
                     && own.Items.All(i => values.Items.Any(v => v.IsString == i.IsString && (i.IsString ? v.Text == i.Text : IrNumbers.Compare(v.Text, i.Text) == 0)))))
                 {
                     return false;

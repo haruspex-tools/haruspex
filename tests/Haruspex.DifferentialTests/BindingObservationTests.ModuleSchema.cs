@@ -203,6 +203,62 @@ public partial class BindingObservationTests
                 ],
                 "EXEC obs_a.obs_p;"));
 
+    /// <summary>The procedure dbo.obs_r and the procedure and the scalar function a synonym of obs_b's may stand for.</summary>
+    private static readonly string[] Runnable =
+    [
+        .. Everywhere,
+        "CREATE PROCEDURE dbo.obs_r AS SELECT 'dbo' AS who;",
+        "CREATE PROCEDURE dbo.obs_target AS SELECT 'target' AS who;",
+        "CREATE FUNCTION dbo.obs_scalar() RETURNS int AS BEGIN RETURN 1; END;",
+        "CREATE PROCEDURE obs_a.obs_p AS EXEC obs_r;",
+    ];
+
+    [Theory]
+    [InlineData("CREATE SYNONYM obs_b.obs_r FOR dbo.obs_target;", "who: target")]
+    [InlineData("CREATE SYNONYM obs_b.obs_r FOR dbo.obs_scalar;", "")]
+    [InlineData("CREATE FUNCTION obs_b.obs_r() RETURNS int AS BEGIN RETURN 1; END;", "")]
+    [InlineData("CREATE FUNCTION obs_b.obs_r() RETURNS TABLE AS RETURN SELECT 'b' AS who;", " ! 2809")]
+    [InlineData("CREATE TABLE obs_b.obs_r (who varchar(5) NULL);", " ! 2809")]
+    [InlineData("CREATE VIEW obs_b.obs_r AS SELECT 'b' AS who;", " ! 2809")]
+    // What an EXEC without a schema runs is the first object of the name in the caller's default schema and then dbo, of any kind:
+    // obs_b's is never passed over for dbo's procedure. A synonym runs what it stands for; a scalar function runs, and returns no
+    // result set; a table, view or table-valued function is refused (2809).
+    public async Task An_exec_without_a_schema_runs_whatever_object_takes_the_name(string rival, string asOther) =>
+        Assert.Equal(
+            $"dbo: who: dbo // obs_other: {asOther}",
+            await AsBoth([.. Runnable, rival], "EXEC obs_a.obs_p;"));
+
+    /// <summary>The functions dbo.obs_c and dbo.obs_c2, which a call in FROM may read.</summary>
+    private static readonly string[] Callable =
+    [
+        .. Everywhere,
+        "CREATE FUNCTION dbo.obs_c() RETURNS TABLE AS RETURN SELECT 'dbo' AS who;",
+        "CREATE FUNCTION dbo.obs_c2() RETURNS TABLE AS RETURN SELECT 'target' AS who;",
+    ];
+
+    [Fact]
+    public async Task A_call_in_from_without_a_schema_reads_through_a_synonym_of_the_modules_schema() =>
+        // The module's schema comes first, as for a table: obs_a's synonym is read for every caller, not dbo's function.
+        Assert.Equal(
+            Both("who: target"),
+            await AsBoth([.. Callable, "CREATE SYNONYM obs_a.obs_c FOR dbo.obs_c2;", "CREATE PROCEDURE obs_a.obs_p AS SELECT who FROM obs_c();"], "EXEC obs_a.obs_p;"));
+
+    [Theory]
+    [InlineData("CREATE TABLE obs_a.obs_c (who varchar(5) NULL);", 215)]
+    [InlineData("CREATE SYNONYM obs_a.obs_c FOR dbo.obs_t;", 215)]
+    [InlineData("CREATE PROCEDURE obs_a.obs_c AS SELECT 'a' AS who;", 208)]
+    // An object of another kind takes the name too, and dbo's function isn't read in its place: a table or a synonym for one is
+    // refused when the procedure is created (215), a procedure when it runs (208).
+    public async Task A_call_in_from_without_a_schema_reads_whatever_object_takes_the_name(string rival, int error)
+    {
+        var created = await Run([.. Callable, rival], "CREATE PROCEDURE obs_a.obs_p AS SELECT who FROM obs_c();");
+        var outcome = created.Error is null
+            ? await Run([.. Callable, rival, "CREATE PROCEDURE obs_a.obs_p AS SELECT who FROM obs_c();"], "EXEC obs_a.obs_p;")
+            : created;
+
+        Assert.Equal(error, outcome.Error);
+    }
+
     /// <summary>An alias type of one name in dbo, obs_a and obs_b, of three base types told apart by SQL_VARIANT_PROPERTY.</summary>
     private static readonly string[] Types =
     [

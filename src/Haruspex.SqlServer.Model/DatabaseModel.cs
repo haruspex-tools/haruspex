@@ -93,6 +93,13 @@ public sealed class DatabaseModel
     public string? DefaultCollation { get; init; }
 
     /// <summary>
+    /// How SQL Server compares this database's names, the objects', schemas' and columns' and every alias's and CTE's in its
+    /// bodies: by <see cref="DefaultCollation"/>, or as a collation not known where nothing names it
+    /// (docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md).
+    /// </summary>
+    public NameComparison Names => field ??= NameComparison.For(DefaultCollation);
+
+    /// <summary>
     /// This model, with <paramref name="collation"/> as its <see cref="DefaultCollation"/> if its source records none: a folder of
     /// scripts doesn't say what database it deploys to, so the config file may. A source that records one keeps its own.
     /// </summary>

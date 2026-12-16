@@ -194,7 +194,7 @@ public class FilterValueObservationTests(SqlServerFixture server)
 
         var bin2 = Infer("dbo.obs_bin2");
         Assert.All(["v_bin2", "c_bin2", "n_bin2"], f => Assert.Equal(IrValueMatch.Padded, Scalar(bin2, f).Facets?.Values?.Match));
-        Assert.Equal(IrValueMatch.Canonical, Scalar(Infer("dbo.obs_ci"), "v_ci").Facets?.Values?.Match);
+        Assert.IsType<IrCanonicalMatch>(Scalar(Infer("dbo.obs_ci"), "v_ci").Facets?.Values?.Match);
         Assert.Empty(Field(Infer("dbo.obs_ci"), "hit").NullableBecause);
         Assert.Equal(IrValueMatch.Collation, Scalar(Infer("dbo.obs_wide"), "n_cs").Facets?.Values?.Match);
         Assert.Equal(["1", "2"], Scalar(Infer("dbo.obs_ci_other"), "k").Facets?.Values?.Items.Select(i => i.Text));
@@ -208,7 +208,7 @@ public class FilterValueObservationTests(SqlServerFixture server)
         Assert.Null(Scalar(Infer("dbo.obs_outer"), "v_bin2").Facets?.Values);
         Assert.Equal(IrValueMatch.Padded, Scalar(Infer("dbo.obs_outer"), "other").Facets?.Values?.Match);
         Assert.Null(Scalar(Infer("dbo.obs_aggregate"), "v").Facets?.Values);
-        Assert.Equal(IrValueMatch.Canonical, Scalar(Infer("dbo.obs_cte"), "v_ci").Facets?.Values?.Match);
+        Assert.IsType<IrCanonicalMatch>(Scalar(Infer("dbo.obs_cte"), "v_ci").Facets?.Values?.Match);
         Assert.All(["dbo.obs_view", "dbo.obs_into", "dbo.obs_derived"], p => Assert.Equal(IrValueMatch.Padded, Scalar(Infer(p), "v_bin2").Facets?.Values?.Match));
         Assert.Null(Scalar(Infer("dbo.obs_param"), "v_bin2").Facets?.Values);
         Assert.Null(Scalar(Infer("dbo.obs_not"), "v_bin2").Facets?.Values);

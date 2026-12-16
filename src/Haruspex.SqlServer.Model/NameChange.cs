@@ -38,5 +38,15 @@ public sealed record NameChange(
 {
     /// <summary>Whether it may be of <paramref name="name"/> in <paramref name="schema"/>: its name, in that schema or written without one.</summary>
     public bool Names(string schema, string name) =>
-        Name.Equals(name, StringComparison.OrdinalIgnoreCase) && (Schema is null || Schema.Equals(schema, StringComparison.OrdinalIgnoreCase));
+        NameComparison.Folds(Name, name) && (Schema is null || NameComparison.Folds(Schema, schema));
+
+    /// <summary>
+    /// Whether it may be of <paramref name="name"/> in <paramref name="schema"/> where names compare as <paramref name="names"/> does:
+    /// unless the collation tells its name or its schema from them.
+    /// </summary>
+    public bool MayName(string schema, string name, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        return names.Compare(Name, name) != NameMatch.Different && (Schema is null || names.Compare(Schema, schema) != NameMatch.Different);
+    }
 }

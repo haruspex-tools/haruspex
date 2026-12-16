@@ -47,7 +47,7 @@ internal sealed class DeclaredParameters
         foreach (var declared in parameters)
         {
             var taken = model.FindProcedure(declared.Owner)?.Parameters ?? model.FindFunction(declared.Owner)?.Parameters ?? [];
-            if (taken.FirstOrDefault(p => p.Name.Equals(declared.Parameter, StringComparison.OrdinalIgnoreCase)) is { } parameter)
+            if (taken.FirstOrDefault(p => NameComparison.Folds(p.Name, declared.Parameter)) is { } parameter)
                 byParameter.TryAdd(parameter, new Entry(declared, SchemaRules.ResolveType(model, parameter.Type)?.Type is { } type && type.IsAnyOf(BuiltInType.VarChar, BuiltInType.Char), model.DefaultCollation));
         }
     }

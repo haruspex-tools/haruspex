@@ -107,15 +107,17 @@ it gives a `Resolution`:
   saying why: `AmbiguousColumn`, `MissingColumn`, `UnmodelledReference` (four-part names, other pseudo-columns), `UnboundSource`
   (a source that can't itself be bound, its problem moved to where the column is read). Every unresolved case becomes an
   unknown with its reason in the IR, never a guess.
-- **Names that differ only in case.** Names are matched ignoring case. Two columns of one source whose names differ only in
-  case (`[Code]` and `[code]`) can exist only where names are compared by case, which haruspex doesn't model. Reading refuses
-  such a pair in a table, a table type, or a body's variables and temporary tables
-  ([decision 0119](../decisions/0119-names-that-differ-only-in-case-are-an-error.md)), so the binder meets one only in the
-  columns of a derived table, a CTE or a temporary table `SELECT … INTO` makes, in a column `ALTER TABLE #t ADD` adds beside its
-  case variant, or in a model built otherwise. There a reference
-  to either, and a star's column for either, is an `AmbiguousColumn` naming both, rather than the first
-  ([decision 0107](../decisions/0107-names-that-differ-only-in-case-are-unknown.md)). Two variables are a `CaseVariantVariable`
-  in the same way.
+- **Names are compared as the collation compares them.** `NameComparison` answers same, different or not settled, from the
+  database's collation for columns, aliases, CTEs and objects and from the server's for variables, temporary tables and table
+  variables; only a space at a name's end counts for nothing. A settled match in the nearest scope binds; a match that is not
+  settled binds only where nothing beside it or further out may match, and is otherwise an `AmbiguousColumn`, or an unresolved source, naming
+  the collation ([decision 0220](../decisions/0220-names-are-compared-as-the-collation-compares-them.md)). Reading refuses two names
+  that differ only in case in a table, a table type, or a body's variables and temporary tables
+  ([decision 0119](../decisions/0119-names-that-differ-only-in-case-are-an-error.md)), and those namespaces are looked up ignoring
+  case. The binder meets such a pair only in the columns of a derived table, a CTE, a view or a temporary table `SELECT … INTO`
+  makes, which a database that ignores case refuses: there a reference in one's own case is that one, and one in neither case is an
+  `AmbiguousColumn` naming both ([decision 0107](../decisions/0107-names-that-differ-only-in-case-are-unknown.md)). Two variables
+  are a `CaseVariantVariable` in the same way.
 
 ### A full name
 
@@ -180,6 +182,12 @@ A one-part name is looked for in the names the body has defined first, and in th
      file, in dynamic SQL, and in an `EXEC` even inside a module. So the name means the one object of that name if exactly one
      schema has it, and is ambiguous if more do. A table's or table type's column type follows whoever creates it, which the
      source can't tell either.
+
+   Either way the name is looked for among objects of every kind, since a schema has one namespace for its tables, views,
+   synonyms, functions and procedures: the first schema searched that has an object of the name decides, and an object of
+   another kind there is never passed over for one of the kind wanted further along. So an `EXEC` that finds a synonym runs
+   what it stands for, one that finds a scalar function runs it and gets no result set, and one that finds a table is refused
+   (2809); a call in FROM that finds a synonym reads its target, and one that finds a table or a procedure fails.
 
    Each was observed as dbo and as a user whose default schema is another (`BindingObservationTests.ModuleSchema.cs`).
    `SchemaNames.Resolve` is the one rule for every kind of name. It gives the decision itself, `OneObject`, `SeveralObjects` or
