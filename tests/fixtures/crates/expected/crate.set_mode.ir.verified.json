@@ -149,7 +149,15 @@
       ]
     }
   },
-  "unknowns": [],
+  "unknowns": [
+    {
+      "object": "crate.set_mode",
+      "path": "results[0][].limits",
+      "reason": "json-shape-unknown",
+      "detail": "Its type is known, and it may be null because of an unknown here: JSON_QUERY(@options, '$.limits') reads JSON that is not built here or declared, so its shape is unknown.",
+      "at": "procedures/set_mode.sql:5:33"
+    }
+  ],
   "overrides": [],
   "folds": {}
 }

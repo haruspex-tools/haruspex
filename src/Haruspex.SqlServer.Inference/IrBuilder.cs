@@ -16,7 +16,8 @@ namespace Haruspex.SqlServer.Inference;
 /// </remarks>
 /// <param name="nodes">The object each recursive function the procedures call stands for, for the named type of its node.</param>
 /// <param name="descriptions">The database's descriptions, of each procedure and its parameters.</param>
-internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nodes, Descriptions descriptions)
+/// <param name="assigned">The unknowns assigned to variables of a declared type, listed at each place they reach only as a reason it may be null.</param>
+internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nodes, Descriptions descriptions, AssignedUnknowns assigned)
 {
     private readonly Dictionary<string, IrObjectType> types = new(StringComparer.Ordinal);
 
@@ -143,19 +144,48 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
         RecursiveShape recursive => Node(recursive.Function, id),
         TableRowShape row => Row(row),
         NeverShape never => Reported(id, path, IrUnknownReason.UnresolvedRecursion, "The function called here never returns a value: every return calls itself again.", never.At.ToString()),
-        ArrayShape array => Array(array, Convert(array.Items, owner, id, path + "[]")),
+        ArrayShape array => Array(array, Place(array.Items, array.ItemsNullableBecause, owner, id, path + "[]")),
 
         // Each position is its own path, so an unknown element is reported where it is.
         TupleShape tuple => new IrTuple([.. tuple.Items.Select((e, i) => new IrElement(
-            Convert(e.Type, owner, id, path + "[" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]"),
+            Place(e.Type, e.NullableBecause, owner, id, path + "[" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]"),
             e.NullableBecause))]),
 
         // A record's values have no key to name them by; {} stands for any key.
-        RecordShape record => new IrRecord(Convert(record.Values, owner, id, path + "{}"), record.ValuesNullableBecause),
+        RecordShape record => new IrRecord(Place(record.Values, record.ValuesNullableBecause, owner, id, path + "{}"), record.ValuesNullableBecause),
         UnionShape union => new IrUnion([.. union.Variants.Select(v => Convert(v, owner, id, path))]),
         ObjectShape obj => Object(obj, owner, id, path),
         UnknownShape unknown => Reported(id, path, unknown.Reason, unknown.Detail, unknown.At.ToString()),
     };
+
+    /// <summary>
+    /// The type of a place that may be null for <paramref name="because"/>, with the unknown it rests on reported: its type's, or,
+    /// where its type is known, one assigned to a variable that reaches it only as a reason it may be null, since the claim that
+    /// it may be null then rests on that unknown (docs/decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md).
+    /// Where its type is unknown, the place claims nothing, and its type's unknown already says so.
+    /// </summary>
+    /// <remarks>
+    /// One unknown for the place, as an unknown type has one: the first of its reasons that an assignment recorded, in the order
+    /// its reasons are listed, whose detail names the other places it rests on too. The count is of places in the output, and
+    /// each place is resolved whole, by one override.
+    /// </remarks>
+    private IrType Place(Shape shape, EquatableArray<IrNullReason> because, Owner owner, string id, string path)
+    {
+        var type = Convert(shape, owner, id, path);
+        if (type is IrUnknownType)
+            return type;
+        var found = because.Where(r => r.Rule == IrNullRule.Unknown).Select(r => r.At).Distinct(StringComparer.Ordinal)
+            .SelectMany(place => assigned.At(place).Select(u => (u.Reason, u.Detail, Place: place)))
+            .ToList();
+        if (found is [var (reason, detail, at), .. var others])
+        {
+            var also = others.Select(o => o.Place).Where(p => p != at).Distinct(StringComparer.Ordinal).ToList();
+            var elsewhere = also.Count == 0 ? "" : $" It rests on the unknown{(also.Count == 1 ? "" : "s")} at {string.Join(", ", also)} too.";
+            Report(id, path, reason, $"Its type is known, and it may be null because of an unknown here: {detail}{elsewhere}", at);
+        }
+
+        return type;
+    }
 
     /// <summary>An unknown in the IR, reported with why and where.</summary>
     private IrUnknownType Reported(string id, string path, IrUnknownReason reason, string detail, string at)
@@ -271,7 +301,7 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
         {
             // A column without a name is found by its place ([#2]), which names the types nested in it.
             var at = path + (field.Name is { } name ? IrPath.Key(name) : IrPath.Render([new IrPathColumn(i + 1)]));
-            fields.Add(new IrField(field.Name, Convert(field.Type, owner, id, at), field.Presence, field.NullableBecause) { From = field.From, Description = field.Description, MayBeRequired = field.MayBeRequired });
+            fields.Add(new IrField(field.Name, Place(field.Type, field.NullableBecause, owner, id, at), field.Presence, field.NullableBecause) { From = field.From, Description = field.Description, MayBeRequired = field.MayBeRequired });
         }
 
         types[key] = new IrObjectType([.. fields]) { Identity = new IrTypeIdentity(owner.Kind, owner.Object, path), Open = obj.Open };

@@ -68,7 +68,7 @@
           "maxLength": 10
         },
         "limits": {
-          "description": "SQL type nvarchar(max). May be null: unknown (procedures/set_mode.sql:5:33). May be null: its type is unknown, so nothing is proved of it (unknown). Why: haruspex explain crate.set_mode limits",
+          "description": "SQL type nvarchar(max). May be null: unknown (procedures/set_mode.sql:5:33). May be null: it rests on a value whose type is unknown, so nothing is proved of it (unknown). Why: haruspex explain crate.set_mode limits",
           "type": [
             "string",
             "null"

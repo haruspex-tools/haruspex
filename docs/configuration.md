@@ -370,7 +370,10 @@ throughout:
 "check": { "unknowns": "fail" }   // any unknown fails the check (HAR6017); "report", the default, notes each
 ```
 
-`unknowns` is `"report"`, the default, or `"fail"`.
+`unknowns` is `"report"`, the default, or `"fail"`. It counts what the summary counts: each place in the output whose type is
+unknown, or whose type is known but that may be null only because an unknown was assigned to the variable it reads
+([what a run prints](command-line.md#what-a-run-prints)). Declaring such a place `"nullable": false`, with why, resolves its
+unknown.
 
 ## Errors
 

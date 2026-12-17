@@ -1,10 +1,10 @@
 # The null rule `unknown`
 
-A null rule, `IrNullRule.Unknown` in the IR's model. A value may be null, or a result missing, because its type is unknown, so nothing is proved of it.
+A null rule, `IrNullRule.Unknown` in the IR's model. A value may be null, or a result missing, because it rests on a value whose type is unknown, so nothing is proved of it.
 
 ## What it means
 
-Its type is unknown, so nothing is proved about it.
+Nothing is proved about the value it names, so it may be null. Either the value's own type is unknown, or it is a variable's, which keeps its declared type whatever it is assigned, and was assigned a value whose type is unknown. In the second case the value's type is known and its nullability rests on the unknown, which is counted among the unknowns where it reaches ([decision 0223](../decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)).
 
 
 ## What it rests on

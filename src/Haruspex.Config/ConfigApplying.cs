@@ -257,14 +257,28 @@ internal sealed class ConfigApplying
             var obj = document.Objects[i];
             if (results[i] is null)
                 continue;
-            foreach (var call in unknowns.Where(u => u.Object == obj.Id && u.Path != "results" && ConfigApplication.Unknowable.Contains(u.Reason)).GroupBy(u => u.Detail, StringComparer.Ordinal))
+            // A value of known type that may be null only for such an unknown (decision 0223) is said apart: its remedy is to declare
+            // it never null, not to type it.
+            foreach (var call in unknowns.Where(u => u.Object == obj.Id && u.Path != "results" && ConfigApplication.Unknowable.Contains(u.Reason))
+                .GroupBy(u => (u.Detail, Known: IrUnknownPlaces.TypeIsKnown(types, results[i], u))))
             {
                 var paths = call.Select(u => u.Path).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+                var one = paths.Count == 1;
+                if (call.Key.Known)
+                {
+                    var never = obj.Kind == IrObjectKind.Query
+                        ? "A query file's paths can't be overridden yet."
+                        : $"If the data rules out null, override {(one ? "its path" : "their paths")} under \"paths\" with \"nullable\": false and why.";
+                    problems.Add(ConfigCodes.UnknownAfterCall.At(config.Location,
+                        $"{obj.Id}: {string.Join(", ", paths)}: {call.Key.Detail} A declaration can't settle {(one ? "it" : "them")}: after a call that is not followed, temporary tables are unknown even when its results are declared. {never}"));
+                    continue;
+                }
+
                 var type = obj.Kind == IrObjectKind.Query
                     ? "A query file's paths can't be overridden yet."
                     : "To type the value, override its path under \"paths\" with \"type\" and \"import\".";
                 problems.Add(ConfigCodes.UnknownAfterCall.At(config.Location,
-                    $"{obj.Id}: {string.Join(", ", paths)} {(paths.Count == 1 ? "is" : "are")} unknown: {call.Key} A declaration can't type {(paths.Count == 1 ? "it" : "them")}: after a call that is not followed, temporary tables are unknown even when its results are declared. {type}"));
+                    $"{obj.Id}: {string.Join(", ", paths)} {(one ? "is" : "are")} unknown: {call.Key.Detail} A declaration can't type {(one ? "it" : "them")}: after a call that is not followed, temporary tables are unknown even when its results are declared. {type}"));
             }
         }
     }

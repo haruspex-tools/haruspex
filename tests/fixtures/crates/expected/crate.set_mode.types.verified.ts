@@ -17,7 +17,7 @@ export interface SetModeRow {
    */
   mode: string | null
   /**
-   * May be null: its type is unknown, so nothing is proved of it (unknown).
+   * May be null: it rests on a value whose type is unknown, so nothing is proved of it (unknown).
    * Why: haruspex explain crate.set_mode limits
    */
   limits: string | null

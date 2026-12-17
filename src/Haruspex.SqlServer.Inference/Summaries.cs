@@ -34,6 +34,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// </summary>
     public SessionOptions Session { get; } = session;
 
+    /// <summary>The unknowns assigned to variables of a declared type anywhere in the document, which the IR lists where they reach (<see cref="AssignedUnknowns"/>).</summary>
+    public AssignedUnknowns Assigned { get; } = new();
+
     /// <summary>
     /// A module or a DDL trigger that runs as another user than its caller (<see cref="Module.RunsAsAnother"/>), of this database or
     /// another the source holds, by its name and where it is; null when none does. Its body, and whatever it calls, reads with that user's permissions, so the callers'

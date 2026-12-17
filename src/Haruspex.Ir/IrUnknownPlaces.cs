@@ -1,0 +1,64 @@
+namespace Haruspex.Ir;
+
+/// <summary>
+/// What an unknown says of its place: whether the type there is unknown, or known with the claim that it may be null resting on
+/// the unknown (docs/decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md). A reader that offers a
+/// remedy needs to know which: an imported type for the one, <c>"nullable": false</c> for the other.
+/// </summary>
+public static class IrUnknownPlaces
+{
+    /// <summary>
+    /// Whether the type at <paramref name="unknown"/>'s place is known: its path in its object's results reaches only types that
+    /// aren't unknown. False for a place the path doesn't reach, a parameter's and a node's among them, where the reader keeps
+    /// to what it says of an unknown type.
+    /// </summary>
+    public static bool TypeIsKnown(IrDocument document, IrUnknown unknown)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(unknown);
+        return TypeIsKnown(document.Types, document.Objects.FirstOrDefault(o => o.Id == unknown.Object)?.Results, unknown);
+    }
+
+    /// <summary>
+    /// As <see cref="TypeIsKnown(IrDocument, IrUnknown)"/>, from the object's <paramref name="results"/> and the named
+    /// <paramref name="types"/>, for a reader still settling them.
+    /// </summary>
+    public static bool TypeIsKnown(IReadOnlyDictionary<string, IrObjectType> types, IReadOnlyList<IrResult>? results, IrUnknown unknown)
+    {
+        ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(unknown);
+        if (results is null
+            || !IrPath.TryParse(unknown.Path, out var segments, out _)
+            || segments is not [IrPathKey { Key: "results" }, IrPathIndex { Index: var index }, ..]
+            || index >= results.Count)
+        {
+            return false;
+        }
+
+        var reached = At(types, results[index].Type, [.. segments.Skip(2)]);
+        return reached.Count > 0 && reached.All(t => t is not IrUnknownType);
+    }
+
+    /// <summary>The types <paramref name="rest"/> reaches from <paramref name="type"/>: each variant of a union, which share a path.</summary>
+    private static List<IrType> At(IReadOnlyDictionary<string, IrObjectType> types, IrType type, List<IrPathSegment> rest)
+    {
+        if (type is IrUnion union)
+            return [.. union.Variants.SelectMany(v => At(types, v, rest))];
+        if (rest.Count == 0)
+            return [type];
+
+        var next = rest[1..];
+        return (rest[0], type) switch
+        {
+            (IrPathItems, IrArray array) => At(types, array.Items, next),
+            (IrPathValues, IrRecord record) => At(types, record.Values, next),
+            (IrPathJson, IrJsonText { Content: { } content }) => At(types, content, next),
+            (IrPathIndex { Index: var i }, IrTuple tuple) when i < tuple.Items.Count => At(types, tuple.Items[i].Type, next),
+            (IrPathKey { Key: var key }, IrRef reference) when types.TryGetValue(reference.Name, out var obj) =>
+                [.. obj.Fields.Where(f => f.Name == key).SelectMany(f => At(types, f.Type, next))],
+            (IrPathColumn { Position: var position }, IrRef reference) when types.TryGetValue(reference.Name, out var obj) && position <= obj.Fields.Count =>
+                At(types, obj.Fields[position - 1].Type, next),
+            _ => [],
+        };
+    }
+}

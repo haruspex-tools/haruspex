@@ -132,6 +132,10 @@ internal sealed class OverrideApplier(
             {
                 slot = slot with { Reasons = [] };
                 claims.Add(new IrOverride(objectId, path, IrOverrideSetting.NotNull, entry.Why));
+
+                // Where the type is known, an unknown at the path is one its nullability rested on (decision 0223), now declared.
+                if (slot.Type is not IrUnknownType)
+                    unknowns.RemoveAll(u => u.Object == objectId && u.Path == path);
             }
         }
 

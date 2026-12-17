@@ -72,7 +72,7 @@ Why a value may be null, or a result absent or missing: the IR's `nullableBecaus
 | [`window-edge`](window-edge.md) | `LAG` or `LEAD` without a default is null past the partition's edge |
 | [`domain-error`](domain-error.md) | a math function outside its domain may be made null by the engine or the caller's session (in SQL Server, a session with `ANSI_WARNINGS` and `ARITHABORT` off) |
 | [`too-few-values`](too-few-values.md) | `STDEV` and `VAR` are null over fewer than two values |
-| [`unknown`](unknown.md) | its type is unknown, so nothing is proved of it |
+| [`unknown`](unknown.md) | it rests on a value whose type is unknown, so nothing is proved of it |
 | [`declared`](declared.md) | its declaration says it may be |
 | [`not-in-both`](not-in-both.md) | only one of the two databases returns it |
 | [`xml-value`](xml-value.md) | XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null |

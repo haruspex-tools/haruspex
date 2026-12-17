@@ -138,14 +138,37 @@ public partial class GenerateBaselineTests
     {
         if (Regex.Match(line, @"warning HAR4205: (\S+): (.+?) (?:is|are) unknown:") is { Success: true } values)
             return values.Groups[2].Value.Split(", ").Select(p => $"{values.Groups[1].Value} {p}");
+        if (Regex.Match(line, @"warning HAR4205: (\S+): (.+?): Its type is known, and it may be null because of an unknown here:") is { Success: true } nullable)
+            return nullable.Groups[2].Value.Split(", ").Select(p => $"{nullable.Groups[1].Value} {p}");
         if (Regex.Match(line, @"warning HAR4204: (\S+): its result sets are unknown") is { Success: true } results)
             return [$"{results.Groups[1].Value} results"];
         if (Regex.Match(line, @"warning HAR6048: (\S+) results: (?:its result sets can't be listed|the claims declared of its results aren't in effect \(.*?\), since the baseline's result sets can't be listed)") is { Success: true } unlisted)
             return [$"{unlisted.Groups[1].Value} results"];
+        if (Regex.Match(line, @"warning HAR6048: (\S+) (.+?): the combined values? may be null, since the baseline's rests? on an unknown") is { Success: true } resting)
+            return resting.Groups[2].Value.Split(", ").Select(p => $"{resting.Groups[1].Value} {p}");
         if (Regex.Match(line, @"warning HAR6048: (\S+) (.+?): the combined values? (?:is|are) unknown") is { Success: true } unknown)
             return unknown.Groups[2].Value.Split(", ").Select(p => $"{unknown.Groups[1].Value} {p}");
         if (Regex.Match(line, @"warning HAR6048: (\S+) results: the claims declared of its results aren't in effect where the baseline's values are wider \((.*?)\)\.") is { Success: true } widened)
             return Regex.Matches(widened.Groups[2].Value, @"(results\[[^ ;]*?) (?:of a declared type|not null|with exact values)").Select(m => $"{widened.Groups[1].Value} {m.Groups[1].Value}");
         return [];
+    }
+
+    [Fact]
+    public void A_value_of_known_type_the_baseline_leaves_null_for_an_unknown_is_told_to_be_declared_never_null_not_typed()
+    {
+        // The deployed procedure assigns a value read after a call that isn't followed to a variable of a declared type, so the
+        // variable keeps its type and may be null for the unknown (decision 0223). The release reads the column itself.
+        const string Released = "CREATE PROCEDURE shop.get_order @order_id int AS\nDECLARE @s varchar(10);\nCREATE TABLE #t (status varchar(10) NOT NULL);\nINSERT INTO #t (status) EXEC (N'SELECT status FROM shop.orders;');\nSELECT @s = t.status FROM #t AS t;\nSELECT @s AS status;";
+        const string Now = "CREATE PROCEDURE shop.get_order @order_id int AS\nDECLARE @s varchar(10);\nSELECT @s = o.status FROM shop.orders AS o WHERE o.order_id = @order_id;\nSELECT @s AS status;";
+        using var folder = Project(Released, Now);
+
+        var (exitCode, output, error) = Run(folder, "generate", "--baseline", "release/db");
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("warning HAR6048: shop.get_order results[0][].status: the combined value may be null, since the baseline's rests on an unknown (dynamic-sql: Its type is known, and it may be null because of an unknown here: #t may be changed by the call", error, StringComparison.Ordinal);
+        Assert.Contains("override its path under \"paths\" with \"nullable\": false", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"import\"", error, StringComparison.Ordinal);
+        Assert.Equal(["results[0][].status"], IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Unknowns.Select(u => u.Path));
+        EachCountedUnknownIsNamedOnce(folder, output, error);
     }
 }

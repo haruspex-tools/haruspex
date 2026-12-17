@@ -1,0 +1,39 @@
+# An unknown is counted where a claim in the output rests on it, through its type or only through its nullability
+
+**Date:** 16 Dec 2026
+
+**Decision.** The IR's `unknowns` lists each place in the output whose claim rests on an unknown, and the count of unknowns is
+the length of that list: the text summary, its counts by reason, the JSON report's `unknowns`, `check.unknowns: "fail"` and the
+notes all count the same entries. A place rests on an unknown in one of two ways:
+
+- **Its type is unknown**, as before: the type node is `unknown`, and the entry gives its reason.
+- **Its type is known, and its nullability rests on an unknown.** A variable of a declared type keeps that type whatever it is
+  assigned, so an unknown value assigned to it (`SELECT @total = MAX(t.missing) FROM sales.orders AS t`) leaves a known type and a
+  reason it may be null, `{ "rule": "unknown" }`, which names only the unknown's place. The IR lists that unknown at each place
+  the variable's value reaches, with the reason, the detail and the place of the unknown assigned. Declaring the place never null
+  (`"nullable": false`) resolves it, as an imported type resolves an unknown type.
+
+An unknown that changes no claim in the output is not counted: a column that can't be found in a `WHERE`, an `ORDER BY` or a
+`COUNT`, or a variable assigned an unknown and never read, or read only through `ISNULL`. Each claim there still holds, since it
+rests on a declaration or a function's own type, not on the unknown.
+
+**Context.** The count was always the length of `unknowns`, but `unknowns` listed only places whose type is unknown. An unknown
+assigned to a variable of a declared type left the variable's type known, so the IR listed nothing: no note said why, `check`
+with `"unknowns": "fail"` passed, and the summary said "no unknowns". The generated comment said "May be null: its type is unknown,
+so nothing is proved of it", where nothing else did. The value's claim was still sound: it may be null, which proves nothing. But
+the module claimed less than a known value would have let it, which is what the count is for.
+
+**Alternatives.**
+
+- *Counting every unknown inference meets*, the second kind included. The count would then fail a check over SQL whose every
+  claim holds, and a column that can't be found is a fault in the SQL, which a warning says better than an unknown.
+- *Counting the reasons in the CLI*, from each place whose nullability names an unknown, with no change to the IR. The IR keeps
+  only the unknown's place there, so the count could give no reason, no code and no note saying why.
+- *Listing the unknown once, at the assignment*, rather than at each place it reaches. A place in the output is what an override
+  resolves and what a reader checks, and one assignment may reach several places, or none.
+
+**Reason.** The count is what `check` guards and what a reader of the summary acts on, so it should count what the generated
+output shows the reader: every place whose claim an unknown weakened, each with its reason and a note.
+
+**In the code:** `AssignedUnknowns` and `IrBuilder.Place` in `Haruspex.SqlServer.Inference`, where `Walker.Assign` records what it
+converts; `OverrideApplier.Settle` in `Haruspex.Config`. Tested by `UnknownCountTests`.

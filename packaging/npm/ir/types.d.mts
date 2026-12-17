@@ -390,7 +390,10 @@ export type IrDeclarations = {
   readonly "functions"?: ReadonlyArray<IrFunctionDeclaration>;
 };
 
-/** Something that could not be typed. */
+/**
+ * A place whose claim rests on something that could not be typed: its type is unknown, or its type is known and
+ * it may be null because of the unknown.
+ */
 export type IrUnknown = {
   /** The id of the object it belongs to. */
   readonly "object": string;
