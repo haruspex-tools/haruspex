@@ -210,6 +210,9 @@ internal sealed partial class Typer
             return body(at);
         if (with.XmlNamespaces is not null)
             return failed(Unsupported(IrUnknownReason.UnsupportedQuery, "WITH XMLNAMESPACES is not modelled yet.", At(with)));
+
+        // No reader reaches this with a repeated name today: the walker blocks such a statement first (Walker.Blocked), and a view
+        // or function gives its own reason first (NotCreated). It stays, so that a new reader can't let the later CTE win.
         if (CommonTables.Repeated(with, model.Names) is var (repeated, why))
             return failed(Unsupported(IrUnknownReason.UnsupportedQuery, $"This query is not typed: {why}.", At(repeated)));
 
