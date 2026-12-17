@@ -98,6 +98,10 @@ internal sealed class FunctionSummaries
             return new OneOf(null, new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(redefinition), redefinition.At));
         if (function is not ScalarFunction scalar)
             return new OneOf(null, new UnknownShape(IrUnknownReason.UnsupportedExpression, $"{name} is not a scalar function.", at));
+
+        // SQL Server refuses to create it, so its declared return type describes nothing (RepeatedCte).
+        if (scalar.Body is SqlBody { Statements: var statements } && RepeatedCte.In(statements, model.Names) is { } repeated)
+            return new OneOf(null, new UnknownShape(IrUnknownReason.UnsupportedQuery, repeated.Detail(name.ToString(), "function", model.Names), at));
         return new OneOf(Return(scalar, summaries), null);
     }
 

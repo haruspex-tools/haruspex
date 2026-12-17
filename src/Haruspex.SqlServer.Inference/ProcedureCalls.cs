@@ -229,6 +229,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
 
             if (iteration.End != IterationEnd.Unsettled)
             {
+                walked = NotCreated(procedure, statements, walked);
                 if (!frame.Dependent)
                     cache[(procedure.Name, context)] = walked;
                 return walked;
@@ -245,6 +246,17 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
             assumed.Remove(procedure.Name);
         }
     }
+
+    /// <summary>
+    /// What a procedure whose body repeats a CTE name, or may, gives where the walk didn't stop at that <c>WITH</c>: SQL Server
+    /// compiles the whole body at CREATE and refuses it (239), after a <c>RETURN</c> too (<see cref="RepeatedCte"/>), so the
+    /// procedure never exists and its results are unknown, in the words a view's are. Where the walk reached the <c>WITH</c>, its
+    /// block already says why, naming the statement (<c>Walker.Blocked</c>), and is kept.
+    /// </summary>
+    private Walked NotCreated(Procedure procedure, StatementList statements, Walked walked) =>
+        walked.Blocker is null && RepeatedCte.In(statements, model.Names) is { } repeated
+            ? new Walked(null, [], new UnknownShape(IrUnknownReason.UnsupportedQuery, repeated.Detail(procedure.Name.ToString(), "procedure", model.Names), procedure.Span.Start), walked.Declared)
+            : walked;
 
     /// <summary>
     /// A recursive call: the result sets assumed of the callee (none at first, so the path through the call ends), and every

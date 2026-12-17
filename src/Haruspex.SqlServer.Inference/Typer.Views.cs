@@ -262,6 +262,9 @@ internal sealed partial class Typer
                 : Unsupported(IrUnknownReason.UnsupportedSource, $"{view.Name} is a system view, whose columns master.dacpac lists without their types.", at));
         }
 
+        if (NotCreated(select, view.Name.ToString(), "view") is { } refused)
+            return refused;
+
         // Its stars are expanded, as SQL Server bound them when it created the view.
         return WithCtes(
             select.WithCtesAndXmlNamespaces,
@@ -288,6 +291,19 @@ internal sealed partial class Typer
             },
             LocalRelationValues.Unknown);
     }
+
+    /// <summary>
+    /// What a view or function whose definition repeats a CTE name, or may (<see cref="RepeatedCte"/>), holds: unknown, with its
+    /// columns unlisted, as binding lists none (<c>Binder.ViewColumns</c>, <c>Binder.FunctionColumns</c>); null when it names each
+    /// once. The reason names the object and says what to do (<see cref="RepeatedCte.Detail"/>).
+    /// </summary>
+    /// <param name="definition">The view's query or the function's body.</param>
+    /// <param name="name">The view's or function's name.</param>
+    /// <param name="kind"><c>view</c> or <c>function</c>.</param>
+    internal LocalRelationValues? NotCreated(TSqlFragment definition, string name, string kind) =>
+        RepeatedCte.In(definition, model.Names) is { } repeated
+            ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, repeated.Detail(name, kind, model.Names), At(repeated.At)))
+            : null;
 
     /// <summary>A set operation keeps no key (UNION ALL repeats one); a query specification's are <see cref="ViewKeys"/>.</summary>
     private EquatableArray<RelationKey> Keys(QueryExpression query, Row row, ReadScope scope) => query is QuerySpecification specification ? [.. ViewKeys(specification, row, scope)] : [];

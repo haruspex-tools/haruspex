@@ -525,14 +525,19 @@ public sealed partial class Binder
     /// A view's columns: its column list (observed: A_view_column_list_names_every_column_and_no_more), or else its query's, with
     /// its stars expanded as SQL Server binds them when it creates the view; for a view whose text the source doesn't hold, the
     /// names the source lists; null for a view defined more than once, one of FOR XML or FOR JSON, or one whose columns can't be
-    /// listed.
+    /// listed. A view whose WITH names a CTE twice (<see cref="CommonTables"/>) is refused at CREATE (239), as one whose columns
+    /// aren't each named once is (4506), and one that names two CTEs the collation may take for one may be, so neither is listed.
     /// </summary>
     private EquatableArray<string>? ViewColumns(View view) => bindings.Columns(view, () =>
     {
         if (view.Query is null)
             return view.Redefinition is null ? view.Columns : null;
-        if (view.Redefinition is not null || view.Query.QueryExpression is not { } query || ForOf(query) is not null)
+        if (view.Redefinition is not null || view.Query.QueryExpression is not { } query || ForOf(query) is not null
+            || CommonTables.Repeated(view.Query.WithCtesAndXmlNamespaces, Model.Names) is not null)
+        {
             return null;
+        }
+
         var binder = bindings.For(view.Span, SchemaSearch.Within(view));
         var names = binder.BindWith(view.Query.WithCtesAndXmlNamespaces, NameEnvironment.Empty).Names;
         return binder.Bind(query, null, names).Listed(view.Columns, Model.Names);
@@ -607,6 +612,7 @@ public sealed partial class Binder
     /// The columns of what a call in FROM returns: an inline function's query's, a multi-statement
     /// or CLR function's declared table's; null for a call with a column list, which SQL Server refuses (317), and for a
     /// function that is not table-valued, is defined more than once, isn't the project's, or whose declared columns couldn't be read.
+    /// A function whose definition repeats a CTE name, or may, has none, as such a view has none (<see cref="ViewColumns"/>).
     /// </summary>
     private EquatableArray<string>? FunctionColumns(SchemaObjectFunctionTableReference call, Callee callee)
     {
@@ -616,16 +622,21 @@ public sealed partial class Binder
         {
             InlineFunction inline => bindings.Columns(inline, () =>
             {
-                if (inline.Query.QueryExpression is not { } query || ForOf(query) is not null)
+                if (inline.Query.QueryExpression is not { } query || ForOf(query) is not null
+                    || CommonTables.Repeated(inline.Query.WithCtesAndXmlNamespaces, Model.Names) is not null)
+                {
                     return null;
+                }
+
                 var binder = bindings.For(inline.Span, SchemaSearch.Within(inline));
                 var names = binder.BindWith(inline.Query.WithCtesAndXmlNamespaces, NameEnvironment.Empty.WithDeclarations(bindings.Declarations(inline.Parameters, null, null, inline.Span, SchemaSearch.Within(inline)))).Names;
                 return binder.Bind(query, null, names).Listed([], Model.Names);
             }),
 
             // Every table function has a column, so one whose declaration lists none is one that couldn't be read: its columns
-            // aren't known, rather than none.
+            // aren't known, rather than none. One whose body repeats a CTE name is never created (RepeatedCte).
             TableFunction { Returns.Columns.Count: 0 } => null,
+            TableFunction { Body: SqlBody { Statements: var statements } } when RepeatedCte.In(statements, Model.Names) is not null => null,
             TableFunction table => [.. table.Returns.Columns.Select(c => c.Name)],
             ScalarFunction => null,
         };

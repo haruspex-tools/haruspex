@@ -724,6 +724,13 @@ nothing it writes (`An_update_under_with_xmlnamespaces_sets_its_variables`), but
 temporary table it writes is unknown, and a variable its `SET` sets may be set to a value not known, as one an assignment
 `SELECT` under it sets is.
 
+A `WITH` that names a CTE twice is refused (error 239), in a procedure, a view or an inline function alike, and at `CREATE`, so
+the object never exists (`A_view_or_inline_function_whose_with_names_a_cte_twice_is_refused_at_create`). A procedure's
+statement with one blocks the procedure. A view or inline function with one lists no columns, as a view whose columns aren't
+each named once doesn't (4506): a star over it lists none, and every column read from it is unknown, with a reason that names
+it and says to rename one of the CTEs. Two names the collation may take for one are unknown in the same way, without saying
+they are refused (`RepeatedCte`, `Typer.NotCreated`).
+
 ## Calls
 
 `EXEC` of a procedure of the project is followed: `Walker.Calls.cs` does a call, `ProcedureCalls.cs`
