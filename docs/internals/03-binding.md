@@ -111,7 +111,10 @@ it gives a `Resolution`:
   database's collation for columns, aliases, CTEs and objects and from the server's for variables, temporary tables and table
   variables; only a space at a name's end counts for nothing. A settled match in the nearest scope binds; a match that is not
   settled binds only where nothing beside it or further out may match, and is otherwise an `AmbiguousColumn`, or an unresolved source, naming
-  the collation ([decision 0220](../decisions/0220-names-are-compared-as-the-collation-compares-them.md)). Reading refuses two names
+  the collation ([decision 0220](../decisions/0220-names-are-compared-as-the-collation-compares-them.md)). Under a collation that
+  ignores accents, a letter every such collation of its designator takes for its base is replaced by it first, from a table
+  written from the server's answers ([decision 0226](../decisions/0226-accents-are-folded-as-each-collation-folds-them.md)).
+  Reading refuses two names
   that differ only in case in a table, a table type, or a body's variables and temporary tables
   ([decision 0119](../decisions/0119-names-that-differ-only-in-case-are-an-error.md)), and those namespaces are looked up ignoring
   case. The binder meets such a pair only in the columns of a derived table, a CTE, a view or a temporary table `SELECT … INTO`

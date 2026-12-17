@@ -468,7 +468,10 @@ fails loudly, with an error saying which, rather than reaching the application's
   and so is the server's, which no project records. A name is otherwise compared as its collation compares it: the database's
   for columns and objects, the server's for variables and temporary tables, and only a space at a name's end counts for nothing.
   A reference the collation may take for more than one name is unknown, naming the collation
-  ([decision 0220](docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md)). Two names in one namespace that
+  ([decision 0220](docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md)). A collation that ignores accents
+  takes a letter for its base (`á` for `a`) only where every such collation of its designator and version does on SQL Server, as
+  observed on 2022 and 2025; each collation version is assumed to compare as it does there
+  ([decision 0226](docs/decisions/0226-accents-are-folded-as-each-collation-folds-them.md)). Two names in one namespace that
   differ only in case (`[Code]` and `[code]` in one table) stop the run with an error
   ([decision 0119](docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md)).
 - **In a folder of scripts, a definition is created with `ANSI_NULLS` on**, unless its own script sets it off before it (a
