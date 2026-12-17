@@ -41,6 +41,33 @@ public partial class DmlTests
     }
 
     [Theory]
+    [InlineData("CREATE VIEW dbo.dup_view AS " + Twice + " SELECT * FROM a;", "dbo.dup_view")]
+    [InlineData("CREATE FUNCTION dbo.dup_fn() RETURNS TABLE AS RETURN " + Twice + " SELECT * FROM a;", "dbo.dup_fn()")]
+    public void A_variable_assigned_from_a_view_or_inline_function_whose_with_names_a_cte_twice_lists_the_unknown_where_it_reaches(string definition, string source)
+    {
+        // The variable keeps its declared type, so the unknown reaches the result only as a reason it may be null, and the IR lists
+        // it there with the view's or function's reason (decision 0223).
+        var doc = Doc(("defined", definition), ("p", $"CREATE PROCEDURE dbo.p AS BEGIN DECLARE @x int; SELECT @x = qty FROM {source}; SELECT @x AS x; END"));
+
+        Assert.IsNotType<IrUnknownType>(Field(doc, "x").Type);
+        Assert.True(Field(doc, "x").Nullable);
+        var unknown = Assert.Single(doc.Unknowns, u => u.Object == "dbo.p");
+        Assert.StartsWith("Its type is known, and it may be null because of an unknown here: ", unknown.Detail, StringComparison.Ordinal);
+        Assert.Contains("names the CTE a twice, which SQL Server refuses (error 239)", unknown.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_assigning_select_after_a_with_that_names_a_cte_twice_records_no_assigned_unknown()
+    {
+        // The walk stops at the statement before it assigns, so the results are unknown with the reason, and no variable carries an
+        // unknown of its own to a later result.
+        var doc = Doc(("p", $"CREATE PROCEDURE dbo.p AS BEGIN DECLARE @x int; {Twice} SELECT @x = qty FROM a; SELECT @x AS x; END"));
+
+        Assert.StartsWith("SELECT is not typed: its WITH names the CTE a twice", ResultsUnknown(doc).Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain(doc.Unknowns, u => u.Detail.StartsWith("Its type is known", StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData(Twice + " UPDATE a SET id = id;", "UPDATE")]
     [InlineData(Twice + " UPDATE a SET id = id OUTPUT inserted.id;", "UPDATE")]
     [InlineData(Twice + " DELETE a;", "DELETE")]
