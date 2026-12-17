@@ -28,8 +28,9 @@ namespace Haruspex.SqlServer.Model;
 /// <c>á</c> for <c>a</c>, <c>ά</c> for <c>α</c>. Which ones depends on its designator and version, not on its other options but for a
 /// few letters: <c>Icelandic_100_CI_AI</c> keeps <c>á</c> apart, and <c>Hungarian_Technical_100_CS_AI</c> keeps <c>À</c> apart from
 /// <c>A</c>. The accent table holds, for each designator, the letters every one of its collations that ignore accents folds (observed:
-/// The_letters_each_collation_that_ignores_accents_takes_for_their_base_are_the_table_s, which writes it). No collation that heeds
-/// accents takes a letter with a mark for its base.</item>
+/// The_letters_each_collation_that_ignores_accents_takes_for_their_base_are_the_table_s, which writes it). A collation that heeds
+/// accents takes a few letters with a mark for their base (<c>Ӛ</c> for <c>Ә</c> under <c>Latin1_General_CI_AS</c> and
+/// <c>SQL_Latin1_General_CP1_CI_AS</c>), and none is folded under one.</item>
 /// </list>
 /// <para>
 /// Under a collation that ignores accents, each letter of its designator's set is first replaced by its base, which leaves each name

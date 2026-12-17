@@ -11,6 +11,8 @@ namespace Haruspex.DifferentialTests;
 public partial class BindingObservationTests
 {
     private const string Accented = "WITH a AS (SELECT 'plain' AS v), á AS (SELECT 'accented' AS v) ";
+    private const string Sequence = "WITH [S\u0326] AS (SELECT 'combining' AS v), [\u0218] AS (SELECT 'letter' AS v) ";
+    private const string Diaeresis = "WITH [\u04D8] AS (SELECT 'plain' AS v), [\u04DA] AS (SELECT 'accented' AS v) ";
 
     [Theory]
     [InlineData("Latin1_General_CI_AI", Accented + "SELECT v FROM a;", "! 239")]
@@ -31,6 +33,16 @@ public partial class BindingObservationTests
     // A letter followed by a combining accent is the accented letter even where accents count, but not under a binary collation.
     [InlineData("Latin1_General_100_CI_AS", "WITH á AS (SELECT 'accented' AS v), [a\u0301] AS (SELECT 'combining' AS v) SELECT v FROM á;", "! 239")]
     [InlineData("Latin1_General_100_BIN2", "WITH á AS (SELECT 'accented' AS v), [a\u0301] AS (SELECT 'combining' AS v) SELECT v FROM [a\u0301];", "combining")]
+    // Whether a sequence is its letter depends on the version: S + U+0326 is \u0218 (S with a comma below) from version 100, and two
+    // names with it under version 80, whether accents count or not.
+    [InlineData("Latin1_General_CI_AI", Sequence + "SELECT v FROM [\u0218];", "letter")]
+    [InlineData("Latin1_General_CI_AS", Sequence + "SELECT v FROM [S\u0326];", "combining")]
+    [InlineData("Latin1_General_100_CI_AI", Sequence + "SELECT v FROM [\u0218];", "! 239")]
+    // A collation that heeds accents takes a few letters with a mark for their base: \u04DA (\u04D8 with a diaeresis) is \u04D8 under
+    // Latin1_General_CI_AS and SQL_Latin1_General_CP1_CI_AS, not under Latin1_General_100_CI_AS.
+    [InlineData("Latin1_General_CI_AS", Diaeresis + "SELECT v FROM [\u04D8];", "! 239")]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", Diaeresis + "SELECT v FROM [\u04D8];", "! 239")]
+    [InlineData("Latin1_General_100_CI_AS", Diaeresis + "SELECT v FROM [\u04D8];", "plain")]
     public async Task Ctes_whose_names_differ_only_by_accents_are_one_name_exactly_where_the_collation_folds_the_letter(string collation, string query, string outcome) =>
         Assert.Equal(outcome, await OnCollation(collation, query));
 

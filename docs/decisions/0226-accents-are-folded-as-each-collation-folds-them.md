@@ -21,8 +21,12 @@ a CTE `á` read as `a` was bound only where nothing else could take the name. Ob
   (`Hungarian_Technical_100_CS_AI`).
 - The two versions of SQL Server give the same answer for every collation they share (2,589); SQL Server 2025 adds the `_160`
   designators.
-- A collation that heeds accents takes no letter with a mark for its base. A letter followed by a combining mark is the accented
-  letter under `_CI_AS` as under `_CI_AI` (239), and two names under `_BIN2`.
+- A collation that heeds accents takes almost no letter with a mark for its base, but some: `Ӛ` (U+04DA) is `Ә` under
+  `Latin1_General_CI_AS` and `SQL_Latin1_General_CP1_CI_AS` (239), and two names under `Latin1_General_100_CI_AS`. The model folds
+  no letter under one.
+- Whether a letter followed by a combining mark is the accented letter depends on the collation and its version, not on whether
+  accents count: `a` U+0301 is `á` under `_CI_AS` as under `_CI_AI` (239) and two names under `_BIN2`; `S` U+0326 is `Ș` from
+  version 100 and two names with it under version 80. So a combining sequence is settled only against itself.
 - A folded letter equals its base beside ASCII characters, a Cyrillic letter, a Han character and another folded letter too,
   wherever it stands in the name.
 
