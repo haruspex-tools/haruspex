@@ -65,7 +65,7 @@ public partial class DmlTests
         // one it doesn't model, no name does, and no remedy is offered.
         var (name, source) = Refused(kind);
         var why = $"{name}: its WITH names the CTEs {pair}, which may be one name under {under}, which SQL Server refuses (error 239), or two, which is not modelled"
-            + (renamed ? "; rename one so that the two are names of ASCII characters that differ in more than case." : ".");
+            + (renamed ? "; rename one so that the two are names of ASCII characters that differ in more than case and trailing spaces." : ".");
         var doc = Reading(collation, Definition(kind, with), $"SELECT * FROM {source};", $"SELECT id FROM {source};");
 
         Assert.Equal(why, UnlistedResult(doc, "dbo.p1"));
@@ -117,7 +117,7 @@ public partial class DmlTests
     {
         var (name, read) = Body(kind, second, afterReturn: false);
         var why = $"{name}: its WITH names the CTEs {pair}, which may be one name under {under}, which SQL Server refuses (error 239), or two, which is not modelled"
-            + (renamed ? "; rename one so that the two are names of ASCII characters that differ in more than case." : ".");
+            + (renamed ? "; rename one so that the two are names of ASCII characters that differ in more than case and trailing spaces." : ".");
 
         Assert.Equal(why, ReadBody(kind, collation, read));
     }
@@ -141,7 +141,7 @@ public partial class DmlTests
     [InlineData("a", "Latin1_General_100_CI_AS", "dbo.p: its WITH names the CTE a twice, which SQL Server refuses (error 239), so the procedure cannot be created; rename one of the two.")]
     [InlineData("A", "Latin1_General_100_CI_AS", "dbo.p: its WITH names the CTE A twice, which SQL Server refuses (error 239), so the procedure cannot be created; rename one of the two.")]
     [InlineData("[a ]", "Latin1_General_100_CS_AS", "dbo.p: its WITH names the CTE a twice, which SQL Server refuses (error 239), so the procedure cannot be created; rename one of the two.")]
-    [InlineData("A", null, "dbo.p: its WITH names the CTEs a and A, which may be one name under a database collation that neither the project nor the config file names, which SQL Server refuses (error 239), or two, which is not modelled; rename one so that the two are names of ASCII characters that differ in more than case.")]
+    [InlineData("A", null, "dbo.p: its WITH names the CTEs a and A, which may be one name under a database collation that neither the project nor the config file names, which SQL Server refuses (error 239), or two, which is not modelled; rename one so that the two are names of ASCII characters that differ in more than case and trailing spaces.")]
     [InlineData("b", "Turkish_100_CI_AS", "dbo.p: its WITH names the CTEs a and b, which may be one name under the collation Turkish_100_CI_AS, which SQL Server refuses (error 239), or two, which is not modelled.")]
     public void A_procedure_whose_with_names_a_cte_twice_where_the_walk_never_reaches_it_is_unknown_with_why(string second, string? collation, string why)
     {
@@ -165,6 +165,48 @@ public partial class DmlTests
         var doc = Reading("Latin1_General_100_CI_AS", $"CREATE PROCEDURE dbo.p AS BEGIN {body} END;");
 
         Assert.Equal($"{keyword} is not typed: its WITH names the CTE a twice, which SQL Server refuses (error 239), so the procedure's result sets cannot be listed.", ResultsUnknown(doc, "dbo.p").Detail);
+    }
+
+    [Theory]
+    [InlineData("multi", true)]
+    [InlineData("multi", false)]
+    [InlineData("procedure", true)]
+    [InlineData("procedure", false)]
+    public void A_with_that_names_a_cte_twice_decides_wherever_it_stands_beside_one_that_does_not(string kind, bool first)
+    {
+        // Any WITH that repeats a name refuses the whole definition, whether a WITH that names each once comes before it or after.
+        const string Clean = "WITH b AS (SELECT id FROM dbo.item) ";
+        const string Twice = "WITH a AS (SELECT id FROM dbo.item), a AS (SELECT qty FROM dbo.item) ";
+        var (one, two) = first ? (Twice, Clean) : (Clean, Twice);
+        static string Name(string cte) => cte == Twice ? "a" : "b";
+        var why = $"its WITH names the CTE a twice, which SQL Server refuses (error 239), so the {(kind == "multi" ? "function" : "procedure")} cannot be created; rename one of the two.";
+
+        if (kind == "multi")
+        {
+            var doc = Reading("Latin1_General_100_CI_AS", $"CREATE FUNCTION dbo.f_multi() RETURNS @t TABLE (x int) AS BEGIN {one}INSERT @t SELECT id FROM {Name(one)}; {two}INSERT @t SELECT id FROM {Name(two)}; RETURN; END;", "SELECT * FROM dbo.f_multi();");
+            Assert.Equal($"dbo.f_multi: {why}", UnlistedResult(doc, "dbo.p1"));
+        }
+        else
+        {
+            var doc = Reading("Latin1_General_100_CI_AS", $"CREATE PROCEDURE dbo.p AS BEGIN SELECT 1 AS x; RETURN; {one}SELECT id FROM {Name(one)}; {two}SELECT id FROM {Name(two)}; END;");
+            Assert.Equal($"dbo.p: {why}", ResultsUnknown(doc, "dbo.p").Detail);
+        }
+    }
+
+    [Theory]
+    [InlineData("WITH a AS (SELECT 1 AS v), a AS (SELECT 2 AS v) SELECT * FROM a;")]
+    [InlineData("WITH b AS (SELECT 1 AS v) SELECT * FROM b; WITH a AS (SELECT 1 AS v), a AS (SELECT 2 AS v) SELECT * FROM a;")]
+    [InlineData("WITH a AS (SELECT 1 AS v), a AS (SELECT 2 AS v) SELECT * FROM a; WITH b AS (SELECT 1 AS v) SELECT * FROM b;")]
+    public void A_query_file_whose_with_names_a_cte_twice_where_the_walk_never_reaches_it_is_unknown_with_why(string after)
+    {
+        // sp_executesql compiles the whole text, so the WITH after the RETURN refuses it (239) and no result set comes back (observed:
+        // A_query_file_whose_with_names_a_cte_twice_after_a_return_returns_nothing); the file's function used to claim one row.
+        var doc = InferQuery.Infer(InferQuery.Shop, $"SELECT 1 AS one; RETURN; {after}");
+
+        Assert.Null(doc.Query().Results);
+        Assert.Equal(
+            "queries/q.sql: its WITH names the CTE a twice, which SQL Server refuses (error 239), so the file cannot be run; rename one of the two.",
+            Assert.Single(doc.Unknowns, u => u.Path == "results").Detail);
     }
 
     [Theory]

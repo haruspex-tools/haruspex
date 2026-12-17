@@ -302,7 +302,7 @@ internal sealed partial class Typer
     /// <param name="kind"><c>view</c> or <c>function</c>.</param>
     internal LocalRelationValues? NotCreated(TSqlFragment definition, string name, string kind) =>
         RepeatedCte.In(definition, model.Names) is { } repeated
-            ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, repeated.Detail(name, kind, model.Names), At(repeated.At)))
+            ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, repeated.Detail(name, $"the {kind} cannot be created", model.Names), At(repeated.At)))
             : null;
 
     /// <summary>A set operation keeps no key (UNION ALL repeats one); a query specification's are <see cref="ViewKeys"/>.</summary>

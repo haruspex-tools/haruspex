@@ -51,6 +51,17 @@ public partial class BindingObservationTests
         Assert.Equal("", await OnCollation("Latin1_General_100_CS_AS", Twice("A"), WidgetTable));
     }
 
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AS")]
+    [InlineData("Latin1_General_100_CS_AS")]
+    public async Task A_query_file_whose_with_names_a_cte_twice_after_a_return_returns_nothing(string collation)
+    {
+        // A query file runs through sp_executesql, which compiles the whole text first: the WITH after the RETURN refuses it, and the
+        // result set before it never comes back. a and [a ] are one name under either collation, though they differ in more than case.
+        Assert.Equal("! 239", await OnCollation(collation, "EXEC sp_executesql N'SELECT 1 AS one; RETURN; WITH a AS (SELECT 1 AS v), a AS (SELECT 2 AS v) SELECT * FROM a;';"));
+        Assert.Equal("! 239", await OnCollation(collation, "EXEC sp_executesql N'SELECT 1 AS one; RETURN; WITH a AS (SELECT 1 AS v), [a ] AS (SELECT 2 AS v) SELECT * FROM a;';"));
+    }
+
     [Fact]
     public async Task What_reads_a_view_refused_for_a_repeated_cte_fails_when_it_runs_or_is_refused_at_create()
     {

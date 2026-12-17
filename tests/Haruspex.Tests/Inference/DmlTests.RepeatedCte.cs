@@ -33,7 +33,7 @@ public partial class DmlTests
     public void A_procedure_reading_a_view_or_inline_function_whose_with_names_a_cte_twice_leaves_its_result_unknown_with_why(string definition, string read)
     {
         // The server refuses to create either (239), and the procedure's own statement is not blocked, so the reading of the view or
-        // function (Typer.RepeatedCte) keeps the later CTE's column from being typed, and binding lists none of its columns
+        // function (Typer.NotCreated) keeps the later CTE's column from being typed, and binding lists none of its columns
         // (DmlTests.RepeatedCteViews).
         var doc = Doc(("defined", definition), ("p", $"CREATE PROCEDURE dbo.p AS {read}"));
 

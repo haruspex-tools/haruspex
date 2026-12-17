@@ -31,6 +31,12 @@ internal sealed class QueryFiles(DatabaseModel model, Summaries summaries)
             : Typer.WithUserType(model, p.Type, new ParameterShape(p.Name, SqlTypes.ToParameterShape(model, p.Type, p.At), HasDefault: false, IsOutput: false))).ToList();
 
         var walked = new Walker(model, file.Span, SchemaSearch.Caller, summaries, context: CallContext.Top).Walk(parameters, file.Statements, undecided: undecided);
+
+        // sp_executesql compiles the whole text before it runs any of it, so a WITH that repeats a name where the walk didn't stop at
+        // it, after a RETURN say, refuses the file and no result set comes back (RepeatedCte). Where the walk reached it, its block
+        // already says why, naming the statement, as for a procedure (ProcedureCalls.NotCreated).
+        if (walked.Blocker is null && RepeatedCte.In(file.Statements, model.Names) is { } repeated)
+            walked = new Walked(null, [], new UnknownShape(IrUnknownReason.UnsupportedQuery, repeated.Detail(file.Path, "the file cannot be run", model.Names), file.Span.Start), walked.Declared);
         if (walked.Blocker is { } blocker)
             return new ProcedureAnalysis([.. shapes], null, blocker, walked.Declared);
         if (walked.End is null)

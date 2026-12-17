@@ -255,7 +255,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
     /// </summary>
     private Walked NotCreated(Procedure procedure, StatementList statements, Walked walked) =>
         walked.Blocker is null && RepeatedCte.In(statements, model.Names) is { } repeated
-            ? new Walked(null, [], new UnknownShape(IrUnknownReason.UnsupportedQuery, repeated.Detail(procedure.Name.ToString(), "procedure", model.Names), procedure.Span.Start), walked.Declared)
+            ? new Walked(null, [], new UnknownShape(IrUnknownReason.UnsupportedQuery, repeated.Detail(procedure.Name.ToString(), "the procedure cannot be created", model.Names), procedure.Span.Start), walked.Declared)
             : walked;
 
     /// <summary>
