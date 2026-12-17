@@ -1,5 +1,8 @@
 using Haruspex.Cli;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
 using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
@@ -248,6 +251,43 @@ public partial class DmlTests
         var why = UnlistedResult(doc, "dbo.p1");
         Assert.Equal(why, UnknownField(doc, "dbo.p2", "x"));
         return why;
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Latin1_General_100_CI_AS")]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS")]
+    [InlineData("Latin1_General_100_CS_AS")]
+    [InlineData("Latin1_General_100_BIN2")]
+    [InlineData("Latin1_General_100_CI_AI")]
+    public void The_rename_the_unsure_remedy_asks_for_gives_two_names_the_comparison_shows_to_be_two(string? collation)
+    {
+        // The remedy is given only where renaming settles it: every pair it allows, names of ASCII characters that differ in more than
+        // case and trailing spaces, NameComparison calls Different. a and [a ] differ in more than case, but the server takes them for
+        // one (observed: A_query_file_whose_with_names_a_cte_twice_after_a_return_returns_nothing), so the wording leaves them out. So too
+        // a and á: they differ in more than case, but an _AI collation takes them for one, so the wording allows only ASCII characters.
+        var names = NameComparison.For(collation);
+        var detail = new RepeatedCte(new CommonTableExpression(), "its WITH names the CTEs a and A, which may be one", Refused: false).Detail("dbo.v", "the view cannot be created", names);
+
+        Assert.EndsWith("; rename one so that the two are names of ASCII characters that differ in more than case and trailing spaces.", detail, StringComparison.Ordinal);
+        (string, string)[] allowed = [("a", "b"), ("ab", "a-b"), ("ab", "a'b"), ("a", "ab"), ("a b", "ab")];
+        (string, string)[] notAllowed = [("a", "a "), ("a", "a   "), ("ab ", "ab")];
+        Assert.All(allowed, pair => Assert.Equal(NameMatch.Different, names.Compare(pair.Item1, pair.Item2)));
+        Assert.All(notAllowed, pair => Assert.NotEqual(NameMatch.Different, names.Compare(pair.Item1, pair.Item2)));
+        if (collation?.Contains("_AI", StringComparison.Ordinal) == true)
+            Assert.NotEqual(NameMatch.Different, names.Compare("a", "\u00e1"));
+    }
+
+    [Theory]
+    [InlineData("Turkish_100_CI_AS")]
+    [InlineData("Not_A_Collation")]
+    public void No_remedy_is_given_under_a_collation_where_no_rename_settles_whether_two_names_are_one(string collation)
+    {
+        var names = NameComparison.For(collation);
+        var detail = new RepeatedCte(new CommonTableExpression(), "its WITH names the CTEs a and b, which may be one", Refused: false).Detail("dbo.v", "the view cannot be created", names);
+
+        Assert.Equal(NameMatch.Unsure, names.Compare("a", "b"));
+        Assert.Equal("dbo.v: its WITH names the CTEs a and b, which may be one.", detail);
     }
 
     private static (string Name, string Source) Refused(string kind) => kind == "view" ? ("dbo.dup_view", "dbo.dup_view") : ("dbo.dup_fn", "dbo.dup_fn()");
