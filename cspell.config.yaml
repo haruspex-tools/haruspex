@@ -319,8 +319,15 @@ overrides:
     ignoreWords: [códe, strasse, straße, cscs, сafe, FFIX]
   - filename: "**/tests/Haruspex.Tests/Inference/ConstructTests.Collations.cs"
     ignoreWords: [códe]
+  # The accent table (written by BindingObservationTests from the server's answers) names every designator as SQL Server
+  # spells it, in quotes.
+  - filename: "**/src/Haruspex.SqlServer.Model/NameComparison.Accents.g.cs"
+    ignoreRegExpList: ["/\"[A-Za-z0-9_]+\"/g"]
   - filename: "**/tests/Haruspex.Tests/Model/NameComparisonTests.cs"
-    ignoreWords: [cscs, straße, strasse, Größe, groesse, FFIX, сafe, ёлка, елка, нетx]
+    ignoreWords: [cscs, straße, strasse, Größe, groesse, FFIX, сafe, ёлка, елка, нетx, άλφα, αλφα]
+  # .NET's method for a string's canonical decomposition, from which the accent table's candidates are drawn.
+  - filename: "**/tests/Haruspex.DifferentialTests/BindingObservationTests.Accents.cs"
+    ignoreRegExpList: ["/\\.Normalize\\(NormalizationForm\\.FormD\\)/g"]
   - filename: "**/tests/Haruspex.DifferentialTests/CaseObservationTests.cs"
     ignoreWords: [cneg, cnull, cdec]
   # The base64 text FOR JSON writes for the bytes it is given.

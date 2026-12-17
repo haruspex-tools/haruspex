@@ -54,7 +54,7 @@ public class NameComparisonTests
     [Theory]
     [InlineData("Latin1_General_100_CI_AS", "straße", "strasse", NameMatch.Unsure)]
     [InlineData("Latin1_General_100_CI_AS", "æ", "ae", NameMatch.Unsure)]
-    [InlineData("Latin1_General_100_CI_AI", "résumé", "resume", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CI_AS", "résumé", "resume", NameMatch.Unsure)]
     [InlineData("Latin1_General_100_CS_AS", "Größe", "id", NameMatch.Different)]
     [InlineData("Latin1_General_100_CI_AS", "Größe", "groesse", NameMatch.Unsure)]
     [InlineData("Latin1_General_100_CS_AS", "a\u00ADb", "ab", NameMatch.Unsure)]
@@ -81,6 +81,49 @@ public class NameComparisonTests
     [InlineData("Latin1_General_CI_AS", "a\uD83D\uDE00b", "ab", NameMatch.Unsure)]
     public void A_name_with_a_character_outside_ascii_is_unsure_only_where_it_could_match(string? collation, string a, string b, NameMatch match)
     {
+        var names = NameComparison.For(collation);
+
+        Assert.Equal(match, names.Compare(a, b));
+        Assert.Equal(match, names.Compare(b, a));
+    }
+
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AI", "a", "á", NameMatch.Same)]
+    [InlineData("Latin1_General_100_CI_AI", "résumé", "RESUME", NameMatch.Same)]
+    [InlineData("Latin1_General_100_CI_AI", "á", "b", NameMatch.Different)]
+    [InlineData("Latin1_General_100_CI_AI", "café", "cafes", NameMatch.Different)]
+    [InlineData("Latin1_General_CI_AI", "é", "e", NameMatch.Same)]
+    [InlineData("SQL_Latin1_General_CP1_CI_AI", "é", "E", NameMatch.Same)]
+    [InlineData("Japanese_XJIS_140_CI_AI", "é", "e", NameMatch.Same)]
+    [InlineData("Latin1_General_100_CS_AI", "á", "a", NameMatch.Same)]
+    [InlineData("Latin1_General_100_CS_AI", "á", "A", NameMatch.Different)]
+    [InlineData("Latin1_General_100_CI_AI_SC_UTF8", "á", "a", NameMatch.Same)]
+    [InlineData("Latin1_General_100_CI_AI_SC", "á", "a", NameMatch.Same)]
+    [InlineData("Latin1_General_100_CI_AI_KS_WS", "á", "A", NameMatch.Same)]
+    [InlineData("Greek_100_CI_AI", "άλφα", "αλφα", NameMatch.Same)]
+    [InlineData("Modern_Spanish_100_CI_AI", "á", "a", NameMatch.Same)]
+    // A letter the designator keeps apart from its base, under every collation of it or under some: not folded, so unsure.
+    [InlineData("Icelandic_100_CI_AI", "á", "a", NameMatch.Unsure)]
+    [InlineData("Modern_Spanish_100_CI_AI", "ñ", "n", NameMatch.Unsure)]
+    [InlineData("Hungarian_Technical_100_CS_AI", "À", "A", NameMatch.Unsure)]
+    [InlineData("Hungarian_Technical_100_CI_AI", "À", "a", NameMatch.Unsure)]
+    // A collation that heeds accents folds none.
+    [InlineData("Latin1_General_100_CI_AS", "á", "a", NameMatch.Unsure)]
+    [InlineData("Greek_100_CI_AS", "άλφα", "αλφα", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_BIN2", "á", "a", NameMatch.Unsure)]
+    // A combining sequence is settled only against itself, whatever the collation (a + U+0301 is á under _CI_AS, not under _BIN2).
+    [InlineData("Latin1_General_100_CI_AI", "a\u0301", "á", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CI_AI", "a\u0301", "a", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_BIN2", "a\u0301", "á", NameMatch.Unsure)]
+    // A collation or version haruspex doesn't know, and a designator that compares ASCII names by more than case, fold nothing.
+    [InlineData("Klingon_100_CI_AI", "á", "a", NameMatch.Unsure)]
+    [InlineData("Latin1_General_200_CI_AI", "á", "a", NameMatch.Unsure)]
+    [InlineData("Czech_100_CI_AI", "á", "a", NameMatch.Unsure)]
+    [InlineData(null, "á", "a", NameMatch.Unsure)]
+    public void Under_a_collation_that_ignores_accents_a_letter_is_its_base_where_every_such_collation_of_its_designator_folds_it(string? collation, string a, string b, NameMatch match)
+    {
+        // Observed: The_letters_each_collation_that_ignores_accents_takes_for_their_base_are_the_table_s and the binding rows of
+        // BindingObservationTests.Accents.cs.
         var names = NameComparison.For(collation);
 
         Assert.Equal(match, names.Compare(a, b));

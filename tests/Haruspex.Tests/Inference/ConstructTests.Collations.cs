@@ -234,15 +234,17 @@ public partial class ConstructTests
         }
     }
 
-    [Fact]
-    public void A_name_outside_ascii_is_unknown_where_it_may_be_an_inner_name_and_an_outer_one_is_it()
-    {
-        // Under a collation that ignores accents [códe] is the inner code, and the outer [códe] is it too.
-        var field = Spelt(
-            "Latin1_General_100_CI_AI",
-            "CREATE PROCEDURE dbo.p AS SELECT (SELECT TOP (1) [códe] FROM dbo.inner_t) AS v FROM (SELECT o.Code AS [códe] FROM dbo.outer_t AS o) AS d;",
-            "v");
+    private const string AccentedThroughScopes =
+        "CREATE PROCEDURE dbo.p AS SELECT (SELECT TOP (1) [códe] FROM dbo.inner_t) AS v FROM (SELECT o.Code AS [códe] FROM dbo.outer_t AS o) AS d;";
 
-        Assert.IsType<IrUnknownType>(field.Type);
-    }
+    [Fact]
+    // Under a collation that heeds accents, whether [códe] stands for code isn't modelled, and the outer [códe] is it.
+    public void A_name_outside_ascii_is_unknown_where_it_may_be_an_inner_name_and_an_outer_one_is_it() =>
+        Assert.IsType<IrUnknownType>(Spelt("Latin1_General_100_CI_AS", AccentedThroughScopes, "v").Type);
+
+    [Fact]
+    // Under a collation that ignores accents, [códe] is the inner code, which the server reads before any outer name (observed:
+    // A_name_the_database_decides_is_compared_by_its_collations_rules, the inner one read).
+    public void A_name_with_an_accent_is_the_inner_name_where_the_collation_folds_it_to_it() =>
+        Assert.True(IsInt(Spelt("Latin1_General_100_CI_AI", AccentedThroughScopes, "v")));
 }

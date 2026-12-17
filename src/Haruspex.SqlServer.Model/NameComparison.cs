@@ -24,12 +24,20 @@ namespace Haruspex.SqlServer.Model;
 /// characters outside ASCII, at least one (Cyrillic <c>н</c> is never <c>i</c>). Those of <see cref="MayCombineWithAscii"/> act on
 /// the characters next to them: they make one letter with one (<c>k°</c> is <c>k</c> under <c>Tamazight_100_CI_AI</c>) or repeat the
 /// one before (<c>aーー</c> is <c>aaa</c> under <c>Latin1_General_100_CI_AS</c>).</item>
+/// <item>A collation that ignores accents takes some letters for their base, the letter they decompose to without their marks:
+/// <c>á</c> for <c>a</c>, <c>ά</c> for <c>α</c>. Which ones depends on its designator and version, not on its other options but for a
+/// few letters: <c>Icelandic_100_CI_AI</c> keeps <c>á</c> apart, and <c>Hungarian_Technical_100_CS_AI</c> keeps <c>À</c> apart from
+/// <c>A</c>. The accent table holds, for each designator, the letters every one of its collations that ignore accents folds (observed:
+/// The_letters_each_collation_that_ignores_accents_takes_for_their_base_are_the_table_s, which writes it). No collation that heeds
+/// accents takes a letter with a mark for its base.</item>
 /// </list>
 /// <para>
-/// So two names are <see cref="NameMatch.Unsure"/> when the rules above don't settle them: a pair with a character outside ASCII
-/// that could match if each such character stood for what it may (<see cref="MayMatch"/>); a pair either of which has a character
-/// of <see cref="MayCombineWithAscii"/> and isn't the other as written (<see cref="Joins"/>); under a collation of those
-/// designators, every pair that isn't the same as written; and where the collation isn't known, a pair that differs only in case.
+/// Under a collation that ignores accents, each letter of its designator's set is first replaced by its base, which leaves each name
+/// one with itself (decision 0226). Then two names are <see cref="NameMatch.Unsure"/> when the rules above don't settle them: a pair
+/// with a character outside ASCII that could match if each such character stood for what it may (<see cref="MayMatch"/>); a pair
+/// either of which has a character of <see cref="MayCombineWithAscii"/> and isn't the other as written (<see cref="Joins"/>); under a
+/// collation of those designators, every pair that isn't the same as written; and where the collation isn't known, a pair that
+/// differs only in case.
 /// </para>
 /// </remarks>
 public sealed partial class NameComparison
@@ -59,10 +67,17 @@ public sealed partial class NameComparison
 
     private readonly Rule rule;
 
-    private NameComparison(Rule rule, string describe)
+    /// <summary>
+    /// Under a collation that ignores accents, which of the accent table's sets (<see cref="AccentSetOf"/>) holds the letters its
+    /// designator takes for their base; -1 under any other.
+    /// </summary>
+    private readonly int accents;
+
+    private NameComparison(Rule rule, string describe, int accents = -1)
     {
         this.rule = rule;
         Describe = describe;
+        this.accents = accents;
     }
 
     private enum Rule
@@ -102,7 +117,8 @@ public sealed partial class NameComparison
         var options = ci >= 0 ? ci : cs;
         if (options < 0 || NotPlain.Contains(collation[..options]))
             return new(Rule.NotModelled, describe);
-        return new(ci >= 0 ? Rule.IgnoringCase : Rule.ByCase, describe);
+        var accents = collation.AsSpan(options).Contains("_AI", StringComparison.OrdinalIgnoreCase) && AccentSetOf.TryGetValue(collation[..options], out var set) ? set : -1;
+        return new(ci >= 0 ? Rule.IgnoringCase : Rule.ByCase, describe, accents);
     }
 
     /// <summary>
@@ -155,10 +171,52 @@ public sealed partial class NameComparison
             return NameMatch.Same;
         if (rule == Rule.NotModelled || Joins(x) || Joins(y))
             return NameMatch.Unsure;
+        if (accents >= 0)
+        {
+            // Each letter replaced by the base the collation takes it for leaves the name one with itself, so every rule below
+            // holds of the names as written (decision 0226).
+            x = Unaccented(x);
+            y = Unaccented(y);
+            if (x.SequenceEqual(y))
+                return NameMatch.Same;
+        }
+
         if (AsciiFolded(x, y))
             return rule == Rule.IgnoringCase ? NameMatch.Same : rule == Rule.ByCase && IsAscii(x) && IsAscii(y) ? NameMatch.Different : NameMatch.Unsure;
         return IsAscii(x) && IsAscii(y) ? NameMatch.Different : MayMatch(x, y) ? NameMatch.Unsure : NameMatch.Different;
     }
+
+    /// <summary>
+    /// The letter the collation takes <paramref name="c"/> for, as its base without its accents: one of its designator's set of
+    /// the accent table, or <paramref name="c"/> itself where it takes it for no other, or doesn't ignore accents.
+    /// </summary>
+    internal char Unaccented(char c)
+    {
+        if (accents < 0)
+            return c;
+        var letters = AccentLetters;
+        var at = letters.BinarySearch((ushort)c);
+        return at >= 0 && InSet(accents, at) ? (char)AccentBases[at] : c;
+    }
+
+    /// <summary>The name with each letter the collation takes for its base replaced by it (<see cref="Unaccented(char)"/>).</summary>
+    private ReadOnlySpan<char> Unaccented(ReadOnlySpan<char> name)
+    {
+        char[]? folded = null;
+        for (var i = 0; i < name.Length; i++)
+        {
+            var c = Unaccented(name[i]);
+            if (c == name[i])
+                continue;
+            folded ??= name.ToArray();
+            folded[i] = c;
+        }
+
+        return folded ?? name;
+    }
+
+    /// <summary>Whether the letter at <paramref name="index"/> of <see cref="AccentLetters"/> is in the accent table's set <paramref name="set"/>.</summary>
+    private static bool InSet(int set, int index) => In(AccentSetRanges[AccentSetStarts[set]..AccentSetStarts[set + 1]], (char)index);
 
     private static NameComparison NotKnown(string describe) =>
         AssumePlainWhereNotKnown ? new(Rule.CaseNotKnown, describe) : new(Rule.NotModelled, describe);

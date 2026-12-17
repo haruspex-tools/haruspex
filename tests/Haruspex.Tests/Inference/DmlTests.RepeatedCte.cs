@@ -113,15 +113,13 @@ public partial class DmlTests
 
     [Theory]
     [InlineData("Latin1_General_100_CI_AS", "a", "á")]
-    [InlineData("Latin1_General_100_CI_AI", "a", "á")]
     [InlineData("Latin1_General_100_CI_AS", "strasse", "straße")]
     [InlineData("Turkish_100_CI_AS", "a", "b")]
     [InlineData("Not_A_Collation", "a", "b")]
     public void A_with_whose_ctes_may_be_one_name_under_the_collation_is_unknown_with_why(string collation, string first, string second)
     {
-        // á is a under a collation that ignores accents (observed: A_with_whose_ctes_differ_only_in_case_or_accent_is_refused_or_two_by_the_collation),
-        // so refusing that pair under _AI would be true, but which characters such a collation takes for which isn't modelled; and
-        // straße is strasse under one that doesn't. Under a collation whose ASCII names compare by more than case, or one not known,
+        // á isn't a under a collation that heeds accents, but whether a character outside ASCII stands for others there isn't
+        // modelled (under one that ignores them, see DmlTests.Accents.cs); and straße is strasse under one that doesn't. Under a collation whose ASCII names compare by more than case, or one not known,
         // even two ASCII names may be one.
         var doc = Under(collation, $"WITH {first} AS (SELECT id FROM dbo.item), {second} AS (SELECT qty FROM dbo.item) SELECT * FROM {first};");
 
