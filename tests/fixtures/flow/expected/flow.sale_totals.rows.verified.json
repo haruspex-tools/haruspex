@@ -1,0 +1,27 @@
+{
+  "procedure": "flow.sale_totals",
+  "runs": [
+    {
+      "run": "sale_totals, every sale",
+      "results": [
+        {
+          "columns": [{ "name": "total", "type": "decimal(9,2)" }, { "name": "sales", "type": "tinyint" }, { "name": "running", "type": "decimal(11,2)" }, { "name": "share", "type": "decimal(9,2)" }, { "name": "scaled", "type": "int" }, { "name": "with_bonus", "type": "decimal(9,2)" }, { "name": "counted", "type": "datetime" }],
+          "rows": [
+            [127.84, 6, 127.84, 33.33, 4, 3.50, "2026-01-07T00:00:00"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_totals, no sale and no bonus",
+      "results": [
+        {
+          "columns": [{ "name": "total", "type": "decimal(9,2)" }, { "name": "sales", "type": "tinyint" }, { "name": "running", "type": "decimal(11,2)" }, { "name": "share", "type": "decimal(9,2)" }, { "name": "scaled", "type": "int" }, { "name": "with_bonus", "type": "decimal(9,2)" }, { "name": "counted", "type": "datetime" }],
+          "rows": [
+            [0.00, 0, 0.00, 33.33, 4, null, "2026-01-01T00:00:00"]
+          ]
+        }
+      ]
+    }
+  ]
+}

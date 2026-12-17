@@ -1,0 +1,38 @@
+{
+  "procedure": "flow.sale_letters",
+  "runs": [
+    {
+      "run": "sale_letters, no sale up to it",
+      "results": [
+        {
+          "columns": [{ "name": "letters", "type": "varchar(12)" }, { "name": "notes", "type": "nvarchar(max)" }, { "name": "since", "type": "nvarchar(200)" }, { "name": "code", "type": "char(5)" }, { "name": "plain", "type": "varchar(10)" }, { "name": "codes", "type": "varchar(20)" }],
+          "rows": [
+            ["wspwps", "", null, "R    ", "ré", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_letters, a null note",
+      "results": [
+        {
+          "columns": [{ "name": "letters", "type": "varchar(12)" }, { "name": "notes", "type": "nvarchar(max)" }, { "name": "since", "type": "nvarchar(200)" }, { "name": "code", "type": "char(5)" }, { "name": "plain", "type": "varchar(10)" }, { "name": "codes", "type": "varchar(20)" }],
+          "rows": [
+            ["wspwps", null, "returned the same daygift wrapregion since closed", "R    ", "ré", "NTHSTHEST"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_letters, no sales",
+      "results": [
+        {
+          "columns": [{ "name": "letters", "type": "varchar(12)" }, { "name": "notes", "type": "nvarchar(max)" }, { "name": "since", "type": "nvarchar(200)" }, { "name": "code", "type": "char(5)" }, { "name": "plain", "type": "varchar(10)" }, { "name": "codes", "type": "varchar(20)" }],
+          "rows": [
+            ["", "", "", "R    ", "ré", "NTHSTHEST"]
+          ]
+        }
+      ]
+    }
+  ]
+}

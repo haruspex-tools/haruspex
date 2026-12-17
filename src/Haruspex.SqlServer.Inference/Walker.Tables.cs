@@ -431,9 +431,9 @@ internal sealed partial class Walker
             if (clause is not AssignmentSetClause set)
                 return table is null ? state : state.WithTemp(table.Name, Unknown(table.Name, Unsupported(IrUnknownReason.UnsupportedStatement, $"The update {Text(clause)} is not modelled yet.", At(clause))));
 
-            var value = typer.AssignedValue(set.AssignmentKind, set.NewValue, scope, set);
+            var (value, assigned) = typer.AssignedValue(set.AssignmentKind, set.Variable, set.Column, set.NewValue, scope, set);
             if (set.Variable is { } variable)
-                state = Assign(state, Resolved(variable).Name, value, definitely: false, At(set), set.NewValue);
+                state = Assign(state, Resolved(variable).Name, value, definitely: false, At(set), assigned);
             if (set.Column is not null && target is { IsVariable: true } tableVariable && new ColumnSlot(tableVariable, Binder.WrittenColumn(set.Column)) is var key)
             {
                 if (state.Json.TryGetValue(key, out var traced))

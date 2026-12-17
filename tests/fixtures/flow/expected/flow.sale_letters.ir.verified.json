@@ -1,0 +1,183 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/sale_letters.sql": "63ab3526204dd9ac44a4fcfa88e3c751501b7d846a966bfc2ff946b43f1c20c0"
+    }
+  },
+  "objects": [
+    {
+      "id": "flow.sale_letters",
+      "name": "SaleLetters",
+      "kind": "procedure",
+      "at": "procedures/sale_letters.sql:5:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@upto",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "SaleLettersRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "SaleLettersRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "flow.sale_letters",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "letters",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(12)",
+            "maxLength": {
+              "value": 12,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(12)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "notes",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "flow.sale.note"
+            }
+          ]
+        },
+        {
+          "name": "since",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(200)",
+            "maxLength": {
+              "value": 200,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(200)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "null-literal",
+              "at": "procedures/sale_letters.sql:10:108"
+            },
+            {
+              "rule": "nullable-column",
+              "at": "flow.sale.note"
+            }
+          ]
+        },
+        {
+          "name": "code",
+          "type": {
+            "kind": "string",
+            "sql": "char(5)",
+            "length": {
+              "value": 5,
+              "unit": "bytes",
+              "from": {
+                "type": "char(5)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "plain",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(10)",
+            "maxLength": {
+              "value": 10,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(10)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "codes",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "null-literal",
+              "at": "procedures/sale_letters.sql:15:50"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

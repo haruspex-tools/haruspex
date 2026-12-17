@@ -217,10 +217,10 @@ a reason. Read that list: each line is a claim of the IR that your output doesn'
 begins:
 
 ```text
-Passed: 331 procedures.
-  717 of 717 runs' results accepted, with every key kept.
-  1275 of 4160 values the IR excludes refused.
-  2885 more accepted, which the backend says it can't refuse:
+Passed: 334 procedures.
+  725 of 725 runs' results accepted, with every key kept.
+  1275 of 4188 values the IR excludes refused.
+  2913 more accepted, which the backend says it can't refuse:
 ```
 
 A run over no procedure fails, as does a backend that refuses nothing at all.

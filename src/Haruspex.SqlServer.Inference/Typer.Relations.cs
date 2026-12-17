@@ -107,13 +107,64 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// The value an assignment writes: the expression, unless a compound one (<c>+=</c>) combines it with the old. A CASE or
+    /// The value an assignment writes, and the expression it is read from: the expression assigned, or for a compound assignment
+    /// to a variable, <c>@v op= e</c>, the operation <c>@v op (e)</c> it runs (<see cref="Compound"/>), which the caller converts
+    /// to the variable's type as for <c>=</c> (observed: CompoundAssignmentObservationTests; decision 0224). A compound assignment
+    /// to a column, <c>SET n += 1</c> or <c>SET @v = n += 1</c>, whose operator is the column's, is not modelled. A CASE or
     /// COALESCE over JSON assigned is the same text whether or not the server folds it (<see cref="ReadScope.FoldingMoot"/>).
     /// </summary>
-    internal Value AssignedValue(AssignmentKind kind, ScalarExpression expression, ReadScope scope, TSqlFragment at) =>
-        kind == AssignmentKind.Equals
-            ? Expression(expression, scope.FoldingMootAt(Strip(expression)))
-            : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The compound assignment {Text(at)} is not modelled yet.", At(at)));
+    /// <param name="kind">The operator: <c>=</c>, <c>+=</c> and the rest.</param>
+    /// <param name="variable">The variable assigned, when there is one.</param>
+    /// <param name="column">The column assigned, when there is one: an UPDATE's or a MERGE's.</param>
+    /// <param name="expression">The expression on the right.</param>
+    /// <param name="scope">The scope it is read in.</param>
+    /// <param name="at">The assignment, where a compound one's operation is placed.</param>
+    internal (Value Value, ScalarExpression? Assigned) AssignedValue(
+        AssignmentKind kind, VariableReference? variable, ColumnReferenceExpression? column, ScalarExpression expression, ReadScope scope, TSqlFragment at)
+    {
+        if (kind == AssignmentKind.Equals)
+            return (Expression(expression, scope.FoldingMootAt(Strip(expression))), expression);
+        if (column is not null || variable is null || Compound(kind, variable, expression, at) is not { } operation)
+        {
+            var what = column is not null ? "A compound assignment to a column" : "The compound assignment";
+            return (Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{what}, {Text(at)}, is not modelled yet.", At(at))), null);
+        }
+
+        return (Expression(operation, scope.FoldingMootAt(operation)), operation);
+    }
+
+    /// <summary>
+    /// The operation <c>@v op= e</c> runs, <c>@v op (e)</c>: the right side is one operand (observed: <c>SET @i -= 1 - 1</c> leaves
+    /// 10 at 10). Placed where the assignment is, so that it is located as written; built afresh at each read, as a function of
+    /// the assignment alone, so the typer keeps no state. Null for an operator not listed.
+    /// </summary>
+    private static BinaryExpression? Compound(AssignmentKind kind, VariableReference variable, ScalarExpression expression, TSqlFragment at)
+    {
+        BinaryExpressionType? type = kind switch
+        {
+            AssignmentKind.AddEquals => BinaryExpressionType.Add,
+            AssignmentKind.SubtractEquals => BinaryExpressionType.Subtract,
+            AssignmentKind.MultiplyEquals => BinaryExpressionType.Multiply,
+            AssignmentKind.DivideEquals => BinaryExpressionType.Divide,
+            AssignmentKind.ModEquals => BinaryExpressionType.Modulo,
+            AssignmentKind.BitwiseAndEquals => BinaryExpressionType.BitwiseAnd,
+            AssignmentKind.BitwiseOrEquals => BinaryExpressionType.BitwiseOr,
+            AssignmentKind.BitwiseXorEquals => BinaryExpressionType.BitwiseXor,
+            AssignmentKind.ConcatEquals => BinaryExpressionType.Concat,
+            _ => null,
+        };
+        return type is { } of
+            ? new BinaryExpression
+            {
+                BinaryExpressionType = of,
+                FirstExpression = variable,
+                SecondExpression = expression,
+                FirstTokenIndex = at.FirstTokenIndex,
+                LastTokenIndex = at.LastTokenIndex,
+                ScriptTokenStream = at.ScriptTokenStream,
+            }
+            : null;
+    }
 
     /// <summary>
     /// What a declared column of a temporary table or table variable holds: its type, with the facts its CHECK constraints

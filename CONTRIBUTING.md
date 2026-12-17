@@ -258,6 +258,7 @@ split into parts along the constructs it covers. The families today:
 | PIVOT and UNPIVOT | `PivotTests` | `PivotObservationTests` | `tests/fixtures/pivots` | "PIVOT and UNPIVOT" |
 | Expressions | `ExpressionTests` | `ExpressionObservationTests`, `BitwiseGridTests` | `tests/fixtures/tabs` | "Expressions" |
 | Numbers | `NumericTests` | `NumericObservationTests`, `ArithmeticGridTests` | `tests/fixtures/ledger` | "Decimal arithmetic", "Numeric functions" |
+| Compound assignments | `CompoundAssignmentTests` | `CompoundAssignmentObservationTests` | `tests/fixtures/flow` | "A compound assignment", [decision 0224](docs/decisions/0224-a-compound-assignment-is-its-operation-converted-to-the-variable-s-type.md) |
 | CASE and its kin | `CaseTests` | `CaseObservationTests` | `tests/fixtures/cases` | "CASE, IIF, CHOOSE and NULLIF", "COALESCE and ISNULL over JSON" |
 | What the server folds | `FoldingTests` | `FoldingObservationTests` | `tests/fixtures/folds` | "What the server folds" |
 | Built-in functions | `FunctionTests` | `FunctionObservationTests` | `tests/fixtures/funcs` | "Built-in functions", "Window functions" |
