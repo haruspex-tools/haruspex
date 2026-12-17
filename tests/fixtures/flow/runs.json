@@ -67,6 +67,14 @@
     // Up to sale 11 the note before the last is sale 10's, NULL, and sale 11 carried NULL, since it paid nothing.
     { "name": "sale_trail, the note before the last is null", "procedure": "flow.sale_trail", "parameters": { "@upto": 11 } },
     { "name": "sale_trail, every sale", "procedure": "flow.sale_trail", "parameters": { "@upto": 15 } },
-    { "name": "sale_trail, no sale", "procedure": "flow.sale_trail", "parameters": { "@upto": 9 } }
+    { "name": "sale_trail, no sale", "procedure": "flow.sale_trail", "parameters": { "@upto": 9 } },
+    { "name": "sale_totals, every sale", "procedure": "flow.sale_totals", "parameters": { "@upto": 15, "@bonus": 2.50 } },
+    { "name": "sale_totals, no sale and no bonus", "procedure": "flow.sale_totals", "parameters": { "@upto": 9, "@bonus": null } },
+    { "name": "sale_letters, no sale up to it", "procedure": "flow.sale_letters", "parameters": { "@upto": 9 } },
+    { "name": "sale_letters, a null note", "procedure": "flow.sale_letters", "parameters": { "@upto": 15 } },
+    { "name": "sale_letters, no sales", "procedure": "flow.sale_letters", "parameters": { "@upto": 15 }, "setup": "no sales" },
+    { "name": "region_flags", "procedure": "flow.region_flags", "parameters": { "@mask": 3 } },
+    { "name": "region_flags, no mask", "procedure": "flow.region_flags", "parameters": { "@mask": null } },
+    { "name": "region_flags, no regions", "procedure": "flow.region_flags", "parameters": { "@mask": 255 }, "setup": "no regions" }
   ]
 }

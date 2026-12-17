@@ -1,0 +1,38 @@
+{
+  "procedure": "flow.region_flags",
+  "runs": [
+    {
+      "run": "region_flags",
+      "results": [
+        {
+          "columns": [{ "name": "seen", "type": "tinyint" }, { "name": "any_region", "type": "bit" }, { "name": "toggled", "type": "bigint" }, { "name": "masked", "type": "tinyint" }],
+          "rows": [
+            [7, true, 0, 3]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "region_flags, no mask",
+      "results": [
+        {
+          "columns": [{ "name": "seen", "type": "tinyint" }, { "name": "any_region", "type": "bit" }, { "name": "toggled", "type": "bigint" }, { "name": "masked", "type": "tinyint" }],
+          "rows": [
+            [7, true, 0, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "region_flags, no regions",
+      "results": [
+        {
+          "columns": [{ "name": "seen", "type": "tinyint" }, { "name": "any_region", "type": "bit" }, { "name": "toggled", "type": "bigint" }, { "name": "masked", "type": "tinyint" }],
+          "rows": [
+            [0, false, 0, 0]
+          ]
+        }
+      ]
+    }
+  ]
+}

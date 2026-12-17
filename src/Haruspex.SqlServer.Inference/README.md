@@ -306,6 +306,19 @@ PATH)` nests `@j` once (`Walker.ReadsAnotherAssignment`). A variable the list as
 list's order isn't assumed for what is left at the end either
 ([decision 0219](../../docs/decisions/0219-a-statement-that-assigns-a-variable-it-reads-assumes-no-order.md)).
 
+### A compound assignment
+
+`SET @v += e`, and `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=` and `||=`, in `SET`, `SELECT` and an UPDATE's or a MERGE's `SET`
+list, is typed as its written-out form `@v = @v op (e)`: `Typer.Compound` builds the operation, with `e` as one operand, at the
+assignment, `Typer.Expression` types it as that operator is typed, and `Walker.Assign` converts it to the variable's declared type as
+for `=`. So a pair the server refuses is unknown, the value may be null when an operand or the value before may be, and an
+overflow in the operation or the conversion is NULL only where the callers' sessions allow, by the same rules and assumptions
+as the written-out form (`CompoundAssignmentTests`). A compound assignment reads the variable it sets, so a statement with one is
+read to its fixed point (above): over rows in any order, or over none, which leaves the value before. The server was seen to run
+it so (`CompoundAssignmentObservationTests`). A compound assignment to a column, `SET n += 1` or `SET @v = n += 1`, whose
+operator is the column's, is not modelled and is unknown
+([decision 0224](../../docs/decisions/0224-a-compound-assignment-is-its-operation-converted-to-the-variable-s-type.md)).
+
 ### A temporary table's columns
 
 - **Declared** (`CREATE TABLE #t`, `ALTER TABLE #t ADD`): the declaration bounds it. `NOT NULL`, the primary key and

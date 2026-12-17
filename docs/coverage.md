@@ -19,9 +19,9 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | Not in it, and unknown where they are called | 5 |
 | Not in it, and read without an unknown, as a condition that proves nothing | 0 |
 | Constructs ScriptDom parses | 567 |
-| Modelled, wholly or in part | 180 |
+| Modelled, wholly or in part | 189 |
 | Read, changing no result | 33 |
-| Unknown | 292 |
+| Unknown | 283 |
 | Not in a procedure's body, or never parsed from one | 40 |
 | Parts of another construct | 22 |
 
@@ -938,15 +938,15 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `+x` | `UnaryExpressionType.Positive` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#decimal-arithmetic) | The number's type. |
 | `~x` | `UnaryExpressionType.BitwiseNot` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#bitwise-operators-shifts-and-the-concatenation-operator) | Its integer's or bit's type. |
 | `SET @v = x` | `AssignmentKind.Equals` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#the-state) | The value, converted to the variable's type. |
-| `SET @v += x` | `AssignmentKind.AddEquals` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | The variable keeps its declared type, but the value isn't followed, so it may be NULL for an unknown, which is counted as one. |
-| `SET @v -= x` | `AssignmentKind.SubtractEquals` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | The variable keeps its declared type, but the value isn't followed, so it may be NULL for an unknown, which is counted as one. |
-| `SET @v *= x` | `AssignmentKind.MultiplyEquals` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | The variable keeps its declared type, but the value isn't followed, so it may be NULL for an unknown, which is counted as one. |
-| `SET @v /= x` | `AssignmentKind.DivideEquals` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | The variable keeps its declared type, but the value isn't followed, so it may be NULL for an unknown, which is counted as one. |
-| `SET @v %= x` | `AssignmentKind.ModEquals` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | The variable keeps its declared type, but the value isn't followed, so it may be NULL for an unknown, which is counted as one. |
-| `SET @v &= x` | `AssignmentKind.BitwiseAndEquals` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | The variable keeps its declared type, but the value isn't followed, so it may be NULL for an unknown, which is counted as one. |
-| `SET @v \|= x` | `AssignmentKind.BitwiseOrEquals` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | The variable keeps its declared type, but the value isn't followed, so it may be NULL for an unknown, which is counted as one. |
-| `SET @v ^= x` | `AssignmentKind.BitwiseXorEquals` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | The variable keeps its declared type, but the value isn't followed, so it may be NULL for an unknown, which is counted as one. |
-| `SET @v \|\|= x` | `AssignmentKind.ConcatEquals` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | The variable keeps its declared type, but the value isn't followed, so it may be NULL for an unknown, which is counted as one. |
+| `SET @v += x` | `AssignmentKind.AddEquals` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#a-compound-assignment) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | As @v = @v + (x), converted to the variable's type; one to a column, as in SET @v = c += x, is unknown. |
+| `SET @v -= x` | `AssignmentKind.SubtractEquals` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#a-compound-assignment) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | As @v = @v - (x), converted to the variable's type; one to a column, as in SET @v = c -= x, is unknown. |
+| `SET @v *= x` | `AssignmentKind.MultiplyEquals` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#a-compound-assignment) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | As @v = @v * (x), converted to the variable's type; one to a column, as in SET @v = c *= x, is unknown. |
+| `SET @v /= x` | `AssignmentKind.DivideEquals` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#a-compound-assignment) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | As @v = @v / (x), converted to the variable's type; one to a column, as in SET @v = c /= x, is unknown. |
+| `SET @v %= x` | `AssignmentKind.ModEquals` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#a-compound-assignment) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | As @v = @v % (x), converted to the variable's type; one to a column, as in SET @v = c %= x, is unknown. |
+| `SET @v &= x` | `AssignmentKind.BitwiseAndEquals` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#a-compound-assignment) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | As @v = @v & (x), converted to the variable's type; one to a column, as in SET @v = c &= x, is unknown. |
+| `SET @v \|= x` | `AssignmentKind.BitwiseOrEquals` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#a-compound-assignment) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | As @v = @v \| (x), converted to the variable's type; one to a column, as in SET @v = c \|= x, is unknown. |
+| `SET @v ^= x` | `AssignmentKind.BitwiseXorEquals` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#a-compound-assignment) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | As @v = @v ^ (x), converted to the variable's type; one to a column, as in SET @v = c ^= x, is unknown. |
+| `SET @v \|\|= x` | `AssignmentKind.ConcatEquals` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#a-compound-assignment) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | As @v = @v \|\| (x), converted to the variable's type; one to a column, as in SET @v = c \|\|= x, is unknown. |
 
 ### Predicates
 

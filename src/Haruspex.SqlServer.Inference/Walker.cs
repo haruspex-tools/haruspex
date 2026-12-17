@@ -353,10 +353,13 @@ internal sealed partial class Walker
                 return Continue(RolledBack(state, at, $"The ROLLBACK at {at} may have undone what the procedure did to it.").Written(rolledBack: true));
             case DeclareVariableStatement declare:
                 foreach (var element in declare.Declarations.Where(d => d.Value is not null))
-                    state = Assign(state, names.Declarations.Declared(element).Name, typer.AssignedValue(AssignmentKind.Equals, element.Value, Reading(state), element), definitely: true, at, element.Value);
+                    state = Assign(state, names.Declarations.Declared(element).Name, typer.AssignedValue(AssignmentKind.Equals, null, null, element.Value, Reading(state), element).Value, definitely: true, at, element.Value);
                 return Continue(state);
             case SetVariableStatement set when set.CursorDefinition is null && set.Identifier is null && set.Expression is not null:
-                return Continue(Assign(state, Resolved(set.Variable).Name, typer.AssignedValue(set.AssignmentKind, set.Expression, Reading(state), set), definitely: true, at, set.Expression));
+            {
+                var (value, assigned) = typer.AssignedValue(set.AssignmentKind, set.Variable, null, set.Expression, Reading(state), set);
+                return Continue(Assign(state, Resolved(set.Variable).Name, value, definitely: true, at, assigned));
+            }
             case BeginEndBlockStatement block:
                 return Walk(block.StatementList.Statements, state);
             case IfStatement branch:
@@ -708,11 +711,10 @@ internal sealed partial class Walker
         var assigned = new HashSet<LocalName>();
         foreach (var assignment in query.SelectElements.Cast<SelectSetVariable>())
         {
-            var value = unknown is not null
-                ? Value.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, unknown, At(assignment)))
-                : typer.AssignedValue(assignment.AssignmentKind, assignment.Expression, scope, assignment);
+            var (value, expression) = unknown is not null
+                ? (Value.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, unknown, At(assignment))), null)
+                : typer.AssignedValue(assignment.AssignmentKind, assignment.Variable, null, assignment.Expression, scope, assignment);
             var name = Resolved(assignment.Variable).Name;
-            var expression = unknown is not null ? null : assignment.Expression;
 
             // A variable the list assigns twice holds either value: no order of the list is assumed (decision 0219).
             var first = assigned.Add(name);

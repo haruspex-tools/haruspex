@@ -1,0 +1,367 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/sale_totals.sql": "9d6d08499d14934bdf3a32072aa9067a51853dc3badd9233461d9c0603d471e7"
+    }
+  },
+  "objects": [
+    {
+      "id": "flow.sale_totals",
+      "name": "SaleTotals",
+      "kind": "procedure",
+      "at": "procedures/sale_totals.sql:4:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@upto",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        },
+        {
+          "name": "@bonus",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(9,2)",
+            "digits": {
+              "precision": 9,
+              "scale": 2,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "min": {
+              "value": -9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "max": {
+              "value": 9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "SaleTotalsRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "SaleTotalsRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "flow.sale_totals",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "total",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(9,2)",
+            "digits": {
+              "precision": 9,
+              "scale": 2,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "min": {
+              "value": -9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "max": {
+              "value": 9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:10:1"
+            },
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:11:8"
+            }
+          ]
+        },
+        {
+          "name": "sales",
+          "type": {
+            "kind": "number",
+            "format": "uint8",
+            "sql": "tinyint",
+            "min": {
+              "value": 0,
+              "inclusive": true,
+              "from": {
+                "type": "tinyint"
+              }
+            },
+            "max": {
+              "value": 255,
+              "inclusive": true,
+              "from": {
+                "type": "tinyint"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:10:1"
+            },
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:11:28"
+            }
+          ]
+        },
+        {
+          "name": "running",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(11,2)",
+            "digits": {
+              "precision": 11,
+              "scale": 2,
+              "from": {
+                "type": "decimal(11,2)"
+              }
+            },
+            "min": {
+              "value": -999999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(11,2)"
+              }
+            },
+            "max": {
+              "value": 999999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(11,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:15:1"
+            },
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:16:18"
+            }
+          ]
+        },
+        {
+          "name": "share",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(9,2)",
+            "digits": {
+              "precision": 9,
+              "scale": 2,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "min": {
+              "value": -9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "max": {
+              "value": 9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:18:1"
+            },
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:19:1"
+            },
+            {
+              "rule": "precision-loss",
+              "at": "procedures/sale_totals.sql:19:1"
+            }
+          ]
+        },
+        {
+          "name": "scaled",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:20:1"
+            }
+          ]
+        },
+        {
+          "name": "with_bonus",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(9,2)",
+            "digits": {
+              "precision": 9,
+              "scale": 2,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "min": {
+              "value": -9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "max": {
+              "value": 9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:18:1"
+            },
+            {
+              "rule": "parameter",
+              "at": "@bonus"
+            },
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:21:1"
+            }
+          ]
+        },
+        {
+          "name": "counted",
+          "type": {
+            "kind": "datetime",
+            "format": "local",
+            "sql": "datetime"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:18:1"
+            },
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:10:1"
+            },
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:11:28"
+            },
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_totals.sql:22:1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}
