@@ -328,6 +328,7 @@ overrides:
   # .NET's method for a string's canonical decomposition, from which the accent table's candidates are drawn.
   - filename: "**/tests/Haruspex.DifferentialTests/BindingObservationTests.Accents.cs"
     ignoreRegExpList: ["/\\.Normalize\\(NormalizationForm\\.FormD\\)/g"]
+    ignoreWords: [códe]
   - filename: "**/tests/Haruspex.DifferentialTests/CaseObservationTests.cs"
     ignoreWords: [cneg, cnull, cdec]
   # The base64 text FOR JSON writes for the bytes it is given.

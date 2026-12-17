@@ -244,7 +244,7 @@ public partial class ConstructTests
 
     [Fact]
     // Under a collation that ignores accents, [códe] is the inner code, which the server reads before any outer name (observed:
-    // A_name_the_database_decides_is_compared_by_its_collations_rules, the inner one read).
+    // A_name_with_an_accent_is_the_inner_name_through_scopes_exactly_where_the_collation_folds_it).
     public void A_name_with_an_accent_is_the_inner_name_where_the_collation_folds_it_to_it() =>
         Assert.True(IsInt(Spelt("Latin1_General_100_CI_AI", AccentedThroughScopes, "v")));
 }

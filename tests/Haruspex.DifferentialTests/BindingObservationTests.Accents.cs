@@ -34,6 +34,14 @@ public partial class BindingObservationTests
     public async Task Ctes_whose_names_differ_only_by_accents_are_one_name_exactly_where_the_collation_folds_the_letter(string collation, string query, string outcome) =>
         Assert.Equal(outcome, await OnCollation(collation, query));
 
+    [Theory]
+    // ConstructTests' statement: an inner [códe] is the inner table's code where accents are ignored, and the outer derived [códe]
+    // where they count.
+    [InlineData("Latin1_General_100_CI_AI", "1")]
+    [InlineData("Latin1_General_100_CI_AS", "outer")]
+    public async Task A_name_with_an_accent_is_the_inner_name_through_scopes_exactly_where_the_collation_folds_it(string collation, string outcome) =>
+        Assert.Equal(outcome, await OnCollation(collation, "SELECT (SELECT TOP (1) [códe] FROM dbo.inner_t) AS v FROM (SELECT o.Code AS [códe] FROM dbo.outer_t AS o) AS d;", Spellings));
+
     /// <summary>
     /// The accent table (<c>NameComparison.Accents.g.cs</c>) is what the server does, both ways: for every designator outside
     /// <c>NotPlain</c>, the letters that every one of its collations that ignore accents takes for their base. A candidate is a
