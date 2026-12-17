@@ -155,6 +155,19 @@ public partial class DmlTests
     }
 
     [Theory]
+    [InlineData("SELECT 1 AS x; WITH a AS (SELECT id FROM dbo.item), a AS (SELECT qty FROM dbo.item) SELECT * FROM a;", "SELECT")]
+    [InlineData("SELECT 1 AS x; SELECT label FROM dbo.item; WITH a AS (SELECT id FROM dbo.item), a AS (SELECT qty FROM dbo.item) UPDATE a SET id = id;", "UPDATE")]
+    [InlineData("DECLARE @k int = 1; IF @k = 1 SELECT 1 AS x; ELSE BEGIN; WITH a AS (SELECT id FROM dbo.item), a AS (SELECT qty FROM dbo.item) SELECT * FROM a; END;", "SELECT")]
+    public void A_procedure_whose_walk_reaches_a_with_that_names_a_cte_twice_lists_no_result_set_even_one_before_it(string body, string keyword)
+    {
+        // The procedure is never created, so a result set it would return before the statement, or on another path, isn't listed
+        // either: the walk's block withdraws every one (Walker.Blocked), and its reason names the statement.
+        var doc = Reading("Latin1_General_100_CI_AS", $"CREATE PROCEDURE dbo.p AS BEGIN {body} END;");
+
+        Assert.Equal($"{keyword} is not typed: its WITH names the CTE a twice, which SQL Server refuses (error 239), so the procedure's result sets cannot be listed.", ResultsUnknown(doc, "dbo.p").Detail);
+    }
+
+    [Theory]
     [InlineData("Latin1_General_100_CS_AS")]
     [InlineData("Latin1_General_100_BIN2")]
     public void A_procedure_whose_ctes_differ_only_in_case_is_typed_where_the_collation_counts_case(string collation)
