@@ -237,4 +237,33 @@ public class CompoundAssignmentTests
 
         Assert.Contains(Field(doc).NullableBecause, r => r.Rule == IrNullRule.Unknown);
     }
+
+    // Where AR8 meets the refusal of a WITH that names a CTE twice (error 239): the compound form claims what its written-out form
+    // claims there too.
+    private const string TwiceView = "CREATE VIEW dbo.twice AS WITH a AS (SELECT n FROM dbo.t), a AS (SELECT id AS n FROM dbo.t) SELECT n FROM a;\nGO\n";
+
+    [Theory]
+    [InlineData("SET @v += (SELECT TOP (1) n FROM dbo.twice);")]
+    [InlineData("SELECT @v += n FROM dbo.twice;")]
+    public void A_compound_assignment_reading_a_view_whose_with_names_a_cte_twice_is_unknown_naming_the_view(string statement)
+    {
+        static IrDocument Infer(string assign) => InferProcedure.Infer("dbo.p", new SessionOptions(AnsiWarnings: true), ("tables.sql", Tables), ("twice.sql", TwiceView), ("p.sql", $"CREATE PROCEDURE dbo.p AS\nDECLARE @v int = 0;\n{assign}\nSELECT @v AS v;"));
+        var compound = Infer(statement);
+        var written = Infer(statement.Replace("@v += ", "@v = @v + ", StringComparison.Ordinal));
+
+        Assert.Equal(Claim(written), Claim(compound));
+        Assert.Contains(compound.Unknowns, u => u.Detail.Contains("dbo.twice: its WITH names the CTE a twice", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("WITH a AS (SELECT n FROM dbo.t), a AS (SELECT id AS n FROM dbo.t) SELECT @v += n FROM a;\nSELECT @v AS v;")]
+    [InlineData("SET @v += 1;\nSELECT @v AS v;\nRETURN;\nWITH a AS (SELECT n FROM dbo.t), a AS (SELECT id AS n FROM dbo.t) SELECT n FROM a;")]
+    public void A_procedure_with_a_compound_assignment_and_a_with_that_names_a_cte_twice_lists_no_result_set(string body)
+    {
+        var doc = Procedure(new(AnsiWarnings: true), $"DECLARE @v int = 0;\n{body}");
+
+        Assert.Null(doc.Objects[0].Results);
+        var results = Assert.Single(doc.Unknowns, u => u.Path == "results");
+        Assert.Contains("names the CTE a twice, which SQL Server refuses (error 239)", results.Detail, StringComparison.Ordinal);
+    }
 }
