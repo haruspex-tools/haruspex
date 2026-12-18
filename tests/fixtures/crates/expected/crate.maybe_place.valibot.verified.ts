@@ -115,6 +115,11 @@ export const MaybePlaceResult2RowSchema = v.object({
    * Why: haruspex explain crate.maybe_place '#2.qty'
    */
   qty: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-32768), v.maxValue(32767))),
+  /**
+   * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
+   * May be null: it rests on a value whose type is unknown, so nothing is proved of it (unknown).
+   * Why: haruspex explain crate.maybe_place '#2.packing'
+   */
   packing: v.nullable(v.string()),
   /**
    * May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row).

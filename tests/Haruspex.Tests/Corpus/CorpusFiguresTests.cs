@@ -94,6 +94,11 @@ public class CorpusFiguresTests
             f.ProceduresReturningFields + f.ProceduresWithUnknownResults + f.ProceduresWithUnlistedResults + f.ProceduresWithNoResults + f.ProceduresWithoutFields);
     }
 
+    [Theory]
+    [MemberData(nameof(CorpusNames))]
+    public void Each_field_that_rests_on_an_unknown_has_its_cause_listed(string name) =>
+        Assert.Empty(Cli.UnknownCauses.Missing(Corpus.Runs.Single(r => r.Corpus.Name == name).Document));
+
     [Fact]
     public void A_headline_says_how_many_procedures_it_cannot_describe()
     {
