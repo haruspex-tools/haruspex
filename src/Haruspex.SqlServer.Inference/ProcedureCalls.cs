@@ -251,12 +251,15 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
     /// What a procedure whose body repeats a CTE name, or may, gives where the walk didn't stop at that <c>WITH</c>: SQL Server
     /// compiles the whole body at CREATE and refuses it (239), after a <c>RETURN</c> too (<see cref="RepeatedCte"/>), so the
     /// procedure never exists and its results are unknown, in the words a view's are. Where the walk reached the <c>WITH</c>, its
-    /// block already says why, naming the statement (<c>Walker.Blocked</c>), and is kept.
+    /// block already says why, naming the statement (<c>Walker.Blocked</c>), and is kept. So does one that sets a variable beside
+    /// a column it can't hold (<see cref="Walked.NotCreated"/>), refused at CREATE whatever block the walk met.
     /// </summary>
     private Walked NotCreated(Procedure procedure, StatementList statements, Walked walked) =>
         walked.Blocker is null && RepeatedCte.In(statements, model.Names) is { } repeated
             ? new Walked(null, [], new UnknownShape(IrUnknownReason.UnsupportedQuery, repeated.Detail(procedure.Name.ToString(), "the procedure cannot be created", model.Names), procedure.Span.Start), walked.Declared)
-            : walked;
+            : walked.NotCreated is { } refused
+                ? new Walked(null, [], refused, walked.Declared)
+                : walked;
 
     /// <summary>
     /// A recursive call: the result sets assumed of the callee (none at first, so the path through the call ends), and every

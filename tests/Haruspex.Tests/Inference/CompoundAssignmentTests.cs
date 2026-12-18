@@ -7,9 +7,10 @@ namespace Haruspex.Tests.Inference;
 /// A compound assignment, <c>@v op= e</c>, typed as the server runs it: <c>@v = @v op (e)</c>, then converted to the variable's
 /// declared type as SET converts (observed: the differential tests' CompoundAssignmentObservationTests; decision 0224). So the
 /// written-out form is the measure: under every session the two give the same type, the same reasons to be null, and the same
-/// unknown. A compound assignment to a column is not modelled and stays unknown.
+/// unknown. A compound assignment to a column is not modelled and stays unknown; a variable set beside a column is its own file's
+/// (CompoundAssignmentTests.Columns.cs).
 /// </summary>
-public class CompoundAssignmentTests
+public partial class CompoundAssignmentTests
 {
     private const string Tables = """
         CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, n int NOT NULL, maybe int NULL, name nvarchar(10) NOT NULL, label nvarchar(10) NULL);

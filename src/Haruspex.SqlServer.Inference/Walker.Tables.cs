@@ -432,8 +432,15 @@ internal sealed partial class Walker
                 return table is null ? state : state.WithTemp(table.Name, Unknown(table.Name, Unsupported(IrUnknownReason.UnsupportedStatement, $"The update {Text(clause)} is not modelled yet.", At(clause))));
 
             var (value, assigned) = typer.AssignedValue(set.AssignmentKind, set.Variable, set.Column, set.NewValue, scope, set);
+
+            // Beside a column, the variable takes the value the column stores (Received).
             if (set.Variable is { } variable)
-                state = Assign(state, Resolved(variable).Name, value, definitely: false, At(set), assigned);
+            {
+                state = set.Column is null
+                    ? Assign(state, Resolved(variable).Name, value, definitely: false, At(set), assigned)
+                    : Assign(state, Resolved(variable).Name, Received(set, value, assigned, written, state, At(set)), definitely: false, At(set));
+            }
+
             if (set.Column is not null && target is { IsVariable: true } tableVariable && new ColumnSlot(tableVariable, Binder.WrittenColumn(set.Column)) is var key)
             {
                 if (state.Json.TryGetValue(key, out var traced))

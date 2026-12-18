@@ -319,6 +319,20 @@ it so (`CompoundAssignmentObservationTests`). A compound assignment to a column,
 operator is the column's, is not modelled and is unknown
 ([decision 0224](../../docs/decisions/0224-a-compound-assignment-is-its-operation-converted-to-the-variable-s-type.md)).
 
+**A variable set beside a column**, `SET @v = c = e` or `SET @v = c op= e`, which ScriptDom gives as one clause, takes the value
+the column stores (`Walker.Received`), not the value converted to the variable's type alone: under ANSI_WARNINGS and ARITHABORT
+off, `200` stored in a `decimal(2,0)` column is NULL in the column and in a `decimal(3,0)` variable. The server accepts the pair
+only where the variable's type holds every value of the column's, so the value reaches it unchanged (`ReceivingVariable`): another
+base type is refused (425), a shorter string or binary type (426), fewer integer digits, places or fractional seconds (4187), and
+a string column of another collation than the database's (549). When depends on when the table's name is resolved: a permanent
+table's or a table variable's when the body is compiled, so the procedure is not created and its results are unknown, found
+anywhere in the body, reached or not (`Walker.NotCreated`, applied with a repeated CTE name by `ProcedureCalls.NotCreated`); a
+temporary table's when the statement runs, so every call that reaches it fails at that statement, and the walk's path ends there
+(`Walker.FailsWhenRun`). A temporary table's string column has tempdb's collation or its query's, which the project doesn't give,
+so the variable is unknown unless the column is declared with the database's (`COLLATE DATABASE_DEFAULT`). A MERGE refuses both
+forms when it is compiled (10723). Where the column's own value is unknown, as a compound assignment to it is, the variable's is
+too (`ColumnCompoundAssignmentObservationTests`; `CompoundAssignmentTests.Columns.cs`).
+
 ### A temporary table's columns
 
 - **Declared** (`CREATE TABLE #t`, `ALTER TABLE #t ADD`): the declaration bounds it. `NOT NULL`, the primary key and

@@ -37,6 +37,8 @@ internal sealed class QueryFiles(DatabaseModel model, Summaries summaries)
         // already says why, naming the statement, as for a procedure (ProcedureCalls.NotCreated).
         if (walked.Blocker is null && RepeatedCte.In(file.Statements, model.Names) is { } repeated)
             walked = new Walked(null, [], new UnknownShape(IrUnknownReason.UnsupportedQuery, repeated.Detail(file.Path, "the file cannot be run", model.Names), file.Span.Start), walked.Declared);
+        else if (walked.NotCreated is { } refused)
+            walked = new Walked(null, [], refused, walked.Declared);
         if (walked.Blocker is { } blocker)
             return new ProcedureAnalysis([.. shapes], null, blocker, walked.Declared);
         if (walked.End is null)

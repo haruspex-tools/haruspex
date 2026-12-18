@@ -70,6 +70,7 @@ internal sealed partial class Walker
         bool keepsText = false)
     {
         this.keepsText = keepsText;
+        this.model = model;
         collation = model.Names;
         binder = summaries.Bindings.For(source, search);
         this.source = source;
@@ -135,6 +136,7 @@ internal sealed partial class Walker
 
     /// <summary>Each scalar variable's declared type, from every DECLARE in the body.</summary>
     private readonly Dictionary<LocalName, Shape> variableShapes = [];
+    private readonly DatabaseModel model;
 
     /// <summary>
     /// What a statement leads to, the statement semantics' answer for it: the state where control goes next, and the states
@@ -227,9 +229,12 @@ internal sealed partial class Walker
             }
         }
 
+        // A variable set beside a column it can't hold, in a table resolved when the body is compiled, refuses the whole body; the
+        // caller says so after the walk, as for a repeated CTE name (Walked.NotCreated).
+        var refused = NotCreated(statements);
         var walked = Walk(statements.Statements, initial);
         if (blocker is not null)
-            return new Walked(null, [], blocker, declaredUsed);
+            return new Walked(null, [], blocker, declaredUsed) { NotCreated = refused };
 
         // Paths that throw end in an error, which the IR does not describe: it describes calls that succeed.
         var end = FlowState.Join(returns.Prepend(walked.Next), source.Start);
@@ -237,7 +242,7 @@ internal sealed partial class Walker
         // An error after the last statement's results were sent leaves with all of them.
         if (end is not null)
             escapes?.Add(end);
-        return new Walked(end, escapes is null ? [] : [.. escapes], null, declaredUsed) { Unread = unread };
+        return new Walked(end, escapes is null ? [] : [.. escapes], null, declaredUsed) { Unread = unread, NotCreated = refused };
     }
 
     // ---- statements ---------------------------------------------------------------------------------------------

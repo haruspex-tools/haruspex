@@ -44,6 +44,11 @@ internal sealed partial class Walker
         var target = DmlTarget.Of(spec.Target, from, with, collation);
         if (target.Unmodelled is not null)
             return Blocked(statement);
+
+        // A call that reaches a variable set beside a column of a temporary table it can't hold fails at that statement, without
+        // reaching CATCH (Walker.Receiving.cs).
+        if (FailsWhenRun(spec, target, state))
+            return Outcome.Ends;
         var fired = followsCalls ? summaries.Triggers.Check(target, binder, events, at) : Fired.None;
         if (fired.Why is not null)
         {
