@@ -268,6 +268,35 @@ public partial class CompoundAssignmentTests
     }
 
     [Theory]
+    [InlineData("DECLARE @v int = 0;\nUPDATE dbo.t SET @v = n += 1, n += 2;\nSELECT @v AS v;")]
+    [InlineData("SELECT 1 AS first;\nRETURN;\nUPDATE dbo.t SET n = 1, n = 2;")]
+    [InlineData("SELECT 1 AS first;\nUPDATE dbo.t SET t.n = 1, n += 2;")]
+    [InlineData("DECLARE @t TABLE (n int NOT NULL);\nSELECT 1 AS first;\nUPDATE @t SET n += 1, n = 2;")]
+    [InlineData("SELECT 1 AS first;\nRETURN;\nMERGE dbo.t AS t USING (SELECT 1 AS id) AS s ON t.id = s.id WHEN MATCHED THEN UPDATE SET n += 1, n = 3;")]
+    public void A_procedure_setting_a_column_twice_is_not_created(string body)
+    {
+        // Observed: 264 at CREATE, reached or not, in either form, so no result set is listed (A_procedure_setting_a_column_twice_is_not_created).
+        var doc = Procedure(new(AnsiWarnings: true), body);
+
+        Assert.Null(doc.Objects[0].Results);
+        var results = Assert.Single(doc.Unknowns, u => u.Path == "results");
+        Assert.Contains("both set the column n, which SQL Server refuses (error 264), so the procedure cannot be created", results.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_call_reaching_a_column_of_a_temporary_table_set_twice_fails_there()
+    {
+        // The procedure is created; a call that reaches the UPDATE fails there, and one that doesn't succeeds.
+        var always = Procedure(new(AnsiWarnings: true), "CREATE TABLE #t (n int NOT NULL);\nSELECT 1 AS first;\nUPDATE #t SET n += 1, n += 2;\nSELECT 2 AS second;");
+        var maybe = Procedure(new(AnsiWarnings: true), "CREATE TABLE #t (n int NOT NULL);\nSELECT 1 AS first;\nIF @p = 1 UPDATE #t SET n += 1, n += 2;\nSELECT 2 AS second;");
+
+        Assert.Empty(always.Unknowns);
+        Assert.Empty(IrNavigation.Results(always));
+        Assert.Empty(maybe.Unknowns);
+        Assert.Equal(2, IrNavigation.Results(maybe).Count);
+    }
+
+    [Theory]
     [InlineData("UPDATE @t SET @v = n += 1;")]
     [InlineData("UPDATE @t SET @v = n = n + 1;")]
     public void A_procedure_setting_a_variable_with_a_column_of_a_table_variable_it_can_not_hold_is_not_created(string update)

@@ -336,7 +336,8 @@ anywhere in the body, reached or not (`Walker.NotCreated`, applied with a repeat
 temporary table's when the statement runs, so every call that reaches it fails there, and the walk's path ends at it
 (`Walker.FailsWhenRun`). A temporary table's string column has tempdb's collation or its query's, which the project doesn't give,
 so the variable is unknown unless the column is declared with the database's (`COLLATE DATABASE_DEFAULT`). A MERGE refuses both
-forms when it is compiled (10723) ([decision
+forms when it is compiled (10723). A SET list that sets one column twice is refused the same way (264), whichever form sets it
+(`Walker.SetTwice`; [decision
 0227](../../docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)).
 
 ### A temporary table's columns

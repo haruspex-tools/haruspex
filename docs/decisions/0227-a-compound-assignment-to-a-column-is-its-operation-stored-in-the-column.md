@@ -2,14 +2,14 @@
 
 **Date:** 18 Dec 2026
 
-**Decision.** A compound assignment to a column, an UPDATE's or a MERGE's `SET c op= e` for the nine operators of
-[decision 0224](0224-a-compound-assignment-is-its-operation-converted-to-the-variable-s-type.md), is typed as `c = c op (e)` on the
-target's own column, stored in the column's type as any value an UPDATE writes is. A variable set beside a column, `SET @v = c op= e`
-or `SET @v = c = e`, takes the value the column stores. Where the server refuses that pair, haruspex says so: a procedure that sets
-a variable beside a column of a permanent table or a table variable that the variable can't hold is not created, and its results
-are unknown; a call that reaches such an assignment to a temporary table fails there; and a MERGE refuses both forms. Where whether
-the server accepts the pair depends on what the project doesn't give (a temporary table's string column has tempdb's collation),
-the variable is unknown.
+**Decision.** A compound assignment to a column, an UPDATE's or a MERGE's `SET c op= e` for the nine operators of [decision
+0224](0224-a-compound-assignment-is-its-operation-converted-to-the-variable-s-type.md), is typed as `c = c op (e)` on the target's
+own column, stored in the column's type as any value an UPDATE writes is. A variable set beside a column, `SET @v = c op= e` or
+`SET @v = c = e`, takes the value the column stores. Where the server refuses that pair, haruspex says so: a procedure that sets a
+variable beside a column of a permanent table or a table variable that the variable can't hold is not created, and its results are
+unknown; a call that reaches such an assignment to a temporary table fails there; and a MERGE refuses both forms. A SET list that
+sets one column twice, in either form, is refused the same way (264). Where whether the server accepts the pair depends on what
+the project doesn't give (a temporary table's string column has tempdb's collation), the variable is unknown.
 
 **Context.** Observed on SQL Server 2025 RTM-CU10, the same at compatibility levels 160 and 170
 (`ColumnCompoundAssignmentObservationTests`):
@@ -29,7 +29,11 @@ the variable is unknown.
   base type. A permanent table's or a table variable's name is resolved when the body is compiled, so a procedure doing it is not
   created even where it is never reached; a temporary table's when the statement runs, so the procedure is created and a call that
   reaches the statement gets the results before it, then the error, without reaching CATCH;
-- a MERGE refuses both forms when it is compiled (10723).
+- a MERGE refuses both forms when it is compiled (10723);
+- a SET list that sets one column twice is refused (264), in the plain form, the compound form and `SET @v = i += 1, i += 2`,
+  qualified or not, in an UPDATE or a MERGE, at CREATE for a permanent table or a table variable and when the statement runs for
+  a temporary table (`A_procedure_setting_a_column_twice_is_not_created`). Before this decision, `SET @v = i += 1, i += 2` was
+  unknown only because the compound form was, and `SET i = 1, i = 2` was typed.
 
 Before this decision, haruspex made a wrong claim here. A probe found `UPDATE #t SET @v = d = x`, with `d decimal(2,0)` and a
 `decimal(3,0)` variable, typed not null under the default sessions, where the server returns NULL with ANSI_WARNINGS and ARITHABORT
@@ -52,6 +56,9 @@ so claims exactly what holds, through rules already observed for each operator a
 - A call that reaches a refused assignment to a temporary table inside TRY fails without reaching CATCH, but the walk ends the
   path there as it ends one at THROW, which CATCH does catch. So it lists CATCH's result sets as possible too: an extra path,
   which claims nothing false, only less than holds.
+- Some forms the server refuses at CREATE are still typed, as they were before: an operation the server refuses in the plain
+  form, after a RETURN, or in a MERGE (402, 206, 260, 8117). No call of a module that isn't created succeeds, so those claims are
+  vacuous, not false; a warning at such a module would say so.
 - Only procedures and query files are checked. A function is typed from its declaration, so a multi-statement or scalar function
   the server refuses for such a pair is typed as declared, as it was before. A refusal found from the whole module, reached or
   not, is the place for that.

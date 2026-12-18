@@ -17,6 +17,16 @@ public class ColumnCompoundAssignmentObservationTests(SqlServerFixture server)
     private static readonly string[] RefusedBitwise = ["f &= 1", "d |= 1", "i &= 1.0", "f %= 2", "i ||= 1"];
     private static readonly string[] MergedWithAVariable = ["@v = n += src.n", "@v = n = n + src.n"];
 
+    /// <summary>Bodies that set one column twice, each refused at CREATE (264), after a RETURN too.</summary>
+    private static readonly string[] SetTwice =
+    [
+        "RETURN; UPDATE dbo.obs_twice SET i = 1, i = 2;",
+        "DECLARE @v int; RETURN; UPDATE dbo.obs_twice SET @v = i += 1, i += 2;",
+        "RETURN; UPDATE dbo.obs_twice SET obs_twice.i = 1, i += 2;",
+        "DECLARE @t TABLE (i int); RETURN; UPDATE @t SET i += 1, i = 2;",
+        "RETURN; MERGE dbo.obs_twice AS t USING (SELECT 1 AS i) AS s ON t.i = s.i WHEN MATCHED THEN UPDATE SET i += 1, i = 3;",
+    ];
+
     /// <summary>
     /// Runs <paramref name="check"/> at each level, in a database of the test's own, handing it a function that runs one batch
     /// and gives what its result sets hold, <c>a,b: 1,2</c>, or the number of the error that fails it before any.
@@ -316,6 +326,34 @@ public class ColumnCompoundAssignmentObservationTests(SqlServerFixture server)
         }
 
         await outcome("DROP PROCEDURE IF EXISTS dbo.obs_hold_p; DROP TABLE dbo.obs_hold;");
+    });
+
+    [Fact]
+    public async Task A_procedure_setting_a_column_twice_is_not_created() => await AtEachLevel(async outcome =>
+    {
+        await outcome("DROP TABLE IF EXISTS dbo.obs_twice; CREATE TABLE dbo.obs_twice (i int NULL);");
+
+        // 264 at CREATE, after a RETURN too, in the plain form, the compound form, with a variable beside the column, qualified,
+        // in a table variable and in a MERGE.
+        foreach (var body in SetTwice)
+        {
+            var created = await outcome($"DROP PROCEDURE IF EXISTS dbo.obs_twice_p;\nEXEC (N'CREATE PROCEDURE dbo.obs_twice_p AS {body}');");
+            Assert.Equal((body, "264"), (body, created));
+        }
+
+        // A temporary table the procedure creates is resolved when the statement runs: the call fails there, after the results
+        // before it and without reaching CATCH.
+        Assert.Equal("", await outcome("""
+            DROP PROCEDURE IF EXISTS dbo.obs_twice_p;
+            EXEC (N'CREATE PROCEDURE dbo.obs_twice_p AS
+                CREATE TABLE #z (i int); INSERT INTO #z VALUES (1);
+                SELECT 1 AS first;
+                BEGIN TRY UPDATE #z SET i += 1, i += 2; END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS caught; END CATCH;
+                SELECT 3 AS third;');
+            """));
+        Assert.Equal("first: 1 ! 264", await outcome("EXEC dbo.obs_twice_p;"));
+
+        await outcome("DROP PROCEDURE IF EXISTS dbo.obs_twice_p; DROP TABLE dbo.obs_twice;");
     });
 
     [Fact]

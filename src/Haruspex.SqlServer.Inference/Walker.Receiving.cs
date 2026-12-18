@@ -41,18 +41,51 @@ internal sealed partial class Walker
     }
 
     /// <summary>
-    /// Whether a write to a temporary table sets a variable beside a column the server refuses it with: the module is created, as
-    /// the table's name is resolved only when the statement runs, and every call that reaches it fails there, after the results
-    /// before it and without reaching CATCH (observed: A_procedure_setting_a_variable_with_a_column_it_can_not_hold_is_not_created).
+    /// Whether a write to a temporary table sets a variable beside a column the server refuses it with, or sets one column twice
+    /// (264): the module is created, as the table's name is resolved only when the statement runs, and every call that reaches it
+    /// fails there, after the results before it and without reaching CATCH (observed:
+    /// A_procedure_setting_a_variable_with_a_column_it_can_not_hold_is_not_created,
+    /// A_procedure_setting_a_column_twice_is_not_created). Only names that are surely one count, so that no call is taken to fail
+    /// that may not.
     /// </summary>
     private bool FailsWhenRun(DataModificationSpecification spec, DmlTarget target, FlowState state) =>
         spec is UpdateSpecification update && target.Direct is { IsTemporary: true }
-        && update.SetClauses.OfType<AssignmentSetClause>().Any(s => s is { Variable: not null, Column: not null } && Receiving(s, target, state).Held is Refused);
+        && (SetTwice(update.SetClauses) is { Match: NameMatch.Same }
+            || update.SetClauses.OfType<AssignmentSetClause>().Any(s => s is { Variable: not null, Column: not null } && Receiving(s, target, state).Held is Refused));
+
+    /// <summary>
+    /// The first column a SET list sets a second time, with the clause that set it first, and whether the names are surely one
+    /// (<see cref="NameMatch.Same"/>) or may be under a collation not modelled (<see cref="NameMatch.Unsure"/>); null when no two
+    /// clauses may set one column. <c>SET @v = c op= e</c> sets <c>c</c> as <c>c op= e</c> does (observed: 264 for
+    /// <c>SET @v = i += 1, i += 2</c>).
+    /// </summary>
+    private (AssignmentSetClause First, AssignmentSetClause Second, NameMatch Match)? SetTwice(IEnumerable<SetClause> clauses)
+    {
+        var columns = clauses.OfType<AssignmentSetClause>().Where(s => s.Column is not null).ToList();
+        for (var i = 1; i < columns.Count; i++)
+        {
+            var name = Binder.WrittenColumn(columns[i].Column);
+            for (var j = 0; j < i; j++)
+            {
+                if (model.Names.Compare(Binder.WrittenColumn(columns[j].Column), name) is var match and not NameMatch.Different)
+                    return (columns[j], columns[i], match);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The reason a SET list that sets one column twice gives, ending in <paramref name="refusal"/>.</summary>
+    private string Twice((AssignmentSetClause First, AssignmentSetClause Second, NameMatch Match) twice, string refusal) =>
+        twice.Match == NameMatch.Same
+            ? $"{Text(twice.First)} and {Text(twice.Second)} both set the column {Binder.WrittenColumn(twice.Second.Column)}, which SQL Server refuses (error 264), so {refusal}."
+            : $"{Text(twice.First)} and {Text(twice.Second)} may set one column, as the database's collation ({model.Names.Describe}) may take their names for one, which SQL Server refuses (error 264), so {refusal}.";
 
     /// <summary>
     /// Why the body can't be created, if it can't: a MERGE that sets a variable beside a column, or an UPDATE of a permanent table or
-    /// a table variable that sets one beside a column it can't hold, anywhere in it, reached or not, since the server compiles the
-    /// whole body at CREATE. The first in the text is named, as <c>RepeatedCte</c> names a repeated CTE.
+    /// a table variable that sets one beside a column it can't hold, or such an UPDATE or MERGE that sets one column twice (264),
+    /// anywhere in it, reached or not, since the server compiles the whole body at CREATE. The first in the text is named, as
+    /// <c>RepeatedCte</c> names a repeated CTE.
     /// </summary>
     private UnknownShape? NotCreated(StatementList statements)
     {
@@ -63,6 +96,9 @@ internal sealed partial class Walker
         {
             switch (write)
             {
+                case MergeStatement merge when !Temporary(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces)
+                    && merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>().Select(u => SetTwice(u.SetClauses)).FirstOrDefault(t => t is not null) is { } twice:
+                    return Unsupported(IrUnknownReason.UnsupportedStatement, Twice(twice, refusal), At(twice.Second));
                 case MergeStatement merge when merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>()
                     .SelectMany(u => u.SetClauses).OfType<AssignmentSetClause>().FirstOrDefault(s => s is { Variable: not null, Column: not null }) is { } set:
                     return Unsupported(IrUnknownReason.UnsupportedStatement, $"{Text(set)} sets a variable with a column in a MERGE, which SQL Server refuses (error 10723), so {refusal}.", At(set));
@@ -70,6 +106,8 @@ internal sealed partial class Walker
                     var target = DmlTarget.Of(spec.Target, spec.FromClause, update.WithCtesAndXmlNamespaces, collation);
                     if (target.Unmodelled is not null || target.Direct is { IsTemporary: true })
                         continue;
+                    if (SetTwice(spec.SetClauses) is { } doubled)
+                        return Unsupported(IrUnknownReason.UnsupportedStatement, Twice(doubled, refusal), At(doubled.Second));
                     foreach (var clause in spec.SetClauses.OfType<AssignmentSetClause>().Where(s => s is { Variable: not null, Column: not null }))
                     {
                         if (Receiving(clause, target, null).Held is Refused refused)
@@ -131,6 +169,10 @@ internal sealed partial class Walker
     }
 
     /// <summary>Every UPDATE and MERGE of a body, in the order they are written.</summary>
+    /// <summary>Whether a MERGE writes a temporary table, whose name is resolved only when the statement runs.</summary>
+    private bool Temporary(TableReference target, WithCtesAndXmlNamespaces? with) =>
+        DmlTarget.Of(target, null, with, collation).Direct is { IsTemporary: true };
+
     private sealed class Writes : TSqlFragmentVisitor
     {
         public List<TSqlStatement> Found { get; } = [];
