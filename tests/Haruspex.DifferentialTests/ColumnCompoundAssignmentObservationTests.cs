@@ -357,6 +357,25 @@ public class ColumnCompoundAssignmentObservationTests(SqlServerFixture server)
     });
 
     [Fact]
+    public async Task A_procedure_setting_two_columns_whose_names_differ_only_in_accents_runs() => await AtEachLevel(async outcome =>
+    {
+        // A temporary table's names are resolved under tempdb's collation when the statement runs. Under an accent-sensitive one
+        // résumé and resume are two columns: no 264, and the call runs to the end.
+        Assert.Equal("sensitive: 1", await outcome("SELECT CASE WHEN CONVERT(nvarchar(128), DATABASEPROPERTYEX(N'tempdb', 'Collation')) LIKE N'%[_]AS%' THEN 1 ELSE 0 END AS sensitive;"));
+        Assert.Equal("", await outcome("""
+            DROP PROCEDURE IF EXISTS dbo.obs_accents_p;
+            EXEC (N'CREATE PROCEDURE dbo.obs_accents_p AS
+                CREATE TABLE #z (résumé int NULL, resume int NULL); INSERT INTO #z VALUES (0, 0);
+                SELECT 1 AS first;
+                UPDATE #z SET résumé = 1, resume = 2;
+                SELECT résumé AS a, resume AS b FROM #z;');
+            """));
+        Assert.Equal("first: 1 | a,b: 1,2", await outcome("EXEC dbo.obs_accents_p;"));
+
+        await outcome("DROP PROCEDURE dbo.obs_accents_p;");
+    });
+
+    [Fact]
     public async Task An_alias_type_is_its_base_type_to_a_variable_set_with_a_column() => await AtEachLevel(async outcome =>
     {
         await outcome("DROP TABLE IF EXISTS dbo.obs_alias; DROP TYPE IF EXISTS dbo.obs_amount;");

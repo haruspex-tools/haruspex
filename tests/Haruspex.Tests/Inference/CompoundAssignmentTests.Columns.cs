@@ -296,6 +296,32 @@ public partial class CompoundAssignmentTests
         Assert.Equal(2, IrNavigation.Results(maybe).Count);
     }
 
+    [Fact]
+    public void A_call_setting_two_columns_of_a_temporary_table_that_may_be_one_is_not_taken_to_fail()
+    {
+        // The collation the server resolves a temporary table's names under isn't known here: under an accent-sensitive one
+        // résumé and resume are two columns and the call runs on (observed:
+        // A_procedure_setting_two_columns_whose_names_differ_only_in_accents_runs), so the path isn't ended there.
+        var doc = Procedure(new(AnsiWarnings: true), "CREATE TABLE #t (id int NOT NULL, r\u00e9sum\u00e9 int NULL, resume int NULL);\nSELECT 1 AS first;\nUPDATE #t SET r\u00e9sum\u00e9 = 1, resume = 2;\nSELECT 2 AS second;");
+
+        Assert.Equal(NameMatch.Unsure, NameComparison.For(null).Compare("r\u00e9sum\u00e9", "resume"));
+        Assert.Empty(doc.Unknowns);
+        Assert.Equal(2, IrNavigation.Results(doc).Count);
+    }
+
+    [Fact]
+    public void A_procedure_setting_two_columns_that_may_be_one_is_not_taken_to_be_created()
+    {
+        // A table variable's names are resolved at CREATE under the database's collation, which may take them for one: the
+        // procedure may not be created, so its results are unknown.
+        var doc = Procedure(new(AnsiWarnings: true), "DECLARE @t TABLE (r\u00e9sum\u00e9 int NULL, resume int NULL);\nSELECT 1 AS first;\nUPDATE @t SET r\u00e9sum\u00e9 = 1, resume = 2;");
+
+        Assert.Null(doc.Objects[0].Results);
+        var results = Assert.Single(doc.Unknowns, u => u.Path == "results");
+        Assert.Contains("may set one column, as the database's collation", results.Detail, StringComparison.Ordinal);
+        Assert.Contains("which SQL Server refuses (error 264), so the procedure cannot be created", results.Detail, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("UPDATE @t SET @v = n += 1;")]
     [InlineData("UPDATE @t SET @v = n = n + 1;")]

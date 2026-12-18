@@ -168,11 +168,11 @@ internal sealed partial class Walker
                 : (null, unknown);
     }
 
-    /// <summary>Every UPDATE and MERGE of a body, in the order they are written.</summary>
     /// <summary>Whether a MERGE writes a temporary table, whose name is resolved only when the statement runs.</summary>
     private bool Temporary(TableReference target, WithCtesAndXmlNamespaces? with) =>
         DmlTarget.Of(target, null, with, collation).Direct is { IsTemporary: true };
 
+    /// <summary>Every UPDATE and MERGE of a body, in the order they are written.</summary>
     private sealed class Writes : TSqlFragmentVisitor
     {
         public List<TSqlStatement> Found { get; } = [];
