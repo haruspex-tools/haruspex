@@ -64,8 +64,8 @@ public class ColumnNotFoundTests
     [InlineData("CREATE PROCEDURE shop.p AS SELECT CASE WHEN missing = 1 THEN 1 ELSE 0 END AS c FROM shop.orders;")]
     [InlineData("CREATE PROCEDURE shop.p AS SELECT COUNT(missing) AS n FROM shop.orders;")]
     [InlineData("CREATE PROCEDURE shop.p AS SELECT JSON_VALUE(missing, '$.a') AS j FROM shop.orders;")]
-    [InlineData("CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); INSERT INTO #t (n) SELECT missing FROM shop.orders; SELECT n FROM #t; END;")]
-    [InlineData("CREATE PROCEDURE shop.p AS BEGIN DECLARE @t TABLE (n int); INSERT INTO @t (n) SELECT missing FROM shop.orders; SELECT n FROM @t; END;")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); INSERT INTO #t (n) SELECT missing FROM shop.orders; SELECT COUNT(*) AS c FROM #t; END;")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN DECLARE @t TABLE (n int); INSERT INTO @t (n) SELECT missing FROM shop.orders; SELECT COUNT(*) AS c FROM @t; END;")]
     [InlineData("CREATE PROCEDURE shop.p AS UPDATE shop.orders SET qty = missing;")]
     [InlineData("CREATE PROCEDURE shop.p AS UPDATE shop.orders SET qty = 1 WHERE missing = 1;")]
     [InlineData("CREATE PROCEDURE shop.p AS DELETE FROM shop.orders WHERE missing = 1;")]
@@ -273,6 +273,17 @@ public class ColumnNotFoundTests
         // The unknown names the first column the server can't find; the second, at a place of its own, is this warning's.
         Assert.Equal($"{At(Procedure, "missing")}", Assert.Single(run.Expected().Unknowns).At);
         Assert.StartsWith(At(Procedure, "also_missing"), Single(run), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); INSERT INTO #t (n) SELECT missing FROM shop.orders; SELECT n FROM #t; END;")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN DECLARE @t TABLE (n int); INSERT INTO @t (n) SELECT missing FROM shop.orders; SELECT n FROM @t; END;")]
+    public void A_column_whose_unknown_reaches_a_result_through_a_table_it_is_written_to_is_warned_of_no_more(string procedure)
+    {
+        // The result's column n may be null because of the unknown the INSERT writes there, so the unknown reports the place.
+        var run = Run(procedure);
+        Assert.Equal(At(procedure, "missing"), Assert.Single(run.Expected().Unknowns).At);
+        Assert.Empty(Warnings(run));
     }
 
     [Fact]

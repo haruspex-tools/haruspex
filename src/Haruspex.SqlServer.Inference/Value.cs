@@ -274,12 +274,21 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// constant (observed: A_recursive_ctes_column_is_not_a_constant_even_when_every_member_is_one_literal), so its digits are
     /// the type's.
     /// </summary>
-    public static Value JoinConverted(Value typed, Value other, SourceLocation at, string what)
+    /// <param name="recorded">
+    /// The document's record of converted unknowns, which gets each unknown <paramref name="other"/> holds when it is converted:
+    /// the column keeps its type, so the unknown reaches a result only as a reason it may be null, and the IR lists it where it
+    /// reaches (decision 0223).
+    /// </param>
+    public static Value JoinConverted(Value typed, Value other, SourceLocation at, string what, AssignedUnknowns recorded)
     {
-        var converted = typed.Shape is ScalarShape scalar && !typed.IsLiveJson
-            && !(other.Shape is ScalarShape o && !other.IsLiveJson && scalar.SameType(o))
-            ? new Value(scalar.WithFacets(ScalarFacets.TypeOnly(scalar.Type.Facets)), other.NullableBecause)
-            : other;
+        ArgumentNullException.ThrowIfNull(recorded);
+        var converted = other;
+        if (typed.Shape is ScalarShape scalar && !typed.IsLiveJson && !(other.Shape is ScalarShape o && !other.IsLiveJson && scalar.SameType(o)))
+        {
+            recorded.Record(other.Shape);
+            converted = new Value(scalar.WithFacets(ScalarFacets.TypeOnly(scalar.Type.Facets)), other.NullableBecause);
+        }
+
         return Join(typed, converted, at, what) with { Digits = IntDigits.OfType };
     }
 

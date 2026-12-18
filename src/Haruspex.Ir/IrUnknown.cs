@@ -2,7 +2,7 @@ namespace Haruspex.Ir;
 
 /// <summary>
 /// A place whose claim rests on something that could not be typed: its type is unknown, or its type is known and it may be null
-/// because of the unknown, assigned to a variable it reads (docs/decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md).
+/// because of the unknown, given to a variable or column it reads that keeps its type (docs/decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md).
 /// <see cref="IrUnknownPlaces.TypeIsKnown(IrDocument, IrUnknown)"/> tells which.
 /// </summary>
 /// <param name="Object">The id of the object it belongs to.</param>

@@ -17,6 +17,11 @@ export interface TryPlaceRow {
    * Why: haruspex explain crate.try_place qty
    */
   qty: number | null
+  /**
+   * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
+   * May be null: it rests on a value whose type is unknown, so nothing is proved of it (unknown).
+   * Why: haruspex explain crate.try_place packing
+   */
   packing: string | null
   /**
    * May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row).

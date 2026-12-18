@@ -34,8 +34,9 @@ last run. Errors and warnings follow in full on standard error, each as a compil
 reason, not listed. Paths below the working directory are shown from it.
 
 **What is counted as an unknown** is each place in the output whose claim rests on something haruspex can't type: a column
-whose type is unknown, and a column whose type is known that may be null only because an unknown was assigned to the
-variable it reads, as `SELECT @total = MAX(t.missing) FROM sales.orders AS t` does. Each is a note and an entry in the IR's
+whose type is unknown, and a column whose type is known that may be null because of an unknown assigned to the
+variable it reads, as `SELECT @total = MAX(t.missing) FROM sales.orders AS t` does, or written to a column whose type is fixed
+already or that holds what its writes stored, as an `UPDATE` of a temporary table does. Each is a note and an entry in the IR's
 `unknowns`, so the summary, its counts by reason, the JSON report's `unknowns` and `"check": { "unknowns": "fail" }` all count
 the same ones. An unknown that changes no claim, as a column that can't be found in a `WHERE`, isn't counted
 ([decision 0223](decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)); such a column is a warning

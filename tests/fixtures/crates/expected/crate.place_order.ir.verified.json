@@ -329,6 +329,14 @@
             {
               "rule": "nullable-column",
               "at": "@kept.packing"
+            },
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/place_lines.sql:9:83"
+            },
+            {
+              "rule": "unknown",
+              "at": "procedures/place_lines.sql:9:83"
             }
           ]
         },
@@ -364,7 +372,15 @@
       ]
     }
   },
-  "unknowns": [],
+  "unknowns": [
+    {
+      "object": "crate.place_order",
+      "path": "results[0][].packing",
+      "reason": "json-shape-unknown",
+      "detail": "Its type is known, and it may be null because of an unknown here: OPENJSON.packing is JSON read from a document: its shape is in the data.",
+      "at": "procedures/place_lines.sql:9:83"
+    }
+  ],
   "overrides": [],
   "folds": {}
 }

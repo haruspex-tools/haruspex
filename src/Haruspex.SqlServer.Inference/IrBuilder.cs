@@ -160,12 +160,13 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
 
     /// <summary>
     /// The type of a place that may be null for <paramref name="because"/>, with the unknown it rests on reported: its type's, or,
-    /// where its type is known, one assigned to a variable that reaches it only as a reason it may be null, since the claim that
-    /// it may be null then rests on that unknown (docs/decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md).
+    /// where its type is known, one given to a variable or column that keeps its type, which reaches it only as a reason it may be
+    /// null, since the claim that it may be null then rests on that unknown
+    /// (docs/decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md).
     /// Where its type is unknown, the place claims nothing, and its type's unknown already says so.
     /// </summary>
     /// <remarks>
-    /// One unknown for the place, as an unknown type has one: the first of its reasons that an assignment recorded, in the order
+    /// One unknown for the place, as an unknown type has one: the first of its reasons that a conversion recorded, in the order
     /// its reasons are listed, whose detail names the other places it rests on too. The count is of places in the output, and
     /// each place is resolved whole, by one override.
     /// </remarks>
