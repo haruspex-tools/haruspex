@@ -325,8 +325,33 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
             return some.WithNullableBecause(NullReasons.Join(some.NullableBecause, other.NullableBecause));
         }
 
-        return Join(a, b, at, what);
+        return Join(PaddedBeside(a, b), PaddedBeside(b, a), at, what);
     }
+
+    /// <summary>
+    /// <paramref name="value"/> for <see cref="JoinStored"/> beside <paramref name="other"/>: an exact string set beside a padded
+    /// one is read as padded, each item without its trailing spaces, so that the join keeps a set where unlike matches would
+    /// drop it. Every item of the exact set is one of those followed by spaces. A temporary table holds an item with and without
+    /// its trailing spaces in an exact set (decision 0229), and a filter's set beside it is padded.
+    /// </summary>
+    private static Value PaddedBeside(Value value, Value other) =>
+        value.Shape is ScalarShape { Type.Facets: { Values: { Match: IrExactMatch } set } facets } scalar
+        && other.Shape is ScalarShape { Type.Facets.Values.Match: IrPaddedMatch }
+        && set.Items.Count > 0 && set.Items.All(i => i.IsString)
+            ? value with
+            {
+                Shape = scalar.WithFacets(facets with
+                {
+                    Values = set with
+                    {
+                        Items = [.. set.Items.Select(i => i.Text.TrimEnd(' ')).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(t => new IrValue(t, IsString: true))],
+                        Match = IrValueMatch.Padded,
+                    },
+                }),
+                Digits = value.Digits,
+                Pieces = value.Pieces,
+            }
+            : value;
 
     /// <summary>
     /// A write of NULL alone, for <see cref="JoinStored"/>: no value but NULL, for <paramref name="because"/>. Its shape is

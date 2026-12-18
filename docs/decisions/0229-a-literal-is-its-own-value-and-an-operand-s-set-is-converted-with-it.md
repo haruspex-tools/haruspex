@@ -31,6 +31,8 @@ set. A constant column is how SQL tags a row, and is the field a TypeScript read
   each item with and without its trailing spaces, and stays exact: `'c  '` and `'debtor'` give `c`, `c  ` and `debtor`, and
   `'credit'`, `'debtor'` and `'settled'` stay an enum. Before this decision a declared temporary table's set was made padded
   instead, a regex where an enum holds, and `SELECT … INTO` kept a `CASE`'s `'c  '` alone, which the server may store as `c`.
+  Where another write to the column stores a padded set, such as a filter's `IN ('open', 'shut')`, the exact set is read as
+  padded beside it, each item without its trailing spaces, and the column holds one padded set, as it did before.
 
 **Alternatives.**
 

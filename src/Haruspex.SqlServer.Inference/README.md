@@ -1421,7 +1421,9 @@ that returns one of its operands' values carries their sets, each converted to i
   character beyond ASCII into a `varchar`, whose code page may lack it (`N'é'` is `e` under `Greek_CI_AS`, and nothing in a UTF-8
   `varchar(1)`).
 - **Stored in a temporary table**, by an insert or `SELECT … INTO`, a string set holds each item with and without its trailing
-  spaces, which the caller's `ANSI_PADDING` off may cut ("Padding" under "What a declared column stores").
+  spaces, which the caller's `ANSI_PADDING` off may cut ("Padding" under "What a declared column stores"). Beside a padded set
+  that another write stores, such as a filter's, it is read as padded, each item without its trailing spaces, so the column
+  keeps one set (`Value.JoinStored`).
 - **A UNION** that removes duplicates keeps one of each: `'a'` and `'a  '` give `a`, and under a case-insensitive collation
   `'Order'` and `'order'` give one. The set holding both still holds.
 - **Everything else** builds its value afresh and has no set (`UPPER`, `+`, `LEFT`, a conversion to another type), unless it

@@ -121,6 +121,21 @@ public class StoredFactsTests
     }
 
     [Fact]
+    public void An_exact_set_and_a_padded_set_stored_in_one_column_hold_as_one_padded_set()
+    {
+        // The literal's set is exact, each item with and without its trailing spaces; the filter's is padded. Each item of the
+        // exact set is an item of the padded one followed by spaces, so the column keeps a padded set (decision 0229).
+        var doc = Procedure("""
+            CREATE TABLE #t (kind varchar(20) NOT NULL);
+            INSERT #t (kind) VALUES ('goods ');
+            INSERT #t (kind) SELECT o.status FROM shop.orders AS o WHERE o.status IN ('open', 'shut');
+            SELECT t.kind FROM #t AS t;
+            """);
+
+        Holds(doc, "kind", IrValueMatch.Padded, "goods", "open", "shut");
+    }
+
+    [Fact]
     public void A_string_too_long_is_stored_cut_short()
     {
         // With ANSI_WARNINGS on the insert fails (2628), and off it stores the string cut short: either way 'abc' is what is stored.
