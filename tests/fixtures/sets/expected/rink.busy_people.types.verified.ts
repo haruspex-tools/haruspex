@@ -9,8 +9,7 @@
 
 export interface BusyPeopleResult1Row {
   person_id: number
-  /** It is one of "guest", "member", followed by any number of spaces. */
-  kind: string
+  kind: "guest" | "member"
 }
 
 export interface BusyPeopleResult2Row {

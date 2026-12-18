@@ -25,8 +25,12 @@ set. A constant column is how SQL tags a row, and is the field a TypeScript read
 - `ISNULL(varchar under Greek_CI_AS, N'é')` is `e`, and into a UTF-8 `varchar(1)` it is an empty string;
 - `'a' UNION 'a  '` gives `a`, and under a case-insensitive collation `'Order' UNION 'order'` gives one of them: a set holding
   both still holds;
-- `SELECT 'a ' INTO #t` under the caller's `ANSI_PADDING` off stores `a`, so a set of a temporary table's `varchar` loses its
-  items' trailing spaces.
+- under the caller's `ANSI_PADDING` off, a temporary table may cut a value's trailing spaces, and only sometimes does:
+  `SELECT CASE WHEN … THEN 'c  ' ELSE 'debtor' END … INTO #t` stores `c`, while `SELECT 'a  ' AS x INTO #t` keeps `a  `. It
+  never adds any, and on it nothing is cut. So a set stored in a temporary table's `varchar`, or its nullable `char`, holds
+  each item with and without its trailing spaces, and stays exact: `'c  '` and `'debtor'` give `c`, `c  ` and `debtor`, and
+  `'credit'`, `'debtor'` and `'settled'` stay an enum. Before this decision a declared temporary table's set was made padded
+  instead, a regex where an enum holds, and `SELECT … INTO` kept a `CASE`'s `'c  '` alone, which the server may store as `c`.
 
 **Alternatives.**
 

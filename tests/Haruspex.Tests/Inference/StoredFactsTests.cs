@@ -108,14 +108,16 @@ public class StoredFactsTests
     [Theory]
     [InlineData("DECLARE @t TABLE (c char(4) NULL)", "@t", IrValueMatchName.Exact, "G   ")]
     [InlineData("CREATE TABLE #t (c char(4) NOT NULL)", "#t", IrValueMatchName.Exact, "G   ")]
-    [InlineData("CREATE TABLE #t (c char(4) NULL)", "#t", IrValueMatchName.Padded, "G")]
-    [InlineData("CREATE TABLE #t (c varchar(4) NOT NULL)", "#t", IrValueMatchName.Padded, "G")]
+    [InlineData("CREATE TABLE #t (c char(4) NULL)", "#t", IrValueMatchName.Exact, "G|G   ")]
+    [InlineData("CREATE TABLE #t (c varchar(4) NOT NULL)", "#t", IrValueMatchName.Exact, "G")]
     [InlineData("DECLARE @t TABLE (c nchar(3) NULL)", "@t", IrValueMatchName.Exact, "G  ")]
-    public void A_string_is_stored_padded_to_a_fixed_length_and_a_temporary_table_may_lose_its_trailing_spaces(string declare, string table, IrValueMatchName match, string item)
+    public void A_string_is_stored_padded_to_a_fixed_length_and_a_temporary_table_may_lose_its_trailing_spaces(string declare, string table, IrValueMatchName match, string items)
     {
+        // A temporary table made under the caller's ANSI_PADDING off may cut trailing spaces, and never adds any: each item as
+        // stored and without them (decision 0229).
         var doc = Procedure($"{declare}; INSERT {table} (c) VALUES ('G'); SELECT t.c FROM {table} AS t;");
 
-        Holds(doc, "c", match == IrValueMatchName.Exact ? IrValueMatch.Exact : IrValueMatch.Padded, item);
+        Holds(doc, "c", match == IrValueMatchName.Exact ? IrValueMatch.Exact : IrValueMatch.Padded, items.Split('|'));
     }
 
     [Fact]
@@ -419,8 +421,8 @@ public class StoredFactsTests
             "CREATE TABLE #t (k varchar(8) NULL); INSERT #t (k) VALUES ('caller'); EXEC dbo.q; SELECT t.k FROM #t AS t;",
             "CREATE PROCEDURE dbo.q AS INSERT #t (k) VALUES ('callee');");
 
-        // A temporary table's varchar may lose trailing spaces under the caller's ANSI_PADDING off, so the set is padded.
-        Holds(doc, "k", IrValueMatch.Padded, "callee", "caller");
+        // A temporary table's varchar may lose trailing spaces under the caller's ANSI_PADDING off; neither item has any.
+        Holds(doc, "k", IrValueMatch.Exact, "callee", "caller");
     }
 
     [Theory]

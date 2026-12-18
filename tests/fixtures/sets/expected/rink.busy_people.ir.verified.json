@@ -87,7 +87,7 @@
               }
             },
             "values": {
-              "match": "padded",
+              "match": "exact",
               "items": [
                 "guest",
                 "member"

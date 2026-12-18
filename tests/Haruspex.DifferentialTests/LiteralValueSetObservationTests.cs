@@ -104,8 +104,21 @@ public class LiteralValueSetObservationTests(SqlServerFixture server)
             FROM @s AS s
             """),
         ("set_into", """
-            SELECT 'a ' AS sp, 'b' AS plain INTO #t;
-            SELECT x.sp, x.plain FROM #t AS x
+            SELECT 'a ' AS sp, 'b' AS plain, CASE WHEN n > 0 THEN 'debtor' WHEN n < 0 THEN 'credit' ELSE 'settled' END AS position,
+                   CASE WHEN n > 0 THEN 'c  ' ELSE 'debtor' END AS cut
+            INTO #t FROM dbo.lit;
+            SELECT x.sp, x.plain, x.position, x.cut FROM #t AS x
+            """),
+        ("set_into_char", """
+            DECLARE @s TABLE (c char(4) NULL, d char(4) NULL);
+            INSERT @s (c, d) VALUES ('ab', 'xy'), (NULL, 'xy');
+            SELECT COALESCE(s.c, s.d) AS c INTO #t FROM @s AS s;
+            SELECT x.c FROM #t AS x
+            """),
+        ("set_temp_varchar", """
+            CREATE TABLE #v (v varchar(4) NULL);
+            INSERT #v (v) VALUES ('a '), ('b');
+            SELECT x.v FROM #v AS x
             """),
         ("var_short", "DECLARE @a varchar(3) = 'order'; SELECT @a AS v"),
         ("var_char", "DECLARE @b char(5) = 'ab'; SELECT @b AS v"),
@@ -124,7 +137,8 @@ public class LiteralValueSetObservationTests(SqlServerFixture server)
     [InlineData("Latin1_General_100_CS_AS", "OFF")]
     public async Task Every_value_the_server_returns_is_in_the_set_haruspex_claims(string collation, string ansiPadding)
     {
-        // Under the caller's ANSI_PADDING off, a temporary table made by SELECT … INTO cuts a varchar's trailing spaces.
+        // Under the caller's ANSI_PADDING off, a temporary table may cut a varchar's trailing spaces: set_into's cut is (a CASE's
+        // 'c  ' stored as c), its sp isn't ('a ' written alone is kept).
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync(collation);
         foreach (var batch in (string[])[Table, Rows, .. Forms.Select(Procedure)])
@@ -176,7 +190,12 @@ public class LiteralValueSetObservationTests(SqlServerFixture server)
         Assert.Equal("exact: ab        |pq        ", Set("set_stored", "c"));
         Assert.Equal("exact: 1.5|2.3", Set("set_stored", "d"));
         Assert.Equal("exact: 2|7", Set("set_stored", "i"));
-        Assert.Equal("padded: a", Set("set_into", "sp"));
+        Assert.Equal("exact: a|a ", Set("set_into", "sp"));
+        Assert.Equal("exact: b", Set("set_into", "plain"));
+        Assert.Equal("exact: credit|debtor|settled", Set("set_into", "position"));
+        Assert.Equal("exact: c|c  |debtor", Set("set_into", "cut"));
+        Assert.Equal("exact: ab|ab  |xy|xy  ", Set("set_into_char", "c"));
+        Assert.Equal("exact: a|a |b", Set("set_temp_varchar", "v"));
 
         foreach (var (name, field) in (ValueTuple<string, string>[])[
             ("cast_short", "v"), ("cast_char", "v"), ("isnull_vc_int", "v"), ("isnull_bit", "v"), ("isnull_greek", "v"), ("isnull_utf8", "v"),

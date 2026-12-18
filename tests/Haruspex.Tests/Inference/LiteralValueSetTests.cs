@@ -189,15 +189,33 @@ public class LiteralValueSetTests
     }
 
     [Fact]
-    public void Select_into_a_temporary_table_cuts_trailing_spaces_from_the_set()
+    public void Select_into_a_temporary_table_holds_each_item_with_and_without_its_trailing_spaces()
     {
-        // Under the caller's ANSI_PADDING off, a temporary table's varchar loses its values' trailing spaces, so the set is padded.
+        // Under the caller's ANSI_PADDING off, a temporary table's varchar may lose a value's trailing spaces (a CASE's 'c  ' is
+        // stored as c), and never gains any: an item that ends in a space may be stored without it, and a set none of whose items
+        // does is unchanged.
         var doc = Procedure("""
-            SELECT 'a ' AS spaced, 'b' AS plain INTO #t;
-            SELECT x.spaced, x.plain FROM #t AS x;
+            SELECT CASE WHEN o.n > 0 THEN 'debtor' WHEN o.n < 0 THEN 'credit' ELSE 'settled' END AS position,
+                   CASE WHEN o.n > 0 THEN 'a ' ELSE 'b' END AS spaced
+            INTO #t FROM dbo.t AS o;
+            SELECT x.position, x.spaced FROM #t AS x;
             """);
-        Assert.Equal("padded: a", Set(doc, "spaced"));
-        Assert.Equal("padded: b", Set(doc, "plain"));
+        Assert.Equal("exact: credit|debtor|settled", Set(doc, "position"));
+        Assert.Equal("exact: a|a |b", Set(doc, "spaced"));
+    }
+
+    [Fact]
+    public void Select_into_a_nullable_char_holds_each_item_with_and_without_its_padding()
+    {
+        // COALESCE of two char(4) is a char(4) the server makes nullable, so made under ANSI_PADDING off it is stored without its
+        // padding.
+        var doc = Procedure("""
+            DECLARE @s TABLE (c char(4) NULL, d char(4) NULL);
+            INSERT @s (c, d) VALUES ('ab', 'xy');
+            SELECT COALESCE(s.c, s.d) AS c INTO #t FROM @s AS s;
+            SELECT x.c FROM #t AS x;
+            """);
+        Assert.Equal("exact: ab|ab  |xy|xy  ", Set(doc, "c"));
     }
 
     [Fact]

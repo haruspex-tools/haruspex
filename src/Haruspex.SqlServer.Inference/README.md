@@ -391,8 +391,11 @@ null (515), and the facets of both. Before any write the column holds no row and
   holds into `char` or `varchar` only when every item is printable ASCII, which every code page has. A canonical set, or one
   under a collation, holds only into an `nvarchar` as long, which changes no value.
 - **Padding.** A table variable pads `char(n)` whatever the session; a temporary table created under the caller's
-  `ANSI_PADDING` off cuts trailing spaces from its `varchar` and its nullable `char`, which haruspex can't see, so there the
-  set's items lose their trailing spaces and the set is padded (`IrValueMatch.Padded`).
+  `ANSI_PADDING` off may cut trailing spaces from its `varchar` and its nullable `char`, which haruspex can't see, and only
+  sometimes does (a `CASE`'s `'c  '` stored by `SELECT … INTO` is `c`, a lone `'a  '` stays `a  `). It never adds any, so there
+  an exact set holds each item as it is and without its trailing spaces (`Typer.WithAndWithoutTrailingSpaces`): `'c  '` and
+  `'debtor'` stored hold `c`, `c  ` and `debtor`, and a set none of whose items ends in a space is unchanged. A padded set
+  stays padded.
 - **A column an insert leaves out** (`Walker.Omitted`) stores its `DEFAULT`, converted as a value written is (`Column.Default`),
   its next identity value, never null, or NULL. A NULL says nothing of a non-null value, so it adds only its reasons
   (`Value.JoinStored`): a column that holds `'G   '` or NULL is `'G   '` when it is not null. A computed column is computed
@@ -1417,6 +1420,8 @@ that returns one of its operands' values carries their sets, each converted to i
   `*`, and into `nvarchar(1)` an error, 8115), a number into `bit` (any but 0 is 1), a string into a number or a date, and a
   character beyond ASCII into a `varchar`, whose code page may lack it (`N'é'` is `e` under `Greek_CI_AS`, and nothing in a UTF-8
   `varchar(1)`).
+- **Stored in a temporary table**, by an insert or `SELECT … INTO`, a string set holds each item with and without its trailing
+  spaces, which the caller's `ANSI_PADDING` off may cut ("Padding" under "What a declared column stores").
 - **A UNION** that removes duplicates keeps one of each: `'a'` and `'a  '` give `a`, and under a case-insensitive collation
   `'Order'` and `'order'` give one. The set holding both still holds.
 - **Everything else** builds its value afresh and has no set (`UPPER`, `+`, `LEFT`, a conversion to another type), unless it

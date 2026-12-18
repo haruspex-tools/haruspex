@@ -81,13 +81,28 @@ internal sealed partial class Typer
     }
 
     /// <summary>
+    /// A set of strings stored where trailing spaces may be cut (a temporary table's <c>varchar</c>, or its nullable <c>char</c>,
+    /// made under the caller's ANSI_PADDING off): an exact set holds each item as it is and without its trailing spaces, since
+    /// ANSI_PADDING off only takes them away and never adds any, so a set none of whose items ends in a space is unchanged
+    /// (decision 0229). A padded set already allows any trailing spaces: its items without them.
+    /// </summary>
+    internal static IrValueSet WithAndWithoutTrailingSpaces(IrValueSet set) => set with
+    {
+        Items = [.. set.Items
+            .SelectMany(i => set.Match is IrPaddedMatch ? [i.Text.TrimEnd(' ')] : new[] { i.Text, i.Text.TrimEnd(' ') })
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .Select(t => new IrValue(t, IsString: true))],
+    };
+
+    /// <summary>
     /// A value set converted to <paramref name="to"/>, each item as the server converts it; null when no set is known to hold
     /// there, and empty when every item is a number outside the type, which the conversion makes an error or NULL.
     /// <list type="bullet">
     /// <item><b>Strings</b>, exact or padded, into a string type: each item cut short to the type's length (observed: ISNULL's
     /// second argument, Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short; a stored one) and padded with
-    /// spaces to a fixed length. Where trailing spaces may be lost (<paramref name="cutsPadding"/>), or the set was padded, the
-    /// items are without them and the set is padded. Into <c>char</c> or <c>varchar</c> only items whose characters the type's
+    /// spaces to a fixed length. Where trailing spaces may be lost (<paramref name="cutsPadding"/>), each item as it is and without
+    /// them (<see cref="WithAndWithoutTrailingSpaces"/>); a padded set stays padded, its items without them. Into <c>char</c> or <c>varchar</c> only items whose characters the type's
     /// code page has unchanged: in an expression ASCII, which every code page has (<c>N'é'</c> becomes <c>e</c> under a Greek
     /// collation and is lost in a UTF-8 <c>varchar(1)</c>); stored, printable ASCII (<see cref="Storable"/>). A canonical set, or
     /// one under a collation, holds only into a varying type as long, which changes no value: stored, only an
@@ -120,14 +135,15 @@ internal sealed partial class Typer
             if (set.Items.Any(i => !unchanged(i.Text)))
                 return null;
 
-            var padded = set.Match == IrValueMatch.Padded || cutsPadding;
+            var padded = set.Match == IrValueMatch.Padded;
             var items = set.Items
                 .Select(i => to.IsMax || i.Text.Length <= to.Length ? i.Text : i.Text[..to.Length])
                 .Select(t => padded ? t.TrimEnd(' ') : to.IsVarying || to.IsMax ? t : t.PadRight(to.Length, ' '))
                 .Distinct(StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal)
                 .Select(t => new IrValue(t, IsString: true));
-            return set with { Items = [.. items], Match = padded ? IrValueMatch.Padded : IrValueMatch.Exact };
+            var converted = set with { Items = [.. items] };
+            return cutsPadding ? WithAndWithoutTrailingSpaces(converted) : converted;
         }
 
         if (set.Items.Any(i => i.IsString) || set.Match != IrValueMatch.Exact || !(from.IsInteger || from.IsDecimal) || !(to.IsInteger || to.IsDecimal))
