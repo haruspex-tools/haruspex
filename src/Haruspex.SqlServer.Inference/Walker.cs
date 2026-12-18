@@ -118,6 +118,9 @@ internal sealed partial class Walker
     /// <summary>The first statement that makes the results impossible to list, once found.</summary>
     private UnknownShape? blocker;
 
+    /// <summary>Whose result sets a block leaves unlisted, as words: a query file's, whose walk searches its caller's schema, or a module's.</summary>
+    private string ResultSets => ofProject ? "the procedure's result sets" : "the file's result sets";
+
     /// <summary>The procedure's statements, while it is walked.</summary>
     private StatementList? body;
 
@@ -409,7 +412,7 @@ internal sealed partial class Walker
             case InsertStatement nesting when NestsAWrite(nesting):
                 blocker ??= new UnknownShape(
                     IrUnknownReason.UnsupportedStatement,
-                    "An INSERT whose rows come from a write nested in it is not modelled yet, so the procedure's result sets cannot be listed.",
+                    $"An INSERT whose rows come from a write nested in it is not modelled yet, so {ResultSets} cannot be listed.",
                     At(nesting));
                 return Outcome.Ends;
             case InsertStatement { InsertSpecification.InsertSource: ExecuteInsertSource } insert:
@@ -486,7 +489,7 @@ internal sealed partial class Walker
                 $"{statement switch { SelectStatement => "SELECT", UpdateStatement => "UPDATE", DeleteStatement => "DELETE", InsertStatement => "INSERT", MergeStatement => "MERGE", _ => "The statement" }} is not typed: {repeated}",
             _ => $"{keyword} is not modelled yet",
         };
-        blocker ??= new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{why}, so the procedure's result sets cannot be listed.", At(statement));
+        blocker ??= new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{why}, so {ResultSets} cannot be listed.", At(statement));
         return Outcome.Ends;
     }
 

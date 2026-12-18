@@ -100,6 +100,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR2106](HAR2106.md) | warning | A result column the mssql driver keys by an empty name |
 | [HAR2107](HAR2107.md) | warning | A declared JSON parameter the procedure refuses |
 | [HAR2108](HAR2108.md) | warning | A declared JSON parameter the procedure changes |
+| [HAR2109](HAR2109.md) | warning | An object SQL Server refuses to create |
 
 ## Reading the config file
 
