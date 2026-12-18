@@ -4,7 +4,7 @@ A null rule, `IrNullRule.Unknown` in the IR's model. A value may be null, or a r
 
 ## What it means
 
-Nothing is proved about the value it names, so it may be null. Either the value's own type is unknown, or it is a variable's or a column's that keeps its type whatever it is given (a variable's declared type, or the type `SELECT … INTO` or a recursive CTE's anchor gave a column), and was given a value whose type is unknown. In the second case the value's type is known and its nullability rests on the unknown, which is counted among the unknowns where it reaches ([decision 0223](../decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)).
+Nothing is proved about the value it names, so it may be null. Either the value's own type is unknown, or it is a variable's or a column's that keeps its type whatever it is given (a variable's declared type, or the type `SELECT … INTO` or a recursive CTE's anchor gave a column), and was given a value whose type is unknown; or a declared column's, which holds what its writes stored, written such a value. In the second case the value's type is known and its nullability rests on the unknown, which is counted among the unknowns where it reaches ([decision 0223](../decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)).
 
 
 ## What it rests on

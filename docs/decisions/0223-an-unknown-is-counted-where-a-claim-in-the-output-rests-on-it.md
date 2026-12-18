@@ -36,7 +36,7 @@ the module claimed less than a known value would have let it, which is what the 
 output shows the reader: every place whose claim an unknown weakened, each with its reason and a note.
 
 **In the code:** `AssignedUnknowns` and `IrBuilder.Place` in `Haruspex.SqlServer.Inference`, where `Walker.Assign` and
-`Value.JoinConverted` record what they convert; `OverrideApplier.Settle` in `Haruspex.Config`. Tested by `UnknownCountTests`,
+`Value.JoinConverted` record what they convert, and `Typer.AsStored` what it stores; `OverrideApplier.Settle` in `Haruspex.Config`. Tested by `UnknownCountTests`,
 and over the corpora by `CorpusFiguresTests` and `CorpusHarvestTests`.
 
 **Amended 18 Dec 2026.** A variable isn't the only place that keeps its type whatever it is given. A column that
@@ -44,5 +44,14 @@ and over the corpora by `CorpusFiguresTests` and `CorpusHarvestTests`.
 `INSERT`, `INSERT … EXEC`, `OUTPUT … INTO` or a `MERGE`, in the body or in a procedure it calls. So does a recursive CTE's
 column, whose type is its anchor's. An unknown written there left a known type and a reason `{ "rule": "unknown" }`, as an
 assignment did, and the IR listed nothing. It is now listed where it reaches, as an assigned unknown is. `Value.JoinConverted`
-records what it converts, and a test over every fixture and both corpora checks that each field whose claim rests on an unknown
-has one listed at its path, naming every unknown its reasons name.
+records what it converts.
+
+A declared column of a body's own table (`CREATE TABLE #t`, a table variable) holds what its writes stored
+([decision 0155](0155-a-declared-table-holds-what-its-writes-stored.md)), so a nullable one written only values never null
+reads never null. Written an unknown, it stored its declaration, and read as nullable for the declaration alone: the unknown was
+lost entirely, though the claim rested on it. It now stores the declaration with the unknown among its reasons to be null, so
+such a field gives both reasons and the IR lists the unknown. A column declared `NOT NULL` still reads never null and counts
+nothing. `Typer.AsStored` records it.
+
+A test over every fixture and both corpora checks that each field whose claim rests on an unknown has one listed at its path,
+naming every unknown its reasons name.

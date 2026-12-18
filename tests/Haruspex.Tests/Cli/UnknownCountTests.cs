@@ -64,12 +64,21 @@ public class UnknownCountTests
         // Two unknowns reach one place: one entry for the place, naming the other (One_place_that_rests_on_several_unknowns_…).
         new Kind("a SELECT … INTO column written two unknowns, selected twice", "SELECT p.id AS n INTO #t FROM kit.part AS p; INSERT INTO #t (n) SELECT q.nope FROM kit.part AS q; INSERT INTO #t (n) SELECT g.id FROM kit.gone AS g; SELECT n, n AS m FROM #t;", null, [("results[0][].n", IrUnknownReason.UnresolvedColumn), ("results[0][].m", IrUnknownReason.UnresolvedColumn)]),
         new Kind("a recursive CTE's column", "WITH r (n) AS (SELECT 1 UNION ALL SELECT g.id FROM r JOIN kit.gone AS g ON g.id = r.n) SELECT n FROM r;", null, [("results[0][].n", IrUnknownReason.UnresolvedTable)]),
-        new Kind("a query file's SELECT … INTO column updated", null, "SELECT 1 AS n INTO #t; UPDATE #t SET n = (SELECT MAX(p.nope) FROM kit.part AS p); SELECT n FROM #t;", [("results[0][].n", IrUnknownReason.UnresolvedColumn)]),
+        // A declared column holds what its writes stored (decision 0155), so a nullable one written only known values that are
+        // never null reads never null: written an unknown instead, its nullability rests on it.
+        new Kind("a declared temporary table's column inserted into", "CREATE TABLE #t (n int NULL); INSERT INTO #t (n) SELECT g.id FROM kit.gone AS g; SELECT n FROM #t;", null, [("results[0][].n", IrUnknownReason.UnresolvedTable)]),
+        new Kind("a declared temporary table's column updated", "CREATE TABLE #t (n int NULL); INSERT INTO #t (n) VALUES (1); UPDATE #t SET n = (SELECT MAX(q.nope) FROM kit.part AS q); SELECT n FROM #t;", null, [("results[0][].n", IrUnknownReason.UnresolvedColumn)]),
+        new Kind("a table variable's column inserted into", "DECLARE @t TABLE (n int NULL); INSERT INTO @t (n) SELECT g.id FROM kit.gone AS g; SELECT n FROM @t;", null, [("results[0][].n", IrUnknownReason.UnresolvedTable)]),
+        new Kind("a table variable's column updated", "DECLARE @t TABLE (n int NULL); INSERT INTO @t (n) VALUES (1); UPDATE @t SET n = (SELECT MAX(q.nope) FROM kit.part AS q); SELECT n FROM @t;", null, [("results[0][].n", IrUnknownReason.UnresolvedColumn)]),
+        new Kind("a query file's table variable's column inserted into", null, "DECLARE @t TABLE (n int NULL); INSERT INTO @t (n) SELECT p.nope FROM kit.part AS p; SELECT n FROM @t;", [("results[0][].n", IrUnknownReason.UnresolvedColumn)]),
+        new Kind("a query file's SELECT … INTO column updated", null,"SELECT 1 AS n INTO #t; UPDATE #t SET n = (SELECT MAX(p.nope) FROM kit.part AS p); SELECT n FROM #t;", [("results[0][].n", IrUnknownReason.UnresolvedColumn)]),
 
         // An unknown that changes no claim in the output: not counted.
         new Kind("a column in WHERE", "SELECT p.id FROM kit.part AS p WHERE p.nope = 1;", null, []),
         new Kind("a column counted", "SELECT COUNT(p.nope) AS n FROM kit.part AS p;", null, []),
         new Kind("a variable never read", "DECLARE @a int; SELECT @a = MAX(p.nope) FROM kit.part AS p; SELECT p.id FROM kit.part AS p;", null, []),
+        new Kind("a declared column that refuses NULL, inserted into", "CREATE TABLE #t (n int NOT NULL); INSERT INTO #t (n) SELECT g.id FROM kit.gone AS g; SELECT n FROM #t;", null, []),
+        new Kind("a table variable's column that refuses NULL, updated", "DECLARE @t TABLE (n int NOT NULL); INSERT INTO @t (n) VALUES (1); UPDATE @t SET n = (SELECT MAX(g.id) FROM kit.gone AS g); SELECT n FROM @t;", null, []),
         new Kind("a variable read through ISNULL", "DECLARE @a int; SET @a = (SELECT MAX(p.nope) FROM kit.part AS p); SELECT ISNULL(@a, 0) AS a;", null, []),
     ];
 
@@ -241,6 +250,36 @@ public class UnknownCountTests
             [("kit.received", "results[0][].n", IrUnknownReason.UnresolvedTable), ("kit.updated", "results[0][].n", IrUnknownReason.UnresolvedTable)],
             document.Unknowns.Select(u => (u.Object, u.Path, u.Reason)).Order());
         Assert.Empty(UnknownCauses.Missing(document));
+    }
+
+    [Fact]
+    public void A_declared_column_written_an_unknown_may_be_null_for_the_column_and_for_the_unknown()
+    {
+        // It held only the unknown, so the declaration alone allows null no longer explains it: both reasons are given, the type is
+        // the declared one, and the unknown is listed.
+        using var folder = Project(new Kind("declared", "CREATE TABLE #t (n int NULL);\nINSERT INTO #t (n) SELECT g.id FROM kit.gone AS g;\nSELECT n FROM #t;", null, []));
+
+        var (exitCode, _, error) = Run(folder, "generate");
+
+        Assert.True(exitCode == 0, error);
+        var document = IrJsonReader.Read(File.ReadAllText(Path.Combine(folder.Path, "out", HaruspexCli.IrFileName)));
+        var field = Assert.Single(Assert.Single(document.Types.Values).Fields);
+        Assert.Equal("int", Assert.IsType<IrScalar>(field.Type).Sql);
+        Assert.Equal([new IrNullReason(IrNullRule.NullableColumn, "#t.n"), new IrNullReason(IrNullRule.Unknown, "procedure.sql:4:27")], field.NullableBecause);
+        var unknown = Assert.Single(document.Unknowns);
+        Assert.Equal(("results[0][].n", IrUnknownReason.UnresolvedTable, "procedure.sql:4:27"), (unknown.Path, unknown.Reason, unknown.At));
+    }
+
+    [Fact]
+    public void A_compound_assignment_to_a_declared_column_lists_what_the_column_rests_on()
+    {
+        // Typed or not, the field claims only what is listed.
+        using var folder = Project(new Kind("compound", "CREATE TABLE #t (n int NULL); DECLARE @t TABLE (m int NULL); INSERT INTO #t (n) VALUES (1); INSERT INTO @t (m) VALUES (1); UPDATE #t SET n += 1; UPDATE @t SET m += 1; SELECT n FROM #t; SELECT m FROM @t;", null, []));
+
+        var (exitCode, _, error) = Run(folder, "generate");
+
+        Assert.True(exitCode == 0, error);
+        Assert.Empty(UnknownCauses.Missing(IrJsonReader.Read(File.ReadAllText(Path.Combine(folder.Path, "out", HaruspexCli.IrFileName)))));
     }
 
     [Fact]
