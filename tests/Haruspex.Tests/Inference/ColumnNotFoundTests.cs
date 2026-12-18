@@ -80,6 +80,10 @@ public class ColumnNotFoundTests
     [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE NOT EXISTS (SELECT 1 FROM shop.lines AS l WHERE l.order_id = o.id AND missing = 1);")]
     [InlineData("CREATE PROCEDURE shop.p AS SELECT id FROM shop.orders WHERE id IN (SELECT missing FROM shop.lines);")]
     [InlineData("CREATE PROCEDURE shop.p AS SELECT id, ROW_NUMBER() OVER (PARTITION BY missing ORDER BY id) AS n FROM shop.orders;")]
+    // Beside a keyword argument, the other arguments are still columns.
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT id FROM shop.orders WHERE ISJSON(missing, ARRAY) = 1;")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT id FROM shop.orders WHERE DATEADD(day, missing, placed) IS NOT NULL;")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT id FROM shop.orders WHERE JSON_OBJECT('a': missing ABSENT ON NULL) IS NOT NULL;")]
     public void A_column_no_table_in_scope_has_refuses_the_procedure_at_create(string procedure) =>
         Assert.Equal(
             $"{At(procedure, "missing")}: SQL Server refuses to create the procedure shop.p: no table in scope has the column missing (error 207).",
@@ -340,6 +344,61 @@ public class ColumnNotFoundTests
     [Fact]
     public void Inserted_and_deleted_in_a_trigger_give_no_warning() =>
         Assert.Empty(Warnings(Run("CREATE TRIGGER shop.t ON shop.lines AFTER UPDATE AS UPDATE o SET qty = i.qty FROM shop.orders AS o JOIN inserted AS i ON i.order_id = o.id JOIN deleted AS d ON d.id = i.id;\nGO\nCREATE PROCEDURE shop.p AS UPDATE shop.lines SET qty = 1;")));
+
+    [Theory]
+    // A keyword the function catalogue says an argument is, which ScriptDom parses as a column's name: SQL Server creates each
+    // (observed: Isjson_takes_its_kind_as_a_keyword_not_a_column).
+    [InlineData("SELECT id FROM shop.orders WHERE ISJSON(note, ARRAY) = 1;")]
+    [InlineData("SELECT id FROM shop.orders WHERE ISJSON(note, OBJECT) = 1;")]
+    [InlineData("SELECT id FROM shop.orders WHERE ISJSON(note, SCALAR) = 1;")]
+    [InlineData("SELECT id FROM shop.orders WHERE ISJSON(note, VALUE) = 1;")]
+    [InlineData("SELECT JSON_QUERY(CASE WHEN ISJSON(o.note, ARRAY) = 1 THEN o.note ELSE N'[]' END) AS items FROM shop.orders AS o FOR JSON PATH;")]
+    [InlineData("SELECT id FROM shop.orders WHERE DATETRUNC(iso_week, placed) IS NOT NULL AND DATE_BUCKET(week, 1, placed) IS NOT NULL;")]
+    [InlineData("SELECT id FROM shop.orders WHERE DATEADD(dd, 1, placed) IS NOT NULL AND DATEDIFF_BIG(mcs, placed, placed) > 0 AND DATEDIFF(y, placed, placed) = 0;")]
+    [InlineData("SELECT id FROM shop.orders WHERE DATEPART(tzoffset, placed) = 0 AND DATEPART(isowk, placed) = 1 AND DATENAME(dw, placed) = N'Monday';")]
+    // An ODBC function the catalogue doesn't list: which argument is a keyword can't be told (SQL_TSI_DAY is one).
+    [InlineData("SELECT id FROM shop.orders WHERE {fn TIMESTAMPADD(SQL_TSI_DAY, 1, placed)} IS NOT NULL;")]
+    [InlineData("SELECT id FROM shop.orders WHERE {fn TIMESTAMPDIFF(SQL_TSI_DAY, placed, placed)} = 0;")]
+    // A function the catalogue lacks (no built-in has this name): which argument is a keyword can't be told either.
+    [InlineData("SELECT id FROM shop.orders WHERE NO_SUCH_FUNCTION(missing) = 1;")]
+    public void A_keyword_argument_gives_no_warning(string body) =>
+        Assert.Empty(Warnings(Run($"CREATE PROCEDURE shop.p AS {body}")));
+
+    private const string Kinds = """
+        CREATE SEQUENCE shop.counter AS int;
+        GO
+        CREATE TABLE shop.tagged (id int IDENTITY NOT NULL PRIMARY KEY, tag uniqueidentifier ROWGUIDCOL NOT NULL);
+        GO
+        CREATE TABLE shop.person (id int NOT NULL) AS NODE;
+        GO
+        CREATE TABLE shop.knows (since date NULL) AS EDGE;
+        GO
+        """;
+
+    [Theory]
+    // Every other keyword or pseudo-column an expression may hold, each where no unknown would hide a warning: none is taken
+    // for a column.
+    [InlineData("SELECT id FROM shop.orders WHERE JSON_OBJECT('a': note NULL ON NULL) IS NOT NULL AND JSON_OBJECT('a': note ABSENT ON NULL) IS NOT NULL;")]
+    [InlineData("SELECT id FROM shop.orders WHERE JSON_ARRAY(note NULL ON NULL) IS NOT NULL AND JSON_ARRAY(note ABSENT ON NULL) IS NOT NULL;")]
+    [InlineData("SELECT COUNT(*) AS n FROM shop.orders HAVING JSON_OBJECTAGG('a': qty NULL ON NULL) IS NOT NULL AND JSON_ARRAYAGG(note ABSENT ON NULL) IS NOT NULL;")]
+    [InlineData("SELECT id FROM shop.orders WHERE JSON_QUERY(note, '$.a' WITH ARRAY WRAPPER) IS NOT NULL;")]
+    [InlineData("SELECT id FROM shop.orders WHERE TRIM(BOTH N'x' FROM note) = N'' AND TRIM(LEADING N'x' FROM note) = N'' AND TRIM(TRAILING N'x' FROM note) = N'' AND TRIM(N'x' FROM note) = N'';")]
+    [InlineData("SELECT id FROM shop.orders WHERE PARSE(note AS int USING 'en-GB') = 1 AND TRY_PARSE(note AS date USING 'en-GB') IS NOT NULL;")]
+    [InlineData("UPDATE shop.orders SET qty = NEXT VALUE FOR shop.counter;")]
+    [InlineData("INSERT shop.lines (id, order_id, qty) SELECT NEXT VALUE FOR shop.counter, id, qty FROM shop.orders;")]
+    [InlineData("SELECT FIRST_VALUE(qty) IGNORE NULLS OVER (ORDER BY id) AS f, LAST_VALUE(qty) RESPECT NULLS OVER (ORDER BY id) AS l FROM shop.orders;")]
+    [InlineData("SELECT id FROM shop.orders AS o WHERE EXISTS (SELECT 1 FROM shop.tagged WHERE $identity = o.id AND $rowguid IS NOT NULL);")]
+    [InlineData("SELECT id FROM shop.orders AS o WHERE EXISTS (SELECT 1 FROM shop.tagged AS t WHERE t.$identity = o.id AND t.$rowguid IS NOT NULL);")]
+    [InlineData("SELECT id FROM shop.orders WHERE EXISTS (SELECT 1 FROM shop.person AS p WHERE $node_id IS NOT NULL AND p.$node_id IS NOT NULL);")]
+    [InlineData("SELECT id FROM shop.orders WHERE EXISTS (SELECT 1 FROM shop.knows AS k WHERE $edge_id IS NOT NULL AND k.$from_id IS NOT NULL AND $to_id IS NOT NULL);")]
+    [InlineData("SELECT id FROM shop.orders WHERE EXISTS (SELECT 1 FROM shop.person AS a, shop.knows AS k, shop.person AS b WHERE MATCH(a-(k)->b));")]
+    [InlineData("SELECT id FROM shop.orders WHERE CHECKSUM(*) <> 0 AND BINARY_CHECKSUM(*) <> 0;")]
+    [InlineData("SELECT COUNT(*) AS n FROM shop.orders HAVING COUNT_BIG(*) > 0 AND CHECKSUM_AGG(CHECKSUM(*)) <> 0;")]
+    [InlineData("SELECT id FROM shop.orders WHERE CURRENT_TIMESTAMP > placed AND CURRENT_DATE > placed AND CURRENT_USER IS NOT NULL AND SESSION_USER IS NOT NULL AND SYSTEM_USER IS NOT NULL AND USER IS NOT NULL;")]
+    [InlineData("SELECT id FROM shop.orders WHERE placed AT TIME ZONE 'UTC' IS NOT NULL AND note COLLATE Latin1_General_BIN2 = N'a';")]
+    [InlineData("MERGE shop.orders AS t USING shop.lines AS s ON s.id = t.id WHEN MATCHED THEN UPDATE SET qty = s.qty OUTPUT $action;")]
+    public void A_keyword_or_pseudo_column_gives_no_warning(string body) =>
+        Assert.Empty(Warnings(Run(Kinds, $"CREATE PROCEDURE shop.p AS {body}")));
 
     [Theory]
     // No collation is declared, so QTY may or may not be qty: 209 under one that ignores case, 207 under one that doesn't. The

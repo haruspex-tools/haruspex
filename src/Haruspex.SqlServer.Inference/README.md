@@ -730,7 +730,10 @@ never reads for a value: for each query the typer reads (`Typer.Query`, `Typer.E
 clauses, each subquery and derived table in them bound in a scope of its own, and for each statement (`Walker.Walk`) the
 condition of `IF` and `WHILE`, `RETURN`'s value, and an `UPDATE`'s or `DELETE`'s clauses. It only binds names, through the one
 resolver, so it changes no value. A one-part name in `ORDER BY` that the select list names is the select list's column, as
-SQL Server reads it, and a date part (`DATEADD(day, …)`) is not a column.
+SQL Server reads it. An argument the function catalogue marks as a keyword ScriptDom parses as a column's name
+(`BuiltInFunction.KeywordArgument`: the kind `ISJSON(s, ARRAY)` tests for) is not bound; a date part (`DATEADD(day, …)`)
+ScriptDom parses as an identifier, not a column. No argument of an ODBC function (`{fn TIMESTAMPADD(SQL_TSI_DAY, …)}`), nor
+of an unqualified call the catalogue lacks, is bound either: which is a keyword can't be told.
 
 A warning is given only where the binder says the server surely refuses the name (`Unresolved.Refusal`: 207 for a column no
 source has, 209 for one two sources of the nearest scope have), and only over sources whose columns are surely known: a table

@@ -342,15 +342,12 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
     /// </summary>
     private sealed class Checker(NotFoundColumns columns, Binder binder, QueryScope scope) : TSqlFragmentVisitor
     {
-        private static readonly HashSet<BuiltInFunction> DatePartFirst =
-        [
-            ScalarFunctions.DateAdd, ScalarFunctions.DateDiff, ScalarFunctions.DateDiffBig, ScalarFunctions.DatePart, ScalarFunctions.DateName,
-            ScalarFunctions.DateTruncate, ScalarFunctions.DateBucket,
-        ];
+        /// <summary>The arguments that are keywords, not columns, in the calls walked so far.</summary>
+        private readonly HashSet<TSqlFragment> keywords = [];
 
         public override void ExplicitVisit(ColumnReferenceExpression node)
         {
-            if (binder.Resolve(node, scope) is Unresolved unresolved)
+            if (!keywords.Contains(node) && binder.Resolve(node, scope) is Unresolved unresolved)
                 columns.Record(unresolved, node, scope);
         }
 
@@ -368,15 +365,26 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
 
         public override void ExplicitVisit(FunctionCall node)
         {
-            if (node.CallTarget is null && BuiltInFunctions.Named(node.FunctionName.Value, FunctionForm.Scalar) is { } function && DatePartFirst.Contains(function))
+            if (node.CallTarget is not null)
             {
-                foreach (var parameter in node.Parameters.Skip(1))
-                    parameter.Accept(this);
-                node.OverClause?.Accept(this);
+                base.ExplicitVisit(node);
                 return;
             }
 
+            // An unqualified call is of a built-in function. An argument the catalogue says is a keyword (ISJSON's kind) ScriptDom
+            // parses as a column's name, which SQL Server doesn't bind; and of a function the catalogue lacks, which argument is a
+            // keyword can't be told, so none is checked.
+            if (BuiltInFunctions.Named(node.FunctionName.Value) is not { } function)
+                return;
+            if (function.KeywordArgument is { } keyword && keyword < node.Parameters.Count)
+                keywords.Add(node.Parameters[keyword]);
             base.ExplicitVisit(node);
+        }
+
+        // An ODBC function's interval (SQL_TSI_DAY, in TIMESTAMPADD) is a keyword ScriptDom parses as a column's name, and the
+        // catalogue doesn't list the ODBC functions, so which argument is one can't be told: none is checked.
+        public override void ExplicitVisit(OdbcFunctionCall node)
+        {
         }
     }
 

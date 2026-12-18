@@ -133,4 +133,19 @@ public partial class BindingObservationTests
             SELECT @error, COUNT(*) FROM dbo.ran;
             """));
     }
+
+    [Theory]
+    // ISJSON's kind is a keyword ScriptDom parses as a column's name: the server creates the procedure, binding no column of it,
+    // and tests the text for that kind. ColumnNotFoundTests holds that it gets no warning.
+    [InlineData("ARRAY", "1")]
+    [InlineData("OBJECT", "0")]
+    [InlineData("SCALAR", "0")]
+    [InlineData("VALUE", "1")]
+    public async Task Isjson_takes_its_kind_as_a_keyword_not_a_column(string kind, string rows) =>
+        Assert.Equal(rows, await NotFound("EXEC obs_shop.p;", $"CREATE PROCEDURE obs_shop.p AS SELECT ISJSON(CONCAT(N'[', o.qty, N']'), {kind}) AS j FROM obs_shop.orders AS o;"));
+
+    [Fact]
+    // So is an ODBC function's interval, which the function catalogue doesn't list.
+    public async Task An_odbc_functions_interval_is_a_keyword_not_a_column() =>
+        Assert.Equal("3", await NotFound("EXEC obs_shop.p;", "CREATE PROCEDURE obs_shop.p AS SELECT {fn TIMESTAMPDIFF(SQL_TSI_DAY, CAST('2026-01-01' AS date), DATEADD(day, o.qty + 1, CAST('2026-01-01' AS date)))} AS d FROM obs_shop.orders AS o;"));
 }
