@@ -422,7 +422,9 @@ internal sealed partial class Walker
             {
                 state = state.WithTemp(name, new UnknownTable(new UnknownShape(
                     IrUnknownReason.UnsupportedStatement,
-                    $"{name} may be changed by the trigger {trigger.Name}, which the statement at {at} may fire.",
+                    trigger.Refused is { } refused
+                        ? $"{name} is left unknown after the statement at {at}: {refused.Why}. {refused.Fate("the statement")}; but its body may change {name}, {refused.Still}."
+                        : $"{name} may be changed by the trigger {trigger.Name}, which the statement at {at} may fire.",
                     at)));
             }
         }
@@ -430,7 +432,9 @@ internal sealed partial class Walker
         if (fired.EndsTransaction)
             state = state.EndedByTrigger();
         return fired.RollsBack is { } rollback
-            ? RolledBack(state, at, $"The statement at {at} may fire a trigger that runs the ROLLBACK at {rollback}, which may undo what the procedure did to it.")
+            ? RolledBack(state, at, fired.RollbackRefused is { } refusal
+                ? $"The statement at {at} may undo what the procedure did to it: {refusal.Why}. {refusal.Fate("the statement")}; but its body runs the ROLLBACK at {rollback}, {refusal.Still}."
+                : $"The statement at {at} may fire a trigger that runs the ROLLBACK at {rollback}, which may undo what the procedure did to it.")
             : state;
     }
 

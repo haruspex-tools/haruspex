@@ -34,6 +34,27 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     private readonly HashSet<string> warned = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// While the body of a trigger SQL Server refuses to create is followed, what <see cref="Refused"/> says of it, so that a ROLLBACK
+    /// found there is told apart; null otherwise.
+    /// </summary>
+    private TriggerRefusal? refusing;
+
+    /// <summary>
+    /// Why <paramref name="trigger"/>, the project's trigger on <paramref name="name"/>, may not exist as written: its body surely
+    /// names a CTE twice (239, <see cref="ModuleRefusal.OfBody"/>). It surely never exists only where the server surely refuses it
+    /// (<see cref="Binder.Refusal(Trigger)"/>); where its body reads a name the project lacks, the server may create it, and it
+    /// fails when it runs. Null where it is created, or a collation only may refuse it.
+    /// </summary>
+    private TriggerRefusal? Refused(Trigger trigger, ObjectName name, Binder binder)
+    {
+        if (binder.Refusal(trigger) is { } sure)
+            return new($"SQL Server refuses to create the project's trigger {trigger.Name} on {name} ({trigger.Span}): {sure.Why}", Sure: true);
+        return trigger.Body is SqlBody { Statements: var body } && ModuleRefusal.OfBody(body, model.Names) is { } refused
+            ? new($"the project's trigger {trigger.Name} on {name} ({trigger.Span}) is either refused by SQL Server or fails when it reaches its WITH: {refused.Why}", Sure: false)
+            : null;
+    }
+
+    /// <summary>
     /// What the triggers a write may fire can do, at any depth. Warns, once per name, of each object written that the project does not define.
     /// </summary>
     /// <param name="target">What the write is aimed at.</param>
@@ -73,11 +94,14 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     }
 
     /// <summary>What triggers that return nothing can do, from every step that followed them.</summary>
-    private static Fired Followed(HashSet<Visit> visited) => new(
-        null,
-        [.. visited.OfType<TriggerVisit>().Select(v => v.Trigger)],
-        visited.OfType<EndVisit>().FirstOrDefault(v => v.RollsBack)?.At,
-        visited.OfType<EndVisit>().Any());
+    private static Fired Followed(HashSet<Visit> visited)
+    {
+        var rollback = visited.OfType<EndVisit>().FirstOrDefault(v => v.RollsBack);
+        return new(null, [.. visited.OfType<TriggerVisit>().Select(v => v.Trigger)], rollback?.At, visited.OfType<EndVisit>().Any())
+        {
+            RollbackRefused = rollback?.Refused,
+        };
+    }
 
     /// <summary>Warns of a name written that resolves to nothing, as written, by its canonical subject (<see cref="Subject(ObjectName)"/>).</summary>
     private void Warn(SchemaObjectName written, SourceLocation at) =>
@@ -142,9 +166,27 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         var remaining = events;
         foreach (var trigger in model.TriggersOn(name).Where(t => (t.Events & events) != 0))
         {
-            visited.Add(new TriggerVisit(new FiredTrigger(trigger.Name.ToString(), trigger.Span, trigger.Body)));
-            if (Returns(trigger.Body, trigger.Span, SchemaSearch.Within(trigger), visited) is { } why)
-                return $"fires the trigger {trigger.Name} on {name} ({trigger.Span}), which {why}";
+            var refused = Refused(trigger, name, binder);
+            visited.Add(new TriggerVisit(new FiredTrigger(trigger.Name.ToString(), trigger.Span, trigger.Body) { Refused = refused }));
+            var outer = refusing;
+            refusing = refused ?? refusing;
+            try
+            {
+                if (Returns(trigger.Body, trigger.Span, SchemaSearch.Within(trigger), visited) is { } why)
+                {
+                    // A trigger the server surely refuses never exists, so the write doesn't fire it; one it may create fails when
+                    // it runs. Either way a rewritten one may do what its body does, so the results stay as unknown as they were,
+                    // and the reason says why (observed: A_write_to_a_table_whose_trigger_was_refused_fires_no_trigger,
+                    // A_write_fires_a_trigger_created_over_a_missing_table_and_fails).
+                    return refused is null
+                        ? $"fires the trigger {trigger.Name} on {name} ({trigger.Span}), which {why}"
+                        : $"writes {name}, but {refused.Why}. {refused.Fate("the write")}; the results are left unknown because its body {why}, {refused.Still}.";
+                }
+            }
+            finally
+            {
+                refusing = outer;
+            }
 
             // On a view, INSTEAD OF runs in place of the statement, so the tables underneath are written only by what it does.
             if (view is not null && trigger.InsteadOf)
@@ -200,7 +242,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         {
             var at = where.At(statement);
             if (statement is RollbackTransactionStatement or CommitTransactionStatement)
-                visited.Add(new EndVisit(at, statement is RollbackTransactionStatement));
+                visited.Add(new EndVisit(at, statement is RollbackTransactionStatement, refusing));
             if (Statement(statement, found.CursorQueries, binder, at, visited) is { } why)
                 return why;
             if (Fires(statement, visited) is { } fires)
@@ -381,5 +423,5 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     private sealed record TriggerVisit(FiredTrigger Trigger) : Visit;
 
     /// <summary>A statement followed that ends a transaction: a <c>ROLLBACK</c>, of all of it or to a savepoint, or a <c>COMMIT</c>.</summary>
-    private sealed record EndVisit(SourceLocation At, bool RollsBack) : Visit;
+    private sealed record EndVisit(SourceLocation At, bool RollsBack, TriggerRefusal? Refused) : Visit;
 }

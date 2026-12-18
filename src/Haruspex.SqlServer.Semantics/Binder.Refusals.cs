@@ -1,0 +1,340 @@
+using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Syntax;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
+
+namespace Haruspex.SqlServer.Semantics;
+
+// Why SQL Server surely refuses to create a view, function, procedure or trigger of the project (decision 0225).
+public sealed partial class Binder
+{
+    /// <summary>
+    /// Why SQL Server surely refuses to create <paramref name="view"/> (<see cref="ModuleRefusal"/>); null when it creates it, or may,
+    /// and for a view defined more than once, whose text the source lacks, or of FOR XML or FOR JSON, which aren't read. Its query is
+    /// bound as <see cref="ViewColumns"/> binds it, so the binding is shared.
+    /// </summary>
+    /// <param name="view">A view of the model.</param>
+    public ModuleRefusal? Refusal(View view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        return Refusal(view, []);
+    }
+
+    /// <summary>
+    /// Why SQL Server surely refuses to create <paramref name="function"/> (<see cref="ModuleRefusal"/>); null when it creates it, or
+    /// may, and for a function defined more than once or whose body the source lacks. An inline function's query is bound as
+    /// <see cref="FunctionColumns"/> binds it.
+    /// </summary>
+    /// <param name="function">A function of the model.</param>
+    public ModuleRefusal? Refusal(Function function)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        return Refusal(function, []);
+    }
+
+    /// <summary>
+    /// Why SQL Server surely refuses to create <paramref name="procedure"/> (<see cref="ModuleRefusal"/>); null when it creates it, or
+    /// may, and for a procedure defined more than once or whose body the source lacks.
+    /// </summary>
+    /// <param name="procedure">A procedure of the model.</param>
+    public ModuleRefusal? Refusal(Procedure procedure)
+    {
+        ArgumentNullException.ThrowIfNull(procedure);
+        return procedure is { Redefinition: null, Body: SqlBody { Statements: var body } } ? Own(procedure).Sure(ModuleRefusal.OfBody(body, Model.Names), body, null, []) : null;
+    }
+
+    /// <summary>
+    /// Why SQL Server surely refuses to create <paramref name="trigger"/> (<see cref="ModuleRefusal"/>); null when it creates it, or
+    /// may, and for a trigger whose body the source lacks.
+    /// </summary>
+    /// <param name="trigger">A trigger of the model.</param>
+    public ModuleRefusal? Refusal(Trigger trigger)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        return trigger.Body is SqlBody { Statements: var body } ? Own(trigger).Sure(ModuleRefusal.OfBody(body, Model.Names), body, trigger, []) : null;
+    }
+
+    // seen holds the objects whose refusal is being decided, outermost first: one that reads itself is left to what reads it.
+    /// <summary>The binder of <paramref name="module"/>'s own text, which resolves names as its definition does.</summary>
+    private Binder Own(SchemaObject module) => bindings.For(module.Span, SchemaSearch.Within(module));
+
+    private ModuleRefusal? Refusal(View view, HashSet<SchemaObject> seen)
+    {
+        if (view.Redefinition is not null || view.Query is not { } select || !seen.Add(view))
+            return null;
+        try
+        {
+            return Own(view).Decided(view, select, seen);
+        }
+        finally
+        {
+            seen.Remove(view);
+        }
+    }
+
+    private ModuleRefusal? Decided(View view, SelectStatement select, HashSet<SchemaObject> seen)
+    {
+        if (ModuleRefusal.OfBody(select, Model.Names) is { } refused)
+            return Sure(refused, select, null, seen);
+        if (select.QueryExpression is not { } query || ForOf(query) is not null || CommonTables.Repeated(select.WithCtesAndXmlNamespaces, Model.Names) is not null)
+            return null;
+        var names = BindWith(select.WithCtesAndXmlNamespaces, NameEnvironment.Empty).Names;
+        return Sure(ModuleRefusal.OfColumns(view.Columns, Bind(query, null, names).Names, Model.Names, view: true), select, null, seen);
+    }
+
+    private ModuleRefusal? Refusal(Function function, HashSet<SchemaObject> seen)
+    {
+        if (function.Redefinition is not null || !seen.Add(function))
+            return null;
+        try
+        {
+            return Own(function).Decided(function, seen);
+        }
+        finally
+        {
+            seen.Remove(function);
+        }
+    }
+
+    private ModuleRefusal? Decided(Function function, HashSet<SchemaObject> seen)
+    {
+        if (function is not InlineFunction inline)
+        {
+            return function is TableFunction { Body: SqlBody { Statements: var table } } ? Sure(ModuleRefusal.OfBody(table, Model.Names), table, null, seen)
+                : function is ScalarFunction { Body: SqlBody { Statements: var scalar } } ? Sure(ModuleRefusal.OfBody(scalar, Model.Names), scalar, null, seen)
+                : null;
+        }
+
+        if (ModuleRefusal.OfBody(inline.Query, Model.Names) is { } refused)
+            return Sure(refused, inline.Query, null, seen);
+        if (inline.Query.QueryExpression is not { } query || ForOf(query) is not null || CommonTables.Repeated(inline.Query.WithCtesAndXmlNamespaces, Model.Names) is not null)
+            return null;
+        var names = BindWith(inline.Query.WithCtesAndXmlNamespaces, NameEnvironment.Empty.WithDeclarations(bindings.Declarations(inline.Parameters, null, null, inline.Span, SchemaSearch.Within(inline)))).Names;
+        return Sure(ModuleRefusal.OfColumns([], Bind(query, null, names).Names, Model.Names, view: false), inline.Query, null, seen);
+    }
+
+    /// <summary>
+    /// <paramref name="refused"/>, when the error it names is the one SQL Server surely gives: only when everything the definition
+    /// names is one the project creates, so that no other error comes first and no part of it waits until it runs.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// SQL Server resolves a view's or inline function's names before it checks its CTEs and columns: over a table, function or column
+    /// that doesn't exist, it refuses the definition for that (208, 4121, 207), and the remedy for 239 or 4506 doesn't create it. A
+    /// procedure, trigger, or multi-statement or scalar function is resolved only when it runs where a name is missing (deferred name
+    /// resolution), and then a CTE named twice in that statement is not checked at CREATE either: the server creates the module, and
+    /// it fails only when it runs (all observed: <c>A_module_over_a_missing_object_is_refused_for_that_or_created</c>).
+    /// </para>
+    /// <para>
+    /// So a refusal stands only where the definition names nothing that may be missing: each table, view and function it reads is
+    /// the project's (a temporary table, another database, a synonym or a system object counts as missing, and so does an object
+    /// the server refuses itself), each type and sequence too, and each column it names is one of a source it reads or a name it
+    /// gives. That last is a check of names, not of scopes: a column one source has and another one in scope lacks still counts
+    /// (a known gap, decision 0225). A procedure the server would refuse for a name missing elsewhere in it is not warned of either;
+    /// fewer warnings is the price of claiming none that is untrue.
+    /// </para>
+    /// </remarks>
+    private ModuleRefusal? Sure(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, HashSet<SchemaObject> seen) =>
+        refused is not null && NamesOnlyTheProject(definition, trigger, seen) ? refused : null;
+
+    private bool NamesOnlyTheProject(TSqlFragment definition, Trigger? trigger, HashSet<SchemaObject> seen)
+    {
+        var named = new NamesWritten();
+        definition.Accept(named);
+        if (named.Unmodelled)
+            return false;
+
+        // What each name of a source stands for, and every column name the definition may take from them or give.
+        var sources = new List<(string Exposed, IReadOnlyList<string> Columns)>();
+        var columns = new List<string>(named.Given);
+        foreach (var table in named.Tables)
+        {
+            var name = table.SchemaObject;
+            var exposed = table.Alias?.Value ?? name.BaseIdentifier.Value;
+            if (IsOnePart(name) && named.Ctes.Select(c => Model.Names.Compare(c, name.BaseIdentifier.Value)).ToList() is var ctes && ctes.Count > 0 && !ctes.All(m => m == NameMatch.Different))
+            {
+                if (!ctes.Contains(NameMatch.Same))
+                    return false;
+                continue;
+            }
+
+            if (trigger is not null && IsOnePart(name) && name.BaseIdentifier.Value is var pseudo
+                && (string.Equals(pseudo, "inserted", StringComparison.OrdinalIgnoreCase) || string.Equals(pseudo, "deleted", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (Model.FindTable(trigger.Parent) is not { } parent)
+                    return false;
+                sources.Add((exposed, [.. parent.Columns.Select(c => c.Name)]));
+                continue;
+            }
+
+            if (Read(name, seen) is not { } read)
+                return false;
+            sources.Add((exposed, read));
+        }
+
+        foreach (var call in named.Calls)
+        {
+            if (BindFunction(call.SchemaObject) is not KnownCallee { Function: var function } || Refusal(function, seen) is not null
+                || FunctionColumns(call, new KnownCallee(function)) is not { } returned)
+            {
+                return false;
+            }
+
+            sources.Add((call.Alias?.Value ?? call.SchemaObject.BaseIdentifier.Value, returned));
+        }
+
+        if (named.Functions.Any(f => Model.FindFunction(f) is not { } function || Refusal(function, seen) is not null)
+            || named.Types.Any(t => Model.FindUserType(t) is null)
+            || named.Sequences.Any(s => Model.FindSequence(s) is null))
+        {
+            return false;
+        }
+
+        columns.AddRange(sources.SelectMany(s => s.Columns));
+        return named.Columns.All(column => Taken(column, sources, columns));
+    }
+
+    /// <summary>The columns of the project's table or view a name reads; null when it reads anything else, or nothing.</summary>
+    private List<string>? Read(SchemaObjectName name, HashSet<SchemaObject> seen)
+    {
+        if (Temporary(name) is not null || !IsPermanent(name) || name.ServerIdentifier is not null || name.DatabaseIdentifier is not null)
+            return null;
+        ObjectName? written = name.SchemaIdentifier is not null ? SyntaxReader.Name(name)
+            : SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
+            {
+                OneObject one => one.Named.Name,
+                NoObject none => none.InDbo,
+                _ => null,
+            };
+        if (written is not { } objectName || Model.FindTableRedefinition(objectName) is not null || Model.Replaced(NameSet.Objects, objectName) is not null)
+            return null;
+        if (Model.FindReadable(objectName) is View view)
+        {
+            return Refusal(view, seen) is null && ViewColumns(view) is { } listed
+                ? [.. listed]
+                : null;
+        }
+
+        return Model.FindReadable(objectName) is null && Model.FindTable(objectName) is { } table ? [.. table.Columns.Select(c => c.Name)] : null;
+    }
+
+    /// <summary>
+    /// Whether a column the definition names surely binds: its name is one of the source its qualifier names, or, without a
+    /// qualifier or with one that names a CTE or derived table, one the definition takes from a source or gives.
+    /// </summary>
+    private bool Taken(MultiPartIdentifier column, List<(string Exposed, IReadOnlyList<string> Columns)> sources, List<string> columns)
+    {
+        bool Among(IEnumerable<string> names) => names.Any(n => Model.Names.Compare(n, column.Identifiers[^1].Value) == NameMatch.Same);
+        if (column.Identifiers.Count > 1)
+        {
+            var qualifier = column.Identifiers[^2].Value;
+            var owners = sources.Where(s => Model.Names.Compare(s.Exposed, qualifier) == NameMatch.Same).ToList();
+            if (owners.Count > 0)
+                return Among(owners.SelectMany(o => o.Columns));
+        }
+
+        return Among(columns);
+    }
+
+    /// <summary>
+    /// The names a definition writes, as SQL Server resolves them at CREATE: the tables and functions it reads, the scalar functions,
+    /// types and sequences it names, the columns it names and the names it gives columns; and whether it reads a source of another
+    /// kind, whose columns aren't known here.
+    /// </summary>
+    private sealed class NamesWritten : TSqlFragmentVisitor
+    {
+        public List<NamedTableReference> Tables { get; } = [];
+
+        public List<SchemaObjectFunctionTableReference> Calls { get; } = [];
+
+        public List<ObjectName> Functions { get; } = [];
+
+        public List<ObjectName> Types { get; } = [];
+
+        public List<ObjectName> Sequences { get; } = [];
+
+        public List<string> Ctes { get; } = [];
+
+        public List<string> Given { get; } = [];
+
+        public List<MultiPartIdentifier> Columns { get; } = [];
+
+        public bool Unmodelled { get; private set; }
+
+        public override void Visit(TableReference node)
+        {
+            switch (node)
+            {
+                case NamedTableReference table:
+                    Tables.Add(table);
+                    break;
+                case SchemaObjectFunctionTableReference call:
+                    Calls.Add(call);
+                    break;
+                case QueryDerivedTable derived:
+                    Given.AddRange(derived.Columns.Select(c => c.Value));
+                    break;
+                case InlineDerivedTable values:
+                    Given.AddRange(values.Columns.Select(c => c.Value));
+                    break;
+                case JoinTableReference or JoinParenthesisTableReference or VariableTableReference:
+                    break;
+                default:
+                    Unmodelled = true;
+                    break;
+            }
+        }
+
+        public override void Visit(CommonTableExpression node)
+        {
+            Ctes.Add(node.ExpressionName.Value);
+            Given.AddRange(node.Columns.Select(c => c.Value));
+        }
+
+        public override void Visit(SelectScalarExpression node)
+        {
+            if (node.ColumnName is { Value: { } alias })
+                Given.Add(alias);
+        }
+
+        public override void Visit(ColumnDefinition node) => Given.Add(node.ColumnIdentifier.Value);
+
+        public override void Visit(ColumnReferenceExpression node)
+        {
+            if (node.ColumnType == ColumnType.Regular && node.MultiPartIdentifier is { Count: > 0 } identifier)
+                Columns.Add(identifier);
+            else if (node.ColumnType != ColumnType.Wildcard)
+                Unmodelled = true;
+        }
+
+        public override void Visit(FunctionCall call)
+        {
+            switch (call.CallTarget)
+            {
+                case null:
+                    break;
+                case MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: [var schema] }:
+                    Functions.Add(new ObjectName(schema.Value, call.FunctionName.Value));
+                    break;
+                default:
+                    Unmodelled = true;
+                    break;
+            }
+        }
+
+        public override void Visit(UserDataTypeReference node)
+        {
+            if (node.Name is { SchemaIdentifier.Value: var schema, BaseIdentifier.Value: var type })
+                Types.Add(new ObjectName(schema, type));
+            else if (!string.Equals(node.Name.BaseIdentifier.Value, "sysname", StringComparison.OrdinalIgnoreCase))
+                Unmodelled = true;
+        }
+
+        public override void Visit(NextValueForExpression node)
+        {
+            if (node.SequenceName is { SchemaIdentifier.Value: var schema, BaseIdentifier.Value: var sequence })
+                Sequences.Add(new ObjectName(schema, sequence));
+            else
+                Unmodelled = true;
+        }
+    }
+}

@@ -193,6 +193,7 @@ no record was deleted to make them.
 | [0222](0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md) | 16 Dec 2026 | A procedure is executed by its name with every part bracketed |
 | [0223](0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md) | 16 Dec 2026 | An unknown is counted where a claim in the output rests on it, through its type or only through its nullability |
 | [0224](0224-a-compound-assignment-is-its-operation-converted-to-the-variable-s-type.md) | 17 Dec 2026 | A compound assignment is its operation, converted to the variable's type |
+| [0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) | 18 Dec 2026 | An object SQL Server refuses to create is warned of |
 | [0226](0226-accents-are-folded-as-each-collation-folds-them.md) | 17 Dec 2026 | Accents are folded as each collation folds them |
 | [0230](0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md) | 18 Dec 2026 | A column SQL Server can't find is a warning where it reaches no output, worded by when the server refuses it |
 
