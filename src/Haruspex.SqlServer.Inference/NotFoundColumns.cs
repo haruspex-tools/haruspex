@@ -405,10 +405,12 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
     /// </summary>
     /// <param name="document">The document, whose unknowns are reported each with a note of its own.</param>
     /// <param name="queries">The query files walked.</param>
-    public IEnumerable<Diagnostic> Warnings(IrDocument document, IReadOnlyList<QueryFile> queries)
+    /// <param name="refusedObjects">The views and functions SQL Server surely refuses to create for another reason (HAR2109's).</param>
+    public IEnumerable<Diagnostic> Warnings(IrDocument document, IReadOnlyList<QueryFile> queries, IEnumerable<string> refusedObjects)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(queries);
+        ArgumentNullException.ThrowIfNull(refusedObjects);
         var reported = document.Unknowns.Select(u => u.At).ToHashSet(StringComparer.Ordinal);
         var places = found
             .Where(f => !reported.Contains(f.Key.At.ToString()))
@@ -416,7 +418,7 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
             .OrderBy(f => f.At.File, StringComparer.Ordinal).ThenBy(f => f.At.Line).ThenBy(f => f.At.Column)
             .ToList();
 
-        var refused = Refused(queries);
+        var refused = Refused(queries, refusedObjects);
         foreach (var (at, column, owner) in places)
         {
             if (Warning(at, column, owner, refused) is { } message)
@@ -426,22 +428,25 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
 
     /// <summary>
     /// The views and inline functions SQL Server may not have created, which are then perhaps not there for a statement that reads
-    /// them: one with a column the server can't find, whatever reports it, and one that names a table that may not be there, a view
-    /// or function of these included. An unknown alone is no reason: it says what haruspex can't type, not what the server refuses.
+    /// them: one with a column the server can't find, whatever reports it, one it refuses for another reason (HAR2109's), and one
+    /// that names a table that may not be there, a view or function of these included. An unknown alone is no reason: it says what
+    /// haruspex can't type, not what the server refuses.
     /// </summary>
-    private HashSet<string> Refused(IReadOnlyList<QueryFile> queries)
+    private HashSet<string> Refused(IReadOnlyList<QueryFile> queries, IEnumerable<string> refusedObjects)
     {
         var queried = Modules(queries).Where(m => !m.Deferred).ToList();
         var refused = queried
             .Where(m => found.Keys.Any(k => k.At.File == m.Span.File && Within(m.Span, k.At)))
             .Select(m => m.Name)
+            .Concat(refusedObjects)
+            .Concat(Unchecked())
             .ToHashSet(StringComparer.Ordinal);
         for (var more = true; more;)
         {
             more = false;
             foreach (var module in queried.Where(m => !refused.Contains(m.Name)))
             {
-                if (module.Body is { } body && FirstAbsent(body, module, refused) is not null)
+                if (module.Body is { } body && Absents(body, module, refused).Any())
                     more |= refused.Add(module.Name);
             }
         }
@@ -449,27 +454,54 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
         return refused;
     }
 
+    /// <summary>
+    /// The scalar and multi-statement functions SQL Server may not have created for a column it can't find, or for a type, XML
+    /// schema collection or linked server it can't find: one whose T-SQL body names a column or such an object. Their bodies are
+    /// not all read here (a scalar function's only where it may return JSON), so a column of one is not known to be there; a
+    /// function that names none is created, as far as columns go.
+    /// </summary>
+    private IEnumerable<string> Unchecked() =>
+        model.Functions
+            .Select(f => (f.Name, Body: f switch { ScalarFunction scalar => scalar.Body, TableFunction table => table.Body, _ => null }))
+            .Where(f => f.Body is SqlBody { Statements: var body }
+                && (StatementNames.NamesColumn(body) || StatementNames.Refusing(body, model, f.Name.Schema) is not null))
+            .Select(f => f.Name.ToString());
+
     private string? Warning(SourceLocation at, Found column, Owner owner, HashSet<string> refused)
     {
         var detail = Lowered(column.Column.Problem.Detail.TrimEnd('.'));
         var error = column.Column.Refusal;
         var file = owner.Kind == "file";
+
+        // A type, XML schema collection or linked server SQL Server can't find refuses the module for itself, and its error may
+        // come first, in this statement or another: nothing is said.
+        if (owner.Body is { } body && StatementNames.Refusing(body, model, SchemaOf(owner)) is not null)
+            return null;
+
         if (!owner.Deferred)
         {
-            return owner.Body is SelectStatement query && !Silenced(query, at)
-                ? $"SQL Server refuses to create the {owner.Kind} {owner.Name}: {detail} (error {error})."
-                : null;
+            if (owner.Body is not SelectStatement query || Silenced(query, at))
+                return null;
+
+            // Never deferred: refused at CREATE whatever it meets first, but for a name it can't find, met first, with that error.
+            return Absents(query, owner, refused).FirstOrDefault() is { } first
+                ? $"SQL Server refuses to create the {owner.Kind} {owner.Name}: {detail} (error {error}), or, if it meets {first} first and can't find it, for that."
+                : $"SQL Server refuses to create the {owner.Kind} {owner.Name}: {detail} (error {error}).";
         }
 
         if (owner.Statements is null || StatementAt(owner.Statements, at) is not { } statement || Silenced(statement, at))
             return null;
 
+        // A statement bound only when it runs fails for the first name it can't find then: one other than a temporary table may
+        // come before the column, with an error of its own, so nothing is said.
+        if (column.Temporary is not null && Absents(Bound(statement), owner, refused, temporaries: false).Any())
+            return null;
         if (column.Caller is { } caller)
             return $"When {caller} calls the {owner.Kind} {owner.Name}, SQL Server refuses this statement as it runs: the {column.Temporary} {caller} creates has no column {column.Name} (error {error}).";
         if (column.Temporary is { } temporary)
             return $"SQL Server refuses this statement of the {owner.Kind} {owner.Name} when it runs: {temporary} has no column {column.Name} (error {error}). The {owner.Kind} creates {temporary} itself, so the statement is bound only when it runs.";
 
-        if (Absent(statement, owner, refused) is { } absent)
+        if (Absents(Bound(statement), owner, refused).FirstOrDefault() is { } absent)
         {
             var when = file ? "before any of it runs" : "at CREATE";
             return $"SQL Server refuses the {owner.Kind} {owner.Name}: {detail} (error {error}). It does so {when}, or, if it meets {absent} first in the statement and can't find it, only when the statement runs.";
@@ -512,41 +544,37 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
         public override void Visit(MergeStatement node) => Silenced = true;
     }
 
-    /// <summary>
-    /// The first table the statement names that may not be there when the module is created, as a message names it: a temporary
-    /// table, a synonym, one the project doesn't define or one SQL Server refuses to create. Null when every one is there.
-    /// </summary>
-    private string? Absent(TSqlStatement statement, Owner owner, HashSet<string> refused)
+    /// <summary>What SQL Server binds of a statement at once: an IF or WHILE its condition alone, its statements one by one.</summary>
+    private static TSqlFragment Bound(TSqlStatement statement) => statement switch
     {
-        // An IF or WHILE is bound by its condition alone: its statements are bound one by one.
-        TSqlFragment named = statement switch
-        {
-            IfStatement branch => branch.Predicate,
-            WhileStatement loop => loop.Predicate,
-            _ => statement,
-        };
-        return FirstAbsent(named, owner, refused);
-    }
+        IfStatement branch => branch.Predicate,
+        WhileStatement loop => loop.Predicate,
+        _ => statement,
+    };
 
-    /// <summary>The first name of a fragment, in the order SQL Server binds them, that may not be there, as a message names it.</summary>
-    private string? FirstAbsent(TSqlFragment named, Owner owner, HashSet<string> refused)
+    /// <summary>The module's schema, which a name without one is looked for in; null for a query file.</summary>
+    private static string? SchemaOf(Owner owner) => owner.Kind == "file" ? null : owner.Name.Split('.')[0];
+
+    /// <summary>
+    /// The objects a fragment names, in the order SQL Server binds them, that may not be there when the module is created, as a
+    /// message names each: a temporary table, a synonym, a table or function the project doesn't define, or a view or function
+    /// SQL Server may not have created. Empty when every one is there.
+    /// </summary>
+    private IEnumerable<string> Absents(TSqlFragment named, Owner owner, HashSet<string> refused, bool temporaries = true)
     {
-        var schema = owner.Kind == "file" ? null : owner.Name.Split('.')[0];
-        foreach (var name in StatementNames.InBindingOrder(named, model, schema))
+        foreach (var name in StatementNames.InBindingOrder(named, model, SchemaOf(owner)))
         {
             var said = name switch
             {
-                { Kind: WrittenObjectKind.Temporary } => $"the temporary table {name.Written}",
+                { Kind: WrittenObjectKind.Temporary } => temporaries ? $"the temporary table {name.Written}" : null,
                 { Kind: WrittenObjectKind.Elsewhere or WrittenObjectKind.Missing } => $"{name.Written}, which the project doesn't define,",
                 { Found: Synonym } => $"the synonym {name.Written}",
                 { Found: View or Function } when refused.Contains(name.Found.Name.ToString()) => $"{name.Written}, which SQL Server may not have created,",
                 _ => null,
             };
             if (said is not null)
-                return said;
+                yield return said;
         }
-
-        return null;
     }
 
     /// <summary>The innermost statement of <paramref name="statements"/> that holds <paramref name="at"/>, a block's or a branch's included.</summary>

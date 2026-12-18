@@ -117,7 +117,7 @@ public static class IrInference
 
         // A column SQL Server can't find that reaches no output: no claim rests on it, but the server refuses it, which a warning says
         // (docs/decisions/0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md).
-        warnings.AddRange(summaries.NotFound.Warnings(document, queries));
+        warnings.AddRange(summaries.NotFound.Warnings(document, queries, RefusedObjects.Readable(model, summaries)));
 
         // A parameter's declaration is recorded where the document says something it rests on: a parameter of one of its objects,
         // which a caller is to send JSON of, or a claim that one of its objects reads it. One of another procedure says nothing of

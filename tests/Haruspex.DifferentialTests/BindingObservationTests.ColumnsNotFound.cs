@@ -57,6 +57,12 @@ public partial class BindingObservationTests
     [InlineData("INSERT INTO obs_shop.nowhere (a) SELECT missing FROM obs_shop.orders;")]
     [InlineData("SELECT d.id FROM (SELECT id FROM obs_shop.orders WHERE missing = 1) AS d JOIN obs_shop.nowhere AS x ON x.id = d.id;")]
     [InlineData("BEGIN CREATE TABLE #t (n int); SELECT id FROM obs_shop.orders WHERE missing = 1 AND EXISTS (SELECT 1 FROM #t); END;")]
+    // A function it can't find, met after the column, defers nothing; a sequence it can't find, or an EXEC of a procedure it
+    // can't find, defers nothing either.
+    [InlineData("SELECT id FROM obs_shop.orders WHERE missing = 1 AND obs_shop.no_such_fn(id) = 1;")]
+    [InlineData("SELECT NEXT VALUE FOR obs_shop.no_such_sequence AS n, missing AS m FROM obs_shop.orders;")]
+    [InlineData("UPDATE obs_shop.orders SET qty = NEXT VALUE FOR obs_shop.no_such_sequence, id = missing;")]
+    [InlineData("BEGIN EXEC obs_shop.no_such_proc; SELECT id FROM obs_shop.orders WHERE missing = 1; END;")]
     public async Task A_procedure_reading_a_column_its_table_lacks_is_refused_at_create(string body) =>
         Assert.Equal("! 207", await NotFound($"CREATE PROCEDURE obs_shop.p @n int = NULL OUTPUT AS {body}"));
 
@@ -83,6 +89,11 @@ public partial class BindingObservationTests
     [InlineData("SELECT o.id FROM obs_shop.orders AS o WHERE EXISTS (SELECT 1 FROM obs_shop.nowhere AS x WHERE x.id = o.missing);", "! 208")]
     [InlineData("SELECT x.id FROM obs_shop.nowhere AS x WHERE EXISTS (SELECT 1 FROM obs_shop.orders AS o WHERE o.missing = 1);", "! 208")]
     [InlineData("SELECT o.id FROM obs_shop.orders AS o JOIN elsewhere.dbo.t AS x ON x.id = o.id WHERE o.missing = 1;", "! 208")]
+    // So does a scalar function it can't find, in any schema or another database (4121), and a table-valued one (208).
+    [InlineData("SELECT id FROM obs_shop.orders WHERE obs_shop.no_such_fn(id) = 1 AND missing = 1;", "! 4121")]
+    [InlineData("SELECT id FROM obs_shop.orders WHERE dbo.no_such_fn(id) = 1 AND missing = 1;", "! 4121")]
+    [InlineData("SELECT id FROM obs_shop.orders WHERE elsewhere.dbo.no_such_fn(id) = 1 AND missing = 1;", "! 4121")]
+    [InlineData("SELECT o.id FROM obs_shop.no_such_tvf() AS f JOIN obs_shop.orders AS o ON o.id = f.id WHERE o.missing = 1;", "! 208")]
     // The procedure's own #t: its missing column fails when the statement runs, and a statement never run fails nothing.
     [InlineData("BEGIN CREATE TABLE #t (n int); SELECT 1 AS one FROM #t WHERE missing = 1; END;", "! 207")]
     [InlineData("BEGIN CREATE TABLE #t (n int); SELECT n FROM #t ORDER BY missing; END;", "! 207")]
@@ -148,4 +159,30 @@ public partial class BindingObservationTests
     // So is an ODBC function's interval, which the function catalogue doesn't list.
     public async Task An_odbc_functions_interval_is_a_keyword_not_a_column() =>
         Assert.Equal("3", await NotFound("EXEC obs_shop.p;", "CREATE PROCEDURE obs_shop.p AS SELECT {fn TIMESTAMPDIFF(SQL_TSI_DAY, CAST('2026-01-01' AS date), DATEADD(day, o.qty + 1, CAST('2026-01-01' AS date)))} AS d FROM obs_shop.orders AS o;"));
+
+    [Theory]
+    // A type, an XML schema collection or a linked server it can't find refuses the procedure at CREATE for itself, met before
+    // the column, and in a DECLARE of another statement too; the column's 207 is then not given. NotFoundColumns says nothing.
+    [InlineData("SELECT id FROM obs_shop.orders WHERE CAST(id AS obs_shop.no_such_type) = 1 AND missing = 1;", "! 243")]
+    [InlineData("BEGIN DECLARE @x obs_shop.no_such_type; SELECT id FROM obs_shop.orders WHERE missing = 1; END;", "! 2715")]
+    [InlineData("SELECT id FROM obs_shop.orders WHERE CAST(N'<a/>' AS xml(obs_shop.no_such_collection)) IS NULL AND missing = 1;", "! 6314")]
+    [InlineData("SELECT o.id FROM no_such_server.elsewhere.dbo.t AS q JOIN obs_shop.orders AS o ON o.id = q.id WHERE o.missing = 1;", "! 7202")]
+    [InlineData("SELECT o.id FROM OPENQUERY(no_such_server, 'SELECT 1 AS id') AS q JOIN obs_shop.orders AS o ON o.id = q.id WHERE o.missing = 1;", "! 7202")]
+    public async Task A_missing_type_schema_collection_or_linked_server_refuses_the_module_for_itself(string body, string error) =>
+        Assert.Equal(error, await NotFound($"CREATE PROCEDURE obs_shop.p AS {body}"));
+
+    [Fact]
+    // A view is never deferred: one that calls a function it can't find before the column is refused at CREATE for the function.
+    public async Task A_view_calling_a_function_not_there_before_the_column_is_refused_for_the_function() =>
+        Assert.Equal("! 4121", await NotFound("CREATE VIEW obs_shop.v AS SELECT o.id FROM obs_shop.orders AS o WHERE obs_shop.no_such_fn(o.id) = 1 AND o.missing = 1;"));
+
+    [Theory]
+    // A scalar or multi-statement function that names a function or table SQL Server can't find is created all the same: the
+    // name waits until it runs (deferred name resolution). So a statement that calls it before a column it can't find is
+    // refused at CREATE for the column. A view that calls such a function is refused itself (4121, observed above).
+    [InlineData("CREATE FUNCTION obs_shop.fa (@x int) RETURNS int AS BEGIN RETURN obs_shop.no_such_fn(@x); END;", "SELECT id FROM obs_shop.orders WHERE obs_shop.fa(id) = 1 AND missing = 1;")]
+    [InlineData("CREATE FUNCTION obs_shop.fa (@x int) RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM obs_shop.no_such_table); END;", "SELECT id FROM obs_shop.orders WHERE obs_shop.fa(id) = 1 AND missing = 1;")]
+    [InlineData("CREATE FUNCTION obs_shop.ta () RETURNS @t TABLE (id int) AS BEGIN INSERT @t SELECT n FROM obs_shop.no_such_tvf(); RETURN; END;", "SELECT o.id FROM obs_shop.ta() AS t JOIN obs_shop.orders AS o ON o.id = t.id WHERE o.missing = 1;")]
+    public async Task A_function_naming_one_not_there_is_created_so_a_statement_calling_it_is_refused_at_create(string function, string body) =>
+        Assert.Equal("! 207", await NotFound($"CREATE PROCEDURE obs_shop.p AS {body}", function));
 }

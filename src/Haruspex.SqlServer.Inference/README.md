@@ -750,13 +750,15 @@ refuses the module at CREATE. So the warning says:
 
 | Where | When |
 |---|---|
-| A view or an inline function | At CREATE: neither is ever deferred |
-| A statement that names only tables of the project that are there (an INSERT's target aside) | At CREATE, even in a branch never taken |
+| A view or an inline function | At CREATE: neither is ever deferred. One that also names an object that may not be there may be refused for that instead, and the message says so |
+| A statement whose every table and function, scalar or table-valued, is the project's and there (an INSERT's target aside) | At CREATE, even in a branch never taken |
 | A column of a temporary table the module creates on every path before the statement | When the statement runs; never, if it never runs |
 | A column of a caller's temporary table, seen through one caller (the module creating it only after the statement, if at all) | When that caller calls it; a caller whose table has the column runs it |
 | A column of a temporary table the module creates before the statement only in a branch, or in a loop around it | Nothing is said: it may be the module's or a caller's |
-| A statement that also names a temporary table, a synonym, a table the project lacks, or a view or function SQL Server may not have created (one with a column it can't find, or naming a table that may not be there; an unknown alone is no reason) | At CREATE, or when the statement runs: the order is not modelled, and a table outside the project may be there. The message names the first such table in the order the server binds them |
+| A statement that also names a temporary table, a synonym, a table or function the project lacks, or a view or function SQL Server may not have created (one with a column it can't find, one HAR2109 says it refuses, one naming a table that may not be there, or a scalar or multi-statement function naming any column, whose body isn't all read; an unknown alone is no reason) | At CREATE, or when the statement runs: the order is not modelled, and a table outside the project may be there. The message names the first such table in the order the server binds them |
 | A query file | Before any of it runs, as `sp_executesql` compiles it whole; a deferred statement when it runs |
+| A module that names a type, an XML schema collection or a linked server the project lacks, anywhere (`StatementNames.Refusing`) | Nothing is said: SQL Server refuses the module for that, and may not give the column's error |
+| A statement over a temporary table that also names another object that may not be there | Nothing is said: it may fail for that object when it runs |
 
 ## CTEs
 

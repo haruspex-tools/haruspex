@@ -197,6 +197,27 @@ public class ColumnNotFoundTests
     [InlineData("CREATE VIEW shop.v AS SELECT id FROM shop.orders WHERE missing = 1;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN shop.v AS v ON v.id = o.id WHERE o.missing = 1;", "shop.v, which SQL Server may not have created,")]
     // A view SQL Server refuses for a table it can't find, which no HAR2110 of its own reports.
     [InlineData("CREATE VIEW shop.v AS SELECT id FROM shop.nowhere;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN shop.v AS v ON v.id = o.id WHERE o.missing = 1;", "shop.v, which SQL Server may not have created,")]
+    // A view or function SQL Server refuses for another reason, which HAR2109 reports: two columns of one name (4506), a CTE
+    // named twice (239).
+    [InlineData("CREATE VIEW shop.v AS SELECT id, id FROM shop.orders;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.v AS v JOIN shop.orders AS o ON o.id = v.id WHERE o.missing = 1;", "shop.v, which SQL Server may not have created,")]
+    [InlineData("CREATE VIEW shop.v AS WITH c AS (SELECT id FROM shop.orders), c AS (SELECT id FROM shop.orders) SELECT id FROM c;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.v AS v JOIN shop.orders AS o ON o.id = v.id WHERE o.missing = 1;", "shop.v, which SQL Server may not have created,")]
+    [InlineData("CREATE FUNCTION shop.f () RETURNS TABLE AS RETURN SELECT id, id AS id FROM shop.orders;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.f() AS f JOIN shop.orders AS o ON o.id = f.id WHERE o.missing = 1;", "shop.f, which SQL Server may not have created,")]
+    // A scalar or table-valued function SQL Server can't find, in any schema or another database, defers the statement where it
+    // comes first (4121, 208), as a table does (observed: A_procedure_whose_statement_first_names_a_table_not_there_is_created_and_fails_when_it_runs).
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE shop.no_such_fn(o.id) = 1 AND o.missing = 1;", "shop.no_such_fn, which the project doesn't define,")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE dbo.no_such_fn(o.id) = 1 AND o.missing = 1;", "dbo.no_such_fn, which the project doesn't define,")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE elsewhere.dbo.no_such_fn(o.id) = 1 AND o.missing = 1;", "elsewhere.dbo.no_such_fn, which the project doesn't define,")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.no_such_tvf() AS f JOIN shop.orders AS o ON o.id = f.id WHERE o.missing = 1;", "shop.no_such_tvf, which the project doesn't define,")]
+    // A scalar function HAR2109 says SQL Server refuses (a CTE named twice, 239).
+    [InlineData("CREATE FUNCTION shop.sf_bad (@n int) RETURNS int AS BEGIN DECLARE @r int; WITH c AS (SELECT id FROM shop.orders), c AS (SELECT id FROM shop.orders) SELECT @r = MAX(id) FROM c; RETURN @r; END;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE shop.sf_bad(o.id) = 1 AND o.missing = 1;", "shop.sf_bad, which SQL Server may not have created,")]
+    // A scalar or multi-statement function SQL Server refuses for a column it can't find: the server can't find it either, so it
+    // defers the statement (4121, 208). Their bodies are not all read here, so any of them that names a column counts, one
+    // whose columns are all there included: hedged, which is true.
+    [InlineData("CREATE FUNCTION shop.sf_miss (@x int) RETURNS int AS BEGIN DECLARE @r int = 0; IF EXISTS (SELECT 1 FROM shop.orders WHERE missing = 1) SET @r = 1; RETURN @r; END;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE shop.sf_miss(o.id) = 1 AND o.missing = 1;", "shop.sf_miss, which SQL Server may not have created,")]
+    [InlineData("CREATE FUNCTION shop.tvf_miss () RETURNS @t TABLE (id int) AS BEGIN INSERT @t SELECT id FROM shop.orders WHERE missing = 1; RETURN; END;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.tvf_miss() AS t JOIN shop.orders AS o ON o.id = t.id WHERE o.missing = 1;", "shop.tvf_miss, which SQL Server may not have created,")]
+    [InlineData("CREATE FUNCTION shop.sf_reads (@x int) RETURNS int AS BEGIN RETURN (SELECT MAX(id) FROM shop.orders); END;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE shop.sf_reads(o.id) = 1 AND o.missing = 1;", "shop.sf_reads, which SQL Server may not have created,")]
+    // A view that calls such a function is refused itself (4121), so it may not be there either.
+    [InlineData("CREATE FUNCTION shop.sf_miss (@x int) RETURNS int AS BEGIN DECLARE @r int = 0; IF EXISTS (SELECT 1 FROM shop.orders WHERE missing = 1) SET @r = 1; RETURN @r; END;\nGO\nCREATE VIEW shop.vf AS SELECT id FROM shop.orders WHERE shop.sf_miss(id) = 1;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.vf AS v JOIN shop.orders AS o ON o.id = v.id WHERE o.missing = 1;", "shop.vf, which SQL Server may not have created,")]
     // A view whose missing column reaches a result through another procedure, so HAR2009 reports it and not HAR2110.
     [InlineData("CREATE VIEW shop.v AS SELECT id, missing FROM shop.orders;\nGO\nCREATE PROCEDURE shop.q AS SELECT missing FROM shop.v;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN shop.v AS v ON v.id = o.id WHERE o.missing = 1;", "shop.v, which SQL Server may not have created,")]
     // FROM is bound before the select list, so the temporary table is met before the subquery's table.
@@ -209,6 +230,60 @@ public class ColumnNotFoundTests
             warning.Message);
         Assert.DoesNotContain("refuses to create", warning.Message, StringComparison.Ordinal);
     }
+
+    [Theory]
+    // A scalar function of the project, and a method called on a column, which names no object: nothing to hedge for.
+    [InlineData("SELECT id FROM shop.orders WHERE shop.sf_ok(id) = 1 AND missing = 1;", "no table in scope has the column missing")]
+    [InlineData("SELECT o.id FROM shop.orders AS o WHERE o.doc.value('(/a)[1]', 'int') = 1 AND o.missing = 1;", "the table shop.orders has no column missing")]
+    public void A_function_the_project_defines_or_a_columns_method_is_no_reason_to_hedge(string body, string detail) =>
+        Assert.Equal(
+            $"SQL Server refuses to create the procedure shop.p: {detail} (error 207).",
+            Assert.Single(Warnings(Run("CREATE FUNCTION shop.sf_ok (@n int) RETURNS int AS BEGIN RETURN @n; END;", $"CREATE PROCEDURE shop.p AS {body}"))).Message);
+
+    [Fact]
+    public void A_function_that_calls_one_that_may_not_be_there_is_created_all_the_same()
+    {
+        // Two levels: shop.fa calls shop.sf_miss, which SQL Server refuses for its own column. A scalar function's call of one it
+        // can't find waits until it runs, so shop.fa is created, and the statement calling it is refused at CREATE for its column
+        // (observed: A_function_naming_one_not_there_is_created_so_a_statement_calling_it_is_refused_at_create).
+        var run = Run(
+            "CREATE FUNCTION shop.sf_miss (@x int) RETURNS int AS BEGIN DECLARE @r int = 0; IF EXISTS (SELECT 1 FROM shop.orders WHERE missing = 1) SET @r = 1; RETURN @r; END;\nGO\nCREATE FUNCTION shop.fa (@x int) RETURNS int AS BEGIN RETURN shop.sf_miss(@x); END;",
+            "CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE shop.fa(o.id) = 1 AND o.missing = 1;");
+        Assert.Equal(
+            "SQL Server refuses to create the procedure shop.p: the table shop.orders has no column missing (error 207).",
+            Assert.Single(Warnings(run), w => w.Message.Contains("shop.p", StringComparison.Ordinal)).Message);
+    }
+
+    [Fact]
+    public void A_view_that_also_names_a_function_that_may_not_be_there_is_refused_for_one_or_the_other()
+    {
+        // A view is never deferred: SQL Server refuses it at CREATE, but for the function it can't find where it meets that first
+        // (observed: A_view_calling_a_function_not_there_before_the_column_is_refused_for_the_function).
+        var run = Run("CREATE VIEW shop.v AS SELECT o.id FROM shop.orders AS o WHERE shop.no_such_fn(o.id) = 1 AND o.missing = 1;", "CREATE PROCEDURE shop.p AS SELECT id FROM shop.v;");
+        Assert.Equal(
+            "SQL Server refuses to create the view shop.v: the table shop.orders has no column missing (error 207), or, if it meets shop.no_such_fn, which the project doesn't define, first and can't find it, for that.",
+            Assert.Single(Warnings(run)).Message);
+    }
+
+    [Theory]
+    // A type, XML schema collection or linked server SQL Server can't find refuses the module for itself (243, 2715, 6314,
+    // 7202), and its error may come first, in the statement or another: nothing is said (observed:
+    // A_missing_type_schema_collection_or_linked_server_refuses_the_module_for_itself).
+    [InlineData("SELECT id FROM shop.orders WHERE CAST(id AS shop.no_such_type) = 1 AND missing = 1;")]
+    [InlineData("BEGIN DECLARE @x shop.no_such_type; SELECT id FROM shop.orders WHERE missing = 1; END;")]
+    [InlineData("SELECT id FROM shop.orders WHERE CAST(N'<a/>' AS xml(shop.no_such_collection)) IS NULL AND missing = 1;")]
+    [InlineData("SELECT o.id FROM no_such_server.elsewhere.dbo.t AS q JOIN shop.orders AS o ON o.id = q.id WHERE o.missing = 1;")]
+    [InlineData("SELECT o.id FROM OPENQUERY(no_such_server, 'SELECT 1 AS id') AS q JOIN shop.orders AS o ON o.id = q.id WHERE o.missing = 1;")]
+    // Beside a temporary table, a function SQL Server can't find may be met first when the statement runs (4121).
+    [InlineData("BEGIN CREATE TABLE #t (n int); SELECT n FROM #t WHERE shop.no_such_fn(n) = 1 AND missing = 1; END;")]
+    public void A_name_that_may_give_another_error_first_gives_no_warning(string body) =>
+        Assert.Empty(Warnings(Run($"CREATE PROCEDURE shop.p AS {body}")));
+
+    [Fact]
+    public void A_type_the_project_defines_is_no_reason_for_silence() =>
+        Assert.Equal(
+            "SQL Server refuses to create the procedure shop.p: no table in scope has the column missing (error 207).",
+            Assert.Single(Warnings(Run("CREATE TYPE shop.code FROM int NOT NULL;", "CREATE PROCEDURE shop.p AS SELECT id FROM shop.orders WHERE CAST(id AS shop.code) = 1 AND missing = 1;"))).Message);
 
     [Fact]
     public void A_view_sql_server_creates_is_no_reason_to_hedge_though_an_unknown_is_in_it()
@@ -347,7 +422,8 @@ public class ColumnNotFoundTests
 
     [Theory]
     // A keyword the function catalogue says an argument is, which ScriptDom parses as a column's name: SQL Server creates each
-    // (observed: Isjson_takes_its_kind_as_a_keyword_not_a_column).
+    // (observed: Isjson_takes_its_kind_as_a_keyword_not_a_column), and each ODBC case below
+    // (An_odbc_functions_interval_is_a_keyword_not_a_column).
     [InlineData("SELECT id FROM shop.orders WHERE ISJSON(note, ARRAY) = 1;")]
     [InlineData("SELECT id FROM shop.orders WHERE ISJSON(note, OBJECT) = 1;")]
     [InlineData("SELECT id FROM shop.orders WHERE ISJSON(note, SCALAR) = 1;")]
@@ -359,7 +435,8 @@ public class ColumnNotFoundTests
     // An ODBC function the catalogue doesn't list: which argument is a keyword can't be told (SQL_TSI_DAY is one).
     [InlineData("SELECT id FROM shop.orders WHERE {fn TIMESTAMPADD(SQL_TSI_DAY, 1, placed)} IS NOT NULL;")]
     [InlineData("SELECT id FROM shop.orders WHERE {fn TIMESTAMPDIFF(SQL_TSI_DAY, placed, placed)} = 0;")]
-    // A function the catalogue lacks (no built-in has this name): which argument is a keyword can't be told either.
+    // A function the catalogue lacks (no built-in has this name): which argument is a keyword can't be told either. SQL Server
+    // refuses this one for the name (error 195), not for a column.
     [InlineData("SELECT id FROM shop.orders WHERE NO_SUCH_FUNCTION(missing) = 1;")]
     public void A_keyword_argument_gives_no_warning(string body) =>
         Assert.Empty(Warnings(Run($"CREATE PROCEDURE shop.p AS {body}")));

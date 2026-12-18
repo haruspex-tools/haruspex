@@ -4,13 +4,34 @@
 
 **Decision.** A column that SQL Server can't find, named where it reaches no output (a `WHERE`, an `ORDER BY`, an `UPDATE`, a
 variable never read and the rest), is a warning, HAR2110, at the column. The message says when the server refuses it, as
-observed: at CREATE, for a view or an inline function, and for any module whose statement names only tables that are there;
+observed: at CREATE, for a view or an inline function, and for any module whose statement names only objects that are there;
 when the statement runs, for a column of a temporary table the module or its caller creates, naming the caller; and at CREATE
-or when the statement runs, where the statement also names a table that may not be there when the module is created. A query
+or when the statement runs, where the statement also names an object that may not be there when the module is created. A query
 file is refused before any of it runs, or when the deferred statement runs. The warning is given only where the server surely
 refuses the name, over sources whose columns are surely known; elsewhere nothing is said. A column that reaches the output is an
 unknown ([decision 0223](0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)) and isn't warned of again;
 a second such column in the same expression, which no unknown names, is warned of.
+
+An object is *there* when the server has surely created it, not merely when the project defines it:
+
+- A table, a user-defined type or a sequence of the project is there.
+- A view or an inline function is there only if nothing haruspex finds says the server refuses it (no HAR2109, no column it
+  can't find) and every object it names is there in turn, found by repeating the check over the modules until nothing more changes. Neither is ever deferred, so
+  one that names an object that isn't there is refused itself (a view calling a function that isn't there: 4121, observed by
+  `A_view_calling_a_function_not_there_before_the_column_is_refused_for_the_function`).
+- A scalar or multi-statement function is there unless the server refuses it for itself: HAR2109, a column its T-SQL body
+  names (its body is not all read here, so any column counts), or a type, XML schema collection or linked server the project
+  lacks. What it names in turn does not count: such a function is created though a function or table it names isn't there,
+  the name waiting until it runs. Observed by
+  `A_function_naming_one_not_there_is_created_so_a_statement_calling_it_is_refused_at_create`: a scalar function calling a
+  function that isn't there, a scalar function reading a table that isn't there, and a multi-statement function reading a
+  table-valued function that isn't there are each created, and a statement calling one before a column the server can't find
+  is refused at CREATE (207).
+- Anything else is not surely there: a temporary table, a synonym (its target may differ), and an object the project doesn't
+  define, in another database or not. A scalar or table-valued function that isn't there defers a statement met first as a
+  table does (4121, 208). A type, an XML schema collection or a linked server that isn't there refuses the module for itself
+  (243, 2715, 6314, 7202), and the column's error may not be given at all, so nothing is said in that module. A sequence, or
+  a procedure called by `EXEC`, that isn't there changes nothing: the column is refused at CREATE.
 
 **Context.** Decision 0223 counts an unknown only where a claim in the output rests on it, so a column the server can't find
 in a `WHERE` printed nothing: every claim held, but the SQL can't run as written, and most such procedures are never created.
@@ -35,5 +56,7 @@ claimed of the output, and it says no more than is certain: where the server's c
 is created, it says so.
 
 **In the code:** `NotFoundColumns` in `Haruspex.SqlServer.Inference`, fed by `Typer.Column` and by its own coverage pass from
-`Typer.Query`, `Typer.Enter` and `Walker.Walk`; `Unresolved.Refusal` and `MissingColumn.Owner` in `Haruspex.SqlServer.Semantics`.
+`Typer.Query`, `Typer.Enter` and `Walker.Walk`, which finds the views and functions that may not be there;
+`Unresolved.Refusal`, `MissingColumn.Owner`, `StatementNames.InBindingOrder`, `StatementNames.Refusing` and
+`StatementNames.NamesColumn` in `Haruspex.SqlServer.Semantics`; `RefusedObjects.Readable` for HAR2109's.
 Tested by `ColumnNotFoundTests`, and observed in `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.
