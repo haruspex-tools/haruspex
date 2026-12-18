@@ -284,6 +284,16 @@ public class ColumnNotFoundTests
     }
 
     [Theory]
+    // A name no scope has, in a correlated subquery over a table of the project, may be a column of an enclosing scope's source
+    // whose columns aren't certain here: nothing is said. With every scope certain it is refused at CREATE (in the theory above).
+    [InlineData("SELECT f.id FROM shop.lines_of(1) AS f WHERE EXISTS (SELECT 1 FROM shop.lines AS l WHERE l.id = f.id AND missing = 1);")]
+    [InlineData("SELECT s.id FROM shop.order_lines AS s WHERE EXISTS (SELECT 1 FROM shop.lines AS l WHERE l.id = s.id AND missing = 1);")]
+    [InlineData("SELECT t.id FROM elsewhere.dbo.t AS t WHERE EXISTS (SELECT 1 FROM shop.lines AS l WHERE l.id = t.id AND missing = 1);")]
+    [InlineData("SELECT j.id FROM OPENJSON(N'[]') WITH (id int) AS j WHERE EXISTS (SELECT 1 FROM shop.lines AS l WHERE l.id = j.id AND missing = 1);")]
+    public void A_name_an_enclosing_scopes_uncertain_source_may_have_gives_no_warning(string body) =>
+        Assert.Empty(Warnings(Run($"CREATE PROCEDURE shop.p AS {body}")));
+
+    [Theory]
     // SQL Server binds each of these, or can't be followed with certainty here, so nothing is said.
     [InlineData("SELECT id, qty AS amount FROM shop.orders ORDER BY amount;")]
     [InlineData("SELECT id AS ref FROM shop.orders AS o ORDER BY ref;")]
