@@ -38,6 +38,16 @@ public sealed record BoundSource(string? Alias, SourceTarget Target, OptionalSid
     public bool NamesSynonym { get; init; }
 
     /// <summary>
+    /// Whether it is read through a synonym, with an alias or without. SQL Server checks a column against the synonym's target
+    /// when the module is created, if the target is there then (207 at CREATE for one it lacks), and defers the statement if it
+    /// isn't. The target it checks against is whatever the synonym names in the database the module is created in, which a
+    /// synonym can change on its own (<c>DROP SYNONYM</c>, then <c>CREATE SYNONYM</c> for another object), so the columns the model
+    /// gives the target may not be those the server sees. HAR2110 says nothing of a column read through one: only cautious, as
+    /// the server refuses such a column whenever the target it finds lacks it.
+    /// </summary>
+    public bool ThroughSynonym { get; init; }
+
+    /// <summary>
     /// The name the FROM writes it by: its alias, or else its name's parts as written, joined by dots, without brackets and in
     /// the FROM's case (<c>dbo.Orders</c>, <c>#t</c>, <c>@t</c>); what <c>FOR JSON AUTO</c> keys a table's array by (observed:
     /// A_source_without_an_alias_is_keyed_by_its_name_as_the_from_clause_writes_it). Null for a source that writes none, for a

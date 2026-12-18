@@ -65,6 +65,7 @@ public sealed partial class Binder
                     Uncommitted = Uncommitted(named),
                     Exposed = named.Alias is null ? ExposedNameOf(named.SchemaObject, adding.Names) : null,
                     NamesSynonym = named.Alias is null && IsSynonym(named.SchemaObject, adding.Names),
+                    ThroughSynonym = IsSynonym(named.SchemaObject, adding.Names),
                 });
                 break;
             case VariableTableReference variable:

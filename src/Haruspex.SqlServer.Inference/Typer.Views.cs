@@ -35,8 +35,12 @@ internal sealed partial class Typer
     /// The scope of a statement's query, a specification read as the statement's own (not as a subquery), with what its
     /// relations hold attached.
     /// </summary>
-    internal ReadScope Enter(QuerySpecification query, ReadScope at) =>
-        Attach(at.In(((BoundSpecification)binder.Bind(query, null, at.Names)).Scope));
+    internal ReadScope Enter(QuerySpecification query, ReadScope at)
+    {
+        var scope = ((BoundSpecification)binder.Bind(query, null, at.Names)).Scope;
+        summaries.NotFound.Specification(query, scope, binder);
+        return Attach(at.In(scope));
+    }
 
     /// <summary>What a relation holds where it is read in <paramref name="scope"/>.</summary>
     /// <param name="relation">The relation.</param>

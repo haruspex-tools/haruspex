@@ -61,6 +61,13 @@ public static class InferenceCodes
     /// </summary>
     public static DiagnosticCode DeclaredJsonChanged { get; } = new(2108, DiagnosticSeverity.Warning, "A declared JSON parameter the procedure changes");
 
+    /// <summary>
+    /// A column SQL Server can't find that no unknown reports: in WHERE, ORDER BY, an UPDATE, a variable never read, and the rest
+    /// (<see cref="NotFoundColumns"/>), or a second one in an expression whose first is an unknown. No claim rests on it, so it is no
+    /// unknown; but the server refuses the module at CREATE, or the statement when it runs, and the message says which.
+    /// </summary>
+    public static DiagnosticCode ColumnNotFound { get; } = new(2110, DiagnosticSeverity.Warning, "A column SQL Server can't find that no unknown reports");
+
     /// <summary>An unknown for <see cref="IrUnknownReason.UnsupportedStatement"/>.</summary>
     public static DiagnosticCode UnsupportedStatement { get; } = Unknown(2001, "A statement that isn't modelled yet");
 

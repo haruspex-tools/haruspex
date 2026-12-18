@@ -276,6 +276,7 @@ internal sealed partial class Walker
             escapes?.Add(state);
 
             uses?.Statement(statement, Reading(state), typer);
+            summaries.NotFound.Statement(statement, Reading(state), typer, binder);
             var outcome = Statement(statement, state);
             breaks = FlowState.Join(breaks, outcome.Breaks, At(statement));
             continues = FlowState.Join(continues, outcome.Continues, At(statement));

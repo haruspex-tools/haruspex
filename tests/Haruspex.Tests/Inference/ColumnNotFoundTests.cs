@@ -1,0 +1,352 @@
+using System.Globalization;
+using Haruspex.Diagnostics;
+using Haruspex.Ir;
+
+namespace Haruspex.Tests.Inference;
+
+/// <summary>
+/// A column SQL Server can't find that reaches no output is a warning, HAR2110, worded by when the server refuses it (decision
+/// 0230): at CREATE; when the statement runs, for a temporary table the module creates or its caller's; or either, where the
+/// statement also names a table that may not be there. A column that reaches the output is HAR2009's unknown, and warned of no
+/// more. Each outcome is observed in <c>BindingObservationTests.ColumnsNotFound</c>.
+/// </summary>
+public class ColumnNotFoundTests
+{
+    private const string Tables = """
+        CREATE TABLE shop.orders (id int NOT NULL PRIMARY KEY, qty int NOT NULL, note nvarchar(50) NULL, placed datetime2(0) NOT NULL, doc xml NULL);
+        GO
+        CREATE TABLE shop.lines (id int NOT NULL PRIMARY KEY, order_id int NOT NULL, qty int NOT NULL);
+        GO
+        CREATE VIEW shop.open_orders AS SELECT id, qty FROM shop.orders;
+        GO
+        CREATE FUNCTION shop.lines_of (@order_id int) RETURNS TABLE AS RETURN SELECT l.id, l.qty FROM shop.lines AS l WHERE l.order_id = @order_id;
+        GO
+        CREATE SYNONYM shop.order_lines FOR shop.lines;
+        GO
+        CREATE TABLE shop.sites (id int NOT NULL PRIMARY KEY, geo geography NULL);
+        GO
+        """;
+
+    private static Outcome<IrDocument> Run(params string[] procedures) =>
+        InferProcedure.Inferred("*.*", [("tables.sql", Tables), .. procedures.Select((p, i) => ($"p{i}.sql", p))]);
+
+    private static IReadOnlyList<Diagnostic> Warnings(Outcome<IrDocument> run) =>
+        [.. run.Diagnostics.Where(d => d.Code.ToString() == "HAR2110")];
+
+    /// <summary>The one HAR2110 of a procedure, by its place and message.</summary>
+    private static string Warned(string procedure) => Single(Run(procedure));
+
+    private static string Single(Outcome<IrDocument> run)
+    {
+        var warning = Assert.Single(Warnings(run));
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Code.Severity);
+        return $"{warning.At}: {warning.Message}";
+    }
+
+    /// <summary>Where <paramref name="marker"/>'s <paramref name="nth"/> occurrence starts in a one-line <paramref name="sql"/>, as a diagnostic gives it.</summary>
+    private static string At(string sql, string marker, int nth = 1, string file = "p0.sql")
+    {
+        var index = -1;
+        for (var i = 0; i < nth; i++)
+            index = sql.IndexOf(marker, index + 1, StringComparison.Ordinal);
+        return string.Create(CultureInfo.InvariantCulture, $"{file}:1:{index + 1}");
+    }
+
+    // ---- refused at CREATE -----------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT id FROM shop.orders WHERE missing = 1;")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT id FROM shop.orders ORDER BY missing;")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT COUNT(*) AS n FROM shop.orders GROUP BY missing;")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT COUNT(*) AS n FROM shop.orders GROUP BY qty HAVING MAX(missing) > 1;")]
+    [InlineData("CREATE PROCEDURE shop.p AS IF EXISTS (SELECT 1 FROM shop.orders WHERE missing = 1) SELECT 1 AS one;")]
+    [InlineData("CREATE PROCEDURE shop.p AS WHILE EXISTS (SELECT 1 FROM shop.orders WHERE missing = 1) BREAK;")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT CASE WHEN missing = 1 THEN 1 ELSE 0 END AS c FROM shop.orders;")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT COUNT(missing) AS n FROM shop.orders;")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT JSON_VALUE(missing, '$.a') AS j FROM shop.orders;")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); INSERT INTO #t (n) SELECT missing FROM shop.orders; SELECT n FROM #t; END;")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN DECLARE @t TABLE (n int); INSERT INTO @t (n) SELECT missing FROM shop.orders; SELECT n FROM @t; END;")]
+    [InlineData("CREATE PROCEDURE shop.p AS UPDATE shop.orders SET qty = missing;")]
+    [InlineData("CREATE PROCEDURE shop.p AS UPDATE shop.orders SET qty = 1 WHERE missing = 1;")]
+    [InlineData("CREATE PROCEDURE shop.p AS DELETE FROM shop.orders WHERE missing = 1;")]
+    [InlineData("CREATE PROCEDURE shop.p @n int OUTPUT AS SELECT @n = missing FROM shop.orders;")]
+    [InlineData("CREATE PROCEDURE shop.p AS RETURN (SELECT MAX(missing) FROM shop.orders);")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN DECLARE @a int; SELECT @a = missing FROM shop.orders; SELECT 1 AS one; END;")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN DECLARE @a int; SELECT @a = missing FROM shop.orders; SELECT ISNULL(@a, 0) AS a; END;")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN DECLARE @a int; SET @a = (SELECT MAX(missing) FROM shop.orders); SELECT 1 AS one; END;")]
+    [InlineData("CREATE PROCEDURE shop.p AS WITH c AS (SELECT id FROM shop.orders) SELECT id FROM c WHERE missing = 1;")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT id FROM shop.open_orders WHERE missing = 1;")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN SELECT 1 AS one FROM shop.nowhere; SELECT id FROM shop.orders WHERE missing = 1; END;")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE NOT EXISTS (SELECT 1 FROM shop.lines AS l WHERE l.order_id = o.id AND missing = 1);")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT id FROM shop.orders WHERE id IN (SELECT missing FROM shop.lines);")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT id, ROW_NUMBER() OVER (PARTITION BY missing ORDER BY id) AS n FROM shop.orders;")]
+    public void A_column_no_table_in_scope_has_refuses_the_procedure_at_create(string procedure) =>
+        Assert.Equal(
+            $"{At(procedure, "missing")}: SQL Server refuses to create the procedure shop.p: no table in scope has the column missing (error 207).",
+            Warned(procedure));
+
+    [Fact]
+    public void A_column_its_table_lacks_names_the_table()
+    {
+        const string Procedure = "CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE o.missing = 1;";
+        Assert.Equal(
+            $"{At(Procedure, "o.missing")}: SQL Server refuses to create the procedure shop.p: the table shop.orders has no column missing (error 207).",
+            Warned(Procedure));
+    }
+
+    [Fact]
+    public void A_column_two_tables_have_unqualified_is_ambiguous()
+    {
+        const string Procedure = "CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN shop.lines AS l ON l.order_id = o.id WHERE qty = 1;";
+        Assert.Equal(
+            $"{At(Procedure, "qty")}: SQL Server refuses to create the procedure shop.p: the column qty is ambiguous: more than one table in scope has it (error 209).",
+            Warned(Procedure));
+    }
+
+    [Fact]
+    public void A_column_a_table_variable_lacks_refuses_the_procedure_at_create()
+    {
+        const string Procedure = "CREATE PROCEDURE shop.p AS BEGIN DECLARE @t TABLE (n int); SELECT 1 AS one FROM @t AS t WHERE t.missing = 1; END;";
+        Assert.Matches(@"^p0\.sql:1:\d+: SQL Server refuses to create the procedure shop\.p: .*missing \(error 207\)\.$", Warned(Procedure));
+    }
+
+    [Theory]
+    [InlineData("CREATE VIEW shop.v AS SELECT id FROM shop.orders WHERE missing = 1;\nGO\nCREATE PROCEDURE shop.p AS SELECT id FROM shop.v;", "view shop.v")]
+    [InlineData("CREATE FUNCTION shop.f () RETURNS TABLE AS RETURN SELECT id FROM shop.orders WHERE missing = 1;\nGO\nCREATE PROCEDURE shop.p AS SELECT id FROM shop.f();", "function shop.f")]
+    public void A_view_or_function_is_refused_at_create_whoever_reads_it(string definitions, string named)
+    {
+        var warning = Single(Run(definitions));
+        Assert.EndsWith($"SQL Server refuses to create the {named}: no table in scope has the column missing (error 207).", warning, StringComparison.Ordinal);
+        Assert.StartsWith(At(definitions, "missing"), warning, StringComparison.Ordinal);
+    }
+
+    // ---- refused when the statement runs ---------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); SELECT 1 AS one FROM #t WHERE missing = 1; END;", "missing")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); SELECT n FROM #t ORDER BY missing; END;", "missing")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); UPDATE #t SET n = 1 WHERE missing = 1; END;", "missing")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); SELECT o.id FROM shop.orders AS o JOIN #t AS t ON t.n = o.id WHERE t.missing = 1; END;", "t.missing")]
+    public void A_column_the_procedures_own_temporary_table_lacks_fails_when_the_statement_runs(string procedure, string column)
+    {
+        var warning = Warned(procedure);
+        Assert.StartsWith(At(procedure, column), warning, StringComparison.Ordinal);
+        Assert.EndsWith(
+            ": SQL Server refuses this statement of the procedure shop.p when it runs: #t has no column missing (error 207). The procedure creates #t itself, so the statement is bound only when it runs.",
+            warning,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_column_a_callers_temporary_table_lacks_names_the_caller_and_fails_when_it_calls()
+    {
+        const string Inner = "CREATE PROCEDURE shop.c_inner AS SELECT 1 AS one FROM #caller AS c WHERE c.missing = 1;";
+        const string Outer = "CREATE PROCEDURE shop.c_outer AS BEGIN CREATE TABLE #caller (id int); EXEC shop.c_inner; END;";
+
+        var warning = Single(Run(Inner, Outer));
+        Assert.Equal(
+            $"{At(Inner, "c.missing")}: When shop.c_outer calls the procedure shop.c_inner, SQL Server refuses this statement as it runs: the #caller shop.c_outer creates has no column missing (error 207).",
+            warning);
+        Assert.DoesNotContain("creates #caller itself", warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_callers_temporary_table_with_the_column_gives_no_warning() =>
+        Assert.Empty(Warnings(Run(
+            "CREATE PROCEDURE shop.c_inner AS SELECT 1 AS one FROM #caller AS c WHERE c.missing = 1;",
+            "CREATE PROCEDURE shop.c_outer AS BEGIN CREATE TABLE #caller (id int, missing int); EXEC shop.c_inner; END;")));
+
+    [Fact]
+    public void A_temporary_table_created_only_after_the_statement_is_the_callers()
+    {
+        const string Inner = "CREATE PROCEDURE shop.c_inner AS BEGIN SELECT 1 AS one FROM #caller WHERE missing = 1; CREATE TABLE #caller (id int); END;";
+        const string Outer = "CREATE PROCEDURE shop.c_outer AS BEGIN CREATE TABLE #caller (id int); EXEC shop.c_inner; END;";
+
+        Assert.Equal(
+            $"{At(Inner, "missing")}: When shop.c_outer calls the procedure shop.c_inner, SQL Server refuses this statement as it runs: the #caller shop.c_outer creates has no column missing (error 207).",
+            Single(Run(Inner, Outer)));
+    }
+
+    [Theory]
+    // Created before the statement only in a branch, the table may be the caller's.
+    [InlineData("CREATE PROCEDURE shop.c_inner @n int AS BEGIN IF @n = 1 CREATE TABLE #caller (id int); SELECT 1 AS one FROM #caller WHERE missing = 1; END;")]
+    // Beside another source, an unqualified name may be the caller's column: one caller's table may have it.
+    [InlineData("CREATE PROCEDURE shop.c_inner AS SELECT o.id FROM shop.orders AS o JOIN #caller AS c ON c.id = o.id WHERE missing = 1;")]
+    [InlineData("CREATE PROCEDURE shop.c_inner AS SELECT c.id FROM #caller AS c WHERE EXISTS (SELECT 1 FROM shop.lines AS l WHERE l.id = c.id AND missing = 1);")]
+    public void A_name_a_callers_temporary_table_may_have_gives_no_warning(string inner) =>
+        Assert.Empty(Warnings(Run(inner, "CREATE PROCEDURE shop.c_outer AS BEGIN CREATE TABLE #caller (id int); EXEC shop.c_inner; END;")));
+
+    [Fact]
+    public void A_name_a_project_table_and_a_callers_temporary_table_both_have_gives_no_warning() =>
+        Assert.Empty(Warnings(Run(
+            "CREATE PROCEDURE shop.c_inner AS SELECT o.id FROM shop.orders AS o JOIN #caller AS c ON c.id = o.id WHERE qty = 1;",
+            "CREATE PROCEDURE shop.c_outer AS BEGIN CREATE TABLE #caller (id int, qty int); EXEC shop.c_inner; END;")));
+
+    // ---- refused at CREATE or when it runs: the hedge --------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN shop.nowhere AS x ON x.id = o.id WHERE o.missing = 1;", "shop.nowhere, which the project doesn't define,")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE o.missing = 1 AND EXISTS (SELECT 1 FROM shop.nowhere);", "shop.nowhere, which the project doesn't define,")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN elsewhere.dbo.t AS x ON x.id = o.id WHERE o.missing = 1;", "elsewhere.dbo.t, which the project doesn't define,")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); SELECT o.id FROM shop.orders AS o JOIN #t AS t ON t.n = o.id WHERE o.missing = 1; END;", "the temporary table #t")]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN shop.order_lines AS l ON l.order_id = o.id WHERE o.missing = 1;", "the synonym shop.order_lines")]
+    [InlineData("CREATE VIEW shop.v AS SELECT id FROM shop.orders WHERE missing = 1;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN shop.v AS v ON v.id = o.id WHERE o.missing = 1;", "shop.v, which SQL Server may not have created,")]
+    // A view SQL Server refuses for a table it can't find, which no HAR2110 of its own reports.
+    [InlineData("CREATE VIEW shop.v AS SELECT id FROM shop.nowhere;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN shop.v AS v ON v.id = o.id WHERE o.missing = 1;", "shop.v, which SQL Server may not have created,")]
+    // A view whose missing column reaches a result through another procedure, so HAR2009 reports it and not HAR2110.
+    [InlineData("CREATE VIEW shop.v AS SELECT id, missing FROM shop.orders;\nGO\nCREATE PROCEDURE shop.q AS SELECT missing FROM shop.v;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN shop.v AS v ON v.id = o.id WHERE o.missing = 1;", "shop.v, which SQL Server may not have created,")]
+    // FROM is bound before the select list, so the temporary table is met before the subquery's table.
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); SELECT (SELECT TOP (1) 1 FROM shop.nowhere) AS s, o.id FROM shop.orders AS o JOIN #t AS t ON t.n = o.id WHERE o.missing = 1; END;", "the temporary table #t")]
+    public void A_statement_that_also_names_a_table_that_may_not_be_there_is_never_said_to_be_refused_at_create(string procedure, string names)
+    {
+        var warning = Warnings(Run(procedure)).Single(w => w.Message.Contains("shop.p", StringComparison.Ordinal));
+        Assert.Equal(
+            $"SQL Server refuses the procedure shop.p: the table shop.orders has no column missing (error 207). It does so at CREATE, or, if it meets {names} first in the statement and can't find it, only when the statement runs.",
+            warning.Message);
+        Assert.DoesNotContain("refuses to create", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_view_sql_server_creates_is_no_reason_to_hedge_though_an_unknown_is_in_it()
+    {
+        // JSON_QUERY's type is an unknown here, but SQL Server creates the view, and so refuses the procedure at CREATE.
+        var run = Run(
+            "CREATE VIEW shop.vj AS SELECT id, JSON_QUERY(note, '$.a') AS j FROM shop.orders;\nGO\nCREATE PROCEDURE shop.q AS SELECT j FROM shop.vj;",
+            "CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN shop.vj AS v ON v.id = o.id WHERE o.missing = 1;");
+        Assert.NotEmpty(run.Expected().Unknowns);
+        Assert.Equal(
+            "SQL Server refuses to create the procedure shop.p: the table shop.orders has no column missing (error 207).",
+            Assert.Single(Warnings(run)).Message);
+    }
+
+    // ---- query files -----------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_query_file_is_refused_before_any_of_it_runs()
+    {
+        var run = InferQuery.Inferred(InferQuery.Shop, "SELECT 1 AS one; SELECT order_id FROM shop.orders WHERE missing = 1;");
+        var warning = Assert.Single(Warnings(run));
+        Assert.Equal("SQL Server refuses the file queries/q.sql before any of it runs: no table in scope has the column missing (error 207).", warning.Message);
+    }
+
+    [Fact]
+    public void A_query_files_own_temporary_table_fails_when_the_statement_runs()
+    {
+        var run = InferQuery.Inferred(InferQuery.Shop, "CREATE TABLE #t (n int); SELECT n FROM #t WHERE missing = 1;");
+        var warning = Assert.Single(Warnings(run));
+        Assert.Equal(
+            "SQL Server refuses this statement of the file queries/q.sql when it runs: #t has no column missing (error 207). The file creates #t itself, so the statement is bound only when it runs.",
+            warning.Message);
+    }
+
+    [Fact]
+    public void A_query_file_statement_that_also_names_a_table_the_project_lacks_is_hedged()
+    {
+        var run = InferQuery.Inferred(InferQuery.Shop, "SELECT o.order_id FROM shop.orders AS o JOIN shop.nowhere AS x ON x.id = o.order_id WHERE o.missing = 1;");
+        var warning = Assert.Single(Warnings(run));
+        Assert.Equal(
+            "SQL Server refuses the file queries/q.sql: the table shop.orders has no column missing (error 207). It does so before any of it runs, or, if it meets shop.nowhere, which the project doesn't define, first in the statement and can't find it, only when the statement runs.",
+            warning.Message);
+    }
+
+    // ---- no warning --------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_column_that_reaches_a_result_is_the_unknowns_and_warned_of_no_more()
+    {
+        var run = Run("CREATE PROCEDURE shop.p AS SELECT missing FROM shop.orders WHERE missing = 1;");
+
+        // The select list's missing is HAR2009's unknown; the WHERE's is a place of its own, warned of once.
+        var unknown = Assert.Single(run.Expected().Unknowns);
+        Assert.Equal(IrUnknownReason.UnresolvedColumn, unknown.Reason);
+        var warning = Assert.Single(Warnings(run));
+        Assert.NotEqual(unknown.At, warning.At?.ToString());
+        Assert.Empty(Warnings(Run("CREATE PROCEDURE shop.p AS SELECT missing FROM shop.orders;")));
+    }
+
+    [Fact]
+    public void A_second_column_in_an_expression_whose_first_is_the_unknown_is_warned_of()
+    {
+        const string Procedure = "CREATE PROCEDURE shop.p AS SELECT missing + also_missing AS x FROM shop.orders;";
+        var run = Run(Procedure);
+
+        // The unknown names the first column the server can't find; the second, at a place of its own, is this warning's.
+        Assert.Equal($"{At(Procedure, "missing")}", Assert.Single(run.Expected().Unknowns).At);
+        Assert.StartsWith(At(Procedure, "also_missing"), Single(run), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_column_whose_unknown_reaches_a_result_through_a_variable_is_warned_of_no_more()
+    {
+        var run = Run("CREATE PROCEDURE shop.p AS BEGIN DECLARE @a int; SELECT @a = missing FROM shop.orders; SELECT @a AS a; END;");
+        Assert.Single(run.Expected().Unknowns);
+        Assert.Empty(Warnings(run));
+    }
+
+    [Theory]
+    // SQL Server binds each of these, or can't be followed with certainty here, so nothing is said.
+    [InlineData("SELECT id, qty AS amount FROM shop.orders ORDER BY amount;")]
+    [InlineData("SELECT id AS ref FROM shop.orders AS o ORDER BY ref;")]
+    [InlineData("SELECT o.id FROM shop.orders AS o WHERE EXISTS (SELECT 1 FROM shop.lines AS l WHERE l.order_id = o.id AND qty > o.qty);")]
+    [InlineData("SELECT o.id FROM shop.orders AS o WHERE EXISTS (SELECT 1 FROM shop.lines AS l WHERE l.order_id = id);")]
+    [InlineData("SELECT DATEADD(day, 1, placed) AS d, DATEDIFF(month, placed, placed) AS m, DATEPART(year, placed) AS y, DATENAME(weekday, placed) AS w, DATETRUNC(hour, placed) AS h FROM shop.orders;")]
+    [InlineData("SELECT o.doc.value('(/a)[1]', 'int') AS a FROM shop.orders AS o;")]
+    [InlineData("SELECT x.missing FROM shop.orders AS o CROSS APPLY (SELECT o.id AS n) AS x;")]
+    [InlineData("SELECT o.id FROM shop.orders AS o OUTER APPLY shop.lines_of(o.id) AS l WHERE l.missing = 1;")]
+    [InlineData("SELECT f.missing FROM shop.lines_of(1) AS f;")]
+    [InlineData("SELECT f.id FROM shop.lines_of(1) AS f WHERE f.missing = 1;")]
+    [InlineData("SELECT f.id FROM shop.lines_of(1) AS f WHERE missing = 1;")]
+    [InlineData("SELECT j.a FROM OPENJSON(N'[]') WITH (a int) AS j WHERE j.missing = 1;")]
+    [InlineData("SELECT s.value FROM STRING_SPLIT(N'a,b', N',') AS s WHERE s.missing = 1;")]
+    [InlineData("SELECT id FROM shop.sites WHERE geo.Lat > 1;")]
+    [InlineData("SELECT s.id FROM shop.sites AS s WHERE s.geo.Lat > 1;")]
+    [InlineData("SELECT l.missing FROM shop.order_lines AS l;")]
+    // Through a synonym, with an alias and without, in WHERE, where no unknown hides the column: the synonym's target in the
+    // database may not be the one the model has.
+    [InlineData("SELECT l.id FROM shop.order_lines AS l WHERE l.missing = 1;")]
+    [InlineData("SELECT id FROM shop.order_lines WHERE missing = 1;")]
+    [InlineData("SELECT x.missing FROM shop.nowhere AS x;")]
+    [InlineData("SELECT missing FROM shop.nowhere;")]
+    [InlineData("SELECT o.id FROM shop.orders AS o JOIN shop.nowhere AS x ON x.id = o.id WHERE missing = 1;")]
+    [InlineData("SELECT t.missing FROM elsewhere.dbo.t AS t;")]
+    [InlineData("SELECT 1 AS one FROM #caller WHERE missing = 1;")]
+    [InlineData("UPDATE shop.orders SET qty = 1 OUTPUT inserted.missing;")]
+    [InlineData("MERGE shop.orders AS t USING shop.lines AS s ON s.id = t.id WHEN MATCHED AND s.missing = 1 THEN UPDATE SET qty = s.qty;")]
+    [InlineData("EXEC (N'SELECT missing FROM shop.orders');")]
+    public void Nothing_is_said_where_sql_server_binds_the_name_or_it_cant_be_told(string body) =>
+        Assert.Empty(Warnings(Run($"CREATE PROCEDURE shop.p AS {body}")));
+
+    [Fact]
+    public void Inserted_and_deleted_in_a_trigger_give_no_warning() =>
+        Assert.Empty(Warnings(Run("CREATE TRIGGER shop.t ON shop.lines AFTER UPDATE AS UPDATE o SET qty = i.qty FROM shop.orders AS o JOIN inserted AS i ON i.order_id = o.id JOIN deleted AS d ON d.id = i.id;\nGO\nCREATE PROCEDURE shop.p AS UPDATE shop.lines SET qty = 1;")));
+
+    [Theory]
+    // No collation is declared, so QTY may or may not be qty: 209 under one that ignores case, 207 under one that doesn't. The
+    // error can't be told, so nothing is said.
+    [InlineData("SELECT o.id FROM shop.orders AS o WHERE o.QTY = 1;")]
+    [InlineData("SELECT o.id FROM shop.orders AS o JOIN shop.lines AS l ON l.order_id = o.id WHERE QTY = 1;")]
+    public void A_name_the_collation_may_take_for_one_gives_no_warning(string body) =>
+        Assert.Empty(Warnings(Run($"CREATE PROCEDURE shop.p AS {body}")));
+
+    [Fact]
+    public void A_place_walked_more_than_once_is_warned_of_once()
+    {
+        // The loop is walked until it settles, and the view is read by two procedures.
+        var run = Run(
+            "CREATE VIEW shop.v AS SELECT id FROM shop.orders WHERE missing = 1;",
+            "CREATE PROCEDURE shop.p AS BEGIN DECLARE @i int = 0; WHILE @i < 3 BEGIN SELECT @i = @i + 1 FROM shop.orders WHERE also_missing = 1; END; SELECT id FROM shop.v; END;",
+            "CREATE PROCEDURE shop.q AS SELECT id FROM shop.v;");
+        Assert.Equal(2, Warnings(run).Count);
+    }
+
+    [Fact]
+    public void The_warning_changes_no_claim()
+    {
+        // With the WHERE's column there or not, the document is the same.
+        var missing = Run("CREATE PROCEDURE shop.p AS SELECT id, qty FROM shop.orders WHERE missing = 1 ORDER BY also_missing;").Expected();
+        var found = Run("CREATE PROCEDURE shop.p AS SELECT id, qty FROM shop.orders WHERE note = N'' ORDER BY placed;").Expected();
+        Assert.Equal(found.Objects, missing.Objects);
+        Assert.Equal(found.Types, missing.Types);
+        Assert.Empty(missing.Unknowns);
+    }
+}

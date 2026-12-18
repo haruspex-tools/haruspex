@@ -717,6 +717,44 @@ that joining makes, of two paths' rows or two JSON objects, keeps none in any va
 (an owner's short name passes as a dog's). A procedure and its parameters take their own. Why:
 [decision 0128](../../docs/decisions/0128-a-column-s-description-reaches-the-fields-that-are-that-column.md).
 
+## Columns SQL Server can't find
+
+A column the binder can't find in a value the output reads (a select list's column, a variable assigned and then returned) is
+an unknown, `unresolved-column`. One the output never reads claims nothing: in a `WHERE`, an `ORDER BY`, a join's `ON`, `GROUP BY`
+or `HAVING`, a condition of `IF`, `WHILE` or `CASE`, an aggregate's argument, an `UPDATE` or `DELETE`, a `RETURN`, a subquery under
+`EXISTS` or `IN`, a variable never read. It is a warning instead, HAR2110, since SQL Server refuses the SQL
+([decision 0230](../../docs/decisions/0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md)).
+
+`NotFoundColumns` collects them. `Typer.Column` records each column it can't bind, and a coverage pass binds the clauses the typer
+never reads for a value: for each query the typer reads (`Typer.Query`, `Typer.Enter`) every column reference in its own
+clauses, each subquery and derived table in them bound in a scope of its own, and for each statement (`Walker.Walk`) the
+condition of `IF` and `WHILE`, `RETURN`'s value, and an `UPDATE`'s or `DELETE`'s clauses. It only binds names, through the one
+resolver, so it changes no value. A one-part name in `ORDER BY` that the select list names is the select list's column, as
+SQL Server reads it, and a date part (`DATEADD(day, …)`) is not a column.
+
+A warning is given only where the binder says the server surely refuses the name (`Unresolved.Refusal`: 207 for a column no
+source has, 209 for one two sources of the nearest scope have), and only over sources whose columns are surely known: a table
+of the project not named through a synonym, a view, a CTE, a derived table, a table variable or a temporary table. A name the
+collation may or may not match, a qualifier that names no source (it may be a property of a CLR type's column), a table-valued
+function, `inserted` and `deleted`, `OUTPUT`, `MERGE` and `APPLY` get none, and so does a name with no qualifier that a
+caller's temporary table may have beside another source. A place reached by several walks is warned of once, and not at all
+where an unknown already names it; a second such column in an expression whose first is an unknown is warned of.
+
+**When the server refuses it** depends on deferred name resolution (`tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`): the server binds
+a statement's names in order, its CTEs, then FROM left to right, WHERE left to right, then the select list, an INSERT's rows
+before its target; the first name it can't find decides. A table that isn't there defers the statement until it runs; a column
+refuses the module at CREATE. So the warning says:
+
+| Where | When |
+|---|---|
+| A view or an inline function | At CREATE: neither is ever deferred |
+| A statement that names only tables of the project that are there (an INSERT's target aside) | At CREATE, even in a branch never taken |
+| A column of a temporary table the module creates on every path before the statement | When the statement runs; never, if it never runs |
+| A column of a caller's temporary table, seen through one caller (the module creating it only after the statement, if at all) | When that caller calls it; a caller whose table has the column runs it |
+| A column of a temporary table the module creates before the statement only in a branch, or in a loop around it | Nothing is said: it may be the module's or a caller's |
+| A statement that also names a temporary table, a synonym, a table the project lacks, or a view or function SQL Server may not have created (one with a column it can't find, or naming a table that may not be there; an unknown alone is no reason) | At CREATE, or when the statement runs: the order is not modelled, and a table outside the project may be there. The message names the first such table in the order the server binds them |
+| A query file | Before any of it runs, as `sp_executesql` compiles it whole; a deferred statement when it runs |
+
 ## CTEs
 
 A CTE is part of its statement's query: its columns' values pass through unchanged, live JSON included
