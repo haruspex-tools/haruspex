@@ -29,6 +29,14 @@ public class DeclaredLevelTests
         ("styled", "SELECT t.id, CONVERT(nvarchar(max), (SELECT u.id FROM dbo.t AS u WHERE u.id = t.id FOR JSON PATH), 0) AS a FROM dbo.t AS t FOR JSON PATH;"),
         ("sign", "SELECT SIGN(t.d) AS a FROM dbo.t AS t;"),
         ("folded", "SELECT JSON_OBJECT('a': CASE WHEN t.n IS NOT NULL THEN JSON_OBJECT('id': t.n) END) AS a FROM dbo.t AS t FOR JSON PATH;"),
+        ("attempted", "SELECT TRY_CONVERT(int, t.s) AS a FROM dbo.t AS t;"),
+        ("percentile", "SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY t.id) OVER () AS a FROM dbo.t AS t;"),
+        ("ordered", "SELECT STRING_AGG(t.s, ',') WITHIN GROUP (ORDER BY t.id) AS a FROM dbo.t AS t;"),
+        ("opened", "SELECT j.[key] AS a FROM dbo.t AS t CROSS APPLY OPENJSON(t.s) AS j;"),
+        ("opened_with", "SELECT j.n AS a FROM dbo.t AS t CROSS APPLY OPENJSON(t.s) WITH (n int) AS j;"),
+        ("series", "SELECT g.value AS a FROM GENERATE_SERIES(1, 3) AS g;"),
+        ("windowed", "SELECT SUM(t.id) OVER w AS a FROM dbo.t AS t WINDOW w AS (ORDER BY t.id);"),
+        ("trimmed", "SELECT TRIM(LEADING 'x' FROM t.s) AS a FROM dbo.t AS t;"),
     ];
 
     /// <summary>The levels from which each reader above gives another answer, so that the procedures are known to rest on the level.</summary>
@@ -41,6 +49,14 @@ public class DeclaredLevelTests
         ["styled"] = 130,
         ["sign"] = 130,
         ["folded"] = 160,
+        ["attempted"] = 110,
+        ["percentile"] = 110,
+        ["ordered"] = 110,
+        ["opened"] = 130,
+        ["opened_with"] = 130,
+        ["series"] = 160,
+        ["windowed"] = 160,
+        ["trimmed"] = 160,
     };
 
     public static TheoryData<int> Levels { get; } = [.. HaruspexConfig.CompatibilityLevels];
@@ -137,9 +153,16 @@ public class DeclaredLevelTests
 
         var details = Generated(folder).Ir["unknowns"]!.AsArray().Select(u => u!["detail"]!.GetValue<string>()).ToList();
 
-        Assert.Contains(details, d => d.Contains($"STRING_SPLIT needs compatibility level 130; {at} doesn't find it (208).", StringComparison.Ordinal));
-        Assert.Contains(details, d => d.Contains($"REGEXP_MATCHES needs compatibility level 170; {at} doesn't find it (208).", StringComparison.Ordinal));
-        Assert.Contains(details, d => d.Contains($"AI_GENERATE_CHUNKS needs compatibility level 170; {at} doesn't parse it (102).", StringComparison.Ordinal));
+        const string Runs = "the call fails when it runs, and a view or inline function that reads it cannot be created.";
+        const string Created = "so a procedure, view or function that holds it cannot be created.";
+        Assert.Contains(details, d => d.Contains($"STRING_SPLIT needs compatibility level 130; {at} doesn't find it (208): {Runs}", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"REGEXP_MATCHES needs compatibility level 170; {at} doesn't find it (208): {Runs}", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"AI_GENERATE_CHUNKS needs compatibility level 170; {at} refuses it (102), {Created}", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"OPENJSON needs compatibility level 130; {at} doesn't find it (208): {Runs}", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"OPENJSON WITH needs compatibility level 130; {at} refuses it (319 or 102), {Created}", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"GENERATE_SERIES needs compatibility level 160; {at} doesn't find it (208): {Runs}", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"OVER w, a window the query's WINDOW clause names, needs compatibility level 160; {at} refuses it (102), {Created}", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"LEADING, TRAILING or BOTH in TRIM needs compatibility level 160; {at} refuses it (102), {Created}", StringComparison.Ordinal));
         Assert.Contains(details, d => d.Contains(given, StringComparison.Ordinal));
         Assert.DoesNotContain(details, d => d.Contains(declared ? "the project's" : "compatibilityLevel", StringComparison.Ordinal));
     }

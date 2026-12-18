@@ -106,6 +106,16 @@ internal sealed partial class Typer
 
     private const string Approximate = "The_approximate_percentiles_are_float_or_their_argument_and_null_over_no_values";
 
+    private const string LevelTableObserved = "Each_construct_the_level_table_names_is_refused_below_its_level_and_taken_from_it";
+
+    /// <summary>Below 110 SQL Server refuses it as it compiles the statement: 195 for an unknown function name, 10762 for a percentile.</summary>
+    private static readonly LevelNeeded From110 = new(110, "195", WhenRun: false);
+
+    private static readonly LevelNeeded PercentileFrom110 = new(110, "10762", WhenRun: false);
+
+    /// <summary>A rowset function whose name SQL Server doesn't find below the level (208), so the call fails when it runs.</summary>
+    private static LevelNeeded FoundFrom(int level) => new(level, "208", WhenRun: true);
+
     private const string ApproximateLevels = "Product_is_there_at_every_compatibility_level_and_the_approximate_percentiles_from_110";
 
     private const string ApproximateOnce = "The_approximate_percentiles_differ_between_computations_and_a_query_computes_each_once";
@@ -303,16 +313,16 @@ internal sealed partial class Typer
 
     private static FunctionTyping Typing(
         BuiltInFunction function, (int, int?)? arity, string rule, IrNullRule[] nulls, string[] observedIn,
-        Func<Typer, ScalarExpression, ReadScope, Value>? type, bool readsOnlyItsArguments = true, OtherForms otherForms = OtherForms.FormNotModelled, Clause reads = Clause.None) =>
-        new(function, arity, otherForms, rule, [.. nulls], [.. observedIn], reads, readsOnlyItsArguments, type);
+        Func<Typer, ScalarExpression, ReadScope, Value>? type, bool readsOnlyItsArguments = true, OtherForms otherForms = OtherForms.FormNotModelled, Clause reads = Clause.None, LevelNeeded? needs = null) =>
+        new(function, arity, otherForms, rule, [.. nulls], [.. needs is null ? observedIn : [.. observedIn, LevelTableObserved]], reads, readsOnlyItsArguments, type, needs);
 
     private static FunctionCall Call(ScalarExpression call) => (FunctionCall)call;
 
-    private static FunctionTyping WindowRow(BuiltInFunction function, (int, int?) arity, string rule, IrNullRule[] nulls, string[] observedIn, WindowRule window, Clause reads = Clause.None) =>
-        Typing(function, arity, rule, nulls, observedIn, (a, e, s) => a.Window(Call(e), s, function, window), readsOnlyItsArguments: false, OtherForms.WindowNotModelled, Clause.Over | reads);
+    private static FunctionTyping WindowRow(BuiltInFunction function, (int, int?) arity, string rule, IrNullRule[] nulls, string[] observedIn, WindowRule window, Clause reads = Clause.None, LevelNeeded? needs = null) =>
+        Typing(function, arity, rule, nulls, observedIn, (a, e, s) => a.Window(Call(e), s, function, window), readsOnlyItsArguments: false, OtherForms.WindowNotModelled, Clause.Over | reads, needs);
 
-    private static FunctionTyping AggregateRow(BuiltInFunction function, (int, int?)? arity, string rule, IrNullRule[] nulls, string[] observedIn, Func<Typer, ScalarExpression, ReadScope, Value> type, Clause reads = Clause.None) =>
-        Typing(function, arity, rule, nulls, observedIn, type, readsOnlyItsArguments: true, OtherForms.AggregateNotModelled, reads);
+    private static FunctionTyping AggregateRow(BuiltInFunction function, (int, int?)? arity, string rule, IrNullRule[] nulls, string[] observedIn, Func<Typer, ScalarExpression, ReadScope, Value> type, Clause reads = Clause.None, LevelNeeded? needs = null) =>
+        Typing(function, arity, rule, nulls, observedIn, type, readsOnlyItsArguments: true, OtherForms.AggregateNotModelled, reads, needs);
 
     /// <summary>Every row, one for each function of the catalogue.</summary>
     internal static ImmutableArray<FunctionTyping> FunctionTable { get; } =
@@ -417,7 +427,7 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.Cast, null, "the target type", [ArithmeticOverflow, IrNullRule.PrecisionLoss, IrNullRule.NullLiteral], ["Cast_and_convert_are_of_the_target_type_whatever_the_style", "The_conversion_chart_is_what_the_server_allows_implicitly_explicitly_or_not_at_all", LostPrecision], (a, e, s) => a.Cast(((CastCall)e).DataType, ((CastCall)e).Parameter, e, s)),
         Typing(ScalarFunctions.Convert, null, "the target type, whatever the style; null when the style is", [ArithmeticOverflow, IrNullRule.PrecisionLoss, IrNullRule.NullLiteral], ["Cast_and_convert_are_of_the_target_type_whatever_the_style", "A_null_style_makes_convert_and_try_convert_null_whatever_they_convert", LostPrecision], (a, e, s) => a.Cast(((ConvertCall)e).DataType, ((ConvertCall)e).Parameter, e, s, style: ((ConvertCall)e).Style)),
         Typing(ScalarFunctions.TryCast, null, "the target type", [FailedConversion, IrNullRule.PrecisionLoss, IrNullRule.NullLiteral], ["Try_cast_and_try_convert_are_null_when_the_conversion_fails", LostPrecisionUnderTry], (a, e, s) => a.Cast(((TryCastCall)e).DataType, ((TryCastCall)e).Parameter, e, s, attempt: true)),
-        Typing(ScalarFunctions.TryConvert, null, "the target type, whatever the style; null when the style is", [FailedConversion, IrNullRule.PrecisionLoss, IrNullRule.NullLiteral], ["Try_cast_and_try_convert_are_null_when_the_conversion_fails", "A_null_style_makes_convert_and_try_convert_null_whatever_they_convert", LostPrecisionUnderTry], (a, e, s) => a.Cast(((TryConvertCall)e).DataType, ((TryConvertCall)e).Parameter, e, s, style: ((TryConvertCall)e).Style, attempt: true)),
+        Typing(ScalarFunctions.TryConvert, null, "the target type, whatever the style; null when the style is", [FailedConversion, IrNullRule.PrecisionLoss, IrNullRule.NullLiteral], ["Try_cast_and_try_convert_are_null_when_the_conversion_fails", "A_null_style_makes_convert_and_try_convert_null_whatever_they_convert", LostPrecisionUnderTry], (a, e, s) => a.Cast(((TryConvertCall)e).DataType, ((TryConvertCall)e).Parameter, e, s, style: ((TryConvertCall)e).Style, attempt: true), needs: From110),
         Typing(ScalarFunctions.Parse, null, "the target type, a decimal as numeric; a null culture is an error", [], [Parsing, ParsedRefusals, ParsedCultures], (a, e, s) => a.Parsed(((ParseCall)e).DataType, ((ParseCall)e).StringValue, ((ParseCall)e).Culture, e, s, attempt: false)),
         Typing(ScalarFunctions.TryParse, null, "the target type, a decimal as numeric; a null culture is an error", [FailedConversion], [Parsing, ParsedRefusals, ParsedCultures], (a, e, s) => a.Parsed(((TryParseCall)e).DataType, ((TryParseCall)e).StringValue, ((TryParseCall)e).Culture, e, s, attempt: true)),
         Typing(ScalarFunctions.IsNull, (2, 2), "the first argument's type", [ArithmeticOverflow, IrNullRule.PrecisionLoss], ["Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short", Coalescing, LostPrecision], (a, e, s) => a.IsNull(Call(e), s), otherForms: OtherForms.ExpressionNotModelled),
@@ -512,8 +522,8 @@ internal sealed partial class Typer
         AggregateRow(AggregateFunctions.GroupingId, null, "not modelled: an aggregate", [], [OtherAggregates], (a, e, s) => a.AggregateNotModelled(Call(e))),
         AggregateRow(AggregateFunctions.ApproxCountDistinct, null, "not modelled: an aggregate, so one row without GROUP BY", [], [OtherAggregates], (a, e, s) => a.AggregateNotModelled(Call(e))),
         AggregateRow(AggregateFunctions.Product, (1, 1), "the argument's type, widened, a decimal with places to (38,6)", [EmptyAggregate, ArithmeticOverflow, IrNullRule.PrecisionLoss], [Products, ProductNulls, ProductRefusals, ApproximateLevels], (a, e, s) => a.Product(Call(e), s), reads: Clause.Distinct),
-        AggregateRow(AggregateFunctions.ApproxPercentileCont, (1, 1), "float", [EmptyAggregate], [Approximate, ProductRefusals, ApproximateLevels, ApproximateOnce, ApproximateGroups], (a, e, s) => a.ApproximatePercentile(Call(e), s, discrete: false), reads: Clause.WithinGroup),
-        AggregateRow(AggregateFunctions.ApproxPercentileDisc, (1, 1), "the argument, with its facets", [EmptyAggregate], [Approximate, ProductRefusals, ApproximateLevels, ApproximateOnce, ApproximateGroups, "Approx_percentile_disc_gives_a_value_of_its_input"], (a, e, s) => a.ApproximatePercentile(Call(e), s, discrete: true), reads: Clause.WithinGroup),
+        AggregateRow(AggregateFunctions.ApproxPercentileCont, (1, 1), "float", [EmptyAggregate], [Approximate, ProductRefusals, ApproximateLevels, ApproximateOnce, ApproximateGroups], (a, e, s) => a.ApproximatePercentile(Call(e), s, discrete: false), reads: Clause.WithinGroup, needs: PercentileFrom110),
+        AggregateRow(AggregateFunctions.ApproxPercentileDisc, (1, 1), "the argument, with its facets", [EmptyAggregate], [Approximate, ProductRefusals, ApproximateLevels, ApproximateOnce, ApproximateGroups, "Approx_percentile_disc_gives_a_value_of_its_input"], (a, e, s) => a.ApproximatePercentile(Call(e), s, discrete: true), reads: Clause.WithinGroup, needs: PercentileFrom110),
         AggregateRow(AggregateFunctions.JsonArrayAgg, null, "an array of its values, null over no rows", [EmptyAggregate], ["Json_arrayagg_follows_its_order_by", "A_json_constructor_returning_json_is_the_constructor", "An_aggregate_keeps_or_drops_nulls_by_its_option"], (a, e, s) => a.Constructor(Call(e), s, AggregateFunctions.JsonArrayAgg), reads: Clause.NullOnNull | Clause.Returning | Clause.JsonOrderBy),
         AggregateRow(AggregateFunctions.JsonObjectAgg, null, "an object of its keys, null over no rows", [EmptyAggregate], ["Json_objectagg_keeps_every_duplicate_key", "A_json_constructor_returning_json_is_the_constructor", "An_aggregate_keeps_or_drops_nulls_by_its_option"], (a, e, s) => a.Constructor(Call(e), s, AggregateFunctions.JsonObjectAgg), reads: Clause.KeyValuePairs | Clause.NullOnNull | Clause.Returning),
 
@@ -536,8 +546,8 @@ internal sealed partial class Typer
         WindowRow(WindowFunctions.LastValue, (1, 1), "the argument, with its facets", [EmptyFrame], [Windowed, Frames, Respected, FirstIgnoringNulls], new WindowRule(WindowResult.Argument, EmptyFrame: true, AnotherRow: true), reads: Clause.NullTreatment),
         WindowRow(WindowFunctions.Lag, (1, 3), "the argument's type, its facets without a default", [WindowEdge, ArithmeticOverflow, IrNullRule.PrecisionLoss], ["Lag_and_lead_are_null_past_the_partitions_edge_unless_a_default_is_given_which_is_converted_to_the_columns_type", LostPrecision, Respected, RowsIgnoringNulls, EdgeIgnoringNulls, OffsetZeroIgnoringNulls], new WindowRule(WindowResult.Offset, AnotherRow: true), reads: Clause.NullTreatment),
         WindowRow(WindowFunctions.Lead, (1, 3), "the argument's type, its facets without a default", [WindowEdge, ArithmeticOverflow, IrNullRule.PrecisionLoss], [Windowed, Respected, RowsIgnoringNulls, EdgeIgnoringNulls, OffsetZeroIgnoringNulls], new WindowRule(WindowResult.Offset, AnotherRow: true), reads: Clause.NullTreatment),
-        WindowRow(WindowFunctions.PercentileCont, (1, 1), "float", [], [Ranking, Refusals], new WindowRule(WindowResult.PercentileBetweenValues), reads: Clause.WithinGroup),
-        WindowRow(WindowFunctions.PercentileDisc, (1, 1), "the argument, with its facets", [], [Ranking, Refusals], new WindowRule(WindowResult.PercentileOfValues), reads: Clause.WithinGroup),
+        WindowRow(WindowFunctions.PercentileCont, (1, 1), "float", [], [Ranking, Refusals], new WindowRule(WindowResult.PercentileBetweenValues), reads: Clause.WithinGroup, needs: PercentileFrom110),
+        WindowRow(WindowFunctions.PercentileDisc, (1, 1), "the argument, with its facets", [], [Ranking, Refusals], new WindowRule(WindowResult.PercentileOfValues), reads: Clause.WithinGroup, needs: PercentileFrom110),
         WindowRow(WindowFunctions.Product, (1, 1), "as the aggregate", [ArithmeticOverflow, IrNullRule.PrecisionLoss, EmptyFrame], [Products, "Product_over_a_window_is_null_over_an_empty_frame_and_refuses_distinct"], new WindowRule(WindowResult.Product, EmptyFrame: true)),
         WindowRow(WindowFunctions.CumeDist, (0, 0), "float, 0 to 1, never null", [], [Places, PlaceRefusals], new WindowRule(WindowResult.Fraction)),
         WindowRow(WindowFunctions.PercentRank, (0, 0), "float, 0 to 1, never null", [], [Places, PlaceRefusals], new WindowRule(WindowResult.Fraction)),
@@ -712,20 +722,48 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.CryptGenRandom, (1, 2), "varbinary(8000); exactly n bytes and never null for a literal n from 1 to 8,000 without a seed", [OutOfRange], ["Crypt_gen_random_is_exactly_its_length_from_1_to_8000_and_null_outside_it_or_for_a_seed_shorter_than_it", CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.RandomBytes(Call(e), s), readsOnlyItsArguments: false),
 
         // ---- rowsets, typed by the relation readers ----
-        Typing(RowsetFunctions.GenerateSeries, (2, 3), "one column, value, of its arguments' type, never null", [], ["Generate_series_gives_value_of_its_arguments_type_never_null_and_no_rows_for_a_null_argument"], null, readsOnlyItsArguments: false),
-        Typing(RowsetFunctions.StringSplit, (2, 3), "value, of the string's type varying, never null; ordinal, a bigint from 1, with the literal 1", [], ["String_split_gives_value_of_its_strings_type_varying_never_null_and_ordinal_only_when_asked", "String_split_needs_compatibility_level_130_and_has_its_ordinal_from_there"], null, readsOnlyItsArguments: false),
+        Typing(RowsetFunctions.GenerateSeries, (2, 3), "one column, value, of its arguments' type, never null", [], ["Generate_series_gives_value_of_its_arguments_type_never_null_and_no_rows_for_a_null_argument"], null, readsOnlyItsArguments: false, needs: FoundFrom(160)),
+        Typing(RowsetFunctions.StringSplit, (2, 3), "value, of the string's type varying, never null; ordinal, a bigint from 1, with the literal 1", [], ["String_split_gives_value_of_its_strings_type_varying_never_null_and_ordinal_only_when_asked", "String_split_needs_compatibility_level_130_and_has_its_ordinal_from_there"], null, readsOnlyItsArguments: false, needs: FoundFrom(130)),
         Typing(RowsetFunctions.OpenXml, (2, 3), "its WITH columns as declared, each NULL where its path finds nothing; without WITH, the edge table, not modelled", [], ["Openxml_with_columns_are_their_declared_types_converted_as_cast_converts_text", "Openxml_with_a_table_s_name_is_null_where_its_path_finds_nothing_whatever_the_table_declares", "Openxml_without_with_is_the_edge_table"], null, readsOnlyItsArguments: false),
-        Typing(RowsetFunctions.AiGenerateChunks, null, "chunk, of the source's string type varying; chunk_order and chunk_offset bigint, chunk_length int; none ever null", [], ["Ai_generate_chunks_gives_chunks_of_its_sources_type_never_null_and_no_rows_for_a_null_or_empty_source", "Ai_generate_chunks_refuses_a_source_that_is_not_a_string", "Ai_generate_chunks_needs_compatibility_level_170"], null, readsOnlyItsArguments: false),
-        Typing(RowsetFunctions.RegexpMatches, (2, 3), "match_id, a bigint from 1; start_position and end_position, each an int; match_value, of the string's type; substring_matches, json; each never null", [], [RegexpTables, RegexpTableNumbers, RegexpTableRefusals, RegexpTableLevels], null, readsOnlyItsArguments: false),
-        Typing(RowsetFunctions.RegexpSplitToTable, (2, 3), "value, of the string's type; ordinal, a bigint from 1; each never null", [], [RegexpTables, RegexpTableNumbers, RegexpTableRefusals, RegexpTableLevels], null, readsOnlyItsArguments: false),
+        Typing(RowsetFunctions.AiGenerateChunks, null, "chunk, of the source's string type varying; chunk_order and chunk_offset bigint, chunk_length int; none ever null", [], ["Ai_generate_chunks_gives_chunks_of_its_sources_type_never_null_and_no_rows_for_a_null_or_empty_source", "Ai_generate_chunks_refuses_a_source_that_is_not_a_string", "Ai_generate_chunks_needs_compatibility_level_170"], null, readsOnlyItsArguments: false, needs: new(170, "102", WhenRun: false)),
+        Typing(RowsetFunctions.RegexpMatches, (2, 3), "match_id, a bigint from 1; start_position and end_position, each an int; match_value, of the string's type; substring_matches, json; each never null", [], [RegexpTables, RegexpTableNumbers, RegexpTableRefusals, RegexpTableLevels], null, readsOnlyItsArguments: false, needs: FoundFrom(170)),
+        Typing(RowsetFunctions.RegexpSplitToTable, (2, 3), "value, of the string's type; ordinal, a bigint from 1; each never null", [], [RegexpTables, RegexpTableNumbers, RegexpTableRefusals, RegexpTableLevels], null, readsOnlyItsArguments: false, needs: FoundFrom(170)),
         Typing(RowsetFunctions.FnMyPermissions, (2, 2), "entity_name and subentity_name, each an nvarchar(128); permission_name, an nvarchar(60); each never null", [], [PermissionColumns, MyPermissions, BareRowsets, RowsetLevels], null, readsOnlyItsArguments: false),
         Typing(RowsetFunctions.FnBuiltinPermissions, (1, 1), "class_desc, permission_name, covering_permission_name, parent_class_desc and parent_covering_permission_name, each an nvarchar(60); type, a varchar(4); each never null", [], [PermissionColumns, BuiltinPermissions, BareRowsets, RowsetLevels], null, readsOnlyItsArguments: false),
         Typing(RowsetFunctions.FnGetAuditFile, null, "not modelled: its columns and their types depend on the version of SQL Server, which a project doesn't record", [], ["Fn_get_audit_file_gives_the_columns_of_the_servers_version_whatever_the_level", BareRowsets, RowsetLevels], null, readsOnlyItsArguments: false),
         Typing(RowsetFunctions.FnVirtualFileStats, (2, 2), "DbId and FileId, each a smallint; TimeStamp, NumberReads, BytesRead, IoStallReadMS, NumberWrites, BytesWritten, IoStallWriteMS, IoStallMS and BytesOnDisk, each a bigint; FileHandle, a varbinary(8); each never null", [], ["Fn_virtualfilestats_gives_twelve_columns_never_null_for_every_kind_of_file_it_has_a_row_for", "Fn_virtualfilestats_is_the_servers_own_without_a_schema_and_is_there_at_every_compatibility_level"], null, readsOnlyItsArguments: false),
-        Typing(RowsetFunctions.OpenJson, null, "its WITH columns as declared, or key, value and type", [], ["Openjson_with_over_json_built_here_converts_its_own_types_exactly_and_cuts_strings_short", "Openjson_without_with_over_json_built_here_gives_its_keys_and_their_types"], null, readsOnlyItsArguments: false),
+        Typing(RowsetFunctions.OpenJson, null, "its WITH columns as declared, or key, value and type", [], ["Openjson_with_over_json_built_here_converts_its_own_types_exactly_and_cuts_strings_short", "Openjson_without_with_over_json_built_here_gives_its_keys_and_their_types"], null, readsOnlyItsArguments: false, needs: FoundFrom(130)),
     ];
 
     private static readonly FrozenDictionary<BuiltInFunction, FunctionTyping> TypingByFunction = FunctionTable.ToFrozenDictionary(t => t.Function);
+
+    /// <summary>
+    /// Every construct some compatibility level lacks, as SQL writes it, with the least level that has it: the functions' rows, the
+    /// form of <c>OPENJSON</c> with <c>WITH</c>, the clauses of a call, a named window and the graph path aggregates. The differential
+    /// test Each_construct_the_level_table_names_is_refused_below_its_level_and_taken_from_it holds each to the server.
+    /// </summary>
+    internal static ImmutableArray<(string Construct, LevelNeeded Needs)> LevelTable { get; } =
+    [
+        .. Needing(FunctionTable, t => t.Function.Name.ToUpperInvariant(), t => t.Needs),
+        ("OPENJSON WITH", OpenJsonWithNeeds),
+        .. Needing(CallClauses.All, e => e.Written, e => e.Needs),
+        ("OVER w", NamedWindowNeeds),
+        ("WITHIN GROUP (GRAPH PATH)", PathNeeds(null)),
+        ("LAST_VALUE WITHIN GROUP (GRAPH PATH)", PathNeeds(WindowFunctions.LastValue)),
+    ];
+
+    /// <summary>The rows some level lacks, each by its name and the level it needs.</summary>
+    private static IEnumerable<(string Construct, LevelNeeded Needs)> Needing<T>(
+        IEnumerable<T> rows, Func<T, string> construct, Func<T, LevelNeeded?> needs)
+    {
+        foreach (var row in rows)
+        {
+            if (needs(row) is { } needed)
+            {
+                yield return (construct(row), needed);
+            }
+        }
+    }
 
     /// <summary>
     /// The row of the built-in function an expression calls: a call without a schema by its name and form (with OVER a window
@@ -787,6 +825,19 @@ internal sealed partial class Typer
             return expression is FunctionCall { CallTarget: null, OverClause: not null } window ? WindowNotModelled(window) : null;
         }
 
+        // At a level known to lack the function or a clause of the call, the statement is an error (decision 0231).
+        var named = typing.Function.Name.ToUpperInvariant();
+        if (Lacking(named, typing.Needs, expression) is { } lacked)
+            return lacked;
+        if (expression is FunctionCall withClauses)
+        {
+            foreach (var entry in CallClauses.All)
+            {
+                if (entry.Present(withClauses) && Lacking($"{entry.Written} in {named}", entry.Needs, expression) is { } clauseLacked)
+                    return clauseLacked;
+            }
+        }
+
         // Read as the call without it, a clause would make the claim one about another call: json_query(x WITH ARRAY WRAPPER)
         // is an array, not x (decision 0113).
         if (expression is FunctionCall clauses && (CallClauses.Of(clauses) & ~typing.Reads) is var unread and not Clause.None)
@@ -813,6 +864,29 @@ internal sealed partial class Typer
 
         return type(this, expression, scope);
     }
+
+    /// <summary>
+    /// Unknown, when the database's level is known and below the least level <paramref name="needs"/> names: the construct is an
+    /// error there, so a type for it would describe a statement the database never runs. Null at any other level, and where the
+    /// level isn't known, since below its level the construct is an error, never another value (decision 0231).
+    /// </summary>
+    /// <param name="what">The construct, as SQL writes it.</param>
+    /// <param name="needs">Its least level; null for every level.</param>
+    /// <param name="at">Where it is written.</param>
+    private Value? Lacking(string what, LevelNeeded? needs, TSqlFragment at) =>
+        LackingReason(what, needs) is { } reason ? Value.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, reason, At(at))) : null;
+
+    /// <summary>A rowset function's rows, unknown as <see cref="Lacking"/> says; null where its level has it or isn't known.</summary>
+    /// <param name="function">The function, whose row gives its level.</param>
+    /// <param name="at">The call.</param>
+    /// <param name="instead">What the call's own form is named and needs in place of the row's, as <c>OPENJSON ... WITH</c> does.</param>
+    private LocalRelationValues? LackingRows(BuiltInFunction function, TSqlFragment at, (string What, LevelNeeded Needs)? instead = null) =>
+        LackingReason(instead?.What ?? function.Name.ToUpperInvariant(), instead?.Needs ?? TypingByFunction[function].Needs) is { } reason
+            ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, reason, At(at)))
+            : null;
+
+    private string? LackingReason(string what, LevelNeeded? needs) =>
+        needs is { } n && model.CompatibilityLevel is { } level && level < n.Level ? n.Reason(what, LevelSource(), level) : null;
 
     /// <summary>
     /// A number a function gives only within a range the engine fixes: its least and greatest values are those, in place of its

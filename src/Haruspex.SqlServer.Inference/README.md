@@ -3440,9 +3440,14 @@ server keeps, ±340282356779733623858607532500980858880, the greatest double who
 the text of exactly n numbers, rounds each to the nearest `real`, and refuses any other text (42204, 13671, 13609, 13670, 42241). The
 generated function takes the array and sends its text
 ([decision 0188](../../docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md);
-`Typer.VectorParameterShape`, observed in `VectorParameterObservationTests`). A result's items keep no range; an `OUTPUT`
+`Typer.VectorParameterShape`, observed in `VectorParameterObservationTests`). At a compatibility level known to be 100, 110
+or 120, which refuse an item whose double is past `real`'s greatest, the range is ±340282346638528859811704183484516925440,
+`real`'s greatest ([decision 0231](../../docs/decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)). A result's items keep no range; an `OUTPUT`
 parameter's value keeps the parameter's, which a real the server hands back is always within. A table type's
-`vector` column stays unknown, since the IR's table type holds a scalar column only. `vector(n, float16)`, which needs `PREVIEW_FEATURES` on RTM-CU10
+`vector(n)` column is the same JSON text as a parameter of its type, with the same range at each level, since the server takes
+a row's text with a parameter's refusals
+([decision 0196](../../docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md), observed in
+`TableTypeJsonObservationTests`). `vector(n, float16)`, which needs `PREVIEW_FEATURES` on RTM-CU10
 (`A_vector_of_float32_is_the_default_and_float16_needs_preview_features`), is unknown wherever it is.
 
 ## Graph tables
@@ -3573,6 +3578,28 @@ is `'e'` under `Greek_CI_AS`, and as `varchar(1)` is cut to `''` under a UTF-8 c
 CHECK's set, a literal's text and JSON's shape don't pass through it. `COLLATE` of anything else is refused by the server
 (447) and is unknown, and no rule reads a literal under `COLLATE` as the literal
 (`Collate_keeps_a_unicode_strings_characters_and_may_change_or_cut_a_non_unicode_ones`).
+
+### What a compatibility level refuses
+
+Some constructs need a compatibility level, and below it the server refuses them (`LevelNeeded`; the level table,
+`Typer.LevelTable`, holds each one). At a level known to be below, from the project or the config file's `compatibilityLevel`,
+the construct is unknown (`unsupported-source`), and its reason names the level it needs, what gives the project's, the
+server's error, and what follows from it. At a level not known it is typed, since below its level the statement is an error,
+never other columns or values
+([decision 0231](../../docs/decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)):
+
+- **Refused as the statement is compiled**, so a procedure, view or function that holds it cannot be created: `TRY_CONVERT`
+  below 110 (195); the four percentiles below 110 (10762); `WITHIN GROUP` in `STRING_AGG` below 110 (102); a graph path aggregate
+  below 110 (102, or 10753 for `LAST_VALUE`); `OPENJSON … WITH` below 130 (319, or 102 where a column has a path); `OVER w`, a
+  window the query's `WINDOW` clause names, below 160 (102); `LEADING`, `TRAILING` or `BOTH` in `TRIM` below 160 (102); and
+  `AI_GENERATE_CHUNKS` below 170 (102).
+- **Not found until the statement runs** (208), so the call fails and a view or inline function that reads it cannot be created:
+  `OPENJSON` and `STRING_SPLIT` below 130, `GENERATE_SERIES` below 160, and `REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE` below
+  170.
+
+`Each_construct_the_level_table_names_is_refused_below_its_level_and_taken_from_it` checks every entry at every level. Nothing is
+typed from `REGEXP_LIKE`, refused below 170 (195), or from a `WINDOW` clause no `OVER` names, refused below 160 (102), so
+neither is in the table.
 
 ### Dates
 

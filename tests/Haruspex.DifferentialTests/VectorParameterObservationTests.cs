@@ -5,15 +5,20 @@ using Haruspex.Emit.Zod;
 namespace Haruspex.DifferentialTests;
 
 /// <summary>
-/// What a procedure's <c>vector(n)</c> parameter takes, at compatibility levels 160 and 170, sent through the mssql driver the
+/// What a procedure's <c>vector(n)</c> parameter takes, at every compatibility level from 100, sent through the mssql driver the
 /// emit-check package pins and written into the call itself: the text of a JSON array of exactly n numbers, each rounded to the
-/// nearest <c>real</c>, and nothing else. Decision 0188 rests on these. Observed on SQL Server 2025 RTM-CU10.
+/// nearest <c>real</c>, and nothing else. Levels 100 to 120 refuse an item whose double is past real's greatest, where 130 and
+/// above round it to that. Decisions 0188 and 0231 rest on these. Observed on SQL Server 2025 RTM-CU10.
 /// </summary>
+/// <remarks>
+/// Each test sets the level in a batch of its own before anything is made or sent: a batch that changes the level goes on
+/// compiling at the old one, and so does dynamic SQL inside it, so a probe that sets it in the same batch sees no difference.
+/// </remarks>
 public class VectorParameterObservationTests(SqlServerFixture server)
 {
     private const string Probe = "CREATE PROCEDURE dbo.obs_vp @probe vector(3) AS SELECT CAST(@probe AS varchar(max)) AS v;";
 
-    private static readonly int[] Levels = [160, 170];
+    private static readonly IReadOnlyList<int> Levels = HaruspexConfig.CompatibilityLevels;
 
     /// <summary>A JavaScript array of three numbers, as a caller might try to send a vector.</summary>
     private static readonly int[] OneTwoThree = [1, 2, 3];
@@ -79,6 +84,8 @@ public class VectorParameterObservationTests(SqlServerFixture server)
         ("[1e39,1,1]", "42241"), ("[-1e39,1,1]", "42241"), ("[1.7976931348623157e+308,1,1]", "42241"), ("[1e400,1,1]", "42241"),
         ("[1234567890123456789012345678901234567890,1,1]", "42241"),
         ("[3.4028234663852886e+38,1,1]", "[3.4028235e+038,1.0000000e+000,1.0000000e+000]"),
+        ("[340282346638528859811704183484516925441,1,1]", "[3.4028235e+038,1.0000000e+000,1.0000000e+000]"),
+        ("[3.402823466385289e+38,1,1]", "[3.4028235e+038,1.0000000e+000,1.0000000e+000]"),
         ("[3.4028235677973362e+38,1,1]", "[3.4028235e+038,1.0000000e+000,1.0000000e+000]"),
         ("[-3.4028235677973362e+38,1,1]", "[-3.4028235e+038,1.0000000e+000,1.0000000e+000]"),
         ("[3.4028235677973366e+38,1,1]", "42241"), ("[-3.4028235677973366e+38,1,1]", "42241"), ("[3.4028236e38,1,1]", "42241"),
@@ -97,6 +104,22 @@ public class VectorParameterObservationTests(SqlServerFixture server)
         ("[7.006492321624085e-46,7.006492321624087e-46,1.4e-45]", "[0.0000000e+000,1.4012985e-045,1.4012985e-045]"),
     ];
 
+    /// <summary>
+    /// What levels 100 to 120 make of a text otherwise: a number whose double is past real's greatest, 2^128 - 2^104, is refused,
+    /// the next double up included, where 130 and above round it to real's greatest; and the least subnormal real is 0.
+    /// </summary>
+    private static readonly Dictionary<string, string> Below130 = new(StringComparer.Ordinal)
+    {
+        ["[3.402823466385289e+38,1,1]"] = "42241",
+        ["[3.4028235677973362e+38,1,1]"] = "42241",
+        ["[-3.4028235677973362e+38,1,1]"] = "42241",
+        ["[7.006492321624085e-46,7.006492321624087e-46,1.4e-45]"] = "[0.0000000e+000,0.0000000e+000,0.0000000e+000]",
+    };
+
+    /// <summary>What the server makes of <paramref name="text"/> at <paramref name="level"/>, from the tables above.</summary>
+    private static string Expected(int level, string text, string outcome) =>
+        level < 130 && Below130.TryGetValue(text, out var below) ? below : outcome;
+
     [Fact]
     public async Task A_vector_parameter_takes_the_text_of_its_dimensions_numbers_rounding_each_to_a_real_and_refuses_the_rest()
     {
@@ -114,7 +137,7 @@ public class VectorParameterObservationTests(SqlServerFixture server)
 
             var outcomes = responses.Chunk(4).Select(r => r.Select(Outcome).Distinct(StringComparer.Ordinal).ToList()).ToList();
             Assert.Equal(
-                Texts.Select(t => $"{level} {t.Text}: {t.Outcome}"),
+                Texts.Select(t => $"{level} {t.Text}: {Expected(level, t.Text, t.Outcome)}"),
                 outcomes.Zip(Texts, (o, t) => $"{level} {t.Text}: {string.Join(" | ", o)}"));
         }
     }
@@ -200,6 +223,7 @@ public class VectorParameterObservationTests(SqlServerFixture server)
             ("nvarchar(max)", Table("NVarChar", "[1,2,3]"), """[{"id":1,"v":"[1.0000000e+000,2.0000000e+000,3.0000000e+000]"}]"""),
             ("varchar(max)", Table("VarChar", "[1,2,3]"), """[{"id":1,"v":"[1.0000000e+000,2.0000000e+000,3.0000000e+000]"}]"""),
             ("null", Table("NVarChar", [null]), """[{"id":1}]"""),
+            ("real's greatest", Table("NVarChar", "[3.4028234663852886e+38,1,1]"), """[{"id":1,"v":"[3.4028235e+038,1.0000000e+000,1.0000000e+000]"}]"""),
             ("greatest", Table("NVarChar", "[3.4028235677973362e+38,1,1]"), """[{"id":1,"v":"[3.4028235e+038,1.0000000e+000,1.0000000e+000]"}]"""),
             ("dimensions", Table("NVarChar", "[1,2]"), "42204"),
             ("not JSON", Table("NVarChar", "[NaN,1,1]"), "13609"),
@@ -218,7 +242,7 @@ public class VectorParameterObservationTests(SqlServerFixture server)
             // A row the type refuses fails with the scalar's error, then 8061, which the driver raises as its own.
             Assert.Equal("42212", Outcome(responses[0]));
             Assert.Equal(
-                rows.Select(r => $"{level} {r.Name}: {r.Outcome}"),
+                rows.Select(r => $"{level} {r.Name}: {(level < 130 && r.Name == "greatest" ? "42241" : r.Outcome)}"),
                 responses.Skip(1).Zip(rows, (response, r) => $"{level} {r.Name}: {(response.Error is { Preceding: [var first, 8061] } ? first.ToString(CultureInfo.InvariantCulture) : Outcome(response))}"));
         }
     }
@@ -227,15 +251,14 @@ public class VectorParameterObservationTests(SqlServerFixture server)
     public async Task The_generated_schema_refuses_exactly_what_the_server_refuses_of_the_text_json_stringify_writes()
     {
         // Each value is parsed by the generated parameters' schema and sent as the generated function sends it, JSON.stringify's
-        // text as nvarchar(max), whatever the schema said: the schema accepts it exactly when the server takes it.
+        // text as nvarchar(max), whatever the schema said: the schema accepts it exactly when the server takes it. The schema is
+        // generated from a project that states the level the database is at.
         const string Probes = """
             CREATE PROCEDURE dbo.obs_vp_three @probe vector(3) AS SELECT CAST(@probe AS varchar(max)) AS v;
             GO
             CREATE PROCEDURE dbo.obs_vp_most @probe vector(1998) AS SELECT DATALENGTH(@probe) AS v;
             """;
         var procedures = Probes.Split("GO", StringSplitOptions.TrimEntries);
-        var document = InferProcedure.Infer("dbo.*", [.. procedures.Select((p, i) => ($"p{i}.sql", p))]);
-        var module = ZodEmitter.Emit(document).Expected();
 
         const double Kept = 340282356779733623858607532500980858880d;
         const double Next = 340282356779733661637539395458142568448d;
@@ -258,6 +281,7 @@ public class VectorParameterObservationTests(SqlServerFixture server)
             ("next", "three", [Next, 0d, 0d]),
             ("-next", "three", [-Next, 0d, 0d]),
             ("real's largest", "three", [3.4028234663852886e38, -3.4028234663852886e38, 0d]),
+            ("past real's largest", "three", [3.402823466385289e38, 0d, 0d]),
             ("double's largest", "three", [double.MaxValue, 0d, 0d]),
             ("below real", "three", [double.Epsilon, 7.006492321624085e-46, 7.006492321624087e-46]),
             ("precision", "three", [0.1, 16777217d, 1.0000001192092896]),
@@ -287,6 +311,7 @@ public class VectorParameterObservationTests(SqlServerFixture server)
 
         foreach (var level in Levels)
         {
+            var module = ZodEmitter.Emit(InferProcedure.InferAtLevel(level, [.. procedures.Select((p, i) => ($"p{i}.sql", p))])).Expected();
             var responses = await AtLevel(level, module, [], procedures, [.. values.Select(v => new MssqlDriver.Call(
                 v.Name,
                 false,
@@ -301,7 +326,9 @@ public class VectorParameterObservationTests(SqlServerFixture server)
                 responses.Select(r => $"{level} {r.Name}: {(r.Accepted == true ? "taken" : "refused")}"));
             Assert.Equal(13671, responses.Single(r => r.Name == "most, one more").Error?.Number);
             Assert.Equal(
-                ["three", "-0", "greatest", "real's largest", "below real", "precision", "exponents", "most, longest"],
+                level < 130
+                    ? ["three", "-0", "real's largest", "below real", "precision", "exponents", "most, longest"]
+                    : ["three", "-0", "greatest", "real's largest", "past real's largest", "below real", "precision", "exponents", "most, longest"],
                 responses.Where(r => r.Error is null && !r.Name.StartsWith("random", StringComparison.Ordinal)).Select(r => r.Name));
         }
     }

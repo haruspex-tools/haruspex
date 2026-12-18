@@ -1,12 +1,14 @@
 using System.Globalization;
 using Haruspex.DifferentialTests.Server;
+using Haruspex.SqlServer.Inference;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
 
 /// <summary>
 /// The compatibility levels the server supports, which are the ones the config file's <c>compatibilityLevel</c> takes
-/// (docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md).
+/// (docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md), and what each level lacks
+/// (docs/decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md).
 /// </summary>
 public class CompatibilityLevelObservationTests(SqlServerFixture server)
 {
@@ -32,5 +34,96 @@ public class CompatibilityLevelObservationTests(SqlServerFixture server)
         }
 
         Assert.Equal(HaruspexConfig.CompatibilityLevels, taken);
+    }
+
+    /// <summary>The tables the samples read: a kiln, and glazes in a graph.</summary>
+    private const string Kilns = """
+        CREATE TABLE dbo.kiln (id int NOT NULL PRIMARY KEY, name varchar(20) NOT NULL, temp int NOT NULL, notes nvarchar(max) NULL);
+        INSERT dbo.kiln VALUES (1, 'a,b', 1200, N'{"coat":1}');
+        CREATE TABLE dbo.glaze (id int NOT NULL, name nvarchar(20) NOT NULL) AS NODE;
+        CREATE TABLE dbo.layer (coat int NOT NULL) AS EDGE;
+        """;
+
+    /// <summary>Every shortest path from a glaze along layers.</summary>
+    private const string Paths = "FROM dbo.glaze AS g, dbo.layer FOR PATH AS l, dbo.glaze FOR PATH AS h WHERE MATCH(SHORTEST_PATH(g(-(l)->h)+))";
+
+    [Fact]
+    public async Task Each_construct_the_level_table_names_is_refused_below_its_level_and_taken_from_it()
+    {
+        // The level table says, of each construct, the least level that has it, the error below it, and whether the server meets
+        // that error as it compiles the statement (no procedure, view or function holding it can be created) or only when it runs (the
+        // procedure is created, the call fails, and a view or inline function that reads it cannot be created). Every claim is checked here
+        // at every level.
+        //
+        // The level is set in a batch of its own, and each statement after it runs in a session of its own: a batch that changes the
+        // level goes on compiling at the old one, and so does dynamic SQL inside it, which hid every difference from the first sweep
+        // that looked for them.
+        //
+        // A query that holds each construct of the level table, by the construct's name there. They are written here, in the test, so
+        // that each row of the function table can cite it as a test that calls the function.
+        var samples = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["TRY_CONVERT"] = "SELECT TRY_CONVERT(int, k.name) AS a FROM dbo.kiln AS k",
+            ["PERCENTILE_CONT"] = "SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY k.temp) OVER () AS a FROM dbo.kiln AS k",
+            ["PERCENTILE_DISC"] = "SELECT PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY k.temp) OVER () AS a FROM dbo.kiln AS k",
+            ["APPROX_PERCENTILE_CONT"] = "SELECT APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY k.temp) AS a FROM dbo.kiln AS k",
+            ["APPROX_PERCENTILE_DISC"] = "SELECT APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY k.temp) AS a FROM dbo.kiln AS k",
+            ["WITHIN GROUP"] = "SELECT STRING_AGG(k.name, ',') WITHIN GROUP (ORDER BY k.id) AS a FROM dbo.kiln AS k",
+            ["WITHIN GROUP (GRAPH PATH)"] = $"SELECT COUNT(h.id) WITHIN GROUP (GRAPH PATH) AS a {Paths}",
+            ["LAST_VALUE WITHIN GROUP (GRAPH PATH)"] = $"SELECT LAST_VALUE(h.name) WITHIN GROUP (GRAPH PATH) AS a {Paths}",
+            ["OPENJSON"] = "SELECT j.[key] AS a FROM dbo.kiln AS k CROSS APPLY OPENJSON(k.notes) AS j",
+            ["OPENJSON WITH"] = "SELECT j.coat AS a FROM dbo.kiln AS k CROSS APPLY OPENJSON(k.notes) WITH (coat int) AS j",
+            ["STRING_SPLIT"] = "SELECT s.value AS a FROM dbo.kiln AS k CROSS APPLY STRING_SPLIT(k.name, ',') AS s",
+            ["GENERATE_SERIES"] = "SELECT s.value AS a FROM GENERATE_SERIES(1, 3) AS s",
+            ["OVER w"] = "SELECT SUM(k.temp) OVER w AS a FROM dbo.kiln AS k WINDOW w AS (ORDER BY k.id)",
+            ["LEADING, TRAILING or BOTH"] = "SELECT TRIM(LEADING 'x' FROM k.name) AS a FROM dbo.kiln AS k",
+            ["REGEXP_MATCHES"] = "SELECT m.match_id AS a FROM dbo.kiln AS k CROSS APPLY REGEXP_MATCHES(k.name, 'a') AS m",
+            ["REGEXP_SPLIT_TO_TABLE"] = "SELECT m.value AS a FROM dbo.kiln AS k CROSS APPLY REGEXP_SPLIT_TO_TABLE(k.name, ',') AS m",
+            ["AI_GENERATE_CHUNKS"] = "SELECT c.chunk AS a FROM dbo.kiln AS k CROSS APPLY AI_GENERATE_CHUNKS(SOURCE = k.name, CHUNK_TYPE = FIXED, CHUNK_SIZE = 10) AS c",
+        };
+        var token = TestContext.Current.CancellationToken;
+        Assert.Equal(Typer.LevelTable.Select(t => t.Construct).Order(StringComparer.Ordinal), samples.Keys.Order(StringComparer.Ordinal));
+
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync(Kilns, token);
+        var expected = new List<string>();
+        var observed = new List<string>();
+        foreach (var level in HaruspexConfig.CompatibilityLevels)
+        {
+            await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+            foreach (var (construct, needs) in Typer.LevelTable)
+            {
+                var sample = samples[construct];
+                var made = await Outcome(scratch, $"CREATE OR ALTER PROCEDURE dbo.obs_p AS {sample};", token);
+                var run = made == "ok" ? await Outcome(scratch, "EXEC dbo.obs_p;", token) : "-";
+                var view = await Outcome(scratch, $"CREATE OR ALTER VIEW dbo.obs_v AS {sample};", token);
+                var inline = await Outcome(scratch, $"CREATE OR ALTER FUNCTION dbo.obs_f() RETURNS TABLE AS RETURN {sample};", token);
+                var errors = needs.Errors.Split(" or ");
+                var error = new[] { made, run, view, inline }.FirstOrDefault(o => errors.Contains(o)) ?? needs.Errors;
+
+                // An inline function never holds a SHORTEST_PATH, at any level (13955, decision 0191); a view may.
+                var inlineTaken = construct.EndsWith("(GRAPH PATH)", StringComparison.Ordinal) ? "13955" : "ok";
+                expected.Add(level >= needs.Level
+                    ? $"{level} {construct}: ok ok ok {inlineTaken}"
+                    : needs.WhenRun ? $"{level} {construct}: ok {error} {error} {error}" : $"{level} {construct}: {error} - {error} {error}");
+                observed.Add($"{level} {construct}: {made} {run} {view} {inline}");
+            }
+        }
+
+        Assert.Equal(expected, observed);
+    }
+
+    /// <summary>"ok", or the number of the error a batch fails with.</summary>
+    private static async Task<string> Outcome(ScratchDatabase scratch, string batch, CancellationToken token)
+    {
+        try
+        {
+            await scratch.ExecuteAsync(batch, token);
+            return "ok";
+        }
+        catch (SqlException e)
+        {
+            return e.Number.ToString(CultureInfo.InvariantCulture);
+        }
     }
 }

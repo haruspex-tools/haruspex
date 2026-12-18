@@ -38,21 +38,35 @@ internal sealed partial class Typer
     private const string GreatestItem = "340282356779733623858607532500980858880";
 
     /// <summary>
-    /// What a procedure's <c>vector(n)</c> parameter takes, when <paramref name="type"/> is one <see cref="VectorShape"/> types: the
-    /// text of a JSON array of exactly n numbers, each at most <see cref="GreatestItem"/> from 0. The server converts the text to the
-    /// parameter's type and refuses any other (42204 or 13671, 13609, 13670, 42241), and rounds every other number to the nearest
-    /// <c>real</c>, below its least to 0, without an error, so nothing finer is claimed. A result's items keep no range: what a
-    /// vector holds is already a real. Why: docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md.
+    /// <c>real</c>'s greatest, 2^128 - 2^104, as exact decimal text: the greatest double a vector keeps as an item at compatibility
+    /// levels 100 to 120, which refuse the next double up (42241), where 130 and above round it to this (observed:
+    /// A_vector_parameter_takes_the_text_of_its_dimensions_numbers_rounding_each_to_a_real_and_refuses_the_rest).
     /// </summary>
-    internal static Shape? VectorParameterShape(ScalarType? type, SourceLocation at)
+    private const string GreatestItemBelow130 = "340282346638528859811704183484516925440";
+
+    /// <summary>
+    /// What a procedure's <c>vector(n)</c> parameter takes, when <paramref name="type"/> is one <see cref="VectorShape"/> types: the
+    /// text of a JSON array of exactly n numbers, each at most <see cref="GreatestItem"/> from 0, or <see cref="GreatestItemBelow130"/>
+    /// at a compatibility level known to be below 130. The server converts the text to the parameter's type and refuses any other
+    /// (42204 or 13671, 13609, 13670, 42241), and rounds every other number to the nearest <c>real</c>, below its least to 0, without
+    /// an error, so nothing finer is claimed. A result's items keep no range: what a vector holds is already a real. Why:
+    /// docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md, and for the lower levels
+    /// docs/decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md.
+    /// </summary>
+    /// <param name="type">The parameter's type.</param>
+    /// <param name="level">The project's compatibility level, when it is known. Where it isn't, the bound is 130's: a number
+    /// between the two is then refused at a lower level, an error and never a wrong value.</param>
+    /// <param name="at">Where the parameter is declared.</param>
+    internal static Shape? VectorParameterShape(ScalarType? type, int? level, SourceLocation at)
     {
         if (VectorShape(type, at) is not ArrayShape { Items: ScalarShape item } array)
             return null;
         var from = new IrFactSource(IrFactSourceKind.Type, "real");
+        var greatest = level < 130 ? GreatestItemBelow130 : GreatestItem;
         var bounded = item.WithFacets((item.Type.Facets ?? new IrFacets()) with
         {
-            Min = new IrBound("-" + GreatestItem, Inclusive: true, from),
-            Max = new IrBound(GreatestItem, Inclusive: true, from),
+            Min = new IrBound("-" + greatest, Inclusive: true, from),
+            Max = new IrBound(greatest, Inclusive: true, from),
         });
         return new JsonTextShape(array with { Items = bounded });
     }

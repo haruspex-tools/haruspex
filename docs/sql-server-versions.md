@@ -36,7 +36,6 @@ SQL Server 2025 takes eight levels, 100 to 170 (`Each_compatibility_level_the_co
 
 | What | Observed at |
 |---|---|
-| CLR functions | 130 and 170 |
 | A value the server may compute again ([decision 0150](decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md)) | 130, in a changed copy of the tests, and 170 |
 | Full-text search | 170 |
 
@@ -51,23 +50,25 @@ isn't known, every row is typed
 
 | Construct | 100 | 110 | 120 | 130 | 140 | 150 | 160 | 170 | Below, in haruspex |
 |---|---|---|---|---|---|---|---|---|---|
-| `TRY_CONVERT` | 195 | yes | yes | yes | yes | yes | yes | yes | typed |
-| `PERCENTILE_CONT` | 10762 | yes | yes | yes | yes | yes | yes | yes | typed |
-| `PERCENTILE_DISC` | 10762 | yes | yes | yes | yes | yes | yes | yes | typed |
-| `STRING_AGG` with `WITHIN GROUP` | 102 | yes | yes | yes | yes | yes | yes | yes | typed |
+| `TRY_CONVERT` | 195 | yes | yes | yes | yes | yes | yes | yes | unknown |
+| `PERCENTILE_CONT` | 10762 | yes | yes | yes | yes | yes | yes | yes | unknown |
+| `PERCENTILE_DISC` | 10762 | yes | yes | yes | yes | yes | yes | yes | unknown |
+| `STRING_AGG` with `WITHIN GROUP` | 102 | yes | yes | yes | yes | yes | yes | yes | unknown |
 | `STRING_SPLIT` | 208 | 208 | 208 | yes | yes | yes | yes | yes | unknown |
-| `OPENJSON` | 208 | 208 | 208 | yes | yes | yes | yes | yes | typed |
-| `OPENJSON` with `WITH` | 319 | 319 | 319 | yes | yes | yes | yes | yes | typed |
-| `GENERATE_SERIES` | 208 | 208 | 208 | 208 | 208 | 208 | yes | yes | typed |
-| The `WINDOW` clause | 102 | 102 | 102 | 102 | 102 | 102 | yes | yes | typed |
-| `TRIM` with `LEADING`, `TRAILING` or `BOTH` | 102 | 102 | 102 | 102 | 102 | 102 | yes | yes | typed |
+| `OPENJSON` | 208 | 208 | 208 | yes | yes | yes | yes | yes | unknown |
+| `OPENJSON` with `WITH` | 319 | 319 | 319 | yes | yes | yes | yes | yes | unknown |
+| `GENERATE_SERIES` | 208 | 208 | 208 | 208 | 208 | 208 | yes | yes | unknown |
+| The `WINDOW` clause | 102 | 102 | 102 | 102 | 102 | 102 | yes | yes | unknown |
+| `TRIM` with `LEADING`, `TRAILING` or `BOTH` | 102 | 102 | 102 | 102 | 102 | 102 | yes | yes | unknown |
 | `REGEXP_LIKE` | 195 | 195 | 195 | 195 | 195 | 195 | 195 | yes | typed |
 | `REGEXP_MATCHES` | 208 | 208 | 208 | 208 | 208 | 208 | 208 | yes | unknown |
 | `REGEXP_SPLIT_TO_TABLE` | 208 | 208 | 208 | 208 | 208 | 208 | 208 | yes | unknown |
 | `AI_GENERATE_CHUNKS` | 102 | 102 | 102 | 102 | 102 | 102 | 102 | yes | unknown |
 
-So `OPENJSON` and `GENERATE_SERIES`, among others, are typed even at a level known to lack them, where `STRING_SPLIT` is unknown: haruspex
-doesn't warn that such a procedure will fail.
+So a statement that uses a construct the database's level is known to refuse has an unknown, whose reason names the level the
+construct needs and the error the server raises
+([decision 0231](decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)). `REGEXP_LIKE` is
+still typed below 170, and so is a `WINDOW` clause no `OVER` names.
 
 ## What answers differently
 

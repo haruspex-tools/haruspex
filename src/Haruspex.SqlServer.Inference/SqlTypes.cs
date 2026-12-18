@@ -78,7 +78,7 @@ internal static class SqlTypes
     /// </remarks>
     public static Shape ToParameterShape(DatabaseModel model, SqlType? type, SourceLocation at) =>
         SchemaRules.ResolveType(model, type) is { } resolved
-            ? Typer.VectorParameterShape(resolved.Scalar, at) ?? ToShape(SchemaRules.TypeFacts(resolved, model.DefaultCollation), resolved, at, withFacets: true)
+            ? Typer.VectorParameterShape(resolved.Scalar, model.CompatibilityLevel, at) ?? ToShape(SchemaRules.TypeFacts(resolved, model.DefaultCollation), resolved, at, withFacets: true)
             : Unsupported(type, at);
 
     /// <summary>A column's type, with every fact Semantics proved about its values.</summary>
