@@ -212,6 +212,39 @@ public partial class DmlTests
             Assert.Single(doc.Unknowns, u => u.Path == "results").Detail);
     }
 
+    [Fact]
+    public void A_query_file_whose_walk_reaches_a_with_that_names_a_cte_twice_names_that_statement_not_the_file()
+    {
+        // The walk's block names the statement that stops it, and says whose result sets can't be listed: the file's. The file-wide
+        // reason is only for a WITH the walk never reached.
+        var doc = InferQuery.Infer(InferQuery.Shop, "SELECT 1 AS one; WITH a AS (SELECT 1 AS v), a AS (SELECT 2 AS v) SELECT * FROM a;");
+
+        Assert.Null(doc.Query().Results);
+        Assert.Equal(
+            "SELECT is not typed: its WITH names the CTE a twice, which SQL Server refuses (error 239), so the file's result sets cannot be listed.",
+            Assert.Single(doc.Unknowns, u => u.Path == "results").Detail);
+    }
+
+    [Fact]
+    public void A_query_file_whose_walk_stops_at_a_jump_back_says_the_file_s_result_sets_cannot_be_listed()
+    {
+        var doc = InferQuery.Infer(InferQuery.Shop, "DECLARE @n int = 0;\nagain:\nSET @n = @n + 1;\nIF @n < 2 GOTO again;\nSELECT @n AS n;");
+
+        Assert.Null(doc.Query().Results);
+        Assert.EndsWith(", so the file's result sets cannot be listed.", Assert.Single(doc.Unknowns, u => u.Path == "results").Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_query_file_whose_insert_nests_a_write_says_the_file_s_result_sets_cannot_be_listed()
+    {
+        var doc = InferQuery.Infer(InferQuery.Shop, "INSERT INTO shop.orders (order_id, customer_id, placed, total, qty) SELECT d.order_id, d.customer_id, d.placed, d.total, d.qty FROM (DELETE FROM shop.orders OUTPUT deleted.order_id, deleted.customer_id, deleted.placed, deleted.total, deleted.qty) AS d;\nSELECT 1 AS one;");
+
+        Assert.Null(doc.Query().Results);
+        Assert.Equal(
+            "An INSERT whose rows come from a write nested in it is not modelled yet, so the file's result sets cannot be listed.",
+            Assert.Single(doc.Unknowns, u => u.Path == "results").Detail);
+    }
+
     [Theory]
     [InlineData("Latin1_General_100_CS_AS")]
     [InlineData("Latin1_General_100_BIN2")]

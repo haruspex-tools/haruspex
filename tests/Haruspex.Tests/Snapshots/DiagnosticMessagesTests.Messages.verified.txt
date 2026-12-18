@@ -157,6 +157,9 @@ db/p1.sql:1:68: warning HAR2107: lib.place's @lines is declared to allow [{}], w
 HAR2108
 db/p1.sql:1:70: warning HAR2108: lib.price's @lines is declared to allow [{"price":1.005}], which the procedure changes: OPENJSON(@lines) WITH (price decimal(9,2) '$.price') reads $[].price as decimal(9,2), which rounds 1.005 there to 1.01 without an error (with NUMERIC_ROUNDABORT on it fails instead, or reads NULL or a value read before where ANSI_WARNINGS and ARITHABORT are off), and the declaration allows such numbers there. Read $[].price at a scale that holds every number declared there. Declaring "multipleOf": 0.01 also ends this warning, which the generated function checks.
 
+HAR2109
+db/p1.sql:1:1: warning HAR2109: lib.pair: two of its columns are named id, which SQL Server refuses (error 4506), so the view cannot be created; give one of the two another name with AS, or list the view's columns.
+
 HAR3001
 haruspex.json:1:134: error HAR3001: procedures["lib.get_book"].results.rowset: cannot read the schema schemas: …
 

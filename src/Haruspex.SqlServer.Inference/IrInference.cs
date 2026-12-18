@@ -111,6 +111,10 @@ public static class IrInference
 
         // A result set returned as FOR XML, which FOR JSON would build typed (docs/decisions/0133-an-xml-value-is-a-kind-of-its-own-a-branded-string.md).
         warnings.AddRange(XmlResultNotes.In(model, queries));
+
+        // An object SQL Server refuses to create, whether or not anything reads it (docs/decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md).
+        warnings.AddRange(RefusedObjects.In(model, summaries));
+
         // A parameter's declaration is recorded where the document says something it rests on: a parameter of one of its objects,
         // which a caller is to send JSON of, or a claim that one of its objects reads it. One of another procedure says nothing of
         // these objects, and would only move the document's version.

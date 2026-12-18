@@ -20,7 +20,9 @@ internal sealed partial class Typer
     /// what a conversion keeps: a value set of strings or exact numbers, each item converted (<see cref="StoredSet"/>), and the
     /// facets of a number that converts unchanged. A literal written is its own one-item set. A value of no SQL type the walk knows
     /// (a declared result's) keeps whether it may be null; one of a shape a conversion isn't modelled for (unknown, live JSON) is
-    /// any value of the column's type: its declaration.
+    /// any value of the column's type: its declaration. An unknown value is null for its own reasons too, the unknown among them, as an
+    /// assignment's is, and recorded as an assignment records one: a nullable column written it reads nullable because of it, and
+    /// the IR lists it (decision 0223).
     /// </summary>
     /// <param name="value">The value written.</param>
     /// <param name="expression">The expression it is read from, when the write has one, so that a literal is read as its value.</param>
@@ -40,6 +42,12 @@ internal sealed partial class Typer
         if (declared.IsLiveJson || declared.Shape is not ScalarShape { BuiltIn: { } to } column)
             return declared;
         var typeOnly = ScalarFacets.TypeOnly(column.Type.Facets);
+        if (value.Shape is UnknownShape unknown)
+        {
+            summaries.Assigned.Record(unknown);
+            return declared.WithNullableBecause(NullReasons.Join(declared.NullableBecause, NullReasons.Join(value.NullableBecause, [new IrNullReason(IrNullRule.Unknown, unknown.At.ToString())])));
+        }
+
         if (expression is not null && Strip(expression) is NullLiteral)
             return Value.StoredNull(value.NullableBecause, at);
         if (value.IsLiveJson || value.Shape is not (ScalarShape or JsonTextShape)

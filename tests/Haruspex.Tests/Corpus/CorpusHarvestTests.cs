@@ -48,6 +48,15 @@ public class CorpusHarvestTests
 
     [Theory]
     [MemberData(nameof(Ids))]
+    public void Each_field_of_a_fetched_corpus_that_rests_on_an_unknown_has_its_cause_listed(string id)
+    {
+        FetchedCorpus.All.Single(c => c.Id == id).Require();
+
+        Assert.Empty(Runs[id].Value.Documents.SelectMany(Cli.UnknownCauses.Missing));
+    }
+
+    [Theory]
+    [MemberData(nameof(Ids))]
     public void The_procedure_rows_of_a_fetched_corpus_add_up_to_every_procedure(string id)
     {
         FetchedCorpus.All.Single(c => c.Id == id).Require();

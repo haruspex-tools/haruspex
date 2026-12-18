@@ -299,7 +299,7 @@ internal sealed partial class Walker
             var written = position < 0
                 ? [Value.Computed(column.Value.Shape, [new IrNullReason(IrNullRule.NullableColumn, where)])]
                 : all.Select(r => Stored(r[position], where, at));
-            columns[i] = column with { Value = written.Aggregate(column.Value, (all, value) => Value.JoinConverted(all, value, at, where)) };
+            columns[i] = column with { Value = written.Aggregate(column.Value, (all, value) => Value.JoinConverted(all, value, at, where, summaries.Assigned)) };
         }
 
         return table with { Columns = [.. columns] };
@@ -466,7 +466,7 @@ internal sealed partial class Walker
             var named = $"{table.Name}.{columns[i].Name}";
             if (columns[i].Declaration is null)
             {
-                columns[i] = columns[i] with { Value = Value.JoinConverted(columns[i].Value, Stored(value, named, at), at, named) };
+                columns[i] = columns[i] with { Value = Value.JoinConverted(columns[i].Value, Stored(value, named, at), at, named, summaries.Assigned) };
                 continue;
             }
 

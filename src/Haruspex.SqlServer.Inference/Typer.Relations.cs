@@ -281,7 +281,7 @@ internal sealed partial class Typer
 
                     for (var i = 0; i < next.Count; i++)
                     {
-                        next[i] = Value.JoinConverted(next[i], row.Columns[i].Value, row.Columns[i].At, $"{name}.{columns[i]}");
+                        next[i] = Value.JoinConverted(next[i], row.Columns[i].Value, row.Columns[i].At, $"{name}.{columns[i]}", summaries.Assigned);
                         if (i < described.Count)
                             described[i] = CommonDescriptions.Same(described[i], row.Columns[i].Description);
                     }
