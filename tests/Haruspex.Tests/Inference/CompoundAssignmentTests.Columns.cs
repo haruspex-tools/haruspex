@@ -4,14 +4,105 @@ using Haruspex.SqlServer.Model;
 namespace Haruspex.Tests.Inference;
 
 /// <summary>
-/// A variable set beside a column, <c>UPDATE … SET @v = c = e</c> or <c>SET @v = c op= e</c>, takes the value the column stores
-/// (observed: the differential tests' ColumnCompoundAssignmentObservationTests). Where the variable's type can't hold
-/// every value of the column's, the server refuses it: a module writing a permanent table or a table variable so is not created,
-/// and a call reaching such a write to a temporary table fails at that statement.
+/// A compound assignment to a column, <c>UPDATE … SET c op= e</c>, typed as the server runs it: <c>c = c op (e)</c> on the
+/// target's column, stored in the column's type (observed: the differential tests' ColumnCompoundAssignmentObservationTests;
+/// decision 0227). A variable set beside it, <c>SET @v = c op= e</c> or <c>SET @v = c = e</c>, takes the value the column
+/// stores; where the variable's type can't hold every value of the column's, the server refuses it: a module writing a
+/// permanent table or a table variable so is not created, and a call reaching such a write to a temporary table fails there.
 /// </summary>
 public partial class CompoundAssignmentTests
 {
+    /// <summary>The kinds of table a column may be of, each made holding one row of the column's type and starting value.</summary>
+    private static readonly Dictionary<string, Func<string, string, string>> Kinds = new(StringComparer.Ordinal)
+    {
+        ["a declared temporary table"] = (type, start) => $"CREATE TABLE #t (k int NOT NULL, c {type} NULL); INSERT INTO #t VALUES (1, {start});",
+        ["a temporary table SELECT … INTO made"] = (type, start) => $"SELECT 1 AS k, CAST({start} AS {type}) AS c INTO #t;",
+    };
+
+    // Computed at each read: the pairs and the sessions are initialised in the other file, in an order C# doesn't promise.
+    public static TheoryData<string, string, string> EachPairOnEachKindUnderEachSession =>
+        [.. Pairs.SelectMany(p => Kinds.Keys.SelectMany(k => Sessions.Keys.Select(s => (p.Name, k, s))))];
+
+    /// <summary>What every field of every result claims, as <see cref="Claim"/> gives it for one, and the unknowns once.</summary>
+    private static string Claims(IrDocument doc)
+    {
+        var fields = IrNavigation.Results(doc).SelectMany((_, i) => IrNavigation.Fields(doc, i))
+            .Select(f => $"{f.Name}: {f.Type}; null: {string.Join(" ", f.NullableBecause.Select(r => IrWireNames.Of(r.Rule)).Distinct().Order(StringComparer.Ordinal))}");
+        var unknowns = doc.Unknowns.Select(u => $"{IrWireNames.Of(u.Reason)} {(u.Detail.LastIndexOf(": ", StringComparison.Ordinal) is var colon and >= 0 ? u.Detail[(colon + 2)..] : u.Detail)}");
+        return string.Join("\n", fields) + "\n" + string.Join("\n", unknowns.Order(StringComparer.Ordinal));
+    }
+
+    private static (string Type, string Start) Column(string declared) =>
+        declared.IndexOf(" = ", StringComparison.Ordinal) is var eq and >= 0 ? (declared[..eq], declared[(eq + 3)..]) : (declared, "NULL");
+
     [Theory]
+    [MemberData(nameof(EachPairOnEachKindUnderEachSession))]
+    public void A_compound_assignment_to_a_column_claims_what_its_written_out_form_claims(string pair, string kind, string session)
+    {
+        var (_, declared, op, right) = Pairs.Single(p => p.Name == pair);
+        var (type, start) = Column(declared);
+        string Body(string set) => $"{Kinds[kind](type, start)}\nUPDATE #t SET {set} OUTPUT inserted.c AS v;\nSELECT c AS w FROM #t;";
+        var compound = Procedure(Sessions[session], Body($"c {op}= {right}"));
+        var written = Procedure(Sessions[session], Body($"c = c {op} ({right})"));
+
+        Assert.Equal(Claims(written), Claims(compound));
+    }
+
+    [Theory]
+    [InlineData("+=", "+")]
+    [InlineData("*=", "*")]
+    [InlineData("|=", "|")]
+    public void A_merge_s_compound_assignment_to_a_column_claims_what_its_written_out_form_claims(string compound, string written)
+    {
+        const string body = "SELECT 1 AS k, CAST(200 AS tinyint) AS c INTO #t;\nMERGE #t AS t USING (VALUES (1, 100)) AS s (k, n) ON t.k = s.k WHEN MATCHED THEN UPDATE SET {0} OUTPUT inserted.c AS v;\nSELECT c AS w FROM #t;";
+        foreach (var session in Sessions.Values)
+        {
+            var merged = Procedure(session, string.Format(System.Globalization.CultureInfo.InvariantCulture, body, $"c {compound} s.n"));
+            var spelled = Procedure(session, string.Format(System.Globalization.CultureInfo.InvariantCulture, body, $"c = c {written} (s.n)"));
+
+            Assert.Empty(merged.Unknowns);
+            Assert.Equal(Claims(spelled), Claims(merged));
+        }
+    }
+
+    [Fact]
+    public void A_compound_assignment_to_a_column_is_converted_to_the_column_s_type()
+    {
+        // tinyint + int is int and decimal(5,2) * decimal(4,3) decimal(10,5): each stored in the column's type.
+        const string body = "SELECT CAST(250 AS tinyint) AS t, CAST(1.25 AS decimal(5,2)) AS d INTO #t;\nUPDATE #t SET t += 10, d *= 1.333;\nSELECT t, d FROM #t;";
+        var doc = Procedure(new(AnsiWarnings: true), body);
+
+        Assert.Equal("tinyint", Assert.IsType<IrScalar>(IrNavigation.Field(doc, "t").Type).Sql);
+        Assert.Equal("decimal(5,2)", Assert.IsType<IrScalar>(IrNavigation.Field(doc, "d").Type).Sql);
+        Assert.False(IrNavigation.Field(doc, "t").Nullable);
+        Assert.Empty(doc.Unknowns);
+    }
+
+    [Fact]
+    public void A_compound_assignment_to_a_nullable_column_may_be_null()
+    {
+        var doc = Procedure(new(AnsiWarnings: true), "SELECT CAST(NULL AS int) AS n INTO #t;\nUPDATE #t SET n += 1;\nSELECT n FROM #t;");
+
+        Assert.True(IrNavigation.Field(doc, "n").Nullable);
+        Assert.Empty(doc.Unknowns);
+    }
+
+    [Fact]
+    public void A_compound_assignment_reads_the_target_s_column_where_another_source_has_one_of_its_name()
+    {
+        // Observed: UPDATE #t SET n += 1 FROM #t JOIN #u … reads #t.n, where SET n = n + 1 is ambiguous (209). #u.n may be NULL;
+        // #t.n may not, so read from #u the value would be. SELECT … INTO makes both, so what #t.n holds after is what is written.
+        const string tables = "SELECT 1 AS k, 1 AS n INTO #t; SELECT 1 AS k, CAST(NULL AS int) AS n INTO #u;\n";
+        var compound = Procedure(new(AnsiWarnings: true), tables + "UPDATE #t SET n += 1 OUTPUT inserted.n AS v FROM #t JOIN #u ON #t.k = #u.k;");
+        var written = Procedure(new(AnsiWarnings: true), tables + "UPDATE #t SET n = #t.n + 1 OUTPUT inserted.n AS v FROM #t JOIN #u ON #t.k = #u.k;");
+
+        Assert.Empty(compound.Unknowns);
+        Assert.False(IrNavigation.Field(compound, "v").Nullable);
+        Assert.Equal(Claims(written), Claims(compound));
+    }
+
+    [Theory]
+    [InlineData("@v = t += 10")]
     [InlineData("@v = t = t + 10")]
     public void A_variable_set_with_a_column_takes_the_column_s_new_value(string assignment)
     {
@@ -27,6 +118,7 @@ public partial class CompoundAssignmentTests
     }
 
     [Theory]
+    [InlineData("@v = s += 'x'")]
     [InlineData("@v = s = s + 'x'")]
     public void A_variable_set_with_a_nullable_column_may_be_null_as_the_column_may(string assignment)
     {
@@ -50,10 +142,10 @@ public partial class CompoundAssignmentTests
     }
 
     [Theory]
-    [InlineData("varchar(10)", "@v = s = s + 'cake'")]
+    [InlineData("varchar(10)", "@v = s += 'cake'")]
     [InlineData("varchar(max)", "@v = s = 'c'")]
-    [InlineData("decimal(6,3)", "@v = d = d * 1.333")]
-    [InlineData("int", "@v = n = n + 1")]
+    [InlineData("decimal(6,3)", "@v = d *= 1.333")]
+    [InlineData("int", "@v = n += 1")]
     public void A_variable_that_holds_every_value_of_the_column_s_type_is_typed_as_declared(string variable, string assignment)
     {
         var doc = Procedure(new(AnsiWarnings: true), $"DECLARE @t TABLE (n int NOT NULL, s varchar(3) NOT NULL, d decimal(5,2) NOT NULL); INSERT INTO @t VALUES (1, 'ab', 1);\nDECLARE @v {variable} = NULL;\nUPDATE @t SET {assignment};\nSELECT @v AS v;");
@@ -70,7 +162,7 @@ public partial class CompoundAssignmentTests
     {
         // A temporary table's string column has tempdb's collation, the server's, or its query's: the server refuses a variable of
         // another (549), and the project doesn't say which it is.
-        var doc = Procedure(new(AnsiWarnings: true), $"{table}\nDECLARE @v varchar(10) = '';\nUPDATE #t SET @v = s = s + 'c';\nSELECT @v AS v;");
+        var doc = Procedure(new(AnsiWarnings: true), $"{table}\nDECLARE @v varchar(10) = '';\nUPDATE #t SET @v = s += 'c';\nSELECT @v AS v;");
 
         Assert.Equal(typed, doc.Unknowns.Count == 0);
         if (!typed)
@@ -80,7 +172,7 @@ public partial class CompoundAssignmentTests
     [Fact]
     public void A_variable_set_with_a_column_declared_in_another_collation_is_unknown_where_the_database_s_is_not_known()
     {
-        var doc = InferProcedure.Infer("dbo.p", new SessionOptions(AnsiWarnings: true), ("tables.sql", Tables), ("held.sql", Held), ("p.sql", "CREATE PROCEDURE dbo.p AS\nDECLARE @v varchar(3) = '';\nUPDATE dbo.held SET @v = a = a + 'c';\nSELECT @v AS v;"));
+        var doc = InferProcedure.Infer("dbo.p", new SessionOptions(AnsiWarnings: true), ("tables.sql", Tables), ("held.sql", Held), ("p.sql", "CREATE PROCEDURE dbo.p AS\nDECLARE @v varchar(3) = '';\nUPDATE dbo.held SET @v = a += 'c';\nSELECT @v AS v;"));
 
         Assert.NotNull(doc.Objects[0].Results);
         Assert.Contains("the database's, which the project doesn't give", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
@@ -95,21 +187,21 @@ public partial class CompoundAssignmentTests
     /// <summary>Each pair of a variable and an assignment the server refuses at CREATE, and its error (observed).</summary>
     public static TheoryData<string, string, int> Refused { get; } = new()
     {
+        { "decimal(5,2)", "@v = n += 1.5", 425 },
         { "decimal(5,2)", "@v = n = n + 1.5", 425 },
-        { "decimal(5,2)", "@v = n = n + 1.5", 425 },
-        { "bigint", "@v = n = n + 1", 425 },
-        { "numeric(5,2)", "@v = d = d - 0", 425 },
-        { "real", "@v = f = f + 1", 425 },
-        { "smallmoney", "@v = mo = mo + 1", 425 },
-        { "nvarchar(3)", "@v = s = s + 'c'", 425 },
-        { "varchar(3)", "@v = c = c + 'z'", 425 },
-        { "varchar(2)", "@v = s = s + 'c'", 426 },
+        { "bigint", "@v = n += 1", 425 },
+        { "numeric(5,2)", "@v = d -= 0", 425 },
+        { "real", "@v = f += 1", 425 },
+        { "smallmoney", "@v = mo += 1", 425 },
+        { "nvarchar(3)", "@v = s += 'c'", 425 },
+        { "varchar(3)", "@v = c += 'z'", 425 },
+        { "varchar(2)", "@v = s += 'c'", 426 },
         { "varchar(2)", "@v = s = 'c'", 426 },
-        { "varbinary(1)", "@v = b = b || 0x02", 426 },
-        { "varchar(8000)", "@v = m = m + 'c'", 426 },
-        { "decimal(3,1)", "@v = d = d - 0", 4187 },
+        { "varbinary(1)", "@v = b ||= 0x02", 426 },
+        { "varchar(8000)", "@v = m += 'c'", 426 },
+        { "decimal(3,1)", "@v = d -= 0", 4187 },
         { "decimal(3,1)", "@v = d = d", 4187 },
-        { "varchar(3)", "@v = a = a + 'c'", 549 },
+        { "varchar(3)", "@v = a += 'c'", 549 },
         { "varchar(3)", "@v = a = 'c'", 549 },
         { "decimal(6,1)", "@v = d = d", 4187 },
         { "decimal(5,3)", "@v = d = d", 4187 },
@@ -122,15 +214,15 @@ public partial class CompoundAssignmentTests
     };
 
     [Theory]
-    [InlineData("int", "@v = n = n + 1")]
-    [InlineData("varchar(10)", "@v = s = s + 'c'")]
-    [InlineData("varchar(max)", "@v = m = m + 'c'")]
+    [InlineData("int", "@v = n += 1")]
+    [InlineData("varchar(10)", "@v = s += 'c'")]
+    [InlineData("varchar(max)", "@v = m += 'c'")]
     [InlineData("decimal(7,2)", "@v = d = d")]
-    [InlineData("decimal(6,3)", "@v = d = d * 1.333")]
+    [InlineData("decimal(6,3)", "@v = d *= 1.333")]
     [InlineData("datetime2", "@v = t2 = t2")]
     [InlineData("float(24)", "@v = r = r")]
     [InlineData("char(5)", "@v = c = c")]
-    [InlineData("varchar(3)", "@v = dd = dd + 'c'")]
+    [InlineData("varchar(3)", "@v = dd += 'c'")]
     [InlineData("uniqueidentifier", "@v = u = u")]
     public void A_procedure_setting_a_variable_with_a_column_it_holds_is_created_and_typed(string variable, string assignment)
     {
@@ -207,7 +299,7 @@ public partial class CompoundAssignmentTests
     {
         // Observed: the call fails at the UPDATE, and CATCH is not reached, so no call that reaches it succeeds. The walk ends the
         // path there as it ends one at THROW, which CATCH does catch, so it lists CATCH's result set too: an extra path, which
-        // claims nothing false. This pins what the walk gives today, so that a fix shows here.
+        // claims nothing false. This pins what the walk gives today, so that a fix shows here (decision 0227).
         var doc = Procedure(new(AnsiWarnings: true), "CREATE TABLE #t (n int NOT NULL);\nDECLARE @v decimal(5,2) = 0;\nBEGIN TRY\n    UPDATE #t SET @v = n += 1;\nEND TRY\nBEGIN CATCH\n    SELECT 1 AS caught;\nEND CATCH;\nSELECT 2 AS after_it;");
 
         Assert.Empty(doc.Unknowns);

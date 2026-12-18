@@ -315,11 +315,17 @@ for `=`. So a pair the server refuses is unknown, the value may be null when an 
 overflow in the operation or the conversion is NULL only where the callers' sessions allow, by the same rules and assumptions
 as the written-out form (`CompoundAssignmentTests`). A compound assignment reads the variable it sets, so a statement with one is
 read to its fixed point (above): over rows in any order, or over none, which leaves the value before. The server was seen to run
-it so (`CompoundAssignmentObservationTests`). A compound assignment to a column, `SET n += 1` or `SET @v = n += 1`, whose
-operator is the column's, is not modelled and is unknown
-([decision 0224](../../docs/decisions/0224-a-compound-assignment-is-its-operation-converted-to-the-variable-s-type.md)).
+it so (`CompoundAssignmentObservationTests`;
+[decision 0224](../../docs/decisions/0224-a-compound-assignment-is-its-operation-converted-to-the-variable-s-type.md)).
 
-**A variable set beside a column**, `SET @v = c = e` or `SET @v = c op= e`, which ScriptDom gives as one clause, takes the value
+**To a column**, an UPDATE's or a MERGE's `SET c op= e` is typed as `c = c op (e)` and stored in the column's type as any value an
+UPDATE writes is, its collation the column's. `c` is the target's column even where another source of the statement has one of
+that name, where the written-out `c = c + 1` is ambiguous (209), so `Typer.AssignedValue` reads it through the name the scope
+knows the target by (`Binder.WrittenSource`, `Binder.TargetsColumn`). What is written is the built operation, never `e` alone, in
+every place a write is read: a column `SELECT … INTO` made, a declared column's stored values and JSON, a table variable's
+(`ColumnCompoundAssignmentObservationTests`; `CompoundAssignmentTests.Columns.cs`).
+
+**A variable set beside a column**, `SET @v = c op= e` or `SET @v = c = e`, which ScriptDom gives as one clause, takes the value
 the column stores (`Walker.Received`), not the value converted to the variable's type alone: under ANSI_WARNINGS and ARITHABORT
 off, `200` stored in a `decimal(2,0)` column is NULL in the column and in a `decimal(3,0)` variable. The server accepts the pair
 only where the variable's type holds every value of the column's, so the value reaches it unchanged (`ReceivingVariable`): another
@@ -327,11 +333,11 @@ base type is refused (425), a shorter string or binary type (426), fewer integer
 a string column of another collation than the database's (549). When depends on when the table's name is resolved: a permanent
 table's or a table variable's when the body is compiled, so the procedure is not created and its results are unknown, found
 anywhere in the body, reached or not (`Walker.NotCreated`, applied with a repeated CTE name by `ProcedureCalls.NotCreated`); a
-temporary table's when the statement runs, so every call that reaches it fails at that statement, and the walk's path ends there
+temporary table's when the statement runs, so every call that reaches it fails there, and the walk's path ends at it
 (`Walker.FailsWhenRun`). A temporary table's string column has tempdb's collation or its query's, which the project doesn't give,
 so the variable is unknown unless the column is declared with the database's (`COLLATE DATABASE_DEFAULT`). A MERGE refuses both
-forms when it is compiled (10723). Where the column's own value is unknown, as a compound assignment to it is, the variable's is
-too (`ColumnCompoundAssignmentObservationTests`; `CompoundAssignmentTests.Columns.cs`).
+forms when it is compiled (10723) ([decision
+0227](../../docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)).
 
 ### A temporary table's columns
 

@@ -12,7 +12,7 @@ namespace Haruspex.SqlServer.Inference;
 // refuses it unless the variable's type holds every value of the column's (ReceivingVariable). When it refuses depends on when the
 // table's name is resolved: a permanent table's or a table variable's when the body is compiled, so the module is not created; a
 // temporary table's when the statement runs, so a call fails there. A MERGE refuses both forms when it is compiled (10723).
-// Observed: ColumnCompoundAssignmentObservationTests.
+// Observed: ColumnCompoundAssignmentObservationTests; decision 0227.
 internal sealed partial class Walker
 {
     /// <summary>

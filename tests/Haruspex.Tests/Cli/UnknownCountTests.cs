@@ -37,9 +37,10 @@ public class UnknownCountTests
         new Kind("a variable assigned by SELECT", "DECLARE @a int; SELECT @a = MAX(p.nope) FROM kit.part AS p; SELECT @a AS a;", null, [("results[0][].a", IrUnknownReason.UnresolvedColumn)]),
         new Kind("a variable assigned by SET", "DECLARE @a int; SET @a = (SELECT MAX(p.nope) FROM kit.part AS p); SELECT @a AS a;", null, [("results[0][].a", IrUnknownReason.UnresolvedColumn)]),
         new Kind("a variable given a value where it is declared", "DECLARE @a int = (SELECT MAX(p.nope) FROM kit.part AS p); SELECT @a AS a;", null, [("results[0][].a", IrUnknownReason.UnresolvedColumn)]),
-        // A compound assignment is typed as its operation (decision 0224), so the unknown is its operand's; one to a column isn't.
+        // A compound assignment is typed as its operation (decisions 0224 and 0227), so the unknown is its operand's, a column's
+        // as a variable's.
         new Kind("a compound assignment", "DECLARE @a int = 0; SELECT @a += p.nope FROM kit.part AS p; SELECT @a AS a;", null, [("results[0][].a", IrUnknownReason.UnresolvedColumn)]),
-        new Kind("a variable set from a column's compound assignment", "DECLARE @a int = 0; UPDATE kit.part SET @a = id += 1; SELECT @a AS a;", null, [("results[0][].a", IrUnknownReason.UnsupportedExpression)]),
+        new Kind("a variable set from a column's compound assignment", "DECLARE @a int = 0; UPDATE kit.part SET @a = id += nope; SELECT @a AS a;", null, [("results[0][].a", IrUnknownReason.UnresolvedColumn)]),
         new Kind("a variable assigned from one assigned an unknown", "DECLARE @a int, @b int; SELECT @a = MAX(p.nope) FROM kit.part AS p; SET @b = @a + 1; SELECT @b AS b;", null, [("results[0][].b", IrUnknownReason.UnresolvedColumn)]),
         new Kind("a variable assigned from a table not in the project", "DECLARE @a int; SELECT @a = MAX(g.id) FROM kit.gone AS g; SELECT @a AS a;", null, [("results[0][].a", IrUnknownReason.UnresolvedTable)]),
         new Kind("JSON of unknown shape kept as text", "DECLARE @t nvarchar(max); SELECT @t = JSON_QUERY(p.spec) FROM kit.part AS p; SELECT @t AS t;", null, [("results[0][].t", IrUnknownReason.JsonShapeUnknown)]),

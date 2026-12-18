@@ -7,8 +7,7 @@ namespace Haruspex.Tests.Inference;
 /// A compound assignment, <c>@v op= e</c>, typed as the server runs it: <c>@v = @v op (e)</c>, then converted to the variable's
 /// declared type as SET converts (observed: the differential tests' CompoundAssignmentObservationTests; decision 0224). So the
 /// written-out form is the measure: under every session the two give the same type, the same reasons to be null, and the same
-/// unknown. A compound assignment to a column is not modelled and stays unknown; a variable set beside a column is its own file's
-/// (CompoundAssignmentTests.Columns.cs).
+/// unknown. A compound assignment to a column is its own file's (CompoundAssignmentTests.Columns.cs).
 /// </summary>
 public partial class CompoundAssignmentTests
 {
@@ -215,28 +214,6 @@ public partial class CompoundAssignmentTests
 
         Assert.True(Field(doc).Nullable);
         Assert.Empty(doc.Unknowns);
-    }
-
-    [Theory]
-    [InlineData("DECLARE @v int = 0; UPDATE #t SET @v = n += 1; SELECT @v AS v;")]
-    [InlineData("DECLARE @v int = 0; UPDATE #t SET @v = n -= 1; SELECT @v AS v;")]
-    public void A_variable_set_from_a_column_s_compound_assignment_is_unknown(string body)
-    {
-        // ScriptDom gives SET @v = n += 1 as one clause whose operator is the column's: @v takes the column's new value, not @v + 1.
-        var doc = Procedure(new(AnsiWarnings: true), $"CREATE TABLE #t (n int NOT NULL); INSERT INTO #t VALUES (1);\n{body}");
-
-        var unknown = Assert.Single(doc.Unknowns);
-        Assert.Equal(IrUnknownReason.UnsupportedExpression, unknown.Reason);
-        Assert.Contains("compound assignment to a column", unknown.Detail, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void A_column_set_by_a_compound_assignment_rests_on_an_unknown()
-    {
-        // Its type is the column's, which SELECT … INTO fixed; what it holds after the update is not followed.
-        var doc = Procedure(new(AnsiWarnings: true), "SELECT n INTO #t FROM dbo.t; UPDATE #t SET n += 1; SELECT n AS v FROM #t;");
-
-        Assert.Contains(Field(doc).NullableBecause, r => r.Rule == IrNullRule.Unknown);
     }
 
     // Where AR8 meets the refusal of a WITH that names a CTE twice (error 239): the compound form claims what its written-out form

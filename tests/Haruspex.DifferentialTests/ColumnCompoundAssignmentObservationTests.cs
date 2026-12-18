@@ -8,8 +8,8 @@ namespace Haruspex.DifferentialTests;
 /// the column's type and collation, where <c>c</c> is the target's column even when another source of a join has one of that
 /// name. A variable set beside it, <c>SET @v = c op= e</c> or <c>SET @v = c = e</c>, takes the value the column stores, and a
 /// module doing either is not created unless the variable's type holds every value of the column's. Each family below has a
-/// case that fails or is refused. The same at compatibility levels 160 and 170. Inference gives the variable the
-/// stored value (CompoundAssignmentTests). Observed on SQL Server 2025 RTM-CU10.
+/// case that fails or is refused. The same at compatibility levels 160 and 170. Inference types the column's form as its
+/// written-out form (CompoundAssignmentTests; decision 0227). Observed on SQL Server 2025 RTM-CU10.
 /// </summary>
 public class ColumnCompoundAssignmentObservationTests(SqlServerFixture server)
 {

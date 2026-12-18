@@ -381,7 +381,7 @@ internal sealed partial class Walker
         var target = written.Direct;
 
         return typer.WithCtes(update.WithCtesAndXmlNamespaces, Reading(state), statement =>
-            Set(spec.SetClauses, written, typer.Attach(statement.In(binder.BindUpdate(spec, statement.Names).Scope)), state, At(update)),
+            Set(spec.SetClauses, written, typer.Attach(statement.In(binder.BindUpdate(spec, statement.Names).Scope)), state, At(update), Binder.WrittenSource(spec.Target, null, alone: spec.FromClause is null)),
             why => Unread(spec.SetClauses, target, why, state, At(update)));
     }
 
@@ -395,7 +395,8 @@ internal sealed partial class Walker
     /// <param name="scope">The scope their values are read in.</param>
     /// <param name="state">The state before them.</param>
     /// <param name="at">Where the statement is.</param>
-    private FlowState Set(IEnumerable<SetClause> clauses, DmlTarget written, ReadScope scope, FlowState state, SourceLocation at)
+    /// <param name="source">The name the scope knows the target by, for a compound assignment's column (<see cref="Binder.WrittenSource"/>).</param>
+    private FlowState Set(IEnumerable<SetClause> clauses, DmlTarget written, ReadScope scope, FlowState state, SourceLocation at, IList<Identifier>? source)
     {
         var target = written.Direct;
         var table = target is { IsTemporary: true } temporary ? state.Temp(temporary) as KnownTable : null;
@@ -431,9 +432,10 @@ internal sealed partial class Walker
             if (clause is not AssignmentSetClause set)
                 return table is null ? state : state.WithTemp(table.Name, Unknown(table.Name, Unsupported(IrUnknownReason.UnsupportedStatement, $"The update {Text(clause)} is not modelled yet.", At(clause))));
 
-            var (value, assigned) = typer.AssignedValue(set.AssignmentKind, set.Variable, set.Column, set.NewValue, scope, set);
+            var (value, assigned) = typer.AssignedValue(set.AssignmentKind, set.Variable, set.Column, set.NewValue, scope, set, source);
 
-            // Beside a column, the variable takes the value the column stores (Received).
+            // What is written is read from the expression assigned: for c op= e the operation c op (e), so that e alone, a literal
+            // say, is never read as the whole value. Beside a column, the variable takes the value the column stores (Received).
             if (set.Variable is { } variable)
             {
                 state = set.Column is null
@@ -444,11 +446,11 @@ internal sealed partial class Walker
             if (set.Column is not null && target is { IsVariable: true } tableVariable && new ColumnSlot(tableVariable, Binder.WrittenColumn(set.Column)) is var key)
             {
                 if (state.Json.TryGetValue(key, out var traced))
-                    state = state.WithJson(key, JsonSlot.Join(traced, JsonWritten(value, set.NewValue, At(set), key.ToString())));
+                    state = state.WithJson(key, JsonSlot.Join(traced, JsonWritten(value, assigned, At(set), key.ToString())));
 
                 // A column that holds a row joins what the update stores in it; one of a table variable with no row changes none.
                 if (state.Stored.TryGetValue(key, out var stored) && TableVariableColumn(tableVariable, key.Column) is { } declared)
-                    state = state.WithStored(key, Value.JoinStored(stored, typer.AsStored(value, set.NewValue, declared, cutsPadding: false, received: false, at), at, key.ToString()));
+                    state = state.WithStored(key, Value.JoinStored(stored, typer.AsStored(value, assigned, declared, cutsPadding: false, received: false, at), at, key.ToString()));
             }
 
             if (set.Column is null || table is null || columns is null)
@@ -467,9 +469,9 @@ internal sealed partial class Walker
             // A declared column joins what the update stores in each row it changes, if it holds any: in a table with no row it
             // changes none.
             if (columns[i].Json is { } json)
-                columns[i] = columns[i] with { Json = JsonSlot.Join(json, JsonWritten(value, set.NewValue, At(set), named)) };
+                columns[i] = columns[i] with { Json = JsonSlot.Join(json, JsonWritten(value, assigned, At(set), named)) };
             if (columns[i] is { Stored: { } before, IsComputed: false } column)
-                columns[i] = column with { Stored = Value.JoinStored(before, typer.AsStored(value, set.NewValue, column.Value, CutsPadding(column.Value, temporary: true), received: false, at), at, named) };
+                columns[i] = column with { Stored = Value.JoinStored(before, typer.AsStored(value, assigned, column.Value, CutsPadding(column.Value, temporary: true), received: false, at), at, named) };
         }
 
         return table is null || columns is null ? state : state.WithTemp(table.Name, table with { Columns = [.. columns] });
@@ -513,7 +515,7 @@ internal sealed partial class Walker
             {
                 after = clause.Action switch
                 {
-                    UpdateMergeAction update => Set(update.SetClauses, written, scope, after, at),
+                    UpdateMergeAction update => Set(update.SetClauses, written, scope, after, at, Binder.WrittenSource(spec.Target, spec.TableAlias, alone: false)),
                     InsertMergeAction insert => Inserted(insert, written, scope, after, at),
                     _ => after,
                 };
