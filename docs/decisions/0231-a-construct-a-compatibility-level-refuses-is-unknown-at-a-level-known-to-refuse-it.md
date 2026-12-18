@@ -67,10 +67,15 @@ construct is unknown (`unsupported-source`). Where the level isn't known, it is 
   that an item sent other than 0 arrives other than 0.
 - **CLR functions at each level from 100 to 160**, which decision 0200 recorded as observed below 170 only at 130: the four
   classes that use a CLR room were run with each room's database set to the level after its assembly is made, once, by a change to
-  the test fixture that isn't kept. No claim is wrong at any level. Every failure was in a test's setup: `GENERATE_SERIES` below
-  160, which makes the rows of the tests of values the server may compute again and of one CLR function test, and `OPENJSON` below 130 in three tests of CLR
-  JSON. With the rows made another way, and the JSON read with `JSON_VALUE` in place of `OPENJSON`, every test passes at every
-  level, and the CLR JSON text below 130 is 170's.
+  the test fixture that isn't kept. No claim is wrong at any level. In that run every failure was in a test's setup:
+  `GENERATE_SERIES` below 160, which makes the rows of the tests of values the server may compute again and of one CLR function
+  test, and `OPENJSON` below 130 in three tests of CLR JSON. With the rows made another way, each class run alone, the CLR function
+  tests all pass at every level, and so do the tests of values the server may compute again but two, at 100 to 140. Those two
+  expect a NULL through a filter from a T-SQL scalar function that returns a marked CLR function's value, and below 150, the level
+  from which the server inlines such a function, none came: the call is made once, as with `INLINE = OFF`. At every level
+  haruspex marks the value as one the server may compute again, so it claims only that the value may be NULL, which holds; below
+  150 that is looser than it needs to be. With the JSON read by `JSON_VALUE` in place of `OPENJSON`, the CLR JSON tests pass at every
+  level, and below 130 the CLR JSON text is 170's in every row but the `OPENJSON` ones.
 
 **How a level is observed.** A batch that changes the level goes on compiling at the old one, and so does dynamic SQL inside it:
 the first sweep, set and run in one batch, saw no difference at any level. Every test here sets the level in a batch of its own,

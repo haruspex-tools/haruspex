@@ -32,12 +32,9 @@ SQL Server 2025 takes eight levels, 100 to 170 (`Each_compatibility_level_the_co
   meets a statement the level refuses stops there, and says nothing of what it would have checked next. A test written since then
   observes its rule at 170 and at any other level it sets, such as 160 for what the text of a `json` value may hold.
 
-**What has no observation below 170**, or only at 130:
-
-| What | Observed at |
-|---|---|
-| A value the server may compute again ([decision 0150](decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md)) | 130, in a changed copy of the tests, and 170 |
-| Full-text search | 170 |
+**Full-text search** has no observation below 170. CLR functions and the values the server may compute again were observed at
+each level once, in a changed copy of the tests
+([decision 0231](decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)).
 
 ## What a level lacks
 
