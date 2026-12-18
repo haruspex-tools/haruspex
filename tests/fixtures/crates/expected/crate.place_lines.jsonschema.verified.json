@@ -155,7 +155,7 @@
           "maximum": 32767
         },
         "packing": {
-          "description": "SQL type nvarchar(max). May be null: nullable-column (@kept.packing).",
+          "description": "SQL type nvarchar(max). May be null: nullable-column (@kept.packing), json-null-or-absent (procedures/place_lines.sql:9:83), unknown (procedures/place_lines.sql:9:83). May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent). May be null: it rests on a value whose type is unknown, so nothing is proved of it (unknown). Why: haruspex explain crate.place_lines packing",
           "type": [
             "string",
             "null"

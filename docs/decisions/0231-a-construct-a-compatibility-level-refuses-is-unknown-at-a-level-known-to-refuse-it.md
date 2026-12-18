@@ -43,7 +43,8 @@ construct is unknown (`unsupported-source`). Where the level isn't known, it is 
 4. **Left out.** `REGEXP_LIKE` (refused below 170, 195) and a `WINDOW` clause that no `OVER` names (refused below 160, 102) are
    refused at `CREATE` too, but nothing is typed from either, so no claim is withdrawn by making a call unknown. What would answer
    them is a warning at the procedure, view or function the server refuses to create, a refusal of the statement rather than of a
-   value; they are left for that, with the other refusals such a warning reports.
+   value, as [HAR2109](../diagnostics/HAR2109.md) gives for the refusals
+   [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) lists; they are left for it to report.
 
 **What it rests on.** Observed on SQL Server 2025 RTM-CU10.
 - **A sweep of 476 constructs at each level from 100 to 170**: every call of the catalogue sweep, and 74 statements written by hand
