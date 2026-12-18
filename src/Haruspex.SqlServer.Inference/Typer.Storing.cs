@@ -67,7 +67,7 @@ internal sealed partial class Typer
             JsonTextShape { Text: { } text } => text.Type.Facets,
             _ => null,
         };
-        var set = own?.Values ?? (expression is null ? null : LiteralSet([expression], from, expression));
+        var set = own?.Values;
         var stored = set is null ? null : StoredSet(set, from, to, typeOnly, cutsPadding);
 
         // Every value of the set is outside the type: the write fails, or stores NULL, so it stores no value but NULL.
@@ -79,60 +79,15 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// A value set converted to the column's type, as each item is stored; null when no set is known to hold there, and empty when
-    /// every item is a number outside the type.
-    /// <list type="bullet">
-    /// <item><b>Strings</b>, exact or padded, into a string type: each item cut short to the type's length (with <c>ANSI_WARNINGS</c>
-    /// on a longer one fails, 2628, and off it is cut, so the cut item holds either way), and padded with spaces to a fixed
-    /// length. Where trailing spaces may be lost (<paramref name="cutsPadding"/>), or the set was padded, the items are without
-    /// them and the set is padded. Into <c>char</c> or <c>varchar</c> only items of printable ASCII, which every code page has:
-    /// another character may be stored as another (<c>N'é'</c> as <c>e</c> under a Greek collation, observed:
-    /// A_character_its_code_page_lacks_is_stored_as_another), and a temporary table's code page is tempdb's, which the project
-    /// doesn't give. A canonical set, or one under the collation, holds only into an <c>nvarchar</c> as long, which changes no
-    /// value.</item>
-    /// <item><b>Exact numbers</b> into an exact number type: each item truncated toward zero into an integer and rounded half away
-    /// from zero into a decimal's places (observed: A_number_stored_in_fewer_places_is_rounded_and_in_an_integer_truncated), and
-    /// left out where it is outside the type, since such a write fails or stores NULL.</item>
-    /// </list>
+    /// A value set converted to the column's type, as each item is stored (<see cref="ConvertedSet"/>, which gives the rules); null
+    /// when no set is known to hold there, and empty when every item is a number outside the type. Into <c>char</c> or <c>varchar</c>
+    /// only items of printable ASCII, which every code page has: another character may be stored as another (<c>N'é'</c> as
+    /// <c>e</c> under a Greek collation, observed: A_character_its_code_page_lacks_is_stored_as_another), and a temporary table's
+    /// code page is tempdb's, which the project doesn't give.
     /// </summary>
     /// <param name="typeOnly">The column's type's facets, whose bounds an item stored must be within.</param>
-    private static IrValueSet? StoredSet(IrValueSet set, ScalarType from, ScalarType to, IrFacets? typeOnly, bool cutsPadding)
-    {
-        if (set.Items.Count == 0)
-            return null;
-        if (set.Items.All(i => i.IsString))
-        {
-            if (!from.IsString || !to.IsString)
-                return null;
-            if (set.Match is IrCanonicalMatch or IrCollationMatch)
-                return to.IsNational && to.IsVarying && (to.IsMax || (!from.IsMax && from.Length <= to.Length)) ? set : null;
-            if (set.Items.Any(i => !Storable(i.Text, to)))
-                return null;
-
-            var padded = set.Match == IrValueMatch.Padded || cutsPadding;
-            var items = set.Items
-                .Select(i => to.IsMax || i.Text.Length <= to.Length ? i.Text : i.Text[..to.Length])
-                .Select(t => padded ? t.TrimEnd(' ') : to.IsVarying || to.IsMax ? t : t.PadRight(to.Length, ' '))
-                .Distinct(StringComparer.Ordinal)
-                .Order(StringComparer.Ordinal)
-                .Select(t => new IrValue(t, IsString: true));
-            return set with { Items = [.. items], Match = padded ? IrValueMatch.Padded : IrValueMatch.Exact };
-        }
-
-        if (set.Items.Any(i => i.IsString) || set.Match != IrValueMatch.Exact || !(from.IsInteger || from.IsDecimal) || !(to.IsInteger || to.IsDecimal))
-            return null;
-        var numbers = new List<ExactDecimal>();
-        foreach (var item in set.Items)
-        {
-            if (!ExactDecimal.TryParse(item.Text, out var number))
-                return null;
-            var stored = StoredNumber(number, to.IsInteger ? 0 : to.Scale, toward: to.IsInteger);
-            if (WithinType(stored, typeOnly) && !numbers.Any(n => n.CompareTo(stored) == 0))
-                numbers.Add(stored);
-        }
-
-        return set with { Items = [.. numbers.Order().Select(n => new IrValue(n.ToString(), IsString: false))] };
-    }
+    private static IrValueSet? StoredSet(IrValueSet set, ScalarType from, ScalarType to, IrFacets? typeOnly, bool cutsPadding) =>
+        ConvertedSet(set, from, to, typeOnly, cutsPadding, stored: true);
 
     /// <summary>
     /// Whether a string is stored in <paramref name="to"/> as it is written, but for its length: into a national type, unless it holds

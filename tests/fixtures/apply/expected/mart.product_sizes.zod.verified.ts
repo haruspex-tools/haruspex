@@ -11,8 +11,7 @@ export const ProductSizesRowSchema = z.object({
   /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20. */
   code: z.string().max(20),
   label: z.string().max(80),
-  /** varchar(6) counts bytes and its collation isn't declared, so the length is at most 6. */
-  dimension: z.string().max(6),
+  dimension: z.enum(["height", "width"]),
   size_mm: z.int32().nullable(),
 })
 export type ProductSizesRow = z.infer<typeof ProductSizesRowSchema>

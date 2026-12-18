@@ -275,7 +275,7 @@ internal sealed partial class Typer
         // A set operation is not folded to a constant: an int column of one counts 10 digits (observed:
         // An_int_constant_counts_its_own_digits_beside_a_decimal).
         return value.Shape is ScalarShape scalar
-            ? value with { Shape = scalar with { Type = scalar.Type with { Facets = WithValues(scalar.Type.Facets, SetValues(output, type)) } }, Digits = IntDigits.OfType }
+            ? value with { Shape = scalar with { Type = scalar.Type with { Facets = WithValues(scalar.Type.Facets, SetValues(output, type, at)) } }, Digits = IntDigits.OfType }
             : value with { Digits = IntDigits.OfType };
     }
 
@@ -290,72 +290,20 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// The closed set of a set operation's column: the union of the sets of the queries whose values come out, each a CHECK's
-    /// set the value carries or the literal it is; none when any has none. Sets of different kinds are not merged; a
-    /// fixed-length type would pad a shorter value (observed: A_fixed_length_string_pads_a_shorter_one_through_a_set_operation),
-    /// so there only queries already of that type count. A UNION that removes duplicates under the collation keeps one of
-    /// them, which is still one of the items.
+    /// The closed set of a set operation's column: the union of the sets of the queries whose values come out, a CHECK's set or a
+    /// literal's, each converted to the column's type (<see cref="JoinedSets"/>); none when any has none. A fixed-length type
+    /// would pad a shorter value (observed: A_fixed_length_string_pads_a_shorter_one_through_a_set_operation), so there only
+    /// queries already of that type count. A UNION that removes duplicates under the collation keeps one of them, which is still
+    /// one of the items (<c>'a'</c> and <c>'a  '</c> give <c>'a'</c>; under a case-insensitive collation <c>'Order'</c> and
+    /// <c>'order'</c> give one).
     /// </summary>
-    private IrValueSet? SetValues(List<RowColumn> output, ScalarType type)
+    private static IrValueSet? SetValues(List<RowColumn> output, ScalarType type, SourceLocation at)
     {
         if (output.Count == 0)
             return null;
         if (type.Type.IsAnyOf(BuiltInType.Char, BuiltInType.NChar) && output.Any(c => c.Value.Shape is not ScalarShape { BuiltIn: var own } || own != type))
             return null;
-
-        var sets = new List<IrValueSet>();
-        foreach (var column in output)
-        {
-            var own = column.Value.Shape as ScalarShape;
-            var set = own?.Type.Facets?.Values;
-            if (own is { Type.Facets.Values: { } kept } && !Keeps(kept, own.BuiltIn, type))
-                return null;
-            set ??= column.Expression is { } expression ? LiteralSet([expression], type, expression) : null;
-            if (set is null)
-                return null;
-            sets.Add(set);
-        }
-
-        if (sets.Select(s => s.Match).Distinct().Count() > 1 || sets.Select(s => s.Items.Any(i => i.IsString)).Distinct().Count() > 1)
-            return null;
-
-        // Strings ordinally, numbers in their numeric order, each once, as a CASE's literals are.
-        var items = sets.SelectMany(s => s.Items).ToList();
-        IReadOnlyList<IrValue> merged;
-        if (items.Any(i => i.IsString))
-        {
-            merged = [.. items.DistinctBy(i => i.Text, StringComparer.Ordinal).OrderBy(i => i.Text, StringComparer.Ordinal)];
-        }
-        else
-        {
-            var numbers = new List<(ExactDecimal Number, IrValue Item)>();
-            foreach (var item in items)
-            {
-                if (!ExactDecimal.TryParse(item.Text, out var number))
-                    return null;
-                if (!numbers.Any(n => n.Number.CompareTo(number) == 0))
-                    numbers.Add((number, item));
-            }
-
-            merged = [.. numbers.OrderBy(n => n.Number).Select(n => n.Item)];
-        }
-
-        return new IrValueSet([.. merged], sets[0].Match, [.. sets.SelectMany(s => s.From).Distinct()]);
-    }
-
-    /// <summary>
-    /// Whether a query's closed set still holds of its values converted to the column's type: strings into a string type long
-    /// enough for each (not cut short; a fixed-length type is ruled out above), numbers into a type that keeps every value
-    /// (<see cref="Conversions.Preserves"/>: not rounded, not made approximate). A string's set never holds of a number it is
-    /// converted to ('01' is 1), nor a number's of a string.
-    /// </summary>
-    private static bool Keeps(IrValueSet set, ScalarType? from, ScalarType type)
-    {
-        if (from is null)
-            return false;
-        if (set.Items.Any(i => i.IsString))
-            return from.IsString && type.IsString && (type.IsMax || set.Items.All(i => i.Text.Length <= type.Length));
-        return Conversions.Preserves(Operand.OfType(from), type);
+        return JoinedSets(output.Select(c => c.Value), type, at, here: false);
     }
 
     // ---- OPENJSON ---------------------------------------------------------------------------------------------------------

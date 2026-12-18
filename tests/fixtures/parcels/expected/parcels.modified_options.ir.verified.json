@@ -546,6 +546,17 @@
               "from": {
                 "type": "nvarchar(7)"
               }
+            },
+            "values": {
+              "match": "exact",
+              "items": [
+                "express"
+              ],
+              "from": [
+                {
+                  "expression": "procedures/modified_options.sql:10:50"
+                }
+              ]
             }
           },
           "presence": "always",
@@ -806,6 +817,17 @@
                     "from": {
                       "type": "nvarchar(7)"
                     }
+                  },
+                  "values": {
+                    "match": "exact",
+                    "items": [
+                      "fragile"
+                    ],
+                    "from": [
+                      {
+                        "expression": "procedures/modified_options.sql:9:49"
+                      }
+                    ]
                   }
                 },
                 "nullable": false

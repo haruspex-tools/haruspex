@@ -113,6 +113,18 @@
               "from": {
                 "type": "varchar(6)"
               }
+            },
+            "values": {
+              "match": "exact",
+              "items": [
+                "height",
+                "width"
+              ],
+              "from": [
+                {
+                  "expression": "procedures/product_sizes.sql:14:13"
+                }
+              ]
             }
           },
           "presence": "always",

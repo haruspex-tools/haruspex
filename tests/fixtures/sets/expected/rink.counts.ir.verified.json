@@ -274,6 +274,18 @@
               "from": {
                 "type": "varchar(1)"
               }
+            },
+            "values": {
+              "match": "exact",
+              "items": [
+                "L",
+                "S"
+              ],
+              "from": [
+                {
+                  "expression": "procedures/counts.sql:29:12"
+                }
+              ]
             }
           },
           "presence": "always",

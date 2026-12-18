@@ -62,14 +62,14 @@ public partial class BaselineFitTests(SqlServerFixture server)
         public string Id => Baseline.Split(' ', 4)[2];
     }
 
-    /// <summary>A table both versions read, whose CHECK grows in the candidate, with a row only the candidate allows. An exact set of numbers, which every schema checks: a set of strings matched under a case-insensitive collation is a comment in the Zod module, which a value outside it passes.</summary>
+    /// <summary>A table both versions read, whose CHECK grows in the candidate, with a row only the candidate allows. An exact set of numbers, which every schema checks: a set of strings matched under a case-insensitive collation is a comment in the Zod module, which a value outside it passes. And a table of numbers with no set, whose candidate row is four digits long, for a string that grows past three characters.</summary>
     private static readonly (string Baseline, string Candidate) Tickets = (
-        "CREATE TABLE drift.ticket (grade int NOT NULL CHECK (grade IN (1, 2)));",
-        "CREATE TABLE drift.ticket (grade int NOT NULL CHECK (grade IN (1, 2, 3)));");
+        "CREATE TABLE drift.ticket (grade int NOT NULL CHECK (grade IN (1, 2))); CREATE TABLE drift.serial (num int NOT NULL);",
+        "CREATE TABLE drift.ticket (grade int NOT NULL CHECK (grade IN (1, 2, 3))); CREATE TABLE drift.serial (num int NOT NULL);");
 
     private static readonly (string Baseline, string Candidate) TicketRows = (
-        "INSERT INTO drift.ticket (grade) VALUES (1);",
-        "INSERT INTO drift.ticket (grade) VALUES (3);");
+        "INSERT INTO drift.ticket (grade) VALUES (1); INSERT INTO drift.serial (num) VALUES (12);",
+        "INSERT INTO drift.ticket (grade) VALUES (3); INSERT INTO drift.serial (num) VALUES (1234);");
 
     private static readonly Pair[] Pairs =
     [
@@ -97,14 +97,15 @@ public partial class BaselineFitTests(SqlServerFixture server)
             "CREATE PROCEDURE drift.get_tag AS SELECT CAST(1 AS int) AS id;",
             ["refused: drift.get_tag results[0][].tag: removed (string, nvarchar(10))"],
             Ending.ResultRefused),
+        // A number cast to a string has no value set (decision 0229), so these two pairs differ only in length.
         new("a longer string",
-            "CREATE PROCEDURE drift.get_code AS SELECT CAST(N'abc' AS nvarchar(3)) AS code;",
-            "CREATE PROCEDURE drift.get_code AS SELECT CAST(N'abcdef' AS nvarchar(6)) AS code;",
+            "CREATE PROCEDURE drift.get_code AS SELECT CAST(s.num AS nvarchar(3)) AS code FROM drift.serial AS s;",
+            "CREATE PROCEDURE drift.get_code AS SELECT CAST(s.num AS nvarchar(6)) AS code FROM drift.serial AS s;",
             ["refused: drift.get_code results[0][].code: length changed from at most 3 to at most 6"],
             Ending.ResultRefused),
         new("a shorter string",
-            "CREATE PROCEDURE drift.get_word AS SELECT CAST(N'abcdef' AS nvarchar(6)) AS word;",
-            "CREATE PROCEDURE drift.get_word AS SELECT CAST(N'abc' AS nvarchar(3)) AS word;",
+            "CREATE PROCEDURE drift.get_word AS SELECT CAST(t.grade AS nvarchar(6)) AS word FROM drift.ticket AS t;",
+            "CREATE PROCEDURE drift.get_word AS SELECT CAST(t.grade AS nvarchar(3)) AS word FROM drift.ticket AS t;",
             [],
             Ending.Returns),
         new("a value set that grows",
@@ -168,9 +169,10 @@ public partial class BaselineFitTests(SqlServerFixture server)
             StrictFindings = ["refused: drift.list_lots results[0][].extra: added (number (int32), int)"],
             StrictEnds = Ending.ResultRefused,
         },
+        // n is 1 on every branch, the one value the baseline's set holds (decision 0229), so only the row's shape changes.
         new("one row that becomes two branches' one row",
             "CREATE PROCEDURE drift.get_tally @mode int AS SELECT CAST(1 AS int) AS n;",
-            "CREATE PROCEDURE drift.get_tally @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS n ELSE SELECT CAST(2 AS int) AS n, CAST(3 AS int) AS extra;",
+            "CREATE PROCEDURE drift.get_tally @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS n ELSE SELECT CAST(1 AS int) AS n, CAST(3 AS int) AS extra;",
             ["ignored: drift.get_tally results[0][].extra: added (number (int32), int)"],
             Ending.Returns)
         {
@@ -180,7 +182,7 @@ public partial class BaselineFitTests(SqlServerFixture server)
         },
         new("one row that becomes two branches', one of which may return none",
             "CREATE PROCEDURE drift.get_tote @mode int AS SELECT CAST(1 AS int) AS n;",
-            "CREATE PROCEDURE drift.get_tote @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS n ELSE SELECT v.n, v.n AS extra FROM (VALUES (2)) AS v(n) WHERE @mode = 1;",
+            "CREATE PROCEDURE drift.get_tote @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS n ELSE SELECT v.n, v.n AS extra FROM (VALUES (1)) AS v(n) WHERE @mode = 1;",
             [
                 "refused: drift.get_tote results[0]: number of items changed from exactly 1 to at most 1",
                 "refused: drift.get_tote results[0]: number of items changed from exactly 1 to at most 1",

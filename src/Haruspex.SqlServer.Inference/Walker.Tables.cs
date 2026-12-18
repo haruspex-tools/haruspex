@@ -187,7 +187,8 @@ internal sealed partial class Walker
     /// A <c>char(n)</c> or <c>binary(n)</c> value stored here is at most its length: the column the statement makes may be
     /// nullable whatever the value (the server decides), and a nullable column of either type, of a temporary table made while
     /// the caller's session has ANSI_PADDING off, keeps its values with their padding cut
-    /// (<see cref="ScalarType.IsPaddingCutWithoutAnsiPadding"/>).
+    /// (<see cref="ScalarType.IsPaddingCutWithoutAnsiPadding"/>). For the same reason a value set of
+    /// strings stored in a <c>char</c> or <c>varchar</c> loses its items' trailing spaces (<see cref="WithoutTrailingSpaces"/>).
     /// </remarks>
     private static Value Stored(Value value, string column, SourceLocation at, ScalarExpression? expression = null) => value.IsLiveJson
         ? expression is not null && BuiltAsText(expression) && value.Shape is not UnknownShape
@@ -195,7 +196,19 @@ internal sealed partial class Walker
             : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"JSON stored in {column} is text unless its SQL type is json, which is not tracked yet.", at))
         : value.Shape is ScalarShape { BuiltIn.IsPaddingCutWithoutAnsiPadding: true, Type.Facets: { Length: { IsFixed: true } length } facets } padded
             ? value with { Shape = padded.WithFacets(facets with { Length = length with { IsFixed = false } }) }
-            : value;
+            : value.Shape is ScalarShape { BuiltIn: { IsString: true, IsNational: false }, Type.Facets: { Values.Match: IrExactMatch or IrPaddedMatch } spaced } scalar
+                ? value with { Shape = scalar.WithFacets(spaced with { Values = WithoutTrailingSpaces(spaced.Values) }) }
+                : value;
+
+    /// <summary>
+    /// A set of strings stored where trailing spaces may be cut (a temporary table's varchar, or its nullable char, made under the
+    /// caller's ANSI_PADDING off; <see cref="CutsPadding"/>): its items without them, a padded set (decision 0229).
+    /// </summary>
+    private static IrValueSet WithoutTrailingSpaces(IrValueSet set) => set with
+    {
+        Items = [.. set.Items.Select(i => i.Text.TrimEnd(' ')).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(t => new IrValue(t, IsString: true))],
+        Match = IrValueMatch.Padded,
+    };
 
     // ---- writes to temporary tables -------------------------------------------------------------------------------
 

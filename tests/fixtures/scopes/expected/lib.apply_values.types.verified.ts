@@ -9,7 +9,7 @@
 
 export interface ApplyValuesRow {
   book_id: number
-  kind: string
+  kind: "donor" | "self"
   who: number | null
 }
 

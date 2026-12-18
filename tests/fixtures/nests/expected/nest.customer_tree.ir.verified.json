@@ -149,6 +149,17 @@
               "from": {
                 "type": "nvarchar(4)"
               }
+            },
+            "values": {
+              "match": "exact",
+              "items": [
+                "line"
+              ],
+              "from": [
+                {
+                  "expression": "procedures/customer_tree.sql:7:63"
+                }
+              ]
             }
           },
           "presence": "always",

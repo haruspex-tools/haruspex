@@ -216,8 +216,8 @@ internal sealed partial class Typer
     /// the longest literal, at least 1, or nvarchar when any is <c>N'…'</c> (observed:
     /// A_values_column_of_string_literals_is_a_string_of_the_longest). A varchar literal's length counts bytes of the
     /// database's code page, which the project does not show, so one with a character beyond ASCII is left out, and so is one
-    /// holding a SQLCMD variable, whose text is not its value. Null when the column is anything else. Only VALUES reads string
-    /// literals so far.
+    /// holding a SQLCMD variable, whose text is not its value. Its set is the literals, each unchanged in the longer varying type
+    /// (decision 0229). Null when the column is anything else.
     /// </summary>
     private static Value? Literals(List<ScalarExpression> column, Diagnostics.SourceLocation at)
     {
@@ -226,7 +226,10 @@ internal sealed partial class Typer
             return null;
         var national = literals.Any(l => l.IsNational);
         var length = Math.Max(1, literals.Max(l => l.Value.Length));
-        return new Value(SqlTypes.ToConvertedShape(ScalarType.CharacterString(national, varying: true, length), at), []);
+        var items = literals.Select(l => l.Value).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(t => new IrValue(t, IsString: true));
+        return WithSet(
+            new Value(SqlTypes.ToConvertedShape(ScalarType.CharacterString(national, varying: true, length), at), []),
+            new IrValueSet([.. items], IrValueMatch.Exact, [new IrFactSource(IrFactSourceKind.Expression, at.ToString())]));
     }
 
     // ---- views --------------------------------------------------------------------------------------------------------

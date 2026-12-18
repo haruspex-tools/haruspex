@@ -1220,15 +1220,18 @@ precision adds those before it, less leading zeros (`A_literals_type_is_its_own_
 `varbinary(2)`, two hex digits a byte, an odd one padded with a leading zero; `0x`, which holds no byte, is `varbinary(1)`, and
 one past 8000 bytes `varbinary(max)` (`A_binary_literal_is_varbinary_of_its_bytes`), a binary value ("Binary values" below). None
 is ever null. A
-`varchar` literal beyond ASCII, or one with `COLLATE`, is not typed: its length in bytes depends on the code page.
+`varchar` literal beyond ASCII, or one with `COLLATE`, is not typed: its length in bytes depends on the code page. A string,
+integer or decimal literal is its own value, a one-item `exact` set (`'order'` is `z.enum(["order"])`, `-2.5` the number
+-2.5); what becomes of it in an expression is under "Closed value sets through expressions" below. A `float` or `money`
+literal has none ([decision 0229](../../docs/decisions/0229-a-literal-is-its-own-value-and-an-operand-s-set-is-converted-with-it.md)).
 
 ### SQLCMD variables
 
 A string literal holding a SQLCMD variable, `'$(Region)'`, is unknown with the reason `sqlcmd-variable`: a deployment puts the
 variable's value in its place as text before the server parses it, so the value may be empty, of any length, or not a string at all
 ([decision 0046](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0046-a-sqlcmd-variable-in-a-body-is-unknown.md)).
-`Typer.LiteralOf`, through which every rule that reads a literal's text finds it (a value set from a CASE, a UNION or VALUES, a JSON
-document, a conversion that fits, a number's digits), doesn't return one, and the few that read a literal directly check for one:
+`Typer.LiteralOf`, through which every rule that reads a literal's text finds it (a JSON document, a conversion that fits, a number's
+digits), doesn't return one, nor does a literal holding one have a value set, and the few that read a literal directly check for one:
 `json_object`'s keys, `JSON_VALUE`'s refusal of a document that isn't JSON, a VALUES column of literals, and a key compared with a
 constant (`Cardinality`). A result column whose name holds one, an alias `[$(Label)]`, leaves the result's keys unknown
 (`Typer.ReplacedKey`); Semantics' `CheckReader` builds no set or bound from one in a CHECK. A JSON path holding one needs no check: a
@@ -1367,6 +1370,34 @@ characters the code page has depends on the database's collation. It is a string
   (`ISNULL(@tinyint, 1000)` is NULL under the caller's options, observed). A value that may be `b` has only the type's facets.
   When `b`'s type doesn't convert implicitly to `a`'s (`ConversionChart`: a `date` beside an `int`, error 206), the server
   refuses it, so it is unknown, never null or not.
+
+### Closed value sets through expressions
+
+A value set says which values an expression may return. A literal has its own (above); a column its `CHECK`'s. An expression
+that returns one of its operands' values carries their sets, each converted to its type as the server converts it
+(`Typer.JoinedSets`, `Typer.ConvertedSet`;
+[decision 0229](../../docs/decisions/0229-a-literal-is-its-own-value-and-an-operand-s-set-is-converted-with-it.md); observed in
+`LiteralValueSetObservationTests`, under a case-sensitive and a case-insensitive collation):
+
+- **Which expressions.** `CASE`, `IIF` and `CHOOSE` over the results a row can take; `COALESCE` over its arguments, or the one it
+  is folded to; `ISNULL` over both, the second converted to the first's type; a set operation's column and a `VALUES` column over
+  their rows; a value stored in a declared column ("What a declared column stores"). A `NULL` adds nothing. When any of them has
+  no set, or the sets are of different `match` (a literal's `exact` beside a `CHECK`'s `collation`), there is none.
+- **The conversion.** A string is cut short to the type's length (`ISNULL(varchar(3) column, 'order')` is `ord`) and padded to a
+  fixed one (`ISNULL(char(10) column, 'ab')`); beside a `char`, `COALESCE`, `CASE` and `UNION` are `varchar` and don't pad. A
+  number is rounded half away from zero into fewer places (`ISNULL(decimal(3,1) column, 2.25)` is 2.3) and truncated into an
+  integer (`ISNULL(int column, 2.7)` is 2); one outside the type is an error or NULL, not a value, so it is left out, and a set
+  left with no item is none. A collation or canonical set holds only into a varying type as long.
+- **No set where a conversion changes a value in a way not modelled:** a number into a string (`ISNULL(varchar(1) column, 10)` is
+  `*`, and into `nvarchar(1)` an error, 8115), a number into `bit` (any but 0 is 1), a string into a number or a date, and a
+  character beyond ASCII into a `varchar`, whose code page may lack it (`N'é'` is `e` under `Greek_CI_AS`, and nothing in a UTF-8
+  `varchar(1)`).
+- **A UNION** that removes duplicates keeps one of each: `'a'` and `'a  '` give `a`, and under a case-insensitive collation
+  `'Order'` and `'order'` give one. The set holding both still holds.
+- **Everything else** builds its value afresh and has no set (`UPPER`, `+`, `LEFT`, a conversion to another type), unless it
+  returns an operand's value unchanged: parentheses, unary `+`, `NULLIF`, `MIN` and `MAX`, a conversion to the operand's own
+  type, a derived table's, view's or CTE's column, and JSON built here, which writes the value as it is. A negated literal is
+  its negated value. A variable keeps only its declared type's facts, whatever it is assigned.
 
 ### Strings
 
@@ -4817,8 +4848,8 @@ FULL OUTER JOIN", "OPENJSON"). For the IR:
 - A set operation's column is named by its first query and has the SQL type SQL Server gives it, the one of highest
   precedence over every query's. Its facets are those every query whose values come out shares when each is already of
   that type, and otherwise the type's ("Types combined by precedence" below); its `values` are the union of those queries' sets (a `CHECK`'s, or the literal a
-  query gives, `from` `{ "expression": "<location>" }` as for `CASE`), left out when any has none or they are of different
-  `match`. `INTERSECT` and `EXCEPT` give the left side's values only.
+  query gives, `from` `{ "expression": "<location>" }` as for `CASE`), each converted to the column's type, left out when any has
+  none or they are of different `match`. `INTERSECT` and `EXCEPT` give the left side's values only.
 - Its nullability: `UNION` and `UNION ALL` give every query's reasons (a `NULL` literal as `null-literal`), `INTERSECT` none
   when either side has none and otherwise the left side's, `EXCEPT` the left side's. Its `cardinality` is `many` for a
   `UNION`, at most the left side's for `EXCEPT` and the fewer side's for `INTERSECT`; no key passes through one.

@@ -1,0 +1,147 @@
+using Haruspex.Diagnostics;
+using Haruspex.Ir;
+using Haruspex.SqlServer.Inference.Lattice;
+using Haruspex.SqlServer.Semantics;
+
+namespace Haruspex.SqlServer.Inference;
+
+// A value set converted to a type, and the sets of an expression that returns one of its operands' values: CASE, IIF, CHOOSE,
+// COALESCE, ISNULL, a set operation's column, a VALUES column and a value stored (decision 0229). README.md in this folder
+// ("Closed value sets through expressions") gives the rules; LiteralValueSetObservationTests in the differential tests checks
+// each form against the server.
+internal sealed partial class Typer
+{
+    /// <summary>
+    /// The set of values an expression returns when it returns one of <paramref name="values"/>, each converted to its type
+    /// <paramref name="type"/>: the union of their sets, each converted (<see cref="ConvertedSet"/>). Null when any has no set or
+    /// a set that doesn't hold once converted, when the sets are of different matches or kinds, and when no item is left (each
+    /// converted item overflowed, which is an error or NULL, not a value). Where every set is an expression's, its source is
+    /// <paramref name="at"/> when <paramref name="here"/> (a CASE, a COALESCE: the expression whose values they are), else each
+    /// expression's (a set operation's queries).
+    /// </summary>
+    private static IrValueSet? JoinedSets(IEnumerable<Value> values, ScalarType type, SourceLocation at, bool here = true)
+    {
+        var typeOnly = SqlTypes.ToConvertedShape(type, at) is ScalarShape shape ? ScalarFacets.TypeOnly(shape.Type.Facets) : null;
+        var sets = new List<IrValueSet>();
+        foreach (var value in values)
+        {
+            if (value.Shape is not ScalarShape { BuiltIn: { } from, Type.Facets.Values: { } set }
+                || ConvertedSet(set, from, type, typeOnly, cutsPadding: false, stored: false) is not { } converted)
+            {
+                return null;
+            }
+
+            sets.Add(converted);
+        }
+
+        var merged = Merged(sets);
+        return merged is not null && here && merged.From.All(f => f.Kind == IrFactSourceKind.Expression)
+            ? merged with { From = [new IrFactSource(IrFactSourceKind.Expression, at.ToString())] }
+            : merged;
+    }
+
+    /// <summary>The value with <paramref name="set"/> as its value set, its digits and pieces kept; unchanged when there is no set.</summary>
+    private static Value WithSet(Value value, IrValueSet? set) =>
+        set is not null && value.Shape is ScalarShape scalar
+            ? value with { Shape = scalar.WithFacets((scalar.Type.Facets ?? new IrFacets()) with { Values = set }), Digits = value.Digits, Pieces = value.Pieces }
+            : value;
+
+    /// <summary>
+    /// The union of sets of one match and one kind, strings in ordinal order and numbers in numeric order, each once (a number
+    /// compared by its value, so <c>1</c> and <c>1.0</c> are one); null when they differ in match or kind, or hold no item. An
+    /// empty set adds nothing: it is a value that converted to no value of the type.
+    /// </summary>
+    private static IrValueSet? Merged(List<IrValueSet> sets)
+    {
+        sets = [.. sets.Where(s => s.Items.Count > 0)];
+        if (sets.Count == 0 || sets.Select(s => s.Match).Distinct().Count() > 1 || sets.Select(s => s.Items.Any(i => i.IsString)).Distinct().Count() > 1)
+            return null;
+
+        var items = sets.SelectMany(s => s.Items).ToList();
+        IReadOnlyList<IrValue> merged;
+        if (items.Any(i => i.IsString))
+        {
+            merged = [.. items.DistinctBy(i => i.Text, StringComparer.Ordinal).OrderBy(i => i.Text, StringComparer.Ordinal)];
+        }
+        else
+        {
+            var numbers = new List<(ExactDecimal Number, IrValue Item)>();
+            foreach (var item in items)
+            {
+                if (!ExactDecimal.TryParse(item.Text, out var number))
+                    return null;
+                if (!numbers.Any(n => n.Number.CompareTo(number) == 0))
+                    numbers.Add((number, item));
+            }
+
+            merged = [.. numbers.OrderBy(n => n.Number).Select(n => n.Item)];
+        }
+
+        return new IrValueSet([.. merged], sets[0].Match, [.. sets.SelectMany(s => s.From).Distinct()]);
+    }
+
+    /// <summary>
+    /// A value set converted to <paramref name="to"/>, each item as the server converts it; null when no set is known to hold
+    /// there, and empty when every item is a number outside the type, which the conversion makes an error or NULL.
+    /// <list type="bullet">
+    /// <item><b>Strings</b>, exact or padded, into a string type: each item cut short to the type's length (observed: ISNULL's
+    /// second argument, Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short; a stored one) and padded with
+    /// spaces to a fixed length. Where trailing spaces may be lost (<paramref name="cutsPadding"/>), or the set was padded, the
+    /// items are without them and the set is padded. Into <c>char</c> or <c>varchar</c> only items whose characters the type's
+    /// code page has unchanged: in an expression ASCII, which every code page has (<c>N'é'</c> becomes <c>e</c> under a Greek
+    /// collation and is lost in a UTF-8 <c>varchar(1)</c>); stored, printable ASCII (<see cref="Storable"/>). A canonical set, or
+    /// one under a collation, holds only into a varying type as long, which changes no value: stored, only an
+    /// <c>nvarchar</c>.</item>
+    /// <item><b>Exact numbers</b> into an exact number type: each item truncated toward zero into an integer and rounded half away
+    /// from zero into a decimal's places (observed: A_number_stored_in_fewer_places_is_rounded_and_in_an_integer_truncated, and
+    /// for ISNULL), and left out where it is outside the type. Not into <c>bit</c>, which holds 1 for any number but 0, nor
+    /// <c>money</c>.</item>
+    /// <item>Nothing else: a number into a string (<c>10</c> into <c>varchar(1)</c> is <c>*</c>, into <c>nvarchar(1)</c> an
+    /// error), a string into a number or a date.</item>
+    /// </list>
+    /// </summary>
+    /// <param name="typeOnly">The target type's facets, whose bounds a number must be within.</param>
+    /// <param name="stored">Whether the value is stored in a temporary table or table variable, whose code page is tempdb's.</param>
+    private static IrValueSet? ConvertedSet(IrValueSet set, ScalarType from, ScalarType to, IrFacets? typeOnly, bool cutsPadding, bool stored)
+    {
+        if (set.Items.Count == 0)
+            return null;
+        if (set.Items.All(i => i.IsString))
+        {
+            if (!from.IsString || !to.IsString)
+                return null;
+            Func<string, bool> unchanged = stored ? t => Storable(t, to) : t => to.IsNational ? to.IsMax || !t.Any(char.IsSurrogate) : t.All(char.IsAscii);
+            if (set.Match is IrCanonicalMatch or IrCollationMatch)
+            {
+                var asLong = to.IsVarying && (to.IsMax || (!from.IsMax && from.Length <= to.Length));
+                return asLong && (to.IsNational || (!stored && set.Items.All(i => unchanged(i.Text)))) ? set : null;
+            }
+
+            if (set.Items.Any(i => !unchanged(i.Text)))
+                return null;
+
+            var padded = set.Match == IrValueMatch.Padded || cutsPadding;
+            var items = set.Items
+                .Select(i => to.IsMax || i.Text.Length <= to.Length ? i.Text : i.Text[..to.Length])
+                .Select(t => padded ? t.TrimEnd(' ') : to.IsVarying || to.IsMax ? t : t.PadRight(to.Length, ' '))
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .Select(t => new IrValue(t, IsString: true));
+            return set with { Items = [.. items], Match = padded ? IrValueMatch.Padded : IrValueMatch.Exact };
+        }
+
+        if (set.Items.Any(i => i.IsString) || set.Match != IrValueMatch.Exact || !(from.IsInteger || from.IsDecimal) || !(to.IsInteger || to.IsDecimal))
+            return null;
+        var numbers = new List<ExactDecimal>();
+        foreach (var item in set.Items)
+        {
+            if (!ExactDecimal.TryParse(item.Text, out var number))
+                return null;
+            var converted = StoredNumber(number, to.IsInteger ? 0 : to.Scale, toward: to.IsInteger);
+            if (WithinType(converted, typeOnly) && !numbers.Any(n => n.CompareTo(converted) == 0))
+                numbers.Add(converted);
+        }
+
+        return set with { Items = [.. numbers.Order().Select(n => new IrValue(n.ToString(), IsString: false))] };
+    }
+}

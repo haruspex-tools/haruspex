@@ -396,16 +396,16 @@ internal sealed partial class Typer
     /// An integer literal within int's range is an int, never null, counting the digits the server counts for it
     /// (<see cref="IntDigits.CountOf"/>), <paramref name="negative"/> when a sign before it negates it; a larger one is numeric
     /// of its own digits (observed: A_literals_type_is_its_own_digits_or_characters). The parser gives <c>-2147483648</c> as
-    /// one literal, which is int's least value, an int (observed in the same test).
+    /// one literal, which is int's least value, an int (observed in the same test). Its own value, a one-item set (decision 0229).
     /// </summary>
     private Value Integer(IntegerLiteral literal, bool negative = false)
     {
         if (long.TryParse(literal.Value, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var n) && n is >= int.MinValue and <= int.MaxValue)
-            return new Value(SqlTypes.ToConvertedShape(ScalarType.Of(BuiltInType.Int), At(literal)), []) { Digits = IntDigits.Literal(IntDigits.CountOf(literal.Value, negative)) };
+            return OwnValue(new Value(SqlTypes.ToConvertedShape(ScalarType.Of(BuiltInType.Int), At(literal)), []), NumberValue(literal.Value.TrimStart('+'), negative), literal) with { Digits = IntDigits.Literal(IntDigits.CountOf(literal.Value, negative)) };
 
         var digits = literal.Value.TrimStart('-', '+').TrimStart('0').Length;
         return digits <= 38
-            ? new Value(SqlTypes.ToConvertedShape(new ScalarType(BuiltInType.Numeric, Precision: digits), At(literal)), [])
+            ? OwnValue(new Value(SqlTypes.ToConvertedShape(new ScalarType(BuiltInType.Numeric, Precision: digits), At(literal)), []), NumberValue(literal.Value.TrimStart('+'), negative), literal)
             : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The literal {literal.Value} has more than 38 digits.", At(literal)));
     }
 }

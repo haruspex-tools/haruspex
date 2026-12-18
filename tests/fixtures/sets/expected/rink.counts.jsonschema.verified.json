@@ -94,9 +94,11 @@
           "maximum": 2147483647
         },
         "size": {
-          "description": "SQL type varchar(1). varchar(1) counts bytes and its collation isn't declared, so the length is at most 1 code points.",
-          "type": "string",
-          "maxLength": 1
+          "description": "SQL type varchar(1). Facts: values from the expression at procedures/counts.sql:29:12.",
+          "enum": [
+            "L",
+            "S"
+          ]
         }
       },
       "required": [

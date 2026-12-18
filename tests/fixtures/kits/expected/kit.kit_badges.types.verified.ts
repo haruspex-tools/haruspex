@@ -10,7 +10,7 @@
 // optional rather than nullable.
 
 export interface KitBadgesBadge {
-  kind: string
+  kind: "parts" | "empty"
   /** In one of its forms: A bigint, exact only up to 2^53 once parsed. */
   count: number
 }
