@@ -130,6 +130,20 @@ public partial class CompoundAssignmentTests
         Assert.False(Field(Procedure(new(AnsiWarnings: true, ConcatNullYieldsNull: false), body)).Nullable);
     }
 
+    [Theory]
+    [InlineData("@v = maybe &= 6")]
+    [InlineData("@v = maybe = maybe & 6")]
+    public void A_variable_set_with_a_nullable_column_is_null_where_the_column_is(string assignment)
+    {
+        // Observed: a NULL maybe & 6 is NULL, and @v, 0 before, takes it. Nothing else in the operation may be null, and nothing
+        // is known of what the permanent table holds, so the column's nullability is the only reason the variable may be.
+        var body = $"DECLARE @v int = 0;\nUPDATE dbo.t SET {assignment} WHERE id = 1;\nSELECT @v AS v;";
+        var v = Field(Procedure(new(AnsiWarnings: true), body));
+
+        Assert.True(v.Nullable);
+        Assert.Contains(IrNullRule.NullableColumn, IrNavigation.Rules(v));
+    }
+
     [Fact]
     public void A_variable_set_with_a_column_is_what_the_column_stores_not_the_value_converted_to_the_variable_alone()
     {

@@ -57,6 +57,7 @@ public partial class CompoundAssignmentTests
         ("int += a nullable column", "int = 0", "+", "(SELECT maybe FROM dbo.t WHERE id = 1)"),
         ("int += an operation with a nullable operand", "int = 0", "+", "1 + (SELECT maybe FROM dbo.t WHERE id = 1)"),
         ("int -= an operation", "int = 10", "-", "1 - 1"),
+        ("int /= an operation", "int = 10", "/", "1 - 1"),
         ("int += NULL", "int = 1", "+", "NULL"),
         ("int never assigned += 1", "int", "+", "1"),
         ("int += a string", "int = 1", "+", "'2'"),
