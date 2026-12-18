@@ -3,9 +3,9 @@ using Haruspex.Ir;
 namespace Haruspex.Tests.Cli;
 
 /// <summary>
-/// What a document's <c>unknowns</c> must hold for its results' fields (decision 0223): a field whose claim rests on an unknown
-/// has its cause listed at its path, and no place is listed twice. A route that converts an unknown into a known type and records
-/// nothing shows here, in the fixtures and the corpora alike.
+/// What a document's <c>unknowns</c> must hold for the fields of its results' rows (decision 0223): such a field whose claim rests
+/// on an unknown has its cause listed at its path, and no place is listed twice. A route that converts an unknown into a known
+/// type and records nothing shows here, in the fixtures and the corpora alike.
 /// </summary>
 internal static class UnknownCauses
 {
@@ -19,7 +19,11 @@ internal static class UnknownCauses
     /// place, since the count is of places, which names the others it rests on (<c>IrBuilder.Place</c>).
     /// </para>
     /// <para>
-    /// A recursive function's node (<see cref="IrTypeOwner.Function"/>) is left out: its unknowns are listed under each object
+    /// It reads the fields of each named row type a procedure or query file owns, and nothing else: not parameters, not a result
+    /// set whose type is unknown as a whole, and not an unknown inside a field's type (an array's items, JSON text's content, a
+    /// union's variants, a tuple's items, a record's values). Those places are listed by the type conversion itself
+    /// (<c>IrBuilder.Convert</c>) rather than by a conversion that keeps a known type, and <c>UnknownCountTests</c>' kinds hold them.
+    /// A recursive function's node (<see cref="IrTypeOwner.Function"/>) is left out too: its unknowns are listed under each object
     /// that reads it.
     /// </para>
     /// </remarks>
@@ -57,7 +61,13 @@ internal static class UnknownCauses
         return missing;
     }
 
-    /// <summary>Whether a detail names <paramref name="place"/> among the others an entry rests on: "… at a.sql:4:1, a.sql:9:5 too."</summary>
+    /// <summary>
+    /// Whether a detail names <paramref name="place"/> among the others an entry rests on: "… at a.sql:4:1, a.sql:9:5 too." A place
+    /// is matched whole, after "at " or ", " and before "," or " too.", so <c>a.sql:4:1</c> is not found in <c>ba.sql:4:1</c>.
+    /// </summary>
     private static bool Names(string detail, string place) =>
-        detail.Contains(place + ",", StringComparison.Ordinal) || detail.Contains(place + " too.", StringComparison.Ordinal);
+        Before.Any(before => After.Any(after => detail.Contains(before + place + after, StringComparison.Ordinal)));
+
+    private static readonly string[] Before = ["at ", ", "];
+    private static readonly string[] After = [",", " too."];
 }

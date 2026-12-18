@@ -371,7 +371,7 @@ throughout:
 ```
 
 `unknowns` is `"report"`, the default, or `"fail"`. It counts what the summary counts: each place in the output whose type is
-unknown, or whose type is known but that may be null only because an unknown was given to the variable or column it reads
+unknown, or whose type is known but that may be null because of an unknown given to the variable or column it reads
 ([what a run prints](command-line.md#what-a-run-prints)). Declaring such a place `"nullable": false`, with why, resolves its
 unknown.
 
