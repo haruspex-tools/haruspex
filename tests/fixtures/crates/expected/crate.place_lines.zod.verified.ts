@@ -80,6 +80,11 @@ export const PlaceLinesRowSchema = z.object({
    * Why: haruspex explain crate.place_lines qty
    */
   qty: z.int().min(-32768).max(32767).nullable(),
+  /**
+   * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
+   * May be null: it rests on a value whose type is unknown, so nothing is proved of it (unknown).
+   * Why: haruspex explain crate.place_lines packing
+   */
   packing: z.string().nullable(),
   /**
    * May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row).
