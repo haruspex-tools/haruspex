@@ -3,10 +3,12 @@ using Haruspex.Ir;
 namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
-/// The unknowns a variable of a declared type was assigned, by where each is, for the whole document. The variable keeps its
-/// type, so the unknown reaches a result only as a reason it may be null (<see cref="IrNullRule.Unknown"/>), which names the
-/// unknown's place and nothing more. The IR lists such an unknown at each place it reaches, with its reason and why (decision
-/// 0223), and this is where <see cref="IrBuilder"/> finds them.
+/// The unknowns converted to a type they don't decide, by where each is, for the whole document: those assigned to a variable
+/// of a declared type (<c>Walker.Assign</c>), and those written to a column whose type is fixed already, one <c>SELECT … INTO</c>
+/// made or a recursive CTE's (<see cref="Value.JoinConverted"/>). The variable or column keeps its type, so the unknown reaches a
+/// result only as a reason it may be null (<see cref="IrNullRule.Unknown"/>), which names the unknown's place and nothing more.
+/// The IR lists such an unknown at each place it reaches, with its reason and why (decision 0223), and this is where
+/// <see cref="IrBuilder"/> finds them.
 /// </summary>
 /// <remarks>
 /// One for the document, not one for each body: a procedure's result may hold a variable of a procedure it calls, so the unknown

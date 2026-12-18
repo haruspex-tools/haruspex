@@ -50,6 +50,22 @@ public class UnknownCountTests
         new Kind("a value of a type not modelled, assigned to text", "DECLARE @v sql_variant = 1; DECLARE @a nvarchar(100); SET @a = CAST(@v AS nvarchar(100)); SELECT @a AS a;", null, [("results[0][].a", IrUnknownReason.UnsupportedSqlType)]),
         new Kind("a query file's variable", null, "DECLARE @a int; SELECT @a = MAX(p.nope) FROM kit.part AS p; SELECT @a AS a;", [("results[0][].a", IrUnknownReason.UnresolvedColumn)]),
 
+        // A place whose type is known and whose nullability rests on an unknown: a column SELECT … INTO made, which keeps its type
+        // whatever a later write converts to it, or a recursive CTE's column, which keeps its anchor's.
+        new Kind("a SELECT … INTO column updated", "SELECT p.id, p.id AS n INTO #t FROM kit.part AS p; UPDATE #t SET n = (SELECT MAX(q.nope) FROM kit.part AS q); SELECT n FROM #t;", null, [("results[0][].n", IrUnknownReason.UnresolvedColumn)]),
+        new Kind("a SELECT … INTO column updated from a table not in the project", "SELECT p.id, p.id AS n INTO #t FROM kit.part AS p; UPDATE #t SET n = (SELECT MAX(g.id) FROM kit.gone AS g); SELECT n FROM #t;", null, [("results[0][].n", IrUnknownReason.UnresolvedTable)]),
+        new Kind("a SELECT … INTO column inserted into", "SELECT p.id AS n INTO #t FROM kit.part AS p; INSERT INTO #t (n) SELECT q.nope FROM kit.part AS q; SELECT n FROM #t;", null, [("results[0][].n", IrUnknownReason.UnresolvedColumn)]),
+        new Kind("a SELECT … INTO column given VALUES", "SELECT p.id AS n INTO #t FROM kit.part AS p; INSERT INTO #t (n) VALUES ((SELECT MAX(q.nope) FROM kit.part AS q)); SELECT n FROM #t;", null, [("results[0][].n", IrUnknownReason.UnresolvedColumn)]),
+        new Kind("a SELECT … INTO column written by OUTPUT INTO", "SELECT p.id AS n INTO #t FROM kit.part AS p WHERE p.id = 0; UPDATE kit.part SET label = N'x' OUTPUT g.id INTO #t (n) FROM kit.part JOIN kit.gone AS g ON g.id = kit.part.id; SELECT n FROM #t;", null, [("results[0][].n", IrUnknownReason.UnresolvedTable)]),
+        new Kind("a SELECT … INTO column updated by MERGE", "SELECT p.id, p.id AS n INTO #t FROM kit.part AS p; MERGE #t AS t USING kit.part AS p ON t.id = p.id WHEN MATCHED THEN UPDATE SET n = p.nope; SELECT n FROM #t;", null, [("results[0][].n", IrUnknownReason.UnresolvedColumn)]),
+        new Kind("a SELECT … INTO column inserted into by MERGE", "SELECT p.id, p.id AS n INTO #t FROM kit.part AS p; MERGE #t AS t USING kit.part AS p ON t.id = p.id WHEN NOT MATCHED THEN INSERT (id, n) VALUES (p.id, p.nope); SELECT n FROM #t;", null, [("results[0][].n", IrUnknownReason.UnresolvedColumn)]),
+        new Kind("a SELECT … INTO column updated in an IF", "SELECT p.id AS n INTO #t FROM kit.part AS p; IF @@ROWCOUNT > 0 UPDATE #t SET n = (SELECT MAX(q.nope) FROM kit.part AS q); SELECT n FROM #t;", null, [("results[0][].n", IrUnknownReason.UnresolvedColumn)]),
+        new Kind("a SELECT … INTO column updated in a loop", "DECLARE @i int = 0; SELECT p.id AS n INTO #t FROM kit.part AS p; WHILE @i < 3 BEGIN UPDATE #t SET n = (SELECT MAX(q.nope) FROM kit.part AS q); SET @i = @i + 1; END; SELECT n FROM #t;", null, [("results[0][].n", IrUnknownReason.UnresolvedColumn)]),
+        // Two unknowns reach one place: one entry for the place, naming the other (One_place_that_rests_on_several_unknowns_…).
+        new Kind("a SELECT … INTO column written two unknowns, selected twice", "SELECT p.id AS n INTO #t FROM kit.part AS p; INSERT INTO #t (n) SELECT q.nope FROM kit.part AS q; INSERT INTO #t (n) SELECT g.id FROM kit.gone AS g; SELECT n, n AS m FROM #t;", null, [("results[0][].n", IrUnknownReason.UnresolvedColumn), ("results[0][].m", IrUnknownReason.UnresolvedColumn)]),
+        new Kind("a recursive CTE's column", "WITH r (n) AS (SELECT 1 UNION ALL SELECT g.id FROM r JOIN kit.gone AS g ON g.id = r.n) SELECT n FROM r;", null, [("results[0][].n", IrUnknownReason.UnresolvedTable)]),
+        new Kind("a query file's SELECT … INTO column updated", null, "SELECT 1 AS n INTO #t; UPDATE #t SET n = (SELECT MAX(p.nope) FROM kit.part AS p); SELECT n FROM #t;", [("results[0][].n", IrUnknownReason.UnresolvedColumn)]),
+
         // An unknown that changes no claim in the output: not counted.
         new Kind("a column in WHERE", "SELECT p.id FROM kit.part AS p WHERE p.nope = 1;", null, []),
         new Kind("a column counted", "SELECT COUNT(p.nope) AS n FROM kit.part AS p;", null, []),
@@ -103,6 +119,7 @@ public class UnknownCountTests
         Assert.Equal(
             kind.Unknowns.Select(u => (u.Path, u.Reason)).Order(),
             document.Unknowns.Select(u => (u.Path, u.Reason)).Order());
+        Assert.Empty(UnknownCauses.Missing(document));
     }
 
     [Theory]
@@ -181,33 +198,61 @@ public class UnknownCountTests
     }
 
     [Fact]
-    public void In_every_fixture_a_field_of_known_type_that_names_an_unknown_has_the_unknown_listed()
+    public void In_every_fixture_each_field_that_rests_on_an_unknown_has_its_cause_listed()
     {
-        // A field whose reasons to be null name an unknown, and whose type is known, rests on that unknown (decision 0223), so
-        // the document lists it at the field, from the same place. A route that drops the unknown's reason shows here first.
+        // A field whose claim rests on an unknown, through its type or its reasons to be null, has the unknown listed at its path
+        // (decision 0223). A route that converts an unknown to a known type and records nothing shows here first.
         var files = Directory.GetFiles(Path.Combine(RepositoryPaths.Root, "tests", "fixtures"), "*.ir.verified.json", SearchOption.AllDirectories);
         Assert.NotEmpty(files);
-        var missing = new List<string>();
-        foreach (var file in files)
-        {
-            var document = IrJsonReader.Read(File.ReadAllText(file));
-            foreach (var type in document.Types.Values)
-            {
-                if (type.Identity is not { Owner: IrTypeOwner.Procedure or IrTypeOwner.Query } identity)
-                    continue;
-                foreach (var field in type.Fields.Where(f => f.Name is not null && f.Type is not IrUnknownType))
-                {
-                    var path = identity.Path + IrPath.Key(field.Name!);
-                    foreach (var reason in field.NullableBecause.Where(r => r.Rule == IrNullRule.Unknown))
-                    {
-                        if (!document.Unknowns.Any(u => u.Object == identity.Object && u.Path == path && u.At == reason.At))
-                            missing.Add($"{Path.GetFileName(file)}: {identity.Object} {path} names the unknown at {reason.At}");
-                    }
-                }
-            }
-        }
+
+        var missing = files.SelectMany(file => UnknownCauses.Missing(IrJsonReader.Read(File.ReadAllText(file))).Select(m => $"{Path.GetFileName(file)}: {m}"));
 
         Assert.Empty(missing);
+    }
+
+    [Fact]
+    public void A_column_select_into_made_lists_an_unknown_a_procedure_it_calls_writes_to_it()
+    {
+        // INSERT … EXEC converts the callee's unknown column to the caller's, and a callee's UPDATE writes the caller's #t.
+        using var folder = new TempDirectory();
+        folder.File("db/tables.sql", Tables);
+        folder.File("db/procedure.sql", """
+            CREATE PROCEDURE kit.lister AS SELECT g.id AS n FROM kit.gone AS g;
+            GO
+            CREATE PROCEDURE kit.writer AS UPDATE #t SET n = (SELECT MAX(g.id) FROM kit.gone AS g);
+            GO
+            CREATE PROCEDURE kit.received AS
+            BEGIN
+            SELECT p.id AS n INTO #t FROM kit.part AS p; INSERT INTO #t (n) EXEC kit.lister; SELECT n FROM #t;
+            END;
+            GO
+            CREATE PROCEDURE kit.updated AS
+            BEGIN
+            SELECT p.id AS n INTO #t FROM kit.part AS p; EXEC kit.writer; SELECT n FROM #t;
+            END;
+            """);
+        folder.File("haruspex.json", """{ "source": "db", "out": "out", "schemas": { "kit": { "include": ["received", "updated"] } } }""");
+
+        var (exitCode, _, error) = Run(folder, "generate");
+
+        Assert.True(exitCode == 0, error);
+        var document = IrJsonReader.Read(File.ReadAllText(Path.Combine(folder.Path, "out", HaruspexCli.IrFileName)));
+        Assert.Equal(
+            [("kit.received", "results[0][].n", IrUnknownReason.UnresolvedTable), ("kit.updated", "results[0][].n", IrUnknownReason.UnresolvedTable)],
+            document.Unknowns.Select(u => (u.Object, u.Path, u.Reason)).Order());
+        Assert.Empty(UnknownCauses.Missing(document));
+    }
+
+    [Fact]
+    public void A_compound_assignment_to_a_column_select_into_made_lists_what_the_column_rests_on()
+    {
+        // Typed or not, the field claims only what is listed: an unknown compound assignment is listed where the column is read.
+        using var folder = Project(new Kind("compound", "SELECT p.id AS n INTO #t FROM kit.part AS p; UPDATE #t SET n += 1; SELECT n FROM #t;", null, []));
+
+        var (exitCode, _, error) = Run(folder, "generate");
+
+        Assert.True(exitCode == 0, error);
+        Assert.Empty(UnknownCauses.Missing(IrJsonReader.Read(File.ReadAllText(Path.Combine(folder.Path, "out", HaruspexCli.IrFileName)))));
     }
 
     [Fact]

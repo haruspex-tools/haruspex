@@ -674,7 +674,7 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `window-edge` | it reads a row before or after the current one, which may be past the edge of its partition |
 | `domain-error` | it is a math function that may be given a value outside its domain, and the engine or the caller's session may make that null |
 | `too-few-values` | it is a sample statistic, null over fewer than two values |
-| `unknown` | it rests on a value whose type is unknown, so nothing is proved about it: its own, or one assigned to a variable it reads, which keeps its declared type ("Unknowns and overrides", below) |
+| `unknown` | it rests on a value whose type is unknown, so nothing is proved about it: its own, or one given to a variable or column it reads, which keeps its type ("Unknowns and overrides", below) |
 | `declared` | its declaration says it may be null, or absent (in declared results, in the config file or the SQL), which for a result doesn't say how, so it is among its `missingBecause`; `at` is the procedure declared |
 | `not-in-both` | (0.24, of a result in a combined document, its `missingBecause`) only one of the two databases returns it, so against the other it is missing; `at` is the object |
 | `xml-value` | (0.34) it is read from XML by `.value()`, or as an `OPENXML` column, which is null where its path finds no node, or the XML is null; `at` is the `.value()` or `OPENXML` call |
@@ -694,9 +694,10 @@ An entry is for a place whose claim rests on an unknown, in one of two ways
 
 - **Its type is unknown:** the node at `path` is `unknown`, with the same `reason`.
 - **Its type is known, and an unknown is among its reasons to be null:** a reason whose rule is `unknown`, whose `at` is the
-  entry's `at`. A variable of a declared type keeps its type whatever it is assigned, so an unknown assigned to it reaches each
-  place the variable's value goes as that reason alone. The entry gives the reason, the detail and the place of the unknown
-  assigned. A reader must not take an entry at a path to mean that the type there is unknown: the type node says that.
+  entry's `at` or is named in its detail. A variable of a declared type keeps its type whatever it is assigned, so an unknown
+  assigned to it reaches each place the variable's value goes as that reason alone. So does an unknown written to a column whose
+  type is fixed already: one `SELECT … INTO` made, or a recursive CTE's. The entry gives the reason, the detail and the place of
+  the unknown, and its detail names any other unknown the place rests on. A reader must not take an entry at a path to mean that the type there is unknown: the type node says that.
 
 Each place an unknown reaches is an entry, so one unknown read into two columns is two, and a count of `unknowns` counts the places
 in the output that claim less than a known value would let them. An unknown that changes no claim, as a column that can't be found
