@@ -259,6 +259,7 @@ split into parts along the constructs it covers. The families today:
 | Expressions | `ExpressionTests` | `ExpressionObservationTests`, `BitwiseGridTests` | `tests/fixtures/tabs` | "Expressions" |
 | Numbers | `NumericTests` | `NumericObservationTests`, `ArithmeticGridTests` | `tests/fixtures/ledger` | "Decimal arithmetic", "Numeric functions" |
 | Compound assignments | `CompoundAssignmentTests` | `CompoundAssignmentObservationTests`, `ColumnCompoundAssignmentObservationTests` | `tests/fixtures/flow` | "A compound assignment", [decision 0224](docs/decisions/0224-a-compound-assignment-is-its-operation-converted-to-the-variable-s-type.md), [decision 0227](docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md) |
+| Objects the server refuses to create | `RefusedObjectTests` | `BindingObservationTests` (`BindingObservationTests.RefusedObjects.cs`) | none | "Objects the server refuses to create", [decision 0225](docs/decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md) |
 | CASE and its kin | `CaseTests` | `CaseObservationTests` | `tests/fixtures/cases` | "CASE, IIF, CHOOSE and NULLIF", "COALESCE and ISNULL over JSON" |
 | What the server folds | `FoldingTests` | `FoldingObservationTests` | `tests/fixtures/folds` | "What the server folds" |
 | Built-in functions | `FunctionTests` | `FunctionObservationTests` | `tests/fixtures/funcs` | "Built-in functions", "Window functions" |

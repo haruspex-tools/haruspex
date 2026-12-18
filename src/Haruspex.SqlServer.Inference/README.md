@@ -767,6 +767,24 @@ whose walk never reaches the `WITH`, after a `RETURN` say: the server compiles t
 runs. Two names the collation may take for one are unknown in the same way, without saying they are refused (`RepeatedCte`,
 `Typer.NotCreated`).
 
+## Objects the server refuses to create
+
+A view, function, procedure or trigger that SQL Server surely refuses to create gets a warning at its `CREATE`, HAR2109, whether
+or not anything reads it ([decision 0225](../../docs/decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md),
+`RefusedObjects`). The refusals are `ModuleRefusal`'s checks, in the order the server reports them where several apply: a `WITH`
+that names a CTE twice in any body (239); then, for a view or inline function, a column list of another length than the query
+(8158, 8159), a name twice in it (8156), two columns of one name (4506) and a column without one (4511 in a view, 4514 in an
+inline function), each observed at compatibility 160 and 170 (`BindingObservationTests.RefusedObjects.cs`). The warning names the
+error and what creates the object, and what reads a view or inline function refused for its columns takes the same reason
+(`Typer.NotListed`). A pair of names the collation only may take for one is no sure refusal, and gets no warning.
+
+A refusal is sure only where the definition names nothing the project lacks (`Binder.Refusal`). Over a missing table, function or
+column, a view or inline function is refused for that instead (208, 4121, 207), and a procedure, trigger, or multi-statement or
+scalar function may be created, its CTEs checked only when it runs (deferred name resolution; observed:
+`A_module_over_a_missing_object_is_refused_for_that_or_created`). A temporary table, another database, a synonym, a system object
+or an object the server refuses itself counts as missing. Columns are checked by name, against every source the definition reads
+and every name it gives, not scope by scope.
+
 ## Calls
 
 `EXEC` of a procedure of the project is followed: `Walker.Calls.cs` does a call, `ProcedureCalls.cs`
@@ -1108,6 +1126,13 @@ the server's `disallow results from triggers` option is on, and it is off by def
 administrator's, which a database project does not record. So a write that fires a trigger of the project that may return
 result sets makes the procedure's results unknown, `trigger-results`, naming the trigger and its statement; and a trigger
 that returns nothing adds nothing.
+
+A trigger of the project that SQL Server surely refuses to create (`Binder.Refusal`: its `WITH` names a CTE twice) is
+never created as written, so a write doesn't fire it (`A_write_to_a_table_whose_trigger_was_refused_fires_no_trigger`). What its
+body would do is still left unknown, as for any other trigger, since a rewritten one that is created may do it; the reasons say
+that the project's trigger can't be created, rather than that the write fires it (`FiredTrigger.Refused`). Where its body reads a
+name the project lacks, the server may create it after all, and the write then fires it and it fails
+(`A_write_fires_a_trigger_created_over_a_missing_table_and_fails`): the reasons say either may be so (`TriggerRefusal`).
 
 Which triggers a write may fire is followed transitively, each step observed:
 

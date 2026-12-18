@@ -32,7 +32,7 @@ internal sealed partial class Walker
         var at = At(jump);
         if (labels.Unfollowed(jump) is { } why)
         {
-            blocker ??= new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{why}, so the procedure's result sets cannot be listed.", at);
+            blocker ??= new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{why}, so {ResultSets} cannot be listed.", at);
             return Outcome.Ends;
         }
 
