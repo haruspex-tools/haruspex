@@ -32,6 +32,11 @@ An object is *there* when the server has surely created it, not merely when the 
   table does (4121, 208). A type, an XML schema collection or a linked server that isn't there refuses the module for itself
   (243, 2715, 6314, 7202), and the column's error may not be given at all, so nothing is said in that module. A sequence, or
   a procedure called by `EXEC`, that isn't there changes nothing: the column is refused at CREATE.
+- At a compatibility level the project declares, a built-in rowset function the level doesn't have is not there either: the
+  server takes it for an object it can't find (208), deferring a statement where it comes first. A construct the level refuses
+  with an error of its own (102, 195, 319, 10753, 10762) refuses the module for itself, as a type that isn't there does, so
+  nothing is said in that module. Where no level is declared, neither applies
+  ([decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)).
 
 **Context.** Decision 0223 counts an unknown only where a claim in the output rests on it, so a column the server can't find
 in a `WHERE` printed nothing: every claim held, but the SQL can't run as written, and most such procedures are never created.
@@ -58,5 +63,5 @@ is created, it says so.
 **In the code:** `NotFoundColumns` in `Haruspex.SqlServer.Inference`, fed by `Typer.Column` and by its own coverage pass from
 `Typer.Query`, `Typer.Enter` and `Walker.Walk`, which finds the views and functions that may not be there;
 `Unresolved.Refusal`, `MissingColumn.Owner`, `StatementNames.InBindingOrder`, `StatementNames.Refusing` and
-`StatementNames.NamesColumn` in `Haruspex.SqlServer.Semantics`; `RefusedObjects.Readable` for HAR2109's.
+`StatementNames.NamesColumn` in `Haruspex.SqlServer.Semantics`; `Typer.RefusedAtCreate` and `Typer.NotFoundAt` for a declared level; `RefusedObjects.Readable` for HAR2109's.
 Tested by `ColumnNotFoundTests`, and observed in `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.

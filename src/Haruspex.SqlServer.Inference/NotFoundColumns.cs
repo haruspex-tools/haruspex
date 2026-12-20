@@ -439,6 +439,7 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
             .Where(m => found.Keys.Any(k => k.At.File == m.Span.File && Within(m.Span, k.At)))
             .Select(m => m.Name)
             .Concat(refusedObjects)
+            .Concat(queried.Where(m => m.Body is { } body && LevelRefuses(body)).Select(m => m.Name))
             .Concat(Unchecked())
             .ToHashSet(StringComparer.Ordinal);
         for (var more = true; more;)
@@ -464,7 +465,7 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
         model.Functions
             .Select(f => (f.Name, Body: f switch { ScalarFunction scalar => scalar.Body, TableFunction table => table.Body, _ => null }))
             .Where(f => f.Body is SqlBody { Statements: var body }
-                && (StatementNames.NamesColumn(body) || StatementNames.Refusing(body, model, f.Name.Schema) is not null))
+                && (StatementNames.NamesColumn(body) || StatementNames.Refusing(body, model, f.Name.Schema) is not null || LevelRefuses(body)))
             .Select(f => f.Name.ToString());
 
     private string? Warning(SourceLocation at, Found column, Owner owner, HashSet<string> refused)
@@ -476,6 +477,11 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
         // A type, XML schema collection or linked server SQL Server can't find refuses the module for itself, and its error may
         // come first, in this statement or another: nothing is said.
         if (owner.Body is { } body && StatementNames.Refusing(body, model, SchemaOf(owner)) is not null)
+            return null;
+
+        // So does a construct the declared level refuses at CREATE with an error of its own, a syntax error among them (decision
+        // 0231).
+        if (owner.Body is { } held && LevelRefuses(held))
             return null;
 
         if (!owner.Deferred)
@@ -553,12 +559,16 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
     };
 
     /// <summary>The module's schema, which a name without one is looked for in; null for a query file.</summary>
+    /// <summary>Whether the declared level refuses something in <paramref name="body"/> at CREATE with an error of its own; false where no level is declared.</summary>
+    private bool LevelRefuses(TSqlFragment body) => model.CompatibilityLevel is { } level && Typer.RefusedAtCreate(body, level) is not null;
+
     private static string? SchemaOf(Owner owner) => owner.Kind == "file" ? null : owner.Name.Split('.')[0];
 
     /// <summary>
     /// The objects a fragment names, in the order SQL Server binds them, that may not be there when the module is created, as a
-    /// message names each: a temporary table, a synonym, a table or function the project doesn't define, or a view or function
-    /// SQL Server may not have created. Empty when every one is there.
+    /// message names each: a temporary table, a synonym, a table or function the project doesn't define, a built-in rowset
+    /// function the declared level doesn't have, or a view or function SQL Server may not have created. Empty when every one is
+    /// there.
     /// </summary>
     private IEnumerable<string> Absents(TSqlFragment named, Owner owner, HashSet<string> refused, bool temporaries = true)
     {
@@ -568,6 +578,8 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
             {
                 { Kind: WrittenObjectKind.Temporary } => temporaries ? $"the temporary table {name.Written}" : null,
                 { Kind: WrittenObjectKind.Elsewhere or WrittenObjectKind.Missing } => $"{name.Written}, which the project doesn't define,",
+                { Kind: WrittenObjectKind.BuiltIn } when model.CompatibilityLevel is { } level && Typer.NotFoundAt(name.Written, level) =>
+                    $"{name.Written}, which compatibility level {level} doesn't have,",
                 { Found: Synonym } => $"the synonym {name.Written}",
                 { Found: View or Function } when refused.Contains(name.Found.Name.ToString()) => $"{name.Written}, which SQL Server may not have created,",
                 _ => null,

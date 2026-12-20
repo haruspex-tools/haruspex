@@ -3669,6 +3669,12 @@ never other columns or values
 typed from `REGEXP_LIKE`, refused below 170 (195), or from a `WINDOW` clause no `OVER` names, refused below 160 (102), so
 neither is in the table.
 
+The same level decides what a column SQL Server can't find is warned of (HAR2110, "Columns SQL Server can't find"). A rowset
+function the level doesn't find is taken for an object that isn't there, so the warning says the procedure is refused at CREATE,
+or when the statement runs if the server meets the function first. A construct refused as the statement is compiled, `REGEXP_LIKE`
+and a `WINDOW` clause no `OVER` names among them, refuses the module for itself, so nothing is said of a column in it
+(`A_column_the_server_cant_find_is_refused_at_create_unless_a_construct_the_level_lacks_comes_first_or_refuses_the_module`).
+
 ### Dates
 
 - **`DATEDIFF`** is `int`, **`DATEDIFF_BIG`** `bigint`; **`DATEPART`**, **`YEAR`**, **`MONTH`**, **`DAY`** `int`;

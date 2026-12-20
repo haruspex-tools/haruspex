@@ -113,6 +113,46 @@ public class CompatibilityLevelObservationTests(SqlServerFixture server)
         Assert.Equal(expected, observed);
     }
 
+    [Fact]
+    public async Task A_column_the_server_cant_find_is_refused_at_create_unless_a_construct_the_level_lacks_comes_first_or_refuses_the_module()
+    {
+        // What HAR2110 says at a declared level (decision 0231): a rowset function the level doesn't have, met before the missing
+        // column, is taken for an object that isn't there, so the procedure is created and its call fails (208); met after it, the
+        // column's 207 refuses the procedure at CREATE; and a construct the level refuses with an error of its own (here 102)
+        // refuses the procedure for itself, so the column's 207 never comes. Each case is run at every level, the level set in a
+        // batch of its own.
+        (string Construct, bool First, string Query)[] cases =
+        [
+            ("GENERATE_SERIES", true, "SELECT k.id FROM dbo.kiln AS k JOIN GENERATE_SERIES(1, 3) AS g ON g.value = k.id WHERE k.nope = 1"),
+            ("REGEXP_MATCHES", true, "SELECT k.id FROM dbo.kiln AS k JOIN REGEXP_MATCHES('ab', 'a') AS m ON m.match_id = k.id WHERE k.nope = 1"),
+            ("STRING_SPLIT", false, "SELECT k.id FROM dbo.kiln AS k WHERE k.nope = 1 AND k.name IN (SELECT value FROM STRING_SPLIT('a,b', ','))"),
+            ("LEADING, TRAILING or BOTH", false, "SELECT k.id, TRIM(BOTH 'x' FROM k.name) AS t FROM dbo.kiln AS k WHERE k.nope = 1"),
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync(Kilns, token);
+        var expected = new List<string>();
+        var observed = new List<string>();
+        foreach (var level in HaruspexConfig.CompatibilityLevels)
+        {
+            await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+            foreach (var (construct, first, query) in cases)
+            {
+                var needs = Typer.LevelTable.Single(t => t.Construct == construct).Needs;
+                var made = await Outcome(scratch, $"CREATE OR ALTER PROCEDURE dbo.obs_c AS {query};", token);
+                var run = made == "ok" ? await Outcome(scratch, "EXEC dbo.obs_c;", token) : "-";
+                expected.Add(level >= needs.Level ? $"{level} {construct}: 207 -"
+                    : !needs.WhenRun ? $"{level} {construct}: {needs.Errors} -"
+                    : first ? $"{level} {construct}: ok 208" : $"{level} {construct}: 207 -");
+                observed.Add($"{level} {construct}: {made} {run}");
+                if (made == "ok")
+                    await scratch.ExecuteAsync("DROP PROCEDURE dbo.obs_c;", token);
+            }
+        }
+
+        Assert.Equal(expected, observed);
+    }
+
     /// <summary>"ok", or the number of the error a batch fails with.</summary>
     private static async Task<string> Outcome(ScratchDatabase scratch, string batch, CancellationToken token)
     {

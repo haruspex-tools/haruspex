@@ -45,6 +45,14 @@ construct is unknown (`unsupported-source`). Where the level isn't known, it is 
    them is a warning at the procedure, view or function the server refuses to create, a refusal of the statement rather than of a
    value, as [HAR2109](../diagnostics/HAR2109.md) gives for the refusals
    [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) lists; they are left for it to report.
+5. **A column SQL Server can't find.** The same table decides what HAR2110 says at a declared level
+   ([decision 0230](0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md)). A rowset function the
+   level doesn't find (208) is taken for an object that isn't there: met before the column, it defers the statement, so the
+   procedure is created and its call fails; met after it, the column's 207 refuses the procedure at CREATE. The order isn't
+   modelled, so the warning says both. A construct the level refuses with an error of its own refuses the module for itself, and
+   the column's 207 never comes, so the warning says nothing there; `REGEXP_LIKE` below 170 and a `WINDOW` clause no `OVER`
+   names below 160 count, though they type nothing. Observed by
+   `A_column_the_server_cant_find_is_refused_at_create_unless_a_construct_the_level_lacks_comes_first_or_refuses_the_module`.
 
 **What it rests on.** Observed on SQL Server 2025 RTM-CU10.
 - **A sweep of 476 constructs at each level from 100 to 170**: every call of the catalogue sweep, and 74 statements written by hand
@@ -106,4 +114,5 @@ returns a result, so the claims typed from it describe nothing. Taking them away
 0067's balance, and one table, checked against the server at every level, keeps the claims and their reasons together.
 
 **In the code:** `LevelNeeded`, `FunctionTyping.Needs`, `CallClauses.Entry.Needs` and `Typer.LevelTable` in the inference;
-`Typer.Function`, `Typer.LackingRows`, `Typer.Window` and `Typer.PathAggregate` read them; `Typer.VectorParameterShape` for the vector bound.
+`Typer.Function`, `Typer.LackingRows`, `Typer.Window` and `Typer.PathAggregate` read them; `Typer.VectorParameterShape` for the vector bound; `Typer.RefusedAtCreate` and
+`Typer.NotFoundAt` for HAR2110.

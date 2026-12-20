@@ -298,6 +298,63 @@ public class ColumnNotFoundTests
             Assert.Single(Warnings(run)).Message);
     }
 
+    // ---- at a declared compatibility level -------------------------------------------------------------------------------
+
+    private static Outcome<IrDocument> RunAtLevel(int level, string procedure) =>
+        InferProcedure.InferredAtLevel(level, ("tables.sql", Tables), ("p0.sql", procedure));
+
+    private const string Series = "CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN GENERATE_SERIES(1, 3) AS g ON g.value = o.id WHERE o.missing = 1;";
+    private const string Matches = "CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN REGEXP_MATCHES(N'ab', N'a') AS m ON m.match_id = o.id WHERE o.missing = 1;";
+    private const string Trimmed = "CREATE PROCEDURE shop.p AS SELECT o.id, TRIM(BOTH N'x' FROM o.note) AS t FROM shop.orders AS o WHERE o.missing = 1;";
+    private const string ColumnFirst = "CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE o.missing = 1 AND o.note IN (SELECT value FROM STRING_SPLIT(N'a,b', N','));";
+    private const string Refused = "SQL Server refuses to create the procedure shop.p: the table shop.orders has no column missing (error 207).";
+
+    private static string Hedged(string function, int level) =>
+        $"SQL Server refuses the procedure shop.p: the table shop.orders has no column missing (error 207). It does so at CREATE, or, if it meets {function}, which compatibility level {level} doesn't have, first in the statement and can't find it, only when the statement runs.";
+
+    [Theory]
+    [InlineData(Series, "GENERATE_SERIES", 150)]
+    [InlineData(Series, "GENERATE_SERIES", 120)]
+    [InlineData(Matches, "REGEXP_MATCHES", 160)]
+    [InlineData(Matches, "REGEXP_MATCHES", 120)]
+    [InlineData(ColumnFirst, "STRING_SPLIT", 120)]
+    public void A_rowset_function_the_declared_level_does_not_have_may_defer_the_statement_as_one_the_project_lacks(string procedure, string function, int level)
+    {
+        // At a level that lacks it, SQL Server takes the function for an object it can't find: met before the column, it defers
+        // the statement, so the procedure is created and fails when it runs (208); met after it, the column's 207 refuses the
+        // procedure at CREATE. The order isn't modelled (decision 0230), so both are said.
+        var warning = Assert.Single(Warnings(RunAtLevel(level, procedure)));
+        Assert.Equal(Hedged(function, level), warning.Message);
+    }
+
+    [Theory]
+    [InlineData(Series, 160)]
+    [InlineData(Matches, 170)]
+    [InlineData(ColumnFirst, 130)]
+    [InlineData(Trimmed, 160)]
+    public void At_a_declared_level_that_has_the_construct_the_column_is_refused_at_create(string procedure, int level) =>
+        Assert.Equal(Refused, Assert.Single(Warnings(RunAtLevel(level, procedure))).Message);
+
+    [Theory]
+    [InlineData(Series)]
+    [InlineData(Matches)]
+    [InlineData(Trimmed)]
+    [InlineData(ColumnFirst)]
+    public void Where_the_level_is_not_known_the_column_is_refused_at_create(string procedure) =>
+        Assert.Equal(Refused, Assert.Single(Warnings(Run(procedure))).Message);
+
+    // Refused at CREATE for the construct (102, 195, 319), the module may never be refused for the column: nothing is said, as
+    // for a type the project lacks (decision 0230).
+    [Theory]
+    [InlineData(Trimmed, 150)]
+    [InlineData(Trimmed, 100)]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE o.missing = 1 AND TRY_CONVERT(int, o.note) = 1;", 100)]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE o.missing = 1; SELECT o.id FROM shop.orders AS o WHERE REGEXP_LIKE(o.note, N'a');", 160)]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o CROSS APPLY OPENJSON(o.note) WITH (a int) AS j WHERE o.missing = 1;", 120)]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id, SUM(o.qty) OVER w AS s FROM shop.orders AS o WHERE o.missing = 1 WINDOW w AS (ORDER BY o.id);", 150)]
+    public void A_construct_the_declared_level_refuses_with_an_error_of_its_own_anywhere_in_the_module_leaves_the_column_unsaid(string procedure, int level) =>
+        Assert.Empty(Warnings(RunAtLevel(level, procedure)));
+
     // ---- query files -----------------------------------------------------------------------------------------------------
 
     [Fact]

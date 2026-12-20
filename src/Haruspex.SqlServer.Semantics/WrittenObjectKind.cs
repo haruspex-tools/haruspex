@@ -14,4 +14,10 @@ public enum WrittenObjectKind
 
     /// <summary>An object of the project: <see cref="WrittenObject.Found"/>.</summary>
     Found,
+
+    /// <summary>
+    /// A built-in rowset function, as SQL writes it (<c>STRING_SPLIT</c>, <c>GENERATE_SERIES</c>, the <c>REGEXP_</c> tables, or
+    /// <c>OPENJSON</c> without <c>WITH</c>), which a compatibility level that lacks it takes for an object it can't find.
+    /// </summary>
+    BuiltIn,
 }

@@ -56,7 +56,10 @@ internal static class InferProcedure
     /// As <c>Infer</c>, of every procedure in a <c>.sqlproj</c> whose <c>CompatibilityMode</c> is <paramref name="level"/>: a
     /// folder of scripts gives no level.
     /// </summary>
-    public static IrDocument InferAtLevel(int level, params (string File, string Sql)[] files)
+    public static IrDocument InferAtLevel(int level, params (string File, string Sql)[] files) => InferredAtLevel(level, files).Expected();
+
+    /// <summary>As <c>InferAtLevel</c>, with the run's diagnostics.</summary>
+    public static Outcome<IrDocument> InferredAtLevel(int level, params (string File, string Sql)[] files)
     {
         using var dir = new TempDirectory();
         foreach (var (file, sql) in files)
@@ -73,6 +76,6 @@ internal static class InferProcedure
                 """),
             []);
         Assert.True(project.Diagnostics.Count == 0, string.Join("\n", project.Diagnostics));
-        return project.Infer(project.Procedures).Expected();
+        return project.Infer(project.Procedures);
     }
 }

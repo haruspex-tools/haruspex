@@ -17,7 +17,8 @@ public static class StatementNames
     /// among them, as SQL Server defers a statement that calls one it can't find (error 4121), as it does for a table. A call on a
     /// column (<c>o.doc.value(…)</c>, whose first part is a source's name or alias) calls a method, and names no object. A CTE's
     /// name is left out, and so is an INSERT's target, which the server binds after the rows it inserts. A name without a schema
-    /// is looked for in <paramref name="schema"/> and then in <c>dbo</c>.
+    /// is looked for in <paramref name="schema"/> and then in <c>dbo</c>. A built-in rowset function is among them too, as
+    /// <see cref="WrittenObjectKind.BuiltIn"/>: a level that lacks it takes it for a function it can't find.
     /// </summary>
     /// <param name="fragment">The statement, or a view's or function's query.</param>
     /// <param name="model">The project's model.</param>
@@ -73,6 +74,8 @@ public static class StatementNames
 
     private static WrittenObject Meaning(Written name, DatabaseModel model, string? schema)
     {
+        if (name.BuiltIn)
+            return new WrittenObject(name.Text, WrittenObjectKind.BuiltIn, null);
         if (name.Base.StartsWith('#'))
             return new WrittenObject(name.Text, WrittenObjectKind.Temporary, null);
         if (name.Database is not null)
@@ -141,7 +144,7 @@ public static class StatementNames
     };
 
     /// <summary>A name as written: its parts, and whether a function is called by it.</summary>
-    private sealed record Written(string Text, string? Database, string? Schema, string Base, bool Function, bool InCte);
+    private sealed record Written(string Text, string? Database, string? Schema, string Base, bool Function, bool InCte, bool BuiltIn = false);
 
     /// <summary>The names and aliases of a fragment's sources, which a call's first part names when it calls a method on a column.</summary>
     private sealed class ExposedFinder : TSqlFragmentVisitor
@@ -202,6 +205,16 @@ public static class StatementNames
         }
 
         public override void Visit(SchemaObjectFunctionTableReference node) => names.Add(Of(node.SchemaObject, function: true));
+
+        // A built-in rowset function, which a level that lacks it takes for a function it can't find (decision 0231).
+        public override void Visit(GlobalFunctionTableReference node) =>
+            names.Add(new Written(node.Name.Value.ToUpperInvariant(), null, null, node.Name.Value, Function: true, ctes > 0, BuiltIn: true));
+
+        public override void Visit(OpenJsonTableReference node)
+        {
+            if (node.SchemaDeclarationItems.Count == 0)
+                names.Add(new Written("OPENJSON", null, null, "OPENJSON", Function: true, ctes > 0, BuiltIn: true));
+        }
 
         public override void Visit(FunctionCall call)
         {

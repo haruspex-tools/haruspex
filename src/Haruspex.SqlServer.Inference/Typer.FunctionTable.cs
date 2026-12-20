@@ -770,7 +770,7 @@ internal sealed partial class Typer
     /// function, else an aggregate or a scalar function), or the syntax ScriptDom gives a function of its own. Null for anything
     /// else, and for a function the catalogue lacks.
     /// </summary>
-    private static FunctionTyping? TypingOf(ScalarExpression expression)
+    internal static FunctionTyping? TypingOf(ScalarExpression expression)
     {
         var function = expression switch
         {
