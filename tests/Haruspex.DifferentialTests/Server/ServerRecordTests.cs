@@ -5,6 +5,9 @@ namespace Haruspex.DifferentialTests.Server;
 /// <summary>What a test that loses its connection is told of it (<see cref="ServerRecordAttribute"/>).</summary>
 public sealed class ServerRecordTests(SqlServerFixture server)
 {
+    // How long the server's record of an ended connection is waited for: the latest seen came 1.7 seconds after the error.
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
     [Fact]
     public async Task A_connection_the_server_ends_is_known_for_lost_and_is_in_the_server_s_record()
     {
@@ -18,7 +21,14 @@ public sealed class ServerRecordTests(SqlServerFixture server)
         var ended = await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
 
         Assert.True(ServerRecordAttribute.IsLost([ended.Message]), ended.Message);
-        Assert.Contains($"<Spid>{number}</Spid>", server.EndedConnections(), StringComparison.Ordinal);
+
+        // The record can come after the error (SqlServerFixture.EndedConnectionAsync): it is waited for, for a bounded time. A
+        // record of another connection is never taken for this one's, so a wrong record fails as a missing one does.
+        var record = await server.EndedConnectionAsync(ended.ClientConnectionId, Patience, TestContext.Current.CancellationToken);
+        Assert.True(record is not null, $"The server wrote no record of connection {ended.ClientConnectionId} in {Patience.TotalSeconds} seconds. {server.EndedConnections()}");
+        Assert.Contains($"<Spid>{number}</Spid>", record, StringComparison.Ordinal);
+        Assert.Contains("<RecordType>ConnectionClose</RecordType>", record, StringComparison.Ordinal);
+        Assert.Contains("<SessionIsKilled>1</SessionIsKilled>", record, StringComparison.Ordinal);
     }
 
     [Theory]
