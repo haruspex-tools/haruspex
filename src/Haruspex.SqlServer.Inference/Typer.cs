@@ -175,6 +175,7 @@ internal sealed partial class Typer(
             return new Row([], byAll);
         var scope = Attach(enclosing.In(bound.Scope));
         uses?.Specification(query, scope, this);
+        summaries.NotFound.Specification(query, scope.Bound, binder);
 
         // WHERE, the joins' ON and HAVING prove columns and aggregates non-null in the rows they keep (Typer.Refinement.cs), for
         // the select list and every subquery in it; GROUP BY is not read beyond what cardinality needs.
@@ -589,8 +590,15 @@ internal sealed partial class Typer(
         RelationColumn { Relation: XmlNodesCall } => NodeColumn(Text(column), At(column)),
         RelationColumn local => FromLocal(local.Source, local.Ordinal, scope, At(column)),
         UnlistedColumn unlisted => FromLocal(unlisted.Source, -1, scope, At(column)),
-        Unresolved unbound => Value.Unknown(Unknown(unbound.Problem)),
+        Unresolved unbound => NotFound(unbound, column, scope),
     };
+
+    /// <summary>The unknown for a column that can't be bound, recorded for the warning HAR2110 where the server surely refuses it.</summary>
+    private Value NotFound(Unresolved unbound, ColumnReferenceExpression column, ReadScope scope)
+    {
+        summaries.NotFound.Record(unbound, column, scope.Bound);
+        return Value.Unknown(Unknown(unbound.Problem));
+    }
 
     /// <remarks>
     /// The column's facts (length, digits, bounds, value sets) travel with the value only while it passes through

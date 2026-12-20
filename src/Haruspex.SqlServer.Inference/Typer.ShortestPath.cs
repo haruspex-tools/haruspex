@@ -36,6 +36,13 @@ internal sealed partial class Typer
     }.ToFrozenDictionary();
 
     /// <summary>
+    /// What a graph path aggregate needs: below 110 the server doesn't parse <c>WITHIN GROUP</c> (102), and refuses <c>LAST_VALUE</c>
+    /// over a path (10753), as it compiles the statement.
+    /// </summary>
+    /// <param name="function">The aggregate, if the catalogue has it.</param>
+    internal static LevelNeeded PathNeeds(BuiltInFunction? function) => new(110, function == WindowFunctions.LastValue ? "10753" : "102", WhenRun: false);
+
+    /// <summary>
     /// An aggregate over a path's steps, <c>WITHIN GROUP (GRAPH PATH)</c>: the ordinary aggregate's type, over every column type
     /// (observed: A_graph_path_aggregate_has_the_ordinary_aggregates_type), and NULL only where its argument is, since a path has
     /// at least one step (a quantifier starts at 1, 13942). <c>SUM</c>, <c>AVG</c>, <c>MIN</c>, <c>MAX</c> and <c>STRING_AGG</c>
@@ -51,6 +58,9 @@ internal sealed partial class Typer
     {
         var function = F.Named(call.FunctionName.Value, FunctionForm.Aggregate) ?? F.Named(call.FunctionName.Value, FunctionForm.Window);
         var name = (function?.Name ?? Text(call.FunctionName)).ToUpperInvariant();
+
+        if (Lacking($"{name} WITHIN GROUP (GRAPH PATH)", PathNeeds(function), call) is { } lacked)
+            return lacked;
         if (function is not null && PathRefusals.TryGetValue(function, out var error))
             return NotModelled(call, $"SQL Server refuses {name} WITHIN GROUP (GRAPH PATH) ({error}).");
         if (function is null || !PathAggregates.Contains(function))

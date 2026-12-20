@@ -72,5 +72,7 @@ the text and the range on parameters only.
 **Reason.** The parameter now says exactly what the server takes, with nodes every emitter and reader already handles, and the
 generated function sends only text the server reads as the caller's numbers, rounded to `real`.
 
+**At levels 100 to 120**, which refuse an item past `real`'s greatest, the bound is that where the level is known: [decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md).
+
 **In the code:** `Typer.VectorParameterShape` and `SqlTypes.ToParameterShape` in the inference; `TableTypes.Rows` for the
 table type's reason; `ParameterLowering.SentVector` in the Zod emitter; `DriverTypes` in the mssql emitter, unchanged.

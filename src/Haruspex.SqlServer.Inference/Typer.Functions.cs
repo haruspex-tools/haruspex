@@ -253,6 +253,8 @@ internal sealed partial class Typer
     {
         var reference = symbol.Syntax;
         var at = At(reference);
+        if (LackingRows(RowsetFunctions.GenerateSeries, reference) is { } lacked)
+            return lacked;
         var arguments = reference.Parameters.ToList();
         if (arguments.Count is not (2 or 3))
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, "GENERATE_SERIES takes two or three arguments.", at));
@@ -274,9 +276,6 @@ internal sealed partial class Typer
 
     // ---- STRING_SPLIT -----------------------------------------------------------------------------------------------------
 
-    /// <summary>The least compatibility level that has <c>STRING_SPLIT</c>.</summary>
-    private const int StringSplitLevel = 130;
-
     /// <summary>
     /// <c>STRING_SPLIT(s, separator [, 1])</c> in FROM: <c>value</c>, s's type made varying, of its length, max staying max,
     /// <c>nvarchar</c> if the separator is; never null, since a NULL string gives no rows and an empty piece is <c>''</c>. With
@@ -292,13 +291,8 @@ internal sealed partial class Typer
     {
         var reference = symbol.Syntax;
         var at = At(reference);
-        if (model.CompatibilityLevel is < StringSplitLevel and var level)
-        {
-            return LocalRelationValues.Unknown(Unsupported(
-                IrUnknownReason.UnsupportedSource,
-                $"STRING_SPLIT needs compatibility level {StringSplitLevel}; at {LevelSource()}, {level}, SQL Server doesn't find it (208).",
-                at));
-        }
+        if (LackingRows(RowsetFunctions.StringSplit, reference) is { } lacked)
+            return lacked;
 
         if (reference.Parameters.Count is not (2 or 3) || symbol.Columns is not { } columns)
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: STRING_SPLIT is read with two arguments, or three whose last is the literal 0, 1 or NULL.", at));

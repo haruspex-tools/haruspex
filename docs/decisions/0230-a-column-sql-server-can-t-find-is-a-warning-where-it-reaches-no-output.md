@@ -1,0 +1,67 @@
+# A column SQL Server can't find is a warning where it reaches no output, worded by when the server refuses it
+
+**Date:** 18 Dec 2026
+
+**Decision.** A column that SQL Server can't find, named where it reaches no output (a `WHERE`, an `ORDER BY`, an `UPDATE`, a
+variable never read and the rest), is a warning, HAR2110, at the column. The message says when the server refuses it, as
+observed: at CREATE, for a view or an inline function, and for any module whose statement names only objects that are there;
+when the statement runs, for a column of a temporary table the module or its caller creates, naming the caller; and at CREATE
+or when the statement runs, where the statement also names an object that may not be there when the module is created. A query
+file is refused before any of it runs, or when the deferred statement runs. The warning is given only where the server surely
+refuses the name, over sources whose columns are surely known; elsewhere nothing is said. A column that reaches the output is an
+unknown ([decision 0223](0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)) and isn't warned of again;
+a second such column in the same expression, which no unknown names, is warned of.
+
+An object is *there* when the server has surely created it, not merely when the project defines it:
+
+- A table, a user-defined type or a sequence of the project is there.
+- A view or an inline function is there only if nothing haruspex finds says the server refuses it (no HAR2109, no column it
+  can't find) and every object it names is there in turn, found by repeating the check over the modules until nothing more changes. Neither is ever deferred, so
+  one that names an object that isn't there is refused itself (a view calling a function that isn't there: 4121, observed by
+  `A_view_calling_a_function_not_there_before_the_column_is_refused_for_the_function`).
+- A scalar or multi-statement function is there unless the server refuses it for itself: HAR2109, a column its T-SQL body
+  names (its body is not all read here, so any column counts), or a type, XML schema collection or linked server the project
+  lacks. What it names in turn does not count: such a function is created though a function or table it names isn't there,
+  the name waiting until it runs. Observed by
+  `A_function_naming_one_not_there_is_created_so_a_statement_calling_it_is_refused_at_create`: a scalar function calling a
+  function that isn't there, a scalar function reading a table that isn't there, and a multi-statement function reading a
+  table-valued function that isn't there are each created, and a statement calling one before a column the server can't find
+  is refused at CREATE (207).
+- Anything else is not surely there: a temporary table, a synonym (its target may differ), and an object the project doesn't
+  define, in another database or not. A scalar or table-valued function that isn't there defers a statement met first as a
+  table does (4121, 208). A type, an XML schema collection or a linked server that isn't there refuses the module for itself
+  (243, 2715, 6314, 7202), and the column's error may not be given at all, so nothing is said in that module. A sequence, or
+  a procedure called by `EXEC`, that isn't there changes nothing: the column is refused at CREATE.
+- At a compatibility level the project declares, a built-in rowset function the level doesn't have is not there either: the
+  server takes it for an object it can't find (208), deferring a statement where it comes first. A construct the level refuses
+  with an error of its own (102, 195, 319, 10753, 10762) refuses the module for itself, as a type that isn't there does, so
+  nothing is said in that module. Where no level is declared, neither applies
+  ([decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)).
+
+**Context.** Decision 0223 counts an unknown only where a claim in the output rests on it, so a column the server can't find
+in a `WHERE` printed nothing: every claim held, but the SQL can't run as written, and most such procedures are never created.
+The typer bound only the columns whose values it reads, so the clauses it never reads for a value were never bound at all.
+When the server refuses the SQL depends on deferred name resolution: it binds a statement's names in order (its CTEs, then FROM
+left to right, WHERE, the select list, an INSERT's rows before its target), and the first name it can't find decides. A table
+that isn't there defers the statement to when it runs; a column refuses the module at CREATE. Each statement is bound alone,
+and a deferred one that never runs fails nothing.
+
+**Alternatives.**
+
+- *An unknown.* No claim rests on the column, so the count would fail `check` over output whose every claim holds (decision 0223).
+- *One wording, "refused".* It would say nothing a reader can act on about a deployment: a procedure refused at CREATE stops it,
+  one refused when a statement runs fails later, and only for some callers.
+- *Modelling the binding order*, to say "at CREATE" or "when it runs" for a statement that also names a table which may not be
+  there. It needs the server's order for every form of statement, each observed, and the table may be there after all, when it
+  is outside the project. Saying both is true without it; the order is left for later.
+- *Binding the skipped clauses by typing them.* Typing changes values and facts; a pass that binds only names changes no claim.
+
+**Reason.** The warning tells the reader what the server does with SQL haruspex can see is wrong, without changing what is
+claimed of the output, and it says no more than is certain: where the server's choice depends on what is there when the module
+is created, it says so.
+
+**In the code:** `NotFoundColumns` in `Haruspex.SqlServer.Inference`, fed by `Typer.Column` and by its own coverage pass from
+`Typer.Query`, `Typer.Enter` and `Walker.Walk`, which finds the views and functions that may not be there;
+`Unresolved.Refusal`, `MissingColumn.Owner`, `StatementNames.InBindingOrder`, `StatementNames.Refusing` and
+`StatementNames.NamesColumn` in `Haruspex.SqlServer.Semantics`; `Typer.RefusedAtCreate` and `Typer.NotFoundAt` for a declared level; `RefusedObjects.Readable` for HAR2109's.
+Tested by `ColumnNotFoundTests`, and observed in `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.

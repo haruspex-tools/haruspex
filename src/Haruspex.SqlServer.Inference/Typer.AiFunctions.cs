@@ -9,9 +9,6 @@ namespace Haruspex.SqlServer.Inference;
 // describes them as nullable, in docs/decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md.
 internal sealed partial class Typer
 {
-    /// <summary>The least compatibility level that parses <c>AI_GENERATE_CHUNKS</c>.</summary>
-    private const int ChunksLevel = 170;
-
     /// <summary>
     /// <c>AI_GENERATE_CHUNKS</c> in FROM: <c>chunk</c>, the source's string type made varying, of its declared length, max staying
     /// max; <c>chunk_order</c> and <c>chunk_offset</c> bigint, <c>chunk_length</c> int. None is ever NULL, though the server describes each as nullable: a NULL or empty source gives no rows, and a
@@ -28,13 +25,8 @@ internal sealed partial class Typer
     {
         var reference = symbol.Syntax;
         var at = At(reference);
-        if (model.CompatibilityLevel is < ChunksLevel and var level)
-        {
-            return LocalRelationValues.Unknown(Unsupported(
-                IrUnknownReason.UnsupportedSource,
-                $"AI_GENERATE_CHUNKS needs compatibility level {ChunksLevel}; at {LevelSource()}, {level}, SQL Server doesn't parse it (102).",
-                at));
-        }
+        if (LackingRows(RowsetFunctions.AiGenerateChunks, reference) is { } lacked)
+            return lacked;
 
         if (symbol.Columns is not { } columns)
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: AI_GENERATE_CHUNKS with ENABLE_CHUNK_SET_ID is not modelled.", at));

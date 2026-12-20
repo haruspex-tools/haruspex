@@ -738,6 +738,49 @@ that joining makes, of two paths' rows or two JSON objects, keeps none in any va
 (an owner's short name passes as a dog's). A procedure and its parameters take their own. Why:
 [decision 0128](../../docs/decisions/0128-a-column-s-description-reaches-the-fields-that-are-that-column.md).
 
+## Columns SQL Server can't find
+
+A column the binder can't find in a value the output reads (a select list's column, a variable assigned and then returned) is
+an unknown, `unresolved-column`. One the output never reads claims nothing: in a `WHERE`, an `ORDER BY`, a join's `ON`, `GROUP BY`
+or `HAVING`, a condition of `IF`, `WHILE` or `CASE`, an aggregate's argument, an `UPDATE` or `DELETE`, a `RETURN`, a subquery under
+`EXISTS` or `IN`, a variable never read. It is a warning instead, HAR2110, since SQL Server refuses the SQL
+([decision 0230](../../docs/decisions/0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md)).
+
+`NotFoundColumns` collects them. `Typer.Column` records each column it can't bind, and a coverage pass binds the clauses the typer
+never reads for a value: for each query the typer reads (`Typer.Query`, `Typer.Enter`) every column reference in its own
+clauses, each subquery and derived table in them bound in a scope of its own, and for each statement (`Walker.Walk`) the
+condition of `IF` and `WHILE`, `RETURN`'s value, and an `UPDATE`'s or `DELETE`'s clauses. It only binds names, through the one
+resolver, so it changes no value. A one-part name in `ORDER BY` that the select list names is the select list's column, as
+SQL Server reads it. An argument the function catalogue marks as a keyword ScriptDom parses as a column's name
+(`BuiltInFunction.KeywordArgument`: the kind `ISJSON(s, ARRAY)` tests for) is not bound; a date part (`DATEADD(day, …)`)
+ScriptDom parses as an identifier, not a column. No argument of an ODBC function (`{fn TIMESTAMPADD(SQL_TSI_DAY, …)}`), nor
+of an unqualified call the catalogue lacks, is bound either: which is a keyword can't be told.
+
+A warning is given only where the binder says the server surely refuses the name (`Unresolved.Refusal`: 207 for a column no
+source has, 209 for one two sources of the nearest scope have), and only over sources whose columns are surely known: a table
+of the project not named through a synonym, a view, a CTE, a derived table, a table variable or a temporary table. A name the
+collation may or may not match, a qualifier that names no source (it may be a property of a CLR type's column), a table-valued
+function, `inserted` and `deleted`, `OUTPUT`, `MERGE` and `APPLY` get none, and so does a name with no qualifier that a
+caller's temporary table may have beside another source. A place reached by several walks is warned of once, and not at all
+where an unknown already names it; a second such column in an expression whose first is an unknown is warned of.
+
+**When the server refuses it** depends on deferred name resolution (`tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`): the server binds
+a statement's names in order, its CTEs, then FROM left to right, WHERE left to right, then the select list, an INSERT's rows
+before its target; the first name it can't find decides. A table that isn't there defers the statement until it runs; a column
+refuses the module at CREATE. So the warning says:
+
+| Where | When |
+|---|---|
+| A view or an inline function | At CREATE: neither is ever deferred. One that also names an object that may not be there may be refused for that instead, and the message says so |
+| A statement whose every table and function, scalar or table-valued, is the project's and there (an INSERT's target aside) | At CREATE, even in a branch never taken |
+| A column of a temporary table the module creates on every path before the statement | When the statement runs; never, if it never runs |
+| A column of a caller's temporary table, seen through one caller (the module creating it only after the statement, if at all) | When that caller calls it; a caller whose table has the column runs it |
+| A column of a temporary table the module creates before the statement only in a branch, or in a loop around it | Nothing is said: it may be the module's or a caller's |
+| A statement that also names a temporary table, a synonym, a table or function the project lacks, or a view or function SQL Server may not have created (one with a column it can't find, one HAR2109 says it refuses, one naming a table that may not be there, or a scalar or multi-statement function naming any column, whose body isn't all read; an unknown alone is no reason) | At CREATE, or when the statement runs: the order is not modelled, and a table outside the project may be there. The message names the first such table in the order the server binds them |
+| A query file | Before any of it runs, as `sp_executesql` compiles it whole; a deferred statement when it runs |
+| A module that names a type, an XML schema collection or a linked server the project lacks, anywhere (`StatementNames.Refusing`) | Nothing is said: SQL Server refuses the module for that, and may not give the column's error |
+| A statement over a temporary table that also names another object that may not be there | Nothing is said: it may fail for that object when it runs |
+
 ## CTEs
 
 A CTE is part of its statement's query: its columns' values pass through unchanged, live JSON included
@@ -3486,9 +3529,14 @@ server keeps, ±340282356779733623858607532500980858880, the greatest double who
 the text of exactly n numbers, rounds each to the nearest `real`, and refuses any other text (42204, 13671, 13609, 13670, 42241). The
 generated function takes the array and sends its text
 ([decision 0188](../../docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md);
-`Typer.VectorParameterShape`, observed in `VectorParameterObservationTests`). A result's items keep no range; an `OUTPUT`
+`Typer.VectorParameterShape`, observed in `VectorParameterObservationTests`). At a compatibility level known to be 100, 110
+or 120, which refuse an item whose double is past `real`'s greatest, the range is ±340282346638528859811704183484516925440,
+`real`'s greatest ([decision 0231](../../docs/decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)). A result's items keep no range; an `OUTPUT`
 parameter's value keeps the parameter's, which a real the server hands back is always within. A table type's
-`vector` column stays unknown, since the IR's table type holds a scalar column only. `vector(n, float16)`, which needs `PREVIEW_FEATURES` on RTM-CU10
+`vector(n)` column is the same JSON text as a parameter of its type, with the same range at each level, since the server takes
+a row's text with a parameter's refusals
+([decision 0196](../../docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md), observed in
+`TableTypeJsonObservationTests`). `vector(n, float16)`, which needs `PREVIEW_FEATURES` on RTM-CU10
 (`A_vector_of_float32_is_the_default_and_float16_needs_preview_features`), is unknown wherever it is.
 
 ## Graph tables
@@ -3619,6 +3667,34 @@ is `'e'` under `Greek_CI_AS`, and as `varchar(1)` is cut to `''` under a UTF-8 c
 CHECK's set, a literal's text and JSON's shape don't pass through it. `COLLATE` of anything else is refused by the server
 (447) and is unknown, and no rule reads a literal under `COLLATE` as the literal
 (`Collate_keeps_a_unicode_strings_characters_and_may_change_or_cut_a_non_unicode_ones`).
+
+### What a compatibility level refuses
+
+Some constructs need a compatibility level, and below it the server refuses them (`LevelNeeded`; the level table,
+`Typer.LevelTable`, holds each one). At a level known to be below, from the project or the config file's `compatibilityLevel`,
+the construct is unknown (`unsupported-source`), and its reason names the level it needs, what gives the project's, the
+server's error, and what follows from it. At a level not known it is typed, since below its level the statement is an error,
+never other columns or values
+([decision 0231](../../docs/decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)):
+
+- **Refused as the statement is compiled**, so a procedure, view or function that holds it cannot be created: `TRY_CONVERT`
+  below 110 (195); the four percentiles below 110 (10762); `WITHIN GROUP` in `STRING_AGG` below 110 (102); a graph path aggregate
+  below 110 (102, or 10753 for `LAST_VALUE`); `OPENJSON … WITH` below 130 (319, or 102 where a column has a path); `OVER w`, a
+  window the query's `WINDOW` clause names, below 160 (102); `LEADING`, `TRAILING` or `BOTH` in `TRIM` below 160 (102); and
+  `AI_GENERATE_CHUNKS` below 170 (102).
+- **Not found until the statement runs** (208), so the call fails and a view or inline function that reads it cannot be created:
+  `OPENJSON` and `STRING_SPLIT` below 130, `GENERATE_SERIES` below 160, and `REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE` below
+  170.
+
+`Each_construct_the_level_table_names_is_refused_below_its_level_and_taken_from_it` checks every entry at every level. Nothing is
+typed from `REGEXP_LIKE`, refused below 170 (195), or from a `WINDOW` clause no `OVER` names, refused below 160 (102), so
+neither is in the table.
+
+The same level decides what a column SQL Server can't find is warned of (HAR2110, "Columns SQL Server can't find"). A rowset
+function the level doesn't find is taken for an object that isn't there, so the warning says the procedure is refused at CREATE,
+or when the statement runs if the server meets the function first. A construct refused as the statement is compiled, `REGEXP_LIKE`
+and a `WINDOW` clause no `OVER` names among them, refuses the module for itself, so nothing is said of a column in it
+(`A_column_the_server_cant_find_is_refused_at_create_unless_a_construct_the_level_lacks_comes_first_or_refuses_the_module`).
 
 ### Dates
 

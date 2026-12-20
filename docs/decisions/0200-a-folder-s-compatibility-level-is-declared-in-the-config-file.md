@@ -27,12 +27,18 @@ or 170. Any other value is an error at the setting ([HAR3005](../diagnostics/HAR
 0067 and 0201. The tests that observe the server's rules were run again in databases at each level from 100 to 160, to find what
 else differs.
 
-**What wasn't observed.** Three groups of tests are missing from those runs, so what they observe is known at 170, the server's
-default, and at no other level but as said here. Corrected on 13 Dec 2026: this named only the first.
-- **CLR functions** were observed below 170 only at 130, where the claims made of them held.
+**What wasn't observed.** Three groups of tests were missing from those runs, so what they observed was known at 170, the
+server's default, and at no other level but as said here. Corrected on 13 Dec 2026: this named only the first. Corrected on
+18 Dec 2026: the first two have since been observed at every level.
+- **CLR functions** were observed below 170 only at 130, where the claims made of them held. They have since been observed at
+  each level from 100 to 160, and no claim is wrong at any
+  ([decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)).
 - **Values the server may compute again** ([decision 0150](0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md))
   were observed below 170 only at 130, by a copy of the tests that makes its rows without `GENERATE_SERIES`, which 130 lacks. Two
-  of them expect a NULL that 130 doesn't return, where haruspex claims only that the value may be NULL.
+  of them expect a NULL that 130 doesn't return, where haruspex claims only that the value may be NULL. They have since been
+  observed at each level from 100 to 160 the same way: the same two expect a NULL that no level below 150 returns, and no claim
+  is wrong at any
+  ([decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)).
 - **Full-text search** has no observation on record below 170.
 
 Nothing haruspex claims of these is known to rest on the level, and no test shows that it doesn't. In the other tests, one that

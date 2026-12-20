@@ -163,9 +163,6 @@ internal sealed partial class Typer
         };
     }
 
-    /// <summary>The least compatibility level that has <c>REGEXP_MATCHES</c> and <c>REGEXP_SPLIT_TO_TABLE</c>.</summary>
-    private const int RegexpTableLevel = 170;
-
     /// <summary>
     /// <c>REGEXP_MATCHES(s, pattern [, flags])</c> and <c>REGEXP_SPLIT_TO_TABLE(s, pattern [, flags])</c> in FROM, a join or
     /// APPLY: their fixed columns, each never null, since a NULL argument or no match gives no rows (observed:
@@ -186,8 +183,8 @@ internal sealed partial class Typer
         var at = At(reference);
         var name = symbol.Function.Name.ToUpperInvariant();
         LocalRelationValues Fails(string detail) => LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: {detail}", at));
-        if (model.CompatibilityLevel is < RegexpTableLevel and var level)
-            return Fails($"{name} needs compatibility level {RegexpTableLevel}; at {LevelSource()}, {level}, SQL Server doesn't find it (208).");
+        if (LackingRows(symbol.Function, reference) is { } lacked)
+            return lacked;
         if (reference.Parameters.Count is not (2 or 3))
             return Fails($"{name} takes two or three arguments.");
 

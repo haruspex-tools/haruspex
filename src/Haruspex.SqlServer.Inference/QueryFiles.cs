@@ -25,6 +25,19 @@ internal sealed class QueryFiles(DatabaseModel model, Summaries summaries)
     public ProcedureAnalysis Analyse(QueryFile file)
     {
         ArgumentNullException.ThrowIfNull(file);
+        summaries.NotFound.File = file;
+        try
+        {
+            return Walked(file);
+        }
+        finally
+        {
+            summaries.NotFound.File = null;
+        }
+    }
+
+    private ProcedureAnalysis Walked(QueryFile file)
+    {
         var (parameters, undecided) = Parameters(file);
         var shapes = parameters.Select(p => undecided.TryGetValue(new LocalName(p.Name), out var why)
             ? new ParameterShape(p.Name, why, HasDefault: false, IsOutput: false)

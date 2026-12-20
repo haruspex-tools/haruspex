@@ -29,4 +29,6 @@ result comes back it has the columns typed here: typing it at an unknown level c
 project says its level lacks the function, the user is better told that than shown a result the database will never return.
 The two corpora read no `STRING_SPLIT` under a level below 130, so their figures don't move.
 
+**Extended** on 18 Dec 2026 by [decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md), to every construct a level refuses, with its table.
+
 **See also:** the Inference README, "`STRING_SPLIT`"; [decision 0047](0047-a-star-is-bound-against-the-tables-the-project-defines.md).
