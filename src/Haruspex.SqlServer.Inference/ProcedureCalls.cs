@@ -66,6 +66,9 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
 
     private readonly List<Frame> stack = [];
 
+    /// <summary>The procedures being walked, the outermost first: a callee's callers, which may create the temporary tables it reads.</summary>
+    public IReadOnlyList<ObjectName> Walking => [.. stack.Select(f => f.Name)];
+
     /// <summary>The result sets assumed of each recursive procedure being solved; absent while it is assumed never to return.</summary>
     private readonly Dictionary<ObjectName, ResultTrack> assumed = [];
     /// <summary>

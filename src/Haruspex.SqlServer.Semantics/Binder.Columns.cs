@@ -62,7 +62,7 @@ public sealed partial class Binder
             var matches = s.Sources.Select(x => (Source: x, Match: Match(x, name))).Where(m => m.Match != NameMatch.Different).ToList();
             var sure = matches.Where(m => m.Match == NameMatch.Same).ToList();
             if (sure.Count > 1)
-                return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, $"The column {name} is ambiguous: more than one table in scope has it.", at));
+                return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, $"The column {name} is ambiguous: more than one table in scope has it.", at)) { Refusal = 209 };
             if (sure.Count == 1)
                 return FromSource(sure[0].Source, name, at);
             // A source of this scope whose columns aren't known may have the name as written, and is then the one read (or the
@@ -77,9 +77,12 @@ public sealed partial class Binder
                 return FromSource(unknown, name, at);
         }
 
-        return new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, qualifier.Count == 2
+        // Unqualified, it is refused (207) whatever the collation, since no column of any source may be it. A qualifier that names
+        // no source may be a column of a CLR type read by its property (location.Lat), so it is given no error.
+        var missing = new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, qualifier.Count == 2
             ? Unnamed(qualifier, scope)
             : $"No table in scope has the column {FragmentText.OneLine(column)}.", at));
+        return qualifier.Count == 0 ? missing with { Refusal = 207 } : missing;
     }
 
     /// <summary>
@@ -303,7 +306,11 @@ public sealed partial class Binder
                 : new RelationColumn(source, ((RelationTarget)source.Target).Relation, one.Index);
         }
 
-        return new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, source.Target is TableTarget ? $"The table {owner} has no column {name}." : $"{owner} has no column {name}.", at));
+        return new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, source.Target is TableTarget ? $"The table {owner} has no column {name}." : $"{owner} has no column {name}.", at))
+        {
+            Owner = source,
+            Refusal = 207,
+        };
     }
 
     /// <summary>Why a column of <paramref name="relation"/> that more than one column may be is unknown.</summary>

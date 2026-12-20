@@ -11,10 +11,11 @@ namespace Haruspex.SqlServer.Semantics;
 /// </remarks>
 public sealed class BuiltInFunction
 {
-    internal BuiltInFunction(string name, FunctionForm form)
+    internal BuiltInFunction(string name, FunctionForm form, int? keywordArgument = null)
     {
         Name = name;
         Form = form;
+        KeywordArgument = keywordArgument;
         Code = form switch
         {
             FunctionForm.Scalar => "scalar.",
@@ -29,6 +30,14 @@ public sealed class BuiltInFunction
 
     /// <summary>How it is called.</summary>
     public FunctionForm Form { get; }
+
+    /// <summary>
+    /// Which of its arguments, counted from 0, is a keyword that ScriptDom parses as a column's name: the kind <c>ISJSON</c> tests
+    /// for, <c>ARRAY</c>, <c>OBJECT</c>, <c>SCALAR</c> or <c>VALUE</c> (1). No table has such a column, and SQL Server binds none.
+    /// Null where no argument is one. A date part (<c>DATEADD(day, …)</c>) is not marked: ScriptDom parses it as an identifier,
+    /// not a column.
+    /// </summary>
+    public int? KeywordArgument { get; }
 
     /// <summary>Its stable code, <c>scalar.datediff</c>.</summary>
     public string Code { get; }

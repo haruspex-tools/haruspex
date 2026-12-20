@@ -286,7 +286,7 @@ public static class ScalarFunctions
     public static readonly BuiltInFunction JsonArray = new("json_array", FunctionForm.Scalar);
 
     /// <summary><c>ISJSON</c>.</summary>
-    public static readonly BuiltInFunction IsJson = new("isjson", FunctionForm.Scalar);
+    public static readonly BuiltInFunction IsJson = new("isjson", FunctionForm.Scalar, keywordArgument: 1);
 
     /// <summary><c>NEWID</c>.</summary>
     public static readonly BuiltInFunction NewId = new("newid", FunctionForm.Scalar);

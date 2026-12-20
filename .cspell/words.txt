@@ -90,6 +90,7 @@ instr
 isabout
 isdate
 isjson
+isowk
 isnull
 isnumeric
 jaro
@@ -198,10 +199,13 @@ textptr
 textsize
 textvalid
 timefromparts
+timestampadd
+timestampdiff
 tinyint
 tinyints
 timeticks
 timezone
+tzoffset
 todatetimeoffset
 tran
 trancount
