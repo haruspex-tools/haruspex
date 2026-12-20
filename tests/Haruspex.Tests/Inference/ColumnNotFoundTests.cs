@@ -309,8 +309,10 @@ public class ColumnNotFoundTests
     private const string ColumnFirst = "CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE o.missing = 1 AND o.note IN (SELECT value FROM STRING_SPLIT(N'a,b', N','));";
     private const string Refused = "SQL Server refuses to create the procedure shop.p: the table shop.orders has no column missing (error 207).";
 
-    private static string Hedged(string function, int level) =>
-        $"SQL Server refuses the procedure shop.p: the table shop.orders has no column missing (error 207). It does so at CREATE, or, if it meets {function}, which compatibility level {level} doesn't have, first in the statement and can't find it, only when the statement runs.";
+    private static string Hedged(string function, int level) => HedgedFor($"{function}, which compatibility level {level} doesn't have,");
+
+    private static string HedgedFor(string absent) =>
+        $"SQL Server refuses the procedure shop.p: the table shop.orders has no column missing (error 207). It does so at CREATE, or, if it meets {absent} first in the statement and can't find it, only when the statement runs.";
 
     [Theory]
     [InlineData(Series, "GENERATE_SERIES", 150)]
@@ -318,6 +320,10 @@ public class ColumnNotFoundTests
     [InlineData(Matches, "REGEXP_MATCHES", 160)]
     [InlineData(Matches, "REGEXP_MATCHES", 120)]
     [InlineData(ColumnFirst, "STRING_SPLIT", 120)]
+    // Named in any case, as the server takes it (208, "Invalid object name 'generate_series'").
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM generate_series(1, 3) AS g JOIN shop.orders AS o ON o.id = g.value WHERE o.missing = 1;", "GENERATE_SERIES", 150)]
+    // OPENJSON without WITH is not found below 130 (208); with WITH it is refused at CREATE (319), which says nothing.
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM OPENJSON(N'[1]') AS j JOIN shop.orders AS o ON o.note = j.[value] WHERE o.missing = 1;", "OPENJSON", 120)]
     public void A_rowset_function_the_declared_level_does_not_have_may_defer_the_statement_as_one_the_project_lacks(string procedure, string function, int level)
     {
         // At a level that lacks it, SQL Server takes the function for an object it can't find: met before the column, it defers
@@ -332,6 +338,7 @@ public class ColumnNotFoundTests
     [InlineData(Matches, 170)]
     [InlineData(ColumnFirst, 130)]
     [InlineData(Trimmed, 160)]
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM OPENJSON(N'[1]') AS j JOIN shop.orders AS o ON o.note = j.[value] WHERE o.missing = 1;", 150)]
     public void At_a_declared_level_that_has_the_construct_the_column_is_refused_at_create(string procedure, int level) =>
         Assert.Equal(Refused, Assert.Single(Warnings(RunAtLevel(level, procedure))).Message);
 
@@ -352,8 +359,33 @@ public class ColumnNotFoundTests
     [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE o.missing = 1; SELECT o.id FROM shop.orders AS o WHERE REGEXP_LIKE(o.note, N'a');", 160)]
     [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o CROSS APPLY OPENJSON(o.note) WITH (a int) AS j WHERE o.missing = 1;", 120)]
     [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id, SUM(o.qty) OVER w AS s FROM shop.orders AS o WHERE o.missing = 1 WINDOW w AS (ORDER BY o.id);", 150)]
+    // A WINDOW clause no OVER names is refused below 160 too (102).
+    [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE o.missing = 1 WINDOW w AS (ORDER BY o.id);", 150)]
     public void A_construct_the_declared_level_refuses_with_an_error_of_its_own_anywhere_in_the_module_leaves_the_column_unsaid(string procedure, int level) =>
         Assert.Empty(Warnings(RunAtLevel(level, procedure)));
+
+    // A view or function the declared level refuses (102) is never created, so a statement that names it may be deferred: the
+    // procedure is created and fails when it runs (208 for a view or inline function, 4121 for a scalar function).
+    [Theory]
+    [InlineData("CREATE VIEW shop.v_trim AS SELECT o.id, TRIM(BOTH N'x' FROM o.note) AS t FROM shop.orders AS o;", "shop.v_trim AS v", "shop.v_trim")]
+    [InlineData("CREATE FUNCTION shop.f_trim () RETURNS TABLE AS RETURN SELECT o.id, TRIM(BOTH N'x' FROM o.note) AS t FROM shop.orders AS o;", "shop.f_trim() AS v", "shop.f_trim")]
+    public void A_view_or_inline_function_the_declared_level_refuses_may_not_be_there(string module, string source, string name)
+    {
+        var run = InferProcedure.InferredAtLevel(150, ("tables.sql", Tables), ("m.sql", module),
+            ("p0.sql", $"CREATE PROCEDURE shop.p AS SELECT v.id FROM {source} JOIN shop.orders AS o ON o.id = v.id WHERE o.missing = 1;"));
+        Assert.Equal(HedgedFor($"{name}, which SQL Server may not have created,"), Assert.Single(Warnings(run)).Message);
+    }
+
+    [Theory]
+    [InlineData(120)]
+    [InlineData(150)]
+    public void A_scalar_function_the_declared_level_refuses_may_not_be_there(int level)
+    {
+        var run = InferProcedure.InferredAtLevel(level, ("tables.sql", Tables),
+            ("m.sql", "CREATE FUNCTION shop.s_trim () RETURNS nvarchar(10) AS BEGIN RETURN TRIM(BOTH N'x' FROM N'xax'); END;"),
+            ("p0.sql", "CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE shop.s_trim() = N'a' AND o.missing = 1;"));
+        Assert.Equal(HedgedFor("shop.s_trim, which SQL Server may not have created,"), Assert.Single(Warnings(run)).Message);
+    }
 
     // ---- query files -----------------------------------------------------------------------------------------------------
 
