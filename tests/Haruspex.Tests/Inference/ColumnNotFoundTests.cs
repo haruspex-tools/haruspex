@@ -322,7 +322,8 @@ public class ColumnNotFoundTests
     [InlineData(ColumnFirst, "STRING_SPLIT", 120)]
     // Named in any case, as the server takes it (208, "Invalid object name 'generate_series'").
     [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM generate_series(1, 3) AS g JOIN shop.orders AS o ON o.id = g.value WHERE o.missing = 1;", "GENERATE_SERIES", 150)]
-    // OPENJSON without WITH is not found below 130 (208); with WITH it is refused at CREATE (319), which says nothing.
+    // OPENJSON without WITH is not found below 130 (208); with WITH it is refused at CREATE (319 or 102, depending on the text),
+    // which says nothing.
     [InlineData("CREATE PROCEDURE shop.p AS SELECT o.id FROM OPENJSON(N'[1]') AS j JOIN shop.orders AS o ON o.note = j.[value] WHERE o.missing = 1;", "OPENJSON", 120)]
     public void A_rowset_function_the_declared_level_does_not_have_may_defer_the_statement_as_one_the_project_lacks(string procedure, string function, int level)
     {
