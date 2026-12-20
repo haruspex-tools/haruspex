@@ -558,10 +558,10 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
         _ => statement,
     };
 
-    /// <summary>The module's schema, which a name without one is looked for in; null for a query file.</summary>
     /// <summary>Whether the declared level refuses something in <paramref name="body"/> at CREATE with an error of its own; false where no level is declared.</summary>
     private bool LevelRefuses(TSqlFragment body) => model.CompatibilityLevel is { } level && Typer.RefusedAtCreate(body, level) is not null;
 
+    /// <summary>The module's schema, which a name without one is looked for in; null for a query file.</summary>
     private static string? SchemaOf(Owner owner) => owner.Kind == "file" ? null : owner.Name.Split('.')[0];
 
     /// <summary>
