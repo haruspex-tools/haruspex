@@ -62,7 +62,7 @@ public sealed partial class Binder
             var matches = s.Sources.Select(x => (Source: x, Match: Match(x, name))).Where(m => m.Match != NameMatch.Different).ToList();
             var sure = matches.Where(m => m.Match == NameMatch.Same).ToList();
             if (sure.Count > 1)
-                return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, $"The column {name} is ambiguous: more than one table in scope has it.", at));
+                return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, $"The column {name} is ambiguous: more than one table in scope has it.", at)) { Refusal = 209 };
             if (sure.Count == 1)
                 return FromSource(sure[0].Source, name, at);
             // A source of this scope whose columns aren't known may have the name as written, and is then the one read (or the
@@ -77,9 +77,12 @@ public sealed partial class Binder
                 return FromSource(unknown, name, at);
         }
 
-        return new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, qualifier.Count == 2
+        // Unqualified, it is refused (207) whatever the collation, since no column of any source may be it. A qualifier that names
+        // no source may be a column of a CLR type read by its property (location.Lat), so it is given no error.
+        var missing = new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, qualifier.Count == 2
             ? Unnamed(qualifier, scope)
             : $"No table in scope has the column {FragmentText.OneLine(column)}.", at));
+        return qualifier.Count == 0 ? missing with { Refusal = 207 } : missing;
     }
 
     /// <summary>
@@ -303,7 +306,11 @@ public sealed partial class Binder
                 : new RelationColumn(source, ((RelationTarget)source.Target).Relation, one.Index);
         }
 
-        return new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, source.Target is TableTarget ? $"The table {owner} has no column {name}." : $"{owner} has no column {name}.", at));
+        return new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, source.Target is TableTarget ? $"The table {owner} has no column {name}." : $"{owner} has no column {name}.", at))
+        {
+            Owner = source,
+            Refusal = 207,
+        };
     }
 
     /// <summary>Why a column of <paramref name="relation"/> that more than one column may be is unknown.</summary>
@@ -358,5 +365,46 @@ public sealed partial class Binder
     {
         ArgumentNullException.ThrowIfNull(column);
         return column.MultiPartIdentifier.Identifiers[^1].Value;
+    }
+
+    /// <summary>
+    /// The name an UPDATE's or a MERGE's scope knows the table it writes by, by which a column it sets without one is read: its
+    /// alias, or the name it is written with. Null where it has no other source (an UPDATE without FROM), or for a table variable
+    /// without an alias, whose column is read by its own name.
+    /// </summary>
+    /// <param name="target">The table written, as written.</param>
+    /// <param name="alias">A MERGE's alias for it, if it has one.</param>
+    /// <param name="alone">Whether the statement reads no other source.</param>
+    public static IList<Identifier>? WrittenSource(TableReference target, Identifier? alias, bool alone) => (alone, alias, target) switch
+    {
+        (true, _, _) => null,
+        (_, { } named, _) => [named],
+        (_, null, NamedTableReference { SchemaObject: var name }) => [.. name.Identifiers],
+        _ => null,
+    };
+
+    /// <summary>
+    /// A column a compound assignment sets, read as the target's (observed: <c>SET n += 1</c> reads the target's <c>n</c> where
+    /// another source has one, and <c>SET n = n + 1</c> is ambiguous, 209): as written when it names its table, or with
+    /// <paramref name="target"/> before it, placed where it is written.
+    /// </summary>
+    /// <param name="column">The column as written.</param>
+    /// <param name="target">The name the scope knows the target by (<see cref="WrittenSource"/>), or null to read it as written.</param>
+    public static ColumnReferenceExpression TargetsColumn(ColumnReferenceExpression column, IList<Identifier>? target)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        if (target is null || column.MultiPartIdentifier is not { Identifiers.Count: 1 } written)
+            return column;
+        var qualified = new MultiPartIdentifier();
+        foreach (var part in target.Append(written.Identifiers[0]))
+            qualified.Identifiers.Add(part);
+        return new ColumnReferenceExpression
+        {
+            ColumnType = column.ColumnType,
+            MultiPartIdentifier = qualified,
+            FirstTokenIndex = column.FirstTokenIndex,
+            LastTokenIndex = column.LastTokenIndex,
+            ScriptTokenStream = column.ScriptTokenStream,
+        };
     }
 }

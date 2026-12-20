@@ -175,6 +175,38 @@ public class VectorTests
         Assert.Equal("text 3", Typed(doc, "near"));
     }
 
+    [Theory]
+    [InlineData(100, "340282346638528859811704183484516925440")]
+    [InlineData(110, "340282346638528859811704183484516925440")]
+    [InlineData(120, "340282346638528859811704183484516925440")]
+    [InlineData(130, "340282356779733623858607532500980858880")]
+    [InlineData(150, "340282356779733623858607532500980858880")]
+    [InlineData(170, "340282356779733623858607532500980858880")]
+    [InlineData(null, "340282356779733623858607532500980858880")]
+    public void A_vector_parameter_s_items_are_bounded_by_real_s_greatest_at_a_level_known_to_be_below_130(int? level, string greatest)
+    {
+        // At 100 to 120 the server refuses an item whose double is past real's greatest (42241), the next double up included; from
+        // 130 it keeps one that rounds to it (VectorParameterObservationTests, decision 0231). Where the level isn't known the
+        // bound stays 130's: a number between the two is then refused at a lower level, an error and never a wrong value. A table
+        // type's vector column takes the same.
+        (string, string)[] files =
+        [
+            ("tables.sql", Tables + "\nCREATE TYPE shop.probes AS TABLE (id int NOT NULL, probe vector(3) NULL);\nGO\n"),
+            ("p.sql", "CREATE PROCEDURE shop.p @probes shop.probes READONLY, @near vector(3) AS\nSELECT q.id FROM @probes AS q;"),
+        ];
+        var doc = level is { } known ? InferProcedure.InferAtLevel(known, files) : InferProcedure.Infer("shop.p", files);
+
+        var parameters = doc.Objects[0].Parameters;
+        var row = doc.Types[Assert.IsType<IrRef>(Assert.IsType<IrArray>(parameters[0].Type).Items).Name];
+        var from = new IrFactSource(IrFactSourceKind.Type, "real");
+        foreach (var type in new[] { parameters[1].Type, row.Fields[1].Type })
+        {
+            var item = Assert.IsType<IrScalar>(((IrArray)((IrJsonText)type).Content!).Items);
+            Assert.Equal(new IrBound("-" + greatest, true, from), item.Facets?.Min);
+            Assert.Equal(new IrBound(greatest, true, from), item.Facets?.Max);
+        }
+    }
+
     [Fact]
     public void A_vector_result_keeps_no_range_on_its_items()
     {

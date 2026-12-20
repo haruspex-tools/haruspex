@@ -11,6 +11,9 @@ namespace Haruspex.SqlServer.Inference;
 // observations they rest on (FunctionObservationTests in the differential tests).
 internal sealed partial class Typer
 {
+    /// <summary>The least level that parses a <c>WINDOW</c> clause, which <c>OVER w</c> names (decision 0231).</summary>
+    internal static LevelNeeded NamedWindowNeeds => new(160, "102", WhenRun: false);
+
     /// <summary>
     /// A window function. Its arguments are read as the select list's are, after grouping: a window is computed for each row
     /// the query returns, so an argument's reasons (a ROLLUP's NULL among them) are its own, and a partition is never empty.
@@ -38,6 +41,10 @@ internal sealed partial class Typer
         var name = function.Name;
         // Never null: the function table reads a call as a window only when it has OVER (FunctionTable).
         var over = call.OverClause!;
+
+        // A window the query's WINDOW clause names: below 160 the server doesn't parse the clause (102), as it compiles the statement.
+        if (over.WindowName is { } windowName && Lacking($"OVER {windowName.Value}, a window the query's WINDOW clause names,", NamedWindowNeeds, call) is { } lacked)
+            return lacked;
 
         // OVER w takes the partition, order and frame of w's definition in the query's WINDOW clause, whose frame may be empty
         // (A_window_named_in_a_window_clause_brings_its_frame_to_every_function_over_it); NamedWindows follows the names.

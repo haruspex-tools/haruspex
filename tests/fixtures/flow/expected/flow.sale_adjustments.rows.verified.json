@@ -1,0 +1,90 @@
+{
+  "procedure": "flow.sale_adjustments",
+  "runs": [
+    {
+      "run": "sale_adjustments, every sale",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "touched", "type": "tinyint" }, { "name": "channel", "type": "varchar(7)" }],
+          "rows": [
+            [10, 15.00, 1, "web+"],
+            [11, 2.50, 1, "store+"],
+            [12, 102.49, 1, "phone+"],
+            [13, 7.50, 1, "web+"],
+            [14, 9.75, 1, "phone+"],
+            [15, 5.60, 1, "store+"]
+          ]
+        },
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "touched", "type": "tinyint" }, { "name": "channel", "type": "varchar(7)" }],
+          "rows": [
+            [10, 16.58, 3, "web+"],
+            [11, 2.76, 3, "store+"],
+            [12, 113.25, 3, "phone+"],
+            [13, 8.29, 3, "web+"],
+            [14, 10.77, 3, "phone+"],
+            [15, 6.19, 3, "store+"]
+          ]
+        },
+        {
+          "columns": [{ "name": "last_touched", "type": "tinyint" }],
+          "rows": [
+            [1]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_adjustments, no bonus",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "touched", "type": "tinyint" }, { "name": "channel", "type": "varchar(7)" }],
+          "rows": [
+            [10, null, 1, "web+"],
+            [11, null, 1, "store+"],
+            [12, null, 1, "phone+"],
+            [13, null, 1, "web+"],
+            [14, null, 1, "phone+"],
+            [15, null, 1, "store+"]
+          ]
+        },
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "touched", "type": "tinyint" }, { "name": "channel", "type": "varchar(7)" }],
+          "rows": [
+            [10, null, 3, "web+"],
+            [11, null, 3, "store+"],
+            [12, null, 3, "phone+"],
+            [13, null, 3, "web+"],
+            [14, null, 3, "phone+"],
+            [15, null, 3, "store+"]
+          ]
+        },
+        {
+          "columns": [{ "name": "last_touched", "type": "tinyint" }],
+          "rows": [
+            [1]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_adjustments, no sale up to it",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "touched", "type": "tinyint" }, { "name": "channel", "type": "varchar(7)" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "touched", "type": "tinyint" }, { "name": "channel", "type": "varchar(7)" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "last_touched", "type": "tinyint" }],
+          "rows": [
+            [0]
+          ]
+        }
+      ]
+    }
+  ]
+}

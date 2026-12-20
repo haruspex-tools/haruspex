@@ -309,6 +309,12 @@ internal sealed partial class Typer
     // ---- OPENJSON ---------------------------------------------------------------------------------------------------------
 
     /// <summary>
+    /// What <c>OPENJSON ... WITH</c> needs: below 130 the server refuses it as it compiles the statement, 319 for a column without a
+    /// path and 102 for one with a path, where <c>OPENJSON</c> alone is a name it doesn't find when it runs (208).
+    /// </summary>
+    internal static LevelNeeded OpenJsonWithNeeds => new(130, "319 or 102", WhenRun: false);
+
+    /// <summary>
     /// An <c>OPENJSON</c> call's rows. Without <c>WITH</c>: <c>key</c> nvarchar(4000) and <c>type</c> tinyint, never null, and
     /// <c>value</c> nvarchar(max), NULL for a JSON null; <c>type</c> is 0 to 5 (observed:
     /// Openjson_without_with_gives_key_value_and_type). With <c>WITH</c>: each column of its declared type, the value converted
@@ -326,6 +332,9 @@ internal sealed partial class Typer
         var at = At(reference);
         var name = symbol.Name;
         static IrNullReason JsonValue(SourceLocation where) => new(IrNullRule.JsonNullOrAbsent, where.ToString());
+
+        if (LackingRows(RowsetFunctions.OpenJson, reference, reference.SchemaDeclarationItems.Count == 0 ? null : ("OPENJSON WITH", OpenJsonWithNeeds)) is { } lacked)
+            return lacked;
 
         // Over JSON built here its shape says more (Typer.JsonReads.cs).
         if (TracedOpenJson(reference, scope, at) is { } traced)

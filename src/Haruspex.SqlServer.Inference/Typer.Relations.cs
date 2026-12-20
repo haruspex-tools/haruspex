@@ -108,10 +108,13 @@ internal sealed partial class Typer
 
     /// <summary>
     /// The value an assignment writes, and the expression it is read from: the expression assigned, or for a compound assignment
-    /// to a variable, <c>@v op= e</c>, the operation <c>@v op (e)</c> it runs (<see cref="Compound"/>), which the caller converts
-    /// to the variable's type as for <c>=</c> (observed: CompoundAssignmentObservationTests; decision 0224). A compound assignment
-    /// to a column, <c>SET n += 1</c> or <c>SET @v = n += 1</c>, whose operator is the column's, is not modelled. A CASE or
-    /// COALESCE over JSON assigned is the same text whether or not the server folds it (<see cref="ReadScope.FoldingMoot"/>).
+    /// <c>x op= e</c> the operation <c>x op (e)</c> it runs (<see cref="Compound"/>), which the caller converts to the variable's or
+    /// the column's type as for <c>=</c> (observed: CompoundAssignmentObservationTests and ColumnCompoundAssignmentObservationTests;
+    /// decisions 0224 and 0227). In <c>SET @v = c op= e</c>, which ScriptDom gives as one clause with both, the operator is the
+    /// column's. The column is the target's, even where another source of the statement has one of its name (observed:
+    /// The_column_read_is_the_target_s_and_every_clause_reads_the_row_before_the_update), so it is read through
+    /// <paramref name="target"/>. A CASE or COALESCE over JSON assigned is the same text whether or not the server folds it
+    /// (<see cref="ReadScope.FoldingMoot"/>).
     /// </summary>
     /// <param name="kind">The operator: <c>=</c>, <c>+=</c> and the rest.</param>
     /// <param name="variable">The variable assigned, when there is one.</param>
@@ -119,26 +122,28 @@ internal sealed partial class Typer
     /// <param name="expression">The expression on the right.</param>
     /// <param name="scope">The scope it is read in.</param>
     /// <param name="at">The assignment, where a compound one's operation is placed.</param>
+    /// <param name="target">
+    /// The name of the source written, as the statement's scope knows it, by which a column written without one is read; null
+    /// where the column is read by its own name, the statement having no other source.
+    /// </param>
     internal (Value Value, ScalarExpression? Assigned) AssignedValue(
-        AssignmentKind kind, VariableReference? variable, ColumnReferenceExpression? column, ScalarExpression expression, ReadScope scope, TSqlFragment at)
+        AssignmentKind kind, VariableReference? variable, ColumnReferenceExpression? column, ScalarExpression expression, ReadScope scope, TSqlFragment at, IList<Identifier>? target = null)
     {
         if (kind == AssignmentKind.Equals)
             return (Expression(expression, scope.FoldingMootAt(Strip(expression))), expression);
-        if (column is not null || variable is null || Compound(kind, variable, expression, at) is not { } operation)
-        {
-            var what = column is not null ? "A compound assignment to a column" : "The compound assignment";
-            return (Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{what}, {Text(at)}, is not modelled yet.", At(at))), null);
-        }
+        ScalarExpression? assigned = column is not null ? Binder.TargetsColumn(column, target) : variable;
+        if (assigned is null || Compound(kind, assigned, expression, at) is not { } operation)
+            return (Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The compound assignment {Text(at)} is not modelled yet.", At(at))), null);
 
         return (Expression(operation, scope.FoldingMootAt(operation)), operation);
     }
 
     /// <summary>
-    /// The operation <c>@v op= e</c> runs, <c>@v op (e)</c>: the right side is one operand (observed: <c>SET @i -= 1 - 1</c> leaves
+    /// The operation <c>x op= e</c> runs, <c>x op (e)</c>: the right side is one operand (observed: <c>SET @i -= 1 - 1</c> leaves
     /// 10 at 10). Placed where the assignment is, so that it is located as written; built afresh at each read, as a function of
     /// the assignment alone, so the typer keeps no state. Null for an operator not listed.
     /// </summary>
-    private static BinaryExpression? Compound(AssignmentKind kind, VariableReference variable, ScalarExpression expression, TSqlFragment at)
+    private static BinaryExpression? Compound(AssignmentKind kind, ScalarExpression assigned, ScalarExpression expression, TSqlFragment at)
     {
         BinaryExpressionType? type = kind switch
         {
@@ -157,7 +162,7 @@ internal sealed partial class Typer
             ? new BinaryExpression
             {
                 BinaryExpressionType = of,
-                FirstExpression = variable,
+                FirstExpression = assigned,
                 SecondExpression = expression,
                 FirstTokenIndex = at.FirstTokenIndex,
                 LastTokenIndex = at.LastTokenIndex,

@@ -18,6 +18,13 @@ internal sealed record Walked(FlowState? End, EquatableArray<FlowState> Escapes,
     public UnknownShape? Unread { get; init; }
 
     /// <summary>
+    /// Why SQL Server refuses to create the body, found from the types it declares, reached or not: a variable set beside a column
+    /// it can't hold (<c>Walker.NotCreated</c>). Null when nothing found so. The caller applies it after the walk, with a repeated
+    /// CTE name (<c>ProcedureCalls.NotCreated</c>), so that one place says why a body is not created.
+    /// </summary>
+    public UnknownShape? NotCreated { get; init; }
+
+    /// <summary>
     /// The procedures of <paramref name="declared"/> and <paramref name="more"/>, each once, in the order of their names as
     /// written (ordinal), so that a document lists the claims they rest on in a stable order.
     /// </summary>

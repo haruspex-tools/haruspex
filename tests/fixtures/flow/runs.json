@@ -75,6 +75,9 @@
     { "name": "sale_letters, no sales", "procedure": "flow.sale_letters", "parameters": { "@upto": 15 }, "setup": "no sales" },
     { "name": "region_flags", "procedure": "flow.region_flags", "parameters": { "@mask": 3 } },
     { "name": "region_flags, no mask", "procedure": "flow.region_flags", "parameters": { "@mask": null } },
-    { "name": "region_flags, no regions", "procedure": "flow.region_flags", "parameters": { "@mask": 255 }, "setup": "no regions" }
+    { "name": "region_flags, no regions", "procedure": "flow.region_flags", "parameters": { "@mask": 255 }, "setup": "no regions" },
+    { "name": "sale_adjustments, every sale", "procedure": "flow.sale_adjustments", "parameters": { "@upto": 15, "@bonus": 2.50 } },
+    { "name": "sale_adjustments, no bonus", "procedure": "flow.sale_adjustments", "parameters": { "@upto": 15, "@bonus": null } },
+    { "name": "sale_adjustments, no sale up to it", "procedure": "flow.sale_adjustments", "parameters": { "@upto": 9, "@bonus": 1.00 } }
   ]
 }

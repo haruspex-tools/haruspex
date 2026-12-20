@@ -309,6 +309,7 @@ public class DiagnosticMessagesTests
             $$"""{ {{Plain}}, "parameters": { "lib.price.@lines": { "jsonSchema": "schemas/lines.schema.json" } } }""",
             arrange: f => f.File("schemas/lines.schema.json", """{ "type": "array", "items": { "type": "object", "properties": { "price": { "type": "number", "minimum": 0, "maximum": 1000 } } } }"""))),
         (2109, () => Cli(["CREATE VIEW lib.pair AS SELECT b.id, b.id FROM lib.book AS b;", "CREATE PROCEDURE lib.p AS SELECT 1 AS one;"])),
+        (2110, () => Cli(["CREATE PROCEDURE lib.p AS SELECT b.id FROM lib.book AS b WHERE b.shelf = 1;"])),
 
         (3001, () => Cli([GetBook], $"{{ {Plain}, \"procedures\": {{ \"lib.get_book\": {{ \"results\": {{ \"rowset\": \"schemas\" }}, \"why\": \"w\" }} }} }}", arrange: f => Directory.CreateDirectory(Path.Combine(f.Path, "schemas")))),
         (3002, () => Cli([GetBook], "{ \"source\": ")),

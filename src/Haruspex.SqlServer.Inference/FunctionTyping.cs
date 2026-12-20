@@ -22,6 +22,7 @@ namespace Haruspex.SqlServer.Inference;
 /// </param>
 /// <param name="ReadsOnlyItsArguments">Whether it gives the same value when read again in one row, reading nothing but its arguments.</param>
 /// <param name="Type">The typing method; null for a rowset, which the relation readers type (<c>GenerateSeries</c>, <c>OpenJsonRelation</c>).</param>
+/// <param name="Needs">The least compatibility level that has the function, and what the server does below it; null for every level.</param>
 internal sealed record FunctionTyping(
     BuiltInFunction Function,
     (int Least, int? Most)? Arity,
@@ -31,4 +32,5 @@ internal sealed record FunctionTyping(
     EquatableArray<string> ObservedIn,
     Clause Reads,
     bool ReadsOnlyItsArguments,
-    Func<Typer, ScalarExpression, ReadScope, Value>? Type);
+    Func<Typer, ScalarExpression, ReadScope, Value>? Type,
+    LevelNeeded? Needs = null);
