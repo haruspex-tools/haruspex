@@ -317,11 +317,14 @@ public partial class RefusedObjectTests
     /// Inference of <paramref name="with"/> and <paramref name="query"/> put in a module of <paramref name="kind"/> (or a query
     /// file), over the standard tables, under <paramref name="collation"/> and at <paramref name="level"/>; with the id of what
     /// reads it: the procedure or query file itself, or a procedure that reads the view or function, or writes the trigger's table.
+    /// <paramref name="more"/> is more of the project's SQL, if any.
     /// </summary>
-    private static (Outcome<IrDocument> Outcome, string Reader) InKind(string kind, string with, string query, string? collation, int? level)
+    private static (Outcome<IrDocument> Outcome, string Reader) InKind(string kind, string with, string query, string? collation, int? level, string? more = null)
     {
         using var dir = new TempDirectory();
         dir.File("tables.sql", Tables);
+        if (more is not null)
+            dir.File("more.sql", more);
         dir.File("graph.sql", "CREATE TABLE dbo.person (id int NOT NULL) AS NODE;");
         var q = $"{with} {query}".Trim();
         var (definition, read) = kind switch

@@ -116,6 +116,13 @@ public class DeclaredLevelTests
         return claims.ToJsonString(Plain);
     }
 
+    /// <summary>
+    /// Whether the procedure <paramref name="id"/> returns nothing, as one does whose every call fails at a statement that reads a
+    /// rowset function the level doesn't find (decision 0232).
+    /// </summary>
+    private static bool EveryCallFails(JsonObject ir, string id) =>
+        ir["objects"]!.AsArray().Single(o => o!["id"]!.GetValue<string>() == id)!["results"] is JsonArray { Count: 0 };
+
     private static int? Recorded(JsonObject ir) => ir["source"]!["compatibilityLevel"]?.GetValue<int>();
 
     [Theory]
@@ -145,23 +152,29 @@ public class DeclaredLevelTests
     public void A_reason_that_names_the_level_names_the_setting_only_where_the_setting_gave_it(bool declared)
     {
         // At 120 each rowset function is missing and IS NOT NULL may be folded, so every message that names the level is here. The
-        // project's is beside a setting that disagrees, which gives nothing.
+        // project's is beside a setting that disagrees, which gives nothing. A procedure that reads a missing rowset function
+        // returns nothing, as every call fails, so a view over each is read, which the server refuses (decision 0232).
         using var folder = declared ? Folder(120) : Folder(170, Dsp(170) + Mode("120"));
+        foreach (var name in new[] { "split", "matched", "opened", "series" })
+        {
+            folder.File($"db/{name}_view.sql", $"CREATE VIEW dbo.{name}_view AS\n{Readers.Single(r => r.Name == name).Body.TrimEnd(';')};");
+            folder.File($"db/{name}_reader.sql", $"CREATE PROCEDURE dbo.{name}_reader AS\nSELECT a FROM dbo.{name}_view;");
+        }
         var (at, given) = declared
             ? ("at the config file's compatibilityLevel, 120, SQL Server", "and the config file's compatibilityLevel is 120")
             : ("at the project's, 120, SQL Server", "and the project's level is 120");
 
         var details = Generated(folder).Ir["unknowns"]!.AsArray().Select(u => u!["detail"]!.GetValue<string>()).ToList();
 
-        const string Runs = "the call fails when it runs, and a view or inline function that reads it cannot be created.";
+        static string Runs(int from, string name) => $"so the view cannot be created; raise the database's compatibility level to {from}, or write it without {name}.";
         // What the level refuses as the procedure is created refuses the procedure, which then returns nothing (decision 0232).
         const string Created = "so the procedure cannot be created; raise the database's compatibility level to";
-        Assert.Contains(details, d => d.Contains($"STRING_SPLIT needs compatibility level 130; {at} doesn't find it (208): {Runs}", StringComparison.Ordinal));
-        Assert.Contains(details, d => d.Contains($"REGEXP_MATCHES needs compatibility level 170; {at} doesn't find it (208): {Runs}", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"dbo.split_view: STRING_SPLIT needs compatibility level 130; {at} doesn't find it (error 208), {Runs(130, "STRING_SPLIT")}", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"dbo.matched_view: REGEXP_MATCHES needs compatibility level 170; {at} doesn't find it (error 208), {Runs(170, "REGEXP_MATCHES")}", StringComparison.Ordinal));
         Assert.Contains(details, d => d.Contains($"AI_GENERATE_CHUNKS needs compatibility level 170; {at} refuses it (error 102), {Created} 170", StringComparison.Ordinal));
-        Assert.Contains(details, d => d.Contains($"OPENJSON needs compatibility level 130; {at} doesn't find it (208): {Runs}", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"dbo.opened_view: OPENJSON needs compatibility level 130; {at} doesn't find it (error 208), {Runs(130, "OPENJSON")}", StringComparison.Ordinal));
         Assert.Contains(details, d => d.Contains($"OPENJSON WITH needs compatibility level 130; {at} refuses it (error 319 or 102), {Created} 130", StringComparison.Ordinal));
-        Assert.Contains(details, d => d.Contains($"GENERATE_SERIES needs compatibility level 160; {at} doesn't find it (208): {Runs}", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"dbo.series_view: GENERATE_SERIES needs compatibility level 160; {at} doesn't find it (error 208), {Runs(160, "GENERATE_SERIES")}", StringComparison.Ordinal));
         Assert.Contains(details, d => d.Contains($"needs compatibility level 160; {at} refuses it (error 102), {Created} 160", StringComparison.Ordinal));
         Assert.Contains(details, d => d.Contains($"LEADING, TRAILING or BOTH needs compatibility level 160; {at} refuses it (error 102), {Created} 160", StringComparison.Ordinal));
         Assert.Contains(details, d => d.Contains(given, StringComparison.Ordinal));
@@ -262,7 +275,7 @@ public class DeclaredLevelTests
         var (ir, _) = Generated(folder);
 
         Assert.Equal(120, Recorded(ir));
-        Assert.Contains("STRING_SPLIT needs compatibility level 130", Claims(ir), StringComparison.Ordinal);
+        Assert.True(EveryCallFails(ir, "dbo.split"), Claims(ir));
     }
 
     [Theory]
@@ -338,7 +351,10 @@ public class DeclaredLevelTests
 
         Assert.Equal(160, Recorded(ir));
         Assert.Null(ir["source"]!["baseline"]!["compatibilityLevel"]);
-        Assert.Contains("STRING_SPLIT needs compatibility level 130", Claims(ir), StringComparison.Ordinal);
+
+        // The release, at its own 120, doesn't find STRING_SPLIT, so its every call fails and returns nothing (decision 0232); at
+        // 160 the result set is returned, so it is in one of the two only.
+        Assert.Contains("\"missingBecause\":[{\"rule\":\"not-in-both\"", Claims(ir), StringComparison.Ordinal);
         Assert.DoesNotContain("HAR6050", error, StringComparison.Ordinal);
     }
 }

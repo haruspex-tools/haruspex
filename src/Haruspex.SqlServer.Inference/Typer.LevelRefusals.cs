@@ -37,6 +37,34 @@ internal sealed partial class Typer
     internal static bool NotFoundAt(string builtIn, int level) =>
         LevelTable.Any(e => e.Needs.WhenRun && level < e.Needs.Level && string.Equals(e.Construct, builtIn, StringComparison.Ordinal));
 
+    /// <summary>
+    /// Each built-in rowset function in <paramref name="fragment"/> that the declared level doesn't have and so doesn't find
+    /// (208), in the text's order, with the name it is written by (upper case) and the level it needs: one the project defines a
+    /// function of that name for is left out, as the server finds that function in its place (observed:
+    /// <c>A_rowset_the_level_lacks_is_found_as_the_project_s_function_of_its_name</c>).
+    /// </summary>
+    /// <param name="fragment">A module's body, a view's or function's query, or a query file.</param>
+    /// <param name="model">The project, whose declared level counts; none where it declares none.</param>
+    internal static IReadOnlyList<(TableReference At, string Name, LevelNeeded Needs)> NotFound(TSqlFragment fragment, Model.DatabaseModel model)
+    {
+        if (model.CompatibilityLevel is not { } level)
+            return [];
+        var finder = new NotFoundFinder();
+        fragment.Accept(finder);
+        return [.. finder.Found
+            .Where(f => NotFoundAt(f.Name, level) && !model.Functions.Any(o => model.Names.Compare(o.Name.Name, f.Name) != Model.NameMatch.Different))
+            .Select(f => (f.At, f.Name, LevelTable.First(e => string.Equals(e.Construct, f.Name, StringComparison.Ordinal)).Needs))];
+    }
+
+    private sealed class NotFoundFinder : TSqlFragmentVisitor
+    {
+        public List<(TableReference At, string Name)> Found { get; } = [];
+
+        public override void Visit(GlobalFunctionTableReference node) => Found.Add((node, node.Name.Value.ToUpperInvariant()));
+
+        public override void Visit(OpenJsonTableReference node) => Found.Add((node, "OPENJSON"));
+    }
+
     private sealed class LevelRefusalFinder(int level) : TSqlFragmentVisitor
     {
         public (string Construct, LevelNeeded Needs)? First { get; private set; }

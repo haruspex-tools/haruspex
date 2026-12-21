@@ -70,7 +70,7 @@ public partial class BindingObservationTests
         Assert.Equal([$"{body}: {outcome}"], await EachBodyCreated(170, "procedure", [body]));
 
     /// <summary>
-    /// What creating each of <paramref name="bodies"/> as a <paramref name="kind"/> gives, in one database at
+    /// What creating each of <paramref name="bodies"/> as a <paramref name="kind"/> (a view's or inline function's query for those) gives, in one database at
     /// <paramref name="level"/>, as <see cref="EachCreated"/> gives it of a query.
     /// </summary>
     private async Task<List<string>> EachBodyCreated(int level, string kind, IEnumerable<string> bodies)
@@ -87,6 +87,8 @@ public partial class BindingObservationTests
             var name = $"dbo.m{++i}";
             var (create, run) = kind switch
             {
+                "view" => ($"CREATE VIEW {name} AS {body};", $"SELECT * FROM {name};"),
+                "inline" => ($"CREATE FUNCTION {name}() RETURNS TABLE AS RETURN {body};", $"SELECT * FROM {name}();"),
                 "multi" => ($"CREATE FUNCTION {name}() RETURNS @r TABLE (z int) AS BEGIN {body}; RETURN; END;", $"SELECT * FROM {name}();"),
                 "scalar" => ($"CREATE FUNCTION {name}() RETURNS int AS BEGIN {body}; RETURN 1; END;", $"SELECT {name}();"),
                 "procedure" => ($"CREATE PROCEDURE {name} AS {body};", $"EXEC {name};"),

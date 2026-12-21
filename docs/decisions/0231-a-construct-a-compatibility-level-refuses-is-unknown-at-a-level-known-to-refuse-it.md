@@ -46,7 +46,8 @@ construct is unknown (`unsupported-source`). Where the level isn't known, it is 
    value, as [HAR2109](../diagnostics/HAR2109.md) gives for the refusals
    [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) lists.
    [Decision 0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) now gives it, for these and
-   every other construct the table says the level refuses at `CREATE`.
+   every other construct the table says the level refuses at `CREATE`; and it makes a view or inline function over a rowset the
+   level doesn't find unknown and warned of, and ends a call at the statement that holds one.
 5. **A column SQL Server can't find.** The same table decides what HAR2110 says at a declared level
    ([decision 0230](0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md)). A rowset function the
    level doesn't find (208) is taken for an object that isn't there: met before the column, it defers the statement, so the

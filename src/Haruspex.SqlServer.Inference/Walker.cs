@@ -286,6 +286,14 @@ internal sealed partial class Walker
             uses?.Statement(statement, Reading(state), typer);
             summaries.NotFound.Statement(statement, Reading(state), typer, binder);
             var outcome = Statement(statement, state);
+
+            // A built-in rowset function the declared level doesn't find defers the statement, which fails when it runs: a call ends
+            // there, with nothing of the statement's own, and doesn't reach CATCH (observed:
+            // A_view_or_inline_function_over_a_rowset_the_level_lacks_is_refused_and_any_other_module_fails_when_it_reaches_it).
+            // The statement is still read, for what is warned of in it. A block's statements are each walked; an IF's or WHILE's
+            // own text is its condition.
+            if (statement is not (BeginEndBlockStatement or BeginEndAtomicBlockStatement or TryCatchStatement) && NotFound(Own(statement), model).Count > 0)
+                outcome = Outcome.Ends;
             breaks = FlowState.Join(breaks, outcome.Breaks, At(statement));
             continues = FlowState.Join(continues, outcome.Continues, At(statement));
             state = outcome.Next;
@@ -293,6 +301,14 @@ internal sealed partial class Walker
 
         return blocker is null ? new Outcome(state, breaks, continues) : Outcome.Ends;
     }
+
+    /// <summary>The text a statement runs itself, not its inner statements': an IF's or WHILE's condition, or the whole statement.</summary>
+    private static TSqlFragment Own(TSqlStatement statement) => statement switch
+    {
+        IfStatement branch => branch.Predicate,
+        WhileStatement loop => loop.Predicate,
+        _ => statement,
+    };
 
     private Outcome Statement(TSqlStatement statement, FlowState state)
     {

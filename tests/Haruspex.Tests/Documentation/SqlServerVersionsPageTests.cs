@@ -86,7 +86,16 @@ public partial class SqlServerVersionsPageTests
         return project.Infer(project.Procedures).Expected();
     }
 
-    private static string Typed(LevelDifference difference, int? level) => Infer(difference, level).Unknowns.Count > 0 ? "unknown" : "typed";
+    /// <summary>
+    /// What haruspex gives the procedure: unknown, typed, or no result set, as where every call fails at a statement that reads a
+    /// rowset function the level doesn't find (decision 0232).
+    /// </summary>
+    private static string Typed(LevelDifference difference, int? level) => Infer(difference, level) switch
+    {
+        { Unknowns.Count: > 0 } => "unknown",
+        { Objects: [{ Results: [] }] } => "fails when run",
+        _ => "typed",
+    };
 
     /// <summary>
     /// What haruspex claims of the procedure's one value, in a few words. Where the value is a document, that is of the key

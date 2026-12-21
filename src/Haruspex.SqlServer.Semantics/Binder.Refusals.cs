@@ -43,10 +43,11 @@ public sealed partial class Binder
     /// Null where nothing refuses it, and for a view <see cref="Refusal(View)"/> leaves out.
     /// </summary>
     /// <param name="view">A view of the model.</param>
-    public FoundRefusal? Refused(View view)
+    /// <param name="more">Refusals of its query found elsewhere, each in its place in the order.</param>
+    public FoundRefusal? Refused(View view, IReadOnlyList<PlacedRefusal>? more = null)
     {
         ArgumentNullException.ThrowIfNull(view);
-        return Found(view, []);
+        return Found(view, [], more);
     }
 
     /// <summary>
@@ -54,7 +55,7 @@ public sealed partial class Binder
     /// it is the error the server surely gives; then, for an inline function that has none, its columns' refusal where that is sure.
     /// </summary>
     /// <param name="function">A function of the model.</param>
-    /// <param name="more">Refusals of a multi-statement or scalar function's body found elsewhere, each in its place in the order.</param>
+    /// <param name="more">Refusals of its query or body found elsewhere, each in its place in the order.</param>
     public FoundRefusal? Refused(Function function, IReadOnlyList<PlacedRefusal>? more = null)
     {
         ArgumentNullException.ThrowIfNull(function);
@@ -106,13 +107,13 @@ public sealed partial class Binder
 
     private ModuleRefusal? Refusal(Function function, HashSet<SchemaObject> seen) => Found(function, seen) is { Sure: true } found ? found.Why : null;
 
-    private FoundRefusal? Found(View view, HashSet<SchemaObject> seen)
+    private FoundRefusal? Found(View view, HashSet<SchemaObject> seen, IReadOnlyList<PlacedRefusal>? more = null)
     {
         if (view.Redefinition is not null || view.Query is not { } select || !seen.Add(view))
             return null;
         try
         {
-            return Own(view).Decided(view, select, seen);
+            return Own(view).Decided(view, select, seen, more);
         }
         finally
         {
@@ -120,14 +121,14 @@ public sealed partial class Binder
         }
     }
 
-    private FoundRefusal? Decided(View view, SelectStatement select, HashSet<SchemaObject> seen)
+    private FoundRefusal? Decided(View view, SelectStatement select, HashSet<SchemaObject> seen, IReadOnlyList<PlacedRefusal>? more)
     {
-        if (FirstRefusal(select, null) is { } refused)
-            return Found(refused, select, null, seen);
+        if (FirstRefusal(select, null, more) is { } refused)
+            return Found(refused, select, null, seen, rowsetsFound: true);
         if (select.QueryExpression is not { } query || ForOf(query) is not null || CommonTables.Repeated(select.WithCtesAndXmlNamespaces, Model.Names) is not null)
             return null;
         var names = BindWith(select.WithCtesAndXmlNamespaces, NameEnvironment.Empty).Names;
-        return Found(Sure(ModuleRefusal.OfColumns(view.Columns, Bind(query, null, names).Names, Model.Names, view: true), select, null, seen), select, null, seen);
+        return Found(Sure(ModuleRefusal.OfColumns(view.Columns, Bind(query, null, names).Names, Model.Names, view: true), select, null, seen, rowsetsFound: true), select, null, seen, rowsetsFound: true);
     }
 
     private FoundRefusal? Found(Function function, HashSet<SchemaObject> seen, IReadOnlyList<PlacedRefusal>? more = null)
@@ -159,17 +160,22 @@ public sealed partial class Binder
         }
 
         var declarations = Declarations(inline.Parameters);
-        if (FirstRefusal(inline.Query, declarations) is { } refused)
-            return Found(refused, inline.Query, null, seen);
+        if (FirstRefusal(inline.Query, declarations, more) is { } refused)
+            return Found(refused, inline.Query, null, seen, rowsetsFound: true);
         if (inline.Query.QueryExpression is not { } query || ForOf(query) is not null || CommonTables.Repeated(inline.Query.WithCtesAndXmlNamespaces, Model.Names) is not null)
             return null;
         var names = BindWith(inline.Query.WithCtesAndXmlNamespaces, NameEnvironment.Empty.WithDeclarations(declarations)).Names;
-        return Found(Sure(ModuleRefusal.OfColumns([], Bind(query, null, names).Names, Model.Names, view: false), inline.Query, null, seen), inline.Query, null, seen);
+        return Found(Sure(ModuleRefusal.OfColumns([], Bind(query, null, names).Names, Model.Names, view: false), inline.Query, null, seen, rowsetsFound: true), inline.Query, null, seen, rowsetsFound: true);
     }
 
-    /// <summary><paramref name="refused"/>, if any, and whether it is the error SQL Server surely gives (<see cref="Sure"/>).</summary>
-    private FoundRefusal? Found(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, HashSet<SchemaObject> seen) =>
-        refused is null ? null : new FoundRefusal(refused, NamesOnlyTheProject(definition, trigger, seen));
+    /// <summary>
+    /// <paramref name="refused"/>, if any, and whether it is the error SQL Server surely gives (<see cref="Sure"/>). In a view or
+    /// inline function, <paramref name="rowsetsFound"/>: a built-in rowset function the level doesn't find refuses it in its place in
+    /// the order, which the caller gives with the definition's other refusals, so any other is read with its own columns.
+    /// Elsewhere such a function defers its statement, so one counts as a name that may be missing.
+    /// </summary>
+    private FoundRefusal? Found(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, HashSet<SchemaObject> seen, bool rowsetsFound = false) =>
+        refused is null ? null : new FoundRefusal(refused, NamesOnlyTheProject(definition, trigger, seen, rowsetsFound));
 
     /// <summary>
     /// <paramref name="refused"/>, when the error it names is the one SQL Server surely gives: only when everything the definition
@@ -192,19 +198,33 @@ public sealed partial class Binder
     /// fewer warnings is the price of claiming none that is untrue.
     /// </para>
     /// </remarks>
-    private ModuleRefusal? Sure(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, HashSet<SchemaObject> seen) =>
-        refused is not null && NamesOnlyTheProject(definition, trigger, seen) ? refused : null;
+    private ModuleRefusal? Sure(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, HashSet<SchemaObject> seen, bool rowsetsFound = false) =>
+        refused is not null && NamesOnlyTheProject(definition, trigger, seen, rowsetsFound) ? refused : null;
 
-    private bool NamesOnlyTheProject(TSqlFragment definition, Trigger? trigger, HashSet<SchemaObject> seen)
+    /// <param name="definition">A module's or query file's text.</param>
+    /// <param name="trigger">The trigger it is, or null.</param>
+    /// <param name="seen">The views and functions whose refusals are being found, outermost first.</param>
+    /// <param name="rowsetsFound">
+    /// Whether a built-in rowset function is a source with its own columns, as in a view or inline function, where one the level
+    /// doesn't find is a refusal in its place; otherwise one counts as a name that may be missing.
+    /// </param>
+    private bool NamesOnlyTheProject(TSqlFragment definition, Trigger? trigger, HashSet<SchemaObject> seen, bool rowsetsFound = false)
     {
         var named = new NamesWritten();
         definition.Accept(named);
-        if (named.Unmodelled)
+        if (named.Unmodelled || (named.Rowsets.Count > 0 && !rowsetsFound))
             return false;
 
         // What each name of a source stands for, and every column name the definition may take from them or give.
         var sources = new List<(string Exposed, IReadOnlyList<string> Columns)>();
         var columns = new List<string>(named.Given);
+        foreach (var (exposed, given) in named.Rowsets)
+        {
+            if (given is null)
+                return false;
+            sources.Add((exposed, given));
+        }
+
         foreach (var table in named.Tables)
         {
             var name = table.SchemaObject;
@@ -309,6 +329,9 @@ public sealed partial class Binder
 
         public List<SchemaObjectFunctionTableReference> Calls { get; } = [];
 
+        /// <summary>Each built-in rowset function read, by the name it is known by, with its columns where they are known.</summary>
+        public List<(string Exposed, IReadOnlyList<string>? Columns)> Rowsets { get; } = [];
+
         public List<ObjectName> Functions { get; } = [];
 
         public List<ObjectName> Types { get; } = [];
@@ -369,6 +392,17 @@ public sealed partial class Binder
                     Given.AddRange(values.Columns.Select(c => c.Value));
                     break;
                 case JoinTableReference or JoinParenthesisTableReference or VariableTableReference:
+                    break;
+                case OpenJsonTableReference openJson:
+                    Rowsets.Add((openJson.Alias?.Value ?? "OPENJSON", openJson.SchemaDeclarationItems.Count == 0
+                        ? ["key", "value", "type"]
+                        : [.. openJson.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)]));
+                    break;
+                case GlobalFunctionTableReference { Name.Value: var function } rowset when BuiltInFunctions.Named(function, FunctionForm.Rowset) is { } builtIn
+                    && (builtIn == RowsetFunctions.StringSplit || builtIn == RowsetFunctions.GenerateSeries || builtIn == RowsetFunctions.RegexpMatches || builtIn == RowsetFunctions.RegexpSplitToTable):
+                    Rowsets.Add((rowset.Alias?.Value ?? function, builtIn == RowsetFunctions.StringSplit ? SplitCall.ColumnsOf(rowset)
+                        : builtIn == RowsetFunctions.GenerateSeries ? ["value"]
+                        : RegexpTableCall.ColumnsOf(builtIn)));
                     break;
                 default:
                     Unmodelled = true;

@@ -72,18 +72,16 @@ public class LevelRefusalTests
                 continue;
             }
 
-            var field = Field(doc);
-            if (level >= from)
+            if (level < from)
             {
-                Assert.True(field.Type is not IrUnknownType, $"{name} at {level}: {string.Join("; ", doc.Unknowns.Select(u => u.Detail))}");
+                // Created, and every call fails at the statement, which doesn't find the function: it returns nothing (decision 0232).
+                Assert.Empty(doc.Objects[0].Results ?? throw new InvalidOperationException("The results are unknown"));
+                Assert.Empty(doc.Unknowns);
                 continue;
             }
 
-            Assert.True(field.Type is IrUnknownType, $"{name} at {level} is typed");
-            var said = Assert.Single(doc.Unknowns, u => u.Detail.Contains("needs compatibility level", StringComparison.Ordinal));
-            Assert.Equal(IrUnknownReason.UnsupportedSource, said.Reason);
-            Assert.Contains($" needs compatibility level {from}; at the project's, {level}, SQL Server ", said.Detail, StringComparison.Ordinal);
-            Assert.EndsWith(": the call fails when it runs, and a view or inline function that reads it cannot be created.", said.Detail, StringComparison.Ordinal);
+            var field = Field(doc);
+            Assert.True(field.Type is not IrUnknownType, $"{name} at {level}: {string.Join("; ", doc.Unknowns.Select(u => u.Detail))}");
         }
     }
 

@@ -15,7 +15,7 @@ namespace Haruspex.SqlServer.Semantics;
 public sealed record RegexpTableCall(GlobalFunctionTableReference Syntax, QueryScope Arguments, BuiltInFunction Function)
     : RelationSymbol(Syntax?.Alias?.Value ?? Function?.Name ?? "", ColumnsOf(Function))
 {
-    private static EquatableArray<string> ColumnsOf(BuiltInFunction? function) => function == RowsetFunctions.RegexpMatches
+    internal static EquatableArray<string> ColumnsOf(BuiltInFunction? function) => function == RowsetFunctions.RegexpMatches
         ? ["match_id", "start_position", "end_position", "match_value", "substring_matches"]
         : ["value", "ordinal"];
 }

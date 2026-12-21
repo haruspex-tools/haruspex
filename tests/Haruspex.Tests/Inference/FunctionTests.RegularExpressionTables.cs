@@ -214,9 +214,8 @@ public partial class FunctionTests
         }
         else
         {
-            Unknown(doc, "a");
-            Unknown(doc, "b");
-            Assert.Contains(doc.Unknowns, u => u.Detail.Contains("compatibility level 170", StringComparison.Ordinal) && u.Reason == IrUnknownReason.UnsupportedSource);
+            // Below 170 the server doesn't find them (208), so every call fails at the statement and returns nothing (decision 0232).
+            Assert.Empty(doc.Objects[0].Results ?? throw new InvalidOperationException("The results are unknown"));
         }
     }
 }

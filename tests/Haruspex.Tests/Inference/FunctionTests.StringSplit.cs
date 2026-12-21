@@ -1,5 +1,4 @@
 using Haruspex.Cli;
-using Haruspex.Ir;
 
 namespace Haruspex.Tests.Inference;
 
@@ -76,8 +75,8 @@ public partial class FunctionTests
         }
         else
         {
-            Unknown(doc, "a");
-            Assert.Contains(doc.Unknowns, u => u.Detail.Contains("compatibility level 130", StringComparison.Ordinal) && u.Reason == IrUnknownReason.UnsupportedSource);
+            // Below 130 the server doesn't find it (208), so every call fails at the statement and returns nothing (decision 0232).
+            Assert.Empty(doc.Objects[0].Results ?? throw new InvalidOperationException("The results are unknown"));
         }
     }
 
@@ -103,7 +102,7 @@ public partial class FunctionTests
 
         var doc = loaded.Infer(loaded.Procedures).Expected();
 
-        Unknown(doc, "a");
-        Assert.Contains(doc.Unknowns, u => u.Detail.Contains("compatibility level 130", StringComparison.Ordinal));
+        // At 120 every call fails at the statement, which doesn't find STRING_SPLIT, and returns nothing (decision 0232).
+        Assert.Empty(doc.Objects[0].Results ?? throw new InvalidOperationException("The results are unknown"));
     }
 }

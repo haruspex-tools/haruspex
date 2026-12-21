@@ -31,7 +31,8 @@ internal static class ModuleRefusals
         var (placed, parsed) = Writes(summaries, module);
         var found = Level(model, Definition(module)) ?? Parsed(parsed) ?? module switch
         {
-            View view => binder.Refused(view),
+            View view => binder.Refused(view, NotFound(model, Definition(view))),
+            InlineFunction inline => binder.Refused(inline, NotFound(model, Definition(inline))),
             Function function => binder.Refused(function, placed),
             Procedure procedure => binder.Refused(procedure, placed),
             Trigger trigger => binder.Refused(trigger, placed),
@@ -86,6 +87,22 @@ internal static class ModuleRefusals
                 $"raise the database's compatibility level to {needs.Level}, or write it without {construct}"),
             Sure: true);
     }
+
+    /// <summary>
+    /// Each rowset function in a view's or inline function's query that the declared level doesn't find, which refuses it (208)
+    /// where its query binds it (observed: <c>A_view_or_inline_function_over_a_rowset_the_level_lacks_is_refused_and_any_other_module_fails_when_it_reaches_it</c>,
+    /// <c>Where_a_rowset_and_a_derived_table_are_refused_the_server_reports_one_first</c>). In any other module the server defers the
+    /// statement, which fails when it runs (<see cref="Walker"/>).
+    /// </summary>
+    private static IReadOnlyList<PlacedRefusal> NotFound(DatabaseModel model, TSqlFragment? definition) =>
+        definition is null
+            ? []
+            : [.. Typer.NotFound(definition, model).Select(f => new PlacedRefusal(
+                f.At,
+                f.At.StartOffset + f.At.FragmentLength,
+                new ModuleRefusal(
+                    $"{f.Name} needs compatibility level {f.Needs.Level}; at {Typer.LevelSource(model)}, {model.CompatibilityLevel}, SQL Server doesn't find it (error {f.Needs.Errors})",
+                    $"raise the database's compatibility level to {f.Needs.Level}, or write it without {f.Name}")))];
 
     /// <summary>The text a module is created from, or null when the source lacks it or it is defined more than once.</summary>
     private static TSqlFragment? Definition(SchemaObject module) => module switch

@@ -5,7 +5,7 @@
 **Decision.** A view, function, procedure, trigger or query file whose derived table, CTE or `VALUES` list SQL Server refuses
 for its columns, that holds a construct the declared compatibility level refuses at `CREATE`, or whose write
 [decision 0227](0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md) finds refused at `CREATE`,
-never exists. What reads it is
+never exists, and so does a view or inline function over a built-in rowset function the declared level doesn't have. What reads it is
 unknown, in every kind of module, and the module gets [HAR2109](../diagnostics/HAR2109.md) where the refusal is sure, as
 [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) gives it for a view's columns. Where the
 definition also names what the project doesn't create, the reason says what may happen instead, and there is no warning. A
@@ -58,6 +58,20 @@ another statement, does not defer it, and the server refuses it at `CREATE` as i
 missing table, in its `FROM` or in a subquery of its `WHERE`, is deferred the same way, and its refused `SET` is met only when it
 runs (observed: `An_assignment_after_a_missing_table_is_refused_for_that_or_fails_when_it_runs`).
 
+**A rowset function the level doesn't have**, `OPENJSON` and `STRING_SPLIT` below 130, `GENERATE_SERIES` below 160, and
+`REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE` below 170, is taken for an object that isn't there (208), wherever it stands: in
+`FROM`, under `EXISTS`, in a subquery of the select list, in a CTE or after `CROSS APPLY`. So a view or inline function over one
+is refused, in its place in the order beside a derived table's error, and any other module is created and fails at the
+statement when it runs, the statement's own results included; an `IF`'s or `WHILE`'s condition fails as its statement does
+(observed: `A_view_or_inline_function_over_a_rowset_the_level_lacks_is_refused_and_any_other_module_fails_when_it_reaches_it`,
+`Where_a_rowset_and_a_derived_table_are_refused_the_server_reports_one_first`). The server looks for the name in the default
+schema then, so a function of the project's of that name is read in its place, and nothing is refused (observed:
+`A_rowset_the_level_lacks_is_found_as_the_project_s_function_of_its_name`). In a view or inline function, a rowset function is
+read with its own columns when the warning's rule asks whether everything the definition names is the project's, since one the
+level lacks is a refusal in its place; elsewhere it counts as a name that may be missing, as it defers its statement.
+[Decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md) made the call
+unknown; this makes the view unknown and warned of, and ends a call at the statement.
+
 **What follows from it.**
 
 - `Binder.Refused` (Semantics) gives a definition's first refusal in that order, and whether it is sure. Its checks are
@@ -69,6 +83,8 @@ runs (observed: `An_assignment_after_a_missing_table_is_refused_for_that_or_fail
   stands, so it isn't warned of.
 - `Walker.RefusalsAtCreate` (Inference) finds what refuses a body among its writes and places each in that order
   (`PlacedRefusal`). A temporary table's refused `SET` is still a call that fails when it reaches it, with no warning.
+- `Typer.NotFound` (Inference) finds each rowset function the level doesn't have. `ModuleRefusals` places each in a view's or
+  inline function's order, and the walk ends a call at a statement that holds one (`Walker.Statement`).
 - `ModuleRefusals` (Inference) puts the level's refusal and a `MERGE`'s 10723 first, and every reader asks it: `RefusedObjects` for the warning, the
   reader of a view, an inline or multi-statement function (`Typer.NotCreated`), a scalar function (`FunctionSummaries`), a
   procedure (`ProcedureCalls`), a query file (`QueryFiles`) and a write whose trigger it refuses (`FiredTriggers`).
