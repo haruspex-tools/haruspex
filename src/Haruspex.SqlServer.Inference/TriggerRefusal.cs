@@ -2,7 +2,7 @@ namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
 /// Why the project's trigger may not exist as written: its body names a CTE twice (239). Where the server surely refuses it
-/// (<see cref="Semantics.Binder.Refusal(Model.Trigger)"/>), it never exists, so a write doesn't fire it. Where its body reads a name the
+/// (<see cref="ModuleRefusals"/>), it never exists, so a write doesn't fire it. Where its body reads a name the
 /// project lacks, the server may create it after all (deferred name resolution), and then it fails when it reaches that
 /// <c>WITH</c>: either may be so (observed: <c>A_module_over_a_missing_object_is_refused_for_that_or_created</c>).
 /// </summary>

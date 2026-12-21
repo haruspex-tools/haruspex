@@ -1,5 +1,6 @@
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Model;
 
@@ -29,6 +30,13 @@ public sealed record Table(
     EquatableArray<CheckConstraint> Checks,
     EquatableArray<UniqueKey> UniqueKeys) : SchemaObject(Name, Span), ITable
 {
+    /// <summary>
+    /// The expressions of its columns' <c>DEFAULT</c>s, as its <c>CREATE TABLE</c> writes them. Read only for whether the server creates the
+    /// table; what an insert stores is read as any value of the column's type (<see cref="Column.HasDefault"/>). One added by
+    /// <c>ALTER TABLE</c> isn't here: the table is there without it.
+    /// </summary>
+    public EquatableArray<ScalarExpression> Defaults { get; init; } = [];
+
     /// <summary>What kind of graph table it is (<c>AS NODE</c> or <c>AS EDGE</c>), or none.</summary>
     public GraphKind Graph { get; init; }
 

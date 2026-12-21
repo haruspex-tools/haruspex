@@ -107,6 +107,12 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// </summary>
     public Dictionary<object, FoundRefusal?> Refusals { get; } = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>Which views and functions SQL Server surely creates, which a refusal of what reads them waits on.</summary>
+    public CreatedModules Created => field ??= new(this);
+
+    /// <summary>The types SQL Server gives expressions as it creates a module, where they are known exactly.</summary>
+    public OperandTypes OperandTypes => field ??= new(this);
+
     private readonly Dictionary<SourceLocation, Diagnostic> jsonText = [];
 
     private readonly HashSet<Diagnostic> warned = [];

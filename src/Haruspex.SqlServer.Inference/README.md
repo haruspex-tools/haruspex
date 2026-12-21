@@ -311,7 +311,7 @@ list's order isn't assumed for what is left at the end either
 `SET @v += e`, and `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=` and `||=`, in `SET`, `SELECT` and an UPDATE's or a MERGE's `SET`
 list, is typed as its written-out form `@v = @v op (e)`: `Typer.Compound` builds the operation, with `e` as one operand, at the
 assignment, `Typer.Expression` types it as that operator is typed, and `Walker.Assign` converts it to the variable's declared type as
-for `=`. So a pair the server refuses is unknown, the value may be null when an operand or the value before may be, and an
+for `=`. So a pair the server refuses refuses the module, the value may be null when an operand or the value before may be, and an
 overflow in the operation or the conversion is NULL only where the callers' sessions allow, by the same rules and assumptions
 as the written-out form (`CompoundAssignmentTests`). A compound assignment reads the variable it sets, so a statement with one is
 read to its fixed point (above): over rows in any order, or over none, which leaves the value before. The server was seen to run
@@ -823,13 +823,17 @@ that names a CTE twice in any body (239); then, for a view or inline function, a
 (8158, 8159), a name twice in it (8156), two columns of one name (4506) and a column without one (4511 in a view, 4514 in an
 inline function), each observed at compatibility 160 and 170 (`BindingObservationTests.RefusedObjects.cs`). The warning names the
 error and what creates the object, and what reads a view or inline function refused for its columns takes the same reason
-(`Typer.NotListed`). A pair of names the collation only may take for one is no sure refusal, and gets no warning.
+(`Typer.NotCreated`). A pair of names the collation only may take for one is no sure refusal, and gets no warning.
 
-A refusal is sure only where the definition names nothing the project lacks (`Binder.Refusal`). Over a missing table, function or
+A refusal is sure only where the definition names nothing the project lacks (`Binder.NamesOnlyTheProject`). Over a missing table, function or
 column, a view or inline function is refused for that instead (208, 4121, 207), and a procedure, trigger, or multi-statement or
 scalar function may be created, its CTEs checked only when it runs (deferred name resolution; observed:
 `A_module_over_a_missing_object_is_refused_for_that_or_created`). A temporary table, another database, a synonym, a system object
-or an object the server refuses itself counts as missing. Columns are checked by name, against every source the definition reads
+or a view or function the server doesn't surely create first counts as missing: one it refuses, one that itself names something
+that may be missing, or one that reaches the module that names it (`CreatedModules`; observed:
+`A_module_that_reads_one_the_server_does_not_create_is_created_and_fails_when_it_runs`). So does a table whose computed column, `CHECK` or
+`DEFAULT` names such a function or a missing sequence (observed:
+`A_procedure_over_a_table_is_refused_only_where_the_server_creates_what_the_table_names`). Columns are checked by name, against every source the definition reads
 and every name it gives, not scope by scope.
 
 A derived table, CTE or `VALUES` list whose columns aren't each named once, or whose column list doesn't fit, refuses its module
@@ -837,7 +841,7 @@ in every kind, as does a construct the declared level refuses at `CREATE`
 ([decision 0232](../../docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)): a column
 without a name (8155), a name twice (8156), a column list of another length (8158, 8159) and rows of different lengths (10709),
 observed at compatibility 160 and 170 (`BindingObservationTests.RefusedDerivedTables.cs`); and a `FOR JSON` derived table's or
-CTE's names (13605, 13601). What the server refuses as it parses the text, a construct the level refuses, 10723 and `FOR XML` or
+CTE's names (13605, 13601). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723 and `FOR XML` or
 `FOR JSON` after a set operation (1086), comes first, in the text's order (`ModuleRefusals`). `Binder.Refused` gives a
 definition's first bound refusal in the order the server reports them: the statements in order, a statement's CTEs before
 its query, and a query's `FROM`, `WHERE`, `GROUP BY` and `HAVING` before its select list, a derived table's contents before its
@@ -845,6 +849,13 @@ own columns. `ModuleRefusals` is the one place every reader asks: a view's, a fu
 write whose trigger is refused. Where the refusal isn't sure, a view or inline function cannot be created either way, and any
 other module may be created and fail when it reaches the statement, and its reason says so. A refused query file is unknown
 with no warning.
+
+So does an operator that doesn't take its operands' types: `%` of a `float` (402), a `date` compared with an `int` (206), `xml` with
+`xml` (305) ([decision 0233](../../docs/decisions/0233-an-operator-the-server-refuses-refuses-its-module.md)). Which pairs, and with
+which error, is a table (`OperandPairs`) held to the server's over every built-in type and the `NULL` literal (`OperandPairGridTests`).
+A pair is refused only where both operands' types are known exactly (`OperandTypes`, observed: `OperandTypeObservationTests`), so an
+operator unknown for any other reason leaves the rest of the module typed. `ExpressionsAtCreate` gives each expression, clause and
+assignment of a module, with its scope, to the checks (`ICreateCheck`); `OperatorRefusals` is the one there is.
 
 ## Calls
 
@@ -1188,7 +1199,7 @@ administrator's, which a database project does not record. So a write that fires
 result sets makes the procedure's results unknown, `trigger-results`, naming the trigger and its statement; and a trigger
 that returns nothing adds nothing.
 
-A trigger of the project that SQL Server surely refuses to create (`Binder.Refusal`: its `WITH` names a CTE twice) is
+A trigger of the project that SQL Server surely refuses to create (`ModuleRefusals`: its `WITH` names a CTE twice) is
 never created as written, so a write doesn't fire it (`A_write_to_a_table_whose_trigger_was_refused_fires_no_trigger`). What its
 body would do is still left unknown, as for any other trigger, since a rewritten one that is created may do it; the reasons say
 that the project's trigger can't be created, rather than that the write fires it (`FiredTrigger.Refused`). Where its body reads a
@@ -1549,7 +1560,10 @@ have the same types at every compatibility level from 100 (`The_shifts_have_the_
 nothing overflows, and past 8,000 bytes it is the same error
 (`A_bitwise_operator_reads_a_binary_value_as_the_integer_beside_it`).
 
-Every other pair the server refuses (402, 8116, 8117): a decimal, money, a float, a date or a GUID beside a bitwise operator, two
+Without parentheses, `<<` and `>>` are grouped with `+` and `&`, from left to right after `*`, `/` and `%`, as the server groups them and
+ScriptDom doesn't (`OperatorGrouping`, observed: `OperatorGroupingObservationTests`).
+
+Every other pair the server refuses (402, 8116, 8117), which refuses the module ("Objects the server refuses to create"): a decimal, money, a float, a date or a GUID beside a bitwise operator, two
 strings or two binary values, a `bit` beside `||`, any other two values that are not strings beside `||`, and a binary
 value beside a string. So it is unknown, naming the pair. For `||` a value
 that is not a string counts the length of its longest text: `tinyint` 4, `smallint` 6, `int` 12, `bigint` 24, `decimal` and

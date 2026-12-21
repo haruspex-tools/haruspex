@@ -58,6 +58,17 @@ internal static class TestPackage
     public static string Check(string schema, string table, string expression) =>
         $"""<Element Type="SqlCheckConstraint"><Property Name="CheckExpressionScript"><Value><![CDATA[{expression}]]></Value></Property><Relationship Name="DefiningTable"><Entry><References Name="[{schema}].[{table}]" /></Entry></Relationship><Annotation Type="SqlInlineConstraintAnnotation" Disambiguator="1" /></Element>""";
 
+    /// <summary>
+    /// A column's DEFAULT's element. Written in the table when <paramref name="inline"/>, as DacFx marks one, with the table's or column's
+    /// <c>AttachedAnnotation</c> of the same number; otherwise added by <c>ALTER TABLE</c>.
+    /// </summary>
+    public static string Default(string schema, string table, string column, string expression, bool inline) =>
+        $"""<Element Type="SqlDefaultConstraint"><Property Name="DefaultExpressionScript"><Value><![CDATA[{expression}]]></Value></Property><Relationship Name="DefiningTable"><Entry><References Name="[{schema}].[{table}]" /></Entry></Relationship><Relationship Name="ForColumn"><Entry><References Name="[{schema}].[{table}].[{column}]" /></Entry></Relationship>{(inline ? """<Annotation Type="SqlInlineConstraintAnnotation" Disambiguator="1" />""" : "")}</Element>""";
+
+    /// <summary>A scalar function's element, without parameters, that returns an <c>int</c>.</summary>
+    public static string ScalarFunction(string schema, string name, string body) =>
+        $"""<Element Type="SqlScalarFunction" Name="[{schema}].[{name}]"><Relationship Name="FunctionBody"><Entry><Element Type="SqlScriptFunctionImplementation"><Property Name="BodyScript"><Value><![CDATA[ {body}]]></Value></Property><Annotation Type="SysCommentsObjectAnnotation"><Property Name="HeaderContents" Value="CREATE FUNCTION {schema}.{name} () RETURNS int AS" /></Annotation></Element></Entry></Relationship><Relationship Name="Type"><Entry><Element Type="SqlTypeSpecifier"><Relationship Name="Type"><Entry><References ExternalSource="BuiltIns" Name="[int]" /></Entry></Relationship></Element></Entry></Relationship></Element>""";
+
     /// <summary>Adds a part to the package at <paramref name="path"/>, such as <c>postdeploy.sql</c>, with a byte order mark as a build writes it.</summary>
     public static void Part(string path, string name, string text)
     {

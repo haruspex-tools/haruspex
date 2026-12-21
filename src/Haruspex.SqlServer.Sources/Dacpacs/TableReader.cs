@@ -1,6 +1,7 @@
 using System.Xml.Linq;
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Sources.Dacpacs;
@@ -44,8 +45,11 @@ namespace Haruspex.SqlServer.Sources.Dacpacs;
 /// </param>
 internal sealed class TableReader(string package, PackageOrigin origin, bool keysHold, ICollection<Diagnostic> diagnostics, bool sqlServer = true)
 {
-    /// <summary>The table, from its element and the parts that name it, in <c>model.xml</c>'s order; and the foreign keys on it with an action.</summary>
-    public (Table Table, IReadOnlyList<CascadingKey> Keys) Read(XElement element, IReadOnlyList<XElement> parts)
+    /// <summary>
+    /// The table, from its element, the parts that name it, in <c>model.xml</c>'s order, and its columns' defaults; and the foreign keys on it with an
+    /// action.
+    /// </summary>
+    public (Table Table, IReadOnlyList<CascadingKey> Keys) Read(XElement element, IReadOnlyList<XElement> parts, IReadOnlyList<XElement> defaults)
     {
         var name = ElementName.Object(ModelXml.Named(element));
         var file = PackageLocation.File(package, name);
@@ -115,6 +119,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
             // Written only when on, as for a module (ModuleTextReader).
             AnsiNullsOff = !ModelXml.IsTrue(element, ModelXml.IsAnsiNullsOn),
             FullTextKeys = [.. fullText],
+            Defaults = [.. Inline(defaults, owners, At(1))],
         };
         var table = sqlServer ? read : TargetPlatform.WithoutKeys(read);
         return (table, cascading);
@@ -215,6 +220,16 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
     }
 
     /// <summary>
+    /// The defaults written in the <c>CREATE TABLE</c>, which refuse the table with what they name: those that share a <c>Disambiguator</c> with a
+    /// column, as an inline CHECK does. One added by <c>ALTER TABLE</c> leaves the table there, and an extract doesn't say which it was, but the
+    /// database it was taken from had the table.
+    /// </summary>
+    private IEnumerable<ScalarExpression> Inline(IReadOnlyList<XElement> defaults, Dictionary<string, string> owners, SourceLocation at) =>
+        defaults.Where(d => ModelXml.Disambiguators(d).Any(owners.ContainsKey))
+            .Select(d => Parse(ModelXml.Property(d, ModelXml.DefaultExpressionScript) ?? "", at, (parser, reader) => (parser.ParseExpression(reader, out var errors), errors)))
+            .OfType<ScalarExpression>();
+
+    /// <summary>
     /// A CHECK constraint, or null for one a build doesn't say is trusted (see the remarks). It was written inline when it shares
     /// a <c>Disambiguator</c> with its table or one of its columns, whichever of the two carries the annotation and which the
     /// attached one (observed: an unnamed check carries the annotation, a named one the attached one).
@@ -239,7 +254,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         var (fragment, errors) = parse(new TSql170Parser(initialQuotedIdentifiers: true), reader);
         foreach (var error in errors)
             diagnostics.Add(new Diagnostic(SourceCodes.ParseError, error.Message, new SourceLocation(at.File, error.Line, error.Column)));
-        return errors.Count == 0 ? fragment : null;
+        return errors.Count == 0 ? OperatorGrouping.AsServer(fragment) : null;
     }
 
     /// <summary>A constraint's or index's own name, or null for one declared without a name.</summary>

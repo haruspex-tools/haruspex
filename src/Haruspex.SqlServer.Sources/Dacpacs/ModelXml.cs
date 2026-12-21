@@ -27,6 +27,7 @@ internal static class ModelXml
     public const string SqlSimpleColumn = nameof(SqlSimpleColumn);
     public const string SqlComputedColumn = nameof(SqlComputedColumn);
     public const string SqlColumnSet = nameof(SqlColumnSet);
+    public const string SqlDefaultConstraint = nameof(SqlDefaultConstraint);
     public const string SqlCheckConstraint = nameof(SqlCheckConstraint);
     public const string SqlPrimaryKeyConstraint = nameof(SqlPrimaryKeyConstraint);
     public const string SqlUniqueConstraint = nameof(SqlUniqueConstraint);

@@ -1,3 +1,4 @@
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Sources;
@@ -23,7 +24,7 @@ internal static class LiteralDynamicSql
         var first = literals[0];
         var padding = new string('\n', first.StartLine - 1) + new string(' ', first.StartColumn - 1 + (first.IsNational ? 2 : 1));
         using var reader = new StringReader(padding + string.Concat(literals.Select(l => l.Value)));
-        return new TSql170Parser(initialQuotedIdentifiers: true).Parse(reader, out var errors) is TSqlScript script && errors.Count == 0 ? script : null;
+        return OperatorGrouping.AsServer(new TSql170Parser(initialQuotedIdentifiers: true).Parse(reader, out var errors)) is TSqlScript script && errors.Count == 0 ? script : null;
     }
 
     /// <summary>

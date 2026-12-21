@@ -20,6 +20,16 @@ public partial class ExpressionTests
         Assert.Equal(expected, Typed(Procedure($"SELECT {expression} AS x FROM dbo.t AS t;"), "x"));
 
     [Theory]
+    // The server groups a shift with + and &, from left to right, after the products (OperatorGrouping), so its type is its first
+    // operand's: a tinyint shifted by a bigint product, and not a product of a shifted tinyint and a bigint.
+    [InlineData("t.tiny << 1 * t.big", "tinyint nullable-column nullable-column arithmetic-overflow")]
+    [InlineData("t.id >> t.big / 2", "int nullable-column")]
+    [InlineData("t.small * 1 << t.big", "int arithmetic-overflow nullable-column")]
+    [InlineData("(t.tiny << 1) * t.big", "bigint nullable-column nullable-column arithmetic-overflow")]
+    public void A_shift_beside_a_product_is_of_the_product(string expression, string expected) =>
+        Assert.Equal(expected, Typed(Procedure($"SELECT {expression} AS x FROM dbo.t AS t;"), "x"));
+
+    [Theory]
     // A binary value is shifted too, and keeps its type; varbinary(max) is read as varbinary(8000), an error past it
     // (A_shift_of_a_binary_value_keeps_its_type_and_one_past_8000_bytes_is_an_error).
     [InlineData("CAST(0x01 AS binary(4)) << 1", "binary(4)")]
@@ -98,11 +108,11 @@ public partial class ExpressionTests
     [InlineData("CAST(1 AS bit) || t.label")]
     [InlineData("~t.amount")]
     [InlineData("~t.label")]
-    public void A_pair_sql_server_refuses_is_unknown(string expression)
+    public void A_pair_sql_server_refuses_leaves_the_procedure_unknown(string expression)
     {
-        var doc = Procedure($"SELECT {expression} AS x FROM dbo.t AS t;");
+        var doc = Procedure($"SELECT 1 AS one, {expression} AS x FROM dbo.t AS t;");
 
-        Assert.Equal("unknown: unsupported-expression", Sql(doc, "x"));
-        Assert.Contains("SQL Server refuses", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+        Assert.Null(doc.Objects[0].Results);
+        Assert.Contains("which SQL Server refuses (error ", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
     }
 }

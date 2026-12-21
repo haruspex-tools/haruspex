@@ -22,6 +22,14 @@ from the script with everything outside the run turned into spaces, so that ever
 ScriptDom would still read a `"…"` otherwise than the server does (after a `SET ANSI_DEFAULTS` in the same batch, or after a
 `SET` in a body), the script isn't read, with [HAR1001](../diagnostics/HAR1001.md) at the `"…"`.
 
+**Shifts** (21 Dec 2026). ScriptDom binds `<<` and `>>` before every other binary operator. The server binds them as it does `+`, `-`, `&`, `|`, `^` and
+`||`, from left to right after `*`, `/` and `%`: `8 - 1 << 2` is 28, not 4, and `tiny << 1 * big` is a `tinyint`, not a `bigint`. So
+wherever text is parsed, `OperatorGrouping` groups the operators again as the server does, once, and whatever reads an expression reads that
+grouping. Parentheses stay as written. ScriptDom groups every other pair of binary operators as the server does. Observed over every pair, and chains of three and
+four operators, with `~` and parentheses, by value and by type (`OperatorGroupingObservationTests`). A sign before a product, `-a * b`, is the
+server's `-(a * b)`, which the reader of the product knows (`Typer.SignedProduct`), as before. Before this, a column's type could be wrong, and a
+generated schema refused the row: it expected a `bigint`'s string and the driver gave a number.
+
 **A project.** A project's build refuses a `SET` in a script it builds (SQL70001, a statement it doesn't accept there, observed with
 `Microsoft.Build.Sql` 2.3.0), so a project that holds one has no package to compare with. Its scripts
 are read as a folder's are, the `SET` followed as the server follows it when the scripts are run by hand, which is what

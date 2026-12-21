@@ -8,7 +8,7 @@ for its columns, that holds a construct the declared compatibility level refuses
 never exists, and so does a view or inline function over a built-in rowset function the declared level doesn't have. What reads it is
 unknown, in every kind of module, and the module gets [HAR2109](../diagnostics/HAR2109.md) where the refusal is sure, as
 [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) gives it for a view's columns. Where the
-definition also names what the project doesn't create, the reason says what may happen instead, and there is no warning. A
+definition also names something that may not exist when it is created, the reason says what may happen instead, and there is no warning. A
 query file is unknown with the same reasons and no warning.
 
 **Context.** Each was typed: a procedure returned the result set of a statement the server never compiles, a view its columns,
@@ -118,8 +118,7 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
 - **A query file in HAR2109.** The warning names objects; a refused query file is unknown with no warning.
 - **A CTE the statement doesn't read**, which the server refuses in some forms (422), and **an implicit conversion from
   `varchar` to `varbinary`** (257): the rule for the first isn't observed yet, and both are typed as before.
-- **The operator refusals** (402, 206, 8117): they refuse a `SELECT` as well as a module, so the fix is in how each operator is
-  typed, not here.
+- **The operator refusals** (402, 206, 8117): [decision 0233](0233-an-operator-the-server-refuses-refuses-its-module.md) adds them.
 - **A collation that only may take two names for one** keeps decision 0220's rule: the relation is listed as a database that
   tells them apart reads it, and nothing is refused.
 

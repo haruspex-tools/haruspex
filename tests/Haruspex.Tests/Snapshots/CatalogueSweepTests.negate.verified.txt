@@ -1,4 +1,4 @@
--bt -> unknown unsupported-expression: -bt: negating a value of this type is not modelled yet.
+-bt -> unknown unsupported-query: dbo.p0: -bt has an operand of bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
 -ti -> smallint number/int16 {[-32768 32767]}
 -si -> smallint number/int16 null:arithmetic-overflow {[-32768 32767]}
 -i -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
@@ -13,28 +13,28 @@
 -r -> real number/float
 -f24 -> real number/float
 -f25 -> float number/float
--c3 -> unknown unsupported-expression: -c3: negating a value of this type is not modelled yet.
--v10 -> unknown unsupported-expression: -v10: negating a value of this type is not modelled yet.
--vx -> unknown unsupported-expression: -vx: negating a value of this type is not modelled yet.
--nc3 -> unknown unsupported-expression: -nc3: negating a value of this type is not modelled yet.
--nv10 -> unknown unsupported-expression: -nv10: negating a value of this type is not modelled yet.
--nvx -> unknown unsupported-expression: -nvx: negating a value of this type is not modelled yet.
--dt -> unknown unsupported-expression: -dt: negating a value of this type is not modelled yet.
--tm3 -> unknown unsupported-expression: -tm3: negating a value of this type is not modelled yet.
--dtm -> unknown unsupported-expression: -dtm: negating a value of this type is not modelled yet.
--dt23 -> unknown unsupported-expression: -dt23: negating a value of this type is not modelled yet.
--sdt -> unknown unsupported-expression: -sdt: negating a value of this type is not modelled yet.
--dto3 -> unknown unsupported-expression: -dto3: negating a value of this type is not modelled yet.
--u -> unknown unsupported-expression: -u: negating a value of this type is not modelled yet.
--bin4 -> unknown unsupported-expression: -bin4: negating a value of this type is not modelled yet.
--vb10 -> unknown unsupported-expression: -vb10: negating a value of this type is not modelled yet.
--x -> unknown unsupported-expression: -x: negating a value of this type is not modelled yet.
--sv -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
--j -> unknown (no unknown recorded)
+-c3 -> unknown unsupported-query: dbo.p15: -c3 has an operand of char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
+-v10 -> unknown unsupported-query: dbo.p16: -v10 has an operand of varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
+-vx -> unknown unsupported-query: dbo.p17: -vx has an operand of varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
+-nc3 -> unknown unsupported-query: dbo.p18: -nc3 has an operand of nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
+-nv10 -> unknown unsupported-query: dbo.p19: -nv10 has an operand of nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
+-nvx -> unknown unsupported-query: dbo.p20: -nvx has an operand of nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
+-dt -> unknown unsupported-query: dbo.p21: -dt has an operand of date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without -.
+-tm3 -> unknown unsupported-query: dbo.p22: -tm3 has an operand of time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without -.
+-dtm -> unknown unsupported-query: dbo.p23: -dtm has an operand of datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
+-dt23 -> unknown unsupported-query: dbo.p24: -dt23 has an operand of datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without -.
+-sdt -> unknown unsupported-query: dbo.p25: -sdt has an operand of smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
+-dto3 -> unknown unsupported-query: dbo.p26: -dto3 has an operand of datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without -.
+-u -> unknown unsupported-query: dbo.p27: -u has an operand of uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without -.
+-bin4 -> unknown unsupported-query: dbo.p28: -bin4 has an operand of binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
+-vb10 -> unknown unsupported-query: dbo.p29: -vb10 has an operand of varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
+-x -> unknown unsupported-query: dbo.p30: -x has an operand of xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without -.
+-sv -> unknown unsupported-query: dbo.p31: -sv has an operand of sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
+-j -> unknown unsupported-query: dbo.p32: -j has an operand of json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without -.
 -1 -> int number/int32 {[-2147483648 2147483647]}
 -12345 -> int number/int32 {[-2147483648 2147483647]}
 -2.50 -> numeric(3,2) number/decimal {digits=3,2 [-9.99 9.99]}
--'ab' -> unknown unsupported-expression: -'ab': negating a value of this type is not modelled yet.
--N'ab' -> unknown unsupported-expression: -N'ab': negating a value of this type is not modelled yet.
+-'ab' -> unknown unsupported-query: dbo.p36: -'ab' has an operand of varchar, which SQL Server refuses (error 403), so the procedure cannot be created; convert it to a type - takes.
+-N'ab' -> unknown unsupported-query: dbo.p37: -N'ab' has an operand of nvarchar, which SQL Server refuses (error 403), so the procedure cannot be created; convert it to a type - takes.
 -1e0 -> float number/float
 -$1 -> money number/decimal {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
