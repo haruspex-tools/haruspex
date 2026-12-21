@@ -14,7 +14,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <c>What_a_level_refuses_is_refused_at_create_before_anything_else</c>), and is sure over a name the project lacks too, since the
 /// server parses before it resolves; so does a MERGE that sets a variable beside a column (10723, observed:
 /// <c>Where_an_assignment_and_a_derived_table_are_refused_the_server_reports_one_first</c>). Then the definition's own refusals as
-/// binding finds them, with what its writes refuse in its place among them (<see cref="Binder.Refused(Procedure, IReadOnlyList{PlacedRefusal})"/>,
+/// binding finds them, with what its writes refuse in its place among them (<see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal})"/>,
 /// <see cref="Walker.RefusalsAtCreate"/>).
 /// </remarks>
 internal static class ModuleRefusals
@@ -29,13 +29,14 @@ internal static class ModuleRefusals
         var model = summaries.Model;
         var binder = summaries.Bindings.For(module.Span, SchemaSearch.Within(module));
         var (placed, parsed) = Writes(summaries, module);
+        bool Created(SchemaObject named) => summaries.Created.Before(named, module);
         var found = Parsed(model, Definition(module), parsed) ?? module switch
         {
-            View view => binder.Refused(view, NotFound(model, Definition(view))),
-            InlineFunction inline => binder.Refused(inline, NotFound(model, Definition(inline))),
-            Function function => binder.Refused(function, placed),
-            Procedure procedure => binder.Refused(procedure, placed),
-            Trigger trigger => binder.Refused(trigger, placed),
+            View view => binder.Refused(view, Created, NotFound(model, Definition(view))),
+            InlineFunction inline => binder.Refused(inline, Created, NotFound(model, Definition(inline))),
+            Function function => binder.Refused(function, Created, placed),
+            Procedure procedure => binder.Refused(procedure, Created, placed),
+            Trigger trigger => binder.Refused(trigger, Created, placed),
             _ => null,
         };
         summaries.Refusals[module] = found;
@@ -52,7 +53,7 @@ internal static class ModuleRefusals
             return known;
         var (placed, parsed) = new Walker(summaries.Model, file.Span, SchemaSearch.Caller, summaries).RefusalsAtCreate(parameters, file.Statements, null);
         var found = Parsed(summaries.Model, file.Statements, parsed)
-            ?? summaries.Bindings.For(file.Span, SchemaSearch.Caller).Refused(file, placed);
+            ?? summaries.Bindings.For(file.Span, SchemaSearch.Caller).Refused(file, summaries.Created.Surely, placed);
         summaries.Refusals[file] = found;
         return found;
     }

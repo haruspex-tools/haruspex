@@ -14,7 +14,7 @@ namespace Haruspex.SqlServer.Semantics;
 /// Each refusal is a check, tried in the order SQL Server reports them where several apply (observed:
 /// <c>Where_several_refusals_apply_the_server_reports_one_first</c>, <c>Where_several_derived_tables_are_refused_the_server_reports_one_first</c>):
 /// first a body's own, a CTE named twice (239) and a CTE, derived table or <c>VALUES</c> list whose columns are not each named once
-/// (<see cref="OfDerived"/>, <see cref="OfValues"/>), in the order <see cref="Binder.Refused(Procedure, IReadOnlyList{PlacedRefusal})"/> takes them (decision
+/// (<see cref="OfDerived"/>, <see cref="OfValues"/>), in the order <see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal})"/> takes them (decision
 /// 0232); then a view's or inline function's columns (<see cref="OfColumns"/>). Another refusal is added as one more check in its
 /// place in that order.
 /// </para>
@@ -28,7 +28,7 @@ namespace Haruspex.SqlServer.Semantics;
 public sealed record ModuleRefusal(string Why, string Remedy)
 {
     /// <summary>
-    /// Where the statement the refusal is in starts, for a body's own refusal (<see cref="Binder.Refused(Procedure, IReadOnlyList{PlacedRefusal})"/>): a module
+    /// Where the statement the refusal is in starts, for a body's own refusal (<see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal})"/>): a module
     /// the server creates all the same, because a name in it waits until it runs, fails when it reaches that statement. Null for
     /// any other refusal.
     /// </summary>
@@ -47,7 +47,7 @@ public sealed record ModuleRefusal(string Why, string Remedy)
         kind == "file" ? $"{name}: {Why}, so the file cannot be run; {Remedy}." : $"{name}: {Why}, so the {kind} cannot be created; {Remedy}.";
 
     /// <summary>
-    /// The reason where the refusal isn't sure because the definition also names what the project doesn't create (decision 0232).
+    /// The reason where the refusal isn't sure because the definition also names something that may not exist when it is created (decision 0232).
     /// A view or inline function is refused either way, since the server resolves its names at CREATE (208); any other module may
     /// be created, its names waiting until it runs, and it then fails when it reaches the statement (<see cref="Reached"/>).
     /// </summary>
@@ -56,8 +56,8 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// <param name="resolvedAtCreate">Whether it is a view or inline function, whose names the server resolves at CREATE.</param>
     public string Either(string name, string kind, bool resolvedAtCreate) =>
         resolvedAtCreate ? $"{name}: {Why}, if it doesn't first refuse a name the project doesn't create; either way the {kind} cannot be created; {Remedy}."
-        : kind == "file" ? $"{name}: {Why}, but it also names what the project doesn't create, so SQL Server either refuses to run the file or fails when it reaches {Reached}; {Remedy}."
-        : $"{name}: {Why}, but it also names what the project doesn't create, so SQL Server either refuses to create the {kind} or creates it and fails when it reaches {Reached}; {Remedy}.";
+        : kind == "file" ? $"{name}: {Why}, but it also names something that may not exist, so SQL Server either refuses to run the file or fails when it reaches {Reached}; {Remedy}."
+        : $"{name}: {Why}, but it also names something that may not exist when it is created, so SQL Server either refuses to create the {kind} or creates it and fails when it reaches {Reached}; {Remedy}.";
 
     /// <summary>
     /// What refuses a view or inline function for its columns, in the order SQL Server checks them: a column list of another length

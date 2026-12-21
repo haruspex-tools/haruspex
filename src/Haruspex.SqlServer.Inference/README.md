@@ -823,13 +823,15 @@ that names a CTE twice in any body (239); then, for a view or inline function, a
 (8158, 8159), a name twice in it (8156), two columns of one name (4506) and a column without one (4511 in a view, 4514 in an
 inline function), each observed at compatibility 160 and 170 (`BindingObservationTests.RefusedObjects.cs`). The warning names the
 error and what creates the object, and what reads a view or inline function refused for its columns takes the same reason
-(`Typer.NotListed`). A pair of names the collation only may take for one is no sure refusal, and gets no warning.
+(`Typer.NotCreated`). A pair of names the collation only may take for one is no sure refusal, and gets no warning.
 
-A refusal is sure only where the definition names nothing the project lacks (`Binder.Refusal`). Over a missing table, function or
+A refusal is sure only where the definition names nothing the project lacks (`Binder.NamesOnlyTheProject`). Over a missing table, function or
 column, a view or inline function is refused for that instead (208, 4121, 207), and a procedure, trigger, or multi-statement or
 scalar function may be created, its CTEs checked only when it runs (deferred name resolution; observed:
 `A_module_over_a_missing_object_is_refused_for_that_or_created`). A temporary table, another database, a synonym, a system object
-or an object the server refuses itself counts as missing. Columns are checked by name, against every source the definition reads
+or a view or function the server doesn't surely create first counts as missing: one it refuses, one that itself names something
+that may be missing, or one that reaches the module that names it (`CreatedModules`; observed:
+`A_module_that_reads_one_the_server_does_not_create_is_created_and_fails_when_it_runs`). Columns are checked by name, against every source the definition reads
 and every name it gives, not scope by scope.
 
 A derived table, CTE or `VALUES` list whose columns aren't each named once, or whose column list doesn't fit, refuses its module
@@ -1188,7 +1190,7 @@ administrator's, which a database project does not record. So a write that fires
 result sets makes the procedure's results unknown, `trigger-results`, naming the trigger and its statement; and a trigger
 that returns nothing adds nothing.
 
-A trigger of the project that SQL Server surely refuses to create (`Binder.Refusal`: its `WITH` names a CTE twice) is
+A trigger of the project that SQL Server surely refuses to create (`ModuleRefusals`: its `WITH` names a CTE twice) is
 never created as written, so a write doesn't fire it (`A_write_to_a_table_whose_trigger_was_refused_fires_no_trigger`). What its
 body would do is still left unknown, as for any other trigger, since a rewritten one that is created may do it; the reasons say
 that the project's trigger can't be created, rather than that the write fires it (`FiredTrigger.Refused`). Where its body reads a

@@ -199,10 +199,10 @@ public partial class RefusedObjectTests
                 Assert.Contains($": {why}.", said, StringComparison.Ordinal);
                 break;
             case "file":
-                Assert.Matches($"^queries/q\\.sql: {Escaped(why)}, but it also names what the project doesn't create, so SQL Server either refuses to run the file or fails when it reaches the statement at queries/q\\.sql:1:1; {Escaped(remedy)}\\.$", said);
+                Assert.Matches($"^queries/q\\.sql: {Escaped(why)}, but it also names something that may not exist, so SQL Server either refuses to run the file or fails when it reaches the statement at queries/q\\.sql:1:1; {Escaped(remedy)}\\.$", said);
                 break;
             default:
-                Assert.Matches($"^{Escaped(name)}: {Escaped(why)}, but it also names what the project doesn't create, so SQL Server either refuses to create the {(kind == "procedure" ? "procedure" : "function")} or creates it and fails when it reaches the statement at defined\\.sql:1:\\d+; {Escaped(remedy)}\\.$", said);
+                Assert.Matches($"^{Escaped(name)}: {Escaped(why)}, but it also names something that may not exist when it is created, so SQL Server either refuses to create the {(kind == "procedure" ? "procedure" : "function")} or creates it and fails when it reaches the statement at defined\\.sql:1:\\d+; {Escaped(remedy)}\\.$", said);
                 break;
         }
     }
@@ -282,7 +282,7 @@ public partial class RefusedObjectTests
 
         Assert.Empty(Refusals(outcome));
         Assert.Equal(
-            "dbo.p1: its WITH names the CTE a twice, which SQL Server refuses (error 239), but it also names what the project doesn't create, so SQL Server either refuses to create the procedure or creates it and fails when it reaches its WITH; rename one of the two.",
+            "dbo.p1: its WITH names the CTE a twice, which SQL Server refuses (error 239), but it also names something that may not exist when it is created, so SQL Server either refuses to create the procedure or creates it and fails when it reaches its WITH; rename one of the two.",
             Assert.Single(outcome.Expected().Unknowns, u => u.Object == reader).Detail);
     }
 

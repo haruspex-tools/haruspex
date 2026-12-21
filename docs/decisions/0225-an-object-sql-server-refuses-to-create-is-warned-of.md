@@ -39,15 +39,17 @@ checks that statement's CTEs only when it runs: the server creates it, and it fa
 - `ModuleRefusal` (Semantics) holds each refusal as a check, tried in the server's order: a body's own first (a CTE named
   twice, and from decision 0232 its derived tables', in `Binder.Refused`), `ModuleRefusal.OfColumns` for a view's or inline function's columns. The latter is null exactly where
   `BoundQuery.Listed` lists the columns, given known names, and a test over a grid of views holds the two together. A further refusal is one more check in its place.
-- A refusal stands only where the definition names nothing that may be missing (`Binder.Refusal`): each table, view and
+- A refusal stands only where the definition names nothing that may be missing (`Binder.NamesOnlyTheProject`): each table, view and
   function it reads is the project's, as is each type and sequence it names, and each column it names is one a source it reads
-  has or a name it gives. A temporary table, another database, a synonym or a system object counts as missing, and so does an
-  object the server refuses itself. Where any name may be missing, the object gets no warning and its readers no error number.
+  has or a name it gives. A temporary table, another database, a synonym or a system object counts as missing. So does a view or
+  function the server doesn't surely create first (`CreatedModules`, observed: `BindingObservationTests.RefusedReads.cs`): one
+  refused for any reason, its writes and its level included; one that itself names something that may be missing; and one that
+  reaches the module that names it, since of two that name each other one is created before the other exists. Where any name may be missing, the object gets no warning and its readers no error number.
 - `RefusedObjects` (Inference) warns of each object, from the same binding its readers use. A view's and an inline function's
-  readers take the warning's reason (`Typer.NotListed`), and the 239 reason they had (`RepeatedCte.Detail`) is the same sentence.
+  readers take the warning's reason (`Typer.NotCreated`), and the 239 reason they had (`RepeatedCte.Detail`) is the same sentence.
 - A write to a table whose trigger the project defines but whose `WITH` names a CTE twice keeps what it had before: what the
   trigger's body would do stays unknown, since a rewritten trigger may do it. Where the server surely refuses the trigger
-  (`Binder.Refusal`), the reasons say that it is never created as written, so the write doesn't fire it, rather than that it
+  (`ModuleRefusals`), the reasons say that it is never created as written, so the write doesn't fire it, rather than that it
   fires. Where its body reads a name the project lacks, the server may create it, and then the write fires it and it fails
   (observed: `A_write_fires_a_trigger_created_over_a_missing_table_and_fails`), so the reasons say either may be so
   (`TriggerRefusal`).
@@ -58,6 +60,9 @@ checks that statement's CTEs only when it runs: the server creates it, and it fa
 **Known gaps**, each refused by the server at `CREATE` and not warned of yet:
 
 - A DDL trigger whose `WITH` names a CTE twice.
+- A function that calls itself, or is called by one it calls, with a refusal the server checks before that call; and a module
+  over a scalar or multi-statement function that names something missing, which the server creates unless it is
+  `WITH SCHEMABINDING`. The rule above leaves both out.
 - A procedure the server refuses with 239 although it names something missing elsewhere: in its outer query, another statement,
   or anything but the statement whose CTEs it checks. The rule above leaves it out, which costs a warning but claims nothing
   untrue.
@@ -67,7 +72,7 @@ scope, counts as found, and the server refuses that for 207 instead.
 
 A derived table, CTE or `VALUES` list whose columns the server refuses, a construct the declared level refuses at `CREATE`, and a
 variable set beside a column it can't hold or a column set twice, were gaps here; [decision 0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) adds them, and
-with them the reasons readers are given where a module names what the project doesn't create.
+with them the reasons readers are given where a module names something that may not exist when it is created.
 
 **Alternatives.**
 

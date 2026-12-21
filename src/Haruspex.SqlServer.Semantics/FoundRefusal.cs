@@ -2,7 +2,7 @@ namespace Haruspex.SqlServer.Semantics;
 
 /// <summary>
 /// The first refusal of a definition, in the order SQL Server reports them, and whether it is the error the server surely gives.
-/// Where it isn't, the definition names what the project doesn't create: a view or inline function is refused for that name
+/// Where it isn't, the definition names something that may not exist when it is created: a view or inline function is refused for that name
 /// first, and any other module may be created and fail when it runs (decision 0232).
 /// </summary>
 /// <param name="Why">The refusal.</param>
