@@ -141,6 +141,25 @@ public partial class RefusedOperatorObservationTests(SqlServerFixture server)
         Assert.InRange(refused, 1, modules.Count - 1);
     }
 
+    [Theory]
+    // The INSERT's value is refused with 402 and the UPDATE's with 206. Where both write one column the INSERT's comes first; where the UPDATE
+    // writes another, its own does. haruspex names the INSERT's in both (docs/decisions/0233, "Left out").
+    [InlineData("INSERT (id, i) VALUES (1, CAST(1 AS float) % 2)", "402")]
+    [InlineData("INSERT (id) VALUES (CAST(1 AS float) % 2)", "206")]
+    public async Task Which_of_two_refused_values_a_merge_writes_comes_first_depends_on_the_columns_written(string insert, string expected)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        foreach (var batch in Batches().Split(Schema).Where(b => !string.IsNullOrWhiteSpace(b)))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        Assert.Equal(expected, await Created(
+            session,
+            $"CREATE PROCEDURE dbo.p AS MERGE dbo.g AS t USING dbo.h AS s ON t.id = s.id WHEN NOT MATCHED THEN {insert} WHEN NOT MATCHED BY SOURCE THEN UPDATE SET i = CAST('2020-01-01' AS date) + 1;",
+            token));
+    }
+
     /// <summary>Each query in a view, two functions, a procedure and a trigger, and each statement in a procedure and a trigger.</summary>
     private static List<(string Name, string Definition)> Modules()
     {

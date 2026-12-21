@@ -10,6 +10,7 @@ public partial class RefusedObjectTests
     [InlineData("SELECT w.f % 2 AS z FROM dbo.w AS w", "w.f % 2 has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.")]
     [InlineData("SELECT w.x + w.x AS z FROM dbo.w AS w", "w.x + w.x has operands of xml and xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types + takes.")]
     [InlineData("SELECT ~w.f AS z FROM dbo.w AS w", "~w.f has an operand of float, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type ~ takes.")]
+    [InlineData("SELECT -('x') AS z", "-('x') has an operand of varchar, which SQL Server refuses (error 403), so the procedure cannot be created; convert it to a type - takes.")]
     [InlineData("SELECT 5 AS z FROM dbo.w AS w WHERE w.d = 1", "w.d = 1 compares date with int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type the comparison takes beside the other.")]
     [InlineData("SELECT 5 AS z FROM dbo.w AS w WHERE w.x = w.x", "w.x = w.x compares xml with xml, which SQL Server refuses (error 305), so the procedure cannot be created; convert both to types the comparison takes.")]
     [InlineData("SELECT 5 AS z FROM dbo.w AS w WHERE w.x LIKE 'a'", "w.x LIKE 'a' has operands of xml and varchar, which SQL Server refuses (error 8116), so the procedure cannot be created; convert one of them to a type LIKE takes beside the other.")]
@@ -46,7 +47,8 @@ public partial class RefusedObjectTests
 
     [Theory]
     // An operand's type that isn't known exactly: a string beside a number, a sign inside a product, which the server groups
-    // otherwise than the parser, a function not listed, a column that isn't there, and a column of nothing but NULL, which
+    // otherwise than the parser, a function not listed, a column that isn't there, a CASE with a
+    // branch of unknown type, a bit under MAX, which is refused itself, and a column of nothing but NULL, which
     // the server's operators take as they take NULL.
     [InlineData("SELECT ('1' * 2) % w.f AS z FROM dbo.w AS w")]
     [InlineData("SELECT w.id * -w.f * 2 % 2 AS z FROM dbo.w AS w")]
@@ -57,6 +59,8 @@ public partial class RefusedObjectTests
     [InlineData("SELECT PARSENAME(N'a', 1) + w.x AS z FROM dbo.w AS w")]
     [InlineData("SELECT w.f % PARSENAME(N'a', 1) AS z FROM dbo.w AS w")]
     [InlineData("SELECT w.missing % w.f AS z FROM dbo.w AS w")]
+    [InlineData("SELECT CASE WHEN w.id = 1 THEN LEN(w.vm) ELSE 'a' END & 'b' AS z FROM dbo.w AS w")]
+    [InlineData("SELECT MAX(w.bt) OVER () + NULL AS z FROM dbo.w AS w")]
     public void An_operand_whose_type_is_not_known_exactly_refuses_nothing(string query)
     {
         var (outcome, _) = InKind("procedure", "", query, "Latin1_General_100_CI_AS", 170, Typed);

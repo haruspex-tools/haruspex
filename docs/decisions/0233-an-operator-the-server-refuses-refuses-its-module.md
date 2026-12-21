@@ -22,13 +22,15 @@ a script; `OperandPairGridTests` compares each of its 27,495 forms with the serv
   is read as 170, by [decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)'s
   rule. Below 100 nothing was observed, and nothing is said. With no level known, a pair is refused only where every level refuses it.
 - `IN`, `BETWEEN`, a quantified comparison, a simple `CASE` and `NULLIF` answer as `=` or `<` does. `IS [NOT] DISTINCT FROM` does too, but
-  takes two `xml` or two `json` values. A compound assignment, `x op= e`, answers as `x op (e)`.
+  takes two `xml` or two `json` values. A minus before a string or binary literal is refused with an error of its own (403). A compound assignment, `x op= e`, answers as `x op (e)`.
 
 **An operand's type** (`OperandTypes`, Inference) is known only for the forms listed there, each checked as the type haruspex takes it for:
 `OperandTypeObservationTests` puts each beside eight operands that between them tell every class apart. What isn't listed is unknown. In
 particular, unknown are:
 
 - a string or a binary value beside a number or a date under an arithmetic operator, whose result isn't modelled;
+- a `hierarchyid`, `geometry` or `geography`: haruspex doesn't model these types ([HAR2007](../diagnostics/HAR2007.md)), so though the table has their
+  answers, no operand of one is refused yet;
 - a column of nothing but `NULL`, through a derived table, a `VALUES` list, a set operation or a CTE. The server's operators take it as they
   take the literal (observed), so a refusal over one isn't found yet;
 - a sign inside a chain of products, `a * -b * c`, which the server reads as `a * -(b * c)`;
@@ -56,6 +58,11 @@ is checked from its last value. Decision 0232's order gains:
 where it takes both, and otherwise write it without the operator.
 
 **Left out.**
+
+- **Which of several refused values a `MERGE` writes comes first.** Where the `INSERT` and the `UPDATE`s write the same column the order is the one above. Where they
+  write different ones the server's depends on which columns each writes and on whether an assignment is compound (observed:
+  `Which_of_two_refused_values_a_merge_writes_comes_first_depends_on_the_columns_written`), and
+  the warning may name another of them than the server does. The module is refused either way.
 
 - **A CTE that nothing in the statement reads** is refused for that (422) before what it holds. Where it also holds a refused operator, the
   warning names the operator's error; the module is refused either way.

@@ -75,6 +75,8 @@ internal sealed class OperandTypes(Summaries summaries)
     /// <summary>The functions that give their argument's own type.</summary>
     private static readonly BuiltInFunction[] KeepType = [AggregateFunctions.Min, AggregateFunctions.Max, WindowFunctions.Min, WindowFunctions.Max, WindowFunctions.FirstValue, WindowFunctions.LastValue, WindowFunctions.Lag, WindowFunctions.Lead];
 
+    private static readonly BuiltInFunction[] LeastOrMost = [AggregateFunctions.Min, AggregateFunctions.Max, WindowFunctions.Min, WindowFunctions.Max];
+
     private readonly DatabaseModel model = summaries.Model;
     private readonly Dictionary<SchemaObject, IReadOnlyList<OperandType?>?> columnsOf = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<CommonTableExpression, BoundQuery> commonTables = new(ReferenceEqualityComparer.Instance);
@@ -435,6 +437,10 @@ internal sealed class OperandTypes(Summaries summaries)
             return type is { IsString: true, IsMax: false } ? first : null;
         if (KeepNumber.Contains(function))
             return type.IsNumber ? first : null;
+
+        // MIN and MAX take no bit, and refuse the module themselves (8117), so there is no value for an operator to take.
+        if (type.Type == BuiltInType.Bit && LeastOrMost.Contains(function))
+            return null;
         return KeepType.Contains(function) && arguments.Count == 1 ? first : null;
     }
 

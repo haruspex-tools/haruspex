@@ -33,6 +33,10 @@ internal sealed class OperatorRefusals(int? level) : ICreateCheck
                 var (whole, of) = signed.TryGetValue(unary, out var product) ? (product, scope.TypeOf(product)) : ((ScalarExpression)unary, scope.TypeOf(unary.Expression));
                 if (of is not null && OperandPairs.Refusal(unary.UnaryExpressionType, of.Type, level) is { } error)
                 {
+                    // A minus before a string or binary literal, in parentheses or not, has an error of its own at every level (observed:
+                    // OperandTypeObservationTests), where one before any other value of the type has the type's.
+                    if (unary.UnaryExpressionType == UnaryExpressionType.Negative && ReferenceEquals(whole, unary) && InParentheses(unary.Expression) is StringLiteral or BinaryLiteral)
+                        error = "403";
                     var symbol = unary.UnaryExpressionType == UnaryExpressionType.BitwiseNot ? "~" : "-";
                     Add(found, whole, new ModuleRefusal($"{Text(whole)} has an operand of {of.Text}, which SQL Server refuses (error {error})", UnaryRemedy(unary.UnaryExpressionType, symbol, of)));
                 }
@@ -220,6 +224,13 @@ internal sealed class OperatorRefusals(int? level) : ICreateCheck
         BinaryExpressionType.RightShift => ">>",
         _ => "||",
     };
+
+    private static ScalarExpression InParentheses(ScalarExpression expression)
+    {
+        while (expression is ParenthesisExpression { Expression: { } inner })
+            expression = inner;
+        return expression;
+    }
 
     private static string Text(TSqlFragment fragment) => FragmentText.OneLine(fragment);
 }

@@ -115,6 +115,19 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
             : $"SELECT {probe} AS z FROM dbo.g AS g CROSS JOIN dbo.probe AS p";
     }
 
+    [Fact]
+    public async Task A_minus_before_a_literal_a_bit_s_least_and_a_branch_of_unknown_type_are_named_as_the_server_does()
+    {
+        string[] signs = ["-'x'", "-N'x'", "-0x01", "-('x')", "-(('x'))", "- -'x'", "-'x' * 2", "-'x' + 2", "2 * -'x'", "~'x'", "~0x01", "-g.v", "-UPPER('x')", "-('x' + 'y')", "-CAST('x' AS varchar(5))", "-COALESCE(g.v, 'a')"];
+
+        // MIN and MAX refuse a bit themselves, which isn't looked for, so nothing is said of an operator over one.
+        string[] bits = ["MAX(g.bt) OVER () + NULL", "MIN(g.bt) OVER () & 1.5", "(SELECT MAX(h.bt) FROM dbo.g AS h) & 1.5", "FIRST_VALUE(g.bt) OVER (ORDER BY g.i) + NULL"];
+
+        // LEN's type isn't followed, and is what makes the whole an int, which the server takes.
+        string[] branches = ["CASE WHEN g.i = 1 THEN LEN(g.v) ELSE 'a' END & 'b'", "COALESCE(LEN(g.v), 'a') & 'b'", "IIF(g.i = 1, LEN(g.v), 'a') & 'b'", "CASE WHEN g.i = 1 THEN 'c' ELSE 'a' END & 'b'"];
+        await CompareAsync([.. signs.Concat(bits).Concat(branches).Select(e => $"SELECT {e} AS z FROM dbo.g AS g")], s => s.Contains("MAX(", StringComparison.Ordinal) || s.Contains("MIN(", StringComparison.Ordinal));
+    }
+
     /// <summary>Holds that haruspex warns of the statements the server refuses and no others, each with the server's error.</summary>
     /// <param name="statements">The statements.</param>
     /// <param name="silent">The statements of which haruspex may say nothing, though the server refuses them; none when null.</param>
