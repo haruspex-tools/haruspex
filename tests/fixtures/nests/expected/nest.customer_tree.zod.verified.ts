@@ -9,7 +9,7 @@ import { z } from 'zod'
 export const CustomerTreeOItemLItemSchema = z.object({
   /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8. */
   sku: z.string().max(8),
-  kind: z.string().max(4),
+  kind: z.enum(["line"]),
 })
 export type CustomerTreeOItemLItem = z.infer<typeof CustomerTreeOItemLItemSchema>
 

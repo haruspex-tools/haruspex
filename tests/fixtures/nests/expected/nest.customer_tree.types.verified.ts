@@ -9,7 +9,7 @@
 
 export interface CustomerTreeOItemLItem {
   sku: string
-  kind: string
+  kind: "line"
 }
 
 export interface CustomerTreeOItem {

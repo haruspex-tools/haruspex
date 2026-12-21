@@ -14,9 +14,10 @@
         "kind": {
           "anyOf": [
             {
-              "description": "SQL type nvarchar(5).",
-              "type": "string",
-              "maxLength": 5
+              "description": "SQL type nvarchar(5). Facts: values from the expression at procedures/kit_badges.sql:9:38.",
+              "enum": [
+                "parts"
+              ]
             },
             {
               "description": "Facts: values from the expression at procedures/kit_badges.sql:11:18.",

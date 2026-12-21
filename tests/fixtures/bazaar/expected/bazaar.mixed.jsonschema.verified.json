@@ -144,13 +144,10 @@
       "type": "object",
       "properties": {
         "band": {
-          "description": "SQL type decimal(38,0). decimal(38,0) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: precision-loss (procedures/mixed.sql:34:8). May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss). To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's \"session\". Why: haruspex explain bazaar.mixed '#4.band'",
-          "type": [
-            "integer",
-            "null"
-          ],
-          "minimum": -99999999999999999999999999999999999999,
-          "maximum": 99999999999999999999999999999999999999
+          "description": "SQL type decimal(38,0). Facts: values from the check bazaar.ck_stall_sale_discount; values from the check bazaar.ck_auction_lot_tier. decimal(38,0) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: precision-loss (procedures/mixed.sql:34:8). May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss). To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's \"session\". Why: haruspex explain bazaar.mixed '#4.band'",
+          "enum": [0,1,2,3,
+            null
+          ]
         }
       },
       "required": [
@@ -210,13 +207,10 @@
           "maximum": 922337203685477.5807
         },
         "big_or_half": {
-          "description": "SQL type numeric(38,0). numeric(38,0) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: precision-loss (procedures/mixed.sql:57:8). May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss). To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's \"session\". Why: haruspex explain bazaar.mixed '#7.big_or_half'",
-          "type": [
-            "integer",
-            "null"
-          ],
-          "minimum": -99999999999999999999999999999999999999,
-          "maximum": 99999999999999999999999999999999999999
+          "description": "SQL type numeric(38,0). Facts: values from the expression at procedures/mixed.sql:57:8. numeric(38,0) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: precision-loss (procedures/mixed.sql:57:8). May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss). To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's \"session\". Why: haruspex explain bazaar.mixed '#7.big_or_half'",
+          "enum": [3,12345678901234567890123456789012345678,
+            null
+          ]
         }
       },
       "required": [

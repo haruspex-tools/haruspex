@@ -12,8 +12,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <c>SELECT *</c>): what a view's keys are found from.
 /// </param>
 /// <param name="Expression">
-/// The select-list expression it was read from, when there is one: a set operation types an integer literal by its digits
-/// and makes a closed set of literals.
+/// The select-list expression it was read from, when there is one: a set operation types an integer literal by its digits.
 /// </param>
 internal sealed record RowColumn(string? Name, Value Value, SourceLocation At, TableColumn? Origin = null, ScalarExpression? Expression = null)
 {

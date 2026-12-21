@@ -77,7 +77,7 @@ export const ModifiedOptionsTaggedSchema = v.object({
    * Why: haruspex explain parcels.modified_options tagged.attempts
    */
   attempts: v.optional(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
-  tags: v.strictTuple([v.pipe(v.string(), v.maxLength(7))]),
+  tags: v.strictTuple([v.picklist(["fragile"])]),
 })
 export type ModifiedOptionsTagged = v.InferOutput<typeof ModifiedOptionsTaggedSchema>
 
@@ -85,7 +85,7 @@ export const ModifiedOptionsRushedWindowSchema = shape61669b
 export type ModifiedOptionsRushedWindow = v.InferOutput<typeof ModifiedOptionsRushedWindowSchema>
 
 export const ModifiedOptionsRushedSchema = v.object({
-  speed: v.pipe(v.string(), v.maxLength(7)),
+  speed: v.picklist(["express"]),
   signature: v.boolean(),
   /**
    * May be left out: the schema a column is declared to hold doesn't require the key.

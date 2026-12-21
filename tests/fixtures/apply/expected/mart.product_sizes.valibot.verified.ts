@@ -11,8 +11,7 @@ export const ProductSizesRowSchema = v.object({
   /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
   code: v.pipe(v.string(), v.maxLength(20)),
   label: v.pipe(v.string(), v.maxLength(80)),
-  /** varchar(6) counts bytes and its collation isn't declared, so the length is at most 6 UTF-16 code units. */
-  dimension: v.pipe(v.string(), v.maxLength(6)),
+  dimension: v.picklist(["height", "width"]),
   size_mm: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
 })
 export type ProductSizesRow = v.InferOutput<typeof ProductSizesRowSchema>

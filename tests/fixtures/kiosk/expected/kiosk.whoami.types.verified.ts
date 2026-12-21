@@ -32,7 +32,7 @@ export interface WhoamiRow {
    * Why: haruspex explain kiosk.whoami region_length
    */
   region_length: unknown
-  fallback: string
+  fallback: "shared"
 }
 
 /** kiosk.whoami: returns rows. */

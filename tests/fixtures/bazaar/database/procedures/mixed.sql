@@ -30,7 +30,7 @@ EXCEPT
 SELECT w.placed_at FROM bazaar.web_order AS w;
 
 -- A band: a stall's discount (0.25 or 0.75) beside a lot's tier (2 or 3) is decimal(38,0), so the discounts are rounded to 0
--- and 1: neither CHECK's set nor its bounds hold of the column.
+-- and 1: neither CHECK's bounds hold of the column, and its set is 0, 1, 2 and 3, each item converted.
 SELECT s.discount AS band FROM bazaar.stall_sale AS s
 UNION ALL
 SELECT a.tier FROM bazaar.auction_lot AS a;
@@ -50,7 +50,7 @@ UNION ALL
 SELECT IIF(1 = 1, 1, 2) FROM bazaar.barter AS b;
 
 -- The same rule in COALESCE and CASE: a uniqueidentifier from its text, never null; a quantity or a price as money; a
--- 38-digit literal beside 2.5 is numeric(38,0), so 2.5 comes out as 3 and no set of the two literals holds.
+-- 38-digit literal beside 2.5 is numeric(38,0), so 2.5 comes out as 3, which the set holds in its place.
 SELECT w.order_id,
        COALESCE(w.voucher, w.ref_code) AS voucher_or_ref,
        CASE WHEN w.qty > 1 THEN w.qty ELSE w.price END AS qty_or_price,

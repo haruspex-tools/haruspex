@@ -233,9 +233,10 @@
       "type": "object",
       "properties": {
         "speed": {
-          "description": "SQL type nvarchar(7).",
-          "type": "string",
-          "maxLength": 7
+          "description": "SQL type nvarchar(7). Facts: values from the expression at procedures/modified_options.sql:10:50.",
+          "enum": [
+            "express"
+          ]
         },
         "signature": {
           "type": "boolean"
@@ -365,9 +366,10 @@
           "type": "array",
           "prefixItems": [
             {
-              "description": "SQL type nvarchar(7).",
-              "type": "string",
-              "maxLength": 7
+              "description": "SQL type nvarchar(7). Facts: values from the expression at procedures/modified_options.sql:9:49.",
+              "enum": [
+                "fragile"
+              ]
             }
           ],
           "items": false,

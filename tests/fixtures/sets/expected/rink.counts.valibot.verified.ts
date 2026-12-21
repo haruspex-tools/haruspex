@@ -22,8 +22,7 @@ export type CountsResult2Row = v.InferOutput<typeof CountsResult2RowSchema>
 export const CountsResult3RowSchema = v.object({
   session_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   coach_id: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
-  /** varchar(1) counts bytes and its collation isn't declared, so the length is at most 1 UTF-16 code unit. */
-  size: v.pipe(v.string(), v.maxLength(1)),
+  size: v.picklist(["L", "S"]),
 })
 export type CountsResult3Row = v.InferOutput<typeof CountsResult3RowSchema>
 

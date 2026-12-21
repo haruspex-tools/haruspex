@@ -22,8 +22,7 @@ export type CountsResult2Row = z.infer<typeof CountsResult2RowSchema>
 export const CountsResult3RowSchema = z.object({
   session_id: z.int32(),
   coach_id: z.int32().nullable(),
-  /** varchar(1) counts bytes and its collation isn't declared, so the length is at most 1. */
-  size: z.string().max(1),
+  size: z.enum(["L", "S"]),
 })
 export type CountsResult3Row = z.infer<typeof CountsResult3RowSchema>
 

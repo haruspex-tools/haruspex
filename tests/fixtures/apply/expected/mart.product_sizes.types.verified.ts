@@ -11,7 +11,7 @@ export interface ProductSizesRow {
   product_id: number
   code: string
   label: string
-  dimension: string
+  dimension: "height" | "width"
   size_mm: number | null
 }
 
