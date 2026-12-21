@@ -50,4 +50,18 @@ public partial class RefusedObjectTests
         Assert.Equal(
             $"dbo.m: {why}, which SQL Server refuses (error 8156), so the view cannot be created; {remedy}.",
             Assert.Single(Refusals(InKind("view", "", query, "Latin1_General_100_CI_AS", null).Outcome)).Message);
+
+    [Theory]
+    // A name twice in one relation is twice in each star over it, and the server names the innermost first (observed:
+    // A_name_twice_is_reported_for_the_innermost_relation_first).
+    [InlineData("", "SELECT 5 AS z FROM (SELECT * FROM (SELECT 1 AS a, 2 AS a) AS i) AS o", "derived table")]
+    [InlineData("", "SELECT 5 AS z FROM (SELECT i.* FROM (SELECT 1 AS a, 2 AS a) AS i) AS o", "derived table")]
+    [InlineData("", "SELECT 5 AS z FROM (SELECT * FROM (SELECT * FROM (SELECT 1 AS a, 2 AS a) AS i) AS m) AS o", "derived table")]
+    [InlineData("WITH i AS (SELECT 1 AS a, 2 AS a)", "SELECT 5 AS z FROM (SELECT * FROM i) AS o", "CTE")]
+    [InlineData("WITH i AS (SELECT 1 AS a, 2 AS a), m AS (SELECT * FROM i)", "SELECT 5 AS z FROM (SELECT * FROM m) AS o", "CTE")]
+    public void A_name_twice_is_said_of_the_innermost_relation(string with, string query, string relation)
+    {
+        foreach (var kind in new[] { "view", "procedure" })
+            Assert.Contains($"its {relation} i names a twice, which SQL Server refuses (error 8156)", Assert.Single(Refusals(InKind(kind, with, query, "Latin1_General_100_CI_AS", 170).Outcome)).Message, StringComparison.Ordinal);
+    }
 }

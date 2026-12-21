@@ -840,8 +840,10 @@ A derived table, CTE or `VALUES` list whose columns aren't each named once, or w
 in every kind, as does a construct the declared level refuses at `CREATE`
 ([decision 0232](../../docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)): a column
 without a name (8155), a name twice (8156), a column list of another length (8158, 8159) and rows of different lengths (10709),
-observed at compatibility 160 and 170 (`BindingObservationTests.RefusedDerivedTables.cs`); and a `FOR JSON` derived table's or
-CTE's names (13605, 13601). What the server refuses as it parses the text, a construct the level refuses, 10723, `FOR XML` or
+observed at compatibility 160 and 170 (`BindingObservationTests.RefusedDerivedTables.cs`). A `FOR JSON` or `FOR XML AUTO` that is a value or a
+relation, or a view's or inline function's own, is refused for its names (13605, 13603, 13601) or for reading no table (13600, 6800),
+after what its query holds and before its relation's columns; a statement's own is checked only when it runs, but for
+`FOR XML AUTO, TYPE` (`ForQueries`, `BindingObservationTests.RefusedDocuments.cs`). What the server refuses as it parses the text, a construct the level refuses, 10723, `FOR XML` or
 `FOR JSON` after a set operation (1086), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`) and a
 `FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`), comes first, in
 the text's order (`ModuleRefusals`;

@@ -403,6 +403,7 @@ internal sealed partial class Typer(
     private static Shape PathObject(Row row, bool includeNulls)
     {
         var root = new JsonNode();
+        var keys = new JsonPathKeys();
         foreach (var column in row.Columns)
         {
             // SQL Server rejects an unnamed column in FOR JSON, so the procedure fails rather than returning
@@ -412,32 +413,30 @@ internal sealed partial class Typer(
             if (ReplacedKey(column) is { } replaced)
                 return replaced;
 
-            var path = column.Name.Split('.');
-            if (path.Any(p => p.Length == 0))
-                return Unsupported(IrUnknownReason.UnsupportedQuery, $"The alias '{column.Name}' is not a valid FOR JSON path.", column.At);
+            switch (keys.Add(column.Name))
+            {
+                case JsonPathKey.EmptyPart:
+                    return Unsupported(IrUnknownReason.UnsupportedQuery, $"The alias '{column.Name}' is not a valid FOR JSON path.", column.At);
+                case JsonPathKey.Taken:
+                    return new UnknownShape(IrUnknownReason.DuplicateColumn, $"The alias '{column.Name}' clashes with another key in the same JSON object.", column.At);
+            }
 
+            // The name fits, so a nested key is that of the object last written, or a new one.
+            var path = column.Name.Split('.');
             var node = root;
             foreach (var key in path[..^1])
             {
-                // Keys of one nested object must come from adjacent columns. Anything else (a key reused after
-                // another column, or a key that is both a value and an object) fails in SQL Server (13601), so it is
-                // not modelled. Keys are compared exactly, whatever the collation: `id` and `ID`, or `a.x` and `A.y`,
-                // are two keys, two objects (observed: For_json_keys_that_differ_only_in_case_are_two_keys).
                 if (node.Entries.Count > 0 && node.Entries[^1] is { Child: { } child } last && last.Key.Equals(key, StringComparison.Ordinal))
                 {
                     node = child;
                     continue;
                 }
 
-                if (node.Entries.Any(e => e.Key.Equals(key, StringComparison.Ordinal)))
-                    return KeyConflict(column);
                 var nested = new JsonNode();
                 node.Entries.Add((key, nested, null, column.At));
                 node = nested;
             }
 
-            if (node.Entries.Any(e => e.Key.Equals(path[^1], StringComparison.Ordinal)))
-                return KeyConflict(column);
             node.Entries.Add((path[^1], null, column, column.At));
         }
 
@@ -453,9 +452,6 @@ internal sealed partial class Typer(
         column.Name is { } name && SqlcmdVariableReference.FirstIn(name) is { } variable
             ? Unsupported(IrUnknownReason.SqlcmdVariable, $"The column name '{name}' holds the SQLCMD variable {variable}, which a deployment replaces with its value, so the result's keys are not known.", column.At)
             : null;
-
-    private static UnknownShape KeyConflict(RowColumn column) =>
-        new(IrUnknownReason.DuplicateColumn, $"The alias '{column.Name}' clashes with another key in the same JSON object.", column.At);
 
     private static ObjectShape JsonObject(JsonNode node, bool includeNulls)
     {

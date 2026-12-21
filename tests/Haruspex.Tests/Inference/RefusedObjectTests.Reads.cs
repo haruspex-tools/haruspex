@@ -11,6 +11,10 @@ public partial class RefusedObjectTests
         { "CREATE FUNCTION dbo.f() RETURNS @r TABLE (k int NULL) AS BEGIN UPDATE @r SET k = 1, k = 2; RETURN; END;", 170, "SELECT 5 AS z FROM dbo.f() AS m CROSS JOIN (SELECT 1) AS d", "264" },
         { "CREATE VIEW dbo.f AS SELECT 5 AS k WHERE REGEXP_LIKE(N'a', N'a');", 160, "SELECT 5 AS z FROM dbo.f CROSS JOIN (SELECT 1) AS d", "195" },
         { "CREATE FUNCTION dbo.f() RETURNS TABLE AS RETURN SELECT s.value AS k FROM STRING_SPLIT(N'a', N',') AS s;", 120, "SELECT 5 AS z FROM dbo.f() AS i CROSS JOIN (SELECT 1) AS d", "208" },
+        { "CREATE FUNCTION dbo.f() RETURNS int AS BEGIN DECLARE @n int; WITH c AS (SELECT 1 AS x) SELECT @n = 5; RETURN 1; END;", 170, "SELECT 5 AS z FROM dbo.item WHERE dbo.f() = 1 AND EXISTS (SELECT 1 FROM (SELECT 1) AS d)", "422" },
+        { "CREATE VIEW dbo.f AS SELECT id AS k FROM dbo.item FOR BROWSE;", 170, "SELECT 5 AS z FROM dbo.f CROSS JOIN (SELECT 1) AS d", "176" },
+        { "CREATE VIEW dbo.f AS SELECT (SELECT 1 AS a FOR XML AUTO) AS k;", 170, "SELECT 5 AS z FROM dbo.f CROSS JOIN (SELECT 1) AS d", "6800" },
+        { "CREATE FUNCTION dbo.f() RETURNS TABLE AS RETURN SELECT (SELECT 1 AS a, 2 AS [a.b] FOR JSON PATH) AS k;", 170, "SELECT 5 AS z FROM dbo.f() AS i CROSS JOIN (SELECT 1) AS d", "13601" },
         { "CREATE VIEW dbo.f AS SELECT 5 AS k FROM dbo.nowhere;", 170, "SELECT 5 AS z FROM dbo.f CROSS JOIN (SELECT 1) AS d", null },
         { "CREATE FUNCTION dbo.f() RETURNS int WITH SCHEMABINDING AS BEGIN RETURN (SELECT COUNT(*) FROM dbo.nowhere); END;", 170, "SELECT 5 AS z FROM dbo.item WHERE dbo.f() = 1 AND EXISTS (SELECT 1 FROM (SELECT 1) AS d)", null },
     };
@@ -27,6 +31,20 @@ public partial class RefusedObjectTests
         else
             Assert.Contains($"(error {error})", Assert.Single(warnings), StringComparison.Ordinal);
         Assert.Contains("(error 8155), but it also names something that may not exist when it is created, so SQL Server either refuses to create the procedure or creates it and fails when it reaches the statement at", Assert.Single(outcome.Expected().Unknowns, u => u.Object == reader).Detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    // The module's own document waits too, but what its text alone decides doesn't.
+    [InlineData("SELECT (SELECT 1 AS a FOR XML AUTO) AS z FROM dbo.f", 6800, false)]
+    [InlineData("SELECT (SELECT 1 AS a, 2 AS a FOR JSON PATH) AS z FROM dbo.f", 13601, false)]
+    [InlineData("SELECT 5 AS z FROM dbo.f; WITH c AS (SELECT 1 AS x) SELECT 5 AS z", 422, true)]
+    [InlineData("SELECT 5 AS z FROM dbo.f CROSS JOIN (SELECT 1 AS a FOR BROWSE) AS d", 176, true)]
+    public void A_procedure_s_own_refusal_over_a_view_that_is_not_created_is_sure_only_where_the_text_decides_it(string query, int error, bool sure)
+    {
+        var (outcome, reader) = InKind("procedure", "", query, "Latin1_General_100_CI_AS", 170, "CREATE VIEW dbo.f AS SELECT (SELECT 1 AS a FOR JSON AUTO) AS k;");
+
+        Assert.Equal(sure ? ["dbo.f", "dbo.p1"] : ["dbo.f"], Refusals(outcome).Select(w => w.Message[..w.Message.IndexOf(':', StringComparison.Ordinal)]).Order());
+        Assert.Contains($"(error {error})", Assert.Single(outcome.Expected().Unknowns, u => u.Object == reader).Detail, StringComparison.Ordinal);
     }
 
     [Theory]

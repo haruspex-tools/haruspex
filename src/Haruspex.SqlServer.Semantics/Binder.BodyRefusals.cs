@@ -1,4 +1,5 @@
 using Haruspex.Collections;
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Semantics;
@@ -69,6 +70,9 @@ public sealed partial class Binder
             checks.Add((Key(values, End(values), found), () => Placed(ModuleRefusal.OfValues(values.Alias?.Value ?? "", [.. values.Columns.Select(c => c.Value)], rows, Model.Names), values)));
         }
 
+        foreach (var json in ForQueries.Of(definition).Where(q => q.Clause is JsonForClause && ModuleRefusal.ObservedAt(Model.CompatibilityLevel)))
+            checks.Add((Key(json.Syntax, End(json.Syntax), found), () => Placed(JsonNames(json, NamesAt(StatementOf(json.Syntax))), json.Syntax)));
+
         foreach (var placed in more ?? [])
             checks.Add((Key(placed.At, placed.Offset, found), () => Placed(placed.Why, placed.At)));
 
@@ -88,25 +92,29 @@ public sealed partial class Binder
         OfRelation("derived table", derived.Alias?.Value ?? "", derived.Columns, Bind(derived.QueryExpression, null, names));
 
     /// <summary>
-    /// What refuses a module for a derived table or CTE over <paramref name="query"/>: its <c>FOR JSON</c>'s names
-    /// (<see cref="ModuleRefusal.OfJson"/>), then its columns. A <c>FOR JSON PATH</c> name with a dot nests under a key, and is
-    /// refused where it nests under another column's (13601), which isn't modelled: then nothing is said, as the columns' error may
-    /// come after it. So too where the query's own names aren't known.
+    /// What refuses a module for a derived table's or CTE's columns over <paramref name="query"/>. Its <c>FOR JSON</c>'s names are
+    /// checked first, at the query (<see cref="JsonNames"/>), so where they aren't known, or the level is one
+    /// not observed, nothing is said of its columns, whose error may come after.
     /// </summary>
-    private ModuleRefusal? OfRelation(string relation, string name, IList<Identifier> columns, BoundQuery query)
-    {
-        if (ForClauses.Unwrapped(query.Syntax) is QuerySpecification { ForClause: JsonForClause json })
-        {
-            if (Known(query, query.Names) is not { } keys)
-                return null;
-            var auto = json.Options.Any(o => o.OptionKind == JsonForClauseOptions.Auto);
-            if (ModuleRefusal.OfJson(relation, name, keys, auto) is { } refused)
-                return refused;
-            if (!auto && keys.Any(k => k is not null && k.Contains('.', StringComparison.Ordinal)))
-                return null;
-        }
+    private ModuleRefusal? OfRelation(string relation, string name, IList<Identifier> columns, BoundQuery query) =>
+        ForClauses.Of(query.Syntax) is JsonForClause && (Known(query, query.Names) is null || !ModuleRefusal.ObservedAt(Model.CompatibilityLevel))
+            ? null
+            : ModuleRefusal.OfDerived(relation, name, [.. columns.Select(c => c.Value)], Known(query, query.RelationNames), Model.Names);
 
-        return ModuleRefusal.OfDerived(relation, name, [.. columns.Select(c => c.Value)], Known(query, query.RelationNames), Model.Names);
+    /// <summary>
+    /// What refuses a module for the names of the <c>FOR JSON</c> query <paramref name="json"/> (<see cref="ModuleRefusal.OfJson"/>). Nothing
+    /// is said where they aren't known, a name a deployment changes among them, nor of <c>AUTO</c> over no table, which is refused before
+    /// its names are read (13600, <see cref="ForQueries.NoTables"/>).
+    /// </summary>
+    private ModuleRefusal? JsonNames(ForQuery json, NameEnvironment names)
+    {
+        var auto = ForQueries.IsAuto(json.Clause);
+        if (auto && ForQueries.NoTables(json.Query) is not null)
+            return null;
+        var query = Bind(json.Query, null, names);
+        return Known(query, query.Names) is { } keys && !keys.Any(k => k is not null && SqlcmdVariableReference.FirstIn(k) is not null)
+            ? ModuleRefusal.OfJson(json.Shown(At(json.Syntax)), keys, auto)
+            : null;
     }
 
     /// <summary>

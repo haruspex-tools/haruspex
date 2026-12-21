@@ -1,0 +1,19 @@
+using Haruspex.Diagnostics;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
+
+namespace Haruspex.SqlServer.Semantics;
+
+/// <summary>A query that <c>FOR XML</c> or <c>FOR JSON</c> closes, whose text SQL Server checks as it creates the module.</summary>
+/// <param name="Syntax">The query the clause closes, as written.</param>
+/// <param name="Query">It without parentheses.</param>
+/// <param name="Relation">The derived table or CTE it is, such as <c>derived table j</c>; null for any other place.</param>
+public sealed record ForQuery(QueryExpression Syntax, QuerySpecification Query, string? Relation)
+{
+    /// <summary>The clause.</summary>
+    public ForClause Clause => Syntax.ForClause;
+
+    /// <summary>What a refusal calls the clause: <c>the FOR JSON of its derived table j</c>, or where its query is.</summary>
+    /// <param name="at">Where the query starts.</param>
+    public string Shown(SourceLocation at) =>
+        $"the {(Clause is XmlForClause ? "FOR XML" : "FOR JSON")} of its {Relation ?? $"query at {at}"}";
+}

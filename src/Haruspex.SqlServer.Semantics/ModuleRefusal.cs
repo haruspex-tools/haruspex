@@ -14,7 +14,8 @@ namespace Haruspex.SqlServer.Semantics;
 /// Each refusal is a check, tried in the order SQL Server reports them where several apply (observed:
 /// <c>Where_several_refusals_apply_the_server_reports_one_first</c>, <c>Where_several_derived_tables_are_refused_the_server_reports_one_first</c>):
 /// first a body's own, a CTE named twice (239) and a CTE, derived table or <c>VALUES</c> list whose columns are not each named once
-/// (<see cref="OfDerived"/>, <see cref="OfValues"/>), in the order <see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal})"/> takes them (decision
+/// (<see cref="OfDerived"/>, <see cref="OfValues"/>), and a document whose names or <c>FROM</c> it refuses (<see cref="OfJson"/>,
+/// <see cref="AutoWithoutTable"/>), in the order <see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal})"/> takes them (decision
 /// 0232); then a view's or inline function's columns (<see cref="OfColumns"/>). Another refusal is added as one more check in its
 /// place in that order.
 /// </para>
@@ -27,6 +28,13 @@ namespace Haruspex.SqlServer.Semantics;
 /// <param name="Remedy">What creates the object instead, such as <c>rename one of the two</c>.</param>
 public sealed record ModuleRefusal(string Why, string Remedy)
 {
+    /// <summary>
+    /// Whether the refusals decision 0234 adds were observed at <paramref name="level"/>: every one SQL Server 2025 has refuses them alike,
+    /// so a level that isn't known changes nothing, and at any other nothing is said.
+    /// </summary>
+    /// <param name="level">A compatibility level, or null when none is known.</param>
+    public static bool ObservedAt(int? level) => level is null or (>= 100 and <= 170);
+
     /// <summary>
     /// Where the statement the refusal is in starts, for a body's own refusal (<see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal})"/>): a module
     /// the server creates all the same, because a name in it waits until it runs, fails when it reaches that statement. Null for
@@ -104,28 +112,50 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     }
 
     /// <summary>
-    /// What refuses a module for the <c>FOR JSON</c> query of a derived table or CTE, which gives each column a key: a column
-    /// without a name (13605), wherever it stands, before a name twice, which <c>PATH</c> refuses (13601) and <c>AUTO</c> takes; keys
-    /// are compared exactly (observed: <c>Each_derived_table_cte_or_values_list_whose_columns_are_not_each_named_once_is_refused_at_create</c>).
-    /// Null when neither applies.
+    /// What refuses a module for a <c>FOR JSON</c> query, which gives each column a key: a column without a name (13605), wherever it
+    /// stands; then, for <c>PATH</c>, the first column whose name has an empty part (13603) or whose key another column has (13601,
+    /// <see cref="JsonPathKeys"/>). <c>AUTO</c> writes a dotted name as one key, and takes a name twice (observed:
+    /// <c>A_for_json_value_s_names_are_refused_at_create</c>). Null when none applies.
     /// </summary>
-    /// <param name="relation"><c>derived table</c> or <c>CTE</c>.</param>
-    /// <param name="name">Its name.</param>
+    /// <param name="shown">What the refusal calls the clause (<see cref="ForQuery.Shown"/>).</param>
     /// <param name="keys">Its query's column names, null for a column without one.</param>
     /// <param name="auto">Whether it is <c>FOR JSON AUTO</c>.</param>
-    public static ModuleRefusal? OfJson(string relation, string name, IReadOnlyList<string?> keys, bool auto)
+    public static ModuleRefusal? OfJson(string shown, IReadOnlyList<string?> keys, bool auto)
     {
-        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(shown);
         ArgumentNullException.ThrowIfNull(keys);
-        var shown = $"the FOR JSON of its {relation} {Shown(name)}";
         var unnamed = keys.ToList().FindIndex(string.IsNullOrEmpty);
         if (unnamed >= 0)
             return new ModuleRefusal($"{shown} has no name for column {unnamed + 1}, which SQL Server refuses (error 13605)", "name it with AS");
-        var twice = auto ? null : keys.Where((k, i) => keys.Skip(i + 1).Contains(k, StringComparer.Ordinal)).FirstOrDefault();
-        return twice is null
-            ? null
-            : new ModuleRefusal($"{shown} names {Shown(twice)} twice, which SQL Server refuses (error 13601)", "give one of the two another name with AS");
+        if (auto)
+            return null;
+        string[] named = [.. keys.OfType<string>()];
+        var taken = new JsonPathKeys();
+        for (var i = 0; i < named.Length; i++)
+        {
+            var key = named[i];
+            switch (taken.Add(key))
+            {
+                case JsonPathKey.EmptyPart:
+                    return new ModuleRefusal($"{shown} names a column {Shown(key)}, which has an empty part and SQL Server refuses (error 13603)", "write the name without the empty part");
+                case JsonPathKey.Taken:
+                    return named.Take(i).Contains(key, StringComparer.Ordinal)
+                        ? new ModuleRefusal($"{shown} names {Shown(key)} twice, which SQL Server refuses (error 13601)", "give one of the two another name with AS")
+                        : new ModuleRefusal($"{shown} can't nest {Shown(key)} beside the columns before it, which SQL Server refuses (error 13601)", "give each column a key of its own, and put the columns of one nested object side by side");
+            }
+        }
+
+        return null;
     }
+
+    /// <summary>
+    /// What refuses a module for a <c>FOR XML AUTO</c> or <c>FOR JSON AUTO</c> whose query reads no table (<see cref="ForQueries.NoTables"/>):
+    /// 6800 or 13600.
+    /// </summary>
+    /// <param name="shown">What the refusal calls the clause (<see cref="ForQuery.Shown"/>).</param>
+    /// <param name="xml">Whether it is <c>FOR XML</c>.</param>
+    public static ModuleRefusal AutoWithoutTable(string shown, bool xml) =>
+        new($"{shown} is AUTO over no table, which SQL Server refuses (error {(xml ? 6800 : 13600)})", $"write it as {(xml ? "RAW or PATH" : "PATH")}, or read a table in its FROM");
 
     /// <summary>
     /// What refuses a module, as SQL Server parses it, for a derived table or CTE whose query puts <c>FOR XML</c> or <c>FOR JSON</c>
@@ -230,7 +260,7 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// A name as a message shows it: without the trailing spaces SQL Server ignores in it, as <see cref="CommonTables.Repeated"/>
     /// shows a CTE's, and in brackets where what is left starts or ends with white space, which would otherwise not be seen.
     /// </summary>
-    private static string Shown(string name)
+    internal static string Shown(string name)
     {
         var trimmed = name.TrimEnd(' ');
         return trimmed.Length > 0 && !char.IsWhiteSpace(trimmed[0]) && !char.IsWhiteSpace(trimmed[^1]) ? trimmed : $"[{trimmed.Replace("]", "]]", StringComparison.Ordinal)}]";

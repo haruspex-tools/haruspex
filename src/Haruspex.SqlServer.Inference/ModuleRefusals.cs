@@ -1,5 +1,7 @@
+using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
@@ -29,14 +31,15 @@ internal static class ModuleRefusals
         var model = summaries.Model;
         var binder = summaries.Bindings.For(module.Span, SchemaSearch.Within(module));
         var (placed, parsed) = Writes(summaries, module);
+        PlacedRefusal[] more = [.. placed, .. module is View or InlineFunction ? NotFound(model, Definition(module)) : [], .. AutoWithoutTable(model, Definition(module), module.Span)];
         bool Created(SchemaObject named) => summaries.Created.Before(named, module);
         var found = Parsed(model, Definition(module), parsed) ?? module switch
         {
-            View view => binder.Refused(view, Created, NotFound(model, Definition(view))),
-            InlineFunction inline => binder.Refused(inline, Created, NotFound(model, Definition(inline))),
-            Function function => binder.Refused(function, Created, placed),
-            Procedure procedure => binder.Refused(procedure, Created, placed),
-            Trigger trigger => binder.Refused(trigger, Created, placed),
+            View view => binder.Refused(view, Created, more),
+            InlineFunction inline => binder.Refused(inline, Created, more),
+            Function function => binder.Refused(function, Created, more),
+            Procedure procedure => binder.Refused(procedure, Created, more),
+            Trigger trigger => binder.Refused(trigger, Created, more),
             _ => null,
         };
         summaries.Refusals[module] = found;
@@ -53,7 +56,7 @@ internal static class ModuleRefusals
             return known;
         var (placed, parsed) = new Walker(summaries.Model, file.Span, SchemaSearch.Caller, summaries).RefusalsAtCreate(parameters, file.Statements, null);
         var found = Parsed(summaries.Model, file.Statements, parsed)
-            ?? summaries.Bindings.For(file.Span, SchemaSearch.Caller).Refused(file, summaries.Created.Surely, placed);
+            ?? summaries.Bindings.For(file.Span, SchemaSearch.Caller).Refused(file, summaries.Created.Surely, [.. placed, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span)]);
         summaries.Refusals[file] = found;
         return found;
     }
@@ -76,8 +79,7 @@ internal static class ModuleRefusals
         if (definition is not null && SetOperationFor.First(definition) is var (why, offset))
             found.Add((offset, why));
 
-        // Every level the server has was seen to refuse these alike; at another, nothing is said.
-        if (model.CompatibilityLevel is null or (>= 100 and <= 170))
+        if (ModuleRefusal.ObservedAt(model.CompatibilityLevel))
         {
             if (definition is StatementList body && ConstantSelect.First(body) is var (unread, end))
                 found.Add((end, unread));
@@ -129,6 +131,22 @@ internal static class ModuleRefusals
                 new ModuleRefusal(
                     $"{f.Name} needs compatibility level {f.Needs.Level}; at {Typer.LevelSource(model)}, {model.CompatibilityLevel}, SQL Server doesn't find it (error {f.Needs.Errors})",
                     $"raise the database's compatibility level to {f.Needs.Level}, or write it without {f.Name}")))];
+
+    /// <summary>
+    /// Each <c>FOR XML AUTO</c> and <c>FOR JSON AUTO</c> that SQL Server checks at CREATE and whose query reads no table (6800, 13600), after
+    /// what its query holds. A rowset function the declared level doesn't find is a missing object there (208), so where one is
+    /// all it reads and the level lacks it, or isn't known, nothing is said.
+    /// </summary>
+    private static IReadOnlyList<PlacedRefusal> AutoWithoutTable(DatabaseModel model, TSqlFragment? definition, SourceSpan span) =>
+        definition is null || !ModuleRefusal.ObservedAt(model.CompatibilityLevel)
+            ? []
+            : [.. ForQueries.Of(definition)
+                .Where(q => ForQueries.IsAuto(q.Clause) && ForQueries.NoTables(q.Query) is { } rowsets
+                    && rowsets.All(r => model.CompatibilityLevel is { } level && !Typer.NotFoundAt(r, level)))
+                .Select(q => new PlacedRefusal(
+                    q.Syntax,
+                    q.Syntax.StartOffset + q.Syntax.FragmentLength,
+                    ModuleRefusal.AutoWithoutTable(q.Shown(span.At(q.Syntax)), q.Clause is XmlForClause)))];
 
     /// <summary>The text a module is created from, or null when the source lacks it or it is defined more than once.</summary>
     private static TSqlFragment? Definition(SchemaObject module) => module switch

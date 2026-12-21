@@ -93,9 +93,8 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
   name, whatever its select list holds, so a list of one name creates it and no list is refused (8155); parentheses around
   the query change nothing (`BoundQuery.RelationNames`, `ForClauses`). `FOR BROWSE` there is refused as the text is parsed (176,
   [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). A set operation before the `FOR` is refused as the text is parsed (1086,
-  `SetOperationFor`). `FOR JSON`'s names are checked first (`ModuleRefusal.OfJson`); a `PATH` name with a dot, which
-  nests under a key and is refused where it nests under another column's (13601), isn't modelled, so nothing is said of that
-  derived table. A name twice is shown as the server names it, its trailing spaces kept (observed: `Identitycol_and_rowguidcol_in_a_derived_table_are_named_after_their_column`,
+  `SetOperationFor`). `FOR JSON`'s names are checked first, at the query (`ModuleRefusal.OfJson`,
+  [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). A name twice is shown as the server names it, its trailing spaces kept (observed: `Identitycol_and_rowguidcol_in_a_derived_table_are_named_after_their_column`,
   `A_derived_table_s_names_are_refused_as_written`).
 - Sure is decision 0225's rule: everything the definition names is the project's. A multi-statement function's `RETURNS`
   table is declared outside its body, and its columns count among the names the function gives, so writing it by its column list

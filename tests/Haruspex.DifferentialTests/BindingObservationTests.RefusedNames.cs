@@ -108,4 +108,28 @@ public partial class BindingObservationTests
         var refused = await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync(token));
         Assert.Equal(first, refused.Errors.Cast<SqlError>().Select(e => e.Number).First(n => n != 0));
     }
+
+    [Theory]
+    [InlineData("", "SELECT 5 AS z FROM (SELECT * FROM (SELECT 1 AS a, 2 AS a) AS i) AS o")]
+    [InlineData("", "SELECT 5 AS z FROM (SELECT i.* FROM (SELECT 1 AS a, 2 AS a) AS i) AS o")]
+    [InlineData("", "SELECT 5 AS z FROM (SELECT * FROM (SELECT * FROM (SELECT 1 AS a, 2 AS a) AS i) AS m) AS o")]
+    [InlineData("WITH i AS (SELECT 1 AS a, 2 AS a)", "SELECT 5 AS z FROM (SELECT * FROM i) AS o")]
+    [InlineData("WITH i AS (SELECT 1 AS a, 2 AS a), m AS (SELECT * FROM i)", "SELECT 5 AS z FROM (SELECT * FROM m) AS o")]
+    public async Task A_name_twice_is_reported_for_the_innermost_relation_first(string with, string query)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var level in LowAndHighLevels)
+        {
+            await scratch.ExecuteAsync(AtLevel(level), token);
+            foreach (var create in new[] { "CREATE VIEW dbo.v AS", "CREATE PROCEDURE dbo.p AS" })
+            {
+                await using var command = session.Command($"{create} {with} {query};");
+                var refused = await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync(token));
+                Assert.Equal(8156, refused.Number);
+                Assert.Contains("'a' was specified multiple times for 'i'", refused.Errors[0].Message, StringComparison.Ordinal);
+            }
+        }
+    }
 }

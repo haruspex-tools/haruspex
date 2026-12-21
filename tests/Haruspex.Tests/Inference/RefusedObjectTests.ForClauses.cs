@@ -2,7 +2,7 @@ using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
 
-/// <summary>Where a FOR XML or FOR JSON derived table or CTE is refused beside another refusal, and what isn't said of one.</summary>
+/// <summary>What <c>FOR XML AUTO</c> and <c>FOR JSON</c> refuse, where, and in what order beside another refusal.</summary>
 public partial class RefusedObjectTests
 {
     [Theory]
@@ -30,15 +30,212 @@ public partial class RefusedObjectTests
         Assert.Null(Object(outcome.Expected(), reader).Results);
     }
 
+    /// <summary>
+    /// Each query that <c>FOR JSON</c> or <c>AUTO</c> refuses at CREATE where it is a value or a relation, what the message says before the
+    /// error, and the error. At 170, where every rowset function is found.
+    /// </summary>
+    private static readonly (string Query, string Why, int Error)[] RefusedDocuments =
+    [
+        ("SELECT id AS a, qty AS a FROM dbo.item FOR JSON PATH", "names a twice", 13601),
+        ("SELECT id AS a, qty AS a FROM dbo.item FOR JSON PATH, ROOT('r'), INCLUDE_NULL_VALUES", "names a twice", 13601),
+        ("SELECT id AS a, qty AS a FROM dbo.item FOR JSON PATH, WITHOUT_ARRAY_WRAPPER", "names a twice", 13601),
+        ("SELECT id AS a, qty AS [a.b] FROM dbo.item FOR JSON PATH", "can't nest a.b beside the columns before it", 13601),
+        ("SELECT id AS [a.b], qty AS a FROM dbo.item FOR JSON PATH", "can't nest a beside the columns before it", 13601),
+        ("SELECT id AS [a.b], 3 AS q, qty AS [a.c] FROM dbo.item FOR JSON PATH", "can't nest a.c beside the columns before it", 13601),
+        ("SELECT id AS [a.b.c], qty AS [a.b] FROM dbo.item FOR JSON PATH", "can't nest a.b beside the columns before it", 13601),
+        ("SELECT 1 AS a, 2 AS a, 3 AS [b.] FOR JSON PATH", "names a twice", 13601),
+        ("SELECT 3 AS [b.], 1 AS a, 2 AS a FOR JSON PATH", "names a column b., which has an empty part and SQL Server refuses", 13603),
+        ("SELECT 1 AS [.a] FOR JSON PATH", "names a column .a, which has an empty part and SQL Server refuses", 13603),
+        ("SELECT 1 AS [a..b] FOR JSON PATH", "names a column a..b, which has an empty part and SQL Server refuses", 13603),
+        ("SELECT 1 AS a, 2 AS a, 3 FOR JSON PATH", "has no name for column 3", 13605),
+        ("SELECT id + 1, qty FROM dbo.item FOR JSON AUTO", "has no name for column 1", 13605),
+        ("SELECT 1 AS a FOR XML AUTO", "is AUTO over no table", 6800),
+        ("SELECT 1 FOR XML AUTO, ELEMENTS, TYPE", "is AUTO over no table", 6800),
+        ("SELECT 1, 2 AS b FOR JSON AUTO", "is AUTO over no table", 13600),
+    ];
+
+    /// <summary>What <c>AUTO</c> refuses for reading rowset functions alone; one counts as a name that may be missing in a body, so only a view or inline function is warned of.</summary>
+    private static readonly (string Query, int Error)[] AutoOverRowsets =
+    [
+        ("SELECT value FROM STRING_SPLIT('a', ',') FOR XML AUTO", 6800),
+        ("SELECT value FROM OPENJSON('[1]') FOR JSON AUTO", 13600),
+        ("SELECT v FROM OPENJSON('[1]') WITH (v int) FOR XML AUTO", 6800),
+        ("SELECT s.value FROM (GENERATE_SERIES(1, 2) AS s CROSS JOIN OPENJSON('[1]') AS j) FOR XML AUTO", 6800),
+        ("SELECT value FROM REGEXP_SPLIT_TO_TABLE('a', ',') FOR JSON AUTO", 13600),
+    ];
+
+    /// <summary>What the server takes wherever it stands.</summary>
+    public static TheoryData<string> TakenDocuments { get; } =
+    [
+        "SELECT id AS [a.b], qty AS [a.c] FROM dbo.item FOR JSON PATH",
+        "SELECT id AS [a.b.c], qty AS [a.b.d], 3 AS [a.e] FROM dbo.item FOR JSON PATH",
+        "SELECT id AS a, qty AS A FROM dbo.item FOR JSON PATH",
+        "SELECT id AS [a.b], qty AS [A.c] FROM dbo.item FOR JSON PATH",
+        "SELECT id AS a, qty AS [a ] FROM dbo.item FOR JSON PATH",
+        "SELECT id AS a, qty AS a FROM dbo.item FOR JSON AUTO",
+        "SELECT id AS a, qty AS [a.b] FROM dbo.item FOR JSON AUTO",
+        "SELECT id FROM dbo.item FOR XML AUTO",
+        "SELECT 1 AS a FROM dbo.item FOR XML AUTO",
+        "SELECT a FROM (VALUES (1)) AS v (a) FOR XML AUTO",
+        "SELECT a FROM (SELECT 1 AS a) AS d FOR JSON AUTO",
+        "SELECT 1 AS a FOR XML RAW",
+        "SELECT 1 AS a FOR XML PATH",
+        "SELECT 1 AS a FOR JSON PATH",
+    ];
+
+    public static TheoryData<string> AllKinds { get; } = [.. ModuleKinds];
+
     [Theory]
-    // FOR JSON PATH nests a dotted name, and refuses one that nests under another column's key (13601), which isn't modelled:
-    // nothing is said of it, nor of its derived table's columns, whose error may come after.
-    [InlineData("SELECT 5 AS z FROM (SELECT id AS a, qty AS [a.b] FROM dbo.item FOR JSON PATH) AS j (doc)")]
-    [InlineData("SELECT 5 AS z FROM (SELECT id AS a, qty AS [a.b] FROM dbo.item FOR JSON PATH) AS j")]
-    public void A_for_json_path_derived_table_with_a_dotted_name_is_not_warned_of(string body)
+    [MemberData(nameof(AllKinds))]
+    public void A_for_json_or_auto_that_is_a_value_or_a_relation_refuses_its_module(string kind)
     {
-        var (outcome, _) = BodyIn("procedure", body);
+        foreach (var (query, why, error) in RefusedDocuments)
+        {
+            (string With, string Query, string Relation)[] places =
+            [
+                ("", $"SELECT CASE WHEN ({query}) IS NULL THEN 1 END AS z", "query at "),
+                ("", $"SELECT 5 AS z WHERE EXISTS ({query})", "query at "),
+                ("", $"SELECT 5 AS z FROM ({query}) AS d (doc)", "derived table d"),
+                ("", $"SELECT 5 AS z FROM (({query})) AS d", "derived table d"),
+                ($"WITH c (doc) AS ({query})", "SELECT 5 AS z FROM c", "CTE c"),
+            ];
+            foreach (var (with, outer, relation) in places)
+            {
+                var (outcome, reader) = InKind(kind, with, outer, "Latin1_General_100_CI_AS", 170);
+                var (_, noun) = Named(kind);
+                var details = kind == "file" ? outcome.Expected().Unknowns.Select(u => u.Detail) : Refusals(outcome).Select(d => d.Message);
+                var detail = details.FirstOrDefault(d => d.Contains($"(error {error})", StringComparison.Ordinal));
+                Assert.True(detail is not null, $"{with} {outer}: {string.Join(" | ", details)}");
+                Assert.Contains($"of its {relation}", detail, StringComparison.Ordinal);
+                Assert.Contains(why, detail, StringComparison.Ordinal);
+                Assert.Contains(noun, detail, StringComparison.Ordinal);
+                if (kind == "file")
+                    Assert.Empty(Refusals(outcome));
+                else if (kind != "trigger")
+                    Assert.Contains(outcome.Expected().Unknowns, u => u.Object == reader && u.Detail == detail);
+            }
+        }
+    }
+
+    [Fact]
+    public void Auto_over_rowset_functions_alone_is_refused_at_a_level_that_has_them()
+    {
+        foreach (var (query, error) in AutoOverRowsets)
+        {
+            foreach (var kind in new[] { "view", "inline" })
+            {
+                Assert.Contains($"(error {error})", Assert.Single(Refusals(InKind(kind, "", $"SELECT ({query}) AS z", null, 170).Outcome)).Message, StringComparison.Ordinal);
+
+                // At a level that lacks the function it is a missing object (208), and at one not known it may be.
+                Assert.DoesNotContain(Refusals(InKind(kind, "", $"SELECT ({query}) AS z", null, 120).Outcome), d => d.Message.Contains($"(error {error})", StringComparison.Ordinal));
+                Assert.DoesNotContain(Refusals(InKind(kind, "", $"SELECT ({query}) AS z", null, null).Outcome), d => d.Message.Contains($"(error {error})", StringComparison.Ordinal));
+            }
+
+            // A body may wait to resolve it, so the procedure is unknown and not warned of.
+            var (outcome, reader) = InKind("procedure", "", $"SELECT ({query}) AS z", null, 170);
+            Assert.Empty(Refusals(outcome));
+            Assert.Null(Object(outcome.Expected(), reader).Results);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(TakenDocuments))]
+    public void A_for_json_or_auto_the_server_takes_refuses_nothing(string query)
+    {
+        foreach (var kind in ModuleKinds)
+        {
+            Assert.Empty(Refusals(InKind(kind, "", $"SELECT CASE WHEN ({query}) IS NULL THEN 1 END AS z", null, 170).Outcome));
+            Assert.Empty(Refusals(InKind(kind, "", $"SELECT 5 AS z FROM ({query}) AS d (doc)", null, 170).Outcome));
+        }
+    }
+
+    [Theory]
+    // Checked only when the statement runs, so the module is created; TYPE has it checked at CREATE for a missing table.
+    [InlineData("SELECT id AS a, qty AS a FROM dbo.item FOR JSON PATH", 13601, false)]
+    [InlineData("SELECT id AS a, qty AS [a.b] FROM dbo.item FOR JSON PATH", 13601, false)]
+    [InlineData("SELECT 1 AS [a.] FOR JSON PATH", 13603, false)]
+    [InlineData("SELECT 1, 2 AS b FOR JSON PATH", 13605, false)]
+    [InlineData("SELECT 1 AS a FOR JSON AUTO", 13600, false)]
+    [InlineData("SELECT 1 AS a FOR XML AUTO", 6800, false)]
+    [InlineData("SELECT 1 AS a FOR XML AUTO, TYPE", 6800, true)]
+    [InlineData("SELECT 1 AS a FOR XML AUTO, ELEMENTS, TYPE, ROOT('r')", 6800, true)]
+    [InlineData("(SELECT 1 AS a) FOR XML AUTO, TYPE", 6800, true)]
+    public void A_view_s_own_document_is_refused_and_a_statement_s_own_only_with_auto_and_type(string query, int error, bool statement)
+    {
+        foreach (var kind in new[] { "view", "inline" })
+        {
+            // The parser takes no clause after parentheses in a view.
+            if (query[0] != '(')
+                Assert.Contains($"(error {error})", Assert.Single(Refusals(InKind(kind, "", query, null, 170).Outcome)).Message, StringComparison.Ordinal);
+        }
+
+        foreach (var kind in new[] { "procedure", "trigger" })
+        {
+            var refused = Refusals(BodyIn(kind, query, level: 170).Outcome);
+            if (statement)
+                Assert.Contains($"(error {error})", Assert.Single(refused).Message, StringComparison.Ordinal);
+            else
+                Assert.Empty(refused);
+        }
+    }
+
+    [Theory]
+    // A cursor and a SELECT INTO refuse the clause itself (6819, 13602), which isn't checked.
+    [InlineData("DECLARE k CURSOR LOCAL FOR SELECT 1 AS a FOR XML AUTO, TYPE")]
+    [InlineData("DECLARE k CURSOR LOCAL FOR SELECT 1 AS a, 2 AS a FOR JSON PATH")]
+    [InlineData("SELECT 1 AS a INTO #q FOR XML AUTO, TYPE")]
+    public void A_document_where_the_clause_itself_is_refused_is_not_warned_of(string body) =>
+        Assert.Empty(Refusals(BodyIn("procedure", body, level: 170).Outcome));
+
+    [Theory]
+    [InlineData("SELECT (SELECT id AS a, qty AS a FROM dbo.nowhere FOR JSON PATH) AS z", 13601)]
+    [InlineData("SELECT (SELECT 1 AS a FOR XML AUTO) AS z FROM dbo.nowhere", 6800)]
+    [InlineData("CREATE TABLE #w (a int); SELECT (SELECT 1 AS a, 2 AS a FROM #w FOR JSON PATH) AS z", 13601)]
+    public void A_document_in_a_module_over_a_name_that_may_be_missing_is_unknown_and_not_warned_of(string body, int error)
+    {
+        var (outcome, reader) = BodyIn("procedure", body, level: 170);
 
         Assert.Empty(Refusals(outcome));
+        Assert.Contains(outcome.Expected().Unknowns, u => u.Object == reader && u.Detail.Contains($"(error {error})", StringComparison.Ordinal)
+            && u.Detail.Contains("either refuses to create the procedure or creates it and fails when it reaches the statement at", StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData("SELECT (SELECT 1 AS a FOR XML AUTO) AS z")]
+    [InlineData("SELECT (SELECT 1 AS a FOR JSON AUTO) AS z")]
+    [InlineData("SELECT (SELECT 1 AS a, 2 AS a FOR JSON PATH) AS z")]
+    [InlineData("SELECT 5 AS z FROM (SELECT 1 FOR JSON PATH) AS j")]
+    [InlineData("SELECT 5 AS z FROM (SELECT 1 FOR JSON PATH) AS j (a)")]
+    public void A_document_is_refused_at_a_level_it_was_observed_at_or_an_unknown_one(string query)
+    {
+        foreach (var level in new int?[] { null, 100, 170 })
+            Assert.Single(Refusals(InKind("procedure", "", query, "Latin1_General_100_CI_AS", level).Outcome));
+        foreach (var level in new[] { 90, 180 })
+            Assert.Empty(Refusals(InKind("procedure", "", query, "Latin1_General_100_CI_AS", level).Outcome));
+    }
+
+    [Fact]
+    public void A_document_whose_key_a_deployment_changes_is_not_said_to_be_refused()
+    {
+        // Which error it is depends on the value: [$(Key)] twice is 13601 for a, and 13603 for a..b.
+        var (outcome, reader) = InKind("procedure", "", "SELECT (SELECT 1 AS [$(Key)], 2 AS [$(Key)] FOR JSON PATH) AS z", null, 170);
+
+        Assert.Empty(Refusals(outcome));
+        Assert.Contains(outcome.Expected().Unknowns, u => u.Object == reader && u.Detail.Contains("$(Key)", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    // After what its query holds, and before its relation's columns; two in a select list from the left; a statement's own never.
+    [InlineData("SELECT (SELECT 1 AS a, 2 AS a FROM (SELECT 1) AS e FOR JSON PATH) AS z", 8155)]
+    [InlineData("SELECT (SELECT 1 AS a FROM (SELECT 1) AS e FOR JSON AUTO) AS z", 8155)]
+    [InlineData("SELECT (SELECT 1 AS a, 2 AS a FOR JSON PATH) AS z WHERE EXISTS (SELECT * FROM (SELECT 1) AS e)", 8155)]
+    [InlineData("SELECT (SELECT 1 AS a, 2 AS a FOR JSON PATH) AS z, (SELECT 1 AS a FOR XML AUTO) AS y", 13601)]
+    [InlineData("SELECT (SELECT 1 AS a FOR XML AUTO) AS y, (SELECT 1 AS a, 2 AS a FOR JSON PATH) AS z", 6800)]
+    [InlineData("SELECT (SELECT 1 AS a, 2 AS a FOR JSON PATH) AS z; SELECT 1 AS z FROM (SELECT 1) AS d", 13601)]
+    [InlineData("SELECT 1 AS a FOR XML AUTO; SELECT 5 AS z FROM (SELECT 1) AS d", 8155)]
+    [InlineData("SELECT 5 AS z FROM (SELECT 1 AS a FOR XML AUTO) AS d", 6800)]
+    [InlineData("SELECT 5 AS z FROM (SELECT id AS a, qty AS [a.b] FROM dbo.item FOR JSON PATH) AS j", 13601)]
+    [InlineData("SELECT 5 AS z FROM (SELECT id AS [a.b], qty AS [a.c] FROM dbo.item FOR JSON PATH) AS j", 8155)]
+    public void A_document_s_refusal_is_named_in_the_server_s_order(string body, int error) =>
+        Assert.Contains($"(error {error})", Assert.Single(Refusals(BodyIn("procedure", body, level: 170).Outcome)).Message, StringComparison.Ordinal);
 }

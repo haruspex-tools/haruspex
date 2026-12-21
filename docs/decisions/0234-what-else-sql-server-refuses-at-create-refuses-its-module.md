@@ -3,15 +3,18 @@
 **Date:** 21 Dec 2026
 
 **Decision.** A module whose text SQL Server refuses for a `WITH` that defines a CTE for a `SELECT` of values alone (422), or for a
-`FOR BROWSE` anywhere but on a `SELECT` statement that returns its rows (176, 198, 171, 16907 and 114), never exists. What reads it
-is unknown and it gets [HAR2109](../diagnostics/HAR2109.md), as
-[decision 0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) gives the constructs a level
-refuses. The server refuses both as it parses the text, so the refusal is sure whatever the module names, and takes its place in
-the text's order among the others found then.
+`FOR BROWSE` anywhere but on a `SELECT` statement that returns its rows (176, 198, 171, 16907 and 114), never exists. Nor does one
+that holds, as a value or a relation, a `FOR XML AUTO` or `FOR JSON AUTO` over no table (6800, 13600) or a `FOR JSON` with a column
+without a name (13605), a name that is no path (13603) or a key two columns share (13601). What reads it is unknown and it gets
+[HAR2109](../diagnostics/HAR2109.md), as
+[decision 0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) gives its others. The server refuses the
+first two as it parses the text, so they are sure whatever the module names, in the text's order among the others found then. The
+documents it checks as it binds, so they take their place in decision 0232's order and are sure by its rule.
 
-**Context.** Each was typed: a procedure returned the row of a `SELECT` the server never compiles, and a view its columns over a
-derived table with a `FOR BROWSE`. Observed on SQL Server 2025 at compatibility 100, 160 and 170
-(`BindingObservationTests.RefusedParsed.cs`).
+**Context.** Each was typed: a procedure returned the row of a `SELECT` the server never compiles, a view its columns over a
+derived table with a `FOR BROWSE`, and only the refused document was unknown beside a procedure's other columns. Observed on SQL
+Server 2025 at compatibility 100, 160 and 170 (`BindingObservationTests.RefusedParsed.cs`,
+`BindingObservationTests.RefusedDocuments.cs`).
 
 **A `SELECT` of values alone.** Not reading the CTE isn't what refuses the statement: `WITH c AS (…) SELECT 5 AS z WHERE 1 = 1`
 doesn't read it, and is created. The server refuses the statement (`Common table expression defined but not used`) when it needs no
@@ -47,7 +50,31 @@ finds it only once it has read the statement (observed: `An_unread_cte_or_for_br
 error of the parse inside such a statement comes first; for one haruspex doesn't check, `PARSE` into a type it doesn't take (10761),
 the warning names 422 and the module is refused all the same.
 
-**At which levels.** Both hold from 100 to 170, so an unknown level changes nothing. At a level outside those, nothing is said.
+**Documents.** Where a document is a subquery, a derived table, a CTE or a view's or inline function's own query, the server checks it
+at `CREATE`:
+
+- `AUTO` nests by the tables of its `FROM`, and is refused where there is none (6800 for XML, 13600 for JSON): no `FROM`, or only
+  built-in rowset functions. A view, a derived table, `VALUES`, a CTE, a table variable and a function of the project are tables.
+- `FOR JSON` gives each column a key, so each needs a name (13605). `PATH` splits a name at its dots: an empty part is refused
+  (13603), and so is a key that two columns share, or that nests beside columns of another object (13601), compared exactly
+  whatever the collation. `AUTO` takes a name twice, and a dotted one as it is.
+- They come in that order, 13605 before the first of 13603 and 13601 in the columns' order, all after what the query holds and
+  before its relation's own columns.
+
+A statement's own document is checked only when it runs: the server creates the procedure, and it fails there
+(`A_statement_s_own_document_is_checked_when_it_runs_and_a_view_s_at_create`). So nothing is warned of, and the result is unknown as
+before. `TYPE` is the exception: `FOR XML AUTO, TYPE` over no table is refused at `CREATE`.
+
+`JsonPathKeys` decides the keys for the object inference types and for the refusal, so the two can't differ. `ForQueries` decides
+what is a table from the text alone. A rowset function the level lacks is a missing object, so nothing is said where the level lacks
+it or isn't known; nor where a column's name isn't known, or is one a deployment changes.
+
+**At which levels.** All hold from 100 to 170 (the documents were observed at 130 too), so an unknown level changes nothing but for a
+rowset function's. At a level outside those, nothing is said.
+
+**Left out.** `FOR XML` and `FOR JSON` on a cursor's query or a `SELECT INTO` (6819, 13602), `FOR XML EXPLICIT` over columns it can't
+read (6801), `FOR XML RAW` with a name twice (6810) and an attribute after an element in `FOR XML PATH` (6852) are refused too, and
+aren't checked.
 
 **Alternatives.**
 
