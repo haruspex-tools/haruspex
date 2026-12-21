@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Sources.Projects;
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Sources;
@@ -170,7 +171,7 @@ internal static class DeploymentScripts
     {
         var parser = new TSql170Parser(initialQuotedIdentifiers: true);
         using var reader = new StringReader(sent);
-        if (parser.Parse(reader, out var errors) is TSqlScript script && errors.Count == 0)
+        if (OperatorGrouping.AsServer(parser.Parse(reader, out var errors)) is TSqlScript script && errors.Count == 0)
         {
             var before = Counts.Of(into);
             WeakeningStatements.Read(script, file, into, deployment: true);

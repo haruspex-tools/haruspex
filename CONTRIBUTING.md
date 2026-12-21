@@ -256,7 +256,7 @@ split into parts along the constructs it covers. The families today:
 | Writes | `DmlTests` | `DmlObservationTests`, `DdlTriggerObservationTests` | `tests/fixtures/dml` | "DML", "Triggers", "Cursors" |
 | APPLY and views | `ApplyViewTests` | `ApplyViewObservationTests` | `tests/fixtures/apply` | "APPLY", "Views" |
 | PIVOT and UNPIVOT | `PivotTests` | `PivotObservationTests` | `tests/fixtures/pivots` | "PIVOT and UNPIVOT" |
-| Expressions | `ExpressionTests` | `ExpressionObservationTests`, `BitwiseGridTests` | `tests/fixtures/tabs` | "Expressions" |
+| Expressions | `ExpressionTests` | `ExpressionObservationTests`, `BitwiseGridTests`, `OperatorGroupingObservationTests` | `tests/fixtures/tabs` | "Expressions" |
 | Numbers | `NumericTests` | `NumericObservationTests`, `ArithmeticGridTests` | `tests/fixtures/ledger` | "Decimal arithmetic", "Numeric functions" |
 | Compound assignments | `CompoundAssignmentTests` | `CompoundAssignmentObservationTests`, `ColumnCompoundAssignmentObservationTests` | `tests/fixtures/flow` | "A compound assignment", [decision 0224](docs/decisions/0224-a-compound-assignment-is-its-operation-converted-to-the-variable-s-type.md), [decision 0227](docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md) |
 | Objects the server refuses to create | `RefusedObjectTests` | `BindingObservationTests` (`BindingObservationTests.RefusedObjects.cs`, `BindingObservationTests.RefusedDerivedTables.cs`, `BindingObservationTests.RefusedReads.cs`) | none | "Objects the server refuses to create", [decision 0225](docs/decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md), [decision 0232](docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) |
