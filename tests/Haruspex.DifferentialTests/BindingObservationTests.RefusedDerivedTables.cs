@@ -21,6 +21,7 @@ public partial class BindingObservationTests
     [
         ("", "SELECT 5 AS z FROM (SELECT 1) AS d", "! 8155"),
         ("", "SELECT 5 AS z FROM (SELECT qty + 1 FROM dbo.item) AS d", "! 8155"),
+        ("", "SELECT * FROM (SELECT qty + 1 FROM dbo.item) AS d", "! 8155"),
         ("", "SELECT 5 AS z FROM (SELECT 1 AS a, 2 AS a) AS d", "! 8156"),
         ("", "SELECT 5 AS z FROM (SELECT 1 AS a, 2 AS A) AS d", "! 8156"),
         ("", "SELECT 5 AS z FROM (SELECT * FROM dbo.item AS a JOIN dbo.item AS b ON a.id = b.id) AS d", "! 8156"),
@@ -36,6 +37,8 @@ public partial class BindingObservationTests
         ("WITH c (x) AS (SELECT 1 AS a, 2 AS b)", "SELECT 5 AS z FROM c", "! 8158"),
         ("WITH c (x, y) AS (SELECT 1 AS a)", "SELECT 5 AS z FROM c", "! 8159"),
         ("WITH c AS (SELECT 1 UNION ALL SELECT 1 FROM c)", "SELECT 5 AS z FROM c", "! 8155"),
+        ("WITH c AS (SELECT qty + 1 FROM dbo.item)", "SELECT 5 AS z FROM dbo.item", "! 8155"),
+        ("WITH c (a) AS (SELECT id, qty FROM dbo.item)", "SELECT 5 AS z FROM dbo.item", "! 8158"),
         ("", "SELECT 5 AS z WHERE EXISTS (SELECT * FROM (SELECT 1) AS d)", "! 8155"),
         ("", "SELECT 5 AS z FROM dbo.item AS i CROSS APPLY (SELECT 1) AS d", "! 8155"),
         ("", "SELECT (SELECT COUNT(*) FROM (SELECT 1) AS d) AS z", "! 8155"),

@@ -152,7 +152,7 @@ public sealed partial class Binder
             return function switch
             {
                 TableFunction { Body: SqlBody { Statements: var table }, Returns: var returns } =>
-                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns), more), table, null, seen),
+                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns), more), table, null, seen, given: [.. returns.Columns.Select(c => c.Name)]),
                 ScalarFunction { Body: SqlBody { Statements: var scalar } } =>
                     Found(FirstRefusal(scalar, Declarations(function.Parameters, scalar), more), scalar, null, seen),
                 _ => null,
@@ -174,8 +174,9 @@ public sealed partial class Binder
     /// the order, which the caller gives with the definition's other refusals, so any other is read with its own columns.
     /// Elsewhere such a function defers its statement, so one counts as a name that may be missing.
     /// </summary>
-    private FoundRefusal? Found(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, HashSet<SchemaObject> seen, bool rowsetsFound = false) =>
-        refused is null ? null : new FoundRefusal(refused, NamesOnlyTheProject(definition, trigger, seen, rowsetsFound));
+    /// <remarks>A multi-statement function's RETURNS table is declared outside its body, so its columns are <paramref name="given"/>.</remarks>
+    private FoundRefusal? Found(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, HashSet<SchemaObject> seen, bool rowsetsFound = false, IReadOnlyList<string>? given = null) =>
+        refused is null ? null : new FoundRefusal(refused, NamesOnlyTheProject(definition, trigger, seen, rowsetsFound, given));
 
     /// <summary>
     /// <paramref name="refused"/>, when the error it names is the one SQL Server surely gives: only when everything the definition
@@ -208,7 +209,8 @@ public sealed partial class Binder
     /// Whether a built-in rowset function is a source with its own columns, as in a view or inline function, where one the level
     /// doesn't find is a refusal in its place; otherwise one counts as a name that may be missing.
     /// </param>
-    private bool NamesOnlyTheProject(TSqlFragment definition, Trigger? trigger, HashSet<SchemaObject> seen, bool rowsetsFound = false)
+    /// <param name="given">Column names the definition gives outside its text, as a multi-statement function's RETURNS table does.</param>
+    private bool NamesOnlyTheProject(TSqlFragment definition, Trigger? trigger, HashSet<SchemaObject> seen, bool rowsetsFound = false, IReadOnlyList<string>? given = null)
     {
         var named = new NamesWritten();
         definition.Accept(named);
@@ -217,12 +219,12 @@ public sealed partial class Binder
 
         // What each name of a source stands for, and every column name the definition may take from them or give.
         var sources = new List<(string Exposed, IReadOnlyList<string> Columns)>();
-        var columns = new List<string>(named.Given);
-        foreach (var (exposed, given) in named.Rowsets)
+        var columns = new List<string>(named.Given.Concat(given ?? []));
+        foreach (var (exposed, rowsetColumns) in named.Rowsets)
         {
-            if (given is null)
+            if (rowsetColumns is null)
                 return false;
-            sources.Add((exposed, given));
+            sources.Add((exposed, rowsetColumns));
         }
 
         foreach (var table in named.Tables)

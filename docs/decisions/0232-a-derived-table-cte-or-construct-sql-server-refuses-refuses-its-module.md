@@ -77,8 +77,14 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
 - `Binder.Refused` (Semantics) gives a definition's first refusal in that order, and whether it is sure. Its checks are
   `ModuleRefusal.OfDerived` and `ModuleRefusal.OfValues`, beside the check for a CTE named twice (239) and a view's `ModuleRefusal.OfColumns`. Each derived table is bound
   on its own with the statement's CTEs and the body's declarations in force, and only its names count; one whose names aren't
-  known (a star that can't be expanded there, a pseudo-column whose name the model doesn't record) says nothing.
-- Sure is decision 0225's rule, unchanged: everything the definition names is the project's. It is conservative here too: a
+  known (a star that can't be expanded there, a pseudo-column whose name the model doesn't record, and `IDENTITYCOL` or
+  `ROWGUIDCOL`, which the server names after the column it reads) says nothing. Nor does one with an empty alias, `AS ''`,
+  which the server refuses with an error of its own (1038). A name twice is shown as the server names it, its trailing spaces
+  kept (observed: `Identitycol_and_rowguidcol_in_a_derived_table_are_named_after_their_column`,
+  `A_derived_table_s_names_are_refused_as_written`).
+- Sure is decision 0225's rule: everything the definition names is the project's. A multi-statement function's `RETURNS`
+  table is declared outside its body, and its columns count among the names the function gives, so writing it by its column list
+  names nothing missing. It is conservative here too: a
   procedure whose missing name doesn't defer the statement is refused all the same, but haruspex doesn't tell where each name
   stands, so it isn't warned of.
 - `Walker.RefusalsAtCreate` (Inference) finds what refuses a body among its writes and places each in that order

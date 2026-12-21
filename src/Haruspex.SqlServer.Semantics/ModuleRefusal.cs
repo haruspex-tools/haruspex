@@ -129,7 +129,7 @@ public sealed record ModuleRefusal(string Why, string Remedy)
         var unnamed = query.ToList().FindIndex(string.IsNullOrEmpty);
         if (unnamed >= 0)
             return new ModuleRefusal($"{shown} has no name for column {unnamed + 1}, which SQL Server refuses (error 8155)", $"name it with AS, or list the {relation}'s columns");
-        return Twice(query, names) is { } twice
+        return Twice(query, names, asWritten: true) is { } twice
             ? new ModuleRefusal($"{shown} names {twice} twice, which SQL Server refuses (error 8156)", $"give one of the two another name with AS, or list the {relation}'s columns")
             : null;
     }
@@ -169,7 +169,7 @@ public sealed record ModuleRefusal(string Why, string Remedy)
                 count == 1 ? "name the one column in the list" : $"name each of the {count} columns in the list");
         }
 
-        return Twice(columnList, names) is { } inList
+        return Twice(columnList, names, asWritten: true) is { } inList
             ? new ModuleRefusal($"the column list of {shown} names {inList} twice, which SQL Server refuses (error 8156)", "name each column once")
             : null;
     }
@@ -187,14 +187,21 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     }
 
     /// <summary>
-    /// The later of the first two names the collation surely takes for one, as SQL Server names it in the error; null when there are none.
+    /// The later of the first two names the collation surely takes for one, as SQL Server names it in the error; null when there are
+    /// none. A derived table's, CTE's or <c>VALUES</c> list's 8156 names it as written, its trailing spaces kept
+    /// (<paramref name="asWritten"/>; observed: 'B ' for <c>[b]</c> and <c>[B ]</c>, in a select list and a column list alike),
+    /// in brackets where it starts or ends with white space; a view's are shown as <see cref="Shown"/> shows them.
     /// </summary>
-    private static string? Twice(IReadOnlyList<string?> list, NameComparison names)
+    private static string? Twice(IReadOnlyList<string?> list, NameComparison names, bool asWritten = false)
     {
         for (var i = 1; i < list.Count; i++)
         {
             if (list[i] is { Length: > 0 } later && list.Take(i).Any(earlier => earlier is { Length: > 0 } && names.Compare(earlier, later) == NameMatch.Same))
-                return Shown(later);
+            {
+                if (!asWritten)
+                    return Shown(later);
+                return !char.IsWhiteSpace(later[0]) && !char.IsWhiteSpace(later[^1]) ? later : $"[{later.Replace("]", "]]", StringComparison.Ordinal)}]";
+            }
         }
 
         return null;

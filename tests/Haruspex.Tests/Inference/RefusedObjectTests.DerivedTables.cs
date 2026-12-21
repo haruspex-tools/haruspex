@@ -22,6 +22,9 @@ public partial class RefusedObjectTests
     [
         ("", "SELECT 5 AS z FROM (SELECT 1) AS d", "its derived table d has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the derived table's columns"),
         ("", "SELECT 5 AS z FROM (SELECT qty + 1 FROM dbo.item) AS d", "its derived table d has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the derived table's columns"),
+
+        // A multi-statement function inserts it by its RETURNS table's column list, which names no column of a source.
+        ("", "SELECT * FROM (SELECT qty + 1 FROM dbo.item) AS d", "its derived table d has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the derived table's columns"),
         ("", "SELECT 5 AS z FROM (SELECT 1 AS a, 2 AS a) AS d", "its derived table d names a twice, which SQL Server refuses (error 8156)", "give one of the two another name with AS, or list the derived table's columns"),
         ("", "SELECT 5 AS z FROM (SELECT 1 AS a, 2 AS A) AS d", "its derived table d names A twice, which SQL Server refuses (error 8156)", "give one of the two another name with AS, or list the derived table's columns"),
         ("", "SELECT 5 AS z FROM (SELECT * FROM dbo.item AS a JOIN dbo.item AS b ON a.id = b.id) AS d", "its derived table d names id twice, which SQL Server refuses (error 8156)", "give one of the two another name with AS, or list the derived table's columns"),
@@ -37,6 +40,10 @@ public partial class RefusedObjectTests
         ("WITH c (x) AS (SELECT 1 AS a, 2 AS b)", "SELECT 5 AS z FROM c", "the query of its CTE c has 2 columns and its column list names 1, which SQL Server refuses (error 8158)", "name each of the 2 columns in the list"),
         ("WITH c (x, y) AS (SELECT 1 AS a)", "SELECT 5 AS z FROM c", "the query of its CTE c has 1 column and its column list names 2, which SQL Server refuses (error 8159)", "name the one column in the list"),
         ("WITH c AS (SELECT 1 UNION ALL SELECT 1 FROM c)", "SELECT 5 AS z FROM c", "its CTE c has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the CTE's columns"),
+
+        // A CTE the statement doesn't read is checked all the same.
+        ("WITH c AS (SELECT qty + 1 FROM dbo.item)", "SELECT 5 AS z FROM dbo.item", "its CTE c has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the CTE's columns"),
+        ("WITH c (a) AS (SELECT id, qty FROM dbo.item)", "SELECT 5 AS z FROM dbo.item", "the query of its CTE c has 2 columns and its column list names 1, which SQL Server refuses (error 8158)", "name each of the 2 columns in the list"),
         ("", "SELECT 5 AS z WHERE EXISTS (SELECT * FROM (SELECT 1) AS d)", "its derived table d has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the derived table's columns"),
         ("", "SELECT 5 AS z FROM dbo.item AS i CROSS APPLY (SELECT 1) AS d", "its derived table d has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the derived table's columns"),
         ("", "SELECT (SELECT COUNT(*) FROM (SELECT 1) AS d) AS z", "its derived table d has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the derived table's columns"),

@@ -89,12 +89,14 @@ public sealed partial class Binder
         ModuleRefusal.OfDerived("derived table", derived.Alias?.Value ?? "", [.. derived.Columns.Select(c => c.Value)], Known(Bind(derived.QueryExpression, null, names)), Model.Names);
 
     /// <summary>
-    /// A query's names, unless one of its columns is named after a column the model doesn't record, whose name is unknown rather
-    /// than missing (<see cref="NamedAfterAnUnrecordedColumn"/>).
+    /// A query's names, unless one of its columns has a name binding doesn't give: one named after a column the model doesn't record
+    /// (<see cref="NamedAfterAnUnrecordedColumn"/>), or <c>IDENTITYCOL</c> or <c>ROWGUIDCOL</c>, which the server names after the
+    /// column it reads; or one with an empty alias, which the server refuses with an error of its own (1038), not modelled here.
     /// </summary>
     private static EquatableArray<string?>? Known(BoundQuery query) =>
         FirstQuery(query.Syntax) is QuerySpecification first
-        && first.SelectElements.OfType<SelectScalarExpression>().Any(c => c.ColumnName is null && NamedAfterAnUnrecordedColumn(Reference(c.Expression)))
+        && first.SelectElements.OfType<SelectScalarExpression>().Any(c => c.ColumnName is { Value: "" }
+            || (c.ColumnName is null && (NamedAfterAnUnrecordedColumn(Reference(c.Expression)) || Reference(c.Expression)?.ColumnType is ColumnType.IdentityCol or ColumnType.RowGuidCol)))
             ? null
             : query.Names;
 

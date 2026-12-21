@@ -155,7 +155,8 @@ public partial class RefusedObjectTests
         dir.File("tables.sql", Tables);
         var definition = kind switch
         {
-            "multi" => ($"CREATE FUNCTION dbo.m() RETURNS @r TABLE (z int NOT NULL) AS BEGIN {body}; RETURN; END;", "SELECT * FROM dbo.m();"),
+            // It writes its RETURNS table by its column list, as nearly every one does, which names only what it declares.
+            "multi" => ($"CREATE FUNCTION dbo.m() RETURNS @r TABLE (z int NOT NULL) AS BEGIN {body}; INSERT INTO @r (z) VALUES (5); RETURN; END;", "SELECT * FROM dbo.m();"),
             "scalar" => ($"CREATE FUNCTION dbo.m() RETURNS int AS BEGIN {body}; RETURN 1; END;", "SELECT dbo.m() AS v;"),
             "trigger" => ($"CREATE TRIGGER dbo.m ON dbo.audit AFTER INSERT AS {body};", "INSERT INTO dbo.audit (id) VALUES (1); SELECT 1 AS done;"),
             _ => ("", "SELECT 1 AS one;"),

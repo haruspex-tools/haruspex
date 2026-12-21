@@ -82,6 +82,7 @@ hashbytes
 helpcollations
 hierarchyid
 holdlock
+identitycol
 incr
 indexkey
 indexproperty
