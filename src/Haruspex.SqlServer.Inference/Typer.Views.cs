@@ -294,7 +294,7 @@ internal sealed partial class Typer
                             ? [.. names.Select((name, i) => model.Descriptions.Of(view.Name, name) ?? relation.Descriptions?[i])]
                             : relation.Descriptions,
                     }
-                    : NotListed(view.Name.ToString(), row, at, "view", () => binder.Refusal(view));
+                    : Unlisted(view.Name.ToString(), row, at);
             },
             LocalRelationValues.Unknown);
     }
@@ -322,20 +322,6 @@ internal sealed partial class Typer
             ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, repeated.Detail(name, $"the {kind} cannot be created", model.Names), At(repeated.At)))
             : null;
     }
-
-    /// <summary>
-    /// What a view or inline function whose columns binding can't list holds: unknown, with the error SQL Server surely refuses it
-    /// with and what creates it (<see cref="Binder.Refusal(View)"/>), the warning's reason; or why the columns can't be listed otherwise.
-    /// </summary>
-    /// <param name="name">The view's or function's name.</param>
-    /// <param name="row">Its query's row.</param>
-    /// <param name="at">Where it is defined.</param>
-    /// <param name="kind"><c>view</c> or <c>function</c>.</param>
-    /// <param name="refusal">Why SQL Server surely refuses it, if it does.</param>
-    private static LocalRelationValues NotListed(string name, Row row, Diagnostics.SourceLocation at, string kind, Func<ModuleRefusal?> refusal) =>
-        row.Unlisted is null && refusal() is { } refused
-            ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, refused.Detail(name, kind), at))
-            : Unlisted(name, row, at);
 
     /// <summary>A set operation keeps no key (UNION ALL repeats one); a query specification's are <see cref="ViewKeys"/>.</summary>
     private EquatableArray<RelationKey> Keys(QueryExpression query, Row row, ReadScope scope) => query is QuerySpecification specification ? [.. ViewKeys(specification, row, scope)] : [];

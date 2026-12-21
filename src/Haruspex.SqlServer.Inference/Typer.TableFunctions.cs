@@ -176,7 +176,7 @@ internal sealed partial class Typer
                 var row = Query(bound, scope);
                 return Holds(bound.Listed([], model.Names), row) is { } relation
                     ? relation with { Rows = row.Rows, AtLeastOne = row.Rows == IrCardinality.One, Keys = Keys(query, row, scope) }
-                    : NotListed(function.Name.ToString(), row, at, "function", () => binder.Refusal(function));
+                    : Unlisted(function.Name.ToString(), row, at);
             },
             LocalRelationValues.Unknown);
     }

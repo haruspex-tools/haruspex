@@ -8,7 +8,7 @@ for its columns, that holds a construct the declared compatibility level refuses
 never exists, and so does a view or inline function over a built-in rowset function the declared level doesn't have. What reads it is
 unknown, in every kind of module, and the module gets [HAR2109](../diagnostics/HAR2109.md) where the refusal is sure, as
 [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) gives it for a view's columns. Where the
-definition also names what the project doesn't create, the reason says what may happen instead, and there is no warning. A
+definition also names something that may not exist when it is created, the reason says what may happen instead, and there is no warning. A
 query file is unknown with the same reasons and no warning.
 
 **Context.** Each was typed: a procedure returned the result set of a statement the server never compiles, a view its columns,

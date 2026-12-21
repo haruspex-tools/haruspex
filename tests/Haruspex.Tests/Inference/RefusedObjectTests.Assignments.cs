@@ -108,7 +108,7 @@ public partial class RefusedObjectTests
 
         Assert.Empty(Refusals(outcome));
         Assert.Matches(
-            @"^dbo\.p1: .*, but it also names what the project doesn't create, so SQL Server either refuses to create the procedure or creates it and fails when it reaches the statement at defined\.sql:1:\d+; .*\.$",
+            @"^dbo\.p1: .*, but it also names something that may not exist when it is created, so SQL Server either refuses to create the procedure or creates it and fails when it reaches the statement at defined\.sql:1:\d+; .*\.$",
             Assert.Single(outcome.Expected().Unknowns, u => u.Object == reader && u.Path == "results").Detail);
     }
 
