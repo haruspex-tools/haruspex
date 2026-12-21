@@ -370,30 +370,30 @@ COUNT(*) + MIN(nv10) -> unknown unsupported-expression: COUNT(*) + MIN(nv10): ar
 MIN(nv10) + COUNT(*) -> unknown unsupported-expression: MIN(nv10) + COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) + MIN(nvx) -> unknown unsupported-expression: COUNT(*) + MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) + COUNT(*) -> unknown unsupported-expression: MIN(nvx) + COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) + MIN(dt) -> unknown unsupported-expression: COUNT(*) + MIN(dt): arithmetic on these types is not modelled yet.
-MIN(dt) + COUNT(*) -> unknown unsupported-expression: MIN(dt) + COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) + MIN(tm3) -> unknown unsupported-expression: COUNT(*) + MIN(tm3): arithmetic on these types is not modelled yet.
-MIN(tm3) + COUNT(*) -> unknown unsupported-expression: MIN(tm3) + COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) + MIN(dt) -> unknown unsupported-query: dbo.p372: COUNT(*) + MIN(dt) has operands of int and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(dt) + COUNT(*) -> unknown unsupported-query: dbo.p373: MIN(dt) + COUNT(*) has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+COUNT(*) + MIN(tm3) -> unknown unsupported-query: dbo.p374: COUNT(*) + MIN(tm3) has operands of int and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(tm3) + COUNT(*) -> unknown unsupported-query: dbo.p375: MIN(tm3) + COUNT(*) has operands of time and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
 COUNT(*) + MIN(dtm) -> datetime datetime/local null:count-overflow,empty-aggregate,arithmetic-overflow
 MIN(dtm) + COUNT(*) -> datetime datetime/local null:empty-aggregate,count-overflow,arithmetic-overflow
-COUNT(*) + MIN(dt23) -> unknown unsupported-expression: COUNT(*) + MIN(dt23): arithmetic on these types is not modelled yet.
-MIN(dt23) + COUNT(*) -> unknown unsupported-expression: MIN(dt23) + COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) + MIN(dt23) -> unknown unsupported-query: dbo.p378: COUNT(*) + MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(dt23) + COUNT(*) -> unknown unsupported-query: dbo.p379: MIN(dt23) + COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
 COUNT(*) + MIN(sdt) -> smalldatetime datetime/local null:count-overflow,empty-aggregate,arithmetic-overflow
 MIN(sdt) + COUNT(*) -> smalldatetime datetime/local null:empty-aggregate,count-overflow,arithmetic-overflow
-COUNT(*) + MIN(dto3) -> unknown unsupported-expression: COUNT(*) + MIN(dto3): arithmetic on these types is not modelled yet.
-MIN(dto3) + COUNT(*) -> unknown unsupported-expression: MIN(dto3) + COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) + MIN(u) -> unknown unsupported-expression: COUNT(*) + MIN(u): arithmetic on these types is not modelled yet.
-MIN(u) + COUNT(*) -> unknown unsupported-expression: MIN(u) + COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) + MIN(dto3) -> unknown unsupported-query: dbo.p382: COUNT(*) + MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(dto3) + COUNT(*) -> unknown unsupported-query: dbo.p383: MIN(dto3) + COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+COUNT(*) + MIN(u) -> unknown unsupported-query: dbo.p384: COUNT(*) + MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(u) + COUNT(*) -> unknown unsupported-query: dbo.p385: MIN(u) + COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
 COUNT(*) + MIN(bin4) -> unknown unsupported-expression: COUNT(*) + MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) + COUNT(*) -> unknown unsupported-expression: MIN(bin4) + COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) + MIN(vb10) -> unknown unsupported-expression: COUNT(*) + MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) + COUNT(*) -> unknown unsupported-expression: MIN(vb10) + COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) + MIN(x) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-MIN(x) + COUNT(*) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-COUNT(*) + MIN(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-MIN(sv) + COUNT(*) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-COUNT(*) + MIN(j) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
-MIN(j) + COUNT(*) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
+COUNT(*) + MIN(x) -> unknown unsupported-query: dbo.p390: COUNT(*) + MIN(x) has operands of int and xml, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(x) + COUNT(*) -> unknown unsupported-query: dbo.p391: MIN(x) + COUNT(*) has operands of xml and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+COUNT(*) + MIN(sv) -> unknown unsupported-query: dbo.p392: COUNT(*) + MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(sv) + COUNT(*) -> unknown unsupported-query: dbo.p393: MIN(sv) + COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+COUNT(*) + MIN(j) -> unknown unsupported-query: dbo.p394: COUNT(*) + MIN(j) has operands of int and json, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(j) + COUNT(*) -> unknown unsupported-query: dbo.p395: MIN(j) + COUNT(*) has operands of json and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
 COUNT(*) + 1 -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 1 + COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) + 12345 -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
@@ -450,30 +450,30 @@ COUNT(*) - MIN(nv10) -> unknown unsupported-expression: COUNT(*) - MIN(nv10): ar
 MIN(nv10) - COUNT(*) -> unknown unsupported-expression: MIN(nv10) - COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) - MIN(nvx) -> unknown unsupported-expression: COUNT(*) - MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) - COUNT(*) -> unknown unsupported-expression: MIN(nvx) - COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) - MIN(dt) -> unknown unsupported-expression: COUNT(*) - MIN(dt): arithmetic on these types is not modelled yet.
-MIN(dt) - COUNT(*) -> unknown unsupported-expression: MIN(dt) - COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) - MIN(tm3) -> unknown unsupported-expression: COUNT(*) - MIN(tm3): arithmetic on these types is not modelled yet.
-MIN(tm3) - COUNT(*) -> unknown unsupported-expression: MIN(tm3) - COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) - MIN(dt) -> unknown unsupported-query: dbo.p452: COUNT(*) - MIN(dt) has operands of int and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(dt) - COUNT(*) -> unknown unsupported-query: dbo.p453: MIN(dt) - COUNT(*) has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+COUNT(*) - MIN(tm3) -> unknown unsupported-query: dbo.p454: COUNT(*) - MIN(tm3) has operands of int and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(tm3) - COUNT(*) -> unknown unsupported-query: dbo.p455: MIN(tm3) - COUNT(*) has operands of time and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
 COUNT(*) - MIN(dtm) -> datetime datetime/local null:count-overflow,empty-aggregate,arithmetic-overflow
 MIN(dtm) - COUNT(*) -> datetime datetime/local null:empty-aggregate,count-overflow,arithmetic-overflow
-COUNT(*) - MIN(dt23) -> unknown unsupported-expression: COUNT(*) - MIN(dt23): arithmetic on these types is not modelled yet.
-MIN(dt23) - COUNT(*) -> unknown unsupported-expression: MIN(dt23) - COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) - MIN(dt23) -> unknown unsupported-query: dbo.p458: COUNT(*) - MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(dt23) - COUNT(*) -> unknown unsupported-query: dbo.p459: MIN(dt23) - COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
 COUNT(*) - MIN(sdt) -> smalldatetime datetime/local null:count-overflow,empty-aggregate,arithmetic-overflow
 MIN(sdt) - COUNT(*) -> smalldatetime datetime/local null:empty-aggregate,count-overflow,arithmetic-overflow
-COUNT(*) - MIN(dto3) -> unknown unsupported-expression: COUNT(*) - MIN(dto3): arithmetic on these types is not modelled yet.
-MIN(dto3) - COUNT(*) -> unknown unsupported-expression: MIN(dto3) - COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) - MIN(u) -> unknown unsupported-expression: COUNT(*) - MIN(u): arithmetic on these types is not modelled yet.
-MIN(u) - COUNT(*) -> unknown unsupported-expression: MIN(u) - COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) - MIN(dto3) -> unknown unsupported-query: dbo.p462: COUNT(*) - MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(dto3) - COUNT(*) -> unknown unsupported-query: dbo.p463: MIN(dto3) - COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+COUNT(*) - MIN(u) -> unknown unsupported-query: dbo.p464: COUNT(*) - MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(u) - COUNT(*) -> unknown unsupported-query: dbo.p465: MIN(u) - COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
 COUNT(*) - MIN(bin4) -> unknown unsupported-expression: COUNT(*) - MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) - COUNT(*) -> unknown unsupported-expression: MIN(bin4) - COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) - MIN(vb10) -> unknown unsupported-expression: COUNT(*) - MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) - COUNT(*) -> unknown unsupported-expression: MIN(vb10) - COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) - MIN(x) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-MIN(x) - COUNT(*) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-COUNT(*) - MIN(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-MIN(sv) - COUNT(*) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-COUNT(*) - MIN(j) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
-MIN(j) - COUNT(*) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
+COUNT(*) - MIN(x) -> unknown unsupported-query: dbo.p470: COUNT(*) - MIN(x) has operands of int and xml, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(x) - COUNT(*) -> unknown unsupported-query: dbo.p471: MIN(x) - COUNT(*) has operands of xml and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+COUNT(*) - MIN(sv) -> unknown unsupported-query: dbo.p472: COUNT(*) - MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(sv) - COUNT(*) -> unknown unsupported-query: dbo.p473: MIN(sv) - COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+COUNT(*) - MIN(j) -> unknown unsupported-query: dbo.p474: COUNT(*) - MIN(j) has operands of int and json, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(j) - COUNT(*) -> unknown unsupported-query: dbo.p475: MIN(j) - COUNT(*) has operands of json and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
 COUNT(*) - 1 -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 1 - COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) - 12345 -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
@@ -530,30 +530,30 @@ COUNT(*) * MIN(nv10) -> unknown unsupported-expression: COUNT(*) * MIN(nv10): ar
 MIN(nv10) * COUNT(*) -> unknown unsupported-expression: MIN(nv10) * COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) * MIN(nvx) -> unknown unsupported-expression: COUNT(*) * MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) * COUNT(*) -> unknown unsupported-expression: MIN(nvx) * COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) * MIN(dt) -> unknown unsupported-expression: COUNT(*) * MIN(dt): arithmetic on these types is not modelled yet.
-MIN(dt) * COUNT(*) -> unknown unsupported-expression: MIN(dt) * COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) * MIN(tm3) -> unknown unsupported-expression: COUNT(*) * MIN(tm3): arithmetic on these types is not modelled yet.
-MIN(tm3) * COUNT(*) -> unknown unsupported-expression: MIN(tm3) * COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) * MIN(dtm) -> unknown unsupported-expression: COUNT(*) * MIN(dtm): arithmetic on these types is not modelled yet.
-MIN(dtm) * COUNT(*) -> unknown unsupported-expression: MIN(dtm) * COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) * MIN(dt23) -> unknown unsupported-expression: COUNT(*) * MIN(dt23): arithmetic on these types is not modelled yet.
-MIN(dt23) * COUNT(*) -> unknown unsupported-expression: MIN(dt23) * COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) * MIN(sdt) -> unknown unsupported-expression: COUNT(*) * MIN(sdt): arithmetic on these types is not modelled yet.
-MIN(sdt) * COUNT(*) -> unknown unsupported-expression: MIN(sdt) * COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) * MIN(dto3) -> unknown unsupported-expression: COUNT(*) * MIN(dto3): arithmetic on these types is not modelled yet.
-MIN(dto3) * COUNT(*) -> unknown unsupported-expression: MIN(dto3) * COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) * MIN(u) -> unknown unsupported-expression: COUNT(*) * MIN(u): arithmetic on these types is not modelled yet.
-MIN(u) * COUNT(*) -> unknown unsupported-expression: MIN(u) * COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) * MIN(dt) -> unknown unsupported-query: dbo.p532: COUNT(*) * MIN(dt) has operands of int and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(dt) * COUNT(*) -> unknown unsupported-query: dbo.p533: MIN(dt) * COUNT(*) has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT(*) * MIN(tm3) -> unknown unsupported-query: dbo.p534: COUNT(*) * MIN(tm3) has operands of int and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(tm3) * COUNT(*) -> unknown unsupported-query: dbo.p535: MIN(tm3) * COUNT(*) has operands of time and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT(*) * MIN(dtm) -> unknown unsupported-query: dbo.p536: COUNT(*) * MIN(dtm) has operands of int and datetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(dtm) * COUNT(*) -> unknown unsupported-query: dbo.p537: MIN(dtm) * COUNT(*) has operands of datetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT(*) * MIN(dt23) -> unknown unsupported-query: dbo.p538: COUNT(*) * MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(dt23) * COUNT(*) -> unknown unsupported-query: dbo.p539: MIN(dt23) * COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT(*) * MIN(sdt) -> unknown unsupported-query: dbo.p540: COUNT(*) * MIN(sdt) has operands of int and smalldatetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(sdt) * COUNT(*) -> unknown unsupported-query: dbo.p541: MIN(sdt) * COUNT(*) has operands of smalldatetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT(*) * MIN(dto3) -> unknown unsupported-query: dbo.p542: COUNT(*) * MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(dto3) * COUNT(*) -> unknown unsupported-query: dbo.p543: MIN(dto3) * COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT(*) * MIN(u) -> unknown unsupported-query: dbo.p544: COUNT(*) * MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(u) * COUNT(*) -> unknown unsupported-query: dbo.p545: MIN(u) * COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
 COUNT(*) * MIN(bin4) -> unknown unsupported-expression: COUNT(*) * MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) * COUNT(*) -> unknown unsupported-expression: MIN(bin4) * COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) * MIN(vb10) -> unknown unsupported-expression: COUNT(*) * MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) * COUNT(*) -> unknown unsupported-expression: MIN(vb10) * COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) * MIN(x) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-MIN(x) * COUNT(*) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-COUNT(*) * MIN(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-MIN(sv) * COUNT(*) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-COUNT(*) * MIN(j) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
-MIN(j) * COUNT(*) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
+COUNT(*) * MIN(x) -> unknown unsupported-query: dbo.p550: COUNT(*) * MIN(x) has operands of int and xml, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(x) * COUNT(*) -> unknown unsupported-query: dbo.p551: MIN(x) * COUNT(*) has operands of xml and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT(*) * MIN(sv) -> unknown unsupported-query: dbo.p552: COUNT(*) * MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(sv) * COUNT(*) -> unknown unsupported-query: dbo.p553: MIN(sv) * COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT(*) * MIN(j) -> unknown unsupported-query: dbo.p554: COUNT(*) * MIN(j) has operands of int and json, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(j) * COUNT(*) -> unknown unsupported-query: dbo.p555: MIN(j) * COUNT(*) has operands of json and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
 COUNT(*) * 1 -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 1 * COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) * 12345 -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
@@ -610,30 +610,30 @@ COUNT(*) / MIN(nv10) -> unknown unsupported-expression: COUNT(*) / MIN(nv10): ar
 MIN(nv10) / COUNT(*) -> unknown unsupported-expression: MIN(nv10) / COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) / MIN(nvx) -> unknown unsupported-expression: COUNT(*) / MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) / COUNT(*) -> unknown unsupported-expression: MIN(nvx) / COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) / MIN(dt) -> unknown unsupported-expression: COUNT(*) / MIN(dt): arithmetic on these types is not modelled yet.
-MIN(dt) / COUNT(*) -> unknown unsupported-expression: MIN(dt) / COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) / MIN(tm3) -> unknown unsupported-expression: COUNT(*) / MIN(tm3): arithmetic on these types is not modelled yet.
-MIN(tm3) / COUNT(*) -> unknown unsupported-expression: MIN(tm3) / COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) / MIN(dtm) -> unknown unsupported-expression: COUNT(*) / MIN(dtm): arithmetic on these types is not modelled yet.
-MIN(dtm) / COUNT(*) -> unknown unsupported-expression: MIN(dtm) / COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) / MIN(dt23) -> unknown unsupported-expression: COUNT(*) / MIN(dt23): arithmetic on these types is not modelled yet.
-MIN(dt23) / COUNT(*) -> unknown unsupported-expression: MIN(dt23) / COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) / MIN(sdt) -> unknown unsupported-expression: COUNT(*) / MIN(sdt): arithmetic on these types is not modelled yet.
-MIN(sdt) / COUNT(*) -> unknown unsupported-expression: MIN(sdt) / COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) / MIN(dto3) -> unknown unsupported-expression: COUNT(*) / MIN(dto3): arithmetic on these types is not modelled yet.
-MIN(dto3) / COUNT(*) -> unknown unsupported-expression: MIN(dto3) / COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) / MIN(u) -> unknown unsupported-expression: COUNT(*) / MIN(u): arithmetic on these types is not modelled yet.
-MIN(u) / COUNT(*) -> unknown unsupported-expression: MIN(u) / COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) / MIN(dt) -> unknown unsupported-query: dbo.p612: COUNT(*) / MIN(dt) has operands of int and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(dt) / COUNT(*) -> unknown unsupported-query: dbo.p613: MIN(dt) / COUNT(*) has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT(*) / MIN(tm3) -> unknown unsupported-query: dbo.p614: COUNT(*) / MIN(tm3) has operands of int and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(tm3) / COUNT(*) -> unknown unsupported-query: dbo.p615: MIN(tm3) / COUNT(*) has operands of time and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT(*) / MIN(dtm) -> unknown unsupported-query: dbo.p616: COUNT(*) / MIN(dtm) has operands of int and datetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(dtm) / COUNT(*) -> unknown unsupported-query: dbo.p617: MIN(dtm) / COUNT(*) has operands of datetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT(*) / MIN(dt23) -> unknown unsupported-query: dbo.p618: COUNT(*) / MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(dt23) / COUNT(*) -> unknown unsupported-query: dbo.p619: MIN(dt23) / COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT(*) / MIN(sdt) -> unknown unsupported-query: dbo.p620: COUNT(*) / MIN(sdt) has operands of int and smalldatetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(sdt) / COUNT(*) -> unknown unsupported-query: dbo.p621: MIN(sdt) / COUNT(*) has operands of smalldatetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT(*) / MIN(dto3) -> unknown unsupported-query: dbo.p622: COUNT(*) / MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(dto3) / COUNT(*) -> unknown unsupported-query: dbo.p623: MIN(dto3) / COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT(*) / MIN(u) -> unknown unsupported-query: dbo.p624: COUNT(*) / MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(u) / COUNT(*) -> unknown unsupported-query: dbo.p625: MIN(u) / COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
 COUNT(*) / MIN(bin4) -> unknown unsupported-expression: COUNT(*) / MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) / COUNT(*) -> unknown unsupported-expression: MIN(bin4) / COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) / MIN(vb10) -> unknown unsupported-expression: COUNT(*) / MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) / COUNT(*) -> unknown unsupported-expression: MIN(vb10) / COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) / MIN(x) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-MIN(x) / COUNT(*) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-COUNT(*) / MIN(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-MIN(sv) / COUNT(*) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-COUNT(*) / MIN(j) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
-MIN(j) / COUNT(*) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
+COUNT(*) / MIN(x) -> unknown unsupported-query: dbo.p630: COUNT(*) / MIN(x) has operands of int and xml, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(x) / COUNT(*) -> unknown unsupported-query: dbo.p631: MIN(x) / COUNT(*) has operands of xml and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT(*) / MIN(sv) -> unknown unsupported-query: dbo.p632: COUNT(*) / MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(sv) / COUNT(*) -> unknown unsupported-query: dbo.p633: MIN(sv) / COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT(*) / MIN(j) -> unknown unsupported-query: dbo.p634: COUNT(*) / MIN(j) has operands of int and json, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(j) / COUNT(*) -> unknown unsupported-query: dbo.p635: MIN(j) / COUNT(*) has operands of json and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
 COUNT(*) / 1 -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 1 / COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) / 12345 -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
@@ -670,14 +670,14 @@ COUNT(*) % MIN(m) -> money number/decimal null:count-overflow,empty-aggregate,ar
 MIN(m) % COUNT(*) -> money number/decimal null:empty-aggregate,count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 COUNT(*) % MIN(sm) -> smallmoney number/decimal null:count-overflow,empty-aggregate,arithmetic-overflow {digits=10,4 [-214748.3648 214748.3647]}
 MIN(sm) % COUNT(*) -> smallmoney number/decimal null:empty-aggregate,count-overflow,arithmetic-overflow {digits=10,4 [-214748.3648 214748.3647]}
-COUNT(*) % MIN(f) -> unknown unsupported-expression: COUNT(*) % MIN(f): arithmetic on these types is not modelled yet.
-MIN(f) % COUNT(*) -> unknown unsupported-expression: MIN(f) % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % MIN(r) -> unknown unsupported-expression: COUNT(*) % MIN(r): arithmetic on these types is not modelled yet.
-MIN(r) % COUNT(*) -> unknown unsupported-expression: MIN(r) % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % MIN(f24) -> unknown unsupported-expression: COUNT(*) % MIN(f24): arithmetic on these types is not modelled yet.
-MIN(f24) % COUNT(*) -> unknown unsupported-expression: MIN(f24) % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % MIN(f25) -> unknown unsupported-expression: COUNT(*) % MIN(f25): arithmetic on these types is not modelled yet.
-MIN(f25) % COUNT(*) -> unknown unsupported-expression: MIN(f25) % COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) % MIN(f) -> unknown unsupported-query: dbo.p672: COUNT(*) % MIN(f) has operands of int and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(f) % COUNT(*) -> unknown unsupported-query: dbo.p673: MIN(f) % COUNT(*) has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT(*) % MIN(r) -> unknown unsupported-query: dbo.p674: COUNT(*) % MIN(r) has operands of int and real, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(r) % COUNT(*) -> unknown unsupported-query: dbo.p675: MIN(r) % COUNT(*) has operands of real and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT(*) % MIN(f24) -> unknown unsupported-query: dbo.p676: COUNT(*) % MIN(f24) has operands of int and real, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(f24) % COUNT(*) -> unknown unsupported-query: dbo.p677: MIN(f24) % COUNT(*) has operands of real and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT(*) % MIN(f25) -> unknown unsupported-query: dbo.p678: COUNT(*) % MIN(f25) has operands of int and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(f25) % COUNT(*) -> unknown unsupported-query: dbo.p679: MIN(f25) % COUNT(*) has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
 COUNT(*) % MIN(c3) -> unknown unsupported-expression: COUNT(*) % MIN(c3): arithmetic on these types is not modelled yet.
 MIN(c3) % COUNT(*) -> unknown unsupported-expression: MIN(c3) % COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) % MIN(v10) -> unknown unsupported-expression: COUNT(*) % MIN(v10): arithmetic on these types is not modelled yet.
@@ -690,30 +690,30 @@ COUNT(*) % MIN(nv10) -> unknown unsupported-expression: COUNT(*) % MIN(nv10): ar
 MIN(nv10) % COUNT(*) -> unknown unsupported-expression: MIN(nv10) % COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) % MIN(nvx) -> unknown unsupported-expression: COUNT(*) % MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) % COUNT(*) -> unknown unsupported-expression: MIN(nvx) % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % MIN(dt) -> unknown unsupported-expression: COUNT(*) % MIN(dt): arithmetic on these types is not modelled yet.
-MIN(dt) % COUNT(*) -> unknown unsupported-expression: MIN(dt) % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % MIN(tm3) -> unknown unsupported-expression: COUNT(*) % MIN(tm3): arithmetic on these types is not modelled yet.
-MIN(tm3) % COUNT(*) -> unknown unsupported-expression: MIN(tm3) % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % MIN(dtm) -> unknown unsupported-expression: COUNT(*) % MIN(dtm): arithmetic on these types is not modelled yet.
-MIN(dtm) % COUNT(*) -> unknown unsupported-expression: MIN(dtm) % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % MIN(dt23) -> unknown unsupported-expression: COUNT(*) % MIN(dt23): arithmetic on these types is not modelled yet.
-MIN(dt23) % COUNT(*) -> unknown unsupported-expression: MIN(dt23) % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % MIN(sdt) -> unknown unsupported-expression: COUNT(*) % MIN(sdt): arithmetic on these types is not modelled yet.
-MIN(sdt) % COUNT(*) -> unknown unsupported-expression: MIN(sdt) % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % MIN(dto3) -> unknown unsupported-expression: COUNT(*) % MIN(dto3): arithmetic on these types is not modelled yet.
-MIN(dto3) % COUNT(*) -> unknown unsupported-expression: MIN(dto3) % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % MIN(u) -> unknown unsupported-expression: COUNT(*) % MIN(u): arithmetic on these types is not modelled yet.
-MIN(u) % COUNT(*) -> unknown unsupported-expression: MIN(u) % COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) % MIN(dt) -> unknown unsupported-query: dbo.p692: COUNT(*) % MIN(dt) has operands of int and date, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(dt) % COUNT(*) -> unknown unsupported-query: dbo.p693: MIN(dt) % COUNT(*) has operands of date and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT(*) % MIN(tm3) -> unknown unsupported-query: dbo.p694: COUNT(*) % MIN(tm3) has operands of int and time, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(tm3) % COUNT(*) -> unknown unsupported-query: dbo.p695: MIN(tm3) % COUNT(*) has operands of time and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT(*) % MIN(dtm) -> unknown unsupported-query: dbo.p696: COUNT(*) % MIN(dtm) has operands of int and datetime, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(dtm) % COUNT(*) -> unknown unsupported-query: dbo.p697: MIN(dtm) % COUNT(*) has operands of datetime and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT(*) % MIN(dt23) -> unknown unsupported-query: dbo.p698: COUNT(*) % MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(dt23) % COUNT(*) -> unknown unsupported-query: dbo.p699: MIN(dt23) % COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT(*) % MIN(sdt) -> unknown unsupported-query: dbo.p700: COUNT(*) % MIN(sdt) has operands of int and smalldatetime, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(sdt) % COUNT(*) -> unknown unsupported-query: dbo.p701: MIN(sdt) % COUNT(*) has operands of smalldatetime and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT(*) % MIN(dto3) -> unknown unsupported-query: dbo.p702: COUNT(*) % MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(dto3) % COUNT(*) -> unknown unsupported-query: dbo.p703: MIN(dto3) % COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT(*) % MIN(u) -> unknown unsupported-query: dbo.p704: COUNT(*) % MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(u) % COUNT(*) -> unknown unsupported-query: dbo.p705: MIN(u) % COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
 COUNT(*) % MIN(bin4) -> unknown unsupported-expression: COUNT(*) % MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) % COUNT(*) -> unknown unsupported-expression: MIN(bin4) % COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) % MIN(vb10) -> unknown unsupported-expression: COUNT(*) % MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) % COUNT(*) -> unknown unsupported-expression: MIN(vb10) % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % MIN(x) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-MIN(x) % COUNT(*) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-COUNT(*) % MIN(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-MIN(sv) % COUNT(*) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-COUNT(*) % MIN(j) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
-MIN(j) % COUNT(*) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
+COUNT(*) % MIN(x) -> unknown unsupported-query: dbo.p710: COUNT(*) % MIN(x) has operands of int and xml, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(x) % COUNT(*) -> unknown unsupported-query: dbo.p711: MIN(x) % COUNT(*) has operands of xml and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT(*) % MIN(sv) -> unknown unsupported-query: dbo.p712: COUNT(*) % MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(sv) % COUNT(*) -> unknown unsupported-query: dbo.p713: MIN(sv) % COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT(*) % MIN(j) -> unknown unsupported-query: dbo.p714: COUNT(*) % MIN(j) has operands of int and json, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(j) % COUNT(*) -> unknown unsupported-query: dbo.p715: MIN(j) % COUNT(*) has operands of json and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
 COUNT(*) % 1 -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 1 % COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) % 12345 -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
@@ -724,8 +724,8 @@ COUNT(*) % 'ab' -> unknown unsupported-expression: COUNT(*) % 'ab': arithmetic o
 'ab' % COUNT(*) -> unknown unsupported-expression: 'ab' % COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) % N'ab' -> unknown unsupported-expression: COUNT(*) % N'ab': arithmetic on these types is not modelled yet.
 N'ab' % COUNT(*) -> unknown unsupported-expression: N'ab' % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % 1e0 -> unknown unsupported-expression: COUNT(*) % 1e0: arithmetic on these types is not modelled yet.
-1e0 % COUNT(*) -> unknown unsupported-expression: 1e0 % COUNT(*): arithmetic on these types is not modelled yet.
+COUNT(*) % 1e0 -> unknown unsupported-query: dbo.p726: COUNT(*) % 1e0 has operands of int and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+1e0 % COUNT(*) -> unknown unsupported-query: dbo.p727: 1e0 % COUNT(*) has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
 COUNT(*) % $1 -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 $1 % COUNT(*) -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 COUNT_BIG(*) + MIN(bt) -> unknown unsupported-expression: MIN(bt): SQL Server refuses MIN of bit.
@@ -770,30 +770,30 @@ COUNT_BIG(*) + MIN(nv10) -> unknown unsupported-expression: COUNT_BIG(*) + MIN(n
 MIN(nv10) + COUNT_BIG(*) -> unknown unsupported-expression: MIN(nv10) + COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) + MIN(nvx) -> unknown unsupported-expression: COUNT_BIG(*) + MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) + COUNT_BIG(*) -> unknown unsupported-expression: MIN(nvx) + COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) + MIN(dt) -> unknown unsupported-expression: COUNT_BIG(*) + MIN(dt): arithmetic on these types is not modelled yet.
-MIN(dt) + COUNT_BIG(*) -> unknown unsupported-expression: MIN(dt) + COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) + MIN(tm3) -> unknown unsupported-expression: COUNT_BIG(*) + MIN(tm3): arithmetic on these types is not modelled yet.
-MIN(tm3) + COUNT_BIG(*) -> unknown unsupported-expression: MIN(tm3) + COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) + MIN(dt) -> unknown unsupported-query: dbo.p772: COUNT_BIG(*) + MIN(dt) has operands of bigint and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(dt) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p773: MIN(dt) + COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+COUNT_BIG(*) + MIN(tm3) -> unknown unsupported-query: dbo.p774: COUNT_BIG(*) + MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(tm3) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p775: MIN(tm3) + COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
 COUNT_BIG(*) + MIN(dtm) -> datetime datetime/local null:empty-aggregate,arithmetic-overflow
 MIN(dtm) + COUNT_BIG(*) -> datetime datetime/local null:empty-aggregate,arithmetic-overflow
-COUNT_BIG(*) + MIN(dt23) -> unknown unsupported-expression: COUNT_BIG(*) + MIN(dt23): arithmetic on these types is not modelled yet.
-MIN(dt23) + COUNT_BIG(*) -> unknown unsupported-expression: MIN(dt23) + COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) + MIN(dt23) -> unknown unsupported-query: dbo.p778: COUNT_BIG(*) + MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(dt23) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p779: MIN(dt23) + COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
 COUNT_BIG(*) + MIN(sdt) -> smalldatetime datetime/local null:empty-aggregate,arithmetic-overflow
 MIN(sdt) + COUNT_BIG(*) -> smalldatetime datetime/local null:empty-aggregate,arithmetic-overflow
-COUNT_BIG(*) + MIN(dto3) -> unknown unsupported-expression: COUNT_BIG(*) + MIN(dto3): arithmetic on these types is not modelled yet.
-MIN(dto3) + COUNT_BIG(*) -> unknown unsupported-expression: MIN(dto3) + COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) + MIN(u) -> unknown unsupported-expression: COUNT_BIG(*) + MIN(u): arithmetic on these types is not modelled yet.
-MIN(u) + COUNT_BIG(*) -> unknown unsupported-expression: MIN(u) + COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) + MIN(dto3) -> unknown unsupported-query: dbo.p782: COUNT_BIG(*) + MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(dto3) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p783: MIN(dto3) + COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+COUNT_BIG(*) + MIN(u) -> unknown unsupported-query: dbo.p784: COUNT_BIG(*) + MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(u) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p785: MIN(u) + COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
 COUNT_BIG(*) + MIN(bin4) -> unknown unsupported-expression: COUNT_BIG(*) + MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) + COUNT_BIG(*) -> unknown unsupported-expression: MIN(bin4) + COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) + MIN(vb10) -> unknown unsupported-expression: COUNT_BIG(*) + MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) + COUNT_BIG(*) -> unknown unsupported-expression: MIN(vb10) + COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) + MIN(x) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-MIN(x) + COUNT_BIG(*) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-COUNT_BIG(*) + MIN(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-MIN(sv) + COUNT_BIG(*) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-COUNT_BIG(*) + MIN(j) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
-MIN(j) + COUNT_BIG(*) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
+COUNT_BIG(*) + MIN(x) -> unknown unsupported-query: dbo.p790: COUNT_BIG(*) + MIN(x) has operands of bigint and xml, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(x) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p791: MIN(x) + COUNT_BIG(*) has operands of xml and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+COUNT_BIG(*) + MIN(sv) -> unknown unsupported-query: dbo.p792: COUNT_BIG(*) + MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(sv) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p793: MIN(sv) + COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+COUNT_BIG(*) + MIN(j) -> unknown unsupported-query: dbo.p794: COUNT_BIG(*) + MIN(j) has operands of bigint and json, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
+MIN(j) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p795: MIN(j) + COUNT_BIG(*) has operands of json and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type + takes beside the other.
 COUNT_BIG(*) + 1 -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 1 + COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) + 12345 -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
@@ -850,30 +850,30 @@ COUNT_BIG(*) - MIN(nv10) -> unknown unsupported-expression: COUNT_BIG(*) - MIN(n
 MIN(nv10) - COUNT_BIG(*) -> unknown unsupported-expression: MIN(nv10) - COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) - MIN(nvx) -> unknown unsupported-expression: COUNT_BIG(*) - MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) - COUNT_BIG(*) -> unknown unsupported-expression: MIN(nvx) - COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) - MIN(dt) -> unknown unsupported-expression: COUNT_BIG(*) - MIN(dt): arithmetic on these types is not modelled yet.
-MIN(dt) - COUNT_BIG(*) -> unknown unsupported-expression: MIN(dt) - COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) - MIN(tm3) -> unknown unsupported-expression: COUNT_BIG(*) - MIN(tm3): arithmetic on these types is not modelled yet.
-MIN(tm3) - COUNT_BIG(*) -> unknown unsupported-expression: MIN(tm3) - COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) - MIN(dt) -> unknown unsupported-query: dbo.p852: COUNT_BIG(*) - MIN(dt) has operands of bigint and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(dt) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p853: MIN(dt) - COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+COUNT_BIG(*) - MIN(tm3) -> unknown unsupported-query: dbo.p854: COUNT_BIG(*) - MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(tm3) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p855: MIN(tm3) - COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
 COUNT_BIG(*) - MIN(dtm) -> datetime datetime/local null:empty-aggregate,arithmetic-overflow
 MIN(dtm) - COUNT_BIG(*) -> datetime datetime/local null:empty-aggregate,arithmetic-overflow
-COUNT_BIG(*) - MIN(dt23) -> unknown unsupported-expression: COUNT_BIG(*) - MIN(dt23): arithmetic on these types is not modelled yet.
-MIN(dt23) - COUNT_BIG(*) -> unknown unsupported-expression: MIN(dt23) - COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) - MIN(dt23) -> unknown unsupported-query: dbo.p858: COUNT_BIG(*) - MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(dt23) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p859: MIN(dt23) - COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
 COUNT_BIG(*) - MIN(sdt) -> smalldatetime datetime/local null:empty-aggregate,arithmetic-overflow
 MIN(sdt) - COUNT_BIG(*) -> smalldatetime datetime/local null:empty-aggregate,arithmetic-overflow
-COUNT_BIG(*) - MIN(dto3) -> unknown unsupported-expression: COUNT_BIG(*) - MIN(dto3): arithmetic on these types is not modelled yet.
-MIN(dto3) - COUNT_BIG(*) -> unknown unsupported-expression: MIN(dto3) - COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) - MIN(u) -> unknown unsupported-expression: COUNT_BIG(*) - MIN(u): arithmetic on these types is not modelled yet.
-MIN(u) - COUNT_BIG(*) -> unknown unsupported-expression: MIN(u) - COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) - MIN(dto3) -> unknown unsupported-query: dbo.p862: COUNT_BIG(*) - MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(dto3) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p863: MIN(dto3) - COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+COUNT_BIG(*) - MIN(u) -> unknown unsupported-query: dbo.p864: COUNT_BIG(*) - MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(u) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p865: MIN(u) - COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
 COUNT_BIG(*) - MIN(bin4) -> unknown unsupported-expression: COUNT_BIG(*) - MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) - COUNT_BIG(*) -> unknown unsupported-expression: MIN(bin4) - COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) - MIN(vb10) -> unknown unsupported-expression: COUNT_BIG(*) - MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) - COUNT_BIG(*) -> unknown unsupported-expression: MIN(vb10) - COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) - MIN(x) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-MIN(x) - COUNT_BIG(*) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-COUNT_BIG(*) - MIN(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-MIN(sv) - COUNT_BIG(*) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-COUNT_BIG(*) - MIN(j) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
-MIN(j) - COUNT_BIG(*) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
+COUNT_BIG(*) - MIN(x) -> unknown unsupported-query: dbo.p870: COUNT_BIG(*) - MIN(x) has operands of bigint and xml, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(x) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p871: MIN(x) - COUNT_BIG(*) has operands of xml and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+COUNT_BIG(*) - MIN(sv) -> unknown unsupported-query: dbo.p872: COUNT_BIG(*) - MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(sv) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p873: MIN(sv) - COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+COUNT_BIG(*) - MIN(j) -> unknown unsupported-query: dbo.p874: COUNT_BIG(*) - MIN(j) has operands of bigint and json, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
+MIN(j) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p875: MIN(j) - COUNT_BIG(*) has operands of json and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type - takes beside the other.
 COUNT_BIG(*) - 1 -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 1 - COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) - 12345 -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
@@ -930,30 +930,30 @@ COUNT_BIG(*) * MIN(nv10) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(n
 MIN(nv10) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(nv10) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) * MIN(nvx) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(nvx) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) * MIN(dt) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(dt): arithmetic on these types is not modelled yet.
-MIN(dt) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(dt) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) * MIN(tm3) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(tm3): arithmetic on these types is not modelled yet.
-MIN(tm3) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(tm3) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) * MIN(dtm) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(dtm): arithmetic on these types is not modelled yet.
-MIN(dtm) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(dtm) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) * MIN(dt23) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(dt23): arithmetic on these types is not modelled yet.
-MIN(dt23) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(dt23) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) * MIN(sdt) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(sdt): arithmetic on these types is not modelled yet.
-MIN(sdt) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(sdt) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) * MIN(dto3) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(dto3): arithmetic on these types is not modelled yet.
-MIN(dto3) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(dto3) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) * MIN(u) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(u): arithmetic on these types is not modelled yet.
-MIN(u) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(u) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) * MIN(dt) -> unknown unsupported-query: dbo.p932: COUNT_BIG(*) * MIN(dt) has operands of bigint and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(dt) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p933: MIN(dt) * COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT_BIG(*) * MIN(tm3) -> unknown unsupported-query: dbo.p934: COUNT_BIG(*) * MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(tm3) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p935: MIN(tm3) * COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT_BIG(*) * MIN(dtm) -> unknown unsupported-query: dbo.p936: COUNT_BIG(*) * MIN(dtm) has operands of bigint and datetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(dtm) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p937: MIN(dtm) * COUNT_BIG(*) has operands of datetime and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT_BIG(*) * MIN(dt23) -> unknown unsupported-query: dbo.p938: COUNT_BIG(*) * MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(dt23) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p939: MIN(dt23) * COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT_BIG(*) * MIN(sdt) -> unknown unsupported-query: dbo.p940: COUNT_BIG(*) * MIN(sdt) has operands of bigint and smalldatetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(sdt) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p941: MIN(sdt) * COUNT_BIG(*) has operands of smalldatetime and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT_BIG(*) * MIN(dto3) -> unknown unsupported-query: dbo.p942: COUNT_BIG(*) * MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(dto3) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p943: MIN(dto3) * COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT_BIG(*) * MIN(u) -> unknown unsupported-query: dbo.p944: COUNT_BIG(*) * MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(u) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p945: MIN(u) * COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
 COUNT_BIG(*) * MIN(bin4) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(bin4) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) * MIN(vb10) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(vb10) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) * MIN(x) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-MIN(x) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-COUNT_BIG(*) * MIN(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-MIN(sv) * COUNT_BIG(*) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-COUNT_BIG(*) * MIN(j) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
-MIN(j) * COUNT_BIG(*) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
+COUNT_BIG(*) * MIN(x) -> unknown unsupported-query: dbo.p950: COUNT_BIG(*) * MIN(x) has operands of bigint and xml, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(x) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p951: MIN(x) * COUNT_BIG(*) has operands of xml and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT_BIG(*) * MIN(sv) -> unknown unsupported-query: dbo.p952: COUNT_BIG(*) * MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(sv) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p953: MIN(sv) * COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+COUNT_BIG(*) * MIN(j) -> unknown unsupported-query: dbo.p954: COUNT_BIG(*) * MIN(j) has operands of bigint and json, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
+MIN(j) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p955: MIN(j) * COUNT_BIG(*) has operands of json and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type * takes beside the other.
 COUNT_BIG(*) * 1 -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 1 * COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) * 12345 -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
@@ -1010,30 +1010,30 @@ COUNT_BIG(*) / MIN(nv10) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(n
 MIN(nv10) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(nv10) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) / MIN(nvx) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(nvx) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) / MIN(dt) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(dt): arithmetic on these types is not modelled yet.
-MIN(dt) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(dt) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) / MIN(tm3) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(tm3): arithmetic on these types is not modelled yet.
-MIN(tm3) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(tm3) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) / MIN(dtm) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(dtm): arithmetic on these types is not modelled yet.
-MIN(dtm) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(dtm) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) / MIN(dt23) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(dt23): arithmetic on these types is not modelled yet.
-MIN(dt23) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(dt23) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) / MIN(sdt) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(sdt): arithmetic on these types is not modelled yet.
-MIN(sdt) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(sdt) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) / MIN(dto3) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(dto3): arithmetic on these types is not modelled yet.
-MIN(dto3) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(dto3) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) / MIN(u) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(u): arithmetic on these types is not modelled yet.
-MIN(u) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(u) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) / MIN(dt) -> unknown unsupported-query: dbo.p1012: COUNT_BIG(*) / MIN(dt) has operands of bigint and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(dt) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1013: MIN(dt) / COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT_BIG(*) / MIN(tm3) -> unknown unsupported-query: dbo.p1014: COUNT_BIG(*) / MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(tm3) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1015: MIN(tm3) / COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT_BIG(*) / MIN(dtm) -> unknown unsupported-query: dbo.p1016: COUNT_BIG(*) / MIN(dtm) has operands of bigint and datetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(dtm) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1017: MIN(dtm) / COUNT_BIG(*) has operands of datetime and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT_BIG(*) / MIN(dt23) -> unknown unsupported-query: dbo.p1018: COUNT_BIG(*) / MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(dt23) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1019: MIN(dt23) / COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT_BIG(*) / MIN(sdt) -> unknown unsupported-query: dbo.p1020: COUNT_BIG(*) / MIN(sdt) has operands of bigint and smalldatetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(sdt) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1021: MIN(sdt) / COUNT_BIG(*) has operands of smalldatetime and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT_BIG(*) / MIN(dto3) -> unknown unsupported-query: dbo.p1022: COUNT_BIG(*) / MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(dto3) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1023: MIN(dto3) / COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT_BIG(*) / MIN(u) -> unknown unsupported-query: dbo.p1024: COUNT_BIG(*) / MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(u) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1025: MIN(u) / COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
 COUNT_BIG(*) / MIN(bin4) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(bin4) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) / MIN(vb10) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(vb10) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) / MIN(x) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-MIN(x) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-COUNT_BIG(*) / MIN(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-MIN(sv) / COUNT_BIG(*) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-COUNT_BIG(*) / MIN(j) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
-MIN(j) / COUNT_BIG(*) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
+COUNT_BIG(*) / MIN(x) -> unknown unsupported-query: dbo.p1030: COUNT_BIG(*) / MIN(x) has operands of bigint and xml, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(x) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1031: MIN(x) / COUNT_BIG(*) has operands of xml and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT_BIG(*) / MIN(sv) -> unknown unsupported-query: dbo.p1032: COUNT_BIG(*) / MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(sv) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1033: MIN(sv) / COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+COUNT_BIG(*) / MIN(j) -> unknown unsupported-query: dbo.p1034: COUNT_BIG(*) / MIN(j) has operands of bigint and json, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
+MIN(j) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1035: MIN(j) / COUNT_BIG(*) has operands of json and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type / takes beside the other.
 COUNT_BIG(*) / 1 -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
 1 / COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) / 12345 -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
@@ -1070,14 +1070,14 @@ COUNT_BIG(*) % MIN(m) -> money number/decimal null:empty-aggregate,arithmetic-ov
 MIN(m) % COUNT_BIG(*) -> money number/decimal null:empty-aggregate,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 COUNT_BIG(*) % MIN(sm) -> smallmoney number/decimal null:empty-aggregate,arithmetic-overflow {digits=10,4 [-214748.3648 214748.3647]}
 MIN(sm) % COUNT_BIG(*) -> smallmoney number/decimal null:empty-aggregate,arithmetic-overflow {digits=10,4 [-214748.3648 214748.3647]}
-COUNT_BIG(*) % MIN(f) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(f): arithmetic on these types is not modelled yet.
-MIN(f) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(f) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % MIN(r) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(r): arithmetic on these types is not modelled yet.
-MIN(r) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(r) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % MIN(f24) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(f24): arithmetic on these types is not modelled yet.
-MIN(f24) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(f24) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % MIN(f25) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(f25): arithmetic on these types is not modelled yet.
-MIN(f25) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(f25) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) % MIN(f) -> unknown unsupported-query: dbo.p1072: COUNT_BIG(*) % MIN(f) has operands of bigint and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(f) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1073: MIN(f) % COUNT_BIG(*) has operands of float and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT_BIG(*) % MIN(r) -> unknown unsupported-query: dbo.p1074: COUNT_BIG(*) % MIN(r) has operands of bigint and real, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(r) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1075: MIN(r) % COUNT_BIG(*) has operands of real and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT_BIG(*) % MIN(f24) -> unknown unsupported-query: dbo.p1076: COUNT_BIG(*) % MIN(f24) has operands of bigint and real, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(f24) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1077: MIN(f24) % COUNT_BIG(*) has operands of real and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT_BIG(*) % MIN(f25) -> unknown unsupported-query: dbo.p1078: COUNT_BIG(*) % MIN(f25) has operands of bigint and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(f25) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1079: MIN(f25) % COUNT_BIG(*) has operands of float and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
 COUNT_BIG(*) % MIN(c3) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(c3): arithmetic on these types is not modelled yet.
 MIN(c3) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(c3) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) % MIN(v10) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(v10): arithmetic on these types is not modelled yet.
@@ -1090,30 +1090,30 @@ COUNT_BIG(*) % MIN(nv10) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(n
 MIN(nv10) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(nv10) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) % MIN(nvx) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(nvx) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % MIN(dt) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(dt): arithmetic on these types is not modelled yet.
-MIN(dt) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(dt) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % MIN(tm3) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(tm3): arithmetic on these types is not modelled yet.
-MIN(tm3) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(tm3) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % MIN(dtm) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(dtm): arithmetic on these types is not modelled yet.
-MIN(dtm) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(dtm) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % MIN(dt23) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(dt23): arithmetic on these types is not modelled yet.
-MIN(dt23) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(dt23) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % MIN(sdt) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(sdt): arithmetic on these types is not modelled yet.
-MIN(sdt) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(sdt) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % MIN(dto3) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(dto3): arithmetic on these types is not modelled yet.
-MIN(dto3) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(dto3) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % MIN(u) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(u): arithmetic on these types is not modelled yet.
-MIN(u) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(u) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) % MIN(dt) -> unknown unsupported-query: dbo.p1092: COUNT_BIG(*) % MIN(dt) has operands of bigint and date, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(dt) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1093: MIN(dt) % COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT_BIG(*) % MIN(tm3) -> unknown unsupported-query: dbo.p1094: COUNT_BIG(*) % MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(tm3) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1095: MIN(tm3) % COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT_BIG(*) % MIN(dtm) -> unknown unsupported-query: dbo.p1096: COUNT_BIG(*) % MIN(dtm) has operands of bigint and datetime, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(dtm) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1097: MIN(dtm) % COUNT_BIG(*) has operands of datetime and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT_BIG(*) % MIN(dt23) -> unknown unsupported-query: dbo.p1098: COUNT_BIG(*) % MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(dt23) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1099: MIN(dt23) % COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT_BIG(*) % MIN(sdt) -> unknown unsupported-query: dbo.p1100: COUNT_BIG(*) % MIN(sdt) has operands of bigint and smalldatetime, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(sdt) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1101: MIN(sdt) % COUNT_BIG(*) has operands of smalldatetime and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT_BIG(*) % MIN(dto3) -> unknown unsupported-query: dbo.p1102: COUNT_BIG(*) % MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(dto3) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1103: MIN(dto3) % COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT_BIG(*) % MIN(u) -> unknown unsupported-query: dbo.p1104: COUNT_BIG(*) % MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(u) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1105: MIN(u) % COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
 COUNT_BIG(*) % MIN(bin4) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(bin4) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) % MIN(vb10) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(vb10) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % MIN(x) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-MIN(x) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(x): SQL Server refuses MIN of xml.
-COUNT_BIG(*) % MIN(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-MIN(sv) % COUNT_BIG(*) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-COUNT_BIG(*) % MIN(j) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
-MIN(j) % COUNT_BIG(*) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
+COUNT_BIG(*) % MIN(x) -> unknown unsupported-query: dbo.p1110: COUNT_BIG(*) % MIN(x) has operands of bigint and xml, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(x) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1111: MIN(x) % COUNT_BIG(*) has operands of xml and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT_BIG(*) % MIN(sv) -> unknown unsupported-query: dbo.p1112: COUNT_BIG(*) % MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(sv) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1113: MIN(sv) % COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+COUNT_BIG(*) % MIN(j) -> unknown unsupported-query: dbo.p1114: COUNT_BIG(*) % MIN(j) has operands of bigint and json, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+MIN(j) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1115: MIN(j) % COUNT_BIG(*) has operands of json and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
 COUNT_BIG(*) % 1 -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
 1 % COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) % 12345 -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
@@ -1124,7 +1124,7 @@ COUNT_BIG(*) % 'ab' -> unknown unsupported-expression: COUNT_BIG(*) % 'ab': arit
 'ab' % COUNT_BIG(*) -> unknown unsupported-expression: 'ab' % COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) % N'ab' -> unknown unsupported-expression: COUNT_BIG(*) % N'ab': arithmetic on these types is not modelled yet.
 N'ab' % COUNT_BIG(*) -> unknown unsupported-expression: N'ab' % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % 1e0 -> unknown unsupported-expression: COUNT_BIG(*) % 1e0: arithmetic on these types is not modelled yet.
-1e0 % COUNT_BIG(*) -> unknown unsupported-expression: 1e0 % COUNT_BIG(*): arithmetic on these types is not modelled yet.
+COUNT_BIG(*) % 1e0 -> unknown unsupported-query: dbo.p1126: COUNT_BIG(*) % 1e0 has operands of bigint and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
+1e0 % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1127: 1e0 % COUNT_BIG(*) has operands of float and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.
 COUNT_BIG(*) % $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 $1 % COUNT_BIG(*) -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}

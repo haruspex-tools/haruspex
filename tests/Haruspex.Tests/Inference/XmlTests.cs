@@ -106,11 +106,14 @@ public class XmlTests
     public void What_compares_xml_is_unknown()
     {
         // Xml_can_t_be_compared_so_min_max_nullif_and_string_agg_of_it_are_refused.
-        var doc = Procedure("SELECT MAX(p.spec) AS a, NULLIF(p.spec, p.spec) AS b, STRING_AGG(p.spec, ',') AS c FROM shop.product AS p;");
+        var doc = Procedure("SELECT MAX(p.spec) AS a, STRING_AGG(p.spec, ',') AS c FROM shop.product AS p;");
 
         Assert.StartsWith("unknown: ", Typed(doc, "a"), StringComparison.Ordinal);
-        Assert.StartsWith("unknown: ", Typed(doc, "b"), StringComparison.Ordinal);
         Assert.StartsWith("unknown: ", Typed(doc, "c"), StringComparison.Ordinal);
+
+        var refused = Procedure("SELECT 1 AS one, NULLIF(p.spec, p.spec) AS b FROM shop.product AS p;");
+        Assert.Null(refused.Objects[0].Results);
+        Assert.Contains("which SQL Server refuses (error 305)", Assert.Single(refused.Unknowns).Detail, StringComparison.Ordinal);
     }
 
     // ---- methods ---------------------------------------------------------------------------------------------------------

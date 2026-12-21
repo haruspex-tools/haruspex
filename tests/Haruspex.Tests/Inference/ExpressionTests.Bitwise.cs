@@ -108,11 +108,11 @@ public partial class ExpressionTests
     [InlineData("CAST(1 AS bit) || t.label")]
     [InlineData("~t.amount")]
     [InlineData("~t.label")]
-    public void A_pair_sql_server_refuses_is_unknown(string expression)
+    public void A_pair_sql_server_refuses_leaves_the_procedure_unknown(string expression)
     {
-        var doc = Procedure($"SELECT {expression} AS x FROM dbo.t AS t;");
+        var doc = Procedure($"SELECT 1 AS one, {expression} AS x FROM dbo.t AS t;");
 
-        Assert.Equal("unknown: unsupported-expression", Sql(doc, "x"));
-        Assert.Contains("SQL Server refuses", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+        Assert.Null(doc.Objects[0].Results);
+        Assert.Contains("which SQL Server refuses (error ", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
     }
 }

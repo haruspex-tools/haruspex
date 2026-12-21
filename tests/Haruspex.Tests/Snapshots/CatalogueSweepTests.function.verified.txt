@@ -11151,9 +11151,9 @@ NULLIF(dto3, dto3) -> datetimeoffset(3) datetime/offset null:null-when-equal
 NULLIF(u, u) -> uniqueidentifier uuid null:null-when-equal
 NULLIF(bin4, bin4) -> binary(4) bytes null:null-when-equal {length=4}
 NULLIF(vb10, vb10) -> varbinary(10) bytes null:null-when-equal {length<=10}
-NULLIF(x, x) -> unknown unsupported-expression: NULLIF(x, x): SQL Server refuses NULLIF of xml, which can't be compared.
+NULLIF(x, x) -> unknown unsupported-query: dbo.p11153: NULLIF(x, x) compares xml with xml, which SQL Server refuses (error 305), so the procedure cannot be created; convert both to types the comparison takes.
 NULLIF(sv, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-NULLIF(j, j) -> unknown (no unknown recorded)
+NULLIF(j, j) -> unknown unsupported-query: dbo.p11155: NULLIF(j, j) compares json with json, which SQL Server refuses (error 13636), so the procedure cannot be created; convert both to types the comparison takes.
 NULLIF(1, 1) -> tinyint number/uint8 null:null-when-equal {[0 255]}
 NULLIF(12345, 12345) -> smallint number/int16 null:null-when-equal {[-32768 32767]}
 NULLIF(2.50, 2.50) -> numeric(3,2) number/decimal null:null-when-equal {digits=3,2 [-9.99 9.99]}

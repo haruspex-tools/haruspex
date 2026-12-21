@@ -15,8 +15,8 @@ namespace Haruspex.SqlServer.Inference;
 /// missing name is created unless it is <c>WITH SCHEMABINDING</c>, which the model doesn't record, so it is held to the same.
 /// </para>
 /// <para>
-/// A table is surely created where each function and sequence its computed columns, <c>CHECK</c>s and <c>DEFAULT</c>s name is, before it
-/// (observed: <c>BindingObservationTests.RefusedReads</c>). The server refuses a table for much else that isn't looked for here.
+/// A table is surely created where each function and sequence its computed columns, <c>CHECK</c>s and <c>DEFAULT</c>s name is, before it,
+/// and no operator in them is refused (observed: <c>BindingObservationTests.RefusedReads</c>). The server refuses a table for much else that isn't looked for here.
 /// </para>
 /// <para>
 /// Two modules that name each other are created one before the other, and which is first isn't known; a function that calls itself
@@ -45,6 +45,9 @@ internal sealed class CreatedModules(Summaries summaries)
     /// <summary>Whether the server surely creates <paramref name="module"/>, a view, function or table, before <paramref name="reader"/>, which names it.</summary>
     public bool Before(SchemaObject module, SchemaObject reader) => !Reaches(module, reader) && Surely(module);
 
+    /// <summary>Whether <paramref name="module"/>, a view or function, names itself, or another that names it back.</summary>
+    public bool InCycle(SchemaObject module) => Named(module).Any(n => Reaches(n, module));
+
     /// <summary>Whether <paramref name="module"/> is <paramref name="reader"/>, or names it, itself or through others.</summary>
     private bool Reaches(SchemaObject module, SchemaObject reader)
     {
@@ -57,13 +60,18 @@ internal sealed class CreatedModules(Summaries summaries)
         {
             if (ReferenceEquals(next, reader))
                 return true;
-            if (!named.TryGetValue(next, out var names))
-                named[next] = names = Binder(next).ModulesNamed(next);
-            foreach (var name in names.Where(seen.Add))
+            foreach (var name in Named(next).Where(seen.Add))
                 waiting.Push(name);
         }
 
         return false;
+    }
+
+    private IReadOnlyList<SchemaObject> Named(SchemaObject module)
+    {
+        if (!named.TryGetValue(module, out var names))
+            named[module] = names = Binder(module).ModulesNamed(module);
+        return names;
     }
 
     private Binder Binder(SchemaObject module) => summaries.Bindings.For(module.Span, SchemaSearch.Within(module));

@@ -8,6 +8,45 @@ namespace Haruspex.SqlServer.Semantics;
 public sealed partial class Binder
 {
     /// <summary>
+    /// The table a write names as its target, by its own name or by its alias in the write's <c>FROM</c>: one of the project's defined once,
+    /// or a table variable. Null for any other target, such as a view, a CTE or a temporary table.
+    /// </summary>
+    /// <param name="target">The target.</param>
+    /// <param name="from">The write's <c>FROM</c>, if it has one.</param>
+    /// <param name="names">The names in force, its WITH's included.</param>
+    public ITable? WrittenTable(TableReference target, FromClause? from, NameEnvironment names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        return DmlTarget.Of(target, from, null, Model.Names) switch
+        {
+            { Unmodelled: null, Direct: { IsVariable: true } variable } => names.TableVariable(variable)?.Declaration,
+            { Unmodelled: null, Direct: null, Named: { } named } when names.Find(named.BaseIdentifier.Value, Model.Names) is null
+                && ResolveWritten(named) is [var only] && Model.FindTableRedefinition(only) is null => Model.FindTable(only),
+            _ => null,
+        };
+    }
+
+    /// <summary>The table variable a <c>DECLARE</c> declares, with its columns and constraints; null where the names don't hold it.</summary>
+    /// <param name="statement">The <c>DECLARE @t TABLE</c>.</param>
+    /// <param name="names">The names in force, which hold what the whole body declares.</param>
+    public static DeclaredTable? DeclaredBy(DeclareTableVariableStatement statement, NameEnvironment names)
+    {
+        ArgumentNullException.ThrowIfNull(statement);
+        ArgumentNullException.ThrowIfNull(names);
+        return statement.Body?.VariableName is { } variable ? names.TableVariable(new LocalName(variable.Value))?.Declaration : null;
+    }
+
+    /// <summary>The column of <paramref name="written"/> a <c>SET</c> assigns, whatever qualifies it, or null where it has none of that name.</summary>
+    /// <param name="written">The table written.</param>
+    /// <param name="column">The column as the <c>SET</c> names it.</param>
+    public static Column? AssignedColumn(ITable written, ColumnReferenceExpression column)
+    {
+        ArgumentNullException.ThrowIfNull(written);
+        ArgumentNullException.ThrowIfNull(column);
+        return column.MultiPartIdentifier?.Identifiers is [.., var name] ? written.Column(name.Value) : null;
+    }
+
+    /// <summary>
     /// The scope an <c>UPDATE</c>'s <c>SET</c> values are read in: a query over its FROM, or over its target alone when it has
     /// none, filtered by its WHERE.
     /// </summary>

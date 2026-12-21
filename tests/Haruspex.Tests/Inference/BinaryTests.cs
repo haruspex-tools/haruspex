@@ -302,11 +302,20 @@ public partial class BinaryTests
 
     [Theory]
     // A_binary_value_beside_a_string_or_a_rowversion_under_plus_is_not_modelled: rowversion counts as 40 bytes under +.
-    [InlineData("checksum + code")]
     [InlineData("row_version + 0x01")]
-    [InlineData("scan + 0x01")]
-    public void Binary_plus_beside_a_string_or_of_a_rowversion_or_an_image_is_not_modelled(string expression) =>
+    public void Binary_plus_of_a_rowversion_is_not_modelled(string expression) =>
         Assert.StartsWith("unknown", Typed(Procedure($"SELECT {expression} AS v FROM shop.product_image;"), "v"), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("checksum + code")]
+    [InlineData("scan + 0x01")]
+    public void Binary_plus_beside_a_string_or_of_an_image_is_refused(string expression)
+    {
+        var doc = Procedure($"SELECT 1 AS one, {expression} AS v FROM shop.product_image;");
+
+        Assert.Null(doc.Objects[0].Results);
+        Assert.Contains("which SQL Server refuses (error 402)", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+    }
 
     [Theory]
     // Concat_reads_a_binary_value_as_varchar_of_its_bytes.
