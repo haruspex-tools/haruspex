@@ -4,7 +4,7 @@ using Haruspex.SqlServer.Semantics;
 namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
-/// Whether SQL Server surely creates a view or function of the project, and before the module that names it. Over one it doesn't,
+/// Whether SQL Server surely creates a view, function or table of the project, and before the module that names it. Over one it doesn't,
 /// the error a module would be refused for may never be given: a view or inline function is refused for the missing name instead,
 /// and any other module is created, to fail when it runs (observed: <c>BindingObservationTests.RefusedReads</c>).
 /// </summary>
@@ -13,6 +13,10 @@ namespace Haruspex.SqlServer.Inference;
 /// One is surely created where nothing refuses it (<see cref="ModuleRefusals"/>, sure or not) and everything it names is surely there
 /// too (<see cref="Binder.NamesOnlyTheProject(SchemaObject, Func{SchemaObject, bool})"/>). A scalar or multi-statement function over a
 /// missing name is created unless it is <c>WITH SCHEMABINDING</c>, which the model doesn't record, so it is held to the same.
+/// </para>
+/// <para>
+/// A table is surely created where each function and sequence its computed columns, <c>CHECK</c>s and <c>DEFAULT</c>s name is, before it
+/// (observed: <c>BindingObservationTests.RefusedReads</c>). The server refuses a table for much else that isn't looked for here.
 /// </para>
 /// <para>
 /// Two modules that name each other are created one before the other, and which is first isn't known; a function that calls itself
@@ -26,7 +30,7 @@ internal sealed class CreatedModules(Summaries summaries)
     private readonly Dictionary<SchemaObject, bool> created = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<SchemaObject, IReadOnlyList<SchemaObject>> named = new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>Whether the server surely creates <paramref name="module"/>, a view or function.</summary>
+    /// <summary>Whether the server surely creates <paramref name="module"/>, a view, function or table.</summary>
     public bool Surely(SchemaObject module)
     {
         if (!created.TryGetValue(module, out var known))
@@ -38,14 +42,14 @@ internal sealed class CreatedModules(Summaries summaries)
         return known;
     }
 
-    /// <summary>Whether the server surely creates <paramref name="module"/>, a view or function, before <paramref name="reader"/>, which names it.</summary>
+    /// <summary>Whether the server surely creates <paramref name="module"/>, a view, function or table, before <paramref name="reader"/>, which names it.</summary>
     public bool Before(SchemaObject module, SchemaObject reader) => !Reaches(module, reader) && Surely(module);
 
     /// <summary>Whether <paramref name="module"/> is <paramref name="reader"/>, or names it, itself or through others.</summary>
     private bool Reaches(SchemaObject module, SchemaObject reader)
     {
-        // Nothing a view or function names is a procedure or trigger.
-        if (reader is not (View or Function))
+        // Nothing a view, function or table names is a procedure or trigger.
+        if (reader is not (View or Function or Table))
             return false;
         var seen = new HashSet<SchemaObject>(ReferenceEqualityComparer.Instance) { module };
         var waiting = new Stack<SchemaObject>(seen);

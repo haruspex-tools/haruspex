@@ -831,7 +831,9 @@ scalar function may be created, its CTEs checked only when it runs (deferred nam
 `A_module_over_a_missing_object_is_refused_for_that_or_created`). A temporary table, another database, a synonym, a system object
 or a view or function the server doesn't surely create first counts as missing: one it refuses, one that itself names something
 that may be missing, or one that reaches the module that names it (`CreatedModules`; observed:
-`A_module_that_reads_one_the_server_does_not_create_is_created_and_fails_when_it_runs`). Columns are checked by name, against every source the definition reads
+`A_module_that_reads_one_the_server_does_not_create_is_created_and_fails_when_it_runs`). So does a table whose computed column, `CHECK` or
+`DEFAULT` names such a function or a missing sequence (observed:
+`A_procedure_over_a_table_is_refused_only_where_the_server_creates_what_the_table_names`). Columns are checked by name, against every source the definition reads
 and every name it gives, not scope by scope.
 
 A derived table, CTE or `VALUES` list whose columns aren't each named once, or whose column list doesn't fit, refuses its module

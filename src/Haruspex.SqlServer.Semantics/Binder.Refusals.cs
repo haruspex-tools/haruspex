@@ -100,12 +100,13 @@ public sealed partial class Binder
             InlineFunction inline => Own(module).NamesOnlyTheProject(inline.Query, null, created, rowsetsFound: true),
             TableFunction { Body: SqlBody { Statements: var table }, Returns: var returns } => Own(module).NamesOnlyTheProject(table, null, created, given: [.. returns.Columns.Select(c => c.Name)]),
             ScalarFunction { Body: SqlBody { Statements: var scalar } } => Own(module).NamesOnlyTheProject(scalar, null, created),
+            Table table => InDefinition(table) is var named && FunctionsCreated(named, created) && SequencesFound(named),
             _ => true,
         };
     }
 
-    /// <summary>The project's views and functions that <paramref name="module"/>, a view or function of the project, names.</summary>
-    /// <param name="module">A view or function of the model.</param>
+    /// <summary>The project's views, functions and tables that <paramref name="module"/>, a view, function or table of the project, names.</summary>
+    /// <param name="module">A view, function or table of the model.</param>
     public IReadOnlyList<SchemaObject> ModulesNamed(SchemaObject module)
     {
         ArgumentNullException.ThrowIfNull(module);
@@ -117,6 +118,8 @@ public sealed partial class Binder
             ScalarFunction { Body: SqlBody { Statements: var scalar } } => scalar,
             _ => null,
         };
+        if (module is Table defined)
+            return [.. InDefinition(defined).Functions.Select(Model.FindFunction).OfType<Function>()];
         if (definition is null)
             return [];
         var named = new NamesWritten();
@@ -124,7 +127,7 @@ public sealed partial class Binder
         var own = Own(module);
         return
         [
-            .. named.Tables.Select(t => own.Written(t.SchemaObject) is { } name ? Model.FindReadable(name) as View : null).OfType<View>(),
+            .. named.Tables.Select(t => own.Written(t.SchemaObject) is { } name ? Model.FindReadable(name) as View ?? (SchemaObject?)Model.FindTable(name) : null).OfType<SchemaObject>(),
             .. named.Calls.Select(c => own.BindFunction(c.SchemaObject)).OfType<KnownCallee>().Select(c => c.Function),
             .. named.Functions.Select(Model.FindFunction).OfType<Function>(),
         ];
@@ -243,7 +246,7 @@ public sealed partial class Binder
             if (trigger is not null && IsOnePart(name) && name.BaseIdentifier.Value is var pseudo
                 && (string.Equals(pseudo, "inserted", StringComparison.OrdinalIgnoreCase) || string.Equals(pseudo, "deleted", StringComparison.OrdinalIgnoreCase)))
             {
-                if (Model.FindTable(trigger.Parent) is not { } parent)
+                if (Model.FindTable(trigger.Parent) is not { } parent || !created(parent))
                     return false;
                 sources.Add((exposed, [.. parent.Columns.Select(c => c.Name)]));
                 continue;
@@ -265,12 +268,8 @@ public sealed partial class Binder
             sources.Add((call.Alias?.Value ?? call.SchemaObject.BaseIdentifier.Value, returned));
         }
 
-        if (named.Functions.Any(f => Model.FindFunction(f) is not { } function || !created(function))
-            || named.Types.Any(t => Model.FindUserType(t) is null)
-            || named.Sequences.Any(s => Model.FindSequence(s) is null))
-        {
+        if (!FunctionsCreated(named, created) || named.Types.Any(t => Model.FindUserType(t) is null) || !SequencesFound(named))
             return false;
-        }
 
         columns.AddRange(sources.SelectMany(s => s.Columns));
         return named.Columns.All(column => Taken(column, sources, columns));
@@ -284,7 +283,20 @@ public sealed partial class Binder
         if (Model.FindReadable(objectName) is View view)
             return created(view) && ViewColumns(view) is { } listed ? [.. listed] : null;
 
-        return Model.FindReadable(objectName) is null && Model.FindTable(objectName) is { } table ? [.. table.Columns.Select(c => c.Name)] : null;
+        return Model.FindReadable(objectName) is null && Model.FindTable(objectName) is { } table && created(table) ? [.. table.Columns.Select(c => c.Name)] : null;
+    }
+
+    private bool FunctionsCreated(NamesWritten named, Func<SchemaObject, bool> created) => named.Functions.All(f => Model.FindFunction(f) is { } function && created(function));
+
+    private bool SequencesFound(NamesWritten named) => named.Sequences.All(s => Model.FindSequence(s) is not null);
+
+    /// <summary>What a table's computed columns, <c>CHECK</c>s and <c>DEFAULT</c>s name, which the server resolves as it creates the table.</summary>
+    private static NamesWritten InDefinition(Table table)
+    {
+        var named = new NamesWritten();
+        foreach (var expression in table.Columns.Select(c => c.ComputedExpression).OfType<TSqlFragment>().Concat(table.Checks.Select(c => c.Expression)).Concat(table.Defaults))
+            expression.Accept(named);
+        return named;
     }
 
     /// <summary>The object of this database a table's or view's name stands for, whether or not the project has it; null for a temporary table, another database's, or where that isn't decided.</summary>

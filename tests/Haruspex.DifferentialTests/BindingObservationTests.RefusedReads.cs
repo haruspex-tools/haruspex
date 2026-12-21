@@ -51,4 +51,38 @@ public partial class BindingObservationTests
         Assert.Null(await Executed(session, "DROP FUNCTION dbo.a;", token));
         Assert.Equal("! 8155", await Executed(session, Calls("a", "b"), token));
     }
+
+    [Theory]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;", "id int NOT NULL, x AS dbo.f(1)", false)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x AS dbo.f(1)", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;", "id int NOT NULL, x int NULL DEFAULT dbo.f(1)", false)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x int NULL DEFAULT dbo.f(1)", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;", "id int NOT NULL, CHECK (dbo.f(1) = 1)", false)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, CHECK (dbo.f(1) = 1)", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;", "id int NOT NULL CHECK (dbo.f(id) = 1)", false)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL CHECK (dbo.f(id) = 1)", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x int NULL DEFAULT NEXT VALUE FOR dbo.nowhere", false)]
+    [InlineData("CREATE SEQUENCE dbo.numbers AS int START WITH 1;", "id int NOT NULL, x int NULL DEFAULT NEXT VALUE FOR dbo.numbers", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x datetime NULL DEFAULT GETDATE(), y AS (id + 1) PERSISTED, CHECK (id > 0), z varchar(5) NULL CHECK (LEN(z) > 1 AND z LIKE 'a%')", true)]
+    public async Task A_procedure_over_a_table_is_refused_only_where_the_server_creates_what_the_table_names(string definition, string columns, bool refused)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var session = await scratch.SessionAsync(token);
+
+        _ = await Executed(session, definition, token);
+        Assert.Equal(refused, await Executed(session, $"CREATE TABLE dbo.t ({columns});", token) is null);
+        Assert.Equal(refused ? "! 8155" : null, await Executed(session, "CREATE PROCEDURE dbo.p AS SELECT 5 AS z FROM dbo.t AS q CROSS JOIN (SELECT 1) AS d;", token));
+    }
+
+    [Fact]
+    public async Task A_function_over_a_table_whose_check_calls_it_is_created_before_the_table()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var session = await scratch.SessionAsync(token);
+
+        Assert.Null(await Executed(session, "CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM dbo.t CROSS JOIN (SELECT 1) AS d); END;", token));
+        Assert.Null(await Executed(session, "CREATE TABLE dbo.t (id int NOT NULL, CHECK (dbo.f(1) = 1));", token));
+    }
 }

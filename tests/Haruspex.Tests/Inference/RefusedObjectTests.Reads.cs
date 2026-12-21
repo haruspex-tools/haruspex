@@ -65,4 +65,36 @@ public partial class RefusedObjectTests
             }
         }
     }
+
+    [Theory]
+    // A table whose computed column, CHECK or DEFAULT names what the server doesn't create isn't created, so the procedure over it is.
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;", "id int NOT NULL, x AS dbo.f(1)", false)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x AS dbo.f(1)", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;", "id int NOT NULL, x int NULL DEFAULT dbo.f(1)", false)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x int NULL DEFAULT dbo.f(1)", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;", "id int NOT NULL, CHECK (dbo.f(1) = 1)", false)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, CHECK (dbo.f(1) = 1)", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;", "id int NOT NULL CHECK (dbo.f(id) = 1)", false)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL CHECK (dbo.f(id) = 1)", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x int NULL DEFAULT NEXT VALUE FOR dbo.nowhere", false)]
+    [InlineData("CREATE SEQUENCE dbo.numbers AS int START WITH 1;", "id int NOT NULL, x int NULL DEFAULT NEXT VALUE FOR dbo.numbers", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x datetime NULL DEFAULT GETDATE(), y AS (id + 1) PERSISTED, CHECK (id > 0), z varchar(5) NULL CHECK (LEN(z) > 1 AND z LIKE 'a%')", true)]
+    public void A_procedure_over_a_table_is_warned_of_only_where_what_the_table_names_is_created(string definition, string columns, bool warned)
+    {
+        foreach (var definitions in new[] { $"{definition}\nGO\nCREATE TABLE dbo.t ({columns});", $"CREATE TABLE dbo.t ({columns});\nGO\n{definition}" })
+        {
+            var (outcome, reader) = InKind("procedure", "", "SELECT 5 AS z FROM dbo.t AS q CROSS JOIN (SELECT 1) AS d", "Latin1_General_100_CI_AS", 170, definitions);
+
+            Assert.Equal(warned, Refusals(outcome).Any(w => w.Message.StartsWith(reader + ": ", StringComparison.Ordinal)));
+        }
+    }
+
+    [Fact]
+    public void A_function_over_a_table_whose_check_calls_it_is_not_warned_of()
+    {
+        // The function is created first, over a table that isn't there yet, whose statement then waits until it runs.
+        var (outcome, _) = InKind("procedure", "", "SELECT 1 AS one", "Latin1_General_100_CI_AS", 170, "CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM dbo.t CROSS JOIN (SELECT 1) AS d); END;\nGO\nCREATE TABLE dbo.t (id int NOT NULL, CHECK (dbo.f(1) = 1));");
+
+        Assert.Empty(Refusals(outcome));
+    }
 }
