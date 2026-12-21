@@ -5,8 +5,9 @@ namespace Haruspex.DifferentialTests.Server;
 /// <summary>What a test that loses its connection is told of it (<see cref="ServerRecordAttribute"/>).</summary>
 public sealed class ServerRecordTests(SqlServerFixture server)
 {
-    // How long the server's record of an ended connection is waited for: the latest seen came 1.7 seconds after the error.
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    // How long the server's record of an ended connection is waited for: the latest seen came 5.3 seconds after the error. A
+    // pass waits only until the record comes; only a failure waits this long.
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
     [Fact]
     public async Task A_connection_the_server_ends_is_known_for_lost_and_is_in_the_server_s_record()
