@@ -57,8 +57,8 @@ internal sealed partial class Walker
     /// The first column a SET list sets a second time, with the clause that set it first, and whether the names are surely one
     /// (<see cref="NameMatch.Same"/>) or may be under a collation not modelled (<see cref="NameMatch.Unsure"/>); null when no two
     /// clauses may set one column. <c>SET @v = c op= e</c> sets <c>c</c> as <c>c op= e</c> does (observed: 264 for
-    /// <c>SET @v = i += 1, i += 2</c>). A pseudo column, such as <c>$from_id</c> or <c>$rowguid</c>, has no name to compare, so a list
-    /// that sets one says nothing.
+    /// <c>SET @v = i += 1, i += 2</c>). A graph table's pseudo column has no name to compare, so a list that sets one says nothing here
+    /// (<see cref="NotCreated"/>).
     /// </summary>
     private (AssignmentSetClause First, AssignmentSetClause Second, NameMatch Match)? SetTwice(IEnumerable<SetClause> clauses)
     {
@@ -118,6 +118,62 @@ internal sealed partial class Walker
             QueryParenthesisExpression parenthesis => Queries(parenthesis.QueryExpression),
             _ => query,
         };
+    }
+
+    /// <summary>
+    /// The first graph table's pseudo column, such as <c>$from_id</c>, that a write sets or lists where the server refuses it at CREATE,
+    /// and why; null where there is none. Observed at 100 and 170 (<c>GraphTableObservationTests.Writes.cs</c>): for a table the write
+    /// surely names, one of the project's or a table variable, also through an alias in its <c>FROM</c>, a pseudo column of the table's
+    /// own kind (a node table's <c>$node_id</c>, an edge table's <c>$edge_id</c>, <c>$from_id</c> and <c>$to_id</c>) is refused where it
+    /// is set (271) and taken where it is listed, and any other is refused either way (207). A target that may not be there, such as
+    /// a table the project doesn't have, a temporary table, a view or a CTE, says nothing: the server creates a write to a missing
+    /// table. <c>$rowguid</c> and <c>$identity</c> name a column of the table, which the server sets and lists, so they aren't among
+    /// them. The reason gives no error number, as the server reports the first of a SET's refusals in its order, a 264 included.
+    /// </summary>
+    private (ColumnReferenceExpression Column, string Why)? PseudoColumn(TSqlStatement write) =>
+        Targets(write)
+            .SelectMany(w => Known(w.Target, w.From, w.With) is { } table
+                ? w.Columns.Where(c => GraphPseudoColumns.Of(c.Column.ColumnType) is not null).Select(c => (c.Column, c.Set, Own: Has(table, GraphPseudoColumns.Of(c.Column.ColumnType))))
+                : [])
+            .Where(c => c.Set || !c.Own)
+            .OrderBy(c => c.Column.StartOffset)
+            .Select(c => ((ColumnReferenceExpression Column, string Why)?)(c.Column, c.Own
+                ? "is a pseudo column of the graph table the write changes, which can't be set"
+                : "is a pseudo column the table the write names doesn't have"))
+            .FirstOrDefault();
+
+    private ITable? Known(TableReference target, FromClause? from, WithCtesAndXmlNamespaces? with) =>
+        with is { CommonTableExpressions.Count: > 0 } ? null : binder.WrittenTable(target, from, names);
+
+    /// <summary>Whether <paramref name="table"/> has <paramref name="pseudo"/>: a node table its <c>$node_id</c>, an edge table its other three.</summary>
+    private static bool Has(ITable table, GraphPseudoColumn? pseudo) =>
+        table is Table { Graph: var kind } && kind == (pseudo == GraphPseudoColumn.NodeId ? GraphKind.Node : GraphKind.Edge);
+
+    /// <summary>Each table a write writes, with the columns it sets (<c>Set</c>) or lists there.</summary>
+    private static IEnumerable<(TableReference Target, FromClause? From, WithCtesAndXmlNamespaces? With, IEnumerable<(ColumnReferenceExpression Column, bool Set)> Columns)> Targets(TSqlStatement write)
+    {
+        switch (write)
+        {
+            case UpdateStatement { UpdateSpecification: var update } statement:
+                yield return (update.Target, update.FromClause, statement.WithCtesAndXmlNamespaces, Sets(update.SetClauses));
+                break;
+            case InsertStatement { InsertSpecification: var insert } statement:
+                yield return (insert.Target, null, statement.WithCtesAndXmlNamespaces, insert.Columns.Select(c => (c, false)));
+                break;
+            case MergeStatement { MergeSpecification: var merge } statement:
+                var actions = merge.ActionClauses.Select(c => c.Action).ToList();
+                yield return (merge.Target, null, statement.WithCtesAndXmlNamespaces, [
+                    .. actions.OfType<UpdateMergeAction>().SelectMany(u => Sets(u.SetClauses)),
+                    .. actions.OfType<InsertMergeAction>().SelectMany(i => i.Columns.Select(c => (c, false))),
+                ]);
+                break;
+        }
+
+        if (Specification(write)?.OutputIntoClause is { } into)
+            yield return (into.IntoTable, null, null, into.IntoTableColumns.Select(c => (c, false)));
+
+        static IEnumerable<(ColumnReferenceExpression, bool)> Sets(IEnumerable<SetClause> clauses) =>
+            clauses.OfType<AssignmentSetClause>().Where(s => s.Column is not null).Select(s => (s.Column, true));
     }
 
     /// <summary>What may refuse a list before a column it names twice, by the write it is of.</summary>
@@ -189,6 +245,8 @@ internal sealed partial class Walker
         var refusal = ofProject ? "the procedure cannot be created" : "the file cannot be run";
         foreach (var write in writes.Found)
         {
+            if (PseudoColumn(write) is var (pseudo, why))
+                return Unsupported(IrUnknownReason.UnsupportedStatement, $"{Text(pseudo)} {why}, which SQL Server refuses at CREATE, so {refusal}.", At(pseudo));
             var twice = write switch
             {
                 MergeStatement merge when !Temporary(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces) =>

@@ -341,8 +341,12 @@ forms when it is compiled (10723). A SET list that sets one column twice is refu
 (`Walker.SetTwice`; [decision
 0227](../../docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)), and so is a column
 list that names one twice (`Walker.NamedTwice`; [decision
-0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). A pseudo column, such as `$from_id`, `$rowguid` or `$identity`, has no name of its own, so no check that compares
-names claims anything of a list or a SET that holds one.
+0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). For a table a write surely names, one of the project's or a table variable, a graph pseudo column of the
+table's own kind (a node table's `$node_id`, an edge table's `$edge_id`, `$from_id` and `$to_id`) is refused where it is set (271) and
+taken where it is listed, and any other is refused either way (207): the module is unknown, without a warning (`Walker.PseudoColumn`,
+`GraphTableObservationTests.Writes.cs`). A write to a table that may not be there, a temporary table, a view or a CTE says nothing.
+`$rowguid` and `$identity` name a column of the table, so the server sets and lists them; no check that compares names claims anything
+of them, or of any other column without a name of its own.
 
 ### A temporary table's columns
 

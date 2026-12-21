@@ -3,7 +3,7 @@ using Haruspex.SqlServer.Inference;
 namespace Haruspex.Tests.Inference;
 
 // A graph table's pseudo columns in what a write sets or lists: they have no name of their own, so nothing that compares names is
-// claimed of them, and no write that names one ends the run.
+// claimed of them, and no write that names one ends the run. Where the server surely refuses one, the module is unknown.
 public partial class GraphIdTests
 {
     private const string Views = """
@@ -20,21 +20,61 @@ public partial class GraphIdTests
         """;
 
     [Theory]
-    // Each is refused at CREATE, which haruspex doesn't claim here; what matters is that none ends the run.
+    // The server refuses each at CREATE (observed at 100 and 170): a pseudo column of the table's own kind where it is set (271),
+    // wherever it stands in the SET and through an alias, and any other set or listed for a table the write surely names (207).
     [InlineData("UPDATE yard.road SET $from_id = NULL, miles = 1")]
     [InlineData("UPDATE yard.road SET miles = 1, $to_id = NULL")]
+    [InlineData("UPDATE yard.depot SET $node_id = NULL")]
     [InlineData("UPDATE yard.road SET $from_id = NULL, $from_id = NULL")]
+    [InlineData("UPDATE r SET $from_id = NULL FROM yard.road AS r")]
+    [InlineData("UPDATE r SET $to_id = NULL FROM yard.depot AS d JOIN yard.road AS r ON r.miles = d.depot_id")]
+    [InlineData("MERGE yard.road AS t USING yard.depot AS s ON s.depot_id = t.miles WHEN MATCHED THEN UPDATE SET $to_id = NULL;")]
     [InlineData("MERGE yard.road AS t USING yard.depot AS s ON s.depot_id = t.miles WHEN MATCHED THEN UPDATE SET miles = 1, $from_id = NULL;")]
-    [InlineData("INSERT INTO yard.roads ($from_id, miles) VALUES (NULL, 1)")]
-    [InlineData("INSERT INTO yard.joined ($from_id, miles) VALUES (NULL, 1)")]
-    [InlineData("MERGE yard.joined AS t USING yard.depot AS s ON s.depot_id = t.miles WHEN NOT MATCHED THEN INSERT ($from_id, miles) VALUES (NULL, 1);")]
+    [InlineData("UPDATE yard.road SET $node_id = NULL")]
+    [InlineData("UPDATE yard.depot SET $from_id = NULL")]
+    [InlineData("UPDATE yard.depot SET $edge_id = NULL")]
+    [InlineData("UPDATE yard.plain SET $from_id = NULL")]
+    [InlineData("INSERT INTO yard.depot ($from_id, depot_id, name) VALUES (NULL, 1, N'a')")]
+    [InlineData("INSERT INTO yard.road ($node_id, $from_id, $to_id) VALUES (NULL, NULL, NULL)")]
+    [InlineData("INSERT INTO yard.plain ($from_id) VALUES (NULL)")]
+    [InlineData("MERGE yard.depot AS t USING yard.road AS s ON s.miles = t.depot_id WHEN NOT MATCHED THEN INSERT ($from_id, depot_id, name) VALUES (NULL, 1, N'a');")]
+    [InlineData("MERGE yard.depot AS t USING yard.road AS s ON s.miles = t.depot_id WHEN MATCHED THEN UPDATE SET $from_id = NULL;")]
+    [InlineData("UPDATE yard.road SET miles = 1 OUTPUT inserted.miles INTO yard.depot ($from_id)")]
     [InlineData("DECLARE @t TABLE (a int); UPDATE @t SET $from_id = 1")]
     [InlineData("DECLARE @t TABLE (a int); INSERT INTO @t ($node_id) VALUES (1)")]
     [InlineData("DECLARE @t TABLE (a int); DELETE yard.road OUTPUT deleted.miles INTO @t ($from_id)")]
-    public void A_write_that_sets_or_names_a_pseudo_column_ends_no_run(string write) =>
-        Assert.DoesNotContain(
-            InferProcedure.Inferred("yard.p", ("tables.sql", Tables), ("views.sql", Views), ("p.sql", $"CREATE PROCEDURE yard.p AS\n{write};\nSELECT 5 AS z;")).Diagnostics,
-            d => d.Code == InferenceCodes.RefusedObject);
+    public void A_write_that_sets_or_names_a_pseudo_column_the_server_refuses_is_not_typed(string write)
+    {
+        var outcome = InferProcedure.Inferred("yard.p", ("tables.sql", Tables), ("views.sql", Views), ("p.sql", $"CREATE PROCEDURE yard.p AS\n{write};\nSELECT 5 AS z;"));
+        var doc = outcome.Expected();
+
+        Assert.True(
+            doc.Objects.Single().Results is null || outcome.Diagnostics.Any(d => d.Code == InferenceCodes.RefusedObject),
+            "a module the server refuses is typed");
+    }
+
+    [Theory]
+    // A target that may not be there says nothing: the server creates a write to a table it doesn't have, or a temporary table, and
+    // haruspex doesn't follow a pseudo column through a view or a CTE (refused with 207, observed). An edge listing its own ids, and
+    // a node its own, are created.
+    [InlineData("UPDATE yard.nowhere SET $from_id = NULL")]
+    [InlineData("INSERT INTO yard.nowhere ($from_id, a) VALUES (NULL, 1)")]
+    [InlineData("INSERT INTO v ($from_id, $to_id) SELECT a.$node_id, b.$node_id FROM yard.depot AS a CROSS JOIN yard.depot AS b CROSS APPLY (SELECT 1 AS q) AS v")]
+    [InlineData("CREATE TABLE #x (a int); UPDATE #x SET $from_id = NULL")]
+    [InlineData("INSERT INTO yard.roads ($from_id, miles) VALUES (NULL, 1)")]
+    [InlineData("WITH lane AS (SELECT m FROM dbo.lane) INSERT INTO lane ($from_id, m) VALUES (NULL, 1)")]
+    [InlineData("WITH c AS (SELECT miles FROM yard.road) UPDATE c SET $from_id = NULL")]
+    [InlineData("WITH road AS (SELECT n FROM yard.plain) UPDATE road SET $from_id = NULL")]
+    [InlineData("UPDATE yard.joined SET $from_id = NULL")]
+    [InlineData("INSERT INTO yard.road ($edge_id, miles) VALUES (NULL, 1)")]
+    [InlineData("INSERT INTO yard.depot ($node_id, depot_id, name) VALUES (NULL, 1, N'a')")]
+    public void A_pseudo_column_written_where_the_server_may_take_it_claims_nothing(string write)
+    {
+        var outcome = InferProcedure.Inferred("yard.p", ("tables.sql", Tables), ("views.sql", Views), ("p.sql", $"CREATE PROCEDURE yard.p AS\n{write};\nSELECT 5 AS z;"));
+
+        Assert.DoesNotContain(outcome.Diagnostics, d => d.Code == InferenceCodes.RefusedObject);
+        Assert.DoesNotContain("pseudo column", Record.Exception(() => Typed(outcome.Expected(), "z"))?.Message ?? "", StringComparison.Ordinal);
+    }
 
     [Theory]
     // $rowguid and $identity have no name of their own either, but name a column of the table: the server creates each (observed
