@@ -75,6 +75,17 @@
                   "from": {
                     "type": "nvarchar(5)"
                   }
+                },
+                "values": {
+                  "match": "exact",
+                  "items": [
+                    "parts"
+                  ],
+                  "from": [
+                    {
+                      "expression": "procedures/kit_badges.sql:9:38"
+                    }
+                  ]
                 }
               },
               {

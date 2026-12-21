@@ -18,13 +18,13 @@ internal sealed partial class Typer
 
     /// <summary>
     /// A string literal: varchar or nvarchar of its length, at least 1, never null (observed:
-    /// A_literals_type_is_its_own_digits_or_characters). A varchar literal's length counts bytes of the database's code page,
-    /// which the project does not show, so one with a character beyond ASCII is not typed; nor one with COLLATE, which may
-    /// change the code page.
+    /// A_literals_type_is_its_own_digits_or_characters), and its own value, a one-item set (decision 0229). A varchar literal's
+    /// length counts bytes of the database's code page, which the project does not show, so one with a character beyond ASCII is
+    /// not typed; nor one with COLLATE, which may change the code page.
     /// </summary>
     private Value FromString(StringLiteral literal) =>
         LiteralType(literal) is { } type
-            ? new Value(SqlTypes.ToConvertedShape(type, At(literal)), []) { Pieces = [new LiteralPiece(literal.Value, literal.IsNational, At(literal))] }
+            ? OwnValue(new Value(SqlTypes.ToConvertedShape(type, At(literal)), []) { Pieces = [new LiteralPiece(literal.Value, literal.IsNational, At(literal))] }, new IrValue(literal.Value, IsString: true), literal)
             : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The literal {Text(literal)} is not ASCII, so its length in bytes depends on the code page.", At(literal)));
 
     /// <summary>
@@ -46,9 +46,10 @@ internal sealed partial class Typer
 
     /// <summary>
     /// A decimal literal, <c>2.50</c>: numeric whose scale is its digits after the point, trailing zeros too, and whose
-    /// precision adds the digits before it, less leading zeros (observed: A_literals_type_is_its_own_digits_or_characters).
+    /// precision adds the digits before it, less leading zeros (observed: A_literals_type_is_its_own_digits_or_characters); its
+    /// own value, <paramref name="negative"/> when a sign before it negates it.
     /// </summary>
-    private Value FromNumeric(NumericLiteral literal)
+    private Value FromNumeric(NumericLiteral literal, bool negative = false)
     {
         var text = literal.Value;
         var point = text.IndexOf('.', StringComparison.Ordinal);
@@ -57,8 +58,19 @@ internal sealed partial class Typer
         var precision = Math.Max(1, whole.Length + scale);
         if (precision > 38)
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The literal {literal.Value} has more than 38 digits.", At(literal)));
-        return new Value(SqlTypes.ToConvertedShape(new ScalarType(BuiltInType.Numeric, Precision: precision, Scale: scale), At(literal)), []);
+        return OwnValue(new Value(SqlTypes.ToConvertedShape(new ScalarType(BuiltInType.Numeric, Precision: precision, Scale: scale), At(literal)), []), NumberValue(literal.Value, negative), literal);
     }
+
+    /// <summary>
+    /// A literal's value with its own value as a one-item exact set, from the literal (decision 0229): what the server returns for
+    /// it, until an expression converts or changes it, which then says what its set becomes (<see cref="ConvertedSet"/>).
+    /// </summary>
+    private Value OwnValue(Value value, IrValue? item, Literal literal) =>
+        item is null ? value : WithSet(value, new IrValueSet([item], IrValueMatch.Exact, [new IrFactSource(IrFactSourceKind.Expression, At(literal).ToString())]));
+
+    /// <summary>An exact number written as <paramref name="text"/>, negated when <paramref name="negative"/>, as a set's item; null if it isn't one.</summary>
+    private static IrValue? NumberValue(string text, bool negative) =>
+        ExactDecimal.TryParse(text, out var number) ? new IrValue((negative ? number.Negate() : number).ToString(), IsString: false) : null;
 
     /// <summary>
     /// A binary literal, <c>0x0A1B</c>: varbinary of its bytes, two hex digits each, an odd digit padded to a byte with a
@@ -328,11 +340,13 @@ internal sealed partial class Typer
 
         // COALESCE(NULL, 1) is folded to 1 and counts its digits (observed: An_int_constant_counts_its_own_digits_beside_a_decimal);
         // one whose first argument is never constant is never folded (Only_expressions_over_literals_are_folded_when_a_type_is_derived).
-        return Typed(type, reasons, coalesce) with
+        // Its value is one of its arguments', converted, or folded, that argument's (decision 0229).
+        var typed = Typed(type, reasons, coalesce) with
         {
             Digits = type.Type == BuiltInType.Int && !NeverConstant(arguments[0]) ? IntDigits.Foldable(values.Select(v => v.Digits)) : IntDigits.OfType,
             Pieces = EitherPieces(arguments, values, type),
         };
+        return WithSet(typed, JoinedSets(folding is { Kind: Folds.Known, Result: var only } ? [values[only]] : values, type, at));
     }
 
     /// <summary>
@@ -341,7 +355,8 @@ internal sealed partial class Typer
     /// reads a once, so it is never null when a is never null; nor when b is never null and converts to a's type without an
     /// overflow or a rounding to fewer places, either of which would make it NULL under a caller's session options (observed
     /// for ISNULL(@ti, 1000), and in PrecisionLossObservationTests). A value never
-    /// null is a itself, with its facts; otherwise only a's type's facts hold, since b may be outside a's CHECK set.
+    /// null is a itself, with its facts; otherwise only a's type's facts hold, since b may be outside a's CHECK set, but for its
+    /// value set: a's and b's converted to a's type (<see cref="JoinedSets"/>).
     /// </summary>
     private Value IsNull(FunctionCall call, ReadScope scope)
     {
@@ -370,7 +385,7 @@ internal sealed partial class Typer
         if (TypeOf(first) is not { } type)
             return NotModelled(call, "ISNULL of a value of this type is not modelled yet.");
         if (second is null)
-            return Typed(type, first.NullableBecause, call);
+            return WithSet(Typed(type, first.NullableBecause, call), JoinedSets([first], type, At(call)));
         if (second.Shape is UnknownShape)
             return second;
         var fits = (LiteralOf(b) is ({ } literal, var negative) ? Conversions.Fits(literal, type, negative) : null)
@@ -381,7 +396,8 @@ internal sealed partial class Typer
         var either = second.NullableBecause.Count == 0 && converting.Count == 0
             ? Typed(type, [], call)
             : Typed(type, NullReasons.Join(NullReasons.Join(first.NullableBecause, second.NullableBecause), converting), call);
-        return either with { Digits = either.Digits, Pieces = EitherPieces([a, b], [first, second], type) };
+        // Its value is a's or b's converted to a's type, cut short or padded (decision 0229).
+        return WithSet(either with { Digits = either.Digits, Pieces = EitherPieces([a, b], [first, second], type) }, JoinedSets([first, second], type, At(call)));
     }
 
     // ---- CAST and CONVERT -------------------------------------------------------------------------------------------
@@ -702,6 +718,7 @@ internal sealed partial class Typer
             // server counts for it, which are not always its own (IntDigits.CountOf).
             return literal.Value.TrimStart('0') == "2147483648" ? Typed(ScalarType.Of(BuiltInType.Int), [], unary)
                 : literal is IntegerLiteral integer ? Integer(integer, negative: true)
+                : literal is NumericLiteral numeric ? FromNumeric(numeric, negative: true)
                 : Expression(literal, scope);
         }
 

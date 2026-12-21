@@ -22,7 +22,7 @@ export interface CountsResult2Row {
 export interface CountsResult3Row {
   session_id: number
   coach_id: number | null
-  size: string
+  size: "L" | "S"
 }
 
 /** rink.counts: returns 3 result sets: rows; rows; rows. */

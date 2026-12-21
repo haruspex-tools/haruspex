@@ -54,9 +54,10 @@
           "maxLength": 8
         },
         "kind": {
-          "description": "SQL type nvarchar(4).",
-          "type": "string",
-          "maxLength": 4
+          "description": "SQL type nvarchar(4). Facts: values from the expression at procedures/customer_tree.sql:7:63.",
+          "enum": [
+            "line"
+          ]
         }
       },
       "required": [

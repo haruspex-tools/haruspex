@@ -77,13 +77,13 @@ export interface ModifiedOptionsTagged {
    * Why: haruspex explain parcels.modified_options tagged.attempts
    */
   attempts?: number | undefined
-  tags: [string]
+  tags: ["fragile"]
 }
 
 export type ModifiedOptionsRushedWindow = shapebc96d9
 
 export interface ModifiedOptionsRushed {
-  speed: string
+  speed: "express"
   signature: boolean
   /**
    * May be left out: the schema a column is declared to hold doesn't require the key.

@@ -71,6 +71,17 @@
                   "from": {
                     "type": "varchar(9)"
                   }
+                },
+                "values": {
+                  "match": "exact",
+                  "items": [
+                    "catalogue"
+                  ],
+                  "from": [
+                    {
+                      "expression": "procedures/product_links.sql:10:36"
+                    }
+                  ]
                 }
               }
             ]

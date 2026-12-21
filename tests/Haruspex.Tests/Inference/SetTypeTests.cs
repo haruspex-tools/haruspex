@@ -376,7 +376,7 @@ public class SetTypeTests
     }
 
     [Fact]
-    public void Value_sets_merge_across_string_types_and_drop_where_a_value_would_change()
+    public void Value_sets_merge_across_types_converted_as_the_server_converts_them_or_drop()
     {
         // 'stall'/'web' (varchar) and N'auction' (nvarchar): as nvarchar(20), every one of them.
         Assert.Equal("auction|stall|web", Values(Procedure("SELECT s.kind AS v FROM dbo.sale AS s UNION ALL SELECT s.nkind FROM dbo.sale AS s;")));
@@ -386,31 +386,32 @@ public class SetTypeTests
         Assert.Equal("int arithmetic-overflow", Typed(digits));
         Assert.Null(Values(digits));
 
-        // A 4001-character literal beside an nvarchar is cut to nvarchar(4000)'s 4000 characters: its set does not hold
+        // A 4001-character literal beside an nvarchar is cut to nvarchar(4000)'s 4000 characters, and the set holds it cut
         // (Strings_are_national_if_any_is_varying_if_any_is_and_national_ones_stop_at_4000,
-        // A_longer_string_is_cut_to_4000_characters_beside_a_national_one_without_an_error).
+        // A_longer_string_is_cut_to_4000_characters_beside_a_national_one_without_an_error; decision 0229).
         var cut = Procedure($"SELECT CASE WHEN s.id > 0 THEN '{new string('a', 4001)}' ELSE 'b' END AS v FROM dbo.sale AS s UNION ALL SELECT N'x';");
         Assert.Equal("nvarchar(4000)", Typed(cut));
-        Assert.Null(Values(cut));
+        Assert.Equal($"{new string('a', 4000)}|b|x", Values(cut));
 
         // A date's set, as datetime2, would be dates where the values are datetimes: not claimed.
         Assert.Null(Values(Procedure("SELECT s.sold AS v FROM dbo.sale AS s UNION ALL SELECT s.moment FROM dbo.sale AS s;")));
 
-        // tier is 1 or 2 as decimal(38,0); 2.5 beside it is rounded to 3, so neither set nor literal is claimed.
+        // tier is 1 or 2 as decimal(38,0); 2.5 beside it is rounded to 3, which the set holds in its place. Where the
+        // rounding is an error or NULL instead (precision-loss), there is no value to hold.
         var tier = Procedure("SELECT s.tier AS v FROM dbo.sale AS s UNION ALL SELECT 2.5;");
         Assert.Equal("decimal(38,0) precision-loss", Typed(tier));
-        Assert.Null(Values(tier));
+        Assert.Equal("1|2|3", Values(tier));
 
         // Within 38 digits nothing is rounded: 1, 2 and 2.5.
         Assert.Equal("1|2|2.5", Values(Procedure("SELECT CASE WHEN s.id > 0 THEN 1 ELSE 2 END AS v FROM dbo.sale AS s UNION ALL SELECT 2.5;")));
     }
 
     [Fact]
-    public void A_case_of_literals_past_38_digits_claims_no_literal_a_cut_scale_would_round()
+    public void A_case_of_literals_past_38_digits_claims_each_literal_rounded_to_the_cut_scale()
     {
-        // A 38-digit integer literal is numeric(38,0), so 2.5 beside it is rounded to 3.
+        // A 38-digit integer literal is numeric(38,0), so 2.5 beside it is rounded to 3, which the set holds (decision 0229).
         var doc = Procedure("SELECT CASE WHEN s.id > 0 THEN 12345678901234567890123456789012345678 ELSE 2.5 END AS v FROM dbo.sale AS s;");
         Assert.Equal("numeric(38,0) precision-loss", Typed(doc));
-        Assert.Null(Values(doc));
+        Assert.Equal("3|12345678901234567890123456789012345678", Values(doc));
     }
 }

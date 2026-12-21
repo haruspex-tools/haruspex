@@ -31,9 +31,11 @@
           "maxLength": 80
         },
         "dimension": {
-          "description": "SQL type varchar(6). varchar(6) counts bytes and its collation isn't declared, so the length is at most 6 code points.",
-          "type": "string",
-          "maxLength": 6
+          "description": "SQL type varchar(6). Facts: values from the expression at procedures/product_sizes.sql:14:13.",
+          "enum": [
+            "height",
+            "width"
+          ]
         },
         "size_mm": {
           "description": "SQL type int. May be null: nullable-column (mart.product.width_mm), nullable-column (mart.product.height_mm).",

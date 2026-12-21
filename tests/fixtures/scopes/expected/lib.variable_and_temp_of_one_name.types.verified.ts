@@ -10,11 +10,10 @@
 export interface VariableAndTempOfOneNameRow {
   variable_code: "new" | "old"
   /**
-   * It is one of "new", followed by any number of spaces.
    * May be null: it is, or may be, the NULL literal (null-literal).
    * Why: haruspex explain lib.variable_and_temp_of_one_name temp_code
    */
-  temp_code: string | null
+  temp_code: "new" | null
   label: "Newly added" | "Unsorted"
 }
 

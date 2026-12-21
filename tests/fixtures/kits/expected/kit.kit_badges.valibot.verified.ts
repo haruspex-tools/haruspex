@@ -11,7 +11,7 @@
 import * as v from 'valibot'
 
 export const KitBadgesBadgeSchema = v.object({
-  kind: v.pipe(v.string(), v.maxLength(5)),
+  kind: v.union([v.picklist(["parts"]), v.picklist(["empty"])]),
   /** A bigint, exact only up to 2^53 once parsed. */
   count: v.pipe(v.number(), v.finite()),
 })

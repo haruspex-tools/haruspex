@@ -11,7 +11,7 @@
 import { z } from 'zod'
 
 export const KitBadgesBadgeSchema = z.object({
-  kind: z.string().max(5),
+  kind: z.union([z.enum(["parts"]), z.enum(["empty"])]),
   /** A bigint, exact only up to 2^53 once parsed. */
   count: z.number(),
 })

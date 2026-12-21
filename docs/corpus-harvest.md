@@ -16,7 +16,7 @@ with no config file, into IR version 0.46, and counted as
 1.0 promises that haruspex types at least 99.5% of fields and describes at least 95% of procedures across the 10 corpora written as applications' databases:
 Microsoft's two samples on [the corpus figures](corpus-figures.md) and the corpora under "Coverage" below
 ([decision 0172](decisions/0172-a-coverage-bar-that-can-t-fall-unnoticed.md)).
-Today it types 7,066 of 7,084 fields (99.7%) and describes 1,288 of 1,352 procedures (95.2%).
+Today it types 7,076 of 7,094 fields (99.7%) and describes 1,288 of 1,352 procedures (95.2%).
 
 Each corpus, the tools included, also has a floor at its pinned commit: the counts below, none of which may fall, nor
 what they leave unknown rise. So a fall in one corpus fails even when the sum keeps the promise, and so does one that
@@ -36,7 +36,7 @@ entry in the bar that says why.
 | ProfilesRNS | 1,546 of 1,561 | 425 of 460 | 171 of 177 |
 | Chinook | 47 of 47 | 80 of 80 | 47 of 47 |
 | Ed-Fi OneRoster | 0 of 0 | 7 of 9 | 0 of 0 |
-| Bitwarden | 5,205 of 5,205 | 624 of 625 | 360 of 360 |
+| Bitwarden | 5,215 of 5,215 | 624 of 625 | 360 of 360 |
 | tSQLt | 2 of 2 | 36 of 114 | 2 of 2 |
 | First Responder Kit | 0 of 0 | 0 of 11 | 0 of 0 |
 | Ola Hallengren's Maintenance Solution | 0 of 0 | 0 of 4 | 0 of 0 |
@@ -296,7 +296,7 @@ From [its repository](https://github.com/Ed-Fi-Alliance-OSS/edfi-oneroster) at c
 
 ### Bitwarden
 
-**Typed 5,205 of 5,205 fields in Bitwarden; the results of 1 of its 625 procedures can't be described, so they have no fields to count.** 360 of the 360 procedures that return fields are fully typed.
+**Typed 5,215 of 5,215 fields in Bitwarden; the results of 1 of its 625 procedures can't be described, so they have no fields to count.** 360 of the 360 procedures that return fields are fully typed.
 
 From [its repository](https://github.com/bitwarden/server) at commit `341acc9d3d8988cec8fe05debfa6d557cf5ab749`, under `AGPL-3.0-only` (`LICENSE_AGPL.txt` and `LICENSE.txt`, fetched with it). The database project of Bitwarden's server, a password manager: an SDK-style project and the largest real application here, with user-defined table types as parameters and JSON functions. Under the AGPL, so it is only ever fetched, never vendored.
 
@@ -313,8 +313,8 @@ From [its repository](https://github.com/bitwarden/server) at commit `341acc9d3d
 | Procedures that return no result set | 264 |
 | Procedures whose known results have no fields | 0 |
 | Procedures that return fields, fully typed | 360 |
-| Fields | 5,205 |
-| Fields typed | 5,205 |
+| Fields | 5,215 |
+| Fields typed | 5,215 |
 | Fields typed as JSON text whose content isn't known | 0 |
 | Results | 390 |
 | Results of unknown shape | 0 |

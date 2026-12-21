@@ -186,15 +186,27 @@ internal sealed partial class Walker
     /// <remarks>
     /// A <c>char(n)</c> or <c>binary(n)</c> value stored here is at most its length: the column the statement makes may be
     /// nullable whatever the value (the server decides), and a nullable column of either type, of a temporary table made while
-    /// the caller's session has ANSI_PADDING off, keeps its values with their padding cut
-    /// (<see cref="ScalarType.IsPaddingCutWithoutAnsiPadding"/>).
+    /// the caller's session has ANSI_PADDING off, may keep its values with their padding cut
+    /// (<see cref="ScalarType.IsPaddingCutWithoutAnsiPadding"/>). For the same reason a value set of
+    /// strings stored in a <c>char</c> or <c>varchar</c> holds each item with and without its trailing spaces
+    /// (<see cref="WithAndWithoutTrailingSpaces"/>).
     /// </remarks>
     private static Value Stored(Value value, string column, SourceLocation at, ScalarExpression? expression = null) => value.IsLiveJson
         ? expression is not null && BuiltAsText(expression) && value.Shape is not UnknownShape
             ? new Value(new JsonTextShape(value.Shape), value.NullableBecause)
             : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"JSON stored in {column} is text unless its SQL type is json, which is not tracked yet.", at))
-        : value.Shape is ScalarShape { BuiltIn.IsPaddingCutWithoutAnsiPadding: true, Type.Facets: { Length: { IsFixed: true } length } facets } padded
+        : SpacesCut(Unfixed(value));
+
+    /// <summary>A <c>char(n)</c> or <c>binary(n)</c> value, whose padding a temporary table's column may cut: at most its length.</summary>
+    private static Value Unfixed(Value value) =>
+        value.Shape is ScalarShape { BuiltIn.IsPaddingCutWithoutAnsiPadding: true, Type.Facets: { Length: { IsFixed: true } length } facets } padded
             ? value with { Shape = padded.WithFacets(facets with { Length = length with { IsFixed = false } }) }
+            : value;
+
+    /// <summary>A set of strings stored in a <c>char</c> or <c>varchar</c>, each item with and without its trailing spaces.</summary>
+    private static Value SpacesCut(Value value) =>
+        value.Shape is ScalarShape { BuiltIn: { IsString: true, IsNational: false }, Type.Facets: { Values.Match: IrExactMatch or IrPaddedMatch } spaced } scalar
+            ? value with { Shape = scalar.WithFacets(spaced with { Values = WithAndWithoutTrailingSpaces(spaced.Values) }) }
             : value;
 
     // ---- writes to temporary tables -------------------------------------------------------------------------------

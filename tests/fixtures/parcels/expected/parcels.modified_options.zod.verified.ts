@@ -77,7 +77,7 @@ export const ModifiedOptionsTaggedSchema = z.object({
    * Why: haruspex explain parcels.modified_options tagged.attempts
    */
   attempts: z.int32().optional(),
-  tags: z.tuple([z.string().max(7)]),
+  tags: z.tuple([z.enum(["fragile"])]),
 })
 export type ModifiedOptionsTagged = z.infer<typeof ModifiedOptionsTaggedSchema>
 
@@ -85,7 +85,7 @@ export const ModifiedOptionsRushedWindowSchema = shapecdcf5c
 export type ModifiedOptionsRushedWindow = z.infer<typeof ModifiedOptionsRushedWindowSchema>
 
 export const ModifiedOptionsRushedSchema = z.object({
-  speed: z.string().max(7),
+  speed: z.enum(["express"]),
   signature: z.boolean(),
   /**
    * May be left out: the schema a column is declared to hold doesn't require the key.

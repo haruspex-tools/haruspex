@@ -186,9 +186,9 @@ internal sealed partial class Typer
     /// over them, as COALESCE's (<see cref="TypeChain.Of"/>; observed:
     /// Case_iif_and_choose_take_the_type_of_highest_precedence_over_their_results); null when a result may be, or is the NULL
     /// literal (<c>null-literal</c>), or converting one to the type may overflow (<c>arithmetic-overflow</c>), or for
-    /// <paramref name="also"/>. When
-    /// every other result is a string literal, or every one a number, it is one of them exactly: a literal is varchar or
-    /// nvarchar, never padded, so trailing spaces are its own (observed:
+    /// <paramref name="also"/>. Its
+    /// set is the union of the sets of the results a row can take, each converted to the type (<see cref="JoinedSets"/>; decision
+    /// 0229): a literal beside a char is varchar, never padded, so trailing spaces are its own (observed:
     /// A_literal_result_keeps_its_trailing_spaces_and_a_fixed_length_result_pads). Over live JSON it is text unless the server
     /// folds it to one branch (observed: Case_iif_choose_and_coalesce_over_json_are_text_unless_the_server_folds_them_to_one_branch),
     /// so it is typed only where it is text in every context (<see cref="MayNestAsJson"/>), or directly a column of FOR JSON, where
@@ -203,7 +203,7 @@ internal sealed partial class Typer
     /// <param name="scope">The scope it is read in.</param>
     /// <param name="reached">
     /// Which results a row can take (<see cref="Reached"/>); all when null. Every result counts for the type, as the server
-    /// types the expression, but only those reached for what makes it NULL and for its set of literals.
+    /// types the expression, but only those reached for what makes it NULL and for its value set.
     /// </param>
     private Value Results(TSqlFragment at, List<(ScalarExpression Expression, Value? Value)> results, EquatableArray<IrNullReason> also, ReadScope scope, bool[]? reached = null)
     {
@@ -273,55 +273,9 @@ internal sealed partial class Typer
             Digits = type.Type == BuiltInType.Int && !NeverFoldsToOneResult(at) ? IntDigits.Foldable(given.Select(r => r.Value.Digits)) : IntDigits.OfType,
             Pieces = EitherPieces([.. given.Select(r => r.Expression)], [.. given.Select(r => r.Value)], type, first: false),
         };
-        return LiteralSet(taken.Select(r => r.Expression), type, at) is { } set && value.Shape is ScalarShape scalar
+        return JoinedSets(taken.Select(r => r.Value), type, where) is { } set && value.Shape is ScalarShape scalar
             ? value with { Shape = scalar with { Type = scalar.Type with { Facets = (scalar.Type.Facets ?? new IrFacets()) with { Values = set } } }, Digits = value.Digits, Pieces = value.Pieces }
             : value;
-    }
-
-    /// <summary>
-    /// The exact set of literal results, when every result is one: strings for a string type, numbers for an exact number. A
-    /// literal converts to the type without changing (the type is wide enough for each, and an ASCII varchar literal is the
-    /// same in nvarchar). Items are in a stable order, each once.
-    /// </summary>
-    private IrValueSet? LiteralSet(IEnumerable<ScalarExpression> results, ScalarType type, TSqlFragment at)
-    {
-        var all = results.Select(LiteralOf).ToList();
-        if (all.Any(l => l is null))
-            return null;
-        var literals = all.OfType<(Literal Literal, bool Negative)>().ToList();
-        IReadOnlyList<IrValue> items;
-        if (type.IsString && literals.All(l => l.Literal is StringLiteral))
-        {
-            // A string longer than the type is cut short (a national type stops at 4000 characters).
-            if (!type.IsMax && literals.Any(l => l.Literal.Value.Length > type.Length))
-                return null;
-            items = [.. literals.Select(l => l.Literal.Value).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(s => new IrValue(s, IsString: true))];
-        }
-        else if ((type.IsInteger || type.IsDecimal) && literals.All(l => l.Literal is IntegerLiteral or NumericLiteral))
-        {
-            var numbers = new List<ExactDecimal>();
-            foreach (var (literal, negative) in literals)
-            {
-                if (!ExactDecimal.TryParse(literal.Value, out var number))
-                    return null;
-                number = negative ? number.Negate() : number;
-
-                // Past 38 digits a decimal's scale is cut and a literal with more places is rounded (observed:
-                // Exact_numbers_past_38_digits_keep_their_integer_digits_and_cut_the_scale), so it is not one of its values.
-                if (type.IsDecimal && (number.Scale > type.Scale || number.IntegerDigits > type.Precision - type.Scale))
-                    return null;
-                if (!numbers.Any(n => n.CompareTo(number) == 0))
-                    numbers.Add(number);
-            }
-
-            items = [.. numbers.Order().Select(n => new IrValue(n.ToString(), IsString: false))];
-        }
-        else
-        {
-            return null;
-        }
-
-        return new IrValueSet([.. items], IrValueMatch.Exact, [new IrFactSource(IrFactSourceKind.Expression, At(at).ToString())]);
     }
 
     /// <summary>A result by its expression, which is one node of the syntax: two results may hold equal values.</summary>

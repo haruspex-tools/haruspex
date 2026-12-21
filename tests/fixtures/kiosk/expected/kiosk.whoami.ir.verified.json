@@ -109,6 +109,17 @@
               "from": {
                 "type": "varchar(6)"
               }
+            },
+            "values": {
+              "match": "exact",
+              "items": [
+                "shared"
+              ],
+              "from": [
+                {
+                  "expression": "procedures/whoami.sql:8:8"
+                }
+              ]
             }
           },
           "presence": "always",

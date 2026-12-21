@@ -181,7 +181,8 @@ public class StoredFactsObservationTests(SqlServerFixture server)
         INSERT @t (kind, d, i, b) VALUES ('carriage', 7, -4.7, N'é');
         SELECT t.id, t.kind, t.code, t.d, t.i, t.dflt, t.b FROM @t AS t;
         """,
-        // A temporary table: its varchar and nullable char may lose trailing spaces under the caller's ANSI_PADDING off.
+        // A temporary table: its varchar and nullable char may lose trailing spaces under the caller's ANSI_PADDING off, so each
+        // item is claimed with and without them (decision 0229).
         """
         CREATE PROCEDURE dbo.obs_temp AS
         CREATE TABLE #t (kind varchar(20) NOT NULL, code char(4) NULL, fixed char(4) NOT NULL);
@@ -268,7 +269,7 @@ public class StoredFactsObservationTests(SqlServerFixture server)
 
         var temp = Infer("dbo.obs_temp");
         Assert.Equal(["goods", "open", "shut"], Items(temp, "kind"));
-        Assert.Equal(["G"], Items(temp, "code"));
+        Assert.Equal(["G", "G   "], Items(temp, "code"));
         Assert.Equal(["F   "], Items(temp, "fixed"));
 
         var paths = Infer("dbo.obs_paths");
