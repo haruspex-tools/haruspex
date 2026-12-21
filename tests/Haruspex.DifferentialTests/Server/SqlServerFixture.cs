@@ -433,6 +433,49 @@ public sealed class SqlServerFixture : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// What the server recorded of the one connection it ended whose client connection id is <paramref name="client"/>, once
+    /// it has written it, or null if it hasn't within <paramref name="patience"/>. The client is told of the error before
+    /// the server has finished ending the session, and the record is written only then: sessions with writes to roll back,
+    /// on a busy server, were recorded up to 5.3 seconds after their client had the error (observed on 21 Dec 2026). So the
+    /// record is asked for again until it comes; one ask may end up to five seconds after the patience runs out. It is found by the client connection id, which no other connection has; a spid is
+    /// given again to the next session, so a record with the same spid may be another connection's.
+    /// </summary>
+    internal async Task<string?> EndedConnectionAsync(Guid client, TimeSpan patience, CancellationToken token)
+    {
+        // As the record writes it, upper case with hyphens, so that LIKE finds it under a collation that tells case apart.
+        var id = client.ToString("D").ToUpperInvariant();
+        await using var connection = new SqlConnection(new SqlConnectionStringBuilder(server) { InitialCatalog = "master" }.ConnectionString);
+        await connection.OpenAsync(token).ConfigureAwait(false);
+        await using var command = new SqlCommand("""
+            SELECT TOP (1) CONVERT(nvarchar(max), IIF(CHARINDEX(N'<Stack>', r.record) > 0, LEFT(r.record, CHARINDEX(N'<Stack>', r.record) - 1), r.record))
+            FROM sys.dm_os_ring_buffers AS r
+            WHERE r.ring_buffer_type = N'RING_BUFFER_CONNECTIVITY' AND r.record LIKE N'%<ClientConnectionId>' + @id + N'</ClientConnectionId>%'
+            ORDER BY r.timestamp DESC;
+            """, connection)
+        {
+            // So that an ask on a busy server can't take the default 30 seconds past the patience.
+            CommandTimeout = 5,
+        };
+        command.Parameters.Add(new SqlParameter("@id", System.Data.SqlDbType.NVarChar, 36) { Value = id });
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                if (await command.ExecuteScalarAsync(token).ConfigureAwait(false) is string record)
+                    return record;
+            }
+            catch (SqlException e) when (e.Number == -2 && clock.Elapsed < patience)
+            {
+                // The ask timed out: asked again while there is time.
+            }
+            if (clock.Elapsed >= patience)
+                return null;
+            await Task.Delay(TimeSpan.FromMilliseconds(100), token).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>Validates a run's output against the IR (<see cref="IrValidator"/>).</summary>
     public async Task<ValidationReport> ValidateAsync(ProcedureRun run)
     {
