@@ -497,6 +497,8 @@ fails loudly, with an error saying which, rather than reaching the application's
 - **A table the server refuses** counts as created unless the reason is a function, sequence or operator in its computed columns, `CHECK`s or `DEFAULT`s. So
   where a script's `CREATE TABLE` fails for something else, such as two primary keys, a procedure over the table can be said to be refused
   ([HAR2109](docs/diagnostics/HAR2109.md)) for an error of its own, though the server creates it, and it fails only when it runs.
+- **A view or function the server refuses for an error haruspex doesn't check**, such as a `varchar` stored in a `varbinary` (257), counts as created. So a
+  procedure that reads it can be said to be refused for an error of its own in the same way, though the server creates it.
 
 A case where a claim can be wrong because of how a database is set up, run or loaded,
 and which needs a decision or a larger change before the code handles it, is listed here until it is handled. Not every bug
