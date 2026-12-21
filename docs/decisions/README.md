@@ -198,6 +198,7 @@ no record was deleted to make them.
 | [0227](0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md) | 18 Dec 2026 | A compound assignment to a column is its operation, stored in the column |
 | [0230](0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md) | 18 Dec 2026 | A column SQL Server can't find is a warning where it reaches no output, worded by when the server refuses it |
 | [0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md) | 18 Dec 2026 | A construct a compatibility level refuses is unknown at a level known to refuse it |
+| [0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) | 21 Dec 2026 | A derived table, CTE or construct SQL Server refuses refuses its module |
 
 ## Writing a record
 

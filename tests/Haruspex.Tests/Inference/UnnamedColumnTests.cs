@@ -174,11 +174,13 @@ public class UnnamedColumnTests
     [Theory]
     [InlineData("SELECT d.x FROM (SELECT o.id AS x, o.id + 0 FROM shop.orders AS o) AS d;")]
     [InlineData("WITH c AS (SELECT o.id AS x, o.id + 0 FROM shop.orders AS o) SELECT c.x FROM c;")]
-    public void A_derived_table_or_cte_refuses_an_unnamed_column_so_what_is_read_from_it_stays_unknown(string body)
+    public void A_derived_table_or_cte_with_an_unnamed_column_refuses_its_procedure(string body)
     {
-        var row = Row(Infer($"CREATE PROCEDURE shop.order_totals AS {body}"));
+        // SQL Server refuses the procedure at CREATE (8155), so it returns nothing (decision 0232).
+        var document = Infer($"CREATE PROCEDURE shop.order_totals AS {body}");
 
-        Assert.IsType<IrUnknownType>(Assert.Single(row).Type);
+        Assert.Null(document.Objects.Single(o => o.Id == "shop.order_totals").Results);
+        Assert.Contains(document.Unknowns, u => u.Object == "shop.order_totals" && u.Detail.Contains("has no name for column 2, which SQL Server refuses (error 8155)", StringComparison.Ordinal));
     }
 
     [Fact]

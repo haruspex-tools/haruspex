@@ -40,12 +40,12 @@ public partial class ConstructTests
     [InlineData($"SELECT d.code, d.Qty FROM ({CaseVariantRow}) AS d;")]
     [InlineData($"WITH d AS ({CaseVariantRow}) SELECT code, Qty FROM d;")]
     [InlineData($"SELECT x.code, x.Qty FROM (SELECT * FROM ({CaseVariantRow}) AS d) AS x;")]
-    public void A_relation_whose_columns_differ_only_in_case_is_unknown_where_case_is_ignored(string query)
+    public void A_relation_whose_columns_differ_only_in_case_is_refused_where_case_is_ignored(string query)
     {
+        // SQL Server refuses the procedure for the derived table or CTE (8156), so it never exists and returns nothing (decision 0232).
         var doc = InferProcedure.InferUnder("Latin1_General_100_CI_AS", "*.*", ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{query}"));
 
-        foreach (var name in new[] { "code", "Qty" })
-            Assert.IsType<IrUnknownType>(Fields(doc).Single(f => f.Name == name).Type);
+        Assert.Contains(doc.Unknowns, u => u.Object == "dbo.p" && u.Path == "results" && u.Detail.Contains("names code twice, which SQL Server refuses (error 8156)", StringComparison.Ordinal));
     }
 
     [Fact]

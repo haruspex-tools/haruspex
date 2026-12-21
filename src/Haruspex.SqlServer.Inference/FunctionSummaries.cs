@@ -99,7 +99,13 @@ internal sealed class FunctionSummaries
         if (function is not ScalarFunction scalar)
             return new OneOf(null, new UnknownShape(IrUnknownReason.UnsupportedExpression, $"{name} is not a scalar function.", at));
 
-        // SQL Server refuses to create it, so its declared return type describes nothing (RepeatedCte).
+        // SQL Server refuses to create it, or may, so its declared return type describes nothing (ModuleRefusals, RepeatedCte).
+        if (ModuleRefusals.Of(model, summaries.Bindings.For(scalar.Span, SchemaSearch.Within(scalar)), scalar) is { } found)
+        {
+            var detail = found.Sure ? found.Why.Detail(name.ToString(), "function") : found.Why.Either(name.ToString(), "function", resolvedAtCreate: false);
+            return new OneOf(null, new UnknownShape(IrUnknownReason.UnsupportedQuery, detail, at));
+        }
+
         if (scalar.Body is SqlBody { Statements: var statements } && RepeatedCte.In(statements, model.Names) is { } repeated)
             return new OneOf(null, new UnknownShape(IrUnknownReason.UnsupportedQuery, repeated.Detail(name.ToString(), "the function cannot be created", model.Names), at));
         return new OneOf(Return(scalar, summaries), null);

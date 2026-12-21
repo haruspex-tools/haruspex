@@ -39,9 +39,10 @@ internal static class RefusedObjects
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(summaries);
         Binder BinderOf(SchemaObject module) => summaries.Bindings.For(module.Span, SchemaSearch.Within(module));
-        return model.Views.Select(v => (v.Span, Name: v.Name.ToString(), Kind: "view", Why: BinderOf(v).Refusal(v)))
-            .Concat(model.Functions.Select(f => (f.Span, Name: f.Name.ToString(), Kind: "function", Why: BinderOf(f).Refusal(f))))
-            .Concat(model.Procedures.Select(p => (p.Span, Name: p.Name.ToString(), Kind: "procedure", Why: BinderOf(p).Refusal(p))))
-            .Concat(model.Triggers.Select(t => (t.Span, Name: t.Name.ToString(), Kind: "trigger", Why: BinderOf(t).Refusal(t))));
+        ModuleRefusal? Sure(SchemaObject module) => ModuleRefusals.Of(model, BinderOf(module), module) is { Sure: true } found ? found.Why : null;
+        return model.Views.Select(v => (v.Span, Name: v.Name.ToString(), Kind: "view", Why: Sure(v)))
+            .Concat(model.Functions.Select(f => (f.Span, Name: f.Name.ToString(), Kind: "function", Why: Sure(f))))
+            .Concat(model.Procedures.Select(p => (p.Span, Name: p.Name.ToString(), Kind: "procedure", Why: Sure(p))))
+            .Concat(model.Triggers.Select(t => (t.Span, Name: t.Name.ToString(), Kind: "trigger", Why: Sure(t))));
     }
 }

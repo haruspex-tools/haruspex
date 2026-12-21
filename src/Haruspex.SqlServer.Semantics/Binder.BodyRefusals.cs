@@ -1,0 +1,177 @@
+using Haruspex.Collections;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
+
+namespace Haruspex.SqlServer.Semantics;
+
+// The refusals of a definition's own text, in the order SQL Server reports them (decision 0232).
+public sealed partial class Binder
+{
+    /// <summary>
+    /// The first refusal of <paramref name="definition"/>'s own text that the collation surely makes one, in the order SQL Server
+    /// reports them; null when there is none. Each check is a <c>WITH</c> that names a CTE twice (239), or a CTE, derived table
+    /// or <c>VALUES</c> list whose columns are not each named once (<see cref="ModuleRefusal.OfDerived"/>,
+    /// <see cref="ModuleRefusal.OfValues"/>).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The order is observed (<c>Where_several_derived_tables_are_refused_the_server_reports_one_first</c>,
+    /// <c>A_procedure_is_refused_for_a_derived_table_wherever_it_stands_unless_its_names_wait_until_it_runs</c>): the statements in
+    /// order, after a <c>RETURN</c> too; in a statement, its <c>WITH</c>'s CTEs in order, a repeated name before that CTE's query
+    /// and an earlier CTE's own refusal before it; in a query, its <c>FROM</c> (its sources left to right, an <c>ON</c> after
+    /// its join's sides), <c>WHERE</c>, <c>GROUP BY</c>, <c>HAVING</c>, the select list, <c>ORDER BY</c>; in an <c>UPDATE</c> or
+    /// <c>DELETE</c>, its <c>FROM</c> and <c>WHERE</c> before its <c>SET</c>. A relation's contents come before its own columns.
+    /// So each check is keyed by the clause it stands in, in each query around it, outermost first, and then by where it ends;
+    /// a repeated CTE name by where that CTE starts.
+    /// </para>
+    /// <para>
+    /// Each derived table and <c>VALUES</c> list is bound on its own, with the statement's CTEs and the body's declarations in
+    /// force: only its names count, and a name it takes from outside it, through <c>APPLY</c> or a correlation, is its last part
+    /// whatever it binds to. A star it can't expand there leaves its names unknown, and nothing is said of it.
+    /// </para>
+    /// </remarks>
+    /// <param name="definition">A view's or inline function's query, or a module's or query file's statements.</param>
+    /// <param name="declarations">What the body declares, or null for none.</param>
+    private ModuleRefusal? FirstRefusal(TSqlFragment definition, BodyDeclarations? declarations)
+    {
+        var found = new Checked();
+        definition.Accept(found);
+        var start = declarations is null ? NameEnvironment.Empty : NameEnvironment.Empty.WithDeclarations(declarations);
+        var checks = new List<(List<int> Key, Func<ModuleRefusal?> Check)>();
+
+        // The statement a fragment is in, innermost, and the names in force there.
+        TSqlStatement? StatementOf(TSqlFragment fragment) =>
+            found.Statements.Where(s => Contains(s, fragment)).MaxBy(s => s.StartOffset);
+        NameEnvironment NamesAt(TSqlStatement? statement) =>
+            statement is StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: { } with } ? BindWith(with, start).Names : start;
+        ModuleRefusal? Placed(ModuleRefusal? refused, TSqlFragment at) =>
+            refused is null ? null : refused with { Statement = StatementOf(at) is { } statement ? At(statement) : null };
+
+        foreach (var with in found.WithClauses)
+        {
+            if (RepeatedCte.Of(with, Model.Names) is { Refused: true } repeated)
+                checks.Add((Key(repeated.At, repeated.At.StartOffset, found), () => new ModuleRefusal(repeated.Why, "rename one of the two") { RepeatsCte = true }));
+            var statement = StatementOf(with);
+            for (var i = 0; i < with.CommonTableExpressions.Count; i++)
+            {
+                var cte = with.CommonTableExpressions[i];
+                var index = i;
+                checks.Add((Key(cte, End(cte), found), () => Placed(Cte(with, index, start), cte)));
+            }
+        }
+
+        foreach (var derived in found.Derived)
+            checks.Add((Key(derived, End(derived), found), () => Placed(Derived(derived, NamesAt(StatementOf(derived))), derived)));
+
+        foreach (var values in found.Values)
+        {
+            var rows = values.RowValues.Select(r => r.ColumnValues.Count).ToList();
+            checks.Add((Key(values, End(values), found), () => Placed(ModuleRefusal.OfValues(values.Alias?.Value ?? "", [.. values.Columns.Select(c => c.Value)], rows, Model.Names), values)));
+        }
+
+        checks.Sort((a, b) => Compare(a.Key, b.Key));
+        return checks.Select(c => c.Check()).FirstOrDefault(r => r is not null);
+    }
+
+    /// <summary>What refuses the CTE at <paramref name="index"/> of <paramref name="with"/> for its columns.</summary>
+    private ModuleRefusal? Cte(WithCtesAndXmlNamespaces with, int index, NameEnvironment names)
+    {
+        var cte = with.CommonTableExpressions[index];
+        var bound = BindWith(with, names).Ctes[index].Query;
+        return ModuleRefusal.OfDerived("CTE", cte.ExpressionName.Value, [.. cte.Columns.Select(c => c.Value)], Known(bound), Model.Names);
+    }
+
+    /// <summary>What refuses <paramref name="derived"/> for its columns, its query bound on its own with <paramref name="names"/> in force.</summary>
+    private ModuleRefusal? Derived(QueryDerivedTable derived, NameEnvironment names) =>
+        ModuleRefusal.OfDerived("derived table", derived.Alias?.Value ?? "", [.. derived.Columns.Select(c => c.Value)], Known(Bind(derived.QueryExpression, null, names)), Model.Names);
+
+    /// <summary>
+    /// A query's names, unless one of its columns is named after a column the model doesn't record, whose name is unknown rather
+    /// than missing (<see cref="NamedAfterAnUnrecordedColumn"/>).
+    /// </summary>
+    private static EquatableArray<string?>? Known(BoundQuery query) =>
+        FirstQuery(query.Syntax) is QuerySpecification first
+        && first.SelectElements.OfType<SelectScalarExpression>().Any(c => c.ColumnName is null && NamedAfterAnUnrecordedColumn(Reference(c.Expression)))
+            ? null
+            : query.Names;
+
+    /// <summary>
+    /// Where a check at <paramref name="offset"/> stands in the server's order: for each query, <c>UPDATE</c> or <c>DELETE</c>
+    /// around <paramref name="node"/>, outermost first, where it starts and the rank of the clause the node is in; then the offset.
+    /// </summary>
+    private static List<int> Key(TSqlFragment node, int offset, Checked found)
+    {
+        var key = new List<int>();
+        foreach (var around in found.Clauses.Where(c => !ReferenceEquals(c, node) && Contains(c, node)).OrderBy(c => c.StartOffset))
+        {
+            key.Add(around.StartOffset);
+            key.Add(Rank(around, node.StartOffset));
+        }
+
+        key.Add(offset);
+        return key;
+    }
+
+    /// <summary>The rank of the clause of <paramref name="around"/> that the offset is in, in the order the server checks them.</summary>
+    private static int Rank(TSqlFragment around, int offset)
+    {
+        bool In(TSqlFragment? clause) => clause is not null && clause.StartOffset <= offset && offset < End(clause);
+        return around switch
+        {
+            QuerySpecification query when In(query.FromClause) => 1,
+            QuerySpecification query when In(query.WhereClause) => 2,
+            QuerySpecification query when In(query.GroupByClause) => 3,
+            QuerySpecification query when In(query.HavingClause) => 4,
+            QuerySpecification query when query.SelectElements.Any(In) => 5,
+            QuerySpecification query when In(query.OrderByClause) => 6,
+            UpdateSpecification update when In(update.FromClause) => 1,
+            UpdateSpecification update when In(update.WhereClause) => 2,
+            UpdateSpecification update when update.SetClauses.Any(In) => 5,
+            DeleteSpecification delete when In(delete.FromClause) => 1,
+            DeleteSpecification delete when In(delete.WhereClause) => 2,
+            _ => 7,
+        };
+    }
+
+    private static int Compare(List<int> a, List<int> b)
+    {
+        for (var i = 0; i < Math.Min(a.Count, b.Count); i++)
+        {
+            if (a[i] != b[i])
+                return a[i].CompareTo(b[i]);
+        }
+
+        return a.Count.CompareTo(b.Count);
+    }
+
+    private static int End(TSqlFragment fragment) => fragment.StartOffset + fragment.FragmentLength;
+
+    private static bool Contains(TSqlFragment outer, TSqlFragment inner) => outer.StartOffset <= inner.StartOffset && End(inner) <= End(outer);
+
+    /// <summary>What a definition holds that its own refusals are found in, and what orders them.</summary>
+    private sealed class Checked : TSqlFragmentVisitor
+    {
+        public List<TSqlStatement> Statements { get; } = [];
+
+        public List<TSqlFragment> Clauses { get; } = [];
+
+        public List<WithCtesAndXmlNamespaces> WithClauses { get; } = [];
+
+        public List<QueryDerivedTable> Derived { get; } = [];
+
+        public List<InlineDerivedTable> Values { get; } = [];
+
+        public override void Visit(TSqlStatement node) => Statements.Add(node);
+
+        public override void Visit(QuerySpecification node) => Clauses.Add(node);
+
+        public override void Visit(UpdateSpecification node) => Clauses.Add(node);
+
+        public override void Visit(DeleteSpecification node) => Clauses.Add(node);
+
+        public override void Visit(WithCtesAndXmlNamespaces node) => WithClauses.Add(node);
+
+        public override void Visit(QueryDerivedTable node) => Derived.Add(node);
+
+        public override void Visit(InlineDerivedTable node) => Values.Add(node);
+    }
+}

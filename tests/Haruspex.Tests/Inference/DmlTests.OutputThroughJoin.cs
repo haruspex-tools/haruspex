@@ -125,7 +125,6 @@ public partial class DmlTests
     [Theory]
     [InlineData("DELETE p OUTPUT deleted.label FROM (SELECT i.id, i.label FROM dbo.item AS i JOIN dbo.note AS n ON n.id = i.id) AS p;", "refuses a DELETE")]
     [InlineData("WITH c AS (SELECT label, text FROM dbo.item AS i JOIN dbo.note AS n ON n.id = i.id) UPDATE c SET label = N'x' OUTPUT inserted.label;", "without its source")]
-    [InlineData("WITH c AS (SELECT * FROM dbo.item AS i JOIN dbo.note AS n ON n.id = i.id) UPDATE c SET label = N'x' OUTPUT inserted.label;", "without its source")]
     [InlineData("WITH a AS (SELECT i.id, i.label, n.text FROM dbo.item AS i JOIN dbo.note AS n ON n.id = i.id), b AS (SELECT id, label, UPPER(text) AS loud FROM a) UPDATE b SET label = N'x' OUTPUT inserted.label;", "computed")]
     [InlineData("WITH c AS (SELECT i.id, i.label, n.text FROM dbo.item AS i JOIN dbo.note_view AS n ON n.id = i.id) UPDATE c SET label = N'x' OUTPUT inserted.label;", "not one table of the project")]
     [InlineData("DECLARE @t table (id int); WITH c AS (SELECT i.id, i.label FROM dbo.item AS i JOIN @t AS t ON t.id = i.id) UPDATE c SET label = N'x' OUTPUT inserted.label;", "table variable")]

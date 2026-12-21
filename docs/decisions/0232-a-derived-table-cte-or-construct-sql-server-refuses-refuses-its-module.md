@@ -1,0 +1,81 @@
+# A derived table, CTE or construct SQL Server refuses refuses its module
+
+**Date:** 21 Dec 2026
+
+**Decision.** A view, function, procedure, trigger or query file whose derived table, CTE or `VALUES` list SQL Server refuses
+for its columns, or that holds a construct the declared compatibility level refuses at `CREATE`, never exists. What reads it is
+unknown, in every kind of module, and the module gets [HAR2109](../diagnostics/HAR2109.md) where the refusal is sure, as
+[decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) gives it for a view's columns. Where the
+definition also names what the project doesn't create, the reason says what may happen instead, and there is no warning. A
+query file is unknown with the same reasons and no warning.
+
+**Context.** Each was typed: a procedure returned the result set of a statement the server never compiles, a view its columns,
+a multi-statement function its declared table and a scalar function its declared type. Observed on SQL Server 2025 at
+compatibility 160 and 170 (`BindingObservationTests.RefusedDerivedTables.cs`), in a view, an inline, multi-statement and scalar
+function, a procedure, a trigger and a batch alike:
+
+| A derived table, CTE or `VALUES` list | Error |
+|---|---|
+| A column without a name, and no column list | 8155 |
+| Two columns of a name the collation takes for one, and no column list | 8156 |
+| A name twice in its column list | 8156 |
+| A column list shorter than its query or rows | 8158 |
+| A column list longer than its query or rows | 8159 |
+| Rows of different numbers of values, in a `VALUES` list | 10709 |
+
+A derived table under `EXISTS`, in a scalar subquery, after `APPLY`, in a `MERGE`'s `USING`, inside another derived table, in a
+recursive CTE and after a `RETURN` counts the same. The second query of a `UNION` needs no names, and a column list of the right
+length makes the query's own names irrelevant.
+
+A construct the level refuses at `CREATE` with an error of its own ([decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md):
+`REGEXP_LIKE` below 170, a `WINDOW` clause below 160, `TRY_CONVERT` below 110 and the table's other such rows) refuses every kind
+of module, over a missing table too.
+
+**The order.** Where several apply, the server reports one, observed by
+`Where_several_derived_tables_are_refused_the_server_reports_one_first`: a construct the level refuses first, wherever it stands;
+then the statements in order; in a statement, its `WITH`'s CTEs in order, a name an earlier CTE has (239) at that CTE, before its
+query, and after the earlier CTE's own refusal; in a query, its `FROM` (its sources left to right, an `ON` after its join's
+sides), `WHERE`, `GROUP BY`, `HAVING`, the select list, then `ORDER BY`; a derived table's contents before its own columns; in
+an `UPDATE` or `DELETE`, its `FROM` and `WHERE` before its `SET`. In one relation, a column list's length before a name twice in
+it; without one, a column without a name anywhere before a name twice. The warning names the error the server reports.
+
+**Names the project doesn't create.** A view or inline function resolves every name at `CREATE`, so over a missing table it is
+refused for that (208) instead: it is refused either way. A procedure, trigger, or multi-statement or scalar function waits to
+resolve a statement whose first source is missing (deferred name resolution), and then checks that statement's derived tables
+only when it runs: the server creates it, and it fails at the statement (observed:
+`A_derived_table_after_a_missing_table_is_refused_for_that_or_fails_when_it_runs`). A missing name later in the statement, or in
+another statement, does not defer it, and the server refuses it at `CREATE` as if none were missing (observed:
+`A_procedure_is_refused_for_a_derived_table_wherever_it_stands_unless_its_names_wait_until_it_runs`).
+
+**What follows from it.**
+
+- `Binder.Refused` (Semantics) gives a definition's first refusal in that order, and whether it is sure. Its checks are
+  `ModuleRefusal.OfDerived` and `ModuleRefusal.OfValues`, beside the check for a CTE named twice (239) and a view's `ModuleRefusal.OfColumns`. Each derived table is bound
+  on its own with the statement's CTEs and the body's declarations in force, and only its names count; one whose names aren't
+  known (a star that can't be expanded there, a pseudo-column whose name the model doesn't record) says nothing.
+- Sure is decision 0225's rule, unchanged: everything the definition names is the project's. It is conservative here too: a
+  procedure whose missing name doesn't defer the statement is refused all the same, but haruspex doesn't tell where each name
+  stands, so it isn't warned of.
+- `ModuleRefusals` (Inference) puts the level's refusal first, and every reader asks it: `RefusedObjects` for the warning, the
+  reader of a view, an inline or multi-statement function (`Typer.NotCreated`), a scalar function (`FunctionSummaries`), a
+  procedure (`ProcedureCalls`), a query file (`QueryFiles`) and a write whose trigger it refuses (`FiredTriggers`).
+- Where it isn't sure, a view or inline function "cannot be created either way", and any other module "either refuses to
+  create ... or creates it and fails when it reaches the statement at ...". This closes decision 0225's last gap: a procedure or
+  function whose `WITH` names a CTE twice over a missing table was said to be one that cannot be created.
+
+**Left out.**
+
+- **A query file in HAR2109.** The warning names objects; a refused query file is unknown with no warning.
+- **A CTE the statement doesn't read**, which the server refuses in some forms (422), and **an implicit conversion from
+  `varchar` to `varbinary`** (257): the rule for the first isn't observed yet, and both are typed as before.
+- **The operator refusals** (402, 206, 8117): they refuse a `SELECT` as well as a module, so the fix is in how each operator is
+  typed, not here.
+- **A collation that only may take two names for one** keeps decision 0220's rule: the relation is listed as a database that
+  tells them apart reads it, and nothing is refused.
+
+**Alternatives.**
+
+- *Order by the text.* Simple, but the server checks a query's `FROM` before its select list, so the warning would sometimes
+  name an error the server never gives.
+- *Tell a deferred statement from one that isn't.* True to the server, and it would warn of more procedures, but it needs the
+  binding order of every name; a warning is not worth a claim that may be untrue.

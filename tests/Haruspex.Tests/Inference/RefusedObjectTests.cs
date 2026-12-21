@@ -12,7 +12,7 @@ namespace Haruspex.Tests.Inference;
 /// whether or not anything reads it, with the error the server gives and a remedy that creates it (observed:
 /// <c>BindingObservationTests.RefusedObjects</c>). A module the server creates gets none, and neither does one a collation only may refuse.
 /// </summary>
-public class RefusedObjectTests
+public partial class RefusedObjectTests
 {
     private const string Tables = """
         CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY, label nvarchar(10) NULL, qty int NOT NULL DEFAULT 0);

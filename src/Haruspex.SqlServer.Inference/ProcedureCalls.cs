@@ -232,7 +232,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
 
             if (iteration.End != IterationEnd.Unsettled)
             {
-                walked = NotCreated(procedure, statements, walked);
+                walked = NotCreated(procedure, statements, walked, summaries);
                 if (!frame.Dependent)
                     cache[(procedure.Name, context)] = walked;
                 return walked;
@@ -251,18 +251,26 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
     }
 
     /// <summary>
-    /// What a procedure whose body repeats a CTE name, or may, gives where the walk didn't stop at that <c>WITH</c>: SQL Server
-    /// compiles the whole body at CREATE and refuses it (239), after a <c>RETURN</c> too (<see cref="RepeatedCte"/>), so the
-    /// procedure never exists and its results are unknown, in the words a view's are. Where the walk reached the <c>WITH</c>, its
-    /// block already says why, naming the statement (<c>Walker.Blocked</c>), and is kept. So does one that sets a variable beside
-    /// a column it can't hold (<see cref="Walked.NotCreated"/>), refused at CREATE whatever block the walk met.
+    /// What a procedure SQL Server refuses to create, or may, gives: SQL Server compiles the whole body at CREATE, after a
+    /// <c>RETURN</c> too, so the procedure never exists and its results are unknown, in the words a view's are. The first
+    /// refusal in the server's order gives the reason (<see cref="ModuleRefusals"/>, decision 0232); where it isn't sure, the
+    /// procedure may be created, and fails when it reaches the statement. Where the walk reached a <c>WITH</c> that repeats a CTE
+    /// name, its block already says why, naming the statement (<c>Walker.Blocked</c>), and is kept; so does one that sets a
+    /// variable beside a column it can't hold (<see cref="Walked.NotCreated"/>), refused at CREATE whatever block the walk met.
     /// </summary>
-    private Walked NotCreated(Procedure procedure, StatementList statements, Walked walked) =>
-        walked.Blocker is null && RepeatedCte.In(statements, model.Names) is { } repeated
-            ? new Walked(null, [], new UnknownShape(IrUnknownReason.UnsupportedQuery, repeated.Detail(procedure.Name.ToString(), "the procedure cannot be created", model.Names), procedure.Span.Start), walked.Declared)
+    private Walked NotCreated(Procedure procedure, StatementList statements, Walked walked, Summaries summaries)
+    {
+        var name = procedure.Name.ToString();
+        UnknownShape Unknown(string detail) => new(IrUnknownReason.UnsupportedQuery, detail, procedure.Span.Start);
+        var found = ModuleRefusals.Of(model, summaries.Bindings.For(procedure.Span, SchemaSearch.Within(procedure)), procedure);
+        if (found is { Why.RepeatsCte: false } || (found is not null && walked.Blocker is null))
+            return new Walked(null, [], Unknown(found.Sure ? found.Why.Detail(name, "procedure") : found.Why.Either(name, "procedure", resolvedAtCreate: false)), walked.Declared);
+        return found is null && walked.Blocker is null && RepeatedCte.In(statements, model.Names) is { } repeated
+            ? new Walked(null, [], Unknown(repeated.Detail(name, "the procedure cannot be created", model.Names)), walked.Declared)
             : walked.NotCreated is { } refused
                 ? new Walked(null, [], refused, walked.Declared)
                 : walked;
+    }
 
     /// <summary>
     /// A recursive call: the result sets assumed of the callee (none at first, so the path through the call ends), and every

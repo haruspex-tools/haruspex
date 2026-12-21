@@ -266,7 +266,7 @@ internal sealed partial class Typer
                 : Unsupported(IrUnknownReason.UnsupportedSource, $"{view.Name} is a system view, whose columns master.dacpac lists without their types.", at));
         }
 
-        if (NotCreated(select, view.Name.ToString(), "view") is { } refused)
+        if (NotCreated(view, select, resolvedAtCreate: true) is { } refused)
             return refused;
 
         // Its stars are expanded, as SQL Server bound them when it created the view.
@@ -297,17 +297,28 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// What a view or function whose definition repeats a CTE name, or may (<see cref="RepeatedCte"/>), holds: unknown, with its
-    /// columns unlisted, as binding lists none (<c>Binder.ViewColumns</c>, <c>Binder.FunctionColumns</c>); null when it names each
-    /// once. The reason names the object and says what to do (<see cref="RepeatedCte.Detail"/>).
+    /// What a view or function SQL Server refuses to create, or may, for its own text holds: unknown, with its columns unlisted.
+    /// The first refusal in the server's order, sure or not, gives the reason (<see cref="ModuleRefusals"/>, decision 0232); a
+    /// definition that repeats a CTE name the collation only may take for another's (<see cref="RepeatedCte"/>) gives that.
+    /// Null when nothing refuses it.
     /// </summary>
+    /// <param name="module">The view or function.</param>
     /// <param name="definition">The view's query or the function's body.</param>
-    /// <param name="name">The view's or function's name.</param>
-    /// <param name="kind"><c>view</c> or <c>function</c>.</param>
-    internal LocalRelationValues? NotCreated(TSqlFragment definition, string name, string kind) =>
-        RepeatedCte.In(definition, model.Names) is { } repeated
+    /// <param name="resolvedAtCreate">Whether it is a view or inline function, whose names the server resolves at CREATE.</param>
+    internal LocalRelationValues? NotCreated(SchemaObject module, TSqlFragment definition, bool resolvedAtCreate)
+    {
+        var name = module.Name.ToString();
+        var kind = module is View ? "view" : "function";
+        if (ModuleRefusals.Of(model, binder, module) is { } found)
+        {
+            var detail = found.Sure ? found.Why.Detail(name, kind) : found.Why.Either(name, kind, resolvedAtCreate);
+            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, detail, module.Span.Start));
+        }
+
+        return RepeatedCte.In(definition, model.Names) is { } repeated
             ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, repeated.Detail(name, $"the {kind} cannot be created", model.Names), At(repeated.At)))
             : null;
+    }
 
     /// <summary>
     /// What a view or inline function whose columns binding can't list holds: unknown, with the error SQL Server surely refuses it

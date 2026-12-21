@@ -1,4 +1,5 @@
 using Haruspex.Collections;
+using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
 
 namespace Haruspex.SqlServer.Semantics;
@@ -11,8 +12,11 @@ namespace Haruspex.SqlServer.Semantics;
 /// <remarks>
 /// <para>
 /// Each refusal is a check, tried in the order SQL Server reports them where several apply (observed:
-/// <c>Where_several_refusals_apply_the_server_reports_one_first</c>): first a body's own (<see cref="OfBody"/>), then a view's or
-/// inline function's columns (<see cref="OfColumns"/>). Another refusal is added as one more check in its place in that order.
+/// <c>Where_several_refusals_apply_the_server_reports_one_first</c>, <c>Where_several_derived_tables_are_refused_the_server_reports_one_first</c>):
+/// first a body's own, a CTE named twice (239) and a CTE, derived table or <c>VALUES</c> list whose columns are not each named once
+/// (<see cref="OfDerived"/>, <see cref="OfValues"/>), in the order <see cref="Binder.Refused(Procedure)"/> takes them (decision
+/// 0232); then a view's or inline function's columns (<see cref="OfColumns"/>). Another refusal is added as one more check in its
+/// place in that order.
 /// </para>
 /// <para>
 /// Only a refusal that is sure is one: a pair of names the collation only may take for one, which the server may create, is not.
@@ -23,24 +27,37 @@ namespace Haruspex.SqlServer.Semantics;
 /// <param name="Remedy">What creates the object instead, such as <c>rename one of the two</c>.</param>
 public sealed record ModuleRefusal(string Why, string Remedy)
 {
+    /// <summary>
+    /// Where the statement the refusal is in starts, for a body's own refusal (<see cref="Binder.Refused(Procedure)"/>): a module
+    /// the server creates all the same, because a name in it waits until it runs, fails when it reaches that statement. Null for
+    /// any other refusal.
+    /// </summary>
+    public SourceLocation? Statement { get; init; }
+
+    /// <summary>Whether it is a <c>WITH</c> that names a CTE twice (239), which a module created all the same fails at.</summary>
+    public bool RepeatsCte { get; init; }
+
+    /// <summary>What a module the server creates all the same fails when it reaches: <c>its WITH</c>, or the statement.</summary>
+    public string Reached => RepeatsCte ? "its WITH" : $"the statement at {Statement}";
+
     /// <summary>The reason, naming the object, as a warning and every reader of the object give it.</summary>
-    /// <param name="name">The object's name.</param>
-    /// <param name="kind"><c>view</c>, <c>function</c>, <c>procedure</c> or <c>trigger</c>.</param>
-    public string Detail(string name, string kind) => $"{name}: {Why}, so the {kind} cannot be created; {Remedy}.";
+    /// <param name="name">The object's name, or a query file's path.</param>
+    /// <param name="kind"><c>view</c>, <c>function</c>, <c>procedure</c>, <c>trigger</c>, or <c>file</c> for a query file.</param>
+    public string Detail(string name, string kind) =>
+        kind == "file" ? $"{name}: {Why}, so the file cannot be run; {Remedy}." : $"{name}: {Why}, so the {kind} cannot be created; {Remedy}.";
 
     /// <summary>
-    /// What refuses a definition whatever kind of object it is: a <c>WITH</c> anywhere in it that surely names a CTE twice (239), after
-    /// a <c>RETURN</c> too, since the whole body is compiled at CREATE. Null when nothing does.
+    /// The reason where the refusal isn't sure because the definition also names what the project doesn't create (decision 0232).
+    /// A view or inline function is refused either way, since the server resolves its names at CREATE (208); any other module may
+    /// be created, its names waiting until it runs, and it then fails when it reaches the statement (<see cref="Reached"/>).
     /// </summary>
-    /// <remarks>
-    /// Inference's own scans for a refused body (<c>Typer.NotCreated</c>, <c>ProcedureCalls.NotCreated</c>) decide what readers of
-    /// the object are told; a refusal they learn that is sure belongs here too, as a check after this one, so that the object is
-    /// warned of as well.
-    /// </remarks>
-    /// <param name="definition">A view's query or a module's body.</param>
-    /// <param name="names">How the database compares names.</param>
-    public static ModuleRefusal? OfBody(Microsoft.SqlServer.TransactSql.ScriptDom.TSqlFragment? definition, NameComparison names) =>
-        RepeatedCte.In(definition, names) is { Refused: true } repeated ? new ModuleRefusal(repeated.Why, "rename one of the two") : null;
+    /// <param name="name">The object's name, or a query file's path.</param>
+    /// <param name="kind"><c>view</c>, <c>function</c>, <c>procedure</c>, or <c>file</c> for a query file.</param>
+    /// <param name="resolvedAtCreate">Whether it is a view or inline function, whose names the server resolves at CREATE.</param>
+    public string Either(string name, string kind, bool resolvedAtCreate) =>
+        resolvedAtCreate ? $"{name}: {Why}, if it doesn't first refuse a name the project doesn't create; either way the {kind} cannot be created; {Remedy}."
+        : kind == "file" ? $"{name}: {Why}, but it also names what the project doesn't create, so SQL Server either refuses to run the file or fails when it reaches {Reached}; {Remedy}."
+        : $"{name}: {Why}, but it also names what the project doesn't create, so SQL Server either refuses to create the {kind} or creates it and fails when it reaches {Reached}; {Remedy}.";
 
     /// <summary>
     /// What refuses a view or inline function for its columns, in the order SQL Server checks them: a column list of another length
@@ -83,6 +100,77 @@ public sealed record ModuleRefusal(string Why, string Remedy)
         var unnamed = query.ToList().FindIndex(string.IsNullOrEmpty);
         return unnamed >= 0
             ? new ModuleRefusal($"its column {unnamed + 1} has no name, which SQL Server refuses (error {(view ? 4511 : 4514)})", $"name it with AS{listed}")
+            : null;
+    }
+
+    /// <summary>
+    /// What refuses a module for a derived table or CTE, in the order SQL Server checks them (observed:
+    /// <c>Where_several_derived_tables_are_refused_the_server_reports_one_first</c>): with a column list, one of another length than
+    /// the query's columns (8158 when the query has more, 8159 when fewer), then a name twice in the list (8156); without one, a
+    /// column without a name (8155) anywhere before two of a name the collation surely takes for one (8156). Null when none
+    /// applies, and when the query's names aren't known. Null exactly where <see cref="BoundQuery.Listed"/> lists the columns,
+    /// given known names.
+    /// </summary>
+    /// <param name="relation"><c>derived table</c> or <c>CTE</c>.</param>
+    /// <param name="name">Its name.</param>
+    /// <param name="columnList">Its column list, empty when it has none.</param>
+    /// <param name="queryNames">Its query's column names, null for a column without one; null when they aren't known.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static ModuleRefusal? OfDerived(string relation, string name, IReadOnlyList<string> columnList, EquatableArray<string?>? queryNames, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(columnList);
+        ArgumentNullException.ThrowIfNull(names);
+        if (queryNames is not { } query)
+            return null;
+        var shown = $"its {relation} {Shown(name)}";
+        if (columnList.Count > 0)
+            return OfList($"the query of {shown} has {Columns(query.Count)}", query.Count, shown, columnList, names);
+        var unnamed = query.ToList().FindIndex(string.IsNullOrEmpty);
+        if (unnamed >= 0)
+            return new ModuleRefusal($"{shown} has no name for column {unnamed + 1}, which SQL Server refuses (error 8155)", $"name it with AS, or list the {relation}'s columns");
+        return Twice(query, names) is { } twice
+            ? new ModuleRefusal($"{shown} names {twice} twice, which SQL Server refuses (error 8156)", $"give one of the two another name with AS, or list the {relation}'s columns")
+            : null;
+    }
+
+    /// <summary>
+    /// What refuses a module for a <c>VALUES</c> list in a <c>FROM</c>: rows of different numbers of values (10709); without a column
+    /// list, its columns have no names (8155); with one, a list of another length than its rows (8158, 8159), then a name twice in
+    /// the list (8156). Null when none applies.
+    /// </summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="columnList">Its column list, empty when it has none.</param>
+    /// <param name="rows">How many values each row has.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static ModuleRefusal? OfValues(string name, IReadOnlyList<string> columnList, IReadOnlyList<int> rows, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(columnList);
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(names);
+        if (rows.Count == 0)
+            return null;
+        var shown = $"its VALUES list {Shown(name)}";
+        if (rows.Any(r => r != rows[0]))
+            return new ModuleRefusal($"the rows of {shown} have different numbers of values, which SQL Server refuses (error 10709)", "give every row the same number of values");
+        if (columnList.Count == 0)
+            return new ModuleRefusal($"{shown} has no name for column 1, which SQL Server refuses (error 8155)", "list the VALUES list's columns");
+        return OfList($"the rows of {shown} have {Columns(rows[0])}", rows[0], shown, columnList, names);
+    }
+
+    /// <summary>What refuses a column list of a relation with <paramref name="count"/> columns: its length (8158, 8159), then a name twice (8156).</summary>
+    private static ModuleRefusal? OfList(string has, int count, string shown, IReadOnlyList<string> columnList, NameComparison names)
+    {
+        if (columnList.Count != count)
+        {
+            return new ModuleRefusal(
+                $"{has} and its column list names {columnList.Count}, which SQL Server refuses (error {(count > columnList.Count ? 8158 : 8159)})",
+                count == 1 ? "name the one column in the list" : $"name each of the {count} columns in the list");
+        }
+
+        return Twice(columnList, names) is { } inList
+            ? new ModuleRefusal($"the column list of {shown} names {inList} twice, which SQL Server refuses (error 8156)", "name each column once")
             : null;
     }
 

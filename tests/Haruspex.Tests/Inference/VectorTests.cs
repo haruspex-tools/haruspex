@@ -427,7 +427,7 @@ public class VectorTests
         if (typed)
             Assert.Equal("nvarchar(40)", Sql(doc, "chunk"));
         else
-            Assert.Contains(doc.Unknowns, u => u.Detail.Contains("compatibility level 170", StringComparison.Ordinal) && u.Reason == IrUnknownReason.UnsupportedSource);
+            Assert.Contains(doc.Unknowns, u => u.Object == "shop.p" && u.Path == "results" && u.Detail.Contains("AI_GENERATE_CHUNKS needs compatibility level 170", StringComparison.Ordinal) && u.Detail.Contains("so the procedure cannot be created", StringComparison.Ordinal));
     }
 }
 

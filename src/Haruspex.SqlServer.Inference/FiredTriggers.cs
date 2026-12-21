@@ -40,19 +40,17 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     private TriggerRefusal? refusing;
 
     /// <summary>
-    /// Why <paramref name="trigger"/>, the project's trigger on <paramref name="name"/>, may not exist as written: its body surely
-    /// names a CTE twice (239, <see cref="ModuleRefusal.OfBody"/>). It surely never exists only where the server surely refuses it
-    /// (<see cref="Binder.Refusal(Trigger)"/>); where its body reads a name the project lacks, the server may create it, and it
-    /// fails when it runs. Null where it is created, or a collation only may refuse it.
+    /// Why <paramref name="trigger"/>, the project's trigger on <paramref name="name"/>, may not exist as written: the first refusal
+    /// of its body in the server's order (<see cref="ModuleRefusals"/>, decision 0232). It surely never exists only where the
+    /// server surely refuses it; where its body reads a name the project lacks, the server may create it, and it fails when it
+    /// reaches the statement. Null where it is created, or a collation only may refuse it.
     /// </summary>
-    private TriggerRefusal? Refused(Trigger trigger, ObjectName name, Binder binder)
+    private TriggerRefusal? Refused(Trigger trigger, ObjectName name, Binder binder) => ModuleRefusals.Of(model, binder, trigger) switch
     {
-        if (binder.Refusal(trigger) is { } sure)
-            return new($"SQL Server refuses to create the project's trigger {trigger.Name} on {name} ({trigger.Span}): {sure.Why}", Sure: true);
-        return trigger.Body is SqlBody { Statements: var body } && ModuleRefusal.OfBody(body, model.Names) is { } refused
-            ? new($"the project's trigger {trigger.Name} on {name} ({trigger.Span}) is either refused by SQL Server or fails when it reaches its WITH: {refused.Why}", Sure: false)
-            : null;
-    }
+        { Sure: true, Why: var sure } => new($"SQL Server refuses to create the project's trigger {trigger.Name} on {name} ({trigger.Span}): {sure.Why}", Sure: true),
+        { Why: var refused } => new($"the project's trigger {trigger.Name} on {name} ({trigger.Span}) is either refused by SQL Server or fails when it reaches {refused.Reached}: {refused.Why}", Sure: false),
+        null => null,
+    };
 
     /// <summary>
     /// What the triggers a write may fire can do, at any depth. Warns, once per name, of each object written that the project does not define.

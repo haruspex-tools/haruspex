@@ -162,7 +162,7 @@ internal sealed partial class Typer
         var names = NameEnvironment.Empty.WithDeclarations(binder.Declarations(function.Parameters));
         var at = At(select);
         LocalRelationValues Fails(string detail) => LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{function.Name}: {detail}", at));
-        if (NotCreated(select, function.Name.ToString(), "function") is { } refused)
+        if (NotCreated(function, select, resolvedAtCreate: true) is { } refused)
             return refused;
 
         return WithCtes(

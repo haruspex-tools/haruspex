@@ -154,15 +154,16 @@ public class DeclaredLevelTests
         var details = Generated(folder).Ir["unknowns"]!.AsArray().Select(u => u!["detail"]!.GetValue<string>()).ToList();
 
         const string Runs = "the call fails when it runs, and a view or inline function that reads it cannot be created.";
-        const string Created = "so a procedure, view or function that holds it cannot be created.";
+        // What the level refuses as the procedure is created refuses the procedure, which then returns nothing (decision 0232).
+        const string Created = "so the procedure cannot be created; raise the database's compatibility level to";
         Assert.Contains(details, d => d.Contains($"STRING_SPLIT needs compatibility level 130; {at} doesn't find it (208): {Runs}", StringComparison.Ordinal));
         Assert.Contains(details, d => d.Contains($"REGEXP_MATCHES needs compatibility level 170; {at} doesn't find it (208): {Runs}", StringComparison.Ordinal));
-        Assert.Contains(details, d => d.Contains($"AI_GENERATE_CHUNKS needs compatibility level 170; {at} refuses it (102), {Created}", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"AI_GENERATE_CHUNKS needs compatibility level 170; {at} refuses it (error 102), {Created} 170", StringComparison.Ordinal));
         Assert.Contains(details, d => d.Contains($"OPENJSON needs compatibility level 130; {at} doesn't find it (208): {Runs}", StringComparison.Ordinal));
-        Assert.Contains(details, d => d.Contains($"OPENJSON WITH needs compatibility level 130; {at} refuses it (319 or 102), {Created}", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"OPENJSON WITH needs compatibility level 130; {at} refuses it (error 319 or 102), {Created} 130", StringComparison.Ordinal));
         Assert.Contains(details, d => d.Contains($"GENERATE_SERIES needs compatibility level 160; {at} doesn't find it (208): {Runs}", StringComparison.Ordinal));
-        Assert.Contains(details, d => d.Contains($"OVER w, a window the query's WINDOW clause names, needs compatibility level 160; {at} refuses it (102), {Created}", StringComparison.Ordinal));
-        Assert.Contains(details, d => d.Contains($"LEADING, TRAILING or BOTH in TRIM needs compatibility level 160; {at} refuses it (102), {Created}", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"needs compatibility level 160; {at} refuses it (error 102), {Created} 160", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"LEADING, TRAILING or BOTH needs compatibility level 160; {at} refuses it (error 102), {Created} 160", StringComparison.Ordinal));
         Assert.Contains(details, d => d.Contains(given, StringComparison.Ordinal));
         Assert.DoesNotContain(details, d => d.Contains(declared ? "the project's" : "compatibilityLevel", StringComparison.Ordinal));
     }

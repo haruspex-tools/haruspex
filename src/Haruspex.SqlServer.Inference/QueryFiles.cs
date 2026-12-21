@@ -45,11 +45,15 @@ internal sealed class QueryFiles(DatabaseModel model, Summaries summaries)
 
         var walked = new Walker(model, file.Span, SchemaSearch.Caller, summaries, context: CallContext.Top).Walk(parameters, file.Statements, undecided: undecided);
 
-        // sp_executesql compiles the whole text before it runs any of it, so a WITH that repeats a name where the walk didn't stop at
-        // it, after a RETURN say, refuses the file and no result set comes back (RepeatedCte). Where the walk reached it, its block
-        // already says why, naming the statement, as for a procedure (ProcedureCalls.NotCreated).
-        if (walked.Blocker is null && RepeatedCte.In(file.Statements, model.Names) is { } repeated)
-            walked = new Walked(null, [], new UnknownShape(IrUnknownReason.UnsupportedQuery, repeated.Detail(file.Path, "the file cannot be run", model.Names), file.Span.Start), walked.Declared);
+        // sp_executesql compiles the whole text before it runs any of it, so what refuses a module refuses the file, after a RETURN
+        // too, and no result set comes back (ModuleRefusals, decision 0232). Where the walk reached a WITH that repeats a name, its
+        // block already says why, naming the statement, as for a procedure (ProcedureCalls.NotCreated).
+        UnknownShape Unknown(string detail) => new(IrUnknownReason.UnsupportedQuery, detail, file.Span.Start);
+        var found = ModuleRefusals.Of(model, summaries.Bindings.For(file.Span, SchemaSearch.Caller), file);
+        if (found is { Why.RepeatsCte: false } || (found is not null && walked.Blocker is null))
+            walked = new Walked(null, [], Unknown(found.Sure ? found.Why.Detail(file.Path, "file") : found.Why.Either(file.Path, "file", resolvedAtCreate: false)), walked.Declared);
+        else if (found is null && walked.Blocker is null && RepeatedCte.In(file.Statements, model.Names) is { } repeated)
+            walked = new Walked(null, [], Unknown(repeated.Detail(file.Path, "the file cannot be run", model.Names)), walked.Declared);
         else if (walked.NotCreated is { } refused)
             walked = new Walked(null, [], refused, walked.Declared);
         if (walked.Blocker is { } blocker)

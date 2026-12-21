@@ -309,7 +309,10 @@ internal sealed partial class Typer
     /// What gives the database's known compatibility level, for a reason that names the level after it: the project or package, or
     /// the config file's setting, which is then what the reader would change.
     /// </summary>
-    private string LevelSource() => model.LevelIsDeclared ? "the config file's compatibilityLevel" : "the project's";
+    private string LevelSource() => LevelSource(model);
+
+    /// <summary>What gives <paramref name="model"/>'s known compatibility level (<see cref="LevelSource()"/>).</summary>
+    internal static string LevelSource(Model.DatabaseModel model) => model.LevelIsDeclared ? "the config file's compatibilityLevel" : "the project's";
 
     /// <summary>A searched CASE's or IIF's conditions, its results (the NULL literal among them) and its last result, if any; null for anything else.</summary>
     private static (IReadOnlyList<BooleanExpression> Conditions, IReadOnlyList<ScalarExpression> Results, ScalarExpression? Last)? Branches(TSqlFragment at) => at switch

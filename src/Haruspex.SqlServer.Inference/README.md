@@ -828,6 +828,18 @@ scalar function may be created, its CTEs checked only when it runs (deferred nam
 or an object the server refuses itself counts as missing. Columns are checked by name, against every source the definition reads
 and every name it gives, not scope by scope.
 
+A derived table, CTE or `VALUES` list whose columns aren't each named once, or whose column list doesn't fit, refuses its module
+in every kind, as does a construct the declared level refuses at `CREATE`
+([decision 0232](../../docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)): a column
+without a name (8155), a name twice (8156), a column list of another length (8158, 8159) and rows of different lengths (10709),
+observed at compatibility 160 and 170 (`BindingObservationTests.RefusedDerivedTables.cs`). `Binder.Refused` gives a definition's
+first refusal in the order the server reports them: the level's first, then the statements in order, a statement's CTEs before
+its query, and a query's `FROM`, `WHERE`, `GROUP BY` and `HAVING` before its select list, a derived table's contents before its
+own columns. `ModuleRefusals` is the one place every reader asks: a view's, a function's, a procedure's, a query file's and a
+write whose trigger is refused. Where the refusal isn't sure, a view or inline function cannot be created either way, and any
+other module may be created and fail when it reaches the statement, and its reason says so. A refused query file is unknown
+with no warning.
+
 ## Calls
 
 `EXEC` of a procedure of the project is followed: `Walker.Calls.cs` does a call, `ProcedureCalls.cs`
@@ -3688,7 +3700,8 @@ never other columns or values
 
 `Each_construct_the_level_table_names_is_refused_below_its_level_and_taken_from_it` checks every entry at every level. Nothing is
 typed from `REGEXP_LIKE`, refused below 170 (195), or from a `WINDOW` clause no `OVER` names, refused below 160 (102), so
-neither is in the table.
+neither is in the table. A construct refused as the statement is compiled, these two included, refuses the module that holds
+it: what reads it is unknown, and it gets HAR2109 ("Objects the server refuses to create").
 
 The same level decides what a column SQL Server can't find is warned of (HAR2110, "Columns SQL Server can't find"). A rowset
 function the level doesn't find is taken for an object that isn't there, so the warning says the procedure is refused at CREATE,

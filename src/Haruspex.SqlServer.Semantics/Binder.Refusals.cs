@@ -13,11 +13,7 @@ public sealed partial class Binder
     /// bound as <see cref="ViewColumns"/> binds it, so the binding is shared.
     /// </summary>
     /// <param name="view">A view of the model.</param>
-    public ModuleRefusal? Refusal(View view)
-    {
-        ArgumentNullException.ThrowIfNull(view);
-        return Refusal(view, []);
-    }
+    public ModuleRefusal? Refusal(View view) => Refused(view) is { Sure: true } found ? found.Why : null;
 
     /// <summary>
     /// Why SQL Server surely refuses to create <paramref name="function"/> (<see cref="ModuleRefusal"/>); null when it creates it, or
@@ -25,39 +21,88 @@ public sealed partial class Binder
     /// <see cref="FunctionColumns"/> binds it.
     /// </summary>
     /// <param name="function">A function of the model.</param>
-    public ModuleRefusal? Refusal(Function function)
-    {
-        ArgumentNullException.ThrowIfNull(function);
-        return Refusal(function, []);
-    }
+    public ModuleRefusal? Refusal(Function function) => Refused(function) is { Sure: true } found ? found.Why : null;
 
     /// <summary>
     /// Why SQL Server surely refuses to create <paramref name="procedure"/> (<see cref="ModuleRefusal"/>); null when it creates it, or
     /// may, and for a procedure defined more than once or whose body the source lacks.
     /// </summary>
     /// <param name="procedure">A procedure of the model.</param>
-    public ModuleRefusal? Refusal(Procedure procedure)
-    {
-        ArgumentNullException.ThrowIfNull(procedure);
-        return procedure is { Redefinition: null, Body: SqlBody { Statements: var body } } ? Own(procedure).Sure(ModuleRefusal.OfBody(body, Model.Names), body, null, []) : null;
-    }
+    public ModuleRefusal? Refusal(Procedure procedure) => Refused(procedure) is { Sure: true } found ? found.Why : null;
 
     /// <summary>
     /// Why SQL Server surely refuses to create <paramref name="trigger"/> (<see cref="ModuleRefusal"/>); null when it creates it, or
     /// may, and for a trigger whose body the source lacks.
     /// </summary>
     /// <param name="trigger">A trigger of the model.</param>
-    public ModuleRefusal? Refusal(Trigger trigger)
+    public ModuleRefusal? Refusal(Trigger trigger) => Refused(trigger) is { Sure: true } found ? found.Why : null;
+
+    /// <summary>
+    /// The first refusal of <paramref name="view"/>'s own text, in the order SQL Server reports them (decision 0232), and whether it
+    /// is the error the server surely gives (<see cref="Sure"/>); then, where it has none, its columns' refusal where that is sure.
+    /// Null where nothing refuses it, and for a view <see cref="Refusal(View)"/> leaves out.
+    /// </summary>
+    /// <param name="view">A view of the model.</param>
+    public FoundRefusal? Refused(View view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        return Found(view, []);
+    }
+
+    /// <summary>
+    /// The first refusal of <paramref name="function"/>'s own text, in the order SQL Server reports them (decision 0232), and whether
+    /// it is the error the server surely gives; then, for an inline function that has none, its columns' refusal where that is sure.
+    /// </summary>
+    /// <param name="function">A function of the model.</param>
+    public FoundRefusal? Refused(Function function)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        return Found(function, []);
+    }
+
+    /// <summary>The first refusal of <paramref name="procedure"/>'s body, in the order SQL Server reports them (decision 0232), and whether it is sure.</summary>
+    /// <param name="procedure">A procedure of the model.</param>
+    public FoundRefusal? Refused(Procedure procedure)
+    {
+        ArgumentNullException.ThrowIfNull(procedure);
+        if (procedure is not { Redefinition: null, Body: SqlBody { Statements: var body } })
+            return null;
+        var own = Own(procedure);
+        return own.Found(own.FirstRefusal(body, own.Declarations(procedure.Parameters, body)), body, null, []);
+    }
+
+    /// <summary>The first refusal of <paramref name="trigger"/>'s body, in the order SQL Server reports them (decision 0232), and whether it is sure.</summary>
+    /// <param name="trigger">A trigger of the model.</param>
+    public FoundRefusal? Refused(Trigger trigger)
     {
         ArgumentNullException.ThrowIfNull(trigger);
-        return trigger.Body is SqlBody { Statements: var body } ? Own(trigger).Sure(ModuleRefusal.OfBody(body, Model.Names), body, trigger, []) : null;
+        if (trigger.Body is not SqlBody { Statements: var body })
+            return null;
+        var own = Own(trigger);
+        return own.Found(own.FirstRefusal(body, own.Declarations([], body)), body, trigger, []);
+    }
+
+    /// <summary>
+    /// The first refusal of <paramref name="file"/>'s text, in the order SQL Server reports them (decision 0232), and whether it is
+    /// sure. <c>sp_executesql</c> compiles the whole text before it runs any of it, as CREATE compiles a module's body. This
+    /// binder must be the file's.
+    /// </summary>
+    /// <param name="file">A query file.</param>
+    public FoundRefusal? Refused(QueryFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return Found(FirstRefusal(file.Statements, Declarations([], file.Statements)), file.Statements, null, []);
     }
 
     // seen holds the objects whose refusal is being decided, outermost first: one that reads itself is left to what reads it.
     /// <summary>The binder of <paramref name="module"/>'s own text, which resolves names as its definition does.</summary>
     private Binder Own(SchemaObject module) => bindings.For(module.Span, SchemaSearch.Within(module));
 
-    private ModuleRefusal? Refusal(View view, HashSet<SchemaObject> seen)
+    private ModuleRefusal? Refusal(View view, HashSet<SchemaObject> seen) => Found(view, seen) is { Sure: true } found ? found.Why : null;
+
+    private ModuleRefusal? Refusal(Function function, HashSet<SchemaObject> seen) => Found(function, seen) is { Sure: true } found ? found.Why : null;
+
+    private FoundRefusal? Found(View view, HashSet<SchemaObject> seen)
     {
         if (view.Redefinition is not null || view.Query is not { } select || !seen.Add(view))
             return null;
@@ -71,17 +116,17 @@ public sealed partial class Binder
         }
     }
 
-    private ModuleRefusal? Decided(View view, SelectStatement select, HashSet<SchemaObject> seen)
+    private FoundRefusal? Decided(View view, SelectStatement select, HashSet<SchemaObject> seen)
     {
-        if (ModuleRefusal.OfBody(select, Model.Names) is { } refused)
-            return Sure(refused, select, null, seen);
+        if (FirstRefusal(select, null) is { } refused)
+            return Found(refused, select, null, seen);
         if (select.QueryExpression is not { } query || ForOf(query) is not null || CommonTables.Repeated(select.WithCtesAndXmlNamespaces, Model.Names) is not null)
             return null;
         var names = BindWith(select.WithCtesAndXmlNamespaces, NameEnvironment.Empty).Names;
-        return Sure(ModuleRefusal.OfColumns(view.Columns, Bind(query, null, names).Names, Model.Names, view: true), select, null, seen);
+        return Found(Sure(ModuleRefusal.OfColumns(view.Columns, Bind(query, null, names).Names, Model.Names, view: true), select, null, seen), select, null, seen);
     }
 
-    private ModuleRefusal? Refusal(Function function, HashSet<SchemaObject> seen)
+    private FoundRefusal? Found(Function function, HashSet<SchemaObject> seen)
     {
         if (function.Redefinition is not null || !seen.Add(function))
             return null;
@@ -95,22 +140,32 @@ public sealed partial class Binder
         }
     }
 
-    private ModuleRefusal? Decided(Function function, HashSet<SchemaObject> seen)
+    private FoundRefusal? Decided(Function function, HashSet<SchemaObject> seen)
     {
         if (function is not InlineFunction inline)
         {
-            return function is TableFunction { Body: SqlBody { Statements: var table } } ? Sure(ModuleRefusal.OfBody(table, Model.Names), table, null, seen)
-                : function is ScalarFunction { Body: SqlBody { Statements: var scalar } } ? Sure(ModuleRefusal.OfBody(scalar, Model.Names), scalar, null, seen)
-                : null;
+            return function switch
+            {
+                TableFunction { Body: SqlBody { Statements: var table }, Returns: var returns } =>
+                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns)), table, null, seen),
+                ScalarFunction { Body: SqlBody { Statements: var scalar } } =>
+                    Found(FirstRefusal(scalar, Declarations(function.Parameters, scalar)), scalar, null, seen),
+                _ => null,
+            };
         }
 
-        if (ModuleRefusal.OfBody(inline.Query, Model.Names) is { } refused)
-            return Sure(refused, inline.Query, null, seen);
+        var declarations = Declarations(inline.Parameters);
+        if (FirstRefusal(inline.Query, declarations) is { } refused)
+            return Found(refused, inline.Query, null, seen);
         if (inline.Query.QueryExpression is not { } query || ForOf(query) is not null || CommonTables.Repeated(inline.Query.WithCtesAndXmlNamespaces, Model.Names) is not null)
             return null;
-        var names = BindWith(inline.Query.WithCtesAndXmlNamespaces, NameEnvironment.Empty.WithDeclarations(bindings.Declarations(inline.Parameters, null, null, inline.Span, SchemaSearch.Within(inline)))).Names;
-        return Sure(ModuleRefusal.OfColumns([], Bind(query, null, names).Names, Model.Names, view: false), inline.Query, null, seen);
+        var names = BindWith(inline.Query.WithCtesAndXmlNamespaces, NameEnvironment.Empty.WithDeclarations(declarations)).Names;
+        return Found(Sure(ModuleRefusal.OfColumns([], Bind(query, null, names).Names, Model.Names, view: false), inline.Query, null, seen), inline.Query, null, seen);
     }
+
+    /// <summary><paramref name="refused"/>, if any, and whether it is the error SQL Server surely gives (<see cref="Sure"/>).</summary>
+    private FoundRefusal? Found(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, HashSet<SchemaObject> seen) =>
+        refused is null ? null : new FoundRefusal(refused, NamesOnlyTheProject(definition, trigger, seen));
 
     /// <summary>
     /// <paramref name="refused"/>, when the error it names is the one SQL Server surely gives: only when everything the definition

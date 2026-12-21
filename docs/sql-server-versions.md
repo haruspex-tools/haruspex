@@ -57,15 +57,17 @@ isn't known, every row is typed
 | `GENERATE_SERIES` | 208 | 208 | 208 | 208 | 208 | 208 | yes | yes | unknown |
 | The `WINDOW` clause | 102 | 102 | 102 | 102 | 102 | 102 | yes | yes | unknown |
 | `TRIM` with `LEADING`, `TRAILING` or `BOTH` | 102 | 102 | 102 | 102 | 102 | 102 | yes | yes | unknown |
-| `REGEXP_LIKE` | 195 | 195 | 195 | 195 | 195 | 195 | 195 | yes | typed |
+| `REGEXP_LIKE` | 195 | 195 | 195 | 195 | 195 | 195 | 195 | yes | unknown |
 | `REGEXP_MATCHES` | 208 | 208 | 208 | 208 | 208 | 208 | 208 | yes | unknown |
 | `REGEXP_SPLIT_TO_TABLE` | 208 | 208 | 208 | 208 | 208 | 208 | 208 | yes | unknown |
 | `AI_GENERATE_CHUNKS` | 102 | 102 | 102 | 102 | 102 | 102 | 102 | yes | unknown |
 
 So a statement that uses a construct the database's level is known to refuse has an unknown, whose reason names the level the
 construct needs and the error the server raises
-([decision 0231](decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)). `REGEXP_LIKE` is
-still typed below 170, and so is a `WINDOW` clause no `OVER` names.
+([decision 0231](decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)). One the
+server refuses as it creates the module, `REGEXP_LIKE` and a `WINDOW` clause no `OVER` names among them, refuses the whole
+procedure, view or function: what reads it is unknown, and it is warned of
+([decision 0232](decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)).
 
 ## What answers differently
 

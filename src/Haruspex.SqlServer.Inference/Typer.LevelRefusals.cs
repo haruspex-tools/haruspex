@@ -17,12 +17,12 @@ internal sealed partial class Typer
     /// <summary>
     /// The first construct in <paramref name="fragment"/> that <paramref name="level"/> refuses at CREATE with an error of its own
     /// (195, 10762, 102, 319 or 10753): the rows of <see cref="LevelTable"/> SQL Server refuses when it creates the module, a
-    /// <c>WINDOW</c> clause no <c>OVER</c> names, and <c>REGEXP_LIKE</c>. Null where there is none. A module that holds one may
-    /// never be refused for a column it can't find.
+    /// <c>WINDOW</c> clause no <c>OVER</c> names, and <c>REGEXP_LIKE</c>; with the level it needs. Null where there is none. A
+    /// module that holds one is refused for it, before anything else (decision 0232), and never for a column it can't find.
     /// </summary>
     /// <param name="fragment">A module's body, a view's or function's query, or a query file.</param>
     /// <param name="level">The database's declared level.</param>
-    internal static string? RefusedAtCreate(TSqlFragment fragment, int level)
+    internal static (string Construct, LevelNeeded Needs)? RefusedAtCreate(TSqlFragment fragment, int level)
     {
         var finder = new LevelRefusalFinder(level);
         fragment.Accept(finder);
@@ -39,7 +39,7 @@ internal sealed partial class Typer
 
     private sealed class LevelRefusalFinder(int level) : TSqlFragmentVisitor
     {
-        public string? First { get; private set; }
+        public (string Construct, LevelNeeded Needs)? First { get; private set; }
 
         public override void Visit(ScalarExpression node)
         {
@@ -56,7 +56,7 @@ internal sealed partial class Typer
             }
 
             if (node.OverClause?.WindowName is not null)
-                Refuses("OVER w", NamedWindowNeeds);
+                Refuses("a window that OVER names", NamedWindowNeeds);
         }
 
         public override void Visit(QuerySpecification node)
@@ -82,7 +82,7 @@ internal sealed partial class Typer
         private void Refuses(string what, LevelNeeded needs)
         {
             if (First is null && !needs.WhenRun && level < needs.Level)
-                First = what;
+                First = (what, needs);
         }
     }
 }

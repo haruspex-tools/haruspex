@@ -62,6 +62,16 @@ public class LevelRefusalTests
         foreach (var level in HaruspexConfig.CompatibilityLevels)
         {
             var doc = InferProcedure.InferAtLevel(level, ("tables.sql", Tables), procedure);
+            if (level < from && !whenRun)
+            {
+                // Refused as the procedure is created, so it never exists and returns nothing (decision 0232).
+                Assert.Null(doc.Objects[0].Results);
+                var refused = Assert.Single(doc.Unknowns, u => u.Object == "dbo.p" && u.Path == "results");
+                Assert.Contains($" needs compatibility level {from}; at the project's, {level}, SQL Server refuses it (error ", refused.Detail, StringComparison.Ordinal);
+                Assert.Contains($"so the procedure cannot be created; raise the database's compatibility level to {from}, or write it without ", refused.Detail, StringComparison.Ordinal);
+                continue;
+            }
+
             var field = Field(doc);
             if (level >= from)
             {
@@ -73,12 +83,7 @@ public class LevelRefusalTests
             var said = Assert.Single(doc.Unknowns, u => u.Detail.Contains("needs compatibility level", StringComparison.Ordinal));
             Assert.Equal(IrUnknownReason.UnsupportedSource, said.Reason);
             Assert.Contains($" needs compatibility level {from}; at the project's, {level}, SQL Server ", said.Detail, StringComparison.Ordinal);
-            Assert.EndsWith(
-                whenRun
-                    ? ": the call fails when it runs, and a view or inline function that reads it cannot be created."
-                    : ", so a procedure, view or function that holds it cannot be created.",
-                said.Detail,
-                StringComparison.Ordinal);
+            Assert.EndsWith(": the call fails when it runs, and a view or inline function that reads it cannot be created.", said.Detail, StringComparison.Ordinal);
         }
     }
 
@@ -97,6 +102,6 @@ public class LevelRefusalTests
     {
         // 319 for a column without a path and 102 for one with a path, both at CREATE: a reason naming one alone would be wrong of the other.
         var doc = InferProcedure.InferAtLevel(120, ("tables.sql", Tables), ("p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT j.coat AS a FROM dbo.kiln AS k CROSS APPLY OPENJSON(k.notes) WITH (coat int '$.coat') AS j;"));
-        Assert.Contains(doc.Unknowns, u => u.Detail.Contains("SQL Server refuses it (319 or 102)", StringComparison.Ordinal));
+        Assert.Contains(doc.Unknowns, u => u.Detail.Contains("SQL Server refuses it (error 319 or 102)", StringComparison.Ordinal));
     }
 }

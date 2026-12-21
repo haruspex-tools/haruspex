@@ -36,8 +36,8 @@ checks that statement's CTEs only when it runs: the server creates it, and it fa
 
 **What follows from it.**
 
-- `ModuleRefusal` (Semantics) holds each refusal as a check, tried in the server's order: `ModuleRefusal.OfBody` for what
-  refuses any body, `ModuleRefusal.OfColumns` for a view's or inline function's columns. The latter is null exactly where
+- `ModuleRefusal` (Semantics) holds each refusal as a check, tried in the server's order: a body's own first (a CTE named
+  twice, and from decision 0232 its derived tables', in `Binder.Refused`), `ModuleRefusal.OfColumns` for a view's or inline function's columns. The latter is null exactly where
   `BoundQuery.Listed` lists the columns, given known names, and a test over a grid of views holds the two together. A further refusal is one more check in its place.
 - A refusal stands only where the definition names nothing that may be missing (`Binder.Refusal`): each table, view and
   function it reads is the project's, as is each type and sequence it names, and each column it names is one a source it reads
@@ -59,16 +59,17 @@ checks that statement's CTEs only when it runs: the server creates it, and it fa
 
 - A procedure's `SET @v = c = e` whose variable can't hold the column's type (425, 426, 4187, 549), and that form in a `MERGE`
   (10723).
-- A derived table or CTE, in any module, with a column without a name (8155) or a name twice (8156).
 - A DDL trigger whose `WITH` names a CTE twice.
 - A procedure the server refuses with 239 although it names something missing elsewhere: in its outer query, another statement,
   or anything but the statement whose CTEs it checks. The rule above leaves it out, which costs a warning but claims nothing
   untrue.
 
 The column check compares names, not scopes: a column that one source of the definition has, named where only another is in
-scope, counts as found, and the server refuses that for 207 instead. The reasons a reader of a procedure or function whose own
-`WITH` names a CTE twice is given (`Typer.NotCreated`, `ProcedureCalls.NotCreated`) still say it
-cannot be created where deferred name resolution creates it; what they leave unknown is unknown either way.
+scope, counts as found, and the server refuses that for 207 instead.
+
+A derived table, CTE or `VALUES` list whose columns the server refuses, and a construct the declared level refuses at `CREATE`,
+were gaps here; [decision 0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) adds them, and
+with them the reasons readers are given where a module names what the project doesn't create.
 
 **Alternatives.**
 

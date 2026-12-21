@@ -811,7 +811,7 @@ internal sealed partial class Walker
     {
         ArgumentNullException.ThrowIfNull(function);
         var name = function.Name.ToString();
-        if (function.Body is SqlBody { Statements: var statements } && typer.NotCreated(statements, name, "function") is { } refused)
+        if (function.Body is SqlBody { Statements: var statements } && typer.NotCreated(function, statements, resolvedAtCreate: false) is { } refused)
             return refused;
 
         var table = function.Returns;
