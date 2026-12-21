@@ -80,26 +80,47 @@ public sealed partial class Binder
     private ModuleRefusal? Cte(WithCtesAndXmlNamespaces with, int index, NameEnvironment names)
     {
         var cte = with.CommonTableExpressions[index];
-        var bound = BindWith(with, names).Ctes[index].Query;
-        return ModuleRefusal.OfDerived("CTE", cte.ExpressionName.Value, [.. cte.Columns.Select(c => c.Value)], Known(bound), Model.Names);
+        return OfRelation("CTE", cte.ExpressionName.Value, cte.Columns, BindWith(with, names).Ctes[index].Query);
     }
 
     /// <summary>What refuses <paramref name="derived"/> for its columns, its query bound on its own with <paramref name="names"/> in force.</summary>
     private ModuleRefusal? Derived(QueryDerivedTable derived, NameEnvironment names) =>
-        ModuleRefusal.OfDerived("derived table", derived.Alias?.Value ?? "", [.. derived.Columns.Select(c => c.Value)], Known(Bind(derived.QueryExpression, null, names)), Model.Names);
+        OfRelation("derived table", derived.Alias?.Value ?? "", derived.Columns, Bind(derived.QueryExpression, null, names));
 
     /// <summary>
-    /// A query's names as a relation has them (<see cref="BoundQuery.RelationNames"/>, one without a name for <c>FOR XML</c> or
-    /// <c>FOR JSON</c>), unless one of its columns has a name binding doesn't give: one named after a column the model doesn't record
+    /// What refuses a module for a derived table or CTE over <paramref name="query"/>: its <c>FOR JSON</c>'s names
+    /// (<see cref="ModuleRefusal.OfJson"/>), then its columns. A <c>FOR JSON PATH</c> name with a dot nests under a key, and is
+    /// refused where it nests under another column's (13601), which isn't modelled: then nothing is said, as the columns' error may
+    /// come after it. So too where the query's own names aren't known.
+    /// </summary>
+    private ModuleRefusal? OfRelation(string relation, string name, IList<Identifier> columns, BoundQuery query)
+    {
+        if (ForClauses.Unwrapped(query.Syntax) is QuerySpecification { ForClause: JsonForClause json })
+        {
+            if (Known(query, query.Names) is not { } keys)
+                return null;
+            var auto = json.Options.Any(o => o.OptionKind == JsonForClauseOptions.Auto);
+            if (ModuleRefusal.OfJson(relation, name, keys, auto) is { } refused)
+                return refused;
+            if (!auto && keys.Any(k => k is not null && k.Contains('.', StringComparison.Ordinal)))
+                return null;
+        }
+
+        return ModuleRefusal.OfDerived(relation, name, [.. columns.Select(c => c.Value)], Known(query, query.RelationNames), Model.Names);
+    }
+
+    /// <summary>
+    /// <paramref name="names"/>, a query's own (<see cref="BoundQuery.Names"/>) or as a relation has them (<see cref="BoundQuery.RelationNames"/>,
+    /// one without a name for <c>FOR XML</c> or <c>FOR JSON</c>), unless one of its columns has a name binding doesn't give: one named after a column the model doesn't record
     /// (<see cref="NamedAfterAnUnrecordedColumn"/>), or <c>IDENTITYCOL</c> or <c>ROWGUIDCOL</c>, which the server names after the
     /// column it reads; or one with an empty alias, which the server refuses with an error of its own (1038), not modelled here.
     /// </summary>
-    private static EquatableArray<string?>? Known(BoundQuery query) =>
+    private static EquatableArray<string?>? Known(BoundQuery query, EquatableArray<string?>? names) =>
         FirstQuery(query.Syntax) is QuerySpecification first
         && first.SelectElements.OfType<SelectScalarExpression>().Any(c => c.ColumnName is { Value: "" }
             || (c.ColumnName is null && (NamedAfterAnUnrecordedColumn(Reference(c.Expression)) || Reference(c.Expression)?.ColumnType is ColumnType.IdentityCol or ColumnType.RowGuidCol)))
             ? null
-            : query.RelationNames;
+            : names;
 
     /// <summary>
     /// Where a check at <paramref name="offset"/> stands in the server's order: for each query, <c>UPDATE</c> or <c>DELETE</c>

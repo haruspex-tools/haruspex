@@ -28,23 +28,12 @@ public abstract record BoundQuery
 
     /// <summary>
     /// The names a relation over this query has before its column list: <see cref="Names"/>, but one column without a name for a
-    /// query that ends in <c>FOR XML</c> or <c>FOR JSON</c>, whatever its select list holds (observed:
-    /// Each_derived_table_cte_or_values_list_whose_columns_are_not_each_named_once_is_refused_at_create); null where a <c>FOR</c> clause closes a set
-    /// operation, which SQL Server refuses there (1086), or stands inside parentheses, which isn't observed.
+    /// query that <c>FOR XML</c> or <c>FOR JSON</c> closes (<see cref="ForClauses"/>), whatever its select list holds (observed:
+    /// Each_derived_table_cte_or_values_list_whose_columns_are_not_each_named_once_is_refused_at_create). One after a set operation
+    /// is refused as the text is parsed (1086, <see cref="SetOperationFor"/>), and is one column all the same, so binding and typing
+    /// agree on it.
     /// </summary>
-    public EquatableArray<string?>? RelationNames => Syntax switch
-    {
-        QuerySpecification { ForClause: not null } => [null],
-        _ when HasFor(Syntax) => null,
-        _ => Names,
-    };
-
-    private static bool HasFor(QueryExpression query) => query.ForClause is not null || query switch
-    {
-        BinaryQueryExpression binary => HasFor(binary.FirstQueryExpression) || HasFor(binary.SecondQueryExpression),
-        QueryParenthesisExpression parenthesis => HasFor(parenthesis.QueryExpression),
-        _ => false,
-    };
+    public EquatableArray<string?>? RelationNames => ForClauses.Of(Syntax) is not null ? [null] : Names;
 
     /// <summary>
     /// Whether this query reads <paramref name="relation"/> in a FROM: a source of one of its scopes, its derived tables' and

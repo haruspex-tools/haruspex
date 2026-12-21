@@ -74,4 +74,38 @@ public partial class BindingObservationTests
         var refused = await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync(token));
         Assert.Equal([207, then], refused.Errors.Cast<SqlError>().Select(e => e.Number).Where(n => n != 0));
     }
+
+    /// <summary>
+    /// What the server refuses as it parses a module, FOR XML or FOR JSON after a set operation (1086), a construct the level
+    /// refuses (195, 10762) and a MERGE that sets a variable beside a column (10723), is reported in the text's order, before
+    /// anything bound; a FOR JSON's names are checked where its derived table is, before that derived table's own columns.
+    /// </summary>
+    [Theory]
+    [InlineData(160, "SELECT 5 AS z FROM (SELECT 1) AS d; SELECT h.doc FROM (SELECT x FROM dbo.t UNION SELECT x FROM dbo.t FOR XML RAW) AS h (doc);", 1086)]
+    [InlineData(160, "SELECT q FROM dbo.t; SELECT h.doc FROM (SELECT x FROM dbo.t UNION SELECT x FROM dbo.t FOR XML RAW) AS h (doc);", 1086)]
+    [InlineData(160, "SELECT 1 AS a WHERE REGEXP_LIKE(N'a', N'a'); SELECT h.doc FROM (SELECT x FROM dbo.t UNION SELECT x FROM dbo.t FOR XML RAW) AS h (doc);", 195)]
+    [InlineData(160, "SELECT h.doc FROM (SELECT x FROM dbo.t UNION SELECT x FROM dbo.t FOR XML RAW) AS h (doc); SELECT 1 AS a WHERE REGEXP_LIKE(N'a', N'a');", 1086)]
+    [InlineData(160, "DECLARE @v int; MERGE dbo.t AS g USING (SELECT 1 AS k) AS s ON g.x = s.k WHEN MATCHED THEN UPDATE SET @v = g.x = 1; SELECT 1 AS a WHERE REGEXP_LIKE(N'a', N'a');", 10723)]
+    [InlineData(160, "DECLARE @v int; SELECT 1 AS a WHERE REGEXP_LIKE(N'a', N'a'); MERGE dbo.t AS g USING (SELECT 1 AS k) AS s ON g.x = s.k WHEN MATCHED THEN UPDATE SET @v = g.x = 1;", 195)]
+    [InlineData(160, "DECLARE @v int; SELECT h.doc FROM (SELECT x FROM dbo.t UNION SELECT x FROM dbo.t FOR XML RAW) AS h (doc); MERGE dbo.t AS g USING (SELECT 1 AS k) AS s ON g.x = s.k WHEN MATCHED THEN UPDATE SET @v = g.x = 1;", 1086)]
+    [InlineData(160, "DECLARE @v int; MERGE dbo.t AS g USING (SELECT 1 AS k) AS s ON g.x = s.k WHEN MATCHED THEN UPDATE SET @v = g.x = 1; SELECT h.doc FROM (SELECT x FROM dbo.t UNION SELECT x FROM dbo.t FOR XML RAW) AS h (doc);", 10723)]
+    [InlineData(100, "SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY x) OVER () AS m FROM dbo.t; SELECT h.doc FROM (SELECT x FROM dbo.t UNION SELECT x FROM dbo.t FOR XML RAW) AS h (doc);", 10762)]
+    [InlineData(100, "SELECT h.doc FROM (SELECT x FROM dbo.t UNION SELECT x FROM dbo.t FOR XML RAW) AS h (doc); SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY x) OVER () AS m FROM dbo.t;", 1086)]
+    [InlineData(100, "SELECT 5 AS z FROM (SELECT 1) AS d; SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY x) OVER () AS m FROM dbo.t;", 10762)]
+    [InlineData(160, "SELECT 5 AS z FROM (SELECT 1) AS d; SELECT j.doc FROM (SELECT x AS a, x AS a FROM dbo.t FOR JSON PATH) AS j (doc);", 8155)]
+    [InlineData(160, "SELECT j.doc FROM (SELECT x AS a, x AS a FROM dbo.t FOR JSON PATH) AS j (doc); SELECT 5 AS z FROM (SELECT 1) AS d;", 13601)]
+    [InlineData(160, "SELECT 5 AS z FROM (SELECT x AS a, x AS a FROM dbo.t FOR JSON PATH) AS j;", 13601)]
+    [InlineData(160, "SELECT 5 AS z FROM (SELECT x AS a, x AS a FROM dbo.t FOR JSON PATH) AS j (doc) CROSS JOIN (SELECT 1) AS d;", 13601)]
+    [InlineData(160, "SELECT 5 AS z FROM (SELECT 1) AS d CROSS JOIN (SELECT x AS a, x AS a FROM dbo.t FOR JSON PATH) AS j (doc);", 8155)]
+    public async Task What_the_server_refuses_as_it_parses_is_reported_in_the_text_s_order(int level, string body, int first)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(AtLevel(level), token);
+        await scratch.ExecuteAsync("CREATE TABLE dbo.t (x int NOT NULL, y nvarchar(10) NULL);", token);
+        await using var session = await scratch.SessionAsync(token);
+        await using var command = session.Command($"CREATE PROCEDURE dbo.p AS {body}");
+        var refused = await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync(token));
+        Assert.Equal(first, refused.Errors.Cast<SqlError>().Select(e => e.Number).First(n => n != 0));
+    }
 }

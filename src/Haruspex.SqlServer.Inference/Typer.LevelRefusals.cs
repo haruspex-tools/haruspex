@@ -18,11 +18,12 @@ internal sealed partial class Typer
     /// The first construct in <paramref name="fragment"/> that <paramref name="level"/> refuses at CREATE with an error of its own
     /// (195, 10762, 102, 319 or 10753): the rows of <see cref="LevelTable"/> SQL Server refuses when it creates the module, a
     /// <c>WINDOW</c> clause no <c>OVER</c> names, and <c>REGEXP_LIKE</c>; with the level it needs. Null where there is none. A
-    /// module that holds one is refused for it, before anything else (decision 0232), and never for a column it can't find.
+    /// module that holds one is refused for it as it is parsed, before anything bound (decision 0232), and never for a column it
+    /// can't find; with where it stands, as what is refused as the text is parsed is reported in the text's order.
     /// </summary>
     /// <param name="fragment">A module's body, a view's or function's query, or a query file.</param>
     /// <param name="level">The database's declared level.</param>
-    internal static (string Construct, LevelNeeded Needs)? RefusedAtCreate(TSqlFragment fragment, int level)
+    internal static (string Construct, LevelNeeded Needs, int Offset)? RefusedAtCreate(TSqlFragment fragment, int level)
     {
         var finder = new LevelRefusalFinder(level);
         fragment.Accept(finder);
@@ -67,12 +68,12 @@ internal sealed partial class Typer
 
     private sealed class LevelRefusalFinder(int level) : TSqlFragmentVisitor
     {
-        public (string Construct, LevelNeeded Needs)? First { get; private set; }
+        public (string Construct, LevelNeeded Needs, int Offset)? First { get; private set; }
 
         public override void Visit(ScalarExpression node)
         {
             if (TypingOf(node) is { Needs: { } needs } typing)
-                Refuses(typing.Function.Name.ToUpperInvariant(), needs);
+                Refuses(typing.Function.Name.ToUpperInvariant(), needs, node);
         }
 
         public override void Visit(FunctionCall node)
@@ -80,37 +81,37 @@ internal sealed partial class Typer
             foreach (var entry in CallClauses.All)
             {
                 if (entry.Needs is { } needs && entry.Present(node))
-                    Refuses(entry.Written, needs);
+                    Refuses(entry.Written, needs, node);
             }
 
             if (node.OverClause?.WindowName is not null)
-                Refuses("a window that OVER names", NamedWindowNeeds);
+                Refuses("a window that OVER names", NamedWindowNeeds, node);
         }
 
         public override void Visit(QuerySpecification node)
         {
             if (node.WindowClause is not null)
-                Refuses("WINDOW", NamedWindowNeeds);
+                Refuses("WINDOW", NamedWindowNeeds, node.WindowClause);
         }
 
         public override void Visit(OpenJsonTableReference node)
         {
             if (node.SchemaDeclarationItems.Count > 0)
-                Refuses("OPENJSON WITH", OpenJsonWithNeeds);
+                Refuses("OPENJSON WITH", OpenJsonWithNeeds, node);
         }
 
         public override void Visit(AIGenerateFixedChunksTableReference node)
         {
             if (TypingByFunction[RowsetFunctions.AiGenerateChunks].Needs is { } needs)
-                Refuses("AI_GENERATE_CHUNKS", needs);
+                Refuses("AI_GENERATE_CHUNKS", needs, node);
         }
 
-        public override void Visit(RegexpLikePredicate node) => Refuses("REGEXP_LIKE", RegexpLikeNeeds);
+        public override void Visit(RegexpLikePredicate node) => Refuses("REGEXP_LIKE", RegexpLikeNeeds, node);
 
-        private void Refuses(string what, LevelNeeded needs)
+        private void Refuses(string what, LevelNeeded needs, TSqlFragment at)
         {
             if (First is null && !needs.WhenRun && level < needs.Level)
-                First = (what, needs);
+                First = (what, needs, at.StartOffset);
         }
     }
 }

@@ -104,6 +104,43 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     }
 
     /// <summary>
+    /// What refuses a module for the <c>FOR JSON</c> query of a derived table or CTE, which gives each column a key: a column
+    /// without a name (13605), wherever it stands, before a name twice, which <c>PATH</c> refuses (13601) and <c>AUTO</c> takes; keys
+    /// are compared exactly (observed: <c>Each_derived_table_cte_or_values_list_whose_columns_are_not_each_named_once_is_refused_at_create</c>).
+    /// Null when neither applies.
+    /// </summary>
+    /// <param name="relation"><c>derived table</c> or <c>CTE</c>.</param>
+    /// <param name="name">Its name.</param>
+    /// <param name="keys">Its query's column names, null for a column without one.</param>
+    /// <param name="auto">Whether it is <c>FOR JSON AUTO</c>.</param>
+    public static ModuleRefusal? OfJson(string relation, string name, IReadOnlyList<string?> keys, bool auto)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(keys);
+        var shown = $"the FOR JSON of its {relation} {Shown(name)}";
+        var unnamed = keys.ToList().FindIndex(string.IsNullOrEmpty);
+        if (unnamed >= 0)
+            return new ModuleRefusal($"{shown} has no name for column {unnamed + 1}, which SQL Server refuses (error 13605)", "name it with AS");
+        var twice = auto ? null : keys.Where((k, i) => keys.Skip(i + 1).Contains(k, StringComparer.Ordinal)).FirstOrDefault();
+        return twice is null
+            ? null
+            : new ModuleRefusal($"{shown} names {Shown(twice)} twice, which SQL Server refuses (error 13601)", "give one of the two another name with AS");
+    }
+
+    /// <summary>
+    /// What refuses a module, as SQL Server parses it, for a derived table or CTE whose query puts <c>FOR XML</c> or <c>FOR JSON</c>
+    /// after a set operation (1086).
+    /// </summary>
+    /// <param name="relation"><c>derived table</c> or <c>CTE</c>.</param>
+    /// <param name="name">Its name.</param>
+    /// <param name="clause"><c>FOR XML</c> or <c>FOR JSON</c>.</param>
+    public static ModuleRefusal AfterSetOperation(string relation, string name, string clause)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return new($"its {relation} {Shown(name)} has {clause} after a set operation, which SQL Server refuses (error 1086)", $"put the set operation in a derived table of its own, and {clause} on a query over it");
+    }
+
+    /// <summary>
     /// What refuses a module for a derived table or CTE, in the order SQL Server checks them (observed:
     /// <c>Where_several_derived_tables_are_refused_the_server_reports_one_first</c>): with a column list, one of another length than
     /// the query's columns (8158 when the query has more, 8159 when fewer), then a name twice in the list (8156); without one, a

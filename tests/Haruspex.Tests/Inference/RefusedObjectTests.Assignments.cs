@@ -149,7 +149,7 @@ public partial class RefusedObjectTests
     /// Inference of <paramref name="body"/> as a module of <paramref name="kind"/> (or a query file), over the standard tables, with
     /// the id of what reads it, as <see cref="InKind"/> gives it.
     /// </summary>
-    private static (Outcome<IrDocument> Outcome, string Reader) BodyIn(string kind, string body, string? collation = "Latin1_General_100_CI_AS")
+    private static (Outcome<IrDocument> Outcome, string Reader) BodyIn(string kind, string body, string? collation = "Latin1_General_100_CI_AS", int? level = null)
     {
         using var dir = new TempDirectory();
         dir.File("tables.sql", Tables);
@@ -172,7 +172,7 @@ public partial class RefusedObjectTests
         }
 
         List<QueryFile> queries = kind == "file" ? [QueryFileReader.Parse(SourceLines.WithLineFeeds($"{body};"), "queries/q.sql").Expected()] : [];
-        var project = SqlProject.Load(dir.Path, collation, queries: queries);
+        var project = SqlProject.Load(dir.Path, collation, compatibilityLevel: level, queries: queries);
         Assert.True(project.Diagnostics.Count == 0, string.Join("\n", project.Diagnostics));
         var selected = kind == "file" ? [] : project.Select([ObjectPattern.Parse("dbo.p*")]).Procedures;
         var outcome = (queries.Count > 0 ? project.WithQueries(dir.Path, queries) : project).Infer(selected, HaruspexConfig.None("."));

@@ -29,7 +29,7 @@ internal static class ModuleRefusals
         var model = summaries.Model;
         var binder = summaries.Bindings.For(module.Span, SchemaSearch.Within(module));
         var (placed, parsed) = Writes(summaries, module);
-        var found = Level(model, Definition(module)) ?? Parsed(parsed) ?? module switch
+        var found = Parsed(model, Definition(module), parsed) ?? module switch
         {
             View view => binder.Refused(view, NotFound(model, Definition(view))),
             InlineFunction inline => binder.Refused(inline, NotFound(model, Definition(inline))),
@@ -51,17 +51,33 @@ internal static class ModuleRefusals
         if (summaries.Refusals.TryGetValue(file, out var known))
             return known;
         var (placed, parsed) = new Walker(summaries.Model, file.Span, SchemaSearch.Caller, summaries).RefusalsAtCreate(parameters, file.Statements, null);
-        var found = Level(summaries.Model, file.Statements) ?? Parsed(parsed)
+        var found = Parsed(summaries.Model, file.Statements, parsed)
             ?? summaries.Bindings.For(file.Span, SchemaSearch.Caller).Refused(file, placed);
         summaries.Refusals[file] = found;
         return found;
     }
 
-    /// <summary>A refusal found as the text is parsed: sure whatever the definition names.</summary>
-    private static FoundRefusal? Parsed(ModuleRefusal? parsed) => parsed is null ? null : new FoundRefusal(parsed, Sure: true);
+    /// <summary>
+    /// The first of what SQL Server refuses as it parses <paramref name="definition"/>, before anything is bound and in the text's
+    /// order (observed: <c>What_the_server_refuses_as_it_parses_is_reported_in_the_text_s_order</c>): a construct the declared level
+    /// refuses (<see cref="Typer.RefusedAtCreate"/>), a MERGE that sets a variable beside a column (10723,
+    /// <paramref name="merge"/>), and FOR XML or FOR JSON after a set operation (1086, <see cref="SetOperationFor.First"/>).
+    /// Sure whatever the definition names.
+    /// </summary>
+    private static FoundRefusal? Parsed(DatabaseModel model, TSqlFragment? definition, PlacedRefusal? merge)
+    {
+        var found = new List<(int Offset, ModuleRefusal Why)>();
+        if (Level(model, definition) is { } level)
+            found.Add(level);
+        if (merge is not null)
+            found.Add((merge.Offset, merge.Why));
+        if (definition is not null && SetOperationFor.First(definition) is var (why, offset))
+            found.Add((offset, why));
+        return found.Count == 0 ? null : new FoundRefusal(found.MinBy(f => f.Offset).Why, Sure: true);
+    }
 
     /// <summary>What refuses a body among its writes (<see cref="Walker.RefusalsAtCreate"/>); nothing for a view or inline function, which can't write.</summary>
-    private static (IReadOnlyList<PlacedRefusal> Placed, ModuleRefusal? Parsed) Writes(Summaries summaries, SchemaObject module)
+    private static (IReadOnlyList<PlacedRefusal> Placed, PlacedRefusal? Parsed) Writes(Summaries summaries, SchemaObject module)
     {
         (IReadOnlyList<Parameter> Parameters, StatementList Body, DeclaredTable? Returns)? body = module switch
         {
@@ -76,16 +92,14 @@ internal static class ModuleRefusals
             : ([], null);
     }
 
-    /// <summary>What the declared level refuses in <paramref name="definition"/> at CREATE (<see cref="Typer.RefusedAtCreate"/>), or null.</summary>
-    private static FoundRefusal? Level(DatabaseModel model, TSqlFragment? definition)
+    /// <summary>What the declared level refuses in <paramref name="definition"/> at CREATE (<see cref="Typer.RefusedAtCreate"/>) and where, or null.</summary>
+    private static (int Offset, ModuleRefusal Why)? Level(DatabaseModel model, TSqlFragment? definition)
     {
-        if (definition is null || model.CompatibilityLevel is not { } level || Typer.RefusedAtCreate(definition, level) is not var (construct, needs))
+        if (definition is null || model.CompatibilityLevel is not { } level || Typer.RefusedAtCreate(definition, level) is not var (construct, needs, offset))
             return null;
-        return new FoundRefusal(
-            new ModuleRefusal(
-                $"{construct} needs compatibility level {needs.Level}; at {Typer.LevelSource(model)}, {level}, SQL Server refuses it (error {needs.Errors})",
-                $"raise the database's compatibility level to {needs.Level}, or write it without {construct}"),
-            Sure: true);
+        return (offset, new ModuleRefusal(
+            $"{construct} needs compatibility level {needs.Level}; at {Typer.LevelSource(model)}, {level}, SQL Server refuses it (error {needs.Errors})",
+            $"raise the database's compatibility level to {needs.Level}, or write it without {construct}"));
     }
 
     /// <summary>

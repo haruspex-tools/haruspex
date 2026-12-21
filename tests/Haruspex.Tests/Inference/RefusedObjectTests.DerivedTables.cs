@@ -55,6 +55,25 @@ public partial class RefusedObjectTests
         ("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR XML RAW) AS h", "its derived table h has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the derived table's columns"),
         ("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR JSON PATH) AS j (a, b)", "the query of its derived table j has 1 column and its column list names 2, which SQL Server refuses (error 8159)", "name the one column in the list"),
         ("WITH c AS (SELECT id, qty FROM dbo.item FOR XML PATH)", "SELECT 5 AS z FROM c", "its CTE c has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the CTE's columns"),
+
+        // FOR JSON gives each column a key, so it needs a name for each and each name once, PATH a name once; FOR XML or FOR JSON
+        // after a set operation is refused as the text is parsed, over a missing table too.
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS a FROM dbo.item FOR JSON PATH) AS j (doc)", "the FOR JSON of its derived table j names a twice, which SQL Server refuses (error 13601)", "give one of the two another name with AS"),
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS a FROM dbo.item FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS j", "the FOR JSON of its derived table j names a twice, which SQL Server refuses (error 13601)", "give one of the two another name with AS"),
+        ("WITH c (doc) AS (SELECT id AS a, qty AS a FROM dbo.item FOR JSON PATH)", "SELECT 5 AS z FROM c", "the FOR JSON of its CTE c names a twice, which SQL Server refuses (error 13601)", "give one of the two another name with AS"),
+        ("", "SELECT 5 AS z FROM (SELECT id + 1, qty AS a, id AS a FROM dbo.item FOR JSON PATH) AS j (doc)", "the FOR JSON of its derived table j has no name for column 1, which SQL Server refuses (error 13605)", "name it with AS"),
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS a, id + 1 FROM dbo.item FOR JSON PATH) AS j (doc)", "the FOR JSON of its derived table j has no name for column 3, which SQL Server refuses (error 13605)", "name it with AS"),
+        ("", "SELECT 5 AS z FROM (SELECT id + 1, qty FROM dbo.item FOR JSON AUTO) AS j (doc)", "the FOR JSON of its derived table j has no name for column 1, which SQL Server refuses (error 13605)", "name it with AS"),
+        ("", "SELECT 5 AS z FROM (SELECT id FROM dbo.item UNION ALL SELECT qty FROM dbo.item FOR XML PATH) AS h (doc)", "its derived table h has FOR XML after a set operation, which SQL Server refuses (error 1086)", "put the set operation in a derived table of its own, and FOR XML on a query over it"),
+        ("WITH c (doc) AS (SELECT id FROM dbo.item UNION SELECT qty FROM dbo.item FOR JSON PATH)", "SELECT 5 AS z FROM c", "its CTE c has FOR JSON after a set operation, which SQL Server refuses (error 1086)", "put the set operation in a derived table of its own, and FOR JSON on a query over it"),
+        ("", "SELECT 5 AS z FROM (SELECT id FROM dbo.nowhere UNION ALL SELECT qty FROM dbo.item FOR XML PATH) AS h (doc)", "its derived table h has FOR XML after a set operation, which SQL Server refuses (error 1086)", "put the set operation in a derived table of its own, and FOR XML on a query over it"),
+
+        // Parentheses around the query change nothing.
+        ("", "SELECT 5 AS z FROM ((SELECT id AS a FROM dbo.item FOR XML PATH)) AS j", "its derived table j has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the derived table's columns"),
+        ("", "SELECT 5 AS z FROM ((SELECT id AS a FROM dbo.item FOR JSON PATH)) AS j (a, b)", "the query of its derived table j has 1 column and its column list names 2, which SQL Server refuses (error 8159)", "name the one column in the list"),
+        ("", "SELECT 5 AS z FROM ((SELECT id AS a, qty AS a FROM dbo.item FOR JSON PATH)) AS j", "the FOR JSON of its derived table j names a twice, which SQL Server refuses (error 13601)", "give one of the two another name with AS"),
+        ("", "SELECT 5 AS z FROM ((SELECT id + 1, qty FROM dbo.item FOR JSON PATH)) AS j (doc)", "the FOR JSON of its derived table j has no name for column 1, which SQL Server refuses (error 13605)", "name it with AS"),
+        ("", "SELECT j.doc AS z FROM ((SELECT id FROM dbo.item UNION ALL SELECT qty FROM dbo.item FOR XML PATH)) AS j (doc)", "its derived table j has FOR XML after a set operation, which SQL Server refuses (error 1086)", "put the set operation in a derived table of its own, and FOR XML on a query over it"),
     ];
 
     /// <summary>Each refused form in each kind.</summary>
@@ -83,6 +102,16 @@ public partial class RefusedObjectTests
         ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS a FROM dbo.item FOR XML PATH) AS h (doc)"),
         ("", "SELECT 5 AS z FROM (SELECT j.doc FROM (SELECT id, qty FROM dbo.item FOR JSON PATH) AS j (doc)) AS d"),
         ("WITH c (doc) AS (SELECT id, qty FROM dbo.item FOR JSON PATH)", "SELECT 5 AS z FROM c"),
+
+        // FOR JSON AUTO takes a name twice, and its keys are compared exactly, so a and A are two.
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS a FROM dbo.item FOR JSON AUTO) AS j (doc)"),
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS A FROM dbo.item FOR JSON PATH) AS j (doc)"),
+
+        // Reading FOR XML's one column, which is the text or xml its query builds.
+        ("", "SELECT h.doc AS z FROM dbo.item AS i CROSS APPLY (SELECT i.id AS b, i.qty AS p FOR XML PATH(''), ROOT('div')) AS h (doc)"),
+        ("WITH c (doc) AS (SELECT id, qty FROM dbo.item FOR XML PATH, TYPE)", "SELECT c.doc AS z FROM c"),
+        ("", "SELECT j.doc AS z FROM ((SELECT id AS a, qty AS b FROM dbo.item FOR XML PATH)) AS j (doc)"),
+        ("WITH c (doc) AS ((SELECT id, qty FROM dbo.item FOR XML PATH, TYPE))", "SELECT c.doc AS z FROM c"),
     ]);
 
     /// <summary>

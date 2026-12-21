@@ -218,6 +218,7 @@ public class XmlExpressionTests
     [InlineData("SELECT d.names FROM (SELECT p.product_id AS id, p.name FROM shop.product AS p FOR XML PATH(''), ROOT('div')) AS d (names);", "string nvarchar(max)")]
     [InlineData("SELECT d.names FROM (SELECT * FROM shop.product AS p FOR XML AUTO) AS d (names);", "string nvarchar(max)")]
     [InlineData("WITH c (names) AS (SELECT p.product_id, p.name FROM shop.product AS p FOR XML PATH, TYPE) SELECT c.names FROM c;", "xml xml")]
+    [InlineData("SELECT d.names FROM ((SELECT p.product_id AS id, p.name FROM shop.product AS p FOR XML PATH(''))) AS d (names);", "string nvarchar(max)")]
     public void A_for_xml_derived_table_or_cte_is_one_row_of_what_its_query_builds(string body, string type)
     {
         // A_for_xml_derived_table_or_cte_is_one_row_of_what_the_query_builds: main typed it as nvarchar(40), never null, of
@@ -239,12 +240,13 @@ public class XmlExpressionTests
     }
 
     [Fact]
-    public void A_for_xml_derived_table_after_a_set_operation_is_unknown()
+    public void A_for_xml_derived_table_after_a_set_operation_refuses_its_procedure()
     {
-        // The server refuses it (1086), which isn't checked: what it would hold is unknown, and binding and typing agree.
+        // The server refuses it as it parses the text (1086), so the procedure is unknown for that, and reading what it would hold
+        // doesn't throw.
         var doc = Procedure("SELECT d.x FROM (SELECT p.product_id, p.name FROM shop.product AS p UNION ALL SELECT p.product_id, p.name FROM shop.product AS p FOR XML PATH) AS d (x);");
 
-        Assert.StartsWith("unknown: ", Typed(doc, "x", 0), StringComparison.Ordinal);
+        Assert.Contains(doc.Unknowns, u => u.Detail.Contains("(error 1086)", StringComparison.Ordinal));
     }
 
     // ---- OPENXML ---------------------------------------------------------------------------------------------------------

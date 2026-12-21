@@ -39,14 +39,18 @@ a column of a permanent table or a table variable that it can't hold (425, 426, 
 variable set beside a column in a `MERGE` (10723), whatever the `MERGE` writes.
 
 **The order.** Where several apply, the server reports one, observed by
-`Where_several_derived_tables_are_refused_the_server_reports_one_first`: a construct the level refuses first, wherever it stands;
-then the statements in order; in a statement, its `WITH`'s CTEs in order, a name an earlier CTE has (239) at that CTE, before its
+`Where_several_derived_tables_are_refused_the_server_reports_one_first`: first what it refuses as it parses the text, in the
+text's order, before anything bound: a construct the level refuses, a `MERGE` that sets a variable beside a column (10723), and
+`FOR XML` or `FOR JSON` after a set operation in a derived table or CTE (1086), over a missing table too (observed:
+`What_the_server_refuses_as_it_parses_is_reported_in_the_text_s_order`, for 195 and 10762 among the level's errors); then the
+statements in order; in a statement, its `WITH`'s CTEs in order, a name an earlier CTE has (239) at that CTE, before its
 query, and after the earlier CTE's own refusal; in a query, its `FROM` (its sources left to right, an `ON` after its join's
 sides), `WHERE`, `GROUP BY`, `HAVING`, the select list, then `ORDER BY`; a derived table's contents before its own columns; in
 an `UPDATE` or `DELETE`, its `FROM` and `WHERE` before its `SET`. In an `UPDATE`'s `SET`, a variable a clause can't hold as that
 clause is bound, and a column set twice once every clause is; in a `MERGE`, a column set twice after its `USING` and before
-what its `SET`'s values hold. A `MERGE`'s 10723 comes before anything that is bound, as a level's refusal does. In one relation, a column list's length before a name twice in
-it; without one, a column without a name anywhere before a name twice. The warning names the first of these the module holds,
+what its `SET`'s values hold. A `FOR JSON` derived table's or CTE's names are checked where it is, before its own columns: a
+column without a name (13605) anywhere before a name twice, which `PATH` refuses (13601) and `AUTO` takes. In one relation, a
+column list's length before a name twice in it; without one, a column without a name anywhere before a name twice. The warning names the first of these the module holds,
 which is the error the server reports unless an error haruspex doesn't check comes before it: a column named where only
 another source has it, which [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) counts as found and
 the server refuses for 207. The module is refused either way. Where the 207 is in an earlier statement of a procedure, trigger,
@@ -86,9 +90,11 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
   known (a star that can't be expanded there, a pseudo-column whose name the model doesn't record, and `IDENTITYCOL` or
   `ROWGUIDCOL`, which the server names after the column it reads) says nothing. Nor does one with an empty alias, `AS ''`,
   which the server refuses with an error of its own (1038). A query that ends in `FOR XML` or `FOR JSON` is one column without a
-  name, whatever its select list holds, so a list of one name creates it and no list is refused (8155); a set operation
-  before the `FOR`, which the server refuses there (1086), and one in parentheses say nothing (`BoundQuery.RelationNames`). A
-  name twice is shown as the server names it, its trailing spaces kept (observed: `Identitycol_and_rowguidcol_in_a_derived_table_are_named_after_their_column`,
+  name, whatever its select list holds, so a list of one name creates it and no list is refused (8155); parentheses around
+  the query change nothing (`BoundQuery.RelationNames`, `ForClauses`). A set operation before the `FOR` is refused as the text is parsed (1086,
+  `SetOperationFor`). `FOR JSON`'s names are checked first (`ModuleRefusal.OfJson`); a `PATH` name with a dot, which
+  nests under a key and is refused where it nests under another column's (13601), isn't modelled, so nothing is said of that
+  derived table. A name twice is shown as the server names it, its trailing spaces kept (observed: `Identitycol_and_rowguidcol_in_a_derived_table_are_named_after_their_column`,
   `A_derived_table_s_names_are_refused_as_written`).
 - Sure is decision 0225's rule: everything the definition names is the project's. A multi-statement function's `RETURNS`
   table is declared outside its body, and its columns count among the names the function gives, so writing it by its column list

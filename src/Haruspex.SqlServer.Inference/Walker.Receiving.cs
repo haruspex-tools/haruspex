@@ -124,7 +124,7 @@ internal sealed partial class Walker
     /// <param name="parameters">The module's parameters.</param>
     /// <param name="statements">Its body.</param>
     /// <param name="returnTable">A multi-statement function's return table, or null.</param>
-    internal (IReadOnlyList<PlacedRefusal> Placed, ModuleRefusal? Parsed) RefusalsAtCreate(IReadOnlyList<Parameter> parameters, StatementList statements, DeclaredTable? returnTable)
+    internal (IReadOnlyList<PlacedRefusal> Placed, PlacedRefusal? Parsed) RefusalsAtCreate(IReadOnlyList<Parameter> parameters, StatementList statements, DeclaredTable? returnTable)
     {
         var declarations = binder.Declarations(parameters, statements, returnTable);
         foreach (var declared in declarations.Parameters)
@@ -136,7 +136,7 @@ internal sealed partial class Walker
         var writes = new Writes();
         statements.Accept(writes);
         var placed = new List<PlacedRefusal>();
-        ModuleRefusal? parsed = null;
+        PlacedRefusal? parsed = null;
         foreach (var write in writes.Found)
         {
             switch (write)
@@ -145,7 +145,7 @@ internal sealed partial class Walker
                     var actions = merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>().ToList();
                     if (parsed is null && actions.SelectMany(u => u.SetClauses).OfType<AssignmentSetClause>().FirstOrDefault(s => s is { Variable: not null, Column: not null }) is { } set)
                     {
-                        parsed = new ModuleRefusal($"{Text(set)} sets a variable with a column in a MERGE, which SQL Server refuses (error 10723)", "set the variable in a statement of its own");
+                        parsed = new PlacedRefusal(set, set.StartOffset, new ModuleRefusal($"{Text(set)} sets a variable with a column in a MERGE, which SQL Server refuses (error 10723)", "set the variable in a statement of its own"));
                     }
 
                     if (!Temporary(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces))

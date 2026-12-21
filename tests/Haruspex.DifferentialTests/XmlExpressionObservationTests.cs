@@ -157,6 +157,9 @@ public class XmlExpressionObservationTests(SqlServerFixture server)
         Assert.Equal(
             "x xml",
             await Describe("WITH c (x) AS (SELECT id AS a, name AS a FROM dbo.obs_product FOR XML PATH, TYPE) SELECT c.x FROM c", Products));
+        Assert.Equal(
+            "x nvarchar(max)",
+            await Describe("SELECT d.x FROM ((SELECT id AS i, name FROM dbo.obs_product FOR XML PATH(''))) AS d (x)", Products));
     }
 
     [Fact]

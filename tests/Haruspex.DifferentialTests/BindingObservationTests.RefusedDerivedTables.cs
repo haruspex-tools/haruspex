@@ -71,6 +71,29 @@ public partial class BindingObservationTests
         ("", "SELECT 5 AS z FROM (SELECT j.doc FROM (SELECT id, qty FROM dbo.item FOR JSON PATH) AS j (doc)) AS d", ""),
         ("WITH c (doc) AS (SELECT id, qty FROM dbo.item FOR JSON PATH)", "SELECT 5 AS z FROM c", ""),
         ("", "SELECT 5 AS z FROM (SELECT id FROM dbo.item UNION ALL SELECT qty FROM dbo.item FOR XML PATH) AS h (doc)", "! 1086"),
+        ("WITH c (doc) AS (SELECT id FROM dbo.item UNION SELECT qty FROM dbo.item FOR JSON PATH)", "SELECT 5 AS z FROM c", "! 1086"),
+        ("", "SELECT 5 AS z FROM (SELECT id FROM dbo.nowhere UNION ALL SELECT qty FROM dbo.item FOR XML PATH) AS h (doc)", "! 1086"),
+
+        // FOR JSON gives each column a key: a column without a name is refused (13605) before a name twice, which PATH refuses
+        // (13601), dotted names nesting under another's key included, and AUTO takes; keys are compared exactly.
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS a FROM dbo.item FOR JSON PATH) AS j (doc)", "! 13601"),
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS a FROM dbo.item FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS j", "! 13601"),
+        ("WITH c (doc) AS (SELECT id AS a, qty AS a FROM dbo.item FOR JSON PATH)", "SELECT 5 AS z FROM c", "! 13601"),
+        ("", "SELECT 5 AS z FROM (SELECT id + 1, qty AS a, id AS a FROM dbo.item FOR JSON PATH) AS j (doc)", "! 13605"),
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS a, id + 1 FROM dbo.item FOR JSON PATH) AS j (doc)", "! 13605"),
+        ("", "SELECT 5 AS z FROM (SELECT id + 1, qty FROM dbo.item FOR JSON AUTO) AS j (doc)", "! 13605"),
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS [a.b] FROM dbo.item FOR JSON PATH) AS j (doc)", "! 13601"),
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS a FROM dbo.item FOR JSON AUTO) AS j (doc)", ""),
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS A FROM dbo.item FOR JSON PATH) AS j (doc)", ""),
+
+        // Parentheses around the query change nothing.
+        ("", "SELECT 5 AS z FROM ((SELECT id AS a FROM dbo.item FOR XML PATH)) AS j", "! 8155"),
+        ("", "SELECT 5 AS z FROM ((SELECT id AS a FROM dbo.item FOR JSON PATH)) AS j (a, b)", "! 8159"),
+        ("", "SELECT 5 AS z FROM ((SELECT id AS a, qty AS a FROM dbo.item FOR JSON PATH)) AS j", "! 13601"),
+        ("", "SELECT 5 AS z FROM ((SELECT id + 1, qty FROM dbo.item FOR JSON PATH)) AS j (doc)", "! 13605"),
+        ("", "SELECT j.doc AS z FROM ((SELECT id FROM dbo.item UNION ALL SELECT qty FROM dbo.item FOR XML PATH)) AS j (doc)", "! 1086"),
+        ("", "SELECT 5 AS z FROM ((SELECT id AS a, qty AS b FROM dbo.item FOR XML PATH)) AS j (doc) WHERE j.doc IS NOT NULL", ""),
+        ("WITH c (doc) AS ((SELECT id, qty FROM dbo.item FOR XML PATH, TYPE))", "SELECT 5 AS z FROM c WHERE c.doc IS NOT NULL", ""),
     ];
 
     /// <summary>
