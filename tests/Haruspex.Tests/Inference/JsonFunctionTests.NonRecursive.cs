@@ -90,13 +90,13 @@ public partial class JsonFunctionTests
     }
 
     [Theory]
-    [InlineData("DECLARE @r nvarchar(max); SET @r = (SELECT c.id FROM dbo.t AS c WHERE c.parent_id = @id FOR JSON PATH); RETURN @r;")]
-    [InlineData("DECLARE @r nvarchar(max) = (SELECT c.id FROM dbo.t AS c WHERE c.parent_id = @id FOR JSON PATH); RETURN @r;")]
-    [InlineData("DECLARE @r nvarchar(max); SELECT @r = (SELECT c.id FROM dbo.t AS c WHERE c.parent_id = @id FOR JSON PATH); RETURN @r;")]
-    [InlineData("DECLARE @r json; SET @r = N'[]'; SET @r = (SELECT c.id FROM dbo.t AS c WHERE c.parent_id = @id FOR JSON PATH); RETURN @r;")]
-    public void A_variable_assigned_and_returned_gives_its_shape(string body)
+    [InlineData("DECLARE @r nvarchar(max); SET @r = (SELECT c.id FROM dbo.t AS c WHERE c.parent_id = @id FOR JSON PATH); RETURN @r;", "nvarchar(max)")]
+    [InlineData("DECLARE @r nvarchar(max) = (SELECT c.id FROM dbo.t AS c WHERE c.parent_id = @id FOR JSON PATH); RETURN @r;", "nvarchar(max)")]
+    [InlineData("DECLARE @r nvarchar(max); SELECT @r = (SELECT c.id FROM dbo.t AS c WHERE c.parent_id = @id FOR JSON PATH); RETURN @r;", "nvarchar(max)")]
+    [InlineData("DECLARE @r json; SET @r = N'[]'; SET @r = (SELECT c.id FROM dbo.t AS c WHERE c.parent_id = @id FOR JSON PATH); RETURN @r;", "json")]
+    public void A_variable_assigned_and_returned_gives_its_shape(string body, string returns)
     {
-        var doc = Infer($"CREATE FUNCTION dbo.f(@id int) RETURNS nvarchar(max) AS\nBEGIN\n{body}\nEND\nGO\n", "SELECT json_query(dbo.f(t.id)) AS v FROM dbo.t AS t FOR JSON PATH;");
+        var doc = Infer($"CREATE FUNCTION dbo.f(@id int) RETURNS {returns} AS\nBEGIN\n{body}\nEND\nGO\n", "SELECT json_query(dbo.f(t.id)) AS v FROM dbo.t AS t FOR JSON PATH;");
         var v = Field(doc, "v");
 
         Assert.Equal("id", Assert.Single(Fields(doc, Assert.IsType<IrArray>(v.Type).Items)).Name);

@@ -20,6 +20,9 @@ internal sealed class CreateScope(QueryScope bound, Binder binder, OperandTypes 
     /// </summary>
     public OperandType? TypeOfAssigned(ColumnReferenceExpression column) => written is null ? null : types.Of(written, Binder.AssignedColumn(written, column));
 
+    /// <summary>The type of the variable a <c>DECLARE</c> element declares, or null where it isn't known exactly.</summary>
+    public OperandType? TypeOfDeclared(DeclareVariableElement element) => bound.Names.Declarations.Declared(element) is LocalVariable { Type: var type } ? types.Of(type) : null;
+
     /// <summary>The type of <paramref name="expression"/> here, or null where it isn't known exactly (<see cref="OperandTypes"/>).</summary>
     public OperandType? TypeOf(ScalarExpression? expression) => types.Of(expression, bound, binder);
 }

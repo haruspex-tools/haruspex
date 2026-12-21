@@ -1,0 +1,48 @@
+using Haruspex.SqlServer.Semantics;
+
+namespace Haruspex.SqlServer.Inference;
+
+/// <summary>
+/// A conversion SQL Server makes for itself, and refuses the module for: one it makes only when asked to (257), or not at all (206), by its
+/// chart (<see cref="ConversionChart"/>; every pair observed: <c>RefusedConversionObservationTests</c>).
+/// </summary>
+/// <param name="From">The value's type.</param>
+/// <param name="To">The type it is converted to.</param>
+/// <param name="Error">The error: 257 or 206.</param>
+internal sealed record ImplicitConversion(OperandType From, OperandType To, int Error)
+{
+    /// <summary>The conversion of <paramref name="value"/> to <paramref name="target"/> where the server refuses it; null where it doesn't, or either type isn't known.</summary>
+    /// <param name="value">The value's type; a NULL literal converts to any.</param>
+    /// <param name="target">What takes it.</param>
+    public static ImplicitConversion? Refused(OperandType? value, OperandType? target) =>
+        value is not { Type: { Type: var from } type } || target is not { Type.Type: var to } ? null : ConversionChart.Of(from, to) switch
+        {
+            // sql_variant holds no max value, which the chart, being of types without lengths, doesn't say.
+            _ when type.IsMax && to == BuiltInType.SqlVariant => new ImplicitConversion(value, target, 206),
+            ConversionKind.Explicit => new ImplicitConversion(value, target, 257),
+            ConversionKind.Refused => new ImplicitConversion(value, target, 206),
+            _ => null,
+        };
+
+    /// <summary>
+    /// The first of <paramref name="values"/> that the server can't convert to the type they take together, the one that ranks highest
+    /// (<see cref="BuiltInType.Precedence"/>); NULL literals don't count. Null where every one converts, or one's type isn't known.
+    /// </summary>
+    /// <param name="values">The values' types, in the order written.</param>
+    public static ImplicitConversion? Refused(IReadOnlyList<OperandType?> values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        var known = values.OfType<OperandType>().Where(v => v.Type is not null).ToList();
+        if (known.Count == 0 || values.Any(v => v is null))
+            return null;
+        var highest = Highest(known);
+        return known.Select(v => Refused(v, highest)).FirstOrDefault(r => r is not null);
+    }
+
+    /// <summary>
+    /// The first of the highest rank. A type of no published rank (<c>json</c>, <c>vector</c>, and those of the CLR) is above every type that has one (observed:
+    /// <c>RefusedConversionObservationTests</c>).
+    /// </summary>
+    /// <param name="types">Types, at least one, none of them a NULL literal's.</param>
+    public static OperandType Highest(IEnumerable<OperandType> types) => types.OrderBy(t => t.Type?.Type.Precedence ?? 0).First();
+}

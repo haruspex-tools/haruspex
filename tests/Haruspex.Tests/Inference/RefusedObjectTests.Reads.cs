@@ -146,6 +146,9 @@ public partial class RefusedObjectTests
     [InlineData("default", true, "dbo.f()", false)]
     [InlineData("default", false, "dbo.f()", true)]
     [InlineData("default", true, "1 + 1", true)]
+    // A DEFAULT its column, an int, can't take (257).
+    [InlineData("default", true, "getdate()", false)]
+    [InlineData("default", false, "getdate()", true)]
     [InlineData("check", true, "dbo.f() = 1", false)]
     [InlineData("check", true, "id > 0", true)]
     public void A_procedure_over_a_package_s_table_is_warned_of_only_where_what_the_table_names_is_created(string constraint, bool inline, string expression, bool warned)

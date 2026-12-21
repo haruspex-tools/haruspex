@@ -208,6 +208,19 @@ public partial class GraphIdTests
         Assert.StartsWith("unknown", Typed(doc, "n", 2), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("INSERT INTO yard.road ($from_id, $to_id, miles) SELECT a.$node_id, b.$node_id, 1 FROM yard.depot AS a, yard.depot AS b")]
+    [InlineData("INSERT INTO yard.road ($from_id, $to_id, miles) OUTPUT inserted.miles INTO yard.road ($from_id, miles) SELECT a.$node_id, a.$node_id, 1 FROM yard.depot AS a")]
+    [InlineData("MERGE yard.road AS t USING yard.depot AS s ON 1 = 0 WHEN NOT MATCHED THEN INSERT ($from_id, $to_id) VALUES (s.$node_id, s.$node_id)")]
+    public void A_write_that_lists_an_edge_s_ids_is_read_and_its_results_typed(string write)
+    {
+        // A pseudo column in a column list has no name of its own: it isn't checked for one named twice (264), and is no reason to stop.
+        var doc = Procedure($"{write};\nSELECT 5 AS z;");
+
+        Assert.Empty(doc.Unknowns);
+        Assert.StartsWith("IrScalar { Kind = Number", Typed(doc, "z"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_graph_tables_star_stays_unknown()
     {

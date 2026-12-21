@@ -49,6 +49,14 @@ public class SetTypeTests
         return string.Join(" ", [sql, .. field.NullableBecause.Select(r => IrWireNames.Of(r.Rule))]);
     }
 
+    /// <summary>Why the procedure can't be created, so that nothing of it is typed.</summary>
+    private static string Refused(string body)
+    {
+        var doc = Procedure(body);
+        Assert.Null(doc.Objects[0].Results);
+        return Assert.Single(doc.Unknowns).Detail;
+    }
+
     private static string Union(string left, string right) => Typed(Procedure($"SELECT s.{left} AS v FROM dbo.sale AS s UNION ALL SELECT s.{right} FROM dbo.sale AS s;"));
 
     private static IrFacets? Facets(IrDocument doc, string name = "v") => Assert.IsType<IrScalar>(Field(doc, name).Type).Facets;
@@ -96,8 +104,8 @@ public class SetTypeTests
         Assert.StartsWith("datetime ", Typed(Procedure("SELECT 1 AS v UNION ALL SELECT s.sold FROM dbo.sale AS s UNION ALL SELECT s.stamp FROM dbo.sale AS s;")), StringComparison.Ordinal);
         Assert.Equal("datetime2(7)", Typed(Procedure("SELECT s.sold AS v FROM dbo.sale AS s UNION ALL SELECT s.at_time FROM dbo.sale AS s UNION ALL SELECT s.moment FROM dbo.sale AS s;")));
         Assert.StartsWith("datetime ", Typed(Procedure("SELECT COALESCE(1, s.sold, s.stamp) AS v FROM dbo.sale AS s;")), StringComparison.Ordinal);
-        var refused = Typed(Procedure("SELECT s.qty AS v FROM dbo.sale AS s UNION ALL SELECT s.ref FROM dbo.sale AS s UNION ALL SELECT s.code FROM dbo.sale AS s;"));
-        Assert.Contains("int and uniqueidentifier", refused, StringComparison.Ordinal);
+        var refused = Refused("SELECT s.qty AS v FROM dbo.sale AS s UNION ALL SELECT s.ref FROM dbo.sale AS s UNION ALL SELECT s.code FROM dbo.sale AS s;");
+        Assert.Contains("converts uniqueidentifier to int implicitly, which SQL Server refuses (error 206)", refused, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -290,12 +298,10 @@ public class SetTypeTests
     public void Types_sql_server_refuses_to_combine_are_unknown_naming_both()
     {
         // Types_without_an_implicit_conversion_are_refused_with_an_operand_type_clash.
-        var clash = Union("qty", "ref");
-        Assert.StartsWith("unknown: ", clash, StringComparison.Ordinal);
-        Assert.Contains("int and uniqueidentifier", clash, StringComparison.Ordinal);
-        Assert.Contains("refuse", clash, StringComparison.Ordinal);
-        Assert.Contains("date and time(3)", Union("sold", "at_time"), StringComparison.Ordinal);
-        Assert.Contains("decimal(9,2) and datetime2(7)", Union("price", "moment"), StringComparison.Ordinal);
+        static string Clash(string left, string right) => Refused($"SELECT s.{left} AS v FROM dbo.sale AS s UNION ALL SELECT s.{right} FROM dbo.sale AS s;");
+        Assert.Contains("converts uniqueidentifier to int implicitly, which SQL Server refuses (error 206)", Clash("qty", "ref"), StringComparison.Ordinal);
+        Assert.Contains("converts time(3) to date", Clash("sold", "at_time"), StringComparison.Ordinal);
+        Assert.Contains("converts decimal(9,2) to datetime2", Clash("price", "moment"), StringComparison.Ordinal);
 
         // A value of a type not modelled is unknown by its own reason, which names it.
         var variant = Union("code", "anything");
@@ -319,8 +325,8 @@ public class SetTypeTests
         Assert.Equal("smallmoney arithmetic-overflow", Typed(Procedure("SELECT CASE WHEN s.id > 0 THEN s.big ELSE s.small END AS v FROM dbo.sale AS s;")));
         Assert.Equal("decimal(38,8) precision-loss", Typed(Procedure("SELECT COALESCE(s.amount, s.whole) AS v FROM dbo.sale AS s;")));
         Assert.Equal("datetimeoffset(3)", Typed(Procedure("SELECT IIF(s.id > 0, s.at_time, s.zoned) AS v FROM dbo.sale AS s;")));
-        Assert.Contains("int and uniqueidentifier", Typed(Procedure("SELECT COALESCE(s.qty, s.ref) AS v FROM dbo.sale AS s;")), StringComparison.Ordinal);
-        Assert.Contains("int and uniqueidentifier", Typed(Procedure("SELECT CASE WHEN s.id > 0 THEN s.qty ELSE s.ref END AS v FROM dbo.sale AS s;")), StringComparison.Ordinal);
+        Assert.Contains("converts uniqueidentifier to int", Refused("SELECT COALESCE(s.qty, s.ref) AS v FROM dbo.sale AS s;"), StringComparison.Ordinal);
+        Assert.Contains("converts uniqueidentifier to int", Refused("SELECT CASE WHEN s.id > 0 THEN s.qty ELSE s.ref END AS v FROM dbo.sale AS s;"), StringComparison.Ordinal);
     }
 
     [Fact]

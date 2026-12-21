@@ -176,4 +176,52 @@ public partial class RefusedObjectTests
     [InlineData("WITH c AS (SELECT 1 AS x) SELECT 5 AS z; DECLARE @v int; MERGE dbo.item AS t USING (SELECT 1 AS k) AS s ON t.id = s.k WHEN MATCHED THEN UPDATE SET @v = qty = 1", 422)]
     public void What_is_refused_as_it_is_parsed_is_named_in_the_text_s_order(string body, int error) =>
         Assert.Contains($"(error {error})", Assert.Single(Refusals(BodyIn("procedure", body, level: 160).Outcome)).Message, StringComparison.Ordinal);
+
+    [Theory]
+    // Beside what is found as the text is parsed, in its order, and before what is found as the module is bound, wherever it stands.
+    [InlineData("WITH c AS (SELECT 1 AS x) SELECT (-'a') AS y", 403)]
+    [InlineData("WITH c AS (SELECT 1 AS x) SELECT -'a'", 403)]
+    [InlineData("WITH c AS (SELECT 1 AS x) SELECT 5 AS z; SELECT -'a' AS y", 422)]
+    [InlineData("SELECT b.a FROM (SELECT 1 AS a FOR BROWSE) AS b; SELECT -'a' AS y", 176)]
+    [InlineData("SELECT b.a FROM (SELECT -'a' AS a FOR BROWSE) AS b", 403)]
+    [InlineData("SELECT LEN((SELECT 5 AS a FOR XML AUTO)) AS z; SELECT -'a' AS y", 403)]
+    [InlineData("SELECT -'a' AS y, LEN((SELECT 5 AS a FOR XML AUTO)) AS z", 403)]
+    [InlineData("SELECT LEN((SELECT 5 AS a, 6 AS a FOR JSON PATH)) AS z, -'a' AS y", 403)]
+    [InlineData("SELECT -'a' AS y; SELECT LEN((SELECT 5 AS a, 6 AS a FOR JSON PATH)) AS z", 403)]
+    [InlineData("DECLARE @n int = GETDATE(); SELECT -N'a' AS y", 403)]
+    [InlineData("SELECT n.id FROM dbo.nowhere AS n WHERE n.id = -(+0x01)", 403)]
+    [InlineData("SELECT -{d '2020-01-01'} AS y, LEN((SELECT 5 AS a FOR XML AUTO)) AS z", 403)]
+    [InlineData("SELECT LEN((SELECT 5 AS a FOR XML AUTO)) AS z, -({ts '2020-01-01 10:00:00'}) AS y", 403)]
+    [InlineData("SELECT n.id FROM dbo.nowhere AS n WHERE n.id = -+{guid '6F9619FF-8B86-D011-B42D-00C04FC964FF'}", 403)]
+    [InlineData("SELECT -CAST('a' AS varchar(3)) AS y", 8117)]
+    [InlineData("SELECT -('a' COLLATE Latin1_General_BIN) AS y", 8117)]
+    public void A_minus_before_a_literal_is_refused_as_the_text_is_parsed(string body, int error) =>
+        Assert.Contains($"(error {error})", Assert.Single(Refusals(InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170).Outcome)).Message, StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("DEFAULT -'a'")]
+    [InlineData("CHECK (z = -'a')")]
+    [InlineData(", y AS (-'a')")]
+    public void A_minus_before_a_literal_in_the_table_a_function_returns_refuses_it(string held)
+    {
+        var (outcome, _) = InKind("procedure", "", "SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, $"CREATE FUNCTION dbo.q() RETURNS @r TABLE (z int {held}) AS BEGIN WITH c AS (SELECT 1 AS x) INSERT INTO @r (z) SELECT 5; RETURN; END;");
+
+        Assert.Equal("dbo.q: -'a' has an operand of varchar, which SQL Server refuses (error 403), so the function cannot be created; convert it to a number, or write it as one.", Assert.Single(Refusals(outcome)).Message);
+    }
+
+    [Theory]
+    [InlineData("-'2' * 3")]
+    [InlineData("2 * -('2') / 3")]
+    [InlineData("-'2' /* of both */ % 3")]
+    [InlineData("+'a'")]
+    [InlineData("1 - '2'")]
+    public void A_sign_of_a_product_or_a_plus_is_not_refused(string value) =>
+        Assert.Empty(Refusals(InKind("procedure", "", $"SELECT {value} AS z", "Latin1_General_100_CI_AS", 170).Outcome));
+
+    [Theory]
+    // The server refuses these as the module is bound, with 8117 and 257 (observed): not as it parses the text.
+    [InlineData("-{t '10:00:00'}")]
+    [InlineData("-{d '2020-01-01'} * 2")]
+    public void A_minus_before_an_odbc_time_or_a_product_is_not_taken_for_403(string value) =>
+        Assert.DoesNotContain(Refusals(InKind("procedure", "", $"SELECT {value} AS z", "Latin1_General_100_CI_AS", 170).Outcome), d => d.Message.Contains("(error 403)", StringComparison.Ordinal));
 }

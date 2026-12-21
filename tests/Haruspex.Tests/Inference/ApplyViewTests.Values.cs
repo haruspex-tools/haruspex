@@ -64,13 +64,13 @@ public partial class ApplyViewTests
     }
 
     [Fact]
-    public void A_values_column_whose_rows_sql_server_refuses_to_combine_is_unknown_naming_both_types()
+    public void A_values_column_whose_rows_sql_server_refuses_to_combine_refuses_the_procedure_naming_both_types()
     {
         // Types_without_an_implicit_conversion_are_refused_with_an_operand_type_clash, for VALUES as for a set operation.
-        var unknown = Unknown(Procedure("SELECT v.c FROM dbo.t AS t CROSS APPLY (VALUES (t.id), (NEWID())) AS v (c);"), "results[0][].c");
+        var doc = Procedure("SELECT v.c FROM dbo.t AS t CROSS APPLY (VALUES (t.id), (NEWID())) AS v (c);");
 
-        Assert.Equal(IrUnknownReason.UnsupportedExpression, unknown.Reason);
-        Assert.Contains("refuses to combine int and uniqueidentifier", unknown.Detail, StringComparison.Ordinal);
+        Assert.Null(doc.Objects[0].Results);
+        Assert.Contains("column 1 of its VALUES converts uniqueidentifier to int implicitly, which SQL Server refuses (error 206)", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
     }
 
     [Theory]

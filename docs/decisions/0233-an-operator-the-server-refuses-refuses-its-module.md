@@ -22,7 +22,8 @@ a script; `OperandPairGridTests` compares each of its 27,495 forms with the serv
   is read as 170, by [decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)'s
   rule. Below 100 nothing was observed, and nothing is said. With no level known, a pair is refused only where every level refuses it.
 - `IN`, `BETWEEN`, a quantified comparison, a simple `CASE` and `NULLIF` answer as `=` or `<` does. `IS [NOT] DISTINCT FROM` does too, but
-  takes two `xml` or two `json` values. A minus before a string or binary literal is refused with an error of its own (403). A compound assignment, `x op= e`, answers as `x op (e)`.
+  takes two `xml` or two `json` values. A minus before a string or binary literal, or an ODBC date, timestamp or GUID literal, is refused with an error of its own (403),
+  as the text is parsed ([decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). A compound assignment, `x op= e`, answers as `x op (e)`.
 
 **An operand's type** (`OperandTypes`, Inference) is known only for the forms listed there, each checked as the type haruspex takes it for:
 `OperandTypeObservationTests` puts each beside eight operands that between them tell every class apart. What isn't listed is unknown. In
@@ -68,7 +69,8 @@ where it takes both, and otherwise write it without the operator.
   warning names the operator's error; the module is refused either way.
 - **A function's arguments, `DISTINCT` and `ORDER BY` of a type that can't be compared, and a constant that doesn't convert** (529):
   other tables.
-- **A value stored in a column or variable that can't hold it** (257, 206), `+=` and `-=` included.
+- **A value stored in a column or variable that can't hold it** (257, 206), `+=` and `-=` included:
+  [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md) adds it.
 
 **Alternatives.**
 

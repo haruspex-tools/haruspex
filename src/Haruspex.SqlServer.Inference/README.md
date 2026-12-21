@@ -339,7 +339,9 @@ temporary table's when the statement runs, so every call that reaches it fails t
 so the variable is unknown unless the column is declared with the database's (`COLLATE DATABASE_DEFAULT`). A MERGE refuses both
 forms when it is compiled (10723). A SET list that sets one column twice is refused the same way (264), whichever form sets it
 (`Walker.SetTwice`; [decision
-0227](../../docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)).
+0227](../../docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)), and so is a column
+list that names one twice (`Walker.NamedTwice`; [decision
+0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)).
 
 ### A temporary table's columns
 
@@ -844,7 +846,8 @@ observed at compatibility 160 and 170 (`BindingObservationTests.RefusedDerivedTa
 relation, or a view's or inline function's own, is refused for its names (13605, 13603, 13601) or for reading no table (13600, 6800),
 after what its query holds and before its relation's columns; a statement's own is checked only when it runs, but for
 `FOR XML AUTO, TYPE` (`ForQueries`, `BindingObservationTests.RefusedDocuments.cs`). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
-`FOR JSON` after a set operation (1086), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`) and a
+`FOR JSON` after a set operation (1086), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`), a minus before a string, binary or ODBC literal
+(403, `SignedLiteral`) and a
 `FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`), comes first, in
 the text's order (`ModuleRefusals`;
 [decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)); such a refusal is sure whatever the
@@ -861,7 +864,13 @@ So does an operator that doesn't take its operands' types: `%` of a `float` (402
 which error, is a table (`OperandPairs`) held to the server's over every built-in type and the `NULL` literal (`OperandPairGridTests`).
 A pair is refused only where both operands' types are known exactly (`OperandTypes`, observed: `OperandTypeObservationTests`), so an
 operator unknown for any other reason leaves the rest of the module typed. `ExpressionsAtCreate` gives each expression, clause and
-assignment of a module, with its scope, to the checks (`ICreateCheck`); `OperatorRefusals` is the one there is.
+assignment of a module, with its scope, to the checks (`ICreateCheck`), of which `OperatorRefusals` is one.
+
+`ConversionRefusals` is the other: a value of a type the server doesn't convert by itself, where a variable, a column, a parameter, a `RETURN` or `ISNULL`
+takes it, or where values meet in one column or one `CASE` (257, 206;
+[decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). The pass also gives it what a statement
+pairs: each value of a write with the column it is stored in, and the queries a set operation combines (`QueryChain`). Every pair of types, in every
+place, is held to the server's answer (`RefusedConversionObservationTests`).
 
 ## Calls
 

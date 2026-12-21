@@ -96,10 +96,13 @@ public class CaseTests
     {
         // An int beside a string is int on the server, converting the string: a failure is an error, an overflow NULL under the
         // caller's options (SetTypeObservationTests). An int beside a uniqueidentifier is refused (206).
-        var doc = Procedure("SELECT CASE WHEN id = 1 THEN x ELSE short END AS m, CASE WHEN id = 1 THEN NULL ELSE short END AS ok, CASE WHEN id = 1 THEN x ELSE NEWID() END AS no FROM dbo.t;");
+        var doc = Procedure("SELECT CASE WHEN id = 1 THEN x ELSE short END AS m, CASE WHEN id = 1 THEN NULL ELSE short END AS ok FROM dbo.t;");
         Assert.Equal("int nullable-column nullable-column arithmetic-overflow", Typed(doc, "m"));
         Assert.Equal("varchar(10)", Sql(doc, "ok"));
-        Assert.True(IsUnknown(doc, "no"));
+
+        var refused = Procedure("SELECT CASE WHEN id = 1 THEN x ELSE NEWID() END AS no FROM dbo.t;");
+        Assert.Null(refused.Objects[0].Results);
+        Assert.Contains("(error 206)", Assert.Single(refused.Unknowns).Detail, StringComparison.Ordinal);
     }
 
     // ---- what is NULL ------------------------------------------------------------------------------------------------

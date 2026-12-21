@@ -11,4 +11,11 @@ namespace Haruspex.SqlServer.Semantics;
 /// <param name="At">The fragment it is found at, whose statement and clauses place it.</param>
 /// <param name="Offset">Where in the text it is checked: after <paramref name="At"/>'s contents, its end; before them, its start.</param>
 /// <param name="Why">The refusal.</param>
-public sealed record PlacedRefusal(TSqlFragment At, int Offset, ModuleRefusal Why);
+public sealed record PlacedRefusal(TSqlFragment At, int Offset, ModuleRefusal Why)
+{
+    /// <summary>
+    /// The INSERT, UPDATE or MERGE whose storing of a value it refuses, or null for any other refusal. The server looks at what each
+    /// column is given once it has bound every value, and before the <c>OUTPUT</c> (observed: <c>RefusedConversionObservationTests</c>).
+    /// </summary>
+    public DataModificationSpecification? StoredBy { get; init; }
+}

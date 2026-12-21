@@ -46,6 +46,18 @@ public partial class RefusedOperatorObservationTests(SqlServerFixture server)
         // A name that isn't there, before or after the operator.
         "SELECT g.f % 2 AS z FROM dbo.g AS g JOIN dbo.nowhere AS n ON n.id = g.id", "SELECT 5 AS z FROM dbo.nowhere AS n WHERE CAST(1 AS float) % 2 = 1", "SELECT g.f % 2 AS z FROM dbo.g AS g WHERE EXISTS (SELECT 1 FROM dbo.nowhere)", "SELECT 5 AS z FROM dbo.g AS g WHERE g.d = 1 AND EXISTS (SELECT 1 FROM dbo.nowhere)",
 
+        // A minus before a string or binary literal, found as the text is parsed: before what is refused earlier in it, over a table that isn't there too.
+        "SELECT -'a' AS z", "SELECT -N'a' AS z", "SELECT -0x01 AS z", "SELECT -(('a')) AS z", "SELECT -(+'a') AS z", "SELECT - -'a' AS z", "SELECT ~-'a' AS z", "SELECT 5 AS z FROM dbo.nowhere AS n WHERE n.id = -'a'",
+        "SELECT g.f % 2 AS y, -'a' AS z FROM dbo.g AS g", "SELECT -'a' AS y, g.f % 2 AS z FROM dbo.g AS g", "SELECT LEN((SELECT 5 AS a FOR XML AUTO)) AS y, -'a' AS z", "SELECT -'a' AS y, LEN((SELECT 5 AS a FOR XML AUTO)) AS z",
+        "SELECT LEN((SELECT 5 AS a, 6 AS a FOR JSON PATH)) AS y, -'a' AS z", "SELECT -'a' AS y, LEN((SELECT 5 AS a, 6 AS a FOR JSON PATH)) AS z", "SELECT b.a AS y, -'a' AS z FROM (SELECT 1 AS a FOR BROWSE) AS b",
+        "SELECT b.a AS z FROM (SELECT 1 AS a FOR BROWSE) AS b WHERE -'a' = 1", "SELECT b.a AS z FROM (SELECT -'a' AS a FOR BROWSE) AS b", "SELECT ISNULL(1, GETDATE()) AS y, -'a' AS z",
+        "SELECT -{d '2020-01-01'} AS z", "SELECT -{ts '2020-01-01 10:00:00'} AS z", "SELECT -{guid '6F9619FF-8B86-D011-B42D-00C04FC964FF'} AS z", "SELECT -(+{d N'2020-01-01'}) AS z",
+        "SELECT 5 AS z FROM dbo.nowhere AS n WHERE n.id = -{d '2020-01-01'}", "SELECT LEN((SELECT 5 AS a FOR XML AUTO)) AS y, -{d '2020-01-01'} AS z",
+
+        // Before a product the sign is the product's; before anything else of the type, and before a literal with a COLLATE, it is an operator like any other.
+        "SELECT -'2' * 3 AS z", "SELECT -('2') / 3 AS z", "SELECT 2 * -'2' % 3 AS z", "SELECT -'2' /* of both */ * 3 AS z", "SELECT 2 * -'2' AS z", "SELECT (-'2') * 3 AS z", "SELECT -'2' + 3 AS z",
+        "SELECT -CAST('a' AS varchar(3)) AS z", "SELECT -('a' COLLATE Latin1_General_BIN) AS z", "SELECT ~'a' AS z", "SELECT +'a' AS z", "SELECT -CAST('a' AS varchar(3)) AS y, -'a' AS z",
+
         // Taken.
         "SELECT g.f / 2 AS z FROM dbo.g AS g", "SELECT 5 AS z FROM dbo.g AS g WHERE g.d = '2020-01-01'", "SELECT g.i & 1 AS z FROM dbo.g AS g", "SELECT 5 AS z FROM dbo.g AS g WHERE g.x IS NOT DISTINCT FROM g.x",
     ];
@@ -62,6 +74,13 @@ public partial class RefusedOperatorObservationTests(SqlServerFixture server)
         "MERGE dbo.g AS t USING dbo.h AS s ON t.d = 1 WHEN MATCHED THEN DELETE;", "MERGE dbo.g AS t USING (SELECT h.d % 2 AS a FROM dbo.h AS h) AS s ON t.id = 1 WHEN MATCHED THEN DELETE;", "MERGE dbo.g AS t USING dbo.h AS s ON t.id = s.id WHEN MATCHED AND t.d = 1 THEN DELETE;",
         "MERGE dbo.g AS t USING dbo.h AS s ON t.id = s.id WHEN MATCHED THEN UPDATE SET f = t.f % 2;", "MERGE dbo.g AS t USING dbo.h AS s ON t.id = s.id WHEN NOT MATCHED THEN INSERT (id, f) VALUES (1, s.d % 2);", "MERGE dbo.g AS t USING dbo.h AS s ON t.id = s.id WHEN MATCHED THEN DELETE OUTPUT deleted.f % 2 AS z;",
         "MERGE dbo.g AS t USING dbo.h AS s ON t.id = s.id WHEN MATCHED THEN UPDATE SET f = t.f % 2 WHEN NOT MATCHED THEN INSERT (id, i) VALUES (1, s.f + 1);", "MERGE dbo.g AS t USING dbo.h AS s ON t.id = s.id WHEN NOT MATCHED THEN INSERT (id, i) VALUES (1, s.f + 1) WHEN MATCHED THEN UPDATE SET f = t.f % 2;",
+
+        // A minus before a literal, in the text's order with what else is found as it is parsed, and before what is bound.
+        "WITH c AS (SELECT 1 AS x) SELECT -'a' AS z", "WITH c AS (SELECT 1 AS x) SELECT (-'a') AS z", "WITH c AS (SELECT -'a' AS x) SELECT 5 AS z", "WITH c AS (SELECT 1 AS x) SELECT 5 AS z; SELECT -'a' AS y",
+        "SELECT -'a' AS y; WITH c AS (SELECT 1 AS x) SELECT 5 AS z", "SELECT b.a FROM (SELECT 1 AS a FOR BROWSE) AS b; SELECT -'a' AS y", "SELECT -'a' AS y; SELECT b.a FROM (SELECT 1 AS a FOR BROWSE) AS b",
+        "SELECT LEN((SELECT 5 AS a FOR XML AUTO)) AS z; SELECT -'a' AS y", "SELECT LEN((SELECT 5 AS a, 6 AS a FOR JSON PATH)) AS z; SELECT -'a' AS y", "DECLARE @v int = GETDATE(); SELECT -'a' AS y",
+        "SELECT CAST(1 AS float) % 2 AS z; IF 1 = 0 SELECT -'a' AS y", "DECLARE @t TABLE (x int DEFAULT -'a'); SELECT 5 AS z", "CREATE TABLE #t (x int CHECK (x = -'a')); SELECT 5 AS z", "UPDATE dbo.nowhere SET f = -'a'",
+        "DECLARE @v int; SET @v -= 'a'",
 
         // Compound assignments: of a variable, and of the written table's column, whatever another source has of that name.
         "DECLARE @v float = 1; SET @v %= 2", "DECLARE @v float = 1; SET @v += 2", "DECLARE @v float; SELECT @v &= g.i FROM dbo.g AS g", "DECLARE @v date; SET @v += 1", "UPDATE dbo.g SET f %= 2", "UPDATE dbo.g SET f += 2", "UPDATE dbo.g SET d += 1", "UPDATE dbo.g SET i &= 1",
@@ -127,12 +146,10 @@ public partial class RefusedOperatorObservationTests(SqlServerFixture server)
             refused += error is null ? 0 : 1;
             var said = warned.GetValueOrDefault(name);
 
-            // Beside a name that isn't there a refusal isn't sure, and nothing is warned of (decision 0225); and a CTE that nothing
-            // reads is refused for that (422) before what is in it, so the module is refused all the same (decision 0232).
-            if (definition.Contains("nowhere", StringComparison.Ordinal))
+            // Beside a name that isn't there a refusal isn't sure, and nothing is warned of (decision 0225), but for one the server
+            // finds as it parses the text.
+            if (definition.Contains("nowhere", StringComparison.Ordinal) && error != "403")
                 error = null;
-            else if (error == "422" && said is not null)
-                continue;
             if (said != error && !(said == "257 or 260" && error is "257" or "260"))
                 differences.Add($"{definition.ReplaceLineEndings(" ")}: haruspex {said ?? "says nothing"}, SQL Server {error ?? "creates it"}");
         }
@@ -178,7 +195,7 @@ public partial class RefusedOperatorObservationTests(SqlServerFixture server)
             Add("p", n => $"CREATE PROCEDURE {n} AS {query}");
         }
 
-        foreach (var columns in new[] { "z int, d float, x AS (d & 1)", "z int CHECK (z & 1.5 = 1)", "z int DEFAULT ('a' & 'b')", "z int CHECK (z & 1 = 1)" })
+        foreach (var columns in new[] { "z int, d float, x AS (d & 1)", "z int CHECK (z & 1.5 = 1)", "z int DEFAULT ('a' & 'b')", "z int CHECK (z & 1 = 1)", "z int DEFAULT -'a'", "z int, y AS (-'a')", "z int, x AS (z & 1.5), CHECK (z = -'a')" })
             Add("r", n => $"CREATE FUNCTION {n}() RETURNS @r TABLE ({columns}) AS BEGIN INSERT INTO @r (z) SELECT -CAST('2020-01-01' AS date) WHERE 1 = 0; RETURN; END");
 
         foreach (var statement in Statements)

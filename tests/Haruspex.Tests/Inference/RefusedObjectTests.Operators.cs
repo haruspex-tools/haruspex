@@ -10,7 +10,7 @@ public partial class RefusedObjectTests
     [InlineData("SELECT w.f % 2 AS z FROM dbo.w AS w", "w.f % 2 has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.")]
     [InlineData("SELECT w.x + w.x AS z FROM dbo.w AS w", "w.x + w.x has operands of xml and xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types + takes.")]
     [InlineData("SELECT ~w.f AS z FROM dbo.w AS w", "~w.f has an operand of float, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type ~ takes.")]
-    [InlineData("SELECT -('x') AS z", "-('x') has an operand of varchar, which SQL Server refuses (error 403), so the procedure cannot be created; convert it to a type - takes.")]
+    [InlineData("SELECT -('x') AS z", "-('x') has an operand of varchar, which SQL Server refuses (error 403), so the procedure cannot be created; convert it to a number, or write it as one.")]
     [InlineData("SELECT 5 AS z FROM dbo.w AS w WHERE w.d = 1", "w.d = 1 compares date with int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type the comparison takes beside the other.")]
     [InlineData("SELECT 5 AS z FROM dbo.w AS w WHERE w.x = w.x", "w.x = w.x compares xml with xml, which SQL Server refuses (error 305), so the procedure cannot be created; convert both to types the comparison takes.")]
     [InlineData("SELECT 5 AS z FROM dbo.w AS w WHERE w.x LIKE 'a'", "w.x LIKE 'a' has operands of xml and varchar, which SQL Server refuses (error 8116), so the procedure cannot be created; convert one of them to a type LIKE takes beside the other.")]

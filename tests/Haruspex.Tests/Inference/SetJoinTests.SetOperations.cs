@@ -42,11 +42,8 @@ public partial class SetJoinTests
     }
 
     [Fact]
-    public void A_column_of_a_type_not_modelled_or_unknown_in_any_query_is_unknown()
-    {
-        Assert.IsType<IrUnknownType>(Field(Procedure("SELECT t.id AS a FROM dbo.t AS t UNION ALL SELECT NEWID() FROM dbo.t AS t;"), "a").Type);
+    public void A_column_of_a_type_not_modelled_or_unknown_in_any_query_is_unknown() =>
         Assert.IsType<IrUnknownType>(Field(Procedure("SELECT t.id AS a FROM dbo.t AS t INTERSECT SELECT @@SERVICENAME FROM dbo.t AS t;"), "a").Type);
-    }
 
     [Fact]
     public void A_column_whose_queries_are_all_of_its_type_keeps_the_facets_they_share()

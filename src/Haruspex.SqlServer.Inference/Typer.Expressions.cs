@@ -260,8 +260,8 @@ internal sealed partial class Typer
         if (types.Any(t => t is null))
             return new ChainType(null, [], $"combining {Names(values.Select((v, i) => Name(v.Value, types[i])))} is not modelled yet.");
         var known = operands.OfType<Operand>().ToList();
-        if (TypeChain.Clash(known) is var (first, second))
-            return new ChainType(null, [], $"SQL Server refuses to combine {first.Text} and {second.Text}: there is no implicit conversion between them (206, an operand type clash).");
+        if (TypeChain.Clash(known) is var (first, second, kind))
+            return new ChainType(null, [], $"SQL Server refuses to combine {first.Text} and {second.Text}: there is no implicit conversion between them ({(kind == ConversionKind.Explicit ? "257" : "206, an operand type clash")}).");
         if (TypeChain.Of(known) is not { } type)
             return new ChainType(null, [], $"combining {Names(known.Select(o => o.Type.Text))} is not modelled yet.");
 

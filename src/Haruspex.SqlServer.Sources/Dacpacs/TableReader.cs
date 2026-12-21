@@ -224,10 +224,14 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
     /// column, as an inline CHECK does. One added by <c>ALTER TABLE</c> leaves the table there, and an extract doesn't say which it was, but the
     /// database it was taken from had the table.
     /// </summary>
-    private IEnumerable<ScalarExpression> Inline(IReadOnlyList<XElement> defaults, Dictionary<string, string> owners, SourceLocation at) =>
-        defaults.Where(d => ModelXml.Disambiguators(d).Any(owners.ContainsKey))
-            .Select(d => Parse(ModelXml.Property(d, ModelXml.DefaultExpressionScript) ?? "", at, (parser, reader) => (parser.ParseExpression(reader, out var errors), errors)))
-            .OfType<ScalarExpression>();
+    private IEnumerable<ColumnDefault> Inline(IReadOnlyList<XElement> defaults, Dictionary<string, string> owners, SourceLocation at)
+    {
+        foreach (var constraint in defaults.Where(d => ModelXml.Disambiguators(d).Any(owners.ContainsKey)))
+        {
+            if (Parse(ModelXml.Property(constraint, ModelXml.DefaultExpressionScript) ?? "", at, (parser, reader) => (parser.ParseExpression(reader, out var errors), errors)) is { } expression)
+                yield return new ColumnDefault(ModelXml.References(constraint, ModelXml.ForColumn).FirstOrDefault() is { } column ? ElementName.Last(ModelXml.Named(column)) : "", expression);
+        }
+    }
 
     /// <summary>
     /// A CHECK constraint, or null for one a build doesn't say is trusted (see the remarks). It was written inline when it shares

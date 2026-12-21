@@ -5,16 +5,18 @@
 **Decision.** A module whose text SQL Server refuses for a `WITH` that defines a CTE for a `SELECT` of values alone (422), or for a
 `FOR BROWSE` anywhere but on a `SELECT` statement that returns its rows (176, 198, 171, 16907 and 114), never exists. Nor does one
 that holds, as a value or a relation, a `FOR XML AUTO` or `FOR JSON AUTO` over no table (6800, 13600) or a `FOR JSON` with a column
-without a name (13605), a name that is no path (13603) or a key two columns share (13601). What reads it is unknown and it gets
+without a name (13605), a name that is no path (13603) or a key two columns share (13601); nor one that has the server convert a value
+to a type it converts to only when asked (257) or not at all (206). What reads it is unknown and it gets
 [HAR2109](../diagnostics/HAR2109.md), as
 [decision 0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) gives its others. The server refuses the
 first two as it parses the text, so they are sure whatever the module names, in the text's order among the others found then. The
-documents it checks as it binds, so they take their place in decision 0232's order and are sure by its rule.
+documents and conversions it checks as it binds, so they take their place in decision 0232's order and are sure by its rule.
 
 **Context.** Each was typed: a procedure returned the row of a `SELECT` the server never compiles, a view its columns over a
-derived table with a `FOR BROWSE`, and only the refused document was unknown beside a procedure's other columns. Observed on SQL
+derived table with a `FOR BROWSE`, and only the refused document was unknown beside a procedure's other columns. A value stored where it can't be was seen by
+nothing, and `ISNULL(@n, @json)` was typed as its first argument. Observed on SQL
 Server 2025 at compatibility 100, 160 and 170 (`BindingObservationTests.RefusedParsed.cs`,
-`BindingObservationTests.RefusedDocuments.cs`).
+`BindingObservationTests.RefusedDocuments.cs`, `RefusedConversionObservationTests`).
 
 **A `SELECT` of values alone.** Not reading the CTE isn't what refuses the statement: `WITH c AS (…) SELECT 5 AS z WHERE 1 = 1`
 doesn't read it, and is created. The server refuses the statement (`Common table expression defined but not used`) when it needs no
@@ -45,7 +47,12 @@ On a `SELECT` statement that returns its rows it is taken. Parentheses around th
 when the clause follows them. Inside them it is a syntax error (156), as it is after parentheses anywhere else, and in an `INSERT`
 the server gives 171 or 156. The parser haruspex reads with takes none of these, so the file is an error already.
 
-**The order.** A `FOR BROWSE` counts where it stands, and a `SELECT` of values alone where its statement ends, since the server
+**A minus before a literal.** `-'a'`, `-N'a'`, `-0x01`, and the ODBC literals `-{d '2020-01-01'}`, `-{ts '…'}` and `-{guid '…'}`, give 403 as the text is parsed, in parentheses or after a plus too, wherever they stand:
+over a missing table, in a temporary table's definition, or after an operator that is refused as it is bound. Decision 0233 had it among the bound operators, so the
+warning could name another error. Before `*`, `/` or `%` the sign is the product's, `-'2' * 3` being `-('2' * 3)`, and is taken. Before any other value of the type, a
+literal with a `COLLATE` included, it is an operator that doesn't take its operand (8117), and so it is before an ODBC time, `{t '10:00:00'}` (`SignedLiteral`, `RefusedOperatorObservationTests`).
+
+**The order.** A minus before a literal counts where it ends, a `FOR BROWSE` where it stands, and a `SELECT` of values alone where its statement ends, since the server
 finds it only once it has read the statement (observed: `An_unread_cte_or_for_browse_is_reported_in_the_text_s_order`). Another
 error of the parse inside such a statement comes first; for one haruspex doesn't check, `PARSE` into a type it doesn't take (10761),
 the warning names 422 and the module is refused all the same. So too for a `FOR BROWSE` after a set operation that sets a variable,
@@ -70,13 +77,73 @@ before. `TYPE` is the exception: `FOR XML AUTO, TYPE` over no table is refused a
 what is a table from the text alone. A rowset function the level lacks is a missing object, so nothing is said where the level lacks
 it or isn't known; nor where a column's name isn't known, or is one a deployment changes.
 
+**Conversions.** `ConversionChart` says which pairs the server converts by itself. It gives 257 for one it converts only with `CAST` or
+`CONVERT`, and 206 for one it never converts; and 206 for a `max` value into `sql_variant`, which the chart, of types without lengths, can't
+say. `RefusedConversionObservationTests` compares each pair of the built-in types, in each kind of place, with the server.
+`ConversionRefusals` looks where the server converts without being asked:
+
+| Place | What is converted |
+|---|---|
+| `SET`, `DECLARE`, a `SELECT` or `UPDATE` that sets a variable, `+=` and its like included | the value, to the variable's type |
+| `INSERT`, `UPDATE`, `MERGE` and `OUTPUT INTO` | each value, to its column's type |
+| A call of a scalar function, or a table function in a `FROM` | each argument, to its parameter's type |
+| `RETURN` | the value, to the function's type, or a procedure's `int` |
+| A parameter's default, and a column's `DEFAULT` | the default, to its type |
+| `ISNULL` | the second argument, to the first's type |
+| `CASE`, `COALESCE`, `IIF`, `CHOOSE`, a `VALUES` list, a set operation | each value, to the one of them that ranks highest |
+
+A value of several rows or branches is one value: `CASE` finds one type first, and an `INSERT`'s rows are combined column by column before anything is
+stored. A `NULL` literal, and `DEFAULT` in an `INSERT`, convert to any type. The queries of set operations are combined at once where they are of
+one kind, whatever the parentheses, so `1 UNION ALL date UNION ALL datetime` is a `datetime` though its first two alone are refused; `EXCEPT` is
+always combined two at a time (`QueryChain`).
+
+Nothing is said where a type isn't known exactly (`OperandTypes`), so a value typed for the rest of the module may still be one the server
+refuses. Nor is it where the server gives another error first, or none until the statement runs: an `INSERT` whose columns aren't all known (207) or aren't as
+many as its values (120, 213), the columns from one that can't be written on (271, 272, 273, 1077, 8102), a call with too few or too many arguments (313,
+8144), a recursive CTE's queries (240), an `EXEC`'s arguments, and a temporary table's columns.
+
+**The order of conversions.** One is found where its expression ends, among decision 0233's operators, but for what a write stores:
+
+- an `INSERT` stores after its source and `TOP`, and before its `OUTPUT`, in the order of its column list; `OUTPUT INTO` stores last;
+- an `UPDATE` stores once every `SET` clause is bound, clause by clause, and finds a column set twice (264) at the clause that sets it again;
+- a `MERGE` stores after every operator in it and before its `OUTPUT`, its variables too, with 264 before all of it, an `INSERT`'s before an `UPDATE`'s, whichever is written first;
+- a column that an `INSERT`'s or `OUTPUT INTO`'s list names twice (264) is found at its second mention, after the values of the columns before it are
+  stored: `INSERT INTO @t (i, j, i) VALUES (1, GETDATE(), 2)` is refused for `j`;
+- a parameter's default comes before the body, and a table's `DEFAULT`s after its computed columns.
+
+**A column named twice in a list.** Only a `SET` was checked for 264 before. So are the column lists of an `INSERT`, a `MERGE`'s `INSERT` and an `OUTPUT INTO` now,
+since each can store a refused value too, and the server may give 264 first. Nothing is said where the server takes such a list or gives
+another error first (observed at 100, 160 and 170):
+
+- `DEFAULT VALUES`: an `INSERT`'s it takes; a `MERGE`'s it refuses with 264, which haruspex doesn't check;
+- more or fewer columns than there are values (109, 110, 120, 121), and a star, whose width isn't followed here;
+- a column that isn't there (207);
+- a computed column or rowversion named before the second mention in an `INSERT` or `OUTPUT INTO` (271, 273); named after it, 264 comes first;
+- a table variable's identity column anywhere in the list (1077);
+- what wasn't observed: an identity column in an `OUTPUT INTO` or a `MERGE`, and a computed column or rowversion in a `MERGE`;
+- a table that isn't the project's or a table variable: a temporary table, whose names are read when the statement runs, a view, a synonym or a CTE.
+
+Where the collation may or may not take two names for one, the module is unknown without a warning.
+
 **At which levels.** All hold at every level from 100 to 170 (observed: `A_document_is_refused_alike_at_every_level`,
-`What_the_server_refuses_as_it_parses_is_refused_alike_at_every_level`), so an unknown level changes nothing but for a
+`What_the_server_refuses_as_it_parses_is_refused_alike_at_every_level`,
+`A_module_with_a_refused_conversion_is_warned_of_with_the_server_s_first_error`), so an unknown level changes nothing but for a
 rowset function's. At a level outside those, nothing is said.
 
 **Left out.** `FOR XML` and `FOR JSON` on a cursor's query or a `SELECT INTO` (6819, 13602), `FOR XML EXPLICIT` over columns it can't
 read (6801), `FOR XML AUTO` with a column without a name (6809), `FOR XML RAW` with a name twice (6810) and an attribute after an
 element in `FOR XML PATH` (6852) are refused too, and aren't checked: a value or a view's own query with one is typed.
+
+**Conversions left out:**
+
+- *Which of several values a `MERGE` stores is refused first.* No order was found. For some values it is the last in the text, and for some the same
+  one whichever is written first; and renaming a variable can change it (observed: `Which_of_two_values_a_merge_can_t_store_comes_first_follows_no_order_found`).
+  The warning names the first in the text, and the server may name another; the module is refused either way.
+- *A write through a view, a CTE, a derived table or a synonym*, whose columns' types aren't followed to the table.
+- *CLR types*, and the arguments of built-in functions other than those above (8116, 257), `CHOOSE`'s index among them.
+- *A column of nothing but `NULL`*, whose type haruspex doesn't know. The server takes it as it takes `NULL`, so nothing it refuses is missed where it is stored.
+- *An `INTERSECT` after another set operation without parentheses.* The server takes it first and the parser haruspex reads with doesn't, so the queries it groups aren't
+  the server's (`QueryChain.Regrouped`).
 
 A view or function refused for an error haruspex doesn't check, these among them, counts as created. The server then creates a
 procedure over it, deferring the statement, whatever else that statement has wrong. So for a refusal found as the module is bound, such as

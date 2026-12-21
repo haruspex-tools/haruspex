@@ -294,7 +294,7 @@ public sealed partial class Binder
     private static NamesWritten InDefinition(Table table)
     {
         var named = new NamesWritten();
-        foreach (var expression in table.Columns.Select(c => c.ComputedExpression).OfType<TSqlFragment>().Concat(table.Checks.Select(c => c.Expression)).Concat(table.Defaults))
+        foreach (var expression in table.Columns.Select(c => c.ComputedExpression).OfType<TSqlFragment>().Concat(table.Checks.Select(c => c.Expression)).Concat(table.Defaults.Select(d => d.Expression)))
             expression.Accept(named);
         return named;
     }

@@ -359,6 +359,14 @@ public sealed partial class Binder
         return clause.MutatorFunction.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: [.., var last] } ? last.Value : null;
     }
 
+    /// <summary>Whether a column a write lists has a name, as a graph table's pseudo column, such as <c>$from_id</c>, doesn't.</summary>
+    /// <param name="column">The column as written.</param>
+    public static bool IsNamed(ColumnReferenceExpression column)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        return column.MultiPartIdentifier is not null;
+    }
+
     /// <summary>The name of a column a write sets (<c>SET t.a = …</c>) or lists: its last part.</summary>
     /// <param name="column">The column as written.</param>
     public static string WrittenColumn(ColumnReferenceExpression column)

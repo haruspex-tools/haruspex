@@ -74,7 +74,7 @@ public sealed partial class Binder
             checks.Add((Key(json.Syntax, End(json.Syntax), found), () => Placed(JsonNames(json, NamesAt(StatementOf(json.Syntax))), json.Syntax)));
 
         foreach (var placed in more ?? [])
-            checks.Add((Key(placed.At, placed.Offset, found), () => Placed(placed.Why, placed.At)));
+            checks.Add((Key(placed.At, placed.Offset, found, placed.StoredBy), () => Placed(placed.Why, placed.At)));
 
         // Refusals of one place keep the order they were given in: an inner expression's before one around it that ends there too.
         return checks.OrderBy(c => c.Key, Comparer<List<int>>.Create(Compare)).Select(c => c.Check()).FirstOrDefault(r => r is not null);
@@ -133,19 +133,23 @@ public sealed partial class Binder
     /// <summary>
     /// Where a check at <paramref name="offset"/> stands in the server's order: for each query or write
     /// around <paramref name="node"/>, outermost first, where it starts and the rank of the clause the node is in; then the offset.
+    /// What <paramref name="storedBy"/> stores has a rank of its own there (<see cref="PlacedRefusal.StoredBy"/>).
     /// </summary>
-    private static List<int> Key(TSqlFragment node, int offset, Checked found)
+    private static List<int> Key(TSqlFragment node, int offset, Checked found, DataModificationSpecification? storedBy = null)
     {
         var key = new List<int>();
         foreach (var around in found.Clauses.Where(c => !ReferenceEquals(c, node) && Contains(c, node)).OrderBy(c => c.StartOffset))
         {
             key.Add(around.StartOffset);
-            key.Add(Rank(around, node.StartOffset));
+            key.Add(ReferenceEquals(around, storedBy) ? RankOfStoring(storedBy) : Rank(around, node.StartOffset));
         }
 
         key.Add(offset);
         return key;
     }
+
+    /// <summary>The rank of a write's storing of its values: after every one of them, and before its <c>OUTPUT</c>.</summary>
+    private static int RankOfStoring(DataModificationSpecification write) => write is MergeSpecification ? 11 : 6;
 
     /// <summary>The rank of the clause of <paramref name="around"/> that the offset is in, in the order the server checks them (observed: <c>RefusedOperatorObservationTests</c>).</summary>
     private static int Rank(TSqlFragment around, int offset)
@@ -185,15 +189,15 @@ public sealed partial class Binder
             if (In(merge.TopRowFilter))
                 return 6;
 
-            // The clause as a whole, where a column set twice is placed (264), comes before what any WHEN writes.
-            if (merge.ActionClauses.Any(c => c.Action is UpdateMergeAction && c.Action.StartOffset == offset))
+            // The clause as a whole, where a column set or named twice is placed (264), comes before what any WHEN writes.
+            if (merge.ActionClauses.Any(c => c.Action?.StartOffset == offset))
                 return 7;
             return merge.ActionClauses.FirstOrDefault(In) switch
             {
                 { Condition: MergeCondition.Matched } clause => In(clause.SearchCondition) ? 3 : 9,
                 { Condition: MergeCondition.NotMatched or MergeCondition.NotMatchedByTarget } clause => In(clause.SearchCondition) ? 4 : 8,
                 { Condition: MergeCondition.NotMatchedBySource } clause => In(clause.SearchCondition) ? 5 : 10,
-                _ => 11,
+                _ => 12,
             };
         }
     }

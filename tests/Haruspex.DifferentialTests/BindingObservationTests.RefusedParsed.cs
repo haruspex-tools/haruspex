@@ -250,6 +250,8 @@ public partial class BindingObservationTests
             ("SELECT id INTO #q FROM dbo.item FOR BROWSE", "! 171"),
             ("DECLARE k CURSOR LOCAL FOR SELECT id FROM dbo.item FOR BROWSE", "! 16907"),
             ("DECLARE @n int; SELECT @n = id FROM dbo.item FOR BROWSE", "! 114"),
+            ("SELECT id FROM dbo.nowhere WHERE id = -'a'", "! 403"),
+            ("WITH c AS (SELECT 1 AS x) SELECT -0x01 AS z", "! 403"),
         ];
         foreach (var level in EveryLevel)
             Assert.Equal(bodies.Select(b => $"{b.Body}: {b.Outcome}"), await BodiesCreated(level, "procedure", bodies.Select(b => (b.Body, b.Body)), run: false));

@@ -195,7 +195,7 @@ public static class SyntaxReader
             .Concat(definition.Indexes.Where(i => i.Unique && i.FilterPredicate is null).Select(i => IndexKey(i, null, span)))
             .ToList();
 
-        return new Table(name, span, [.. columns], [.. primaryKey], [.. checks], [.. keys]) { Graph = graph, Defaults = [.. definition.ColumnDefinitions.Select(c => c.DefaultConstraint?.Expression).OfType<ScalarExpression>()] };
+        return new Table(name, span, [.. columns], [.. primaryKey], [.. checks], [.. keys]) { Graph = graph, Defaults = [.. definition.ColumnDefinitions.Where(c => c.DefaultConstraint?.Expression is not null).Select(c => new ColumnDefault(c.ColumnIdentifier.Value, c.DefaultConstraint.Expression))] };
     }
 
     /// <summary>A primary key or unique constraint declared on a table, of a <c>CREATE TABLE</c> or an <c>ALTER TABLE … ADD</c>.</summary>

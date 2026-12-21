@@ -34,7 +34,7 @@
 -1 -> int number/int32 {[-2147483648 2147483647]}
 -12345 -> int number/int32 {[-2147483648 2147483647]}
 -2.50 -> numeric(3,2) number/decimal {digits=3,2 [-9.99 9.99]}
--'ab' -> unknown unsupported-query: dbo.p36: -'ab' has an operand of varchar, which SQL Server refuses (error 403), so the procedure cannot be created; convert it to a type - takes.
--N'ab' -> unknown unsupported-query: dbo.p37: -N'ab' has an operand of nvarchar, which SQL Server refuses (error 403), so the procedure cannot be created; convert it to a type - takes.
+-'ab' -> unknown unsupported-query: dbo.p36: -'ab' has an operand of varchar, which SQL Server refuses (error 403), so the procedure cannot be created; convert it to a number, or write it as one.
+-N'ab' -> unknown unsupported-query: dbo.p37: -N'ab' has an operand of nvarchar, which SQL Server refuses (error 403), so the procedure cannot be created; convert it to a number, or write it as one.
 -1e0 -> float number/float
 -$1 -> money number/decimal {digits=19,4 [-922337203685477.5808 922337203685477.5807]}

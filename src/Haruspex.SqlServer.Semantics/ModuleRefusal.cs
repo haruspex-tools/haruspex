@@ -178,6 +178,11 @@ public sealed record ModuleRefusal(string Why, string Remedy)
         return new($"its WITH defines the CTE {Shown(name)} for a SELECT of values alone, which SQL Server refuses (error 422)", "remove the WITH, or read the CTE in the SELECT's FROM");
     }
 
+    /// <summary>What refuses a module, as SQL Server parses it, for a minus before a string or binary literal (<see cref="Semantics.SignedLiteral"/>).</summary>
+    /// <param name="text">The sign and what follows it.</param>
+    /// <param name="type">The literal's type.</param>
+    public static ModuleRefusal SignedLiteral(string text, string type) => new($"{text} has an operand of {type}, which SQL Server refuses (error 403)", "convert it to a number, or write it as one");
+
     /// <summary>What refuses a module, as SQL Server parses it, for a <c>FOR BROWSE</c> (<see cref="BrowseClause"/>).</summary>
     /// <param name="place">What is wrong with where it stands, such as <c>closes a cursor's query</c>.</param>
     /// <param name="error">The error the server gives there.</param>

@@ -75,6 +75,99 @@ internal sealed partial class Walker
         return null;
     }
 
+    /// <summary>
+    /// The first column a write's column list names again, with its first mention, and whether the names are surely one; null when no two may be,
+    /// or the list holds a graph table's pseudo column, such as <c>$from_id</c>, which has no name of its own to compare.
+    /// </summary>
+    private (ColumnReferenceExpression First, ColumnReferenceExpression Second, NameMatch Match)? NamedTwice(IList<ColumnReferenceExpression> columns)
+    {
+        if (!columns.All(Binder.IsNamed))
+            return null;
+        for (var i = 1; i < columns.Count; i++)
+        {
+            for (var j = 0; j < i; j++)
+            {
+                if (model.Names.Compare(Binder.WrittenColumn(columns[j]), Binder.WrittenColumn(columns[i])) is var match and not NameMatch.Different)
+                    return (columns[j], columns[i], match);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="source"/> may give one value for each of <paramref name="columns"/>: where it surely doesn't, the server refuses the INSERT for that
+    /// first (109, 110, 120, 121), or may, as a star's width isn't followed here, and <c>DEFAULT VALUES</c> stores nothing in the columns, which it lets be named twice.
+    /// </summary>
+    private static bool Counted(InsertSource source, IList<ColumnReferenceExpression> columns)
+    {
+        return source switch
+        {
+            ValuesInsertSource { IsDefaultValues: true } => false,
+            ValuesInsertSource values => values.RowValues.All(r => r.ColumnValues.Count == columns.Count),
+            SelectInsertSource { Select: { } select } => Queries(select) is QuerySpecification query && query.SelectElements.All(e => e is SelectScalarExpression) && query.SelectElements.Count == columns.Count,
+            _ => true,
+        };
+
+        static QueryExpression Queries(QueryExpression query) => query switch
+        {
+            BinaryQueryExpression set => Queries(set.FirstQueryExpression),
+            QueryParenthesisExpression parenthesis => Queries(parenthesis.QueryExpression),
+            _ => query,
+        };
+    }
+
+    /// <summary>What may refuse a list before a column it names twice, by the write it is of.</summary>
+    private enum Blocking
+    {
+        Insert,
+        Output,
+        Merge,
+    }
+
+    /// <summary>
+    /// Whether the server gives 264 for a list over <paramref name="into"/> before any error of its columns (observed at 100, 160 and 170: an
+    /// <c>INSERT</c> or <c>OUTPUT INTO</c> that names a computed column (271) or a rowversion (273) before the second mention refuses it for that; a
+    /// table variable's identity column anywhere in the list gives 1077, in a <c>MERGE</c> too; a column that isn't there, 207). What is not observed, an
+    /// identity column but in an <c>INSERT</c> to a table, or a computed column or rowversion in a <c>MERGE</c>, counts as another error.
+    /// </summary>
+    private bool Writable(ITable into, IList<ColumnReferenceExpression> columns, int second, Blocking blocking)
+    {
+        var named = columns.Select(c => Binder.AssignedColumn(into, c)).ToList();
+        if (named.Any(c => c is null || (c.IsIdentity && (into is DeclaredTable || blocking != Blocking.Insert))))
+            return false;
+        return !named.Take(blocking == Blocking.Merge ? named.Count : second).OfType<Column>()
+            .Any(c => c.IsComputed || SchemaRules.ResolveType(model, c.Type)?.Scalar?.Type == BuiltInType.Timestamp);
+    }
+
+    /// <summary>Whether an <c>OUTPUT INTO</c> surely gives one value for each column it lists: the server refuses it first where it doesn't (120, 121).</summary>
+    private static bool Counted(OutputIntoClause into) =>
+        into.SelectColumns.All(e => e is SelectScalarExpression) && into.SelectColumns.Count == into.IntoTableColumns.Count;
+
+    private static DataModificationSpecification? Specification(TSqlStatement write) => write switch
+    {
+        InsertStatement insert => insert.InsertSpecification,
+        UpdateStatement update => update.UpdateSpecification,
+        DeleteStatement delete => delete.DeleteSpecification,
+        MergeStatement merge => merge.MergeSpecification,
+        _ => null,
+    };
+
+    /// <summary>Each list of columns a write to a table that is there at CREATE stores values in, with what it is called.</summary>
+    private IEnumerable<(string What, IList<ColumnReferenceExpression> Columns)> Lists(TSqlStatement write)
+    {
+        if (write is InsertStatement { InsertSpecification: { InsertSource: not ValuesInsertSource { IsDefaultValues: true } } insert } statement && !Temporary(insert.Target, statement.WithCtesAndXmlNamespaces))
+            yield return ("the INSERT", insert.Columns);
+        if (write is MergeStatement { MergeSpecification: var merge } merging && !Temporary(merge.Target, merging.WithCtesAndXmlNamespaces))
+        {
+            foreach (var action in merge.ActionClauses.Select(c => c.Action).OfType<InsertMergeAction>())
+                yield return ("the MERGE's INSERT", action.Columns);
+        }
+
+        if (Specification(write)?.OutputIntoClause is { } into && !Temporary(into.IntoTable, null))
+            yield return ("the OUTPUT INTO", into.IntoTableColumns);
+    }
+
     /// <summary>The reason a SET list that sets one column twice gives, ending in <paramref name="refusal"/>.</summary>
     private string Twice((AssignmentSetClause First, AssignmentSetClause Second, NameMatch Match) twice, string refusal) =>
         twice.Match == NameMatch.Same
@@ -104,6 +197,13 @@ internal sealed partial class Walker
             };
             if (twice is { Match: NameMatch.Unsure } unsure)
                 return Unsupported(IrUnknownReason.UnsupportedStatement, Twice(unsure, refusal), At(unsure.Second));
+            if (Lists(write).Select(l => (l.What, Named: NamedTwice(l.Columns))).FirstOrDefault(l => l.Named is { Match: NameMatch.Unsure }) is { Named: var (first, second, _) } list)
+            {
+                return Unsupported(
+                    IrUnknownReason.UnsupportedStatement,
+                    $"{list.What} names {Text(first)} and {Text(second)}, which may be one column, as the database's collation ({model.Names.Describe}) may take their names for one, which SQL Server refuses (error 264), so {refusal}.",
+                    At(second));
+            }
         }
 
         return null;
@@ -112,14 +212,15 @@ internal sealed partial class Walker
     /// <summary>
     /// What surely refuses a body at CREATE among its writes, anywhere in it, reached or not (observed:
     /// <c>BindingObservationTests.RefusedAssignments</c>): an UPDATE of a permanent table or a table variable that sets a variable beside
-    /// a column it can't hold, or such an UPDATE or MERGE that sets one column twice (264), each in its place in the server's order;
+    /// a column it can't hold, or such an UPDATE or MERGE that sets one column twice (264), or an INSERT or OUTPUT INTO whose list names one twice (264), each in its place in the server's order;
     /// and, before anything is bound, a MERGE that sets a variable beside a column (10723) or takes one action twice (10714), whatever it writes.
     /// </summary>
     /// <remarks>
     /// The server checks an UPDATE's SET clauses after its FROM and WHERE, a variable a clause can't hold as it binds that clause and
-    /// a column set twice once it has bound them all; a MERGE's column set twice after its USING and before what its SET's values
-    /// hold. So a variable's refusal is placed at the end of its clause, an UPDATE's 264 after the last clause, and a MERGE's at the
-    /// start of its action.
+    /// a column set twice once it has bound them all, clause by clause with what each column can't hold (<see cref="ConversionRefusals"/>); a MERGE's column set twice after its USING and before what its SET's values
+    /// hold. So a variable's refusal is placed at the end of its clause, an UPDATE's 264 at the end of the clause that sets the column again, among
+    /// what the UPDATE stores, and a MERGE's at the start of its action. A list's is placed at the second mention, among what the write stores
+    /// (observed: <c>RefusedConversionObservationTests</c>).
     /// </remarks>
     /// <param name="parameters">The module's parameters.</param>
     /// <param name="statements">Its body.</param>
@@ -152,6 +253,13 @@ internal sealed partial class Walker
 
                     if (!Temporary(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces))
                     {
+                        // An INSERT's column named twice is found before an UPDATE's set twice, whichever is written first.
+                        foreach (var action in merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<InsertMergeAction>())
+                        {
+                            if (action.Source is { } source && Counted(source, action.Columns) && Repeated("the MERGE's INSERT", action.Columns, Into(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces), Blocking.Merge) is { } named)
+                                placed.Add(new PlacedRefusal(action, 0, named.Why));
+                        }
+
                         foreach (var action in actions)
                         {
                             if (SetTwice(action.SetClauses) is { Match: NameMatch.Same } twice)
@@ -164,9 +272,8 @@ internal sealed partial class Walker
                     var target = DmlTarget.Of(spec.Target, spec.FromClause, update.WithCtesAndXmlNamespaces, collation);
                     if (target.Unmodelled is not null || target.Direct is { IsTemporary: true } || spec.SetClauses.Count == 0)
                         continue;
-                    var last = spec.SetClauses[^1];
                     if (SetTwice(spec.SetClauses) is { Match: NameMatch.Same } doubled)
-                        placed.Add(new PlacedRefusal(last, last.StartOffset + last.FragmentLength + 1, Twice(doubled)));
+                        placed.Add(new PlacedRefusal(doubled.Second, doubled.Second.StartOffset + doubled.Second.FragmentLength, Twice(doubled)) { StoredBy = spec });
                     foreach (var clause in spec.SetClauses.OfType<AssignmentSetClause>().Where(s => s is { Variable: not null, Column: not null }))
                     {
                         if (Receiving(clause, target, null).Held is Refused refused)
@@ -177,10 +284,29 @@ internal sealed partial class Walker
                     }
 
                     break;
+                case InsertStatement { InsertSpecification: var insert } statement
+                    when insert.InsertSource is { } source && Counted(source, insert.Columns) && Repeated("the INSERT", insert.Columns, Into(insert.Target, statement.WithCtesAndXmlNamespaces), Blocking.Insert) is var (why, end):
+                    placed.Add(new PlacedRefusal(source, end, why) { StoredBy = insert });
+                    break;
             }
+
+            // What an OUTPUT stores comes after what the write does.
+            if (Specification(write)?.OutputIntoClause is { } into && Counted(into) && Repeated("the OUTPUT INTO", into.IntoTableColumns, Into(into.IntoTable, null), Blocking.Output) is var (stored, last))
+                placed.Add(new PlacedRefusal(into, last, stored));
         }
 
         return (placed, parsed);
+
+        // The columns a list surely names twice, and where it names the second; null where the server may give another error first.
+        (ModuleRefusal Why, int End)? Repeated(string what, IList<ColumnReferenceExpression> columns, ITable? into, Blocking blocking) =>
+            ModuleRefusal.ObservedAt(model.CompatibilityLevel) && into is not null && NamedTwice(columns) is (_, var second, NameMatch.Same)
+            && Writable(into, columns, columns.IndexOf(second), blocking)
+                ? (new ModuleRefusal($"{what} names the column {Binder.WrittenColumn(second)} twice, which SQL Server refuses (error 264)", "name each column once"), second.StartOffset + second.FragmentLength)
+                : null;
+
+        // The table a write names, a project's table or a table variable; null for any other, a temporary table, a view, a synonym or a CTE among them.
+        ITable? Into(TableReference target, WithCtesAndXmlNamespaces? with) =>
+            with is { CommonTableExpressions.Count: > 0 } ? null : binder.WrittenTable(target, null, names);
 
         void Parsed(PlacedRefusal found) => parsed = parsed is { } before && before.Offset <= found.Offset ? before : found;
     }
@@ -260,7 +386,7 @@ internal sealed partial class Walker
     private bool Temporary(TableReference target, WithCtesAndXmlNamespaces? with) =>
         DmlTarget.Of(target, null, with, collation).Direct is { IsTemporary: true };
 
-    /// <summary>Every UPDATE and MERGE of a body, in the order they are written.</summary>
+    /// <summary>Every write of a body, in the order they are written.</summary>
     private sealed class Writes : TSqlFragmentVisitor
     {
         public List<TSqlStatement> Found { get; } = [];
@@ -268,5 +394,9 @@ internal sealed partial class Walker
         public override void Visit(UpdateStatement node) => Found.Add(node);
 
         public override void Visit(MergeStatement node) => Found.Add(node);
+
+        public override void Visit(InsertStatement node) => Found.Add(node);
+
+        public override void Visit(DeleteStatement node) => Found.Add(node);
     }
 }

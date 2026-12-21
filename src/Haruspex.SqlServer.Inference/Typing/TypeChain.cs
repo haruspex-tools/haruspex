@@ -120,7 +120,8 @@ internal static class TypeChain
     /// it to the chain's type implicitly: uniqueidentifier with anything but a string; date, time, datetime2 and
     /// datetimeoffset with a number or bit; date with time.
     /// </summary>
-    public static (ScalarType First, ScalarType Second)? Clash(IReadOnlyList<Operand> operands)
+    /// <returns>The two types in the order they come, and how the first that can't be converted does convert: only when asked to (257), or not at all (206).</returns>
+    public static (ScalarType First, ScalarType Second, ConversionKind Kind)? Clash(IReadOnlyList<Operand> operands)
     {
         var types = operands.Select(o => o.Type).ToList();
         if (Fold(operands) is not { } final)
@@ -129,11 +130,12 @@ internal static class TypeChain
         for (var i = 0; i < types.Count; i++)
         {
             // Each value is converted to the chain's type implicitly, which the conversion chart says the server allows or not.
-            if (ConversionChart.Of(types[i].Type, final.Type) == ConversionKind.Implicit)
+            var kind = ConversionChart.Of(types[i].Type, final.Type);
+            if (kind == ConversionKind.Implicit)
                 continue;
             if (own < 0)
-                return (types[i], final);
-            return own < i ? (types[own], types[i]) : (types[i], types[own]);
+                return (types[i], final, kind);
+            return own < i ? (types[own], types[i], kind) : (types[i], types[own], kind);
         }
 
         return null;
