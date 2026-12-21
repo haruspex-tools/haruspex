@@ -146,6 +146,17 @@ public class XmlExpressionObservationTests(SqlServerFixture server)
                 WITH c (x) AS (SELECT name FROM dbo.obs_product WHERE id = 0 FOR XML PATH(''), TYPE) SELECT COUNT(*) AS n, MAX(IIF(c.x IS NULL, 1, 0)) AS missing FROM c;
                 """, Products)).ToString());
         Assert.Equal(8155, (await Run("SELECT d.name FROM (SELECT name FROM dbo.obs_product FOR XML PATH('')) AS d;", Products)).Error);
+
+        // The same whatever the select list holds: several columns, SELECT *, or a name twice.
+        Assert.Equal(
+            "x nvarchar(max)",
+            await Describe("SELECT d.x FROM (SELECT id AS i, name FROM dbo.obs_product FOR XML PATH(''), ROOT('div')) AS d (x)", Products));
+        Assert.Equal(
+            "x nvarchar(max)",
+            await Describe("SELECT d.x FROM (SELECT * FROM dbo.obs_product FOR XML AUTO) AS d (x)", Products));
+        Assert.Equal(
+            "x xml",
+            await Describe("WITH c (x) AS (SELECT id AS a, name AS a FROM dbo.obs_product FOR XML PATH, TYPE) SELECT c.x FROM c", Products));
     }
 
     [Fact]

@@ -816,8 +816,9 @@ internal sealed partial class Typer(
     /// A derived table or a CTE whose query is <c>FOR XML</c>, <c>(SELECT … FOR XML PATH('')) AS d (x)</c>: exactly one row, over no
     /// rows too, whose one column, named by the column list the server requires (8155), is the text the query builds, as a
     /// subquery's value is: <c>xml</c> with <c>TYPE</c>, <c>nvarchar(max)</c> without, NULL when the query returns no rows (observed:
-    /// A_for_xml_derived_table_or_cte_is_one_row_of_what_the_query_builds). Null when the query has no FOR clause; <c>FOR JSON</c>
-    /// there is unknown.
+    /// A_for_xml_derived_table_or_cte_is_one_row_of_what_the_query_builds), whatever its select list holds. Null when the query has
+    /// no FOR clause; <c>FOR JSON</c> there is unknown, and so is a FOR clause after a set operation, which the server refuses
+    /// there (1086).
     /// </summary>
     /// <param name="symbol">The derived table or CTE.</param>
     /// <param name="query">Its query, as written.</param>
@@ -830,6 +831,8 @@ internal sealed partial class Typer(
         {
             case null:
                 return null;
+            case not null when query is not QuerySpecification:
+                return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{symbol.Name}: SQL Server refuses FOR XML or FOR JSON after a set operation in a derived table or CTE (1086).", at));
             case XmlForClause clause when columns.Count == 1:
                 var value = ForXmlText(row, clause, query);
                 return value.Shape is UnknownShape unknown
