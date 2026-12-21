@@ -49,6 +49,12 @@ public partial class RefusedObjectTests
         ("", "SELECT (SELECT COUNT(*) FROM (SELECT 1) AS d) AS z", "its derived table d has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the derived table's columns"),
         ("", "SELECT 5 AS z FROM (SELECT a FROM (SELECT 1 AS a, 2) AS e) AS d", "its derived table e has no name for column 2, which SQL Server refuses (error 8155)", "name it with AS, or list the derived table's columns"),
         ("", "SELECT 5 AS z FROM (SELECT 1) AS d WHERE EXISTS (SELECT 1 FROM dbo.item WHERE id = 1)", "its derived table d has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the derived table's columns"),
+
+        // A query that ends in FOR XML or FOR JSON is one column without a name, whatever its select list holds.
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS b FROM dbo.item FOR JSON PATH) AS j", "its derived table j has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the derived table's columns"),
+        ("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR XML RAW) AS h", "its derived table h has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the derived table's columns"),
+        ("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR JSON PATH) AS j (a, b)", "the query of its derived table j has 1 column and its column list names 2, which SQL Server refuses (error 8159)", "name the one column in the list"),
+        ("WITH c AS (SELECT id, qty FROM dbo.item FOR XML PATH)", "SELECT 5 AS z FROM c", "its CTE c has no name for column 1, which SQL Server refuses (error 8155)", "name it with AS, or list the CTE's columns"),
     ];
 
     /// <summary>Each refused form in each kind.</summary>
@@ -67,6 +73,16 @@ public partial class RefusedObjectTests
         ("", "SELECT 5 AS z FROM (SELECT $node_id FROM dbo.person) AS d"),
         ("", "SELECT 5 AS z FROM (VALUES (1, 2), (3, 4)) AS v (a, b)"),
         ("WITH c (a) AS (SELECT 1)", "SELECT 5 AS z FROM c"),
+
+        // FOR XML and FOR JSON give one column, which a list of one name names, whatever the select list holds.
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS b FROM dbo.item FOR JSON PATH) AS j (doc)"),
+        ("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS j (doc)"),
+        ("", "SELECT 5 AS z FROM dbo.item AS i CROSS APPLY (SELECT i.id AS b, i.qty AS p FOR XML PATH(''), ROOT('div')) AS h (doc)"),
+        ("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR XML PATH, TYPE) AS h (doc)"),
+        ("", "SELECT 5 AS z FROM (SELECT * FROM dbo.item FOR XML AUTO) AS h (doc)"),
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS a FROM dbo.item FOR XML PATH) AS h (doc)"),
+        ("", "SELECT 5 AS z FROM (SELECT j.doc FROM (SELECT id, qty FROM dbo.item FOR JSON PATH) AS j (doc)) AS d"),
+        ("WITH c (doc) AS (SELECT id, qty FROM dbo.item FOR JSON PATH)", "SELECT 5 AS z FROM c"),
     ]);
 
     /// <summary>

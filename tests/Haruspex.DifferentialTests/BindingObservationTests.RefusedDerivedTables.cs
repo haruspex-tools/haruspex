@@ -55,6 +55,22 @@ public partial class BindingObservationTests
         ("", "SELECT 5 AS z FROM (SELECT (qty) FROM dbo.item) AS d", ""),
         ("", "SELECT 5 AS z FROM (SELECT $node_id FROM dbo.person) AS d", ""),
         ("WITH c (a) AS (SELECT 1)", "SELECT 5 AS z FROM c", ""),
+
+        // FOR XML and FOR JSON give one column without a name, whatever the select list holds; a set operation before it is
+        // refused (1086), which haruspex doesn't check.
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS b FROM dbo.item FOR JSON PATH) AS j", "! 8155"),
+        ("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR XML RAW) AS h", "! 8155"),
+        ("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR JSON PATH) AS j (a, b)", "! 8159"),
+        ("WITH c AS (SELECT id, qty FROM dbo.item FOR XML PATH)", "SELECT 5 AS z FROM c", "! 8155"),
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS b FROM dbo.item FOR JSON PATH) AS j (doc)", ""),
+        ("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS j (doc)", ""),
+        ("", "SELECT 5 AS z FROM dbo.item AS i CROSS APPLY (SELECT i.id AS b, i.qty AS p FOR XML PATH(''), ROOT('div')) AS h (doc)", ""),
+        ("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR XML PATH, TYPE) AS h (doc)", ""),
+        ("", "SELECT 5 AS z FROM (SELECT * FROM dbo.item FOR XML AUTO) AS h (doc)", ""),
+        ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS a FROM dbo.item FOR XML PATH) AS h (doc)", ""),
+        ("", "SELECT 5 AS z FROM (SELECT j.doc FROM (SELECT id, qty FROM dbo.item FOR JSON PATH) AS j (doc)) AS d", ""),
+        ("WITH c (doc) AS (SELECT id, qty FROM dbo.item FOR JSON PATH)", "SELECT 5 AS z FROM c", ""),
+        ("", "SELECT 5 AS z FROM (SELECT id FROM dbo.item UNION ALL SELECT qty FROM dbo.item FOR XML PATH) AS h (doc)", "! 1086"),
     ];
 
     /// <summary>

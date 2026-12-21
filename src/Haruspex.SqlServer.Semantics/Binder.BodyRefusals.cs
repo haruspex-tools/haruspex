@@ -89,7 +89,8 @@ public sealed partial class Binder
         ModuleRefusal.OfDerived("derived table", derived.Alias?.Value ?? "", [.. derived.Columns.Select(c => c.Value)], Known(Bind(derived.QueryExpression, null, names)), Model.Names);
 
     /// <summary>
-    /// A query's names, unless one of its columns has a name binding doesn't give: one named after a column the model doesn't record
+    /// A query's names as a relation has them (<see cref="BoundQuery.RelationNames"/>, one without a name for <c>FOR XML</c> or
+    /// <c>FOR JSON</c>), unless one of its columns has a name binding doesn't give: one named after a column the model doesn't record
     /// (<see cref="NamedAfterAnUnrecordedColumn"/>), or <c>IDENTITYCOL</c> or <c>ROWGUIDCOL</c>, which the server names after the
     /// column it reads; or one with an empty alias, which the server refuses with an error of its own (1038), not modelled here.
     /// </summary>
@@ -98,7 +99,7 @@ public sealed partial class Binder
         && first.SelectElements.OfType<SelectScalarExpression>().Any(c => c.ColumnName is { Value: "" }
             || (c.ColumnName is null && (NamedAfterAnUnrecordedColumn(Reference(c.Expression)) || Reference(c.Expression)?.ColumnType is ColumnType.IdentityCol or ColumnType.RowGuidCol)))
             ? null
-            : query.Names;
+            : query.RelationNames;
 
     /// <summary>
     /// Where a check at <paramref name="offset"/> stands in the server's order: for each query, <c>UPDATE</c> or <c>DELETE</c>

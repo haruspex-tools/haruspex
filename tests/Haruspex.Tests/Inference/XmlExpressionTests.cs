@@ -227,15 +227,12 @@ public class XmlExpressionTests
     }
 
     [Fact]
-    public void A_for_xml_derived_table_without_a_column_list_or_for_json_is_unknown()
+    public void A_for_json_derived_table_is_unknown()
     {
-        var doc = Procedure("""
-            SELECT d.name AS a FROM (SELECT p.name FROM shop.product AS p FOR XML PATH('')) AS d;
-            SELECT d.j AS b FROM (SELECT p.name FROM shop.product AS p FOR JSON PATH) AS d (j);
-            """);
+        // One without a column list is refused at CREATE (8155), for FOR XML too: RefusedObjectTests.
+        var doc = Procedure("SELECT d.j AS b FROM (SELECT p.name FROM shop.product AS p FOR JSON PATH) AS d (j);");
 
-        Assert.StartsWith("unknown: ", Typed(doc, "a", 0), StringComparison.Ordinal);
-        Assert.StartsWith("unknown: ", Typed(doc, "b", 1), StringComparison.Ordinal);
+        Assert.StartsWith("unknown: ", Typed(doc, "b", 0), StringComparison.Ordinal);
     }
 
     // ---- OPENXML ---------------------------------------------------------------------------------------------------------

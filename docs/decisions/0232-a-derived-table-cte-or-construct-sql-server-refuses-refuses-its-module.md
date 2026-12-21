@@ -85,8 +85,10 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
   on its own with the statement's CTEs and the body's declarations in force, and only its names count; one whose names aren't
   known (a star that can't be expanded there, a pseudo-column whose name the model doesn't record, and `IDENTITYCOL` or
   `ROWGUIDCOL`, which the server names after the column it reads) says nothing. Nor does one with an empty alias, `AS ''`,
-  which the server refuses with an error of its own (1038). A name twice is shown as the server names it, its trailing spaces
-  kept (observed: `Identitycol_and_rowguidcol_in_a_derived_table_are_named_after_their_column`,
+  which the server refuses with an error of its own (1038). A query that ends in `FOR XML` or `FOR JSON` is one column without a
+  name, whatever its select list holds, so a list of one name creates it and no list is refused (8155); a set operation
+  before the `FOR`, which the server refuses there (1086), and one in parentheses say nothing (`BoundQuery.RelationNames`). A
+  name twice is shown as the server names it, its trailing spaces kept (observed: `Identitycol_and_rowguidcol_in_a_derived_table_are_named_after_their_column`,
   `A_derived_table_s_names_are_refused_as_written`).
 - Sure is decision 0225's rule: everything the definition names is the project's. A multi-statement function's `RETURNS`
   table is declared outside its body, and its columns count among the names the function gives, so writing it by its column list
