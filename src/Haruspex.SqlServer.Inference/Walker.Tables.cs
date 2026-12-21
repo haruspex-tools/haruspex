@@ -455,7 +455,7 @@ internal sealed partial class Walker
                     : Assign(state, Resolved(variable).Name, Received(set, value, assigned, written, state, At(set)), definitely: false, At(set));
             }
 
-            if (set.Column is not null && target is { IsVariable: true } tableVariable && new ColumnSlot(tableVariable, Binder.WrittenColumn(set.Column)) is var key)
+            if (set.Column is not null && Binder.IsNamed(set.Column) && target is { IsVariable: true } tableVariable && new ColumnSlot(tableVariable, Binder.WrittenColumn(set.Column)) is var key)
             {
                 if (state.Json.TryGetValue(key, out var traced))
                     state = state.WithJson(key, JsonSlot.Join(traced, JsonWritten(value, assigned, At(set), key.ToString())));

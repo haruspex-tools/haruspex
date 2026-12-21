@@ -210,6 +210,9 @@ public sealed partial class Binder
             case InsertSpecification insert:
                 if (insert.Columns.Count == 0)
                     return (null, "the server refuses an INSERT without a column list through a join (4405)");
+                // A pseudo column, such as $from_id or $rowguid, has no name to follow.
+                if (!insert.Columns.All(IsNamed))
+                    return (null, "its column list names a pseudo column, which is not followed through a join");
                 named.AddRange(insert.Columns.Select(c => c.MultiPartIdentifier.Identifiers[^1]));
                 break;
             case MergeSpecification merge:
@@ -224,6 +227,8 @@ public sealed partial class Binder
                                 return (null, merged);
                             break;
                         case InsertMergeAction { Columns: { Count: > 0 } inserted }:
+                            if (!inserted.All(IsNamed))
+                                return (null, "its column list names a pseudo column, which is not followed through a join");
                             named.AddRange(inserted.Select(c => c.MultiPartIdentifier.Identifiers[^1]));
                             break;
                         default:

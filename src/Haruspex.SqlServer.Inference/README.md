@@ -341,7 +341,8 @@ forms when it is compiled (10723). A SET list that sets one column twice is refu
 (`Walker.SetTwice`; [decision
 0227](../../docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)), and so is a column
 list that names one twice (`Walker.NamedTwice`; [decision
-0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)).
+0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). A pseudo column, such as `$from_id`, `$rowguid` or `$identity`, has no name of its own, so no check that compares
+names claims anything of a list or a SET that holds one.
 
 ### A temporary table's columns
 

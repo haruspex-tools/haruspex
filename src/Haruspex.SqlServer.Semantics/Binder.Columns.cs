@@ -345,7 +345,7 @@ public sealed partial class Binder
     {
         ArgumentNullException.ThrowIfNull(listed);
         ArgumentNullException.ThrowIfNull(columns);
-        return [.. listed.Select(c => columns.ToList().FindIndex(n => NameComparison.Folds(n, WrittenColumn(c))))];
+        return [.. listed.Select(c => IsNamed(c) ? columns.ToList().FindIndex(n => NameComparison.Folds(n, WrittenColumn(c))) : -1)];
     }
 
     /// <summary>

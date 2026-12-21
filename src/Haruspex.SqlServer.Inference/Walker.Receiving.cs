@@ -57,11 +57,14 @@ internal sealed partial class Walker
     /// The first column a SET list sets a second time, with the clause that set it first, and whether the names are surely one
     /// (<see cref="NameMatch.Same"/>) or may be under a collation not modelled (<see cref="NameMatch.Unsure"/>); null when no two
     /// clauses may set one column. <c>SET @v = c op= e</c> sets <c>c</c> as <c>c op= e</c> does (observed: 264 for
-    /// <c>SET @v = i += 1, i += 2</c>).
+    /// <c>SET @v = i += 1, i += 2</c>). A pseudo column, such as <c>$from_id</c> or <c>$rowguid</c>, has no name to compare, so a list
+    /// that sets one says nothing.
     /// </summary>
     private (AssignmentSetClause First, AssignmentSetClause Second, NameMatch Match)? SetTwice(IEnumerable<SetClause> clauses)
     {
         var columns = clauses.OfType<AssignmentSetClause>().Where(s => s.Column is not null).ToList();
+        if (!columns.All(s => Binder.IsNamed(s.Column)))
+            return null;
         for (var i = 1; i < columns.Count; i++)
         {
             var name = Binder.WrittenColumn(columns[i].Column);
