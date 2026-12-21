@@ -94,6 +94,26 @@ public partial class RefusedObjectTests
     }
 
     [Theory]
+    // Every column here is w.f, read through two views over each other. None has a type to refuse the operator by, so what reads one
+    // is the same as what reads another; a type kept from halfway round the cycle would leave one refused.
+    [InlineData("a.k")]
+    [InlineData("a.o")]
+    [InlineData("b.k")]
+    [InlineData("b.o")]
+    public void No_column_of_views_over_each_other_has_a_type_that_refuses_an_operator(string column)
+    {
+        const string first = "CREATE VIEW dbo.a AS SELECT w.f AS k, b.k AS o FROM dbo.w AS w CROSS JOIN dbo.b AS b;";
+        const string second = "CREATE VIEW dbo.b AS SELECT k, o FROM dbo.a;";
+        foreach (var views in new[] { $"{first}\nGO\n{second}", $"{second}\nGO\n{first}" })
+        {
+            var (outcome, _) = InKind("procedure", "", $"SELECT {column} % 2 AS z, 5 AS five FROM dbo.{column[..1]} AS {column[..1]}", "Latin1_General_100_CI_AS", 170, $"{Typed}\nGO\n{views}");
+
+            Assert.Empty(Refusals(outcome));
+            Assert.NotNull(outcome.Expected().Objects[0].Results);
+        }
+    }
+
+    [Theory]
     // A type read through two views, and through views over each other, which the server can't create: asked about in either order.
     [InlineData("CREATE VIEW dbo.{0} AS SELECT f AS k FROM dbo.w;", "CREATE VIEW dbo.{1} AS SELECT k FROM dbo.{0};", "SELECT v.k % 2 AS z FROM dbo.{1} AS v", true)]
     [InlineData("CREATE VIEW dbo.{0} AS SELECT k FROM dbo.{1};", "CREATE VIEW dbo.{1} AS SELECT k FROM dbo.{0};", "SELECT v.k % 2 AS z FROM dbo.{0} AS v", false)]
