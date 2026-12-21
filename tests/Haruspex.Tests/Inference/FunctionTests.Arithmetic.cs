@@ -10,7 +10,7 @@ public partial class FunctionTests
         var doc = Procedure("""
             SELECT f + n AS a1, f * d AS a2, r + n AS a3, r + m AS a4, r * f AS a5, n / f AS a6,
                    m + m AS b1, m * n AS b2, m / bi AS b3, sm + bi AS b4, m + sm AS b5, m + d AS b6, m * d AS b7, m + 1.5 AS b8, sm + d AS b9, m / d AS b10,
-                   dt + 1 AS c1, dt - dt AS c2, sdt + f AS c3, dt + sdt AS c4, 1 + dt AS c5, sdt - dt AS c6, d2 + 1 AS c7, dt * 2 AS c8,
+                   dt + 1 AS c1, dt - dt AS c2, sdt + f AS c3, dt + sdt AS c4, 1 + dt AS c5, sdt - dt AS c6,
                    -f AS u1, -r AS u2, -m AS u3, -sm AS u4, -ti AS u5, -1.5e0 AS u6, -$2 AS u7, 1.5e0 AS u8, $2.50 AS u9
             FROM dbo.t;
             """);
@@ -39,10 +39,6 @@ public partial class FunctionTests
         Assert.Equal("datetime arithmetic-overflow", Typed(doc, "c5"));
         Assert.Equal("datetime nullable-column arithmetic-overflow", Typed(doc, "c6"));
 
-        // datetime2 + 1 and datetime * 2 are errors on the server.
-        Unknown(doc, "c7");
-        Unknown(doc, "c8");
-
         // Negating a float cannot overflow; money's least value can; a tinyint becomes a smallint, which holds -255.
         Assert.Equal("float", Typed(doc, "u1"));
         Assert.Equal("real nullable-column", Typed(doc, "u2"));
@@ -53,6 +49,18 @@ public partial class FunctionTests
         Assert.Equal("money", Typed(doc, "u7"));
         Assert.Equal("float", Typed(doc, "u8"));
         Assert.Equal("money", Typed(doc, "u9"));
+    }
+
+    [Theory]
+    [InlineData("d2 + 1", "206")]
+    [InlineData("dt * 2", "257 or 260")]
+    public void Arithmetic_the_server_refuses_of_a_date_leaves_the_procedure_unknown(string expression, string error)
+    {
+        // Arithmetic_over_float_real_money_and_dates_follows_data_type_precedence.
+        var doc = Procedure($"SELECT 1 AS one, {expression} AS x FROM dbo.t;");
+
+        Assert.Null(doc.Objects[0].Results);
+        Assert.Contains($"which SQL Server refuses (error {error})", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
     }
 
     [Fact]

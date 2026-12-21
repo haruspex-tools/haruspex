@@ -117,8 +117,7 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
 - **A query file in HAR2109.** The warning names objects; a refused query file is unknown with no warning.
 - **An implicit conversion from `varchar` to `varbinary`** (257), which is typed as before. A CTE the statement doesn't read,
   which the server refuses in some forms (422), is [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md).
-- **The operator refusals** (402, 206, 8117): they refuse a `SELECT` as well as a module, so the fix is in how each operator is
-  typed, not here.
+- **The operator refusals** (402, 206, 8117): [decision 0233](0233-an-operator-the-server-refuses-refuses-its-module.md) adds them.
 - **A collation that only may take two names for one** keeps decision 0220's rule: the relation is listed as a database that
   tells them apart reads it, and nothing is refused.
 

@@ -311,7 +311,7 @@ list's order isn't assumed for what is left at the end either
 `SET @v += e`, and `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=` and `||=`, in `SET`, `SELECT` and an UPDATE's or a MERGE's `SET`
 list, is typed as its written-out form `@v = @v op (e)`: `Typer.Compound` builds the operation, with `e` as one operand, at the
 assignment, `Typer.Expression` types it as that operator is typed, and `Walker.Assign` converts it to the variable's declared type as
-for `=`. So a pair the server refuses is unknown, the value may be null when an operand or the value before may be, and an
+for `=`. So a pair the server refuses refuses the module, the value may be null when an operand or the value before may be, and an
 overflow in the operation or the conversion is NULL only where the callers' sessions allow, by the same rules and assumptions
 as the written-out form (`CompoundAssignmentTests`). A compound assignment reads the variable it sets, so a statement with one is
 read to its fixed point (above): over rows in any order, or over none, which leaves the value before. The server was seen to run
@@ -843,7 +843,7 @@ without a name (8155), a name twice (8156), a column list of another length (815
 observed at compatibility 160 and 170 (`BindingObservationTests.RefusedDerivedTables.cs`). A `FOR JSON` or `FOR XML AUTO` that is a value or a
 relation, or a view's or inline function's own, is refused for its names (13605, 13603, 13601) or for reading no table (13600, 6800),
 after what its query holds and before its relation's columns; a statement's own is checked only when it runs, but for
-`FOR XML AUTO, TYPE` (`ForQueries`, `BindingObservationTests.RefusedDocuments.cs`). What the server refuses as it parses the text, a construct the level refuses, 10723, `FOR XML` or
+`FOR XML AUTO, TYPE` (`ForQueries`, `BindingObservationTests.RefusedDocuments.cs`). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
 `FOR JSON` after a set operation (1086), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`) and a
 `FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`), comes first, in
 the text's order (`ModuleRefusals`;
@@ -855,6 +855,13 @@ own columns. `ModuleRefusals` is the one place every reader asks: a view's, a fu
 write whose trigger is refused. Where the refusal isn't sure, a view or inline function cannot be created either way, and any
 other module may be created and fail when it reaches the statement, and its reason says so. A refused query file is unknown
 with no warning.
+
+So does an operator that doesn't take its operands' types: `%` of a `float` (402), a `date` compared with an `int` (206), `xml` with
+`xml` (305) ([decision 0233](../../docs/decisions/0233-an-operator-the-server-refuses-refuses-its-module.md)). Which pairs, and with
+which error, is a table (`OperandPairs`) held to the server's over every built-in type and the `NULL` literal (`OperandPairGridTests`).
+A pair is refused only where both operands' types are known exactly (`OperandTypes`, observed: `OperandTypeObservationTests`), so an
+operator unknown for any other reason leaves the rest of the module typed. `ExpressionsAtCreate` gives each expression, clause and
+assignment of a module, with its scope, to the checks (`ICreateCheck`); `OperatorRefusals` is the one there is.
 
 ## Calls
 
@@ -1559,7 +1566,10 @@ have the same types at every compatibility level from 100 (`The_shifts_have_the_
 nothing overflows, and past 8,000 bytes it is the same error
 (`A_bitwise_operator_reads_a_binary_value_as_the_integer_beside_it`).
 
-Every other pair the server refuses (402, 8116, 8117): a decimal, money, a float, a date or a GUID beside a bitwise operator, two
+Without parentheses, `<<` and `>>` are grouped with `+` and `&`, from left to right after `*`, `/` and `%`, as the server groups them and
+ScriptDom doesn't (`OperatorGrouping`, observed: `OperatorGroupingObservationTests`).
+
+Every other pair the server refuses (402, 8116, 8117), which refuses the module ("Objects the server refuses to create"): a decimal, money, a float, a date or a GUID beside a bitwise operator, two
 strings or two binary values, a `bit` beside `||`, any other two values that are not strings beside `||`, and a binary
 value beside a string. So it is unknown, naming the pair. For `||` a value
 that is not a string counts the length of its longest text: `tinyint` 4, `smallint` 6, `int` 12, `bigint` 24, `decimal` and

@@ -1,0 +1,184 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Haruspex.Cli;
+using Haruspex.DifferentialTests.Server;
+using Haruspex.SqlServer.Inference;
+
+namespace Haruspex.DifferentialTests;
+
+/// <summary>
+/// The type each form of operand is checked as is the one haruspex takes it for (<c>OperandTypes</c>). Each is put beside the eight
+/// operands that tell the types of <c>OperandPairs</c> apart: the server refuses each statement with the error the table gives the
+/// type haruspex found, or takes it, and haruspex warns of those and no others.
+/// </summary>
+public partial class OperandTypeObservationTests(SqlServerFixture server)
+{
+    private const string Schema = """
+        CREATE TYPE dbo.code FROM nvarchar(12) NULL;
+        GO
+        CREATE TABLE dbo.g (id int NOT NULL, bt bit, ti tinyint, i int, bi bigint, d decimal(9,2), m money, f float, r real, c char(5), v varchar(20), vm varchar(max), nc nchar(5), nv nvarchar(20), nvm nvarchar(max),
+            b varbinary(8), bm varbinary(max), dd date, t time(3), dt datetime, sdt smalldatetime, dt2 datetime2(3), dto datetimeoffset(3), g uniqueidentifier, x xml, j json, sv sql_variant, rv timestamp,
+            code dbo.code, twice AS i * 2, joined AS v + nv);
+        GO
+        CREATE TABLE dbo.probe (vm varchar(max), rv timestamp, dd date, x xml, sv sql_variant, v varchar(20), dt datetime);
+        GO
+        CREATE VIEW dbo.w AS SELECT d AS amount, dd AS due, v + nv AS label, CASE WHEN i = 1 THEN dt END AS at FROM dbo.g;
+        GO
+        CREATE VIEW dbo.ww AS SELECT w.*, g.x FROM dbo.w AS w CROSS JOIN dbo.g AS g;
+        GO
+        CREATE FUNCTION dbo.rate(@x int) RETURNS decimal(9,2) AS BEGIN RETURN 1; END;
+        GO
+        CREATE FUNCTION dbo.lines(@d date) RETURNS TABLE AS RETURN SELECT @d AS due, i AS n FROM dbo.g;
+        GO
+        CREATE FUNCTION dbo.filled() RETURNS @r TABLE (dd date, x xml) AS BEGIN RETURN; END;
+        GO
+        """;
+
+    /// <summary>What tells the types apart: an operator, with the operand (E) on either side.</summary>
+    private static readonly string[] Probes = ["{0} = p.vm", "{0} - p.rv", "{0} = p.dd", "{0} = p.x", "p.rv LIKE {0}", "{0} = p.sv", "{0} % p.v", "{0} = p.dt"];
+
+    /// <summary>Each form of operand haruspex knows the type of, over <c>dbo.g</c> unless it has a FROM of its own.</summary>
+    private static readonly string[] Operands =
+    [
+        "g.i", "(g.d)", "g.code", "g.twice", "g.joined", "g.x",
+
+        // Literals.
+        "1", "2147483648", "1.5", "1e0", "$1", "'a'", "N'a'", "''", "0x01",
+
+        // Conversions.
+        "CAST(g.v AS date)", "CAST(NULL AS date)", "CONVERT(varchar, g.i)", "CONVERT(nvarchar(max), g.i)", "TRY_CAST(g.v AS time)", "TRY_CONVERT(float, g.v)", "CAST(g.v AS xml)",
+
+        // Operators.
+        "+g.dd", "-g.d", "~g.i", "g.i + g.d", "g.i + 1", "g.m * g.i", "g.f / g.i", "g.d % g.i", "g.v + g.nv", "g.v + g.vm", "g.b + g.b", "g.dt + 1", "g.dt - g.dt", "g.i & g.bt", "g.bt | g.bt", "(g.i << 2)",
+        "(g.b << 2)", "g.v || g.nv", "g.v || g.i", "g.bi - g.ti", "g.r + g.d", "g.i / 2", "-g.i * g.d", "-g.i * g.i % g.d", "g.v + g.c", "g.nv + 'a'", "g.v || 'a' + g.nv", "g.i & 1 + g.bi",
+
+        // Values taken together.
+        "ISNULL(g.d, 0)", "ISNULL(g.v, g.nv)", "ISNULL(g.dd, NULL)", "ISNULL(g.dt, '2020-01-01')", "COALESCE(g.i, g.d)", "COALESCE(g.v, g.nv)", "COALESCE(g.v, g.nvm)", "COALESCE(NULL, g.dd)", "COALESCE(g.dd, g.dt)", "COALESCE(g.i, g.f)",
+        "CASE WHEN g.i = 1 THEN g.dd END", "CASE WHEN g.i = 1 THEN g.i ELSE g.d END", "CASE g.i WHEN 1 THEN NULL WHEN 2 THEN g.v ELSE g.nv END", "IIF(g.i = 1, g.dt2, g.dt)", "IIF(g.i = 1, NULL, g.g)", "NULLIF(g.d, 0)", "NULLIF(g.dd, g.dt)",
+        "CASE WHEN g.i = 1 THEN g.bt ELSE g.i END", "CASE WHEN g.i = 1 THEN g.v ELSE g.i END", "CASE WHEN g.i = 1 THEN g.v ELSE g.dt END", "CASE WHEN g.i = 1 THEN g.b ELSE g.b END", "COALESCE(g.m, g.d)", "COALESCE(g.t, g.v)", "COALESCE(g.x, NULL)",
+
+        // Functions.
+        "GETDATE()", "GETUTCDATE()", "CURRENT_TIMESTAMP", "SYSDATETIME()", "SYSUTCDATETIME()", "SYSDATETIMEOFFSET()", "DATETIMEFROMPARTS(2020, 1, 1, 0, 0, 0, 0)", "SMALLDATETIMEFROMPARTS(2020, 1, 1, 0, 0)", "DATETIME2FROMPARTS(2020, 1, 1, 0, 0, 0, 0, 0)",
+        "DATETIMEOFFSETFROMPARTS(2020, 1, 1, 0, 0, 0, 0, 0, 0, 0)", "TODATETIMEOFFSET(g.dt2, '+01:00')", "SWITCHOFFSET(g.dto, '+01:00')", "g.dt2 AT TIME ZONE 'UTC'", "EOMONTH(g.dd)", "DATEFROMPARTS(2020, 1, 1)", "TIMEFROMPARTS(1, 0, 0, 0, 0)",
+        "DATEDIFF(day, g.dd, g.dt)", "DATEDIFF_BIG(day, g.dd, g.dt)", "DATEPART(year, g.dd)", "YEAR(g.dd)", "MONTH(g.dd)", "DAY(g.dd)", "DATEADD(day, 1, g.dd)", "DATEADD(day, 1, g.dt)", "DATEADD(hour, 1, g.t)", "DATEADD(day, 1, g.dto)", "DATENAME(day, g.dd)",
+        "ISDATE(g.v)", "ISNUMERIC(g.v)", "ASCII(g.v)", "UNICODE(g.nv)", "DIFFERENCE(g.v, g.v)", "CHECKSUM(g.i)", "OBJECT_ID(N'dbo.g')", "ERROR_NUMBER()", "ERROR_SEVERITY()", "ERROR_STATE()", "ERROR_LINE()", "ERROR_PROCEDURE()", "ERROR_MESSAGE()", "ROWCOUNT_BIG()",
+        "SCOPE_IDENTITY()", "IDENT_CURRENT(N'dbo.g')", "@@ROWCOUNT", "@@ERROR", "@@TRANCOUNT", "@@FETCH_STATUS", "@@NESTLEVEL", "@@PROCID", "@@IDENTITY", "PI()", "RAND()", "SQRT(g.i)", "SQUARE(g.i)", "EXP(g.i)", "LOG(g.i)", "LOG10(g.i)", "NEWID()", "DB_NAME()", "OBJECT_NAME(1)", "SCHEMA_NAME()", "USER_NAME()",
+        "SUSER_SNAME()", "HOST_NAME()", "APP_NAME()", "ORIGINAL_LOGIN()", "CURRENT_USER", "SESSION_USER", "SYSTEM_USER", "USER", "QUOTENAME(g.v)", "FORMAT(g.i, N'0')", "NCHAR(65)", "CHAR(65)", "STR(g.f)", "SPACE(3)", "HASHBYTES('SHA2_256', g.v)", "SERVERPROPERTY('Edition')", "SESSION_CONTEXT(N'a')",
+        "UPPER(g.v)", "LOWER(g.nv)", "LTRIM(g.v)", "RTRIM(g.nv)", "REVERSE(g.v)", "SUBSTRING(g.v, 1, 2)", "SUBSTRING(g.nv, 1, 2)", "LEFT(g.v, 2)", "RIGHT(g.nv, 2)", "UPPER(g.c)", "ABS(g.d)", "ABS(g.i)", "ABS(g.m)", "CEILING(g.d)", "FLOOR(g.f)", "ROUND(g.d, 1)", "ROUND(g.r, 1)",
+        "dbo.rate(1)",
+
+        // Aggregates and window functions, in a query of their own.
+        "(SELECT COUNT(*) FROM dbo.g)", "(SELECT COUNT_BIG(*) FROM dbo.g)", "(SELECT SUM(h.i) FROM dbo.g AS h)", "(SELECT AVG(h.d) FROM dbo.g AS h)", "(SELECT SUM(h.f) FROM dbo.g AS h)", "(SELECT MAX(h.dd) FROM dbo.g AS h)", "(SELECT MIN(h.v) FROM dbo.g AS h)", "(SELECT MAX(h.g) FROM dbo.g AS h)",
+        "(SELECT TOP 1 ROW_NUMBER() OVER (ORDER BY h.i) FROM dbo.g AS h)", "(SELECT TOP 1 LAG(h.dd) OVER (ORDER BY h.i) FROM dbo.g AS h)", "(SELECT TOP 1 FIRST_VALUE(h.v) OVER (ORDER BY h.i) FROM dbo.g AS h)", "(SELECT TOP 1 SUM(h.m) OVER (ORDER BY h.i) FROM dbo.g AS h)", "(SELECT TOP 1 MAX(h.dt) OVER (PARTITION BY h.i) FROM dbo.g AS h)",
+
+        // Columns of other sources.
+        "(SELECT w.amount FROM dbo.w AS w)", "(SELECT w.due FROM dbo.w AS w)", "(SELECT w.label FROM dbo.w AS w)", "(SELECT w.at FROM dbo.w AS w)", "(SELECT ww.due FROM dbo.ww AS ww)", "(SELECT ww.x FROM dbo.ww AS ww)",
+        "(SELECT l.due FROM dbo.lines('2020-01-01') AS l)", "(SELECT l.dd FROM dbo.filled() AS l)", "(SELECT e.a FROM (SELECT h.dd AS a FROM dbo.g AS h) AS e)", "(SELECT e.a FROM (VALUES (g.i), (g.d)) AS e (a))", "(SELECT e.b FROM (VALUES (1, g.dd), (2, g.dd)) AS e (a, b))",
+        "(SELECT e.a FROM (SELECT h.v FROM dbo.g AS h UNION ALL SELECT h.nv FROM dbo.g AS h) AS e (a))", "(SELECT e.a FROM (SELECT h.dd AS a FROM dbo.g AS h UNION SELECT h.dt FROM dbo.g AS h) AS e)", "(SELECT e.a FROM (SELECT h.d + h.i AS a FROM dbo.g AS h) AS e)", "(SELECT e.dd FROM (SELECT h.* FROM dbo.g AS h) AS e)",
+    ];
+
+    private static readonly string[] Signs = ["-", "~", "+"];
+
+    private static readonly string[] Symbols = ["+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>", "||"];
+
+    [Fact]
+    public async Task Operators_without_parentheses_are_checked_as_the_server_groups_them()
+    {
+        string[] values = ["g.i", "g.v", "g.b", "g.dt", "g.d"];
+        List<string> statements =
+        [
+            .. from one in Symbols
+               from two in Symbols
+               from a in values
+               from b in values
+               from c in values
+               select $"SELECT {a} {one} {b} {two} {c} AS z FROM dbo.g AS g",
+            .. from sign in Signs
+               from one in Symbols
+               from a in values
+               from b in values
+               select $"SELECT {sign}{a} {one} {b} AS z FROM dbo.g AS g",
+        ];
+
+        // Nothing is said over a string or binary value beside another type, whose result isn't modelled.
+        await CompareAsync(statements, s => s.Contains("g.v ", StringComparison.Ordinal) || s.Contains("g.b ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Each_form_of_operand_is_checked_as_the_type_haruspex_takes_it_for()
+    {
+        List<string> statements = [.. Operands.SelectMany(o => Probes.Select(p => Statement(p, string.Format(CultureInfo.InvariantCulture, p, o))))];
+        await CompareAsync(statements);
+
+        static string Statement(string form, string probe) => form.Contains('=', StringComparison.Ordinal) || form.Contains("LIKE", StringComparison.Ordinal)
+            ? $"SELECT 5 AS z FROM dbo.g AS g CROSS JOIN dbo.probe AS p WHERE {probe}"
+            : $"SELECT {probe} AS z FROM dbo.g AS g CROSS JOIN dbo.probe AS p";
+    }
+
+    [Fact]
+    public async Task A_minus_before_a_literal_a_bit_s_least_and_a_branch_of_unknown_type_are_named_as_the_server_does()
+    {
+        string[] signs = ["-'x'", "-N'x'", "-0x01", "-('x')", "-(('x'))", "- -'x'", "-'x' * 2", "-'x' + 2", "2 * -'x'", "~'x'", "~0x01", "-g.v", "-UPPER('x')", "-('x' + 'y')", "-CAST('x' AS varchar(5))", "-COALESCE(g.v, 'a')"];
+
+        // MIN and MAX refuse a bit themselves, which isn't looked for, so nothing is said of an operator over one.
+        string[] bits = ["MAX(g.bt) OVER () + NULL", "MIN(g.bt) OVER () & 1.5", "(SELECT MAX(h.bt) FROM dbo.g AS h) & 1.5", "FIRST_VALUE(g.bt) OVER (ORDER BY g.i) + NULL"];
+
+        // LEN's type isn't followed, and is what makes the whole an int, which the server takes.
+        string[] branches = ["CASE WHEN g.i = 1 THEN LEN(g.v) ELSE 'a' END & 'b'", "COALESCE(LEN(g.v), 'a') & 'b'", "IIF(g.i = 1, LEN(g.v), 'a') & 'b'", "CASE WHEN g.i = 1 THEN 'c' ELSE 'a' END & 'b'"];
+        await CompareAsync([.. signs.Concat(bits).Concat(branches).Select(e => $"SELECT {e} AS z FROM dbo.g AS g")], s => s.Contains("MAX(", StringComparison.Ordinal) || s.Contains("MIN(", StringComparison.Ordinal));
+    }
+
+    /// <summary>Holds that haruspex warns of the statements the server refuses and no others, each with the server's error.</summary>
+    /// <param name="statements">The statements.</param>
+    /// <param name="silent">The statements of which haruspex may say nothing, though the server refuses them; none when null.</param>
+    private async Task CompareAsync(List<string> statements, Func<string, bool>? silent = null)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        foreach (var batch in Batches().Split(Schema).Where(b => !string.IsNullOrWhiteSpace(b)))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+        var errors = await RefusedStatements.OfAsync(session, statements);
+        var warned = Warned(statements);
+
+        var differences = new List<string>();
+        for (var i = 0; i < statements.Count; i++)
+        {
+            var expected = errors[i]?.ToString(CultureInfo.InvariantCulture);
+            var said = warned.GetValueOrDefault(i);
+            if (said is null && silent?.Invoke(statements[i]) == true)
+                continue;
+            if (said != expected && !(said == "257 or 260" && expected is "257" or "260"))
+                differences.Add($"{statements[i]}: haruspex {said ?? "says nothing"}, SQL Server {expected ?? "takes it"}");
+        }
+
+        Assert.True(differences.Count == 0, $"{differences.Count} of {statements.Count} differ:\n" + string.Join("\n", differences));
+    }
+
+    /// <summary>The error haruspex warns that each statement refuses a procedure of its own with, by the statement's place.</summary>
+    private static Dictionary<int, string> Warned(List<string> statements)
+    {
+        var dir = Directory.CreateTempSubdirectory("haruspex-operands-");
+        try
+        {
+            File.WriteAllText(Path.Join(dir.FullName, "schema.sql"), Schema);
+            File.WriteAllText(Path.Join(dir.FullName, "many.sql"), string.Join("\nGO\n", statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s};"))));
+            File.WriteAllText(Path.Join(dir.FullName, "one.sql"), "CREATE PROCEDURE dbo.one AS SELECT 1 AS one;");
+            var project = SqlProject.Load(dir.FullName, "Latin1_General_100_CI_AS", compatibilityLevel: 170);
+            Assert.Empty(project.Diagnostics);
+            var outcome = project.Infer(project.Select([ObjectPattern.Parse("dbo.one")]).Procedures);
+            return outcome.Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject).Select(d => Warning().Match(d.Message))
+                .ToDictionary(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), m => m.Groups[2].Value);
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    [GeneratedRegex(@"^GO\r?$", RegexOptions.Multiline)]
+    private static partial Regex Batches();
+
+    [GeneratedRegex(@"^dbo\.p(\d+): .*\(error ([^)]*)\), so ")]
+    private static partial Regex Warning();
+}

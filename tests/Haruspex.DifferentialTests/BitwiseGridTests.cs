@@ -72,7 +72,10 @@ public class BitwiseGridTests(SqlServerFixture server)
         return types.Select((type, i) => (type, Name: Name(i))).Where(d => !d.type.StartsWith('!')).ToDictionary(d => d.Name, d => d.type, StringComparer.Ordinal);
     }
 
-    /// <summary>The SQL type haruspex infers for each expression, by name; one it leaves unknown is missing.</summary>
+    /// <summary>
+    /// The SQL type haruspex infers for each expression, by name; one it leaves unknown is missing. Each is in a procedure of its own,
+    /// since a pair the server refuses refuses its procedure.
+    /// </summary>
     private static Dictionary<string, string> Infer(List<string> expressions)
     {
         var dir = Directory.CreateTempSubdirectory("haruspex-grid-");
@@ -80,15 +83,16 @@ public class BitwiseGridTests(SqlServerFixture server)
         {
             var columns = string.Join(", ", Columns.Concat(Others).Select(c => $"{c.Name} {c.Type} NOT NULL"));
             File.WriteAllText(Path.Join(dir.FullName, "tables.sql"), $"CREATE TABLE dbo.g (id int NOT NULL PRIMARY KEY, {columns});\n");
-            File.WriteAllText(Path.Join(dir.FullName, "p.sql"), $"CREATE PROCEDURE dbo.p AS\nSELECT {string.Join(",\n       ", expressions.Select((e, i) => $"{e} AS {Name(i)}"))} FROM dbo.g;\n");
+            File.WriteAllText(Path.Join(dir.FullName, "p.sql"), string.Join("\nGO\n", expressions.Select((e, i) => $"CREATE PROCEDURE dbo.{Name(i)} AS\nSELECT {e} AS x FROM dbo.g;")));
 
             var project = SqlProject.Load(dir.FullName);
             Assert.Empty(project.Diagnostics);
             var document = project.Infer(project.Procedures).Expected();
-            var row = Assert.IsType<IrRef>(Assert.IsType<IrArray>(Assert.Single(Assert.Single(document.Objects).Results!).Type).Items);
-            return document.Types[row.Name].Fields
-                .Where(f => f.Type is IrScalar { Sql: not null })
-                .ToDictionary(f => f.Name!, f => ((IrScalar)f.Type).Sql!, StringComparer.Ordinal);
+            return document.Objects.Where(o => o.Results is not null)
+                .Select(o => (Name: o.Id["dbo.".Length..], Row: Assert.IsType<IrRef>(Assert.IsType<IrArray>(Assert.Single(o.Results!).Type).Items)))
+                .Select(o => (o.Name, Field: Assert.Single(document.Types[o.Row.Name].Fields)))
+                .Where(o => o.Field.Type is IrScalar { Sql: not null })
+                .ToDictionary(o => o.Name, o => ((IrScalar)o.Field.Type).Sql!, StringComparer.Ordinal);
         }
         finally
         {

@@ -113,6 +113,13 @@ public partial class CompoundAssignmentTests
     /// </summary>
     private static string Claim(IrDocument doc)
     {
+        // A procedure refused for the operation: the operands' types and the error, after the operation's text.
+        if (doc.Objects[0].Results is null)
+        {
+            var refusal = Assert.Single(doc.Unknowns).Detail;
+            return refusal[refusal.IndexOf(" has operands of ", StringComparison.Ordinal)..refusal.IndexOf(", so the procedure", StringComparison.Ordinal)];
+        }
+
         var field = Field(doc);
         var unknowns = doc.Unknowns.Select(u => $"{IrWireNames.Of(u.Reason)} {(u.Detail.LastIndexOf(": ", StringComparison.Ordinal) is var colon and >= 0 ? u.Detail[(colon + 2)..] : u.Detail)}");
         return $"{field.Type}\nnull: {string.Join(" ", field.NullableBecause.Select(r => IrWireNames.Of(r.Rule)).Distinct().Order(StringComparer.Ordinal))}\n{string.Join("\n", unknowns.Order(StringComparer.Ordinal))}";
@@ -188,8 +195,8 @@ public partial class CompoundAssignmentTests
         var doc = Procedure(SessionOptions.NotKnown, $"DECLARE @f float = 1; SET @f {op}= 1; SELECT @f AS v;");
 
         var unknown = Assert.Single(doc.Unknowns);
-        Assert.Equal(IrUnknownReason.UnsupportedExpression, unknown.Reason);
-        Assert.EndsWith($"SQL Server refuses float {op} int.", unknown.Detail, StringComparison.Ordinal);
+        Assert.Null(doc.Objects[0].Results);
+        Assert.Contains($"SET @f {op}= 1 has operands of float and int, which SQL Server refuses (error 402)", unknown.Detail, StringComparison.Ordinal);
     }
 
     [Theory]

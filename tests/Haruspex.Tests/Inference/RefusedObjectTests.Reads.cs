@@ -1,3 +1,5 @@
+using Haruspex.Cli;
+using Haruspex.Tests.Sources;
 namespace Haruspex.Tests.Inference;
 
 // A module that names a view or function SQL Server doesn't create, or not surely before it: the server then may defer the statement
@@ -85,7 +87,8 @@ public partial class RefusedObjectTests
     }
 
     [Theory]
-    // A table whose computed column, CHECK or DEFAULT names what the server doesn't create isn't created, so the procedure over it is.
+    // A table whose computed column, CHECK or DEFAULT names what the server doesn't create, or holds an operator it refuses, isn't created, so
+    // the procedure over it is.
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;", "id int NOT NULL, x AS dbo.f(1)", false)]
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x AS dbo.f(1)", true)]
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;", "id int NOT NULL, x int NULL DEFAULT dbo.f(1)", false)]
@@ -97,6 +100,11 @@ public partial class RefusedObjectTests
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x int NULL DEFAULT NEXT VALUE FOR dbo.nowhere", false)]
     [InlineData("CREATE SEQUENCE dbo.numbers AS int START WITH 1;", "id int NOT NULL, x int NULL DEFAULT NEXT VALUE FOR dbo.numbers", true)]
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x datetime NULL DEFAULT GETDATE(), y AS (id + 1) PERSISTED, CHECK (id > 0), z varchar(5) NULL CHECK (LEN(z) > 1 AND z LIKE 'a%')", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, d float NULL, x AS (d & 1)", false)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x int NULL CHECK (x & 1.5 = 1)", false)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x int NULL DEFAULT ('a' & 'b')", false)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, d date NULL, CHECK (d > id)", false)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, d float NULL, x AS (d / 1), y int NULL DEFAULT (3 & 1), CHECK (id & 1 = 1 OR 1 << 2 * id > 0)", true)]
     public void A_procedure_over_a_table_is_warned_of_only_where_what_the_table_names_is_created(string definition, string columns, bool warned)
     {
         foreach (var definitions in new[] { $"{definition}\nGO\nCREATE TABLE dbo.t ({columns});", $"CREATE TABLE dbo.t ({columns});\nGO\n{definition}" })
@@ -115,4 +123,47 @@ public partial class RefusedObjectTests
 
         Assert.Empty(Refusals(outcome));
     }
+
+    [Theory]
+    [InlineData("CREATE TABLE dbo.t (id int NOT NULL, x AS dbo.f());", false)]
+    [InlineData("CREATE TABLE dbo.t (id int NOT NULL, x AS (id + 1));", true)]
+    public void A_trigger_is_warned_of_only_where_the_server_creates_its_table(string table, bool warned)
+    {
+        // Observed: A_trigger_is_refused_for_its_table_before_its_body.
+        var (outcome, _) = InKind(
+            "procedure",
+            "",
+            "SELECT 1 AS one",
+            "Latin1_General_100_CI_AS",
+            170,
+            $"{RefusedFunction}\nGO\n{table}\nGO\nCREATE TRIGGER dbo.g ON dbo.t AFTER INSERT AS SELECT i.id FROM inserted AS i CROSS JOIN (SELECT 1) AS d;");
+
+        Assert.Equal(warned, Refusals(outcome).Any(w => w.Message.StartsWith("dbo.g: ", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    // A constraint written in the CREATE TABLE refuses the table; a DEFAULT added after it leaves the table there.
+    [InlineData("default", true, "dbo.f()", false)]
+    [InlineData("default", false, "dbo.f()", true)]
+    [InlineData("default", true, "1 + 1", true)]
+    [InlineData("check", true, "dbo.f() = 1", false)]
+    [InlineData("check", true, "id > 0", true)]
+    public void A_procedure_over_a_package_s_table_is_warned_of_only_where_what_the_table_names_is_created(string constraint, bool inline, string expression, bool warned)
+    {
+        using var dir = new TempDirectory();
+        var path = Path.Combine(dir.Path, "a.dacpac");
+        var body = RefusedFunction[RefusedFunction.IndexOf("BEGIN", StringComparison.Ordinal)..];
+        var table = TestPackage.Table("dbo", "t", "id int")[..^"</Element>".Length] + "<AttachedAnnotation Disambiguator=\"1\" /></Element>";
+        TestPackage.Write(
+            path,
+            TestPackage.ScalarFunction("dbo", "f", body) + table
+                + (constraint == "default" ? TestPackage.Default("dbo", "t", "id", expression, inline) : TestPackage.Check("dbo", "t", expression))
+                + TestPackage.Procedure("dbo", "p", "SELECT 5 AS z FROM dbo.t AS q CROSS JOIN (SELECT 1) AS d;"));
+        var project = SqlProject.LoadPackage(path, []);
+        Assert.Empty(project.Diagnostics);
+
+        Assert.Equal(warned, Refusals(project.Infer(project.Procedures)).Any(w => w.Message.StartsWith("dbo.p: ", StringComparison.Ordinal)));
+    }
+
+    private const string RefusedFunction = "CREATE FUNCTION dbo.f() RETURNS int AS BEGIN DECLARE @r TABLE (k int NULL); UPDATE @r SET k = 1, k = 2; RETURN 1; END;";
 }

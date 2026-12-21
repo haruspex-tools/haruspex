@@ -113,7 +113,7 @@ internal sealed partial class Walker
     /// What surely refuses a body at CREATE among its writes, anywhere in it, reached or not (observed:
     /// <c>BindingObservationTests.RefusedAssignments</c>): an UPDATE of a permanent table or a table variable that sets a variable beside
     /// a column it can't hold, or such an UPDATE or MERGE that sets one column twice (264), each in its place in the server's order;
-    /// and, before anything is bound, a MERGE that sets a variable beside a column (10723), whatever it writes.
+    /// and, before anything is bound, a MERGE that sets a variable beside a column (10723) or takes one action twice (10714), whatever it writes.
     /// </summary>
     /// <remarks>
     /// The server checks an UPDATE's SET clauses after its FROM and WHERE, a variable a clause can't hold as it binds that clause and
@@ -143,9 +143,11 @@ internal sealed partial class Walker
             {
                 case MergeStatement merge:
                     var actions = merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>().ToList();
-                    if (parsed is null && actions.SelectMany(u => u.SetClauses).OfType<AssignmentSetClause>().FirstOrDefault(s => s is { Variable: not null, Column: not null }) is { } set)
+                    if (ActionTwice(merge.MergeSpecification) is { } again)
+                        Parsed(again);
+                    if (actions.SelectMany(u => u.SetClauses).OfType<AssignmentSetClause>().FirstOrDefault(s => s is { Variable: not null, Column: not null }) is { } set)
                     {
-                        parsed = new PlacedRefusal(set, set.StartOffset, new ModuleRefusal($"{Text(set)} sets a variable with a column in a MERGE, which SQL Server refuses (error 10723)", "set the variable in a statement of its own"));
+                        Parsed(new PlacedRefusal(set, set.StartOffset, new ModuleRefusal($"{Text(set)} sets a variable with a column in a MERGE, which SQL Server refuses (error 10723)", "set the variable in a statement of its own")));
                     }
 
                     if (!Temporary(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces))
@@ -179,6 +181,28 @@ internal sealed partial class Walker
         }
 
         return (placed, parsed);
+
+        void Parsed(PlacedRefusal found) => parsed = parsed is { } before && before.Offset <= found.Offset ? before : found;
+    }
+
+    /// <summary>
+    /// The refusal of a MERGE that takes one action twice for rows of one kind (10714), which the server finds as it parses, at the MERGE's end,
+    /// whatever it names (observed: <c>RefusedOperatorObservationTests</c>).
+    /// </summary>
+    private static PlacedRefusal? ActionTwice(MergeSpecification merge)
+    {
+        var taken = new HashSet<(MergeCondition, Type)>();
+        foreach (var clause in merge.ActionClauses)
+        {
+            var condition = clause.Condition == MergeCondition.NotMatchedByTarget ? MergeCondition.NotMatched : clause.Condition;
+            if (taken.Add((condition, clause.Action.GetType())))
+                continue;
+            var action = clause.Action switch { UpdateMergeAction => "UPDATE", DeleteMergeAction => "DELETE", _ => "INSERT" };
+            var when = condition switch { MergeCondition.Matched => "WHEN MATCHED", MergeCondition.NotMatched => "WHEN NOT MATCHED", _ => "WHEN NOT MATCHED BY SOURCE" };
+            return new PlacedRefusal(merge, merge.StartOffset + merge.FragmentLength, new ModuleRefusal($"the MERGE has {action} in two {when} clauses, which SQL Server refuses (error 10714)", "write each action once for each WHEN, with a CASE where its values differ"));
+        }
+
+        return null;
     }
 
     /// <summary>The refusal of a SET list that surely sets one column twice (264).</summary>

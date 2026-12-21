@@ -26,7 +26,7 @@ internal static class PackageReader
     {
         ModelXml.SqlSchema, "SqlUser", "SqlRole", "SqlRoleMembership", "SqlLogin", "SqlPermissionStatement", "SqlApplicationRole",
         "SqlSecurityPolicy", "SqlFilegroup", "SqlFile", "SqlPartitionFunction", "SqlPartitionScheme", "SqlColumnStoreIndex",
-        "SqlStatistic", "SqlDefaultConstraint", "SqlFullTextCatalog",
+        "SqlStatistic", ModelXml.SqlDefaultConstraint, "SqlFullTextCatalog",
         "SqlFullTextStopList", "SqlDatabaseCredential", "SqlMasterKey", "SqlCertificate", "SqlSymmetricKey",
         "SqlAsymmetricKey", ModelXml.SqlDatabaseOptions,
     };
@@ -53,6 +53,10 @@ internal static class PackageReader
     {
         var elements = package.Model.Elements(ModelXml.Name("Element")).ToList();
         var parts = elements.Where(e => TableParts.Contains(ModelXml.TypeOf(e))).ToLookup(Owner, StringComparer.Ordinal);
+
+        // A table's defaults are read apart from its other parts, whose places in a location count only those parts (PackageLocation).
+        var defaults = elements.Where(e => ModelXml.TypeOf(e) == ModelXml.SqlDefaultConstraint).ToLookup(Owner, StringComparer.Ordinal);
+
         // A package built for a warehouse holds keys the engine never checks, and no property haruspex reads says so, so none holds.
         var sqlServer = package.Dsp.Length == 0 || TargetPlatform.IsSqlServer(package.Dsp);
         if (!sqlServer)
@@ -74,7 +78,7 @@ internal static class PackageReader
             switch (type)
             {
                 case ModelXml.SqlTable:
-                    var (table, keys) = tables.Read(element, [.. parts[ModelXml.NameOf(element) ?? ""]]);
+                    var (table, keys) = tables.Read(element, [.. parts[ModelXml.NameOf(element) ?? ""]], [.. defaults[ModelXml.NameOf(element) ?? ""]]);
                     into.Define(into.Tables, table.Name, table, table.Span.Start);
                     into.CascadingKeys.AddRange(keys);
                     break;

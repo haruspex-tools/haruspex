@@ -143,7 +143,7 @@ internal sealed partial class Typer
     /// 10 at 10). Placed where the assignment is, so that it is located as written; built afresh at each read, as a function of
     /// the assignment alone, so the typer keeps no state. Null for an operator not listed.
     /// </summary>
-    private static BinaryExpression? Compound(AssignmentKind kind, ScalarExpression assigned, ScalarExpression expression, TSqlFragment at)
+    internal static BinaryExpression? Compound(AssignmentKind kind, ScalarExpression assigned, ScalarExpression expression, TSqlFragment at)
     {
         BinaryExpressionType? type = kind switch
         {

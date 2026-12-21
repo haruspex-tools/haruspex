@@ -76,8 +76,8 @@ public sealed partial class Binder
         foreach (var placed in more ?? [])
             checks.Add((Key(placed.At, placed.Offset, found), () => Placed(placed.Why, placed.At)));
 
-        checks.Sort((a, b) => Compare(a.Key, b.Key));
-        return checks.Select(c => c.Check()).FirstOrDefault(r => r is not null);
+        // Refusals of one place keep the order they were given in: an inner expression's before one around it that ends there too.
+        return checks.OrderBy(c => c.Key, Comparer<List<int>>.Create(Compare)).Select(c => c.Check()).FirstOrDefault(r => r is not null);
     }
 
     /// <summary>What refuses the CTE at <paramref name="index"/> of <paramref name="with"/> for its columns.</summary>
@@ -131,7 +131,7 @@ public sealed partial class Binder
             : names;
 
     /// <summary>
-    /// Where a check at <paramref name="offset"/> stands in the server's order: for each query, <c>UPDATE</c> or <c>DELETE</c>
+    /// Where a check at <paramref name="offset"/> stands in the server's order: for each query or write
     /// around <paramref name="node"/>, outermost first, where it starts and the rank of the clause the node is in; then the offset.
     /// </summary>
     private static List<int> Key(TSqlFragment node, int offset, Checked found)
@@ -147,7 +147,7 @@ public sealed partial class Binder
         return key;
     }
 
-    /// <summary>The rank of the clause of <paramref name="around"/> that the offset is in, in the order the server checks them.</summary>
+    /// <summary>The rank of the clause of <paramref name="around"/> that the offset is in, in the order the server checks them (observed: <c>RefusedOperatorObservationTests</c>).</summary>
     private static int Rank(TSqlFragment around, int offset)
     {
         bool In(TSqlFragment? clause) => clause is not null && clause.StartOffset <= offset && offset < End(clause);
@@ -161,11 +161,41 @@ public sealed partial class Binder
             QuerySpecification query when In(query.OrderByClause) => 6,
             UpdateSpecification update when In(update.FromClause) => 1,
             UpdateSpecification update when In(update.WhereClause) => 2,
+            UpdateSpecification update when In(update.TopRowFilter) => 3,
             UpdateSpecification update when update.SetClauses.Any(In) => 5,
             DeleteSpecification delete when In(delete.FromClause) => 1,
             DeleteSpecification delete when In(delete.WhereClause) => 2,
+            DeleteSpecification delete when In(delete.TopRowFilter) => 3,
+            InsertSpecification insert when In(insert.Target) || insert.Columns.Any(In) => 0,
+            InsertSpecification insert when In(insert.InsertSource) => 1,
+            InsertSpecification insert when In(insert.TopRowFilter) => 3,
+            MergeSpecification merge => InMerge(merge),
             _ => 7,
         };
+
+        // Every WHEN's condition before what any WHEN writes, and in each of the two by what the WHEN is of, not as they are written.
+        int InMerge(MergeSpecification merge)
+        {
+            if (In(merge.Target))
+                return 0;
+            if (In(merge.TableReference))
+                return 1;
+            if (In(merge.SearchCondition))
+                return 2;
+            if (In(merge.TopRowFilter))
+                return 6;
+
+            // The clause as a whole, where a column set twice is placed (264), comes before what any WHEN writes.
+            if (merge.ActionClauses.Any(c => c.Action is UpdateMergeAction && c.Action.StartOffset == offset))
+                return 7;
+            return merge.ActionClauses.FirstOrDefault(In) switch
+            {
+                { Condition: MergeCondition.Matched } clause => In(clause.SearchCondition) ? 3 : 9,
+                { Condition: MergeCondition.NotMatched or MergeCondition.NotMatchedByTarget } clause => In(clause.SearchCondition) ? 4 : 8,
+                { Condition: MergeCondition.NotMatchedBySource } clause => In(clause.SearchCondition) ? 5 : 10,
+                _ => 11,
+            };
+        }
     }
 
     private static int Compare(List<int> a, List<int> b)
@@ -203,6 +233,10 @@ public sealed partial class Binder
         public override void Visit(UpdateSpecification node) => Clauses.Add(node);
 
         public override void Visit(DeleteSpecification node) => Clauses.Add(node);
+
+        public override void Visit(InsertSpecification node) => Clauses.Add(node);
+
+        public override void Visit(MergeSpecification node) => Clauses.Add(node);
 
         public override void Visit(WithCtesAndXmlNamespaces node) => WithClauses.Add(node);
 

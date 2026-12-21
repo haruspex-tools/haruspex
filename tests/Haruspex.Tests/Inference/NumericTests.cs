@@ -190,10 +190,9 @@ public class NumericTests
     }
 
     [Fact]
-    public void A_bit_beside_a_number_takes_its_type_and_float_modulo_and_two_bits_are_unknown()
+    public void A_bit_beside_a_number_takes_its_type()
     {
-        // A_bit_beside_a_number_takes_the_numbers_type_and_two_bits_are_an_error;
-        // Modulo_has_the_documented_precision_and_scale_and_integers_and_money_keep_their_type (float % is 402).
+        // A_bit_beside_a_number_takes_the_numbers_type_and_two_bits_are_an_error.
         Assert.Equal(
             """
             a: decimal(21,4)
@@ -204,15 +203,25 @@ public class NumericTests
             h: money arithmetic-overflow
             k: float arithmetic-overflow
             l: decimal(38,37) arithmetic-overflow precision-loss
-            n: unknown
-            o: unknown
-            q: unknown
             """,
             Typed("""
-                SELECT bt * d AS a, bt + d AS b, d / bt AS c, ti + bt AS e, bt + 2 AS g, bt + m AS h, f + bt AS k, bt * d3838 AS l,
-                       bt + bt AS n, f % 2 AS o, d % f AS q
+                SELECT bt * d AS a, bt + d AS b, d / bt AS c, ti + bt AS e, bt + 2 AS g, bt + m AS h, f + bt AS k, bt * d3838 AS l
                 FROM dbo.t;
                 """));
+    }
+
+    [Theory]
+    // A_bit_beside_a_number_takes_the_numbers_type_and_two_bits_are_an_error;
+    // Modulo_has_the_documented_precision_and_scale_and_integers_and_money_keep_their_type (float % is 402).
+    [InlineData("bt + bt", "402, or 8117 at compatibility level 100")]
+    [InlineData("f % 2", "402")]
+    [InlineData("d % f", "402")]
+    public void Two_bits_added_and_a_float_s_remainder_leave_the_procedure_unknown(string expression, string error)
+    {
+        var doc = Procedure($"SELECT 1 AS one, {expression} AS x FROM dbo.t;");
+
+        Assert.Null(doc.Objects[0].Results);
+        Assert.Contains($"which SQL Server refuses (error {error})", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
     }
 
     [Fact]
