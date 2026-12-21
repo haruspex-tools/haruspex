@@ -149,4 +149,44 @@ public partial class BindingObservationTests
         foreach (var level in DocumentLevels)
             Assert.Equal(DocumentsInAProcedure.Select(d => $"{d.Body}: {d.Outcome}"), await BodiesCreated(level, "procedure", DocumentsInAProcedure.Select(d => (d.Body, d.Body))));
     }
+
+    [Theory]
+    [InlineData("view")]
+    [InlineData("inline")]
+    public async Task A_document_is_refused_before_a_view_s_column_without_a_name(string kind)
+    {
+        (string Query, int Error)[] documents = [("SELECT (SELECT 1 AS a FOR XML AUTO)", 6800), ("SELECT (SELECT 1 AS a, 2 AS a FOR JSON PATH)", 13601), ("SELECT 1 FOR JSON PATH", 13605), ("SELECT 1 FOR XML AUTO", 6800)];
+        foreach (var level in DocumentLevels)
+            Assert.Equal(documents.Select(d => $" {d.Query}: ! {d.Error}"), await EachCreated(level, kind, documents.Select(d => ("", d.Query))));
+    }
+
+    [Theory]
+    [InlineData("view", "! 208")]
+    [InlineData("procedure", "run ! 208")]
+    public async Task A_document_is_refused_alike_at_every_level(string kind, string missing)
+    {
+        foreach (var level in EveryLevel)
+        {
+            (string Query, string Outcome)[] forms =
+            [
+                ("SELECT (SELECT 1 AS a FOR XML AUTO) AS z", "! 6800"),
+                ("SELECT id FROM dbo.item FOR BROWSE", kind == "view" ? "! 176" : ""),
+                ("SELECT (SELECT 1 AS a FOR JSON AUTO) AS z", "! 13600"),
+                ("SELECT (SELECT id AS a, qty AS a FROM dbo.item FOR JSON PATH) AS z", "! 13601"),
+                ("SELECT 5 AS z FROM (SELECT id AS a, qty AS [a.b] FROM dbo.item FOR JSON PATH) AS j (doc)", "! 13601"),
+                ("SELECT (SELECT id AS [a..b] FROM dbo.item FOR JSON PATH) AS z", "! 13603"),
+                ("SELECT (SELECT id + 1 FROM dbo.item FOR JSON PATH) AS z", "! 13605"),
+                ("SELECT (SELECT id + 1 FROM dbo.item FOR JSON AUTO) AS z", "! 13605"),
+                ("SELECT 1 AS a FOR XML AUTO, TYPE", "! 6800"),
+                ("SELECT 1 AS a FOR XML AUTO", kind == "view" ? "! 6800" : "run ! 6800"),
+                ("SELECT id AS a, qty AS a FROM dbo.item FOR JSON PATH", kind == "view" ? "! 13601" : "run ! 13601"),
+                ("SELECT (SELECT value FROM STRING_SPLIT('a', ',') FOR XML AUTO) AS z", level < 130 ? missing : "! 6800"),
+                ("SELECT (SELECT value FROM GENERATE_SERIES(1, 2) FOR XML AUTO) AS z", level < 160 ? missing : "! 6800"),
+                ("SELECT (SELECT value FROM REGEXP_SPLIT_TO_TABLE('a', ',') FOR JSON AUTO) AS z", level < 170 ? missing : "! 13600"),
+                ("SELECT (SELECT chunk FROM AI_GENERATE_CHUNKS(SOURCE = 'abc', CHUNK_TYPE = FIXED, CHUNK_SIZE = 2) AS c FOR XML AUTO) AS z", level < 170 ? "! 102" : "! 6800"),
+                ("SELECT (SELECT chunk FROM AI_GENERATE_CHUNKS(SOURCE = 'abc', CHUNK_TYPE = FIXED, CHUNK_SIZE = 2) AS c FOR JSON AUTO) AS z", level < 170 ? "! 102" : "! 13600"),
+            ];
+            Assert.Equal(forms.Select(f => $" {f.Query}: {f.Outcome}"), await EachCreated(level, kind, forms.Select(f => ("", f.Query))));
+        }
+    }
 }

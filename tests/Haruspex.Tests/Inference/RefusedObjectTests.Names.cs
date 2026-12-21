@@ -55,6 +55,8 @@ public partial class RefusedObjectTests
     // A name twice in one relation is twice in each star over it, and the server names the innermost first (observed:
     // A_name_twice_is_reported_for_the_innermost_relation_first).
     [InlineData("", "SELECT 5 AS z FROM (SELECT * FROM (SELECT 1 AS a, 2 AS a) AS i) AS o", "derived table")]
+    // The outer one has a name twice of its own as well.
+    [InlineData("", "SELECT 5 AS z FROM (SELECT 3 AS b, 4 AS b FROM (SELECT 1 AS a, 2 AS a) AS i) AS o", "derived table")]
     [InlineData("", "SELECT 5 AS z FROM (SELECT i.* FROM (SELECT 1 AS a, 2 AS a) AS i) AS o", "derived table")]
     [InlineData("", "SELECT 5 AS z FROM (SELECT * FROM (SELECT * FROM (SELECT 1 AS a, 2 AS a) AS i) AS m) AS o", "derived table")]
     [InlineData("WITH i AS (SELECT 1 AS a, 2 AS a)", "SELECT 5 AS z FROM (SELECT * FROM i) AS o", "CTE")]

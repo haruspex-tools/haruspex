@@ -11,6 +11,9 @@ public partial class BindingObservationTests
 {
     private static readonly int[] LowAndHighLevels = [100, 160, 170];
 
+    /// <summary>Every level SQL Server 2025 has, for a few forms of each error.</summary>
+    private static readonly int[] EveryLevel = [100, 110, 120, 130, 140, 150, 160, 170];
+
     /// <summary>Each select list after <c>WITH c AS (SELECT 1 AS x)</c>, and what a procedure and trigger give.</summary>
     private static readonly (string Select, string Outcome)[] SelectsAfterAnUnreadCte =
     [
@@ -232,5 +235,23 @@ public partial class BindingObservationTests
         }
 
         return outcomes;
+    }
+
+    [Fact]
+    public async Task What_the_server_refuses_as_it_parses_is_refused_alike_at_every_level()
+    {
+        (string Body, string Outcome)[] bodies =
+        [
+            ("WITH c AS (SELECT 1 AS x) SELECT 5 AS z", "! 422"),
+            ("DECLARE @n int; WITH c AS (SELECT 1 AS x) SELECT @n = 5", "! 422"),
+            ("SELECT 5 AS z FROM (SELECT id FROM dbo.item FOR BROWSE) AS d", "! 176"),
+            ("WITH c AS (SELECT id FROM dbo.item FOR BROWSE) SELECT id FROM c", "! 176"),
+            ("SELECT id FROM dbo.item UNION ALL SELECT 2 FOR BROWSE", "! 198"),
+            ("SELECT id INTO #q FROM dbo.item FOR BROWSE", "! 171"),
+            ("DECLARE k CURSOR LOCAL FOR SELECT id FROM dbo.item FOR BROWSE", "! 16907"),
+            ("DECLARE @n int; SELECT @n = id FROM dbo.item FOR BROWSE", "! 114"),
+        ];
+        foreach (var level in EveryLevel)
+            Assert.Equal(bodies.Select(b => $"{b.Body}: {b.Outcome}"), await BodiesCreated(level, "procedure", bodies.Select(b => (b.Body, b.Body)), run: false));
     }
 }

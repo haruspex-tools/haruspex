@@ -48,7 +48,8 @@ the server gives 171 or 156. The parser haruspex reads with takes none of these,
 **The order.** A `FOR BROWSE` counts where it stands, and a `SELECT` of values alone where its statement ends, since the server
 finds it only once it has read the statement (observed: `An_unread_cte_or_for_browse_is_reported_in_the_text_s_order`). Another
 error of the parse inside such a statement comes first; for one haruspex doesn't check, `PARSE` into a type it doesn't take (10761),
-the warning names 422 and the module is refused all the same.
+the warning names 422 and the module is refused all the same. So too for a `FOR BROWSE` after a set operation that sets a variable,
+`SELECT @a = 1 UNION ALL SELECT 2 FOR BROWSE`: the server gives 141, which haruspex doesn't check, and the warning names 198.
 
 **Documents.** Where a document is a subquery, a derived table, a CTE or a view's or inline function's own query, the server checks it
 at `CREATE`:
@@ -69,12 +70,19 @@ before. `TYPE` is the exception: `FOR XML AUTO, TYPE` over no table is refused a
 what is a table from the text alone. A rowset function the level lacks is a missing object, so nothing is said where the level lacks
 it or isn't known; nor where a column's name isn't known, or is one a deployment changes.
 
-**At which levels.** All hold from 100 to 170 (the documents were observed at 130 too), so an unknown level changes nothing but for a
+**At which levels.** All hold at every level from 100 to 170 (observed: `A_document_is_refused_alike_at_every_level`,
+`What_the_server_refuses_as_it_parses_is_refused_alike_at_every_level`), so an unknown level changes nothing but for a
 rowset function's. At a level outside those, nothing is said.
 
 **Left out.** `FOR XML` and `FOR JSON` on a cursor's query or a `SELECT INTO` (6819, 13602), `FOR XML EXPLICIT` over columns it can't
-read (6801), `FOR XML RAW` with a name twice (6810) and an attribute after an element in `FOR XML PATH` (6852) are refused too, and
-aren't checked.
+read (6801), `FOR XML AUTO` with a column without a name (6809), `FOR XML RAW` with a name twice (6810) and an attribute after an
+element in `FOR XML PATH` (6852) are refused too, and aren't checked: a value or a view's own query with one is typed.
+
+A view or function refused for an error haruspex doesn't check, these among them, counts as created. The server then creates a
+procedure over it, deferring the statement, whatever else that statement has wrong. So for a refusal found as the module is bound, such as
+6800 or 13601, the warning that the procedure can't be created is untrue: it's created, and fails when it runs (208). This was so
+before for a derived table's columns (8155). 422 and `FOR BROWSE` are found as the text is parsed, so theirs stay true. Each refusal
+checked narrows it, and it stays for any that isn't.
 
 **Alternatives.**
 

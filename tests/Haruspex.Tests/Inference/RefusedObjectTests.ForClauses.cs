@@ -54,14 +54,14 @@ public partial class RefusedObjectTests
         ("SELECT 1, 2 AS b FOR JSON AUTO", "is AUTO over no table", 13600),
     ];
 
-    /// <summary>What <c>AUTO</c> refuses for reading rowset functions alone; one counts as a name that may be missing in a body, so only a view or inline function is warned of.</summary>
-    private static readonly (string Query, int Error)[] AutoOverRowsets =
+    /// <summary>What <c>AUTO</c> refuses for reading rowset functions alone, and the highest level that lacks one of them; one counts as a name that may be missing in a body, so only a view or inline function is warned of.</summary>
+    private static readonly (string Query, int Error, int Lacks)[] AutoOverRowsets =
     [
-        ("SELECT value FROM STRING_SPLIT('a', ',') FOR XML AUTO", 6800),
-        ("SELECT value FROM OPENJSON('[1]') FOR JSON AUTO", 13600),
-        ("SELECT v FROM OPENJSON('[1]') WITH (v int) FOR XML AUTO", 6800),
-        ("SELECT s.value FROM (GENERATE_SERIES(1, 2) AS s CROSS JOIN OPENJSON('[1]') AS j) FOR XML AUTO", 6800),
-        ("SELECT value FROM REGEXP_SPLIT_TO_TABLE('a', ',') FOR JSON AUTO", 13600),
+        ("SELECT value FROM STRING_SPLIT('a', ',') FOR XML AUTO", 6800, 120),
+        ("SELECT value FROM OPENJSON('[1]') FOR JSON AUTO", 13600, 120),
+        ("SELECT v FROM OPENJSON('[1]') WITH (v int) FOR XML AUTO", 6800, 120),
+        ("SELECT s.value FROM (GENERATE_SERIES(1, 2) AS s CROSS JOIN OPENJSON('[1]') AS j) FOR XML AUTO", 6800, 150),
+        ("SELECT value FROM REGEXP_SPLIT_TO_TABLE('a', ',') FOR JSON AUTO", 13600, 160),
     ];
 
     /// <summary>What the server takes wherever it stands.</summary>
@@ -120,14 +120,14 @@ public partial class RefusedObjectTests
     [Fact]
     public void Auto_over_rowset_functions_alone_is_refused_at_a_level_that_has_them()
     {
-        foreach (var (query, error) in AutoOverRowsets)
+        foreach (var (query, error, lacks) in AutoOverRowsets)
         {
             foreach (var kind in new[] { "view", "inline" })
             {
                 Assert.Contains($"(error {error})", Assert.Single(Refusals(InKind(kind, "", $"SELECT ({query}) AS z", null, 170).Outcome)).Message, StringComparison.Ordinal);
 
                 // At a level that lacks the function it is a missing object (208), and at one not known it may be.
-                Assert.DoesNotContain(Refusals(InKind(kind, "", $"SELECT ({query}) AS z", null, 120).Outcome), d => d.Message.Contains($"(error {error})", StringComparison.Ordinal));
+                Assert.DoesNotContain(Refusals(InKind(kind, "", $"SELECT ({query}) AS z", null, lacks).Outcome), d => d.Message.Contains($"(error {error})", StringComparison.Ordinal));
                 Assert.DoesNotContain(Refusals(InKind(kind, "", $"SELECT ({query}) AS z", null, null).Outcome), d => d.Message.Contains($"(error {error})", StringComparison.Ordinal));
             }
 
@@ -135,6 +135,21 @@ public partial class RefusedObjectTests
             var (outcome, reader) = InKind("procedure", "", $"SELECT ({query}) AS z", null, 170);
             Assert.Empty(Refusals(outcome));
             Assert.Null(Object(outcome.Expected(), reader).Results);
+        }
+    }
+
+    [Theory]
+    [InlineData("XML", 6800)]
+    [InlineData("JSON", 13600)]
+    public void Auto_over_chunks_alone_leaves_its_module_unknown_and_not_warned_of(string document, int error)
+    {
+        // The server refuses it at 170 (observed: A_document_is_refused_alike_at_every_level); what else the call names isn't checked.
+        var query = $"SELECT (SELECT chunk FROM AI_GENERATE_CHUNKS(SOURCE = 'abc', CHUNK_TYPE = FIXED, CHUNK_SIZE = 2) AS c FOR {document} AUTO) AS z";
+        foreach (var kind in new[] { "view", "procedure" })
+        {
+            var (outcome, reader) = InKind(kind, "", query, null, 170);
+            Assert.Empty(Refusals(outcome));
+            Assert.Contains($"(error {error})", Assert.Single(outcome.Expected().Unknowns, u => u.Object == reader).Detail, StringComparison.Ordinal);
         }
     }
 
@@ -238,4 +253,16 @@ public partial class RefusedObjectTests
     [InlineData("SELECT 5 AS z FROM (SELECT id AS [a.b], qty AS [a.c] FROM dbo.item FOR JSON PATH) AS j", 8155)]
     public void A_document_s_refusal_is_named_in_the_server_s_order(string body, int error) =>
         Assert.Contains($"(error {error})", Assert.Single(Refusals(BodyIn("procedure", body, level: 170).Outcome)).Message, StringComparison.Ordinal);
+
+    [Theory]
+    // The view's or inline function's own column has no name either (4511, 4514), which the server finds after its documents.
+    [InlineData("SELECT (SELECT 1 AS a FOR XML AUTO)", 6800)]
+    [InlineData("SELECT (SELECT 1 AS a, 2 AS a FOR JSON PATH)", 13601)]
+    [InlineData("SELECT 1 FOR JSON PATH", 13605)]
+    [InlineData("SELECT 1 FOR XML AUTO", 6800)]
+    public void A_document_is_refused_before_a_view_s_column_without_a_name(string query, int error)
+    {
+        foreach (var kind in new[] { "view", "inline" })
+            Assert.Contains($"(error {error})", Assert.Single(Refusals(InKind(kind, "", query, "Latin1_General_100_CI_AS", 170).Outcome)).Message, StringComparison.Ordinal);
+    }
 }

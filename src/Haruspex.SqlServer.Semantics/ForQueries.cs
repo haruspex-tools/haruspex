@@ -44,6 +44,9 @@ public static class ForQueries
                 case OpenJsonTableReference:
                     rowsets.Add(RowsetFunctions.OpenJson.Name.ToUpperInvariant());
                     return true;
+                case AIGenerateChunksTableReference:
+                    rowsets.Add(RowsetFunctions.AiGenerateChunks.Name.ToUpperInvariant());
+                    return true;
                 case GlobalFunctionTableReference { Name.Value: var name } when BuiltInFunctions.Named(name, FunctionForm.Rowset) is { } function:
                     rowsets.Add(function.Name.ToUpperInvariant());
                     return true;
