@@ -57,7 +57,7 @@ public partial class BindingObservationTests
         ("WITH c (a) AS (SELECT 1)", "SELECT 5 AS z FROM c", ""),
 
         // FOR XML and FOR JSON give one column without a name, whatever the select list holds; a set operation before it is
-        // refused (1086), which haruspex doesn't check.
+        // refused (1086).
         ("", "SELECT 5 AS z FROM (SELECT id AS a, qty AS b FROM dbo.item FOR JSON PATH) AS j", "! 8155"),
         ("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR XML RAW) AS h", "! 8155"),
         ("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR JSON PATH) AS j (a, b)", "! 8159"),
@@ -95,7 +95,7 @@ public partial class BindingObservationTests
         ("", "SELECT 5 AS z FROM ((SELECT id AS a, qty AS b FROM dbo.item FOR XML PATH)) AS j (doc) WHERE j.doc IS NOT NULL", ""),
         ("WITH c (doc) AS ((SELECT id, qty FROM dbo.item FOR XML PATH, TYPE))", "SELECT 5 AS z FROM c WHERE c.doc IS NOT NULL", ""),
 
-        // FOR BROWSE is refused as the text is parsed, over a missing table too, which haruspex doesn't check.
+        // FOR BROWSE is refused as the text is parsed, over a missing table too.
         ("", "SELECT 5 AS z FROM (SELECT id AS a FROM dbo.item FOR BROWSE) AS d", "! 176"),
         ("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR BROWSE) AS d (a, b)", "! 176"),
         ("WITH c AS (SELECT id AS a FROM dbo.item FOR BROWSE)", "SELECT 5 AS z FROM c", "! 176"),

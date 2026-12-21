@@ -149,10 +149,12 @@ public partial class RefusedObjectTests
     /// Inference of <paramref name="body"/> as a module of <paramref name="kind"/> (or a query file), over the standard tables, with
     /// the id of what reads it, as <see cref="InKind"/> gives it.
     /// </summary>
-    private static (Outcome<IrDocument> Outcome, string Reader) BodyIn(string kind, string body, string? collation = "Latin1_General_100_CI_AS", int? level = null)
+    private static (Outcome<IrDocument> Outcome, string Reader) BodyIn(string kind, string body, string? collation = "Latin1_General_100_CI_AS", int? level = null, string? more = null)
     {
         using var dir = new TempDirectory();
         dir.File("tables.sql", Tables);
+        if (more is not null)
+            dir.File("more.sql", more);
         var definition = kind switch
         {
             // It writes its RETURNS table by its column list, as nearly every one does, which names only what it declares.

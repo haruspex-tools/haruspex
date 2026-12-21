@@ -841,8 +841,12 @@ in every kind, as does a construct the declared level refuses at `CREATE`
 ([decision 0232](../../docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)): a column
 without a name (8155), a name twice (8156), a column list of another length (8158, 8159) and rows of different lengths (10709),
 observed at compatibility 160 and 170 (`BindingObservationTests.RefusedDerivedTables.cs`); and a `FOR JSON` derived table's or
-CTE's names (13605, 13601). What the server refuses as it parses the text, a construct the level refuses, 10723 and `FOR XML` or
-`FOR JSON` after a set operation (1086), comes first, in the text's order (`ModuleRefusals`). `Binder.Refused` gives a
+CTE's names (13605, 13601). What the server refuses as it parses the text, a construct the level refuses, 10723, `FOR XML` or
+`FOR JSON` after a set operation (1086), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`) and a
+`FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`), comes first, in
+the text's order (`ModuleRefusals`;
+[decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)); such a refusal is sure whatever the
+definition names. `Binder.Refused` gives a
 definition's first bound refusal in the order the server reports them: the statements in order, a statement's CTEs before
 its query, and a query's `FROM`, `WHERE`, `GROUP BY` and `HAVING` before its select list, a derived table's contents before its
 own columns. `ModuleRefusals` is the one place every reader asks: a view's, a function's, a procedure's, a query file's and a

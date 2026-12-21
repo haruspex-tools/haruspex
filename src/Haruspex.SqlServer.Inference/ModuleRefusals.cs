@@ -62,7 +62,8 @@ internal static class ModuleRefusals
     /// The first of what SQL Server refuses as it parses <paramref name="definition"/>, before anything is bound and in the text's
     /// order (observed: <c>What_the_server_refuses_as_it_parses_is_reported_in_the_text_s_order</c>): a construct the declared level
     /// refuses (<see cref="Typer.RefusedAtCreate"/>), a MERGE that sets a variable beside a column (10723,
-    /// <paramref name="merge"/>), and FOR XML or FOR JSON after a set operation (1086, <see cref="SetOperationFor.First"/>).
+    /// <paramref name="merge"/>), FOR XML or FOR JSON after a set operation (1086, <see cref="SetOperationFor.First"/>), a WITH on a SELECT
+    /// of values alone (422, <see cref="ConstantSelect.First"/>) and a FOR BROWSE out of place (<see cref="BrowseClause.First"/>).
     /// Sure whatever the definition names.
     /// </summary>
     private static FoundRefusal? Parsed(DatabaseModel model, TSqlFragment? definition, PlacedRefusal? merge)
@@ -74,6 +75,16 @@ internal static class ModuleRefusals
             found.Add((merge.Offset, merge.Why));
         if (definition is not null && SetOperationFor.First(definition) is var (why, offset))
             found.Add((offset, why));
+
+        // Every level the server has was seen to refuse these alike; at another, nothing is said.
+        if (model.CompatibilityLevel is null or (>= 100 and <= 170))
+        {
+            if (definition is StatementList body && ConstantSelect.First(body) is var (unread, end))
+                found.Add((end, unread));
+            if (definition is not null && BrowseClause.First(definition) is var (browse, clause))
+                found.Add((clause, browse));
+        }
+
         return found.Count == 0 ? null : new FoundRefusal(found.MinBy(f => f.Offset).Why, Sure: true);
     }
 

@@ -31,8 +31,8 @@ public abstract record BoundQuery
     /// query that <c>FOR XML</c> or <c>FOR JSON</c> closes (<see cref="ForClauses"/>), whatever its select list holds (observed:
     /// Each_derived_table_cte_or_values_list_whose_columns_are_not_each_named_once_is_refused_at_create). One after a set operation
     /// is refused as the text is parsed (1086, <see cref="SetOperationFor"/>), and is one column all the same, so binding and typing
-    /// agree on it. Null for another FOR clause: <c>FOR BROWSE</c> there is refused as the text is parsed (176), which isn't
-    /// modelled.
+    /// agree on it. Null for another FOR clause: <c>FOR BROWSE</c> there is refused as the text is parsed (176,
+    /// <see cref="BrowseClause"/>).
     /// </summary>
     public EquatableArray<string?>? RelationNames => ForClauses.Of(Syntax) switch
     {

@@ -140,6 +140,19 @@ public sealed record ModuleRefusal(string Why, string Remedy)
         return new($"its {relation} {Shown(name)} has {clause} after a set operation, which SQL Server refuses (error 1086)", $"put the set operation in a derived table of its own, and {clause} on a query over it");
     }
 
+    /// <summary>What refuses a module, as SQL Server parses it, for a <c>WITH</c> on a <c>SELECT</c> of values alone (422, <see cref="ConstantSelect"/>).</summary>
+    /// <param name="name">The first CTE it defines.</param>
+    public static ModuleRefusal UnreadCte(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return new($"its WITH defines the CTE {Shown(name)} for a SELECT of values alone, which SQL Server refuses (error 422)", "remove the WITH, or read the CTE in the SELECT's FROM");
+    }
+
+    /// <summary>What refuses a module, as SQL Server parses it, for a <c>FOR BROWSE</c> (<see cref="BrowseClause"/>).</summary>
+    /// <param name="place">What is wrong with where it stands, such as <c>closes a cursor's query</c>.</param>
+    /// <param name="error">The error the server gives there.</param>
+    public static ModuleRefusal Browse(string place, int error) => new($"its FOR BROWSE {place}, which SQL Server refuses (error {error})", "remove FOR BROWSE");
+
     /// <summary>
     /// What refuses a module for a derived table or CTE, in the order SQL Server checks them (observed:
     /// <c>Where_several_derived_tables_are_refused_the_server_reports_one_first</c>): with a column list, one of another length than

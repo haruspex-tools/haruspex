@@ -273,7 +273,7 @@ ignoreRegExpList:
   - /\bInitializeAsync\b/g
   - /\bParameterizedDataTypeReference\b/g
   - /\bProcedureAnalyzer\b/g
-  - /\bOptimizerHint\b/g
+  - /\bOptimizerHints?\b/g
   # XML Schema's built-in type xs:normalizedString, and .NET's name for it (XmlTypeCode.NormalizedString).
   - /\b[Nn]ormalizedString\b/g
   # SQL Server 2025's function VECTOR_NORMALIZE, which haruspex types (Typer.Vectors.cs), and the catalogue's code and member
