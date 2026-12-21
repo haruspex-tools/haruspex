@@ -47,7 +47,7 @@ checks that statement's CTEs only when it runs: the server creates it, and it fa
   reaches the module that names it, since of two that name each other one is created before the other exists. So does a table whose computed column, `CHECK` or `DEFAULT` names
   such a function, or a sequence the project lacks, or holds an operator the server refuses
   ([decision 0233](0233-an-operator-the-server-refuses-refuses-its-module.md)): the server doesn't create it, and a procedure over it is created. The server refuses a table for much
-  else, such as two primary keys, that isn't looked for: a refusal over such a table is still called sure (a known gap). Where any name may be missing, the object gets no warning and its readers no error number.
+  else, such as two primary keys or a foreign key to a table that isn't created, that isn't looked for: a refusal over such a table is still called sure (a known gap). Where any name may be missing, the object gets no warning and its readers no error number.
 - `RefusedObjects` (Inference) warns of each object, from the same binding its readers use. A view's and an inline function's
   readers take the warning's reason (`Typer.NotCreated`), and the 239 reason they had (`RepeatedCte.Detail`) is the same sentence.
 - A write to a table whose trigger the project defines but whose `WITH` names a CTE twice keeps what it had before: what the

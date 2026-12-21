@@ -492,7 +492,13 @@ fails loudly, with an error saying which, rather than reaching the application's
 - **No query reads 2^63 rows**, which is why a `SUM` of a decimal of at most 19 digits is claimed never to overflow
   ([the inference](src/Haruspex.SqlServer.Inference/README.md#sum-avg-and-the-statistical-aggregates)).
 
-**Known gaps.** None is listed today. A case where a claim can be wrong because of how a database is set up, run or loaded,
+**Known gaps.**
+
+- **A table the server refuses** counts as created unless the reason is a function, sequence or operator in its computed columns, `CHECK`s or `DEFAULT`s. So
+  where a script's `CREATE TABLE` fails for something else, such as two primary keys, a procedure over the table can be said to be refused
+  ([HAR2109](docs/diagnostics/HAR2109.md)) for an error of its own, though the server creates it, and it fails only when it runs.
+
+A case where a claim can be wrong because of how a database is set up, run or loaded,
 and which needs a decision or a larger change before the code handles it, is listed here until it is handled. Not every bug
 is: a rule of the analysis found wrong is fixed as a bug, in a change of its own, and isn't listed here.
 

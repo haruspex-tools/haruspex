@@ -32,8 +32,8 @@ public sealed record Table(
 {
     /// <summary>
     /// The expressions of its columns' <c>DEFAULT</c>s, as its <c>CREATE TABLE</c> writes them. Read only for whether the server creates the
-    /// table; what an insert stores is read as any value of the column's type (<see cref="Column.HasDefault"/>). None from a package,
-    /// whose table a build has checked.
+    /// table; what an insert stores is read as any value of the column's type (<see cref="Column.HasDefault"/>). One added by
+    /// <c>ALTER TABLE</c> isn't here: the table is there without it.
     /// </summary>
     public EquatableArray<ScalarExpression> Defaults { get; init; } = [];
 

@@ -90,4 +90,17 @@ public partial class BindingObservationTests
         Assert.Null(await Executed(session, "CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM dbo.t CROSS JOIN (SELECT 1) AS d); END;", token));
         Assert.Null(await Executed(session, "CREATE TABLE dbo.t (id int NOT NULL, CHECK (dbo.f(1) = 1));", token));
     }
+
+    [Theory]
+    [InlineData("id int NOT NULL, x AS dbo.f()", "! 8197")]
+    [InlineData("id int NOT NULL, x AS (id + 1)", "! 8155")]
+    public async Task A_trigger_is_refused_for_its_table_before_its_body(string columns, string expected)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var session = await scratch.SessionAsync(token);
+
+        _ = await Executed(session, $"CREATE TABLE dbo.t ({columns});", token);
+        Assert.Equal(expected, await Executed(session, "CREATE TRIGGER dbo.g ON dbo.t AFTER INSERT AS SELECT i.id FROM inserted AS i CROSS JOIN (SELECT 1) AS d;", token));
+    }
 }
