@@ -94,6 +94,12 @@ public partial class BindingObservationTests
         ("", "SELECT j.doc AS z FROM ((SELECT id FROM dbo.item UNION ALL SELECT qty FROM dbo.item FOR XML PATH)) AS j (doc)", "! 1086"),
         ("", "SELECT 5 AS z FROM ((SELECT id AS a, qty AS b FROM dbo.item FOR XML PATH)) AS j (doc) WHERE j.doc IS NOT NULL", ""),
         ("WITH c (doc) AS ((SELECT id, qty FROM dbo.item FOR XML PATH, TYPE))", "SELECT 5 AS z FROM c WHERE c.doc IS NOT NULL", ""),
+
+        // FOR BROWSE is refused as the text is parsed, over a missing table too, which haruspex doesn't check.
+        ("", "SELECT 5 AS z FROM (SELECT id AS a FROM dbo.item FOR BROWSE) AS d", "! 176"),
+        ("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR BROWSE) AS d (a, b)", "! 176"),
+        ("WITH c AS (SELECT id AS a FROM dbo.item FOR BROWSE)", "SELECT 5 AS z FROM c", "! 176"),
+        ("", "SELECT 5 AS z FROM (SELECT a FROM dbo.nowhere FOR BROWSE) AS d", "! 176"),
     ];
 
     /// <summary>

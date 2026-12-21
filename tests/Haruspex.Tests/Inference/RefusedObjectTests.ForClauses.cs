@@ -41,4 +41,19 @@ public partial class RefusedObjectTests
 
         Assert.Empty(Refusals(outcome));
     }
+
+    [Theory]
+    // FOR BROWSE in a derived table is refused as the text is parsed (176), which isn't modelled: it isn't one column, as FOR XML and
+    // FOR JSON are, and nothing is said of it (observed: Each_derived_table_cte_or_values_list_whose_columns_are_not_each_named_once_is_refused_at_create).
+    [InlineData("", "SELECT d.a AS z FROM (SELECT id AS a FROM dbo.item FOR BROWSE) AS d")]
+    [InlineData("", "SELECT 5 AS z FROM (SELECT id, qty FROM dbo.item FOR BROWSE) AS d (a, b)")]
+    [InlineData("WITH c AS (SELECT id AS a FROM dbo.item FOR BROWSE)", "SELECT c.a AS z FROM c")]
+    public void A_for_browse_derived_table_is_not_warned_of(string with, string query)
+    {
+        foreach (var kind in ModuleKinds)
+        {
+            var (outcome, _) = InKind(kind, with, query, "Latin1_General_100_CI_AS", null);
+            Assert.Empty(Refusals(outcome));
+        }
+    }
 }

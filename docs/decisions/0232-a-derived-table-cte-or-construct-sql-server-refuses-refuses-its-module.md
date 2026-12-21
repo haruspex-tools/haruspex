@@ -91,7 +91,8 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
   `ROWGUIDCOL`, which the server names after the column it reads) says nothing. Nor does one with an empty alias, `AS ''`,
   which the server refuses with an error of its own (1038). A query that ends in `FOR XML` or `FOR JSON` is one column without a
   name, whatever its select list holds, so a list of one name creates it and no list is refused (8155); parentheses around
-  the query change nothing (`BoundQuery.RelationNames`, `ForClauses`). A set operation before the `FOR` is refused as the text is parsed (1086,
+  the query change nothing (`BoundQuery.RelationNames`, `ForClauses`). `FOR BROWSE` there is refused as the text is parsed (176),
+  which isn't modelled: nothing is said of it. A set operation before the `FOR` is refused as the text is parsed (1086,
   `SetOperationFor`). `FOR JSON`'s names are checked first (`ModuleRefusal.OfJson`); a `PATH` name with a dot, which
   nests under a key and is refused where it nests under another column's (13601), isn't modelled, so nothing is said of that
   derived table. A name twice is shown as the server names it, its trailing spaces kept (observed: `Identitycol_and_rowguidcol_in_a_derived_table_are_named_after_their_column`,
