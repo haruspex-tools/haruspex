@@ -46,7 +46,13 @@ sides), `WHERE`, `GROUP BY`, `HAVING`, the select list, then `ORDER BY`; a deriv
 an `UPDATE` or `DELETE`, its `FROM` and `WHERE` before its `SET`. In an `UPDATE`'s `SET`, a variable a clause can't hold as that
 clause is bound, and a column set twice once every clause is; in a `MERGE`, a column set twice after its `USING` and before
 what its `SET`'s values hold. A `MERGE`'s 10723 comes before anything that is bound, as a level's refusal does. In one relation, a column list's length before a name twice in
-it; without one, a column without a name anywhere before a name twice. The warning names the error the server reports.
+it; without one, a column without a name anywhere before a name twice. The warning names the first of these the module holds,
+which is the error the server reports unless an error haruspex doesn't check comes before it: a column named where only
+another source has it, which [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) counts as found and
+the server refuses for 207. The module is refused either way. Where the 207 is in an earlier statement of a procedure, trigger,
+multi-statement or scalar function or batch, the server was seen to report it and then the error the warning names (8155, 8156,
+8158 or 425; `A_column_its_source_lacks_is_reported_before_a_later_refusal_and_both_are_given`); in a view or inline function,
+where both stand in one statement, that isn't observed.
 
 **Names the project doesn't create.** A view or inline function resolves every name at `CREATE`, so over a missing table it is
 refused for that (208) instead: it is refused either way. A procedure, trigger, or multi-statement or scalar function waits to

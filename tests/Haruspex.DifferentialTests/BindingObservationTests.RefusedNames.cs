@@ -45,4 +45,33 @@ public partial class BindingObservationTests
         Assert.Equal(error, refused.Number.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Assert.Contains(named, refused.Message, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// A column named where only another source has it, which haruspex counts as found (207), before a refusal haruspex checks:
+    /// the server reports 207 and then the other, in every kind with statements of its own, so the error HAR2109 names is among
+    /// those it gives.
+    /// </summary>
+    [Theory]
+    [InlineData("CREATE PROCEDURE dbo.p AS SELECT z FROM dbo.t; SELECT 5 AS z FROM (SELECT x + 1 FROM dbo.t) AS d;", 8155)]
+    [InlineData("CREATE PROCEDURE dbo.p AS SELECT z FROM dbo.t; SELECT 5 AS z FROM (SELECT x AS a, y AS a FROM dbo.t) AS d;", 8156)]
+    [InlineData("CREATE PROCEDURE dbo.p AS SELECT z FROM dbo.t; WITH c (a) AS (SELECT x, y FROM dbo.t) SELECT 5 AS z FROM c;", 8158)]
+    [InlineData("CREATE PROCEDURE dbo.p AS DECLARE @v tinyint; SELECT z FROM dbo.t; UPDATE dbo.t SET @v = x = x + 1;", 425)]
+    [InlineData("CREATE TRIGGER dbo.tr ON dbo.t AFTER INSERT AS SELECT z FROM dbo.t; SELECT 5 AS z FROM (SELECT x + 1 FROM dbo.t) AS d;", 8155)]
+    [InlineData("CREATE TRIGGER dbo.tr ON dbo.t AFTER INSERT AS SELECT z FROM dbo.t; WITH c (a) AS (SELECT x, y FROM dbo.t) SELECT 5 AS z FROM c;", 8158)]
+    [InlineData("CREATE FUNCTION dbo.s () RETURNS int AS BEGIN DECLARE @a int; SELECT @a = z FROM dbo.t; SELECT @a = 5 FROM (SELECT x AS a, y AS a FROM dbo.t) AS d; RETURN @a; END;", 8156)]
+    [InlineData("CREATE FUNCTION dbo.s () RETURNS int AS BEGIN DECLARE @a int; DECLARE @v tinyint; DECLARE @h TABLE (x int); SELECT @a = z FROM dbo.t; UPDATE @h SET @v = x = x + 1; RETURN @a; END;", 425)]
+    [InlineData("CREATE FUNCTION dbo.m () RETURNS @r TABLE (z int) AS BEGIN INSERT @r (z) SELECT z FROM dbo.t; INSERT @r (z) SELECT 5 AS z FROM (SELECT x + 1 FROM dbo.t) AS d; RETURN; END;", 8155)]
+    [InlineData("SELECT z FROM dbo.t; SELECT 5 AS z FROM (SELECT x + 1 FROM dbo.t) AS d;", 8155)]
+    [InlineData("SELECT z FROM dbo.t; WITH c (a) AS (SELECT x, y FROM dbo.t) SELECT 5 AS z FROM c;", 8158)]
+    [InlineData("DECLARE @v tinyint; SELECT z FROM dbo.t; UPDATE dbo.t SET @v = x = x + 1;", 425)]
+    public async Task A_column_its_source_lacks_is_reported_before_a_later_refusal_and_both_are_given(string batch, int then)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync("CREATE TABLE dbo.t (x int NOT NULL, y int NULL);", token);
+        await using var session = await scratch.SessionAsync(token);
+        await using var command = session.Command(batch);
+        var refused = await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync(token));
+        Assert.Equal([207, then], refused.Errors.Cast<SqlError>().Select(e => e.Number).Where(n => n != 0));
+    }
 }
