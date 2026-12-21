@@ -59,9 +59,9 @@ so claims exactly what holds, through rules already observed for each operator a
 - Some forms the server refuses at CREATE are still typed, as they were before: an operation the server refuses in the plain
   form, after a RETURN, or in a MERGE (402, 206, 260, 8117). No call of a module that isn't created succeeds, so those claims are
   vacuous, not false; a warning at such a module would say so.
-- Only procedures and query files are checked. A function is typed from its declaration, so a multi-statement or scalar function
-  the server refuses for such a pair is typed as declared, as it was before. A refusal found from the whole module, reached or
-  not, is the place for that.
+- Only procedures and query files were checked at first. [Decision
+  0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) checks every module that can hold such a
+  write, a multi-statement or scalar function and a trigger too, and warns of each where the refusal is sure (HAR2109).
 
 **In the code:** `Typer.AssignedValue` in `Haruspex.SqlServer.Inference`, which builds the operation on the target's column;
 `Walker.Set` and `Walker.Received`, which store it and give the variable the stored value; `ReceivingVariable`, which decides

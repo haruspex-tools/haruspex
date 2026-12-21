@@ -96,7 +96,16 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public Bindings Bindings { get; } = new(model);
 
     /// <summary>What the triggers a write fires may return, shared by every walk so that each gap is warned of once.</summary>
-    public FiredTriggers Triggers { get; } = new(model, warnings);
+    public FiredTriggers Triggers => field ??= new(model, warnings, this);
+
+    /// <summary>The project the run infers.</summary>
+    public DatabaseModel Model => model;
+
+    /// <summary>
+    /// Each module's and query file's first refusal, or null, as <see cref="ModuleRefusals"/> found it, so that it is found once
+    /// however many readers ask.
+    /// </summary>
+    public Dictionary<object, FoundRefusal?> Refusals { get; } = new(ReferenceEqualityComparer.Instance);
 
     private readonly Dictionary<SourceLocation, Diagnostic> jsonText = [];
 

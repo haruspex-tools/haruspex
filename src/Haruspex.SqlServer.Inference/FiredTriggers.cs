@@ -29,7 +29,7 @@ namespace Haruspex.SqlServer.Inference;
 /// anything but a procedure of the project (which is read the same way), and any statement not on the list count.
 /// </para>
 /// </remarks>
-internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnings)
+internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnings, Summaries summaries)
 {
     private readonly HashSet<string> warned = new(StringComparer.OrdinalIgnoreCase);
 
@@ -45,7 +45,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     /// server surely refuses it; where its body reads a name the project lacks, the server may create it, and it fails when it
     /// reaches the statement. Null where it is created, or a collation only may refuse it.
     /// </summary>
-    private TriggerRefusal? Refused(Trigger trigger, ObjectName name, Binder binder) => ModuleRefusals.Of(model, binder, trigger) switch
+    private TriggerRefusal? Refused(Trigger trigger, ObjectName name) => ModuleRefusals.Of(summaries, trigger) switch
     {
         { Sure: true, Why: var sure } => new($"SQL Server refuses to create the project's trigger {trigger.Name} on {name} ({trigger.Span}): {sure.Why}", Sure: true),
         { Why: var refused } => new($"the project's trigger {trigger.Name} on {name} ({trigger.Span}) is either refused by SQL Server or fails when it reaches {refused.Reached}: {refused.Why}", Sure: false),
@@ -164,7 +164,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         var remaining = events;
         foreach (var trigger in model.TriggersOn(name).Where(t => (t.Events & events) != 0))
         {
-            var refused = Refused(trigger, name, binder);
+            var refused = Refused(trigger, name);
             visited.Add(new TriggerVisit(new FiredTrigger(trigger.Name.ToString(), trigger.Span, trigger.Body) { Refused = refused }));
             var outer = refusing;
             refusing = refused ?? refusing;

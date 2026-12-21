@@ -82,10 +82,9 @@ internal sealed partial class Walker
             : $"{Text(twice.First)} and {Text(twice.Second)} may set one column, as the database's collation ({model.Names.Describe}) may take their names for one, which SQL Server refuses (error 264), so {refusal}.";
 
     /// <summary>
-    /// Why the body can't be created, if it can't: a MERGE that sets a variable beside a column, or an UPDATE of a permanent table or
-    /// a table variable that sets one beside a column it can't hold, or such an UPDATE or MERGE that sets one column twice (264),
-    /// anywhere in it, reached or not, since the server compiles the whole body at CREATE. The first in the text is named, as
-    /// <c>RepeatedCte</c> names a repeated CTE.
+    /// Why the body may not be created where the database's collation may take two columns a SET list sets for one (264): reached
+    /// or not, since the server compiles the whole body at CREATE. Null where none may. What surely refuses the body is found by
+    /// <see cref="RefusalsAtCreate"/>, in its place in the server's order.
     /// </summary>
     private UnknownShape? NotCreated(StatementList statements)
     {
@@ -94,32 +93,97 @@ internal sealed partial class Walker
         var refusal = ofProject ? "the procedure cannot be created" : "the file cannot be run";
         foreach (var write in writes.Found)
         {
+            var twice = write switch
+            {
+                MergeStatement merge when !Temporary(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces) =>
+                    merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>().Select(u => SetTwice(u.SetClauses)).FirstOrDefault(t => t is not null),
+                UpdateStatement { UpdateSpecification: var spec } update
+                    when DmlTarget.Of(spec.Target, spec.FromClause, update.WithCtesAndXmlNamespaces, collation) is { Unmodelled: null, Direct: not { IsTemporary: true } } =>
+                    SetTwice(spec.SetClauses),
+                _ => null,
+            };
+            if (twice is { Match: NameMatch.Unsure } unsure)
+                return Unsupported(IrUnknownReason.UnsupportedStatement, Twice(unsure, refusal), At(unsure.Second));
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// What surely refuses a body at CREATE among its writes, anywhere in it, reached or not (observed:
+    /// <c>BindingObservationTests.RefusedAssignments</c>): an UPDATE of a permanent table or a table variable that sets a variable beside
+    /// a column it can't hold, or such an UPDATE or MERGE that sets one column twice (264), each in its place in the server's order;
+    /// and, before anything is bound, a MERGE that sets a variable beside a column (10723), whatever it writes.
+    /// </summary>
+    /// <remarks>
+    /// The server checks an UPDATE's SET clauses after its FROM and WHERE, a variable a clause can't hold as it binds that clause and
+    /// a column set twice once it has bound them all; a MERGE's column set twice after its USING and before what its SET's values
+    /// hold. So a variable's refusal is placed at the end of its clause, an UPDATE's 264 after the last clause, and a MERGE's at the
+    /// start of its action.
+    /// </remarks>
+    /// <param name="parameters">The module's parameters.</param>
+    /// <param name="statements">Its body.</param>
+    /// <param name="returnTable">A multi-statement function's return table, or null.</param>
+    internal (IReadOnlyList<PlacedRefusal> Placed, ModuleRefusal? Parsed) RefusalsAtCreate(IReadOnlyList<Parameter> parameters, StatementList statements, DeclaredTable? returnTable)
+    {
+        var declarations = binder.Declarations(parameters, statements, returnTable);
+        foreach (var declared in declarations.Parameters)
+            variableShapes[new LocalName(declared.Name)] = typer.DeclaredShape(declared.Type, declared.At, new LocalName(declared.Name), out _);
+        foreach (var variable in declarations.Variables)
+            variableShapes[variable.Name] = typer.DeclaredShape(variable.Type, variable.At, variable.Name, out _);
+        names = NameEnvironment.Empty.WithDeclarations(declarations);
+
+        var writes = new Writes();
+        statements.Accept(writes);
+        var placed = new List<PlacedRefusal>();
+        ModuleRefusal? parsed = null;
+        foreach (var write in writes.Found)
+        {
             switch (write)
             {
-                case MergeStatement merge when !Temporary(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces)
-                    && merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>().Select(u => SetTwice(u.SetClauses)).FirstOrDefault(t => t is not null) is { } twice:
-                    return Unsupported(IrUnknownReason.UnsupportedStatement, Twice(twice, refusal), At(twice.Second));
-                case MergeStatement merge when merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>()
-                    .SelectMany(u => u.SetClauses).OfType<AssignmentSetClause>().FirstOrDefault(s => s is { Variable: not null, Column: not null }) is { } set:
-                    return Unsupported(IrUnknownReason.UnsupportedStatement, $"{Text(set)} sets a variable with a column in a MERGE, which SQL Server refuses (error 10723), so {refusal}.", At(set));
+                case MergeStatement merge:
+                    var actions = merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>().ToList();
+                    if (parsed is null && actions.SelectMany(u => u.SetClauses).OfType<AssignmentSetClause>().FirstOrDefault(s => s is { Variable: not null, Column: not null }) is { } set)
+                    {
+                        parsed = new ModuleRefusal($"{Text(set)} sets a variable with a column in a MERGE, which SQL Server refuses (error 10723)", "set the variable in a statement of its own");
+                    }
+
+                    if (!Temporary(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces))
+                    {
+                        foreach (var action in actions)
+                        {
+                            if (SetTwice(action.SetClauses) is { Match: NameMatch.Same } twice)
+                                placed.Add(new PlacedRefusal(action, action.StartOffset, Twice(twice)));
+                        }
+                    }
+
+                    break;
                 case UpdateStatement { UpdateSpecification: var spec } update:
                     var target = DmlTarget.Of(spec.Target, spec.FromClause, update.WithCtesAndXmlNamespaces, collation);
-                    if (target.Unmodelled is not null || target.Direct is { IsTemporary: true })
+                    if (target.Unmodelled is not null || target.Direct is { IsTemporary: true } || spec.SetClauses.Count == 0)
                         continue;
-                    if (SetTwice(spec.SetClauses) is { } doubled)
-                        return Unsupported(IrUnknownReason.UnsupportedStatement, Twice(doubled, refusal), At(doubled.Second));
+                    var last = spec.SetClauses[^1];
+                    if (SetTwice(spec.SetClauses) is { Match: NameMatch.Same } doubled)
+                        placed.Add(new PlacedRefusal(last, last.StartOffset + last.FragmentLength + 1, Twice(doubled)));
                     foreach (var clause in spec.SetClauses.OfType<AssignmentSetClause>().Where(s => s is { Variable: not null, Column: not null }))
                     {
                         if (Receiving(clause, target, null).Held is Refused refused)
-                            return Unsupported(IrUnknownReason.UnsupportedStatement, $"{Text(clause)} sets {refused.Why}, which SQL Server refuses (error {refused.Error}), so {refusal}.", At(clause));
+                        {
+                            var remedy = refused.Error == 549 ? "set the variable in a statement of its own" : "declare the variable with the column's type";
+                            placed.Add(new PlacedRefusal(clause, clause.StartOffset + clause.FragmentLength, new ModuleRefusal($"{Text(clause)} sets {refused.Why}, which SQL Server refuses (error {refused.Error})", remedy)));
+                        }
                     }
 
                     break;
             }
         }
 
-        return null;
+        return (placed, parsed);
     }
+
+    /// <summary>The refusal of a SET list that surely sets one column twice (264).</summary>
+    private static ModuleRefusal Twice((AssignmentSetClause First, AssignmentSetClause Second, NameMatch Match) twice) =>
+        new($"{Text(twice.First)} and {Text(twice.Second)} both set the column {Binder.WrittenColumn(twice.Second.Column)}, which SQL Server refuses (error 264)", "set each column once");
 
     /// <summary>
     /// The column's type, and whether the server accepts the variable beside it; with no type where the column's isn't known here

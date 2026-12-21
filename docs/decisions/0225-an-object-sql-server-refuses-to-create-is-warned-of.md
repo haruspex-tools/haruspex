@@ -57,8 +57,6 @@ checks that statement's CTEs only when it runs: the server creates it, and it fa
 
 **Known gaps**, each refused by the server at `CREATE` and not warned of yet:
 
-- A procedure's `SET @v = c = e` whose variable can't hold the column's type (425, 426, 4187, 549), and that form in a `MERGE`
-  (10723).
 - A DDL trigger whose `WITH` names a CTE twice.
 - A procedure the server refuses with 239 although it names something missing elsewhere: in its outer query, another statement,
   or anything but the statement whose CTEs it checks. The rule above leaves it out, which costs a warning but claims nothing
@@ -67,8 +65,8 @@ checks that statement's CTEs only when it runs: the server creates it, and it fa
 The column check compares names, not scopes: a column that one source of the definition has, named where only another is in
 scope, counts as found, and the server refuses that for 207 instead.
 
-A derived table, CTE or `VALUES` list whose columns the server refuses, and a construct the declared level refuses at `CREATE`,
-were gaps here; [decision 0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) adds them, and
+A derived table, CTE or `VALUES` list whose columns the server refuses, a construct the declared level refuses at `CREATE`, and a
+variable set beside a column it can't hold or a column set twice, were gaps here; [decision 0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) adds them, and
 with them the reasons readers are given where a module names what the project doesn't create.
 
 **Alternatives.**

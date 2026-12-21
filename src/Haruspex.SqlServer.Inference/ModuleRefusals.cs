@@ -12,30 +12,68 @@ namespace Haruspex.SqlServer.Inference;
 /// <remarks>
 /// A construct the declared level refuses at CREATE comes first, whatever it stands in the text (observed:
 /// <c>What_a_level_refuses_is_refused_at_create_before_anything_else</c>), and is sure over a name the project lacks too, since the
-/// server parses before it resolves. Then the definition's own refusals as binding finds them (<see cref="Binder.Refused(Procedure)"/>).
+/// server parses before it resolves; so does a MERGE that sets a variable beside a column (10723, observed:
+/// <c>Where_an_assignment_and_a_derived_table_are_refused_the_server_reports_one_first</c>). Then the definition's own refusals as
+/// binding finds them, with what its writes refuse in its place among them (<see cref="Binder.Refused(Procedure, IReadOnlyList{PlacedRefusal})"/>,
+/// <see cref="Walker.RefusalsAtCreate"/>).
 /// </remarks>
 internal static class ModuleRefusals
 {
     /// <summary>The first refusal of <paramref name="module"/>, or null.</summary>
-    /// <param name="model">The project, whose declared level counts.</param>
-    /// <param name="binder">A binder of the run, which binds the module's own text.</param>
+    /// <param name="summaries">The run's summaries, whose model's declared level counts and whose bindings are used.</param>
     /// <param name="module">A view, function, procedure or trigger.</param>
-    public static FoundRefusal? Of(DatabaseModel model, Binder binder, SchemaObject module) =>
-        Level(model, Definition(module)) ?? module switch
+    public static FoundRefusal? Of(Summaries summaries, SchemaObject module)
+    {
+        if (summaries.Refusals.TryGetValue(module, out var known))
+            return known;
+        var model = summaries.Model;
+        var binder = summaries.Bindings.For(module.Span, SchemaSearch.Within(module));
+        var (placed, parsed) = Writes(summaries, module);
+        var found = Level(model, Definition(module)) ?? Parsed(parsed) ?? module switch
         {
             View view => binder.Refused(view),
-            Function function => binder.Refused(function),
-            Procedure procedure => binder.Refused(procedure),
-            Trigger trigger => binder.Refused(trigger),
+            Function function => binder.Refused(function, placed),
+            Procedure procedure => binder.Refused(procedure, placed),
+            Trigger trigger => binder.Refused(trigger, placed),
             _ => null,
         };
+        summaries.Refusals[module] = found;
+        return found;
+    }
 
     /// <summary>The first refusal of <paramref name="file"/>, or null.</summary>
-    /// <param name="model">The project, whose declared level counts.</param>
-    /// <param name="binder">The file's binder.</param>
+    /// <param name="summaries">The run's summaries.</param>
     /// <param name="file">A query file.</param>
-    public static FoundRefusal? Of(DatabaseModel model, Binder binder, QueryFile file) =>
-        Level(model, file.Statements) ?? binder.Refused(file);
+    /// <param name="parameters">Its parameters whose types are decided.</param>
+    public static FoundRefusal? Of(Summaries summaries, QueryFile file, IReadOnlyList<Parameter> parameters)
+    {
+        if (summaries.Refusals.TryGetValue(file, out var known))
+            return known;
+        var (placed, parsed) = new Walker(summaries.Model, file.Span, SchemaSearch.Caller, summaries).RefusalsAtCreate(parameters, file.Statements, null);
+        var found = Level(summaries.Model, file.Statements) ?? Parsed(parsed)
+            ?? summaries.Bindings.For(file.Span, SchemaSearch.Caller).Refused(file, placed);
+        summaries.Refusals[file] = found;
+        return found;
+    }
+
+    /// <summary>A refusal found as the text is parsed: sure whatever the definition names.</summary>
+    private static FoundRefusal? Parsed(ModuleRefusal? parsed) => parsed is null ? null : new FoundRefusal(parsed, Sure: true);
+
+    /// <summary>What refuses a body among its writes (<see cref="Walker.RefusalsAtCreate"/>); nothing for a view or inline function, which can't write.</summary>
+    private static (IReadOnlyList<PlacedRefusal> Placed, ModuleRefusal? Parsed) Writes(Summaries summaries, SchemaObject module)
+    {
+        (IReadOnlyList<Parameter> Parameters, StatementList Body, DeclaredTable? Returns)? body = module switch
+        {
+            TableFunction { Redefinition: null, Body: SqlBody { Statements: var statements } } table => (table.Parameters, statements, table.Returns),
+            ScalarFunction { Redefinition: null, Body: SqlBody { Statements: var statements } } scalar => (scalar.Parameters, statements, null),
+            Procedure { Redefinition: null, Body: SqlBody { Statements: var statements } } procedure => (procedure.Parameters, statements, null),
+            Trigger { Body: SqlBody { Statements: var statements } } => ([], statements, null),
+            _ => null,
+        };
+        return body is var (parameters, list, returns)
+            ? new Walker(summaries.Model, module.Span, SchemaSearch.Within(module), summaries).RefusalsAtCreate(parameters, list, returns)
+            : ([], null);
+    }
 
     /// <summary>What the declared level refuses in <paramref name="definition"/> at CREATE (<see cref="Typer.RefusedAtCreate"/>), or null.</summary>
     private static FoundRefusal? Level(DatabaseModel model, TSqlFragment? definition)

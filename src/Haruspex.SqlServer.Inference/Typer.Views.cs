@@ -309,7 +309,7 @@ internal sealed partial class Typer
     {
         var name = module.Name.ToString();
         var kind = module is View ? "view" : "function";
-        if (ModuleRefusals.Of(model, binder, module) is { } found)
+        if (ModuleRefusals.Of(summaries, module) is { } found)
         {
             var detail = found.Sure ? found.Why.Detail(name, kind) : found.Why.Either(name, kind, resolvedAtCreate);
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, detail, module.Span.Start));

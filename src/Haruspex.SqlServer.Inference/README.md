@@ -331,8 +331,9 @@ off, `200` stored in a `decimal(2,0)` column is NULL in the column and in a `dec
 only where the variable's type holds every value of the column's, so the value reaches it unchanged (`ReceivingVariable`): another
 base type is refused (425), a shorter string or binary type (426), fewer integer digits, places or fractional seconds (4187), and
 a string column of another collation than the database's (549). When depends on when the table's name is resolved: a permanent
-table's or a table variable's when the body is compiled, so the procedure is not created and its results are unknown, found
-anywhere in the body, reached or not (`Walker.NotCreated`, applied with a repeated CTE name by `ProcedureCalls.NotCreated`); a
+table's or a table variable's when the body is compiled, so the module is not created and what reads it is unknown, found
+anywhere in the body, reached or not, and warned of where that is sure (`Walker.RefusalsAtCreate`, in its place in the server's
+order through `ModuleRefusals`, "Objects the server refuses to create"); a
 temporary table's when the statement runs, so every call that reaches it fails there, and the walk's path ends at it
 (`Walker.FailsWhenRun`). A temporary table's string column has tempdb's collation or its query's, which the project doesn't give,
 so the variable is unknown unless the column is declared with the database's (`COLLATE DATABASE_DEFAULT`). A MERGE refuses both

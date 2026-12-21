@@ -262,7 +262,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
     {
         var name = procedure.Name.ToString();
         UnknownShape Unknown(string detail) => new(IrUnknownReason.UnsupportedQuery, detail, procedure.Span.Start);
-        var found = ModuleRefusals.Of(model, summaries.Bindings.For(procedure.Span, SchemaSearch.Within(procedure)), procedure);
+        var found = ModuleRefusals.Of(summaries, procedure);
         if (found is { Why.RepeatsCte: false } || (found is not null && walked.Blocker is null))
             return new Walked(null, [], Unknown(found.Sure ? found.Why.Detail(name, "procedure") : found.Why.Either(name, "procedure", resolvedAtCreate: false)), walked.Declared);
         return found is null && walked.Blocker is null && RepeatedCte.In(statements, model.Names) is { } repeated

@@ -49,7 +49,7 @@ internal sealed class QueryFiles(DatabaseModel model, Summaries summaries)
         // too, and no result set comes back (ModuleRefusals, decision 0232). Where the walk reached a WITH that repeats a name, its
         // block already says why, naming the statement, as for a procedure (ProcedureCalls.NotCreated).
         UnknownShape Unknown(string detail) => new(IrUnknownReason.UnsupportedQuery, detail, file.Span.Start);
-        var found = ModuleRefusals.Of(model, summaries.Bindings.For(file.Span, SchemaSearch.Caller), file);
+        var found = ModuleRefusals.Of(summaries, file, [.. parameters.Where(p => !undecided.ContainsKey(new LocalName(p.Name)))]);
         if (found is { Why.RepeatsCte: false } || (found is not null && walked.Blocker is null))
             walked = new Walked(null, [], Unknown(found.Sure ? found.Why.Detail(file.Path, "file") : found.Why.Either(file.Path, "file", resolvedAtCreate: false)), walked.Declared);
         else if (found is null && walked.Blocker is null && RepeatedCte.In(file.Statements, model.Names) is { } repeated)

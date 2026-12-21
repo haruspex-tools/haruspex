@@ -54,32 +54,35 @@ public sealed partial class Binder
     /// it is the error the server surely gives; then, for an inline function that has none, its columns' refusal where that is sure.
     /// </summary>
     /// <param name="function">A function of the model.</param>
-    public FoundRefusal? Refused(Function function)
+    /// <param name="more">Refusals of a multi-statement or scalar function's body found elsewhere, each in its place in the order.</param>
+    public FoundRefusal? Refused(Function function, IReadOnlyList<PlacedRefusal>? more = null)
     {
         ArgumentNullException.ThrowIfNull(function);
-        return Found(function, []);
+        return Found(function, [], more);
     }
 
     /// <summary>The first refusal of <paramref name="procedure"/>'s body, in the order SQL Server reports them (decision 0232), and whether it is sure.</summary>
     /// <param name="procedure">A procedure of the model.</param>
-    public FoundRefusal? Refused(Procedure procedure)
+    /// <param name="more">Refusals of its body found elsewhere, each in its place in the order.</param>
+    public FoundRefusal? Refused(Procedure procedure, IReadOnlyList<PlacedRefusal>? more = null)
     {
         ArgumentNullException.ThrowIfNull(procedure);
         if (procedure is not { Redefinition: null, Body: SqlBody { Statements: var body } })
             return null;
         var own = Own(procedure);
-        return own.Found(own.FirstRefusal(body, own.Declarations(procedure.Parameters, body)), body, null, []);
+        return own.Found(own.FirstRefusal(body, own.Declarations(procedure.Parameters, body), more), body, null, []);
     }
 
     /// <summary>The first refusal of <paramref name="trigger"/>'s body, in the order SQL Server reports them (decision 0232), and whether it is sure.</summary>
     /// <param name="trigger">A trigger of the model.</param>
-    public FoundRefusal? Refused(Trigger trigger)
+    /// <param name="more">Refusals of its body found elsewhere, each in its place in the order.</param>
+    public FoundRefusal? Refused(Trigger trigger, IReadOnlyList<PlacedRefusal>? more = null)
     {
         ArgumentNullException.ThrowIfNull(trigger);
         if (trigger.Body is not SqlBody { Statements: var body })
             return null;
         var own = Own(trigger);
-        return own.Found(own.FirstRefusal(body, own.Declarations([], body)), body, trigger, []);
+        return own.Found(own.FirstRefusal(body, own.Declarations([], body), more), body, trigger, []);
     }
 
     /// <summary>
@@ -88,10 +91,11 @@ public sealed partial class Binder
     /// binder must be the file's.
     /// </summary>
     /// <param name="file">A query file.</param>
-    public FoundRefusal? Refused(QueryFile file)
+    /// <param name="more">Refusals of its text found elsewhere, each in its place in the order.</param>
+    public FoundRefusal? Refused(QueryFile file, IReadOnlyList<PlacedRefusal>? more = null)
     {
         ArgumentNullException.ThrowIfNull(file);
-        return Found(FirstRefusal(file.Statements, Declarations([], file.Statements)), file.Statements, null, []);
+        return Found(FirstRefusal(file.Statements, Declarations([], file.Statements), more), file.Statements, null, []);
     }
 
     // seen holds the objects whose refusal is being decided, outermost first: one that reads itself is left to what reads it.
@@ -126,13 +130,13 @@ public sealed partial class Binder
         return Found(Sure(ModuleRefusal.OfColumns(view.Columns, Bind(query, null, names).Names, Model.Names, view: true), select, null, seen), select, null, seen);
     }
 
-    private FoundRefusal? Found(Function function, HashSet<SchemaObject> seen)
+    private FoundRefusal? Found(Function function, HashSet<SchemaObject> seen, IReadOnlyList<PlacedRefusal>? more = null)
     {
         if (function.Redefinition is not null || !seen.Add(function))
             return null;
         try
         {
-            return Own(function).Decided(function, seen);
+            return Own(function).Decided(function, seen, more);
         }
         finally
         {
@@ -140,16 +144,16 @@ public sealed partial class Binder
         }
     }
 
-    private FoundRefusal? Decided(Function function, HashSet<SchemaObject> seen)
+    private FoundRefusal? Decided(Function function, HashSet<SchemaObject> seen, IReadOnlyList<PlacedRefusal>? more)
     {
         if (function is not InlineFunction inline)
         {
             return function switch
             {
                 TableFunction { Body: SqlBody { Statements: var table }, Returns: var returns } =>
-                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns)), table, null, seen),
+                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns), more), table, null, seen),
                 ScalarFunction { Body: SqlBody { Statements: var scalar } } =>
-                    Found(FirstRefusal(scalar, Declarations(function.Parameters, scalar)), scalar, null, seen),
+                    Found(FirstRefusal(scalar, Declarations(function.Parameters, scalar), more), scalar, null, seen),
                 _ => null,
             };
         }
@@ -211,6 +215,10 @@ public sealed partial class Binder
                     return false;
                 continue;
             }
+
+            // An UPDATE's or DELETE's target that names a source of its own FROM by its alias writes that source.
+            if (IsOnePart(name) && named.AliasTargets.TryGetValue(table, out var aliases) && aliases.Any(a => Model.Names.Compare(a, name.BaseIdentifier.Value) == NameMatch.Same))
+                continue;
 
             if (trigger is not null && IsOnePart(name) && name.BaseIdentifier.Value is var pseudo
                 && (string.Equals(pseudo, "inserted", StringComparison.OrdinalIgnoreCase) || string.Equals(pseudo, "deleted", StringComparison.OrdinalIgnoreCase)))
@@ -314,6 +322,35 @@ public sealed partial class Binder
         public List<MultiPartIdentifier> Columns { get; } = [];
 
         public bool Unmodelled { get; private set; }
+
+        /// <summary>Each UPDATE's or DELETE's one-part target, with the aliases its FROM gives, one of which it may name.</summary>
+        public Dictionary<NamedTableReference, List<string>> AliasTargets { get; } = new(ReferenceEqualityComparer.Instance);
+
+        public override void Visit(UpdateSpecification node) => AliasTarget(node.Target, node.FromClause);
+
+        public override void Visit(DeleteSpecification node) => AliasTarget(node.Target, node.FromClause);
+
+        private void AliasTarget(TableReference target, FromClause? from)
+        {
+            if (target is NamedTableReference { SchemaObject.Identifiers.Count: 1 } named && from is not null)
+            {
+                var aliases = new Aliases();
+                from.Accept(aliases);
+                AliasTargets[named] = aliases.Found;
+            }
+        }
+
+        /// <summary>The aliases a FROM gives its sources.</summary>
+        private sealed class Aliases : TSqlFragmentVisitor
+        {
+            public List<string> Found { get; } = [];
+
+            public override void Visit(TableReferenceWithAlias node)
+            {
+                if (node.Alias is { Value: { } alias })
+                    Found.Add(alias);
+            }
+        }
 
         public override void Visit(TableReference node)
         {

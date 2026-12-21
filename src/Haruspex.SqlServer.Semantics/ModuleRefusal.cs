@@ -14,7 +14,7 @@ namespace Haruspex.SqlServer.Semantics;
 /// Each refusal is a check, tried in the order SQL Server reports them where several apply (observed:
 /// <c>Where_several_refusals_apply_the_server_reports_one_first</c>, <c>Where_several_derived_tables_are_refused_the_server_reports_one_first</c>):
 /// first a body's own, a CTE named twice (239) and a CTE, derived table or <c>VALUES</c> list whose columns are not each named once
-/// (<see cref="OfDerived"/>, <see cref="OfValues"/>), in the order <see cref="Binder.Refused(Procedure)"/> takes them (decision
+/// (<see cref="OfDerived"/>, <see cref="OfValues"/>), in the order <see cref="Binder.Refused(Procedure, IReadOnlyList{PlacedRefusal})"/> takes them (decision
 /// 0232); then a view's or inline function's columns (<see cref="OfColumns"/>). Another refusal is added as one more check in its
 /// place in that order.
 /// </para>
@@ -28,7 +28,7 @@ namespace Haruspex.SqlServer.Semantics;
 public sealed record ModuleRefusal(string Why, string Remedy)
 {
     /// <summary>
-    /// Where the statement the refusal is in starts, for a body's own refusal (<see cref="Binder.Refused(Procedure)"/>): a module
+    /// Where the statement the refusal is in starts, for a body's own refusal (<see cref="Binder.Refused(Procedure, IReadOnlyList{PlacedRefusal})"/>): a module
     /// the server creates all the same, because a name in it waits until it runs, fails when it reaches that statement. Null for
     /// any other refusal.
     /// </summary>

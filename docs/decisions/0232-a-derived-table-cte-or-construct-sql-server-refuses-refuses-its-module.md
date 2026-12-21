@@ -3,7 +3,9 @@
 **Date:** 21 Dec 2026
 
 **Decision.** A view, function, procedure, trigger or query file whose derived table, CTE or `VALUES` list SQL Server refuses
-for its columns, or that holds a construct the declared compatibility level refuses at `CREATE`, never exists. What reads it is
+for its columns, that holds a construct the declared compatibility level refuses at `CREATE`, or whose write
+[decision 0227](0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md) finds refused at `CREATE`,
+never exists. What reads it is
 unknown, in every kind of module, and the module gets [HAR2109](../diagnostics/HAR2109.md) where the refusal is sure, as
 [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) gives it for a view's columns. Where the
 definition also names what the project doesn't create, the reason says what may happen instead, and there is no warning. A
@@ -31,12 +33,19 @@ A construct the level refuses at `CREATE` with an error of its own ([decision 02
 `REGEXP_LIKE` below 170, a `WINDOW` clause below 160, `TRY_CONVERT` below 110 and the table's other such rows) refuses every kind
 of module, over a missing table too.
 
+A write decision 0227 finds refused at `CREATE` refuses every kind of module that can hold it, a multi-statement or scalar
+function and a trigger as well as a procedure (observed: `BindingObservationTests.RefusedAssignments.cs`): a variable set beside
+a column of a permanent table or a table variable that it can't hold (425, 426, 4187, 549), a column set twice (264), and a
+variable set beside a column in a `MERGE` (10723), whatever the `MERGE` writes.
+
 **The order.** Where several apply, the server reports one, observed by
 `Where_several_derived_tables_are_refused_the_server_reports_one_first`: a construct the level refuses first, wherever it stands;
 then the statements in order; in a statement, its `WITH`'s CTEs in order, a name an earlier CTE has (239) at that CTE, before its
 query, and after the earlier CTE's own refusal; in a query, its `FROM` (its sources left to right, an `ON` after its join's
 sides), `WHERE`, `GROUP BY`, `HAVING`, the select list, then `ORDER BY`; a derived table's contents before its own columns; in
-an `UPDATE` or `DELETE`, its `FROM` and `WHERE` before its `SET`. In one relation, a column list's length before a name twice in
+an `UPDATE` or `DELETE`, its `FROM` and `WHERE` before its `SET`. In an `UPDATE`'s `SET`, a variable a clause can't hold as that
+clause is bound, and a column set twice once every clause is; in a `MERGE`, a column set twice after its `USING` and before
+what its `SET`'s values hold. A `MERGE`'s 10723 comes before anything that is bound, as a level's refusal does. In one relation, a column list's length before a name twice in
 it; without one, a column without a name anywhere before a name twice. The warning names the error the server reports.
 
 **Names the project doesn't create.** A view or inline function resolves every name at `CREATE`, so over a missing table it is
@@ -45,7 +54,9 @@ resolve a statement whose first source is missing (deferred name resolution), an
 only when it runs: the server creates it, and it fails at the statement (observed:
 `A_derived_table_after_a_missing_table_is_refused_for_that_or_fails_when_it_runs`). A missing name later in the statement, or in
 another statement, does not defer it, and the server refuses it at `CREATE` as if none were missing (observed:
-`A_procedure_is_refused_for_a_derived_table_wherever_it_stands_unless_its_names_wait_until_it_runs`).
+`A_procedure_is_refused_for_a_derived_table_wherever_it_stands_unless_its_names_wait_until_it_runs`). An `UPDATE` that reads a
+missing table, in its `FROM` or in a subquery of its `WHERE`, is deferred the same way, and its refused `SET` is met only when it
+runs (observed: `An_assignment_after_a_missing_table_is_refused_for_that_or_fails_when_it_runs`).
 
 **What follows from it.**
 
@@ -56,7 +67,9 @@ another statement, does not defer it, and the server refuses it at `CREATE` as i
 - Sure is decision 0225's rule, unchanged: everything the definition names is the project's. It is conservative here too: a
   procedure whose missing name doesn't defer the statement is refused all the same, but haruspex doesn't tell where each name
   stands, so it isn't warned of.
-- `ModuleRefusals` (Inference) puts the level's refusal first, and every reader asks it: `RefusedObjects` for the warning, the
+- `Walker.RefusalsAtCreate` (Inference) finds what refuses a body among its writes and places each in that order
+  (`PlacedRefusal`). A temporary table's refused `SET` is still a call that fails when it reaches it, with no warning.
+- `ModuleRefusals` (Inference) puts the level's refusal and a `MERGE`'s 10723 first, and every reader asks it: `RefusedObjects` for the warning, the
   reader of a view, an inline or multi-statement function (`Typer.NotCreated`), a scalar function (`FunctionSummaries`), a
   procedure (`ProcedureCalls`), a query file (`QueryFiles`) and a write whose trigger it refuses (`FiredTriggers`).
 - Where it isn't sure, a view or inline function "cannot be created either way", and any other module "either refuses to

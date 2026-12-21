@@ -31,7 +31,8 @@ public sealed partial class Binder
     /// </remarks>
     /// <param name="definition">A view's or inline function's query, or a module's or query file's statements.</param>
     /// <param name="declarations">What the body declares, or null for none.</param>
-    private ModuleRefusal? FirstRefusal(TSqlFragment definition, BodyDeclarations? declarations)
+    /// <param name="more">Refusals of the body found elsewhere, each in its place in the order.</param>
+    private ModuleRefusal? FirstRefusal(TSqlFragment definition, BodyDeclarations? declarations, IReadOnlyList<PlacedRefusal>? more = null)
     {
         var found = new Checked();
         definition.Accept(found);
@@ -67,6 +68,9 @@ public sealed partial class Binder
             var rows = values.RowValues.Select(r => r.ColumnValues.Count).ToList();
             checks.Add((Key(values, End(values), found), () => Placed(ModuleRefusal.OfValues(values.Alias?.Value ?? "", [.. values.Columns.Select(c => c.Value)], rows, Model.Names), values)));
         }
+
+        foreach (var placed in more ?? [])
+            checks.Add((Key(placed.At, placed.Offset, found), () => Placed(placed.Why, placed.At)));
 
         checks.Sort((a, b) => Compare(a.Key, b.Key));
         return checks.Select(c => c.Check()).FirstOrDefault(r => r is not null);
