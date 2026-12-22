@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Model;
@@ -215,9 +216,11 @@ internal sealed partial class Typer
     private const string Quotes = "[]\"'()<>{}`";
 
     /// <summary>
-    /// <c>QUOTENAME(s [, quote])</c>: nvarchar(258), NULL when s is longer than 128 characters or the quote isn't one it reads
-    /// (observed: Quotename_is_nvarchar_258_and_null_past_128_characters_or_for_a_quote_it_cannot_use), unless s is declared, or
-    /// written, 128 characters or shorter and the quote is none or a literal whose first character is one it reads.
+    /// <c>QUOTENAME(s [, quote])</c>: nvarchar(258), NULL when s is longer than 128 characters, holds U+0000, or the quote isn't one
+    /// it reads (observed: Quotename_is_nvarchar_258_and_null_past_128_characters_or_for_a_quote_it_cannot_use,
+    /// Quotename_is_null_for_text_that_holds_u_0000_and_never_for_a_name_or_a_number_as_text), unless s is declared, or
+    /// written, 128 characters or shorter, is text that can't hold U+0000 (<see cref="NeverHoldsNul"/>), and the quote is none or a
+    /// literal whose first character is one it reads.
     /// </summary>
     private Value QuoteName(FunctionCall call, ReadScope scope)
     {
@@ -232,12 +235,53 @@ internal sealed partial class Typer
             || (LiteralOf(call.Parameters[0]) is ({ } literal and StringLiteral, _) && literal.Value.Length <= 128);
         var readQuote = values.Count == 1
             || (LiteralOf(call.Parameters[1]) is ({ } quote and StringLiteral, _) && quote.Value.Length > 0 && Quotes.Contains(quote.Value[0], StringComparison.Ordinal));
-        return Typed(new ScalarType(BuiltInType.NVarChar, 258), shortText && readQuote ? Reasons(values) : NullReasons.Join(Reasons(values), [OutOfRangeAt(call)]), call);
+        return Typed(new ScalarType(BuiltInType.NVarChar, 258), shortText && readQuote && NeverHoldsNul(call.Parameters[0], values[0], scope) ? Reasons(values) : NullReasons.Join(Reasons(values), [OutOfRangeAt(call)]), call);
     }
 
     /// <summary>
+    /// Whether text surely holds no U+0000, which a string's type never says: a literal written without it; a value of a set known
+    /// exactly, or but for trailing spaces, whose items have none (a CHECK under any collation but a binary one gives another kind of
+    /// set, since <c>'ab'</c> and <c>'ab'</c> with U+0000 are equal there); a number, a date, a time or a <c>uniqueidentifier</c>
+    /// converted; or a name the server keeps, which is an identifier, and it refuses one that holds U+0000 (1055). All observed:
+    /// Quotename_is_null_for_text_that_holds_u_0000_and_never_for_a_name_or_a_number_as_text.
+    /// </summary>
+    private bool NeverHoldsNul(ScalarExpression text, Value value, ReadScope scope)
+    {
+        static bool Without(string s) => !s.Contains('\0', StringComparison.Ordinal);
+        if (LiteralOf(text) is ({ } literal and StringLiteral, _))
+            return Without(literal.Value);
+        if (value.Shape is ScalarShape { Type.Facets.Values: { Match: IrExactMatch or IrPaddedMatch } set })
+            return set.Items.All(i => Without(i.Text));
+        var converted = Strip(text) switch
+        {
+            CastCall cast => cast.Parameter,
+            TryCastCall cast => cast.Parameter,
+            ConvertCall convert => convert.Parameter,
+            TryConvertCall convert => convert.Parameter,
+            _ => null,
+        };
+        if (converted is not null)
+        {
+            return TypeOf(Expression(converted, scope)) is
+            {
+                Family: TypeFamily.Bit or TypeFamily.Integer or TypeFamily.Decimal or TypeFamily.Money or TypeFamily.Approximate or TypeFamily.DateAndTime or TypeFamily.Uuid,
+            };
+        }
+
+        return TypingOf(Strip(text))?.Function is { } function && Identifiers.Contains(function);
+    }
+
+    /// <summary>The functions typed here that give the name of a database, or of something in one: an identifier.</summary>
+    private static readonly FrozenSet<BuiltInFunction> Identifiers =
+        new[]
+        {
+            ScalarFunctions.DbName, ScalarFunctions.SchemaName, ScalarFunctions.UserName, ScalarFunctions.ObjectName, ScalarFunctions.ObjectSchemaName,
+            ScalarFunctions.ColName, ScalarFunctions.TypeName, ScalarFunctions.IndexCol,
+        }.ToFrozenSet();
+
+    /// <summary>
     /// <c>STR(x [, length [, decimals]])</c> of a number: varchar(10), or of a literal length (at least 1), or 8000 when the
-    /// length isn't a literal. NULL when the length isn't one from 0 to 8000 or the decimals aren't a literal; a number too long
+    /// length isn't a literal. NULL when the length isn't one from 1 to 8000 or the decimals aren't a literal; a number too long
     /// for the length gives stars, not NULL (observed:
     /// Str_is_varchar_of_its_literal_length_10_by_default_and_null_for_a_length_it_cannot_use).
     /// </summary>
@@ -252,7 +296,7 @@ internal sealed partial class Typer
         if (given is < 0 or > 8000)
             return NotModelled(call, "STR of a length outside 0 to 8000 is not modelled.");
         var length = given is { } n ? (int)Math.Max(n, 1) : BuiltInType.MostBytes;
-        var exact = given is not null && (call.Parameters.Count < 3 || NumberOf(call.Parameters[2]) is >= 0);
+        var exact = given is > 0 && (call.Parameters.Count < 3 || NumberOf(call.Parameters[2]) is >= 0);
         return Typed(ScalarType.CharacterString(national: false, varying: true, length), exact ? Reasons(values) : NullReasons.Join(Reasons(values), [OutOfRangeAt(call)]), call);
     }
 

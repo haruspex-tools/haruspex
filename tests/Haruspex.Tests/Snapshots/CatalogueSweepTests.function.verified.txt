@@ -3421,11 +3421,11 @@ QUOTENAME(f) -> unknown unsupported-expression: QUOTENAME(f): QUOTENAME of a val
 QUOTENAME(r) -> unknown unsupported-expression: QUOTENAME(r): QUOTENAME of a value that is not a string is not modelled.
 QUOTENAME(f24) -> unknown unsupported-expression: QUOTENAME(f24): QUOTENAME of a value that is not a string is not modelled.
 QUOTENAME(f25) -> unknown unsupported-expression: QUOTENAME(f25): QUOTENAME of a value that is not a string is not modelled.
-QUOTENAME(c3) -> nvarchar(258) string {length<=258}
-QUOTENAME(v10) -> nvarchar(258) string {length<=258}
+QUOTENAME(c3) -> nvarchar(258) string null:out-of-range {length<=258}
+QUOTENAME(v10) -> nvarchar(258) string null:out-of-range {length<=258}
 QUOTENAME(vx) -> nvarchar(258) string null:out-of-range {length<=258}
-QUOTENAME(nc3) -> nvarchar(258) string {length<=258}
-QUOTENAME(nv10) -> nvarchar(258) string {length<=258}
+QUOTENAME(nc3) -> nvarchar(258) string null:out-of-range {length<=258}
+QUOTENAME(nv10) -> nvarchar(258) string null:out-of-range {length<=258}
 QUOTENAME(nvx) -> nvarchar(258) string null:out-of-range {length<=258}
 QUOTENAME(dt) -> unknown unsupported-expression: QUOTENAME(dt): QUOTENAME of a value that is not a string is not modelled.
 QUOTENAME(tm3) -> unknown unsupported-expression: QUOTENAME(tm3): QUOTENAME of a value that is not a string is not modelled.
@@ -3461,11 +3461,11 @@ QUOTENAME(f, '`') -> unknown unsupported-expression: QUOTENAME(f, '`'): QUOTENAM
 QUOTENAME(r, '`') -> unknown unsupported-expression: QUOTENAME(r, '`'): QUOTENAME of a value that is not a string is not modelled.
 QUOTENAME(f24, '`') -> unknown unsupported-expression: QUOTENAME(f24, '`'): QUOTENAME of a value that is not a string is not modelled.
 QUOTENAME(f25, '`') -> unknown unsupported-expression: QUOTENAME(f25, '`'): QUOTENAME of a value that is not a string is not modelled.
-QUOTENAME(c3, '`') -> nvarchar(258) string {length<=258}
-QUOTENAME(v10, '`') -> nvarchar(258) string {length<=258}
+QUOTENAME(c3, '`') -> nvarchar(258) string null:out-of-range {length<=258}
+QUOTENAME(v10, '`') -> nvarchar(258) string null:out-of-range {length<=258}
 QUOTENAME(vx, '`') -> nvarchar(258) string null:out-of-range {length<=258}
-QUOTENAME(nc3, '`') -> nvarchar(258) string {length<=258}
-QUOTENAME(nv10, '`') -> nvarchar(258) string {length<=258}
+QUOTENAME(nc3, '`') -> nvarchar(258) string null:out-of-range {length<=258}
+QUOTENAME(nv10, '`') -> nvarchar(258) string null:out-of-range {length<=258}
 QUOTENAME(nvx, '`') -> nvarchar(258) string null:out-of-range {length<=258}
 QUOTENAME(dt, '`') -> unknown unsupported-expression: QUOTENAME(dt, '`'): QUOTENAME of a value that is not a string is not modelled.
 QUOTENAME(tm3, '`') -> unknown unsupported-expression: QUOTENAME(tm3, '`'): QUOTENAME of a value that is not a string is not modelled.

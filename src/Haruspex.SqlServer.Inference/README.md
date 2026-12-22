@@ -3900,12 +3900,13 @@ sweep's grid.
   second of three characters deletes two), or 8000 bytes. NULL for a start of 0 or past the end, a negative length or an empty `s`, so always
   `out-of-range`; a NULL `r` only deletes
   (`Stuff_is_as_long_as_its_strings_less_a_literal_length_and_null_for_a_start_or_length_it_cannot_use`).
-- **`QUOTENAME`**: `nvarchar(258)`; NULL past 128 characters or for a quote it doesn't read (it reads `[ ] " ' ( ) < > { }`
-  and the backtick, a longer quote by its first character), unless the value is declared, or written, 128 characters or
-  shorter and the quote is none or a literal it reads. A declared length counts characters at most, in bytes or not
-  (`Quotename_is_nvarchar_258_and_null_past_128_characters_or_for_a_quote_it_cannot_use`).
+- **`QUOTENAME`**: `nvarchar(258)`; NULL past 128 characters, for a value holding U+0000 or for a quote it doesn't read (it reads
+  `[ ] " ' ( ) < > { }` and the backtick, a longer quote by its first character). Never NULL where a declared or
+  written length, a literal quote or none, and the text (a literal, an exact or padded set, a number, date or GUID converted,
+  `DB_NAME()`) rule all three out
+  (`Quotename_is_null_for_text_that_holds_u_0000_and_never_for_a_name_or_a_number_as_text`).
 - **`STR(x [, length [, places]])`** of a number: `varchar(10)`, or of a literal length (at least 1), or 8000; NULL for a
-  length outside 0 to 8000, so `out-of-range` unless the length and the places are literals; a number too long gives stars
+  length outside 1 to 8000, so `out-of-range` unless the length and the places are literals; a number too long gives stars
   (`Str_is_varchar_of_its_literal_length_10_by_default_and_null_for_a_length_it_cannot_use`).
 - **`TRANSLATE`**: as `REPLACE`; strings of different lengths are an error. **`SOUNDEX`** (`varchar(5)`) and **`DIFFERENCE`**
   (`int`): NULL only when an argument is

@@ -269,12 +269,12 @@ STUFF({0}, id, 1, 'x')
 QUOTENAME({0})
     CAST(j AS nvarchar(max)) -> nvarchar(258) string {length<=258}
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(258) string {length<=258}
-    CAST(j AS varchar(5)) -> nvarchar(258) string {length<=258}, never null
+    CAST(j AS varchar(5)) -> nvarchar(258) string {length<=258}
     CAST(jn AS nvarchar(max)) -> nvarchar(258) string {length<=258}
 QUOTENAME({0}, '`')
     CAST(j AS nvarchar(max)) -> nvarchar(258) string {length<=258}
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(258) string {length<=258}
-    CAST(j AS varchar(5)) -> nvarchar(258) string {length<=258}, never null
+    CAST(j AS varchar(5)) -> nvarchar(258) string {length<=258}
     CAST(jn AS nvarchar(max)) -> nvarchar(258) string {length<=258}
 LEFT('abc', {0})
     CAST(j AS nvarchar(max)) -> varchar(3) string {length<=3}
