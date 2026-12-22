@@ -217,9 +217,9 @@ a reason. Read that list: each line is a claim of the IR that your output doesn'
 begins:
 
 ```text
-Passed: 342 procedures.
-  747 of 747 runs' results accepted, with every key kept.
-  1312 of 4252 values the IR excludes refused.
+Passed: 343 procedures.
+  751 of 751 runs' results accepted, with every key kept.
+  1328 of 4268 values the IR excludes refused.
   2940 more accepted, which the backend says it can't refuse:
 ```
 

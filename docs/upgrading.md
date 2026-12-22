@@ -204,6 +204,9 @@ examples of what 0.1.0 does, not all of it:
   written. So does one that only some objects of a union have. The Zod and Valibot modules refused every value without the key before. So does one in a
   union whose value haruspex can't check, since another object of the union was given back with a function at the key. Name it otherwise, or have
   it always written ([HAR5011](diagnostics/HAR5011.md)).
+- **A recursive type with a null inside a map, an array, a tuple or a union**, such as an array of itself from `JSON_ARRAYAGG` with
+  `NULL ON NULL`, has a Zod module that compiles. Before, TypeScript refused it (TS7023). It takes the same values as before, and the null is
+  written `z.union([…, z.null()])`.
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

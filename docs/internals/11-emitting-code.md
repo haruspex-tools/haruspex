@@ -100,7 +100,10 @@ module has declared it, and through which TypeScript infers the type without cas
 reference back into the type's own cycle, whichever type of the cycle the plan declares first. Where the cycle runs through JSON
 text, the getter returns `jsonText(() => …)`, and TypeScript would have to infer the function's body to infer the getter, which
 names the schema being inferred: it gives up (TS7023). So JSON text whose content reaches a recursive type writes its function's
-type, `jsonText((): z.ZodType => …)`, the type the helper takes it as, which changes no type in the module.
+type, `jsonText((): z.ZodType => …)`, the type the helper takes it as, which changes no type in the module. TypeScript gives up in the same
+way where a method is called on the schema inside an argument, as in `z.array(CategorySchema.nullable())`. So a null inside a map, an
+array, a tuple or a union of a getter is written as a variant, `z.array(z.union([CategorySchema, z.null()]))`, which takes the same values
+and has the same type (`GetterNulls`).
 
 The plan also refuses, before anything is built, what the module can't say. The IR's names are identifiers by the format's
 own rule, but a name TypeScript reserves (`string`, `class`) can't name a binding, and an imported schema must come from one

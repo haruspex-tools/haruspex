@@ -60,6 +60,10 @@ public class ValibotCycleTests
         ["Vine"] = new([Maybe("vine", Int), Maybe("grown", Either(To("Vine"), new IrRecord(Int, [])))]),
         ["Root"] = new([Maybe("root", Int), Maybe("above", To("Stem"))]),
         ["Stem"] = new([Maybe("stem", Int), Maybe("below", Either(To("Root"), new IrRecord(Int, [])))]),
+
+        // The same, where the copy writes again a field that holds the cycle's other type, beside a null in an array.
+        ["Cane"] = new([Maybe("cane", Int), Maybe("shoots", Either(To("Bush"), new IrRecord(new IrArray(To("Leaf")), [])))]),
+        ["Bush"] = new([Maybe("bush", Int), Maybe("under", new IrArray(To("Cane")) { ItemsNullableBecause = [new IrNullReason(IrNullRule.Unknown, "p.sql:1:1")] })]),
     };
 
     /// <summary>
@@ -107,6 +111,9 @@ public class ValibotCycleTests
         ("GetVine", """{"grown":{"grown":{"101":"x"}}}""", false),
         ("GetRoot", """{"above":{"below":{"above":{"below":{"101":2}}}}}""", true),
         ("GetStem", """{"below":{"101":2}}""", true),
+        ("GetCane", """{"shoots":{"under":[null,{"shoots":{"under":[null]}}]}}""", true),
+        ("GetCane", """{"shoots":{"a":[{"label":1}],"b":[]}}""", true),
+        ("GetBush", """{"under":[{"shoots":{"a":[{"label":1}]}},null]}""", true),
     ];
 
     private static readonly (string Type, string Value, bool Accepted)[] TextCases =
@@ -174,6 +181,14 @@ public class ValibotCycleTests
             Assert.True(longest < 1_000_000, $"Document {n}'s module is {longest} characters long.");
         }
     }
+
+    /// <summary>
+    /// Random documents as one, each type's name with its document's number, for <c>EmitCheckTests</c> to compile. They are nested less than the
+    /// ones above, since TypeScript gives up on a type that holds itself in unions many deep (TS2589).
+    /// </summary>
+    internal static IrDocument RandomDocument { get; } = Returning(RandomTypes(40, deepest: 1).SelectMany((types, n) =>
+        types.Select(t => KeyValuePair.Create($"D{n}{t.Key}", t.Value with { Fields = [.. t.Value.Fields.Select(f => f with { Type = IrTypeTree.RenameReferences(f.Type, name => $"D{n}{name}") })] })))
+        .ToDictionary(StringComparer.Ordinal));
 
     /// <summary>Random types that refer to each other, a document's at a time.</summary>
     private static IEnumerable<Dictionary<string, IrObjectType>> RandomTypes(int documents, int deepest)

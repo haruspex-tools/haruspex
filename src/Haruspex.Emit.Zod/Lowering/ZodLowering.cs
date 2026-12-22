@@ -299,13 +299,18 @@ internal static class ZodLowering
         // comment says why (IrFieldText.Keyed), so the note every unknown has, pointing at the IR's unknowns, is left out.
         var inferred = plan.InferredTypes.Contains(named.Name);
         var lowering = inferred ? types.Sending : plan.DeclaredOnlyTypes.Contains(named.Name) ? types.Declaring : types;
-        var properties = IrKeyedRow.Fields(named.Type).Select(field => new ZodProperty(
-            field.Name ?? IrKeyedRow.Key,
-            (field is { Name: IrKeyedRow.Key, Type: IrUnknownType } ? Z("unknown") : lowering.Field(field, named.Encoding)).Described(field.Description),
-            Getter: IrTypeTree.References(field.Type).Any(reference => plan.Graph.OnOneCycle(named.Name, reference)))
+
+        // Every type on the cycle, since a field may write one again that its own type doesn't name, to refuse a sibling's keys inside it.
+        var cycle = plan.Document.Types.Keys.Where(other => plan.Graph.OnOneCycle(named.Name, other)).Select(other => lowering.Reference(new IrRef(other)).Path).ToHashSet(StringComparer.Ordinal);
+        var properties = IrKeyedRow.Fields(named.Type).Select(field =>
         {
-            Explanation = explained ? [.. IrFieldText.Keyed(plan.Document, named.Name, field, plan.Options.Comments)] : [],
-            Description = field.Description,
+            var schema = field is { Name: IrKeyedRow.Key, Type: IrUnknownType } ? Z("unknown") : lowering.Field(field, named.Encoding);
+            var getter = IrTypeTree.References(field.Type).Any(reference => plan.Graph.OnOneCycle(named.Name, reference));
+            return new ZodProperty(field.Name ?? IrKeyedRow.Key, (getter ? GetterNulls.Of(schema, cycle) : schema).Described(field.Description), Getter: getter)
+            {
+                Explanation = explained ? [.. IrFieldText.Keyed(plan.Document, named.Name, field, plan.Options.Comments)] : [],
+                Description = field.Description,
+            };
         });
         // A closed type a parameter's inferred JSON reaches is strict whatever the setting: the key it refuses is one the body
         // never reads, which a caller would otherwise lose without a word (decision 0181).

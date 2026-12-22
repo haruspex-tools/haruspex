@@ -272,6 +272,10 @@ public class EmitCheckTests
         WriteValibot(generated, "cycles", ValibotCycleTests.Document, package == RepositoryPaths.EmitCheck);
         WriteTypes(generated, "cycles", ValibotCycleTests.Document, package == RepositoryPaths.EmitCheck);
 
+        File.WriteAllText(Path.Combine(generated, "cycles-random.zod.ts"), ZodEmitter.Emit(ValibotCycleTests.RandomDocument).Expected());
+        WriteValibot(generated, "cycles-random", ValibotCycleTests.RandomDocument, package == RepositoryPaths.EmitCheck);
+        File.WriteAllText(Path.Combine(generated, "cycles-random.types.ts"), TypesEmitter.Emit(ValibotCycleTests.RandomDocument).Expected());
+
         // Procedures named as the module's own helpers and the global types it writes, which must still compile.
         File.WriteAllText(Path.Combine(generated, "names.zod.ts"), ZodEmitter.Emit(HelperNames()).Expected());
         // Valibot is imported as a namespace, v, which a declaration can't share (TypeScriptPlannerTests): the rest are its names, and
