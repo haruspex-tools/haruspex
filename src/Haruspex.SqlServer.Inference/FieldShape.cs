@@ -14,6 +14,9 @@ namespace Haruspex.SqlServer.Inference;
 /// </remarks>
 internal sealed record FieldShape(string? Name, Shape Type, IrPresence Presence, EquatableArray<IrNullReason> NullableBecause)
 {
+    /// <summary>Its value's shape, never an <see cref="OpaqueShape"/>.</summary>
+    public Shape Type { get; init => field = value.Stated(); } = Type.Stated();
+
     /// <summary>The table columns its value is read from (<see cref="IrField.From"/>): the first's, where equal fields are merged.</summary>
     public EquatableArray<IrSourceColumn> From { get; init; } = [];
 

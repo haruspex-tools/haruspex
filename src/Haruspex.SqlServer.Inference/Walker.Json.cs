@@ -38,7 +38,7 @@ internal sealed partial class Walker
     {
         if (expression is not null && Strip(expression) is NullLiteral)
             return JsonSlot.Empty;
-        if (value.Shape is UnknownShape unknown)
+        if (value.Why is { } unknown)
         {
             return JsonSlot.Text(unknown with
             {

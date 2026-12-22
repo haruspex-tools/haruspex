@@ -62,7 +62,7 @@ internal sealed partial class Typer
     /// (<c>{"masked":true}</c>), but a value is not told apart from one computed from it, so it is read the same, which claims less.
     /// </summary>
     private static UnknownShape? MaskedJson(Row row, SourceLocation at) =>
-        row.Columns.Select(c => c.Value).FirstOrDefault(v => v is { IsMasked: true } && (v.IsLiveJson || v.Shape is UnknownShape)) is { MaskedBy: { } by }
+        row.Columns.Select(c => c.Value).FirstOrDefault(v => v is { IsMasked: true } && (v.IsLiveJson || v.Why is not null)) is { MaskedBy: { } by }
             ? new UnknownShape(
                 IrUnknownReason.JsonShapeUnknown,
                 $"This FOR JSON nests JSON computed from the masked column {by}, which SQL Server writes as its mask without quotes for a caller without UNMASK, so its text is not JSON and the procedure's result sets cannot be listed. Declare \"unmask\": true in the config file's session if the callers hold UNMASK.",

@@ -12,7 +12,10 @@ namespace Haruspex.SqlServer.Inference;
 /// product of one lattice per fact (<c>Lattice/</c>), joined fact by fact in <see cref="Join"/>; the guide's chapter
 /// <c>docs/internals/05-values-as-a-lattice.md</c> explains the idea.
 /// </summary>
-/// <param name="Shape">Its shape when not null.</param>
+/// <param name="Shape">
+/// Its shape when not null. An <see cref="UnknownShape"/> only where nothing is known of the value, which then may be null for being
+/// unknown and isn't JSON; an <see cref="OpaqueShape"/> where its shape isn't known but either of those is.
+/// </param>
 /// <param name="NullableBecause">Why it can be null; empty when it is proved non-null (<see cref="NullReasons"/>).</param>
 /// <param name="IsLiveJson">
 /// Whether it is JSON that <c>FOR JSON</c> and the JSON constructors embed as JSON rather than escaping as a string:
@@ -43,10 +46,35 @@ namespace Haruspex.SqlServer.Inference;
 /// </remarks>
 internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableBecause, bool IsLiveJson = false, UnknownShape? JsonWhy = null)
 {
+    /// <summary>The shape as it was given, an unknown one as its <see cref="UnknownShape"/>.</summary>
+    private readonly Shape stated = Shape.Stated();
+
+    /// <summary>
+    /// The shape, read with the rest of the value: however a value was made, one of unknown shape that is JSON, or that lacks the
+    /// reason <see cref="IrNullRule.Unknown"/>, gives an <see cref="OpaqueShape"/>. So a rule that hands back an operand because its
+    /// shape is an <see cref="UnknownShape"/> never claims anything of its own result.
+    /// </summary>
+    public Shape Shape
+    {
+        get => stated is UnknownShape why && (IsLiveJson || !NullableBecause.Any(r => r.Rule == IrNullRule.Unknown)) ? new OpaqueShape(why) : stated;
+        init => stated = value.Stated();
+    }
+
+    /// <summary>Why the shape isn't known, whatever else is known of the value; null when it is.</summary>
+    public UnknownShape? Why => stated as UnknownShape;
+
+    /// <summary>
+    /// The value as an operand of an expression: one of a type haruspex doesn't model is only unknown there, for its own reason,
+    /// since no rule says what an expression makes of it. JSON of unknown content is still JSON, which each rule reads or refuses.
+    /// </summary>
+    public Value AsOperand() => Shape is OpaqueShape opaque && !IsLiveJson
+        ? this with { NullableBecause = WithUnknown(NullableBecause, opaque.Why), Digits = Digits }
+        : this;
+
     /// <summary>The copy <c>with</c> starts from: every fact but <see cref="Digits"/> and <see cref="Pieces"/>, which it drops to the top.</summary>
     private Value(Value original)
     {
-        Shape = original.Shape;
+        stated = original.stated;
         NullableBecause = original.NullableBecause;
         IsLiveJson = original.IsLiveJson;
         JsonWhy = original.JsonWhy;
@@ -119,7 +147,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     {
         if (IsLiveJson)
         {
-            return Shape is UnknownShape
+            return Why is not null
                 ? this with { MaskedBy = MaskedBy ?? by, Digits = Digits }
                 : new Value(
                     new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"This JSON is computed from the masked column {by}, so a caller without UNMASK receives its mask in its place, which is not JSON.", at),
@@ -167,7 +195,8 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// It joins each fact in its own lattice: the reasons in <see cref="NullReasons"/>, the digits in <see cref="IntDigits"/>,
     /// the pieces flat (the same pieces stay, any others are none known), and the shape, with whether it is live JSON, in
     /// <see cref="JoinShapes"/>. The JSON's why, a witness, is the left
-    /// side's when it has one. An unknown shape allows null, which the reasons then say, and has no why of its own: an
+    /// side's when it has one. An unknown shape allows null, which the reasons then say unless both sides have the same one, whose
+    /// reasons are then the two's; and it has no why of its own: an
     /// unknown is what <c>json_query</c> over it gives anyway.
     /// </para>
     /// <para>
@@ -205,7 +234,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     {
         var because = NullReasons.Join(a.NullableBecause, b.NullableBecause);
         var (shape, live, notJson) = JoinShapes(a, b, at, what);
-        var same = a.Shape == b.Shape && a.IsLiveJson == b.IsLiveJson && a.NullableBecause == b.NullableBecause;
+        var same = a.stated == b.stated && a.IsLiveJson == b.IsLiveJson;
         if (shape is UnknownShape unknown)
             return new Value(unknown, same ? because : WithUnknown(because, unknown), live) { Digits = IntDigits.Join(a.Digits, b.Digits) };
         return new Value(shape, because, live, a.JsonWhy ?? b.JsonWhy ?? notJson)
@@ -226,11 +255,11 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// <returns>The shape, whether it is live JSON, and why its JSON is not known when the join is what made it so.</returns>
     private static (Shape Shape, bool IsLiveJson, UnknownShape? NotJson) JoinShapes(Value a, Value b, SourceLocation at, string what)
     {
-        if (a.Shape == b.Shape && a.IsLiveJson == b.IsLiveJson)
-            return (CommonDescriptions.Of(a.Shape, b.Shape), a.IsLiveJson, null);
-        if (a.Shape is UnknownShape known)
+        if (a.stated == b.stated && a.IsLiveJson == b.IsLiveJson)
+            return (CommonDescriptions.Of(a.stated, b.stated), a.IsLiveJson, null);
+        if (a.Why is { } known)
             return (known, false, null);
-        if (b.Shape is UnknownShape other)
+        if (b.Why is { } other)
             return (other, false, null);
 
         if (!a.IsLiveJson && !b.IsLiveJson)
@@ -377,7 +406,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         && a.IsGraphId == b.IsGraphId
         && (a.JsonWhy is null) == (b.JsonWhy is null)
         && a.Pieces == b.Pieces
-        && JsonShapes.Same(a.Shape, b.Shape);
+        && JsonShapes.Same(a.stated, b.stated);
 
     /// <summary>
     /// Whether every value <paramref name="a"/> allows, <paramref name="b"/> allows: the product of the facts' orders. Anything
@@ -396,14 +425,14 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
             return false;
         }
 
-        if (b.Shape is UnknownShape)
+        if (b.Why is not null)
             return true;
         if (a.IsLiveJson != b.IsLiveJson)
             return false;
         return (a.Shape, b.Shape) switch
         {
             (JsonTextShape, ScalarShape { Type: var text } shape) when SqlTypes.IsNVarCharMax(shape) => !a.IsLiveJson && ScalarFacets.Same(text.Facets, ScalarFacets.TypeOnly(text.Facets)),
-            _ => JsonShapes.Below(a.Shape, b.Shape),
+            _ => JsonShapes.Below(a.stated, b.stated),
         };
     }
 
@@ -412,7 +441,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// the unknown, which is a witness (any unknown allows null).
     /// </summary>
     private static IEnumerable<IrNullReason> Explained(Value value) =>
-        value.Shape is UnknownShape ? value.NullableBecause.Where(r => r.Rule != IrNullRule.Unknown) : value.NullableBecause;
+        value.Why is not null ? value.NullableBecause.Where(r => r.Rule != IrNullRule.Unknown) : value.NullableBecause;
 
     /// <summary>A value whose shape is unknown proves nothing, so it may be null, which its reasons say.</summary>
     private static EquatableArray<IrNullReason> WithUnknown(EquatableArray<IrNullReason> because, UnknownShape unknown) =>

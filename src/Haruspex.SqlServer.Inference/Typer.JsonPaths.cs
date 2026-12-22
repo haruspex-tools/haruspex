@@ -60,7 +60,7 @@ internal sealed partial class Typer
                 $"{Text(call)} writes {Text(call.Parameters[2])}, whose JSON form is not known, so what it makes may not be JSON: {detail}",
                 At(call)));
         }
-        return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape, value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true);
+        return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape.Stated(), value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true);
     }
 
     /// <summary>

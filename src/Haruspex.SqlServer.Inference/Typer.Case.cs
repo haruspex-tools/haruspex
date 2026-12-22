@@ -412,7 +412,7 @@ internal sealed partial class Typer
                 return (false, null);
             }
 
-            content = content is null ? shape : JsonShapes.Join(content, shape);
+            content = content is null ? shape.Stated() : JsonShapes.Join(content, shape.Stated());
         }
 
         return (true, known ? content : null);
