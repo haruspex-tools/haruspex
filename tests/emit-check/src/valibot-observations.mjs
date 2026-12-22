@@ -48,6 +48,12 @@ const objects = {
   'a described optional key may be left out': ok(v.object({ a: v.pipe(v.optional(v.number()), v.description('d')) }), {}),
 }
 
+// An optional key an object doesn't have, by its name: whether the object is taken.
+const absent = Object.fromEntries(['constructor', 'valueOf', 'prototype', 'a'].flatMap((key) => [
+  [key, ok(v.object({ [key]: v.optional(v.number()) }), {})],
+  [`never ${key}`, ok(v.object({ [key]: v.optional(v.never()) }), {})],
+]))
+
 // Which of the names an array inherits, with its own length, are keys an object schema requires and [] has. In an object
 // literal __proto__ sets the prototype, so the entries are made from a list.
 const inherited = ['length', ...Object.getOwnPropertyNames(Array.prototype), ...Object.getOwnPropertyNames(Object.prototype), 'name', '0']
@@ -75,4 +81,4 @@ const formats = {
   'isoDate takes 2026-02-30': ok(v.pipe(v.string(), v.isoDate()), '2026-02-30'),
 }
 
-process.stdout.write(JSON.stringify({ json, lengths, objects, members, numbers, formats }, null, 1))
+process.stdout.write(JSON.stringify({ json, lengths, objects, absent, members, numbers, formats }, null, 1))

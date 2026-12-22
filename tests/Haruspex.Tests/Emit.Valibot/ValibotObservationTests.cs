@@ -78,6 +78,14 @@ public class ValibotObservationTests
             Holding("objects"));
 
     /// <summary>
+    /// An optional key named as a member every object inherits is read from the object's prototype where the object lacks it, and refused: why such
+    /// a key stops the run (HAR5011, decision 0092). <c>prototype</c> is a member of functions alone.
+    /// </summary>
+    [Fact]
+    public void An_absent_key_named_as_a_member_every_object_inherits_is_checked_as_that_member() =>
+        Assert.Equal(["a", "never a", "never prototype", "prototype"], Holding("absent"));
+
+    /// <summary>
     /// The keys an array has beside its indexes, each one a required key of a schema that takes <c>[]</c>: the list that decides which
     /// objects are written against arrays. A Node that gives arrays another member fails here.
     /// </summary>

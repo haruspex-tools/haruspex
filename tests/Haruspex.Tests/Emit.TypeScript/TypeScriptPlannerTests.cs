@@ -280,6 +280,96 @@ public class TypeScriptPlannerTests
     public void A_column_named_prototype_is_an_ordinary_column_in_rows() =>
         Assert.Equal(["Row", "s.p"], Order(Plan(Document(new() { ["Row"] = new([new IrField("prototype", Number, IrPresence.Always, [])]) }, Procedure("s.p", Rows("Row"))))));
 
+    private static readonly IrNullReason MayBeNull = new(IrNullRule.NullableColumn, "s.t.c");
+
+    [Theory]
+    [InlineData("constructor", IrPresence.OmittedWhenNull)]
+    [InlineData("valueOf", IrPresence.Optional)]
+    public void A_key_of_json_that_may_be_absent_named_as_a_member_every_object_inherits_is_refused(string key, IrPresence presence)
+    {
+        var card = new IrObjectType([new IrField(key, Number, presence, presence == IrPresence.Optional ? [] : [MayBeNull])]);
+
+        Assert.Equal(
+            $"haruspex: error HAR5011: The type Card, which s.p returns, has a key named {key}, which may be absent, and every object inherits a member of that name, so a value without the key is checked as if it held that member; name it otherwise in the SQL, or have it always written.",
+            Refused(Document(new() { ["Card"] = card }, Procedure("s.p", new IrResult(IrEncoding.Json, new IrRef("Card"), [])))));
+    }
+
+    [Fact]
+    public void Such_a_key_in_a_parameter_s_json_is_refused_too()
+    {
+        var card = new IrObjectType([new IrField("toString", Number, IrPresence.Optional, [])]);
+        var parameter = new IrParameter("@card", new IrScalar(IrScalarKind.String, null, "nvarchar(max)"), false, new IrPassedIn()) { InferredContent = new IrRef("Card") };
+
+        Assert.StartsWith("haruspex: error HAR5011: The type Card, which s.p takes, has a key named toString,", Refused(Document(new() { ["Card"] = card }, new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [parameter], []))), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_key_only_some_objects_of_a_union_have_is_refused_at_any_depth()
+    {
+        static IrObjectType Holding(string type) => new([new IrField("x", new IrArray(new IrRef(type)), IrPresence.Always, [])]);
+        var document = Document(
+            new()
+            {
+                ["A"] = new([new IrField("a", Number, IrPresence.Always, [])]),
+                ["B"] = new([new IrField("constructor", Number, IrPresence.Always, [])]),
+                ["Left"] = Holding("A"),
+                ["Right"] = Holding("B"),
+            },
+            Procedure("s.p", new IrResult(IrEncoding.Json, new IrUnion([new IrRef("Left"), new IrRef("Right")]), [])));
+
+        Assert.Equal(
+            "haruspex: error HAR5011: s.p returns one of several objects, of which only some have a key named constructor, and every object inherits a member of that name, so a value without the key is checked as if it held that member; name it otherwise in the SQL.",
+            Refused(document));
+    }
+
+    private static readonly IrUnknownType Unknown = new(IrUnknownReason.UnsupportedExpression);
+
+    /// <summary>
+    /// A key always written, whose type takes any value, takes the function an object without the key inherits. So a sibling's
+    /// <c>{"id":1}</c> would be taken for this object and given back with that function in it. The sibling lists no such key: it is open, a map or any JSON.
+    /// </summary>
+    [Theory]
+    [InlineData("unknown", "open")]
+    [InlineData("import", "map")]
+    [InlineData("a union with an unknown", "any JSON")]
+    [InlineData("unknown", "any JSON below")]
+    public void A_key_of_a_union_whose_type_would_take_the_inherited_member_is_refused(string kind, string sibling)
+    {
+        Assert.Equal(
+            "haruspex: error HAR5011: s.p returns one of several values, of which one has a key named constructor that any value is accepted for, and every object inherits a member of that name, so another of them without the key could be taken for it, with that member added; name it otherwise in the SQL.",
+            Refused(Beside(
+                kind switch { "import" => new IrImport("Own", "./own"), "unknown" => Unknown, _ => new IrUnion([Number, Unknown]) },
+                sibling switch { "open" => new IrRef("Open"), "map" => new IrRecord(Number, []), _ => new IrAnyJson() },
+                below: sibling == "any JSON below")));
+    }
+
+    /// <summary>A type that refuses a function refuses the object without the key, and beside a scalar no other object can be taken for it.</summary>
+    [Fact]
+    public void A_key_of_a_union_that_no_other_value_could_be_taken_for_is_ordinary()
+    {
+        Assert.Equal(["Card", "s.p"], Order(Plan(Beside(new IrAnyJson(), new IrAnyJson()))));
+        Assert.Equal(["Card", "s.p"], Order(Plan(Beside(Unknown, Number))));
+    }
+
+    /// <summary>A procedure that returns a <c>Card</c>, with an always written key <c>constructor</c>, or <paramref name="sibling"/>.</summary>
+    private static IrDocument Beside(IrType constructor, IrType sibling, bool below = false)
+    {
+        var types = new Dictionary<string, IrObjectType> { ["Card"] = new([new IrField("id", Number, IrPresence.Optional, []), new IrField("constructor", constructor, IrPresence.Always, [])]) };
+        if (sibling is IrRef open)
+            types[open.Name] = new([new IrField("id", Number, IrPresence.Optional, [])]) { Open = true };
+        if (below)
+            types["Outer"] = new([new IrField("card", new IrArray(new IrRef("Card")), IrPresence.Always, [])]);
+        return Document(types, Procedure("s.p", new IrResult(IrEncoding.Json, new IrUnion([new IrRef(below ? "Outer" : "Card"), sibling]), [])));
+    }
+
+    /// <summary>A key left out when null whose value is never null is always written, and <c>prototype</c> is no inherited member.</summary>
+    [Theory]
+    [InlineData("constructor", IrPresence.Always)]
+    [InlineData("constructor", IrPresence.OmittedWhenNull)]
+    [InlineData("prototype", IrPresence.Optional)]
+    public void A_key_of_json_always_written_or_named_as_no_inherited_member_is_ordinary(string key, IrPresence presence) =>
+        Assert.Equal(["Card", "s.p"], Order(Plan(Document(new() { ["Card"] = new([new IrField(key, Number, presence, [])]) }, Procedure("s.p", new IrResult(IrEncoding.Json, new IrRef("Card"), []))))));
+
     [Fact]
     public void A_procedure_whose_results_cannot_be_listed_is_planned_alone()
     {

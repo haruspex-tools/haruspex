@@ -200,6 +200,10 @@ examples of what 0.1.0 does, not all of it:
   ([decision 0239](decisions/0239-an-object-beside-one-of-any-keys-is-closed-there.md)).
 - **A key named `constructor` or `prototype`** in a map, any JSON or an object declared to allow other keys is kept and checked by the Valibot
   module, as the Zod module does. Before, it was dropped without a check, so a map of numbers was accepted with text at such a key, and is refused now.
+- **A key of JSON that may be absent, named as a member every object inherits**, such as `constructor` or `valueOf`, stops the run, and nothing is
+  written. So does one that only some objects of a union have. The Zod and Valibot modules refused every value without the key before. So does one in a
+  union whose value haruspex can't check, since another object of the union was given back with a function at the key. Name it otherwise, or have
+  it always written ([HAR5011](diagnostics/HAR5011.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

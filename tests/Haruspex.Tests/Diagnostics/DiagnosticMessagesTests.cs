@@ -423,6 +423,9 @@ public class DiagnosticMessagesTests
         (5008, () => Emitted(Document(new() { ["Row"] = new([new IrField("__proto__", Number, IrPresence.Always, [])]) }, Rows("s.p", "Row")))),
         (5009, () => Emitted(Document(new() { ["Row"] = new([new IrField("constructor", Number, IrPresence.Always, [])]) }, Rows("s.p", "Row")))),
         (5010, () => Emitted(Document([], new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@constructor", Number, true, new IrPassedIn())], [])))),
+        (5011, () => Emitted(Document(
+            new() { ["Card"] = new([new IrField("constructor", Number, IrPresence.Optional, [])]) },
+            new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [], [new IrResult(IrEncoding.Json, new IrRef("Card"), [])])))),
         (5205, () => MssqlEmitter.Emit(
             Document([], new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@__proto__", Number, false, new IrPassedIn())], [])),
             new MssqlOptions()).Diagnostics.Select(d => d.ToString())),
