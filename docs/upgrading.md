@@ -177,6 +177,15 @@ examples of what 0.1.0 does, not all of it:
   and nothing is written. Give the function another name in the config file ([HAR5201](diagnostics/HAR5201.md)).
 - **A parameter the caller may leave out, named as a member every object inherits**, such as `@constructor = 1` or `@toString OUTPUT`,
   is refused, and nothing is written. Every call that left it out was refused before. Rename the parameter ([HAR5010](diagnostics/HAR5010.md)).
+- **Some claims were wrong, and are looser now.** The server could always give the value, and the schema refused it. Code that
+  relied on the claim may no longer compile.
+  - **An expression over a `json` column, or over a column of a type haruspex doesn't model** (`text`, `ntext`, `image`, `sql_variant`, `hierarchyid`,
+    `geography`, `geometry` or a CLR type), took on what is known of the column: that it is JSON, or is never null. `DATALENGTH(doc)` was JSON text, and a
+    `CASE` without an `ELSE` was never null. A function that reads such a column is unknown now and may be null, and so is `LAG` or
+    `FIRST_VALUE` over one. A project that fails on unknowns can now fail where the claim was wrong and nothing said so. Give the
+    result's type in the config file, or, for a `json` column, read it through `CAST(doc AS nvarchar(max))`, which is a string to such a function.
+  - **JSON cast to a string shorter than `nvarchar(max)`** is that string, not JSON text, since the server may cut it short. `TRY_CAST` of
+    a `json` value to one may be null.
 - **A procedure is executed by its name with every part bracketed**, `request.execute('[sales].[get_order]')`, so a procedure whose name
   holds a space, a quote, a hyphen or a semicolon can be called, where the driver refused every call. A test double that matches the name
   it is given sees the brackets ([decision 0222](decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md)).

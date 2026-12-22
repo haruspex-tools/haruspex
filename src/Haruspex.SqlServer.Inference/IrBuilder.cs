@@ -156,6 +156,7 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
         UnionShape union => new IrUnion([.. union.Variants.Select(v => Convert(v, owner, id, path))]),
         ObjectShape obj => Object(obj, owner, id, path),
         UnknownShape unknown => Reported(id, path, unknown.Reason, unknown.Detail, unknown.At.ToString()),
+        OpaqueShape opaque => Convert(opaque.Why, owner, id, path),
     };
 
     /// <summary>

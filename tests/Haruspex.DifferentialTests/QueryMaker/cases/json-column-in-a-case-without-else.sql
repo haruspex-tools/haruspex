@@ -1,6 +1,6 @@
 -- Query maker, seed 1443, reduced by hand.
 -- claim: claim results[0][].c*: a non-null value
--- status: open
+-- status: fixed
 -- reason: a CASE with no ELSE is NULL where no WHEN is met, whatever its branch's column says
 -- server: NULL
 SET QUOTED_IDENTIFIER ON;

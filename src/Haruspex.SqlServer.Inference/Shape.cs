@@ -10,4 +10,7 @@ internal abstract record Shape
     private protected Shape()
     {
     }
+
+    /// <summary>The shape as JSON and the IR hold it: an <see cref="OpaqueShape"/>'s unknown, and any other as it is.</summary>
+    internal Shape Stated() => this is OpaqueShape opaque ? opaque.Why : this;
 }

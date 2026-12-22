@@ -1150,42 +1150,42 @@ CAST(sv AS json) -> unknown unsupported-sql-type: The type sql_variant is not mo
 CAST(sv AS varchar) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
 CAST(sv AS nvarchar) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
 CAST(sv AS varbinary) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-CAST(j AS bit) -> unknown (no unknown recorded)
-CAST(j AS tinyint) -> unknown (no unknown recorded)
-CAST(j AS smallint) -> unknown (no unknown recorded)
-CAST(j AS int) -> unknown (no unknown recorded)
-CAST(j AS bigint) -> unknown (no unknown recorded)
-CAST(j AS decimal(5,2)) -> unknown (no unknown recorded)
-CAST(j AS decimal(38,0)) -> unknown (no unknown recorded)
-CAST(j AS decimal(38,38)) -> unknown (no unknown recorded)
-CAST(j AS numeric(10,2)) -> unknown (no unknown recorded)
-CAST(j AS money) -> unknown (no unknown recorded)
-CAST(j AS smallmoney) -> unknown (no unknown recorded)
-CAST(j AS float) -> unknown (no unknown recorded)
-CAST(j AS real) -> unknown (no unknown recorded)
-CAST(j AS float(24)) -> unknown (no unknown recorded)
-CAST(j AS float(25)) -> unknown (no unknown recorded)
-CAST(j AS char(3)) -> unknown (no unknown recorded)
-CAST(j AS varchar(10)) -> unknown (no unknown recorded)
-CAST(j AS varchar(max)) -> unknown (no unknown recorded)
-CAST(j AS nchar(3)) -> unknown (no unknown recorded)
-CAST(j AS nvarchar(10)) -> unknown (no unknown recorded)
+CAST(j AS bit) -> unknown unsupported-expression: CAST(j AS bit): a conversion of JSON is not modelled yet.
+CAST(j AS tinyint) -> unknown unsupported-expression: CAST(j AS tinyint): a conversion of JSON is not modelled yet.
+CAST(j AS smallint) -> unknown unsupported-expression: CAST(j AS smallint): a conversion of JSON is not modelled yet.
+CAST(j AS int) -> unknown unsupported-expression: CAST(j AS int): a conversion of JSON is not modelled yet.
+CAST(j AS bigint) -> unknown unsupported-expression: CAST(j AS bigint): a conversion of JSON is not modelled yet.
+CAST(j AS decimal(5,2)) -> unknown unsupported-expression: CAST(j AS decimal(5,2)): a conversion of JSON is not modelled yet.
+CAST(j AS decimal(38,0)) -> unknown unsupported-expression: CAST(j AS decimal(38,0)): a conversion of JSON is not modelled yet.
+CAST(j AS decimal(38,38)) -> unknown unsupported-expression: CAST(j AS decimal(38,38)): a conversion of JSON is not modelled yet.
+CAST(j AS numeric(10,2)) -> unknown unsupported-expression: CAST(j AS numeric(10,2)): a conversion of JSON is not modelled yet.
+CAST(j AS money) -> unknown unsupported-expression: CAST(j AS money): a conversion of JSON is not modelled yet.
+CAST(j AS smallmoney) -> unknown unsupported-expression: CAST(j AS smallmoney): a conversion of JSON is not modelled yet.
+CAST(j AS float) -> unknown unsupported-expression: CAST(j AS float): a conversion of JSON is not modelled yet.
+CAST(j AS real) -> unknown unsupported-expression: CAST(j AS real): a conversion of JSON is not modelled yet.
+CAST(j AS float(24)) -> unknown unsupported-expression: CAST(j AS float(24)): a conversion of JSON is not modelled yet.
+CAST(j AS float(25)) -> unknown unsupported-expression: CAST(j AS float(25)): a conversion of JSON is not modelled yet.
+CAST(j AS char(3)) -> char(3) string {length=3}
+CAST(j AS varchar(10)) -> varchar(10) string {length<=10}
+CAST(j AS varchar(max)) -> varchar(max) string
+CAST(j AS nchar(3)) -> nchar(3) string {length<=3}
+CAST(j AS nvarchar(10)) -> nvarchar(10) string {length<=10}
 CAST(j AS nvarchar(max)) -> unknown (no unknown recorded)
-CAST(j AS date) -> unknown (no unknown recorded)
-CAST(j AS time(3)) -> unknown (no unknown recorded)
-CAST(j AS datetime) -> unknown (no unknown recorded)
-CAST(j AS datetime2(3)) -> unknown (no unknown recorded)
-CAST(j AS smalldatetime) -> unknown (no unknown recorded)
-CAST(j AS datetimeoffset(3)) -> unknown (no unknown recorded)
-CAST(j AS uniqueidentifier) -> unknown (no unknown recorded)
-CAST(j AS binary(4)) -> unknown (no unknown recorded)
-CAST(j AS varbinary(10)) -> unknown (no unknown recorded)
-CAST(j AS xml) -> unknown (no unknown recorded)
+CAST(j AS date) -> unknown unsupported-expression: CAST(j AS date): a conversion of JSON is not modelled yet.
+CAST(j AS time(3)) -> unknown unsupported-expression: CAST(j AS time(3)): a conversion of JSON is not modelled yet.
+CAST(j AS datetime) -> unknown unsupported-expression: CAST(j AS datetime): a conversion of JSON is not modelled yet.
+CAST(j AS datetime2(3)) -> unknown unsupported-expression: CAST(j AS datetime2(3)): a conversion of JSON is not modelled yet.
+CAST(j AS smalldatetime) -> unknown unsupported-expression: CAST(j AS smalldatetime): a conversion of JSON is not modelled yet.
+CAST(j AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(j AS datetimeoffset(3)): a conversion of JSON is not modelled yet.
+CAST(j AS uniqueidentifier) -> unknown unsupported-expression: CAST(j AS uniqueidentifier): a conversion of JSON is not modelled yet.
+CAST(j AS binary(4)) -> unknown unsupported-expression: CAST(j AS binary(4)): a conversion of JSON is not modelled yet.
+CAST(j AS varbinary(10)) -> unknown unsupported-expression: CAST(j AS varbinary(10)): a conversion of JSON is not modelled yet.
+CAST(j AS xml) -> unknown unsupported-expression: CAST(j AS xml): a conversion of JSON is not modelled yet.
 CAST(j AS sql_variant) -> unknown unsupported-expression: CAST(j AS sql_variant): a conversion to this type is not modelled yet.
 CAST(j AS json) -> unknown (no unknown recorded)
-CAST(j AS varchar) -> unknown (no unknown recorded)
-CAST(j AS nvarchar) -> unknown (no unknown recorded)
-CAST(j AS varbinary) -> unknown (no unknown recorded)
+CAST(j AS varchar) -> varchar(30) string {length<=30}
+CAST(j AS nvarchar) -> nvarchar(30) string {length<=30}
+CAST(j AS varbinary) -> unknown unsupported-expression: CAST(j AS varbinary): a conversion of JSON is not modelled yet.
 CAST(1 AS bit) -> bit boolean
 CAST(1 AS tinyint) -> tinyint number/uint8 {[0 255]}
 CAST(1 AS smallint) -> smallint number/int16 {[-32768 32767]}

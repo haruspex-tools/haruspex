@@ -1,6 +1,6 @@
 -- Query maker, seed 1477.
 -- claim: claim results[0][].c*: a string holding JSON
--- status: open
+-- status: fixed
 -- session: undeclared
 -- reason: a function of JSON text gives text that need not be JSON: UPPER writes true and null as TRUE and NULL
 -- server: {"A":[TRUE,NULL],"B":""}

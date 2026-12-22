@@ -106,6 +106,33 @@ public class ValueEqualityTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void An_unknown_shape_is_read_only_from_a_value_that_is_not_json_and_is_null_for_being_unknown(int seed)
+    {
+        // A rule may hand back an operand of unknown shape as its own result, so such a value may claim nothing, however made.
+        EquatableArray<IrNullReason> known = [new(IrNullRule.NullableColumn, "dbo.t.a")];
+        var why = new UnknownShape(IrUnknownReason.JsonShapeUnknown, "a", Generator.Places[0]);
+        var made = Sample(seed).SelectMany(v => new[]
+        {
+            v, v with { Shape = why }, v with { IsLiveJson = true }, v with { NullableBecause = [] }, v with { NullableBecause = known, IsLiveJson = false },
+            v with { Shape = why, NullableBecause = [] }, v with { Shape = new OpaqueShape(why), IsLiveJson = false }, v.AsOperand(), Value.Join(v, v with { Shape = why }, Generator.Places[0], "@v"), Value.Unknown(why),
+        }).ToList();
+
+        Assert.Contains(made, v => v.Shape is OpaqueShape);
+        Assert.Contains(made, v => v.Shape is UnknownShape);
+        foreach (var value in made)
+        {
+            var claimsNothing = !value.IsLiveJson && value.NullableBecause.Any(r => r.Rule == IrNullRule.Unknown);
+            Assert.True(value.Shape is not UnknownShape || claimsNothing, $"seed {seed}: {value}");
+            Assert.True(value.Shape is not OpaqueShape || !claimsNothing, $"seed {seed}: {value}");
+            Assert.Equal(value.Why is not null, value.Shape is UnknownShape or OpaqueShape);
+            var operand = value.AsOperand();
+            Assert.True(operand.Shape is not OpaqueShape || operand.IsLiveJson, $"seed {seed}: {value} as an operand");
+            Assert.Equal(value.Why, operand.Why);
+        }
+    }
+
     [Fact]
     public void A_join_takes_values_differing_only_in_digits_or_json_why_as_one()
     {
@@ -280,6 +307,7 @@ public class ValueEqualityTests
         {
             ScalarShape scalar => ScalarShape.FromIr(scalar.Type with { Sql = scalar.Type.Sql + " changed" }),
             UnknownShape unknown => unknown with { Detail = unknown.Detail + " changed" },
+            OpaqueShape opaque => opaque with { Why = (UnknownShape)Changed(opaque.Why) },
             NeverShape never => never with { At = never.At with { Line = never.At.Line + 1 } },
             RecursiveShape => new RecursiveShape(new ObjectName("dbo", "other")),
             TableRowShape row => row with { Type = new ObjectName("dbo", "other") },

@@ -320,14 +320,14 @@ VAR(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled ye
 VARP(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
 COUNT(j) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(j) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(j) -> unknown (no unknown recorded)
-AVG(j) -> unknown (no unknown recorded)
-MIN(j) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
-MAX(j) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
-STDEV(j) -> unknown (no unknown recorded)
-STDEVP(j) -> unknown (no unknown recorded)
-VAR(j) -> unknown (no unknown recorded)
-VARP(j) -> unknown (no unknown recorded)
+SUM(j) -> unknown unsupported-expression: SUM(j): SUM of a value of this type is not modelled yet.
+AVG(j) -> unknown unsupported-expression: AVG(j): AVG of a value of this type is not modelled.
+MIN(j) -> unknown unsupported-expression: MIN of a value that is not a scalar is not modelled: MIN(j)
+MAX(j) -> unknown unsupported-expression: MAX of a value that is not a scalar is not modelled: MAX(j)
+STDEV(j) -> unknown unsupported-expression: STDEV(j): STDEV of a value of this type is not modelled.
+STDEVP(j) -> unknown unsupported-expression: STDEVP(j): STDEVP of a value of this type is not modelled.
+VAR(j) -> unknown unsupported-expression: VAR(j): VAR of a value of this type is not modelled.
+VARP(j) -> unknown unsupported-expression: VARP(j): VARP of a value of this type is not modelled.
 COUNT(*) + MIN(bt) -> unknown unsupported-expression: MIN(bt): SQL Server refuses MIN of bit.
 MIN(bt) + COUNT(*) -> unknown unsupported-expression: MIN(bt): SQL Server refuses MIN of bit.
 COUNT(*) + MIN(ti) -> int number/int32 null:count-overflow,empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}

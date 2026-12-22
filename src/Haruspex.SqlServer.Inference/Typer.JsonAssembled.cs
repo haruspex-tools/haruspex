@@ -20,7 +20,7 @@ internal sealed partial class Typer
     {
         if (value.Pieces is { } pieces)
             return pieces;
-        if (value.IsLiveJson && value.Shape is not UnknownShape)
+        if (value is { IsLiveJson: true, Why: null })
             return [new JsonPiece(value.Shape)];
         if (!value.IsLiveJson && value.Shape is ScalarShape { Type.Facets.Values: { Match: IrExactMatch } set } && set.Items.All(v => v.IsString && v.Text.All(NeedsNoEscape)))
             return [new SafeTextPiece(value.Shape, $"{Text(expression)} is written into the brackets as text, outside quotes", At(expression))];
@@ -146,7 +146,7 @@ internal sealed partial class Typer
     /// else, such as a <c>json</c> value, which SQL Server refuses to concatenate (257).
     /// </summary>
     private ScalarType? LiveText(Value value, ScalarExpression expression) =>
-        value.IsLiveJson && value.Shape is not UnknownShape && LiveJsonType(expression) is { IsMax: true } type && type.Type == BuiltInType.NVarChar ? type : null;
+        value is { IsLiveJson: true, Why: null } && LiveJsonType(expression) is { IsMax: true } type && type.Type == BuiltInType.NVarChar ? type : null;
 
     /// <summary>
     /// The pieces of <c>concat(a, b, …)</c>, a NULL argument counting as empty, or of <c>concat_ws(separator, a, b, …)</c>, a NULL

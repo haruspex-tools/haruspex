@@ -42,7 +42,7 @@ internal sealed partial class Typer
         if (declared.IsLiveJson || declared.Shape is not ScalarShape { BuiltIn: { } to } column)
             return declared;
         var typeOnly = ScalarFacets.TypeOnly(column.Type.Facets);
-        if (value.Shape is UnknownShape unknown)
+        if (value.Why is { } unknown)
         {
             summaries.Assigned.Record(unknown);
             return declared.WithNullableBecause(NullReasons.Join(declared.NullableBecause, NullReasons.Join(value.NullableBecause, [new IrNullReason(IrNullRule.Unknown, unknown.At.ToString())])));

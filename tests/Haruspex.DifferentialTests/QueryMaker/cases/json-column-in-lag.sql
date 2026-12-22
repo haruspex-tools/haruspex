@@ -1,6 +1,6 @@
 -- Query maker, seed 1443, reduced by hand.
 -- claim: claim results[0][].c*: a non-null value
--- status: open
+-- status: fixed
 -- reason: LAG is NULL for a partition's first row, whatever its column says
 -- server: NULL
 SET QUOTED_IDENTIFIER ON;

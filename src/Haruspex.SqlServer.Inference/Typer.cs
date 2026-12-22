@@ -193,7 +193,7 @@ internal sealed partial class Typer(
             switch (element)
             {
                 case SelectScalarExpression scalar:
-                    var value = Projected(Expression(scalar.Expression, row), scalar.Expression, row);
+                    var value = Projected(Selected(scalar.Expression, row), scalar.Expression, row);
                     var name = binder.ColumnName(scalar, row.Bound);
                     var pseudo = Binder.NamedAfterAnUnrecordedColumn(Binder.Reference(scalar.Expression));
                     columns.Add(new RowColumn(name, value, At(scalar), Origin(scalar.Expression, scope), scalar.Expression)
@@ -317,7 +317,7 @@ internal sealed partial class Typer(
             c.Name,
             // A rowset column delivers JSON as text: the driver sees an nvarchar. Its content is what it parses to. JSON computed from
             // a masked column is its mask, which is no JSON (Value.Masked), so it is the unknown it is, and claims no text of JSON.
-            c.Value is { IsLiveJson: true, IsMasked: true, Shape: UnknownShape masked } ? masked
+            c.Value is { IsLiveJson: true, IsMasked: true, Why: { } masked } ? masked
                 : c.Value.IsLiveJson ? new JsonTextShape(c.Value.Shape) : c.Value.Shape,
             IrPresence.Always,
             c.Value.NullableBecause)
@@ -492,6 +492,12 @@ internal sealed partial class Typer(
     }
 
     /// <summary>
+    /// What an expression gives as an operand of another, or where it is stored (<see cref="Value.AsOperand"/>). A select list's
+    /// column, a VALUES list's and a JSON constructor's arguments, which pass a value on unchanged, read it as <see cref="Selected"/> gives it.
+    /// </summary>
+    internal Value Expression(ScalarExpression expression, ReadScope scope) => Selected(expression, scope).AsOperand();
+
+    /// <summary>
     /// What an expression gives. A node whose type <see cref="AcceptedNodes"/> doesn't list is not modelled, whatever arm below
     /// might match it, since nothing says how its properties are read (decision 0113).
     /// </summary>
@@ -499,7 +505,7 @@ internal sealed partial class Typer(
     /// An expression computed from a masked value is masked as a whole, whatever rule typed it (<see cref="MaskedIfFrom"/>). One
     /// computed from a graph table's id is unknown unless its rule was observed over one (<see cref="GraphGuarded"/>).
     /// </remarks>
-    internal Value Expression(ScalarExpression expression, ReadScope scope)
+    internal Value Selected(ScalarExpression expression, ReadScope scope)
     {
         var before = masked.Count;
         graphIds.Open();
@@ -536,7 +542,7 @@ internal sealed partial class Typer(
     /// </summary>
     private Value Collated(PrimaryExpression expression, ReadScope scope)
     {
-        var value = Uncollated(expression, scope);
+        var value = Uncollated(expression, scope).AsOperand();
         return value.Shape is UnknownShape ? value : TypeOf(value) switch
         {
             { IsString: true, IsNational: true } => value,
@@ -550,7 +556,7 @@ internal sealed partial class Typer(
     {
         ColumnReferenceExpression { ColumnType: ColumnType.PseudoColumnAction } action => MergeAction(action, scope),
         ColumnReferenceExpression column => Column(column, scope),
-        ParenthesisExpression parenthesis => Expression(parenthesis.Expression, scope),
+        ParenthesisExpression parenthesis => Selected(parenthesis.Expression, scope),
         ScalarSubquery subquery => Subquery(subquery, scope),
 
         // Every built-in function, by the function table (Typer.FunctionTable.cs): the one path a call is typed by.
@@ -799,8 +805,8 @@ internal sealed partial class Typer(
     {
         if (row.Unlisted is { } whole)
             return Value.Unknown(whole);
-        if (row.Columns.Select(c => c.Value).FirstOrDefault(v => v.Shape is UnknownShape) is { } unknown)
-            return Value.Unknown((UnknownShape)unknown.Shape);
+        if (row.Columns.Select(c => c.Value).FirstOrDefault(v => v.Why is not null) is { Why: { } unknown })
+            return Value.Unknown(unknown);
 
         var type = clause.Options.Any(o => o.OptionKind == XmlForClauseOptions.Type)
             ? ScalarType.Of(BuiltInType.Xml)
@@ -1028,7 +1034,7 @@ internal sealed partial class Typer(
             if (!keys.Add(key.Value))
                 return Value.Unknown(Unsupported(IrUnknownReason.DuplicateColumn, $"The key '{key.Value}' is used more than once in json_object, which writes it twice.", At(pair.JsonKeyName)));
 
-            var value = Expression(pair.JsonValue, scope.WritingAsJson(Strip(pair.JsonValue)));
+            var value = Selected(pair.JsonValue, scope.WritingAsJson(Strip(pair.JsonValue)));
             var presence = value.NullableBecause.Count > 0 && !nullOnNull ? IrPresence.OmittedWhenNull : IrPresence.Always;
             fields.Add(new FieldShape(key.Value, value.Shape, presence, value.NullableBecause));
         }
@@ -1043,11 +1049,11 @@ internal sealed partial class Typer(
     /// </summary>
     private Value JsonArrayConstructor(FunctionCall call, ReadScope scope, bool nullOnNull)
     {
-        var elements = call.Parameters.Select(p => Expression(p, scope.WritingAsJson(Strip(p)))).ToList();
+        var elements = call.Parameters.Select(p => Selected(p, scope.WritingAsJson(Strip(p)))).ToList();
         if (nullOnNull || elements.All(e => e.NullableBecause.Count == 0))
             return new Value(new TupleShape([.. elements.Select(e => new ElementShape(e.Shape, e.NullableBecause))]), [], IsLiveJson: true);
 
-        var variants = Distinct(elements.Select(e => e.Shape));
+        var variants = Distinct(elements.Select(e => e.Shape.Stated()));
         var present = elements.Count(e => e.NullableBecause.Count == 0);
         return new Value(
             new ArrayShape(variants.Count == 1 ? variants[0] : new UnionShape([.. variants]), [], MinItems: present > 0 ? present : null, MaxItems: elements.Count),
@@ -1083,7 +1089,7 @@ internal sealed partial class Typer(
         if (call.Parameters.Count != 1)
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"json_arrayagg of {call.Parameters.Count} values is not modelled: {Text(call)}", At(call)));
 
-        var value = Expression(call.Parameters[0], scope.InAggregate());
+        var value = Selected(call.Parameters[0], scope.InAggregate());
         var neverEmpty = nullOnNull || value.NullableBecause.Count == 0;
         return new Value(
             new ArrayShape(value.Shape, nullOnNull ? value.NullableBecause : [], MinItems: neverEmpty ? 1 : null),
@@ -1100,7 +1106,7 @@ internal sealed partial class Typer(
         if (call.JsonParameters is not [var pair])
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"This form of json_objectagg is not modelled: {Text(call)}", At(call)));
 
-        var value = Expression(pair.JsonValue, scope.InAggregate());
+        var value = Selected(pair.JsonValue, scope.InAggregate());
         return new Value(new RecordShape(value.Shape, nullOnNull ? value.NullableBecause : []), Aggregate(call, scope), IsLiveJson: true);
     }
 
