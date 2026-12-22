@@ -323,7 +323,10 @@ public static class SyntaxReader
         // Only a table type's columns record a default: a table's would be read past either way, and a package keeps a table's
         // defaults apart from it, where its reader doesn't look.
         var columns = table.Columns.Select((c, i) => c with { HasDefault = definition.ColumnDefinitions[i].DefaultConstraint is not null });
-        return new TableType(name, table.Span, [.. columns], table.PrimaryKey, table.Checks, table.UniqueKeys);
+        return new TableType(name, table.Span, [.. columns], table.PrimaryKey, table.Checks, table.UniqueKeys)
+        {
+            Defaults = [.. definition.ColumnDefinitions.Where(c => c.DefaultConstraint is not null).Select(c => new ColumnDefault(c.ColumnIdentifier.Value, c.DefaultConstraint.Expression))],
+        };
     }
 
     /// <summary>

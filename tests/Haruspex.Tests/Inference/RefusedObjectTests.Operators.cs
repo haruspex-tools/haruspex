@@ -129,7 +129,7 @@ public partial class RefusedObjectTests
             string Named(string text) => string.Format(System.Globalization.CultureInfo.InvariantCulture, text, names[0], names[1]);
             foreach (var definitions in new string[][] { [Named(first), Named(second)], [Named(second), Named(first)] })
             {
-                var (outcome, reader) = InKind("procedure", "", Named(query), "Latin1_General_100_CI_AS", 170, Typed + "\nGO\n" + string.Join("\nGO\n", definitions));
+                var (outcome, reader) = InKind("procedure", "", Named(query), "Latin1_General_100_CI_AS", 170, Typed, definitions);
                 Assert.Equal(refused, Refusals(outcome).Any(w => w.Message.StartsWith(reader + ": ", StringComparison.Ordinal) && w.Message.Contains("(error 402)", StringComparison.Ordinal)));
             }
         }

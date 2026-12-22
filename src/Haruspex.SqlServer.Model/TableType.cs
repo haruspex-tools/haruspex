@@ -29,6 +29,12 @@ public sealed record TableType(
     EquatableArray<CheckConstraint> Checks,
     EquatableArray<UniqueKey> UniqueKeys) : UserType(Name, Span), ITable
 {
+    /// <summary>What its <c>CREATE TYPE</c> declares beside its columns and <c>CHECK</c>s (<see cref="Table.Creation"/>); null when the source doesn't give it.</summary>
+    public TableCreation? Creation { get; init; }
+
+    /// <summary>The <c>DEFAULT</c>s it gives its columns.</summary>
+    public EquatableArray<ColumnDefault> Defaults { get; init; } = [];
+
     /// <summary>Never: a table type can't be a graph table.</summary>
     public bool IsGraph => false;
 
