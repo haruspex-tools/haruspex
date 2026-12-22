@@ -2,7 +2,7 @@ namespace Haruspex.DifferentialTests.QueryMaker;
 
 /// <summary>
 /// Makes a failing case smaller while it still fails (delta debugging, in the greedy form test-case reducers such as C-Reduce
-/// use): first the procedure's body, then the data. Each move makes the text strictly shorter, so the search ends; a move is
+/// use): first the procedure's body, then the data, then the schema. Each move makes the text strictly shorter, so the search ends; a move is
 /// kept only when the case still breaks the same claim, which the caller's test decides by running it on the server.
 /// </summary>
 internal static class Shrinker
@@ -32,7 +32,7 @@ internal static class Shrinker
         }
 
         // The data: whole tables first, then each row, children before the parents they refer to.
-        foreach (var table in Schema.Tables.Reverse())
+        foreach (var table in data.Schema.Tables.Reverse())
         {
             if (Over())
                 break;
@@ -53,6 +53,25 @@ internal static class Shrinker
             var without = data.Without(row);
             if (await fails(body, without).ConfigureAwait(false))
                 data = without;
+        }
+
+        // The schema last, when nothing left needs most of it.
+        progress = true;
+        while (progress && !Over())
+        {
+            progress = false;
+            foreach (var candidate in DatabaseSchema.Smaller(data, body.ToString()))
+            {
+                if (Over())
+                    break;
+                tries++;
+                if (await fails(body, candidate).ConfigureAwait(false))
+                {
+                    data = candidate;
+                    progress = true;
+                    break;
+                }
+            }
         }
 
         return (body, data, tries);

@@ -1,7 +1,6 @@
 # The query maker
 
-A random query maker, used as a soundness oracle (spike QM1). It generates procedures and data over an invented schema from a
-seed, runs each procedure on a real SQL Server and checks what comes back against the IR haruspex inferred for it, with the
+A random query maker, used as a soundness oracle (spike QM1). It generates a schema, procedures and data from a seed, runs each procedure on a real SQL Server and checks what comes back against the IR haruspex inferred for it, with the
 same validator the fixtures are held to ([`IrValidator`](../Validation/IrValidator.cs)). A claim that a value breaks is
 shrunk to a small case, written out as one script, ready to become an observation test.
 
@@ -10,7 +9,9 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
 
 ## What a batch does
 
-1. **Generates** 200 procedures from the seed ([`Generator`](Generator.cs)) and four data sets ([`DataMaker`](DataMaker.cs)):
+1. **Makes a schema** from the seed ([`SchemaMaker`](SchemaMaker.cs)): two to four tables. A batch whose seed is a multiple of four
+   takes the one written by hand instead ([`database/schema.sql`](database/schema.sql)), the only one procedures write to.
+   It then **generates** 200 procedures from the seed ([`Generator`](Generator.cs)) and four data sets ([`DataMaker`](DataMaker.cs)):
    every table empty, edge values, few values repeated with a table left empty, and ordinary values.
 2. **Infers** each procedure with haruspex, alone, from a folder holding the schema and the procedure ([`Inference`](Inference.cs)).
 3. **Deploys** the schema and the procedures into a database of the batch's own, named `hxqm1_` with the seed
@@ -34,7 +35,8 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
    ([`KnownDifferences`](KnownDifferences.cs)), as a limit the Inference README documents: a `FOR JSON … WITHOUT_ARRAY_WRAPPER` result the IR doesn't bound to one
    row is claimed as one object, and over several rows its text is several values, which no parser accepts; and the same
    text in a column, from such a subquery, counted under a cause of its own since the README words the limit for a result.
-6. **Shrinks** the first few failures ([`Shrinker`](Shrinker.cs)): the body first, then the data, keeping each change while
+6. **Shrinks** the first few failures ([`Shrinker`](Shrinker.cs)): the body first, then the data, then the schema's tables,
+   constraints and columns ([`DatabaseSchema`](DatabaseSchema.cs)), keeping each change while
    the case still breaks the same claim at the same place. The finding's message is then the shrunk case's, not the first
    procedure's.
 
@@ -51,6 +53,11 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   `The_schema_the_generator_knows_is_the_one_the_script_creates`. JSON is a family of its own, since the json type can't
   be compared, grouped, ordered or made distinct: it is only read by the JSON functions and `OPENJSON`, nested by
   `FOR JSON` and the constructors, and returned.
+- **Schemas that differ.** A claim that rests on a constraint is only tried by the constraints there are. A made schema varies its
+  primary keys (one column, two or none), foreign keys, unique constraints and indexes over columns that may be NULL, filtered
+  indexes, `CHECK`s, `DEFAULT`s, computed columns and types. Some `CHECK`s and foreign keys are disabled, and their rows break them.
+  Each `CHECK` is kept as data too ([`TableRule`](TableRule.cs)), so the rows sit on its edges. A `WHERE` often looks rows up by a key,
+  as a claim of at most one row needs.
 - **What it generates.** `SELECT` with joins of each kind, `APPLY`, derived tables, CTEs, `VALUES`, `CASE`, `IIF`,
   `COALESCE`, `NULLIF`, aggregates, `GROUP BY`, `HAVING`, windows, `TOP`, `OFFSET`, set operations and subqueries; and JSON:
   `FOR JSON` (`PATH` with nested names, `AUTO`, `ROOT`, `WITHOUT_ARRAY_WRAPPER`, `INCLUDE_NULL_VALUES`) as the result or a

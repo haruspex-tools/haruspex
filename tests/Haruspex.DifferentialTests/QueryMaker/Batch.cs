@@ -21,17 +21,19 @@ internal static partial class Batch
     {
         var clock = Stopwatch.StartNew();
         var report = new BatchReport(seed);
-        var generator = new Generator(seed);
+        var schema = SchemaMaker.For(seed);
+        var generator = new Generator(seed, schema);
         var procedures = Enumerable.Range(1, options.Procedures).Select(generator.Procedure).ToList();
-        var sets = DataMaker.Sets(seed);
+        var sets = DataMaker.Sets(seed, schema);
         report.Generated = procedures.Count;
         report.Unmodelled = procedures.Count(p => p.Unmodelled);
-        report.Digest = Digest(procedures, sets);
+        report.Written = schema.Writable;
+        report.Digest = Digest(schema, procedures, sets);
         foreach (var form in procedures.SelectMany(p => p.Forms))
             BatchReport.Count(report.Forms, form);
 
         var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-" + Guid.NewGuid().ToString("N"));
-        var inferred = procedures.ToDictionary(p => p.Name, p => Inference.Infer(p.Text, Path.Combine(scratch, p.Name)), StringComparer.Ordinal);
+        var inferred = procedures.ToDictionary(p => p.Name, p => Inference.Infer(p.Text, Path.Combine(scratch, p.Name), schema.Script), StringComparer.Ordinal);
         foreach (var (_, result) in inferred)
         {
             if (result.Refusal is { } why)
@@ -39,7 +41,7 @@ internal static partial class Batch
         }
 
         await using var database = await QueryMakerServer.CreateAsync(seed).ConfigureAwait(false);
-        foreach (var batch in Deployer.Batches(Schema.Script))
+        foreach (var batch in Deployer.Batches(schema.Script))
             await database.ExecuteAsync(batch, cancel).ConfigureAwait(false);
 
         var created = new List<GeneratedProcedure>();
@@ -96,7 +98,7 @@ internal static partial class Batch
             foreach (var set in sets)
             {
                 await LoadAsync(database, set, report, cancel).ConfigureAwait(false);
-                var loaded = await NextIdentityAsync(session).ConfigureAwait(false);
+                var loaded = schema.Writable ? await NextIdentityAsync(session).ConfigureAwait(false) : null;
                 foreach (var procedure in created)
                 {
                     if (clock.Elapsed > options.Limit)
@@ -157,6 +159,9 @@ internal static partial class Batch
                         Note(report, new Finding(signature, message, procedure, procedure.Body, set, arguments));
                 }
 
+                if (!schema.Writable)
+                    continue;
+
                 // Every write was rolled back and the identity put back: the next reading_id is the one a fresh load gives,
                 // one past the rows loaded, and the same as straight after the load.
                 var rows = set.Rows.Count(r => r.Table == Schema.Reading);
@@ -178,6 +183,7 @@ internal static partial class Batch
                 var finding = report.Findings[i];
                 var shrink = new ShrinkRun(database, finding, seed, Path.Combine(scratch, "shrink"));
                 var (body, data, tries) = await Shrinker.ShrinkAsync(finding.Body, finding.Data, shrink.FailsAsync, options.ShrinkTries, () => clock.Elapsed >= options.Limit).ConfigureAwait(false);
+                _ = await shrink.RestoreAsync().ConfigureAwait(false);
                 // The message of the last candidate that failed, which is the case shrunk: the first one's columns and types may be gone.
                 finding = finding with { Body = body, Data = data, Shrunk = true, Tries = tries, Message = shrink.Message ?? finding.Message };
                 if (KnownCase.All.FirstOrDefault(k => k.IsOpen && finding.Is(k, seed)) is { } known)
@@ -206,10 +212,12 @@ internal static partial class Batch
     public static void Dump(int seed, int procedures, string folder)
     {
         Directory.CreateDirectory(folder);
-        var generator = new Generator(seed);
+        var schema = SchemaMaker.For(seed);
+        File.WriteAllText(Path.Combine(folder, "schema.sql"), schema.Script);
+        var generator = new Generator(seed, schema);
         foreach (var procedure in Enumerable.Range(1, procedures).Select(generator.Procedure))
             File.WriteAllText(Path.Combine(folder, procedure.Name + ".sql"), procedure.Text);
-        foreach (var set in DataMaker.Sets(seed))
+        foreach (var set in DataMaker.Sets(seed, schema))
             File.WriteAllText(Path.Combine(folder, "data." + set.Name + ".sql"), set.Script);
     }
 
@@ -252,9 +260,9 @@ internal static partial class Batch
     [GeneratedRegex(@"\.c\d+\b")]
     private static partial Regex ColumnName();
 
-    private static string Digest(IEnumerable<GeneratedProcedure> procedures, IEnumerable<DataSet> sets)
+    private static string Digest(DatabaseSchema schema, IEnumerable<GeneratedProcedure> procedures, IEnumerable<DataSet> sets)
     {
-        var text = string.Join("\n", procedures.Select(p => p.Text).Concat(sets.Select(s => s.Script)));
+        var text = schema.Script + string.Join("\n", procedures.Select(p => p.Text).Concat(sets.Select(s => s.Script)));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
     }
 
@@ -278,9 +286,12 @@ internal static partial class Batch
     /// </summary>
     public static async Task<int> LoadAsync(ScratchDatabase database, DataSet set, BatchReport? report, CancellationToken cancel)
     {
-        // reading and memo are referred to by no key, so TRUNCATE empties them and restarts reading's IDENTITY, which keeps each
-        // data set's reading_id the same whatever ran before it; the parents are emptied with DELETE.
-        await database.ExecuteAsync("TRUNCATE TABLE qm.reading; TRUNCATE TABLE qm.memo; DELETE FROM qm.instrument; DELETE FROM qm.station;", cancel).ConfigureAwait(false);
+        // TRUNCATE empties a table no key refers to and restarts its IDENTITY, which keeps each data set's reading_id the same
+        // whatever ran before it; a parent is emptied with DELETE, after its children.
+        var tables = set.Schema.Tables;
+        await database.ExecuteAsync(
+            string.Join(" ", tables.Reverse().Select(t => tables.Any(c => c.ForeignKeys.Any(k => k.Parent == t.Name)) ? $"DELETE FROM {t.Name};" : $"TRUNCATE TABLE {t.Name};")),
+            cancel).ConfigureAwait(false);
         var refused = 0;
         foreach (var rows in set.Rows.GroupBy(r => r.Table))
         {
@@ -295,8 +306,8 @@ internal static partial class Batch
             catch (SqlException)
             {
                 // The rollback doesn't put the identity back.
-                if (rows.Key == Schema.Reading)
-                    await database.ExecuteAsync("TRUNCATE TABLE qm.reading;", cancel).ConfigureAwait(false);
+                if (rows.Key.Columns.Any(c => c.Identity))
+                    await database.ExecuteAsync($"TRUNCATE TABLE {rows.Key.Name};", cancel).ConfigureAwait(false);
             }
 
             foreach (var row in rows)
@@ -472,14 +483,45 @@ internal static partial class Batch
         private DataSet? loaded;
         private int attempt;
 
+        // The schema whose tables the database holds: the batch's own, until the shrinker drops something from it.
+        private string deployed = finding.Data.Schema.Script;
+
         /// <summary>What the last candidate that failed broke, as the report words it.</summary>
         public string? Message { get; private set; }
+
+        /// <summary>Puts the schema's tables in the database in place of those there, or says the server refuses them.</summary>
+        private async Task<bool> DeployAsync(DatabaseSchema schema)
+        {
+            if (schema.Script == deployed)
+                return true;
+            deployed = "";
+            loaded = null;
+            try
+            {
+                await database.ExecuteAsync(string.Join(" ", finding.Data.Schema.Tables.Reverse().Select(t => $"DROP TABLE IF EXISTS {t.Name};")), CancellationToken.None).ConfigureAwait(false);
+                // The first batch makes the SQL schema, which stays.
+                foreach (var batch in Deployer.Batches(schema.Script).Where(b => !b.Contains("CREATE SCHEMA", StringComparison.Ordinal)))
+                    await database.ExecuteAsync(batch, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (SqlException)
+            {
+                return false;
+            }
+
+            deployed = schema.Script;
+            return true;
+        }
+
+        /// <summary>Puts back the schema the batch ran over, for the finding after this one.</summary>
+        public Task<bool> RestoreAsync() => DeployAsync(finding.Data.Schema);
 
         public async Task<bool> FailsAsync(Node body, DataSet data)
         {
             var text = finding.Procedure.Create(body);
-            var inferred = Inference.Infer(text, Path.Combine(scratch, (++attempt).ToString(CultureInfo.InvariantCulture)));
+            var inferred = Inference.Infer(text, Path.Combine(scratch, (++attempt).ToString(CultureInfo.InvariantCulture)), data.Schema.Script);
             if (inferred is not { Ir: { } ir, Object: { } target })
+                return false;
+            if (!await DeployAsync(data.Schema).ConfigureAwait(false))
                 return false;
             await database.ExecuteAsync($"DROP PROCEDURE IF EXISTS {finding.Procedure.Name};", CancellationToken.None).ConfigureAwait(false);
             var refusal = await CreateAsync(database, text, CancellationToken.None).ConfigureAwait(false);

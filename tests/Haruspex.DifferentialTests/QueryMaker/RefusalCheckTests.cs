@@ -16,6 +16,8 @@ public class RefusalCheckTests(SqlServerFixture server)
     [InlineData(Warned, 8156, Creation.RefusedForAnotherError)]
     [InlineData("SQL Server refuses to create the procedure qm.p: t has no column x (error 207).", null, Creation.CreatedThoughWarned)]
     [InlineData("qm.p: a and b, which SQL Server refuses (error 402 or 8117), so the procedure cannot be created; convert one.", 8117, Creation.RefusedAsWarned)]
+    [InlineData("qm.p: a and b, which SQL Server refuses (error 402, or 8117 at compatibility level 100), so the procedure cannot be created; convert one.", 402, Creation.RefusedAsWarned)]
+    [InlineData("qm.p: a and b, which SQL Server refuses (error 402, or 8117 at compatibility level 100), so the procedure cannot be created; convert one.", 8117, Creation.RefusedForAnotherError)]
     [InlineData(null, 8155, Creation.RefusedThoughTyped)]
     [InlineData(null, null, Creation.Created)]
     public void What_the_server_does_with_a_module_is_held_to_what_haruspex_warned(string? warning, int? error, Creation creation) =>

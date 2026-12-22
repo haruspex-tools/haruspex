@@ -8,6 +8,9 @@ internal sealed class BatchReport(int seed)
 {
     public int Seed { get; } = seed;
 
+    /// <summary>Whether it ran over the schema written by hand, not one made from its seed.</summary>
+    public bool Written { get; set; }
+
     public int Generated { get; set; }
 
     public int Unmodelled { get; set; }
@@ -81,7 +84,7 @@ internal sealed class BatchReport(int seed)
     {
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"== QM1 batch, seed {Seed}: {Elapsed.TotalSeconds:F0} s{(StoppedAtBudget ? ", stopped at its time budget" : "")}\n");
-        text.Append(CultureInfo.InvariantCulture, $"digest {Digest}\n");
+        text.Append(CultureInfo.InvariantCulture, $"digest {Digest}, over {(Written ? "the schema written by hand" : "a schema made from the seed")}\n");
         text.Append(CultureInfo.InvariantCulture, $"generated {Generated} ({Unmodelled} with a form haruspex doesn't model); meant to be created {MeantValid}, created on the server {Created}; inferred by haruspex {Inferred} (results listed and every column typed {Typed}, partly unknown {PartlyUnknown})\n");
         text.Append(CultureInfo.InvariantCulture, $"calls {Calls}, validated {Validated}\n");
         Section(text, "haruspex refused", Refused);

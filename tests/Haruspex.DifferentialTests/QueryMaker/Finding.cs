@@ -28,7 +28,7 @@ internal sealed record Finding(string Signature, string Message, GeneratedProced
         text.Append(CultureInfo.InvariantCulture, $"-- claim: {Signature}\n-- status: open\n-- reason:\n-- server:\n");
         // The schema's persisted computed column needs QUOTED_IDENTIFIER on, which plain sqlcmd leaves off (1934).
         text.Append("SET QUOTED_IDENTIFIER ON;\nGO\n");
-        text.Append(Schema.Script.TrimEnd()).Append('\n');
+        text.Append(Data.Schema.Script.TrimEnd()).Append('\n');
         foreach (var row in Data.Rows)
             text.Append(row.Insert).Append('\n');
         if (Data.Rows.Count > 0)

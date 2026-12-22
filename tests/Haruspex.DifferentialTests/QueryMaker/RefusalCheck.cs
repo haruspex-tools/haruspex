@@ -40,6 +40,7 @@ internal static partial class RefusalCheck
     private static IEnumerable<int> Errors(string message) =>
         ErrorNumbers().Matches(message).SelectMany(m => m.Groups.Values.Skip(1)).Where(g => g.Success).Select(g => int.Parse(g.Value, CultureInfo.InvariantCulture));
 
-    [GeneratedRegex(@"\(error (\d+)(?: or (\d+))?\)")]
+    // Batches run at the server's own compatibility level, so an error given for another level isn't one it may give here.
+    [GeneratedRegex(@"\(error (\d+)(?: or (\d+)|, or \d+ at compatibility level \d+)?\)")]
     private static partial Regex ErrorNumbers();
 }

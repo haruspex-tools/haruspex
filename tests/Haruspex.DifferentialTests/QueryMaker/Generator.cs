@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Haruspex.DifferentialTests.QueryMaker;
 
 /// <summary>
-/// Writes random procedures over <see cref="Schema"/>, typed by construction so that nearly all compile and run: every
+/// Writes random procedures over a schema, typed by construction so that nearly all compile and run: every
 /// expression is built for a <see cref="Family"/> from columns, literals, parameters and functions of that family, and only
 /// expressions of one family are combined. The same seed and index give the same procedure, byte for byte: the generator reads
 /// nothing but its <see cref="Random"/>, which, seeded, gives the same sequence on every platform and .NET version (its seeded
@@ -15,8 +15,13 @@ namespace Haruspex.DifferentialTests.QueryMaker;
 /// The bounds keep a batch quick and its queries small enough to read once shrunk: <see cref="MaxDepth"/>,
 /// <see cref="MaxQueryDepth"/>, <see cref="MaxSources"/> and <see cref="MaxItems"/>.
 /// </remarks>
-internal sealed partial class Generator(int seed)
+internal sealed partial class Generator(int seed, DatabaseSchema schema)
 {
+    /// <summary>A generator over the schema written by hand.</summary>
+    public Generator(int seed) : this(seed, Schema.Whole)
+    {
+    }
+
     public const int MaxDepth = 3;
     public const int MaxQueryDepth = 2;
     public const int MaxSources = 3;
@@ -35,7 +40,7 @@ internal sealed partial class Generator(int seed)
     public GeneratedProcedure Procedure(int index)
     {
         // Each procedure has a generator of its own, so procedure 7 is the same whether or not procedures 1 to 6 were made.
-        var build = new Build(new Random(Mix(seed, index)));
+        var build = new Build(new Random(Mix(seed, index)), schema);
         return build.Procedure($"qm.p{index.ToString("D4", CultureInfo.InvariantCulture)}");
     }
 
@@ -80,7 +85,7 @@ internal sealed partial class Generator(int seed)
     /// <summary>A CTE the statement defines, readable as a table.</summary>
     private sealed record Cte(string Name, IReadOnlyList<(string Name, Family Family)> Columns);
 
-    private sealed partial class Build(Random random)
+    private sealed partial class Build(Random random, DatabaseSchema schema)
     {
         private readonly List<string> forms = [];
         private readonly List<Parameter> parameters = [];
@@ -191,7 +196,7 @@ internal sealed partial class Generator(int seed)
             ctes.Clear();
 
             // A write with OUTPUT, now and then (Generator.Writes.cs).
-            if (Roll() < WriteShare)
+            if (schema.Writable && Roll() < WriteShare)
                 return Write();
 
             var defined = new List<Node>();
@@ -248,15 +253,17 @@ internal sealed partial class Generator(int seed)
         {
             Use("unmodelled:" + form);
             unmodelled = null;
+            var first = schema.Tables[0];
+            var value = $"CASE WHEN s.{first.Columns[0].Name} IS NULL THEN 0 ELSE 1 END";
             return form switch
             {
                 // FOR XML must end the statement, before its semicolon: the body list's last statement ends with ";", so this
                 // reads as a second statement; it is written so instead.
                 "for-xml-raw" or "group-by-all" or "xmlnamespaces" => Node.Text("\nSELECT 1 AS c1 FOR XML RAW;"),
-                "checksum-over" => Node.Text("\nSELECT CHECKSUM_AGG(s.station_id) OVER () AS c1 FROM qm.station AS s;"),
-                "sql-variant" => Node.Text("\nSELECT CAST(SQL_VARIANT_PROPERTY(s.station_id, 'Precision') AS int) AS c1 FROM qm.station AS s;"),
-                "principal-id" => Node.Text("\nSELECT DATABASE_PRINCIPAL_ID() AS c1 FROM qm.station AS s;"),
-                "checksum-agg" => Node.Text("\nSELECT CHECKSUM_AGG(s.station_id) AS c1 FROM qm.station AS s;"),
+                "checksum-over" => Node.Text($"\nSELECT CHECKSUM_AGG({value}) OVER () AS c1 FROM {first.Name} AS s;"),
+                "sql-variant" => Node.Text($"\nSELECT CAST(SQL_VARIANT_PROPERTY({value}, 'Precision') AS int) AS c1 FROM {first.Name} AS s;"),
+                "principal-id" => Node.Text($"\nSELECT DATABASE_PRINCIPAL_ID() AS c1 FROM {first.Name} AS s;"),
+                "checksum-agg" => Node.Text($"\nSELECT CHECKSUM_AGG({value}) AS c1 FROM {first.Name} AS s;"),
                 _ => throw new InvalidOperationException(form),
             };
         }
@@ -302,7 +309,7 @@ internal sealed partial class Generator(int seed)
             // WHERE.
             var where = Node.Empty;
             if (scoped.Count > 0 && Roll() < 0.5)
-                where = Node.Optional("\nWHERE ", Predicate(row, 0));
+                where = Node.Optional("\nWHERE ", Roll() < 0.2 ? Lookup(row) : Predicate(row, 0));
 
             // GROUP BY, or one group of every row, or each row.
             // JSON is never a key: the json type can't be grouped (13636).
@@ -584,7 +591,7 @@ internal sealed partial class Generator(int seed)
                 return OpenJson(given.Count > 0 && Roll() < 0.5 ? Node.Expr(Family.Json, Pick(given).Name) : Literal(Family.Json));
             }
 
-            var table = Pick(Schema.Tables);
+            var table = Pick(schema.Tables);
             var tableAlias = Alias("t");
             return (Node.Of(Role.Source, null, $"{table.Name} AS {tableAlias}"),
                 [.. table.Columns.Select(c => new Scoped(tableAlias, c.Name, c.Family, (table, c)))]);
@@ -620,6 +627,26 @@ internal sealed partial class Generator(int seed)
         private string Alias(string prefix) => prefix + (++aliases).ToString(CultureInfo.InvariantCulture);
 
         // ---- predicates ---------------------------------------------------------------------------
+
+        /// <summary>
+        /// Rows looked up by a key of one of the tables, each of its columns equal to a value or NULL: what a claim of at most one
+        /// row rests on. A filtered index's key comes with its filter and without it, where it proves nothing.
+        /// </summary>
+        private Node Lookup(Context context)
+        {
+            var found = (from t in context.Scope.Columns.Where(c => c.Origin is not null).GroupBy(c => c.Alias, StringComparer.Ordinal)
+                         from key in t.First().Origin!.Value.Table.Keys
+                         select (Columns: key.Columns.Select(k => t.Single(c => c.Name == k)).ToList(), Filter: t.SingleOrDefault(c => c.Name == key.Filter))).ToList();
+            if (found.Count == 0)
+                return Predicate(context, 0);
+            Use("where:key");
+            var (columns, filter) = Pick(found);
+            var bare = new Context(new Scope([], context.Scope.Outer), Mode.Row, [], false, false, false, context.QueryDepth);
+            var parts = columns.Select(c => Roll() < 0.12 ? Node.Condition(c.Reference, " IS NULL") : Node.Condition(c.Reference, " = ", Leaf(bare, c.Family))).ToList();
+            if (filter is not null && Roll() < 0.5)
+                parts.Add(Node.Condition(filter.Reference, " IS NOT NULL"));
+            return parts.Aggregate((one, other) => Node.Condition(one, " AND ", other));
+        }
 
         private Node Predicate(Context context, int depth)
         {

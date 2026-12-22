@@ -25,7 +25,10 @@ internal sealed partial class Generator
             var roll = Roll();
             if (roll >= 0.75)
                 return Pair();
-            var form = Pick(CreationForms);
+            var form = Pick(schema.Writable ? CreationForms : [.. CreationForms.Where(f => f is not ("set-twice" or "variable-beside-column"))]);
+            var table = Pick(schema.Tables);
+            var grouped = table.Columns.Where(c => c.Family != Family.Json).Take(2).Select(c => c.Name).ToList();
+            var (one, two) = (grouped[0], grouped[1]);
             var refused = roll < 0.5;
             Use((refused ? "refused:" : "neighbour:") + form);
 
@@ -45,8 +48,8 @@ internal sealed partial class Generator
                 "json-unnamed" => Statement("SELECT (SELECT CONCAT(", E(), ", N'')", refused ? "" : " AS n", " FROM ", source, " FOR JSON PATH) AS c1"),
                 "json-twice" => Statement("SELECT (SELECT ", E(), " AS n, ", E(), refused ? " AS n" : " AS [o.n]", " FROM ", source, " FOR JSON PATH) AS c1"),
                 "json-empty-part" => Statement("SELECT (SELECT ", E(), refused ? " AS [a..b]" : " AS [a.b]", " FROM ", source, " FOR JSON PATH) AS c1"),
-                "json-auto-no-table" => Statement("SELECT (SELECT ", Literal(PickFamily()), " AS n", refused ? "" : " FROM qm.station AS s", " FOR JSON AUTO) AS c1"),
-                "xml-auto-no-table" => Statement("SELECT (SELECT ", Literal(Family.Int), " AS n", refused ? "" : " FROM qm.station AS s", " FOR XML AUTO) AS c1"),
+                "json-auto-no-table" => Statement("SELECT (SELECT ", Literal(PickFamily()), " AS n", refused ? "" : $" FROM {table.Name} AS s", " FOR JSON AUTO) AS c1"),
+                "xml-auto-no-table" => Statement("SELECT (SELECT ", Literal(Family.Int), " AS n", refused ? "" : $" FROM {table.Name} AS s", " FOR XML AUTO) AS c1"),
                 "xml-after-union" => Statement(refused
                     ? "SELECT d.n AS c1 FROM (SELECT 1 AS a UNION ALL SELECT 2 FOR XML PATH) AS d (n)"
                     : "SELECT d.n AS c1 FROM (SELECT u.a FROM (SELECT 1 AS a UNION ALL SELECT 2) AS u FOR XML PATH) AS d (n)"),
@@ -55,7 +58,7 @@ internal sealed partial class Generator
                 "variable-beside-column" => Use("write:update", Statement("DECLARE @w ", refused ? "date" : "smallint", "; UPDATE qm.reading SET @w = batch = 1 OUTPUT inserted.batch AS c1")),
                 "signed-text" => Statement("SELECT -", refused ? "'5'" : "5", " AS c1 FROM ", source),
                 "union-uneven" => Statement("SELECT ", Literal(Family.Int), " AS c1 UNION ALL SELECT ", Literal(Family.Int), refused ? ", 1" : ""),
-                "ungrouped" => Statement("SELECT s.name AS c1, COUNT(*) AS c2 FROM qm.station AS s GROUP BY s.region", refused ? "" : ", s.name"),
+                "ungrouped" => Statement($"SELECT s.{one} AS c1, COUNT(*) AS c2 FROM {table.Name} AS s GROUP BY s.{two}", refused ? "" : $", s.{one}"),
                 _ => throw new InvalidOperationException(form),
             };
         }
