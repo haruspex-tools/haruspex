@@ -188,6 +188,9 @@ examples of what 0.1.0 does, not all of it:
   too short for it, such as `1234567` or `true` where the procedure reads `varchar(3)`. Before, the server stored `123` or `tru`. The Zod and Valibot
   modules check both, the plain types and the JSON Schema only the boolean. Lengthen the column the procedure reads it as, or send
   a string that fits ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
+  refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there
+  too, so a value of neither, with one's nested key and a value the key can't hold, was accepted before and is refused.
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

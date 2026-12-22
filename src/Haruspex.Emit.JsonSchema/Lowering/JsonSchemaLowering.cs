@@ -61,7 +61,7 @@ internal static class JsonSchemaLowering
     private static JsonSchemaDocument Lower(JsonSchemaPlan plan, IEnumerable<JsonSchemaPlanEntry> entries, Func<string, string?>? documentOf, string what)
     {
         var unknowns = new UnknownDetails(plan.Document);
-        var types = new TypeLowering(plan.Document.Types, unknowns, new DeclaredClaims(plan.Document), documentOf);
+        var types = new TypeLowering(plan.Document.Types, plan.Graph, unknowns, new DeclaredClaims(plan.Document), documentOf);
         List<SchemaProperty> definitions =
         [
             .. entries.Select(entry => entry switch

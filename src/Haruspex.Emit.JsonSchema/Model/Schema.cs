@@ -66,13 +66,19 @@ internal sealed record Schema(EquatableMap<string, SchemaValue> Keywords, Equata
             return this;
         if (this == Never with { Notes = Notes })
             return OfType("null") with { Notes = Notes };
+        var alone = OfType("null");
+
+        // A reference and what stands beside it must both accept the value, so null is added to neither but beside them.
+        if (Keywords.ContainsKey(Keyword.Ref))
+            return Beside();
         if (Keywords.GetValueOrDefault(Keyword.Enum) is SchemaValue.List items)
             return With(Keyword.Enum, new SchemaValue.List([.. items.Items, new SchemaValue.Null()]));
         if (Keywords.GetValueOrDefault(Keyword.Type) is SchemaValue.Text type)
             return With(Keyword.Type, new SchemaValue.List([type, nullType]));
-        var alone = OfType("null");
         if (Keywords.Count == 1 && Keywords.GetValueOrDefault(Keyword.AnyOf) is SchemaValue.List variants)
             return With(Keyword.AnyOf, new SchemaValue.List([.. variants.Items, new SchemaValue.Nested(alone)]));
-        return Any.With(Keyword.AnyOf, new SchemaValue.List([new SchemaValue.Nested(this with { Notes = [] }), new SchemaValue.Nested(alone)])) with { Notes = Notes };
+        return Beside();
+
+        Schema Beside() => Any.With(Keyword.AnyOf, new SchemaValue.List([new SchemaValue.Nested(this with { Notes = [] }), new SchemaValue.Nested(alone)])) with { Notes = Notes };
     }
 }
