@@ -78,7 +78,10 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   is the server's to say.
 - **Bounded.** Expressions nest at most three deep, queries two, CASE-like expressions four (the server refuses more than ten
   across subqueries), a FROM has at most three sources and a list at most six columns; each call may run ten seconds and a
-  batch fifteen minutes, shrinking included, which tries at most 500 candidates for each of the first five failures.
+  batch fifteen minutes, or what is left of the run's time when that is less. Shrinking tries at most 500 candidates for each
+  of the first five failures, and stops when that time is over, with the smallest case it had reached.
+- **Nothing left behind.** A batch's database is dropped when it ends, and when the run is stopped part-way by SIGTERM or
+  its process exits ([`RunDatabases`](../Server/RunDatabases.cs)). Only SIGKILL leaves one, named with the run's prefix.
 - **Explicit.** The batch test is `[Fact(Explicit = true)]`, so CI and the gates never run it; the generator's own tests
   (`QueryMakerTests`) need no server and run with the rest of the suite.
 
@@ -92,7 +95,8 @@ dotnet test --project tests/Haruspex.DifferentialTests -c Release \
   --filter-class Haruspex.DifferentialTests.QueryMaker.QueryMakerBatchTests --explicit only --output detailed
 ```
 
-Batch `n` of a run has the seed `HARUSPEX_QM_SEED + n`. `HARUSPEX_QM_PROCEDURES` makes a smaller batch (200 procedures when
+Batch `n` of a run has the seed `HARUSPEX_QM_SEED + n`. `HARUSPEX_QM_MINUTES` gives the run a time: alone, batches run until it
+is over; with `HARUSPEX_QM_BATCHES`, whichever ends first ([`RunLength`](RunLength.cs)). `HARUSPEX_QM_PROCEDURES` makes a smaller batch (200 procedures when
 unset), and `HARUSPEX_QM_DUMP` names a folder to write each batch's procedures and data sets to. `HARUSPEX_QM_PREFIX` names
 another prefix for the batch's databases (`hx` and up to ten lowercase letters, digits or underscores; `hxqm1_` when unset),
 so two people's batches on one server are told apart. Run a few batches at a time, never continuously and never in CI.

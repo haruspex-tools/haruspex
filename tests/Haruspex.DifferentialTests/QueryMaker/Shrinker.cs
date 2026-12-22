@@ -7,18 +7,21 @@ namespace Haruspex.DifferentialTests.QueryMaker;
 /// </summary>
 internal static class Shrinker
 {
-    /// <summary>The smallest body and data found within <paramref name="budget"/> tries, and the number of tries made.</summary>
-    public static async Task<(Node Body, DataSet Data, int Tries)> ShrinkAsync(Node body, DataSet data, Func<Node, DataSet, Task<bool>> fails, int budget)
+    /// <summary>The smallest body and data found within <paramref name="budget"/> tries, and before <paramref name="outOfTime"/> says so, with the number of tries made.</summary>
+    public static async Task<(Node Body, DataSet Data, int Tries)> ShrinkAsync(Node body, DataSet data, Func<Node, DataSet, Task<bool>> fails, int budget, Func<bool>? outOfTime = null)
     {
+        // Asked before each try: one finding's candidates, each deployed and run, once took a batch seventeen minutes.
         var tries = 0;
+        bool Over() => tries >= budget || outOfTime?.Invoke() == true;
         var progress = true;
-        while (progress && tries < budget)
+        while (progress && !Over())
         {
             progress = false;
             foreach (var candidate in Smaller(body))
             {
-                if (tries++ >= budget)
+                if (Over())
                     break;
+                tries++;
                 if (await fails(candidate, data).ConfigureAwait(false))
                 {
                     body = candidate;
@@ -31,7 +34,7 @@ internal static class Shrinker
         // The data: whole tables first, then each row, children before the parents they refer to.
         foreach (var table in Schema.Tables.Reverse())
         {
-            if (tries >= budget)
+            if (Over())
                 break;
             var without = data with { Rows = [.. data.Rows.Where(r => r.Table != table)] };
             if (without.Rows.Count < data.Rows.Count)
@@ -44,8 +47,9 @@ internal static class Shrinker
 
         foreach (var row in data.Rows.Reverse().ToList())
         {
-            if (tries++ >= budget)
+            if (Over())
                 break;
+            tries++;
             var without = data.Without(row);
             if (await fails(body, without).ConfigureAwait(false))
                 data = without;

@@ -164,7 +164,7 @@ internal static partial class Batch
             {
                 var finding = report.Findings[i];
                 var shrink = new ShrinkRun(database, finding, seed, Path.Combine(scratch, "shrink"));
-                var (body, data, tries) = await Shrinker.ShrinkAsync(finding.Body, finding.Data, shrink.FailsAsync, options.ShrinkTries).ConfigureAwait(false);
+                var (body, data, tries) = await Shrinker.ShrinkAsync(finding.Body, finding.Data, shrink.FailsAsync, options.ShrinkTries, () => clock.Elapsed >= options.Limit).ConfigureAwait(false);
                 // The message of the last candidate that failed, which is the case shrunk: the first one's columns and types may be gone.
                 report.Findings[i] = finding with { Body = body, Data = data, Shrunk = true, Tries = tries, Message = shrink.Message ?? finding.Message };
             }
@@ -234,27 +234,47 @@ internal static partial class Batch
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
     }
 
-    /// <summary>Empties the tables and inserts the set's rows one by one, counting those the server refuses.</summary>
+    /// <summary>
+    /// Empties the tables and inserts the set's rows, a table in one round trip, counting those the server refuses. A table with a
+    /// refused row is emptied and loaded again row by row, so the others are kept and the refused one is named.
+    /// </summary>
     public static async Task<int> LoadAsync(ScratchDatabase database, DataSet set, BatchReport? report, CancellationToken cancel)
     {
         // reading and memo are referred to by no key, so TRUNCATE empties them and restarts reading's IDENTITY, which keeps each
         // data set's reading_id the same whatever ran before it; the parents are emptied with DELETE.
         await database.ExecuteAsync("TRUNCATE TABLE qm.reading; TRUNCATE TABLE qm.memo; DELETE FROM qm.instrument; DELETE FROM qm.station;", cancel).ConfigureAwait(false);
         var refused = 0;
-        foreach (var row in set.Rows)
+        foreach (var rows in set.Rows.GroupBy(r => r.Table))
         {
-            var key = $"{row.Table.Name} in {set.Name}";
+            var key = $"{rows.Key.Name} in {set.Name}";
             try
             {
-                await database.ExecuteAsync(row.Insert, cancel).ConfigureAwait(false);
+                await database.ExecuteAsync($"SET XACT_ABORT ON; BEGIN TRANSACTION;\n{string.Join("\n", rows.Select(r => r.Insert))}\nCOMMIT;", cancel).ConfigureAwait(false);
                 if (report is not null)
-                    BatchReport.Count(report.RowsInserted, key);
+                    BatchReport.Count(report.RowsInserted, key, rows.Count());
+                continue;
             }
-            catch (SqlException e)
+            catch (SqlException)
             {
-                refused++;
-                if (report is not null)
-                    BatchReport.Count(report.RowsRefused, $"{key} ({Describe(e)})");
+                // The rollback doesn't put the identity back.
+                if (rows.Key == Schema.Reading)
+                    await database.ExecuteAsync("TRUNCATE TABLE qm.reading;", cancel).ConfigureAwait(false);
+            }
+
+            foreach (var row in rows)
+            {
+                try
+                {
+                    await database.ExecuteAsync(row.Insert, cancel).ConfigureAwait(false);
+                    if (report is not null)
+                        BatchReport.Count(report.RowsInserted, key);
+                }
+                catch (SqlException e)
+                {
+                    refused++;
+                    if (report is not null)
+                        BatchReport.Count(report.RowsRefused, $"{key} ({Describe(e)})");
+                }
             }
         }
 

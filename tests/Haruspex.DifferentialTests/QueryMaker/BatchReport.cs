@@ -110,5 +110,5 @@ internal sealed class BatchReport(int seed)
         text.Append('\n');
     }
 
-    public static void Count(SortedDictionary<string, int> counts, string key) => counts[key] = counts.GetValueOrDefault(key) + 1;
+    public static void Count(SortedDictionary<string, int> counts, string key, int by = 1) => counts[key] = counts.GetValueOrDefault(key) + by;
 }

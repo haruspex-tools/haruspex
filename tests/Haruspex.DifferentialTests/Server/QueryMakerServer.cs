@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 
@@ -36,7 +37,8 @@ internal static class QueryMakerServer
     {
         var server = Server ?? throw new InvalidOperationException($"{SqlServerFixture.ServerVariable} is not set: the query maker needs a server of its own to run on.");
         var name = $"{Prefix}{seed.ToString(CultureInfo.InvariantCulture).Replace('-', 'm')}_{Guid.NewGuid():N}"[..40];
-        await ExecuteOnMasterAsync(server, $"CREATE DATABASE [{name}];").ConfigureAwait(false);
+        var databases = Databases(server);
+        await databases.CreateAsync(name).ConfigureAwait(false);
         var connection = new SqlConnectionStringBuilder(server)
         {
             InitialCatalog = name,
@@ -44,11 +46,53 @@ internal static class QueryMakerServer
             ApplicationName = "haruspex-query-maker",
             CommandTimeout = (int)CallTimeout.TotalSeconds,
         };
-        return new ScratchDatabase(connection.ConnectionString, () => DropAsync(server, name));
+        return new ScratchDatabase(connection.ConnectionString, () => databases.DropAsync(name));
     }
 
-    private static Task DropAsync(string server, string name) =>
-        ExecuteOnMasterAsync(server, $"IF DB_ID(N'{name}') IS NOT NULL BEGIN ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{name}]; END;");
+    private static readonly Lock Starting = new();
+    private static RunDatabases? running;
+
+    /// <summary>
+    /// The run's databases. SIGTERM (<c>timeout</c>, <c>docker stop</c>, a cancelled job) and process exit drop them, as
+    /// <see cref="SqlServerFixture"/> does its own and for its reasons: a batch's own drop isn't always reached then.
+    /// </summary>
+    private static RunDatabases Databases(string server)
+    {
+        lock (Starting)
+        {
+            if (running is null)
+            {
+                running = new RunDatabases(name => ExecuteOnMasterAsync(server, $"CREATE DATABASE [{name}];"), name => DropAsync(server, name));
+#pragma warning disable CA2000 // Disposed at process exit, below: a registration that is collected ends its own.
+                var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ => running.StopOnExit());
+#pragma warning restore CA2000
+                AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+                {
+                    running.StopOnExit();
+                    terminate.Dispose();
+                };
+            }
+
+            return running;
+        }
+    }
+
+    private static async Task DropAsync(string server, string name)
+    {
+        // A call still running when SIGTERM starts the drop can take the single user's place between the ALTER and the DROP.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await ExecuteOnMasterAsync(server, $"IF DB_ID(N'{name}') IS NOT NULL BEGIN ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{name}]; END;").ConfigureAwait(false);
+                return;
+            }
+            catch (SqlException) when (attempt < 5)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt)).ConfigureAwait(false);
+            }
+        }
+    }
 
     private static async Task ExecuteOnMasterAsync(string server, string sql)
     {

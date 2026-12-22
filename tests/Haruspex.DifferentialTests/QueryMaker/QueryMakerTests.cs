@@ -116,6 +116,24 @@ public class QueryMakerTests
         Assert.Empty(shrunk.Rows);
     }
 
+    [Fact]
+    public async Task The_shrinker_stops_when_its_time_is_over_and_keeps_what_it_reached()
+    {
+        var procedure = new Generator(21).Procedure(1);
+        var tries = 0;
+        Task<bool> Fails(Node body, DataSet _)
+        {
+            tries++;
+            return Task.FromResult(true);
+        }
+
+        var (body, _, counted) = await Shrinker.ShrinkAsync(procedure.Body, DataMaker.Sets(21)[1], Fails, budget: 5000, outOfTime: () => tries >= 3);
+
+        Assert.Equal(3, tries);
+        Assert.Equal(3, counted);
+        Assert.True(body.ToString().Length < procedure.Body.ToString().Length);
+    }
+
     [Theory]
     // The shapes the server's folding gave in the first batches (row QM1-a): narrower, or numeric spelled decimal.
     [InlineData("nvarchar(11)", "nvarchar(1)", true)]
