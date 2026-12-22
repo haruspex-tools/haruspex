@@ -142,9 +142,9 @@ once you have run it by hand. Its `session` line says whether the callers' optio
 
 - **The suite replays every case** (`Every_open_case_still_fails_and_every_fixed_one_passes`). An open case that starts passing
   fails the suite until it is marked `fixed`, and from then on it guards the fix.
-- **A finding is a known case only when both its claim and its shape are** ([`CaseShape`](CaseShape.cs)): the shrunk procedure with
-  its names and literals replaced by marks, and its columns by their types. A second cause that breaks the same claim so stays a
-  finding.
+- **A finding is a known case only when both its claim and its shape are** ([`CaseShape`](CaseShape.cs)): the shrunk procedure's body
+  with its names and literals replaced by marks, and its columns and parameters by their types. A second cause that breaks the same
+  claim so stays a finding.
 - **They aren't folders of `tests/fixtures`**, whose snapshots are claims accepted as true. A snapshot of a wrong claim would
   record it as right.
 

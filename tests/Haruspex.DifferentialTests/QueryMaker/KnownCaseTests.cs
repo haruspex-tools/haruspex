@@ -72,6 +72,17 @@ public class KnownCaseTests(SqlServerFixture server)
         Assert.Equal(CaseShape.Of(Open), CaseShape.Of(other));
     }
 
+    [Fact]
+    public void A_parameter_counts_in_a_shape_only_where_the_body_reads_it()
+    {
+        static string Case(string parameter, string item) =>
+            $"CREATE PROCEDURE qm.p0002{parameter}\nAS\nSET NOCOUNT ON;\nSELECT {item} AS c1;\nGO\nEXEC qm.p0002;\n";
+
+        Assert.Equal(CaseShape.Of(Case("", "0")), CaseShape.Of(Case("\n    @a1 int,\n    @a2 nvarchar(40)", "7")));
+        Assert.Equal(CaseShape.Of(Case("\n    @a1 int", "@a1")), CaseShape.Of(Case("\n    @a1 date,\n    @a2 int", "@a2")));
+        Assert.NotEqual(CaseShape.Of(Case("\n    @a1 int", "@a1")), CaseShape.Of(Case("\n    @a1 bigint", "@a1")));
+    }
+
     [Theory]
     // Another join, another column type, another function: each may be another cause, so each is a new finding.
     [InlineData("LEFT JOIN", "FULL JOIN")]

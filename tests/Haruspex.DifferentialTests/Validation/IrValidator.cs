@@ -620,7 +620,8 @@ public static partial class IrValidator
 
     /// <summary>
     /// Whether two strings may compare equal under some collation, as a set under one is checked here: without NUL and trailing
-    /// spaces, and ignoring case, accents and width, each of which a collation may ignore (observed: FilterValueObservationTests).
+    /// spaces, ignoring case, accents and width, and without characters beyond the Basic Multilingual Plane, to which many collations
+    /// give no weight: each of these a collation may ignore (observed: FilterValueObservationTests).
     /// The server's own comparison isn't computed, so this is looser than any collation, but still refuses a value that differs in
     /// a letter.
     /// </summary>
@@ -630,7 +631,8 @@ public static partial class IrValidator
             Bare(b),
             CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreWidth | CompareOptions.IgnoreKanaType) == 0;
 
-    private static string Bare(string text) => text.Replace("\0", "", StringComparison.Ordinal).TrimEnd(' ');
+    private static string Bare(string text) =>
+        string.Concat(text.Where(c => c != '\0' && !char.IsSurrogate(c))).TrimEnd(' ');
 
     /// <summary>
     /// A string's canonical form under the set's <paramref name="fold"/>, as the IR README defines it: drop the ignored code units, put

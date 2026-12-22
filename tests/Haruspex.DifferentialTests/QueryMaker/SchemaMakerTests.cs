@@ -76,6 +76,15 @@ public class SchemaMakerTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task A_case_shrunk_to_no_tables_still_loads()
+    {
+        await using var scratch = await server.ScratchAsync();
+        var none = DataMaker.Sets(1)[0] with { Rows = [], Schema = DatabaseSchema.Of([]) };
+
+        Assert.Equal(0, await Batch.LoadAsync(scratch, none, null, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task A_finding_shrinks_to_the_tables_columns_and_constraints_it_needs()
     {
         var schema = Seeds.Select(SchemaMaker.Make).First(s => s.Tables.Count > 2 && s.Tables[1].Rules.Count > 2);

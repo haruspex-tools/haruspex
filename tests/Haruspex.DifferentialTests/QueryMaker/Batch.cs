@@ -196,8 +196,22 @@ internal static partial class Batch
             {
                 var finding = report.Findings[i];
                 var shrink = new ShrinkRun(database, finding, seed, Path.Combine(scratch, "shrink"));
-                var (body, data, tries) = await Shrinker.ShrinkAsync(finding.Body, finding.Data, shrink.FailsAsync, options.ShrinkTries, () => clock.Elapsed >= options.Limit).ConfigureAwait(false);
-                _ = await shrink.RestoreAsync().ConfigureAwait(false);
+                Node body;
+                DataSet data;
+                int tries;
+                try
+                {
+                    (body, data, tries) = await Shrinker.ShrinkAsync(finding.Body, finding.Data, shrink.FailsAsync, options.ShrinkTries, () => clock.Elapsed >= options.Limit).ConfigureAwait(false);
+                    _ = await shrink.RestoreAsync().ConfigureAwait(false);
+                }
+#pragma warning disable CA1031 // Whatever the shrinker met, the finding stands, whole; a batch that lost its findings would say nothing of them.
+                catch (Exception e)
+#pragma warning restore CA1031
+                {
+                    report.Findings[i] = finding with { Message = $"{finding.Message}\n-- shrinking it failed: {e.GetType().Name}: {e.Message.ReplaceLineEndings(" ")}" };
+                    break;
+                }
+
                 // The message of the last candidate that failed, which is the case shrunk: the first one's columns and types may be gone.
                 finding = finding with { Body = body, Data = data, Shrunk = true, Tries = tries, Message = shrink.Message ?? finding.Message };
                 if (KnownCase.All.FirstOrDefault(k => k.IsOpen && finding.Is(k, seed)) is { } known)
@@ -311,9 +325,14 @@ internal static partial class Batch
         // TRUNCATE empties a table no key refers to and restarts its IDENTITY, which keeps each data set's reading_id the same
         // whatever ran before it; a parent is emptied with DELETE, after its children.
         var tables = set.Schema.Tables;
-        await database.ExecuteAsync(
-            string.Join(" ", tables.Reverse().Select(t => tables.Any(c => c.ForeignKeys.Any(k => k.Parent == t.Name)) ? $"DELETE FROM {t.Name};" : $"TRUNCATE TABLE {t.Name};")),
-            cancel).ConfigureAwait(false);
+        // A case may shrink to a schema with no tables, and an empty batch is no batch.
+        if (tables.Count > 0)
+        {
+            await database.ExecuteAsync(
+                string.Join(" ", tables.Reverse().Select(t => tables.Any(c => c.ForeignKeys.Any(k => k.Parent == t.Name)) ? $"DELETE FROM {t.Name};" : $"TRUNCATE TABLE {t.Name};")),
+                cancel).ConfigureAwait(false);
+        }
+
         var refused = 0;
         foreach (var rows in set.Rows.GroupBy(r => r.Table))
         {
