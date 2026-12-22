@@ -51,6 +51,37 @@ public class QueryMakerTests
         Assert.InRange(share, Generator.UnmodelledShare - 0.05, Generator.UnmodelledShare + 0.05);
     }
 
+    [Theory]
+    // A form counted is not a form written: the aggregates once sat behind a condition that was never true, while the batches
+    // counted a "group:aggregate" for every query meant to hold one.
+    [InlineData(@"\bCOUNT\(\*\)(?! OVER)")]
+    [InlineData(@"\bCOUNT\(\*\) OVER")]
+    [InlineData(@"\bCOUNT_BIG\(\*\)")]
+    [InlineData(@"\bSUM\(")]
+    [InlineData(@"\bAVG\(")]
+    [InlineData(@"\bMIN\(")]
+    [InlineData(@"\bMAX\(")]
+    [InlineData(@"\b(STDEV|VAR)\(")]
+    [InlineData(@"\bSTRING_AGG\(")]
+    [InlineData(@"\bJSON_ARRAYAGG\(")]
+    [InlineData(@"\bJSON_OBJECTAGG\(")]
+    [InlineData(@"\b(ROW_NUMBER|RANK|DENSE_RANK|NTILE)\(")]
+    [InlineData(@"\b(LAG|LEAD|FIRST_VALUE)\(")]
+    public void Every_aggregate_and_window_function_is_written_often_enough_for_a_batch_to_meet_it(string form)
+    {
+        var written = Enumerable.Range(1, 1000).Select(new Generator(31).Procedure).Count(p => System.Text.RegularExpressions.Regex.IsMatch(p.Text, form));
+
+        Assert.True(written >= 5, $"{form} is in {written} of 1,000 procedures.");
+    }
+
+    [Fact]
+    public void Most_queries_that_make_one_group_of_every_row_hold_an_aggregate()
+    {
+        var one = Enumerable.Range(1, 1000).Select(new Generator(31).Procedure).Where(p => p.Forms.Contains("group:aggregate")).ToList();
+
+        Assert.InRange(one.Count(p => p.Forms.Contains("aggregate")) / (double)one.Count, 0.7, 1);
+    }
+
     [Fact]
     public void The_schema_the_generator_knows_is_the_one_the_script_creates()
     {

@@ -678,17 +678,17 @@ internal sealed partial class Generator(int seed)
 
         private Node Expression(Context context, Family family, int depth)
         {
+            // Where aggregates may stand, first: a leaf there is a key or a constant, and says little about the group.
+            if (context.Aggregates && Roll() < 0.5 && Aggregate(context, family) is { } aggregate)
+                return aggregate;
+            if (context.Windows && depth < MaxDepth && Roll() < 0.12 && Window(context, family) is { } window)
+                return window;
+
             var leafOnly = depth >= MaxDepth;
             var roll = leafOnly ? Roll() * 0.5 : Roll();
 
             if (roll < 0.6)
                 return Leaf(context, family);
-
-            if (roll < 0.58 && context.Aggregates)
-                return Aggregate(context, family) ?? Leaf(context, family);
-
-            if (roll < 0.63 && context.Windows)
-                return Window(context, family) ?? Leaf(context, family);
 
             if (roll < 0.66 && context.Subqueries)
             {
@@ -846,13 +846,13 @@ internal sealed partial class Generator(int seed)
                 return Node.Expr(family, "CHECKSUM_AGG(CAST(", Expression(rows, Family.Bit, MaxDepth - 1), " AS int))", Over(false));
             }
 
-            return Next(4) switch
+            return Next(5) switch
             {
                 0 when family == Family.Int => Node.Expr(family, Pick(["ROW_NUMBER()", "RANK()", "DENSE_RANK()", "NTILE(3)"]), Over(true)),
                 1 => Node.Expr(family, Roll() < 0.5 ? "LAG(" : "LEAD(", Expression(rows, family, MaxDepth - 1), ")", Over(true)),
                 2 => Node.Expr(family, "FIRST_VALUE(", Expression(rows, family, MaxDepth - 1), ")", Over(true)),
+                3 when family == Family.Int => Node.Expr(family, "COUNT(*)", Over(false)),
                 _ when family.IsNumeric() => Node.Expr(family, "SUM(", Expression(rows, family, MaxDepth - 1), ")", Over(false)),
-                _ when family == Family.Int => Node.Expr(family, "COUNT(*)", Over(false)),
                 _ when family.IsOrderedForAggregates() => Node.Expr(family, Roll() < 0.5 ? "MIN(" : "MAX(", Expression(rows, family, MaxDepth - 1), ")", Over(false)),
                 _ => null,
             };
