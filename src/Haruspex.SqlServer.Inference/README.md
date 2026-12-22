@@ -563,6 +563,10 @@ hint of its own that reads past the snapshot (`READCOMMITTEDLOCK`, or one that t
 read the snapshot). Where the body sets no level the
 caller's may be `SNAPSHOT`, which isn't seen, so a read with no hint there is not held (decision 0053, provisional).
 
+A read with `READPAST` is never held: it skips a row another session has locked all the same
+(`A_read_with_readpast_skips_the_row_a_guard_holds_where_another_session_has_it_locked`). Nor does a guard or a read
+`FOR SYSTEM_TIME` or with `TABLESAMPLE` count as one of the row.
+
 So the walk keeps each row a guard found (`FoundRow`, in `FlowState.Found`), with whether it is held, and the body's own
 transactions and isolation level beside it (`FlowState.Transactions`, `FlowState.Isolation`). A read of the guard's table
 whose WHERE is only equalities the guard also tested (`Cardinality.Guard`) is then:

@@ -185,6 +185,66 @@ public partial class StatementFlowObservationTests
         Assert.Equal("null, delete did not wait", await Raced(scratch, before, hint));
     }
 
+    /// <summary>What <paramref name="query"/>'s first column gives on an open session: null when it returns no row.</summary>
+    private static async Task<object?> First(ScratchSession session, string query)
+    {
+        await using var command = session.Command(query);
+        return await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData("REPEATABLE READ", "", "code = 10", "WITH (READPAST)", "UPDATE dbo.obs_order SET v = 1 WHERE order_id = 1")]
+    [InlineData("READ COMMITTED", "WITH (UPDLOCK)", "code = 10", "WITH (READPAST)", "UPDATE dbo.obs_order SET v = 1 WHERE order_id = 1")]
+    [InlineData("REPEATABLE READ", "", "order_id = 1", "WITH (UPDLOCK, READPAST)", "SELECT v FROM dbo.obs_order WITH (UPDLOCK) WHERE order_id = 1")]
+    [InlineData("READ COMMITTED", "WITH (UPDLOCK)", "order_id = 1", "WITH (XLOCK, READPAST)", "SELECT v FROM dbo.obs_order WITH (REPEATABLEREAD) WHERE order_id = 1")]
+    public async Task A_read_with_readpast_skips_the_row_a_guard_holds_where_another_session_has_it_locked(string level, string hint, string where, string read, string other)
+    {
+        // The guard's lock keeps the row from being deleted, not from being locked: by a unique column it locks that index's key alone, so
+        // another session may update the row's other columns, and a shared lock allows another's update lock. READPAST skips the
+        // row while it does; the same read without it finds the row once the other session ends.
+        await using var scratch = await server.ScratchAsync();
+        var token = TestContext.Current.CancellationToken;
+        await scratch.ExecuteAsync("CREATE TABLE dbo.obs_order (order_id int NOT NULL PRIMARY KEY, code int NOT NULL UNIQUE, v int NOT NULL); INSERT INTO dbo.obs_order VALUES (1, 10, 0);", token);
+        await using var reader = await scratch.SessionAsync(token);
+        await using var rival = await scratch.SessionAsync(token);
+
+        Assert.Equal(1, await First(reader, $"SET TRANSACTION ISOLATION LEVEL {level}; BEGIN TRAN; SELECT 1 FROM dbo.obs_order {hint} WHERE {where};"));
+        await First(rival, $"SET LOCK_TIMEOUT 5000; BEGIN TRAN; {other};");
+        Assert.Null(await First(reader, $"SELECT v FROM dbo.obs_order {read} WHERE {where};"));
+
+        await First(rival, "ROLLBACK;");
+        Assert.Equal(0, await First(reader, $"SELECT v FROM dbo.obs_order WHERE {where}; COMMIT;"));
+    }
+
+    [Fact]
+    public async Task A_row_a_guard_holds_is_not_in_a_read_of_the_past_or_of_a_sample()
+    {
+        await using var scratch = await server.ScratchAsync();
+        var token = TestContext.Current.CancellationToken;
+        await scratch.ExecuteAsync("""
+            CREATE TABLE dbo.obs_rate (id int NOT NULL PRIMARY KEY, amount int NOT NULL,
+                vf datetime2 GENERATED ALWAYS AS ROW START NOT NULL, vt datetime2 GENERATED ALWAYS AS ROW END NOT NULL,
+                PERIOD FOR SYSTEM_TIME (vf, vt)) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.obs_rate_history));
+            INSERT INTO dbo.obs_rate (id, amount) VALUES (1, 5);
+            """, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        Assert.Equal(1, await First(session, "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE; BEGIN TRAN; SELECT 1 FROM dbo.obs_rate WHERE id = 1;"));
+        Assert.Null(await First(session, "SELECT amount FROM dbo.obs_rate FOR SYSTEM_TIME AS OF '2001-01-01' WHERE id = 1;"));
+        Assert.Null(await First(session, "SELECT amount FROM dbo.obs_rate TABLESAMPLE (0 PERCENT) WHERE id = 1;"));
+        Assert.Equal(5, await First(session, "SELECT amount FROM dbo.obs_rate WHERE id = 1; COMMIT;"));
+
+        // And a guard that reads the past finds a row the table no longer has.
+        Assert.Equal("then, not now", await First(session, """
+            WAITFOR DELAY '00:00:00.050'; DECLARE @then datetime2 = SYSUTCDATETIME(); WAITFOR DELAY '00:00:00.050';
+            DELETE FROM dbo.obs_rate WHERE id = 1;
+            BEGIN TRAN;
+            SELECT IIF(EXISTS (SELECT 1 FROM dbo.obs_rate FOR SYSTEM_TIME AS OF @then WHERE id = 1), 'then', 'never')
+                + IIF(EXISTS (SELECT 1 FROM dbo.obs_rate WHERE id = 1), ', and now', ', not now');
+            COMMIT;
+            """));
+    }
+
     /// <summary>
     /// A snapshot transaction whose snapshot starts at a first read of another table, then waits while another session inserts
     /// and commits the row, then runs the guard with <paramref name="hint"/>, <paramref name="between"/>, and the read with
