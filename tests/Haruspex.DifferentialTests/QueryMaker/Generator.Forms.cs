@@ -144,7 +144,7 @@ internal sealed partial class Generator
         /// <summary>A frame for a window that is ordered: rows before or after this one, of which there may be none.</summary>
         private string Frame()
         {
-            if (Roll() < 0.5)
+            if (Roll() < 0.35)
                 return "";
             Use("window:frame");
             return Pick([

@@ -317,7 +317,7 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
             // WHERE.
             var where = Node.Empty;
             if (scoped.Count > 0 && Roll() < 0.5)
-                where = Node.Optional("\nWHERE ", Roll() < 0.2 ? Lookup(row) : Predicate(row, 0));
+                where = Node.Optional("\nWHERE ", Roll() < (queryDepth == 0 ? 0.3 : 0.2) ? Lookup(row) : Predicate(row, 0));
 
             // GROUP BY, or one group of every row, or each row.
             // JSON is never a key: the json type can't be grouped (13636).
@@ -363,7 +363,10 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
             if (mode != Mode.Row && Roll() < 0.3)
             {
                 Use("having");
-                having = Node.Optional("\nHAVING ", Predicate(items with { Windows = false }, 0));
+                // Half the time, what a group's key is: it may be NULL for a subtotal and not for its rows.
+                having = Node.Optional("\nHAVING ", keys.Count > 0 && Roll() < 0.5
+                    ? Node.Condition(Pick(keys).Reference, Roll() < 0.8 ? " IS NOT NULL" : " IS NULL")
+                    : Predicate(items with { Windows = false }, 0));
             }
 
             // The select list: the families asked for, or one to MaxItems of any.
@@ -380,8 +383,8 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
                 .Select(_ => !setOperand && Roll() < 0.1 ? Family.Json : PickFamily(items))];
             // The columns a condition names, which are the ones it can say something of: a wrong thing said of one shows only when
             // the query returns it.
-            var named = from.Descendants().Concat(where.Descendants()).Where(n => n.Kids.IsEmpty).Select(n => n.ToString()).ToHashSet(StringComparer.Ordinal);
-            var conditioned = mode == Mode.Row ? scoped.Where(c => named.Contains(c.Reference.ToString())).ToList() : [];
+            var named = from.Descendants().Concat(where.Descendants()).Concat(having.Descendants()).Where(n => n.Kids.IsEmpty).Select(n => n.ToString()).ToHashSet(StringComparer.Ordinal);
+            var conditioned = (mode == Mode.Row ? scoped : keys).Where(c => named.Contains(c.Reference.ToString())).ToList();
             if (want is null && conditioned.Count > 0)
                 families = [.. families.Select(f => f != Family.Json && Roll() < 0.4 ? Pick(conditioned).Family : f).Select(f => setOperand && f == Family.Json ? PickFamily() : f)];
             var selected = new List<(string, Family)>();
@@ -390,7 +393,11 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
             {
                 var name = i < dotted ? $"[o.c{i + 1}]" : $"c{i + 1}";
                 var told = conditioned.Where(c => c.Family == family).ToList();
-                var item = told.Count > 0 && Roll() < 0.5 ? Pick(told).Reference : Expression(items, family, 0);
+                neverNull = queryDepth == 0 && Roll() < 0.4;
+                var item = told.Count > 0 && Roll() < 0.5 ? Told(Pick(told), mode)
+                    : neverNull && items.Windows && Roll() < 0.25 && Window(items, family) is { } window ? window
+                    : Expression(items, family, 0);
+                neverNull = false;
                 itemNodes.Add(Node.Of(Role.Fixed, null, item, $" AS {name}"));
                 selected.Add((name, family));
             }
@@ -692,13 +699,31 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
             Use("where:key");
             var (columns, filter) = Pick(found);
             var bare = new Context(new Scope([], context.Scope.Outer), Mode.Row, [], false, false, false, context.QueryDepth);
-            var parts = columns.Select(c => Roll() < 0.12 ? Node.Condition(c.Reference, " IS NULL") : Node.Condition(c.Reference, " = ", Leaf(bare, c.Family))).ToList();
+            var parts = columns.Select(c => Roll() < 0.12 ? Node.Condition(c.Reference, " IS NULL") : Node.Condition(c.Reference, " = ", Sought(c))).ToList();
+
+            // A value some row has, most often: a lookup that finds nothing says nothing of how many it may find.
+            Node Sought(Scoped column) => Roll() switch
+            {
+                < 0.4 when column.Origin is { } o && column.Family.IsOrderedForAggregates() => Node.Expr(column.Family, $"(SELECT {Pick(["MIN", "MAX"])}(k.{o.Column.Name}) FROM {o.Table.Name} AS k)"),
+                < 0.7 when column.Family == Family.Int => Node.Expr(column.Family, Next(-3, 12).ToString(CultureInfo.InvariantCulture)),
+                _ => Leaf(bare, column.Family),
+            };
+
             if (filter is not null && Roll() < 0.5)
                 parts.Add(Node.Condition(filter.Reference, " IS NOT NULL"));
             return parts.Aggregate((one, other) => Node.Condition(one, " AND ", other));
         }
 
         private Node Predicate(Context context, int depth)
+        {
+            var outside = neverNull;
+            neverNull = false;
+            var condition = Condition(context, depth);
+            neverNull = outside;
+            return condition;
+        }
+
+        private Node Condition(Context context, int depth)
         {
             var roll = Roll();
             if (depth < MaxDepth - 1 && roll < 0.15)
@@ -767,7 +792,14 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
                 return Node.Condition(Expression(context, family, depth + 1), comparison + Pick(["ANY (", "ALL ("]), query.Node, ")");
             }
 
-            return Node.Condition(Expression(context, family, depth + 1), comparison, Expression(context, family, depth + 1));
+            var other = family;
+            if (family.ComparedWith() is { Count: > 0 } others && Roll() < 0.3)
+            {
+                Use("compare:two-families");
+                other = Pick(others);
+            }
+
+            return Node.Condition(Expression(context, family, depth + 1), comparison, Expression(context, other, depth + 1));
         }
 
         /// <summary>The context of a subquery in <paramref name="context"/>: correlated to it only where it reads rows.</summary>
@@ -846,6 +878,12 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
         /// <summary>A column, parameter, literal or NULL of the family.</summary>
         private Node Leaf(Context context, Family family)
         {
+            if (neverNull)
+            {
+                var sure = (context.Mode == Mode.Row ? context.Scope.Columns : context.Keys).Where(c => c.Family == family && c.Origin is { Column.Nullable: false }).ToList();
+                return sure.Count > 0 && Roll() < 0.7 ? Pick(sure).Reference : Literal(family);
+            }
+
             var readable = context.Mode == Mode.Row ? context.Scope.Columns : context.Keys;
             var own = readable.Where(c => c.Family == family).ToList();
             var outer = context.Mode == Mode.Row
@@ -870,6 +908,18 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
         private static Node Null(Family family) => Node.Expr(family, $"CAST(NULL AS {family.NullType()})");
 
         private Node Literal(Family family) => Node.Expr(family, Pick(Literals.For(family)));
+
+        /// <summary>A column a condition says something of: read bare, or in a group perhaps through an aggregate that gives its family.</summary>
+        private Node Told(Scoped column, Mode mode)
+        {
+            if (mode == Mode.Row || Roll() < 0.5)
+                return column.Reference;
+            Use("aggregate");
+            // One of these reads a value of any group, not of the row's own, where there are subtotals.
+            return column.Family is Family.Int or Family.Money or Family.Float && Roll() < 0.6
+                ? Node.Expr(column.Family, "APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY ", column.Reference, ")")
+                : column.Family.IsOrderedForAggregates() ? Node.Expr(column.Family, Pick(["MIN(", "MAX("]), column.Reference, ")") : column.Reference;
+        }
 
         private Node? Aggregate(Context context, Family family)
         {
@@ -1161,6 +1211,10 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
             var readable = (context.Mode == Mode.Grouped ? context.Keys : context.Scope.Columns).Where(c => c.Family != Family.Json).ToList();
             return readable.Count > 0 && Roll() < 0.7 ? Pick(readable).Family : PickFamily();
         }
+
+        // Whether the column being written reads only values that are never NULL, so that the one thing that may make it NULL is
+        // what is done to them: a reason lost beside another reason shows in no value.
+        private bool neverNull;
 
         private T Pick<T>(IReadOnlyList<T> items) => items[Next(items.Count)];
 

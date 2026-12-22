@@ -150,7 +150,7 @@ once you have run it by hand. Its `session` line says whether the callers' optio
 
 ## Reading a finding
 
-A finding is a claim a call broke, or a type the IR gives that the server describes differently. Its script starts with
+A finding is a claim a call broke, a type the IR gives that the server describes differently, or an exception haruspex threw. Its script starts with
 `SET QUOTED_IDENTIFIER ON`, which the schema's persisted computed column needs and plain `sqlcmd` leaves off. It is a bug in haruspex only
 once the shrunk script, run by hand on the server, shows the server doing what the IR says it can't: a finding may be the
 generator's fault instead (a form the validator misreads, say). Each real one becomes a case, then an observation test and a fix of its own.

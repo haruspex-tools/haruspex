@@ -50,6 +50,18 @@ internal static partial class DataMaker
 
                 if (!possible)
                     return;
+
+                // Two rows a filtered index leaves out may share its key, which is what tells it from a key of every row.
+                foreach (var key in table.Keys.Where(k => k.Filter is not null && values.GetValueOrDefault(k.Filter) == "NULL"))
+                {
+                    var before = rows.Where(r => r.Table == table).ToList();
+                    if (before.Count == 0 || !Chance(0.5))
+                        continue;
+                    var like = Pick(before);
+                    foreach (var column in key.Columns.Where(c => c != key.Filter && like[c] != "DEFAULT"))
+                        values[column] = like[column];
+                }
+
                 if (table.Rules.Any(r => r.Holds is { } holds && !holds(values)))
                     continue;
 

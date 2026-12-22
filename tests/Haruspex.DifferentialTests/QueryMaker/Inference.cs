@@ -37,6 +37,13 @@ internal static class Inference
                 Failed<IrDocument> failed => new Inferred(null, failed.Diagnostics.Count > 0 ? failed.Diagnostics[0].Code.ToString() : "failed"),
             };
         }
+#pragma warning disable CA1031 // Whatever haruspex throws is a finding, and one procedure's; the batch goes on.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            var where = e.TargetSite is { } method ? $"{method.DeclaringType?.Name}.{method.Name}" : "an unknown method";
+            return new Inferred(null, "crashed") { Crash = ($"crash: {e.GetType().Name} in {where}", $"haruspex threw {e.GetType().Name}: {e.Message.ReplaceLineEndings(" ")}") };
+        }
         finally
         {
             Directory.Delete(folder, recursive: true);

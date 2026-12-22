@@ -94,7 +94,7 @@ internal static class SchemaMaker
                 return;
             }
 
-            var filter = Chance(0.6) ? Pick(columns.Where(c => c.Nullable && !c.Computed && c.Family != Family.Json).DefaultIfEmpty(columns[0]).ToList()) : null;
+            var filter = Chance(0.75) ? Pick(columns.Where(c => c.Nullable && !c.Computed && c.Family != Family.Json).DefaultIfEmpty(columns[0]).ToList()) : null;
             var index = $"ix_{name}_{++constraints}";
             rules.Add(new TableRule(index, filter is null ? key : [.. key, filter.Name], "")
             {

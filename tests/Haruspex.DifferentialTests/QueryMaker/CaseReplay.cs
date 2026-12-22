@@ -16,6 +16,13 @@ internal static class CaseReplay
     {
         var folder = Path.Combine(Path.GetTempPath(), "hxqm1-case-" + Guid.NewGuid().ToString("N"));
         var inferred = infer(known.Create, folder, known.Schema, known.Declared);
+        if (inferred.Crash is { } crash)
+        {
+            return known.IsOpen && crash.Signature == known.Claim ? null : $"haruspex crashes on it: {crash.Signature}";
+        }
+
+        if (known.IsOpen && known.Claim.StartsWith("crash", StringComparison.Ordinal))
+            return "it is open and passes now: mark it fixed";
         if (inferred is not { Ir: { } ir, Object: { } target })
             return known.IsOpen ? "haruspex no longer reads it: mark it fixed, if that is the fix" : null;
 

@@ -85,6 +85,21 @@ public class SchemaMakerTests(SqlServerFixture server)
     }
 
     [Fact]
+    public void Some_rows_a_filtered_index_leaves_out_share_its_key()
+    {
+        var shared = from seed in Seeds
+                     from set in DataMaker.Sets(seed, SchemaMaker.Make(seed))
+                     from table in set.Schema.Tables
+                     from key in table.Keys.Where(k => k.Filter is not null)
+                     from same in set.Rows.Where(r => r.Table == table).GroupBy(r => string.Join('\n', key.Columns.Select(c => r[c])))
+                     where same.Count() > 1
+                     select (Row: same.First(), Key: key, Rows: same.ToList());
+
+        Assert.NotEmpty(shared);
+        Assert.All(shared, s => Assert.True(s.Rows.Count(r => r[s.Key.Filter!] != "NULL") <= 1));
+    }
+
+    [Fact]
     public async Task A_finding_shrinks_to_the_tables_columns_and_constraints_it_needs()
     {
         var schema = Seeds.Select(SchemaMaker.Make).First(s => s.Tables.Count > 2 && s.Tables[1].Rules.Count > 2);

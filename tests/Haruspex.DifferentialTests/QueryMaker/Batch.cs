@@ -62,6 +62,9 @@ internal static partial class Batch
                 }
             }
 
+            if (inferred[procedure.Name].Crash is { } crash)
+                Note(report, new Finding(crash.Signature, crash.Message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)) { Declared = declared });
+
             // Whether the server creates it is held to what haruspex says of it, refused or not.
             if (inferred[procedure.Name] is not { Ir: not null } said)
                 continue;
@@ -560,6 +563,12 @@ internal static partial class Batch
         {
             var text = finding.Procedure.Create(body);
             var inferred = Inference.Infer(text, Path.Combine(scratch, (++attempt).ToString(CultureInfo.InvariantCulture)), data.Schema.Script, finding.Declared);
+            if (finding.Signature.StartsWith("crash", StringComparison.Ordinal))
+            {
+                Message = inferred.Crash?.Signature == finding.Signature ? inferred.Crash.Value.Message : Message;
+                return inferred.Crash?.Signature == finding.Signature;
+            }
+
             if (inferred is not { Ir: { } ir, Object: { } target })
                 return false;
             if (!await DeployAsync(data.Schema).ConfigureAwait(false))

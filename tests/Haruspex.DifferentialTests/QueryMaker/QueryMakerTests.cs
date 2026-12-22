@@ -84,11 +84,22 @@ public class QueryMakerTests
     [InlineData(@"\bJSON_OBJECTAGG\(")]
     [InlineData(@"\b(ROW_NUMBER|RANK|DENSE_RANK|NTILE)\(")]
     [InlineData(@"\b(LAG|LEAD|FIRST_VALUE)\(")]
+    [InlineData(@"\bHAVING t\d+\.\w+ IS NOT NULL")]
+    [InlineData(@"\bAPPROX_PERCENTILE_(CONT|DISC)\(")]
+    [InlineData(@"\bROWS BETWEEN (2 PRECEDING AND 1 PRECEDING|1 FOLLOWING AND 2 FOLLOWING)")]
     public void Every_aggregate_and_window_function_is_written_often_enough_for_a_batch_to_meet_it(string form)
     {
         var written = Enumerable.Range(1, 1000).Select(new Generator(31).Procedure).Count(p => System.Text.RegularExpressions.Regex.IsMatch(p.Text, form));
 
         Assert.True(written >= 5, $"{form} is in {written} of 1,000 procedures.");
+    }
+
+    [Fact]
+    public void Some_comparisons_have_sides_of_two_types_the_server_converts()
+    {
+        var written = Enumerable.Range(1, 1000).Select(new Generator(31).Procedure).Count(p => p.Forms.Contains("compare:two-families"));
+
+        Assert.InRange(written, 50, 500);
     }
 
     [Fact]
