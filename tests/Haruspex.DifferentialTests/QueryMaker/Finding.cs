@@ -14,6 +14,9 @@ internal sealed record Finding(string Signature, string Message, GeneratedProced
 
     public int Tries { get; init; }
 
+    /// <summary>Whether haruspex was told the options of the callers' sessions (<see cref="CallerSession"/>).</summary>
+    public bool Declared { get; init; }
+
     /// <summary>Whether the finding, shrunk, is <paramref name="known"/>: the same claim, broken by a procedure of the same shape.</summary>
     public bool Is(KnownCase known, int seed) =>
         Batch.SameClaim(Signature, known.Claim) && CaseShape.Of(Script(seed)) == CaseShape.Of(known.Script);
@@ -25,7 +28,7 @@ internal sealed record Finding(string Signature, string Message, GeneratedProced
         text.Append(CultureInfo.InvariantCulture, $"-- Query maker, seed {seed}, {Procedure.Name}, data set {Data.Name}{(Shrunk ? $", shrunk in {Tries} tries" : ", not shrunk")}.\n");
         text.Append(CultureInfo.InvariantCulture, $"-- {Message}\n");
         // Kept as a case (KnownCase), it needs its reason and the server's answer, which only a person who ran it can write.
-        text.Append(CultureInfo.InvariantCulture, $"-- claim: {Signature}\n-- status: open\n-- reason:\n-- server:\n");
+        text.Append(CultureInfo.InvariantCulture, $"-- claim: {Signature}\n-- status: open\n-- session: {(Declared ? "declared" : "undeclared")}\n-- reason:\n-- server:\n");
         // The schema's persisted computed column needs QUOTED_IDENTIFIER on, which plain sqlcmd leaves off (1934).
         text.Append("SET QUOTED_IDENTIFIER ON;\nGO\n");
         text.Append(Data.Schema.Script.TrimEnd()).Append('\n');

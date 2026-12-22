@@ -44,7 +44,7 @@ public class SchemaMakerTests(SqlServerFixture server)
             var schema = SchemaMaker.Make(seed);
             foreach (var table in schema.Tables)
             {
-                var inferred = Inference.Infer($"CREATE PROCEDURE qm.p AS SELECT * FROM {table.Name};", Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N")), schema.Script);
+                var inferred = Inference.Infer($"CREATE PROCEDURE qm.p AS SELECT * FROM {table.Name};", Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N")), schema.Script, declared: false);
                 var row = (IrRef)((IrArray)inferred.Object!.Results![0].Type).Items;
                 foreach (var (column, field) in table.Columns.Zip(inferred.Ir!.Types[row.Name].Fields).Where(c => !c.First.Computed))
                 {

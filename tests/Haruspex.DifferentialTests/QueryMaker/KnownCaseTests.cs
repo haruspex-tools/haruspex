@@ -104,8 +104,8 @@ public class KnownCaseTests(SqlServerFixture server)
         await using var session = await scratch.SessionAsync(TestContext.Current.CancellationToken);
         var open = KnownCase.Parse("left-join", Open);
         var closed = KnownCase.Parse("left-join", Open.Replace("status: open", "status: fixed", StringComparison.Ordinal));
-        static Inferred NeverNull(string text, string folder, string schema) =>
-            Inference.Infer(text, folder, schema) is { Ir: { } ir } inferred ? inferred with { Ir = Falsified.NeverNull(ir) } : throw new InvalidOperationException();
+        static Inferred NeverNull(string text, string folder, string schema, bool declared) =>
+            Inference.Infer(text, folder, schema, declared) is { Ir: { } ir } inferred ? inferred with { Ir = Falsified.NeverNull(ir) } : throw new InvalidOperationException();
 
         Assert.Null(await CaseReplay.WhatIsWrongAsync(session, open, NeverNull));
         Assert.Contains("passes now", await CaseReplay.WhatIsWrongAsync(session, open, Inference.Infer), StringComparison.Ordinal);

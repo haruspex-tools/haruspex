@@ -22,18 +22,20 @@ internal static partial class Batch
         var clock = Stopwatch.StartNew();
         var report = new BatchReport(seed);
         var schema = SchemaMaker.For(seed);
+        var declared = CallerSession.IsDeclaredFor(seed);
         var generator = new Generator(seed, schema);
         var procedures = Enumerable.Range(1, options.Procedures).Select(generator.Procedure).ToList();
         var sets = DataMaker.Sets(seed, schema);
         report.Generated = procedures.Count;
         report.Unmodelled = procedures.Count(p => p.Unmodelled);
         report.Written = schema.Writable;
+        report.Declared = declared;
         report.Digest = Digest(schema, procedures, sets);
         foreach (var form in procedures.SelectMany(p => p.Forms))
             BatchReport.Count(report.Forms, form);
 
         var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-" + Guid.NewGuid().ToString("N"));
-        var inferred = procedures.ToDictionary(p => p.Name, p => Inference.Infer(p.Text, Path.Combine(scratch, p.Name), schema.Script), StringComparer.Ordinal);
+        var inferred = procedures.ToDictionary(p => p.Name, p => Inference.Infer(p.Text, Path.Combine(scratch, p.Name), schema.Script, declared), StringComparer.Ordinal);
         foreach (var (_, result) in inferred)
         {
             if (result.Refusal is { } why)
@@ -66,11 +68,11 @@ internal static partial class Batch
             if (creation == Creation.RefusedThoughTyped)
                 BatchReport.Count(report.TypedThoughRefused, Describe(refusal!));
             if (RefusalCheck.Finding(said.Refusals, error) is { } wrong)
-                Note(report, new Finding(wrong.Signature, wrong.Message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)));
+                Note(report, new Finding(wrong.Signature, wrong.Message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)) { Declared = declared });
         }
 
         report.Created = created.Count;
-        var session = await database.SessionAsync(cancel).ConfigureAwait(false);
+        var session = await CallerAsync(database, cancel).ConfigureAwait(false);
         try
         {
             // What haruspex claims of each, and what the server describes of its first result set.
@@ -91,10 +93,11 @@ internal static partial class Batch
                     foreach (var reason in unknowns)
                         BatchReport.Count(report.UnknownsDescribed, reason.ToString());
                     foreach (var (signature, message) in TypeDifferences(ir, target, described))
-                        Note(report, new Finding(signature, message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)));
+                        Note(report, new Finding(signature, message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)) { Declared = declared });
                 }
             }
 
+            var nulls = new NullsSeen();
             foreach (var set in sets)
             {
                 await LoadAsync(database, set, report, cancel).ConfigureAwait(false);
@@ -130,7 +133,7 @@ internal static partial class Batch
                             // transaction is rolled back with the connection, but not its identity: the set is loaded again.
                             await session.DisposeAsync().ConfigureAwait(false);
 #pragma warning disable CA2000 // Disposed in the finally below, as the session it replaces was.
-                            session = await database.SessionAsync(cancel).ConfigureAwait(false);
+                            session = await CallerAsync(database, cancel).ConfigureAwait(false);
 #pragma warning restore CA2000
                             if (procedure.Writes)
                             {
@@ -145,18 +148,20 @@ internal static partial class Batch
                     report.Validated++;
                     foreach (var claim in Claims.Of(ir, target))
                         BatchReport.Count(report.ClaimsChecked, claim);
-                    foreach (var violation in IrValidator.Validate(ir, procedure.Name, results!).Violations)
+                    var checkedCall = IrValidator.Validate(ir, procedure.Name, results!);
+                    nulls.Add(procedure.Name, ir, target, checkedCall.Seen);
+                    foreach (var violation in checkedCall.Violations)
                     {
                         if (KnownDifferences.Of(violation, target) is { } known)
                             BatchReport.Count(report.SetAside, $"{known}; {Signature(violation)}");
                         else
-                            Note(report, new Finding(Signature(violation), violation.ToString(), procedure, procedure.Body, set, arguments));
+                            Note(report, new Finding(Signature(violation), violation.ToString(), procedure, procedure.Body, set, arguments) { Declared = declared });
                     }
 
                     if (ReturnedTypes.Columns(ir, target, results!).Any())
                         BatchReport.Count(report.ClaimsChecked, "type of a returned column");
                     foreach (var (signature, message) in ReturnedTypes.Differences(ir, target, results!))
-                        Note(report, new Finding(signature, message, procedure, procedure.Body, set, arguments));
+                        Note(report, new Finding(signature, message, procedure, procedure.Body, set, arguments) { Declared = declared });
                 }
 
                 if (!schema.Writable)
@@ -171,6 +176,8 @@ internal static partial class Batch
                 if (after != loaded || (!refused && loaded != rows + 1))
                     report.IdentityFailures.Add($"{set.Name}: next reading_id {after} after the calls, {loaded} after the load, {rows + 1} for a fresh load of {rows} rows");
             }
+
+            nulls.Report(report);
 
             // Shrinking, within what is left of the budget: broken claims of values first, as the likelier soundness bugs.
             var ordered = report.Findings.OrderBy(f => f.Signature.StartsWith("claim", StringComparison.Ordinal) ? 0 : 1).ToList();
@@ -264,6 +271,14 @@ internal static partial class Batch
     {
         var text = schema.Script + string.Join("\n", procedures.Select(p => p.Text).Concat(sets.Select(s => s.Script)));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
+    }
+
+    /// <summary>A session that sets the callers' options (<see cref="CallerSession"/>).</summary>
+    private static async Task<ScratchSession> CallerAsync(ScratchDatabase database, CancellationToken cancel)
+    {
+        var session = await database.SessionAsync(cancel).ConfigureAwait(false);
+        await ExecuteAsync(session, CallerSession.Set).ConfigureAwait(false);
+        return session;
     }
 
     /// <summary>What the server refused a procedure's <c>CREATE</c> for, or null when it created it.</summary>
@@ -518,7 +533,7 @@ internal static partial class Batch
         public async Task<bool> FailsAsync(Node body, DataSet data)
         {
             var text = finding.Procedure.Create(body);
-            var inferred = Inference.Infer(text, Path.Combine(scratch, (++attempt).ToString(CultureInfo.InvariantCulture)), data.Schema.Script);
+            var inferred = Inference.Infer(text, Path.Combine(scratch, (++attempt).ToString(CultureInfo.InvariantCulture)), data.Schema.Script, finding.Declared);
             if (inferred is not { Ir: { } ir, Object: { } target })
                 return false;
             if (!await DeployAsync(data.Schema).ConfigureAwait(false))
@@ -536,7 +551,7 @@ internal static partial class Batch
             if (refusal is not null)
                 return false;
 
-            await using var session = await database.SessionAsync(CancellationToken.None).ConfigureAwait(false);
+            await using var session = await CallerAsync(database, CancellationToken.None).ConfigureAwait(false);
             if (finding.Signature.StartsWith("type", StringComparison.Ordinal))
             {
                 var described = await DescribeAsync(session, finding.Procedure.Name, CancellationToken.None).ConfigureAwait(false);

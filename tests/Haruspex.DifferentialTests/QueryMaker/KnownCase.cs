@@ -21,6 +21,9 @@ namespace Haruspex.DifferentialTests.QueryMaker;
 internal sealed partial record KnownCase(
     string Name, string Claim, bool IsOpen, string Reason, string Server, string Schema, string Rows, string Create, string Call, string Script)
 {
+    /// <summary>Whether the callers' options are declared to haruspex (<see cref="CallerSession"/>); a header without the line says they aren't.</summary>
+    public bool Declared { get; init; }
+
     public static string Folder => Path.Combine(RepositoryPaths.Root, "tests", "Haruspex.DifferentialTests", "QueryMaker", "cases");
 
     public static IReadOnlyList<KnownCase> All { get; } =
@@ -49,7 +52,10 @@ internal sealed partial record KnownCase(
         var rows = before.Where(b => b.TrimStart().StartsWith("INSERT ", StringComparison.Ordinal)).ToList();
         return new KnownCase(
             name, Header("claim"), status == "open", Header("reason"), Header("server"),
-            string.Join("GO\n", before.Except(rows)), string.Join("\n", rows), batches[create].TrimStart('\n'), batches[^1].Trim(), script);
+            string.Join("GO\n", before.Except(rows)), string.Join("\n", rows), batches[create].TrimStart('\n'), batches[^1].Trim(), script)
+        {
+            Declared = script.Contains("\n-- session: declared\n", StringComparison.Ordinal),
+        };
     }
 
     [GeneratedRegex(@"^CREATE PROCEDURE (\S+)", RegexOptions.Multiline)]

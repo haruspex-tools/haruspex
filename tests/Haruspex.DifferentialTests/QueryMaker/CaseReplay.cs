@@ -11,15 +11,16 @@ internal static class CaseReplay
     /// <summary>What is wrong with the case's status, or null when it still says what happens.</summary>
     /// <param name="session">A session in a database of the test's own, empty of the case's schema.</param>
     /// <param name="known">The case.</param>
-    /// <param name="infer">Infers the procedure from its text, a scratch folder and the schema's script (<see cref="Inference.Infer(string, string, string)"/>).</param>
-    public static async Task<string?> WhatIsWrongAsync(ScratchSession session, KnownCase known, Func<string, string, string, Inferred> infer)
+    /// <param name="infer">Infers the procedure from its text, a scratch folder, the schema's script and whether the session is declared (<see cref="Inference.Infer(string, string, string, bool)"/>).</param>
+    public static async Task<string?> WhatIsWrongAsync(ScratchSession session, KnownCase known, Func<string, string, string, bool, Inferred> infer)
     {
         var folder = Path.Combine(Path.GetTempPath(), "hxqm1-case-" + Guid.NewGuid().ToString("N"));
-        var inferred = infer(known.Create, folder, known.Schema);
+        var inferred = infer(known.Create, folder, known.Schema, known.Declared);
         if (inferred is not { Ir: { } ir, Object: { } target })
             return known.IsOpen ? "haruspex no longer reads it: mark it fixed, if that is the fix" : null;
 
         var broken = new List<string>();
+        await ExecuteAsync(session, CallerSession.Set).ConfigureAwait(false);
         await ExecuteAsync(session, "BEGIN TRANSACTION;").ConfigureAwait(false);
         try
         {

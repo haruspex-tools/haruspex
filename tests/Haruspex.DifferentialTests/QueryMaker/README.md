@@ -41,7 +41,7 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
    procedure's.
 
 The report counts what was generated, created, inferred and run, the errors by kind, the claims checked by kind and the forms
-used, and prints each failure as a script between `==== QM1 finding` and `==== end of finding` lines. Its digest is a hash of
+used, and by reason the columns said to be nullable that never held NULL ([`NullsSeen`](NullsSeen.cs)), which no value judged. It prints each failure as a script between `==== QM1 finding` and `==== end of finding` lines. Its digest is a hash of
 every procedure and data set, so two runs of a seed can be compared at a glance.
 
 ## Why it is built this way
@@ -58,6 +58,10 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   indexes, `CHECK`s, `DEFAULT`s, computed columns and types. Some `CHECK`s and foreign keys are disabled, and their rows break them.
   Each `CHECK` is kept as data too ([`TableRule`](TableRule.cs)), so the rows sit on its edges. A `WHERE` often looks rows up by a key,
   as a claim of at most one row needs.
+- **The callers' options, declared.** With nothing declared, an overflow may be NULL, so nearly every sum may be NULL for that
+  reason, and a second reason lost beside it shows in no value. Three batches in four declare the options their sessions set
+  ([`CallerSession`](CallerSession.cs)), so that a column has only its other reasons. The fourth declares nothing, as a project with no
+  config file does.
 - **What it generates.** `SELECT` with joins of each kind, `APPLY`, derived tables, CTEs, `VALUES`, `CASE`, `IIF`,
   `COALESCE`, `NULLIF`, aggregates, `GROUP BY`, `HAVING`, windows, `TOP`, `OFFSET`, set operations and subqueries; and JSON:
   `FOR JSON` (`PATH` with nested names, `AUTO`, `ROOT`, `WITHOUT_ARRAY_WRAPPER`, `INCLUDE_NULL_VALUES`) as the result or a
@@ -118,7 +122,7 @@ so two people's batches on one server are told apart. Run a few batches at a tim
 
 A wrong claim that isn't fixed yet is kept in [`cases`](cases), one script each, so that a run fails only on a new one
 ([`KnownCase`](KnownCase.cs)). A finding is printed in that form: to keep it, write its `reason` and what the `server` gives,
-once you have run it by hand. Its `status` is `open` while haruspex makes the claim, and `fixed` after.
+once you have run it by hand. Its `session` line says whether the callers' options were declared. Its `status` is `open` while haruspex makes the claim, and `fixed` after.
 
 - **The suite replays every case** (`Every_open_case_still_fails_and_every_fixed_one_passes`). An open case that starts passing
   fails the suite until it is marked `fixed`, and from then on it guards the fix.

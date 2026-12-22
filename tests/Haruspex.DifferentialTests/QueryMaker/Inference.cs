@@ -1,6 +1,7 @@
 using Haruspex.Cli;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 
 namespace Haruspex.DifferentialTests.QueryMaker;
 
@@ -10,10 +11,17 @@ namespace Haruspex.DifferentialTests.QueryMaker;
 /// </summary>
 internal static class Inference
 {
-    public static Inferred Infer(string procedureText, string folder) => Infer(procedureText, folder, Schema.Script);
+    // What CallerSession.Set sets.
+    private static readonly SessionOptions Declared = new(AnsiWarnings: true, ArithAbort: true, ConcatNullYieldsNull: true, NumericRoundAbort: false);
+
+    public static Inferred Infer(string procedureText, string folder) => Infer(procedureText, folder, Schema.Script, declared: false);
 
     /// <summary>Infers a procedure over the schema <paramref name="schema"/> creates.</summary>
-    public static Inferred Infer(string procedureText, string folder, string schema)
+    /// <param name="procedureText">The procedure.</param>
+    /// <param name="folder">A folder for the files, made and deleted here.</param>
+    /// <param name="schema">The schema's script.</param>
+    /// <param name="declared">Whether the callers' options are declared, as <see cref="CallerSession"/> sets them.</param>
+    public static Inferred Infer(string procedureText, string folder, string schema, bool declared)
     {
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, "schema.sql"), schema);
@@ -23,7 +31,7 @@ internal static class Inference
             var project = SqlProject.Load(folder);
             if (project.Diagnostics.FirstOrDefault(d => d.IsError) is { } error)
                 return new Inferred(null, error.Code.ToString());
-            return project.Infer(project.Procedures) switch
+            return project.Infer(project.Procedures, new HaruspexConfig { File = "", Directory = folder, Session = declared ? Declared : SessionOptions.NotKnown }) switch
             {
                 Succeeded<IrDocument> succeeded => new Inferred(succeeded.Value, null) { Refusals = [.. succeeded.Diagnostics.Select(d => d.Message).Where(RefusalCheck.Says)] },
                 Failed<IrDocument> failed => new Inferred(null, failed.Diagnostics.Count > 0 ? failed.Diagnostics[0].Code.ToString() : "failed"),
