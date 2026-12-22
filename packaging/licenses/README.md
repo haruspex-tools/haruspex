@@ -16,7 +16,7 @@ That folder has one folder per package, named as NuGet names a package's folder,
 | `runtime.<rid>.Microsoft.DotNet.ILCompiler.<version>` | the AOT compiler's `THIRD-PARTY-NOTICES.TXT` | the compiler package the publish used, copied at publish |
 | `Microsoft.SqlServer.TransactSql.ScriptDom.180.140.0` | `LICENSE` and `NOTICE.txt` | this folder |
 | `System.CommandLine.2.0.14` | `LICENSE.txt` | this folder |
-| `YamlDotNet.18.1.0` | `LICENSE.txt` | this folder |
+| `YamlDotNet.18.1.2` | `LICENSE.txt` | this folder |
 | `Corvus.Text.Json.5.8.12` | `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt` | this folder |
 | `Corvus.Text.Json.Validator.5.8.12` | `LICENSE.txt` | this folder |
 | `Corvus.Regex.Ecma262.1.0.15` | `LICENSE.txt` | this folder |
@@ -40,8 +40,8 @@ texts are committed here, taken byte for byte from the upstream repositories:
 - **System.CommandLine 2.0.14**: `src/command-line-api/LICENSE.md` from [dotnet/dotnet](https://github.com/dotnet/dotnet)
   at commit `0427b9abbead3fa64c6655eb4290c537397131fa`, the commit the package names as its source. It is saved as
   `LICENSE.txt`, so that the prose checks, which read the repository's Markdown, leave Microsoft's text alone.
-- **YamlDotNet 18.1.0**: `LICENSE.txt` from [YamlDotNet's repository](https://github.com/aaubry/YamlDotNet) at commit
-  `748334a8fa7c227740018b284b71ad95cc6b7fc7`, the commit the package names as its source.
+- **YamlDotNet 18.1.2**: `LICENSE.txt` from [YamlDotNet's repository](https://github.com/aaubry/YamlDotNet) at commit
+  `96e95091cd4f554fe0e6b5adfdd78032aed87272`, the commit the package names as its source.
 - **Corvus.Text.Json 5.8.12 and Corvus.Text.Json.Validator 5.8.12**: `LICENSE` from
   [corvus-dotnet/Corvus.JsonSchema](https://github.com/corvus-dotnet/Corvus.JsonSchema) at commit
   `d1cc55ff066ed5234b53031159fdb4573432f027`, the commit both packages name as their source, saved as `LICENSE.txt` in each

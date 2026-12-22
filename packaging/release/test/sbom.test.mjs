@@ -26,7 +26,7 @@ before(() => {
     const folder = path.join(binaries, `haruspex-${rid}`);
     fs.mkdirSync(path.join(folder, "licenses", `Microsoft.NETCore.App.Runtime.NativeAOT.${rid}.10.0.15`), { recursive: true });
     fs.mkdirSync(path.join(folder, "licenses", `runtime.${rid}.Microsoft.DotNet.ILCompiler.10.0.15`), { recursive: true });
-    for (const library of ["System.CommandLine.2.0.14", "NodaTime.3.3.1", "YamlDotNet.18.1.0"]) {
+    for (const library of ["System.CommandLine.2.0.14", "NodaTime.3.3.1", "YamlDotNet.18.1.2"]) {
       fs.mkdirSync(path.join(folder, "licenses", library), { recursive: true });
     }
     fs.writeFileSync(path.join(folder, rid.startsWith("win") ? "haruspex.exe" : "haruspex"), `binary for ${rid}`);
@@ -41,7 +41,7 @@ before(() => {
           "System.CommandLine": { type: "Direct", requested: "[2.0.14, )", resolved: "2.0.14", contentHash: Buffer.alloc(64, 1).toString("base64") },
           NodaTime: { type: "Transitive", resolved: "3.3.1", contentHash: Buffer.alloc(64, 2).toString("base64") },
           "haruspex.ir": { type: "Project" },
-          YamlDotNet: { type: "CentralTransitive", requested: "[18.1.0, )", resolved: "18.1.0", contentHash: Buffer.alloc(64, 3).toString("base64") },
+          YamlDotNet: { type: "CentralTransitive", requested: "[18.1.2, )", resolved: "18.1.2", contentHash: Buffer.alloc(64, 3).toString("base64") },
         },
       },
     }),
@@ -98,7 +98,7 @@ test("each binary contains every library the lock file resolves, and no project"
     const contains = doc.relationships
       .filter((r) => r.spdxElementId === `SPDXRef-haruspex-${rid}` && r.relationshipType === "CONTAINS")
       .map((r) => r.relatedSpdxElement);
-    for (const library of ["SPDXRef-nuget-System.CommandLine-2.0.14", "SPDXRef-nuget-NodaTime-3.3.1", "SPDXRef-nuget-YamlDotNet-18.1.0"]) {
+    for (const library of ["SPDXRef-nuget-System.CommandLine-2.0.14", "SPDXRef-nuget-NodaTime-3.3.1", "SPDXRef-nuget-YamlDotNet-18.1.2"]) {
       assert.ok(contains.includes(library), `${rid} contains ${library}`);
     }
   }
@@ -170,10 +170,10 @@ test("refuses a library the lock file names that a binary carries no licence fol
   // ship with its notices, so it is refused, as LicenseTests and the pack script refuse it.
   const folder = path.join(root, "unlicensed");
   fs.cpSync(binaries, folder, { recursive: true });
-  fs.rmSync(path.join(folder, "haruspex-win-x64", "licenses", "YamlDotNet.18.1.0"), { recursive: true });
+  fs.rmSync(path.join(folder, "haruspex-win-x64", "licenses", "YamlDotNet.18.1.2"), { recursive: true });
   assert.throws(
     () => sbom({ binaries: folder, version: "0.1.0", commit, created, lock, packages }),
-    (error) => error.message.includes("haruspex-win-x64") && error.message.includes("YamlDotNet.18.1.0"),
+    (error) => error.message.includes("haruspex-win-x64") && error.message.includes("YamlDotNet.18.1.2"),
   );
 });
 

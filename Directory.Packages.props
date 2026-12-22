@@ -8,7 +8,7 @@
     <PackageVersion Include="System.CommandLine" Version="2.0.14" />
     <!-- YAML (MIT), for a service's OpenAPI document written in YAML, and only there: Haruspex.Yaml alone refers to it, and only to
          its parser's events, never its object mapping, which reflects (decision 0156). -->
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <!-- JSON Schema validation at run time (Apache-2.0, Endjin), version 5, and only there: Haruspex.Schemas alone refers to it, to
          check each file haruspex writes against its schema before writing it (decision 0164). Not the version 4 Corvus.Json.* packages,
          whose validator brings Roslyn. Corvus.Regex.Ecma262 and NodaTime come with them. -->
