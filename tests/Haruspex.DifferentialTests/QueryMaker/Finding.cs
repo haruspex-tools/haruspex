@@ -14,18 +14,26 @@ internal sealed record Finding(string Signature, string Message, GeneratedProced
 
     public int Tries { get; init; }
 
-    /// <summary>The finding as one script that makes the schema and the rows, creates the procedure and calls it.</summary>
+    /// <summary>Whether the finding, shrunk, is <paramref name="known"/>: the same claim, broken by a procedure of the same shape.</summary>
+    public bool Is(KnownCase known, int seed) =>
+        Batch.SameClaim(Signature, known.Claim) && CaseShape.Of(Script(seed)) == CaseShape.Of(known.Script);
+
+    /// <summary>The finding as one script that makes the schema and the rows, creates the procedure and calls it, laid out as a case is kept.</summary>
     public string Script(int seed)
     {
         var text = new StringBuilder();
-        text.Append(CultureInfo.InvariantCulture, $"-- Query maker (QM1), seed {seed}, {Procedure.Name}, data set {Data.Name}{(Shrunk ? $", shrunk in {Tries} tries" : ", not shrunk")}.\n");
+        text.Append(CultureInfo.InvariantCulture, $"-- Query maker, seed {seed}, {Procedure.Name}, data set {Data.Name}{(Shrunk ? $", shrunk in {Tries} tries" : ", not shrunk")}.\n");
         text.Append(CultureInfo.InvariantCulture, $"-- {Message}\n");
+        // Kept as a case (KnownCase), it needs its reason and the server's answer, which only a person who ran it can write.
+        text.Append(CultureInfo.InvariantCulture, $"-- claim: {Signature}\n-- status: open\n-- reason:\n-- server:\n");
         // The schema's persisted computed column needs QUOTED_IDENTIFIER on, which plain sqlcmd leaves off (1934).
         text.Append("SET QUOTED_IDENTIFIER ON;\nGO\n");
         text.Append(Schema.Script.TrimEnd()).Append('\n');
         foreach (var row in Data.Rows)
             text.Append(row.Insert).Append('\n');
-        text.Append("GO\n").Append(Procedure.Create(Body)).Append("GO\n");
+        if (Data.Rows.Count > 0)
+            text.Append("GO\n");
+        text.Append(Procedure.Create(Body)).Append("GO\n");
         text.Append("EXEC ").Append(Procedure.Name);
         text.Append(string.Join(",", Arguments.Select(a => $" {a.Name} = {a.Sql}")));
         text.Append(";\n");

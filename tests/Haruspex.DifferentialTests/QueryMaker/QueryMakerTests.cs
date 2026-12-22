@@ -134,27 +134,6 @@ public class QueryMakerTests
         Assert.True(body.ToString().Length < procedure.Body.ToString().Length);
     }
 
-    [Theory]
-    // The shapes the server's folding gave in the first batches (row QM1-a): narrower, or numeric spelled decimal.
-    [InlineData("nvarchar(11)", "nvarchar(1)", true)]
-    [InlineData("varbinary(16)", "varbinary(1)", true)]
-    [InlineData("nvarchar(4000)", "nvarchar(40)", true)]
-    [InlineData("nvarchar(max)", "nvarchar(40)", true)]
-    [InlineData("numeric(19,4)", "decimal(19,4)", true)]
-    [InlineData("numeric(20,4)", "decimal(19,4)", true)]
-    [InlineData("varchar(12)", "char(4)", true)]
-    // Anything else is still a finding: the server's type wider, another type, or more whole digits.
-    [InlineData("nvarchar(1)", "nvarchar(11)", false)]
-    [InlineData("nvarchar(40)", "nvarchar(max)", false)]
-    [InlineData("varchar(20)", "nvarchar(20)", false)]
-    [InlineData("decimal(38,10)", "numeric(38,10)", true)]
-    [InlineData("char(4)", "varchar(4)", false)]
-    [InlineData("int", "bigint", false)]
-    [InlineData("decimal(10,4)", "decimal(10,0)", false)]
-    [InlineData("decimal(10,4)", "decimal(10,6)", false)]
-    public void Only_a_difference_of_the_folding_s_shape_is_set_aside(string ours, string theirs, bool setAside) =>
-        Assert.Equal(setAside, KnownDifferences.Of(ours, theirs) is not null);
-
     [Fact]
     public void Every_CTE_a_generated_procedure_defines_is_read()
     {

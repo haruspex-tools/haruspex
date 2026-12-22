@@ -10,10 +10,13 @@ namespace Haruspex.DifferentialTests.QueryMaker;
 /// </summary>
 internal static class Inference
 {
-    public static Inferred Infer(string procedureText, string folder)
+    public static Inferred Infer(string procedureText, string folder) => Infer(procedureText, folder, Schema.Script);
+
+    /// <summary>Infers a procedure over the schema <paramref name="schema"/> creates.</summary>
+    public static Inferred Infer(string procedureText, string folder, string schema)
     {
         Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, "schema.sql"), Schema.Script);
+        File.WriteAllText(Path.Combine(folder, "schema.sql"), schema);
         File.WriteAllText(Path.Combine(folder, "procedure.sql"), procedureText);
         try
         {

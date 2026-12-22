@@ -77,13 +77,8 @@ internal static partial class Batch
                 {
                     foreach (var reason in unknowns)
                         BatchReport.Count(report.UnknownsDescribed, reason.ToString());
-                    foreach (var (signature, message, known) in TypeDifferences(ir, target, described))
-                    {
-                        if (known is not null)
-                            BatchReport.Count(report.SetAside, $"{known}; {signature}");
-                        else
-                            Note(report, new Finding(signature, message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)));
-                    }
+                    foreach (var (signature, message) in TypeDifferences(ir, target, described))
+                        Note(report, new Finding(signature, message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)));
                 }
             }
 
@@ -160,13 +155,24 @@ internal static partial class Batch
             var ordered = report.Findings.OrderBy(f => f.Signature.StartsWith("claim", StringComparison.Ordinal) ? 0 : 1).ToList();
             report.Findings.Clear();
             report.Findings.AddRange(ordered);
-            for (var i = 0; i < report.Findings.Count && i < options.Shrinks && clock.Elapsed < options.Limit; i++)
+            // A finding that shrinks to an open case is counted, not reported, and takes none of the shrinks meant for new ones.
+            var fresh = 0;
+            for (var i = 0; i < report.Findings.Count && fresh < options.Shrinks && clock.Elapsed < options.Limit; i++)
             {
                 var finding = report.Findings[i];
                 var shrink = new ShrinkRun(database, finding, seed, Path.Combine(scratch, "shrink"));
                 var (body, data, tries) = await Shrinker.ShrinkAsync(finding.Body, finding.Data, shrink.FailsAsync, options.ShrinkTries, () => clock.Elapsed >= options.Limit).ConfigureAwait(false);
                 // The message of the last candidate that failed, which is the case shrunk: the first one's columns and types may be gone.
-                report.Findings[i] = finding with { Body = body, Data = data, Shrunk = true, Tries = tries, Message = shrink.Message ?? finding.Message };
+                finding = finding with { Body = body, Data = data, Shrunk = true, Tries = tries, Message = shrink.Message ?? finding.Message };
+                if (KnownCase.All.FirstOrDefault(k => k.IsOpen && finding.Is(k, seed)) is { } known)
+                {
+                    BatchReport.Count(report.SetAside, $"open case {known.Name}; {finding.Signature}");
+                    report.Findings.RemoveAt(i--);
+                    continue;
+                }
+
+                report.Findings[i] = finding;
+                fresh++;
             }
         }
         finally
@@ -196,7 +202,9 @@ internal static partial class Batch
     {
         // A broken claim of a value is kept from up to three procedures, which shows whether one cause has several shapes; a type
         // the server describes differently from one, since the first batches found many of one cause (the server's folding).
-        var most = finding.Signature.StartsWith("claim", StringComparison.Ordinal) ? 3 : 1;
+        // One an open case breaks too is kept from more: the first few may all be that case.
+        var most = KnownCase.All.Any(k => k.IsOpen && SameClaim(k.Claim, finding.Signature)) ? 12
+            : finding.Signature.StartsWith("claim", StringComparison.Ordinal) ? 3 : 1;
         if (!report.Findings.Any(f => f.Signature == finding.Signature && f.Procedure.Name == finding.Procedure.Name)
             && report.Findings.Count(f => f.Signature == finding.Signature) < most)
         {
@@ -409,8 +417,7 @@ internal static partial class Batch
     }
 
     /// <summary>Each column of the first rowset whose SQL type the IR gives differently from the server, as <c>DescribedTypeTests</c> checks the fixtures.</summary>
-    /// <remarks>Each difference comes with its known cause (<see cref="KnownDifferences"/>), or null when it has none.</remarks>
-    public static IEnumerable<(string Signature, string Message, string? Known)> TypeDifferences(IrDocument ir, IrObject target, Dictionary<string, string> described)
+    public static IEnumerable<(string Signature, string Message)> TypeDifferences(IrDocument ir, IrObject target, Dictionary<string, string> described)
     {
         if (target.Results is not [{ Encoding: IrEncoding.Rowset, Type: IrArray { Items: IrRef row } }, ..] || !ir.Types.TryGetValue(row.Name, out var type))
             yield break;
@@ -424,7 +431,7 @@ internal static partial class Batch
                 var signature = string.Equals(ours, theirs, StringComparison.OrdinalIgnoreCase)
                     ? $"type {ours}: the IR's length or digits differ from SQL Server's"
                     : $"type: the IR says {ours}, SQL Server describes {theirs}";
-                yield return (signature, $"results[0][].{key}: the IR says {sql}, SQL Server describes {server}", KnownDifferences.Of(sql, server));
+                yield return (signature, $"results[0][].{key}: the IR says {sql}, SQL Server describes {server}");
             }
         }
     }

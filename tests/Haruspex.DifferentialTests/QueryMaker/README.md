@@ -18,11 +18,7 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
 4. **Compares** the SQL type the IR gives each column of a procedure's first result set with the one
    `sys.dm_exec_describe_first_result_set_for_object` describes, as `DescribedTypeTests` does for the fixtures, and counts, by
    reason, the procedures haruspex leaves partly unknown that the server describes: a pointer to where inference could reach
-   next, not a failure. A difference of a cause already known and recorded as a bug of its own
-   ([`KnownDifferences`](KnownDifferences.cs)) is counted apart, by cause and signature, instead of reported: so far only
-   row QM1-a's, a type the server describes narrower because it folds a constant `CASE`, `IIF` or `COALESCE`. Only a
-   difference of that shape is set aside (the same type, numeric spelled decimal or the other way, or a varying type the
-   fixed one; no longer and with no more digits than the IR's); any other is still a finding.
+   next, not a failure.
 5. **Runs** every procedure on every data set and validates each call's output, an `OUTPUT` as any other result set. A call
    that raises an error (an overflow, a timeout) is counted and not validated, since the IR describes calls that succeed. A
    procedure that writes runs in a transaction rolled back after it, whatever happened, so every call sees the data set as
@@ -30,8 +26,8 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
    moved it, since a reseed gives the value itself next on a table no row has been inserted into since it was emptied, and
    the next value otherwise (observed: a rolled-back insert counts). After each data set's calls the batch checks that the
    next identity is the one a fresh load gives, and fails if not; it counts calls whose rollback found more than one
-   transaction open, and each write form's calls and run errors. One broken claim is set aside the same
-   way, as a limit the Inference README documents: a `FOR JSON … WITHOUT_ARRAY_WRAPPER` result the IR doesn't bound to one
+   transaction open, and each write form's calls and run errors. One broken claim is set aside
+   ([`KnownDifferences`](KnownDifferences.cs)), as a limit the Inference README documents: a `FOR JSON … WITHOUT_ARRAY_WRAPPER` result the IR doesn't bound to one
    row is claimed as one object, and over several rows its text is several values, which no parser accepts; and the same
    text in a column, from such a subquery, counted under a cause of its own since the README words the limit for a result.
 6. **Shrinks** the first few failures ([`Shrinker`](Shrinker.cs)): the body first, then the data, keeping each change while
@@ -101,9 +97,23 @@ unset), and `HARUSPEX_QM_DUMP` names a folder to write each batch's procedures a
 another prefix for the batch's databases (`hx` and up to ten lowercase letters, digits or underscores; `hxqm1_` when unset),
 so two people's batches on one server are told apart. Run a few batches at a time, never continuously and never in CI.
 
+## Known failures
+
+A wrong claim that isn't fixed yet is kept in [`cases`](cases), one script each, so that a run fails only on a new one
+([`KnownCase`](KnownCase.cs)). A finding is printed in that form: to keep it, write its `reason` and what the `server` gives,
+once you have run it by hand. Its `status` is `open` while haruspex makes the claim, and `fixed` after.
+
+- **The suite replays every case** (`Every_open_case_still_fails_and_every_fixed_one_passes`). An open case that starts passing
+  fails the suite until it is marked `fixed`, and from then on it guards the fix.
+- **A finding is a known case only when both its claim and its shape are** ([`CaseShape`](CaseShape.cs)): the shrunk procedure with
+  its names and literals replaced by marks, and its columns by their types. A second cause that breaks the same claim so stays a
+  finding.
+- **They aren't folders of `tests/fixtures`**, whose snapshots are claims accepted as true. A snapshot of a wrong claim would
+  record it as right.
+
 ## Reading a finding
 
 A finding is a claim a call broke, or a type the IR gives that the server describes differently. Its script starts with
 `SET QUOTED_IDENTIFIER ON`, which the schema's persisted computed column needs and plain `sqlcmd` leaves off. It is a bug in haruspex only
 once the shrunk script, run by hand on the server, shows the server doing what the IR says it can't: a finding may be the
-generator's fault instead (a form the validator misreads, say). Each real one becomes an observation test and a fix of its own.
+generator's fault instead (a form the validator misreads, say). Each real one becomes a case, then an observation test and a fix of its own.
