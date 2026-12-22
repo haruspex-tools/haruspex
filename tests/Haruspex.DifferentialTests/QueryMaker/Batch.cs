@@ -56,7 +56,10 @@ internal static partial class Batch
             {
                 report.MeantValid++;
                 if (refusal is not null)
+                {
                     BatchReport.Count(report.CreateErrors, Describe(refusal));
+                    report.Faults.TryAdd("CREATE " + Describe(refusal), procedure.Text);
+                }
             }
 
             // Whether the server creates it is held to what haruspex says of it, refused or not.
@@ -66,7 +69,11 @@ internal static partial class Batch
             var creation = RefusalCheck.Of(said.Refusals, said.Typed, error);
             BatchReport.Count(report.Creations, creation.ToString());
             if (creation == Creation.RefusedThoughTyped)
+            {
                 BatchReport.Count(report.TypedThoughRefused, Describe(refusal!));
+                report.Faults.TryAdd("typed though refused: " + Describe(refusal!), procedure.Text);
+            }
+
             if (RefusalCheck.Finding(said.Refusals, error) is { } wrong)
                 Note(report, new Finding(wrong.Signature, wrong.Message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)) { Declared = declared });
         }

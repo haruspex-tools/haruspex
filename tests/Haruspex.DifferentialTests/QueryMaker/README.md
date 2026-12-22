@@ -62,8 +62,18 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   reason, and a second reason lost beside it shows in no value. Three batches in four declare the options their sessions set
   ([`CallerSession`](CallerSession.cs)), so that a column has only its other reasons. The fourth declares nothing, as a project with no
   config file does.
-- **What it generates.** `SELECT` with joins of each kind, `APPLY`, derived tables, CTEs, `VALUES`, `CASE`, `IIF`,
-  `COALESCE`, `NULLIF`, aggregates, `GROUP BY`, `HAVING`, windows, `TOP`, `OFFSET`, set operations and subqueries; and JSON:
+- **The columns a condition names are returned.** A condition is what lets haruspex claim more of a column, and a claim too many
+  shows only in a value the query returns. So a select list often holds a column its `ON` or `WHERE` names, and families of types
+  are chosen mostly from those the query has a column of.
+- **Every function, from the reference.** [`Functions`](Functions.cs) lists the built-in functions by the family each gives,
+  written by hand from Microsoft's reference and not from haruspex's own catalogue, which could then agree with itself. A test
+  holds the list to [what haruspex models](../../../docs/coverage.md): a function modelled is called, or excused with a reason.
+  Another has the server take every call.
+- **What it generates.** `SELECT` with joins of each kind, joins inside parentheses on the side of an outer join or an `APPLY`,
+  `APPLY`, derived tables, CTEs (some recursive), `VALUES`, `PIVOT`, `UNPIVOT`, `CASE`, `IIF`,
+  `COALESCE`, `NULLIF`, `IS DISTINCT FROM`, `ANY` and `ALL`, aggregates, `GROUP BY` with `ROLLUP`, `CUBE` and `GROUPING SETS`,
+  `HAVING`, windows with frames, `TOP` with `WITH TIES`, `OFFSET`, set operations, subqueries, and the rowset functions
+  `STRING_SPLIT`, `GENERATE_SERIES`, `REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE`; and JSON:
   `FOR JSON` (`PATH` with nested names, `AUTO`, `ROOT`, `WITHOUT_ARRAY_WRAPPER`, `INCLUDE_NULL_VALUES`) as the result or a
   subquery, `JSON_VALUE`, `JSON_QUERY`, `JSON_MODIFY`, `ISJSON`, `JSON_PATH_EXISTS`, `OPENJSON` with and without `WITH`, the
   constructors and their aggregates, and a `CASE` of JSON or text, over a column of JSON text, a json column and a

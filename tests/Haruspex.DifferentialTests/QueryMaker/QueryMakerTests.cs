@@ -61,7 +61,24 @@ public class QueryMakerTests
     [InlineData(@"\bAVG\(")]
     [InlineData(@"\bMIN\(")]
     [InlineData(@"\bMAX\(")]
-    [InlineData(@"\b(STDEV|VAR)\(")]
+    [InlineData(@"\b(STDEV|VAR)P?\(")]
+    [InlineData(@"\bPRODUCT\(")]
+    [InlineData(@"\bGROUP BY CUBE\b")]
+    [InlineData(@"\bGROUP BY GROUPING SETS\b")]
+    [InlineData(@"\bROWS (BETWEEN|UNBOUNDED)\b")]
+    [InlineData(@"\bWITH TIES\b")]
+    [InlineData(@"\bFROM q\d+ AS r WHERE\b")]
+    [InlineData(@"\b(ANY|ALL) \(")]
+    [InlineData(@"\bIS (NOT )?DISTINCT FROM\b")]
+    [InlineData(@"\bTRY_CAST\(")]
+    [InlineData(@"\bTRY_CONVERT\(")]
+    [InlineData(@"\b(STRING_SPLIT|GENERATE_SERIES|REGEXP_SPLIT_TO_TABLE|REGEXP_MATCHES)\(")]
+    [InlineData(@"\bPIVOT \(")]
+    [InlineData(@"\bUNPIVOT \(")]
+    [InlineData(@"\bLAST_VALUE\(")]
+    [InlineData(@"\bPERCENTILE_(CONT|DISC)\(")]
+    [InlineData(@"OUTER APPLY \(qm\.\w+ AS t\d+\n")]
+    [InlineData(@"(LEFT|RIGHT|FULL) JOIN \(qm\.\w+ AS t\d+\n")]
     [InlineData(@"\bSTRING_AGG\(")]
     [InlineData(@"\bJSON_ARRAYAGG\(")]
     [InlineData(@"\bJSON_OBJECTAGG\(")]
@@ -136,7 +153,7 @@ public class QueryMakerTests
     public async Task The_shrinker_keeps_only_what_the_failure_needs()
     {
         // A planted failure: any body that still calls LEN fails, whatever the data.
-        var procedure = Enumerable.Range(1, 200).Select(new Generator(21).Procedure).First(p => p.Text.Contains("LEN(", StringComparison.Ordinal) && p.Text.Length > 400);
+        var procedure = Enumerable.Range(1, 2000).Select(new Generator(21).Procedure).First(p => p.Text.Contains("LEN(", StringComparison.Ordinal) && p.Text.Length > 400);
         var data = DataMaker.Sets(21)[1];
         static Task<bool> Fails(Node body, DataSet _) => Task.FromResult(body.ToString().Contains("LEN(", StringComparison.Ordinal));
 

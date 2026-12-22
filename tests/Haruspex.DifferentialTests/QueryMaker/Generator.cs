@@ -205,6 +205,14 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
                 var count = 1 + Next(2);
                 for (var i = 0; i < count; i++)
                 {
+                    if (Roll() < 0.2)
+                    {
+                        var self = new Cte($"q{ctes.Count + 1}", [("c1", Family.Int), ("c2", Family.String)]);
+                        defined.Add(Recursive(self.Name));
+                        ctes.Add(self);
+                        continue;
+                    }
+
                     var query = AnyQuery(Root(), null, queryDepth: 1, ordered: false);
                     var cte = new Cte($"q{ctes.Count + 1}", query.Columns);
                     defined.Add(Node.Of(Role.Fixed, null, $"{cte.Name} AS (", query.Node, ")"));
@@ -331,10 +339,13 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
                     unmodelled = null;
                 }
 
-                if (!all && keys.Count > 1 && Roll() < 0.2)
+                if (!all && keys.Count > 1 && Roll() < 0.35)
                 {
-                    Use("group:rollup");
-                    groupBy = Node.Optional(Node.List("\nGROUP BY ROLLUP (", ", ", ")", keyNodes));
+                    var (kind, form) = Pick([("ROLLUP (", "group:rollup"), ("CUBE (", "group:cube"), ("GROUPING SETS (", "group:grouping-sets")]);
+                    Use(form);
+                    if (kind[0] == 'G' && Roll() < 0.6)
+                        keyNodes = keyNodes.Append(Node.Text("()"));
+                    groupBy = Node.Optional(Node.List("\nGROUP BY " + kind, ", ", ")", keyNodes));
                 }
                 else
                 {
@@ -366,13 +377,21 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
 
             // Now and then a column of JSON, except in a set operation's operand, which compares its rows.
             var families = want ?? [.. Enumerable.Range(0, Roll() < 0.8 ? 1 + Next(3) : 1 + Next(MaxItems))
-                .Select(_ => !setOperand && Roll() < 0.1 ? Family.Json : PickFamily())];
+                .Select(_ => !setOperand && Roll() < 0.1 ? Family.Json : PickFamily(items))];
+            // The columns a condition names, which are the ones it can say something of: a wrong thing said of one shows only when
+            // the query returns it.
+            var named = from.Descendants().Concat(where.Descendants()).Where(n => n.Kids.IsEmpty).Select(n => n.ToString()).ToHashSet(StringComparer.Ordinal);
+            var conditioned = mode == Mode.Row ? scoped.Where(c => named.Contains(c.Reference.ToString())).ToList() : [];
+            if (want is null && conditioned.Count > 0)
+                families = [.. families.Select(f => f != Family.Json && Roll() < 0.4 ? Pick(conditioned).Family : f).Select(f => setOperand && f == Family.Json ? PickFamily() : f)];
             var selected = new List<(string, Family)>();
             var itemNodes = new List<Node>();
             foreach (var (family, i) in families.Select((f, i) => (f, i)))
             {
                 var name = i < dotted ? $"[o.c{i + 1}]" : $"c{i + 1}";
-                itemNodes.Add(Node.Of(Role.Fixed, null, Expression(items, family, 0), $" AS {name}"));
+                var told = conditioned.Where(c => c.Family == family).ToList();
+                var item = told.Count > 0 && Roll() < 0.5 ? Pick(told).Reference : Expression(items, family, 0);
+                itemNodes.Add(Node.Of(Role.Fixed, null, item, $" AS {name}"));
                 selected.Add((name, family));
             }
 
@@ -397,8 +416,16 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
                     _ => (parameters.FirstOrDefault(p => p.Family == Family.Int) is { } p ? $"TOP (ISNULL({p.Name}, 2) & 7) " : "TOP (2) ", "top:variable"),
                 };
                 Use(form);
-                top = Node.Optional(text);
                 order = Roll() < 0.7 ? OrderBy(selected, required: false) : Node.Empty;
+                if (!scalar && !order.IsEmpty && Roll() < 0.3)
+                {
+                    // Every row that ties with the last: TOP (1) of them may be several. It needs its ORDER BY (1062).
+                    Use("top:with-ties");
+                    text += "WITH TIES ";
+                    order = order with { Role = Role.Fixed };
+                }
+
+                top = Node.Optional(text);
             }
             else if (limited)
             {
@@ -471,7 +498,7 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
         private (Node Node, IReadOnlyList<Scoped> Columns) Source(Scope? outer, int queryDepth, ref int budget, (Node Node, IReadOnlyList<Scoped> Columns)? first = null)
         {
             budget--;
-            var (left, leftColumns) = first ?? Single(queryDepth);
+            var (left, leftColumns) = first ?? (Roll() < 0.02 && Pivot() is { } turned ? turned : Single(queryDepth));
             while (budget > 0)
             {
                 budget--;
@@ -488,6 +515,16 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
                     continue;
                 }
 
+                if (roll < 0.1)
+                {
+                    // A rowset function over the left side's columns, row by row.
+                    var kind = Roll() < 0.5 ? "CROSS APPLY" : "OUTER APPLY";
+                    var (rowset, rowsetColumns) = RowsetFunction(new Context(new Scope(leftColumns, outer), Mode.Row, [], false, false, false, queryDepth));
+                    left = Node.Of(Role.Source, null, left, $"\n{kind} ", rowset);
+                    leftColumns = [.. leftColumns, .. rowsetColumns];
+                    continue;
+                }
+
                 if (roll < 0.15 && queryDepth < MaxQueryDepth)
                 {
                     // APPLY: a query that reads the left side's columns, row by row.
@@ -498,6 +535,12 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
                     var alias = Alias("a");
                     left = Node.Of(Role.Source, null, left, $"\n{kind} (", query.Node, $") AS {alias}");
                     leftColumns = [.. leftColumns, .. query.Columns.Select(c => new Scoped(alias, c.Name, c.Family))];
+                    continue;
+                }
+
+                if (roll is >= 0.25 and < 0.33)
+                {
+                    left = Nested(left, ref leftColumns, outer, queryDepth);
                     continue;
                 }
 
@@ -591,6 +634,13 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
                 return OpenJson(given.Count > 0 && Roll() < 0.5 ? Node.Expr(Family.Json, Pick(given).Name) : Literal(Family.Json));
             }
 
+            if (roll < 0.32 && Pivot() is { } turned)
+            {
+                // Beside a join a PIVOT turns the joined rows, not the table before it (4104), so there it has a query of its own.
+                var alias = Alias("d");
+                return (Node.Of(Role.Source, null, "(SELECT * FROM ", turned.Node, $") AS {alias}"), [.. turned.Columns.Select(c => c with { Alias = alias })]);
+            }
+
             var table = Pick(schema.Tables);
             var tableAlias = Alias("t");
             return (Node.Of(Role.Source, null, $"{table.Name} AS {tableAlias}"),
@@ -667,7 +717,7 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
                 return Node.Condition(Roll() < 0.7 ? "EXISTS (" : "NOT EXISTS (", query.Node, ")");
             }
 
-            var family = PickFamily();
+            var family = PickFamily(context);
             if (context.Subqueries && roll < 0.27)
             {
                 Use("in-subquery");
@@ -697,7 +747,26 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
                 return Node.Condition(Expression(context, Family.String, depth + 1), $" LIKE {pattern}");
             }
 
+            if (roll < 0.7)
+            {
+                Use("distinct-from");
+                return Node.Condition(Expression(context, family, depth + 1), Roll() < 0.5 ? " IS DISTINCT FROM " : " IS NOT DISTINCT FROM ", Expression(context, family, depth + 1));
+            }
+
+            if (roll < 0.72)
+            {
+                Use("regexp-like");
+                return Node.Condition("REGEXP_LIKE(", Expression(context, Family.String, depth + 1), ", N'^[a-n]')");
+            }
+
             var comparison = Pick([" = ", " <> ", " < ", " <= ", " > ", " >= "]);
+            if (context.Subqueries && roll < 0.75)
+            {
+                Use("quantified");
+                var query = Select(Inner(context), [family], context.QueryDepth + 1, ordered: false, setOperand: false);
+                return Node.Condition(Expression(context, family, depth + 1), comparison + Pick(["ANY (", "ALL ("]), query.Node, ")");
+            }
+
             return Node.Condition(Expression(context, family, depth + 1), comparison, Expression(context, family, depth + 1));
         }
 
@@ -826,8 +895,9 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
 
             return family switch
             {
-                Family.Int => Next(6) switch
+                Family.Int => Next(7) switch
                 {
+                    6 => Node.Expr(family, "PRODUCT(", Argument(family), " % 3)"),
                     0 => Node.Expr(family, "COUNT(*)"),
                     1 => Node.Expr(family, $"COUNT({distinct}", Argument(PickFamily()), ")"),
                     2 => Node.Expr(family, "COUNT_BIG(*)"),
@@ -841,15 +911,19 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
                     1 => Node.Expr(family, "AVG(", Argument(family), ")"),
                     _ => Node.Expr(family, Roll() < 0.5 ? "MIN(" : "MAX(", Argument(family), ")"),
                 },
-                Family.Float => Next(4) switch
+                Family.Float => Next(5) switch
                 {
+                    4 when rows.Scope.Columns.Where(c => c.Family == family).ToList() is { Count: > 0 } keys =>
+                        // It orders by a column for the reason a window does (5309).
+                        Node.Expr(family, Pick(["APPROX_PERCENTILE_CONT", "APPROX_PERCENTILE_DISC"]) + "(0.5) WITHIN GROUP (ORDER BY ", Pick(keys).Reference, ")"),
                     0 => Node.Expr(family, "SUM(", Argument(family), ")"),
                     1 => Node.Expr(family, "AVG(", Argument(family), ")"),
-                    2 => Node.Expr(family, Roll() < 0.5 ? "STDEV(" : "VAR(", Argument(Pick([Family.Int, Family.Decimal, Family.Float])), ")"),
+                    2 => Node.Expr(family, Pick(["STDEV(", "VAR(", "STDEVP(", "VARP(", "PRODUCT("]), Argument(Pick([Family.Int, Family.Decimal, Family.Float])), ")"),
                     _ => Node.Expr(family, Roll() < 0.5 ? "MIN(" : "MAX(", Argument(family), ")"),
                 },
                 Family.String when Roll() < 0.3 => Use("string-agg", Node.Expr(family, "STRING_AGG(", Argument(family), ", ', ')")),
                 Family.Bit => null,
+                Family.Date or Family.Time when Roll() < 0.2 => Node.Expr(family, "MAX(", Argument(family), ")"),
                 _ => Node.Expr(family, Roll() < 0.5 ? "MIN(" : "MAX(", Argument(family), ")"),
             };
         }
@@ -875,6 +949,13 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
                 Use("unmodelled:checksum-over");
                 unmodelled = null;
                 return Node.Expr(family, "CHECKSUM_AGG(CAST(", Expression(rows, Family.Bit, MaxDepth - 1), " AS int))", Over(false));
+            }
+
+            if (Roll() < 0.5)
+            {
+                return OtherWindow(rows, family,
+                    frame => Node.Of(Role.Fixed, null, " OVER (", Roll() < 0.4 ? Node.Optional("PARTITION BY ", Key(), " ") : Node.Empty, "ORDER BY ", Key(), Node.Optional(frame), ")"),
+                    () => Over(false));
             }
 
             return Next(5) switch
@@ -909,6 +990,9 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
                 unmodelled = null;
                 return Node.Expr(family, "DATABASE_PRINCIPAL_ID()");
             }
+
+            if (Roll() < 0.5 && Call(context, family, depth) is { } call)
+                return call;
 
             return family switch
             {
@@ -1070,6 +1154,13 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
         ];
 
         private Family PickFamily() => Pick(Weighted);
+
+        /// <summary>A family the query has a column of, mostly: one of another family can only be a literal, a parameter or NULL.</summary>
+        private Family PickFamily(Context context)
+        {
+            var readable = (context.Mode == Mode.Grouped ? context.Keys : context.Scope.Columns).Where(c => c.Family != Family.Json).ToList();
+            return readable.Count > 0 && Roll() < 0.7 ? Pick(readable).Family : PickFamily();
+        }
 
         private T Pick<T>(IReadOnlyList<T> items) => items[Next(items.Count)];
 

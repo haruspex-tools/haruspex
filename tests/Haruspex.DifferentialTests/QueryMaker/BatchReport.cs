@@ -58,6 +58,9 @@ internal sealed class BatchReport(int seed)
 
     public SortedDictionary<string, int> CreateErrors { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The first procedure each error of <see cref="CreateErrors"/> and <see cref="TypedThoughRefused"/> came of.</summary>
+    public SortedDictionary<string, string> Faults { get; } = new(StringComparer.Ordinal);
+
     public SortedDictionary<string, int> RunErrors { get; } = new(StringComparer.Ordinal);
 
     public SortedDictionary<string, int> RowsRefused { get; } = new(StringComparer.Ordinal);
@@ -122,6 +125,10 @@ internal sealed class BatchReport(int seed)
         text.Append(CultureInfo.InvariantCulture, $"findings {Findings.Count}\n");
         foreach (var finding in Findings)
             text.Append("  ").Append(finding.Signature).Append('\n');
+        text.Append("the first procedure of each error of a CREATE meant to work, or typed though refused:");
+        text.Append(Faults.Count == 0 ? " none\n" : "\n");
+        foreach (var (error, procedure) in Faults)
+            text.Append(CultureInfo.InvariantCulture, $"-- {error}\n{procedure}\n");
         return text.ToString();
     }
 
