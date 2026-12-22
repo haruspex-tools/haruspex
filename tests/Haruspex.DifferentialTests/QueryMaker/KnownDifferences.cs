@@ -32,7 +32,7 @@ internal static class KnownDifferences
     /// </summary>
     public static string? Of(Validation.Violation violation, IrObject target)
     {
-        if (violation.Claim == "a string holding JSON" && SeveralObjects(violation.Value))
+        if (violation.Claim == "a string holding JSON" && SeveralObjects(violation.Text ?? Quoted(violation.Value)))
             return WithoutArrayWrapperColumn;
         if (violation.Claim != "valid JSON" || !violation.Value.Contains("is invalid after a single JSON value", StringComparison.Ordinal))
             return null;
@@ -44,14 +44,27 @@ internal static class KnownDifferences
             : null;
     }
 
-    // Whether a violation's value, written as a JSON string and not cut short, holds text that is not JSON but in brackets is
-    // an array of two or more objects: what WITHOUT_ARRAY_WRAPPER writes over several rows.
-    private static bool SeveralObjects(string value)
+    // The text a value written as a JSON string holds, or null.
+    private static string? Quoted(string value)
     {
         try
         {
-            if (JsonNode.Parse(value) is not JsonValue quoted || !quoted.TryGetValue<string>(out var text))
-                return false;
+            return JsonNode.Parse(value) is JsonValue quoted && quoted.TryGetValue<string>(out var text) ? text : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    // Whether a text is not JSON but in brackets is an array of two or more objects: what WITHOUT_ARRAY_WRAPPER writes over
+    // several rows.
+    private static bool SeveralObjects(string? text)
+    {
+        if (text is null)
+            return false;
+        try
+        {
             try
             {
                 JsonNode.Parse(text);

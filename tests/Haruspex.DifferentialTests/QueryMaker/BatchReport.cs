@@ -17,6 +17,15 @@ internal sealed class BatchReport(int seed)
 
     public int Created { get; set; }
 
+    /// <summary>Procedures holding no form whose creation is in question (<see cref="GeneratedProcedure.InDoubt"/>).</summary>
+    public int MeantValid { get; set; }
+
+    /// <summary>What the server did with each procedure's <c>CREATE</c>, beside what haruspex said of it (<see cref="Creation"/>).</summary>
+    public SortedDictionary<string, int> Creations { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Procedures haruspex types though the server refuses them, by error: counted, not failed (README.md says until when).</summary>
+    public SortedDictionary<string, int> TypedThoughRefused { get; } = new(StringComparer.Ordinal);
+
     public int Inferred { get; set; }
 
     /// <summary>Procedures whose result sets haruspex lists, with every column typed.</summary>
@@ -73,10 +82,12 @@ internal sealed class BatchReport(int seed)
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"== QM1 batch, seed {Seed}: {Elapsed.TotalSeconds:F0} s{(StoppedAtBudget ? ", stopped at its time budget" : "")}\n");
         text.Append(CultureInfo.InvariantCulture, $"digest {Digest}\n");
-        text.Append(CultureInfo.InvariantCulture, $"generated {Generated} ({Unmodelled} with a form haruspex doesn't model); created on the server {Created}; inferred by haruspex {Inferred} (results listed and every column typed {Typed}, partly unknown {PartlyUnknown})\n");
+        text.Append(CultureInfo.InvariantCulture, $"generated {Generated} ({Unmodelled} with a form haruspex doesn't model); meant to be created {MeantValid}, created on the server {Created}; inferred by haruspex {Inferred} (results listed and every column typed {Typed}, partly unknown {PartlyUnknown})\n");
         text.Append(CultureInfo.InvariantCulture, $"calls {Calls}, validated {Validated}\n");
         Section(text, "haruspex refused", Refused);
-        Section(text, "server refused CREATE, by error (generator faults)", CreateErrors);
+        Section(text, "CREATE on the server, beside what haruspex says of it", Creations);
+        Section(text, "typed though the server refuses it, by error", TypedThoughRefused);
+        Section(text, "server refused a CREATE meant to work, by error (generator faults)", CreateErrors);
         Section(text, "run errors, by error (generator faults or data, never validated)", RunErrors);
         Section(text, "rows inserted, by table and data set", RowsInserted);
         Section(text, "rows the server refused, by table and data set", RowsRefused);

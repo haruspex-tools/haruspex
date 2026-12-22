@@ -109,6 +109,10 @@ internal sealed partial class Generator(int seed)
                 statements[^1] = Node.Of(Role.Statement, null, statements[^1], Node.Optional(Unmodelled(left)));
             }
 
+            // Before or after the rest, since the server finds a refusal wherever it stands.
+            if (Roll() < CreationShare)
+                statements.Insert(Roll() < 0.5 ? 0 : statements.Count, Creation());
+
             if (Roll() < FlowShare)
                 statements = Flow(statements);
 

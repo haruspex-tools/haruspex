@@ -253,4 +253,18 @@ public class QueryMakerTests
 
         Assert.Equal(setAside, KnownDifferences.Of(violation, target) is not null);
     }
+
+    [Fact]
+    public void A_long_text_of_several_objects_is_set_aside_though_the_report_cuts_it_short()
+    {
+        var inferred = Inference.Infer(
+            "CREATE PROCEDURE qm.p AS SELECT (SELECT s.active AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS c1;",
+            Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N")));
+        var text = string.Join(",", Enumerable.Repeat("{\"c1\":false}", 40));
+
+        var violation = Assert.Single(Validation.IrValidator.Validate(inferred.Ir!, "qm.p", [new(["c1"], [[text]])]).Violations);
+
+        Assert.EndsWith("...\"", violation.Value, StringComparison.Ordinal);
+        Assert.Equal(KnownDifferences.WithoutArrayWrapperColumn, KnownDifferences.Of(violation, inferred.Object!));
+    }
 }

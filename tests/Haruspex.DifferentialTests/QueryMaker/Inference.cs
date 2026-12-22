@@ -25,7 +25,7 @@ internal static class Inference
                 return new Inferred(null, error.Code.ToString());
             return project.Infer(project.Procedures) switch
             {
-                Succeeded<IrDocument> succeeded => new Inferred(succeeded.Value, null),
+                Succeeded<IrDocument> succeeded => new Inferred(succeeded.Value, null) { Refusals = [.. succeeded.Diagnostics.Select(d => d.Message).Where(RefusalCheck.Says)] },
                 Failed<IrDocument> failed => new Inferred(null, failed.Diagnostics.Count > 0 ? failed.Diagnostics[0].Code.ToString() : "failed"),
             };
         }

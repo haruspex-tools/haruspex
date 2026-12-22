@@ -80,7 +80,7 @@ public static partial class IrValidator
                 Violation(path, claim, value.Describe());
         }
 
-        public void Violation(string path, string claim, string value) => violations.Add(new Violation(procedure, path, claim, value));
+        public void Violation(string path, string claim, string value, string? text = null) => violations.Add(new Violation(procedure, path, claim, value) { Text = text });
 
         /// <summary>A result set that did not arrive, which only a result that may not run may do: absent, for the coverage.</summary>
         public void Missing(string path) => seen.Add((path, Seen.Absent));
@@ -171,7 +171,7 @@ public static partial class IrValidator
                     return;
                 case IrJsonText text:
                     if (value.ValueKind != JsonValueKind.String || !ParsesAsJson(value.GetString()!))
-                        Violation(path, "a string holding JSON", Shorten(value.GetRawText()));
+                        Violation(path, HoldingJson, Shorten(value.GetRawText()), value.ValueKind is JsonValueKind.String ? value.GetString() : null);
                     else if (text.Content is { } content)
                         Content(content, value.GetString()!, path, general);
                     return;
@@ -474,7 +474,7 @@ public static partial class IrValidator
 
                     seen.Add(($"{path}[].{name}", Seen.Value));
                     if (RowsetValueProblem(field.Type, value) is { } claim)
-                        Violation(fieldPath, claim, Describe(value));
+                        Violation(fieldPath, claim, Describe(value), claim == HoldingJson ? value as string : null);
                     else if (field.Type is IrJsonText { Content: { } content })
                         Content(content, (string)value, fieldPath, $"{path}[].{name}");
                     else if (field.Type is IrScalar scalar && ScalarValue.FromRowset(value) is { } facetValue)
@@ -768,7 +768,7 @@ public static partial class IrValidator
         switch (type)
         {
             case IrJsonText:
-                return value is string s && ParsesAsJson(s) ? null : "a string holding JSON";
+                return value is string s && ParsesAsJson(s) ? null : HoldingJson;
             case IrScalar scalar:
                 var ok = scalar.Kind switch
                 {
@@ -824,6 +824,8 @@ public static partial class IrValidator
         IFormattable f => $"{f.ToString(null, CultureInfo.InvariantCulture)} ({value.GetType().Name})",
         _ => $"{value} ({value.GetType().Name})",
     };
+
+    private const string HoldingJson = "a string holding JSON";
 
     private static string Shorten(string text) => text.Length <= 200 ? text : text[..197] + "...";
 }

@@ -45,15 +45,26 @@ internal static partial class Batch
         var created = new List<GeneratedProcedure>();
         foreach (var procedure in procedures)
         {
-            try
-            {
-                await database.ExecuteAsync(procedure.Text, cancel).ConfigureAwait(false);
+            var refusal = await CreateAsync(database, procedure.Text, cancel).ConfigureAwait(false);
+            if (refusal is null)
                 created.Add(procedure);
-            }
-            catch (SqlException e)
+            if (!procedure.InDoubt)
             {
-                BatchReport.Count(report.CreateErrors, Describe(e));
+                report.MeantValid++;
+                if (refusal is not null)
+                    BatchReport.Count(report.CreateErrors, Describe(refusal));
             }
+
+            // Whether the server creates it is held to what haruspex says of it, refused or not.
+            if (inferred[procedure.Name] is not { Ir: not null } said)
+                continue;
+            var error = refusal?.Errors[0].Number;
+            var creation = RefusalCheck.Of(said.Refusals, said.Typed, error);
+            BatchReport.Count(report.Creations, creation.ToString());
+            if (creation == Creation.RefusedThoughTyped)
+                BatchReport.Count(report.TypedThoughRefused, Describe(refusal!));
+            if (RefusalCheck.Finding(said.Refusals, error) is { } wrong)
+                Note(report, new Finding(wrong.Signature, wrong.Message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)));
         }
 
         report.Created = created.Count;
@@ -139,6 +150,11 @@ internal static partial class Batch
                         else
                             Note(report, new Finding(Signature(violation), violation.ToString(), procedure, procedure.Body, set, arguments));
                     }
+
+                    if (ReturnedTypes.Columns(ir, target, results!).Any())
+                        BatchReport.Count(report.ClaimsChecked, "type of a returned column");
+                    foreach (var (signature, message) in ReturnedTypes.Differences(ir, target, results!))
+                        Note(report, new Finding(signature, message, procedure, procedure.Body, set, arguments));
                 }
 
                 // Every write was rolled back and the identity put back: the next reading_id is the one a fresh load gives,
@@ -240,6 +256,20 @@ internal static partial class Batch
     {
         var text = string.Join("\n", procedures.Select(p => p.Text).Concat(sets.Select(s => s.Script)));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
+    }
+
+    /// <summary>What the server refused a procedure's <c>CREATE</c> for, or null when it created it.</summary>
+    private static async Task<SqlException?> CreateAsync(ScratchDatabase database, string text, CancellationToken cancel)
+    {
+        try
+        {
+            await database.ExecuteAsync(text, cancel).ConfigureAwait(false);
+            return null;
+        }
+        catch (SqlException e)
+        {
+            return e;
+        }
     }
 
     /// <summary>
@@ -451,15 +481,18 @@ internal static partial class Batch
             var inferred = Inference.Infer(text, Path.Combine(scratch, (++attempt).ToString(CultureInfo.InvariantCulture)));
             if (inferred is not { Ir: { } ir, Object: { } target })
                 return false;
-            try
+            await database.ExecuteAsync($"DROP PROCEDURE IF EXISTS {finding.Procedure.Name};", CancellationToken.None).ConfigureAwait(false);
+            var refusal = await CreateAsync(database, text, CancellationToken.None).ConfigureAwait(false);
+            if (finding.Signature.StartsWith("creation", StringComparison.Ordinal))
             {
-                await database.ExecuteAsync($"DROP PROCEDURE IF EXISTS {finding.Procedure.Name};", CancellationToken.None).ConfigureAwait(false);
-                await database.ExecuteAsync(text, CancellationToken.None).ConfigureAwait(false);
+                if (RefusalCheck.Finding(inferred.Refusals, refusal?.Errors[0].Number) is not { } wrong || wrong.Signature != finding.Signature)
+                    return false;
+                Message = wrong.Message;
+                return true;
             }
-            catch (SqlException)
-            {
+
+            if (refusal is not null)
                 return false;
-            }
 
             await using var session = await database.SessionAsync(CancellationToken.None).ConfigureAwait(false);
             if (finding.Signature.StartsWith("type", StringComparison.Ordinal))
@@ -484,6 +517,13 @@ internal static partial class Batch
             var (results, error, _) = await CallAsync(session, finding.Procedure, Arguments.For(finding.Procedure, seed)).ConfigureAwait(false);
             if (error is not null)
                 return false;
+            if (finding.Signature.StartsWith("returned type", StringComparison.Ordinal))
+            {
+                var difference = ReturnedTypes.Differences(ir, target, results!).FirstOrDefault(d => d.Signature == finding.Signature);
+                Message = difference.Signature is null ? Message : difference.Message;
+                return difference.Signature is not null;
+            }
+
             var violation = IrValidator.Validate(ir, finding.Procedure.Name, results!).Violations.FirstOrDefault(v => SameClaim(Signature(v), finding.Signature));
             Message = violation is null ? Message : violation.ToString();
             return violation is not null;

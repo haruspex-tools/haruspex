@@ -1,5 +1,7 @@
+using System.Globalization;
 using Haruspex.DifferentialTests.Server;
 using Haruspex.DifferentialTests.Validation;
+using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests.QueryMaker;
 
@@ -13,19 +15,31 @@ internal static class CaseReplay
     public static async Task<string?> WhatIsWrongAsync(ScratchSession session, KnownCase known, Func<string, string, string, Inferred> infer)
     {
         var folder = Path.Combine(Path.GetTempPath(), "hxqm1-case-" + Guid.NewGuid().ToString("N"));
-        if (infer(known.Create, folder, known.Schema) is not { Ir: { } ir, Object: { } target })
+        var inferred = infer(known.Create, folder, known.Schema);
+        if (inferred is not { Ir: { } ir, Object: { } target })
             return known.IsOpen ? "haruspex no longer reads it: mark it fixed, if that is the fix" : null;
 
         var broken = new List<string>();
         await ExecuteAsync(session, "BEGIN TRANSACTION;").ConfigureAwait(false);
         try
         {
-            foreach (var batch in Deployer.Batches(known.Schema).Append(known.Rows).Append(known.Create).Where(b => !string.IsNullOrWhiteSpace(b)))
+            foreach (var batch in Deployer.Batches(known.Schema).Append(known.Rows).Where(b => !string.IsNullOrWhiteSpace(b)))
                 await ExecuteAsync(session, batch).ConfigureAwait(false);
-            var described = await Batch.DescribeAsync(session, known.Procedure, CancellationToken.None).ConfigureAwait(false);
-            broken.AddRange(Batch.TypeDifferences(ir, target, described).Select(d => d.Signature));
-            var results = await ProcedureRunner.RunBatchAsync(session, known.Call).ConfigureAwait(false);
-            broken.AddRange(IrValidator.Validate(ir, known.Procedure, results).Violations.Select(Batch.Signature));
+            var refusal = await CreateAsync(session, known.Create).ConfigureAwait(false);
+            if (RefusalCheck.Finding(inferred.Refusals, refusal) is { } wrong)
+                broken.Add(wrong.Signature);
+            if (refusal is null)
+            {
+                var described = await Batch.DescribeAsync(session, known.Procedure, CancellationToken.None).ConfigureAwait(false);
+                broken.AddRange(Batch.TypeDifferences(ir, target, described).Select(d => d.Signature));
+                var results = await ProcedureRunner.RunBatchAsync(session, known.Call).ConfigureAwait(false);
+                broken.AddRange(IrValidator.Validate(ir, known.Procedure, results).Violations.Select(Batch.Signature));
+                broken.AddRange(ReturnedTypes.Differences(ir, target, results).Select(d => d.Signature));
+            }
+            else if (!known.Claim.StartsWith("creation", StringComparison.Ordinal))
+            {
+                return string.Create(CultureInfo.InvariantCulture, $"SQL Server refuses to create its procedure ({refusal}), so it shows nothing of the claim");
+            }
         }
         finally
         {
@@ -39,6 +53,19 @@ internal static class CaseReplay
             (false, true) => $"it is fixed and fails again: {known.Claim}",
             _ => null,
         };
+    }
+
+    private static async Task<int?> CreateAsync(DatabaseSession session, string create)
+    {
+        try
+        {
+            await ExecuteAsync(session, create).ConfigureAwait(false);
+            return null;
+        }
+        catch (SqlException e)
+        {
+            return e.Errors[0].Number;
+        }
     }
 
     private static async Task ExecuteAsync(DatabaseSession session, string sql)

@@ -14,11 +14,15 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
    every table empty, edge values, few values repeated with a table left empty, and ordinary values.
 2. **Infers** each procedure with haruspex, alone, from a folder holding the schema and the procedure ([`Inference`](Inference.cs)).
 3. **Deploys** the schema and the procedures into a database of the batch's own, named `hxqm1_` with the seed
-   ([`QueryMakerServer`](../Server/QueryMakerServer.cs)), and dropped at the end.
+   ([`QueryMakerServer`](../Server/QueryMakerServer.cs)), and dropped at the end. A warning that the server refuses to create a
+   procedure (HAR2109) is a claim ([`RefusalCheck`](RefusalCheck.cs)): it fails when the server creates the procedure, or refuses it
+   first for an error the warning doesn't name. A procedure haruspex types and the server refuses is counted, by error, and doesn't
+   fail the run yet: haruspex doesn't warn of every expression the server refuses. Once it does, make that count a finding.
 4. **Compares** the SQL type the IR gives each column of a procedure's first result set with the one
    `sys.dm_exec_describe_first_result_set_for_object` describes, as `DescribedTypeTests` does for the fixtures, and counts, by
    reason, the procedures haruspex leaves partly unknown that the server describes: a pointer to where inference could reach
-   next, not a failure.
+   next, not a failure. The types of the other result sets are held to those the driver reports with the rows
+   ([`ReturnedTypes`](ReturnedTypes.cs)).
 5. **Runs** every procedure on every data set and validates each call's output, an `OUTPUT` as any other result set. A call
    that raises an error (an overflow, a timeout) is counted and not validated, since the IR describes calls that succeed. A
    procedure that writes runs in a transaction rolled back after it, whatever happened, so every call sees the data set as
@@ -65,6 +69,12 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
 - **Weighted towards what haruspex models**, with 15% of procedures given one form it doesn't (`GROUP BY ALL`, `FOR XML`,
   `WITH XMLNAMESPACES`, `CHECKSUM_AGG` over a window, `SQL_VARIANT_PROPERTY`, `DATABASE_PRINCIPAL_ID()`, `CHECKSUM_AGG`), so the count of unknowns the server describes
   means something.
+- **Some procedures the server refuses.** A sixth hold a statement whose creation is in question
+  ([`Generator.Refusals.cs`](Generator.Refusals.cs)): half a form the server refuses, a quarter the nearest one it takes, and a
+  quarter two types from any family met by an operator, a conversion, a function or a `UNION`. The generator says only which it wrote.
+  Whether a procedure is refused is the server's answer.
+- **The checks share no code with inference.** They name only haruspex's IR (`The_checks_name_no_part_of_haruspex_but_its_ir`), so a
+  wrong rule can't agree with itself.
 - **Reproducible from the seed alone.** .NET's random number generator, seeded, gives the same sequence on every platform and .NET version, each
   procedure has a generator of its own seeded from the batch's seed and its index, and every number is written with the
   invariant culture. Nothing the server does feeds back into what is generated.
