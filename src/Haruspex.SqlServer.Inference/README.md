@@ -409,7 +409,7 @@ null (515), and the facets of both. Before any write the column holds no row and
 - **The value converted** (`Typer.AsStored`), as the server converts it on the way in, never the value written: `'G'` into
   `char(4)` is `'G   '`; a string too long for the column fails (2628) or, under the callers' `ANSI_WARNINGS` off, is cut short,
   so the cut string is what is stored either way; a decimal stored in fewer places is rounded half away from zero (`4.565` as
-  `4.57`) and one stored in an integer truncated toward zero (`-4.7` as `-4`); a number outside the type fails (8115) or is
+  `4.57`) and one stored in an integer truncated toward zero (`-4.7` as `-4`); a number outside the type (by its own bounds, not a CHECK's) fails (8115) or is
   NULL when the callers' `ANSI_WARNINGS` and `ARITHABORT` are both off, so it is left out of the set and adds
   `arithmetic-overflow` as a conversion does. `INSERT … EXEC` differs only there: its overflow fails (8114) whatever the options,
   so it adds no reason. A value set survives the conversion for strings and exact numbers only, each item converted; a
@@ -1450,7 +1450,7 @@ constructor) is `nvarchar(max)`, a constructor `RETURNING json` is `json`, and `
 | its own type, no style | the same live JSON (`CAST((SELECT … FOR JSON PATH) AS nvarchar(max))`) |
 | its own type, with a style | at a level known to be 130 or above, as the rows below; at one known to be below, the same live JSON; where the level isn't known, unknown, unless only its text is read |
 | `nvarchar(max)` from another type | `json-text` with its content, which holds any JSON unchanged |
-| any other string type | a string of that type: cut short past its length without an error (a `json` value too long is an error, NULL under `TRY_`), `nchar` padded, `varchar` writing `?` for a character its code page lacks |
+| any other string type | a string of that type: cut short past its length without an error (a `json` value too long is an error, NULL under `TRY_`), `nchar` padded, `varchar` writing `?`, or a near one (U+FF02 as `"`), for one its code page lacks |
 | a type that is not a string | not modelled |
 
 Each is null when the JSON is. When live JSON's own type isn't known (`json_query`, a `CASE`), a conversion to `nvarchar(max)`

@@ -167,7 +167,9 @@ public class StoredFactsObservationTests(SqlServerFixture server)
 
     private const string Orders = """
         CREATE TABLE dbo.obs_order (id int NOT NULL PRIMARY KEY, status varchar(10) COLLATE Latin1_General_BIN2 NOT NULL, total decimal(9,2) NOT NULL, note nvarchar(20) NULL);
+        CREATE TABLE dbo.obs_ranged (n int NOT NULL CHECK (n BETWEEN 10 AND 20));
         INSERT INTO dbo.obs_order (id, status, total, note) VALUES (1, 'open', 12.50, NULL), (2, 'shut', 3.00, N'n'), (3, 'held', 7.25, N'x');
+        INSERT INTO dbo.obs_ranged (n) VALUES (10), (20);
         """;
 
     /// <summary>The procedures whose claims are checked against what they return: each path a declared table's facts take.</summary>
@@ -212,6 +214,25 @@ public class StoredFactsObservationTests(SqlServerFixture server)
         INSERT @x (k, n) EXEC dbo.obs_rowset;
         SELECT c.k, x.k AS xk, x.n FROM #c AS c CROSS JOIN @x AS x;
         """,
+        // A number in a column whose CHECK gives a range, by each kind of write, beside numbers whose range is another.
+        "CREATE PROCEDURE dbo.obs_zero AS SELECT 0 AS c;",
+        """
+        CREATE PROCEDURE dbo.obs_checked AS
+        CREATE TABLE #v (c int NOT NULL CHECK (c >= 0)); CREATE TABLE #u (c decimal(5,2) NOT NULL CHECK (c >= 0));
+        CREATE TABLE #e (c int NOT NULL CHECK (c >= 0)); CREATE TABLE #d (c int NOT NULL DEFAULT 0 CHECK (c >= 0), o int NULL);
+        INSERT #v (c) VALUES (0); INSERT #v (c) SELECT r.n FROM dbo.obs_ranged AS r;
+        INSERT #u (c) SELECT r.n FROM dbo.obs_ranged AS r; UPDATE #u SET c = 0 WHERE c = 10;
+        INSERT #e (c) EXEC dbo.obs_zero; INSERT #e (c) SELECT r.n FROM dbo.obs_ranged AS r;
+        INSERT #d (o) VALUES (1); INSERT #d (c) SELECT r.n FROM dbo.obs_ranged AS r;
+        SELECT v.c AS v, u.c AS u, e.c AS e, d.c AS d FROM #v AS v CROSS JOIN #u AS u CROSS JOIN #e AS e CROSS JOIN #d AS d;
+        """,
+        // Once the CHECK is off, a number outside it is stored beside those stored before.
+        """
+        CREATE PROCEDURE dbo.obs_unchecked AS
+        CREATE TABLE #t (c int NOT NULL CHECK (c BETWEEN 1 AND 5));
+        INSERT #t (c) VALUES (1); ALTER TABLE #t NOCHECK CONSTRAINT ALL; INSERT #t (c) VALUES (99);
+        SELECT t.c FROM #t AS t;
+        """,
         // A table variable keeps its rows through a rollback.
         """
         CREATE PROCEDURE dbo.obs_rollback AS
@@ -237,7 +258,7 @@ public class StoredFactsObservationTests(SqlServerFixture server)
             await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         }
 
-        foreach (var name in Procedures.Select(Name).Where(n => n is not ("dbo.obs_callee" or "dbo.obs_rowset")))
+        foreach (var name in Procedures.Select(Name).Where(n => n is not ("dbo.obs_callee" or "dbo.obs_rowset" or "dbo.obs_zero")))
         {
             var observed = await ProcedureRunner.RunAsync(session, new ProcedureRun(name, "none", name, new Dictionary<string, RunArgument>()));
             var ir = Infer(name);
@@ -280,6 +301,10 @@ public class StoredFactsObservationTests(SqlServerFixture server)
         Assert.Equal(["callee", "caller"], Items(calls, "k"));
         Assert.Equal(["G         ", "carriage  "], Items(calls, "xk"));
         Assert.Equal(["123", "7"], Items(calls, "n"));
+
+        var ranged = Infer("dbo.obs_checked");
+        Assert.All((string[])["v", "u", "e", "d"], name => Assert.Equal("0", Assert.IsType<IrScalar>(Field(ranged, name).Type).Facets!.Min!.Value));
+        Assert.Equal(["1", "99"], Items(Infer("dbo.obs_unchecked"), "c"));
 
         Assert.Equal(["a"], Items(Infer("dbo.obs_rollback"), "k"));
     }

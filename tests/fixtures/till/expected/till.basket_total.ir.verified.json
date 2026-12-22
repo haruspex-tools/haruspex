@@ -130,6 +130,16 @@
               "from": {
                 "type": "smallint"
               }
+            },
+            "values": {
+              "match": "exact",
+              "items": [2
+              ],
+              "from": [
+                {
+                  "expression": "procedures/basket_total.sql:7:69"
+                }
+              ]
             }
           },
           "presence": "always",

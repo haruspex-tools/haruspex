@@ -218,6 +218,63 @@ public class StoredFactsTests
         Assert.False(Field(declared, "d").Nullable);
     }
 
+    // ---- a column with a CHECK ------------------------------------------------------------------------------------------
+
+    private const string Ranged = "CREATE TABLE shop.ranged (n int NOT NULL CHECK (n BETWEEN 10 AND 20), d decimal(5,2) NOT NULL CHECK (d BETWEEN 10 AND 20));";
+
+    private const string Zero = "CREATE PROCEDURE shop.zero AS SELECT 0 AS c;";
+
+    // A number is judged against its type's bounds, never the CHECK's: the CHECK's range isn't the type's, so without the type's own
+    // every number written looked like one outside the type, stored as no value. Each writes 0, then the numbers 10 to 20.
+    [Theory]
+    [InlineData("DECLARE @t TABLE (c int NOT NULL CHECK (c >= 0)); INSERT @t VALUES (0); INSERT @t SELECT r.n FROM shop.ranged AS r; SELECT t.c FROM @t AS t;")]
+    [InlineData("CREATE TABLE #t (c int NOT NULL CHECK (c >= 0)); INSERT #t VALUES (0); INSERT #t SELECT r.n FROM shop.ranged AS r; SELECT t.c FROM #t AS t;")]
+    [InlineData("CREATE TABLE #t (c bigint NOT NULL CHECK (c >= 0)); INSERT #t VALUES (0); INSERT #t SELECT r.n FROM shop.ranged AS r; SELECT t.c FROM #t AS t;")]
+    [InlineData("CREATE TABLE #t (c decimal(5,2) NOT NULL CHECK (c >= 0)); INSERT #t VALUES (0); INSERT #t SELECT r.d FROM shop.ranged AS r; SELECT t.c FROM #t AS t;")]
+    [InlineData("CREATE TABLE #t (c int NOT NULL CHECK (c >= 0)); INSERT #t SELECT r.n FROM shop.ranged AS r; UPDATE #t SET c = 0 WHERE c = 15; SELECT t.c FROM #t AS t;")]
+    [InlineData("CREATE TABLE #t (c int NOT NULL CHECK (c >= 0)); INSERT #t EXEC shop.zero; INSERT #t SELECT r.n FROM shop.ranged AS r; SELECT t.c FROM #t AS t;")]
+    [InlineData("CREATE TABLE #t (c int NOT NULL DEFAULT 0 CHECK (c >= 0), o int NULL); INSERT #t (o) VALUES (1); INSERT #t (c) SELECT r.n FROM shop.ranged AS r; SELECT t.c FROM #t AS t;")]
+    [InlineData("CREATE TABLE #t (c int NOT NULL CHECK (c >= 0)); MERGE #t AS t USING (SELECT 1 AS n) AS s ON 1 = 0 WHEN NOT MATCHED THEN INSERT (c) VALUES (0); INSERT #t SELECT r.n FROM shop.ranged AS r; SELECT t.c FROM #t AS t;")]
+    public void A_number_written_to_a_column_whose_check_gives_a_range_is_one_it_holds(string body)
+    {
+        var facets = Scalar(Procedure(body, Ranged, Zero), "c").Facets!;
+
+        Assert.Null(facets.Values);
+        Assert.Equal(("0", true), (facets.Min!.Value, facets.Min.Inclusive));
+    }
+
+    [Fact]
+    public void Numbers_written_to_a_column_whose_check_gives_a_range_are_the_set_it_holds()
+    {
+        // As in a column without the CHECK.
+        var doc = Procedure("CREATE TABLE #t (c int NOT NULL CHECK (c BETWEEN 1 AND 5)); INSERT #t VALUES (1); INSERT #t VALUES (3); SELECT t.c FROM #t AS t;");
+
+        Holds(doc, "c", IrValueMatch.Exact, "1", "3");
+    }
+
+    [Fact]
+    public void A_number_written_once_the_check_is_off_joins_those_written_before()
+    {
+        const string Before = "CREATE TABLE #t (c int NOT NULL CONSTRAINT ck CHECK (c BETWEEN 1 AND 5)); INSERT #t VALUES (1); ALTER TABLE #t ";
+
+        Holds(Procedure(Before + "NOCHECK CONSTRAINT ALL; INSERT #t VALUES (99); SELECT t.c FROM #t AS t;"), "c", IrValueMatch.Exact, "1", "99");
+        Holds(Procedure(Before + "DROP CONSTRAINT ck; INSERT #t VALUES (99); SELECT t.c FROM #t AS t;"), "c", IrValueMatch.Exact, "1", "99");
+    }
+
+    [Fact]
+    public void A_nullable_char_or_binary_of_a_temporary_table_keeps_only_a_greatest_length_once_written()
+    {
+        // The caller's ANSI_PADDING off may have cut its padding, so what is taken from the type for a number is only its bounds.
+        var doc = Procedure("""
+            CREATE TABLE #t (c char(4) NULL, b binary(4) NULL);
+            INSERT #t (c, b) SELECT o.status, CAST(o.status AS varbinary(4)) FROM shop.orders AS o;
+            SELECT t.c, t.b FROM #t AS t;
+            """);
+
+        Assert.False(Scalar(doc, "c").Facets!.Length!.IsFixed);
+        Assert.False(Scalar(doc, "b").Facets!.Length!.IsFixed);
+    }
+
     [Fact]
     public void A_character_a_code_page_may_lack_proves_no_value_into_varchar_but_does_into_nvarchar()
     {
