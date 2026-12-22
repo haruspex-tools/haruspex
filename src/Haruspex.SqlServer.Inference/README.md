@@ -2112,7 +2112,7 @@ compared by reference, since one table read twice is two sources.
 |---|---|---|
 | `WHERE`, `HAVING` | any source | yes |
 | an inner join's `ON`, outside any optional side | any source | yes (`An_inner_join_after_an_outer_join_drops_its_unmatched_rows`) |
-| an inner join's `ON`, inside an optional side | any source | no: the rows it kept may be null-extended around it |
+| an inner join's `ON`, inside an optional side | the nearest such side's only (`An_inner_joins_on_inside_an_optional_side_keeps_a_row_whose_outer_column_fails_it`) | no: the rows it kept may be null-extended around it |
 | an outer join's `ON` | the optional side's only | no: it never removes a row of the kept side (`A_condition_in_the_on_of_an_outer_join_never_drops_a_row_of_the_kept_side`) |
 
 **Two places where a filter proves nothing of the row returned:**

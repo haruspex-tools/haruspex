@@ -147,6 +147,32 @@ public partial class RefinementObservationTests(SqlServerFixture server)
             ORDER BY h.id, l.id;
             """)).ToString());
 
+    /// <summary>Heads 1 and 2, of which only 2 has a value, beside the joined tables.</summary>
+    private const string Valued = "CREATE TABLE dbo.obs_valued (id int NOT NULL PRIMARY KEY, n int NULL); INSERT INTO dbo.obs_valued VALUES (1, NULL), (2, 11);";
+
+    [Theory]
+    [InlineData("dbo.obs_head AS h LEFT JOIN (dbo.obs_head AS o JOIN dbo.obs_line AS l ON l.id = v.n) ON o.id = h.id")]
+    [InlineData("(dbo.obs_head AS o JOIN dbo.obs_line AS l ON l.id = v.n) RIGHT JOIN dbo.obs_head AS h ON o.id = h.id")]
+    [InlineData("dbo.obs_head AS h FULL JOIN (dbo.obs_head AS o JOIN dbo.obs_line AS l ON l.id = v.n) ON o.id = h.id")]
+    [InlineData("(dbo.obs_head AS o JOIN dbo.obs_line AS l ON l.id = v.n) FULL JOIN dbo.obs_head AS h ON o.id = h.id")]
+    public async Task An_inner_joins_on_inside_an_optional_side_keeps_a_row_whose_outer_column_fails_it(string from) =>
+        // The inner ON is TRUE for no row where v.n is NULL, and head h still comes, unmatched, with v's NULL beside it.
+        Assert.Equal(
+            "id,n: 1,null;1,null;2,11;2,11",
+            (await Run([Joined, Valued], $"SELECT v.id, x.n FROM dbo.obs_valued AS v CROSS APPLY (SELECT h.id, v.n FROM {from}) AS x ORDER BY v.id;")).ToString());
+
+    [Fact]
+    public async Task An_inner_joins_on_inside_an_optional_side_holds_of_every_row_of_that_side() =>
+        // v is of the optional side, not of the inner join: v's row 1, whose n is NULL, passes no ON, so v comes with a value or not
+        // at all.
+        Assert.Equal(
+            "id,v,n: 1,null,null;2,2,11",
+            (await Run([Joined, Valued], """
+                SELECT h.id, v.id AS v, v.n FROM dbo.obs_head AS h
+                LEFT JOIN (dbo.obs_valued AS v CROSS APPLY (dbo.obs_head AS o JOIN dbo.obs_line AS l ON l.id = v.n AND l.head_id = o.id)) ON v.id = h.id
+                ORDER BY h.id;
+                """)).ToString());
+
     // ---- aggregates over no rows ---------------------------------------------------------------------------------------
 
     [Fact]
