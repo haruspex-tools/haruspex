@@ -277,13 +277,18 @@ public class EmitCheckTests
         File.WriteAllText(Path.Combine(generated, "cycles-random.types.ts"), TypesEmitter.Emit(ValibotCycleTests.RandomDocument).Expected());
 
         // Procedures named as the module's own helpers and the global types it writes, which must still compile.
-        File.WriteAllText(Path.Combine(generated, "names.zod.ts"), ZodEmitter.Emit(HelperNames()).Expected());
+        var zodNames = ZodEmitter.Emit(HelperNames()).Expected();
+        AssertDefines(zodNames, HelperConstants.Except(ValibotHelpers));
+        File.WriteAllText(Path.Combine(generated, "names.zod.ts"), zodNames);
         // Valibot is imported as a namespace, v, which a declaration can't share (TypeScriptPlannerTests): the rest are its names, and
         // a key of any JSON value, so that the module's schema of one must take a name the procedure jsonValue leaves it.
         var names = HelperNames();
-        var types = names.Types.ToDictionary(t => t.Key, t => t.Key == "JsonValueRow" ? t.Value with { Fields = [.. t.Value.Fields, new IrField("doc", new IrAnyJson(), IrPresence.Always, [])] } : t.Value, StringComparer.Ordinal);
+        IrField[] added = [new IrField("doc", new IrAnyJson(), IrPresence.Always, []), new IrField("open", new IrRef("OpenThing"), IrPresence.Always, [])];
+        var types = names.Types.ToDictionary(t => t.Key, t => t.Key == "JsonValueRow" ? t.Value with { Fields = [.. t.Value.Fields, .. added] } : t.Value, StringComparer.Ordinal);
+        types["OpenThing"] = new IrObjectType([new IrField("n", new IrScalar(IrScalarKind.Number, null, null), IrPresence.Optional, [])]) { Open = true };
         var valibotNames = ValibotEmitter.Emit(names with { Objects = [.. names.Objects.Where(o => o.Name != "v")], Types = types }).Expected();
         Assert.Contains("const jsonValue2: v.GenericSchema<jsonValue2>", valibotNames, StringComparison.Ordinal);
+        AssertDefines(valibotNames, HelperConstants);
         File.WriteAllText(Path.Combine(generated, "names.valibot.ts"), valibotNames);
         WriteTypes(generated, "names", HelperNames() with { Types = types }, package == RepositoryPaths.EmitCheck);
 
@@ -439,6 +444,27 @@ public class EmitCheckTests
         return text.ToString();
     }
 
+    /// <summary>The helpers only the Valibot module defines.</summary>
+    private static readonly string[] ValibotHelpers =
+    [
+        TypeScriptModuleNames.NoArrayHelperName, TypeScriptModuleNames.PlainObjectHelperName, TypeScriptModuleNames.PlainRecordHelperName,
+        TypeScriptModuleNames.OpenObjectHelperName, TypeScriptModuleNames.OwnKeyHelperName,
+    ];
+
+    /// <summary>The name of every helper a schema module may define, read from the names themselves, so that a new one can't be left out.</summary>
+    private static IReadOnlyList<string> HelperConstants { get; } =
+    [
+        .. typeof(TypeScriptModuleNames).GetFields().Where(f => f.IsLiteral && f.Name.EndsWith("HelperName", StringComparison.Ordinal)).Select(f => (string)f.GetRawConstantValue()!),
+        .. TypeScriptModuleNames.CanonicalNames,
+    ];
+
+    /// <summary>
+    /// Fails unless <paramref name="module"/>, compiled beside types named as the global ones, defines each of <paramref name="helpers"/>: one it
+    /// doesn't define may name a global type unseen.
+    /// </summary>
+    private static void AssertDefines(string module, IEnumerable<string> helpers) =>
+        Assert.All(helpers, name => Assert.Contains($"\nconst {name} = ", module, StringComparison.Ordinal));
+
     /// <summary>
     /// Procedures each declaring a type named as a binding the module itself makes or a global type a helper could write: a module
     /// with JSON text and a canonical value set, so that both helpers are in it, whose procedures are named <c>Fold</c>,
@@ -450,13 +476,32 @@ public class EmitCheckTests
     private static IrDocument HelperNames()
     {
         const string Tables = "CREATE TABLE names.item (id int NOT NULL PRIMARY KEY, state varchar(10) COLLATE Latin1_General_100_CI_AS NOT NULL CHECK (state IN ('open', 'shut')));";
-        string[] pascal = ["fold", "record", "map", "set", "array", "readonly_array", "partial", "promise", "object", "string", "date", "buffer", "json"];
+        string[] pascal = ["fold", "record", "map", "set", "array", "readonly_array", "partial", "promise", "object", "string", "date", "buffer", "json", "weak_map", "error"];
         string[] camel = ["z", "json_text", "canonical_of", "canonical_form", "folds", "v", "json_value", "is_multiple_of"];
         var procedures = string.Join(
             "\nGO\n",
             pascal.Concat(camel).Select(name =>
                 $"CREATE PROCEDURE names.[{name}] AS SELECT i.id, i.state, (SELECT j.state FROM names.item AS j WHERE j.id = i.id FOR JSON PATH) AS card FROM names.item AS i;"));
-        var document = InferProcedure.Infer("names.*", ("schema.sql", "CREATE SCHEMA names;"), ("tables.sql", Tables), ("procedures.sql", procedures));
+        // Parameters whose checks call the helpers that JSON sent and a decimal's step need, and a map that holds itself, whose type
+        // the Valibot module writes out.
+        const string Sends = """
+            CREATE PROCEDURE names.send @text json, @lines json, @narrow varchar(max), @price decimal(9, 2) AS
+            SELECT l.n, k.m, @text AS stored, @price AS price
+            FROM OPENJSON(@lines) WITH (n float) AS l CROSS JOIN OPENJSON(@narrow) WITH (m nvarchar(50)) AS k;
+            """;
+        const string Nested = """
+            CREATE FUNCTION names.nested (@id int) RETURNS nvarchar(max) AS
+            BEGIN
+                DECLARE @json nvarchar(max) = (
+                    SELECT i.id, JSON_QUERY((SELECT JSON_OBJECTAGG(j.state : JSON_QUERY(names.nested(j.id))) FROM names.item AS j WHERE j.id > i.id)) AS items
+                    FROM names.item AS i WHERE i.id = @id
+                    FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
+                RETURN @json;
+            END;
+            """;
+        const string ShowNested = "CREATE PROCEDURE names.show_nested @id int AS SELECT JSON_QUERY(names.nested(@id)) AS tree FOR JSON PATH;";
+        var document = InferProcedure.Infer(
+            "names.*", ("schema.sql", "CREATE SCHEMA names;"), ("tables.sql", Tables), ("procedures.sql", procedures), ("send.sql", Sends), ("nested.sql", Nested), ("show_nested.sql", ShowNested));
 
         // Under "case": "camel", or "preserve" with these names in the SQL, the first letter is lower case.
         var lower = camel.Select(n => string.Concat(n.Split('_').Select(w => char.ToUpperInvariant(w[0]) + w[1..]))).ToHashSet(StringComparer.Ordinal);

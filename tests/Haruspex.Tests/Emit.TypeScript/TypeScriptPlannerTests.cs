@@ -1,5 +1,7 @@
 using Haruspex.Diagnostics;
+using Haruspex.Emit.Types;
 using Haruspex.Emit.TypeScript.Planning;
+using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 
@@ -115,6 +117,35 @@ public class TypeScriptPlannerTests
         var document = Document(new() { ["Row"] = Type(new IrImport("S", "./a"), new IrImport("S", "./b")) }, Procedure("s.p", Rows("Row")));
 
         Assert.Equal("haruspex: error HAR5003: 'S' is imported from both './a' and './b'.", Refused(document));
+    }
+
+    /// <summary>
+    /// The Valibot module writes a recursive type's other properties as an object of their own, <c>NodeFields</c>, which an import of that name
+    /// would clash with (TS2440). The other modules write no such object, and a type that isn't recursive has none.
+    /// </summary>
+    [Theory]
+    [InlineData("NodeFields", true)]
+    [InlineData("RowFields", false)]
+    public void An_imported_name_the_valibot_module_gives_a_recursive_type_s_fields_is_refused_there_only(string name, bool refused)
+    {
+        var node = new IrObjectType([
+            new IrField("id", Number, IrPresence.Always, []),
+            new IrField("child", new IrRef("Node"), IrPresence.Optional, []),
+            new IrField("own", new IrImport(name, "./a"), IrPresence.Always, []),
+        ]);
+        var document = Document(new() { ["Row"] = Type(new IrRef("Node")), ["Node"] = node }, Procedure("s.p", Json(new IrRef("Row"))));
+
+        Assert.IsType<Succeeded<string>>(ZodEmitter.Emit(document));
+        Assert.IsType<Succeeded<string>>(TypesEmitter.Emit(document));
+        if (!refused)
+        {
+            Assert.IsType<Succeeded<string>>(ValibotEmitter.Emit(document));
+            return;
+        }
+
+        Assert.Equal(
+            "haruspex: error HAR5004: The imported name 'NodeFields' is also a name this module defines or uses.",
+            Assert.Single(Assert.IsType<Failed<string>>(ValibotEmitter.Emit(document)).Diagnostics).ToString());
     }
 
     [Theory]

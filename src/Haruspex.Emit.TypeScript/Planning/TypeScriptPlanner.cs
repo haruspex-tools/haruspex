@@ -19,11 +19,15 @@ internal static class TypeScriptPlanner
     /// Whether the validator is imported as a namespace, <c>import * as v</c>, which no declared type may then take either: a
     /// local namespace and an exported type of one name can't merge (TS2395).
     /// </param>
+    /// <param name="recursiveBinding">
+    /// The name of what the module binds for each recursive type besides the type and its schema, from the type's name; null when it binds nothing.
+    /// No imported name may take it.
+    /// </param>
     /// <returns>
     /// The plan; or, when a name is not an identifier, an import clashes or a type is read both as rows and as JSON, every
     /// such refusal.
     /// </returns>
-    public static Outcome<TypeScriptPlan<TOptions>> Plan<TOptions>(IrDocument document, TOptions options, string library, bool namespaceImport = false)
+    public static Outcome<TypeScriptPlan<TOptions>> Plan<TOptions>(IrDocument document, TOptions options, string library, bool namespaceImport = false, Func<string, string>? recursiveBinding = null)
         where TOptions : class
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -31,7 +35,7 @@ internal static class TypeScriptPlanner
         ArgumentNullException.ThrowIfNull(library);
         var refusals = new List<Diagnostic>();
         var graph = IrTypeGraph.Of(document);
-        var imports = Imports(document, library, refusals);
+        var imports = Imports(document, library, recursiveBinding is null ? [] : document.Types.Keys.Where(graph.IsRecursive).Select(recursiveBinding), refusals);
         var entries = Entries(document, graph, refusals);
         ParameterNames(document, refusals);
         if (namespaceImport)
@@ -140,7 +144,7 @@ internal static class TypeScriptPlanner
     /// output is stable. An imported name must be an identifier, come from one module only, and not be one this module
     /// defines, or two declarations would clash.
     /// </summary>
-    private static EquatableArray<TypeScriptImport> Imports(IrDocument document, string library, List<Diagnostic> refusals)
+    private static EquatableArray<TypeScriptImport> Imports(IrDocument document, string library, IEnumerable<string> bound, List<Diagnostic> refusals)
     {
         var imports = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
         var modules = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -167,7 +171,7 @@ internal static class TypeScriptPlanner
         var defined = document.Objects.Select(o => o.Name).Concat(document.Objects.SelectMany(o => ParameterDeclarations(o).Select(d => d.Name))).Concat(document.Types.Keys)
             .SelectMany(n => new[] { n, TypeScriptModuleNames.SchemaOf(n) }).Append(library).Append(TypeScriptModuleNames.JsonTextHelperName).Append(TypeScriptModuleNames.MultipleOfHelperName).Append(TypeScriptModuleNames.JsonTypeHelperName).Append(TypeScriptModuleNames.JsonTypeRefusalHelperName).Append(TypeScriptModuleNames.EscapedJsonHelperName).Append(TypeScriptModuleNames.SentJsonHelperName)
             .Append(TypeScriptModuleNames.NoArrayHelperName).Append(TypeScriptModuleNames.PlainObjectHelperName).Append(TypeScriptModuleNames.PlainRecordHelperName)
-            .Append(TypeScriptModuleNames.OpenObjectHelperName).Append(TypeScriptModuleNames.OwnKeyHelperName).Concat(TypeScriptModuleNames.CanonicalNames).ToHashSet(StringComparer.Ordinal);
+            .Append(TypeScriptModuleNames.OpenObjectHelperName).Append(TypeScriptModuleNames.OwnKeyHelperName).Concat(TypeScriptModuleNames.CanonicalNames).Concat(bound).ToHashSet(StringComparer.Ordinal);
         foreach (var name in modules.Keys.Where(defined.Contains).Order(StringComparer.Ordinal))
             refusals.Add(TypeScriptCodes.ImportClashes.At(null, $"The imported name '{name}' is also a name this module defines or uses."));
 

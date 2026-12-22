@@ -207,6 +207,11 @@ examples of what 0.1.0 does, not all of it:
 - **A recursive type with a null inside a map, an array, a tuple or a union**, such as an array of itself from `JSON_ARRAYAGG` with
   `NULL ON NULL`, has a Zod module that compiles. Before, TypeScript refused it (TS7023). It takes the same values as before, and the null is
   written `z.union([…, z.null()])`.
+- **A procedure named `record` or `set`**, whose type then has the name of one of TypeScript's own, no longer stops a Zod or Valibot module that sends JSON, or a Valibot module with a recursive
+  map, from compiling (TS2315).
+- **An imported schema named as a recursive type with "Fields" after it**, such as `import { ComponentsNodeFields }` beside a type `ComponentsNode` that
+  holds itself, is refused where the Valibot module is emitted, and nothing is written. That module did not compile before (TS2440). Import it under another
+  name ([HAR5004](diagnostics/HAR5004.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

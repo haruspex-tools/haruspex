@@ -42,7 +42,7 @@ const plainRecord = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema>(
 const PartsByNameNodeFields = v.object({
 })
 export type PartsByNameNode = v.InferOutput<typeof PartsByNameNodeFields> & {
-  parts?: (Record<string, PartsByNameNode | null>) | undefined
+  parts?: (globalThis.Record<string, PartsByNameNode | null>) | undefined
 }
 export const PartsByNameNodeSchema: v.GenericSchema<unknown, PartsByNameNode> = noArray(v.object({
   ...PartsByNameNodeFields.entries,
@@ -80,7 +80,7 @@ export type PartsOrNoteNodePart = v.InferOutput<typeof PartsOrNoteNodePartSchema
 const PartsOrNoteNodeFields = v.object({
 })
 export type PartsOrNoteNode = v.InferOutput<typeof PartsOrNoteNodeFields> & {
-  parts?: (Record<string, ((v.InferOutput<typeof PartsOrNoteNodeFields> & { parts?: PartsOrNoteNode["parts"] | undefined; note?: never | undefined }) | (v.InferOutput<typeof PartsOrNoteNodePartSchema> & { parts?: never | undefined })) | null>) | undefined
+  parts?: (globalThis.Record<string, ((v.InferOutput<typeof PartsOrNoteNodeFields> & { parts?: PartsOrNoteNode["parts"] | undefined; note?: never | undefined }) | (v.InferOutput<typeof PartsOrNoteNodePartSchema> & { parts?: never | undefined })) | null>) | undefined
 }
 export const PartsOrNoteNodeSchema: v.GenericSchema<unknown, PartsOrNoteNode> & { readonly entries: { readonly parts: v.GenericSchema<unknown, PartsOrNoteNode["parts"]> } } = noArray(v.object({
   ...PartsOrNoteNodeFields.entries,
@@ -104,7 +104,7 @@ export const PartsOrNoteNodeSchema: v.GenericSchema<unknown, PartsOrNoteNode> & 
 const RowsByNameNodeFields = v.object({
 })
 export type RowsByNameNode = v.InferOutput<typeof RowsByNameNodeFields> & {
-  parts?: (Record<string, RowsByNameNode[] | null>) | undefined
+  parts?: (globalThis.Record<string, RowsByNameNode[] | null>) | undefined
 }
 export const RowsByNameNodeSchema: v.GenericSchema<unknown, RowsByNameNode> = noArray(v.object({
   ...RowsByNameNodeFields.entries,

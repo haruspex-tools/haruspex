@@ -323,7 +323,8 @@ internal static class ValibotPrinter
             lazy.Target.Path[..^TypeScriptModuleNames.SchemaSuffix.Length],
         ValibotExpression.LazyEntry entry => entry.Type + "[" + DoubleQuoted(entry.Key) + "]",
         ValibotExpression.Noted noted => Type(noted.Expression),
-        ValibotExpression.PlainRecord record => "Record<string, " + Type(record.Values) + ">",
+        // Named through globalThis, since a type the module declares may be named Record.
+        ValibotExpression.PlainRecord record => "globalThis.Record<string, " + Type(record.Values) + ">",
         ValibotExpression.JsonText => "string",
         ValibotExpression.Canonical canonical => string.Join(" | ", canonical.Items.Select(DoubleQuoted)),
         ValibotExpression.Union union => string.Join(" | ", union.Variants.Select(v => Grouped(Type(v)))),
