@@ -79,18 +79,18 @@ export const CountLinesRowSchema = z.object({
 export type CountLinesRow = z.infer<typeof CountLinesRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape740dec = z.strictObject({
-  sku: z.union([z.string().max(20), z.number(), z.boolean()]).nullable(),
+const shapeed61b7 = z.strictObject({
+  sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number(), z.boolean()]).nullable(),
 })
 
-export const CountLinesLinesSchema = shape740dec
+export const CountLinesLinesSchema = shapeed61b7
 export type CountLinesLines = z.infer<typeof CountLinesLinesSchema>
 
 export const CountLinesLines2Schema = z.strictObject({
 })
 export type CountLinesLines2 = z.infer<typeof CountLinesLines2Schema>
 
-export const CountLinesLines3Schema = shape740dec
+export const CountLinesLines3Schema = shapeed61b7
 export type CountLinesLines3 = z.infer<typeof CountLinesLines3Schema>
 
 /** crate.count_lines: its parameters, checked before anything is sent. */

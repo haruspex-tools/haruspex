@@ -88,22 +88,22 @@ export const LabelCrateRowSchema = z.object({
 export type LabelCrateRow = z.infer<typeof LabelCrateRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape817032 = z.strictObject({
-  label: z.union([z.string().max(10), z.number(), z.boolean()]).nullable().optional(),
+const shape7ad4e5 = z.strictObject({
+  label: z.union([z.string().refine((value) => value.length <= 10, { error: "More than 10 UTF-16 code units, which varchar(10) would cut short" }), z.number(), z.boolean()]).nullable().optional(),
 })
 
 /**
  * label: May be left out: no read of a parameter's JSON certain to run requires the key.
  * label: Why: haruspex explain LabelCrateLabel label
  */
-export const LabelCrateLabelSchema = shape817032
+export const LabelCrateLabelSchema = shape7ad4e5
 export type LabelCrateLabel = z.infer<typeof LabelCrateLabelSchema>
 
 /**
  * label: May be left out: no read of a parameter's JSON certain to run requires the key.
  * label: Why: haruspex explain LabelCrateLabel2 label
  */
-export const LabelCrateLabel2Schema = shape817032
+export const LabelCrateLabel2Schema = shape7ad4e5
 export type LabelCrateLabel2 = z.infer<typeof LabelCrateLabel2Schema>
 
 /** crate.label_crate: its parameters, checked before anything is sent. */

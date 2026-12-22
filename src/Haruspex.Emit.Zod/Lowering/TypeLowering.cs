@@ -243,7 +243,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
         var json = encoding == IrEncoding.Json;
         return scalar.Kind switch
         {
-            IrScalarKind.String => Facets.String(scalar),
+            IrScalarKind.String => Facets.String(scalar, sent),
             IrScalarKind.Boolean => Z("boolean"),
             IrScalarKind.Uuid => Z("guid"),
             IrScalarKind.Date or IrScalarKind.Time or IrScalarKind.Datetime when !json => Z("date"),

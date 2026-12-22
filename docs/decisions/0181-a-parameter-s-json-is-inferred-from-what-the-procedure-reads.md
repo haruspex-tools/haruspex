@@ -88,9 +88,9 @@ case-sensitive, and which forms of a strict read run and which don't (`TOP (1)` 
 
 Two consequences of the rule, each accepting rather than refusing:
 
-- **`varchar(n)` and `char(n)` count bytes**, and under a UTF-8 collation a character may take up to four. The schema's
-  `maxLength` n counts UTF-16 units (Zod) or code points (JSON Schema), so it accepts some strings the column cuts. It never
-  refuses a string the column keeps: a string of at most n bytes has at most n characters
+- **`varchar(n)` and `char(n)` count bytes**, and under a UTF-8 collation a character may take up to four. The Zod and
+  Valibot modules hold it to n UTF-16 units, and the JSON Schema to n code points, so each accepts some strings the column
+  cuts. It never refuses a string the column keeps: a string of at most n bytes has at most n characters
   (`A_utf8_varchar_column_s_strings_it_keeps_are_never_refused`).
 - **A `bigint` past 2^53** is no JavaScript number: the generated function would send the value `JSON.stringify` gives, which
   is another number. The schema takes only a safe integer as a number, and the digits as a string, which the column converts

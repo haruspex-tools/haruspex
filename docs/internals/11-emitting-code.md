@@ -271,7 +271,8 @@ text is inside it: that text is what is sent, and a number past the range by les
 ([decision 0009](../decisions/0009-parameters-are-strict.md)), and every check is there because SQL Server would change a
 value outside it without an error: cut a string short, round a decimal, a time's fraction or a `datetime`
 ([decision 0054](../decisions/0054-a-parameter-is-checked-against-its-declared-type.md)). Two choices follow from that. A
-length is `value.length`, the UTF-16 code units SQL Server counts, not Zod's `.max`, which counts code points. A date or time
+length is `value.length`, the UTF-16 code units SQL Server counts, not Zod's `.max`, which counts code points, and a string in
+a parameter's inferred JSON is held to the same units, since the procedure reads it as a type of that length. A date or time
 is an ISO 8601 string of exactly the form its type holds, read from the type the IR keeps (`DateTimes`), the one place the
 emitter reads a SQL type's name, because the IR has no fact for a second's fraction
 ([decision 0055](../decisions/0055-dates-and-times-are-sent-as-iso-8601-strings.md)). `ParameterAcceptanceTests` sends values

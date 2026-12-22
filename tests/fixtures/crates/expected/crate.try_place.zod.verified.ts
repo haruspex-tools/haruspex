@@ -96,8 +96,8 @@ export const TryPlaceRowSchema = z.object({
 export type TryPlaceRow = z.infer<typeof TryPlaceRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape160831 = z.strictObject({
-  sku: z.union([z.string().max(20), z.number(), z.boolean()]).nullable().optional(),
+const shapede2d3d = z.strictObject({
+  sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number(), z.boolean()]).nullable().optional(),
   qty: z.union([z.string(), z.int().min(-32768).max(32767)]).nullable().optional(),
   /** Any JSON object or array. */
   packing: z.union([z.record(z.string(), z.json()), z.array(z.json())]).nullable().optional(),
@@ -111,7 +111,7 @@ const shape160831 = z.strictObject({
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain TryPlaceLines packing
  */
-export const TryPlaceLinesSchema = shape160831
+export const TryPlaceLinesSchema = shapede2d3d
 export type TryPlaceLines = z.infer<typeof TryPlaceLinesSchema>
 
 /**
@@ -122,7 +122,7 @@ export type TryPlaceLines = z.infer<typeof TryPlaceLinesSchema>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain TryPlaceLines2 packing
  */
-export const TryPlaceLines2Schema = shape160831
+export const TryPlaceLines2Schema = shapede2d3d
 export type TryPlaceLines2 = z.infer<typeof TryPlaceLines2Schema>
 
 /** crate.try_place: its parameters, checked before anything is sent. */

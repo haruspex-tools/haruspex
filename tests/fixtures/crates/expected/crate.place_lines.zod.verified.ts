@@ -96,8 +96,8 @@ export const PlaceLinesRowSchema = z.object({
 export type PlaceLinesRow = z.infer<typeof PlaceLinesRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape25f91f = z.strictObject({
-  sku: z.union([z.string().max(20), z.number(), z.boolean()]).nullable(),
+const shape0152dd = z.strictObject({
+  sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number(), z.boolean()]).nullable(),
   qty: z.union([z.string(), z.int().min(-32768).max(32767)]).nullable().optional(),
   /** Any JSON object or array. */
   packing: z.union([z.record(z.string(), z.json()), z.array(z.json())]).nullable().optional(),
@@ -109,7 +109,7 @@ const shape25f91f = z.strictObject({
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain PlaceLinesLines packing
  */
-export const PlaceLinesLinesSchema = shape25f91f
+export const PlaceLinesLinesSchema = shape0152dd
 export type PlaceLinesLines = z.infer<typeof PlaceLinesLinesSchema>
 
 export const PlaceLinesLines2Schema = z.strictObject({
@@ -122,7 +122,7 @@ export type PlaceLinesLines2 = z.infer<typeof PlaceLinesLines2Schema>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain PlaceLinesLines3 packing
  */
-export const PlaceLinesLines3Schema = shape25f91f
+export const PlaceLinesLines3Schema = shape0152dd
 export type PlaceLinesLines3 = z.infer<typeof PlaceLinesLines3Schema>
 
 /** crate.place_lines: its parameters, checked before anything is sent. */

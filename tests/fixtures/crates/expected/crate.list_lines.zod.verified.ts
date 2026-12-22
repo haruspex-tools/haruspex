@@ -88,8 +88,8 @@ export const ListLinesRowSchema = z.object({
 export type ListLinesRow = z.infer<typeof ListLinesRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape04a508 = z.strictObject({
-  sku: z.union([z.string().max(20), z.number(), z.boolean()]).nullable(),
+const shape3baa74 = z.strictObject({
+  sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number(), z.boolean()]).nullable(),
   qty: z.union([z.string(), z.int().min(-32768).max(32767)]).nullable().optional(),
 })
 
@@ -97,7 +97,7 @@ const shape04a508 = z.strictObject({
  * qty: May be left out: no read of a parameter's JSON certain to run requires the key.
  * qty: Why: haruspex explain ListLinesLines qty
  */
-export const ListLinesLinesSchema = shape04a508
+export const ListLinesLinesSchema = shape3baa74
 export type ListLinesLines = z.infer<typeof ListLinesLinesSchema>
 
 export const ListLinesLines2Schema = z.strictObject({
@@ -108,7 +108,7 @@ export type ListLinesLines2 = z.infer<typeof ListLinesLines2Schema>
  * qty: May be left out: no read of a parameter's JSON certain to run requires the key.
  * qty: Why: haruspex explain ListLinesLines3 qty
  */
-export const ListLinesLines3Schema = shape04a508
+export const ListLinesLines3Schema = shape3baa74
 export type ListLinesLines3 = z.infer<typeof ListLinesLines3Schema>
 
 /** crate.list_lines: its parameters, checked before anything is sent. */

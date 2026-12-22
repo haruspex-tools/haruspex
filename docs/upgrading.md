@@ -180,6 +180,10 @@ examples of what 0.1.0 does, not all of it:
 - **A procedure is executed by its name with every part bracketed**, `request.execute('[sales].[get_order]')`, so a procedure whose name
   holds a space, a quote, a hyphen or a semicolon can be called, where the driver refused every call. A test double that matches the name
   it is given sees the brackets ([decision 0222](decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md)).
+- **A string in the JSON of a parameter**, where haruspex infers it from the procedure, is refused by the Zod module when it is longer in UTF-16 code units
+  than what reads it keeps, as a parameter of its own is and as the Valibot module does. Before, characters outside the Basic Multilingual Plane, such as
+  emoji, counted once, so a string of them could be cut in the middle of one and stored
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).
