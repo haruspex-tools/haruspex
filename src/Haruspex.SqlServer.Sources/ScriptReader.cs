@@ -105,7 +105,8 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                 break;
             case CreateIndexStatement { Unique: true, FilterPredicate: null } index when NamesThisDatabasesTable(index.OnName):
                 // As a key ALTER TABLE adds (AddedKey), and passed over in the same places.
-                into.AddedKeys.Add(new AddedKey(SyntaxReader.Name(index.OnName), SyntaxReader.Key(index, SyntaxReader.Span(file, index))));
+                if (SyntaxReader.Key(index, SyntaxReader.Span(file, index)) is { } unique)
+                    into.AddedKeys.Add(new AddedKey(SyntaxReader.Name(index.OnName), unique));
                 break;
             case CreateFullTextIndexStatement { KeyIndexName: { } key } fullText when NamesThisDatabasesTable(fullText.OnName):
                 into.FullTextKeys.Add((SyntaxReader.Name(fullText.OnName), new FullTextKey(key.Value, At(fullText))));
@@ -372,8 +373,8 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         if (add.Definition.ColumnDefinitions.Count == 0 && NamesThisDatabasesTable(statement.SchemaObjectName))
         {
             var span = SyntaxReader.Span(file, statement);
-            foreach (var key in add.Definition.TableConstraints.OfType<UniqueConstraintDefinition>())
-                into.AddedKeys.Add(new AddedKey(name, SyntaxReader.Key(key, span)));
+            foreach (var key in add.Definition.TableConstraints.OfType<UniqueConstraintDefinition>().Select(k => SyntaxReader.Key(k, span)).OfType<UniqueKey>())
+                into.AddedKeys.Add(new AddedKey(name, key));
         }
     }
 

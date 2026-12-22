@@ -142,8 +142,7 @@ public static class SyntaxReader
         var primaryKey = definition.TableConstraints
             .OfType<UniqueConstraintDefinition>()
             .Where(u => u.IsPrimaryKey && Enforced(u))
-            .SelectMany(u => u.Columns)
-            .Select(c => c.Column.MultiPartIdentifier.Identifiers[^1].Value)
+            .SelectMany(u => KeyColumns(u.Columns) ?? [])
             .Concat(definition.ColumnDefinitions
                 .Where(c => c.Constraints.OfType<UniqueConstraintDefinition>().Any(u => u.IsPrimaryKey && Enforced(u)))
                 .Select(c => c.ColumnIdentifier.Value))
@@ -190,24 +189,35 @@ public static class SyntaxReader
         // CREATE UNIQUE INDEX and ALTER TABLE … ADD CONSTRAINT, after the table, are read by the folder's reader.
         var keys = definition.ColumnDefinitions
             .SelectMany(c => c.Constraints.OfType<UniqueConstraintDefinition>().Select(u => ColumnKey(u, c.ColumnIdentifier.Value, span)))
-            .Concat(definition.ColumnDefinitions.Where(c => c.Index is { Unique: true, FilterPredicate: null }).Select(c => IndexKey(c.Index, c.ColumnIdentifier.Value, span)))
-            .Concat(definition.TableConstraints.OfType<UniqueConstraintDefinition>().Select(u => Key(u, span)))
-            .Concat(definition.Indexes.Where(i => i.Unique && i.FilterPredicate is null).Select(i => IndexKey(i, null, span)))
+            .Concat(definition.ColumnDefinitions.Where(c => c.Index is { Unique: true, FilterPredicate: null }).Select(c => IndexKey(c.Index, c.ColumnIdentifier.Value, span)).OfType<UniqueKey>())
+            .Concat(definition.TableConstraints.OfType<UniqueConstraintDefinition>().Select(u => Key(u, span)).OfType<UniqueKey>())
+            .Concat(definition.Indexes.Where(i => i.Unique && i.FilterPredicate is null).Select(i => IndexKey(i, null, span)).OfType<UniqueKey>())
             .ToList();
 
         return new Table(name, span, [.. columns], [.. primaryKey], [.. checks], [.. keys]) { Graph = graph, Defaults = [.. definition.ColumnDefinitions.Where(c => c.DefaultConstraint?.Expression is not null).Select(c => new ColumnDefault(c.ColumnIdentifier.Value, c.DefaultConstraint.Expression))] };
     }
 
-    /// <summary>A primary key or unique constraint declared on a table, of a <c>CREATE TABLE</c> or an <c>ALTER TABLE … ADD</c>.</summary>
+    /// <summary>
+    /// A key's columns, in key order; null where one is a pseudo-column, such as a graph table's <c>$node_id</c>, which has no name of
+    /// its own. SQL Server takes an index over one (observed: <c>An_index_may_hold_a_graph_table_s_own_ids</c>). Such a key is left out,
+    /// which only claims less.
+    /// </summary>
+    private static List<string>? KeyColumns(IList<ColumnWithSortOrder> columns) =>
+        columns.All(c => c.Column.MultiPartIdentifier is not null) ? [.. columns.Select(c => c.Column.MultiPartIdentifier.Identifiers[^1].Value)] : null;
+
+    /// <summary>
+    /// A primary key or unique constraint declared on a table, of a <c>CREATE TABLE</c> or an <c>ALTER TABLE … ADD</c>; null for one
+    /// over a pseudo-column (<see cref="KeyColumns"/>).
+    /// </summary>
     /// <param name="key">The constraint.</param>
     /// <param name="span">Where the statement that declares it is.</param>
-    public static UniqueKey Key(UniqueConstraintDefinition key, SourceSpan span)
+    public static UniqueKey? Key(UniqueConstraintDefinition key, SourceSpan span)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(span);
-        return new UniqueKey(
+        return KeyColumns(key.Columns) is not { } columns ? null : new UniqueKey(
             key.ConstraintIdentifier?.Value,
-            [.. key.Columns.Select(c => c.Column.MultiPartIdentifier.Identifiers[^1].Value)],
+            [.. columns],
             key.IsPrimaryKey,
             span.At(key))
         {
@@ -234,27 +244,28 @@ public static class SyntaxReader
 
     /// <summary>
     /// A unique index declared in the table (<c>INDEX … UNIQUE</c>), or on <paramref name="column"/> (<c>id int INDEX ux UNIQUE</c>,
-    /// which lists no columns of its own; enforced as the other, observed: A_temporary_table_enforces_the_keys_its_create_table_declares).
+    /// which lists no columns of its own; enforced as the other, observed: A_temporary_table_enforces_the_keys_its_create_table_declares);
+    /// null for one over a pseudo-column (<see cref="KeyColumns"/>).
     /// </summary>
-    private static UniqueKey IndexKey(IndexDefinition index, string? column, SourceSpan span) =>
-        new(index.Name?.Value, column is null ? [.. index.Columns.Select(c => c.Column.MultiPartIdentifier.Identifiers[^1].Value)] : [column], false, span.At(index))
+    private static UniqueKey? IndexKey(IndexDefinition index, string? column, SourceSpan span) =>
+        (column is null ? KeyColumns(index.Columns) : [column]) is not { } columns ? null : new UniqueKey(index.Name?.Value, [.. columns], false, span.At(index))
         {
             IgnoresDuplicates = IgnoresDuplicates(index.IndexOptions),
         };
 
     /// <summary>
     /// The key a <c>CREATE UNIQUE INDEX</c> without a filter declares: its columns, in key order, whatever their sort order; the
-    /// columns it includes are no part of it.
+    /// columns it includes are no part of it. Null for one over a pseudo-column (<see cref="KeyColumns"/>).
     /// </summary>
     /// <param name="index">The statement, which must be unique and unfiltered.</param>
     /// <param name="span">Where the statement is.</param>
-    public static UniqueKey Key(CreateIndexStatement index, SourceSpan span)
+    public static UniqueKey? Key(CreateIndexStatement index, SourceSpan span)
     {
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(span);
         if (!index.Unique || index.FilterPredicate is not null)
             throw new ArgumentException("Only a unique index without a filter is a key.", nameof(index));
-        return new UniqueKey(index.Name.Value, [.. index.Columns.Select(c => c.Column.MultiPartIdentifier.Identifiers[^1].Value)], false, span.At(index))
+        return KeyColumns(index.Columns) is not { } columns ? null : new UniqueKey(index.Name.Value, [.. columns], false, span.At(index))
         {
             IgnoresDuplicates = IgnoresDuplicates(index.IndexOptions),
         };
