@@ -82,6 +82,11 @@ const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readon
     { entries: schema.entries },
   )
 
+// Whether a value has a key of its own. Valibot drops an object's constructor and prototype keys, unchecked, unless its schema
+// lists them, so the helpers below list the ones a value has.
+const hasOwnKey = (value: unknown, key: string): boolean =>
+  typeof value === 'object' && value !== null && Object.prototype.hasOwnProperty.call(value, key)
+
 // Whether a value is a plain object, as JSON.parse makes one: no array, Date or Map, which v.record takes as an object.
 const isPlainObject = (value: unknown): boolean => {
   if (typeof value !== 'object' || value === null) return false
@@ -89,18 +94,29 @@ const isPlainObject = (value: unknown): boolean => {
   return typeof made !== 'function' || Object.prototype.hasOwnProperty.call(Object(made.prototype), 'isPrototypeOf')
 }
 
+// A record schema of the values' schema, which takes a plain object only and keeps every key but __proto__.
+const plainRecord = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema>(
+  values: T,
+): v.GenericSchema<v.InferInput<v.RecordSchema<v.StringSchema<undefined>, T, undefined>>, v.InferOutput<v.RecordSchema<v.StringSchema<undefined>, T, undefined>>> => {
+  const record = v.record(v.string(), values)
+  const withPrototype = v.objectWithRest({ prototype: values }, values) as v.GenericSchema as typeof record
+  const withConstructor = v.objectWithRest({ constructor: values, prototype: v.exactOptional(values) }, values) as v.GenericSchema as typeof record
+  return v.pipe(
+    v.custom<v.InferInput<typeof record>>(isPlainObject, (issue) => `Invalid type: Expected Object but received ${issue.received}`),
+    v.lazy((input) => (hasOwnKey(input, 'constructor') ? withConstructor : hasOwnKey(input, 'prototype') ? withPrototype : record)),
+  )
+}
+
 // Any JSON value, as JSON.parse gives it: Valibot has no schema of its own for one.
 type jsonValue = string | number | boolean | null | jsonValue[] | { [key: string]: jsonValue }
-const jsonValue: v.GenericSchema<jsonValue> = v.lazy(() =>
-  v.union([
-    v.string(),
-    v.pipe(v.number(), v.finite()),
-    v.boolean(),
-    v.null(),
-    v.array(jsonValue),
-    v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue)),
-  ]),
-)
+const jsonValue: v.GenericSchema<jsonValue> = v.union([
+  v.string(),
+  v.pipe(v.number(), v.finite()),
+  v.boolean(),
+  v.null(),
+  v.array(v.lazy(() => jsonValue)),
+  plainRecord(v.lazy(() => jsonValue)),
+])
 
 export const MaybePlaceResult1RowSchema = v.object({
   confirmed: v.nullable(v.boolean()),
@@ -131,11 +147,11 @@ export const MaybePlaceResult2RowSchema = v.object({
 export type MaybePlaceResult2Row = v.InferOutput<typeof MaybePlaceResult2RowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape9579da = noArray(v.strictObject({
+const shaped899eb = noArray(v.strictObject({
   sku: v.optional(v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite(), v.check((value) => String(value).length <= 20, "A number of more than 20 characters, which varchar(20) doesn't keep whole")), v.boolean()]))),
   qty: v.optional(v.nullable(v.union([v.string(), v.pipe(v.number(), v.integer(), v.minValue(-32768), v.maxValue(32767))]))),
   /** Any JSON object or array. */
-  packing: v.optional(v.nullable(v.union([v.array(jsonValue), v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue))]))),
+  packing: v.optional(v.nullable(v.union([v.array(jsonValue), plainRecord(jsonValue)]))),
 }))
 
 /**
@@ -146,7 +162,7 @@ const shape9579da = noArray(v.strictObject({
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain MaybePlaceLines packing
  */
-export const MaybePlaceLinesSchema = shape9579da
+export const MaybePlaceLinesSchema = shaped899eb
 export type MaybePlaceLines = v.InferOutput<typeof MaybePlaceLinesSchema>
 
 /**
@@ -157,7 +173,7 @@ export type MaybePlaceLines = v.InferOutput<typeof MaybePlaceLinesSchema>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain MaybePlaceLines2 packing
  */
-export const MaybePlaceLines2Schema = shape9579da
+export const MaybePlaceLines2Schema = shaped899eb
 export type MaybePlaceLines2 = v.InferOutput<typeof MaybePlaceLines2Schema>
 
 /** crate.maybe_place: its parameters, checked before anything is sent. */

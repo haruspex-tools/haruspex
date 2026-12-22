@@ -27,7 +27,7 @@ internal static class ValibotLowering
         var header = Header(plan.Document.Source, plan.Document.Version, plan.Document.Objects, declarations, LeavesOutNullKeys(plan.Document, placed.SelectMany(p => p.Types)));
         var jsonValue = JsonValueNameOf(plan);
         var usesJsonValue = declarations.SelectMany(d => ValibotParts.Names(d.Schema)).Contains(jsonValue);
-        return new ValibotModule([.. header], plan.Imports, UsesJsonText(declarations), [.. declarations], IrDocumentFolds.Of(plan.Document), UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations), EscapesJson(declarations), usesJsonValue ? jsonValue : null, KeepsArraysOut(declarations), usesJsonValue || ChecksPlainObjects(declarations), HoldsRecords(declarations), SendsJson(declarations));
+        return new ValibotModule([.. header], plan.Imports, UsesJsonText(declarations), [.. declarations], IrDocumentFolds.Of(plan.Document), UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations), EscapesJson(declarations), usesJsonValue ? jsonValue : null, KeepsArraysOut(declarations), usesJsonValue || HoldsRecords(declarations), SendsJson(declarations), HoldsOpenObjects(declarations));
     }
 
     /// <summary>
@@ -83,9 +83,9 @@ internal static class ValibotLowering
     internal static bool HoldsRecords(IEnumerable<ValibotDeclaration> declarations) =>
         declarations.SelectMany(d => ValibotParts.Within(d.Schema)).Any(e => e is PlainRecord);
 
-    /// <summary>Whether a declaration checks that a value is a plain object, so that the module, which its schema of any JSON value makes do so too, defines the check.</summary>
-    internal static bool ChecksPlainObjects(IEnumerable<ValibotDeclaration> declarations) =>
-        declarations.SelectMany(d => ValibotParts.Within(d.Schema)).Any(e => e is PlainRecord or JsonObject);
+    /// <summary>Whether a declaration's object keeps the keys it doesn't list, so that the module defines the helper it calls.</summary>
+    internal static bool HoldsOpenObjects(IEnumerable<ValibotDeclaration> declarations) =>
+        declarations.SelectMany(d => ValibotParts.Within(d.Schema)).Any(e => e is ObjectSchema { Loose: true });
 
     /// <summary>
     /// The plan's every entry as declarations, in the module's order, each with what it rests on, which decides the file it goes

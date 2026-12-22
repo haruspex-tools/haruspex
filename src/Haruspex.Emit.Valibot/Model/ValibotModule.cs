@@ -29,9 +29,9 @@ namespace Haruspex.Emit.Valibot.Model;
 /// binding of the module takes it (<c>ValibotLowering.JsonValueNameOf</c>).
 /// </param>
 /// <param name="NoArrayHelper">Whether the module defines the helper that <see cref="ValibotExpression.ObjectSchema.RefusesArrays"/> calls.</param>
-/// <param name="PlainObjectHelper">Whether the module defines the check that a value is a plain object, which the helper below and the schemas of any JSON value and object call.</param>
-/// <param name="PlainRecordHelper">Whether the module defines the helper that <see cref="ValibotExpression.PlainRecord"/> calls.</param>
+/// <param name="PlainRecordHelper">Whether the module defines the helper that <see cref="ValibotExpression.PlainRecord"/> and its schema of any JSON value call, and the check that a value is a plain object.</param>
 /// <param name="SentJsonHelper">Whether the module defines the helper that every <see cref="ValibotExpression.JsonSent"/> calls.</param>
+/// <param name="OpenObjectHelper">Whether the module defines the helper that a loose <see cref="ValibotExpression.ObjectSchema"/> calls.</param>
 internal sealed record ValibotModule(
     EquatableArray<string> Header,
     EquatableArray<TypeScriptImport> Imports,
@@ -44,9 +44,9 @@ internal sealed record ValibotModule(
     bool EscapedJsonHelper = false,
     string? JsonValue = null,
     bool NoArrayHelper = false,
-    bool PlainObjectHelper = false,
     bool PlainRecordHelper = false,
-    bool SentJsonHelper = false)
+    bool SentJsonHelper = false,
+    bool OpenObjectHelper = false)
 {
     /// <summary>
     /// The name of the schema of any JSON value and its type, where a module needs one and nothing else in it has the name. A type
@@ -80,6 +80,12 @@ internal sealed record ValibotModule(
 
     /// <inheritdoc cref="TypeScriptModuleNames.PlainRecordHelperName"/>
     public const string PlainRecordHelperName = TypeScriptModuleNames.PlainRecordHelperName;
+
+    /// <inheritdoc cref="TypeScriptModuleNames.OpenObjectHelperName"/>
+    public const string OpenObjectHelperName = TypeScriptModuleNames.OpenObjectHelperName;
+
+    /// <inheritdoc cref="TypeScriptModuleNames.OwnKeyHelperName"/>
+    public const string OwnKeyHelperName = TypeScriptModuleNames.OwnKeyHelperName;
 
     /// <inheritdoc cref="TypeScriptModuleNames.MultipleOfHelperName"/>
     public const string MultipleOfHelperName = TypeScriptModuleNames.MultipleOfHelperName;

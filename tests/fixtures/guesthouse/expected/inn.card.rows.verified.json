@@ -4,13 +4,13 @@
     {
       "run": "card, the short one",
       "results": [
-        { "json": "[{\"id\":1,\"card\":{\"phone\":\"555 0101\"}},{\"id\":2,\"card\":{}},{\"id\":3,\"card\":{}},{\"id\":4,\"card\":{\"phone\":\"555 0104\"}}]" }
+        { "json": "[{\"id\":1,\"card\":{\"phone\":\"555 0101\"}},{\"id\":2,\"card\":{}},{\"id\":3,\"card\":{}},{\"id\":4,\"card\":{\"phone\":\"555 0104\"}},{\"id\":5,\"card\":{}}]" }
       ]
     },
     {
       "run": "card, the long one",
       "results": [
-        { "json": "[{\"id\":1,\"card\":{\"diet\":\"vegan\",\"floor\":2}},{\"id\":2,\"card\":{\"floor\":3}},{\"id\":3},{\"id\":4,\"card\":{}}]" }
+        { "json": "[{\"id\":1,\"card\":{\"diet\":\"vegan\",\"floor\":2}},{\"id\":2,\"card\":{\"floor\":3}},{\"id\":3},{\"id\":4,\"card\":{}},{\"id\":5,\"card\":{\"diet\":\"any\",\"constructor\":\"Lodge\",\"prototype\":false}}]" }
       ]
     },
     {

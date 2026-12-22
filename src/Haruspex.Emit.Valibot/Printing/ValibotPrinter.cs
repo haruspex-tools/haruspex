@@ -87,12 +87,64 @@ internal static class ValibotPrinter
 
         """;
 
-    /// <summary>A record (<see cref="ValibotExpression.PlainRecord"/>), its input type what the record's own is.</summary>
+    /// <summary>
+    /// Whether an object has a key of its own, for the two helpers below. Valibot 1.6.0 never reads or gives back an own key named
+    /// <c>constructor</c>, <c>prototype</c> or <c>__proto__</c> that a schema's entries don't list: <c>v.record</c>, <c>v.looseObject</c> and
+    /// <c>v.objectWithRest</c> all skip it, unchecked (observed: <c>ValibotObservationTests</c>). The first two are ordinary keys of JSON. The
+    /// third is dropped by Zod too, and stays so (docs/decisions/0092-a-key-named-proto-is-refused-by-the-typescript-emitters.md).
+    /// </summary>
+    private const string OwnKeyHelper = $$"""
+
+        // Whether a value has a key of its own. Valibot drops an object's constructor and prototype keys, unchecked, unless its schema
+        // lists them, so the helpers below list the ones a value has.
+        const {{ValibotModule.OwnKeyHelperName}} = (value: unknown, key: string): boolean =>
+          typeof value === 'object' && value !== null && Object.prototype.hasOwnProperty.call(value, key)
+
+        """;
+
+    /// <summary>
+    /// A record (<see cref="ValibotExpression.PlainRecord"/>). <c>v.lazy</c> gives the value to a function that picks its schema, and hands on the
+    /// caller's config and each issue's path, so a value with neither key costs only the look, and one with either is checked by a
+    /// schema that lists it. Each is listed only where the value has it, since every object inherits a <c>constructor</c>. The schemas are
+    /// built once. The types are the record's own, since naming <c>Record</c> would name a global type, which a declaration may shadow
+    /// (<c>EmitCheckTests</c> compiles a module that declares it), and typescript-eslint's <c>consistent-indexed-object-style</c>
+    /// refuses an index signature outside a recursive type.
+    /// </summary>
     private const string PlainRecordHelper = $$"""
 
-        // A record schema that takes a plain object only.
-        const {{ValibotModule.PlainRecordHelperName}} = /* @__NO_SIDE_EFFECTS__ */ <T extends {{V}}.GenericSchema>(schema: T): {{V}}.GenericSchema<{{V}}.InferInput<T>, {{V}}.InferOutput<T>> =>
-          {{V}}.pipe({{V}}.custom<{{V}}.InferInput<T>>({{ValibotModule.PlainObjectHelperName}}, (issue) => `Invalid type: Expected Object but received ${issue.received}`), schema)
+        // A record schema of the values' schema, which takes a plain object only and keeps every key but __proto__.
+        const {{ValibotModule.PlainRecordHelperName}} = /* @__NO_SIDE_EFFECTS__ */ <T extends {{V}}.GenericSchema>(
+          values: T,
+        ): {{V}}.GenericSchema<{{V}}.InferInput<{{V}}.RecordSchema<{{V}}.StringSchema<undefined>, T, undefined>>, {{V}}.InferOutput<{{V}}.RecordSchema<{{V}}.StringSchema<undefined>, T, undefined>>> => {
+          const record = {{V}}.record({{V}}.string(), values)
+          const withPrototype = {{V}}.objectWithRest({ prototype: values }, values) as {{V}}.GenericSchema as typeof record
+          const withConstructor = {{V}}.objectWithRest({ constructor: values, prototype: {{V}}.exactOptional(values) }, values) as {{V}}.GenericSchema as typeof record
+          return {{V}}.pipe(
+            {{V}}.custom<{{V}}.InferInput<typeof record>>({{ValibotModule.PlainObjectHelperName}}, (issue) => `Invalid type: Expected Object but received ${issue.received}`),
+            {{V}}.lazy((input) => ({{ValibotModule.OwnKeyHelperName}}(input, 'constructor') ? withConstructor : {{ValibotModule.OwnKeyHelperName}}(input, 'prototype') ? withPrototype : record)),
+          )
+        }
+
+        """;
+
+    /// <summary>
+    /// An object that keeps the keys it doesn't list (<see cref="ValibotExpression.ObjectSchema.Loose"/>), made as
+    /// <see cref="PlainRecordHelper"/> is. The entries are put back for the reason <see cref="NoArrayHelper"/> gives, and come last in each
+    /// schema, so that a key the object lists itself keeps its own.
+    /// </summary>
+    private const string OpenObjectHelper = $$"""
+
+        // A loose object schema that keeps every key but __proto__. It has the object's entries.
+        const {{ValibotModule.OpenObjectHelperName}} = /* @__NO_SIDE_EFFECTS__ */ <T extends {{V}}.GenericSchema & { readonly entries: {{V}}.ObjectEntries }>(
+          schema: T,
+        ): {{V}}.GenericSchema<{{V}}.InferInput<T>, {{V}}.InferOutput<T>> & { readonly entries: T['entries'] } => {
+          const withPrototype = {{V}}.looseObject({ prototype: {{V}}.unknown(), ...schema.entries }) as {{V}}.GenericSchema as T
+          const withConstructor = {{V}}.looseObject({ constructor: {{V}}.unknown(), prototype: {{V}}.exactOptional({{V}}.unknown()), ...schema.entries }) as {{V}}.GenericSchema as T
+          return Object.assign(
+            {{V}}.lazy((input) => ({{ValibotModule.OwnKeyHelperName}}(input, 'constructor') ? withConstructor : {{ValibotModule.OwnKeyHelperName}}(input, 'prototype') ? withPrototype : schema)),
+            { entries: schema.entries },
+          )
+        }
 
         """;
 
@@ -100,35 +152,23 @@ internal static class ValibotPrinter
     /// The schema of any JSON value (<see cref="ValibotModule.JsonValue"/>), named <paramref name="name"/>, and its type: what
     /// <c>JSON.parse</c> gives, and nothing else, as Zod's <c>z.json()</c> is (observed: <c>ValibotObservationTests</c>). A number is
     /// finite, since <c>JSON.parse("1e400")</c> is an infinity, which JSON can't hold. An object is a
-    /// record of a plain object only (<see cref="ValibotExpression.JsonObject"/>). The type is written with an index signature, which a recursive type alias may hold where <c>Record</c> can't (TS2456), and
+    /// record of a plain object only (<see cref="PlainRecordHelper"/>), and the schema is built once, naming itself only through <c>v.lazy</c>. The type is written with an index signature, which a recursive type alias may hold where <c>Record</c> can't (TS2456), and
     /// which typescript-eslint's <c>consistent-indexed-object-style</c> allows for that reason.
     /// </summary>
     private static string JsonValueHelper(string name) => $$"""
 
         // Any JSON value, as JSON.parse gives it: Valibot has no schema of its own for one.
         type {{name}} = string | number | boolean | null | {{name}}[] | { [key: string]: {{name}} }
-        const {{name}}: {{V}}.GenericSchema<{{name}}> = {{V}}.lazy(() =>
-          {{V}}.union([
-            {{V}}.string(),
-            {{V}}.pipe({{V}}.number(), {{V}}.finite()),
-            {{V}}.boolean(),
-            {{V}}.null(),
-            {{V}}.array({{name}}),
-            {{JsonObject(name)}},
-          ]),
-        )
+        const {{name}}: {{V}}.GenericSchema<{{name}}> = {{V}}.union([
+          {{V}}.string(),
+          {{V}}.pipe({{V}}.number(), {{V}}.finite()),
+          {{V}}.boolean(),
+          {{V}}.null(),
+          {{V}}.array({{V}}.lazy(() => {{name}})),
+          {{ValibotModule.PlainRecordHelperName}}({{V}}.lazy(() => {{name}})),
+        ])
 
         """;
-
-    /// <summary>
-    /// A JSON object whose values are of <paramref name="values"/>, the module's schema of any JSON value
-    /// (<see cref="ValibotExpression.JsonObject"/>). The check is typed as a JSON value that is an object, so that beside the array
-    /// that is always with it, the input type is exactly an array or an object of JSON values, as Zod's is; and it names no global type,
-    /// which a declaration may shadow (<c>EmitCheckTests</c> compiles a module that declares <c>Record</c>), and has no index
-    /// signature, which typescript-eslint's <c>consistent-indexed-object-style</c> refuses outside a recursive type.
-    /// </summary>
-    private static string JsonObject(string values) =>
-        $"{V}.pipe({V}.custom<{values} & object>({ValibotModule.PlainObjectHelperName}), {V}.record({V}.string(), {values}))";
 
     /// <summary>The name Valibot is imported under, for the helpers' text.</summary>
     private const string V = ValibotModule.ValibotName;
@@ -157,10 +197,12 @@ internal static class ValibotPrinter
             output.Append(TypeScriptHelpers.EscapedJsonHelper);
         if (module.NoArrayHelper)
             output.Append(NoArrayHelper);
-        if (module.PlainObjectHelper)
-            output.Append(PlainObjectHelper);
+        if (module.PlainRecordHelper || module.OpenObjectHelper)
+            output.Append(OwnKeyHelper);
         if (module.PlainRecordHelper)
-            output.Append(PlainRecordHelper);
+            output.Append(PlainObjectHelper).Append(PlainRecordHelper);
+        if (module.OpenObjectHelper)
+            output.Append(OpenObjectHelper);
         if (module.JsonValue is { } jsonValue)
             output.Append(JsonValueHelper(jsonValue));
         if (module.Folds is { Count: > 0 } folds)
@@ -281,8 +323,6 @@ internal static class ValibotPrinter
             lazy.Target.Path[..^TypeScriptModuleNames.SchemaSuffix.Length],
         ValibotExpression.LazyEntry entry => entry.Type + "[" + DoubleQuoted(entry.Key) + "]",
         ValibotExpression.Noted noted => Type(noted.Expression),
-        // Its type with an array's, as it always is (any JSON value, or any object or array), is exactly an array or an object of it.
-        ValibotExpression.JsonObject obj => "(" + obj.Values.Path + " & object)",
         ValibotExpression.PlainRecord record => "Record<string, " + Type(record.Values) + ">",
         ValibotExpression.JsonText => "string",
         ValibotExpression.Canonical canonical => string.Join(" | ", canonical.Items.Select(DoubleQuoted)),
@@ -344,8 +384,7 @@ internal static class ValibotPrinter
             ValibotExpression.ObjectSchema obj => ObjectSchema(obj),
             ValibotExpression.Lazy lazy => ValibotModule.ValibotName + ".lazy(() => " + lazy.Target.Path + ")",
             ValibotExpression.LazyEntry entry => ValibotModule.ValibotName + ".lazy(() => " + entry.Schema.Path + ".entries" + Member(entry.Key) + ")",
-            ValibotExpression.JsonObject obj => JsonObject(obj.Values.Path),
-            ValibotExpression.PlainRecord record => ValibotModule.PlainRecordHelperName + "(" + V + ".record(" + V + ".string(), " + Expression(record.Values) + "))",
+            ValibotExpression.PlainRecord record => ValibotModule.PlainRecordHelperName + "(" + Expression(record.Values) + ")",
             ValibotExpression.JsonText text => ValibotModule.JsonTextHelperName + "(() => " + Expression(text.Content) + ")",
             ValibotExpression.JsonSent sent => ValibotModule.ValibotName + ".pipe(" + Expression(sent.Content) + ", " + ValibotModule.ValibotName + ".rawTransform(({ dataset, addIssue }) => "
                 + Escaped(sent.Escaped, ValibotModule.SentJsonHelperName + "(dataset.value, (message) => { addIssue({ message }) })") + "), " + Expression(sent.Fits) + ")",
@@ -383,7 +422,8 @@ internal static class ValibotPrinter
     /// </summary>
     private static string ObjectSchema(ValibotExpression.ObjectSchema obj)
     {
-        var text = new StringBuilder(obj.RefusesArrays ? ValibotModule.NoArrayHelperName + "(" + V : V).Append(obj.Strict ? ".strictObject({\n" : obj.Loose ? ".looseObject({\n" : ".object({\n");
+        var text = new StringBuilder((obj.RefusesArrays ? ValibotModule.NoArrayHelperName + "(" : "") + (obj.Loose ? ValibotModule.OpenObjectHelperName + "(" : "") + V)
+            .Append(obj.Strict ? ".strictObject({\n" : obj.Loose ? ".looseObject({\n" : ".object({\n");
         if (obj.Spread is { } spread)
             text.Append("  ...").Append(spread).Append(".entries,\n");
         foreach (var property in obj.Properties)
@@ -392,7 +432,7 @@ internal static class ValibotPrinter
             text.Append("  ").Append(Key(property.Key)).Append(": ").Append(Expression(property.Value)).Append(",\n");
         }
 
-        return text.Append(obj.RefusesArrays ? "}))" : "})").ToString();
+        return text.Append("})" + (obj.Loose ? ")" : "") + (obj.RefusesArrays ? ")" : "")).ToString();
     }
 
     /// <summary>

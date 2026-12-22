@@ -18,5 +18,6 @@ Each procedure takes `@short`, which chooses the branch:
 
 The seed has a guest whose rooms are `101` and `best`, so that a map has a key that the object beside it lists and one that it doesn't,
 and a room called `total`, so that a map is also a value of the object. A guest without a phone gives `{}` for the short card, and
-preferences without the one declared key show a value none of whose keys is known. Every procedure is run down both branches and
+preferences without the one declared key show a value none of whose keys is known. Another guest's room, preferences and notes have the
+keys `constructor` and `prototype`, which are ordinary keys of JSON that Valibot's own record and loose object drop. Every procedure is run down both branches and
 with no guests.

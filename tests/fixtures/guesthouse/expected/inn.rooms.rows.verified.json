@@ -4,13 +4,13 @@
     {
       "run": "rooms, the short one",
       "results": [
-        { "json": "[{\"id\":1,\"rooms\":{\"101\":{\"comment\":\"Quiet\"},\"best\":{}}},{\"id\":2,\"rooms\":{\"best\":{}}},{\"id\":3},{\"id\":4,\"rooms\":{\"total\":{\"comment\":\"Sea view\"}}}]" }
+        { "json": "[{\"id\":1,\"rooms\":{\"101\":{\"comment\":\"Quiet\"},\"best\":{}}},{\"id\":2,\"rooms\":{\"best\":{}}},{\"id\":3},{\"id\":4,\"rooms\":{\"total\":{\"comment\":\"Sea view\"}}},{\"id\":5,\"rooms\":{\"prototype\":{}}}]" }
       ]
     },
     {
       "run": "rooms, the long one",
       "results": [
-        { "json": "[{\"id\":1,\"rooms\":{\"101\":{\"nights\":2,\"comment\":\"Quiet\"},\"best\":{\"nights\":1}}},{\"id\":2,\"rooms\":{\"best\":{\"nights\":4}}},{\"id\":3},{\"id\":4,\"rooms\":{\"total\":{\"nights\":3,\"comment\":\"Sea view\"}}}]" }
+        { "json": "[{\"id\":1,\"rooms\":{\"101\":{\"nights\":2,\"comment\":\"Quiet\"},\"best\":{\"nights\":1}}},{\"id\":2,\"rooms\":{\"best\":{\"nights\":4}}},{\"id\":3},{\"id\":4,\"rooms\":{\"total\":{\"nights\":3,\"comment\":\"Sea view\"}}},{\"id\":5,\"rooms\":{\"prototype\":{\"nights\":2}}}]" }
       ]
     },
     {

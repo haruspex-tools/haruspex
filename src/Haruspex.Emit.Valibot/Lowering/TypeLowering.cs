@@ -73,7 +73,7 @@ internal sealed class TypeLowering(
 
         // The module's own schema of a JSON value accepts every value JSON.parse gives and nothing else, as z.json() does (observed:
         // ValibotObservationTests). An array first, since v.record takes one too.
-        IrAnyJson { ObjectOrArray: true } => new Noted(new Union([V("array", JsonValue), new JsonObject(JsonValue)]), new ValibotNote("Any JSON object or array.")),
+        IrAnyJson { ObjectOrArray: true } => new Noted(new Union([V("array", JsonValue), new PlainRecord(JsonValue)]), new ValibotNote("Any JSON object or array.")),
         IrAnyJson => new Noted(JsonValue, new ValibotNote("Any JSON value.")),
         IrUnknownType unknown => new Noted(V("unknown"), new ValibotNote($"Not known ({IrWireNames.Of(unknown.Reason)}); the IR's unknowns say why.")),
     };

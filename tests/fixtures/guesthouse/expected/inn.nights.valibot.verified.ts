@@ -14,6 +14,11 @@ const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readon
     { entries: schema.entries },
   )
 
+// Whether a value has a key of its own. Valibot drops an object's constructor and prototype keys, unchecked, unless its schema
+// lists them, so the helpers below list the ones a value has.
+const hasOwnKey = (value: unknown, key: string): boolean =>
+  typeof value === 'object' && value !== null && Object.prototype.hasOwnProperty.call(value, key)
+
 // Whether a value is a plain object, as JSON.parse makes one: no array, Date or Map, which v.record takes as an object.
 const isPlainObject = (value: unknown): boolean => {
   if (typeof value !== 'object' || value === null) return false
@@ -21,9 +26,18 @@ const isPlainObject = (value: unknown): boolean => {
   return typeof made !== 'function' || Object.prototype.hasOwnProperty.call(Object(made.prototype), 'isPrototypeOf')
 }
 
-// A record schema that takes a plain object only.
-const plainRecord = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema>(schema: T): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> =>
-  v.pipe(v.custom<v.InferInput<T>>(isPlainObject, (issue) => `Invalid type: Expected Object but received ${issue.received}`), schema)
+// A record schema of the values' schema, which takes a plain object only and keeps every key but __proto__.
+const plainRecord = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema>(
+  values: T,
+): v.GenericSchema<v.InferInput<v.RecordSchema<v.StringSchema<undefined>, T, undefined>>, v.InferOutput<v.RecordSchema<v.StringSchema<undefined>, T, undefined>>> => {
+  const record = v.record(v.string(), values)
+  const withPrototype = v.objectWithRest({ prototype: values }, values) as v.GenericSchema as typeof record
+  const withConstructor = v.objectWithRest({ constructor: values, prototype: v.exactOptional(values) }, values) as v.GenericSchema as typeof record
+  return v.pipe(
+    v.custom<v.InferInput<typeof record>>(isPlainObject, (issue) => `Invalid type: Expected Object but received ${issue.received}`),
+    v.lazy((input) => (hasOwnKey(input, 'constructor') ? withConstructor : hasOwnKey(input, 'prototype') ? withPrototype : record)),
+  )
+}
 
 export const NightsNightsSchema = noArray(v.object({
   /**
@@ -49,7 +63,7 @@ export const NightsRowSchema = v.object({
    */
   nights: v.optional(v.union([noArray(v.strictObject({
   ...NightsNightsSchema.entries,
-})), plainRecord(v.record(v.string(), v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))))])),
+})), plainRecord(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)))])),
 })
 export type NightsRow = v.InferOutput<typeof NightsRowSchema>
 

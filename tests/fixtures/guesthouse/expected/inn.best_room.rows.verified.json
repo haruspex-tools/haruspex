@@ -4,13 +4,13 @@
     {
       "run": "best_room, the short one",
       "results": [
-        { "json": "[{\"id\":1,\"rooms\":{\"best\":{\"phone\":\"555 0101\"}}},{\"id\":2,\"rooms\":{\"best\":{}}},{\"id\":3,\"rooms\":{\"best\":{}}},{\"id\":4,\"rooms\":{\"best\":{\"phone\":\"555 0104\"}}}]" }
+        { "json": "[{\"id\":1,\"rooms\":{\"best\":{\"phone\":\"555 0101\"}}},{\"id\":2,\"rooms\":{\"best\":{}}},{\"id\":3,\"rooms\":{\"best\":{}}},{\"id\":4,\"rooms\":{\"best\":{\"phone\":\"555 0104\"}}},{\"id\":5,\"rooms\":{\"best\":{}}}]" }
       ]
     },
     {
       "run": "best_room, the long one",
       "results": [
-        { "json": "[{\"id\":1,\"rooms\":{\"101\":{\"nights\":2},\"best\":{\"nights\":1}}},{\"id\":2,\"rooms\":{\"best\":{\"nights\":4}}},{\"id\":3},{\"id\":4,\"rooms\":{\"total\":{\"nights\":3}}}]" }
+        { "json": "[{\"id\":1,\"rooms\":{\"101\":{\"nights\":2},\"best\":{\"nights\":1}}},{\"id\":2,\"rooms\":{\"best\":{\"nights\":4}}},{\"id\":3},{\"id\":4,\"rooms\":{\"total\":{\"nights\":3}}},{\"id\":5,\"rooms\":{\"prototype\":{\"nights\":2}}}]" }
       ]
     },
     {

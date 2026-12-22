@@ -198,6 +198,8 @@ examples of what 0.1.0 does, not all of it:
   So too for objects inside tuples and the values of maps, which refuse the keys only their siblings list. If you add a key to such an object in the
   database, an application generated before the change refuses it: regenerate and deploy the application before the database change, or together with it
   ([decision 0239](decisions/0239-an-object-beside-one-of-any-keys-is-closed-there.md)).
+- **A key named `constructor` or `prototype`** in a map, any JSON or an object declared to allow other keys is kept and checked by the Valibot
+  module, as the Zod module does. Before, it was dropped without a check, so a map of numbers was accepted with text at such a key, and is refused now.
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

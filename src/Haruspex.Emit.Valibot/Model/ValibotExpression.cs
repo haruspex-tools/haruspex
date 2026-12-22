@@ -82,7 +82,8 @@ internal abstract record ValibotExpression
     {
         /// <summary>
         /// Whether a key the type does not list is kept, of any value, rather than removed: an open object's (JSON a column is
-        /// declared to hold), whose other keys are its writer's, and so part of the value. Never with <see cref="Strict"/>.
+        /// declared to hold), whose other keys are its writer's, and so part of the value. Written through the module's helper,
+        /// <c>openObject(v.looseObject({…}))</c>, since <c>v.looseObject</c> alone drops two such keys. Never with <see cref="Strict"/>.
         /// </summary>
         public bool Loose { get; init; }
 
@@ -117,15 +118,9 @@ internal abstract record ValibotExpression
     public sealed record LazyEntry(Name Schema, string Type, string Key) : ValibotExpression;
 
     /// <summary>
-    /// A JSON object of <paramref name="Values"/>, the module's schema of any JSON value: a plain object, whose
-    /// every key's value is one. <c>v.record</c> alone takes any object, a <c>Date</c> among them, where Zod's <c>z.record</c> and
-    /// <c>z.json()</c> take only a plain one (observed: <c>ValibotObservationTests</c>), so a check that it is plain comes first.
-    /// </summary>
-    public sealed record JsonObject(Name Values) : ValibotExpression;
-
-    /// <summary>
-    /// An object of any keys, every value of <paramref name="Values"/>, through the module's helper: <c>plainRecord(v.record(v.string(),
-    /// Values))</c>. Plain for the reason <see cref="JsonObject"/> is.
+    /// An object of any keys, every value of <paramref name="Values"/>, through the module's helper: <c>plainRecord(Values)</c>.
+    /// <c>v.record</c> alone takes any object, a <c>Date</c> among them, where Zod's <c>z.record</c> and <c>z.json()</c> take only a plain
+    /// one, and drops the keys <c>constructor</c> and <c>prototype</c>, which Zod's keep (observed: <c>ValibotObservationTests</c>).
     /// </summary>
     /// <param name="Values">The schema of each value.</param>
     public sealed record PlainRecord(ValibotExpression Values) : ValibotExpression;

@@ -14,18 +14,35 @@ const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readon
     { entries: schema.entries },
   )
 
+// Whether a value has a key of its own. Valibot drops an object's constructor and prototype keys, unchecked, unless its schema
+// lists them, so the helpers below list the ones a value has.
+const hasOwnKey = (value: unknown, key: string): boolean =>
+  typeof value === 'object' && value !== null && Object.prototype.hasOwnProperty.call(value, key)
+
+// A loose object schema that keeps every key but __proto__. It has the object's entries.
+const openObject = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } => {
+  const withPrototype = v.looseObject({ prototype: v.unknown(), ...schema.entries }) as v.GenericSchema as T
+  const withConstructor = v.looseObject({ constructor: v.unknown(), prototype: v.exactOptional(v.unknown()), ...schema.entries }) as v.GenericSchema as T
+  return Object.assign(
+    v.lazy((input) => (hasOwnKey(input, 'constructor') ? withConstructor : hasOwnKey(input, 'prototype') ? withPrototype : schema)),
+    { entries: schema.entries },
+  )
+}
+
 export const CardCardSchema = noArray(v.object({
   phone: v.optional(v.pipe(v.string(), v.maxLength(20))),
 }))
 export type CardCard = v.InferOutput<typeof CardCardSchema>
 
-export const CardCard2Schema = noArray(v.looseObject({
+export const CardCard2Schema = noArray(openObject(v.looseObject({
   /**
    * May be left out: the schema a column is declared to hold doesn't require the key.
    * Why: haruspex explain inn.card card.diet
    */
   diet: v.optional(v.string()),
-}))
+})))
 export type CardCard2 = v.InferOutput<typeof CardCard2Schema>
 
 export const CardRowSchema = v.object({
