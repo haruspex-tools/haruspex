@@ -455,7 +455,7 @@ internal sealed class OperandTypes(Summaries summaries)
     private static OperandType? Combined(List<OperandType?> types)
     {
         var known = types.Select(t => t?.Type).OfType<ScalarType>().ToList();
-        if (types.Count == 0 || known.Count < types.Count || (known.Any(t => t.Type.Precedence is null) && known.Any(t => t.Type != known[0].Type)))
+        if (types.Count == 0 || known.Count < types.Count)
             return null;
         return types.All(t => t == types[0]) ? types[0]
             : TypeChain.Of([.. known.Select(Operand.OfType)]) is { } type ? new OperandType(type, false) : null;
