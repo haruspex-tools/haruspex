@@ -118,10 +118,13 @@ public class VectorTests
     {
         // A_conversion_to_a_vector_is_an_error_for_text_that_is_not_one_and_null_under_try_cast and
         // A_vector_converts_to_text_or_json_and_to_nothing_else: an int is refused (529), and so is a vector to int.
-        var doc = Procedure("SELECT CAST(p.product_id AS vector(3)) AS a, CAST(p.place AS int) AS b FROM shop.product AS p;");
-
-        Assert.StartsWith("unknown: ", Typed(doc, "a"), StringComparison.Ordinal);
-        Assert.StartsWith("unknown: ", Typed(doc, "b"), StringComparison.Ordinal);
+        // The server creates no procedure with either.
+        foreach (var (cast, types) in new[] { ("CAST(p.product_id AS vector(3))", "int to vector(3)"), ("CAST(p.place AS int)", "vector(3) to int") })
+        {
+            var doc = Procedure($"SELECT {cast} AS a, 5 AS five FROM shop.product AS p;");
+            Assert.Null(doc.Objects[0].Results);
+            Assert.Contains($"{cast} converts {types}, which SQL Server refuses (error 529)", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

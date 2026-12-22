@@ -15,14 +15,24 @@ internal sealed record ImplicitConversion(OperandType From, OperandType To, int 
     /// <param name="value">The value's type; a NULL literal converts to any.</param>
     /// <param name="target">What takes it.</param>
     public static ImplicitConversion? Refused(OperandType? value, OperandType? target) =>
-        value is not { Type: { Type: var from } type } || target is not { Type.Type: var to } ? null : ConversionChart.Of(from, to) switch
+        value is not { Type: { } from } || target is not { Type.Type: var to } ? null : KindOf(from, to) switch
         {
-            // sql_variant holds no max value, which the chart, being of types without lengths, doesn't say.
-            _ when type.IsMax && to == BuiltInType.SqlVariant => new ImplicitConversion(value, target, 206),
             ConversionKind.Explicit => new ImplicitConversion(value, target, 257),
             ConversionKind.Refused => new ImplicitConversion(value, target, 206),
             _ => null,
         };
+
+    /// <summary>
+    /// How a value of <paramref name="from"/> converts to <paramref name="to"/>: as the chart says, but that <c>sql_variant</c> holds no
+    /// <c>max</c> value, which the chart, being of types without lengths, doesn't say (observed: <c>CastGridTests</c>).
+    /// </summary>
+    /// <param name="from">The value's type.</param>
+    /// <param name="to">The type it is converted to.</param>
+    public static ConversionKind KindOf(ScalarType from, BuiltInType to)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        return from.IsMax && to == BuiltInType.SqlVariant ? ConversionKind.Refused : ConversionChart.Of(from.Type, to);
+    }
 
     /// <summary>
     /// The first of <paramref name="values"/> that the server can't convert to the type they take together, the one that ranks highest

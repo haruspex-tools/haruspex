@@ -11222,18 +11222,18 @@ TRY_CAST(vx AS int) -> int number/int32 null:failed-conversion {[-2147483648 214
 TRY_CAST(nc3 AS int) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
 TRY_CAST(nv10 AS int) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
 TRY_CAST(nvx AS int) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
-TRY_CAST(dt AS int) -> unknown unsupported-expression: TRY_CAST(dt AS int): SQL Server refuses to convert date to int.
-TRY_CAST(tm3 AS int) -> unknown unsupported-expression: TRY_CAST(tm3 AS int): SQL Server refuses to convert time(3) to int.
+TRY_CAST(dt AS int) -> unknown unsupported-query: dbo.p11224: TRY_CAST(dt AS int) converts date to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
+TRY_CAST(tm3 AS int) -> unknown unsupported-query: dbo.p11225: TRY_CAST(tm3 AS int) converts time(3) to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
 TRY_CAST(dtm AS int) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
-TRY_CAST(dt23 AS int) -> unknown unsupported-expression: TRY_CAST(dt23 AS int): SQL Server refuses to convert datetime2(3) to int.
+TRY_CAST(dt23 AS int) -> unknown unsupported-query: dbo.p11227: TRY_CAST(dt23 AS int) converts datetime2(3) to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
 TRY_CAST(sdt AS int) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
-TRY_CAST(dto3 AS int) -> unknown unsupported-expression: TRY_CAST(dto3 AS int): SQL Server refuses to convert datetimeoffset(3) to int.
-TRY_CAST(u AS int) -> unknown unsupported-expression: TRY_CAST(u AS int): SQL Server refuses to convert uniqueidentifier to int.
+TRY_CAST(dto3 AS int) -> unknown unsupported-query: dbo.p11229: TRY_CAST(dto3 AS int) converts datetimeoffset(3) to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
+TRY_CAST(u AS int) -> unknown unsupported-query: dbo.p11230: TRY_CAST(u AS int) converts uniqueidentifier to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
 TRY_CAST(bin4 AS int) -> int number/int32 {[-2147483648 2147483647]}
 TRY_CAST(vb10 AS int) -> int number/int32 {[-2147483648 2147483647]}
-TRY_CAST(x AS int) -> unknown unsupported-expression: TRY_CAST(x AS int): SQL Server refuses to convert xml to int.
+TRY_CAST(x AS int) -> unknown unsupported-query: dbo.p11233: TRY_CAST(x AS int) converts xml to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
 TRY_CAST(sv AS int) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-TRY_CAST(j AS int) -> unknown (no unknown recorded)
+TRY_CAST(j AS int) -> unknown unsupported-query: dbo.p11235: TRY_CAST(j AS int) converts json to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
 TRY_CAST(1 AS int) -> int number/int32 {[-2147483648 2147483647]}
 TRY_CAST(12345 AS int) -> int number/int32 {[-2147483648 2147483647]}
 TRY_CAST(2.50 AS int) -> int number/int32 {[-2147483648 2147483647]}
@@ -11302,18 +11302,18 @@ TRY_CONVERT(int, vx) -> int number/int32 null:failed-conversion {[-2147483648 21
 TRY_CONVERT(int, nc3) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
 TRY_CONVERT(int, nv10) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
 TRY_CONVERT(int, nvx) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
-TRY_CONVERT(int, dt) -> unknown unsupported-expression: TRY_CONVERT(int, dt): SQL Server refuses to convert date to int.
-TRY_CONVERT(int, tm3) -> unknown unsupported-expression: TRY_CONVERT(int, tm3): SQL Server refuses to convert time(3) to int.
+TRY_CONVERT(int, dt) -> unknown unsupported-query: dbo.p11304: TRY_CONVERT(int, dt) converts date to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
+TRY_CONVERT(int, tm3) -> unknown unsupported-query: dbo.p11305: TRY_CONVERT(int, tm3) converts time(3) to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
 TRY_CONVERT(int, dtm) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
-TRY_CONVERT(int, dt23) -> unknown unsupported-expression: TRY_CONVERT(int, dt23): SQL Server refuses to convert datetime2(3) to int.
+TRY_CONVERT(int, dt23) -> unknown unsupported-query: dbo.p11307: TRY_CONVERT(int, dt23) converts datetime2(3) to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
 TRY_CONVERT(int, sdt) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
-TRY_CONVERT(int, dto3) -> unknown unsupported-expression: TRY_CONVERT(int, dto3): SQL Server refuses to convert datetimeoffset(3) to int.
-TRY_CONVERT(int, u) -> unknown unsupported-expression: TRY_CONVERT(int, u): SQL Server refuses to convert uniqueidentifier to int.
+TRY_CONVERT(int, dto3) -> unknown unsupported-query: dbo.p11309: TRY_CONVERT(int, dto3) converts datetimeoffset(3) to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
+TRY_CONVERT(int, u) -> unknown unsupported-query: dbo.p11310: TRY_CONVERT(int, u) converts uniqueidentifier to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
 TRY_CONVERT(int, bin4) -> int number/int32 {[-2147483648 2147483647]}
 TRY_CONVERT(int, vb10) -> int number/int32 {[-2147483648 2147483647]}
-TRY_CONVERT(int, x) -> unknown unsupported-expression: TRY_CONVERT(int, x): SQL Server refuses to convert xml to int.
+TRY_CONVERT(int, x) -> unknown unsupported-query: dbo.p11313: TRY_CONVERT(int, x) converts xml to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
 TRY_CONVERT(int, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-TRY_CONVERT(int, j) -> unknown (no unknown recorded)
+TRY_CONVERT(int, j) -> unknown unsupported-query: dbo.p11315: TRY_CONVERT(int, j) converts json to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
 TRY_CONVERT(int, 1) -> int number/int32 {[-2147483648 2147483647]}
 TRY_CONVERT(int, 12345) -> int number/int32 {[-2147483648 2147483647]}
 TRY_CONVERT(int, 2.50) -> int number/int32 {[-2147483648 2147483647]}

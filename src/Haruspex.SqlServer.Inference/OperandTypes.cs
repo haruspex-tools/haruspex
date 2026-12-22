@@ -111,6 +111,16 @@ internal sealed class OperandTypes(Summaries summaries)
     public OperandType? Of(SqlType? type) => Declared(type);
 
     /// <summary>
+    /// A conversion's target, a built-in type: CAST takes no alias type (243). One without a length has a default of its own, not a
+    /// declaration's, so its length isn't named.
+    /// </summary>
+    /// <param name="target">The type written.</param>
+    public OperandType? OfTarget(DataTypeReference target) =>
+        SyntaxReader.Type(target) is { Kind: not SqlTypeKind.Named } type && Declared(type) is { } to
+            ? to with { Declared = to.Type is { IsString: false, IsBinary: false } || target is ParameterizedDataTypeReference { Parameters.Count: > 0 } }
+            : null;
+
+    /// <summary>
     /// The types a query gives a write or a set operation, in order: <see cref="OperandType.Null"/> for a column of nothing but NULL literals, which takes
     /// any type there, and null for one not known exactly. Null altogether where a star can't be expanded.
     /// </summary>
@@ -207,10 +217,10 @@ internal sealed class OperandTypes(Summaries summaries)
                 _ => null,
             }),
             ColumnReferenceExpression column => Column(binder.Resolve(column, scope), binder),
-            CastCall cast => Cast(cast.DataType),
-            ConvertCall convert => Cast(convert.DataType),
-            TryCastCall cast => Cast(cast.DataType),
-            TryConvertCall convert => Cast(convert.DataType),
+            CastCall cast => OfTarget(cast.DataType),
+            ConvertCall convert => OfTarget(convert.DataType),
+            TryCastCall cast => OfTarget(cast.DataType),
+            TryConvertCall convert => OfTarget(convert.DataType),
             UnaryExpression unary => Of(unary.Expression, scope, binder) is { Type: not null } operand
                 && OperandPairs.Refusal(unary.UnaryExpressionType, operand.Type, null) is null ? operand with { Declared = false } : null,
             BinaryExpression binary => Result(binary, scope, binder),
@@ -360,15 +370,6 @@ internal sealed class OperandTypes(Summaries summaries)
 
     /// <summary>A declared type, with its alias followed; null for one that isn't built in.</summary>
     private OperandType? Declared(SqlType? type) => SchemaRules.ResolveType(model, type)?.Scalar is { } scalar ? new OperandType(scalar, true) : null;
-
-    /// <summary>
-    /// A conversion's target, a built-in type: CAST takes no alias type (243). One without a length has a default of its own, not a
-    /// declaration's, so its length isn't named.
-    /// </summary>
-    private OperandType? Cast(DataTypeReference target) =>
-        SyntaxReader.Type(target) is { Kind: not SqlTypeKind.Named } type && Declared(type) is { } to
-            ? to with { Declared = to.Type is { IsString: false, IsBinary: false } || target is ParameterizedDataTypeReference { Parameters.Count: > 0 } }
-            : null;
 
     private static OperandType? LiteralType(Literal literal)
     {

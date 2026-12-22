@@ -67,8 +67,8 @@ where it takes both, and otherwise write it without the operator.
 
 - **A CTE that nothing in the statement reads** is refused for that (422) before what it holds. Where it also holds a refused operator, the
   warning names the operator's error; the module is refused either way.
-- **A function's arguments, `DISTINCT` and `ORDER BY` of a type that can't be compared, and a constant that doesn't convert** (529):
-  other tables.
+- **A function's arguments, and `DISTINCT` and `ORDER BY` of a type that can't be compared**: other tables.
+- **A `CAST` or `CONVERT` between types that don't convert** (529): [decision 0235](0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md) adds it.
 - **A value stored in a column or variable that can't hold it** (257, 206), `+=` and `-=` included:
   [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md) adds it.
 

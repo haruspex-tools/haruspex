@@ -1,9 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Haruspex.Cli;
 using Haruspex.DifferentialTests.Server;
-using Haruspex.SqlServer.Inference;
-using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
 
@@ -43,11 +40,11 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
             await scratch.ExecuteAsync(batch, token);
         await using var session = await scratch.SessionAsync(token);
 
-        var warned = Warned(Schema, modules, level);
+        var warned = RefusedModules.Warned(Schema, modules.Select(m => m.Definition), level);
         var differences = new List<string>();
         foreach (var (name, definition) in modules)
         {
-            var error = await Created(session, definition, token);
+            var error = await RefusedModules.FirstError(session, definition, token);
             var said = warned.GetValueOrDefault(name);
             if (Unsaid.Any(u => definition.EndsWith(u.Replace("{0}", name, StringComparison.Ordinal), StringComparison.Ordinal)))
             {
@@ -81,7 +78,7 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
 
-        Assert.Equal(expected, await Created(
+        Assert.Equal(expected, await RefusedModules.FirstError(
             session,
             "CREATE PROCEDURE dbo.p AS DECLARE @t TABLE (k int, a int, b date, c xml, e bit); DECLARE @n int, @x xml, @y xml; "
                 + $"MERGE @t AS t USING (SELECT 1 AS k, GETDATE() AS g, CAST(1 AS float) AS f) AS s ON t.k = s.k WHEN MATCHED THEN UPDATE SET {set};",
@@ -117,7 +114,7 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
         await scratch.ExecuteAsync(table, token);
         await using var session = await scratch.SessionAsync(token);
         var errors = await RefusedStatements.OfAsync(session, statements);
-        var warned = Warned(table, [.. statements.Select((s, i) => ($"dbo.p{i}", $"CREATE PROCEDURE dbo.p{i} AS {s};"))], level);
+        var warned = RefusedModules.Warned(table, statements.Select((s, i) => $"CREATE PROCEDURE dbo.p{i} AS {s};"), level);
 
         var differences = new List<string>();
         for (var i = 0; i < pairs.Count; i++)
@@ -159,42 +156,6 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
         return modules;
     }
 
-    private static async Task<string?> Created(DatabaseSession session, string definition, CancellationToken token)
-    {
-        await using var command = session.Command(definition);
-        try
-        {
-            await command.ExecuteNonQueryAsync(token);
-            return null;
-        }
-        catch (SqlException e)
-        {
-            return e.Errors[0].Number.ToString(CultureInfo.InvariantCulture);
-        }
-    }
-
-    /// <summary>The error haruspex warns that each module is refused with, by its name.</summary>
-    private static Dictionary<string, string> Warned(string schema, List<(string Name, string Definition)> modules, int level)
-    {
-        var dir = Directory.CreateTempSubdirectory("haruspex-conversions-");
-        try
-        {
-            File.WriteAllText(Path.Join(dir.FullName, "schema.sql"), schema);
-            File.WriteAllText(Path.Join(dir.FullName, "modules.sql"), string.Join("\nGO\n", modules.Select(m => m.Definition)));
-            File.WriteAllText(Path.Join(dir.FullName, "one.sql"), "CREATE PROCEDURE dbo.one AS SELECT 1 AS one;");
-            var project = SqlProject.Load(dir.FullName, "Latin1_General_100_CI_AS", compatibilityLevel: level);
-            var outcome = project.Infer(project.Select([ObjectPattern.Parse("dbo.one")]).Procedures);
-            return outcome.Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject).Select(d => Warning().Match(d.Message)).ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
-        }
-        finally
-        {
-            dir.Delete(recursive: true);
-        }
-    }
-
     [GeneratedRegex(@"^GO\r?$", RegexOptions.Multiline)]
     private static partial Regex Batches();
-
-    [GeneratedRegex(@"^(dbo\.\w+): .*\(error ([^)]*)\), so ")]
-    private static partial Regex Warning();
 }

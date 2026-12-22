@@ -38,6 +38,7 @@ public partial class RefusedConversionObservationTests
     private static readonly string[] Statements =
     [
         "UPDATE @t SET i = @g, j = @f % 2",
+        "SELECT TRY_CAST(@d AS int) AS z",
         "UPDATE @t SET j = @f % 2, i = @g",
         "UPDATE @t SET i = @g, x = @g",
         "UPDATE @t SET x = @g, i = @g",
@@ -386,7 +387,6 @@ public partial class RefusedConversionObservationTests
         "WITH q AS (SELECT i FROM @t) INSERT INTO q (i) VALUES (@g)",
         "WITH c AS (SELECT 1 AS n UNION ALL SELECT @d UNION ALL SELECT n FROM c) SELECT n FROM c",
         "WITH c AS (SELECT 1 AS n UNION ALL SELECT n FROM c UNION ALL SELECT @d) SELECT n FROM c",
-        "SELECT TRY_CAST(@d AS int) AS z",
         "MERGE @t AS t USING (SELECT 1 AS k, @g AS g, @f AS f) AS s ON t.k = s.k WHEN MATCHED THEN UPDATE SET lacking = 1, i = s.g;",
         "SET @n = @g; SELECT 5 AS z FROM dbo.nowhere",
         "SELECT 1 AS z UNION ALL SELECT @d INTERSECT SELECT 1",
