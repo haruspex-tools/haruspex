@@ -2,12 +2,13 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using Testcontainers.MsSql;
 
 namespace Haruspex.DifferentialTests.Server;
 
 /// <summary>
 /// The server the query maker's batches run on (spike QM1, <c>QueryMaker/README.md</c>): the one <c>HARUSPEX_TEST_SQLSERVER</c>
-/// names, never a container, since a batch is run by hand, on purpose, and only by an explicit test. Each batch has a database of
+/// names, or a container of the run's own where it names none (<see cref="StartAsync"/>). Each batch has a database of
 /// its own, named <c>hxqm1_</c> with its seed, which it creates and drops; it never touches the shared test database.
 /// </summary>
 internal static class QueryMakerServer
@@ -29,8 +30,27 @@ internal static class QueryMakerServer
     /// <summary>How long one call may run: a generated query with four sources over thirty rows each takes well under a second.</summary>
     public static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(10);
 
-    public static string? Server =>
-        Environment.GetEnvironmentVariable(SqlServerFixture.ServerVariable) is { Length: > 0 } server ? server : null;
+    /// <summary>The server named, or the one <see cref="StartAsync"/> started.</summary>
+    private static string? Server
+    {
+        get => Environment.GetEnvironmentVariable(SqlServerFixture.ServerVariable) is { Length: > 0 } server ? server : field;
+        set;
+    }
+
+    /// <summary>
+    /// Starts a container of the pinned image when no server is named, as <see cref="RestartedServer"/> does, and removes it when
+    /// what this returns is disposed. Its password is made for the run and never printed.
+    /// </summary>
+    public static async Task<IAsyncDisposable?> StartAsync(Action<string> report)
+    {
+        if (Server is not null)
+            return null;
+        ContainerStart.RequireDocker($"the query maker, which {SqlServerFixture.ServerVariable} gives no server, can't run");
+        var password = $"Hx!{Guid.NewGuid():N}aA1";
+        var container = await ContainerStart.StartAsync(_ => new MsSqlBuilder(SqlServerFixture.Image).WithPassword(password).Build(), ContainerStart.Patience, report).ConfigureAwait(false);
+        Server = container.GetConnectionString();
+        return container;
+    }
 
     /// <summary>A database of the batch's own, dropped when it is disposed.</summary>
     public static async Task<ScratchDatabase> CreateAsync(int seed)

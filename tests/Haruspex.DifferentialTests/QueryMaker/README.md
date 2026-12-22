@@ -108,13 +108,14 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   batch fifteen minutes, or what is left of the run's time when that is less. Shrinking tries at most 500 candidates for each
   of the first five failures, and stops when that time is over, with the smallest case it had reached.
 - **Nothing left behind.** A batch's database is dropped when it ends, and when the run is stopped part-way by SIGTERM or
-  its process exits ([`RunDatabases`](../Server/RunDatabases.cs)). Only SIGKILL leaves one, named with the run's prefix.
-- **Explicit.** The batch test is `[Fact(Explicit = true)]`, so CI and the gates never run it; the generator's own tests
+  its process exits ([`RunDatabases`](../Server/RunDatabases.cs)). SIGINT cancels the run, which then drops
+  it too. Only SIGKILL leaves one, named with the run's prefix and the seed; nothing drops it later, so drop it by hand.
+- **Explicit.** The batch test is `[Fact(Explicit = true)]`, so the suite never runs it; the generator's own tests
   (`QueryMakerTests`) need no server and run with the rest of the suite.
 
 ## Running a batch
 
-A batch runs by hand against a test server, with `HARUSPEX_TEST_SQLSERVER` naming it, as the other differential tests do:
+A batch runs on the server `HARUSPEX_TEST_SQLSERVER` names, or, when it names none, on a container of its own, removed after it:
 
 ```sh
 HARUSPEX_QM_SEED=1 HARUSPEX_QM_BATCHES=1 \
@@ -126,7 +127,12 @@ Batch `n` of a run has the seed `HARUSPEX_QM_SEED + n`. `HARUSPEX_QM_MINUTES` gi
 is over; with `HARUSPEX_QM_BATCHES`, whichever ends first ([`RunLength`](RunLength.cs)). `HARUSPEX_QM_PROCEDURES` makes a smaller batch (200 procedures when
 unset), and `HARUSPEX_QM_DUMP` names a folder to write each batch's procedures and data sets to. `HARUSPEX_QM_PREFIX` names
 another prefix for the batch's databases (`hx` and up to ten lowercase letters, digits or underscores; `hxqm1_` when unset),
-so two people's batches on one server are told apart. Run a few batches at a time, never continuously and never in CI.
+so two people's batches on one server are told apart. `HARUSPEX_QM_KEEP` names a folder to write each batch's report and each finding's
+script to. Run a few batches at a time on a server others use.
+
+**A run that tries too little fails**, even when it finds nothing: too few procedures created, typed or validated, or a kind
+of claim never checked ([`RunTotals`](RunTotals.cs)). [Decision 0237](../../../docs/decisions/0237-a-query-maker-run-that-tries-too-little-fails.md)
+gives the floors, how they were measured, and what the query maker doesn't try.
 
 ## Known failures
 
