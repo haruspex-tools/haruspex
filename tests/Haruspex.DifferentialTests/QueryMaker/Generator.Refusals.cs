@@ -16,20 +16,20 @@ internal sealed partial class Generator
         ];
 
         /// <summary>
-        /// A statement whose creation is in question: half a form the server refuses, a quarter its neighbour, and a quarter a pair of
+        /// A statement whose creation is in question: two fifths a form the server refuses, a fifth its neighbour, and two fifths a pair of
         /// types met by an operator, a conversion, a function or a set operation, which the server takes or refuses by its own chart.
         /// </summary>
         private Node Creation()
         {
             ctes.Clear();
             var roll = Roll();
-            if (roll >= 0.75)
+            if (roll >= 0.6)
                 return Pair();
             var form = Pick(schema.Writable ? CreationForms : [.. CreationForms.Where(f => f is not ("set-twice" or "variable-beside-column"))]);
             var table = Pick(schema.Tables);
             var grouped = table.Columns.Where(c => c.Family != Family.Json).Take(2).Select(c => c.Name).ToList();
             var (one, two) = (grouped[0], grouped[1]);
-            var refused = roll < 0.5;
+            var refused = roll < 0.4;
             Use((refused ? "refused:" : "neighbour:") + form);
 
             var budget = 1;
@@ -71,7 +71,7 @@ internal sealed partial class Generator
             var row = new Context(new Scope(columns, null), Mode.Row, [], false, false, false, MaxQueryDepth);
             var (one, two) = (Pick(Families.All), Pick(Families.All));
             Node E(Family family) => Leaf(row, family);
-            var place = Pick(["operator", "comparison", "cast", "assignment", "union", "argument", "aggregate"]);
+            var place = Pick(["operator", "operator", "comparison", "comparison", "cast", "assignment", "union", "argument", "aggregate"]);
             Use("pair:" + place);
             Node Select(params object[] pieces) => Node.Of(Role.Statement, null, ["SELECT ", .. pieces, " AS c1 FROM ", source, ";"]);
             return place switch

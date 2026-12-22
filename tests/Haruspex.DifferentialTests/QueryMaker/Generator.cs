@@ -328,6 +328,7 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
             var groupBy = Node.Empty;
             var having = Node.Empty;
             var keys = new List<Scoped>();
+            var subtotals = false;
             if (mode == Mode.Grouped)
             {
                 keys.AddRange(Distinct(Enumerable.Range(0, 1 + Next(3)).Select(_ => Pick(keyColumns))));
@@ -343,6 +344,7 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
                 {
                     var (kind, form) = Pick([("ROLLUP (", "group:rollup"), ("CUBE (", "group:cube"), ("GROUPING SETS (", "group:grouping-sets")]);
                     Use(form);
+                    subtotals = true;
                     if (kind[0] == 'G' && Roll() < 0.6)
                         keyNodes = keyNodes.Append(Node.Text("()"));
                     groupBy = Node.Optional(Node.List("\nGROUP BY " + kind, ", ", ")", keyNodes));
@@ -360,11 +362,11 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
 
             var items = new Context(scope, mode, keys, mode != Mode.Row, mode == Mode.Row && scoped.Count > 0 && queryDepth == 0 && !setOperand,
                 queryDepth < MaxQueryDepth, queryDepth);
-            if (mode != Mode.Row && Roll() < 0.3)
+            if (mode != Mode.Row && Roll() < (subtotals ? 0.5 : 0.3))
             {
                 Use("having");
                 // Half the time, what a group's key is: it may be NULL for a subtotal and not for its rows.
-                having = Node.Optional("\nHAVING ", keys.Count > 0 && Roll() < 0.5
+                having = Node.Optional("\nHAVING ", keys.Count > 0 && Roll() < (subtotals ? 0.8 : 0.5)
                     ? Node.Condition(Pick(keys).Reference, Roll() < 0.8 ? " IS NOT NULL" : " IS NULL")
                     : Predicate(items with { Windows = false }, 0));
             }
@@ -382,9 +384,9 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
             var families = want ?? [.. Enumerable.Range(0, Roll() < 0.8 ? 1 + Next(3) : 1 + Next(MaxItems))
                 .Select(_ => !setOperand && Roll() < 0.1 ? Family.Json : PickFamily(items))];
             // The columns a condition names, which are the ones it can say something of: a wrong thing said of one shows only when
-            // the query returns it.
+            // the query returns it. A subtotal says something of each key: that it is NULL there.
             var named = from.Descendants().Concat(where.Descendants()).Concat(having.Descendants()).Where(n => n.Kids.IsEmpty).Select(n => n.ToString()).ToHashSet(StringComparer.Ordinal);
-            var conditioned = (mode == Mode.Row ? scoped : keys).Where(c => named.Contains(c.Reference.ToString())).ToList();
+            var conditioned = (mode == Mode.Row ? scoped : keys).Where(c => named.Contains(c.Reference.ToString()) || (subtotals && having.IsEmpty)).ToList();
             if (want is null && conditioned.Count > 0)
                 families = [.. families.Select(f => f != Family.Json && Roll() < 0.4 ? Pick(conditioned).Family : f).Select(f => setOperand && f == Family.Json ? PickFamily() : f)];
             var selected = new List<(string, Family)>();
@@ -704,8 +706,8 @@ internal sealed partial class Generator(int seed, DatabaseSchema schema)
             // A value some row has, most often: a lookup that finds nothing says nothing of how many it may find.
             Node Sought(Scoped column) => Roll() switch
             {
-                < 0.4 when column.Origin is { } o && column.Family.IsOrderedForAggregates() => Node.Expr(column.Family, $"(SELECT {Pick(["MIN", "MAX"])}(k.{o.Column.Name}) FROM {o.Table.Name} AS k)"),
-                < 0.7 when column.Family == Family.Int => Node.Expr(column.Family, Next(-3, 12).ToString(CultureInfo.InvariantCulture)),
+                < 0.2 when column.Origin is { } o && column.Family.IsOrderedForAggregates() => Node.Expr(column.Family, $"(SELECT {Pick(["MIN", "MAX"])}(k.{o.Column.Name}) FROM {o.Table.Name} AS k)"),
+                < 0.8 when column.Family is Family.Int or Family.String or Family.Date => Node.Expr(column.Family, Pick(Literals.Sought(column.Family))),
                 _ => Leaf(bare, column.Family),
             };
 

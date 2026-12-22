@@ -8,14 +8,14 @@ also when it tried too little for finding nothing to mean anything ([`RunTotals`
 
 | Over the run | Held to | Measured |
 |---|---|---|
-| Procedures meant to be created that the server creates | at least 95% | 99.2% to 100% |
-| Procedures whose results are listed and whose every column is typed | at least 55% | 62.7% to 72.7% |
-| Procedures the server refuses, of all | 4% to 20% | 6.5% to 15.3% |
-| Calls that succeed, and so are validated | at least 90% | 96.1% to 99.5% |
-| Kinds of claim checked at least once | all 19 of `RunTotals.Kinds` | all, in every batch but one, which had no JSON tuple |
+| Procedures meant to be created that the server creates | at least 95% | 100% |
+| Procedures whose results are listed and whose every column is typed | at least 55% | 61.5% to 69.5% |
+| Procedures the server refuses, of all | 4% to 20% | 8.5% to 17.5% |
+| Calls that succeed, and so are validated | at least 90% | 95.7% to 99.2% |
+| Kinds of claim checked at least once | all 19 of `RunTotals.Kinds` | all, in every batch but one, which had no JSON record |
 
 The shares are held in a run of 200 procedures or more, and the kinds in one of 1,000 or more. The measures are of 15 batches on
-22 Dec 2026: 12 of 150 procedures and 3 of 200. A floor is lowered only with its reason here.
+22 Dec 2026, of 200 procedures each. A floor is lowered only with its reason here.
 
 **Context.** The first query maker's aggregates sat behind a condition that was never true. Its batches found nothing, and counted a
 query of one group for every procedure meant to hold one, so nothing showed that no aggregate had been tried. A generator can fall
@@ -24,7 +24,7 @@ fewer claims to break, and the run is greener for it.
 
 **Why these floors.** Each lies below what a run of 200 gives by chance, so a run fails for a change and not for its seed. They are shares and
 kinds rather than counts, since how many procedures a run holds depends on its time and its machine. `minimum length` is
-checked too rarely to require: 2 of the 12 batches of 150 held one.
+checked too rarely to require: 5 of the 15 batches held one.
 
 **What else was decided.**
 

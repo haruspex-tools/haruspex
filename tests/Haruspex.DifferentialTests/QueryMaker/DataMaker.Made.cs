@@ -101,7 +101,12 @@ internal static partial class DataMaker
             if (table.Rules.FirstOrDefault(r => r.Values.Count > 0 && r.Columns[0] == column.Name) is { } check)
                 return Value(column.Name, column.Nullable && check.TakesNull, () => Pick(check.Values), check.Values, s => s);
             if (table.Keys.Any(k => k.Columns.Contains(column.Name)))
-                return column.Nullable && Chance(0.2) ? "NULL" : Ordinary(column);
+            {
+                if (column.Nullable && Chance(0.2))
+                    return "NULL";
+                return column.Family is Family.Int or Family.String or Family.Date && Chance(0.3) ? Pick(Literals.Sought(column.Family)) : Ordinary(column);
+            }
+
             return Value(column.Name, column.Nullable, () => Ordinary(column), Edges(column), s => s);
         }
 

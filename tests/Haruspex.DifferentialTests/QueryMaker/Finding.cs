@@ -14,6 +14,9 @@ internal sealed record Finding(string Signature, string Message, GeneratedProced
 
     public int Tries { get; init; }
 
+    /// <summary>Whether SQL Server created the procedure, which a shrunk one must then be too: a crash alone would do for one it refuses.</summary>
+    public bool Created { get; init; }
+
     /// <summary>Whether haruspex was told the options of the callers' sessions (<see cref="CallerSession"/>).</summary>
     public bool Declared { get; init; }
 

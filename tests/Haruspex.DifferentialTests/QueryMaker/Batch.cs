@@ -63,7 +63,7 @@ internal static partial class Batch
             }
 
             if (inferred[procedure.Name].Crash is { } crash)
-                Note(report, new Finding(crash.Signature, crash.Message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)) { Declared = declared });
+                Note(report, new Finding(crash.Signature, crash.Message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)) { Declared = declared, Created = refusal is null });
 
             // Whether the server creates it is held to what haruspex says of it, refused or not.
             if (inferred[procedure.Name] is not { Ir: not null } said)
@@ -565,8 +565,19 @@ internal static partial class Batch
             var inferred = Inference.Infer(text, Path.Combine(scratch, (++attempt).ToString(CultureInfo.InvariantCulture)), data.Schema.Script, finding.Declared);
             if (finding.Signature.StartsWith("crash", StringComparison.Ordinal))
             {
-                Message = inferred.Crash?.Signature == finding.Signature ? inferred.Crash.Value.Message : Message;
-                return inferred.Crash?.Signature == finding.Signature;
+                if (inferred.Crash is not { } crash || crash.Signature != finding.Signature)
+                    return false;
+                if (finding.Created)
+                {
+                    if (!await DeployAsync(data.Schema).ConfigureAwait(false))
+                        return false;
+                    await database.ExecuteAsync($"DROP PROCEDURE IF EXISTS {finding.Procedure.Name};", CancellationToken.None).ConfigureAwait(false);
+                    if (await CreateAsync(database, text, CancellationToken.None).ConfigureAwait(false) is not null)
+                        return false;
+                }
+
+                Message = crash.Message;
+                return true;
             }
 
             if (inferred is not { Ir: { } ir, Object: { } target })

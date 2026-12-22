@@ -33,7 +33,7 @@ internal static class Functions
             "REGEXP_COUNT({S}, N'a')", "REGEXP_INSTR({S}, N'[a-z]')", "CAST(COLLATIONPROPERTY(N'Latin1_General_CI_AS', N'CodePage') AS int)",
             "COL_LENGTH(N'qm.p0001', {S})", "OBJECTPROPERTY(@@PROCID, N'IsProcedure')", "CAST(OBJECTPROPERTYEX(@@PROCID, N'IsProcedure') AS int)", "COLUMNPROPERTY(@@PROCID, {S}, N'Precision')", "TYPEPROPERTY(N'int', N'Precision')",
             "OBJECT_ID({S})", "TYPE_ID({S})", "SCHEMA_ID({S})", "SCHEMA_ID()", "DB_ID()", "DB_ID({S})", "USER_ID()", "SUSER_ID()", "FILE_ID({S})", "FILE_IDEX({S})", "FILEGROUP_ID({S})",
-            "INDEXPROPERTY(@@PROCID, {S}, N'IsUnique')", "INDEXKEY_PROPERTY(@@PROCID, 1, 1, N'ColumnId')", "FILEGROUPPROPERTY(N'PRIMARY', N'IsDefault')", "FILEPROPERTY({S}, N'SpaceUsed')", "ASSEMBLYPROPERTY({S}, N'PublicKey')",
+            "INDEXPROPERTY(@@PROCID, {S}, N'IsUnique')", "INDEXKEY_PROPERTY(@@PROCID, 1, 1, N'ColumnId')", "FILEGROUPPROPERTY(N'PRIMARY', N'IsDefault')", "FILEPROPERTY({S}, N'SpaceUsed')", "CAST(ASSEMBLYPROPERTY({S}, N'PublicKey') AS int)",
             "IS_MEMBER({S})", "IS_ROLEMEMBER({S})", "IS_SRVROLEMEMBER(N'sysadmin')", "HAS_DBACCESS({S})", "HAS_PERMS_BY_NAME(NULL, NULL, N'VIEW ANY DATABASE')", "PWDCOMPARE({S}, {X})",
             "ERROR_NUMBER()", "ERROR_LINE()", "ERROR_SEVERITY()", "ERROR_STATE()", "XACT_STATE()", "ROWCOUNT_BIG()", "GETANSINULL()", "CURRENT_REQUEST_ID()", "CURRENT_TRANSACTION_ID()", "TRIGGER_NESTLEVEL()",
             "CURSOR_STATUS(N'local', N'none')", "IDENT_SEED({S})", "IDENT_INCR({S})", "IDENT_CURRENT({S})", "SCOPE_IDENTITY()", "@@IDENTITY", "@@ERROR", "@@ROWCOUNT", "@@TRANCOUNT", "@@NESTLEVEL", "@@PROCID", "@@SPID", "@@CURSOR_ROWS", "@@FETCH_STATUS",

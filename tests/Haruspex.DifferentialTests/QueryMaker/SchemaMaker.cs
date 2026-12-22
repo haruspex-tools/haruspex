@@ -84,11 +84,11 @@ internal static class SchemaMaker
         {
             var fit = columns.Where(c => !c.Computed && KeyTypes.Any(k => k.Family == c.Family) && !c.Type.Contains("max", StringComparison.Ordinal)
                 && !keys.Any(k => k.Columns.Contains(c.Name)) && !rules.Any(r => r.Columns.Contains(c.Name) && r.Values.Count > 0)).ToList();
-            if (fit.Count == 0 || Chance(0.35))
+            if (fit.Count == 0 || Chance(0.2))
                 return;
             var key = fit.OrderBy(_ => Next(1000)).Take(1 + Next(2)).Select(c => c.Name).ToArray();
             var list = string.Join(", ", key);
-            if (Chance(0.5))
+            if (Chance(0.4))
             {
                 keys.Add(new TableKey(key, Rule: Rule("uq", key, $"UNIQUE ({list})").Name));
                 return;
