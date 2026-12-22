@@ -47,6 +47,18 @@ public partial class BindingObservationTests
     }
 
     [Fact]
+    public async Task A_pseudo_columns_qualifier_names_the_outer_source_under_a_case_sensitive_collation()
+    {
+        // The subquery's one row is that of the least id, 1: read as the inner a it would be node 0 for every row.
+        Assert.Equal(
+            ["1,0", "2,1"],
+            await OnCaseSensitive(
+                "SELECT A.id, JSON_VALUE((SELECT TOP (1) A.$node_id FROM dbo.person AS a ORDER BY a.id), '$.id') AS nid FROM dbo.person AS A ORDER BY A.id;",
+                "CREATE TABLE dbo.person (id int NOT NULL) AS NODE;",
+                "INSERT INTO dbo.person (id) VALUES (1); INSERT INTO dbo.person (id) VALUES (2);"));
+    }
+
+    [Fact]
     public async Task On_a_case_sensitive_database_two_columns_that_differ_only_in_case_are_two()
     {
         // The table of decision 0119: code is its own int that may be null, and Qty its own int that is never null, with no CHECK. Matched

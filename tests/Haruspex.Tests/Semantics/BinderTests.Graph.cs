@@ -37,6 +37,16 @@ public partial class BinderTests
         Assert.Equal(column, bound.Column);
     }
 
+    [Fact]
+    public void A_qualifier_that_may_be_an_outer_sources_name_leaves_a_pseudo_column_unresolved()
+    {
+        // Under a case-sensitive collation A is the outer table, under another the inner, and the project gives neither
+        // (observed: A_pseudo_columns_qualifier_names_the_outer_source_under_a_case_sensitive_collation).
+        var sample = new Sample("SELECT (SELECT TOP (1) A.$node_id FROM dbo.depot AS a ORDER BY a.id) AS nid FROM dbo.depot AS A;", Graphs);
+
+        Assert.IsType<AmbiguousColumn>(sample.Resolve("A.$node_id"));
+    }
+
     [Theory]
     [InlineData("SELECT $node_id FROM dbo.depot AS d, dbo.yard AS y;", "$node_id")]
     [InlineData("SELECT $node_id FROM dbo.depot AS a JOIN dbo.depot AS b ON a.id = b.id;", "$node_id")]

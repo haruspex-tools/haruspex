@@ -67,6 +67,19 @@ public class StoredFactsObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task A_value_a_check_lists_is_cut_short_in_a_shorter_column_under_ansi_warnings_off()
+    {
+        const string Call = """
+            SET NOCOUNT ON; SET ANSI_WARNINGS OFF;
+            DECLARE @o TABLE (kind nvarchar(20) NOT NULL CHECK (kind IN (N'retail', N'trade'))); INSERT @o (kind) VALUES (N'retail'), (N'trade');
+            DECLARE @t TABLE (k nvarchar(3) NOT NULL); INSERT @t (k) SELECT o.kind FROM @o AS o;
+            SELECT t.k FROM @t AS t ORDER BY t.k;
+            """;
+
+        Assert.Equal("k: ret;tra", await Run(Call));
+    }
+
+    [Fact]
     public async Task Insert_exec_fails_on_an_overflow_whatever_the_callers_options()
     {
         // Where INSERT … SELECT stores NULL under both options off, INSERT … EXEC fails (8114); a string is still cut short.

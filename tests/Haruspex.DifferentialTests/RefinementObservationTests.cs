@@ -458,6 +458,20 @@ public partial class RefinementObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task A_binary_key_compared_with_text_can_match_several_rows()
+    {
+        // The key is converted to text and compared under the text's collation, where 0x61 and 0x41 are 'a' and 'A'.
+        const string Setup = """
+            CREATE TABLE dbo.obs_fixed (k binary(1) NOT NULL PRIMARY KEY, x int NOT NULL); INSERT INTO dbo.obs_fixed VALUES (0x61, 1), (0x41, 2);
+            CREATE TABLE dbo.obs_varying (k varbinary(10) NOT NULL PRIMARY KEY, x int NOT NULL); INSERT INTO dbo.obs_varying VALUES (0x61, 1), (0x41, 2);
+            """;
+
+        Assert.Equal("x: 1;2", (await Run([Setup], "SELECT x FROM dbo.obs_fixed WHERE k = 'a' ORDER BY x;")).ToString());
+        Assert.Equal("x: 1;2", (await Run([Setup], "SELECT x FROM dbo.obs_varying WHERE k = 'a' ORDER BY x;")).ToString());
+        Assert.Equal("x: 1;2", (await Run([Setup], "DECLARE @k varchar(5) = 'a'; SELECT x FROM dbo.obs_varying WHERE k = @k ORDER BY x;")).ToString());
+    }
+
+    [Fact]
     public async Task A_varchar_key_under_a_sql_collation_compared_with_nvarchar_can_match_several_rows()
     {
         // Under a SQL_ collation varchar compares by the collation's own rules but nvarchar by Unicode's, where more strings
