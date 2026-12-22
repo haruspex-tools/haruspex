@@ -50,6 +50,20 @@ public partial class ExpressionObservationTests
         Assert.Equal(1759, (await ObservedCall.Run(server, [], "CREATE TABLE dbo.obs_c2 (a int NOT NULL, b AS (a + 1), c AS (b + 1));")).Error);
     }
 
+    [Theory]
+    [InlineData("b AS a + 1, c AS b + 1")]
+    [InlineData("b AS b + 1")]
+    [InlineData("b AS b")]
+    [InlineData("b AS (b)")]
+    [InlineData("b AS b + 1 PERSISTED")]
+    [InlineData("b AS b + 1, CHECK (b > 1)")]
+    [InlineData("b AS c + 1, c AS b + 1")]
+    [InlineData("b AS c, c AS d, d AS b")]
+    [InlineData("b AS CASE WHEN b = 1 THEN a END")]
+    [InlineData("b AS ABS(b)")]
+    public async Task A_computed_column_may_not_read_a_computed_column(string columns) =>
+        Assert.Equal(1759, (await ObservedCall.Run(server, [], $"CREATE TABLE dbo.obs_c3 (a int NOT NULL, {columns});")).Error);
+
     [Fact]
     public async Task A_computed_column_compares_with_null_by_its_tables_ansi_nulls_whatever_the_readers()
     {
