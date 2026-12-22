@@ -163,6 +163,10 @@ internal abstract record ValibotExpression
     /// <param name="Value">The number.</param>
     public sealed record Number(string Value) : ValibotExpression;
 
+    /// <summary>A boolean argument: the one value of a <c>v.literal</c>.</summary>
+    /// <param name="Value">The boolean.</param>
+    public sealed record Boolean(bool Value) : ValibotExpression;
+
     /// <summary>A string argument: a value of a picklist, say, or a message. The printer quotes and escapes it.</summary>
     /// <param name="Value">The string.</param>
     public sealed record Text(string Value) : ValibotExpression;
@@ -221,6 +225,13 @@ internal abstract record ValibotExpression
     /// <param name="Least">The least value, as decimal text.</param>
     /// <param name="Greatest">The greatest value, as decimal text.</param>
     public sealed record IntegerTextRange(string Least, string Greatest) : ValibotExpression;
+
+    /// <summary>
+    /// A predicate on a number, <c>(value) =&gt; String(value).length &lt;= n</c>, for <c>v.check</c>: the text <c>JSON.stringify</c> writes
+    /// of it is at most <paramref name="Most"/> characters, where the procedure reads it as text of that length (<see cref="Ir.IrTextLimit"/>).
+    /// </summary>
+    /// <param name="Most">The most characters.</param>
+    public sealed record TextAtMost(int Most) : ValibotExpression;
 
     /// <summary>
     /// A predicate on a number, <c>(value) =&gt; isMultipleOf(value, 1n, -2)</c>, for <c>v.check</c>: the text <c>JSON.stringify</c>

@@ -83,22 +83,22 @@ export const FirstLineRowSchema = z.object({
 export type FirstLineRow = z.infer<typeof FirstLineRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape0c8242 = z.strictObject({
-  sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number(), z.boolean()]).nullable().optional(),
+const shapefdaa09 = z.strictObject({
+  sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number().refine((value) => String(value).length <= 20, { error: "A number of more than 20 characters, which varchar(20) doesn't keep whole" }), z.boolean()]).nullable().optional(),
 })
 
 /**
  * sku: May be left out: no read of a parameter's JSON certain to run requires the key.
  * sku: Why: haruspex explain FirstLineLines sku
  */
-export const FirstLineLinesSchema = shape0c8242
+export const FirstLineLinesSchema = shapefdaa09
 export type FirstLineLines = z.infer<typeof FirstLineLinesSchema>
 
 /**
  * sku: May be left out: no read of a parameter's JSON certain to run requires the key.
  * sku: Why: haruspex explain FirstLineLines2 sku
  */
-export const FirstLineLines2Schema = shape0c8242
+export const FirstLineLines2Schema = shapefdaa09
 export type FirstLineLines2 = z.infer<typeof FirstLineLines2Schema>
 
 /** crate.first_line: its parameters, checked before anything is sent. */

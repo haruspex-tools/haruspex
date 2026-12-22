@@ -147,4 +147,35 @@ public partial class MssqlFunctionTests
         Assert.Equal(Seedlings(2) + "a", responses[2].Value!.Value[0].GetProperty("label").GetString());
         Assert.Equal(Seedlings(2000), responses[2].Value!.Value[0].GetProperty("name").GetString());
     }
+
+    private const string TagCrate = """
+        CREATE PROCEDURE outlet.tag_crate @tags nvarchar(max) AS
+        SELECT size, fragile, zone FROM OPENJSON(@tags) WITH (size varchar(3) '$.size', fragile varchar(4) '$.fragile', zone varchar(5) '$.zone');
+        """;
+
+    [Theory]
+    [InlineData("size", 1234)]
+    [InlineData("size", -123)]
+    [InlineData("size", true)]
+    [InlineData("fragile", false)]
+    [InlineData("zone", 1234567)]
+    [InlineData("zone", -12345)]
+    [InlineData("zone", 0.1 + 0.2)]
+    public async Task A_number_or_boolean_in_inferred_json_whose_text_its_read_would_cut_is_refused(string key, object value)
+    {
+        var responses = await Run(Module(TagCrate), [TagCrate], new GeneratedFunctions.Call("cut", "tagCrate", Params(("tags", Params((key, value)))), Db: "untouchable"));
+
+        Assert.Equal("HaruspexParameterError", Assert.Single(responses).Error?.Name);
+    }
+
+    [Fact]
+    public async Task A_number_or_boolean_in_inferred_json_whose_text_fits_its_read_arrives_whole()
+    {
+        var responses = await Run(Module(TagCrate), [TagCrate],
+            new GeneratedFunctions.Call("fits", "tagCrate", Params(("tags", new[] { Params(("size", -12), ("fragile", true), ("zone", false)), Params(("size", 1.5), ("fragile", 1234), ("zone", -1234)) }))));
+
+        var rows = Assert.Single(responses).Value!.Value;
+        Assert.Equal(["-12", "true", "false"], rows[0].EnumerateObject().Select(p => p.Value.GetString()));
+        Assert.Equal(["1.5", "1234", "-1234"], rows[1].EnumerateObject().Select(p => p.Value.GetString()));
+    }
 }

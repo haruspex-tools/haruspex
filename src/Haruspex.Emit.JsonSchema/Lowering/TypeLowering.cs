@@ -15,8 +15,12 @@ namespace Haruspex.Emit.JsonSchema.Lowering;
 /// The document a named type is defined in, relative to the one being written, or null for that one itself; every type is in
 /// it when this is null. A document split into modules defines some types in a shared document.
 /// </param>
-internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, UnknownDetails unknowns, DeclaredClaims declared, Func<string, string?>? documentOf = null)
+/// <param name="sent">Whether the values are JSON a caller sends as a parameter's inferred content, whose numbers and booleans the procedure may read as text (<see cref="IrTextLimit"/>).</param>
+internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, UnknownDetails unknowns, DeclaredClaims declared, Func<string, string?>? documentOf = null, bool sent = false)
 {
+    /// <summary>The same lowering for JSON a caller sends as a parameter's inferred content (<c>sent</c>).</summary>
+    public TypeLowering Sending => sent ? this : field ??= new TypeLowering(types, unknowns, declared, documentOf, sent: true);
+
     /// <summary>The schema of a value of <paramref name="type"/> that is not null.</summary>
     /// <param name="place">Where the value is, for an unknown's note; null when the type has no place in the IR (built by hand).</param>
     public Schema Type(IrType type, Place? place) => type switch
@@ -108,14 +112,30 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     private Schema Union(IrUnion union, Place? place)
     {
         var keys = union.Variants.Select(ObjectKeys).ToList();
+        var limit = sent ? IrTextLimit.Of(union) : null;
         var variants = union.Variants
-            .Select((variant, i) => Refusing(Type(variant, place), variant, Theirs(keys[i], keys.Where((_, j) => j != i))))
+            .Select((variant, i) => (Variant: variant, Refused: Theirs(keys[i], keys.Where((_, j) => j != i))))
+            .Where(v => limit is null || v.Variant is not IrScalar { Kind: IrScalarKind.Boolean } || limit.Keeps(true))
+            .Select(v => Refusing(Fitting(v.Variant, limit, Type(v.Variant, place)), v.Variant, v.Refused))
             .Distinct()
             .ToList();
         return variants.Count == 1
             ? variants[0]
             : Schema.Any.With(Keyword.AnyOf, new SchemaValue.List([.. variants.Select(v => new SchemaValue.Nested(v))]));
     }
+
+    /// <summary>
+    /// A variant of a union in JSON a caller sends, which the procedure reads as text of at most <paramref name="limit"/>'s length:
+    /// of the booleans only <c>true</c> where <c>false</c> is a character too long, and a number with a note. No keyword says how long a
+    /// number's text is, and a bound on its value would refuse one that is kept: <c>1e3</c> is three characters (observed).
+    /// </summary>
+    private static Schema Fitting(IrType variant, IrTextLimit? limit, Schema schema) => (variant, limit) switch
+    {
+        (IrScalar { Kind: IrScalarKind.Number }, { CutsANumber: true }) => schema.Noted(new SchemaNote(
+            $"Read as {limit.Text.Sql ?? "text"}, which doesn't keep a number of more than {limit.Most} characters whole; that isn't checked here.")),
+        (IrScalar { Kind: IrScalarKind.Boolean }, { }) when !limit.Keeps(false) => schema.With(Keyword.Enum, new SchemaValue.List([new SchemaValue.Boolean(true)])),
+        _ => schema,
+    };
 
     /// <summary>The keys the other variants have that <paramref name="mine"/> lacks, in their order; none for a variant that isn't an object.</summary>
     private static List<string> Theirs(List<string>? mine, IEnumerable<List<string>?> others) =>

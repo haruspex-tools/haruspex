@@ -126,8 +126,8 @@ export const PlaceOrderRowSchema = v.object({
 export type PlaceOrderRow = v.InferOutput<typeof PlaceOrderRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape3e6d7e = v.strictObject({
-  sku: v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite()), v.boolean()])),
+const shapec19436 = v.strictObject({
+  sku: v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite(), v.check((value) => String(value).length <= 20, "A number of more than 20 characters, which varchar(20) doesn't keep whole")), v.boolean()])),
   qty: v.optional(v.nullable(v.union([v.string(), v.pipe(v.number(), v.integer(), v.minValue(-32768), v.maxValue(32767))]))),
   /** Any JSON object or array. */
   packing: v.optional(v.nullable(v.union([v.array(jsonValue), v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue))]))),
@@ -139,7 +139,7 @@ const shape3e6d7e = v.strictObject({
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain PlaceOrderOrder packing
  */
-export const PlaceOrderOrderSchema = shape3e6d7e
+export const PlaceOrderOrderSchema = shapec19436
 export type PlaceOrderOrder = v.InferOutput<typeof PlaceOrderOrderSchema>
 
 export const PlaceOrderOrder2Schema = noArray(v.strictObject({
@@ -152,7 +152,7 @@ export type PlaceOrderOrder2 = v.InferOutput<typeof PlaceOrderOrder2Schema>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain PlaceOrderOrder3 packing
  */
-export const PlaceOrderOrder3Schema = shape3e6d7e
+export const PlaceOrderOrder3Schema = shapec19436
 export type PlaceOrderOrder3 = v.InferOutput<typeof PlaceOrderOrder3Schema>
 
 /** crate.place_order: its parameters, checked before anything is sent. */

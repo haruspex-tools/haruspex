@@ -184,6 +184,10 @@ examples of what 0.1.0 does, not all of it:
   than what reads it keeps, as a parameter of its own is and as the Valibot module does. Before, characters outside the Basic Multilingual Plane, such as
   emoji, counted once, so a string of them could be cut in the middle of one and stored
   ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A number or a boolean in the JSON of a parameter**, where haruspex infers it from the procedure, is refused when every read of it is as text
+  too short for it, such as `1234567` or `true` where the procedure reads `varchar(3)`. Before, the server stored `123` or `tru`. The Zod and Valibot
+  modules check both, the plain types and the JSON Schema only the boolean. Lengthen the column the procedure reads it as, or send
+  a string that fits ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

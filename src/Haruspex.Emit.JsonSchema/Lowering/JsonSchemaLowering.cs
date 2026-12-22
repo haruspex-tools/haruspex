@@ -66,7 +66,7 @@ internal static class JsonSchemaLowering
         [
             .. entries.Select(entry => entry switch
             {
-                JsonSchemaPlanEntry.NamedType named => new SchemaProperty(named.Name, ObjectType(named.Name, named.Type, plan, types)),
+                JsonSchemaPlanEntry.NamedType named => new SchemaProperty(named.Name, ObjectType(named.Name, named.Type, plan, plan.InferredTypes.Contains(named.Name) ? types.Sending : types)),
                 JsonSchemaPlanEntry.Procedure procedure => new SchemaProperty(procedure.Name, Procedure(procedure.Object, types, unknowns)),
             }),
         ];

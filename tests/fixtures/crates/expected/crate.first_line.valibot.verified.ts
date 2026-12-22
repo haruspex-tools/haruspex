@@ -93,22 +93,22 @@ export const FirstLineRowSchema = v.object({
 export type FirstLineRow = v.InferOutput<typeof FirstLineRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapec82567 = noArray(v.strictObject({
-  sku: v.optional(v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite()), v.boolean()]))),
+const shape1a117e = noArray(v.strictObject({
+  sku: v.optional(v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite(), v.check((value) => String(value).length <= 20, "A number of more than 20 characters, which varchar(20) doesn't keep whole")), v.boolean()]))),
 }))
 
 /**
  * sku: May be left out: no read of a parameter's JSON certain to run requires the key.
  * sku: Why: haruspex explain FirstLineLines sku
  */
-export const FirstLineLinesSchema = shapec82567
+export const FirstLineLinesSchema = shape1a117e
 export type FirstLineLines = v.InferOutput<typeof FirstLineLinesSchema>
 
 /**
  * sku: May be left out: no read of a parameter's JSON certain to run requires the key.
  * sku: Why: haruspex explain FirstLineLines2 sku
  */
-export const FirstLineLines2Schema = shapec82567
+export const FirstLineLines2Schema = shape1a117e
 export type FirstLineLines2 = v.InferOutput<typeof FirstLineLines2Schema>
 
 /** crate.first_line: its parameters, checked before anything is sent. */

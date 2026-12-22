@@ -110,8 +110,8 @@ export const ListPackedRowSchema = v.object({
 export type ListPackedRow = v.InferOutput<typeof ListPackedRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape70f893 = noArray(v.strictObject({
-  sku: v.optional(v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite()), v.boolean()]))),
+const shape5cd110 = noArray(v.strictObject({
+  sku: v.optional(v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite(), v.check((value) => String(value).length <= 20, "A number of more than 20 characters, which varchar(20) doesn't keep whole")), v.boolean()]))),
   /** Any JSON object or array. */
   packing: v.optional(v.nullable(v.union([v.array(jsonValue), v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue))]))),
 }))
@@ -122,7 +122,7 @@ const shape70f893 = noArray(v.strictObject({
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain ListPackedLines packing
  */
-export const ListPackedLinesSchema = shape70f893
+export const ListPackedLinesSchema = shape5cd110
 export type ListPackedLines = v.InferOutput<typeof ListPackedLinesSchema>
 
 /**
@@ -131,7 +131,7 @@ export type ListPackedLines = v.InferOutput<typeof ListPackedLinesSchema>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain ListPackedLines2 packing
  */
-export const ListPackedLines2Schema = shape70f893
+export const ListPackedLines2Schema = shape5cd110
 export type ListPackedLines2 = v.InferOutput<typeof ListPackedLines2Schema>
 
 /** crate.list_packed: its parameters, checked before anything is sent. */

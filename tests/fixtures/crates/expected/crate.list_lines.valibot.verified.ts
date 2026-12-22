@@ -98,8 +98,8 @@ export const ListLinesRowSchema = v.object({
 export type ListLinesRow = v.InferOutput<typeof ListLinesRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapea10f40 = v.strictObject({
-  sku: v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite()), v.boolean()])),
+const shape49efec = v.strictObject({
+  sku: v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite(), v.check((value) => String(value).length <= 20, "A number of more than 20 characters, which varchar(20) doesn't keep whole")), v.boolean()])),
   qty: v.optional(v.nullable(v.union([v.string(), v.pipe(v.number(), v.integer(), v.minValue(-32768), v.maxValue(32767))]))),
 })
 
@@ -107,7 +107,7 @@ const shapea10f40 = v.strictObject({
  * qty: May be left out: no read of a parameter's JSON certain to run requires the key.
  * qty: Why: haruspex explain ListLinesLines qty
  */
-export const ListLinesLinesSchema = shapea10f40
+export const ListLinesLinesSchema = shape49efec
 export type ListLinesLines = v.InferOutput<typeof ListLinesLinesSchema>
 
 export const ListLinesLines2Schema = noArray(v.strictObject({
@@ -118,7 +118,7 @@ export type ListLinesLines2 = v.InferOutput<typeof ListLinesLines2Schema>
  * qty: May be left out: no read of a parameter's JSON certain to run requires the key.
  * qty: Why: haruspex explain ListLinesLines3 qty
  */
-export const ListLinesLines3Schema = shapea10f40
+export const ListLinesLines3Schema = shape49efec
 export type ListLinesLines3 = v.InferOutput<typeof ListLinesLines3Schema>
 
 /** crate.list_lines: its parameters, checked before anything is sent. */

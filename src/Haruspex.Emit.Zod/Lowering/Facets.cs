@@ -149,6 +149,11 @@ internal static partial class Facets
 
     private static ObjectLiteral Error(string message) => new([new ZodProperty("error", new Text(message))]);
 
+    /// <summary><paramref name="number"/> refusing a number whose text is longer than what the procedure reads it as keeps, which the error names.</summary>
+    public static ZodExpression TextAtMost(ZodExpression number, IrTextLimit limit) => number is Noted noted
+        ? new Noted(TextAtMost(noted.Expression, limit), noted.Note)
+        : number.Then("refine", new TextAtMost(limit.Most), Error($"A number of more than {limit.Most.ToString(CultureInfo.InvariantCulture)} characters, which {limit.Text.Sql ?? "its text"} doesn't keep whole"));
+
     /// <summary><paramref name="code"/> with its notes, which its reader meets in the order given.</summary>
     private static ZodExpression WithNotes(ZodExpression code, IEnumerable<ZodNote> notes) =>
         notes.Reverse().Aggregate(code, (inner, note) => new Noted(inner, note));

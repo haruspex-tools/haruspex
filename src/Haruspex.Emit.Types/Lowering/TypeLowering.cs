@@ -66,9 +66,17 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// (<see cref="Apart"/>). The Zod module's variants refuse those keys, so that each value is taken by its own variant; in a type
     /// they let a reader tell the variants apart by whether a key is there.
     /// </summary>
-    private TypeExpression Variants(IrUnion union, List<IrType> outer, IrEncoding encoding, ImmutableHashSet<string> seen) =>
-        Unions.Of(union.Variants.Select((v, i) =>
-            Apart(v, [.. union.Variants.Where((_, j) => j != i), .. outer], encoding, seen) ?? Type(v, encoding, seen)));
+    private TypeExpression Variants(IrUnion union, List<IrType> outer, IrEncoding encoding, ImmutableHashSet<string> seen)
+    {
+        var limit = sent ? IrTextLimit.Of(union) : null;
+        return Unions.Of(union.Variants.SelectMany<IrType, TypeExpression>((v, i) => (v, limit) switch
+        {
+            // A boolean the procedure reads as text of four characters is true alone, and of fewer none, as the Zod module has it.
+            (IrScalar { Kind: IrScalarKind.Boolean }, { }) when !limit.Keeps(true) => [],
+            (IrScalar { Kind: IrScalarKind.Boolean }, { }) when !limit.Keeps(false) => [new Keyword("true")],
+            _ => [Apart(v, [.. union.Variants.Where((_, j) => j != i), .. outer], encoding, seen) ?? Type(v, encoding, seen)],
+        }));
+    }
 
     /// <summary>
     /// <paramref name="mine"/>'s type with every key only <paramref name="others"/> have at the same place as

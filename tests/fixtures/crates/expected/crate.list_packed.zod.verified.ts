@@ -80,8 +80,8 @@ export const ListPackedRowSchema = z.object({
 export type ListPackedRow = z.infer<typeof ListPackedRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapeafb8c9 = z.strictObject({
-  sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number(), z.boolean()]).nullable().optional(),
+const shapee33ae8 = z.strictObject({
+  sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number().refine((value) => String(value).length <= 20, { error: "A number of more than 20 characters, which varchar(20) doesn't keep whole" }), z.boolean()]).nullable().optional(),
   /** Any JSON object or array. */
   packing: z.union([z.record(z.string(), z.json()), z.array(z.json())]).nullable().optional(),
 })
@@ -92,7 +92,7 @@ const shapeafb8c9 = z.strictObject({
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain ListPackedLines packing
  */
-export const ListPackedLinesSchema = shapeafb8c9
+export const ListPackedLinesSchema = shapee33ae8
 export type ListPackedLines = z.infer<typeof ListPackedLinesSchema>
 
 /**
@@ -101,7 +101,7 @@ export type ListPackedLines = z.infer<typeof ListPackedLinesSchema>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain ListPackedLines2 packing
  */
-export const ListPackedLines2Schema = shapeafb8c9
+export const ListPackedLines2Schema = shapee33ae8
 export type ListPackedLines2 = z.infer<typeof ListPackedLines2Schema>
 
 /** crate.list_packed: its parameters, checked before anything is sent. */

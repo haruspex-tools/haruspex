@@ -409,18 +409,18 @@ export const LoadLinesRowSchema = shape44e30c
 export type LoadLinesRow = z.infer<typeof LoadLinesRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapeed61b7 = z.strictObject({
-  sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number(), z.boolean()]).nullable(),
+const shapee6c1a2 = z.strictObject({
+  sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number().refine((value) => String(value).length <= 20, { error: "A number of more than 20 characters, which varchar(20) doesn't keep whole" }), z.boolean()]).nullable(),
 })
 
-export const LoadLinesLinesSchema = shapeed61b7
+export const LoadLinesLinesSchema = shapee6c1a2
 export type LoadLinesLines = z.infer<typeof LoadLinesLinesSchema>
 
 export const LoadLinesLines2Schema = z.strictObject({
 })
 export type LoadLinesLines2 = z.infer<typeof LoadLinesLines2Schema>
 
-export const LoadLinesLines3Schema = shapeed61b7
+export const LoadLinesLines3Schema = shapee6c1a2
 export type LoadLinesLines3 = z.infer<typeof LoadLinesLines3Schema>
 
 /** ship.load_lines: its parameters, checked before anything is sent. */

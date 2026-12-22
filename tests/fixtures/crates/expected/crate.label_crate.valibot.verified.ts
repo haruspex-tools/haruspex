@@ -98,22 +98,22 @@ export const LabelCrateRowSchema = v.object({
 export type LabelCrateRow = v.InferOutput<typeof LabelCrateRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapec6dc6d = noArray(v.strictObject({
-  label: v.optional(v.nullable(v.union([v.pipe(v.string(), v.maxLength(10)), v.pipe(v.number(), v.finite()), v.boolean()]))),
+const shapee39865 = noArray(v.strictObject({
+  label: v.optional(v.nullable(v.union([v.pipe(v.string(), v.maxLength(10)), v.pipe(v.number(), v.finite(), v.check((value) => String(value).length <= 10, "A number of more than 10 characters, which varchar(10) doesn't keep whole")), v.boolean()]))),
 }))
 
 /**
  * label: May be left out: no read of a parameter's JSON certain to run requires the key.
  * label: Why: haruspex explain LabelCrateLabel label
  */
-export const LabelCrateLabelSchema = shapec6dc6d
+export const LabelCrateLabelSchema = shapee39865
 export type LabelCrateLabel = v.InferOutput<typeof LabelCrateLabelSchema>
 
 /**
  * label: May be left out: no read of a parameter's JSON certain to run requires the key.
  * label: Why: haruspex explain LabelCrateLabel2 label
  */
-export const LabelCrateLabel2Schema = shapec6dc6d
+export const LabelCrateLabel2Schema = shapee39865
 export type LabelCrateLabel2 = v.InferOutput<typeof LabelCrateLabel2Schema>
 
 /** crate.label_crate: its parameters, checked before anything is sent. */

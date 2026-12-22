@@ -364,6 +364,8 @@ internal static class ValibotPrinter
             }.OfType<string>()),
             ValibotExpression.CodePoints points => "(value) => [...value].length " + (points.Most ? "<= " : ">= ") + points.Count.ToString(CultureInfo.InvariantCulture),
             ValibotExpression.IntegerTextRange integers => "(value) => /^-?\\d+$/.test(value) && BigInt(value) >= " + integers.Least + "n && BigInt(value) <= " + integers.Greatest + "n",
+            ValibotExpression.TextAtMost text => "(value) => String(value).length <= " + text.Most.ToString(CultureInfo.InvariantCulture),
+            ValibotExpression.Boolean boolean => boolean.Value ? "true" : "false",
             ValibotExpression.MultipleOfStep step => "(value) => " + ValibotModule.MultipleOfHelperName + "(value, " + step.Digits + "n, " + step.Exponent.ToString(CultureInfo.InvariantCulture) + ")",
             ValibotExpression.JsonTypeKeeps { Limits: true } => "(text) => (" + ValibotModule.JsonTypeHelperName + "(text) ?? " + ValibotModule.JsonTypeRefusalHelperName + "(text)) === undefined",
             ValibotExpression.JsonTypeKeeps => "(text) => " + ValibotModule.JsonTypeHelperName + "(text) === undefined",

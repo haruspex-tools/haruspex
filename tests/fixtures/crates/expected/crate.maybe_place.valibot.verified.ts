@@ -131,8 +131,8 @@ export const MaybePlaceResult2RowSchema = v.object({
 export type MaybePlaceResult2Row = v.InferOutput<typeof MaybePlaceResult2RowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape807313 = noArray(v.strictObject({
-  sku: v.optional(v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite()), v.boolean()]))),
+const shape9579da = noArray(v.strictObject({
+  sku: v.optional(v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite(), v.check((value) => String(value).length <= 20, "A number of more than 20 characters, which varchar(20) doesn't keep whole")), v.boolean()]))),
   qty: v.optional(v.nullable(v.union([v.string(), v.pipe(v.number(), v.integer(), v.minValue(-32768), v.maxValue(32767))]))),
   /** Any JSON object or array. */
   packing: v.optional(v.nullable(v.union([v.array(jsonValue), v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue))]))),
@@ -146,7 +146,7 @@ const shape807313 = noArray(v.strictObject({
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain MaybePlaceLines packing
  */
-export const MaybePlaceLinesSchema = shape807313
+export const MaybePlaceLinesSchema = shape9579da
 export type MaybePlaceLines = v.InferOutput<typeof MaybePlaceLinesSchema>
 
 /**
@@ -157,7 +157,7 @@ export type MaybePlaceLines = v.InferOutput<typeof MaybePlaceLinesSchema>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain MaybePlaceLines2 packing
  */
-export const MaybePlaceLines2Schema = shape807313
+export const MaybePlaceLines2Schema = shape9579da
 export type MaybePlaceLines2 = v.InferOutput<typeof MaybePlaceLines2Schema>
 
 /** crate.maybe_place: its parameters, checked before anything is sent. */

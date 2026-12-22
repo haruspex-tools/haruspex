@@ -129,9 +129,26 @@ internal sealed class TypeLowering(
     /// <param name="outer">Types at the union's place whose keys each variant refuses as well as its siblings': those of the other variants, where the union is nested in one.</param>
     /// <param name="encoding">How the value is delivered.</param>
     /// <param name="seen">The object types being told apart around it (<see cref="Apart"/>).</param>
-    private ValibotExpression Variants(IrUnion union, List<IrType> outer, IrEncoding encoding, ImmutableHashSet<string> seen) =>
-        Unions.Of(SupersetsFirst(union.Variants).Select(i =>
-            Apart(union.Variants[i], [.. union.Variants.Where((_, j) => j != i), .. outer], encoding, seen) ?? Type(union.Variants[i], encoding, seen)));
+    private ValibotExpression Variants(IrUnion union, List<IrType> outer, IrEncoding encoding, ImmutableHashSet<string> seen)
+    {
+        var limit = sent ? IrTextLimit.Of(union) : null;
+        return Unions.Of(SupersetsFirst(union.Variants).Where(i => limit is null || !Lost(union.Variants[i], limit)).Select(i =>
+            Apart(union.Variants[i], [.. union.Variants.Where((_, j) => j != i), .. outer], encoding, seen) ?? Fitting(union.Variants[i], limit, Type(union.Variants[i], encoding, seen))));
+    }
+
+    /// <summary>Whether the text a variant is read as keeps no value of it: a boolean read as fewer than four characters.</summary>
+    private static bool Lost(IrType variant, IrTextLimit limit) => variant is IrScalar { Kind: IrScalarKind.Boolean } && !limit.Keeps(true);
+
+    /// <summary>
+    /// A variant of a union in JSON a caller sends, which the procedure reads as text of at most <paramref name="limit"/>'s length
+    /// (<see cref="IrTextLimit"/>): a number whose text fits, and of the booleans only <c>true</c> where <c>false</c> is a character too long.
+    /// </summary>
+    private static ValibotExpression Fitting(IrType variant, IrTextLimit? limit, ValibotExpression schema) => (variant, limit) switch
+    {
+        (IrScalar { Kind: IrScalarKind.Number }, { CutsANumber: true }) => Facets.TextAtMost(schema, limit),
+        (IrScalar { Kind: IrScalarKind.Boolean }, { }) when !limit.Keeps(false) => V("literal", new ValibotExpression.Boolean(true)),
+        _ => schema,
+    };
 
     /// <summary>
     /// <paramref name="mine"/>'s schema refusing every key that only <paramref name="others"/> have at the same place, or null
