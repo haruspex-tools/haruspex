@@ -313,7 +313,8 @@ that a `NOT NULL` column of `text` is never null. A rule that hands back an oper
 those of it, or `DATALENGTH(j)` would be JSON. So a value gives a shape of its own for one (`OpaqueShape`), which no rule takes for an
 unknown. `OpaqueSweep` puts JSON, its text, and a column of each type not modelled through every function in every argument, and through
 the operators, expressions and statements that pass a value on. `OpaqueSweepTests` holds every claim as a snapshot, and
-`OpaqueSweepGridTests` runs each on the server.
+`OpaqueSweepGridTests` runs each on the server. What may be claimed to be JSON text is a short list, `OpaqueSweep.KeepJson`: what gives its
+argument back as it is, or NULL, and what builds JSON. A list of what changes the text would miss the next function that does.
 
 The same test runs each expression haruspex claims never NULL, or bounded, over rows at every type's edges, under the
 caller's options that make an overflow NULL, and checks each value against the claim. An error ends a statement for every

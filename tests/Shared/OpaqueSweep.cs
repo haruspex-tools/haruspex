@@ -15,12 +15,12 @@ namespace Haruspex.TestSupport;
 /// </summary>
 internal static class OpaqueSweep
 {
-    /// <summary>The table every expression reads, with a column of each such type, never null.</summary>
+    /// <summary>The table every expression reads, with a column of each such type, never null, and JSON that may be null.</summary>
     public const string Table = """
         CREATE TABLE dbo.g (
             id int NOT NULL PRIMARY KEY, i int NOT NULL, dt date NOT NULL, dt23 datetime2(3) NOT NULL, dto3 datetimeoffset(3) NOT NULL,
             v10 varchar(10) NOT NULL, nv10 nvarchar(10) NOT NULL, bin4 binary(4) NOT NULL,
-            j json NOT NULL, c nvarchar(max) NOT NULL,
+            j json NOT NULL, c nvarchar(max) NOT NULL, jn json NULL, cn nvarchar(max) NULL,
             tx text NOT NULL, ntx ntext NOT NULL, img image NOT NULL,
             h hierarchyid NOT NULL, sv sql_variant NOT NULL, g geography NOT NULL, gm geometry NOT NULL);
         """;
@@ -40,17 +40,17 @@ internal static class OpaqueSweep
             ("N'{\"a\":\"' + REPLICATE(N'y', 500) + N'\"}'", "REPLICATE('t', 500)", "'/4/'", "N''", "'POINT(5 6)'"),
         }.Select((r, n) =>
             $"INSERT INTO dbo.g VALUES ({n.ToString(CultureInfo.InvariantCulture)}, 1, '2020-01-02', '2020-01-02', '2020-01-02', 'ab', N'ab', 0x01020304, "
-            + $"{r.Item1}, {r.Item1}, {r.Item2}, {r.Item2}, 0x0102, {r.Item3}, {r.Item4}, {r.Item5}, {r.Item5});"),
+            + $"{r.Item1}, {r.Item1}, {(n % 2 == 0 ? r.Item1 : "NULL")}, {(n % 2 == 0 ? r.Item1 : "NULL")}, {r.Item2}, {r.Item2}, 0x0102, {r.Item3}, {r.Item4}, {r.Item5}, {r.Item5});"),
     ];
 
     /// <summary>
     /// The operands: JSON of the <c>json</c> type, its text as long as it is and cut short, JSON built or changed here and its
-    /// text, and a column of each type that is not modelled, with the text of one.
+    /// text, each also where it may be null, and a column of each type that is not modelled, with the text of one.
     /// </summary>
     public static readonly string[] Operands =
     [
         "j", "CAST(j AS nvarchar(max))", "CAST(CAST(j AS nvarchar(max)) AS nvarchar(400))", "CAST(j AS varchar(5))",
-        "JSON_MODIFY(c, '$.b', 1)", "JSON_OBJECT('k': 1)", "CAST(JSON_OBJECT('k': 1) AS nvarchar(max))",
+        "JSON_MODIFY(c, '$.b', 1)", "jn", "JSON_MODIFY(cn, '$.b', N'')", "CAST(jn AS nvarchar(max))", "JSON_OBJECT('k': 1)", "CAST(JSON_OBJECT('k': 1) AS nvarchar(max))",
         "tx", "ntx", "img", "h", "sv", "g", "gm", "CAST(sv AS nvarchar(400))",
     ];
 
@@ -69,7 +69,9 @@ internal static class OpaqueSweep
         "ISNULL({0}, {0})", "ISNULL({0}, 'zz')", "ISNULL(NULLIF(v10, 'ab'), {0})", "COALESCE({0}, 'zz')", "COALESCE(NULLIF(v10, 'ab'), {0})",
         "CASE WHEN id = 1 THEN {0} END", "CASE WHEN id = 1 THEN {0} ELSE {0} END", "CASE WHEN id = 1 THEN {0} ELSE 'zz' END", "CASE WHEN id = 1 THEN 'zz' ELSE {0} END",
         "CASE WHEN id = 1 THEN {0} ELSE NULL END", "CASE id WHEN 1 THEN {0} WHEN 2 THEN NULL ELSE {0} END", "CASE WHEN {0} IS NULL THEN 1 END", "CASE {0} WHEN {0} THEN 1 ELSE 2 END",
-        "IIF(id = 1, {0}, 'zz')", "IIF(id = 1, {0}, NULL)", "CHOOSE(id, {0}, 'zz')", "NULLIF({0}, 'zz')", "NULLIF('zz', {0})",
+        "IIF(id = 1, {0}, 'zz')", "IIF(id = 1, {0}, NULL)", "CHOOSE(id, {0}, 'zz')", "IIF(1 = 1, N'x', {0})", "IIF(1 = 1, {0}, N'x')", "IIF(1 = 2, {0}, N'x')", "CHOOSE(2, {0}, N'x')", "ISNULL(CAST(NULL AS nvarchar(max)), {0})",
+        "GREATEST({0}, N'x')", "GREATEST(N'x', {0})", "LEAST({0}, N'x')", "LEAST(N'x', {0})", "GREATEST({0}, {0})", "LEAST({0}, {0})", "FORMAT(1, {0})", "REPLACE(N'xax', N'a', {0})", "CONCAT({0}, NULL)",
+        "TRIM({0})", "SUBSTRING({0}, 1, 5)", "STUFF(N'xax', 1, 1, {0})", "LAG({0}, 1, N'x') OVER (ORDER BY id)", "NULLIF({0}, 'zz')", "NULLIF('zz', {0})",
         "(SELECT {0})", "(SELECT {0} WHERE id = 1)", "(SELECT TOP (1) {0} FROM dbo.g AS o ORDER BY o.id)", "(SELECT MAX(x.a) FROM (SELECT {0} AS a) AS x)",
         "(SELECT {0} AS a FOR JSON PATH)", "JSON_QUERY((SELECT {0} AS a FOR JSON PATH, WITHOUT_ARRAY_WRAPPER))",
         "JSON_ARRAY({0}, 1)", "JSON_ARRAY(NULLIF(id, 1), {0} NULL ON NULL)", "JSON_OBJECT('a': {0} ABSENT ON NULL)",
@@ -100,6 +102,70 @@ internal static class OpaqueSweep
         "SELECT {0} AS e FROM dbo.g GROUP BY {0}",
         "SELECT u.e FROM (SELECT id, {0} AS a, {0} AS b FROM dbo.g) AS s UNPIVOT (e FOR n IN (a, b)) AS u",
         "SELECT p.[1] AS e FROM (SELECT id, 1 AS k, {0} AS a FROM dbo.g) AS s PIVOT (MAX(a) FOR k IN ([1])) AS p",
+    ];
+
+    /// <summary>
+    /// The only takers whose result may be claimed to be JSON text: those that give their argument back as it is, or NULL; those
+    /// that convert it to <c>json</c>, which refuses anything else; and those that build JSON of it. Anything else changes the text
+    /// or may give another value, and most of what does so leaves JSON that no longer parses (<c>UPPER</c> writes <c>TRUE</c>,
+    /// <c>LEFT</c> cuts it), so a function not named here claims none.
+    /// </summary>
+    public static readonly string[] KeepJson =
+    [
+        // Its argument as it is, or NULL.
+        "CHOOSE(id, {0}, {0})",
+        "IIF(id > 1, {0}, {0})",
+        "NULLIF({0}, {0})",
+        "COALESCE({0}, NULL)",
+        "({0})",
+        "+{0}",
+        "{0} COLLATE Latin1_General_BIN2",
+        "CAST({0} AS nvarchar(max))",
+        "TRY_CAST({0} AS nvarchar(max))",
+        "CONVERT(nvarchar(max), {0})",
+        "ISNULL({0}, {0})",
+        "ISNULL({0}, 'zz')",
+        "CASE WHEN id = 1 THEN {0} END",
+        "CASE WHEN id = 1 THEN {0} ELSE {0} END",
+        "CASE WHEN id = 1 THEN {0} ELSE NULL END",
+        "CASE id WHEN 1 THEN {0} WHEN 2 THEN NULL ELSE {0} END",
+        "IIF(id = 1, {0}, NULL)",
+        "NULLIF({0}, 'zz')",
+        "(SELECT {0})",
+        "(SELECT {0} WHERE id = 1)",
+        "(SELECT TOP (1) {0} FROM dbo.g AS o ORDER BY o.id)",
+        "SELECT e FROM (SELECT {0} AS e FROM dbo.g) AS d",
+        "WITH d AS (SELECT {0} AS e FROM dbo.g) SELECT e FROM d",
+        "SELECT v.e FROM dbo.g CROSS APPLY (VALUES ({0})) AS v (e)",
+        "SELECT v.e FROM dbo.g CROSS APPLY (VALUES ({0}), (NULL)) AS v (e)",
+        "SELECT v.e FROM dbo.g OUTER APPLY (SELECT {0} AS e WHERE id = 1) AS v",
+        "SELECT d.e FROM dbo.g AS a LEFT JOIN (SELECT id, {0} AS e FROM dbo.g WHERE id = 1) AS d ON d.id = a.id",
+        "SELECT {0} AS e FROM dbo.g UNION ALL SELECT {0} FROM dbo.g",
+        "SELECT {0} AS e FROM dbo.g UNION ALL SELECT NULL",
+        "SELECT {0} AS e FROM dbo.g EXCEPT SELECT 'zz'",
+        "SELECT {0} AS e INTO #o FROM dbo.g; SELECT e FROM #o",
+        "DECLARE @t TABLE (e nvarchar(max) NOT NULL); INSERT @t SELECT {0} FROM dbo.g; SELECT e FROM @t",
+        "DECLARE @v nvarchar(max) = (SELECT TOP (1) {0} FROM dbo.g ORDER BY id); SELECT @v AS e",
+        "SELECT {0} AS e FROM dbo.g GROUP BY {0}",
+
+        // Converted to json.
+        "CAST({0} AS json)",
+        "TRY_CAST({0} AS json)",
+        "DECLARE @v json = (SELECT TOP (1) {0} FROM dbo.g ORDER BY id); SELECT @v AS e",
+
+        // JSON built of it.
+        "JSON_QUERY({0})",
+        "JSON_MODIFY({0}, '$.a', 1)",
+        "JSON_MODIFY(N'{}', '$.a', {0})",
+        "JSON_OBJECT('k': {0})",
+        "JSON_ARRAY({0})",
+        "JSON_ARRAYAGG({0})",
+        "JSON_OBJECTAGG('k': {0})",
+        "(SELECT {0} AS a FOR JSON PATH)",
+        "JSON_QUERY((SELECT {0} AS a FOR JSON PATH, WITHOUT_ARRAY_WRAPPER))",
+        "JSON_ARRAY({0}, 1)",
+        "JSON_ARRAY(NULLIF(id, 1), {0} NULL ON NULL)",
+        "JSON_OBJECT('a': {0} ABSENT ON NULL)",
     ];
 
     /// <summary>What takes the operand, and the operand, with the statement that reads the two as the column <c>e</c>.</summary>
