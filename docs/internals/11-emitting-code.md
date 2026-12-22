@@ -229,8 +229,10 @@ wrong. Object variants are never dropped: a `z.object` strips the keys it doesn'
 changes what comes out. For the same reason each object variant refuses the keys only the others have,
 `.extend({ k: z.never().optional() })`, and does so at every depth: two branches whose rows have the same keys but whose nested
 `FOR JSON` lists differ would otherwise let the first variant take the second's value and strip its nested keys, whichever
-order the branches came in. The refusal follows fields, array items, JSON text's content and nested unions (a `JSON_QUERY` over
-a `CASE` of two subqueries) into nested objects. `IrVariants` in `Haruspex.Ir` says what each variant refuses,
+order the branches came in. The refusal follows fields, array items, a tuple's positions, a map's values, JSON text's content and nested
+unions (a `JSON_QUERY` over a `CASE` of two subqueries) into nested objects. A sibling that may hold any key, such as a map or any JSON,
+has no keys to list, so the object beside it is closed in that place instead, `NightsSchema.strict()`
+([decision 0239](../decisions/0239-an-object-beside-one-of-any-keys-is-closed-there.md)). `IrVariants` in `Haruspex.Ir` says what each variant refuses,
 and each emitter writes it in its own way. It is written inline, so a cycle of recursive types is gone into once: at the
 next object of the same cycle the keys are refused and its fields are followed no further. A Valibot copy of a recursive
 object reads the fields it doesn't change from that object's own schema, `v.lazy(() => NodeSchema.entries.next)`, which is

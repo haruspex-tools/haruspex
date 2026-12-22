@@ -23,15 +23,16 @@ namespace Haruspex.Emit.Zod.Lowering;
 /// then checked exactly on the caller's double, which <c>JSON.stringify</c> writes, rather than as a value <c>JSON.parse</c> read
 /// (docs/decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md).
 /// </param>
-internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, IrTypeGraph graph, Func<string, string> schemaOf, bool sent = false, bool declared = false)
+/// <param name="strict">Whether each named type's own schema refuses a key it doesn't list, so that a union needn't close it. Null for none.</param>
+internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, IrTypeGraph graph, Func<string, string> schemaOf, bool sent = false, bool declared = false, Func<string, bool>? strict = null)
 {
     private readonly IrVariants variants = new(types, graph);
 
     /// <summary>The same lowering for JSON a caller sends as a parameter's inferred content (<c>sent</c>).</summary>
-    public TypeLowering Sending => sent ? this : field ??= new TypeLowering(types, graph, schemaOf, sent: true);
+    public TypeLowering Sending => sent ? this : field ??= new TypeLowering(types, graph, schemaOf, sent: true, strict: strict);
 
     /// <summary>The same lowering for JSON a caller sends as a parameter's declared content, and no result reads (<c>declared</c>).</summary>
-    public TypeLowering Declaring => declared ? this : field ??= new TypeLowering(types, graph, schemaOf, declared: true);
+    public TypeLowering Declaring => declared ? this : field ??= new TypeLowering(types, graph, schemaOf, declared: true, strict: strict);
 
     /// <summary>The schema of a value of <paramref name="type"/> that is not null, as <paramref name="encoding"/> delivers it.</summary>
     public ZodExpression Type(IrType type, IrEncoding encoding) => Type(type, encoding, variants.Of(type));
@@ -124,14 +125,19 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
 
     /// <summary>
     /// A named object refusing what <paramref name="refusal"/> says, <c>TSchema.extend({ k: z.never().optional() })</c>, with each field that
-    /// refuses more than its type does written again.
+    /// refuses more than its type does written again, and <c>.strict()</c> where it refuses every key its type doesn't list. Either
+    /// is a schema of its own, so the named one still strips wherever else it is used.
     /// </summary>
-    private ZodExpression Refusing(IrRef reference, IrVariantKeys refusal, IrEncoding encoding) =>
-        Reference(reference).Then("extend", new ObjectLiteral(
+    private ZodExpression Refusing(IrRef reference, IrVariantKeys refusal, IrEncoding encoding)
+    {
+        List<ZodProperty> properties =
         [
             .. refusal.Fields.Where(f => !f.AsDeclared).Select(f => new ZodProperty(f.Key, Field(f.Field, Type(f.Field.Type, encoding, f.Refusal)))),
             .. refusal.Keys.Select(k => new ZodProperty(k, Z("never").Then("optional"))),
-        ]));
+        ];
+        var schema = properties.Count == 0 ? Reference(reference) : Reference(reference).Then("extend", new ObjectLiteral([.. properties]));
+        return refusal.Closed && strict?.Invoke(reference.Name) != true ? schema.Then("strict") : schema;
+    }
 
     /// <summary>
     /// The positions of a union's variants, those of more keys first. <c>z.union</c> returns the first variant that accepts a

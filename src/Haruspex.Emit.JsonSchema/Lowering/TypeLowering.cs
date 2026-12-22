@@ -17,12 +17,13 @@ namespace Haruspex.Emit.JsonSchema.Lowering;
 /// it when this is null. A document split into modules defines some types in a shared document.
 /// </param>
 /// <param name="sent">Whether the values are JSON a caller sends as a parameter's inferred content, whose numbers and booleans the procedure may read as text (<see cref="IrTextLimit"/>).</param>
-internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, IrTypeGraph graph, UnknownDetails unknowns, DeclaredClaims declared, Func<string, string?>? documentOf = null, bool sent = false)
+/// <param name="strict">Whether each named type's own definition forbids a key it doesn't list, so that a union needn't close it. Null for none.</param>
+internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, IrTypeGraph graph, UnknownDetails unknowns, DeclaredClaims declared, Func<string, string?>? documentOf = null, bool sent = false, Func<string, bool>? strict = null)
 {
     private readonly IrVariants variants = new(types, graph);
 
     /// <summary>The same lowering for JSON a caller sends as a parameter's inferred content (<c>sent</c>).</summary>
-    public TypeLowering Sending => sent ? this : field ??= new TypeLowering(types, graph, unknowns, declared, documentOf, sent: true);
+    public TypeLowering Sending => sent ? this : field ??= new TypeLowering(types, graph, unknowns, declared, documentOf, sent: true, strict: strict);
 
     /// <summary>The schema of a value of <paramref name="type"/> that is not null.</summary>
     /// <param name="place">Where the value is, for an unknown's note; null when the type has no place in the IR (built by hand).</param>
@@ -146,20 +147,23 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
 
     /// <summary>
     /// A named object's schema refusing what <paramref name="refusal"/> says, beside its <c>$ref</c>: each field that refuses more than its
-    /// type does written again, and each refused key as a schema no value matches.
+    /// type does written again, and each refused key as a schema no value matches. One that refuses every key its type doesn't list
+    /// names its own as well, with <c>"additionalProperties": false</c>, which sees only the keys of the schema it is in and not the reference's.
     /// </summary>
     private Schema Refusing(Schema schema, IrRef reference, IrVariantKeys? refusal)
     {
-        if (refusal is null)
+        var closed = refusal is { Closed: true } && strict?.Invoke(reference.Name) != true;
+        if (refusal is null || (!closed && refusal.Keys.Count == 0 && refusal.Fields.All(f => f.AsDeclared)))
             return schema;
         // The type beside the properties is what the reference says already; a validator in strict mode (Ajv's) wants keywords
         // of objects to say they apply to one.
         var place = Place.Of(types[reference.Name]);
-        return schema.With(Keyword.Type, new SchemaValue.Text("object")).With(Keyword.Properties, new SchemaValue.Properties(
+        var refusing = schema.With(Keyword.Type, new SchemaValue.Text("object")).With(Keyword.Properties, new SchemaValue.Properties(
         [
-            .. refusal.Fields.Where(f => !f.AsDeclared).Select(f => new SchemaProperty(f.Key, Field(f.Field, place, f.Refusal))),
+            .. refusal.Fields.Where(f => closed || !f.AsDeclared).Select(f => new SchemaProperty(f.Key, f.AsDeclared ? Schema.Any : Field(f.Field, place, f.Refusal))),
             .. refusal.Keys.Select(k => new SchemaProperty(k, Schema.Never)),
         ]));
+        return closed ? refusing.With(Keyword.AdditionalProperties, new SchemaValue.Boolean(false)) : refusing;
     }
 
     /// <summary>

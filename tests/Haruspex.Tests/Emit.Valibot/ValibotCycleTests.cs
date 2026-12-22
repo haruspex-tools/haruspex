@@ -54,6 +54,12 @@ public class ValibotCycleTests
         // A union in a union, and unions that overlap without being the same.
         ["Knot"] = new([Maybe("knot", Int), Maybe("tied", Either(To("Leaf"), new IrArray(Either(To("Knot"), To("Loop")))))]),
         ["Loop"] = new([Maybe("loop", Int), Maybe("tied", Either(To("Knot"), new IrArray(Either(To("Loop"), To("Leaf")))))]),
+
+        // One object beside what may hold any key, which closes it in a copy: the type itself beside a map, and two functions that call each
+        // other, of which the one with no union is declared first.
+        ["Vine"] = new([Maybe("vine", Int), Maybe("grown", Either(To("Vine"), new IrRecord(Int, [])))]),
+        ["Root"] = new([Maybe("root", Int), Maybe("above", To("Stem"))]),
+        ["Stem"] = new([Maybe("stem", Int), Maybe("below", Either(To("Root"), new IrRecord(Int, [])))]),
     };
 
     /// <summary>
@@ -96,6 +102,11 @@ public class ValibotCycleTests
         ("GetTurn", """{"it's \"next\"] \\ */ @x\n":{"it's \"next\"] \\ */ @x\n":{"turn":"x"}}}""", false),
         ("GetKnot", """{"tied":[{"tied":[{"knot":1}]},{"tied":[{"loop":1}]},{"tied":{"label":1}}]}""", true),
         ("GetLoop", """{"tied":[{"tied":{"tied":[{"loop":1}]}}]}""", true),
+        ("GetVine", """{"grown":{"grown":{"grown":{"101":2}}}}""", true),
+        ("GetVine", """{"grown":{"grown":{"vine":1}}}""", true),
+        ("GetVine", """{"grown":{"grown":{"101":"x"}}}""", false),
+        ("GetRoot", """{"above":{"below":{"above":{"below":{"101":2}}}}}""", true),
+        ("GetStem", """{"below":{"101":2}}""", true),
     ];
 
     private static readonly (string Type, string Value, bool Accepted)[] TextCases =
@@ -147,9 +158,25 @@ public class ValibotCycleTests
     public void The_zod_module_decides_the_same_and_keeps_the_same() =>
         ZodVerdictTests.Verdicts("module.ts", ZodEmitter.Emit(Document).Expected(), Verdicts(Cases));
 
-    /// <summary>Documents of a few types that refer to each other at random, through unions, arrays and JSON text: each emitter ends, with a module of a size in proportion.</summary>
+    /// <summary>
+    /// Documents of a few types that refer to each other at random, through unions, arrays, maps and JSON text, beside values that may hold any key and
+    /// with nulls inside: each emitter ends, with a module of a size in proportion.
+    /// </summary>
     [Fact]
     public void Unions_round_any_cycle_come_to_an_end()
+    {
+        foreach (var (n, types) in RandomTypes(400, deepest: 2).Index())
+        {
+            var document = Returning(types);
+
+            var longest = new[] { ValibotEmitter.Emit(document).Expected(), ZodEmitter.Emit(document).Expected(), TypesEmitter.Emit(document).Expected() }.Max(module => module.Length);
+
+            Assert.True(longest < 1_000_000, $"Document {n}'s module is {longest} characters long.");
+        }
+    }
+
+    /// <summary>Random types that refer to each other, a document's at a time.</summary>
+    private static IEnumerable<Dictionary<string, IrObjectType>> RandomTypes(int documents, int deepest)
     {
         // A fixed sequence, so that a failure's document is the same each time.
         var state = 8u;
@@ -159,22 +186,20 @@ public class ValibotCycleTests
             return low + (int)((state >> 16) % (uint)(high - low));
         }
 
-        for (var n = 0; n < 400; n++)
+        IrNullReason Null() => new(IrNullRule.Unknown, "p.sql:1:1");
+        for (var n = 0; n < documents; n++)
         {
             var names = Enumerable.Range(0, Next(2, 6)).Select(i => "T" + i).ToList();
-            IrType Any(int depth) => Next(0, depth > 2 ? 1 : 5) switch
+            IrType Any(int depth) => Next(0, depth > deepest ? 3 : 10) switch
             {
-                0 => To(names[Next(0, names.Count)]),
-                1 => new IrArray(Any(depth + 1)),
-                2 => new IrJsonText(Any(depth + 1)),
+                0 or 1 => To(names[Next(0, names.Count)]),
+                2 => Next(0, 4) switch { 0 => new IrAnyJson(), 1 => new IrUnknownType(IrUnknownReason.UnsupportedExpression), _ => new IrRecord(Int, []) },
+                3 => new IrArray(Any(depth + 1)) { ItemsNullableBecause = Next(0, 2) == 0 ? [] : [Null()] },
+                4 => new IrJsonText(Any(depth + 1)),
+                5 => new IrRecord(Any(depth + 1), Next(0, 2) == 0 ? [] : [Null()]),
                 _ => Either(Any(depth + 1), Any(depth + 1)),
             };
-            var types = names.ToDictionary(name => name, name => new IrObjectType([Maybe("k" + name, Int), .. Enumerable.Range(0, Next(1, 3)).Select(i => Maybe("f" + i, Any(0)))]), StringComparer.Ordinal);
-            var document = Returning(types);
-
-            var longest = new[] { ValibotEmitter.Emit(document).Expected(), ZodEmitter.Emit(document).Expected(), TypesEmitter.Emit(document).Expected() }.Max(module => module.Length);
-
-            Assert.True(longest < 1_000_000, $"Document {n}'s module is {longest} characters long.");
+            yield return names.ToDictionary(name => name, name => new IrObjectType([Maybe("k" + name, Int), .. Enumerable.Range(0, Next(1, 3)).Select(i => Maybe("f" + i, Any(0)))]) { Open = Next(0, 6) == 0 }, StringComparer.Ordinal);
         }
     }
 

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schemas/haruspex.schema.json",
+  "columns": {
+    "inn.guest.prefs": { "jsonSchema": "schemas/prefs.schema.json" }
+  }
+}

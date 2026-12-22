@@ -18,8 +18,7 @@ namespace Haruspex.Emit.Types.Lowering;
 /// </param>
 internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, IrTypeGraph graph, Func<string, string> nameOf, bool sent = false)
 {
-    // JSON text is a string whatever it holds, so there is nothing to tell apart in its type.
-    private readonly IrVariants variants = new(types, graph, followText: false);
+    private readonly IrVariants variants = new(types, graph, checks: false);
 
     /// <summary>The same lowering for JSON a caller sends as a parameter's inferred content (<c>sent</c>).</summary>
     public TypeLowering Sending => sent ? this : field ??= new TypeLowering(types, graph, nameOf, sent: true);

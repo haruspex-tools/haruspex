@@ -147,17 +147,20 @@ internal sealed class TypeLowering(
     /// <summary>
     /// A named object refusing what <paramref name="refusal"/> says: an object of its own type's entries, each field that refuses more than its
     /// type does written again, and the refused keys, <c>v.object({ ...TSchema.entries, k: v.optional(v.never()) })</c>, strict or loose
-    /// as its type is.
+    /// as its type is, and strict where it refuses every key its type doesn't list. The named schema still strips wherever else it is used.
     /// </summary>
-    private ObjectSchema Refusing(IrRef reference, IrVariantKeys refusal, IrEncoding encoding) =>
-        Spreading(
-            reference.Name,
-            types[reference.Name],
-            [
-                .. refusal.Fields.Where(f => !f.AsDeclared).Select(f => new ValibotProperty(f.Key, Field(f.Field, Type(f.Field.Type, encoding, f.Refusal)))),
-                .. refusal.Keys.Select(k => new ValibotProperty(k, V("never").Optional())),
-            ],
-            encoding);
+    private ValibotExpression Refusing(IrRef reference, IrVariantKeys refusal, IrEncoding encoding)
+    {
+        List<ValibotProperty> properties =
+        [
+            .. refusal.Fields.Where(f => !f.AsDeclared).Select(f => new ValibotProperty(f.Key, Field(f.Field, Type(f.Field.Type, encoding, f.Refusal)))),
+            .. refusal.Keys.Select(k => new ValibotProperty(k, V("never").Optional())),
+        ];
+        if (properties.Count == 0 && objects?.Invoke(reference.Name).Strict == true)
+            return Reference(reference);
+        var schema = Spreading(reference.Name, types[reference.Name], properties, encoding);
+        return refusal.Closed ? schema with { Strict = true } : schema;
+    }
 
     /// <summary>
     /// <paramref name="name"/>'s object with <paramref name="properties"/> put in its keys' place or after them, as Zod's

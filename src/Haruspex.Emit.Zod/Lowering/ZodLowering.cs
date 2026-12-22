@@ -66,8 +66,8 @@ internal static class ZodLowering
 
         // A reference names its type's own exported schema, which reads as what it is; only inside a shared shape does it name
         // the shapes it holds by their bindings, so that the shape is the same whichever of its types it was built from.
-        var types = new TypeLowering(plan.Document.Types, plan.Graph, ZodModule.SchemaOf);
-        var shared = new TypeLowering(plan.Document.Types, plan.Graph, name => shapes.SchemaOf[name]);
+        var types = new TypeLowering(plan.Document.Types, plan.Graph, ZodModule.SchemaOf, strict: name => Strict(plan, name));
+        var shared = new TypeLowering(plan.Document.Types, plan.Graph, name => shapes.SchemaOf[name], strict: name => Strict(plan, name));
         var hosted = new HashSet<string>(StringComparer.Ordinal);
         return
         [
@@ -220,7 +220,7 @@ internal static class ZodLowering
         var sameAs = named.ToDictionary(n => n.Name, n => n.Name, StringComparer.Ordinal);
         while (true)
         {
-            var lowering = new TypeLowering(plan.Document.Types, plan.Graph, name => ZodModule.SchemaOf(sameAs[name]));
+            var lowering = new TypeLowering(plan.Document.Types, plan.Graph, name => ZodModule.SchemaOf(sameAs[name]), strict: name => Strict(plan, name));
             var first = new Dictionary<ZodExpression, string>();
             var next = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var type in named)
@@ -238,7 +238,7 @@ internal static class ZodLowering
         var schemaOf = named.ToDictionary(n => n.Name, n => ZodModule.SchemaOf(n.Name), StringComparer.Ordinal);
         var host = new Dictionary<string, SharedShape>(StringComparer.Ordinal);
         var shapeNames = new ShapeNames(plan.Imports.SelectMany(i => i.Names));
-        var types = new TypeLowering(plan.Document.Types, plan.Graph, name => schemaOf[name]);
+        var types = new TypeLowering(plan.Document.Types, plan.Graph, name => schemaOf[name], strict: name => Strict(plan, name));
         foreach (var group in groups)
         {
             var declared = group.Where(t => t.Type.NameDeclared).Select(t => t.Name).Order(StringComparer.Ordinal).FirstOrDefault();
@@ -309,9 +309,13 @@ internal static class ZodLowering
         });
         // A closed type a parameter's inferred JSON reaches is strict whatever the setting: the key it refuses is one the body
         // never reads, which a caller would otherwise lose without a word (decision 0181).
-        var strict = !named.Type.Open && (plan.Options.Objects == ZodObjects.Strict || inferred);
+        var strict = Strict(plan, named.Name);
         return new ZodDeclaration(named.Name, null, new ObjectSchema([.. properties], strict) { Loose = named.Type.Open });
     }
+
+    /// <summary>Whether a named type's schema refuses a key it doesn't list: a closed one under the strict setting, or in a parameter's inferred JSON.</summary>
+    private static bool Strict(TypeScriptPlan<ZodOptions> plan, string name) =>
+        !plan.Document.Types[name].Open && (plan.Options.Objects == ZodObjects.Strict || plan.InferredTypes.Contains(name));
 
     /// <summary>
     /// Why each field of a type that shares its shape is what it is, a line each, the field's name first, for the comment above

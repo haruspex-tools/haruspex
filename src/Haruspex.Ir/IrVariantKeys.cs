@@ -14,9 +14,10 @@ public sealed class IrVariantKeys
         Fields = [];
     }
 
-    internal IrVariantKeys(IReadOnlyList<string> keys, IReadOnlyList<IrVariantField> fields)
+    internal IrVariantKeys(bool closed, IReadOnlyList<string> keys, IReadOnlyList<IrVariantField> fields)
     {
         Children = [];
+        Closed = closed;
         Keys = keys;
         Fields = fields;
     }
@@ -27,6 +28,12 @@ public sealed class IrVariantKeys
     /// variant of a union. Empty for an object.
     /// </summary>
     public IReadOnlyList<IrVariantKeys?> Children { get; }
+
+    /// <summary>
+    /// Whether an object refuses every key its type doesn't list, since a sibling may hold any: a value with such a key is the sibling's, and
+    /// this object's schema would strip it. It holds here alone; the type's own schema elsewhere still strips.
+    /// </summary>
+    public bool Closed { get; }
 
     /// <summary>The keys an object refuses that its type doesn't list, each once, in the order its siblings list them.</summary>
     public IReadOnlyList<string> Keys { get; }
@@ -49,6 +56,7 @@ public sealed class IrVariantKeys
         var others = Differing(second);
         return first.Children.Count == second.Children.Count
             && first.Children.Zip(second.Children).All(p => Same(p.First, p.Second))
+            && first.Closed == second.Closed
             && first.Keys.SequenceEqual(second.Keys, StringComparer.Ordinal)
             && fields.Count == others.Count
             && fields.Zip(others).All(p => p.First.Key == p.Second.Key && Same(p.First.Refusal, p.Second.Refusal));

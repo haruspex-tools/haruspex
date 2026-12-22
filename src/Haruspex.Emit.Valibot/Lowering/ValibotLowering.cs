@@ -345,7 +345,8 @@ internal static class ValibotLowering
         // comment says why (IrFieldText.Keyed), so the note every unknown has, pointing at the IR's unknowns, is left out.
         var inferred = plan.InferredTypes.Contains(named.Name);
         var lowering = inferred ? types.Sending : plan.DeclaredOnlyTypes.Contains(named.Name) ? types.Declaring : types;
-        var kind = Objects(plan)(named.Name);
+        var objects = Objects(plan);
+        var kind = objects(named.Name);
         var cyclic = lowering.Lazily(kind.Cycle.ToHashSet(StringComparer.Ordinal));
         var properties = IrKeyedRow.Fields(named.Type).Select(field => (Field: field, Key: field.Name ?? IrKeyedRow.Key)).Select(f => new ValibotProperty(
             f.Key,
@@ -356,7 +357,7 @@ internal static class ValibotLowering
             Explanation = explained ? [.. IrFieldText.Keyed(plan.Document, named.Name, f.Field, plan.Options.Comments)] : [],
             Description = f.Field.Description,
         });
-        var together = kind.Cycle.Count > 1 && kind.Cycle.Any(name => Objects(plan)(name).UnionKeys.Count > 0);
+        var together = kind.Cycle.Count > 1 && kind.Cycle.Any(name => objects(name).UnionKeys.Count > 0);
         return new ValibotDeclaration(named.Name, null, new ObjectSchema([.. properties], kind.Strict) { Loose = kind.Loose, RefusesArrays = ArrayKeys.Fit(named.Type) }) { Cycle = together ? string.Join('|', kind.Cycle) : null };
     }
 
@@ -365,7 +366,14 @@ internal static class ValibotLowering
     /// reaches is strict whatever the setting: the key it refuses is one the body never reads, which a caller would otherwise lose
     /// without a word (decision 0181). An open one is loose (<see cref="ObjectType"/>).
     /// </summary>
-    private static Func<string, ObjectKind> Objects(TypeScriptPlan<ValibotOptions> plan) => name =>
+    private static Func<string, ObjectKind> Objects(TypeScriptPlan<ValibotOptions> plan)
+    {
+        var variants = new IrVariants(plan.Document.Types, plan.Graph);
+        var known = new Dictionary<string, ObjectKind>(StringComparer.Ordinal);
+        return name => known.TryGetValue(name, out var kind) ? kind : known[name] = Kind(name, plan, variants);
+    }
+
+    private static ObjectKind Kind(string name, TypeScriptPlan<ValibotOptions> plan, IrVariants variants)
     {
         var type = plan.Document.Types[name];
         var strict = !type.Open && (plan.Options.Objects == ValibotObjects.Strict || plan.InferredTypes.Contains(name));
@@ -373,13 +381,11 @@ internal static class ValibotLowering
             ? plan.Document.Types.Keys.Where(other => plan.Graph.OnOneCycle(name, other)).ToHashSet(StringComparer.Ordinal)
             : new HashSet<string>(StringComparer.Ordinal);
         var recursive = IrKeyedRow.Fields(type).Where(f => IrTypeTree.References(f.Type).Any(cycle.Contains)).Select(f => f.Name ?? IrKeyedRow.Key).ToHashSet(StringComparer.Ordinal);
-        var unions = IrKeyedRow.Fields(type).Where(f => HoldsAUnionOfObjects(f.Type)).Select(f => f.Name ?? IrKeyedRow.Key).Where(recursive.Contains);
-        return new ObjectKind(strict, type.Open, [.. cycle.Order(StringComparer.Ordinal)], [.. recursive.Order(StringComparer.Ordinal)], [.. unions.Order(StringComparer.Ordinal)]);
-    };
 
-    /// <summary>Whether a union within <paramref name="type"/> holds two object types or more, at any depth of it, without following a reference.</summary>
-    private static bool HoldsAUnionOfObjects(IrType type) =>
-        IrTypeTree.Within(type).OfType<IrUnion>().Any(u => IrTypeTree.References(u).Skip(1).Any());
+        // The fields whose own schema writes an object of a union again to refuse a key: one object of it is enough, beside a map.
+        var unions = IrKeyedRow.Fields(type).Where(f => variants.Of(f.Type) is not null).Select(f => f.Name ?? IrKeyedRow.Key).Where(recursive.Contains);
+        return new ObjectKind(strict, type.Open, [.. cycle.Order(StringComparer.Ordinal)], [.. recursive.Order(StringComparer.Ordinal)], [.. unions.Order(StringComparer.Ordinal)]);
+    }
 
     /// <summary>
     /// Why each field of a type that shares its shape is what it is, a line each, the field's name first, for the comment above

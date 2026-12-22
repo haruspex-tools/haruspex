@@ -191,6 +191,13 @@ examples of what 0.1.0 does, not all of it:
 - **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
   refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there
   too, so a value of neither, with one's nested key and a value the key can't hold, was accepted before and is refused.
+- **An object in a union beside a value that may hold any key**, such as a map from `JSON_OBJECTAGG`, JSON that nothing declares or an object
+  declared to allow other keys, refuses a key it doesn't list, in the Zod and Valibot modules and the JSON Schema. Before, the Zod and Valibot
+  modules took the other's value for the object's and dropped its keys. The value the server returns is accepted as before, and now keeps every key, except
+  one more than an object below the top of a recursive type, which can still be lost.
+  So too for objects inside tuples and the values of maps, which refuse the keys only their siblings list. If you add a key to such an object in the
+  database, an application generated before the change refuses it: regenerate and deploy the application before the database change, or together with it
+  ([decision 0239](decisions/0239-an-object-beside-one-of-any-keys-is-closed-there.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

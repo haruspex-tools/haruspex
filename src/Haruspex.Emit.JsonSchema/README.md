@@ -199,7 +199,7 @@ Each fact becomes the most precise keyword JSON Schema has:
 | an array, its items' nullability and length | `items`, `minItems`, `maxItems` |
 | a tuple (`json_array`) | `prefixItems`, `"items": false` and `minItems` |
 | a record (`json_objectagg`) | `additionalProperties` of its values' schema |
-| a union | `anyOf`, each variant once; each refuses, at every depth, the keys only the others' closed objects have, as the Zod module's do |
+| a union | `anyOf`, each variant once; each refuses, at every depth, the keys only the others' closed objects have, as the Zod module's do, and one beside a value of any keys (a map, any JSON) allows no key it doesn't list |
 | a number or a boolean a caller sends that the procedure reads only as short text, such as `varchar(3)` | a note on the number, whose text no keyword measures; of the booleans, those whose text fits, `"enum": [true]` for `varchar(4)` |
 | a named type, recursion | a definition in `$defs`, and `$ref` |
 | JSON text of known content | `contentMediaType` `application/json` and `contentSchema` |

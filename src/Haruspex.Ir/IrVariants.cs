@@ -1,3 +1,5 @@
+using Haruspex.Collections;
+
 namespace Haruspex.Ir;
 
 /// <summary>
@@ -11,8 +13,18 @@ namespace Haruspex.Ir;
 /// An object refuses the keys that only its siblings' objects have at the same place, and this goes on, at every depth, into each of its
 /// fields with the siblings' fields of that name, into an array's items with the siblings' items, and into what JSON text holds.
 /// Two branches with the same top-level keys whose nested <c>FOR JSON</c> lists differ are told apart by the nested objects' keys. An open
-/// object refuses no key, since it may hold any, and none of its keys is refused on its account, but its fields are still followed. A
-/// sibling of another kind at the same place has no keys to tell apart.
+/// object refuses no key, since it may hold any, and none of its keys is refused on its account, but its fields are still followed.
+/// </para>
+/// <para>
+/// A sibling that may hold any key has none to list: a record, whose keys are data, an open object, any JSON, an unknown, or a type of the
+/// application's own. Beside one, a closed object refuses every key it doesn't list (<see cref="IrVariantKeys.Closed"/>): stripped, the
+/// map <c>{"101":2,"102":1}</c> would come out of an object whose one key may be absent as <c>{}</c>. A value with a key nobody knows
+/// is then the sibling's, or refused, which is seen where lost data isn't
+/// (docs/decisions/0239-an-object-beside-one-of-any-keys-is-closed-there.md).
+/// </para>
+/// <para>
+/// What a sibling may hold at a place is asked of every kind that has one there: an array's items stand beside a tuple's, an object's
+/// field beside a record's values, and anything beside what any JSON holds.
 /// </para>
 /// <para>
 /// A union among the siblings stands for each of its variants, and a union that has siblings of its own refuses, in each of its variants,
@@ -30,17 +42,17 @@ namespace Haruspex.Ir;
 /// </remarks>
 /// <param name="types">The document's named types.</param>
 /// <param name="graph">The types as a graph, which knows the cycles.</param>
-/// <param name="followText">
-/// Whether what JSON text holds tells two variants apart. A target that parses the text says yes; to one that leaves it a string, it is a
-/// string whatever it holds.
+/// <param name="checks">
+/// Whether the target checks values. One that only describes them can't close an object, and to it JSON text is a string whatever it holds,
+/// so nothing in the text tells two variants apart.
 /// </param>
-public sealed class IrVariants(IReadOnlyDictionary<string, IrObjectType> types, IrTypeGraph graph, bool followText = true)
+public sealed class IrVariants(IReadOnlyDictionary<string, IrObjectType> types, IrTypeGraph graph, bool checks = true)
 {
     /// <summary>What <paramref name="type"/> refuses wherever a union is inside it, or null where it refuses nothing. References aren't followed but inside a union.</summary>
     public IrVariantKeys? Of(IrType type)
     {
         ArgumentNullException.ThrowIfNull(type);
-        return Of(type, [], []).Refusal;
+        return Of(type, [], new Around([], InText: false)).Refusal;
     }
 
     /// <summary>
@@ -49,8 +61,8 @@ public sealed class IrVariants(IReadOnlyDictionary<string, IrObjectType> types, 
     /// </summary>
     /// <param name="mine">The type.</param>
     /// <param name="others">Its siblings.</param>
-    /// <param name="seen">The object types being told apart around it.</param>
-    private (IrVariantKeys? Refusal, bool More) Of(IrType mine, List<IrType> others, HashSet<string> seen)
+    /// <param name="around">What it is inside.</param>
+    private (IrVariantKeys? Refusal, bool More) Of(IrType mine, List<IrType> others, Around around)
     {
         others = [.. others.SelectMany(Flat).Distinct()];
         switch (mine)
@@ -61,55 +73,61 @@ public sealed class IrVariants(IReadOnlyDictionary<string, IrObjectType> types, 
                 // round it would ask the same again.
                 var own = Flat(union).ToHashSet();
                 others = [.. others.Where(o => !own.Contains(o))];
-                var alone = Union(union, [], seen);
+                var alone = Union(union, [], around);
                 if (others.Count == 0)
                     return (alone, false);
-                var beside = Union(union, others, seen);
+                var beside = Union(union, others, around);
                 return IrVariantKeys.Same(alone, beside) ? (alone, false) : (beside, true);
             }
 
             case IrRef reference when types.TryGetValue(reference.Name, out var target):
             {
-                var refused = Object(reference.Name, target, others, seen);
+                var refused = Object(reference.Name, target, others, around);
                 return (refused, refused is not null);
             }
 
             case IrArray array:
-                return Inside(array.Items, [.. others.OfType<IrArray>().Select(a => a.Items)], seen);
+                return Inside(array.Items, [.. others.SelectMany(Items)], around);
+
+            case IrTuple tuple:
+            {
+                var items = tuple.Items.Select((item, i) => Of(item.Type, [.. others.SelectMany(o => Items(o, i, tuple.Items.Count))], around)).ToList();
+                return (Node([.. items.Select(i => i.Refusal)]), items.Any(i => i.More));
+            }
+
+            case IrRecord record:
+                return Inside(record.Values, [.. others.SelectMany(Values)], around);
 
             case IrJsonText { Content: { } content }:
-                return Inside(content, followText ? [.. others.OfType<IrJsonText>().Select(t => t.Content).OfType<IrType>()] : [], seen);
+                return Inside(content, checks ? [.. others.OfType<IrJsonText>().Select(t => t.Content).OfType<IrType>()] : [], around with { InText = true });
 
             default:
-                return (Node([.. IrTypeTree.Children(mine).Select(c => Of(c.Type, [], seen).Refusal)]), false);
+                return (null, false);
         }
     }
 
-    private (IrVariantKeys? Refusal, bool More) Inside(IrType mine, List<IrType> others, HashSet<string> seen)
+    private (IrVariantKeys? Refusal, bool More) Inside(IrType mine, List<IrType> others, Around around)
     {
-        var (refusal, more) = Of(mine, others, seen);
+        var (refusal, more) = Of(mine, others, around);
         return (Node([refusal]), more);
     }
 
-    private IrVariantKeys? Union(IrUnion union, List<IrType> outer, HashSet<string> seen) =>
-        Node([.. union.Variants.Select((variant, i) => Of(variant, [.. union.Variants.Where((_, j) => j != i), .. outer], seen).Refusal)]);
+    private IrVariantKeys? Union(IrUnion union, List<IrType> outer, Around around) =>
+        Node([.. union.Variants.Select((variant, i) => Of(variant, [.. union.Variants.Where((_, j) => j != i), .. outer], around).Refusal)]);
 
     private static IrVariantKeys? Node(IReadOnlyList<IrVariantKeys?> children) => children.All(c => c is null) ? null : new IrVariantKeys(children);
 
-    private IrVariantKeys? Object(string name, IrObjectType target, List<IrType> others, HashSet<string> seen)
+    private IrVariantKeys? Object(string name, IrObjectType target, List<IrType> others, Around around)
     {
-        // Rows as the mssql driver keys them: columns without a name under one key, "" (IrKeyedRow, decision 0159).
-        var siblings = others.OfType<IrRef>().Select(r => r.Name).Where(other => other != name && types.ContainsKey(other)).Distinct(StringComparer.Ordinal)
-            .Select(other => (types[other].Open, Fields: Keyed(types[other]))).ToList();
-        if (siblings.Count == 0)
-            return null;
+        others = [.. others.Where(o => o is not IrRef same || same.Name != name)];
 
-        var cut = seen.Any(other => graph.OnOneCycle(other, name));
-        var within = cut ? seen : [.. seen, name];
+        // Rows as the mssql driver keys them: columns without a name under one key, "" (IrKeyedRow, decision 0159).
         var mine = Keyed(target);
+        var cut = around.Objects.Any(other => graph.OnOneCycle(other, name));
+        var within = cut ? around : around with { Objects = [.. around.Objects, name] };
         var fields = mine.Select(f =>
         {
-            var theirs = cut ? [] : siblings.SelectMany(s => s.Fields.Where(t => t.Key == f.Key).Take(1)).Select(t => t.Field.Type).ToList();
+            List<IrType> theirs = cut ? [] : [.. others.SelectMany(o => At(o, f.Key))];
             if (theirs.Count > 0 && Of(f.Field.Type, theirs, within) is (var refusal, true))
                 return new IrVariantField(f.Key, f.Field, asDeclared: false, () => refusal);
             return new IrVariantField(f.Key, f.Field, asDeclared: true, () => Of(f.Field.Type, [], within).Refusal);
@@ -117,11 +135,61 @@ public sealed class IrVariants(IReadOnlyDictionary<string, IrObjectType> types, 
 
         List<string> keys = target.Open
             ? []
-            : [.. siblings.Where(s => !s.Open).SelectMany(s => s.Fields.Select(f => f.Key)).Where(k => !mine.Any(f => f.Key == k)).Distinct(StringComparer.Ordinal)];
-        return keys.Count == 0 && fields.All(f => f.AsDeclared) ? null : new IrVariantKeys(keys, fields);
+            : [.. others.Select(Known).OfType<IrObjectType>().Where(o => !o.Open).SelectMany(Keyed).Select(f => f.Key).Where(k => !mine.Any(f => f.Key == k)).Distinct(StringComparer.Ordinal)];
+
+        // JSON text is checked and stays the text it is, so an object in it that strips a key loses nothing.
+        var closed = checks && !around.InText && !target.Open && others.Any(HoldsAnyKey);
+        return !closed && keys.Count == 0 && fields.All(f => f.AsDeclared) ? null : new IrVariantKeys(closed, keys, fields);
     }
+
+    /// <summary>The object type <paramref name="type"/> names, or null.</summary>
+    private IrObjectType? Known(IrType type) => type is IrRef reference ? types.GetValueOrDefault(reference.Name) : null;
+
+    /// <summary>Whether a value of <paramref name="type"/> may be an object with keys the type doesn't list.</summary>
+    private bool HoldsAnyKey(IrType type) => IsAny(type) || type is IrRecord || Known(type) is { Open: true };
+
+    /// <summary>Whether a value of <paramref name="type"/> may be any JSON as far as the document says, so that anything may be inside it.</summary>
+    private static bool IsAny(IrType type) => type is IrAnyJson or IrUnknownType or IrImport;
+
+    private static readonly IrAnyJson Any = new();
+
+    /// <summary>What a value of <paramref name="type"/> may hold at <paramref name="key"/>, when it is an object: nothing where it can't have the key.</summary>
+    private IEnumerable<IrType> At(IrType type, string key) => type switch
+    {
+        IrRecord record => [record.Values],
+        _ when IsAny(type) => [Any],
+        _ when Known(type) is { } target => Keyed(target).Where(f => f.Key == key).Take(1).Select(f => f.Field.Type).DefaultIfEmpty(target.Open ? Any : null).OfType<IrType>(),
+        _ => [],
+    };
+
+    /// <summary>What a value of <paramref name="type"/> may hold at any key, when it is an object.</summary>
+    private IEnumerable<IrType> Values(IrType type) => type switch
+    {
+        IrRecord record => [record.Values],
+        _ when IsAny(type) => [Any],
+        _ when Known(type) is { } target => [.. Keyed(target).Select(f => f.Field.Type), .. target.Open ? [Any] : Array.Empty<IrType>()],
+        _ => [],
+    };
+
+    /// <summary>What a value of <paramref name="type"/> may hold at any position, when it is an array.</summary>
+    private static IEnumerable<IrType> Items(IrType type) => type switch
+    {
+        IrArray array => [array.Items],
+        IrTuple tuple => tuple.Items.Select(i => i.Type),
+        _ when IsAny(type) => [Any],
+        _ => [],
+    };
+
+    /// <summary>What a value of <paramref name="type"/> may hold at <paramref name="position"/>, when it is an array of <paramref name="count"/> items.</summary>
+    private static IEnumerable<IrType> Items(IrType type, int position, int count) =>
+        type is not IrTuple tuple ? Items(type) : tuple.Items.Count == count ? [tuple.Items[position].Type] : [];
 
     private static List<(string Key, IrField Field)> Keyed(IrObjectType type) => [.. IrKeyedRow.Fields(type).Select(f => (f.Name ?? IrKeyedRow.Key, f))];
 
     private static IEnumerable<IrType> Flat(IrType type) => type is IrUnion union ? union.Variants.SelectMany(Flat) : [type];
+
+    /// <summary>What a type being told apart is inside.</summary>
+    /// <param name="Objects">The object types being told apart around it.</param>
+    /// <param name="InText">Whether it is the content of JSON text.</param>
+    private sealed record Around(EquatableArray<string> Objects, bool InText);
 }
