@@ -437,29 +437,30 @@ public static partial class IrValidator
 
         private void Rows(EquatableArray<IrField> fields, ObservedResultSet set, string path)
         {
+            // Once for the set, whose columns are known without a row.
+            // A column without a name arrives named "" (UnnamedColumnObservationTests) and is matched by its place.
+            for (var c = 0; c < set.Columns.Count; c++)
+            {
+                var unnamed = set.Columns[c].Length == 0 && c < fields.Count && fields[c].Unnamed;
+                if (!unnamed && !fields.Any(f => set.Columns[c].Equals(f.Name, StringComparison.Ordinal)))
+                    Violation($"{path}[].{set.Columns[c]}", $"no column {set.Columns[c]}: the columns are {string.Join(", ", fields.Select((f, i) => IrPath.Render([IrPath.Field(f, i)])))}", set.Rows.Count > 0 ? Describe(set.Rows[0][c]) : "(no rows)");
+            }
+
+            foreach (var (field, i) in fields.Select((f, i) => (f, i)))
+            {
+                if (Place(field, i, set) < 0)
+                    Violation($"{path}[].{KeyOf(field, i)}", "a column that is always present", "(absent)");
+            }
+
             for (var r = 0; r < set.Rows.Count; r++)
             {
                 var rowPath = $"{path}[{r}]";
-                // A column without a name arrives named "" (UnnamedColumnObservationTests) and is matched by its place.
-                for (var c = 0; c < set.Columns.Count; c++)
-                {
-                    var unnamed = set.Columns[c].Length == 0 && c < fields.Count && fields[c].Unnamed;
-                    if (!unnamed && !fields.Any(f => set.Columns[c].Equals(f.Name, StringComparison.Ordinal)))
-                        Violation($"{rowPath}.{set.Columns[c]}", $"no column {set.Columns[c]}: the columns are {string.Join(", ", fields.Select((f, i) => IrPath.Render([IrPath.Field(f, i)])))}", Describe(set.Rows[r][c]));
-                }
-
                 foreach (var (field, i) in fields.Select((f, i) => (f, i)))
                 {
                     var name = KeyOf(field, i);
                     var fieldPath = $"{rowPath}.{name}";
-                    var c = field.Name is { } named ? IndexOf(set.Columns, named) : i < set.Columns.Count && set.Columns[i].Length == 0 ? i : -1;
-                    if (c < 0)
-                    {
-                        Violation(fieldPath, "a column that is always present", "(absent)");
-                        continue;
-                    }
-
-                    if (field.Type is IrUnknownType)
+                    var c = Place(field, i, set);
+                    if (c < 0 || field.Type is IrUnknownType)
                         continue;
 
                     var value = set.Rows[r][c];
@@ -482,6 +483,10 @@ public static partial class IrValidator
                 }
             }
         }
+
+        // Where a set has a field's column, or -1.
+        private static int Place(IrField field, int i, ObservedResultSet set) =>
+            field.Name is { } named ? IndexOf(set.Columns, named) : i < set.Columns.Count && set.Columns[i].Length == 0 ? i : -1;
 
         private static int IndexOf(IReadOnlyList<string> columns, string name)
         {
