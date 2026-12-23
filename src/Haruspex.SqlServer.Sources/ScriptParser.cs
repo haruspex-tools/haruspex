@@ -212,8 +212,8 @@ internal static class ScriptParser
     /// <summary>Whether the <c>SET</c> at <paramref name="at"/> follows <c>ALTER DATABASE</c> and the database's name.</summary>
     private static bool AltersADatabase(List<TSqlParserToken> batch, int at)
     {
-        var before = batch.Take(at).Reverse().Where(t => t.TokenType is not (TSqlTokenType.WhiteSpace or TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment))
-            .Take(3).Select(t => t.TokenType).ToList();
+        // Back from the SET, one token at a time: a batch may hold thousands of them.
+        var before = Enumerable.Range(1, at).Select(back => batch[at - back].TokenType).Where(IsSignificant).Take(3).ToList();
         return before is [_, TSqlTokenType.Database, TSqlTokenType.Alter];
     }
 
@@ -235,5 +235,8 @@ internal static class ScriptParser
 
     /// <summary>The tokens from <paramref name="from"/> on that aren't white space or a comment.</summary>
     private static IEnumerable<TSqlParserToken> Significant(List<TSqlParserToken> batch, int from) =>
-        batch.Skip(from).Where(t => t.TokenType is not (TSqlTokenType.WhiteSpace or TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment));
+        batch.Skip(from).Where(t => IsSignificant(t.TokenType));
+
+    private static bool IsSignificant(TSqlTokenType type) =>
+        type is not (TSqlTokenType.WhiteSpace or TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment);
 }

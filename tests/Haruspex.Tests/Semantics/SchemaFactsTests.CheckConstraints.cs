@@ -299,6 +299,14 @@ public partial class SchemaFactsTests
     public void A_disabled_constraint_is_trusted_again_only_after_with_check_check_later_in_the_same_script(string alter, string min) =>
         Assert.Equal(min, Bound(Facts(Checked + alter).Min));
 
+    [Theory]
+    // A database that ignores case has one table of these names, and trailing spaces never tell two names apart.
+    [InlineData("dbo.T")]
+    [InlineData("dbo.[t ]")]
+    [InlineData("DBO.[T  ]")]
+    public void A_nocheck_that_writes_the_table_s_name_another_way_disables_the_constraint(string table) =>
+        Assert.Equal("-2147483648", Bound(Facts(Checked + $"ALTER TABLE {table} NOCHECK CONSTRAINT ck_c;").Min));
+
     [Fact]
     public void Re_enabling_in_another_script_does_not_count_because_the_order_is_unknown() =>
         Assert.Equal("-2147483648", Bound(FactsFrom(

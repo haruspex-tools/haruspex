@@ -52,15 +52,23 @@ internal sealed class ScriptCreations
         var guards = stops.NoExec.Except(outside).ToList();
         var stopped = stops.Found ?? IsSpreadOverDatabases(script, stops.Uses) ?? (guards.Count < stops.NoExec.Count || (guards.Count > 0 && stops.StartsAgain) ? "a SET NOEXEC of its script" : null);
         IsGuarded = guards.Count > 0;
+        // Where the last statement that creates or alters each name is: a drop with none after it takes the name away.
+        var last = new Dictionary<ObjectName, int>();
+        foreach (var statement in script.Batches.SelectMany(b => b.Statements))
+        {
+            if ((Created(statement) ?? Stops.NameOf(statement)) is { } made)
+                last[SyntaxReader.Name(made)] = statement.StartOffset;
+        }
+
         TakenAway =
         [
             .. stops.Renamed,
-            .. stops.Dropped.Where(d => !script.Batches.SelectMany(b => b.Statements).Any(s => s.StartOffset > d.At && (Created(s) ?? Stops.NameOf(s)) is { } made && SyntaxReader.Name(made).Equals(d.Name))).Select(d => d.Name.Name),
+            .. stops.Dropped.Where(d => !last.TryGetValue(d.Name, out var at) || at <= d.At).Select(d => d.Name.Name),
         ];
 
         OtherNames = stops.Named;
         ReadSchemas(script, stopped is null);
-        var later = new List<string>();
+        var later = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var batch in script.Batches.Reverse())
         {
             var made = batch.Statements.Where(s => Created(s) is not null).ToList();
@@ -70,11 +78,13 @@ internal sealed class ScriptCreations
                     shared[statement] = batch.Statements[0];
             }
 
-            foreach (var statement in batch.Statements.Reverse())
+            var stopping = new Beside(batch, static (s, isAfter) => !IsHarmless(s, isAfter));
+            for (var place = batch.Statements.Count - 1; place >= 0; place--)
             {
-                if (Created(statement) is { } name && Doubt(statement, batch, name, stopped, later) is { } doubt)
+                var statement = batch.Statements[place];
+                if (Created(statement) is { } name && Doubt(place, stopping, name, stopped, later) is { } doubt)
                     doubts[statement] = doubt;
-                later.AddRange(SchemaCreations.Of(statement));
+                later.UnionWith(SchemaCreations.Of(statement));
             }
         }
     }
@@ -105,17 +115,19 @@ internal sealed class ScriptCreations
     {
         foreach (var batch in script.Batches)
         {
-            foreach (var statement in batch.Statements)
+            var stopping = new Beside(batch, static (s, isAfter) => SchemaCreations.Of(s).Count == 0 && (Created(s) is not null || !IsHarmless(s, isAfter)));
+            for (var place = 0; place < batch.Statements.Count; place++)
             {
+                var statement = batch.Statements[place];
                 var drops = new SchemaDrops();
                 if (statement is not (ProcedureStatementBodyBase or TriggerStatementBody or ViewStatementBody))
                     statement.Accept(drops);
-                schemas.RemoveAll(s => drops.Names.Contains(s, StringComparer.OrdinalIgnoreCase));
+                if (drops.Names.Count > 0)
+                    schemas.RemoveAll(s => drops.Names.Contains(s, StringComparer.OrdinalIgnoreCase));
                 dropped.AddRange(drops.Names);
 
-                var place = batch.Statements.IndexOf(statement);
                 if (!isRun || SchemaCreations.Of(statement) is not { Count: > 0 } created
-                    || (statement is CreateSchemaStatement ? batch.Statements.Count > 1 : batch.Statements.Where((s, i) => i != place && SchemaCreations.Of(s).Count == 0 && (Created(s) is not null || !IsHarmless(s, i > place))).Any()))
+                    || (statement is CreateSchemaStatement ? batch.Statements.Count > 1 : stopping.Any(place)))
                 {
                     continue;
                 }
@@ -132,11 +144,18 @@ internal sealed class ScriptCreations
     /// </summary>
     private static string? IsSpreadOverDatabases(TSqlScript script, List<(int At, string Database)> uses)
     {
-        var used = script.Batches.SelectMany(b => b.Statements)
-            .Where(s => Created(s) is not null || s is ProcedureStatementBodyBase or TriggerStatementBody or ViewStatementBody || SchemaCreations.Of(s).Count > 0)
-            .Select(s => uses.LastOrDefault(u => u.At < s.StartOffset).Database)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        // Both are in the script's order, so the USE in force is followed as the definitions are, not looked for at each.
+        var used = new HashSet<string?>(StringComparer.OrdinalIgnoreCase);
+        var next = 0;
+        foreach (var statement in script.Batches.SelectMany(b => b.Statements))
+        {
+            if (Created(statement) is null && statement is not (ProcedureStatementBodyBase or TriggerStatementBody or ViewStatementBody) && SchemaCreations.Of(statement).Count == 0)
+                continue;
+            while (next < uses.Count && uses[next].At < statement.StartOffset)
+                next++;
+            used.Add(next == 0 ? null : uses[next - 1].Database);
+        }
+
         return used.Count > 1 || used.Any(d => SystemDatabases.Contains(d, StringComparer.OrdinalIgnoreCase)) ? "a USE of its script" : null;
     }
 
@@ -148,14 +167,28 @@ internal sealed class ScriptCreations
     /// <param name="definition">A statement of the script that creates a table, type or sequence.</param>
     public TSqlStatement? SharedBatch(TSqlStatement definition) => shared.GetValueOrDefault(definition);
 
-    private static string? Doubt(TSqlStatement definition, TSqlBatch batch, SchemaObjectName name, string? stops, List<string> later)
+    private static string? Doubt(int place, Beside stopping, SchemaObjectName name, string? stops, HashSet<string> later)
     {
         if (stops is not null)
             return stops;
-        var place = batch.Statements.IndexOf(definition);
-        if (batch.Statements.Where((s, i) => i != place && !IsHarmless(s, isAfter: i > place)).Any())
+        if (stopping.Any(place))
             return "another statement of its batch";
-        return name.SchemaIdentifier is { Value: var schema } && later.Contains(schema, StringComparer.OrdinalIgnoreCase) ? "a schema created after it" : null;
+        return name.SchemaIdentifier is { Value: var schema } && later.Contains(schema) ? "a schema created after it" : null;
+    }
+
+    /// <summary>
+    /// Whether a batch holds, beside a statement, one that <paramref name="stops"/> it, asked of each of them: the first that would if it
+    /// stood before another and the last that would if it stood after one answer for every place in the batch.
+    /// </summary>
+    /// <param name="batch">The batch.</param>
+    /// <param name="stops">Whether a statement stops another, given whether it stands after it.</param>
+    private sealed class Beside(TSqlBatch batch, Func<TSqlStatement, bool, bool> stops)
+    {
+        private readonly int first = batch.Statements.TakeWhile(s => !stops(s, false)).Count();
+        private readonly int last = batch.Statements.Count - 1 - batch.Statements.Reverse().TakeWhile(s => !stops(s, true)).Count();
+
+        /// <summary>Whether another statement stops the one at <paramref name="place"/>.</summary>
+        public bool Any(int place) => first < place || last > place;
     }
 
     private static SchemaObjectName? Created(TSqlStatement statement) => statement switch
@@ -208,8 +241,10 @@ internal sealed class ScriptCreations
     /// built at run time isn't known, and neither is what a procedure they run does.
     /// </summary>
     /// <param name="outside">The script's statements that are no module's.</param>
-    private sealed class Stops(List<TSqlStatement> outside) : TSqlFragmentVisitor
+    private sealed class Stops(IEnumerable<TSqlStatement> outside) : TSqlFragmentVisitor
     {
+        private readonly HashSet<TSqlStatement> outside = outside.ToHashSet<TSqlStatement>(ReferenceEqualityComparer.Instance);
+
         /// <summary>The statement that runs the dynamic SQL being read, or null.</summary>
         private ExecuteStatement? running;
 
