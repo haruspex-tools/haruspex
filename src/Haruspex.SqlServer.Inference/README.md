@@ -499,7 +499,9 @@ the point are joined. Each join claims only what holds on every path:
   is not known.
 - **`TRY … CATCH`**: `CATCH` starts from the join of the state before each statement inside `TRY`, at any depth, and
   the state after the last, since a result set cut short by an error still arrives with the rows sent before it
-  (`A_result_cut_short_by_an_error_in_try_still_arrives_with_the_rows_sent_before_it`).
+  (`A_result_cut_short_by_an_error_in_try_still_arrives_with_the_rows_sent_before_it`). A `FOR JSON` result cut short arrives as
+  the text written before the error, which doesn't parse
+  (`For_json_cut_short_by_an_error_in_try_arrives_as_the_text_written_before_it_and_the_call_succeeds`).
 - **`RETURN`** ends a path successfully; its state joins the end of the procedure.
 
 ## Guards
@@ -2226,7 +2228,8 @@ outer join, which then matches at most one row per kept row); never under `OR`. 
 in "Views" below, and a body's temporary tables and table variables by the keys they have where they are read ("A temporary
 table's keys" above), except a source read `FOR SYSTEM_TIME` `ALL`, `BETWEEN`, `FROM … TO` or `CONTAINED IN`, table or view,
 whose history rows repeat every key (`For_system_time_other_than_as_of_repeats_a_key_through_a_table_or_a_view`; `AS OF`
-returns one version and keeps it); such a source counts as fixed
+returns one version of each row and keeps the claim, which is wrong where the history is older than the key,
+`A_history_row_may_break_a_trusted_check_and_share_a_unique_key`); such a source counts as fixed
 only when it is exactly one row (an aggregate without `GROUP BY`), never for an at-most-one bound, which may come from a key
 its own `WHERE` fixes and the history repeats; a derived table, `VALUES` list or view of at most one row (for an `APPLY`'s right side, at most one per
 outer row) counts as fixed already.
@@ -2239,8 +2242,13 @@ history is: no key holds, and only a relation of exactly one row counts as fixed
 hint reads: a view, an inline function and a scalar function's body are read uncommitted there too (`ViewSummaries` keys its
 reads on it, and `Summaries.Function` asks a second `FunctionSummaries` that reads scalar bodies so), so a `FOR JSON` subquery inside one loses its
 `maxItems` as the same subquery written in the procedure does. A recursive scalar function read uncommitted gives its declared
-type only, since its named node is the committed reading's; that claims less. The duplicate row itself is not observed (it
-needs another session splitting pages during the scan); Microsoft documents it, and dropping the claim only claims less. What
+type only, since its named node is the committed reading's; that claims less. The duplicate a page split makes is not observed (it
+needs another session splitting pages during the scan); Microsoft documents it, and dropping the claim only claims less. A scan at
+`READ COMMITTED` can read a row twice as well, or miss one, when another session moves the row along the index
+(`A_scan_returns_a_row_twice_that_another_session_moves_along_its_index`,
+`A_scan_that_takes_locks_misses_a_row_that_a_guard_holds_and_another_session_moves_behind_it`), and no claim is dropped for that. Nor is a `CHECK`'s
+claim dropped under read uncommitted, though such a read can return a row that the `CHECK` is about to refuse
+(`A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse`). The project's README lists each. What
 is observed, in `ReadUncommittedObservationTests`, is how far the isolation level reaches
 (`A_procedures_isolation_level_holds_in_the_procedures_it_calls_and_ends_when_it_returns`): a procedure's callees run under it
 (`CallContext.ReadUncommitted`), and the caller's own level is back when the procedure that set another returns. A

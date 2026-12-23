@@ -119,7 +119,8 @@ precision and scale, `binary(32)` as `sql.VarBinary(32)`, which the server pads 
 the text JavaScript writes the number as, because the driver would send some of them as another number: `0.1` to a `decimal(38,30)` would arrive as
 `0.100000000000000009025336901632`. A `money` `OUTPUT` parameter is sent as its 8 bytes, since its text would come back cut to two places. What an
 `OUTPUT` parameter comes back as is read as a number again ([decision 0204](decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md)).
-Sending either to a column encrypted with Always Encrypted has not been tried.
+Sending either to a column encrypted with Always Encrypted has not been tried, and a connection without column encryption, the driver's
+default, reads such a column as `varbinary`, not as the type declared ([the known gaps](../README.md#what-it-guarantees-and-what-it-cant-see)).
 
 A date or time is sent as its text, but for an `OUTPUT` parameter, which would come back as text: that one takes the same ISO 8601 string and is bound as its own
 type, `sql.DateTime2(7)` for a `datetime2(7)`, and comes back as the `Date` a column of the type gives
@@ -153,6 +154,10 @@ A function fails in one of three ways, each thrown
   sets the path starts with the set, counted from 1, and a set's count of rows is said in rows:
   `sales.order_sheet, the results: result set 2: Expected exactly one row`. The database and the application are deployed out
   of step, which no retry fixes: it calls for a deployment, not a second attempt.
+
+JSON that doesn't parse is none of these. It is the error `JSON.parse` throws, whose `name` is `'SyntaxError'` and whose message doesn't name
+the procedure. It comes from a `FOR JSON` query that failed partway inside a `TRY` whose `CATCH` doesn't throw, or from one
+`WITHOUT_ARRAY_WRAPPER` that returned two rows; both are among [the known gaps](../README.md#what-it-guarantees-and-what-it-cant-see).
 
 Connection failures and timeouts are the driver's, untouched. Each module writes its own error classes, so an application
 with several modules tells the errors apart by `name` or `kind`, not `instanceof`:

@@ -565,7 +565,8 @@ their key constraints are then claimed, on your word that every one is enforced.
 
 A column without `COLLATE` takes the database's default collation. A `.dacpac` records it, and a `.sqlproj` gives it; a folder
 of scripts doesn't, so `collation` declares it. A package's or a project's own wins, and one that disagrees with `collation` is
-a warning ([HAR6010](diagnostics/HAR6010.md)). The name must be one SQL Server 2025 has, as `sys.fn_helpcollations()` lists
+a warning ([HAR6010](diagnostics/HAR6010.md)). The database may still have another than its project
+([what haruspex assumes](../README.md#what-it-guarantees-and-what-it-cant-see)). The name must be one SQL Server 2025 has, as `sys.fn_helpcollations()` lists
 them, in any case, and not one of Unicode only (such as `Indic_General_100_CI_AS`), which no database can have; any other is
 an error at the setting ([HAR3005](diagnostics/HAR3005.md)). A name haruspex can't place
 is never read as some other collation's, which a misspelt `_UTF8` would otherwise be: the lengths of `char` and `varchar`
@@ -599,7 +600,8 @@ at the setting ([HAR3005](diagnostics/HAR3005.md)).
 
 - **A source's own level wins.** A package's or a project's is the one used, and one that disagrees with `compatibilityLevel` is a
   warning ([HAR6050](diagnostics/HAR6050.md)). A project whose `CompatibilityMode` haruspex can't evaluate says so
-  ([HAR1008](diagnostics/HAR1008.md)), and the declared level is then used.
+  ([HAR1008](diagnostics/HAR1008.md)), and the declared level is then used. The database may still have another level than its
+  project ([what haruspex assumes](../README.md#what-it-guarantees-and-what-it-cant-see)).
 - **A level may take a claim away.** Declared 120, `STRING_SPLIT` is unknown, since a database at 120 doesn't have it.
 - **It is your word**, so change it when the database's level changes. An `ALTER DATABASE` in a script isn't read for it. The IR
   records the level where it was used (`source.compatibilityLevel`), each generated file's header says it, and `check` fails when it

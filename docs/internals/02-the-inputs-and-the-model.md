@@ -148,8 +148,9 @@ decides whether `"x"` is a name or a string, and a `SET` of it takes effect wher
 batch and every batch after, under an `IF` that is false too, but not in a procedure's or trigger's body. ScriptDom starts
 each batch again with the setting it was given, so `ScriptParser` parses each batch with the setting the server has where it
 starts ([decision 0112](../decisions/0112-a-script-is-parsed-as-the-server-parses-each-batch.md)). Another file's `SET` may run
-before a script too, in an order the folder doesn't say; that isn't followed, and the default every client library uses, on,
-is assumed for both.
+before a script too, in an order the folder doesn't say; that isn't followed, and on
+is assumed for both. The ODBC `sqlcmd` turns `QUOTED_IDENTIFIER` off unless it is run with `-I`
+([what haruspex assumes](../../README.md#what-it-guarantees-and-what-it-cant-see)).
 
 ## Why the model hides ScriptDom
 
