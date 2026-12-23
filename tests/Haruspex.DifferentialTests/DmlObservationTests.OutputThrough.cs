@@ -67,6 +67,9 @@ public partial class DmlObservationTests
         // An aggregate or DISTINCT (4403), a set operation or a write to a column with COLLATE (4406), a VALUES list (4421).
         Assert.Equal(4403, (await Run(setup, "WITH c AS (SELECT label, COUNT(*) AS k FROM dbo.obs_item GROUP BY label) UPDATE c SET label = N'g';")).Error);
         Assert.Equal(4403, (await Run(setup, "WITH c AS (SELECT DISTINCT label FROM dbo.obs_item) UPDATE c SET label = N'd';")).Error);
+
+        // HAVING makes the query an aggregate, with no GROUP BY and no aggregate too, so its columns are refused (8120).
+        Assert.Equal(8120, (await Run(setup, "WITH c AS (SELECT id, label FROM dbo.obs_item HAVING 1 = 1) UPDATE c SET label = N'h' OUTPUT inserted.label;")).Error);
         Assert.Equal(4406, (await Run(setup, "WITH c AS (SELECT id, label FROM dbo.obs_item UNION ALL SELECT id, text FROM dbo.obs_note) UPDATE c SET label = N'u';")).Error);
         Assert.Equal(4406, (await Run(setup, "WITH c AS (SELECT id, label COLLATE Latin1_General_BIN2 AS label FROM dbo.obs_item) UPDATE c SET label = N'q' OUTPUT inserted.label;")).Error);
         Assert.Equal(4421, (await Run(setup, "UPDATE p SET x = 1 FROM (VALUES (1)) AS p (x);")).Error);

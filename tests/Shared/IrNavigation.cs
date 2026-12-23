@@ -48,6 +48,16 @@ internal static class IrNavigation
     /// <summary>Asserts the unknown at this path has this reason.</summary>
     public static void AssertUnknown(IrDocument doc, string path, IrUnknownReason reason) => Assert.Equal(reason, Unknown(doc, path).Reason);
 
+    /// <summary>
+    /// Asserts that the document's first procedure has no results, since SQL Server refuses to create it for a call's argument of this
+    /// type (<c>int</c>, or <c>int as argument 1</c> of several), with this error.
+    /// </summary>
+    public static void AssertRefused(IrDocument doc, string call, string given, int error)
+    {
+        Assert.Null(doc.Objects[0].Results);
+        Assert.Contains(doc.Unknowns, u => u.Detail.Contains($"{call} is given {given}, which SQL Server refuses (error {error})", StringComparison.Ordinal));
+    }
+
     /// <summary>Asserts nothing in the document is unknown, listing what is.</summary>
     public static void AllTyped(IrDocument doc) =>
         Assert.True(doc.Unknowns.Count == 0, "Unknowns: " + string.Join("; ", doc.Unknowns.Select(u => $"{u.Path}: {u.Detail}")));

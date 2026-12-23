@@ -374,20 +374,20 @@ public partial class BinaryTests
     public void Max_and_min_keep_a_binary_value_s_type_and_refuse_an_image()
     {
         // Max_and_min_keep_a_binary_or_rowversion_type_and_refuse_an_image.
-        var doc = Procedure("SELECT MAX(thumbnail) AS t, MIN(row_version) AS r, MAX(scan) AS s FROM shop.product_image;");
+        var doc = Procedure("SELECT MAX(thumbnail) AS t, MIN(row_version) AS r FROM shop.product_image;");
 
         Assert.Equal("varbinary(8000) at most 8000", Typed(doc, "t"));
         Assert.Equal("timestamp exactly 8", Typed(doc, "r"));
-        Assert.StartsWith("unknown", Typed(doc, "s"), StringComparison.Ordinal);
+        AssertRefused(Procedure("SELECT MAX(scan) AS s, 5 AS five FROM shop.product_image;"), "MAX(scan)", "image", 8117);
     }
 
     [Theory]
     // Refused when the procedure is created (8116, over the catalogue sweep in CatalogueSweepGridTests).
-    [InlineData("STRING_AGG(checksum, ',')")]
-    [InlineData("STRING_AGG(thumbnail, ',')")]
-    [InlineData("STRING_AGG(row_version, ',')")]
-    public void String_agg_of_a_binary_value_is_refused(string expression) =>
-        Assert.StartsWith("unknown", Typed(Procedure($"SELECT {expression} AS v FROM shop.product_image;"), "v"), StringComparison.Ordinal);
+    [InlineData("STRING_AGG(checksum, ',')", "binary(32) as argument 1")]
+    [InlineData("STRING_AGG(thumbnail, ',')", "varbinary(8000) as argument 1")]
+    [InlineData("STRING_AGG(row_version, ',')", "timestamp as argument 1")]
+    public void String_agg_of_a_binary_value_is_refused(string expression, string given) =>
+        AssertRefused(Procedure($"SELECT {expression} AS v, 5 AS five FROM shop.product_image;"), expression, given, 8116);
 
     // ---- query files ---------------------------------------------------------------------------------------------------
 

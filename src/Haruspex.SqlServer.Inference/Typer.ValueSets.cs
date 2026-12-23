@@ -1,6 +1,5 @@
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
-using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference;
@@ -21,12 +20,11 @@ internal sealed partial class Typer
     /// </summary>
     private static IrValueSet? JoinedSets(IEnumerable<Value> values, ScalarType type, SourceLocation at, bool here = true)
     {
-        var typeOnly = SqlTypes.ToConvertedShape(type, at) is ScalarShape shape ? ScalarFacets.TypeOnly(shape.Type.Facets) : null;
         var sets = new List<IrValueSet>();
         foreach (var value in values)
         {
             if (value.Shape is not ScalarShape { BuiltIn: { } from, Type.Facets.Values: { } set }
-                || ConvertedSet(set, from, type, typeOnly, cutsPadding: false, stored: false) is not { } converted)
+                || ConvertedSet(set, from, type, cutsPadding: false, stored: false) is not { } converted)
             {
                 return null;
             }
@@ -115,9 +113,8 @@ internal sealed partial class Typer
     /// error), a string into a number or a date.</item>
     /// </list>
     /// </summary>
-    /// <param name="typeOnly">The target type's facets, whose bounds a number must be within.</param>
     /// <param name="stored">Whether the value is stored in a temporary table or table variable, whose code page is tempdb's.</param>
-    private static IrValueSet? ConvertedSet(IrValueSet set, ScalarType from, ScalarType to, IrFacets? typeOnly, bool cutsPadding, bool stored)
+    private static IrValueSet? ConvertedSet(IrValueSet set, ScalarType from, ScalarType to, bool cutsPadding, bool stored)
     {
         if (set.Items.Count == 0)
             return null;
@@ -154,7 +151,9 @@ internal sealed partial class Typer
             if (!ExactDecimal.TryParse(item.Text, out var number))
                 return null;
             var converted = StoredNumber(number, to.IsInteger ? 0 : to.Scale, toward: to.IsInteger);
-            if (WithinType(converted, typeOnly) && !numbers.Any(n => n.CompareTo(converted) == 0))
+            if (WithinType(converted, to) is not { } within)
+                return null;
+            if (within && !numbers.Any(n => n.CompareTo(converted) == 0))
                 numbers.Add(converted);
         }
 

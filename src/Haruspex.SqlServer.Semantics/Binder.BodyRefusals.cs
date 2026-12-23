@@ -161,8 +161,12 @@ public sealed partial class Binder
             QuerySpecification query when In(query.WhereClause) => 2,
             QuerySpecification query when In(query.GroupByClause) => 3,
             QuerySpecification query when In(query.HavingClause) => 4,
-            QuerySpecification query when query.SelectElements.Any(In) => 5,
-            QuerySpecification query when In(query.OrderByClause) => 6,
+
+            // Used or not (observed: A_named_window_compares_what_it_is_defined_with_where_a_function_uses_it).
+            QuerySpecification query when In(query.WindowClause) => 5,
+            QuerySpecification query when query.SelectElements.Any(In) => 6,
+            QuerySpecification query when In(query.OrderByClause) => 7,
+            QuerySpecification => 8,
             UpdateSpecification update when In(update.FromClause) => 1,
             UpdateSpecification update when In(update.WhereClause) => 2,
             UpdateSpecification update when In(update.TopRowFilter) => 3,

@@ -47,9 +47,9 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
 {
     /// <summary>
     /// The table, from its element, the parts that name it, in <c>model.xml</c>'s order, and its columns' defaults; and the foreign keys on it with an
-    /// action.
+    /// action, and the names of the constraints an <c>ALTER TABLE</c> adds to it.
     /// </summary>
-    public (Table Table, IReadOnlyList<CascadingKey> Keys) Read(XElement element, IReadOnlyList<XElement> parts, IReadOnlyList<XElement> defaults)
+    public (Table Table, IReadOnlyList<CascadingKey> Keys, IEnumerable<ObjectName> Added) Read(XElement element, IReadOnlyList<XElement> parts, IReadOnlyList<XElement> defaults)
     {
         var name = ElementName.Object(ModelXml.Named(element));
         var file = PackageLocation.File(package, name);
@@ -60,13 +60,12 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         var columns = new List<Column>();
 
         // What each inline constraint was written in: a column, by name, or the table itself, as the empty name.
-        var owners = ModelXml.Disambiguators(element).Distinct(StringComparer.Ordinal).ToDictionary(d => d, _ => "", StringComparer.Ordinal);
+        var owners = PackageCreation.Owners(element);
+        var unparsed = diagnostics.Count;
         for (var i = 0; i < columnElements.Count; i++)
         {
             var column = columnElements[i];
             var columnName = ElementName.Last(ModelXml.Named(column));
-            foreach (var disambiguator in ModelXml.Disambiguators(column))
-                owners[disambiguator] = columnName;
 
             // A graph table's pseudo-columns ($node_id, $from_id) are listed as columns; a folder's table lists only its own,
             // and IsGraph says SELECT * has more (Table.IsGraph).
@@ -89,14 +88,14 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
                     checks.Add(check);
                     break;
                 case ModelXml.SqlPrimaryKeyConstraint or ModelXml.SqlUniqueConstraint:
-                    keys.Add(new UniqueKey(PartName(part), KeyColumns(part), ModelXml.TypeOf(part) == ModelXml.SqlPrimaryKeyConstraint, at)
+                    keys.Add(new UniqueKey(PartName(part), PackageCreation.KeyColumns(part), ModelXml.TypeOf(part) == ModelXml.SqlPrimaryKeyConstraint, at)
                     {
                         DisabledAt = keysHold ? null : at,
                     });
                     break;
                 case ModelXml.SqlIndex when ModelXml.IsTrue(part, ModelXml.IsUnique) && ModelXml.Property(part, ModelXml.FilterPredicate) is null:
                     // A filtered index is unique only among the rows its filter keeps.
-                    keys.Add(new UniqueKey(PartName(part), KeyColumns(part), false, at) { DisabledAt = ModelXml.IsTrue(part, ModelXml.IsDisabled) ? at : null });
+                    keys.Add(new UniqueKey(PartName(part), PackageCreation.KeyColumns(part), false, at) { DisabledAt = ModelXml.IsTrue(part, ModelXml.IsDisabled) ? at : null });
                     break;
                 case ModelXml.SqlFullTextIndex when ModelXml.References(part, ModelXml.KeyName).FirstOrDefault() is { } key:
                     // KeyName names the key index as schema and name for a constraint, and as schema, table and name for an index
@@ -121,8 +120,14 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
             FullTextKeys = [.. fullText],
             Defaults = [.. Inline(defaults, owners, At(1))],
         };
+        var creation = Creation(PackageCreation.Of(element, [.. parts, .. defaults]), unparsed);
+
+        // A package doesn't say which of the two is written first when it is deployed.
+        if (checks.Count > 0 && read.Defaults.Any(d => TableCreationReader.DrawsFromASequence(d.Expression)))
+            creation = creation with { NotRead = creation.NotRead ?? TableCreationReader.CheckBeforeSequence };
+        read = read with { Creation = creation };
         var table = sqlServer ? read : TargetPlatform.WithoutKeys(read);
-        return (table, cascading);
+        return (table, cascading, PackageCreation.Added(element, [.. parts, .. defaults]));
     }
 
     /// <summary>
@@ -142,7 +147,8 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         var parts = ModelXml.Elements(element, ModelXml.Constraints).ToList();
         SourceLocation At(int line) => new(file, line, 1);
 
-        var owners = ModelXml.Disambiguators(element).Distinct(StringComparer.Ordinal).ToDictionary(d => d, _ => "", StringComparer.Ordinal);
+        var owners = PackageCreation.Owners(element);
+        var unparsed = diagnostics.Count;
         var defaulted = parts.Where(p => ModelXml.TypeOf(p) == ModelXml.SqlTableTypeDefaultConstraint)
             .SelectMany(p => ModelXml.References(p, ModelXml.ForColumn))
             .Select(r => ElementName.Last(ModelXml.Named(r)))
@@ -152,8 +158,6 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         {
             var column = columnElements[i];
             var columnName = ElementName.Last(ModelXml.Named(column));
-            foreach (var disambiguator in ModelXml.Disambiguators(column))
-                owners[disambiguator] = columnName;
             columns.Add(Column(column, columnName, At(i + 1), nullableUnlessSaid: false) with { HasDefault = defaulted.Contains(columnName) });
         }
 
@@ -170,7 +174,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
                     break;
                 case ModelXml.SqlTableTypePrimaryKeyConstraint or ModelXml.SqlTableTypeUniqueConstraint:
                 case ModelXml.SqlTableTypeIndex when ModelXml.IsTrue(part, ModelXml.IsUnique) && ModelXml.Property(part, ModelXml.FilterPredicate) is null:
-                    keys.Add(new UniqueKey(PartName(part), KeyColumns(part), ModelXml.TypeOf(part) == ModelXml.SqlTableTypePrimaryKeyConstraint, at)
+                    keys.Add(new UniqueKey(PartName(part), PackageCreation.KeyColumns(part), ModelXml.TypeOf(part) == ModelXml.SqlTableTypePrimaryKeyConstraint, at)
                     {
                         IgnoresDuplicates = ModelXml.IsTrue(part, ModelXml.DoIgnoreDuplicateKey),
                     });
@@ -180,8 +184,19 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
 
         checks = [.. checks.Where(c => c.Column is not null), .. checks.Where(c => c.Column is null)];
         var primaryKey = keys.FirstOrDefault(k => k.IsPrimaryKey)?.Columns ?? [];
-        return new TableType(name, PackageLocation.Whole(file, columnElements.Count + parts.Count), [.. columns], primaryKey, [.. checks], [.. keys]);
+        return new TableType(name, PackageLocation.Whole(file, columnElements.Count + parts.Count), [.. columns], primaryKey, [.. checks], [.. keys])
+        {
+            Defaults = [.. Defaults(parts.Where(p => ModelXml.TypeOf(p) == ModelXml.SqlTableTypeDefaultConstraint), At(1))],
+            Creation = Creation(PackageCreation.OfType(element), unparsed),
+        };
     }
+
+    /// <summary>
+    /// What the definition says, doubted where an expression in it doesn't parse, which <paramref name="unparsed"/> diagnostics came before,
+    /// or the package is for a server other than SQL Server.
+    /// </summary>
+    private TableCreation Creation(TableCreation read, int unparsed) =>
+        diagnostics.Count > unparsed || !sqlServer ? read with { NotRead = read.NotRead ?? "an expression or a platform haruspex doesn't read" } : read;
 
     /// <summary>
     /// A column, of a table or of the table a function returns. Its nullability is what DacFx resolved and deploys:
@@ -224,9 +239,12 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
     /// column, as an inline CHECK does. One added by <c>ALTER TABLE</c> leaves the table there, and an extract doesn't say which it was, but the
     /// database it was taken from had the table.
     /// </summary>
-    private IEnumerable<ColumnDefault> Inline(IReadOnlyList<XElement> defaults, Dictionary<string, string> owners, SourceLocation at)
+    private IEnumerable<ColumnDefault> Inline(IReadOnlyList<XElement> defaults, Dictionary<string, string> owners, SourceLocation at) =>
+        Defaults(defaults.Where(d => ModelXml.Disambiguators(d).Any(owners.ContainsKey)), at);
+
+    private IEnumerable<ColumnDefault> Defaults(IEnumerable<XElement> defaults, SourceLocation at)
     {
-        foreach (var constraint in defaults.Where(d => ModelXml.Disambiguators(d).Any(owners.ContainsKey)))
+        foreach (var constraint in defaults)
         {
             if (Parse(ModelXml.Property(constraint, ModelXml.DefaultExpressionScript) ?? "", at, (parser, reader) => (parser.ParseExpression(reader, out var errors), errors)) is { } expression)
                 yield return new ColumnDefault(ModelXml.References(constraint, ModelXml.ForColumn).FirstOrDefault() is { } column ? ElementName.Last(ModelXml.Named(column)) : "", expression);
@@ -263,12 +281,6 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
 
     /// <summary>A constraint's or index's own name, or null for one declared without a name.</summary>
     private static string? PartName(XElement part) => ModelXml.NameOf(part) is { } name ? ElementName.Last(name) : null;
-
-    /// <summary>The columns of a key or index, in key order.</summary>
-    private static Collections.EquatableArray<string> KeyColumns(XElement part) =>
-        [.. ModelXml.Elements(part, ModelXml.ColumnSpecifications)
-            .SelectMany(spec => ModelXml.References(spec, ModelXml.Column))
-            .Select(reference => ElementName.Last(ModelXml.Named(reference)))];
 
     /// <summary>Whether a foreign key has an action on delete or update, so that a change to its referenced table changes this one.</summary>
     private static bool Cascades(XElement key) =>

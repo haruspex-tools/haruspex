@@ -770,7 +770,7 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `WHERE` | `WhereClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#refinement) | Filters rows, and what it proves about a column (such as IS NOT NULL) holds after it. |
 | `GROUP BY` | `GroupByClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#aggregates-and-scalar-subqueries) in part; otherwise unknown, [`unsupported-query`](diagnostics/HAR2004.md) | One row per group; GROUP BY ALL, whose groups include rows WHERE rejects with NULL aggregates, isn't modelled. |
 | `HAVING` | `HavingClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#refinement) | Filters groups. |
-| `FOR SYSTEM_TIME` | `TemporalClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#how-many-rows-cardinalitycs) | The table's columns, its hidden period columns left out of *; read at other than AS OF, its rows may repeat a key, so key claims are dropped. |
+| `FOR SYSTEM_TIME` | `TemporalClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#how-many-rows-cardinalitycs) | The table's columns, its hidden period columns left out of *; read at other than AS OF, its rows may repeat a key, so key claims are dropped. No read of it finds a row because another read of the table did. |
 | `x ASC, x DESC` | `ExpressionWithSortOrder` | part of `OrderByClause` |  |
 | `UNBOUNDED PRECEDING, n PRECEDING, …` | `WindowDelimiter` | part of `WindowFrameClause` |  |
 | `ORDER BY` | `OrderByClause` | read, changing no result | Orders rows, which changes no column. |
@@ -781,7 +781,7 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `WINDOW` | `WindowClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#window-functions) | A function over a named window takes its definition, through windows defined on others. |
 | `name AS ( window )` | `WindowDefinition` | part of `WindowClause` |  |
 | `WITHIN GROUP` | `WithinGroupClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#window-functions) | The order PERCENTILE_CONT, PERCENTILE_DISC and STRING_AGG read; with GRAPH PATH, a shortest path's steps. |
-| `TABLESAMPLE` | `TableSampleClause` | read, changing no result | Returns some of the table's rows, which changes no column. |
+| `TABLESAMPLE` | `TableSampleClause` | read, changing no result | Returns some of the table's rows, which changes no column. A row found by another read may not be among them. |
 | `OUTPUT` | `OutputClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#output) | Returns the rows written, typed from inserted and deleted. |
 | `OUTPUT … INTO` | `OutputIntoClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#output) | Writes the rows written into a table, returning nothing. |
 | `FOR JSON` | `JsonForClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#json-built-here-traced) | One column of JSON text whose shape is the query's. |

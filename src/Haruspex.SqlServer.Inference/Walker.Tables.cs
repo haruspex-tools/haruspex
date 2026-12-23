@@ -192,7 +192,7 @@ internal sealed partial class Walker
     /// (<see cref="WithAndWithoutTrailingSpaces"/>).
     /// </remarks>
     private static Value Stored(Value value, string column, SourceLocation at, ScalarExpression? expression = null) => value.IsLiveJson
-        ? expression is not null && BuiltAsText(expression) && value.Shape is not UnknownShape
+        ? expression is not null && BuiltAsText(expression) && value.Why is null
             ? new Value(new JsonTextShape(value.Shape), value.NullableBecause)
             : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"JSON stored in {column} is text unless its SQL type is json, which is not tracked yet.", at))
         : SpacesCut(Unfixed(value));
@@ -500,7 +500,7 @@ internal sealed partial class Walker
         ScalarShape scalar => column with { Shape = scalar.WithFacets(ScalarFacets.TypeOnly(scalar.Type.Facets)) },
         JsonTextShape { Text: { } text } => column with { Shape = text.WithFacets(ScalarFacets.TypeOnly(text.Type.Facets)) },
         JsonTextShape => column with { Shape = SqlTypes.ToConvertedShape(new ScalarType(BuiltInType.NVarChar, -1), at) },
-        UnknownShape => column,
+        UnknownShape or OpaqueShape => column,
         _ => Value.Unknown(Unsupported(IrUnknownReason.UnsupportedStatement, $"{where} is changed in place by .WRITE, which is not modelled for what it holds.", at)),
     };
 

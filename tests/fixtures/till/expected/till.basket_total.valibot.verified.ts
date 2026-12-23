@@ -4,7 +4,7 @@ import * as v from 'valibot'
 
 export const BasketTotalRowSchema = v.object({
   product_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
-  quantity: v.pipe(v.number(), v.integer(), v.gtValue(0), v.maxValue(32767)),
+  quantity: v.picklist([2]),
   note: v.nullable(v.pipe(v.string(), v.maxLength(200))),
 })
 export type BasketTotalRow = v.InferOutput<typeof BasketTotalRowSchema>

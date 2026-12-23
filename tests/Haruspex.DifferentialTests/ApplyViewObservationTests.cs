@@ -39,6 +39,15 @@ public class ApplyViewObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task An_on_inside_an_outer_apply_never_drops_the_row_it_is_applied_to()
+    {
+        // The ON reads o.x, NULL for row 2 and matched by no line for any: every outer row still comes. CROSS APPLY keeps none.
+        const string Applied = "(dbo.obs_line AS a JOIN dbo.obs_line AS b ON b.id = a.id AND b.q = o.x)";
+        Assert.Equal("id,x,q: 1,10,null;2,null,null;3,30,null", await Select($"SELECT o.id, o.x, b.q FROM dbo.obs_outer AS o OUTER APPLY {Applied} ORDER BY o.id;"));
+        Assert.Equal("id,x,q: ", await Select($"SELECT o.id, o.x, b.q FROM dbo.obs_outer AS o CROSS APPLY {Applied} ORDER BY o.id;"));
+    }
+
+    [Fact]
     public async Task An_ungrouped_aggregate_applied_gives_one_row_for_every_outer_row()
     {
         // Without GROUP BY an aggregate query returns one row even over no rows, so neither APPLY drops or null-extends an

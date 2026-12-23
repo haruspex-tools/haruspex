@@ -274,4 +274,18 @@ public partial class RefinementTests
 
         Assert.All(doc.Objects, o => Assert.Equal(IrCardinality.AtMostOne, Assert.Single(o.Results!).Cardinality));
     }
+
+    [Theory]
+    [InlineData("binary(1)", "'a'")]
+    [InlineData("varbinary(10)", "'a'")]
+    [InlineData("varbinary(10)", "@k")]
+    public void A_binary_key_compared_with_text_fixes_nothing(string key, string value)
+    {
+        // A_binary_key_compared_with_text_can_match_several_rows: the key is converted to text, and compared as text.
+        var doc = Infer(
+            ("b.sql", $"CREATE TABLE dbo.b (k {key} NOT NULL PRIMARY KEY, x int NOT NULL);"),
+            ("p.sql", $"CREATE PROCEDURE dbo.p @k varchar(5) AS SELECT b.x FROM dbo.b AS b WHERE b.k = {value};"));
+
+        Assert.Equal(IrCardinality.Many, Assert.Single(Results(doc)).Cardinality);
+    }
 }

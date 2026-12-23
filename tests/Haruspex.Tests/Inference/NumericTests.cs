@@ -1,5 +1,6 @@
 using Haruspex.Collections;
 using Haruspex.Ir;
+using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
 
@@ -289,7 +290,7 @@ public class NumericTests
             c: decimal(38,6)
             """,
             Typed("SELECT g, AVG(d) a, AVG(nd) b, AVG(d192) c FROM dbo.t GROUP BY g HAVING AVG(d192) > 0;"));
-        Assert.Equal("a: unknown", Typed("SELECT AVG(bt) a FROM dbo.t;"));
+        AssertRefused(Procedure("SELECT AVG(bt) a, COUNT(*) n FROM dbo.t;"), "AVG(bt)", "bit", 8117);
     }
 
     [Fact]
@@ -340,7 +341,7 @@ public class NumericTests
             c: float empty-frame
             """,
             Typed("SELECT STDEV(d) OVER (PARTITION BY g) a, VARP(f) OVER () b, STDEVP(d) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) c FROM dbo.t;"));
-        Assert.Equal("a: unknown", Typed("SELECT STDEV(bt) a FROM dbo.t;"));
+        AssertRefused(Procedure("SELECT STDEV(bt) a, COUNT(*) n FROM dbo.t;"), "STDEV(bt)", "bit", 8117);
     }
 
     // ---- numeric functions --------------------------------------------------------------------------------------------

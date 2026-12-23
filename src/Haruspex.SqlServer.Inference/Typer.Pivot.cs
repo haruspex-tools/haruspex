@@ -161,7 +161,7 @@ internal sealed partial class Typer
     /// </summary>
     private string? Clash(EquatableArray<StarColumn> columns, List<RowColumn> read)
     {
-        if (read.Any(c => c.Value.Shape is UnknownShape))
+        if (read.Any(c => c.Value.Why is not null))
             return null;
         var first = read[0];
         for (var i = 1; i < read.Count; i++)
@@ -187,8 +187,8 @@ internal sealed partial class Typer
     private static Value ListedValue(UnpivotTable unpivot, List<RowColumn> read, SourceLocation at)
     {
         var what = $"{unpivot.Name}.{unpivot.Syntax.ValueColumn.Value}";
-        if (read.FirstOrDefault(c => c.Value.Shape is UnknownShape) is { } unknown)
-            return unknown.Value;
+        if (read.Select(c => c.Value.AsOperand()).FirstOrDefault(v => v.Shape is UnknownShape) is { } unknown)
+            return unknown;
         if (read.Any(c => c.Value.IsLiveJson))
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{what}: JSON through UNPIVOT is not modelled.", at));
         var joined = read.Skip(1).Aggregate(read[0].Value, (a, b) => Value.Join(a, b.Value, at, what));

@@ -42,7 +42,7 @@ internal sealed partial class Typer
         if (declared.IsLiveJson || declared.Shape is not ScalarShape { BuiltIn: { } to } column)
             return declared;
         var typeOnly = ScalarFacets.TypeOnly(column.Type.Facets);
-        if (value.Shape is UnknownShape unknown)
+        if (value.Why is { } unknown)
         {
             summaries.Assigned.Record(unknown);
             return declared.WithNullableBecause(NullReasons.Join(declared.NullableBecause, NullReasons.Join(value.NullableBecause, [new IrNullReason(IrNullRule.Unknown, unknown.At.ToString())])));
@@ -76,7 +76,7 @@ internal sealed partial class Typer
             _ => null,
         };
         var set = own?.Values;
-        var stored = set is null ? null : StoredSet(set, from, to, typeOnly, cutsPadding);
+        var stored = set is null ? null : StoredSet(set, from, to, cutsPadding);
 
         // Every value of the set is outside the type: the write fails, or stores NULL, so it stores no value but NULL.
         if (stored is { Items.Count: 0 })
@@ -93,9 +93,8 @@ internal sealed partial class Typer
     /// <c>e</c> under a Greek collation, observed: A_character_its_code_page_lacks_is_stored_as_another), and a temporary table's
     /// code page is tempdb's, which the project doesn't give.
     /// </summary>
-    /// <param name="typeOnly">The column's type's facets, whose bounds an item stored must be within.</param>
-    private static IrValueSet? StoredSet(IrValueSet set, ScalarType from, ScalarType to, IrFacets? typeOnly, bool cutsPadding) =>
-        ConvertedSet(set, from, to, typeOnly, cutsPadding, stored: true);
+    private static IrValueSet? StoredSet(IrValueSet set, ScalarType from, ScalarType to, bool cutsPadding) =>
+        ConvertedSet(set, from, to, cutsPadding, stored: true);
 
     /// <summary>
     /// Whether a string is stored in <paramref name="to"/> as it is written, but for its length: into a national type, unless it holds
@@ -120,9 +119,13 @@ internal sealed partial class Typer
         return ExactDecimal.Of(quotient, scale);
     }
 
-    /// <summary>Whether a number is within the type's bounds (<paramref name="typeOnly"/>'s), which an exact number type always gives.</summary>
-    private static bool WithinType(ExactDecimal number, IrFacets? typeOnly) =>
-        typeOnly is { Min: { } min, Max: { } max }
-        && ExactDecimal.TryParse(min.Value, out var low) && ExactDecimal.TryParse(max.Value, out var high)
-        && Bounds.Admits(new Bound(low, min.Inclusive), number, BoundSide.Lower) && Bounds.Admits(new Bound(high, max.Inclusive), number, BoundSide.Upper);
+    /// <summary>
+    /// Whether an exact number is one <paramref name="type"/> holds, by the type's own bounds, not a column's: a column's CHECK
+    /// takes the place of its type's bound, and refuses a number, which stores nothing, only while it is enabled. Null for a type that
+    /// gives no bounds, for which nothing is known of the number.
+    /// </summary>
+    private static bool? WithinType(ExactDecimal number, ScalarType type) =>
+        SchemaRules.TypeFacts(ResolvedType.Of(type), collation: null) is { Min: { } min, Max: { } max }
+            ? number.CompareTo(min.Value) >= 0 && number.CompareTo(max.Value) <= 0
+            : null;
 }
