@@ -2058,6 +2058,14 @@ types"), leaving the conversion out where it changes nothing
 Under `ANSI_NULLS` off, as a procedure was made, nothing is taken as worked out. `ISNULL`, `NULLIF` and `CHOOSE` keep their
 types: folding changes none of them. The rule for an int's digits above keeps its own, narrower test of what is never folded.
 
+**A string's length.** The length given to `REPLICATE`, `SPACE`, `STUFF`, `STR`, `LEFT`, `RIGHT` or `SUBSTRING` sets the type as a literal does where the
+server folds it, and gives the widest type where it never does. A literal is read; a length never folded, by the list above, gives the widest type
+(`A_length_that_reads_a_column_a_variable_or_a_subquery_is_never_folded_unless_a_constant_decides_past_it`); any other is unknown, unless the string is
+max, which it stays. Nothing is folded here: `1 + 1`, `LEN('ab')` and `@@DATEFIRST` fold, `ISNULL(2, 5)`, a constant `bigint` and `@@NESTLEVEL` don't
+(`A_length_a_constant_decides_may_be_folded_though_it_reads_a_column_and_which_constants_fold_follows_no_simple_rule`). The widest type
+is no safe answer: `ISNULL` cuts its second argument to the server's type, and a number too long for it is NULL
+(`Isnull_cuts_to_the_length_a_folded_sum_gives_and_a_number_too_long_for_it_is_an_error_or_null`).
+
 Where the plan folds a value, the server's reach differs by place. Only `OPTION (RECOMPILE)` folds a parameter's or a
 variable's value: a procedure `WITH RECOMPILE`, `EXEC … WITH RECOMPILE`, a statement recompiled when a temporary table appears
 and level 170's optional parameter plan optimisation don't. Below 160 under `OPTION (RECOMPILE)` it also folds `IS NOT NULL`
@@ -3858,8 +3866,8 @@ and a `WINDOW` clause no `OVER` names among them, refuses the module for itself,
   (`Trimming_and_case_keep_the_strings_length_and_make_a_fixed_length_string_varying`).
 - **`LEFT`**, **`RIGHT`**, **`SUBSTRING`**: the string's type made varying, as long as an integer literal length when that is
   shorter (at least 1; the start does not count), max staying max. The server folds a constant length (`LEFT(s, 1 + 1)` is
-  `varchar(2)`) but not a decimal literal (`LEFT(s, 2.7)` is `s`'s length); neither is modelled. A length that reads a column
-  or variable gives the string's length. Past the end is `''`, never NULL; a negative length is an error (536)
+  `varchar(2)`) but not a decimal literal (`LEFT(s, 2.7)` is `s`'s length); neither is modelled. A length never folded
+  gives the string's length ("A string's length", under "What the server folds"). Past the end is `''`, never NULL; a negative length is an error (536)
   (`Left_right_and_substring_are_as_long_as_a_literal_length_allows`).
   `SUBSTRING`'s start and length must be an integer or a decimal, `LEFT`'s and `RIGHT`'s length anything that converts to
   `int` implicitly; any other is refused when the procedure is created (8116, 206), so not modelled. Each is converted to
@@ -3906,14 +3914,14 @@ sweep's grid.
 - **`CHARINDEX`**, **`PATINDEX`**: `int`, `bigint` when the string searched is max; NULL when an argument is; a start
   below 1 is 1 (`Charindex_and_patindex_are_int_or_bigint_over_max_and_null_only_for_a_null_argument`), and one wider than
   `int` may overflow, as `SUBSTRING`'s may (above).
-- **`REPLICATE(s, n)`**: the string varying, as long as `s` times a literal `n` up to 8000 bytes, or 8000 bytes otherwise, max
-  staying max. **`SPACE(n)`**: `varchar` of a literal `n` (at least 1) up to 8000, or 8000. Both NULL for a negative count.
+- **`REPLICATE(s, n)`**: the string varying, as long as `s` times a literal `n` up to 8000 bytes, or 8000 bytes for an `n` never folded
+  ("A string's length", under "What the server folds"), max staying max. **`SPACE(n)`**: `varchar` of a literal `n` (at least 1) up to 8000, or 8000 likewise. Both NULL for a negative count.
   The literal count 0 is described as `varchar(2)` whatever the string, and is not modelled
   (`Replicate_and_space_are_as_long_as_a_literal_count_allows_up_to_8000_bytes_and_null_for_a_negative_one`).
 - **`REVERSE`**: the string's length, varying (`Reverse_keeps_the_strings_length_and_makes_it_varying`).
 - **`STUFF(s, start, length, r)`**: varying, `nvarchar` if `s` or `r` is, max if either is; otherwise as long as both less what
   a literal length deletes from a literal start inside `s`, which is at most what is left from it (a length of 5 from the
-  second of three characters deletes two), or 8000 bytes. NULL for a start of 0 or past the end, a negative length or an empty `s`, so always
+  second of three characters deletes two), or 8000 bytes where neither may be folded. NULL for a start of 0 or past the end, a negative length or an empty `s`, so always
   `out-of-range`; a NULL `r` only deletes
   (`Stuff_is_as_long_as_its_strings_less_a_literal_length_and_null_for_a_start_or_length_it_cannot_use`).
 - **`QUOTENAME`**: `nvarchar(258)`; NULL past 128 characters, for a value holding U+0000 or for a quote it doesn't read (it reads
@@ -3921,7 +3929,7 @@ sweep's grid.
   written length, a literal quote or none, and the text (a literal, an exact or padded set, a number, date or GUID converted,
   `DB_NAME()`) rule all three out
   (`Quotename_is_null_for_text_that_holds_u_0000_and_never_for_a_name_or_a_number_as_text`).
-- **`STR(x [, length [, places]])`** of a number: `varchar(10)`, or of a literal length (at least 1), or 8000; NULL for a
+- **`STR(x [, length [, places]])`** of a number: `varchar(10)`, or of a literal length (at least 1), or 8000 for one never folded; NULL for a
   length outside 1 to 8000, so `out-of-range` unless the length and the places are literals; a number too long gives stars
   (`Str_is_varchar_of_its_literal_length_10_by_default_and_null_for_a_length_it_cannot_use`).
 - **`TRANSLATE`**: as `REPLACE`; strings of different lengths are an error. **`SOUNDEX`** (`varchar(5)`) and **`DIFFERENCE`**

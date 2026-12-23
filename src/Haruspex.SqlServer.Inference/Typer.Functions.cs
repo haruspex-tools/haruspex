@@ -65,8 +65,8 @@ internal sealed partial class Typer
     /// <summary>
     /// <c>LEFT</c>, <c>RIGHT</c> and <c>SUBSTRING</c>: the string's type made varying, as long as an integer literal length when
     /// that is shorter (at least 1), max staying max; NULL when an argument is; past the end it is <c>''</c> (observed:
-    /// Left_right_and_substring_are_as_long_as_a_literal_length_allows). A length the server folds (<c>1 + 1</c>) is not
-    /// modelled, one reading a column or variable is the string's length. A start or a length wider than int may overflow. Of a
+    /// Left_right_and_substring_are_as_long_as_a_literal_length_allows). A length the server never folds gives the string's
+    /// length, and one it may fold is not modelled (<see cref="MayBeFolded"/>). A start or a length wider than int may overflow. Of a
     /// binary value, by the same rule, <c>SUBSTRING</c> is varbinary, and <c>LEFT</c> and <c>RIGHT</c>, which convert it to
     /// varchar first, are varchar (observed:
     /// Substring_of_a_binary_value_is_varbinary_and_left_and_right_varchar_as_long_as_a_literal_length_allows).
@@ -98,9 +98,9 @@ internal sealed partial class Typer
                     return NotModelled(call, "a negative length is an error.");
                 n = (int)Math.Clamp(given, 1, type.Length);
             }
-            else if (!ReadsData(length))
+            else if (MayBeFolded(call, length) is { } folded)
             {
-                return NotModelled(call, "a length the server folds from constants is not modelled.");
+                return folded;
             }
         }
 
@@ -110,23 +110,25 @@ internal sealed partial class Typer
         return Typed(part, overflows ? NullReasons.Join(Reasons(values), Overflow(call)) : Reasons(values), call);
     }
 
-    /// <summary>Whether an expression reads a column, a variable or a subquery, so that the server cannot fold it.</summary>
-    private static bool ReadsData(ScalarExpression expression)
+    /// <summary>
+    /// The unknown a function gives when the server may fold one of the lengths its type is made from, which then sets the type as
+    /// a literal does; null when each is an integer literal or never folded (<see cref="NeverFolded(ScalarExpression)"/>), which gives the widest
+    /// type. Which constants fold follows no simple rule, a column named proves nothing (<c>IIF(1 = 1, 2, id)</c> folds), and the widest type
+    /// is no safe answer: ISNULL cuts its second argument to the server's (observed:
+    /// A_length_that_reads_a_column_a_variable_or_a_subquery_is_never_folded_unless_a_constant_decides_past_it,
+    /// A_length_a_constant_decides_may_be_folded_though_it_reads_a_column_and_which_constants_fold_follows_no_simple_rule,
+    /// Isnull_cuts_to_the_length_a_folded_sum_gives_and_a_number_too_long_for_it_is_an_error_or_null). A max string stays max
+    /// whatever its length (observed: A_max_string_stays_max_whatever_its_length_folds_to), so its rule needn't ask.
+    /// </summary>
+    private Value? MayBeFolded(TSqlFragment call, params ReadOnlySpan<ScalarExpression> lengths)
     {
-        var finder = new DataFinder();
-        expression.Accept(finder);
-        return finder.Found;
-    }
+        foreach (var length in lengths)
+        {
+            if (LiteralOf(length) is not (IntegerLiteral, _) && !NeverFolded(length))
+                return NotModelled(call, "a length the server may fold from constants is not modelled; write it as an integer literal.");
+        }
 
-    private sealed class DataFinder : TSqlFragmentVisitor
-    {
-        public bool Found { get; private set; }
-
-        public override void Visit(ColumnReferenceExpression node) => Found = true;
-
-        public override void Visit(VariableReference node) => Found = true;
-
-        public override void Visit(ScalarSubquery node) => Found = true;
+        return null;
     }
 
     /// <summary>

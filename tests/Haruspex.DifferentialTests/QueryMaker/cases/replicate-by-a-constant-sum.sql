@@ -1,8 +1,8 @@
 -- Query maker, seed 1703, shrunk.
 -- claim: returned type varchar: the IR's length or digits differ
--- status: open
+-- status: fixed
 -- session: declared
--- reason: the server folds a constant sum to its value, and types REPLICATE by it as by a literal; the IR's type is wider, so no value breaks it
+-- reason: the server folds a constant sum to its value, and types REPLICATE by it as by a literal; the IR took the widest type, which is no safe answer, since ISNULL cuts to the server's
 -- server: varchar(2) by the driver, where the IR says varchar(8000)
 SET QUOTED_IDENTIFIER ON;
 GO
