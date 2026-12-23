@@ -1,6 +1,6 @@
 -- Query maker, seed 1814, reduced by hand.
 -- claim: crash: InvalidOperationException in BuiltInType.RanksAtLeast
--- status: open
+-- status: fixed
 -- session: declared
 -- reason: haruspex ranks the types of a COALESCE's arguments, and json has no rank there; a window function brings it to do so with no comparison
 -- server: creates it, and returns no rows

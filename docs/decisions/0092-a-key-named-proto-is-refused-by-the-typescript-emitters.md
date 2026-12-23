@@ -17,6 +17,13 @@ inherited member, which Zod 4.6.7 and Valibot 1.6.0 each check as the value give
 with "expected number, received function" (observed). A copy of the parameters with no prototype passes either, but what either
 returns has a prototype again, so the function's guards would bind the member; a refusal costs a rename, as for a column.
 
+**Amended** (22 Dec 2026). A key of JSON of one of those other names is ordinary only where it is always written. One that may be
+absent, in a result or in a parameter's JSON, is refused ([HAR5011](../diagnostics/HAR5011.md)), and so is one that only some objects of a union
+have, since each of the others refuses it by asking for its absence. The reason is the parameter's: Zod 4.6.7 and Valibot 1.6.0 read the inherited member of an object without
+the key, and refuse it (`ZodObservationTests`, `ValibotObservationTests`), so the result was refused whenever the key was left out. A preprocessing step that
+looks for an own key first would check it rightly, but it would be written around every such object for a name few keys have. The JSON Schema
+still says what the value is. Ajv 8.20.0 has the same fault by default, and none with `ownProperties: true`.
+
 **Context.** The Zod emitter printed such a key bare, `z.object({ __proto__: z.string() })`, which in JavaScript sets the shape
 object's prototype rather than adding a key, so the schema had no such key. Observed with the versions `tests/emit-check` pins
 (Zod 4.6.7, TypeScript 7.0.2, mssql 12.7.14, Ajv 8.20.0):
@@ -57,4 +64,5 @@ array the driver hands over for the other names, so writing either would be conf
 the fix, an alias, which costs one word of SQL. None of these names is one a real column is likely to have.
 
 **In the code:** `TypeScriptNames.IsUnusableKey`, `TypeScriptNames.IsInheritedMember`, `TypeScriptPlanner.RequireUsableKeys`,
-`TypeScriptPlanner.RequireDriverColumns`, `TypeScriptPlanner.MayBeAbsent`, and the parameter check in `FunctionPlanner.Plan`.
+`TypeScriptPlanner.RequireDriverColumns`, `TypeScriptPlanner.MayBeAbsent`, `TypeScriptPlanner.RequireKeysAbsentAsWritten`,
+`TypeScriptPlanner.RequireKeysOfEveryVariant`, and the parameter check in `FunctionPlanner.Plan`.

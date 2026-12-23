@@ -14,10 +14,10 @@ public class RunningAloneTests
     private static readonly string[] Folders = ["Haruspex.DifferentialTests", "Shared"];
 
     /// <summary>
-    /// The sweeps' expressions, which run beside the other tests, and the functions the query maker calls
-    /// (<c>QueryMaker/Functions.cs</c>). A file added here needs the same check: the tests that run it, by themselves on a server, leave no 0x80090010 among the security errors of its <c>system_health</c> session.
+    /// The sweeps' expressions, which run beside the other tests, the functions the query maker calls (<c>QueryMaker/Functions.cs</c>),
+    /// and the calls <c>ArgumentTypeGridTests</c> creates procedures of and never runs. A file added here needs the same check: the tests that run it, by themselves on a server, leave no 0x80090010 among the security errors of its <c>system_health</c> session.
     /// </summary>
-    private static readonly string[] BesideTheOthers = ["AutoPlacement.cs", "CatalogueSweep.cs", "Functions.cs"];
+    private static readonly string[] BesideTheOthers = ["ArgumentCalls.cs", "AutoPlacement.cs", "CatalogueSweep.cs", "Functions.cs"];
 
     [Fact]
     public void The_collection_runs_beside_no_other() =>

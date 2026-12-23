@@ -47,6 +47,14 @@ internal static class TypeScriptModuleNames
     /// </summary>
     public const string PlainRecordHelperName = "plainRecord";
 
+    /// <summary>
+    /// The name of the Valibot module's helper that keeps every key an object doesn't list, which no imported name may take. It binds no type.
+    /// </summary>
+    public const string OpenObjectHelperName = "openObject";
+
+    /// <summary>The name of the Valibot module's check that an object has a key of its own, which no imported name may take. It binds no type.</summary>
+    public const string OwnKeyHelperName = "hasOwnKey";
+
     /// <summary>The name the step helper binds in the module, which no imported name may take. It binds no type.</summary>
     public const string MultipleOfHelperName = "isMultipleOf";
 

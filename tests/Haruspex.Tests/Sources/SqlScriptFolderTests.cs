@@ -210,6 +210,26 @@ public class SqlScriptFolderTests
         Assert.Empty(follows.Columns);
     }
 
+    [Theory]
+    [InlineData("CREATE TABLE shop.depot (id int NOT NULL, INDEX ix UNIQUE ($node_id)) AS NODE;")]
+    [InlineData("CREATE TABLE shop.depot (id int NOT NULL, INDEX ix UNIQUE ($edge_id)) AS EDGE;")]
+    [InlineData("CREATE TABLE shop.depot (id int NOT NULL, INDEX ix UNIQUE (id, $from_id, $to_id)) AS EDGE;")]
+    [InlineData("CREATE TABLE shop.depot (id int NOT NULL) AS NODE;\nGO\nCREATE UNIQUE INDEX ix ON shop.depot ($node_id);")]
+    public void A_key_over_a_pseudo_column_is_left_out_of_its_table(string sql)
+    {
+        // SQL Server takes the graph ones (observed: GraphTableObservationTests, An_index_may_hold_a_graph_table_s_own_ids).
+        using var dir = new TempDirectory();
+        dir.File("graph.sql", sql);
+
+        var read = SqlScriptFolder.Read(dir.Path);
+
+        Assert.Empty(read.Diagnostics);
+        var depot = read.Model.FindTable(new ObjectName("shop", "depot"))!;
+        Assert.Equal(["id"], depot.Columns.Select(c => c.Name));
+        Assert.Empty(depot.UniqueKeys);
+        Assert.Empty(depot.PrimaryKey);
+    }
+
     [Fact]
     public void A_node_table_and_an_edge_table_are_read_as_their_kinds()
     {

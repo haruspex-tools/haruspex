@@ -1,6 +1,6 @@
 -- Query maker, seed 1602, shrunk.
 -- claim: claim results[0][].c*: a non-null value
--- status: open
+-- status: fixed
 -- session: declared
 -- reason: a join under OUTER APPLY may find no row, so its ON proves nothing of the outer row's column
 -- server: NULL

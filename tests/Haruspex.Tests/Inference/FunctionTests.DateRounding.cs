@@ -8,7 +8,7 @@ public partial class FunctionTests
         // Datetrunc_and_date_bucket_keep_the_dates_type_and_are_null_only_for_a_null_date_or_width. The origin's NULL doesn't count.
         var doc = Procedure("""
             SELECT DATETRUNC(month, da) AS a, DATETRUNC(minute, tm) AS b, DATETRUNC(day, dto) AS c, DATE_BUCKET(week, 1, d2) AS d,
-                   DATE_BUCKET(day, v, sdt) AS e, DATE_BUCKET(hour, 2, dt, dt) AS f, DATE_BUCKET(day, 2, da, d2) AS g, DATETRUNC(month, s) AS h
+                   DATE_BUCKET(day, v, sdt) AS e, DATE_BUCKET(hour, 2, dt, dt) AS f, DATETRUNC(month, s) AS h
             FROM dbo.t;
             """);
         Assert.Equal("date", Typed(doc, "a"));
@@ -17,7 +17,7 @@ public partial class FunctionTests
         Assert.Equal("datetime2(3)", Typed(doc, "d"));
         Assert.Equal("smalldatetime nullable-column nullable-column", Typed(doc, "e"));
         Assert.Equal("datetime", Typed(doc, "f"));
-        Unknown(doc, "g");
+        Refused("DATE_BUCKET(day, 2, da, d2)", "datetime2(3) as argument 4", 8116);
         Unknown(doc, "h");
     }
 
@@ -49,11 +49,10 @@ public partial class FunctionTests
     public void At_time_zone_is_datetimeoffset_of_the_dates_fractional_digits_null_only_as_the_date_or_zone_is()
     {
         // At_time_zone_is_datetimeoffset_of_the_dates_fractional_digits_and_null_only_for_a_null_date_or_zone. A date past the
-        // range is held at its end, so nothing overflows; a date, time, string or number is refused, so not modelled.
+        // range is held at its end, so nothing overflows; a date, time, string or number is refused.
         var doc = Procedure("""
             SELECT d2 AT TIME ZONE 'UTC' AS a, dt AT TIME ZONE ns AS b, sdt AT TIME ZONE 'UTC' AS c, dto AT TIME ZONE s AS d,
-                   (d21 AT TIME ZONE 'UTC') AT TIME ZONE 'GMT Standard Time' AS e, da AT TIME ZONE 'UTC' AS f, tm AT TIME ZONE 'UTC' AS g,
-                   s AT TIME ZONE 'UTC' AS h, d2 AT TIME ZONE n AS i
+                   (d21 AT TIME ZONE 'UTC') AT TIME ZONE 'GMT Standard Time' AS e
             FROM dbo.t;
             """);
         Assert.Equal("datetimeoffset(3)", Typed(doc, "a"));
@@ -61,22 +60,22 @@ public partial class FunctionTests
         Assert.Equal("datetimeoffset(0) nullable-column", Typed(doc, "c"));
         Assert.Equal("datetimeoffset(4) nullable-column", Typed(doc, "d"));
         Assert.Equal("datetimeoffset(1) nullable-column", Typed(doc, "e"));
-        Unknown(doc, "f");
-        Unknown(doc, "g");
-        Unknown(doc, "h");
-        Unknown(doc, "i");
+        Refused("da AT TIME ZONE 'UTC'", "date as argument 1", 8116);
+        Refused("tm AT TIME ZONE 'UTC'", "time(2) as argument 1", 8116);
+        Refused("s AT TIME ZONE 'UTC'", "varchar(10) as argument 1", 8116);
+        Refused("d2 AT TIME ZONE n", "int as argument 2", 8116);
     }
 
     [Fact]
     public void Isdate_is_an_int_0_or_1_never_null_even_of_a_null()
     {
         // Isdate_is_an_int_never_null, Isdate_and_isjson_give_0_or_1_and_isjson_null_for_null.
-        var doc = Procedure("SELECT ISDATE(ns) AS a, ISDATE(NULL) AS b, ISDATE(dt) AS c, ISDATE(da) AS d FROM dbo.t;");
+        var doc = Procedure("SELECT ISDATE(ns) AS a, ISDATE(NULL) AS b, ISDATE(dt) AS c FROM dbo.t;");
         Assert.Equal("int", Typed(doc, "a"));
         Assert.Equal(("0", "1", "ISDATE"), Range(doc, "a"));
         Assert.Equal(("0", "1", "ISDATE"), Range(doc, "b"));
         Assert.Equal("int", Typed(doc, "b"));
         Assert.Equal("int", Typed(doc, "c"));
-        Unknown(doc, "d");
+        Refused("ISDATE(da)", "date", 8116);
     }
 }

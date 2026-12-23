@@ -42,6 +42,9 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     /// <summary>The synonyms this script creates or drops, played in its order; there is no <c>ALTER SYNONYM</c>.</summary>
     private readonly ScriptDefinitions<Synonym> synonyms = new(into.Diagnostics);
 
+    /// <summary>What stands around each definition of the script being read.</summary>
+    private ScriptCreations? creations;
+
     /// <summary>A script that starts with the default settings, as a folder's does.</summary>
     public ScriptReader(string file, SchemaDeclarations into)
         : this(file, into, ScriptSettings.Default)
@@ -56,6 +59,11 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     {
         ArgumentNullException.ThrowIfNull(script);
         WeakeningStatements.Read(script, file, into, deployment: false);
+        creations = new ScriptCreations(script);
+        into.TakenAway.AddRange(creations.TakenAway);
+        into.OtherNames.AddRange(creations.OtherNames);
+        into.DroppedSchemas.AddRange(creations.DroppedSchemas);
+        into.Schemas.AddRange(creations.Schemas.Select(s => new CreatedSchema(s, creations.IsGuarded ? file : null)));
         foreach (var statement in script.Batches.SelectMany(b => b.Statements))
             Read(statement);
 
@@ -85,6 +93,9 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         }
     }
 
+    /// <summary>Where the batch of a definition starts, when it defines another table, type or sequence too.</summary>
+    private SourceLocation? SharedBatch(TSqlStatement definition) => creations?.SharedBatch(definition) is { } first ? At(first) : null;
+
     /// <summary>One statement of a batch: what it defines or changes, by kind, one reader each.</summary>
     private void Read(TSqlStatement statement)
     {
@@ -105,7 +116,8 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                 break;
             case CreateIndexStatement { Unique: true, FilterPredicate: null } index when NamesThisDatabasesTable(index.OnName):
                 // As a key ALTER TABLE adds (AddedKey), and passed over in the same places.
-                into.AddedKeys.Add(new AddedKey(SyntaxReader.Name(index.OnName), SyntaxReader.Key(index, SyntaxReader.Span(file, index))));
+                if (SyntaxReader.Key(index, SyntaxReader.Span(file, index)) is { } unique)
+                    into.AddedKeys.Add(new AddedKey(SyntaxReader.Name(index.OnName), unique));
                 break;
             case CreateFullTextIndexStatement { KeyIndexName: { } key } fullText when NamesThisDatabasesTable(fullText.OnName):
                 into.FullTextKeys.Add((SyntaxReader.Name(fullText.OnName), new FullTextKey(key.Value, At(fullText))));
@@ -136,14 +148,14 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                 into.Define(
                     into.Sequences,
                     sequenceName,
-                    new Sequence(sequenceName, SyntaxReader.Span(file, sequence), declared is null ? Sequence.Undeclared : SyntaxReader.Type(declared)),
+                    new Sequence(sequenceName, SyntaxReader.Span(file, sequence), declared is null ? Sequence.Undeclared : SyntaxReader.Type(declared)) { Creation = TableCreationReader.Read(sequence), MayNotStand = creations?.Doubt(sequence), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(sequence) },
                     At(sequence));
                 break;
             case AlterXmlSchemaCollectionStatement addition:
                 into.XmlSchemaAdditions.Add((SyntaxReader.Name(addition.Name), addition.Expression is StringLiteral { Value: var added } ? added : null));
                 break;
             case CreateTypeTableStatement table:
-                var tableType = SyntaxReader.TableType(SyntaxReader.Name(table.Name), table.Definition, SyntaxReader.Span(file, table));
+                var tableType = SyntaxReader.TableType(SyntaxReader.Name(table.Name), table.Definition, SyntaxReader.Span(file, table)) with { Creation = TableCreationReader.Read(table), MayNotStand = creations?.Doubt(table), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(table) };
                 into.Define(into.UserTypes, tableType.Name, tableType, At(table));
                 break;
             case ProcedureStatementBody numbered when OtherNumber.Of(numbered, file) is { } other:
@@ -325,7 +337,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         var read = SyntaxReader.Table(name, statement.Definition ?? new TableDefinition(), SyntaxReader.Span(file, statement), statement.AsNode ? GraphKind.Node : statement.AsEdge ? GraphKind.Edge : GraphKind.None);
 
         // Its computed columns compare with NULL by the setting in force when it is created, as a module's body does.
-        var table = read with { AnsiNullsOff = ansiNullsOff };
+        var table = read with { AnsiNullsOff = ansiNullsOff, Creation = TableCreationReader.Read(statement), MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(statement) };
         into.Define(into.Tables, name, table, At(statement));
         ReadCascadingKeys(name, statement.Definition);
     }
@@ -355,7 +367,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         var name = SyntaxReader.Name(alias.Name);
         var nullability = alias.NullableConstraint is null ? DeclaredNullability.NotDeclared
             : alias.NullableConstraint.Nullable ? DeclaredNullability.Null : DeclaredNullability.NotNull;
-        into.Define(into.UserTypes, name, new AliasType(name, SyntaxReader.Span(file, alias), baseType, nullability), At(alias));
+        into.Define(into.UserTypes, name, new AliasType(name, SyntaxReader.Span(file, alias), baseType, nullability) { MayNotStand = creations?.Doubt(alias), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(alias) }, At(alias));
     }
 
     /// <summary>
@@ -369,11 +381,12 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         if (statement is not AlterTableAddTableElementStatement add)
             return;
         ReadCascadingKeys(name, add.Definition);
+        into.AddedConstraints.AddRange(TableCreationReader.ConstraintNames(add.Definition).Select(n => new ObjectName(name.Schema, n)));
         if (add.Definition.ColumnDefinitions.Count == 0 && NamesThisDatabasesTable(statement.SchemaObjectName))
         {
             var span = SyntaxReader.Span(file, statement);
-            foreach (var key in add.Definition.TableConstraints.OfType<UniqueConstraintDefinition>())
-                into.AddedKeys.Add(new AddedKey(name, SyntaxReader.Key(key, span)));
+            foreach (var key in add.Definition.TableConstraints.OfType<UniqueConstraintDefinition>().Select(k => SyntaxReader.Key(k, span)).OfType<UniqueKey>())
+                into.AddedKeys.Add(new AddedKey(name, key));
         }
     }
 

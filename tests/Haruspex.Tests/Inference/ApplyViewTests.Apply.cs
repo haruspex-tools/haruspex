@@ -40,6 +40,30 @@ public partial class ApplyViewTests
     }
 
     [Theory]
+    [InlineData("p.v = t.n")]
+    [InlineData("p.a = u.id AND t.n = 5")]
+    public void An_on_inside_an_outer_apply_proves_nothing_of_the_row_it_is_applied_to(string on)
+    {
+        // An_on_inside_an_outer_apply_never_drops_the_row_it_is_applied_to: a row of t with no match is returned, whatever it holds.
+        var outer = Procedure($"SELECT t.n, p.v FROM dbo.t AS t OUTER APPLY (dbo.u AS u JOIN dbo.pair AS p ON {on}) WHERE t.id > 0;");
+
+        Assert.Equal([IrNullRule.NullableColumn], Rules(outer, "n"));
+        Assert.Null(Assert.IsType<IrScalar>(Field(outer, "n").Type).Facets?.Values);
+
+        // CROSS APPLY drops it.
+        Assert.Empty(Rules(Procedure($"SELECT t.n FROM dbo.t AS t CROSS APPLY (dbo.u AS u JOIN dbo.pair AS p ON {on});"), "n"));
+    }
+
+    [Fact]
+    public void An_on_inside_an_outer_apply_leaves_its_own_columns_nullable()
+    {
+        var doc = Procedure("SELECT u.t_id, p.v FROM dbo.t AS t OUTER APPLY (dbo.u AS u JOIN dbo.pair AS p ON p.v = u.t_id);");
+
+        Assert.Equal([IrNullRule.UnmatchedLateralRow], Rules(doc, "t_id"));
+        Assert.Equal([IrNullRule.UnmatchedLateralRow], Rules(doc, "v"));
+    }
+
+    [Theory]
     [InlineData("CROSS")]
     [InlineData("OUTER")]
     public void An_ungrouped_aggregate_applied_is_one_row_so_its_columns_keep_their_own_nullability(string apply)

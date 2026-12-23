@@ -1,0 +1,434 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "functions/category_within.sql": "06754490a915dd4f05fa0ef89b8e0bb5d079c1358322acc21702dd71e6d8a85a",
+      "functions/parts_by_name.sql": "6dbe8ea28d0053a6bccb921e51e631eaa167b276d02b07fd0ec140c44bc40409",
+      "functions/parts_in_a_list.sql": "8ee42f959955a79a0fdae1c0004b1b8c34fcc87fcf3fe06aa911e062c7fe6879",
+      "functions/parts_or_note.sql": "8d840fa0bb74a1f23e814ff0ee7a230afd8b640b2e7ab506443c8332296e06ef",
+      "functions/rows_by_name.sql": "7f42e9c6e84020430a3839677b8272e5a8fb8773aa4969d62dfefb449f15dccd",
+      "procedures/show_nested.sql": "8445c24d598547aaa42d746cacef8f0b355344faa18195853fffdf9dead6a339",
+      "tables/category.sql": "f089fe73634a02fe864657c61aebf883dd20aa229e45aba9461731aa64da6285"
+    }
+  },
+  "objects": [
+    {
+      "id": "bom.show_nested",
+      "name": "ShowNested",
+      "kind": "procedure",
+      "at": "procedures/show_nested.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@part_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        },
+        {
+          "name": "@category_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "json",
+          "type": {
+            "ref": "ShowNestedRow"
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "CategoryWithinNode": {
+      "kind": "object",
+      "recursive": true,
+      "identity": {
+        "function": "cat.category_within",
+        "path": "<cat.category_within>"
+      },
+      "fields": [
+        {
+          "name": "within",
+          "type": {
+            "kind": "tuple",
+            "items": [
+              {
+                "type": {
+                  "kind": "string",
+                  "sql": "varchar(2)",
+                  "maxLength": {
+                    "value": 2,
+                    "unit": "bytes",
+                    "from": {
+                      "type": "varchar(2)"
+                    }
+                  },
+                  "values": {
+                    "match": "exact",
+                    "items": [
+                      "in"
+                    ],
+                    "from": [
+                      {
+                        "expression": "functions/category_within.sql:8:27"
+                      }
+                    ]
+                  }
+                },
+                "nullable": false
+              },
+              {
+                "type": {
+                  "ref": "CategoryWithinNode"
+                },
+                "nullable": true,
+                "nullableBecause": [
+                  {
+                    "rule": "empty-subquery",
+                    "at": "functions/category_within.sql:7:17"
+                  }
+                ]
+              }
+            ]
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "cat.category.parent_id",
+              "sql": "int",
+              "at": "tables/category.sql:4:5"
+            }
+          ]
+        }
+      ]
+    },
+    "PartsByNameNode": {
+      "kind": "object",
+      "recursive": true,
+      "identity": {
+        "function": "bom.parts_by_name",
+        "path": "<bom.parts_by_name>"
+      },
+      "fields": [
+        {
+          "name": "parts",
+          "type": {
+            "kind": "record",
+            "values": {
+              "ref": "PartsByNameNode"
+            },
+            "valuesNullable": true,
+            "valuesNullableBecause": [
+              {
+                "rule": "empty-subquery",
+                "at": "functions/parts_by_name.sql:7:17"
+              }
+            ]
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "functions/parts_by_name.sql:9:20"
+            },
+            {
+              "rule": "empty-subquery",
+              "at": "functions/parts_by_name.sql:8:27"
+            }
+          ]
+        }
+      ]
+    },
+    "PartsInAListNode": {
+      "kind": "object",
+      "recursive": true,
+      "identity": {
+        "function": "bom.parts_in_a_list",
+        "path": "<bom.parts_in_a_list>"
+      },
+      "fields": [
+        {
+          "name": "parts",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "PartsInAListNode"
+            },
+            "itemsNullable": true,
+            "itemsNullableBecause": [
+              {
+                "rule": "empty-subquery",
+                "at": "functions/parts_in_a_list.sql:7:17"
+              }
+            ],
+            "minItems": 1
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "functions/parts_in_a_list.sql:9:20"
+            }
+          ]
+        }
+      ]
+    },
+    "PartsOrNoteNode": {
+      "kind": "object",
+      "recursive": true,
+      "identity": {
+        "function": "bom.parts_or_note",
+        "path": "<bom.parts_or_note>"
+      },
+      "fields": [
+        {
+          "name": "parts",
+          "type": {
+            "kind": "record",
+            "values": {
+              "kind": "union",
+              "variants": [
+                {
+                  "ref": "PartsOrNoteNode"
+                },
+                {
+                  "ref": "PartsOrNoteNodePart"
+                }
+              ]
+            },
+            "valuesNullable": true,
+            "valuesNullableBecause": [
+              {
+                "rule": "empty-subquery",
+                "at": "functions/parts_or_note.sql:7:17"
+              }
+            ]
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "functions/parts_or_note.sql:9:20"
+            },
+            {
+              "rule": "empty-subquery",
+              "at": "functions/parts_or_note.sql:8:27"
+            }
+          ]
+        }
+      ]
+    },
+    "PartsOrNoteNodePart": {
+      "kind": "object",
+      "identity": {
+        "function": "bom.parts_or_note",
+        "path": "<bom.parts_or_note>.parts{}"
+      },
+      "fields": [
+        {
+          "name": "note",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(9)",
+            "maxLength": {
+              "value": 9,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(9)"
+              }
+            },
+            "values": {
+              "match": "exact",
+              "items": [
+                "used once"
+              ],
+              "from": [
+                {
+                  "expression": "functions/parts_or_note.sql:11:42"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "RowsByNameNode": {
+      "kind": "object",
+      "recursive": true,
+      "identity": {
+        "function": "bom.rows_by_name",
+        "path": "<bom.rows_by_name>"
+      },
+      "fields": [
+        {
+          "name": "parts",
+          "type": {
+            "kind": "record",
+            "values": {
+              "kind": "array",
+              "items": {
+                "ref": "RowsByNameNode"
+              },
+              "minItems": 1
+            },
+            "valuesNullable": true,
+            "valuesNullableBecause": [
+              {
+                "rule": "empty-subquery",
+                "at": "functions/rows_by_name.sql:8:17"
+              }
+            ]
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "functions/rows_by_name.sql:9:35"
+            },
+            {
+              "rule": "empty-subquery",
+              "at": "functions/rows_by_name.sql:9:27"
+            }
+          ]
+        }
+      ]
+    },
+    "ShowNestedRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "bom.show_nested",
+        "path": "results[0]"
+      },
+      "fields": [
+        {
+          "name": "by_name",
+          "type": {
+            "ref": "PartsByNameNode"
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-subquery",
+              "at": "functions/parts_by_name.sql:7:17"
+            }
+          ]
+        },
+        {
+          "name": "in_a_list",
+          "type": {
+            "ref": "PartsInAListNode"
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-subquery",
+              "at": "functions/parts_in_a_list.sql:7:17"
+            }
+          ]
+        },
+        {
+          "name": "or_note",
+          "type": {
+            "ref": "PartsOrNoteNode"
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-subquery",
+              "at": "functions/parts_or_note.sql:7:17"
+            }
+          ]
+        },
+        {
+          "name": "rows_by_name",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "RowsByNameNode"
+            },
+            "minItems": 1
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-subquery",
+              "at": "functions/rows_by_name.sql:8:17"
+            }
+          ]
+        },
+        {
+          "name": "within",
+          "type": {
+            "ref": "CategoryWithinNode"
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-subquery",
+              "at": "functions/category_within.sql:7:17"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

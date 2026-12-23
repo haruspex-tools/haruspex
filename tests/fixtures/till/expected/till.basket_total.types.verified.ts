@@ -9,7 +9,7 @@
 
 export interface BasketTotalRow {
   product_id: number
-  quantity: number
+  quantity: 2
   note: string | null
 }
 

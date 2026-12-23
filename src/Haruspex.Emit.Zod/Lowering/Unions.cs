@@ -42,15 +42,27 @@ internal static class Unions
         if (wideRoot is { Method: "number" } && wideChecks.Count == 0)
             return narrowRoot.Method is "number" or "int" or "int32" or "literal";
 
+        // A string sent, whose length is checked in UTF-16 code units, which a code point takes one or two of: so a maximum of code
+        // units is one of code points, and never the other way.
+        if (wideRoot is { Method: "string" } && wideChecks.Count > 0 && wideChecks.All(c => Units(c) is not null) && wideChecks.Min(Units) is { } limit)
+        {
+            return narrowRoot switch
+            {
+                { Method: "enum", Arguments: [ArrayLiteral items] } => items.Items.All(i => i is Text text && text.Value.Length <= limit),
+                { Method: "string" } => narrowChecks.Any(c => Units(c) <= limit),
+                _ => false,
+            };
+        }
+
         if (wideRoot is { Method: "string" } && wideChecks.All(c => c.Method == "max"))
         {
-            var limit = wideChecks.Select(Length).DefaultIfEmpty(int.MaxValue).Min();
+            var most = wideChecks.Select(Length).DefaultIfEmpty(int.MaxValue).Min();
             return narrowRoot switch
             {
                 // Zod counts a string's length in code points (observed: ZodObservationTests), as .NET's runes do, a lone surrogate
                 // being one.
-                { Method: "enum", Arguments: [ArrayLiteral items] } => items.Items.All(i => i is Text text && text.Value.EnumerateRunes().Count() <= limit),
-                { Method: "string" } => narrowChecks.Any(c => c.Method is "max" or "length" && Length(c) <= limit) || limit == int.MaxValue,
+                { Method: "enum", Arguments: [ArrayLiteral items] } => items.Items.All(i => i is Text text && text.Value.EnumerateRunes().Count() <= most),
+                { Method: "string" } => narrowChecks.Any(c => (c.Method is "max" or "length" && Length(c) <= most) || Units(c) <= most) || most == int.MaxValue,
                 _ => false,
             };
         }
@@ -59,11 +71,15 @@ internal static class Unions
     }
 
     /// <summary>
-    /// Whether a method only narrows the values its builder takes: a named check of the value, or the exact check of a number's step,
-    /// the one <c>.refine</c> that stands for such a check (<c>.multipleOf</c>). Any other refine keeps its variant.
+    /// Whether a method only narrows the values its builder takes: a named check of the value, or one of the two <c>.refine</c>s that
+    /// stand for such a check, the exact one of a number's step (<c>.multipleOf</c>) and that of a string's code units (<c>.max</c>). Any
+    /// other refine keeps its variant.
     /// </summary>
     private static bool ChecksTheValue(Call check) =>
-        ValueChecks.Contains(check.Method) || check is { Method: "refine", Arguments: [MultipleOfStep, ..] };
+        ValueChecks.Contains(check.Method) || check is { Method: "refine", Arguments: [MultipleOfStep or UnitsAtMost, ..] };
+
+    /// <summary>The most UTF-16 code units a check allows, or null for any other check.</summary>
+    private static int? Units(Call check) => check is { Method: "refine", Arguments: [UnitsAtMost most, ..] } ? most.Units : null;
 
     /// <summary>The expression without its notes, which don't change what it accepts.</summary>
     private static ZodExpression Bare(ZodExpression expression) => expression is Noted noted ? Bare(noted.Expression) : expression;

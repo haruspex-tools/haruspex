@@ -92,6 +92,7 @@ public partial class DmlTests
     [Theory]
     [InlineData("WITH c AS (SELECT DISTINCT label FROM dbo.item) UPDATE c SET label = N'x' OUTPUT inserted.label;", "DISTINCT")]
     [InlineData("WITH c AS (SELECT label FROM dbo.item GROUP BY label) UPDATE c SET label = N'x' OUTPUT inserted.label;", "GROUP BY")]
+    [InlineData("WITH c AS (SELECT id, label FROM dbo.item HAVING 1 = 1) UPDATE c SET label = N'x' OUTPUT inserted.label;", "HAVING")]
     [InlineData("WITH c AS (SELECT id, label FROM dbo.item UNION ALL SELECT id, text FROM dbo.note) UPDATE c SET label = N'x' OUTPUT inserted.label;", "set operation")]
     [InlineData("WITH c AS (SELECT id, label, COUNT(*) OVER () AS k FROM dbo.item) UPDATE c SET label = N'x' OUTPUT inserted.label;", "computed")]
     [InlineData("WITH c AS (SELECT id, CAST(label AS nvarchar(50)) AS label FROM dbo.item) UPDATE c SET id = 1 OUTPUT inserted.label;", "computed")]

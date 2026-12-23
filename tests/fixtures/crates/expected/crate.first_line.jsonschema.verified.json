@@ -24,6 +24,7 @@
               "maxLength": 20
             },
             {
+              "description": "Read as varchar(20), which doesn't keep a number of more than 20 characters whole; that isn't checked here.",
               "type": "number"
             },
             {
@@ -50,6 +51,7 @@
               "maxLength": 20
             },
             {
+              "description": "Read as varchar(20), which doesn't keep a number of more than 20 characters whole; that isn't checked here.",
               "type": "number"
             },
             {
