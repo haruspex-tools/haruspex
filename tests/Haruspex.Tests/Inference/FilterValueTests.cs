@@ -51,6 +51,30 @@ public class FilterValueTests
         Assert.Contains(set.From, f => f.Kind == IrFactSourceKind.Filter);
     }
 
+    // ---- literals without N ---------------------------------------------------------------------------------------------
+
+    private const string Western = "SQL_Latin1_General_CP1_CI_AS";
+
+    private static IrDocument Under(string? collation, string body) =>
+        InferProcedure.InferUnder(collation, "dbo.p", ("o.sql", Orders), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{body}"));
+
+    [Theory]
+    // The server compares with 'O' (observed: A_filter_of_a_literal_without_n_keeps_what_the_code_page_makes_of_it).
+    [InlineData(Western, "'Ω'", null)]
+    [InlineData(null, "'é'", null)]
+    [InlineData(Western, "'é'", "é")]
+    [InlineData(null, "N'Ω'", "Ω")]
+    public void A_filters_literal_without_n_gives_a_set_only_where_it_is_the_text_written(string? collation, string literal, string? item) =>
+        Assert.Equal(item, Scalar(Under(collation, $"SELECT o.kind FROM shop.orders AS o WHERE o.kind = {literal};"), "kind").Facets?.Values?.Items.Single().Text);
+
+    [Theory]
+    [InlineData("o.kind IN ('Ω', N'ok')", "WHEN N'Ω' THEN 1 WHEN N'ok' THEN 2", true)]
+    [InlineData("o.kind IN (N'Ω', N'ok')", "WHEN 'Ω' THEN 1 WHEN N'ok' THEN 2", true)]
+    [InlineData("o.kind IN (N'Ω', N'ok')", "WHEN N'Ω' THEN 1 WHEN N'ok' THEN 2", false)]
+    [InlineData("o.kind IN ('é', N'ok')", "WHEN N'é' THEN 1 WHEN N'ok' THEN 2", false)]
+    public void A_case_is_not_decided_by_a_literal_that_may_be_other_text(string filter, string whens, bool nullable) =>
+        Assert.Equal(nullable, Field(Under(Western, $"SELECT CASE o.kind {whens} END AS k FROM shop.orders AS o WHERE {filter};"), "k").NullableBecause.Count > 0);
+
     // ---- which filters prove a set --------------------------------------------------------------------------------------
 
     [Theory]

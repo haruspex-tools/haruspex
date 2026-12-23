@@ -184,7 +184,7 @@ public static class SchemaRules
             facts = facts with { Length = length with { IsFixed = false } };
         foreach (var check in table.Checks)
         {
-            if (CheckReader.Read(table, column, type, check, collation) is { } proved)
+            if (CheckReader.Read(table, column, type, check, collation, model.DefaultCollation) is { } proved)
                 facts = Narrow(facts, proved);
         }
 

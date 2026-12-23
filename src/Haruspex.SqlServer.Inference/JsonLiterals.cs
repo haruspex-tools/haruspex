@@ -40,7 +40,7 @@ internal static class JsonLiterals
     /// character the code page lacks comes out changed (<c>'["ā"]'</c> as <c>["a"]</c>), a key's too, but a JSON escape, which is
     /// ASCII, is kept and read as the character (<c>'["\u0101"]'</c> as <c>["ā"]</c>; observed:
     /// A_literal_without_n_is_converted_to_the_code_page_before_it_is_read_as_json). Which characters the code page has is not
-    /// known here, so such a literal is read only when its text is ASCII (<see cref="CodePageText.Holds"/>, the floor).
+    /// known here, so such a literal is read only when its text is ASCII (<see cref="CodePages.Holds"/>, the floor).
     /// </param>
     public static Shape Parse(string text, bool national, SourceLocation at)
     {
@@ -58,7 +58,7 @@ internal static class JsonLiterals
         {
             if (document.RootElement.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array))
                 return NotJson(text, at, "is a bare JSON scalar, which json_query, OPENJSON and JSON_VALUE refuse (13609)");
-            if (!national && !CodePageText.Holds(collation: null, text))
+            if (!national && !CodePages.Holds(collation: null, text))
                 return NotJson(text, at, "is not an N'' literal and has a character that is not ASCII, which the database's code page may change");
             if (HasEscapedKey(text))
                 return NotJson(text, at, "has a key written with an escape, which a path never finds though OPENJSON gives it");

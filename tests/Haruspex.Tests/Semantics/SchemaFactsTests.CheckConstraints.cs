@@ -34,7 +34,7 @@ public partial class SchemaFactsTests
     [InlineData("varchar(10) COLLATE French_CI_AS NULL CHECK (c IN ('open'))", ValueComparison.Collation)]
     // A name no collation has: not read as binary, though it says BIN2.
     [InlineData("varchar(10) COLLATE Latin1_General_100_BIN2_UFT8 NULL CHECK (c IN ('open'))", ValueComparison.Collation)]
-    [InlineData("varchar(10) COLLATE Latin1_General_100_CI_AS NULL CHECK (c IN ('open', 'café'))", ValueComparison.Collation)]
+    [InlineData("varchar(10) COLLATE Latin1_General_100_CI_AS NULL CHECK (c IN ('open', N'café'))", ValueComparison.Collation)]
     [InlineData("varchar(10) COLLATE Latin1_General_100_CI_AS NULL CHECK (c IN ('open', 'OPEN'))", ValueComparison.Collation)]
     // A literal outside ASCII in a code-page column could be converted to another character ('?') before comparing.
     [InlineData("varchar(10) COLLATE Latin1_General_100_BIN2 NULL CHECK (c IN (N'é'))", ValueComparison.Collation)]
@@ -56,17 +56,76 @@ public partial class SchemaFactsTests
         Assert.Equal(comparison, Column(definition).Values!.Comparison);
 
     [Theory]
-    // A literal without N is varchar in the database's code page, whatever the column is, so a character outside printable ASCII
-    // may already be another ('Ω' becomes 'O') when it is compared (observed:
-    // A_literal_without_n_is_converted_to_the_databases_code_page_before_it_is_compared).
-    [InlineData("nvarchar(10) COLLATE Latin1_General_100_BIN2 NULL CHECK (c IN ('Ω', 'ok'))", ValueComparison.Collation)]
-    [InlineData("varchar(20) COLLATE Latin1_General_100_BIN2_UTF8 NULL CHECK (c IN ('Ā', 'ok'))", ValueComparison.Collation)]
+    // A literal without N is varchar in the database's code page, whatever the column is, and a backslash is another character
+    // in some.
     [InlineData("nvarchar(10) COLLATE Latin1_General_100_BIN NULL CHECK (c = 'a\\b')", ValueComparison.Collation)]
     // Written with N, or in printable ASCII, the literal is what is compared.
     [InlineData("nvarchar(10) COLLATE Latin1_General_100_BIN2 NULL CHECK (c IN (N'Ω', 'ok'))", ValueComparison.Padded)]
     [InlineData("varchar(20) COLLATE Latin1_General_100_BIN2_UTF8 NULL CHECK (c IN (N'Ā', 'ok'))", ValueComparison.Padded)]
-    public void A_literal_without_n_outside_printable_ascii_is_not_read_as_written(string definition, ValueComparison comparison) =>
+    public void A_literal_without_n_outside_printable_ascii_is_a_note(string definition, ValueComparison comparison) =>
         Assert.Equal(comparison, Column(definition).Values!.Comparison);
+
+    private const string Western = "SQL_Latin1_General_CP1_CI_AS";
+
+    /// <summary>The set proved of <c>c</c> in a database of <paramref name="collation"/>, its items apart by a bar; null for none.</summary>
+    private static string? SetUnder(string? collation, string sql)
+    {
+        var model = Model(sql).WithDeclaredCollation(collation);
+        var table = model.FindTable(new ObjectName("dbo", "t"))!;
+        return SchemaRules.ColumnFacts(model, table, table.Column("c")!).Values?.Strings is { } strings ? string.Join("|", strings) : null;
+    }
+
+    [Theory]
+    // The database's code page lacks the character, so the server compares with another: no set at all (observed:
+    // A_literal_without_n_is_converted_to_the_databases_code_page_before_it_is_compared).
+    [InlineData(Western, "nvarchar(10) NULL CHECK (c IN ('Ω', 'ok'))", null)]
+    [InlineData(Western, "varchar(20) COLLATE Latin1_General_100_BIN2_UTF8 NULL CHECK (c IN ('Ā', 'ok'))", null)]
+    [InlineData(Western, "nvarchar(10) NULL CHECK (c = 'Ω' OR c = 'ok')", null)]
+    [InlineData("Cyrillic_General_CI_AS", "nvarchar(10) NULL CHECK (c = 'é')", null)]
+    // It holds the character, and the column holds Unicode or has the same code page.
+    [InlineData(Western, "nvarchar(10) NULL CHECK (c IN ('é', 'ok'))", "é|ok")]
+    [InlineData(Western, "varchar(10) NULL CHECK (c IN ('é', 'ok'))", "é|ok")]
+    [InlineData(Western, "varchar(10) COLLATE Latin1_General_100_BIN2 NULL CHECK (c IN ('é', 'ok'))", "é|ok")]
+    [InlineData("Cyrillic_General_CI_AS", "varchar(10) NULL CHECK (c = 'я')", "я")]
+    [InlineData("Latin1_General_100_CI_AS_SC_UTF8", "varchar(10) NULL CHECK (c = 'Ω')", "Ω")]
+    // Both code pages hold it, but they are two, and converting from one to the other may change it.
+    [InlineData(Western, "varchar(20) COLLATE Latin1_General_100_BIN2_UTF8 NULL CHECK (c IN ('é', 'ok'))", null)]
+    [InlineData(Western, "varchar(10) COLLATE Cyrillic_General_CI_AS NULL CHECK (c IN ('é', 'ok'))", null)]
+    [InlineData(Western, "varchar(10) COLLATE Japanese_CI_AS NULL CHECK (c = '‘')", null)]
+    // A COLLATE in the condition may name a third.
+    [InlineData(Western, "nvarchar(10) NULL CHECK (c IN ('é' COLLATE Cyrillic_General_CI_AS, 'ok'))", null)]
+    [InlineData(Western, "varchar(10) NULL CHECK (c COLLATE Cyrillic_General_CI_AS IN ('é', 'ok'))", null)]
+    [InlineData(Western, "varchar(10) NULL CHECK (c IN ('é', 'ok' COLLATE Latin1_General_100_CI_AS))", null)]
+    // The database's collation isn't known: ASCII alone is the same in every code page.
+    [InlineData(null, "nvarchar(10) NULL CHECK (c IN ('é', 'ok'))", null)]
+    [InlineData(null, "varchar(10) COLLATE Latin1_General_100_BIN2 NULL CHECK (c IN ('é', 'ok'))", null)]
+    [InlineData(null, "nvarchar(10) NULL CHECK (c IN ('e', 'ok'))", "e|ok")]
+    // With N the literal is compared as written.
+    [InlineData(null, "nvarchar(10) NULL CHECK (c IN (N'Ω', 'ok'))", "Ω|ok")]
+    [InlineData(Western, "varchar(10) COLLATE Cyrillic_General_CI_AS NULL CHECK (c IN (N'é', 'ok'))", "é|ok")]
+    // What the other side of an AND proves is kept.
+    [InlineData(Western, "nvarchar(10) NULL CHECK (c IN ('Ω', 'ok') AND c IN ('ok', 'no'))", "ok|no")]
+    public void A_literal_without_n_gives_a_set_only_where_it_is_the_text_written(string? database, string definition, string? items) =>
+        Assert.Equal(items, SetUnder(database, $"CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, c {definition});"));
+
+    [Fact]
+    public void A_column_of_an_alias_type_reads_a_literal_without_n_as_one_of_its_base_type()
+    {
+        static string Sql(string item) => $"CREATE TYPE dbo.tag FROM varchar(10);\nGO\nCREATE TABLE dbo.t (c dbo.tag NULL CHECK (c IN ({item}, 'ok')));";
+
+        Assert.Equal("é|ok", SetUnder(Western, Sql("'é'")));
+        Assert.Null(SetUnder(Western, Sql("'Ω'")));
+        Assert.Null(SetUnder(null, Sql("'é'")));
+    }
+
+    [Fact]
+    public void A_literal_that_may_become_other_text_leaves_the_least_length_a_check_proves()
+    {
+        var facts = Column("nvarchar(10) NULL CHECK (c <> '' AND c IN ('Ω', 'ok'))");
+
+        Assert.Null(facts.Values);
+        Assert.Equal(1, facts.MinLength?.Value);
+    }
 
     [Theory]
     // A COLLATE in the condition decides the comparison, not the column's collation (observed:

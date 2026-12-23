@@ -209,6 +209,11 @@ examples of what 0.1.0 does, not all of it:
     unless both are known to be of the database's collation, which a column read through a view, a derived table or a subquery isn't. Declare
     the parameter `nvarchar` to keep its characters and the JSON. For the same reason a CASE, IIF or COALESCE that the server folds to one
     string is of an unknown type where another result is a subquery and their lengths differ.
+  - **A string without `N` in a `CHECK`, a filter or a `CASE`** was read as written, though SQL Server first converts it to the database's
+    code page. `CHECK (mark IN ('Ω', 'ok'))` in a database of code page 1252 lets in `O` and refuses `Ω`, but the generated comment, and
+    the union under `"values": "exact"`, named `Ω`; and a `CASE` over such a filter could be typed never null and be null. Now no set is
+    claimed where the text may change. Text outside ASCII keeps its set only where the database's `collation` is known, its code page holds the
+    text, and the column is `nvarchar` or of the same code page. Write `N'Ω'` to compare with the character itself.
   - **A literal continued on the next line**, with a backslash before the line break, held both. The server removes them, so its length, its set
     of values, and a description or a column's name written so, no longer have them.
 - **A procedure is executed by its name with every part bracketed**, `request.execute('[sales].[get_order]')`, so a procedure whose name

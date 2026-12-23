@@ -577,7 +577,8 @@ haruspex has proven (`SQL_Latin1_General_CP1_CI_AS`, `Latin1_General_CI_AS`, `La
 `.`), written without `N`, is an enum: a value is first mapped to the string it equals under the collation, so `'PAID'` and `'paid '` both arrive as
 `"paid"` ([decision 0043](decisions/0043-a-value-set-is-canonical-by-a-fold-observed-from-the-server.md)). Any other set, and
 every set of an `nchar` or `nvarchar` column, is a comment saying the values match as the database compares strings; an
-override can still declare it exact (`"values": "exact"`).
+override can still declare it exact (`"values": "exact"`). A string outside ASCII written without `N` gives no set where the
+collation isn't known, or where SQL Server may change it before it compares: write `N'é'` instead.
 
 ## The database's compatibility level: `compatibilityLevel`
 
