@@ -35,6 +35,7 @@ sets it, the server inlines a simple one, and folds what it returns. `ISNULL(IIF
 `RETURN 2`, returned `'o'` where the IR said `'a'`, `'crate'` or `'order'`. Such a call now may be folded unless the function's body shows
 otherwise ("A scalar function the server inlines", in the Inference README). Taking every such call as one that may be folded was simpler, but would have made
 `CASE WHEN dbo.is_open(@id) = 1 THEN 'yes' ELSE 'no' END` unknown for a function that reads a table, which the server never folds.
+The level is the query's: the one its hint names, or the database's ("The level a query is optimised at", there).
 
 A procedure made with `ANSI_NULLS` off takes nothing as worked out, since no folding there was observed.
 

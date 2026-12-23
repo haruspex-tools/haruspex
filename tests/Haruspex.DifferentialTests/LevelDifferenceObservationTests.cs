@@ -38,6 +38,37 @@ public partial class LevelDifferenceObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task Only_the_test_of_is_not_null_among_the_listed_differences_follows_a_level_hint()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync(LevelDifferences.Table, token);
+        await scratch.ExecuteAsync(LevelDifferences.Row, token);
+        var wrong = new List<string>();
+        foreach (var level in HaruspexConfig.CompatibilityLevels)
+        {
+            await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+            foreach (var hinted in new[] { 100, 170 })
+            {
+                foreach (var difference in LevelDifferences.Lacking.Concat(LevelDifferences.Answering))
+                {
+                    // cspell:disable-next-line (the hint's name)
+                    var hint = string.Create(CultureInfo.InvariantCulture, $"USE HINT('QUERY_OPTIMIZER_COMPATIBILITY_LEVEL_{hinted}')");
+                    const string Recompile = " OPTION (RECOMPILE);";
+                    var folds = difference.Body.EndsWith(Recompile, StringComparison.Ordinal);
+                    var body = folds ? $"{difference.Body[..^2]}, {hint});" : $"{difference.Body[..^1]} OPTION ({hint});";
+                    var answer = await Answer(scratch, difference with { Body = body }, token);
+                    var expected = difference.At(folds ? hinted : level).Value;
+                    if (answer != expected)
+                        wrong.Add($"{level} hinted {hinted} {difference.Construct}: expected {expected}, observed {answer}");
+                }
+            }
+        }
+
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    [Fact]
     public async Task The_server_is_the_one_the_pinned_image_holds_and_its_databases_start_at_level_170()
     {
         var token = TestContext.Current.CancellationToken;

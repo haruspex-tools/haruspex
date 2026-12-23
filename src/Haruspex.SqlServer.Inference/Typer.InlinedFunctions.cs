@@ -7,6 +7,9 @@ namespace Haruspex.SqlServer.Inference;
 // The scalar functions the server puts in their caller's place, which it then folds as if their body's expression were written there.
 internal sealed partial class Typer
 {
+    /// <summary>The compatibility level from which the server inlines a scalar function.</summary>
+    private const int InlinedFunctionsLevel = 150;
+
     /// <summary>
     /// Whether <paramref name="call"/>, one of whose arguments is never folded, may be folded all the same, as a call of a user's
     /// scalar function the server inlines. Only a body of one RETURN, after nothing but DECLAREs that give no value, is ever folded:
@@ -14,13 +17,14 @@ internal sealed partial class Typer
     /// <c>RETURN 2</c>, and a CLR function is never inlined. A function the project doesn't show may be folded, as may one called with
     /// its database's name (<c>A_scalar_function_called_with_its_databases_name_is_folded_too</c>), which can't be told here from a column's method (observed:
     /// <c>A_scalar_function_the_server_inlines_is_folded_from_level_150_where_its_one_return_is</c>). The server inlines from
-    /// level 150, but the database's level doesn't settle it, since a query's hint sets another
-    /// (<c>A_level_hint_inlines_a_scalar_function_below_level_150</c>). The describe functions don't show it: they give the type of
+    /// <see cref="InlinedFunctionsLevel"/>, by the level of the query that calls it (<see cref="QueryLevels"/>). The describe functions don't show it: they give the type of
     /// the call as if it weren't inlined.
     /// </summary>
     private bool MayFoldInlined(FunctionCall call)
     {
         if (call.CallTarget is not MultiPartIdentifierCallTarget)
+            return false;
+        if (summaries.Levels.Inlining(call) is { NeverInlines: true } or { Level: < InlinedFunctionsLevel })
             return false;
         if (summaries.OperandTypes.Called(call) is not { } function)
             return true;

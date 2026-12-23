@@ -502,6 +502,11 @@ to check it where a query can.
 - **In a folder of scripts, names are compared by the database's collation.** A database created with a `CATALOG_COLLATION` of its
   own compares them by that, so `[Code]` may be the column `[code]` where haruspex takes the two for different names. To check, run
   `SELECT collation_name, catalog_collation_type_desc FROM sys.databases WHERE name = DB_NAME()`.
+- **No query's optimiser level is set where the source doesn't show it.** A `USE HINT` that names a level is read. A Query Store hint
+  or a plan guide that names one can't be seen. With a level below 160, a `CASE` over JSON on `IS NOT NULL` may nest as JSON
+  where text is claimed. A plan guide naming 150 or above in a database below 150 also inlines a scalar function, whose value may
+  then decide a `CASE`, so a string may be cut where all of it is claimed; a Query Store hint doesn't. To list any, run
+  `SELECT hints FROM sys.plan_guides WHERE hints LIKE '%COMPATIBILITY_LEVEL%' UNION ALL SELECT query_hint_text FROM sys.query_store_query_hints WHERE query_hint_text LIKE '%COMPATIBILITY_LEVEL%'`.
 - **No scan reads a row twice, or misses it, because another session moves the row while the scan runs.** At `READ COMMITTED`,
   SQL Server's default level, a query that scans an index can pass a row, and meet it again when an `UPDATE` of a column the index
   is ordered by moves the row ahead of the scan. A row moved the other way is missed. So a query by a whole unique key can return

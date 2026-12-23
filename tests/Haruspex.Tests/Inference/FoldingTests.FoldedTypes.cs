@@ -404,11 +404,13 @@ public partial class FoldingTests
     [InlineData("RETURN 2;", "dbo.elsewhere(@n)")]
     [InlineData("RETURN 2;", "crates.dbo.f(@n, 2)")]
     [InlineData("RETURN 2;", "elsewhere.dbo.f(k.id, 2)")]
-    public void A_case_a_function_the_server_inlines_may_decide_is_unknown_at_every_level(string body, string call) =>
+    public void A_case_a_function_the_server_inlines_may_decide_is_unknown_from_level_150(string body, string call)
+    {
         // A_scalar_function_the_server_inlines_is_folded_from_level_150_where_its_one_return_is. A condition on a
         // parameter given a literal wasn't seen to fold, nor was a function the project doesn't show unless called with its database's name.
-        // Below level 150 only a level hint inlines one.
-        Assert.All(new int?[] { null, 140, 150, 170 }, l => Assert.StartsWith("unknown: ", DecidedBy(body, call, l), StringComparison.Ordinal));
+        Assert.All(new int?[] { null, 150, 170 }, l => Assert.StartsWith("unknown: ", DecidedBy(body, call, l), StringComparison.Ordinal));
+        Assert.Equal("varchar(20)", DecidedBy(body, call, 140));
+    }
 
     [Theory]
     [InlineData("RETURN CASE WHEN EXISTS (SELECT 1 FROM dbo.kind AS t WHERE t.id = @x) THEN 2 ELSE 3 END;", "dbo.f(@n, 2)")]
@@ -438,6 +440,6 @@ public partial class FoldingTests
     [InlineData("RETURN CASE WHEN DATEADD(day, @x, 0) < CAST(SYSDATETIME() AS date) THEN 2 ELSE 3 END;", "dbo.f(@n, 2)")]
     [InlineData("RETURN CASE WHEN DATEADD(day, @x, 0) < CURRENT_TIMESTAMP THEN 2 ELSE 3 END;", "dbo.f(@n, 2)")]
     public void A_case_a_function_decides_by_what_it_reads_is_typed_at_every_level(string body, string call) =>
-        // The observation of A_case_a_function_the_server_inlines_may_decide_is_unknown_at_every_level.
+        // The observation of A_case_a_function_the_server_inlines_may_decide_is_unknown_from_level_150.
         Assert.All(new int?[] { null, 140, 150, 170 }, l => Assert.Equal("varchar(20)", DecidedBy(body, call, l)));
 }

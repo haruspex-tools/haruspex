@@ -26,7 +26,8 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="endpoints">The external REST endpoints declared to send a response of a schema.</param>
 /// <param name="parameters">The procedures' and functions' parameters declared to hold JSON of a schema.</param>
 /// <param name="declaredFunctions">The CLR functions' values and table functions' columns declared to return JSON of a schema.</param>
-internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectName, DeclaredResults> declarations, List<Diagnostic> warnings, SessionOptions session, IReadOnlyList<DeclaredColumn> columns, IReadOnlyList<DeclaredEndpoint> endpoints, IReadOnlyList<DeclaredParameter> parameters, IReadOnlyList<DeclaredFunction> declaredFunctions)
+/// <param name="queries">The query files the document types.</param>
+internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectName, DeclaredResults> declarations, List<Diagnostic> warnings, SessionOptions session, IReadOnlyList<DeclaredColumn> columns, IReadOnlyList<DeclaredEndpoint> endpoints, IReadOnlyList<DeclaredParameter> parameters, IReadOnlyList<DeclaredFunction> declaredFunctions, IReadOnlyList<QueryFile> queries)
 {
     /// <summary>
     /// The options the callers' connections are declared to set, which every body runs under: a procedure, the procedures it
@@ -68,6 +69,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
 
     /// <summary>Which functions, views, tables and synonyms may reach a CLR scalar function's call (<see cref="Inference.ClrCallers"/>).</summary>
     public ClrCallers ClrCallers { get; } = new(model);
+
+    /// <summary>The level each query is optimised at, which its hints may set apart from the database's.</summary>
+    public QueryLevels Levels { get; } = new(model, queries);
 
     private readonly FunctionSummaries functions = new(model, uncommitted: false);
     private readonly FunctionSummaries uncommittedFunctions = new(model, uncommitted: true);

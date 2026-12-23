@@ -1881,7 +1881,7 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   "What the server folds" below). A CASE or IIF with a result of `nvarchar(max)` JSON built here is typed in four places:
   - **Anywhere**, as JSON text of what its results hold, when every condition compares a table's stored column with a literal
     other than NULL, or tests one for NULL, and the last result is absent, NULL, a string literal or `json_query` of one.
-    `IS NOT NULL` counts only where the project's compatibility level is known to be 160 or above: below it, under
+    `IS NOT NULL` counts only where the query's level ("The level a query is optimised at", below) is known to be 160 or above: below it, under
     `OPTION (RECOMPILE)`, the server folds it to TRUE wherever it proves the column never NULL, and the constructors and
     aggregates then nest the CASE as JSON
     (`A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json`,
@@ -2070,12 +2070,21 @@ types: folding changes none of them. The rule for an int's digits above keeps it
 `CASE WHEN dbo.two(k.id) = 2 …` folds where the body is `RETURN 2`. Only a body of one `RETURN`, after nothing but `DECLARE`s that give no value, folds. There a parameter
 stands for its argument, through `CAST(@y AS int)` or `NULLIF(@y, NULL)` too, and a variable is NULL. Any other statement stops it, even before `RETURN 2`, and so
 does another function called in the body (`A_scalar_function_the_server_inlines_is_folded_from_level_150_where_its_one_return_is`) or a comparison with the current time
-(`A_scalar_function_that_compares_with_the_time_is_never_folded`). `Typer.InlinedFunctions.cs` reads the body so. It doesn't ask the database's level, since a
-query's hint sets another (`A_level_hint_inlines_a_scalar_function_below_level_150`). `INLINE = OFF` and `RETURNS NULL ON NULL INPUT` stop the folding too, but aren't
+(`A_scalar_function_that_compares_with_the_time_is_never_folded`). `Typer.InlinedFunctions.cs` reads the body so, at the level of the query that calls the
+function (next). `INLINE = OFF` and `RETURNS NULL ON NULL INPUT` stop the folding too, but aren't
 told apart. A function the project doesn't show may be folded, and so may one called with its
 database's name (`A_scalar_function_called_with_its_databases_name_is_folded_too`). The describe functions give the type as if nothing were inlined, so only running the query shows it.
 
-Three costs of this rule and the next:
+**The level a query is optimised at** is the database's, unless its `USE HINT` names another
+(`A_level_hint_inlines_a_scalar_function_below_level_150`). Two rules here follow it: whether `IS NOT NULL` folds, even in a view or inline
+function the query reads, and whether a scalar function is inlined, only in the query itself; inside a view the database's level decides
+(`Is_not_null_folds_by_the_level_a_hint_sets_even_in_a_view_and_a_function_is_inlined_by_it_only_in_the_query_itself`). Every other difference
+between levels stays with the database's (`Only_the_test_of_is_not_null_among_the_listed_differences_follows_a_level_hint`). `QueryLevels`
+reads the hints. `DISABLE_TSQL_SCALAR_UDF_INLINING` stops inlining, and the other hints of SQL Server 2025 change nothing that folds
+(`Only_the_level_hints_and_the_one_against_inlining_change_what_folds`). With a hint or a trace flag not seen there, the level isn't known, and
+neither is that of a view's or function's body that a query with another level may read, since a body is read once for all its readers.
+
+Three costs of these rules and the next:
 
 - An expression in the body over a parameter given a constant (`RETURN @y * 1`, or `CASE WHEN @y = 2 THEN …`) is taken as one that may fold, though only a parameter unchanged does.
 - A column's method (`shape.STDistance(@p)`, `t.shape.STDistance(@p)`) looks like a function called by its schema's or its database's name, so a `CASE` on it is unknown where its results' widths differ.

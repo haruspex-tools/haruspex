@@ -258,7 +258,7 @@ internal sealed partial class Typer
     /// wherever it nests (observed:
     /// <c>A_case_the_plan_may_fold_nests_as_json_in_a_constructor_and_a_functions_column_as_its_reader_nests_it</c>,
     /// <c>A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal</c>). <c>IS NOT NULL</c> counts
-    /// only at a level known to be <see cref="NotNullNeverFoldedLevel"/> or above.
+    /// only where the query's level (<see cref="QueryLevels"/>) is known to be <see cref="NotNullNeverFoldedLevel"/> or above.
     /// </summary>
     private string? MayNestAsJson(TSqlFragment at, ReadScope scope, bool remedied)
     {
@@ -287,11 +287,11 @@ internal sealed partial class Typer
                 + "and a derived table's or a function's column nests as its reader nests it" + remedy;
         }
 
-        if (conditions.FirstOrDefault(TestsNotNull) is { } notNull && model.CompatibilityLevel is not >= NotNullNeverFoldedLevel)
+        if (conditions.FirstOrDefault(TestsNotNull) is { } notNull && summaries.Levels.Folding(at, source) is var query && query.Level is not >= NotNullNeverFoldedLevel)
         {
             return $"over JSON it nests as JSON in json_object, json_array, json_modify and the JSON aggregates where the server folds {Text(notNull)} "
                 + $"to TRUE, which it does below compatibility level {NotNullNeverFoldedLevel} under OPTION (RECOMPILE) wherever it can prove the column is never "
-                + $"NULL (observed); it is typed only at a level known to be {NotNullNeverFoldedLevel} or above, and {LevelGiven()}" + remedy;
+                + $"NULL (observed); it is typed only at a level known to be {NotNullNeverFoldedLevel} or above, and {query.Why ?? LevelGiven()}" + remedy;
         }
 
         return null;
