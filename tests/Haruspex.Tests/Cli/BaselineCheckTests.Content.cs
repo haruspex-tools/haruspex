@@ -1,3 +1,6 @@
+using Haruspex.Cli;
+using Haruspex.Ir;
+
 namespace Haruspex.Tests.Cli;
 
 /// <summary>
@@ -98,5 +101,19 @@ public partial class BaselineCheckTests
         using var folder = Released(Find, Find + " -- edited");
 
         Assert.Equal((0, "haruspex: 1 procedure, no unknowns. generated is up to date, and fits the baseline release/db.\n", ""), Run(folder, "check", "--baseline", "release/db"));
+    }
+
+    /// <summary>A package gives no hash of its scripts, so whether a procedure read from one changed isn't known, whichever side it is on.</summary>
+    [Fact]
+    public void A_procedure_that_reads_json_is_named_where_either_side_has_no_hash_of_its_script()
+    {
+        using var folder = Released(PlaceLines, PlaceLines);
+        var hashed = IrJsonReader.Read(File.ReadAllText(Path.Combine(folder.Path, "release", "haruspex.ir.json")));
+        var package = hashed with { Source = hashed.Source with { Files = [] } };
+
+        Assert.Empty(BaselineCheck.JsonNotCompared(hashed, hashed));
+        Assert.Equal(["shop.place_lines"], BaselineCheck.JsonNotCompared(package, hashed));
+        Assert.Equal(["shop.place_lines"], BaselineCheck.JsonNotCompared(hashed, package));
+        Assert.Equal(["shop.place_lines"], BaselineCheck.JsonNotCompared(package, package));
     }
 }

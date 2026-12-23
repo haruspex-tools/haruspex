@@ -129,10 +129,12 @@ public partial class IrFitTests
     {
         static IrDocument Of(bool open, params IrField[] more) => Holding(new IrRef("One"), ("One", open, [Key("a"), .. more]));
         var text = Key("note", new IrScalar(IrScalarKind.String, null, null), optional: true);
+        var container = Key("note", new IrAnyJson(ObjectOrArray: true), optional: true);
         var any = Key("note", new IrAnyJson(), optional: true) with { NullableBecause = [new IrNullReason(IrNullRule.NullableColumn, "")] };
 
         Assert.Equal(["refused: shop.held results[0].note: removed (string)"], Fit(Of(open: true, text), Of(open: true)));
         Assert.Empty(Fit(Of(open: true, any), Of(open: true)));
+        Assert.Equal(["refused: shop.held results[0].note: removed (any JSON object or array)"], Fit(Of(open: true, container), Of(open: true)));
         Assert.Empty(Fit(Of(open: false, text), Of(open: false)));
     }
 
@@ -143,5 +145,30 @@ public partial class IrFitTests
 
         Assert.Empty(Fit(Of(), Of(Key("b")), strict: true));
         Assert.Empty(Fit(Of(), Of(Key("b"))));
+    }
+
+    /// <summary>JSON text in a column is checked by its variant's schema, which refuses a key the text in another variant's column lists.</summary>
+    [Fact]
+    public void A_key_added_to_json_text_is_refused_where_the_text_in_another_variant_lists_it()
+    {
+        static IrDocument Of(params IrField[] one) => Holding(
+            new IrUnion([new IrRef("RowOne"), new IrRef("RowTwo")]),
+            ("RowOne", false, [Key("text", new IrJsonText(new IrRef("One")))]), ("RowTwo", false, [Key("text", new IrJsonText(new IrRef("Two")))]), ("One", false, one), ("Two", false, [Key("b")]));
+
+        Assert.StartsWith("refused: shop.held results[0].text<json>.b: added", Assert.Single(Fit(Of(Key("a")), Of(Key("a"), Key("b")))), StringComparison.Ordinal);
+        Assert.StartsWith("ignored: shop.held results[0].text<json>.c: added", Assert.Single(Fit(Of(Key("a")), Of(Key("a"), Key("c")))), StringComparison.Ordinal);
+    }
+
+    /// <summary>A union inside a variant of another: a variant of the inner one is beside what the outer one's other variants hold there too.</summary>
+    [Fact]
+    public void A_key_added_to_a_variant_of_an_inner_union_is_refused_where_the_outer_union_s_other_variant_lists_it()
+    {
+        static IrDocument Of(params IrField[] one) => Holding(
+            new IrUnion([new IrRef("OuterOne"), new IrRef("OuterTwo")]),
+            ("OuterOne", false, [Key("p"), Key("d", new IrUnion([new IrRef("One"), new IrRef("Two")]))]), ("OuterTwo", false, [Key("q"), Key("d", new IrRef("Three"))]),
+            ("One", false, one), ("Two", false, [Key("b")]), ("Three", false, [Key("c")]));
+
+        Assert.StartsWith("refused: shop.held results[0].d.c: added", Assert.Single(Fit(Of(Key("a")), Of(Key("a"), Key("c")))), StringComparison.Ordinal);
+        Assert.StartsWith("ignored: shop.held results[0].d.e: added", Assert.Single(Fit(Of(Key("a")), Of(Key("a"), Key("e")))), StringComparison.Ordinal);
     }
 }

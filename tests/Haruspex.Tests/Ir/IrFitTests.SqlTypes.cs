@@ -132,6 +132,27 @@ public partial class IrFitTests
         Assert.Equal(says is null ? 0 : 2, findings.Count);
     }
 
+    /// <summary>A <c>real</c> holds every whole number to 2^24, and not the next.</summary>
+    [Theory]
+    [InlineData("-16777216", "16777216", true)]
+    [InlineData("0", "16777217", false)]
+    [InlineData("-16777217", "0", false)]
+    public void A_whole_number_read_into_a_real_fits_to_the_last_one_it_counts_to(string least, string most, bool fits)
+    {
+        const string Read = "CREATE PROCEDURE crate.weigh @load nvarchar(max) AS SELECT COUNT(x.weight) AS n FROM OPENJSON(@load) WITH (weight {0} '$.weight') AS x;";
+        static IrDocument Weigh(string type) => Crate(string.Format(CultureInfo.InvariantCulture, Read, type));
+        IrType Bounded(IrType type) => type switch
+        {
+            IrUnion union => new IrUnion([.. union.Variants.Select(Bounded)]),
+            IrScalar { Sql: "int" } number => number with { Facets = new IrFacets(Min: new IrBound(least, true, Declared), Max: new IrBound(most, true, Declared)) },
+            _ => type,
+        };
+        var sent = Weigh("int");
+        sent = sent with { Types = sent.Types.ToDictionary(t => t.Key, t => t.Value with { Fields = [.. t.Value.Fields.Select(f => f with { Type = Bounded(f.Type) })] }, StringComparer.Ordinal) };
+
+        Assert.Equal(fits, Content(sent, Weigh("real")).Count == 0);
+    }
+
     [Fact]
     public void Text_a_parameter_of_a_code_page_already_holds_loses_nothing_more_in_a_column_of_one()
     {
