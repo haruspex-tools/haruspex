@@ -1,0 +1,23 @@
+{
+  "procedure": "inn.contact",
+  "runs": [
+    {
+      "run": "contact, the short one",
+      "results": [
+        { "json": "[{\"id\":1,\"contact\":{\"phone\":\"555 0101\"}},{\"id\":2,\"contact\":{}},{\"id\":3,\"contact\":{}},{\"id\":4,\"contact\":{\"phone\":\"555 0104\"}},{\"id\":5,\"contact\":{}}]" }
+      ]
+    },
+    {
+      "run": "contact, the long one",
+      "results": [
+        { "json": "[{\"id\":1,\"contact\":{\"allergy\":\"nuts\",\"phone\":7}},{\"id\":2,\"contact\":[\"late arrival\"]},{\"id\":3},{\"id\":4,\"contact\":{}},{\"id\":5,\"contact\":{\"constructor\":{\"prototype\":[1]}}}]" }
+      ]
+    },
+    {
+      "run": "contact, no guests",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

@@ -71,25 +71,10 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/$defs/StagedRoutesRouteItem",
-                "type": "object",
-                "properties": {
-                  "postcode": {
-                    "not": {}
-                  },
-                  "line": {
-                    "not": {}
-                  }
-                }
+                "$ref": "#/$defs/StagedRoutesRouteItem"
               },
               {
-                "$ref": "#/$defs/StagedRoutesRouteItem2",
-                "type": "object",
-                "properties": {
-                  "depot": {
-                    "not": {}
-                  }
-                }
+                "$ref": "#/$defs/StagedRoutesRouteItem2"
               }
             ]
           },

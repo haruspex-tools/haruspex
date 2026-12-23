@@ -16,7 +16,7 @@ this way is in [the guide's chapter *Observing the engine*](../../docs/internals
 |---|---|---|
 | `README.md` | What the fixture is for: the constructs it shows, and the cases its seed reaches. | you |
 | `database/` | The schema: `tables/`, `views/`, `functions/`, `procedures/` and `triggers/`, one object to a `.sql` file. It is what haruspex reads, and nothing else is in it. | `haruspex generate`, and the differential tests, which deploy it |
-| `haruspex.json` | The config file, when the fixture has one: declared results that inference can't see (`calls`), JSON a column holds (`parcels`), or, for a project, the whole command's settings (`shop`, `market`). | `haruspex generate` |
+| `haruspex.json` | The config file, when the fixture has one: declared results that inference can't see (`calls`), JSON a column holds (`parcels`, `guesthouse`), or, for a project, the whole command's settings (`shop`, `market`). | `haruspex generate` |
 | `expected/` | What haruspex must produce: the reviewed snapshots. | the snapshot tests |
 | `seed.sql` | The rows inserted after the schema is deployed, chosen to reach every case the IR allows. | the differential tests |
 | `runs.json` | The calls the differential tests make, with their arguments. | the differential tests |

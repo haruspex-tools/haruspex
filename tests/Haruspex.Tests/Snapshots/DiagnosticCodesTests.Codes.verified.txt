@@ -152,6 +152,7 @@ HAR5007 E A result set's name can't be a key [Haruspex.Emit.TypeScript.TypeScrip
 HAR5008 E A key a schema can't check [Haruspex.Emit.TypeScript.TypeScriptCodes.KeyUnusable]
 HAR5009 E A column the driver can't hand over [Haruspex.Emit.TypeScript.TypeScriptCodes.ColumnUnusable]
 HAR5010 E A parameter that can't be left out [Haruspex.Emit.TypeScript.TypeScriptCodes.LeftOutKeyInherited]
+HAR5011 E A key that can't be absent [Haruspex.Emit.TypeScript.TypeScriptCodes.AbsentKeyInherited]
 HAR5101 E One name for two definitions [Haruspex.Emit.JsonSchema.JsonSchemaCodes.NamedTwice]
 HAR5201 E A procedure's function can't take its name [Haruspex.Emit.Mssql.MssqlCodes.FunctionNameTaken]
 HAR5202 E A query file's parameter can't be declared [Haruspex.Emit.Mssql.MssqlCodes.QueryParameterCannotBeDeclared]
