@@ -20,15 +20,22 @@ namespace Haruspex.SqlServer.Sources;
 /// <b>What ScriptDom does.</b> It follows a <c>SET QUOTED_IDENTIFIER</c> to the end of its batch, but starts each batch again
 /// with the setting it was given, doesn't follow <c>SET ANSI_DEFAULTS</c>, and follows a <c>SET</c> in a body as if it were
 /// outside one. So each batch is parsed with the setting the server has where it starts, worked out here from the script's
-/// tokens. A run of batches that start with the same setting is parsed in one go, from the script with every character outside
-/// the run turned into a space and line breaks kept, so that every line, column and offset is the script's own and a batch
-/// that needs another setting doesn't fail the parse. Where ScriptDom would still differ from the server within a batch (a
+/// tokens. A run of batches that start with the same setting is parsed in one go, from its own text alone, so that a batch that
+/// needs another setting doesn't fail the parse, and a script whose every batch changes the setting, as SSMS writes one, costs no more than
+/// its length. ScriptDom is told the offset, line and column the run starts at, which its first token has, so every position is
+/// the script's own. Where ScriptDom would still differ from the server within a batch (a
 /// <c>"…"</c> after a <c>SET ANSI_DEFAULTS</c> that changed the setting, or after a <c>SET</c> in a body), the script isn't
 /// read, with a parse error that says why.
 /// </para>
 /// </remarks>
 internal static class ScriptParser
 {
+    /// <summary>A place in a script: its offset from 0, and its line and column from 1, as ScriptDom counts them.</summary>
+    private readonly record struct Place(int Offset, int Line, int Column)
+    {
+        public static Place First { get; } = new(0, 1, 1);
+    }
+
     /// <summary>
     /// The script parsed batch by batch as the server parses it; null when it doesn't parse, with each error added to
     /// <paramref name="diagnostics"/>.
@@ -46,9 +53,9 @@ internal static class ScriptParser
         // there. A text that doesn't even split into tokens fails as one parse, whose errors say where.
         var tokens = new TSql170Parser(quotedIdentifier).GetTokenStream(new StringReader(text), out var tokenErrors);
         if (tokenErrors.Count > 0)
-            return Parsed(text, file, quotedIdentifier, diagnostics);
+            return Parsed(text, file, quotedIdentifier, Place.First, diagnostics);
 
-        var runs = new List<(int Start, int End, bool QuotedIdentifier)>();
+        var runs = new List<(Place Start, int End, bool QuotedIdentifier)>();
         var setting = quotedIdentifier;
         foreach (var (start, end, batch) in Batches(tokens, text.Length))
         {
@@ -62,13 +69,13 @@ internal static class ScriptParser
         }
 
         if (runs.Count <= 1)
-            return Parsed(text, file, quotedIdentifier, diagnostics);
+            return Parsed(text, file, quotedIdentifier, Place.First, diagnostics);
 
         var script = new TSqlScript();
         var parsed = true;
         foreach (var (start, end, quoted) in runs)
         {
-            if (Parsed(Only(text, start, end), file, quoted, diagnostics) is { } parsedRun)
+            if (Parsed(text[start.Offset..end], file, quoted, start, diagnostics) is { } parsedRun)
             {
                 foreach (var batch in parsedRun.Batches)
                     script.Batches.Add(batch);
@@ -82,10 +89,13 @@ internal static class ScriptParser
         return parsed ? script : null;
     }
 
-    /// <summary>The text parsed whole with one setting, as ScriptDom parses it; null with its errors when it doesn't parse.</summary>
-    private static TSqlScript? Parsed(string text, string file, bool quotedIdentifier, ICollection<Diagnostic> diagnostics)
+    /// <summary>
+    /// The text parsed whole with one setting, as ScriptDom parses it, with every position in it counted from <paramref name="start"/>, where
+    /// it starts in its file; null with its errors when it doesn't parse.
+    /// </summary>
+    private static TSqlScript? Parsed(string text, string file, bool quotedIdentifier, Place start, ICollection<Diagnostic> diagnostics)
     {
-        var fragment = new TSql170Parser(quotedIdentifier).Parse(new StringReader(text), out var errors);
+        var fragment = new TSql170Parser(quotedIdentifier).Parse(new StringReader(text), out var errors, start.Offset, start.Line, start.Column);
 
         // A parse error is a position the parser gives, not a fragment: the one place a location is made from a line and column.
         foreach (var error in errors)
@@ -93,28 +103,21 @@ internal static class ScriptParser
         return errors.Count == 0 ? OperatorGrouping.AsServer(fragment as TSqlScript) : null;
     }
 
-    /// <summary>The text with every character outside [<paramref name="start"/>, <paramref name="end"/>) but white space a space.</summary>
-    private static string Only(string text, int start, int end) =>
-        string.Create(text.Length, (text, start, end), static (span, state) =>
-        {
-            for (var i = 0; i < span.Length; i++)
-            {
-                var c = state.text[i];
-                span[i] = (i >= state.start && i < state.end) || char.IsWhiteSpace(c) ? c : ' ';
-            }
-        });
-
     /// <summary>
     /// The batches of a script as sqlcmd splits it at <c>GO</c>: where each starts and ends in the text, and its tokens. What
     /// follows <c>GO</c> on its line (a count) is part of the separator.
     /// </summary>
-    private static IEnumerable<(int Start, int End, List<TSqlParserToken> Tokens)> Batches(IList<TSqlParserToken> tokens, int length)
+    private static IEnumerable<(Place Start, int End, List<TSqlParserToken> Tokens)> Batches(IList<TSqlParserToken> tokens, int length)
     {
-        var start = 0;
+        var start = Place.First;
+        var ended = 0;
         var batch = new List<TSqlParserToken>();
         var separatorLine = -1;
         foreach (var token in tokens)
         {
+            // Where a batch starts is where the first token after its separator does, whatever the separator's line held.
+            if (token.Offset == ended)
+                start = new Place(token.Offset, token.Line, token.Column);
             if (token.TokenType == TSqlTokenType.EndOfFile)
             {
                 break;
@@ -122,13 +125,13 @@ internal static class ScriptParser
             else if (token.TokenType == TSqlTokenType.Go)
             {
                 yield return (start, token.Offset, batch);
-                start = token.Offset + token.Text.Length;
+                ended = token.Offset + token.Text.Length;
                 separatorLine = token.Line;
                 batch = [];
             }
             else if (token.Line == separatorLine && token.TokenType != TSqlTokenType.WhiteSpace)
             {
-                start = token.Offset + token.Text.Length;
+                ended = token.Offset + token.Text.Length;
             }
             else
             {
