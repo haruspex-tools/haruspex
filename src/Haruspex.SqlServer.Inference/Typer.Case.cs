@@ -194,7 +194,7 @@ internal sealed partial class Typer
     /// so it is typed only where it is text in every context (<see cref="MayNestAsJson"/>), or directly a column of FOR JSON, where
     /// it is text unless folded when its type is derived (<see cref="NestsAsTextInForJson"/>), or directly a column the statement
     /// returns as rows, the same text either way (<see cref="ReturnedAsRows"/>). Written into JSON by json_object or json_array,
-    /// one whose last result is JSON built here is that JSON (<see cref="NestsAsJsonWhereWritten"/>). Results that are all JSON
+    /// one whose last result is JSON built here is that JSON (<see cref="NestsAsJsonWhereWritten"/>), unless it may be text. Results that are all JSON
     /// text are JSON text of their join, and where folding does not matter (under json_query, or assigned), so are any.
     /// </summary>
     /// <param name="at">The CASE, IIF or CHOOSE.</param>
@@ -231,9 +231,9 @@ internal sealed partial class Typer
             .Aggregate((EquatableArray<IrNullReason>)[], NullReasons.Join);
 
         // Written into JSON by json_object or json_array, a CASE whose last result is JSON built here, and every
-        // result JSON or NULL, is the JSON of the result taken, however the plan folds it (NestsAsJsonWhereWritten).
+        // result JSON or NULL, is the JSON of the result taken (NestsAsJsonWhereWritten), unless it may be text (WrittenAsText).
         if (NestsAsJsonWhereWritten(at, results, scope) && JsonContent(given.Select(r => (r.Expression, r.Value))) is (true, { } written))
-            return new Value(written, JsonNulls(), IsLiveJson: true);
+            return WrittenAsText(at, scope) is { } text ? NotModelled(at, text) : new Value(written, JsonNulls(), IsLiveJson: true);
 
         // Under json_query, or assigned, whether the server folds it no longer matters (ReadScope.FoldingMoot), so what it holds
         // is the join of its results' JSON, literals parsed. Directly a column of FOR JSON it is text unless folded when its type

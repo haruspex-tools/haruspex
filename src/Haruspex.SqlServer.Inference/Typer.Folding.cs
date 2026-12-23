@@ -211,12 +211,8 @@ internal sealed partial class Typer
 
     /// <summary>
     /// Whether a CASE or IIF over JSON is directly a value <c>json_object</c> or <c>json_array</c> writes
-    /// (<see cref="ReadScope.WrittenAsJson"/>) and nests there as JSON whatever the plan: its last result is JSON of type
-    /// <c>nvarchar(max)</c> built here (<see cref="MaxJson"/>), so where the server doesn't fold it, it nests as JSON, and every
-    /// result is JSON or the NULL literal, so where it folds it to one result, that result nests as JSON too (observed:
-    /// <c>A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds</c>,
-    /// <c>A_case_whose_last_result_is_a_for_json_or_aggregate_subquery_is_json_as_a_value_of_a_constructor</c>,
-    /// <c>A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_whatever_the_query_but_not_in_json_modify</c>).
+    /// (<see cref="ReadScope.WrittenAsJson"/>), its last result JSON of type <c>nvarchar(max)</c> built here (<see cref="MaxJson"/>) and
+    /// every result JSON or the NULL literal. It nests there as JSON whatever the plan, unless <see cref="WrittenAsText"/> says otherwise.
     /// A string literal result is written in as it is unless the CASE is folded to it, when it is a string; the JSON aggregates
     /// nest such a CASE as text unless it is folded; and <c>json_modify</c> nests it as JSON or as text as the plan decides
     /// (over a whole table, or under a filter, a join or TOP); so none of them is typed here.
@@ -226,6 +222,45 @@ internal sealed partial class Typer
         && Branches(at) is (_, _, { } last)
         && MaxJson(last, scope)
         && results.All(r => r.Value is null || r.Value.IsLiveJson);
+
+    /// <summary>
+    /// Why a CASE that <see cref="NestsAsJsonWhereWritten"/> takes may be written as text all the same; null where it never is. It is text in a
+    /// query without a FROM clause, unless the server folds it to one result or a result is a subquery. And it is text where the server
+    /// folds it to JSON of a type shorter than <c>nvarchar(max)</c>, so such a result counts only where no condition is ever folded
+    /// (observed: <c>A_case_over_max_json_is_text_in_a_constructor_of_a_query_without_from_unless_it_is_folded_or_a_result_is_a_subquery</c>,
+    /// <c>A_case_whose_last_result_is_max_json_is_json_in_a_constructor_unless_the_plan_folds_it_to_a_short_one</c>).
+    /// </summary>
+    private string? WrittenAsText(TSqlFragment at, ReadScope scope)
+    {
+        const string Remedy = "; json_query around it makes it JSON wherever it nests.";
+        var results = ResultsOf(at).ToList();
+        if (scope.Query is not { FromClause: not null } && !results.Any(r => Strip(r) is ScalarSubquery))
+            return "in a query without a FROM clause, json_object and json_array write it as text unless the server folds it to one result (observed)" + Remedy;
+        return results.FirstOrDefault(r => MayBeShort(r, scope)) is { } first && !NeverFoldedByThePlan(at, scope)
+            ? $"json_object and json_array write it as text where the server folds it to {Text(first)}, which may be of a type shorter than nvarchar(max) (observed)" + Remedy
+            : null;
+    }
+
+    /// <summary>Whether <paramref name="result"/>, which is JSON or the NULL literal, may be JSON of a type shorter than <c>nvarchar(max)</c>.</summary>
+    private bool MayBeShort(ScalarExpression result, ReadScope scope) =>
+        Strip(result) is not NullLiteral && !MaxJson(result, scope) && !IsJsonTyped(result, scope)
+        && !(LiveJsonType(result) is { IsMax: true } type && type.Type == BuiltInType.NVarChar);
+
+    /// <summary>
+    /// Whether the plan never folds a CASE to one result: every condition compares a stored column with a literal other than NULL, or tests
+    /// one for NULL, <c>IS NOT NULL</c> only where <see cref="FoldedNotNull"/> finds none that may be.
+    /// </summary>
+    private bool NeverFoldedByThePlan(TSqlFragment at, ReadScope scope) =>
+        Branches(at) is var (conditions, _, _) && conditions.All(c => OnStoredColumns(c, scope)) && FoldedNotNull(at, conditions) is null;
+
+    /// <summary>
+    /// The <c>IS NOT NULL</c> among <paramref name="conditions"/> that the plan may fold to TRUE, and what is known of the query's level
+    /// (<see cref="QueryLevels"/>); null where there is none, or the level is known to be <see cref="NotNullNeverFoldedLevel"/> or above.
+    /// </summary>
+    private (BooleanExpression Test, string Level)? FoldedNotNull(TSqlFragment at, IReadOnlyList<BooleanExpression> conditions) =>
+        conditions.FirstOrDefault(TestsNotNull) is { } test && summaries.Levels.Folding(at, source) is var query && query.Level is not >= NotNullNeverFoldedLevel
+            ? (test, query.Why ?? LevelGiven())
+            : null;
 
     /// <summary>The results of a CASE, simple or searched, or of an IIF, the NULL literal among them; none for anything else.</summary>
     private static IEnumerable<ScalarExpression> ResultsOf(TSqlFragment at) => at switch
@@ -283,15 +318,15 @@ internal sealed partial class Typer
         {
             return "over JSON, with a last result of JSON built here, it nests as text in FOR JSON and the JSON aggregates, as JSON in "
                 + "json_object and json_array, and in json_modify as the plan decides (observed); it is typed directly as a column of FOR JSON "
-                + "or a value of json_object or json_array, "
+                + "or, in a query with a FROM clause, a value of json_object or json_array, "
                 + "and a derived table's or a function's column nests as its reader nests it" + remedy;
         }
 
-        if (conditions.FirstOrDefault(TestsNotNull) is { } notNull && summaries.Levels.Folding(at, source) is var query && query.Level is not >= NotNullNeverFoldedLevel)
+        if (FoldedNotNull(at, conditions) is var (notNull, level))
         {
             return $"over JSON it nests as JSON in json_object, json_array, json_modify and the JSON aggregates where the server folds {Text(notNull)} "
                 + $"to TRUE, which it does below compatibility level {NotNullNeverFoldedLevel} under OPTION (RECOMPILE) wherever it can prove the column is never "
-                + $"NULL (observed); it is typed only at a level known to be {NotNullNeverFoldedLevel} or above, and {query.Why ?? LevelGiven()}" + remedy;
+                + $"NULL (observed); it is typed only at a level known to be {NotNullNeverFoldedLevel} or above, and {level}" + remedy;
         }
 
         return null;

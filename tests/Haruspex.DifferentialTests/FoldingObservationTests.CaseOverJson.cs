@@ -218,12 +218,12 @@ public partial class FoldingObservationTests
     }
 
     [Fact]
-    public async Task A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds()
+    public async Task A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_over_a_whole_table()
     {
         // Over a whole table (json_modify only so: see below), in json_object, json_array and json_modify a CASE or IIF whose
         // last result is nvarchar(max) JSON built here nests as JSON
         // where the server does not fold it, and where it does it is the JSON of the result it folds to, or NULL: every result
-        // is JSON here, short (json_query of a literal or a column) or not. Not in the aggregates, where it is text unless
+        // it folds to here is nvarchar(max) JSON (folded to a shorter one, it is text: FoldingObservationTests.ConstructorValue). Not in the aggregates, where it is text unless
         // folded, nor in FOR JSON. A string literal result is written into the JSON as it is unless the CASE is folded to it, and
         // then it is a string; CHOOSE is text.
         var nesting = await NestingIn(["json_object", "json_array", "json_modify", "json_arrayagg", "FOR JSON PATH"],
@@ -310,7 +310,7 @@ public partial class FoldingObservationTests
     }
 
     [Fact]
-    public async Task A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_whatever_the_query_but_not_in_json_modify()
+    public async Task A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_in_any_query_with_a_from_but_not_in_json_modify()
     {
         // The same CASEs under a filter, a join and TOP. json_object and json_array nest each as JSON in every query; json_modify
         // nests it as JSON over a whole table, but as text under a filter on a column, a join or TOP, so the plan decides there.
