@@ -5,7 +5,7 @@ namespace Haruspex.SqlServer.Model;
 /// <summary>
 /// A sequence (<c>CREATE SEQUENCE</c>): what <c>NEXT VALUE FOR</c> draws its numbers from, each of the sequence's type.
 /// </summary>
-/// <remarks>Only its type is kept: its start, step, bounds and cycling change which numbers it gives, never their type.</remarks>
+/// <remarks>Its start, step and bounds change which numbers it gives, never their type, and are kept for whether the server creates it at all.</remarks>
 /// <param name="Name">Its name.</param>
 /// <param name="Span">Where it is created.</param>
 /// <param name="Type">
@@ -15,6 +15,9 @@ namespace Haruspex.SqlServer.Model;
 /// </param>
 public sealed record Sequence(ObjectName Name, SourceSpan Span, SqlType? Type) : SchemaObject(Name, Span)
 {
+    /// <summary>What it says of its numbers; null when the source doesn't give it.</summary>
+    public SequenceCreation? Creation { get; init; }
+
     /// <summary>The type a sequence that declares none has: <c>bigint</c>.</summary>
     public static SqlType Undeclared { get; } = new(SqlTypeKind.BuiltIn, "bigint", []);
 }

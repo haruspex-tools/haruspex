@@ -256,17 +256,11 @@ internal static class ParameterLowering
     }
 
     /// <summary>
-    /// A string, at most its length: a longer one is cut short. A fixed length is a maximum too, since a shorter value is padded.
-    /// A length in UTF-16 code units is exact, as JavaScript's <c>length</c> counts them, and so is one in bytes of UTF-8, which a
-    /// <c>TextEncoder</c> counts. One in bytes of another code page is checked in code units, of which a character takes no more
-    /// than it takes bytes: necessary but, outside a single-byte code page, not enough, and the note says what the server does with
-    /// a value of more bytes, which the function's binding of the declared length turns from a silent cut into an error.
+    /// A string, at most its length (<see cref="Facets.AtMost"/>): a longer one is cut short. A fixed length is a maximum too, since a
+    /// shorter value is padded. A length in bytes of a code page other than UTF-8 is checked in code units, which isn't always enough, so the
+    /// note says what the server does with a value of more bytes, which the function's binding of the declared length turns from a
+    /// silent cut into an error.
     /// </summary>
-    /// <remarks>
-    /// Not <c>.max(n)</c>: Zod 4.6.7 counts a string's length in code points, so a character outside the Basic Multilingual Plane
-    /// counts once, where SQL Server counts two code units, and a value of <c>n</c> code points but more code units would pass
-    /// and be cut short (<c>ParameterAcceptanceTests</c>).
-    /// </remarks>
     /// <remarks>
     /// In a table-valued parameter's row the column's length is declared to the server with the table, which refuses a longer
     /// value (error 8037, observed: <c>A_value_longer_than_its_column_fails_the_call_with_8037</c>), so the note says that.
@@ -277,10 +271,10 @@ internal static class ParameterLowering
             return Z("string");
         var sql = scalar.Sql ?? "the string";
         var n = length.Value.ToString(CultureInfo.InvariantCulture);
+        var code = Facets.AtMost(Z("string"), scalar, length, inTable);
         if (length is { Unit: IrLengthUnit.Bytes, Encoding: IrByteEncoding.Utf8 })
-            return Z("string").Then("refine", new Utf8BytesAtMost(length.Value), Error($"More than {n} bytes of UTF-8, which {sql} {(inTable ? "doesn't hold" : "would cut short")}"));
+            return code;
 
-        var code = Z("string").Then("refine", new UnitsAtMost(length.Value), Error($"More than {n} UTF-16 code units, which {sql} {(inTable ? "doesn't hold" : "would cut short")}"));
         var sent = inTable
             ? $"its function sends it in a column of {sql}, and the server refuses it (error 8037)."
             : $"its function sends it as {sql}, and the server refuses it (error 8016), where sent otherwise it is cut short.";
@@ -293,8 +287,6 @@ internal static class ParameterLowering
         };
         return note is null ? code : new Noted(code, new ZodNote(note));
     }
-
-    private static ObjectLiteral Error(string message) => new([new ZodProperty("error", new Text(message))]);
 
     /// <summary>
     /// A number, held to its type's range and places as a number in JSON a caller sends is (<see cref="Facets.Number"/>): a value

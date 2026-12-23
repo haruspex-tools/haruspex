@@ -24,7 +24,7 @@ internal static class PackageReader
     /// </summary>
     private static readonly HashSet<string> Irrelevant = new(StringComparer.Ordinal)
     {
-        ModelXml.SqlSchema, "SqlUser", "SqlRole", "SqlRoleMembership", "SqlLogin", "SqlPermissionStatement", "SqlApplicationRole",
+        "SqlUser", "SqlRole", "SqlRoleMembership", "SqlLogin", "SqlPermissionStatement", "SqlApplicationRole",
         "SqlSecurityPolicy", "SqlFilegroup", "SqlFile", "SqlPartitionFunction", "SqlPartitionScheme", "SqlColumnStoreIndex",
         "SqlStatistic", ModelXml.SqlDefaultConstraint, "SqlFullTextCatalog",
         "SqlFullTextStopList", "SqlDatabaseCredential", "SqlMasterKey", "SqlCertificate", "SqlSymmetricKey",
@@ -77,10 +77,14 @@ internal static class PackageReader
             var type = ModelXml.TypeOf(element);
             switch (type)
             {
+                case ModelXml.SqlSchema:
+                    into.Schemas.Add(new CreatedSchema(ElementName.Last(ModelXml.Named(element))));
+                    break;
                 case ModelXml.SqlTable:
-                    var (table, keys) = tables.Read(element, [.. parts[ModelXml.NameOf(element) ?? ""]], [.. defaults[ModelXml.NameOf(element) ?? ""]]);
+                    var (table, keys, added) = tables.Read(element, [.. parts[ModelXml.NameOf(element) ?? ""]], [.. defaults[ModelXml.NameOf(element) ?? ""]]);
                     into.Define(into.Tables, table.Name, table, table.Span.Start);
                     into.CascadingKeys.AddRange(keys);
+                    into.AddedConstraints.AddRange(added);
                     break;
                 case ModelXml.SqlTableType:
                     var tableType = tables.ReadType(element);
@@ -323,7 +327,7 @@ internal static class PackageReader
     {
         var name = ElementName.Object(ModelXml.Named(element));
         var type = ModelXml.Elements(element, ModelXml.TypeSpecifier).FirstOrDefault() is { } specifier ? TypeSpecifier.Read(specifier) : Model.Sequence.Undeclared;
-        return new Sequence(name, PackageLocation.Whole(PackageLocation.File(package, name), 1), type);
+        return new Sequence(name, PackageLocation.Whole(PackageLocation.File(package, name), 1), type) { Creation = PackageCreation.OfSequence(element) };
     }
 
     /// <summary>A synonym, with the name it stands for parsed from its script as written; null, reported, when it doesn't parse.</summary>

@@ -17,8 +17,13 @@ column cat.item.note nvarchar(20) at tables/item.sql:6:5
 column cat.item.related_item_id int at tables/item.sql:7:5
 column cat.item.title nvarchar(20) at tables/item.sql:5:5
 function bom.components at functions/components.sql:4:1
+function bom.parts_by_name at functions/parts_by_name.sql:2:1
+function bom.parts_in_a_list at functions/parts_in_a_list.sql:2:1
+function bom.parts_or_note at functions/parts_or_note.sql:2:1
+function bom.rows_by_name at functions/rows_by_name.sql:3:1
 function cat.category_contents at functions/category_contents.sql:2:1
 function cat.category_tree at functions/category_tree.sql:2:1
+function cat.category_within at functions/category_within.sql:2:1
 function cat.item_card at functions/item_card.sql:2:1
 function cat.item_label at functions/item_label.sql:2:1
 function cat.item_tag at functions/item_tag.sql:3:1
@@ -27,15 +32,27 @@ key bom.part unnamed (part_id) at tables/part.sql:4:37
 key cat.category unnamed (category_id) at tables/category.sql:3:39
 key cat.item unnamed (item_id) at tables/item.sql:3:43
 named function bom.components
+named function bom.parts_by_name
+named function bom.parts_in_a_list
+named function bom.parts_or_note
+named function bom.rows_by_name
 named function cat.category_contents
 named function cat.category_tree
+named function cat.category_within
 named function cat.item_card
 named function cat.item_label
 named function cat.item_tag
 parameter bom.components @assembly_id at functions/components.sql:4:32
 parameter bom.get_assembly @part_id at procedures/get_assembly.sql:3:5
+parameter bom.parts_by_name @part_id at functions/parts_by_name.sql:2:36
+parameter bom.parts_in_a_list @part_id at functions/parts_in_a_list.sql:2:38
+parameter bom.parts_or_note @part_id at functions/parts_or_note.sql:2:36
+parameter bom.rows_by_name @part_id at functions/rows_by_name.sql:3:35
+parameter bom.show_nested @category_id at procedures/show_nested.sql:4:5
+parameter bom.show_nested @part_id at procedures/show_nested.sql:3:5
 parameter cat.category_contents @category_id at functions/category_contents.sql:2:39
 parameter cat.category_tree @parent_id at functions/category_tree.sql:2:35
+parameter cat.category_within @category_id at functions/category_within.sql:2:38
 parameter cat.get_category @category_id at procedures/get_category.sql:3:5
 parameter cat.item_card @item_id at functions/item_card.sql:2:31
 parameter cat.item_label @item_id at functions/item_label.sql:2:32
@@ -44,6 +61,7 @@ parameter cat.item_tag @item_id at functions/item_tag.sql:3:30
 parameter cat.item_tag @note at functions/item_tag.sql:3:44
 procedure bom.get_assembly at procedures/get_assembly.sql:2:1
 procedure bom.list_parts at procedures/list_parts.sql:2:1
+procedure bom.show_nested at procedures/show_nested.sql:2:1
 procedure cat.get_category at procedures/get_category.sql:2:1
 procedure cat.item_rows at procedures/item_rows.sql:2:1
 procedure cat.list_items at procedures/list_items.sql:2:1

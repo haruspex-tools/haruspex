@@ -15,6 +15,9 @@ internal sealed class JsonSchemaPlan(IrDocument document, JsonSchemaOptions opti
     /// <summary>The document emitted.</summary>
     public IrDocument Document { get; } = document;
 
+    /// <summary>Its named types as a graph, which the lowering asks about cycles.</summary>
+    public IrTypeGraph Graph => field ??= IrTypeGraph.Of(Document);
+
     /// <summary>The emitter's settings.</summary>
     public JsonSchemaOptions Options { get; } = options;
 
@@ -26,12 +29,12 @@ internal sealed class JsonSchemaPlan(IrDocument document, JsonSchemaOptions opti
     /// lost, so a closed one forbids a key it doesn't list whatever the objects setting says
     /// (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md, after decision 0009).
     /// </summary>
-    public IReadOnlySet<string> InferredTypes => field ??= IrTypeGraph.Of(Document).ReachableFrom(Document.Objects.SelectMany(o => o.Parameters).Select(p => p.InferredContent).OfType<IrType>());
+    public IReadOnlySet<string> InferredTypes => field ??= Graph.ReachableFrom(Document.Objects.SelectMany(o => o.Parameters).Select(p => p.InferredContent).OfType<IrType>());
 
     /// <summary>
     /// The named types the JSON of a parameter of the <c>json</c> type reaches, declared or inferred: what a caller sends as that type's
     /// text, which rewrites a number written with an exponent
     /// (docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md).
     /// </summary>
-    public IReadOnlySet<string> JsonTypeContents => field ??= IrTypeGraph.Of(Document).ReachableFrom(Document.Objects.SelectMany(o => o.Parameters).Where(p => p.IsJsonType).Select(p => p.JsonContent).OfType<IrType>());
+    public IReadOnlySet<string> JsonTypeContents => field ??= Graph.ReachableFrom(Document.Objects.SelectMany(o => o.Parameters).Where(p => p.IsJsonType).Select(p => p.JsonContent).OfType<IrType>());
 }

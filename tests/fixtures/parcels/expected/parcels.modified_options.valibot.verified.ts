@@ -4,6 +4,23 @@
 // optional rather than nullable.
 import * as v from 'valibot'
 
+// Whether a value has a key of its own. Valibot drops an object's constructor and prototype keys, unchecked, unless its schema
+// lists them, so the helpers below list the ones a value has.
+const hasOwnKey = (value: unknown, key: string): boolean =>
+  typeof value === 'object' && value !== null && Object.prototype.hasOwnProperty.call(value, key)
+
+// A loose object schema that keeps every key but __proto__. It has the object's entries.
+const openObject = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } => {
+  const withPrototype = v.looseObject({ prototype: v.unknown(), ...schema.entries }) as v.GenericSchema as T
+  const withConstructor = v.looseObject({ constructor: v.unknown(), prototype: v.exactOptional(v.unknown()), ...schema.entries }) as v.GenericSchema as T
+  return Object.assign(
+    v.lazy((input) => (hasOwnKey(input, 'constructor') ? withConstructor : hasOwnKey(input, 'prototype') ? withPrototype : schema)),
+    { entries: schema.entries },
+  )
+}
+
 /** A shape several types share, declared once; each is exported under its own name. */
 const shape61669b = v.object({
   from: v.string(),
@@ -105,13 +122,13 @@ export const ModifiedOptionsRushedSchema = v.object({
 })
 export type ModifiedOptionsRushed = v.InferOutput<typeof ModifiedOptionsRushedSchema>
 
-export const ModifiedOptionsReroutedItemSchema = v.looseObject({
+export const ModifiedOptionsReroutedItemSchema = openObject(v.looseObject({
   kind: v.picklist(["depot"]),
   depot: v.string(),
-})
+}))
 export type ModifiedOptionsReroutedItem = v.InferOutput<typeof ModifiedOptionsReroutedItemSchema>
 
-export const ModifiedOptionsReroutedItem2Schema = v.looseObject({
+export const ModifiedOptionsReroutedItem2Schema = openObject(v.looseObject({
   kind: v.picklist(["address"]),
   postcode: v.string(),
   /**
@@ -119,7 +136,7 @@ export const ModifiedOptionsReroutedItem2Schema = v.looseObject({
    * Why: haruspex explain parcels.modified_options 'rerouted[].line'
    */
   line: v.optional(v.string()),
-})
+}))
 export type ModifiedOptionsReroutedItem2 = v.InferOutput<typeof ModifiedOptionsReroutedItem2Schema>
 
 export const ModifiedOptionsSignedWindowSchema = shape61669b

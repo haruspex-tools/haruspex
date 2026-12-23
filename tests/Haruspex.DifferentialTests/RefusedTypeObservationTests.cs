@@ -1,0 +1,119 @@
+using System.Globalization;
+using Haruspex.Cli;
+using Haruspex.DifferentialTests.Server;
+using Haruspex.SqlServer.Inference;
+using Microsoft.Data.SqlClient;
+
+namespace Haruspex.DifferentialTests;
+
+/// <summary>
+/// Which alias types, table types and sequences SQL Server creates, and what it then does with a table and a procedure over one: refuses the
+/// table where the type or sequence isn't there, and so creates a procedure with an error of its own. haruspex says that procedure cannot be
+/// created only where it is surely right of the type or sequence too (HAR2109), whose rule is <c>SurelyCreatedType</c>.
+/// </summary>
+public class RefusedTypeObservationTests(SqlServerFixture server)
+{
+    private const string ItsOwnError = "8155";
+
+    public static TheoryData<int> Levels => [100, 160, 170];
+
+    [Theory]
+    [MemberData(nameof(Levels))]
+    public async Task Each_form_of_type_and_sequence_is_created_or_refused_as_listed_and_what_is_over_it_accordingly(int level)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+        await using var session = await scratch.SessionAsync(token);
+        var wrong = new List<string>();
+        foreach (var form in TypeForms.All)
+        {
+            await RunAsync(session, "BEGIN TRANSACTION;", token);
+            foreach (var before in form.Before)
+                Assert.Null(await RunAsync(session, before, token));
+            var refused = await RunAsync(session, form.Sql, token);
+            if (refused != form.Refused?.ToString(CultureInfo.InvariantCulture))
+                wrong.Add($"{form}: {refused ?? "created"}, not {form.Refused?.ToString(CultureInfo.InvariantCulture) ?? "created"}");
+
+            await RunAsync(session, "IF @@TRANCOUNT = 0 BEGIN TRANSACTION;", token);
+
+            // The name of a form refused for its name is there all the same, so what is over it is created.
+            if (form.Refused is not (219 or 2714))
+            {
+                var (table, procedure) = TypeForms.Over(form.Sql);
+                if (table is not null && (await RunAsync(session, table, token) is null) != (form.Refused is null))
+                    wrong.Add($"a table over {form}");
+                var module = await RunAsync(session, procedure, token);
+                if (module != (form.Refused is null ? ItsOwnError : table is null ? "2715" : null))
+                    wrong.Add($"a procedure over {form}: {module ?? "created"}");
+            }
+
+            await RunAsync(session, "IF @@TRANCOUNT > 0 ROLLBACK;", token);
+        }
+
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    /// <summary>
+    /// Every type and sequence haruspex takes as created is, among as many made at random as there are tables, and from the same seed
+    /// (<see cref="RefusedTableObservationTests"/>).
+    /// </summary>
+    [Fact]
+    public async Task Every_type_and_sequence_made_at_random_that_haruspex_is_sure_of_is_created()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (count, seed) = (RefusedTableObservationTests.Setting("HARUSPEX_TABLES_COUNT", 300), RefusedTableObservationTests.Setting("HARUSPEX_TABLES_SEED", 236));
+        var maker = new RandomTypes(new Random(seed));
+        List<string> made = [.. Enumerable.Range(0, count).Select(_ => maker.Next())];
+        var sure = Sure(made);
+
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var before in RandomTypes.Before)
+            Assert.Null(await RunAsync(session, before, token));
+        var holes = new List<string>();
+        var (created, both) = (0, 0);
+        for (var i = 0; i < made.Count; i++)
+        {
+            var refused = await RunAsync(session, made[i], token);
+            created += refused is null ? 1 : 0;
+            both += refused is null && sure.Contains(i) ? 1 : 0;
+            if (refused is not null && sure.Contains(i))
+                holes.Add($"{refused}: {made[i]}");
+        }
+
+        TestContext.Current.TestOutputHelper?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"seed {seed}: {count} types and sequences, {created} created, {both} of them surely"));
+        Assert.True(holes.Count == 0, string.Create(CultureInfo.InvariantCulture, $"seed {seed}, {holes.Count} of {sure.Count}:\n") + string.Join("\n", holes));
+        Assert.True(both * 2 > created, string.Create(CultureInfo.InvariantCulture, $"sure of {both} of the {created} created"));
+    }
+
+    /// <summary>The places of the types and sequences haruspex takes as created, by the procedures over them it warns of (<see cref="TypeForms.Over"/>).</summary>
+    private static HashSet<int> Sure(List<string> made)
+    {
+        using var dir = new TempDirectory();
+        var over = made.Select((sql, i) => TypeForms.Over(sql, i.ToString(CultureInfo.InvariantCulture))).ToList();
+        dir.File("types.sql", string.Join("\nGO\n", [.. RandomTypes.Before, .. made, .. over.Select(o => o.Table).OfType<string>(), .. over.Select(o => o.Procedure)]));
+        var project = SqlProject.Load(dir.Path, "Latin1_General_100_CI_AS", compatibilityLevel: 170);
+        Assert.Empty(project.Diagnostics);
+        return
+        [
+            .. project.Infer(project.Procedures).Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject)
+                .Select(d => int.Parse(d.Message["dbo.r".Length..d.Message.IndexOf(':', StringComparison.Ordinal)], CultureInfo.InvariantCulture)),
+        ];
+    }
+
+    /// <summary>Runs a batch, and gives the number of its first error, or null where it has none.</summary>
+    private static async Task<string?> RunAsync(DatabaseSession session, string batch, CancellationToken token)
+    {
+        await using var command = session.Command(batch);
+        try
+        {
+            await command.ExecuteNonQueryAsync(token);
+            return null;
+        }
+        catch (SqlException error)
+        {
+            return error.Errors[0].Number.ToString(CultureInfo.InvariantCulture);
+        }
+    }
+}

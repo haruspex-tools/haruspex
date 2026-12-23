@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Globalization;
 using Haruspex.Collections;
 using Haruspex.Emit.Valibot.Model;
@@ -26,7 +25,7 @@ namespace Haruspex.Emit.Valibot.Lowering;
 /// </param>
 /// <param name="objects">
 /// How each named type's object treats a key it doesn't list, strict or loose, which an object spreading its entries keeps
-/// (<see cref="Apart"/>); and whether its schema refers to itself, so that it has no entries to spread but its fields'
+/// (<see cref="IrVariants"/>); and whether its schema refers to itself, so that it has no entries to spread but its fields'
 /// (<see cref="ValibotModule.FieldsOf"/>). Null when no union needs it, which only the comparison of shapes does.
 /// </param>
 /// <param name="lazy">The named types whose references are written <c>v.lazy(() =&gt; …)</c>: those of a cycle, inside it.</param>
@@ -41,6 +40,8 @@ internal sealed class TypeLowering(
     IReadOnlySet<string>? lazy = null,
     string jsonValue = ValibotModule.JsonValueName)
 {
+    private readonly IrVariants variants = new(types, graph);
+
     /// <summary>The same lowering for JSON a caller sends as a parameter's inferred content (<c>sent</c>).</summary>
     public TypeLowering Sending => sent ? this : field ??= new TypeLowering(types, graph, schemaOf, sent: true, objects: objects, lazy: lazy, jsonValue: jsonValue);
 
@@ -51,28 +52,28 @@ internal sealed class TypeLowering(
     public TypeLowering Lazily(IReadOnlySet<string> cycle) => new(types, graph, schemaOf, sent, declared, objects, cycle, jsonValue);
 
     /// <summary>The schema of a value of <paramref name="type"/> that is not null, as <paramref name="encoding"/> delivers it.</summary>
-    public ValibotExpression Type(IrType type, IrEncoding encoding) => Type(type, encoding, []);
+    public ValibotExpression Type(IrType type, IrEncoding encoding) => Type(type, encoding, variants.Of(type));
 
-    /// <summary>The schema of <paramref name="type"/> inside a variant of a union where the objects <paramref name="seen"/> are being told apart (<see cref="Apart"/>).</summary>
-    private ValibotExpression Type(IrType type, IrEncoding encoding, ImmutableHashSet<string> seen) => type switch
+    /// <summary>The schema of <paramref name="type"/>, refusing what <paramref name="refusal"/> says, which tells the variants of a union apart (<see cref="IrVariants"/>).</summary>
+    private ValibotExpression Type(IrType type, IrEncoding encoding, IrVariantKeys? refusal) => type switch
     {
         IrScalar scalar => Scalar(scalar, encoding),
-        IrArray array => Array(array, Type(array.Items, encoding, seen)),
+        IrArray array => Array(array, Type(array.Items, encoding, refusal?.Child(0))),
         // A strict tuple: v.tuple drops items past its own, where Zod's z.tuple refuses them (observed: ValibotObservationTests).
-        IrTuple tuple => V("strictTuple", new ArrayLiteral([.. tuple.Items.Select(e => Nullable(Type(e.Type, encoding, seen), e.Nullable, e.Type))])),
+        IrTuple tuple => V("strictTuple", new ArrayLiteral([.. tuple.Items.Select((e, i) => Nullable(Type(e.Type, encoding, refusal?.Child(i)), e.Nullable, e.Type))])),
 
-        IrRecord record => new PlainRecord(Nullable(Type(record.Values, encoding, seen), record.ValuesNullable, record.Values)),
-        IrUnion union => Variants(union, [], encoding, seen),
-        IrRef reference => Reference(reference),
+        IrRecord record => new PlainRecord(Nullable(Type(record.Values, encoding, refusal?.Child(0)), record.ValuesNullable, record.Values)),
+        IrUnion union => Variants(union, encoding, refusal),
+        IrRef reference => refusal is null ? Reference(reference) : Refusing(reference, refusal, encoding),
         IrImport import => new Name(import.Name),
 
         // What the text holds is JSON, even in a rowset.
-        IrJsonText { Content: { } content } => new Noted(new JsonText(Type(content, IrEncoding.Json, seen)), new ValibotNote("A string holding JSON, checked against the schema inside.")),
+        IrJsonText { Content: { } content } => new Noted(new JsonText(Type(content, IrEncoding.Json, refusal?.Child(0))), new ValibotNote("A string holding JSON, checked against the schema inside.")),
         IrJsonText => new Noted(V("string"), new ValibotNote("A string holding JSON.")),
 
         // The module's own schema of a JSON value accepts every value JSON.parse gives and nothing else, as z.json() does (observed:
         // ValibotObservationTests). An array first, since v.record takes one too.
-        IrAnyJson { ObjectOrArray: true } => new Noted(new Union([V("array", JsonValue), new JsonObject(JsonValue)]), new ValibotNote("Any JSON object or array.")),
+        IrAnyJson { ObjectOrArray: true } => new Noted(new Union([V("array", JsonValue), new PlainRecord(JsonValue)]), new ValibotNote("Any JSON object or array.")),
         IrAnyJson => new Noted(JsonValue, new ValibotNote("Any JSON value.")),
         IrUnknownType unknown => new Noted(V("unknown"), new ValibotNote($"Not known ({IrWireNames.Of(unknown.Reason)}); the IR's unknowns say why.")),
     };
@@ -118,105 +119,47 @@ internal sealed class TypeLowering(
 
     /// <summary>
     /// A union, without the variants another already accepts (<see cref="Unions"/>). <c>v.union</c> returns the first variant that
-    /// accepts a value, and a <c>v.object</c> strips the keys it doesn't know, so a variant would accept another's object and drop
-    /// its keys: a key left out when null is <c>v.optional</c>, so even a variant with more keys accepts an object of fewer, and
-    /// no order prevents it. So each variant also rejects, at every depth, the keys only the other variants' objects have at the
-    /// same place (<see cref="Apart"/>): two branches with the same top-level keys whose nested <c>FOR JSON</c> lists differ are
-    /// told apart by the nested objects' keys. An object takes the variant whose keys it has, and keeps them all. Keys no variant
-    /// knows are still stripped (or refused, for strict objects), as everywhere else.
+    /// accepts a value, and a <c>v.object</c> strips the keys it doesn't know, so each variant also rejects, at every depth, the keys only
+    /// the other variants' objects have at the same place (<see cref="IrVariants"/>). An object takes the variant whose keys it has, and
+    /// keeps them all. Keys no variant knows are still stripped (or refused, for strict objects), as everywhere else.
     /// </summary>
-    /// <param name="union">The union, its variants in their order.</param>
-    /// <param name="outer">Types at the union's place whose keys each variant refuses as well as its siblings': those of the other variants, where the union is nested in one.</param>
-    /// <param name="encoding">How the value is delivered.</param>
-    /// <param name="seen">The object types being told apart around it (<see cref="Apart"/>).</param>
-    private ValibotExpression Variants(IrUnion union, List<IrType> outer, IrEncoding encoding, ImmutableHashSet<string> seen) =>
-        Unions.Of(SupersetsFirst(union.Variants).Select(i =>
-            Apart(union.Variants[i], [.. union.Variants.Where((_, j) => j != i), .. outer], encoding, seen) ?? Type(union.Variants[i], encoding, seen)));
+    private ValibotExpression Variants(IrUnion union, IrEncoding encoding, IrVariantKeys? refusal)
+    {
+        var limit = sent ? IrTextLimit.Of(union) : null;
+        return Unions.Of(SupersetsFirst(union.Variants).Where(i => limit is null || !Lost(union.Variants[i], limit)).Select(i =>
+            Fitting(union.Variants[i], limit, Type(union.Variants[i], encoding, refusal?.Child(i)))));
+    }
+
+    /// <summary>Whether the text a variant is read as keeps no value of it: a boolean read as fewer than four characters.</summary>
+    private static bool Lost(IrType variant, IrTextLimit limit) => variant is IrScalar { Kind: IrScalarKind.Boolean } && !limit.Keeps(true);
 
     /// <summary>
-    /// <paramref name="mine"/>'s schema refusing every key that only <paramref name="others"/> have at the same place, or null
-    /// when it needs to refuse none. At an object it refuses the keys only the others' objects have, as an object of its own type's
-    /// entries and those keys, <c>v.object({ ...TSchema.entries, k: v.optional(v.never()) })</c>, strict or loose as its type is, and
-    /// goes on into each of its fields with the others' fields of that name; at an
-    /// array, into its items with the others' items; at JSON text, into what it holds. A variant of another kind at the same
-    /// place has no keys to tell apart. An open object refuses no key, since it may hold any, but its fields are still followed.
+    /// A variant of a union in JSON a caller sends, which the procedure reads as text of at most <paramref name="limit"/>'s length
+    /// (<see cref="IrTextLimit"/>): a number whose text fits, and of the booleans only <c>true</c> where <c>false</c> is a character too long.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// A union among the others stands for each of its variants, and a union of <paramref name="mine"/> refuses, in each of its
-    /// variants, what its siblings and the others have (<see cref="Variants"/>): <c>JSON_QUERY</c> over a <c>CASE</c> of two
-    /// subqueries, or a <c>JSON_ARRAY</c> of differing objects, puts a union below a variant's top level.
-    /// </para>
-    /// <para>
-    /// A refusal is written inline, so a cycle of recursive types is gone into once: at another object of a cycle one of whose objects is
-    /// being told apart around it (<paramref name="seen"/>), the keys are refused and the fields are followed no further. Following them
-    /// would come back to the same question, or to so many that the module's size would grow out of hand. Below that, a nested object of a
-    /// recursive variant is told apart only by what its own type's schema refuses, so it can still lose keys: with
-    /// <c>{ kids: A[], a? }</c> and <c>{ kids: B[], b? }</c>, a <c>B</c> value where neither it nor its children have a <c>b</c> is
-    /// taken by the first, and each grandchild's <c>b</c> is stripped. Writing the whole cycle would need a schema of its own for each
-    /// refusing copy, which no fixture or corpus has yet needed.
-    /// </para>
-    /// </remarks>
-    private ValibotExpression? Apart(IrType mine, List<IrType> others, IrEncoding encoding, ImmutableHashSet<string> seen)
+    private static ValibotExpression Fitting(IrType variant, IrTextLimit? limit, ValibotExpression schema) => (variant, limit) switch
     {
-        others = [.. others.SelectMany(Flat).Distinct()];
-        switch (mine)
-        {
-            case IrUnion union:
-            {
-                // What its own variants already tell apart adds nothing: two objects of a cycle often hold the same union, and each
-                // round it would ask the same again.
-                var own = Flat(union).ToHashSet();
-                others = [.. others.Where(o => !own.Contains(o))];
-                if (others.Count == 0)
-                    return null;
-                var told = Variants(union, others, encoding, seen);
-                return told == Variants(union, [], encoding, seen) ? null : told;
-            }
+        (IrScalar { Kind: IrScalarKind.Number }, { CutsANumber: true }) => Facets.TextAtMost(schema, limit),
+        (IrScalar { Kind: IrScalarKind.Boolean }, { }) when !limit.Keeps(false) => V("literal", new ValibotExpression.Boolean(true)),
+        _ => schema,
+    };
 
-            case IrRef reference when types.TryGetValue(reference.Name, out var target):
-            {
-                // Rows as the mssql driver keys them: columns without a name under one key, "" (IrKeyedRow, decision 0159).
-                var siblings = others.OfType<IrRef>().Select(r => r.Name).Where(name => name != reference.Name && types.ContainsKey(name)).Distinct(StringComparer.Ordinal).ToList();
-                if (siblings.Count == 0)
-                    return null;
-                var objects = siblings.Select(name => Keyed(types[name])).ToList();
-                var within = seen.Any(name => graph.OnOneCycle(name, reference.Name)) ? null : seen.Add(reference.Name);
-
-                var properties = new List<ValibotProperty>();
-                var (keyedFields, _) = Keyed(target);
-                foreach (var (key, field) in keyedFields)
-                {
-                    if (within is null)
-                        break;
-                    var theirs = objects.Select(o => o.Fields.FirstOrDefault(f => f.Key == key).Field?.Type).OfType<IrType>().ToList();
-                    if (theirs.Count > 0 && Apart(field.Type, theirs, encoding, within) is { } refused)
-                        properties.Add(new ValibotProperty(key, Field(field, refused)));
-                }
-
-                if (!target.Open)
-                {
-                    properties.AddRange(objects.Where(o => !o.Open).SelectMany(o => o.Fields.Select(f => f.Key))
-                        .Where(k => !keyedFields.Any(f => f.Key == k)).Distinct(StringComparer.Ordinal)
-                        .Select(k => new ValibotProperty(k, V("never").Optional())));
-                }
-
-                return properties.Count == 0 ? null : Spreading(reference.Name, target, properties, encoding);
-            }
-
-            case IrArray array:
-                return Apart(array.Items, [.. others.OfType<IrArray>().Select(a => a.Items)], encoding, seen) is { } items ? Array(array, items) : null;
-
-            case IrJsonText { Content: { } content }:
-                return Apart(content, [.. others.OfType<IrJsonText>().Select(t => t.Content).OfType<IrType>()], IrEncoding.Json, seen) is { } held
-                    ? new Noted(new JsonText(held), new ValibotNote("A string holding JSON, checked against the schema inside."))
-                    : null;
-
-            default:
-                return null;
-        }
-
-        static IEnumerable<IrType> Flat(IrType type) => type is IrUnion union ? union.Variants.SelectMany(Flat) : [type];
+    /// <summary>
+    /// A named object refusing what <paramref name="refusal"/> says: an object of its own type's entries, each field that refuses more than its
+    /// type does written again, and the refused keys, <c>v.object({ ...TSchema.entries, k: v.optional(v.never()) })</c>, strict or loose
+    /// as its type is, and strict where it refuses every key its type doesn't list. The named schema still strips wherever else it is used.
+    /// </summary>
+    private ValibotExpression Refusing(IrRef reference, IrVariantKeys refusal, IrEncoding encoding)
+    {
+        List<ValibotProperty> properties =
+        [
+            .. refusal.Fields.Where(f => !f.AsDeclared).Select(f => new ValibotProperty(f.Key, Field(f.Field, Type(f.Field.Type, encoding, f.Refusal)))),
+            .. refusal.Keys.Select(k => new ValibotProperty(k, V("never").Optional())),
+        ];
+        if (properties.Count == 0 && objects?.Invoke(reference.Name).Strict == true)
+            return Reference(reference);
+        var schema = Spreading(reference.Name, types[reference.Name], properties, encoding);
+        return refusal.Closed ? schema with { Strict = true } : schema;
     }
 
     /// <summary>

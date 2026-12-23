@@ -282,6 +282,9 @@ ignoreRegExpList:
   # T-SQL's keywords for a memory-optimised table and its filegroup, which a test makes
   # (FunctionObservationTests.ServerAndStorage.cs).
   - /\bMEMORY_OPTIMIZED(?:_DATA)?\b/g
+  # T-SQL's index option, and ScriptDom's name for it (TableCreationReader), and its clause for a schema's owner.
+  - /\b(?:OPTIMIZE_FOR_SEQUENTIAL_KEY|OptimizeForSequentialKey)\b/g
+  - /\bAUTHORIZATION\b(?= \w)/g
   # The compiler's API, which haruspex's own analysers (analysers/) are written against and test with.
   - /\b(?:DiagnosticAnalyzer|CompilationWithAnalyzers(?:Options)?|WithAnalyzers|GetAnalyzers|AnalyzerFileReference|IAnalyzerAssemblyLoader|AnalyzerOptions|EnforceExtendedAnalyzerRules|onAnalyzerException|logAnalyzerExecutionTime)\b/g
   - /\bInitialize\b(?=\(AnalysisContext)/g
@@ -336,6 +339,9 @@ overrides:
     ignoreWords: [AQID, AQAAAA, AAAAAAAAAAE, AQAA, AQIDBAUG]
   - filename: "**/tests/Haruspex.DifferentialTests/OutputParameterTests.cs"
     ignoreWords: [AAAAAAAAAQI]
+  - filename: "**/tests/Shared/TableForms.cs"
+    # Part of the name of the one algorithm Always Encrypted has.
+    ignoreWords: [HMAC]
   - filename: "**/tests/Haruspex.DifferentialTests/ExpressionObservationTests.cs"
     ignoreWords: [intadd, cnull, wsnull, wsallnull, wsnullsep, plusnull]
   - filename: "**/tests/Haruspex.DifferentialTests/StatementFlowObservationTests.cs"

@@ -1,0 +1,195 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/nights.sql": "9cda1b1526cc43a6af90156934fcd687f867a76aa44162c5f47fcd0de524f14b",
+      "tables/guest.sql": "e918b1e63e990b832a80ca23e5339fcaba740990c8e102b805417ef8ce45d56e"
+    }
+  },
+  "objects": [
+    {
+      "id": "inn.nights",
+      "name": "Nights",
+      "kind": "procedure",
+      "at": "procedures/nights.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@short",
+          "type": {
+            "kind": "boolean",
+            "sql": "bit"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "json",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "NightsRow"
+            }
+          },
+          "mayBeAbsent": true,
+          "absentBecause": [
+            {
+              "rule": "no-rows",
+              "at": "procedures/nights.sql:3:1"
+            }
+          ],
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "NightsNights": {
+      "kind": "object",
+      "identity": {
+        "procedure": "inn.nights",
+        "path": "results[0][].nights"
+      },
+      "fields": [
+        {
+          "name": "total",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/nights.sql:6:59"
+            },
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/nights.sql:6:59"
+            }
+          ]
+        }
+      ]
+    },
+    "NightsRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "inn.nights",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "inn.guest.id",
+              "sql": "int",
+              "at": "tables/guest.sql:3:5"
+            }
+          ]
+        },
+        {
+          "name": "nights",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "ref": "NightsNights"
+              },
+              {
+                "kind": "record",
+                "values": {
+                  "kind": "number",
+                  "format": "int32",
+                  "sql": "int",
+                  "min": {
+                    "value": -2147483648,
+                    "inclusive": true,
+                    "from": {
+                      "type": "int"
+                    }
+                  },
+                  "max": {
+                    "value": 2147483647,
+                    "inclusive": true,
+                    "from": {
+                      "type": "int"
+                    }
+                  }
+                },
+                "valuesNullable": false
+              }
+            ]
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/nights.sql:7:22"
+            },
+            {
+              "rule": "empty-subquery",
+              "at": "procedures/nights.sql:7:14"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "declarations": {
+    "columns": [
+      {
+        "column": "inn.guest.prefs",
+        "schema": "schemas/prefs.schema.json",
+        "files": {
+          "schemas/prefs.schema.json": "ea9f41d9b662b746837b3313060063afbd7cb2d56ca05f43ed8fc39b0030ea35"
+        }
+      }
+    ]
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

@@ -2,13 +2,30 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 import * as v from 'valibot'
 
-export const StagedRoutesRouteItemSchema = v.looseObject({
+// Whether a value has a key of its own. Valibot drops an object's constructor and prototype keys, unchecked, unless its schema
+// lists them, so the helpers below list the ones a value has.
+const hasOwnKey = (value: unknown, key: string): boolean =>
+  typeof value === 'object' && value !== null && Object.prototype.hasOwnProperty.call(value, key)
+
+// A loose object schema that keeps every key but __proto__. It has the object's entries.
+const openObject = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } => {
+  const withPrototype = v.looseObject({ prototype: v.unknown(), ...schema.entries }) as v.GenericSchema as T
+  const withConstructor = v.looseObject({ constructor: v.unknown(), prototype: v.exactOptional(v.unknown()), ...schema.entries }) as v.GenericSchema as T
+  return Object.assign(
+    v.lazy((input) => (hasOwnKey(input, 'constructor') ? withConstructor : hasOwnKey(input, 'prototype') ? withPrototype : schema)),
+    { entries: schema.entries },
+  )
+}
+
+export const StagedRoutesRouteItemSchema = openObject(v.looseObject({
   kind: v.picklist(["depot"]),
   depot: v.string(),
-})
+}))
 export type StagedRoutesRouteItem = v.InferOutput<typeof StagedRoutesRouteItemSchema>
 
-export const StagedRoutesRouteItem2Schema = v.looseObject({
+export const StagedRoutesRouteItem2Schema = openObject(v.looseObject({
   kind: v.picklist(["address"]),
   postcode: v.string(),
   /**
@@ -16,7 +33,7 @@ export const StagedRoutesRouteItem2Schema = v.looseObject({
    * Why: haruspex explain parcels.staged_routes 'route[].line'
    */
   line: v.optional(v.string()),
-})
+}))
 export type StagedRoutesRouteItem2 = v.InferOutput<typeof StagedRoutesRouteItem2Schema>
 
 export const StagedRoutesRowSchema = v.object({
