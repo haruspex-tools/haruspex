@@ -15,13 +15,15 @@ namespace Haruspex.SqlServer.Inference;
 /// </summary>
 /// <remarks>
 /// A collaborator of the <see cref="Typer"/>, with its inputs passed in: what each source holds and the names in force come
-/// in the <see cref="ReadScope"/>, and whether the statement reads uncommitted as an argument. It holds the model and the
-/// binder only, and keeps nothing between questions.
+/// in the <see cref="ReadScope"/>, and whether the statement reads uncommitted as an argument. It holds the model, the
+/// binder and the summaries only, and keeps nothing between questions.
 /// </remarks>
 /// <param name="model">The model whose tables' keys and column types are read.</param>
 /// <param name="binder">The binder of the body being read, which says which source a column reads.</param>
-internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
+/// <param name="summaries">What the types of expressions are read from, for the warning's count alone.</param>
+internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Summaries summaries)
 {
+    private readonly Summaries summaries = summaries;
     private readonly DatabaseModel model = model;
     private readonly Binder binder = binder;
 
@@ -428,8 +430,10 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
     /// <summary>
     /// Whether an expression is one value for the whole query, for the warning alone: it is computed (<c>SCOPE_IDENTITY()</c>,
     /// <c>ISNULL(@p, 0)</c>, a scalar subquery), reads no column of a source that isn't fixed, and calls nothing that gives each row a value of
-    /// its own. Its type isn't worked out: a <c>varchar</c> key compared with an <c>nvarchar</c> value can match two rows, so for such a key a
-    /// national string anywhere in the expression answers no, and one a function makes isn't seen, which only leaves a warning out.
+    /// its own. Its type has to leave the key as it is, as a variable's has (<see cref="InKeysType"/>): a <c>varchar</c> key compared with an
+    /// <c>int</c>, or a <c>bigint</c> key with a <c>float</c>, is converted, and two keys can become one value (observed:
+    /// A_key_converted_to_the_type_it_is_compared_with_can_match_several_rows). Where the type isn't known (<see cref="OperandTypes"/>), a
+    /// string key isn't taken to be fixed and any other is, which can leave a warning out for a <c>float</c>.
     /// </summary>
     private bool IsOneValue(ScalarExpression value, BuiltInType key, ReadScope scope, HashSet<BoundSource> fixedSources)
     {
@@ -439,11 +443,10 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
         value.Accept(parts);
         if (parts.ForEachRow || !parts.Columns.TrueForAll(c => IsSame(c, scope.Bound)))
             return false;
-        if (key.Family == TypeFamily.String && !key.IsNational
-            && parts.Strings.Any(s => ValueType(s, null, scope, fixedSources) is not { Type: { } type } || (type.Family == TypeFamily.String && type.IsNational)))
-        {
+        // Types of its own, not the summaries' (Summaries.OperandTypes): those know the CTEs bound so far, so what they answer here, and
+        // would remember for the checks of what CREATE refuses, would depend on what was asked before.
+        if (new OperandTypes(summaries).Of(value, scope.Bound, binder) is { } type ? !InKeysType(key, new KeyValue(type.Type?.Type)) : key.Family == TypeFamily.String)
             return false;
-        }
 
         // A subquery's names are bound in its own scope first; one nested deeper is read in that scope too, which finds a column of this query's
         // where there may be none, and so only warns more.
@@ -467,14 +470,12 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
         bool Varies(BoundSource source) => scope.Bound.Sources.Contains(source, ReferenceEqualityComparer.Instance) && !fixedSources.Contains(source);
     }
 
-    /// <summary>What an expression is computed from: the columns outside its subqueries, those subqueries, and its variables and string literals.</summary>
+    /// <summary>What an expression is computed from: the columns outside its subqueries, and those subqueries.</summary>
     private sealed class ValueParts : TSqlFragmentVisitor
     {
         public List<ColumnReferenceExpression> Columns { get; } = [];
 
         public List<ScalarSubquery> Subqueries { get; } = [];
-
-        public List<ScalarExpression> Strings { get; } = [];
 
         /// <summary>Whether it calls a function that gives each row a value of its own.</summary>
         public bool ForEachRow { get; private set; }
@@ -482,10 +483,6 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
         public override void ExplicitVisit(ScalarSubquery node) => Subqueries.Add(node);
 
         public override void Visit(ColumnReferenceExpression node) => Columns.Add(node);
-
-        public override void Visit(VariableReference node) => Strings.Add(node);
-
-        public override void Visit(StringLiteral node) => Strings.Add(node);
 
         public override void Visit(NextValueForExpression node) => ForEachRow = true;
 
@@ -498,7 +495,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
     /// The built-in type of a value that is the same for every row of the query, with no COLLATE of its own; null when it
     /// is not such a value, or its type is not known. A null literal is <see cref="KeyValue.Null"/>: it matches no row.
     /// </summary>
-    private KeyValue? ValueType(ScalarExpression value, BoundSource? keySource, ReadScope scope, HashSet<BoundSource> fixedSources)
+    private KeyValue? ValueType(ScalarExpression value, BoundSource keySource, ReadScope scope, HashSet<BoundSource> fixedSources)
     {
         return value switch
         {

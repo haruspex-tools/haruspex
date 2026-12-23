@@ -17,7 +17,7 @@ public class SeveralObjectsTests
         GO
         CREATE TABLE shop.box (id int NOT NULL PRIMARY KEY, doc nvarchar(max) NULL);
         GO
-        CREATE TABLE shop.tag (k varchar(9) NOT NULL PRIMARY KEY);
+        CREATE TABLE shop.tag (k varchar(9) NOT NULL PRIMARY KEY, big bigint NOT NULL UNIQUE);
         GO
         CREATE VIEW shop.first_item AS SELECT TOP (1) i.id FROM shop.item AS i ORDER BY i.id;
         GO
@@ -108,16 +108,21 @@ public class SeveralObjectsTests
     public void A_query_of_one_row_at_most_is_not(string query) =>
         Assert.Empty(Warnings($"{query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;"));
 
-    // Under a SQL collation two varchar keys can be equal as nvarchar.
-    [Fact]
-    public void A_varchar_key_compared_with_a_value_computed_from_national_text_is_warned_of()
-    {
-        static List<Diagnostic> Compared(string value) => Warnings($"DECLARE @v varchar(9) = 'a', @w nvarchar(9) = N'a'; SELECT t.k FROM shop.tag AS t WHERE t.k = {value} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;");
-
-        Assert.Empty(Compared("UPPER(@v)"));
-        Assert.Single(Compared("UPPER(@w)"));
-        Assert.Single(Compared("CONCAT(@v, N'b')"));
-    }
+    // The key is converted to the value's type, in which two keys can be one value.
+    [Theory]
+    [InlineData("k", "UPPER(@v)", false)]
+    [InlineData("k", "ISNULL(@v, '')", false)]
+    [InlineData("k", "UPPER(@w)", true)]
+    [InlineData("k", "CONCAT(@v, N'b')", true)]
+    [InlineData("k", "ISNULL(@n, 0)", true)]
+    [InlineData("k", "CAST(@n AS int)", true)]
+    [InlineData("k", "(SELECT MIN(i.id) FROM shop.item AS i)", true)]
+    [InlineData("big", "ISNULL(@n, 0)", false)]
+    [InlineData("big", "SCOPE_IDENTITY()", false)]
+    [InlineData("big", "CAST(@n AS float)", true)]
+    [InlineData("big", "ISNULL(@f, 0)", true)]
+    public void A_key_the_comparison_converts_is_warned_of(string key, string value, bool warned) => Assert.Equal(warned ? 1 : 0, Warnings(
+        $"DECLARE @v varchar(9) = 'a', @w nvarchar(9) = N'a', @f float = 1; SELECT t.k FROM shop.tag AS t WHERE t.{key} = {value} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;").Count);
 
     [Fact]
     public void A_whole_key_read_uncommitted_by_the_procedure_s_own_level_is_not() =>

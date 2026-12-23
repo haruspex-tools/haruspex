@@ -63,7 +63,7 @@ internal sealed partial class Typer(
     private readonly Binder binder = summaries.Bindings.For(source, search);
 
     /// <summary>How many rows a query returns (<see cref="Cardinality"/>), asked with the scope it is read in.</summary>
-    private readonly Cardinality cardinality = new(model, summaries.Bindings.For(source, search));
+    private readonly Cardinality cardinality = new(model, summaries.Bindings.For(source, search), summaries);
     private readonly SourceSpan source = source;
 
     /// <summary>What each scalar function returns, and what each view and table-valued function holds (<c>Typer.Views.cs</c>).</summary>

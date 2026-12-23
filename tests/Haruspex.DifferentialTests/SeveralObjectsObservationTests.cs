@@ -51,6 +51,19 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
         Assert.Equal("""d: {"id":1},{"id":2}""", (await Run($"DECLARE @box TABLE (id int, doc nvarchar(max)); {string.Format(null, write, Two)} SELECT b.doc AS d FROM @box AS b;")).ToString());
 
     [Theory]
+    [InlineData("t.k = ISNULL(@n, 0)", "3")]
+    [InlineData("t.k = CAST(@n AS int)", "3")]
+    [InlineData("t.k = ISNULL(@v, '')", "1")]
+    [InlineData("t.big = CAST(9007199254740992 AS float)", "2")]
+    [InlineData("t.big = ISNULL(CAST(9007199254740992 AS numeric(38, 0)), 0)", "1")]
+    public async Task A_key_converted_to_the_type_it_is_compared_with_can_match_several_rows(string condition, string rows) =>
+        Assert.Equal($"n: {rows}", (await Run($"""
+            CREATE TABLE #tag (k varchar(9) NOT NULL PRIMARY KEY, big bigint NOT NULL UNIQUE);
+            INSERT #tag VALUES ('1', 9007199254740992), ('01', 9007199254740993), (' 1', 1);
+            DECLARE @n int = 1, @v varchar(9) = '1'; SELECT COUNT(*) AS n FROM #tag AS t WHERE {condition};
+            """)).ToString());
+
+    [Theory]
     [InlineData("i.id", """{"id":1},{"id":1},{"id":1}""")]
     [InlineData("i.id, 1 AS one", """{"id":1,"one":1},{"id":1,"one":1},{"id":1,"one":1}""")]
     [InlineData("i.id, l.n * 2 AS d", """{"id":1,"d":2},{"id":1,"d":4},{"id":1,"d":6}""")]
