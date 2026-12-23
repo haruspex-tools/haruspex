@@ -10,13 +10,15 @@ namespace Haruspex.SqlServer.Inference;
 internal sealed partial class Cardinality
 {
     /// <summary>
-    /// What a query reads, when it reads one table, not its history, filtered by WHERE alone: the source, the table, and the
+    /// What a query reads, when it reads one table as it is now, whole, filtered by WHERE alone: the source, the table, and the
     /// conjuncts of WHERE that compare a column of it with <c>=</c> to a variable or a literal (<see cref="FoundRow"/>). With
-    /// <paramref name="every"/>, every conjunct must be one, so that nothing else filters the rows; null otherwise.
+    /// <paramref name="every"/>, every conjunct must be one, so that nothing else filters the rows; null otherwise. A read
+    /// <c>FOR SYSTEM_TIME</c> gives the rows of another time, <c>AS OF</c> included, and one with <c>TABLESAMPLE</c> some of the
+    /// table's, so neither finds a row because the other read did (observed: A_row_a_guard_holds_is_not_in_a_read_of_the_past_or_of_a_sample).
     /// </summary>
     internal (BoundSource Source, Table Table, EquatableArray<FoundRow.Equality> Equalities)? Read(QuerySpecification query, ReadScope scope, bool every)
     {
-        if (query is not { GroupByClause: null, HavingClause: null, FromClause.TableReferences: [NamedTableReference] }
+        if (query is not { GroupByClause: null, HavingClause: null, FromClause.TableReferences: [NamedTableReference { TemporalClause: null, TableSampleClause: null }] }
             || scope.Bound.Sources is not [{ Target: TableTarget { Table: var table }, History: false } source])
         {
             return null;
@@ -89,6 +91,9 @@ internal sealed partial class Cardinality
     /// transaction or its caller did, and a caller's even when it read nothing before the call (observed:
     /// A_lock_the_guard_holds_keeps_the_row_only_for_a_read_of_what_is_committed_now,
     /// A_callers_snapshot_transaction_that_has_read_nothing_still_misses_the_row_the_guard_waited_for).
+    /// A read with <c>READPAST</c> skips a row another session has locked, which the guard's lock doesn't always prevent: found by a
+    /// unique index it locks that index's key alone, and a shared lock allows another's update lock (observed:
+    /// A_read_with_readpast_skips_the_row_a_guard_holds_where_another_session_has_it_locked).
     /// The caller's level is not seen, so where the body set none, a read with no hint is raced (decision 0053; provisional, the
     /// alternative being to assume the caller is not in an open snapshot transaction, as decision 0016 assumes it doesn't read
     /// uncommitted).
@@ -98,6 +103,8 @@ internal sealed partial class Cardinality
         if (!found.Held)
             return false;
         var hints = (source.Syntax as NamedTableReference)?.TableHints ?? [];
+        if (hints.Any(h => h.HintKind == TableHintKind.ReadPast))
+            return false;
         var level = scope.State.Isolation;
         if (found.Snapshot)
             return level == IsolationLevel.Snapshot && hints.Count == 0;

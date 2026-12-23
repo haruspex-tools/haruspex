@@ -30,6 +30,7 @@ parameter crate.read_totals @counts at procedures/read_totals.sql:2:36
 parameter crate.restamp @options at procedures/restamp.sql:2:32
 parameter crate.set_mode @options at procedures/set_mode.sql:2:33
 parameter crate.stamp @doc at procedures/stamp.sql:2:30
+parameter crate.tag_crate @tags at procedures/tag_crate.sql:2:34
 parameter crate.try_place @lines at procedures/try_place.sql:2:34
 procedure crate.check_manifest at procedures/check_manifest.sql:2:1
 procedure crate.count_lines at procedures/count_lines.sql:2:1
@@ -50,5 +51,6 @@ procedure crate.read_totals at procedures/read_totals.sql:2:1
 procedure crate.restamp at procedures/restamp.sql:2:1
 procedure crate.set_mode at procedures/set_mode.sql:2:1
 procedure crate.stamp at procedures/stamp.sql:2:1
+procedure crate.tag_crate at procedures/tag_crate.sql:2:1
 procedure crate.try_place at procedures/try_place.sql:2:1
 table crate.item at tables/item.sql:1:1

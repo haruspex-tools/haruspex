@@ -50,7 +50,8 @@ internal sealed partial class Walker
 
     /// <summary>
     /// Whether <paramref name="statement"/> reads a variable it assigns: anywhere in it, its filter and OUTPUT included, or by a
-    /// compound assignment such as <c>@t += …</c>, which reads the variable it sets.
+    /// compound assignment such as <c>@t += …</c>, which reads the variable it sets. A compound assignment that reads nothing else gives only
+    /// its type's facts, which a second pass finds again, so counting it is a caution: no input is known that needs it.
     /// </summary>
     private bool ReadsWhatItAssigns(TSqlStatement statement)
     {

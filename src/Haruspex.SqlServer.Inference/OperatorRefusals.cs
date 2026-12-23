@@ -35,7 +35,7 @@ internal sealed class OperatorRefusals(int? level) : ICreateCheck
                 {
                     // One before a string or binary literal is refused before this, as the text is parsed (403, SignedLiteral).
                     var symbol = unary.UnaryExpressionType == UnaryExpressionType.BitwiseNot ? "~" : "-";
-                    Add(found, whole, new ModuleRefusal($"{Text(whole)} has an operand of {of.Text}, which SQL Server refuses (error {error})", UnaryRemedy(unary.UnaryExpressionType, symbol, of)));
+                    Add(found, whole, new ModuleRefusal($"{Text(whole)} has an operand of {of.Text}, which SQL Server refuses (error {error})", UnaryRemedy(unary.UnaryExpressionType, $"`{symbol}`", of)));
                 }
 
                 break;
@@ -103,7 +103,7 @@ internal sealed class OperatorRefusals(int? level) : ICreateCheck
         if (scope.TypeOf(left) is { } l && scope.TypeOf(binary.SecondExpression) is { } r && OperandPairs.Refusal(op, l.Type, r.Type, level) is { } error)
         {
             var symbol = Symbol(binary.BinaryExpressionType);
-            Add(found, binary, new ModuleRefusal($"{Text(binary)} has operands of {l.Text} and {r.Text}, which SQL Server refuses (error {error})", Remedy(op, symbol, l, r)));
+            Add(found, binary, new ModuleRefusal($"{Text(binary)} has operands of {l.Text} and {r.Text}, which SQL Server refuses (error {error})", Remedy(op, $"`{symbol}`", l, r)));
         }
     }
 
@@ -124,7 +124,7 @@ internal sealed class OperatorRefusals(int? level) : ICreateCheck
             var symbol = Symbol(operation.BinaryExpressionType);
             Add(found, at, new ModuleRefusal(
                 $"{Text(at).TrimEnd(';')} has operands of {l.Text} and {r.Text}, which SQL Server refuses (error {error})",
-                Converted(r).Any(t => OperandPairs.Refusal(op, l.Type, t, level ?? 170) is null) ? $"convert the value to a type {symbol} takes beside {l.Text}" : $"write it without {symbol}="));
+                r.Converted().Any(t => OperandPairs.Refusal(op, l.Type, t, level ?? 170) is null) ? $"convert the value to a type `{symbol}` takes beside {l.Text}" : $"write it without `{symbol}=`"));
         }
     }
 
@@ -165,7 +165,7 @@ internal sealed class OperatorRefusals(int? level) : ICreateCheck
         var why = op == PairOperator.Like
             ? $"{Text(whole)} has operands of {l.Text} and {r.Text}, which SQL Server refuses (error {error})"
             : $"{Text(whole)} compares {l.Text} with {r.Text}, which SQL Server refuses (error {error})";
-        Add(found, at, new ModuleRefusal(why, Remedy(op, op == PairOperator.Like ? "LIKE" : "the comparison", l, r)));
+        Add(found, at, new ModuleRefusal(why, Remedy(op, op == PairOperator.Like ? "`LIKE`" : "the comparison", l, r)));
         return true;
     }
 
@@ -181,21 +181,15 @@ internal sealed class OperatorRefusals(int? level) : ICreateCheck
     private string Remedy(PairOperator op, string symbol, OperandType left, OperandType right)
     {
         bool Takes(ScalarType? l, ScalarType? r) => OperandPairs.Refusal(op, l, r, level ?? 170) is null;
-        var lefts = Converted(left).ToList();
-        var rights = Converted(right).ToList();
+        var lefts = left.Converted().ToList();
+        var rights = right.Converted().ToList();
         if (lefts.Any(l => Takes(l, right.Type)) || rights.Any(r => Takes(left.Type, r)))
             return $"convert one of them to a type {symbol} takes beside the other";
         return lefts.Any(l => rights.Any(r => Takes(l, r))) ? $"convert both to types {symbol} takes" : $"write it without {symbol}";
     }
 
     private string UnaryRemedy(UnaryExpressionType op, string symbol, OperandType operand) =>
-        Converted(operand).Any(t => OperandPairs.Refusal(op, t, level ?? 170) is null) ? $"convert it to a type {symbol} takes" : $"write it without {symbol}";
-
-    /// <summary>The types <c>CAST</c> converts an operand to; a NULL literal to any.</summary>
-    private static IEnumerable<ScalarType> Converted(OperandType operand) =>
-        BuiltInType.All
-            .Where(to => operand.Type is not { Type: var from } || ConversionChart.Of(from, to) is ConversionKind.Implicit or ConversionKind.Explicit)
-            .Select(ScalarType.Of);
+        operand.Converted().Any(t => OperandPairs.Refusal(op, t, level ?? 170) is null) ? $"convert it to a type {symbol} takes" : $"write it without {symbol}";
 
     // ---- operators -----------------------------------------------------------------------------------------------------------
 

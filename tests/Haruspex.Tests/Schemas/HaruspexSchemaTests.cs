@@ -116,6 +116,36 @@ public class HaruspexSchemaTests
     }
 
     [Fact]
+    public void Two_schemas_with_one_id_compiled_at_the_same_moment_each_check_by_their_own_rules()
+    {
+        // The validator keeps the schemas it compiles by their $id, for the whole process, and a compile that meets another of the
+        // same $id can be given the other's schema. The tests that plant a broken copy of a committed schema compile such pairs.
+        // One round meets it only sometimes, so there are many: without the lock, every run of this test failed.
+        const int AtOnce = 8;
+        const int Rounds = 50;
+        const string Real = """{"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "https://example.invalid/shared.json", "type": "string"}""";
+        var planted = Real.Replace("\"string\"", "\"integer\"", StringComparison.Ordinal);
+        var wrong = 0;
+        using var together = new Barrier(AtOnce);
+        var threads = Enumerable.Range(0, AtOnce).Select(i => new Thread(() =>
+        {
+            for (var round = 0; round < Rounds; round++)
+            {
+                var real = i % 2 == 0;
+                var schema = HaruspexSchema.FromText("shared", real ? Real : planted);
+                together.SignalAndWait();
+                if (real != (schema.Check("\"text\"") is Conformant))
+                    Interlocked.Increment(ref wrong);
+            }
+        })).ToList();
+
+        threads.ForEach(t => t.Start());
+        threads.ForEach(t => t.Join());
+
+        Assert.Equal(0, wrong);
+    }
+
+    [Fact]
     public void The_config_file_may_hold_comments_and_trailing_commas_and_the_other_files_may_not()
     {
         const string Commented = "// A comment.\n{\n  \"source\": \"database\", // and another\n  \"out\": \"generated\",\n}\n";

@@ -35,6 +35,26 @@ public abstract record SchemaObject
     /// <summary>Where its definition is; every position inside it is in this span's file.</summary>
     public SourceSpan Span { get; }
 
+    /// <summary>
+    /// Why the statement that creates it may not run or may not leave it there, for what stands around it in its script (another
+    /// statement of its batch, a transaction, a rename), in a few words; null where nothing there stops it. Only a table's, type's or
+    /// sequence's is looked for.
+    /// </summary>
+    public string? MayNotStand { get; init; }
+
+    /// <summary>
+    /// Where the batch starts that creates it with other tables, types or sequences: one the server refuses may keep the others from being
+    /// made, before it or after it, so they stand only together. Null where it is alone in its batch.
+    /// </summary>
+    public SourceLocation? SharedBatch { get; init; }
+
+    /// <summary>
+    /// Whether its script may stop for good before it, by a <c>SET NOEXEC ON</c> under a condition, an install script's guard: what the same
+    /// script defines isn't created then either, so only what another file defines may be created without it. As <see cref="MayNotStand"/>,
+    /// only a table's, type's or sequence's is looked for.
+    /// </summary>
+    public bool IsGuarded { get; init; }
+
     /// <summary>The object's name.</summary>
     public sealed override string ToString() => Name.ToString();
 }

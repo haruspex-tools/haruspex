@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 export const BasketTotalRowSchema = z.object({
   product_id: z.int32(),
-  quantity: z.int().gt(0).max(32767),
+  quantity: z.literal([2]),
   note: z.string().max(200).nullable(),
 })
 export type BasketTotalRow = z.infer<typeof BasketTotalRowSchema>

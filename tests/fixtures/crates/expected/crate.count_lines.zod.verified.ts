@@ -25,7 +25,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
       return undefined
     }
     for (const key of Object.keys(item)) {
-      const path = toJsonAt((item as Record<string, unknown>)[key])
+      const path = toJsonAt(Reflect.get(item, key))
       if (path !== undefined) return [key, ...path]
     }
     return undefined
@@ -38,7 +38,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
     const parents = new WeakMap<object, readonly [object, string]>()
     let at: (string | number)[] | undefined
     try {
-      JSON.stringify(value, function (this: Record<string, unknown>, key: string, item: unknown): unknown {
+      JSON.stringify(value, function (this: object, key: string, item: unknown): unknown {
         if (typeof item === 'object' && item !== null) parents.set(item, [this, key])
         else if (typeof item === 'bigint' && at === undefined) {
           at = []
@@ -79,18 +79,18 @@ export const CountLinesRowSchema = z.object({
 export type CountLinesRow = z.infer<typeof CountLinesRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape740dec = z.strictObject({
-  sku: z.union([z.string().max(20), z.number(), z.boolean()]).nullable(),
+const shapee6c1a2 = z.strictObject({
+  sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number().refine((value) => String(value).length <= 20, { error: "A number of more than 20 characters, which varchar(20) doesn't keep whole" }), z.boolean()]).nullable(),
 })
 
-export const CountLinesLinesSchema = shape740dec
+export const CountLinesLinesSchema = shapee6c1a2
 export type CountLinesLines = z.infer<typeof CountLinesLinesSchema>
 
 export const CountLinesLines2Schema = z.strictObject({
 })
 export type CountLinesLines2 = z.infer<typeof CountLinesLines2Schema>
 
-export const CountLinesLines3Schema = shape740dec
+export const CountLinesLines3Schema = shapee6c1a2
 export type CountLinesLines3 = z.infer<typeof CountLinesLines3Schema>
 
 /** crate.count_lines: its parameters, checked before anything is sent. */

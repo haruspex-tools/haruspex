@@ -419,6 +419,8 @@ public static partial class IrFit
             {
                 if (Unkept(sent, takes) is { } why)
                     Unkept(why, sent, takes, all, place, into);
+                if (Cut(sent, all) is { } cut)
+                    into.Undecided.Add((place.Path, cut));
 
                 var repair = Common(sent, all) ?? Filler(all, c);
                 foreach (var w in Targets(sent, takes, converting).Concat(Candidates(sent, b)).Distinct(StringComparer.Ordinal))
@@ -456,6 +458,26 @@ public static partial class IrFit
                     ? "the procedure now reads it into a type the IR doesn't name, which may keep a number as another"
                     : null;
             }
+
+            /// <summary>
+            /// Why the text the procedure reads at a place may be a number or a boolean cut short (<see cref="IrTextLimit"/>); null where it can't be, or
+            /// where the baseline's content is inferred too: the string beside it then says whether the limit is new.
+            /// </summary>
+            private string? Cut(IrType sent, IrType takes) =>
+                notShown && takes is IrUnion union && IrTextLimit.Of(union) is { } limit && sent is IrScalar scalar && scalar.Kind switch
+                {
+                    IrScalarKind.Number => limit.CutsANumber && LongestText(scalar) > limit.Most,
+                    IrScalarKind.Boolean => !limit.Keeps(true) || !limit.Keeps(false),
+                    _ => false,
+                }
+                    ? $"the procedure now reads it as text of at most {limit.Most.ToString(CultureInfo.InvariantCulture)}, which cuts a longer number or boolean without an error"
+                    : null;
+
+            /// <summary>The most characters of a number's text: a whole number's between its bounds, else those of any.</summary>
+            private static int LongestText(IrScalar number) =>
+                (IrIntegers.IsInteger(number.Format) || number.Facets?.Whole is not null) && Bounds(number) is ({ } least, { } most)
+                    ? Math.Min(Math.Max(least.Value.Length, most.Value.Length), IrTextLimit.LongestNumber)
+                    : IrTextLimit.LongestNumber;
 
             /// <summary>Numbers a <c>real</c> keeps as another: a fraction it rounds, and a whole number past those it counts one by one.</summary>
             private static readonly string[] Rounded = ["0.1", "16777217"];
@@ -918,7 +940,7 @@ public static partial class IrFit
                 if (sent is IrUnion or IrAnyJson)
                     return Expand(sent).All(v => Included(v, takes));
                 if (takes is IrUnion union)
-                    return union.Variants.Any(v => Included(sent, v));
+                    return Cut(sent, union) is null && union.Variants.Any(v => Included(sent, v));
                 if (takes is IrAnyJson any)
                     return !any.ObjectOrArray || Shape(sent) is Form.Object or Form.Array;
                 if (Shape(sent) != Shape(takes))

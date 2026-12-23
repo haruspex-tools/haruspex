@@ -91,12 +91,12 @@ public partial class FunctionTests
     {
         // The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation: a SQL collation, which
         // inference doesn't track, is the one refusal not seen here.
-        var doc = Procedure("""
-            SELECT EDIT_DISTANCE(vm, s) AS a, EDIT_DISTANCE_SIMILARITY(s, ns) AS b, JARO_WINKLER_DISTANCE(n, s) AS c, EDIT_DISTANCE(s, s, d) AS e,
-                   EDIT_DISTANCE(s, s, 'x') AS f, JARO_WINKLER_SIMILARITY(da, s) AS g, EDIT_DISTANCE(nm, ns) AS h
-            FROM dbo.t;
-            """);
-        foreach (var name in new[] { "a", "b", "c", "e", "f", "g", "h" })
-            Unknown(doc, name);
+        Refused("EDIT_DISTANCE_SIMILARITY(s, ns)", "nvarchar(20) as argument 2", 8116);
+        Refused("EDIT_DISTANCE(vm, s)", "varchar(max) as argument 1", 8116);
+        Refused("JARO_WINKLER_DISTANCE(n, s)", "int as argument 1", 8116);
+        Refused("EDIT_DISTANCE(s, s, d)", "decimal(9,2) as argument 3", 8116);
+        Refused("EDIT_DISTANCE(s, s, 'x')", "varchar as argument 3", 8116);
+        Refused("JARO_WINKLER_SIMILARITY(da, s)", "date as argument 1", 8116);
+        Refused("EDIT_DISTANCE(nm, ns)", "nvarchar(max) as argument 1", 8116);
     }
 }

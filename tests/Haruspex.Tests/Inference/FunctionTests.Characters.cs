@@ -109,21 +109,56 @@ public partial class FunctionTests
     public void Quotename_is_nvarchar_258_and_out_of_range_unless_its_value_fits_128_characters_and_its_quote_is_one_it_reads()
     {
         // Quotename_is_nvarchar_258_and_null_past_128_characters_or_for_a_quote_it_cannot_use. A declared length counts
-        // characters at most, in bytes or not.
+        // characters at most, in bytes or not. A string's type doesn't rule out U+0000, for which it is NULL too.
         var doc = Procedure("""
             SELECT QUOTENAME(s) AS a, QUOTENAME('t') AS b, QUOTENAME('t', '"') AS c, QUOTENAME(n) AS d, QUOTENAME(ns, '`') AS e,
                    QUOTENAME(vm) AS f, QUOTENAME(s, 'x') AS g, QUOTENAME(s, c) AS h, QUOTENAME(c, '[x') AS i
             FROM dbo.t;
             """);
-        Assert.Equal("nvarchar(258)", Typed(doc, "a"));
+        Assert.Equal("nvarchar(258) out-of-range", Typed(doc, "a"));
         Assert.Equal("nvarchar(258)", Typed(doc, "b"));
         Assert.Equal("nvarchar(258)", Typed(doc, "c"));
         Unknown(doc, "d");
-        Assert.Equal("nvarchar(258) nullable-column", Typed(doc, "e"));
+        Assert.Equal("nvarchar(258) nullable-column out-of-range", Typed(doc, "e"));
         Assert.Equal("nvarchar(258) nullable-column out-of-range", Typed(doc, "f"));
         Assert.Equal("nvarchar(258) out-of-range", Typed(doc, "g"));
         Assert.Equal("nvarchar(258) out-of-range", Typed(doc, "h"));
-        Assert.Equal("nvarchar(258)", Typed(doc, "i"));
+        Assert.Equal("nvarchar(258) out-of-range", Typed(doc, "i"));
+    }
+
+    [Theory]
+    [InlineData("'t'", "")]
+    [InlineData("IIF(ti = 1, 'a', 'b')", "")]
+    [InlineData("CAST(ti AS varchar(11))", "")]
+    [InlineData("CONVERT(varchar(30), SYSDATETIME(), 126)", "")]
+    [InlineData("CONVERT(nvarchar(36), NEWID())", "")]
+    [InlineData("DB_NAME()", "")]
+    [InlineData("SCHEMA_NAME()", "session-state")]
+    [InlineData("CAST(s AS varchar(20))", "out-of-range")]
+    [InlineData("LEFT(s, 3)", "out-of-range")]
+    [InlineData("CAST(0x00 AS varchar(1))", "out-of-range")]
+    [InlineData("'a\0b'", "out-of-range")]
+    [InlineData("IIF(ti = 1, 'a\0', 'b')", "out-of-range")]
+    public void Quotename_is_never_null_only_of_text_that_cannot_hold_u_0000(string text, string because)
+    {
+        // Quotename_is_null_for_text_that_holds_u_0000_and_never_for_a_name_or_a_number_as_text.
+        var doc = Procedure($"SELECT QUOTENAME({text}) AS q FROM dbo.t;");
+
+        Assert.Equal($"nvarchar(258) {because}".TrimEnd(), Typed(doc, "q"));
+    }
+
+    [Theory]
+    [InlineData("Latin1_General_BIN2", false)]
+    [InlineData("Latin1_General_CI_AS", true)]
+    public void A_checks_values_rule_u_0000_out_of_quotename_only_under_a_binary_collation(string collation, bool nullable)
+    {
+        // Under another collation a value that holds U+0000 can equal one of the CHECK's (same observation).
+        var doc = InferProcedure.Infer(
+            "dbo.p",
+            ("k.sql", $"CREATE TABLE dbo.k (kind varchar(5) COLLATE {collation} NOT NULL CHECK (kind IN ('ab', 'cd')));"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT QUOTENAME(k.kind) AS q FROM dbo.k AS k;"));
+
+        Assert.Equal(nullable ? "nvarchar(258) out-of-range" : "nvarchar(258)", Typed(doc, "q"));
     }
 
     [Fact]
@@ -145,11 +180,11 @@ public partial class FunctionTests
 
         // SUBSTRING refuses one that is neither an integer nor a decimal; LEFT and RIGHT convert it to int, which may overflow,
         // and refuse a date.
-        var refused = Procedure("SELECT SUBSTRING(s, f, 1) AS a, LEFT(s, m) AS b, RIGHT(s, s) AS c, LEFT(s, da) AS d FROM dbo.t;");
-        Unknown(refused, "a");
-        Assert.Equal("varchar(10) arithmetic-overflow", Typed(refused, "b"));
-        Assert.Equal("varchar(10) arithmetic-overflow", Typed(refused, "c"));
-        Unknown(refused, "d");
+        var converted = Procedure("SELECT LEFT(s, m) AS b, RIGHT(s, s) AS c FROM dbo.t;");
+        Assert.Equal("varchar(10) arithmetic-overflow", Typed(converted, "b"));
+        Assert.Equal("varchar(10) arithmetic-overflow", Typed(converted, "c"));
+        Refused("SUBSTRING(s, f, 1)", "float as argument 2", 8116);
+        Refused("LEFT(s, da)", "date as argument 2", 206);
     }
 
     [Fact]
@@ -161,7 +196,7 @@ public partial class FunctionTests
         Assert.Equal("varchar(30)", Typed(doc, "b"));
         Assert.Equal("varchar(8000) out-of-range", Typed(doc, "c"));
         Assert.Equal("varchar(5) out-of-range", Typed(doc, "d"));
-        Assert.Equal("varchar(1)", Typed(doc, "e"));
+        Assert.Equal("varchar(1) out-of-range", Typed(doc, "e"));
         Unknown(doc, "f2");
         Unknown(doc, "g");
     }

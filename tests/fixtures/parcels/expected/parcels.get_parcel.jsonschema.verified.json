@@ -143,25 +143,10 @@
             "items": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/GetParcelRoute",
-                  "type": "object",
-                  "properties": {
-                    "postcode": {
-                      "not": {}
-                    },
-                    "line": {
-                      "not": {}
-                    }
-                  }
+                  "$ref": "#/$defs/GetParcelRoute"
                 },
                 {
-                  "$ref": "#/$defs/GetParcelRoute2",
-                  "type": "object",
-                  "properties": {
-                    "depot": {
-                      "not": {}
-                    }
-                  }
+                  "$ref": "#/$defs/GetParcelRoute2"
                 }
               ]
             },

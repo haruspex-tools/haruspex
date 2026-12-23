@@ -147,6 +147,32 @@ public partial class RefinementObservationTests(SqlServerFixture server)
             ORDER BY h.id, l.id;
             """)).ToString());
 
+    /// <summary>Heads 1 and 2, of which only 2 has a value, beside the joined tables.</summary>
+    private const string Valued = "CREATE TABLE dbo.obs_valued (id int NOT NULL PRIMARY KEY, n int NULL); INSERT INTO dbo.obs_valued VALUES (1, NULL), (2, 11);";
+
+    [Theory]
+    [InlineData("dbo.obs_head AS h LEFT JOIN (dbo.obs_head AS o JOIN dbo.obs_line AS l ON l.id = v.n) ON o.id = h.id")]
+    [InlineData("(dbo.obs_head AS o JOIN dbo.obs_line AS l ON l.id = v.n) RIGHT JOIN dbo.obs_head AS h ON o.id = h.id")]
+    [InlineData("dbo.obs_head AS h FULL JOIN (dbo.obs_head AS o JOIN dbo.obs_line AS l ON l.id = v.n) ON o.id = h.id")]
+    [InlineData("(dbo.obs_head AS o JOIN dbo.obs_line AS l ON l.id = v.n) FULL JOIN dbo.obs_head AS h ON o.id = h.id")]
+    public async Task An_inner_joins_on_inside_an_optional_side_keeps_a_row_whose_outer_column_fails_it(string from) =>
+        // The inner ON is TRUE for no row where v.n is NULL, and head h still comes, unmatched, with v's NULL beside it.
+        Assert.Equal(
+            "id,n: 1,null;1,null;2,11;2,11",
+            (await Run([Joined, Valued], $"SELECT v.id, x.n FROM dbo.obs_valued AS v CROSS APPLY (SELECT h.id, v.n FROM {from}) AS x ORDER BY v.id;")).ToString());
+
+    [Fact]
+    public async Task An_inner_joins_on_inside_an_optional_side_holds_of_every_row_of_that_side() =>
+        // v is of the optional side, not of the inner join: v's row 1, whose n is NULL, passes no ON, so v comes with a value or not
+        // at all.
+        Assert.Equal(
+            "id,v,n: 1,null,null;2,2,11",
+            (await Run([Joined, Valued], """
+                SELECT h.id, v.id AS v, v.n FROM dbo.obs_head AS h
+                LEFT JOIN (dbo.obs_valued AS v CROSS APPLY (dbo.obs_head AS o JOIN dbo.obs_line AS l ON l.id = v.n AND l.head_id = o.id)) ON v.id = h.id
+                ORDER BY h.id;
+                """)).ToString());
+
     // ---- aggregates over no rows ---------------------------------------------------------------------------------------
 
     [Fact]
@@ -429,6 +455,20 @@ public partial class RefinementObservationTests(SqlServerFixture server)
         // compared with a value of another type does not fix one row.
         Assert.Equal("id: 1;2", (await Run([Keys, "INSERT INTO dbo.obs_key (id, code, a) VALUES (1, '5', 1), (2, '05', 2);"], "SELECT id FROM dbo.obs_key WHERE code = 5 ORDER BY id;")).ToString());
         Assert.Equal("id: 1", (await Run([Keys, "INSERT INTO dbo.obs_key (id, code, a) VALUES (1, '5', 1), (2, '05', 2);"], "SELECT id FROM dbo.obs_key WHERE code = '5' ORDER BY id;")).ToString());
+    }
+
+    [Fact]
+    public async Task A_binary_key_compared_with_text_can_match_several_rows()
+    {
+        // The key is converted to text and compared under the text's collation, where 0x61 and 0x41 are 'a' and 'A'.
+        const string Setup = """
+            CREATE TABLE dbo.obs_fixed (k binary(1) NOT NULL PRIMARY KEY, x int NOT NULL); INSERT INTO dbo.obs_fixed VALUES (0x61, 1), (0x41, 2);
+            CREATE TABLE dbo.obs_varying (k varbinary(10) NOT NULL PRIMARY KEY, x int NOT NULL); INSERT INTO dbo.obs_varying VALUES (0x61, 1), (0x41, 2);
+            """;
+
+        Assert.Equal("x: 1;2", (await Run([Setup], "SELECT x FROM dbo.obs_fixed WHERE k = 'a' ORDER BY x;")).ToString());
+        Assert.Equal("x: 1;2", (await Run([Setup], "SELECT x FROM dbo.obs_varying WHERE k = 'a' ORDER BY x;")).ToString());
+        Assert.Equal("x: 1;2", (await Run([Setup], "DECLARE @k varchar(5) = 'a'; SELECT x FROM dbo.obs_varying WHERE k = @k ORDER BY x;")).ToString());
     }
 
     [Fact]

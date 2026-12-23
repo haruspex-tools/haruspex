@@ -40,7 +40,7 @@ internal sealed partial class Typer
         if (query.WhereClause?.SearchCondition is { } where)
             Refine(where, scope, found, rows: true, only: own);
         foreach (var reference in query.FromClause?.TableReferences ?? [])
-            Joins(reference, scope, found, insideOptional: false, own);
+            Joins(reference, scope, found, optional: null, own);
 
         found.Grouped();
 
@@ -61,53 +61,59 @@ internal sealed partial class Typer
 
     /// <summary>
     /// The ON conditions of a FROM clause's joins. An inner join keeps the rows of its two inputs for which ON is TRUE: what
-    /// it proves holds wherever those rows are, so also for a row matched there and then null-extended by an outer join
-    /// around it, but not that the row is there. An outer join's ON never removes a row of its kept side (observed:
+    /// it proves holds wherever those rows are. Inside an outer join's optional side, or an OUTER APPLY's, those are the rows that side
+    /// gave: the condition then holds of each source of the side whose row is there, but doesn't prove a row there, and proves
+    /// nothing of a source outside the side, whose rows come back without a match (observed:
+    /// An_inner_joins_on_inside_an_optional_side_keeps_a_row_whose_outer_column_fails_it,
+    /// An_on_inside_an_outer_apply_never_drops_the_row_it_is_applied_to). An outer join's ON never removes a row of its kept side (observed:
     /// A_condition_in_the_on_of_an_outer_join_never_drops_a_row_of_the_kept_side), so it proves only what holds of its
     /// optional side's row when it matched.
     /// </summary>
+    /// <param name="optional">The sources of the nearest optional side <paramref name="reference"/> is inside; null outside any.</param>
     /// <param name="own">When set, only these sources' columns are refined (see <see cref="Filters"/>).</param>
-    private void Joins(TableReference reference, ReadScope scope, Facts.Found found, bool insideOptional, HashSet<BoundSource>? own)
+    private void Joins(TableReference reference, ReadScope scope, Facts.Found found, HashSet<BoundSource>? optional, HashSet<BoundSource>? own)
     {
         switch (reference)
         {
             case QualifiedJoin { QualifiedJoinType: QualifiedJoinType.Inner } join:
-                Joins(join.FirstTableReference, scope, found, insideOptional, own);
-                Joins(join.SecondTableReference, scope, found, insideOptional, own);
-                Refine(join.SearchCondition, scope, found, rows: !insideOptional, only: own);
+                Joins(join.FirstTableReference, scope, found, optional, own);
+                Joins(join.SecondTableReference, scope, found, optional, own);
+                Refine(join.SearchCondition, scope, found, rows: optional is null, only: optional ?? own);
                 break;
             case QualifiedJoin { QualifiedJoinType: QualifiedJoinType.LeftOuter } join:
-                // The optional side's sources are the query's own, so own changes nothing here.
-                Joins(join.FirstTableReference, scope, found, insideOptional, own);
-                Joins(join.SecondTableReference, scope, found, insideOptional: true, own);
-                Refine(join.SearchCondition, scope, found, rows: false, only: Sources(join.SecondTableReference, scope));
+                // The optional side's sources are the query's own, so own changes nothing there.
+                var right = Sources(join.SecondTableReference, scope);
+                Joins(join.FirstTableReference, scope, found, optional, own);
+                Joins(join.SecondTableReference, scope, found, right, own);
+                Refine(join.SearchCondition, scope, found, rows: false, only: right);
                 break;
             case QualifiedJoin { QualifiedJoinType: QualifiedJoinType.RightOuter } join:
                 // Mirrored: the left side is optional, and the ON proves only what holds of its row when it matched
                 // (observed: A_right_joins_on_never_drops_a_row_of_its_right_side).
-                Joins(join.FirstTableReference, scope, found, insideOptional: true, own);
-                Joins(join.SecondTableReference, scope, found, insideOptional, own);
-                Refine(join.SearchCondition, scope, found, rows: false, only: Sources(join.FirstTableReference, scope));
+                var left = Sources(join.FirstTableReference, scope);
+                Joins(join.FirstTableReference, scope, found, left, own);
+                Joins(join.SecondTableReference, scope, found, optional, own);
+                Refine(join.SearchCondition, scope, found, rows: false, only: left);
                 break;
             case QualifiedJoin { QualifiedJoinType: QualifiedJoinType.FullOuter } join:
                 // Both sides are optional, and its ON proves nothing of either: a row of one side that fails it comes back
                 // unmatched, with whatever it holds (observed: A_full_outer_joins_on_proves_nothing_of_either_side).
-                Joins(join.FirstTableReference, scope, found, insideOptional: true, own);
-                Joins(join.SecondTableReference, scope, found, insideOptional: true, own);
+                Joins(join.FirstTableReference, scope, found, Sources(join.FirstTableReference, scope), own);
+                Joins(join.SecondTableReference, scope, found, Sources(join.SecondTableReference, scope), own);
                 break;
             case UnqualifiedJoin { UnqualifiedJoinType: UnqualifiedJoinType.CrossJoin } cross:
-                Joins(cross.FirstTableReference, scope, found, insideOptional, own);
-                Joins(cross.SecondTableReference, scope, found, insideOptional, own);
+                Joins(cross.FirstTableReference, scope, found, optional, own);
+                Joins(cross.SecondTableReference, scope, found, optional, own);
                 break;
             case UnqualifiedJoin { UnqualifiedJoinType: UnqualifiedJoinType.CrossApply or UnqualifiedJoinType.OuterApply } apply:
-                // An APPLY has no ON. What its right side's joins prove holds of its rows; under OUTER APPLY they may be
-                // null-extended, as an outer join's optional side. What the applied query's own WHERE proves stays inside it
+                // An APPLY has no ON. What its right side's joins prove holds of its rows; under OUTER APPLY that side is optional,
+                // as an outer join's is, and the row it is applied to comes back without a match. What the applied query's own WHERE proves stays inside it
                 // (its facts are its own, read while it is), so it never refines the outer columns it reads.
-                Joins(apply.FirstTableReference, scope, found, insideOptional, own);
-                Joins(apply.SecondTableReference, scope, found, insideOptional || apply.UnqualifiedJoinType == UnqualifiedJoinType.OuterApply, own);
+                Joins(apply.FirstTableReference, scope, found, optional, own);
+                Joins(apply.SecondTableReference, scope, found, apply.UnqualifiedJoinType == UnqualifiedJoinType.OuterApply ? Sources(apply.SecondTableReference, scope) : optional, own);
                 break;
             case JoinParenthesisTableReference parenthesis:
-                Joins(parenthesis.Join, scope, found, insideOptional, own);
+                Joins(parenthesis.Join, scope, found, optional, own);
                 break;
         }
     }

@@ -60,7 +60,8 @@ HAR6049, naming the value, though the change may break the application:
 - **A declared baseline against inferred content.** The declaration says what the application sends, not what the baseline's
   procedure took, and the IR keeps no inferred content beside a declared one. The baseline's procedure may fail on a value its
   declaration allows (HAR2107 says where a read certain to run does: `"integer"` is held as any number, so `0.5` at an `int`
-  column both sides read), so a value the database's procedure fails on isn't shown to be new.
+  column both sides read), so a value the database's procedure fails on isn't shown to be new. A declared number or boolean the database's
+  procedure now reads as shorter text is undecided too, since the content allows it and the text would be cut without an error (`IrTextLimit`).
 - **A strict read not certain to run.** A strict read the baseline makes under a `WHERE`, a branch or `TOP` isn't counted
   certain, so its key stays optional and a null row allowed, though its procedure failed on a value without the key (observed
   under `WHERE 1 = 1`). Inference marks such a key `mayBeRequired`, and such an array `itemsMayBeNonNull`, in the IR (0.49,

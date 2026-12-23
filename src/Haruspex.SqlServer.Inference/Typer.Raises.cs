@@ -75,12 +75,13 @@ internal sealed partial class Typer
                     return TypeOf(Expression(expression, scope)) is { } literal ? new QuietOperand(literal, IsNull: false) : null;
 
                 // COALESCE's type is its arguments' of highest precedence, so among integers or among strings it only widens.
+                // Each of those has a precedence.
                 case CoalesceExpression coalesce:
                     var arguments = coalesce.Expressions.Select(Quiet).OfType<QuietOperand>().ToList();
                     if (arguments.Count < coalesce.Expressions.Count || !(arguments.All(Integral) || arguments.All(a => a is { IsNull: true } or { Type.Type.Family: TypeFamily.String })))
                         return null;
                     var typed = arguments.Select(a => a.Type).OfType<ScalarType>().ToList();
-                    return typed.Count == 0 ? new QuietOperand(null, IsNull: true) : new QuietOperand(typed.Aggregate((x, y) => x.Type.RanksAtLeast(y.Type) ? x : y), IsNull: false);
+                    return typed.Count == 0 ? new QuietOperand(null, IsNull: true) : new QuietOperand(typed.Aggregate((x, y) => x.Type.RanksAtLeast(y.Type) is true ? x : y), IsNull: false);
 
                 // ISNULL's type is its first argument's, to which the second is converted: a string is cut short without an error,
                 // but an integer may overflow (220, 8115), unless the first is a bit, which takes any number, or the second fits.
@@ -118,7 +119,7 @@ internal sealed partial class Typer
         { Type: { } type } when kept.Type.Family == TypeFamily.String => type.Type.Family == TypeFamily.String,
         { Type.Type.Family: TypeFamily.Bit or TypeFamily.Integer } when kept.Type == BuiltInType.Bit => true,
         { Type: { } type } when kept.Type.Family == TypeFamily.Integer && type.Type.Family is TypeFamily.Bit or TypeFamily.Integer =>
-            type.Type == BuiltInType.Bit || kept.Type.RanksAtLeast(type.Type) || Fits(written, kept.Type),
+            type.Type == BuiltInType.Bit || kept.Type.RanksAtLeast(type.Type) is true || Fits(written, kept.Type),
         _ => false,
     };
 

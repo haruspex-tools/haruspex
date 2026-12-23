@@ -66,10 +66,10 @@ internal sealed class OperandTypes(Summaries summaries)
         .. Each(ScalarType.Of(BuiltInType.SqlVariant), ScalarFunctions.ServerProperty, ScalarFunctions.SessionContext),
     ]);
 
-    /// <summary>The functions of one argument that give a string (not <c>max</c>) back as one of its kind.</summary>
+    /// <summary>The functions that give a string (not <c>max</c>) back as one of varying length (<see cref="Widened"/>).</summary>
     private static readonly BuiltInFunction[] KeepText = [ScalarFunctions.Upper, ScalarFunctions.Lower, ScalarFunctions.LTrim, ScalarFunctions.RTrim, ScalarFunctions.Reverse, ScalarFunctions.Substring, ScalarFunctions.Left, ScalarFunctions.Right];
 
-    /// <summary>The functions that give a number back as one of its kind.</summary>
+    /// <summary>The functions that give a number back as the widest of its kind (<see cref="Widened"/>).</summary>
     private static readonly BuiltInFunction[] KeepNumber = [ScalarFunctions.Abs, ScalarFunctions.Ceiling, ScalarFunctions.Floor, ScalarFunctions.Round, AggregateFunctions.Sum, AggregateFunctions.Avg, WindowFunctions.Sum, WindowFunctions.Avg];
 
     /// <summary>The functions that give their argument's own type.</summary>
@@ -83,6 +83,9 @@ internal sealed class OperandTypes(Summaries summaries)
     private readonly Dictionary<BoundQuery, IReadOnlyList<OperandType?>?> queries = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<(BinaryExpression, QueryScope), OperandType?> results = [];
     private readonly HashSet<CommonTableExpression> reading = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Whether a computed column's expression is being read, in which no other computed column is.</summary>
+    private bool inComputedColumn;
 
     /// <summary>A statement's <c>WITH</c>, bound, whose CTEs' queries are then what a column of each is typed from.</summary>
     /// <param name="with">The <c>WITH</c>, or null for none.</param>
@@ -109,6 +112,16 @@ internal sealed class OperandTypes(Summaries summaries)
     /// <summary>A declared type, a parameter's or a function's; null where it isn't a built-in type or an alias of one.</summary>
     /// <param name="type">The type.</param>
     public OperandType? Of(SqlType? type) => Declared(type);
+
+    /// <summary>
+    /// A conversion's target, a built-in type: CAST takes no alias type (243). One without a length has a default of its own, not a
+    /// declaration's, so its length isn't named.
+    /// </summary>
+    /// <param name="target">The type written.</param>
+    public OperandType? OfTarget(DataTypeReference target) =>
+        SyntaxReader.Type(target) is { Kind: not SqlTypeKind.Named } type && Declared(type) is { } to
+            ? to with { Declared = to.Type is { IsString: false, IsBinary: false } || target is ParameterizedDataTypeReference { Parameters.Count: > 0 } }
+            : null;
 
     /// <summary>
     /// The types a query gives a write or a set operation, in order: <see cref="OperandType.Null"/> for a column of nothing but NULL literals, which takes
@@ -139,14 +152,14 @@ internal sealed class OperandTypes(Summaries summaries)
 
     /// <summary>
     /// The type values take together in a set operation, a <c>VALUES</c> list or a <c>CASE</c>, whichever of them are NULL literals; null where one isn't
-    /// known, or the server refuses them (<see cref="ImplicitConversion.Refused(IReadOnlyList{OperandType?})"/>). Of kinds no rule of
+    /// known, or the server refuses them (<see cref="ImplicitConversion.Refused(IReadOnlyList{OperandType?})"/>), or a vector is beside a string. Of kinds no rule of
     /// length is observed for, only the kind counts.
     /// </summary>
     /// <param name="types">The values' types.</param>
     public static OperandType? Together(IReadOnlyList<OperandType?> types)
     {
         ArgumentNullException.ThrowIfNull(types);
-        if (types.Any(t => t is null) || ImplicitConversion.Refused(types) is not null)
+        if (types.Any(t => t is null) || ImplicitConversion.VectorBesideString(types) || ImplicitConversion.Refused(types) is not null)
             return null;
         var known = types.Where(t => t?.Type is not null).ToList();
         return known.Count == 0 ? OperandType.Null : Combined(known) ?? ImplicitConversion.Highest(known.OfType<OperandType>()) with { Declared = false };
@@ -194,6 +207,16 @@ internal sealed class OperandTypes(Summaries summaries)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(binder);
+
+        // Only a string has a collation: of anything else COLLATE is what the server refuses (447, observed:
+        // A_collation_of_anything_but_a_string_is_refused_before_what_the_value_is_given_to).
+        var type = Uncollated(expression, scope, binder);
+        return expression is PrimaryExpression { Collation: not null } && (type?.Type is not { } collated || !(collated.IsString || collated.Type.IsAnyOf(BuiltInType.Text, BuiltInType.NText))) ? null : type;
+    }
+
+    /// <summary>The type of <paramref name="expression"/> as it is without its <c>COLLATE</c>.</summary>
+    private OperandType? Uncollated(ScalarExpression? expression, QueryScope scope, Binder binder)
+    {
         return expression switch
         {
             null => null,
@@ -207,12 +230,12 @@ internal sealed class OperandTypes(Summaries summaries)
                 _ => null,
             }),
             ColumnReferenceExpression column => Column(binder.Resolve(column, scope), binder),
-            CastCall cast => Cast(cast.DataType),
-            ConvertCall convert => Cast(convert.DataType),
-            TryCastCall cast => Cast(cast.DataType),
-            TryConvertCall convert => Cast(convert.DataType),
+            CastCall cast => OfTarget(cast.DataType),
+            ConvertCall convert => OfTarget(convert.DataType),
+            TryCastCall cast => OfTarget(cast.DataType),
+            TryConvertCall convert => OfTarget(convert.DataType),
             UnaryExpression unary => Of(unary.Expression, scope, binder) is { Type: not null } operand
-                && OperandPairs.Refusal(unary.UnaryExpressionType, operand.Type, null) is null ? operand with { Declared = false } : null,
+                && OperandPairs.Refusal(unary.UnaryExpressionType, operand.Type, null) is null ? Signed(unary.UnaryExpressionType, operand) with { Declared = false } : null,
             BinaryExpression binary => Result(binary, scope, binder),
             ScalarSubquery subquery => ForClauses.Of(subquery.QueryExpression) is null && Columns(binder.Bind(subquery.QueryExpression, scope, scope.Names), binder) is [{ } only] ? only : null,
             CoalesceExpression coalesce => Chain(coalesce.Expressions, scope, binder),
@@ -255,6 +278,16 @@ internal sealed class OperandTypes(Summaries summaries)
         }
     }
 
+    /// <summary>The types of the columns a star gives, null for one not known; null altogether where the star can't be expanded.</summary>
+    /// <param name="star">The star.</param>
+    /// <param name="scope">The scope of its query.</param>
+    /// <param name="binder">The binder of the module it is in.</param>
+    public IReadOnlyList<OperandType?>? Starred(SelectStarExpression star, QueryScope scope, Binder binder)
+    {
+        ArgumentNullException.ThrowIfNull(binder);
+        return binder.Star(star, scope) is ExpandedStar { Columns: var columns } ? [.. columns.Select(c => Column(c.Column, binder))] : null;
+    }
+
     /// <summary>The types of a select list's columns, a NULL literal's kept only with <paramref name="nulls"/>: one read as a column has a type, which isn't followed.</summary>
     private List<OperandType?>? Elements(BoundSpecification query, Binder binder, bool nulls)
     {
@@ -266,8 +299,8 @@ internal sealed class OperandTypes(Summaries summaries)
                 case SelectScalarExpression scalar:
                     columns.Add(Of(scalar.Expression, query.Scope, binder) is { } type && (nulls || type.Type is not null) ? type : null);
                     break;
-                case SelectStarExpression star when binder.Star(star, query.Scope) is ExpandedStar { Columns: var starred }:
-                    columns.AddRange(starred.Select(c => Column(c.Column, binder)));
+                case SelectStarExpression star when Starred(star, query.Scope, binder) is { } starred:
+                    columns.AddRange(starred);
                     break;
                 default:
                     return null;
@@ -301,12 +334,21 @@ internal sealed class OperandTypes(Summaries summaries)
             return null;
         if (column.Type is not null)
             return Declared(column.Type);
-        if (!computed || column.ComputedExpression is not { } expression || table is not Table { Span: var span } owner)
+        // A computed column reads no computed column, itself included (1759, observed: A_computed_column_may_not_read_a_computed_column).
+        // A script may still say so, and two may name each other, so one read in another's expression has no type.
+        if (!computed || inComputedColumn || column.ComputedExpression is not { } expression || table is not Table { Span: var span } owner)
             return null;
 
-        // A computed column reads no other computed column (1759), so this ends.
         var source = new BoundSource(null, new TableTarget(owner), null, new NamedTableReference());
-        return Of(expression, QueryScope.OfRow(source, NameEnvironment.Empty), summaries.Bindings.For(span, SchemaSearch.Within(owner))) is { Type: not null } type ? type : null;
+        inComputedColumn = true;
+        try
+        {
+            return Of(expression, QueryScope.OfRow(source, NameEnvironment.Empty), summaries.Bindings.For(span, SchemaSearch.Within(owner))) is { Type: not null } type ? type : null;
+        }
+        finally
+        {
+            inComputedColumn = false;
+        }
     }
 
     /// <summary>
@@ -360,15 +402,6 @@ internal sealed class OperandTypes(Summaries summaries)
 
     /// <summary>A declared type, with its alias followed; null for one that isn't built in.</summary>
     private OperandType? Declared(SqlType? type) => SchemaRules.ResolveType(model, type)?.Scalar is { } scalar ? new OperandType(scalar, true) : null;
-
-    /// <summary>
-    /// A conversion's target, a built-in type: CAST takes no alias type (243). One without a length has a default of its own, not a
-    /// declaration's, so its length isn't named.
-    /// </summary>
-    private OperandType? Cast(DataTypeReference target) =>
-        SyntaxReader.Type(target) is { Kind: not SqlTypeKind.Named } type && Declared(type) is { } to
-            ? to with { Declared = to.Type is { IsString: false, IsBinary: false } || target is ParameterizedDataTypeReference { Parameters.Count: > 0 } }
-            : null;
 
     private static OperandType? LiteralType(Literal literal)
     {
@@ -455,7 +488,7 @@ internal sealed class OperandTypes(Summaries summaries)
     private static OperandType? Combined(List<OperandType?> types)
     {
         var known = types.Select(t => t?.Type).OfType<ScalarType>().ToList();
-        if (types.Count == 0 || known.Count < types.Count || (known.Any(t => t.Type.Precedence is null) && known.Any(t => t.Type != known[0].Type)))
+        if (types.Count == 0 || known.Count < types.Count)
             return null;
         return types.All(t => t == types[0]) ? types[0]
             : TypeChain.Of([.. known.Select(Operand.OfType)]) is { } type ? new OperandType(type, false) : null;
@@ -464,6 +497,24 @@ internal sealed class OperandTypes(Summaries summaries)
     /// <summary>The type of a value whose own type is its first argument's; unknown for a NULL literal.</summary>
     private OperandType? First(ScalarExpression expression, QueryScope scope, Binder binder) =>
         Of(expression, scope, binder) is { Type: not null } type ? type with { Declared = false } : null;
+
+    /// <summary>
+    /// The type SQL Server gives what a function of numbers or strings makes of one: an <c>int</c> of a <c>tinyint</c> or a <c>smallint</c>, <c>money</c> of a
+    /// <c>smallmoney</c>, a <c>float</c> of a <c>real</c>, and a string of varying length of a fixed one. A function may take the wider type alone (observed:
+    /// <c>ArgumentTypeGridTests.What_a_function_or_an_operator_gives_is_refused_as_an_argument_only_where_the_server_refuses_it</c>).
+    /// </summary>
+    private static OperandType Widened(OperandType given) =>
+        given.Type is not { Type: var type } ? given
+        : type == BuiltInType.TinyInt || type == BuiltInType.SmallInt ? given with { Type = Int }
+        : type == BuiltInType.SmallMoney ? given with { Type = ScalarType.Of(BuiltInType.Money) }
+        : type == BuiltInType.Real ? given with { Type = Float }
+        : type == BuiltInType.Char ? given with { Type = given.Type with { Type = BuiltInType.VarChar } }
+        : type == BuiltInType.NChar ? given with { Type = given.Type with { Type = BuiltInType.NVarChar } }
+        : given;
+
+    /// <summary>What a sign makes of a number: a <c>smallint</c> of a <c>tinyint</c> with a minus, which has no negative, and else its own type.</summary>
+    private static OperandType Signed(UnaryExpressionType sign, OperandType given) =>
+        sign == UnaryExpressionType.Negative && given.Type?.Type == BuiltInType.TinyInt ? given with { Type = ScalarType.Of(BuiltInType.SmallInt) } : given;
 
     /// <summary>What a built-in function gives.</summary>
     private OperandType? Called(ScalarExpression expression, QueryScope scope, Binder binder)
@@ -493,9 +544,9 @@ internal sealed class OperandTypes(Summaries summaries)
         if (function == ScalarFunctions.IsNull)
             return first;
         if (KeepText.Contains(function))
-            return type is { IsString: true, IsMax: false } ? first : null;
+            return type is { IsString: true, IsMax: false } ? Widened(first) : null;
         if (KeepNumber.Contains(function))
-            return type.IsNumber ? first : null;
+            return type.IsNumber ? Widened(first) : null;
 
         // MIN and MAX take no bit, and refuse the module themselves (8117), so there is no value for an operator to take.
         if (type.Type == BuiltInType.Bit && LeastOrMost.Contains(function))

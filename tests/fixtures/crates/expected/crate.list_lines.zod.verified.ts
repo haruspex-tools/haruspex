@@ -29,7 +29,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
       return undefined
     }
     for (const key of Object.keys(item)) {
-      const path = toJsonAt((item as Record<string, unknown>)[key])
+      const path = toJsonAt(Reflect.get(item, key))
       if (path !== undefined) return [key, ...path]
     }
     return undefined
@@ -42,7 +42,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
     const parents = new WeakMap<object, readonly [object, string]>()
     let at: (string | number)[] | undefined
     try {
-      JSON.stringify(value, function (this: Record<string, unknown>, key: string, item: unknown): unknown {
+      JSON.stringify(value, function (this: object, key: string, item: unknown): unknown {
         if (typeof item === 'object' && item !== null) parents.set(item, [this, key])
         else if (typeof item === 'bigint' && at === undefined) {
           at = []
@@ -88,8 +88,8 @@ export const ListLinesRowSchema = z.object({
 export type ListLinesRow = z.infer<typeof ListLinesRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape04a508 = z.strictObject({
-  sku: z.union([z.string().max(20), z.number(), z.boolean()]).nullable(),
+const shape3c18ad = z.strictObject({
+  sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number().refine((value) => String(value).length <= 20, { error: "A number of more than 20 characters, which varchar(20) doesn't keep whole" }), z.boolean()]).nullable(),
   qty: z.union([z.string(), z.int().min(-32768).max(32767)]).nullable().optional(),
 })
 
@@ -97,7 +97,7 @@ const shape04a508 = z.strictObject({
  * qty: May be left out: no read of a parameter's JSON certain to run requires the key.
  * qty: Why: haruspex explain ListLinesLines qty
  */
-export const ListLinesLinesSchema = shape04a508
+export const ListLinesLinesSchema = shape3c18ad
 export type ListLinesLines = z.infer<typeof ListLinesLinesSchema>
 
 export const ListLinesLines2Schema = z.strictObject({
@@ -108,7 +108,7 @@ export type ListLinesLines2 = z.infer<typeof ListLinesLines2Schema>
  * qty: May be left out: no read of a parameter's JSON certain to run requires the key.
  * qty: Why: haruspex explain ListLinesLines3 qty
  */
-export const ListLinesLines3Schema = shape04a508
+export const ListLinesLines3Schema = shape3c18ad
 export type ListLinesLines3 = z.infer<typeof ListLinesLines3Schema>
 
 /** crate.list_lines: its parameters, checked before anything is sent. */

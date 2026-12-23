@@ -31,6 +31,7 @@ public class OpaqueSweepGridTests(SqlServerFixture server)
             await setup.ExecuteNonQueryAsync(cancel);
         }
 
+        var json = new HashSet<string>();
         var broken = new HashSet<(OpaqueSweep.Said Claim, string Problem)>();
         var ran = 0;
         foreach (var claim in claims)
@@ -46,6 +47,8 @@ public class OpaqueSweepGridTests(SqlServerFixture server)
             }
 
             ran += gaveRows ? 1 : 0;
+            if (gaveRows && claim.Field?.Type is IrJsonText)
+                json.Add(claim.Use.Taker);
         }
 
         Assert.Contains((jsonCanary, "not JSON: zz"), broken);
@@ -53,6 +56,7 @@ public class OpaqueSweepGridTests(SqlServerFixture server)
         broken.RemoveWhere(b => b.Claim == jsonCanary || b.Claim == nullCanary);
         Assert.True(broken.Count == 0, $"{Number(broken.Count)} problems in {Number(claims.Count)} claims, {Number(ran)} of which gave a row:\n"
             + string.Join("\n", broken.Select(b => $"{b.Claim.Use.Taker} over {b.Claim.Use.Operand}, claimed {b.Claim.Claim}: {b.Problem}")));
+        Assert.Empty(OpaqueSweep.KeepJson.Except(json));
         Assert.True(ran > claims.Count / 2, $"Only {Number(ran)} of {Number(claims.Count)} claims gave a row.");
     }
 
