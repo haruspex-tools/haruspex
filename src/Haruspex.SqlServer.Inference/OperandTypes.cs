@@ -84,6 +84,9 @@ internal sealed class OperandTypes(Summaries summaries)
     private readonly Dictionary<(BinaryExpression, QueryScope), OperandType?> results = [];
     private readonly HashSet<CommonTableExpression> reading = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>Whether a computed column's expression is being read, in which no other computed column is.</summary>
+    private bool inComputedColumn;
+
     /// <summary>A statement's <c>WITH</c>, bound, whose CTEs' queries are then what a column of each is typed from.</summary>
     /// <param name="with">The <c>WITH</c>, or null for none.</param>
     /// <param name="names">The names in force before it.</param>
@@ -331,12 +334,21 @@ internal sealed class OperandTypes(Summaries summaries)
             return null;
         if (column.Type is not null)
             return Declared(column.Type);
-        if (!computed || column.ComputedExpression is not { } expression || table is not Table { Span: var span } owner)
+        // A computed column reads no computed column, itself included (1759, observed: A_computed_column_may_not_read_a_computed_column).
+        // A script may still say so, and two may name each other, so one read in another's expression has no type.
+        if (!computed || inComputedColumn || column.ComputedExpression is not { } expression || table is not Table { Span: var span } owner)
             return null;
 
-        // A computed column reads no other computed column (1759), so this ends.
         var source = new BoundSource(null, new TableTarget(owner), null, new NamedTableReference());
-        return Of(expression, QueryScope.OfRow(source, NameEnvironment.Empty), summaries.Bindings.For(span, SchemaSearch.Within(owner))) is { Type: not null } type ? type : null;
+        inComputedColumn = true;
+        try
+        {
+            return Of(expression, QueryScope.OfRow(source, NameEnvironment.Empty), summaries.Bindings.For(span, SchemaSearch.Within(owner))) is { Type: not null } type ? type : null;
+        }
+        finally
+        {
+            inComputedColumn = false;
+        }
     }
 
     /// <summary>

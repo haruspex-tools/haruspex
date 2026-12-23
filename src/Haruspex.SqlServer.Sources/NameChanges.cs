@@ -145,6 +145,28 @@ internal static class NameChanges
         }
     }
 
+    /// <summary>
+    /// The object a script's own <c>sp_rename</c> gives a new name, or changes a column or index of: its last name, since a schema may be
+    /// left out; empty when it isn't written as a literal, so may be any; null for another statement.
+    /// </summary>
+    /// <param name="execute">The statement.</param>
+    public static string? Renamed(ExecuteStatement execute)
+    {
+        ArgumentNullException.ThrowIfNull(execute);
+        if (execute.ExecuteSpecification?.ExecutableEntity is not ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called } rename
+            || !called.BaseIdentifier.Value.Equals("sp_rename", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var named = rename.Parameters.FirstOrDefault(p => p.Variable is null || p.Variable.Name.Equals("@objname", StringComparison.OrdinalIgnoreCase));
+        var kind = rename.Parameters.FirstOrDefault(p => p.Variable is { } variable && variable.Name.Equals("@objtype", StringComparison.OrdinalIgnoreCase)) ?? rename.Parameters.ElementAtOrDefault(2);
+        if (named?.ParameterValue is not StringLiteral { Value: var text } || Parsed(text) is not { } parts || kind?.ParameterValue is not (null or StringLiteral))
+            return "";
+        var isOfTable = (kind?.ParameterValue as StringLiteral)?.Value.Trim().ToUpperInvariant() is "COLUMN" or "INDEX" or "STATISTICS";
+        return isOfTable && parts.Count > 1 ? parts[^2] : parts[^1];
+    }
+
     /// <summary>The parts of a name written as a string, as the server reads one: one to three; null for one it can't read.</summary>
     private static List<string>? Parsed(string text)
     {

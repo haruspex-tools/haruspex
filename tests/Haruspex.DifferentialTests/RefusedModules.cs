@@ -13,6 +13,12 @@ internal static partial class RefusedModules
     /// <summary>How many modules are sent to the server at once, so that a grid doesn't wait for thousands of round trips.</summary>
     private const int EachTime = 200;
 
+    /// <summary>
+    /// The procedure <see cref="Warned"/> asks for, which no schema it is given may name: where two objects of a project have one name,
+    /// haruspex doubts every table created in the batch of either, and warns of nothing over them.
+    /// </summary>
+    private const string Asked = "dbo.asked_for_by_refused_modules";
+
     /// <summary>The error haruspex warns that each module is refused with, by its name.</summary>
     /// <param name="schema">The project's other SQL.</param>
     /// <param name="definitions">The modules, each of <c>dbo</c>.</param>
@@ -24,9 +30,9 @@ internal static partial class RefusedModules
         {
             File.WriteAllText(Path.Join(dir.FullName, "schema.sql"), schema);
             File.WriteAllText(Path.Join(dir.FullName, "modules.sql"), string.Join("\nGO\n", definitions));
-            File.WriteAllText(Path.Join(dir.FullName, "one.sql"), "CREATE PROCEDURE dbo.one AS SELECT 1 AS one;");
+            File.WriteAllText(Path.Join(dir.FullName, "asked.sql"), $"CREATE PROCEDURE {Asked} AS SELECT 1 AS one;");
             var project = SqlProject.Load(dir.FullName, "Latin1_General_100_CI_AS", compatibilityLevel: level);
-            var outcome = project.Infer(project.Select([ObjectPattern.Parse("dbo.one")]).Procedures);
+            var outcome = project.Infer(project.Select([ObjectPattern.Parse(Asked)]).Procedures);
             return outcome.Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject).Select(d => Warning().Match(d.Message)).ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
         }
         finally
