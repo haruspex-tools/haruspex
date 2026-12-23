@@ -59,6 +59,10 @@ defined twice is an error ([HAR1002](diagnostics/HAR1002.md)). [`haruspex init`]
 for you. To leave scripts out of a folder, read it as a [project file](#reading-a-project-file-source-as-a-sqlproj), whose
 build says which scripts it reads, or [list the folders](#several-folders-source-as-a-list) that hold the database's scripts.
 
+Every file of SQL haruspex reads, query files and deployment scripts included, is UTF-8, or UTF-16 or UTF-32 that starts with its byte order
+mark. One in another encoding, such as Windows-1252, is an error naming the file, the line and the column
+([HAR1020](diagnostics/HAR1020.md), which says how to convert many files at once).
+
 ## Reading a DACPAC: `source` and `references`
 
 `source` may name a `.dacpac` instead of a folder. The package's `model.xml` is then read, without DacFx, with every package

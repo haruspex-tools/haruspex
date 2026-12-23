@@ -137,12 +137,22 @@ public partial class FunctionTests
     [InlineData("CAST(s AS varchar(20))", "out-of-range")]
     [InlineData("LEFT(s, 3)", "out-of-range")]
     [InlineData("CAST(0x00 AS varchar(1))", "out-of-range")]
-    [InlineData("'a\0b'", "out-of-range")]
-    [InlineData("IIF(ti = 1, 'a\0', 'b')", "out-of-range")]
     public void Quotename_is_never_null_only_of_text_that_cannot_hold_u_0000(string text, string because)
     {
         // Quotename_is_null_for_text_that_holds_u_0000_and_never_for_a_name_or_a_number_as_text.
         var doc = Procedure($"SELECT QUOTENAME({text}) AS q FROM dbo.t;");
+
+        Assert.Equal($"nvarchar(258) {because}".TrimEnd(), Typed(doc, "q"));
+    }
+
+    [Theory]
+    [InlineData("'ab'", "")]
+    [InlineData("'a\0b'", "out-of-range")]
+    [InlineData("IIF(t.ti = 1, 'a\0', 'b')", "out-of-range")]
+    public void Quotename_may_be_null_of_a_literal_that_holds_u_0000(string text, string because)
+    {
+        // No file of SQL may hold one (docs/decisions/0244-a-file-of-sql-is-decoded-strictly.md), but text given to the reader may.
+        var doc = InferQuery.Infer(Tables, $"SELECT QUOTENAME({text}) AS q FROM dbo.t AS t;");
 
         Assert.Equal($"nvarchar(258) {because}".TrimEnd(), Typed(doc, "q"));
     }

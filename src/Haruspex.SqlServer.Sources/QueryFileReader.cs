@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
@@ -16,7 +15,7 @@ namespace Haruspex.SqlServer.Sources;
 public static partial class QueryFileReader
 {
     /// <summary>
-    /// The query file at <paramref name="path"/>, or every reason it can't be one: SQL that doesn't parse, a file that isn't one
+    /// The query file at <paramref name="path"/>, or every reason it can't be one: a file that can't be read, SQL that doesn't parse, a file that isn't one
     /// batch, a declaration that can't be taken.
     /// </summary>
     /// <param name="path">The file on disk.</param>
@@ -26,15 +25,14 @@ public static partial class QueryFileReader
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(relative);
 
-        // UTF-8 unless a byte order mark says otherwise, as a script is read. The text is sent as it is but for its line endings,
+        // The text is sent as it is but for its line endings,
         // which are LF so that the IR, which holds it, is the same on every machine; it is parsed so too, so that what is typed
         // is what runs. A string literal spanning lines is the one thing that sees the difference. Only CR and CRLF are line
         // endings here: a form feed, NEL, U+2028 or U+2029 is kept, since SQL Server keeps each in a literal and ends no line or
         // comment at one, and the parser counts no line at one either (QueryTextObservationTests).
-        string text;
-        using (var file = new StreamReader(path, Encoding.UTF8, detectEncodingFromByteOrderMarks: true))
-            text = SourceLines.WithLineFeeds(file.ReadToEnd());
-        return Parse(text, relative);
+        return SourceText.TryRead(path, out var text, out var fault)
+            ? Parse(SourceLines.WithLineFeeds(text), relative)
+            : new Failed<QueryFile>([ScriptFile.Unread(relative, fault)]);
     }
 
     /// <summary>The query file whose text is <paramref name="text"/>, read as <see cref="Read"/> reads a file's.</summary>

@@ -228,6 +228,11 @@ examples of what 0.1.0 does, not all of it:
 - **An imported schema named as a recursive type with "Fields" after it**, such as `import { ComponentsNodeFields }` beside a type `ComponentsNode` that
   holds itself, is refused where the Valibot module is emitted, and nothing is written. That module did not compile before (TS2440). Import it under another
   name ([HAR5004](diagnostics/HAR5004.md)).
+- **A file of SQL that isn't UTF-8**, or UTF-16 or UTF-32 with its byte order mark, is an error naming the file, the line and the column. Before, each character that didn't decode was
+  read as U+FFFD without a word, so a column's name, a `CHECK`'s value or a query file's text could be wrong in the generated code. An
+  accented letter in a comment is enough. One run names every such file, and the error's page says how to convert many at once
+  ([HAR1020](diagnostics/HAR1020.md), [decision 0244](decisions/0244-a-file-of-sql-is-decoded-strictly.md)). A file that holds a NUL character is refused
+  too, and so is a DACPAC whose deployment script is in another encoding ([HAR1005](diagnostics/HAR1005.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

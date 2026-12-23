@@ -1,4 +1,3 @@
-using System.Text;
 using Haruspex.Diagnostics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -40,34 +39,22 @@ internal sealed record ScriptFile(string Path, string Relative, ScriptSettings S
         return scripts;
     }
 
-    /// <summary>
-    /// Why a file can't be read, in words that are the same on every platform (the exception's own message names the full path,
-    /// and in the platform's words).
-    /// </summary>
-    public static string Why(Exception e) => e switch
-    {
-        FileNotFoundException or DirectoryNotFoundException => "it isn't there, as a link to nothing isn't",
-        UnauthorizedAccessException => "the user running haruspex may not open it",
-        _ => "it can't be opened, as when another program holds it",
-    };
+    /// <summary>The error for a file of SQL that has no text (<see cref="SourceText"/>), where the text stops.</summary>
+    /// <param name="file">The file, as its locations name it.</param>
+    /// <param name="fault">Why it has none.</param>
+    public static Diagnostic Unread(string file, SourceFault fault) =>
+        SourceCodes.UnreadableScript.At(new SourceLocation(file, fault.Line, fault.Column), $"{file} can't be read, so nothing in it is: {fault.WithAdvice}");
 
     /// <summary>
     /// The script as ScriptDom parses it with the SQL Server 2025 grammar, from its text as the server would receive it from
     /// sqlcmd, each batch with the <c>QUOTED_IDENTIFIER</c> in force there (<see cref="ScriptParser"/>); null when it doesn't parse, with each error added to <paramref name="diagnostics"/>, or can't be read (a link to
-    /// nothing, a file the user may not open, one another process holds), which is an error of the input, not of haruspex.
+    /// nothing, a file the user may not open, one another process holds, one that isn't the encoding it should be), which is an error of the input, not of haruspex.
     /// </summary>
     public TSqlScript? Parse(ICollection<Diagnostic> diagnostics)
     {
-        // UTF-8 unless a byte order mark says otherwise, which covers the UTF-16 files SSMS writes.
-        string text;
-        try
+        if (!SourceText.TryRead(Path, out var text, out var fault))
         {
-            using var file = new StreamReader(Path, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-            text = file.ReadToEnd();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            diagnostics.Add(SourceCodes.UnreadableScript.At(new SourceLocation(Relative, 1, 1), $"{Relative} can't be read, so nothing in it is: {Why(e)}."));
+            diagnostics.Add(Unread(Relative, fault));
             return null;
         }
 
