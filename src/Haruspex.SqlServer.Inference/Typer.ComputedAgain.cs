@@ -46,7 +46,7 @@ internal sealed partial class Typer
     /// whatever its own rule typed: only the expression says so.
     /// </summary>
     private Value Projected(Value value, ScalarExpression expression, ReadScope scope) =>
-        value.Shape is UnknownShape || EvaluationsOf(expression, scope).Again is not { } again
+        value.Why is not null || EvaluationsOf(expression, scope).Again is not { } again
             ? value.ComputedAgain is null ? value : value with { ComputedAgain = null, Digits = value.Digits, Pieces = value.Pieces }
             : value with { ComputedAgain = again, Digits = value.Digits, Pieces = value.Pieces };
 

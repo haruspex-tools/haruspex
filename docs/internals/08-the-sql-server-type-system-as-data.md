@@ -308,6 +308,13 @@ chart refuses, an `ISNULL` whose values don't convert implicitly, `MIN` of a `bi
 now. One kind is counted and left: `ISNULL` whose second value is of a type inference doesn't model, whose
 value haruspex can't see, so can't see the refusal either.
 
+A value of no type haruspex models needs a sweep of its own. Something is known of it all the same: that a `json` column's is JSON, or
+that a `NOT NULL` column of `text` is never null. A rule that hands back an operand it can't read, as its own result, must not claim
+those of it, or `DATALENGTH(j)` would be JSON. So a value gives a shape of its own for one (`OpaqueShape`), which no rule takes for an
+unknown. `OpaqueSweep` puts JSON, its text, and a column of each type not modelled through every function in every argument, and through
+the operators, expressions and statements that pass a value on. `OpaqueSweepTests` holds every claim as a snapshot, and
+`OpaqueSweepGridTests` runs each on the server.
+
 The same test runs each expression haruspex claims never NULL, or bounded, over rows at every type's edges, under the
 caller's options that make an overflow NULL, and checks each value against the claim. An error ends a statement for every
 row, so one edge row that can't be converted (`'abc'` into `int`, a date past 9999-12-31) would hide what the others give.

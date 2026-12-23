@@ -386,12 +386,39 @@ public class JsonTracingObservationTests(SqlServerFixture server)
     public async Task Json_converted_to_json_rewrites_a_float_as_a_decimal_of_ten_places()
     {
         // The json type parses the text again: a float becomes a number of 10 places (1.5e-11 is 0.0000000000), a decimal,
-        // money or bigint stays exactly as written, and a float of 1e38 or more is refused (1007). A constructor RETURNING
-        // json does the same. A float in JSON claims only that it is a number, so its content still holds.
+        // money or bigint stays exactly as written, and a float past 1e28 is refused (1007). A constructor RETURNING
+        // json writes the same, and refuses the same with an error of its own (8115). A float in JSON claims only that it is a number, so its content still holds.
         Assert.Equal(
             """j: {"f":0.0000000000,"d":12.25}""",
             await Select("SELECT CAST((SELECT CAST('1.5e-11' AS float) AS f, CAST(12.25 AS decimal(9,2)) AS d FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS json) AS j;"));
         Assert.Equal("""j: {"f":0.0000000000}""", await Select("SELECT json_object('f': CAST('1.5e-11' AS float) RETURNING json) AS j;"));
-        Assert.Equal(1007, await Error("SELECT CAST((SELECT CAST('1e38' AS float) AS f FOR JSON PATH) AS json) AS j;"));
+        Assert.Equal(
+            """j: [{"f":9999999999999999583119736832.0000000000}]""",
+            await Select("SELECT CAST((SELECT CAST('1e28' AS float) AS f FOR JSON PATH) AS json) AS j;"));
+        Assert.Equal(1007, await Error("SELECT CAST((SELECT CAST('1.1e28' AS float) AS f FOR JSON PATH) AS json) AS j;"));
+        Assert.Equal(8115, await Error("SELECT json_object('f': CAST('1.1e28' AS float) RETURNING json) AS j;"));
+    }
+
+    [Fact]
+    public async Task Try_cast_of_json_to_a_type_too_short_for_it_is_null_and_of_json_built_as_text_is_cut_short()
+    {
+        // A json value longer than the type is an error, which TRY_ makes NULL. JSON built as text is cut short, as any string is.
+        const string Json = """DECLARE @j json = N'{"a":1}';""";
+        Assert.Equal("""short,fits,whole: null,{"a":1},{"a":1}""", await Select($"{Json} SELECT TRY_CAST(@j AS nvarchar(3)) AS short, TRY_CAST(@j AS nvarchar(7)) AS fits, TRY_CAST(@j AS nvarchar(max)) AS whole;"));
+        Assert.NotNull(await Error($"{Json} SELECT CAST(@j AS nvarchar(3)) AS short;"));
+        Assert.Equal("built,cast: [{\",[{\"", await Select("SELECT TRY_CAST((SELECT 1 AS a FOR JSON PATH) AS nvarchar(3)) AS built, CAST((SELECT 1 AS a FOR JSON PATH) AS nvarchar(3)) AS cast;"));
+
+        // Cut or not, a string made of JSON is a string from there on: cast to a longer one, it stays as it was cut.
+        Assert.Equal("again: [{\"", await Select("SELECT CAST(CAST((SELECT 1 AS a FOR JSON PATH) AS nvarchar(3)) AS nvarchar(max)) AS again;"));
+    }
+
+    [Fact]
+    public async Task A_plus_sign_before_json_changes_nothing()
+    {
+        Assert.Equal("""j: {"a":1}""", await Select("""DECLARE @j json = N'{"a":1}'; SELECT +@j AS j;"""));
+        Assert.Equal(
+            """j: {"q":{"a":1},"s":[{"b":1}]}""",
+            await Select("""SELECT (SELECT +json_query(N'{"a":1}') AS q, +(SELECT 1 AS b FOR JSON PATH) AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS j;"""));
+        Assert.Equal("""j: [[{"a":1}]]""", await Select("SELECT json_array(+(SELECT 1 AS a FOR JSON PATH)) AS j;"));
     }
 }
