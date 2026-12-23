@@ -188,7 +188,7 @@ export type GetOrder = z.infer<typeof GetOrderSchema>
 Each line has its reason in the SQL. `email`, `brand` and `purchaseOrderNumber` are optional rather than nullable, because
 their columns allow NULL and `FOR JSON` leaves a null key out rather than writing `null`. `lines` has at least one item when
 it is there, and is absent for an order with none, because a `FOR JSON` subquery over no rows is NULL, not `[]`. The
-salesperson is always there: the join is on a foreign key that is never NULL. The whole result is one object or null, because
+salesperson is always there: an inner join keeps only orders that have one. The whole result is one object or null, because
 the filter is on the primary key and `WITHOUT_ARRAY_WRAPPER` writes a single object.
 
 And its function, after the helpers every module of functions begins with:
@@ -444,13 +444,19 @@ At run time the generated functions check both ends, so a wrong parameter or a r
 fails loudly, with an error saying which, rather than reaching the application's code; database errors stay the driver's.
 [When a call fails](docs/database-module.md#when-a-call-fails) says how to tell them apart.
 
-**What it assumes.** No source can show these, so haruspex assumes them, each where it is decided:
+**What it assumes.** No source can show these, so haruspex assumes them. Each says what goes wrong where it doesn't hold, and how
+to check it where a query can.
+
+*How the definitions were created*
 
 - **The database is the one the project deploys**, changed since only by the project's own code. So a `CHECK` constraint is a
   claim only while SQL Server trusts it: a bulk load from outside the project skips the constraint and leaves it untrusted, as
   `ALTER TABLE … NOCHECK` run by hand does. The `bcp` utility, .NET's SqlBulkCopy and the Node driver's bulk load all do so unless
   told to check constraints, and so does a `BULK INSERT` without `CHECK_CONSTRAINTS` run outside the project's code.
   `SELECT name FROM sys.check_constraints WHERE is_not_trusted = 1` lists any such constraint.
+- **Every script deploys without an error**
+  ([decision 0080](docs/decisions/0080-the-last-definition-in-a-script-stands.md)). A statement the server refuses leaves the
+  definition that stood before it, and haruspex describes the one in the script.
 - **DDL built at run time keeps the project's definitions true.** What the project's code does to its definitions counts wherever it
   is written: a body, a query file, a deployment script, and dynamic SQL written as literals. A `DROP`, `CREATE`, `sp_rename` or
   `NOCHECK` in a string built when the procedure runs has no text to read, so haruspex assumes it changes nothing a claim rests on
@@ -458,12 +464,31 @@ fails loudly, with an error saying which, rather than reaching the application's
   a table, as tSQLt's FakeTable does, makes claims untrue for the length of a test.
 - **Views and inline functions are refreshed when they are deployed, and columns are deployed in their declared order**, as
   SqlPackage does ([decision 0047](docs/decisions/0047-a-star-is-bound-against-the-tables-the-project-defines.md)).
-- **No caller reads uncommitted data.** A `NOLOCK` hint, or a level the procedure sets itself, is seen and drops the claims it
-  breaks; the level a caller sets is not ([decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md)).
-- **No DDL trigger on the server returns results for a procedure's DDL**, unless the project has the trigger. A procedure that runs
-  `ALTER TABLE … CHECK CONSTRAINT`, `CREATE TABLE`, `ALTER FULLTEXT INDEX` or `DROP LOGIN` fires the DDL triggers for it. The project's
-  are read; one `ON ALL SERVER` that isn't in the project can't be seen, and what it returns would arrive among the procedure's results
-  ([decision 0216](docs/decisions/0216-a-ddl-trigger-counts-where-the-project-has-it.md)). `SELECT name FROM sys.server_triggers` lists any.
+- **In a folder of scripts, a definition is created with `ANSI_NULLS` and `QUOTED_IDENTIFIER` on**, unless its own script sets one
+  off before it. A definition keeps both settings from its creation
+  ([the guide](docs/internals/02-the-inputs-and-the-model.md#a-script-becomes-the-model-in-three-steps)). The ODBC `sqlcmd` turns
+  `QUOTED_IDENTIFIER` off unless it is run with `-I`, and a procedure created so reads `"state"` as the text `state`, not as the
+  column. Run it with `-I`, or write the `SET` in the script. This lists what was created with either off:
+  `SELECT OBJECT_NAME(object_id) FROM sys.sql_modules WHERE uses_quoted_identifier = 0 OR uses_ansi_nulls = 0`.
+- **In a folder of scripts, a name written without its schema is in `dbo`.** A script run by a user with another default schema
+  creates its table there, so another table than the one described may be the one a procedure reads.
+- **A SQLCMD variable's value stands in its place as one expression.** A value that ends the statement could turn it into any
+  other ([decision 0046](docs/decisions/0046-a-sqlcmd-variable-in-a-body-is-unknown.md)).
+- **A DACPAC named in `builds` was built from a project**, so its primary keys and unique constraints are enforced. Without it,
+  only a package Microsoft.Build.Sql or SSDT built keeps them: an extract can't say whether a constraint's index is disabled
+  ([decision 0120](docs/decisions/0120-an-extract-s-key-constraints-are-no-key.md)). A package built for a warehouse (Azure
+  Synapse, Fabric Warehouse) enforces none, `builds` or not, so none of its keys is claimed, and a key a script declares
+  `NOT ENFORCED` is none either ([HAR1026](docs/diagnostics/HAR1026.md)).
+
+*The database's settings*
+
+- **The database has the collation and the compatibility level that its project, package or config file gives.** Publishing with
+  SqlPackage's defaults changes neither in a database that exists, and gives a new one the project's collation but the server's
+  own level. A column without `COLLATE` takes the database's collation, so where that ignores accents a `CHECK` that lists `'low'`
+  admits `'lów'`, which the generated type refuses. To check, run
+  `SELECT collation_name, compatibility_level FROM sys.databases WHERE name = DB_NAME()`. Where they differ, correct the project's
+  `DefaultCollation` or `CompatibilityMode`, or publish with
+  `/p:ScriptDatabaseCollation=True` and `/p:ScriptDatabaseCompatibility=True`.
 - **Where the project records no collation, it is one that settles ASCII names one way or the other**, ignoring case or by it,
   and so is the server's, which no project records. A name is otherwise compared as its collation compares it: the database's
   for columns and objects, the server's for variables and temporary tables, and only a space at a name's end counts for nothing.
@@ -474,26 +499,76 @@ fails loudly, with an error saying which, rather than reaching the application's
   ([decision 0226](docs/decisions/0226-accents-are-folded-as-each-collation-folds-them.md)). Two names in one namespace that
   differ only in case (`[Code]` and `[code]` in one table) stop the run with an error
   ([decision 0119](docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md)).
-- **In a folder of scripts, a definition is created with `ANSI_NULLS` on**, unless its own script sets it off before it (a
-  DACPAC records the setting for each definition, and it is read)
-  ([the guide](docs/internals/02-the-inputs-and-the-model.md#a-script-becomes-the-model-in-three-steps)).
+- **In a folder of scripts, names are compared by the database's collation.** A database created with a `CATALOG_COLLATION` of its
+  own compares them by that, so `[Code]` may be the column `[code]` where haruspex takes the two for different names. To check, run
+  `SELECT collation_name, catalog_collation_type_desc FROM sys.databases WHERE name = DB_NAME()`.
+- **No scan reads a row twice, or misses it, because another session moves the row while the scan runs.** At `READ COMMITTED`,
+  SQL Server's default level, a query that scans an index can pass a row, and meet it again when an `UPDATE` of a column the index
+  is ordered by moves the row ahead of the scan. A row moved the other way is missed. So a query by a whole unique key can return
+  two rows where haruspex claims at most one, and `WITHOUT_ARRAY_WRAPPER` then writes text that isn't JSON. The scan may be the
+  optimiser's own choice: it was seen in a `LEFT JOIN` on a unique key to a table of 400 rows, with another index that holds
+  every column the query reads. A plan guide can make one too. `READ_COMMITTED_SNAPSHOT` helps only a read that then takes no locks:
+  with it on, each such read tried at `READ COMMITTED` returned its one row. A read with `READCOMMITTEDLOCK` or `UPDLOCK`, or at
+  `REPEATABLE READ`, takes locks all the same, and still missed a row. To check, run `SELECT is_read_committed_snapshot_on FROM sys.databases WHERE name = DB_NAME()`.
+- **SQL Server 2025.** The rules are observed on the version the tests run, and an earlier one may differ
+  ([which versions and compatibility levels, and what differs](docs/sql-server-versions.md)).
+
+*The caller's session*
+
+- **No caller reads uncommitted data.** A `NOLOCK` hint, or a level the procedure sets itself, is seen, and drops the claims that
+  rest on a key; the level a caller sets is not
+  ([decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md)). What such a read still claims of a `CHECK`
+  is among the gaps below.
+- **The caller's session sends each result whole, and no other.** `SET TEXTSIZE 10` cuts a `varchar(max)` value, or JSON in a column,
+  to 10 bytes without an error. `SET FMTONLY ON` sends every result with no rows, even one of exactly one row, and `SET NOEXEC ON`
+  sends none at all. `SET STATISTICS XML ON` adds a result set, the plan, after each query's own.
+- **The caller's `ROWCOUNT` is 0**, for the JSON a parameter takes as inferred from what the procedure reads. The generated
+  function's is; another caller's may stop a read before the item it would fail on
+  ([decision 0181](docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 - **A query file runs with `ANSI_NULLS` and `QUOTED_IDENTIFIER` on.** It is no module, so it keeps no setting from a creation:
   its text runs under the session's options. It is read with both on, so `"code"` is a column, not the text `'code'`, and
   `c = @x` is never true of a NULL. Its generated function sets both on before the text, whatever the pool's options; a caller
   that sends the text itself must set them, or the claims may not hold
   ([decision 0221](docs/decisions/0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md)).
-- **A DACPAC named in `builds` was built from a project**, so its primary keys and unique constraints are enforced. Without it,
-  only a package Microsoft.Build.Sql or SSDT built keeps them: an extract can't say whether a constraint's index is disabled
-  ([decision 0120](docs/decisions/0120-an-extract-s-key-constraints-are-no-key.md)). A package built for a warehouse (Azure
-  Synapse, Fabric Warehouse) enforces none, `builds` or not, so none of its keys is claimed, and a key a script declares
-  `NOT ENFORCED` is none either ([HAR1026](docs/diagnostics/HAR1026.md)).
-- **SQL Server 2025.** The rules are observed on the version the tests run, and an earlier one may differ
-  ([which versions and compatibility levels, and what differs](docs/sql-server-versions.md)).
+
+*Data and objects outside the project*
+
+- **Another database whose DACPAC is given is deployed as that package declares it**
+  ([decision 0042](docs/decisions/0042-a-table-of-another-database-is-read-as-its-package-declares-it.md)).
+- **No DDL trigger on the server returns results for a procedure's DDL**, unless the project has the trigger. A procedure that runs
+  `ALTER TABLE … CHECK CONSTRAINT`, `CREATE TABLE`, `ALTER FULLTEXT INDEX` or `DROP LOGIN` fires the DDL triggers for it. The project's
+  are read; one `ON ALL SERVER` that isn't in the project can't be seen, and what it returns would arrive among the procedure's results
+  ([decision 0216](docs/decisions/0216-a-ddl-trigger-counts-where-the-project-has-it.md)). `SELECT name FROM sys.server_triggers` lists any.
 - **No query reads 2^63 rows**, which is why a `SUM` of a decimal of at most 19 digits is claimed never to overflow
   ([the inference](src/Haruspex.SqlServer.Inference/README.md#sum-avg-and-the-statistical-aggregates)).
 
-**Known gaps.**
+**Known gaps.** In each of these a claim can be wrong though the source shows why.
 
+- **`FOR JSON … WITHOUT_ARRAY_WRAPPER` over a query not proved to return one row at most** is claimed as one object. Over two rows
+  the server sends `{…},{…}`, which isn't JSON, so the generated function throws and no wrong value arrives.
+- **A read `FOR SYSTEM_TIME`** is claimed to satisfy the table's `CHECK` constraints, and `AS OF` its keys too. A history row may be
+  older than either, though SQL Server trusts the constraint, so it can hold a value outside the claimed set or range, and two rows
+  can share a key.
+- **A read of uncommitted data**, under `NOLOCK` or `READ UNCOMMITTED`, keeps what the table's `CHECK` constraints prove, though it
+  can return a row that a `CHECK` is about to refuse.
+- **A hint that makes a scan**, such as `INDEX(…)` or `HASH JOIN`, keeps every claim, though the scan can read a row twice or miss it as
+  described above. A lock that a guard holds on the row, as `HOLDLOCK` does, doesn't prevent it where the scan reads another index,
+  so a query claimed to return exactly one row can return none, and a value claimed never null, read by a subquery or into a variable, can
+  be NULL.
+- **A row-level security policy isn't followed.** A guard with `HOLDLOCK` proves that a row is there, and holds it. The policy can
+  still hide that row from the next statement, when what its predicate reads has changed in between: the user, after an `EXECUTE AS` in
+  the procedure itself, or a table that another session writes to. A value claimed never null is then NULL, and a result claimed to
+  have exactly one row has none.
+- **A constraint disabled through `sp_msforeachtable`**, or by dynamic SQL outside any procedure in a script, still counts. So does one
+  that dynamic SQL under an `IF` enables again, whether or not the `IF` runs it. The query of `sys.check_constraints` above lists each
+  one that SQL Server doesn't trust.
+- **A column encrypted with Always Encrypted** has the type it is declared with. A connection without column encryption, which is the
+  `mssql` driver's default, reads it as `varbinary`.
+- **A `CatalogCollation` that a project or package records isn't read**, so names are compared by the database's collation, as they are
+  for a folder of scripts.
+- **A `FOR JSON` query that fails partway inside `TRY`**, where the `CATCH` doesn't throw, sends the JSON written before the error, and
+  the call succeeds. The text doesn't parse, so the generated function throws and no wrong value arrives. `THROW` in the `CATCH`
+  makes it an error of the call.
 - **A table the server refuses** counts as created unless the reason is a function, sequence, operator or conversion in its computed columns, `CHECK`s or `DEFAULT`s. So
   where a script's `CREATE TABLE` fails for something else, such as two primary keys, a procedure over the table can be said to be refused
   ([HAR2109](docs/diagnostics/HAR2109.md)) for an error of its own, though the server creates it, and it fails only when it runs.
