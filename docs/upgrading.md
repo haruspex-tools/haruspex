@@ -195,8 +195,9 @@ examples of what 0.1.0 does, not all of it:
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and
-    `PATINDEX` of one are `bigint`. A `varchar` literal over 4,000 characters in a `VALUES` list beside an `N'…'` is cut to 4,000, and
-    its set of values holds it cut.
+    `PATINDEX` of one are `bigint`. A `varchar` literal over 4,000 characters in a `VALUES` list beside an `N'…'`, in `FROM` or in an
+    `INSERT`, is cut to 4,000, and its set of values holds it cut; cut in an `INSERT`, it is no longer read as JSON. A set operation that
+    mixes operators or nests others in parentheses claims no set of values that holds a string of 4,000 characters or more.
 - **A procedure is executed by its name with every part bracketed**, `request.execute('[sales].[get_order]')`, so a procedure whose name
   holds a space, a quote, a hyphen or a semicolon can be called, where the driver refused every call. A test double that matches the name
   it is given sees the brackets ([decision 0222](decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md)).

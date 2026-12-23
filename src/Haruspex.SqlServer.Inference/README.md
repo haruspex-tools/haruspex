@@ -1546,6 +1546,12 @@ that returns one of its operands' values carries their sets, each converted to i
   keeps one set (`Value.JoinStored`).
 - **A UNION** that removes duplicates keeps one of each: `'a'` and `'a  '` give `a`, and under a case-insensitive collation
   `'Order'` and `'order'` give one. The set holding both still holds.
+- **A long `varchar` beside a national string.** Over 4000 characters, it is cut to 4000 when the two are combined and no value beside
+  them is `max`. So it is in an `INSERT`'s `VALUES` of several rows, even into an `nvarchar(max)` column (`long_insert_cut`), where
+  the set holds it cut and it isn't read as JSON (`Typer.CutBesideNational`). Queries of one set operation are combined at once, and
+  one of another kind is a step of its own: `(… UNION …) UNION ALL …` may cut what `UNION ALL` throughout wouldn't. Where operators
+  differ, a query is itself a set operation in parentheses, or an `EXCEPT` follows another, a set holding a string of 4000 characters
+  or more is not claimed (`long_union_step`; `Typer.CombinedAtOnce`).
 - **Everything else** builds its value afresh and has no set (`UPPER`, `+`, `LEFT`, a conversion to another type), unless it
   returns an operand's value unchanged: parentheses, unary `+`, `NULLIF`, `MIN` and `MAX`, a conversion to the operand's own
   type, a derived table's, view's or CTE's column, and JSON built here, which writes the value as it is. A negated literal is

@@ -101,6 +101,21 @@ public class LiteralValueSetObservationTests(SqlServerFixture server)
         ("long_union", $"SELECT '{new string('a', 8001)}' AS v UNION ALL SELECT N'x'"),
         ("long_values", $"SELECT v FROM (VALUES ('{new string('a', 8001)}'), ('b')) x (v)"),
         ("long_values_cut", $"SELECT v FROM (VALUES ('{new string('a', 5000)}'), (N'b')) x (v)"),
+        ("long_insert_cut", $"DECLARE @t TABLE (v nvarchar(max)); INSERT @t VALUES ('{new string('a', 5000)}'), (N'b'); SELECT v FROM @t"),
+        ("long_insert_cut_varchar", $"DECLARE @t TABLE (v varchar(max)); INSERT @t VALUES ('{new string('a', 5000)}'), (N'b'); SELECT v FROM @t"),
+        ("long_insert_cut_temporary", $"CREATE TABLE #t (n int, v nvarchar(max)); INSERT #t (v, n) VALUES (N'b', 1), ('{new string('a', 5000)}', 2); SELECT v FROM #t"),
+        ("long_insert_cut_output", $"DECLARE @t TABLE (v nvarchar(max)); INSERT @t OUTPUT inserted.v VALUES ('{new string('a', 5000)}'), (N'b')"),
+        ("long_insert_cut_column", $"DECLARE @t TABLE (v nvarchar(max)); INSERT @t SELECT '{new string('a', 5000)}' UNION ALL SELECT N'b'; INSERT @t VALUES ('{new string('a', 5000)}'), ((SELECT MAX(nch5) FROM dbo.lit)); SELECT v FROM @t WHERE v IS NOT NULL"),
+        ("long_insert_json_cut", $"DECLARE @t TABLE (v nvarchar(max)); INSERT @t VALUES ('{{\"k\":\"{new string('a', 5000)}\"}}'), (N'{{\"k\":\"b\"}}'); SELECT v FROM @t"),
+        ("long_insert_max", $"DECLARE @t TABLE (v nvarchar(max)); INSERT @t VALUES ('{new string('a', 5000)}'), (N'b'), ('{new string('a', 8001)}'); SELECT v FROM @t"),
+        ("long_insert_one_row", $"DECLARE @t TABLE (v nvarchar(max)); INSERT @t VALUES ('{new string('a', 5000)}'); INSERT @t VALUES (N'b'); SELECT v FROM @t"),
+        ("long_union_step", $"SELECT '{new string('a', 5000)}' AS v UNION SELECT N'b' UNION ALL SELECT '{new string('a', 8001)}'"),
+        ("long_union_nested_left", $"(SELECT '{new string('a', 5000)}' AS v UNION ALL SELECT N'b') UNION ALL SELECT '{new string('a', 8001)}'"),
+        ("long_union_nested_right", $"SELECT '{new string('a', 8001)}' AS v UNION ALL (SELECT '{new string('a', 5000)}' UNION ALL SELECT N'b')"),
+        ("long_union_nested_step", $"SELECT '{new string('a', 8001)}' AS v UNION ALL (SELECT '{new string('a', 5000)}' UNION SELECT N'b')"),
+        ("long_except_step", $"SELECT '{new string('a', 5000)}' AS v EXCEPT SELECT N'b' EXCEPT SELECT '{new string('a', 8001)}'"),
+        ("long_intersect_step", $"SELECT '{new string('a', 8001)}' AS v UNION ALL SELECT '{new string('a', 5000)}' INTERSECT SELECT N'{new string('a', 4000)}'"),
+        ("long_union_derived", $"SELECT '{new string('a', 8001)}' AS v UNION ALL SELECT q.a FROM (SELECT '{new string('a', 5000)}' AS a UNION ALL SELECT N'b') AS q"),
         ("set_stored", """
             DECLARE @s TABLE (k int NOT NULL, c char(10) NULL, d decimal(3,1) NULL, i int NULL, v varchar(1) NULL,
                 g varchar(5) COLLATE Greek_CI_AS NULL, u varchar(1) COLLATE Latin1_General_100_CI_AS_SC_UTF8 NULL);
@@ -199,6 +214,19 @@ public class LiteralValueSetObservationTests(SqlServerFixture server)
         Assert.Equal($"exact: {new string('a', 8001)}|x", Set("long_union"));
         Assert.Equal($"exact: {new string('a', 8001)}|b", Set("long_values"));
         Assert.Equal($"exact: {new string('a', 4000)}|b", Set("long_values_cut"));
+
+        // An INSERT's rows are combined first, as a VALUES list's in FROM.
+        foreach (var form in (string[])["long_insert_cut", "long_insert_cut_varchar", "long_insert_cut_output"])
+            Assert.Equal($"exact: {new string('a', 4000)}|b", Set(form));
+        Assert.Equal($"exact: b|{new string('a', 4000)}", Set("long_insert_cut_temporary"));
+        Assert.Equal($"exact: {{\"k\":\"{new string('a', 3994)}|{{\"k\":\"b\"}}", Set("long_insert_json_cut"));
+        Assert.Equal($"exact: {new string('a', 5000)}|b|{new string('a', 8001)}", Set("long_insert_max"));
+        Assert.Equal($"exact: {new string('a', 5000)}|b", Set("long_insert_one_row"));
+
+        // Which queries are combined first decides what is cut, so no set is claimed where that may matter.
+        foreach (var form in (string[])["long_union_step", "long_union_nested_left", "long_union_nested_right", "long_union_nested_step", "long_except_step", "long_intersect_step"])
+            Assert.Null(Set(form));
+        Assert.Equal($"exact: {new string('a', 4000)}|{new string('a', 8001)}|b", Set("long_union_derived"));
         Assert.Equal("exact: ab        |pq        ", Set("set_stored", "c"));
         Assert.Equal("exact: 1.5|2.3", Set("set_stored", "d"));
         Assert.Equal("exact: 2|7", Set("set_stored", "i"));
