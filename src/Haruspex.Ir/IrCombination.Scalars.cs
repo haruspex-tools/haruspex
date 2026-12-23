@@ -170,6 +170,12 @@ public static partial class IrCombination
             if (old.Length is { } a && facets.Length is { } b && (a.Unit, a.Encoding) != (b.Unit, b.Encoding))
                 return (null, "whose lengths are counted in another unit, so what one takes can't be shown to be taken by the other (a character outside a code page is changed without an error)");
 
+            // Where only the names tell two types apart (IrSqlTypes), the narrower is the one whose every value the other keeps, and a string's must
+            // also be the one whose length is limited.
+            var (wasFits, nowFits) = (IrSqlTypes.Loss(now, was) is null, IrSqlTypes.Loss(was, now) is null);
+            if (was.Kind == IrScalarKind.String && !(wasFits && (nowFits || facets.Length is null || old.Length is not null)) && !(nowFits && (old.Length is null || facets.Length is not null)))
+                return (null, "the longer of which holds fewer characters, so no one type of the two sends only what both take (a character outside a code page is changed without an error)");
+
             var length = (old.Length, facets.Length) switch
             {
                 ({ } x, { } y) => x.Value < y.Value ? x : y,
@@ -207,7 +213,7 @@ public static partial class IrCombination
             var narrowed = new IrFacets(length, Longest(old.MinLength, facets.MinLength), digits, min, max, values, facets.Whole ?? old.Whole, step);
 
             // The SQL type the function declares is the one whose length or digits were kept: a query file sends it to sp_executesql.
-            sql ??= length is not null && length == old.Length && length != facets.Length ? was.Sql : now.Sql;
+            sql ??= (length is not null && length == old.Length && length != facets.Length) || (wasFits && !nowFits) ? was.Sql : now.Sql;
             return (now with { Sql = sql, Facets = narrowed.IsEmpty ? null : narrowed }, null);
 
             // Both hold, so either may be kept: the one that implies the other, or the first.

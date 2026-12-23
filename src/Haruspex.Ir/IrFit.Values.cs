@@ -4,8 +4,11 @@ public static partial class IrFit
 {
     private sealed partial class ObjectWalk
     {
-        /// <summary>The pairs of type names followed so far, accepting first, which ends the walk at a recursive type.</summary>
-        private readonly HashSet<(string Accepting, string Given)> followed = [];
+        /// <summary>
+        /// The pairs of type names followed so far, accepting first, which ends the walk at a recursive type. A pair met in JSON and out of it is
+        /// followed in each, since a date is written otherwise in the two.
+        /// </summary>
+        private readonly HashSet<(string Accepting, string Given, bool InJson)> followed = [];
 
         /// <summary>
         /// The walk over two types at one place: whether every value of the one given (<c>given</c>) is one the other
@@ -18,16 +21,23 @@ public static partial class IrFit
         /// own, with a copy of the pairs followed, so a variant that doesn't fit leaves nothing behind: had a pair it followed
         /// been kept, a later walk would take that pair as fitting.
         /// </remarks>
-        private sealed partial class Values(ObjectWalk walk, Flow flow, List<IrFitFinding> findings, HashSet<(string Accepting, string Given)>? trial = null)
+        private sealed partial class Values(
+            ObjectWalk walk, Flow flow, List<IrFitFinding> findings, HashSet<(string Accepting, string Given, bool InJson)>? trial = null, bool json = false)
         {
-            private readonly HashSet<(string Accepting, string Given)> followed = trial ?? walk.followed;
+            private readonly HashSet<(string Accepting, string Given, bool InJson)> followed = trial ?? walk.followed;
 
-            private IrDocument Accepting => flow == Flow.Results ? walk.Application : walk.Database;
+            /// <summary>Whether the values flow from the database to the application.</summary>
+            private bool Returned => flow != Flow.Parameters;
 
-            private IrDocument Given => flow == Flow.Results ? walk.Database : walk.Application;
+            /// <summary>Whether a place's values arrive as JSON writes them: a JSON result's, or those in JSON text a column holds.</summary>
+            private bool InJson(IrPathSegment[] path) => json || path.Any(s => s is IrPathJson);
+
+            private IrDocument Accepting => Returned ? walk.Application : walk.Database;
+
+            private IrDocument Given => Returned ? walk.Database : walk.Application;
 
             /// <summary>Why a value that doesn't fit is refused, in the application's terms.</summary>
-            private string Refusal => flow == Flow.Results
+            private string Refusal => Returned
                 ? "the application's schema refuses some of what the procedure may now return"
                 : "the application may send what the procedure no longer takes";
 
@@ -37,13 +47,13 @@ public static partial class IrFit
                 {
                     // In a result, an unknown is written as a schema that accepts anything (z.unknown(), {}). For a parameter it is
                     // the procedure's type that accepts, and nothing is known of what that takes.
-                    case (IrUnknownType, _) when flow == Flow.Results:
+                    case (IrUnknownType, _) when Returned:
                         return;
                     case (IrUnknownType, _):
                         Refuse(IrChangeKind.TypeChanged, path, "the procedure's type of it isn't known, so it can't be shown to take what the application may send", IrClaimText.Type(accepting), IrClaimText.Type(given));
                         return;
                     case (_, IrUnknownType unknown):
-                        if (flow == Flow.Results)
+                        if (Returned)
                             Refuse(IrChangeKind.BecameUnknown, path, "the application's schema can't be shown to accept it", IrClaimText.Type(accepting), IrWireNames.Of(unknown.Reason));
                         else
                             Refuse(IrChangeKind.TypeChanged, path, Refusal, IrClaimText.Type(accepting), IrClaimText.Type(given));
@@ -116,7 +126,7 @@ public static partial class IrFit
                 foreach (var variant in union.Variants)
                 {
                     var trial = new List<IrFitFinding>();
-                    new Values(walk, flow, trial, [.. followed]).Type(path, variant, given);
+                    new Values(walk, flow, trial, [.. followed], json).Type(path, variant, given);
                     if (trial.All(f => f.Verdict == IrFitVerdict.Ignored))
                     {
                         findings.AddRange(trial);
@@ -171,16 +181,37 @@ public static partial class IrFit
                     return;
                 }
 
-                if (flow == Flow.Parameters && accepting.Kind is IrScalarKind.Date or IrScalarKind.Time or IrScalarKind.Datetime && accepting.Sql != given.Sql
-                    && !IrDateTimes.Takes(accepting.Sql, given.Sql))
-                {
-                    Refuse(IrChangeKind.SqlTypeChanged, path, "the procedure's type holds a narrower range or a coarser fraction, so a value the application may send is refused or rounded without an error", accepting.Sql, given.Sql);
-                }
+                if (Loss(path, accepting, given) is { } loss)
+                    Refuse(IrChangeKind.SqlTypeChanged, path, loss, accepting.Sql, given.Sql);
 
                 Length(path, was, now);
                 if (was.Digits is { } digits && !(now.Digits is { } fewer && fewer.Scale <= digits.Scale && fewer.Precision - fewer.Scale <= digits.Precision - digits.Scale))
                     Refuse(IrChangeKind.DigitsChanged, path, Refusal, IrClaimText.Digits(was.Digits), IrClaimText.Digits(now.Digits));
                 ValueSet(path, was.Values, now.Values);
+            }
+
+            /// <summary>
+            /// What a value may lose where only the SQL types tell the two apart; null where nothing. A row's value is the driver's own, whatever its
+            /// type is called, but a date in JSON is text its schema holds to the type's own form. A string whose
+            /// length is limited is judged by it, which is counted in another unit in a code page and out of one.
+            /// </summary>
+            private string? Loss(IrPathSegment[] path, IrScalar accepting, IrScalar given)
+            {
+                var dated = accepting.Kind is IrScalarKind.Date or IrScalarKind.Time or IrScalarKind.Datetime;
+                if (flow == Flow.Results)
+                {
+                    return dated && InJson(path) && !IrDateTimes.TakesWritten(accepting.Sql, given.Sql)
+                        ? "the server writes it in JSON with another fraction of a second, which the application's schema refuses"
+                        : null;
+                }
+
+                if (accepting.Kind == IrScalarKind.String && accepting.Facets?.Length is not null)
+                    return null;
+                if (flow == Flow.Parameters)
+                    return IrSqlTypes.Loss(accepting, given) is { } sent ? $"the procedure's type {sent}" : null;
+                return IrSqlTypes.Loss(accepting, given) is { } back ? $"it comes back as the type the application declares, which {back}"
+                    : dated && !IrDateTimes.TakesBack(accepting.Sql, given.Sql) ? "it comes back as the type the application declares, which gives a datetime's .997 as .9966667"
+                    : null;
             }
 
             /// <summary>
@@ -283,7 +314,7 @@ public static partial class IrFit
             /// </summary>
             private void Reference(IrPathSegment[] path, string accepting, string given)
             {
-                if (!followed.Add((accepting, given)))
+                if (!followed.Add((accepting, given, InJson(path))))
                     return;
 
                 // The application reads a row by its keys, so columns without a name are compared as the key "" it finds them
@@ -349,7 +380,7 @@ public static partial class IrFit
             /// <summary>A finding, with the application's claim before and the database's after, whichever of the two accepts.</summary>
             private void Report(IrChangeKind kind, IrPathSegment[] path, IrFitVerdict verdict, string why, string? accepting, string? given)
             {
-                var (before, after) = flow == Flow.Results ? (accepting, given) : (given, accepting);
+                var (before, after) = Returned ? (accepting, given) : (given, accepting);
                 walk.Add(findings, kind, path, verdict, why, before, after);
             }
 

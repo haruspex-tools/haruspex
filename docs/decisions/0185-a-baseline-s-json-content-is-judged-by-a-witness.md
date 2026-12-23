@@ -70,6 +70,11 @@ HAR6049, naming the value, though the change may break the application:
   `OPENJSON` reads as no row beside one whose key a strict `WITH` path requires, no proof is found that the database takes it,
   though it may.
 
+- **Which SQL type reads a key.** The IR keeps the kinds, range and length a key takes, and not the type of the column that reads it, so a key
+  read into a coarser date or time, or a shorter `varbinary`, is not seen to change
+  ([decision 0241](0241-a-type-fits-only-where-the-server-keeps-every-value.md), which refuses a key read into a `real` and warns of one read into a
+  code page).
+
 A column that converts text takes some strings only, which the IR doesn't say. A string witness is written in the form most
 such columns take: digits where the place may hold a number but no boolean (a numeric column), a GUID where it takes only
 strings and the length allows (38 characters braced), and `x` otherwise. A filler may still fail a column that converts dates;

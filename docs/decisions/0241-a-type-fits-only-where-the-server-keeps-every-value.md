@@ -1,0 +1,56 @@
+# A type fits only where the server keeps every value
+
+**Date:** 23 Dec 2026
+
+**Extends** [decision 0068](0068-a-baseline-fits-when-the-running-application-accepts-every-value.md), under which a change fits
+only when every value that flows is taken, and [decision 0185](0185-a-baseline-s-json-content-is-judged-by-a-witness.md), which
+judges a parameter's JSON.
+
+**Decision.** Where two types are alike in the IR's kind, format and facets, `IrFit` compares the SQL type each scalar keeps, by what the
+server was seen to do with values of the one put into the other. A change that loses a value, with an error or without one, is refused.
+
+| From | To | What the server does |
+|---|---|---|
+| `float` | `real` | rounds most numbers without an error, and fails past the range (8114) |
+| `nchar`, `nvarchar` | `char`, `varchar`, a length or `max` | writes a character outside the code page as another, without an error |
+| a date or time | one of a narrower range or a coarser fraction | fails (8114), or rounds without an error |
+
+The other way round, each keeps every value and fits. So do two types that differ in name alone: `decimal` and `numeric`, `varbinary(max)` and
+`image`, `binary(8)` and `rowversion`. A name haruspex doesn't know can't be shown to fit, and is refused.
+
+1. **A parameter and a table type's column** are judged as the table says. A string whose length is limited was refused already, since its
+   length is counted in another unit; the rule is what refuses one that becomes `varchar(max)`, which has none.
+2. **An `OUTPUT` parameter's value comes back** into the type the application declares, so the same table is read the other way as well: `real` to
+   `float` is refused, as the `float` that comes back is rounded, and so is `varchar(max)` to `nvarchar(max)`. A `smalldatetime` that becomes a
+   `datetime2` is refused: `0001-01-01` comes back with error 8114. One case is only there. A `datetime` comes back into a `datetime2` of more
+   than three places with the third of a millisecond it holds, so .997 is .9966667, and a driver that reads milliseconds gives .996.
+3. **A date in a result's JSON** is text, and the application's schema takes only the form its own type is written in. The server writes a
+   fraction with as many digits as the type has places, and no fraction for a whole second. So a change of scale is refused, except to a type
+   that writes no fraction. This is asked of a `FOR JSON` result and of JSON text in a column. In a row the
+   driver gives a date of its own, which every schema takes, so there nothing is asked.
+4. **A parameter's JSON.** A key read into a `real` where it was read into another number is refused with a number both take and the `real` rounds, `0.1` or
+   `16777217`, unless every number sent is a whole one within 2^24 of 0. A key read into a `char` or `varchar` where it was read into a Unicode type
+   is a warning (HAR6049), and so is a number read into a type the IR doesn't name, as an `int` that becomes a `bit` is (255 is then 1).
+   The IR says the content takes any such value, so no witness can be named that it refuses.
+5. **`generate --baseline`** declares the type both procedures keep every value of: the `real` or the `varchar(max)`, whichever database has it. A
+   `varchar(max)` beside an `nvarchar(50)` has no such type, since the longer holds fewer characters, so the procedure is left out (HAR6033).
+
+**Consequences.** Some safe changes are refused, since the IR doesn't say what would show them safe. A `varchar` in a UTF-8 collation holds
+every character, but the IR doesn't keep a parameter's collation. An application that sends only ASCII, or only whole numbers, loses nothing, but
+its types don't say so. `IrReadersTests` lists each property of the IR that the fit or the comparison doesn't read, with the reason.
+
+**Known gaps.** The IR doesn't keep, beside a key of a parameter's JSON, which SQL type reads it. What a key takes is said as kinds, ranges and
+lengths, so a change between two types that say those alike fits though the server may change the value: a coarser date or time (`datetime2(7)` to
+`datetime2(0)`), a shorter `varbinary` (13613), and a `bigint` that becomes a `float` for a number sent as a string.
+
+**Alternatives.**
+- *Refuse any change of SQL type.* It refuses `real` to `float` and `decimal` to `numeric`, which lose nothing. A refusal blocks a deployment.
+- *Let `float` to `real` fit, as the same kind of number.* The server gives no error, so an application would store another number than it sent and
+  nothing would say so.
+- *Refuse a key read into a `varchar` for content too.* A refusal there names a witness its content refuses, and this content refuses none.
+
+**Reason.** A fit is a claim that the application already running goes on working. `SqlTypeFitTests` sends values at the edges of each type to every
+other of its kind, as a parameter, back from an `OUTPUT` parameter and through `FOR JSON`, and a pair fits exactly where every one arrives as it was.
+
+**In the code:** `IrSqlTypes`, `IrDateTimes`, `IrFit.Values.cs`, `IrFit.Content.cs`, `IrCombination.Scalars.cs`; `IrFitTests.SqlTypes.cs`,
+`IrCombinationTests.SqlTypes.cs`, `IrReadersTests`, `SqlTypeFitTests`.

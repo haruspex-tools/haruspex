@@ -201,6 +201,10 @@ public static partial class IrFit
                 if (trials.Any(t => t.Witnessed.Count > 0))
                 {
                     into.Witnessed.AddRange(trials.SelectMany(t => t.Witnessed));
+
+                    // Another place's is said beside it; at the refusal's own place it would only say the same less surely.
+                    if (trials is [var only])
+                        into.Undecided.AddRange(only.Undecided.Where(u => !only.Witnessed.Any(w => w.Path == u.Path)));
                     return;
                 }
 
@@ -413,6 +417,9 @@ public static partial class IrFit
 
             private void Scalars(IrScalar sent, IrScalar takes, IrType all, Place place, Findings into)
             {
+                if (Unkept(sent, takes) is { } why)
+                    Unkept(why, sent, takes, all, place, into);
+
                 var repair = Common(sent, all) ?? Filler(all, c);
                 foreach (var w in Targets(sent, takes, converting).Concat(Candidates(sent, b)).Distinct(StringComparer.Ordinal))
                 {
@@ -423,6 +430,58 @@ public static partial class IrFit
                         continue;
                     Offer(into, Cause.Narrowed, kind, place.Path, before, after, place.Embed(w), repair is null ? null : place.Embed(repair));
                 }
+            }
+
+            /// <summary>
+            /// Why the type the procedure now reads a value into may keep it as another, where the two are alike in kind and in what their
+            /// facets say; null where it can't. Text sent through a parameter that itself holds a code page has lost already what one would lose.
+            /// </summary>
+            private string? Unkept(IrScalar sent, IrScalar takes)
+            {
+                if (sent.Kind != takes.Kind || declared)
+                    return null;
+                if (takes.Kind == IrScalarKind.String)
+                {
+                    return IrSqlTypes.InCodePage(takes) == true && IrSqlTypes.InCodePage(sent) != true && !(givenSql is IrScalar parameter && IrSqlTypes.InCodePage(parameter) == true)
+                        && !(sent.Facets?.Values is { Match: IrExactMatch } values && values.Items.All(v => v.Text.All(char.IsAscii)))
+                        ? "the procedure now reads it into a type that holds text in a code page, where a character outside it is changed without an error"
+                        : null;
+                }
+
+                if (takes.Kind != IrScalarKind.Number)
+                    return null;
+                if (IsReal(takes))
+                    return IsReal(sent) || WholeToReal(sent) ? null : "the procedure now reads it into a real, which rounds most numbers without an error";
+                return sent.Sql is not null && takes is { Sql: null, Format: null, Facets: null }
+                    ? "the procedure now reads it into a type the IR doesn't name, which may keep a number as another"
+                    : null;
+            }
+
+            /// <summary>Numbers a <c>real</c> keeps as another: a fraction it rounds, and a whole number past those it counts one by one.</summary>
+            private static readonly string[] Rounded = ["0.1", "16777217"];
+
+            private static bool IsReal(IrScalar scalar) => scalar.Kind == IrScalarKind.Number && string.Equals(scalar.Sql, "real", StringComparison.OrdinalIgnoreCase);
+
+            /// <summary>Whether a number is always whole and within 2^24 of 0, each of which a <c>real</c> holds.</summary>
+            private static bool WholeToReal(IrScalar sent) =>
+                (IrIntegers.IsInteger(sent.Format) || sent.Facets?.Whole is not null || sent.Facets?.Digits is { Scale: 0 })
+                && Bounds(sent) is ({ } least, { } most) && IrNumbers.Compare(least.Value, "-16777216") >= 0 && IrNumbers.Compare(most.Value, "16777216") <= 0;
+
+            /// <summary>
+            /// Says a value the procedure keeps as another. Its new type admits every value, so no value is one the candidate's content refuses:
+            /// for a <c>real</c>, the only number the place takes, the witness is one the server is known to round; any other is undecided.
+            /// </summary>
+            private void Unkept(string why, IrScalar sent, IrScalar takes, IrType all, Place place, Findings into)
+            {
+                if (IsReal(takes) && Flatten(all).OfType<IrScalar>().Where(t => t.Kind == IrScalarKind.Number).All(IsReal)
+                    && Rounded.FirstOrDefault(w => Admits(w, sent, b) == IrJsonAnswer.Yes) is { } rounded
+                    && place.Embed(rounded) is { } witness && Fits(witness) && Admits(witness, given.Type, b) == IrJsonAnswer.Yes)
+                {
+                    into.Witnessed.Add(new Found(Cause.Narrowed, IrChangeKind.SqlTypeChanged, place.Path, sent.Sql ?? "any number", takes.Sql, witness));
+                    return;
+                }
+
+                into.Undecided.Add((place.Path, why));
             }
 
             /// <summary>Which of the procedure's facets a value refuses, as the change it shows, the application's claim before and the procedure's after.</summary>
@@ -499,11 +558,7 @@ public static partial class IrFit
 
             private static bool Fits(string text, IrType sql) => sql is not IrScalar scalar
                 || ((scalar.Facets?.Length is not { } length || text.Length <= length.Value)
-                    && (text.All(char.IsAscii) || !CodePaged(scalar.Sql ?? "")));
-
-            /// <summary>Whether a SQL type holds its text in a code page: <c>char</c> or <c>varchar</c>.</summary>
-            private static bool CodePaged(string sql) =>
-                sql.TrimStart().StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || sql.TrimStart().StartsWith("char", StringComparison.OrdinalIgnoreCase);
+                    && (text.All(char.IsAscii) || IrSqlTypes.InCodePage(scalar) != true));
 
             private IrJsonAnswer Admits(string text, IrType type, IrDocument document)
             {
@@ -907,8 +962,10 @@ public static partial class IrFit
                 return sent.Other is not { } anyOther || takes.Other is not { } takenOther || (Included(anyOther, takenOther) && (!sent.OtherNullable || takes.OtherNullable));
             }
 
-            private static bool ScalarIncluded(IrScalar sent, IrScalar takes)
+            private bool ScalarIncluded(IrScalar sent, IrScalar takes)
             {
+                if (Unkept(sent, takes) is not null)
+                    return false;
                 var was = sent.Facets ?? new IrFacets();
                 var now = takes.Facets ?? new IrFacets();
                 if (sent.Kind != takes.Kind)

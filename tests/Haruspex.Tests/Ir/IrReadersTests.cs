@@ -169,7 +169,6 @@ public class IrReadersTests
         (typeof(IrResult), nameof(IrResult.MissingBecause), null, OnlyResults, null),
         (typeof(IrResult), nameof(IrResult.Name), ByPlace, ByPlace, null),
         (typeof(IrResult), nameof(IrResult.Cardinality), null, OnlyResults, null),
-        (typeof(IrScalar), nameof(IrScalar.Sql), Unsaid, null, null),
         (typeof(IrServiceDocument), nameof(IrServiceDocument.Address), InTheTypes, InTheTypes, null),
         (typeof(IrServiceDocument), nameof(IrServiceDocument.OpenApi), InTheTypes, InTheTypes, null),
         (typeof(IrSessionOption), nameof(IrSessionOption.Name), Source, Source, null),
