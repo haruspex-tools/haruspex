@@ -61,7 +61,7 @@ internal sealed partial class Typer
             var arguments = parameters.Select((p, i) => KeyValuePair.Create(
                 new LocalName(p.Name),
                 function is InlineFunction ? Projected(Argument(function, p, call.Parameters[i], scope), call.Parameters[i], scope) : Argument(function, p, call.Parameters[i], scope)));
-            return summaries.TableFunction(function, [.. arguments], ReadUncommitted(scope), source);
+            return summaries.TableFunction(function, [.. arguments], ReadUncommitted(scope) || scope.State.Scans, source);
         }
     }
 

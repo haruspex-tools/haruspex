@@ -16,5 +16,5 @@ export const OpenPurchaseByIdParamsSchema = v.strictObject({
 export type OpenPurchaseByIdParams = v.InferOutput<typeof OpenPurchaseByIdParamsSchema>
 
 /** mart.open_purchase_by_id: returns rows. */
-export const OpenPurchaseByIdSchema = v.pipe(v.array(OpenPurchaseByIdRowSchema), v.maxLength(1, "Expected at most one row"))
+export const OpenPurchaseByIdSchema = v.array(OpenPurchaseByIdRowSchema)
 export type OpenPurchaseById = v.InferOutput<typeof OpenPurchaseByIdSchema>

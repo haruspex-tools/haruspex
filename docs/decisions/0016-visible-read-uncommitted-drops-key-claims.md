@@ -8,7 +8,8 @@ the *caller* is not visible, and haruspex assumes it is not read uncommitted. Th
 
 **Context.** Under read uncommitted a scan can return a row twice while pages split under it, so a key no longer proves "at
 most one row". Microsoft documents this; it is not observed, since it needs another session splitting pages during the
-scan. What is observed is how far a procedure's isolation level reaches
+scan. A scan at the default level can return a row twice too, which was found later and has a rule of its own
+([decision 0242](0242-a-scan-can-repeat-or-miss-a-row.md)). What is observed here is how far a procedure's isolation level reaches
 (`A_procedures_isolation_level_holds_in_the_procedures_it_calls_and_ends_when_it_returns`).
 
 **Alternatives.**

@@ -502,12 +502,14 @@ to check it where a query can.
 - **In a folder of scripts, names are compared by the database's collation.** A database created with a `CATALOG_COLLATION` of its
   own compares them by that, so `[Code]` may be the column `[code]` where haruspex takes the two for different names. To check, run
   `SELECT collation_name, catalog_collation_type_desc FROM sys.databases WHERE name = DB_NAME()`.
-- **No scan reads a row twice, or misses it, because another session moves the row while the scan runs.** At `READ COMMITTED`,
+- **No scan that the source doesn't show reads a row twice, or misses it, because another session moves the row while the scan runs.** At `READ COMMITTED`,
   SQL Server's default level, a query that scans an index can pass a row, and meet it again when an `UPDATE` of a column the index
   is ordered by moves the row ahead of the scan. A row moved the other way is missed. So a query by a whole unique key can return
   two rows where haruspex claims at most one, and `WITHOUT_ARRAY_WRAPPER` then writes text that isn't JSON. The scan may be the
-  optimiser's own choice: it was seen in a `LEFT JOIN` on a unique key to a table of 400 rows, with another index that holds
-  every column the query reads. A plan guide can make one too. `READ_COMMITTED_SNAPSHOT` helps only a read that then takes no locks:
+  optimiser's own choice. It was seen where the key is compared with another table's column and another index holds
+  every column the query reads: in a `LEFT JOIN` to a table of 400 rows, and in an inner join of three tables to one of 150. It wasn't seen where the key is compared with a
+  variable or a literal, in any table tried. A plan guide can make one too. A scan that a hint asks for is seen, and drops the claims that rest on a
+  key ([decision 0242](docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md)). `READ_COMMITTED_SNAPSHOT` helps only a read that then takes no locks:
   with it on, each such read tried at `READ COMMITTED` returned its one row. A read with `READCOMMITTEDLOCK` or `UPDLOCK`, or at
   `REPEATABLE READ`, takes locks all the same, and still missed a row. To check, run `SELECT is_read_committed_snapshot_on FROM sys.databases WHERE name = DB_NAME()`.
 - **SQL Server 2025.** The rules are observed on the version the tests run, and an earlier one may differ
@@ -553,10 +555,6 @@ to check it where a query can.
   can share a key.
 - **A read of uncommitted data**, under `NOLOCK` or `READ UNCOMMITTED`, keeps what the table's `CHECK` constraints prove, though it
   can return a row that a `CHECK` is about to refuse.
-- **A hint that makes a scan**, such as `INDEX(…)` or `HASH JOIN`, keeps every claim, though the scan can read a row twice or miss it as
-  described above. A lock that a guard holds on the row, as `HOLDLOCK` does, doesn't prevent it where the scan reads another index,
-  so a query claimed to return exactly one row can return none, and a value claimed never null, read by a subquery or into a variable, can
-  be NULL.
 - **A row-level security policy isn't followed.** A guard with `HOLDLOCK` proves that a row is there, and holds it. The policy can
   still hide that row from the next statement, when what its predicate reads has changed in between: the user, after an `EXECUTE AS` in
   the procedure itself, or a table that another session writes to. A value claimed never null is then NULL, and a result claimed to

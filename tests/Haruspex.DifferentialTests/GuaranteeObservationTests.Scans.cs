@@ -1,0 +1,346 @@
+using System.Data.Common;
+using System.Globalization;
+using System.Xml.Linq;
+using Microsoft.Data.SqlClient;
+
+namespace Haruspex.DifferentialTests;
+
+// Which reads of one row by a whole unique key a hint, or a view's TOP, makes a scan that returns the row twice, and which locks prevent it
+// (docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md).
+public partial class GuaranteeObservationTests
+{
+    private const string Once = "id,qty: 1,10";
+    private const string Twice = "id,qty: 1,10;1,99999";
+    private const string None = "id,qty: ";
+    private const string Ended = "1205";
+
+    /// <summary>What each of <paramref name="bodies"/> returns while row 1 moves along the index it may scan, or row 3 behind it, one after another in one database.</summary>
+    private async Task<string[]> Looked(string[] bodies, bool waits, bool behind = false, params string[] setup)
+    {
+        await using var scratch = await Stock(versions: false);
+        foreach (var statement in setup)
+            await scratch.ExecuteAsync(statement, Token);
+
+        var seen = new List<string>();
+        foreach (var body in bodies)
+        {
+            await scratch.ExecuteAsync("UPDATE dbo.stock SET qty = id * 10 WHERE id <= 3;", Token);
+            await scratch.ExecuteAsync($"CREATE OR ALTER PROCEDURE dbo.look @key int = 1 AS SET NOCOUNT ON; SET XACT_ABORT ON; {body};", Token);
+            var returned = behind
+                ? await MovedDuring(scratch, waits, "EXEC dbo.look 3;", "SET qty = 1 WHERE id = 3")
+                : await MovedDuring(scratch, waits);
+            seen.Add($"{body}\n{(returned.Contains(Ended, StringComparison.Ordinal) ? Ended : returned)}");
+        }
+
+        return [.. seen];
+    }
+
+    private static string[] Each(string[] bodies, string returned) => [.. bodies.Select(b => $"{b}\n{returned}")];
+
+    [Fact]
+    public async Task A_hint_that_scans_returns_a_row_twice()
+    {
+        string[] hints = ["INDEX(ix_qty)", "INDEX(uq_code, ix_qty)", "FORCESCAN", "INDEX(ix_qty), READCOMMITTEDLOCK"];
+        string[] bodies =
+        [
+            .. hints.Select(h => $"SELECT s.id, s.qty FROM dbo.stock AS s WITH ({h}) WHERE s.code = 1"),
+            "SELECT s.id, s.qty FROM dbo.stock AS s WITH (FORCESEEK(ix_qty (qty))) WHERE s.code = 1 AND s.qty > 0",
+        ];
+
+        Assert.Equal(Each(bodies, Twice), await Looked(bodies, waits: true));
+    }
+
+    [Fact]
+    public async Task A_hint_on_a_join_or_the_statement_that_scans_returns_a_row_twice()
+    {
+        // The last reads through an inline function, which the hint reaches too.
+        string[] bodies =
+        [
+            .. new[]
+            {
+                ("INNER HASH JOIN", ""),
+                ("INNER MERGE JOIN", ""),
+                ("JOIN", "OPTION (HASH JOIN)"),
+                ("JOIN", "OPTION (LOOP JOIN, HASH JOIN, TABLE HINT(s, INDEX(ix_qty)))"),
+                ("JOIN", "OPTION (TABLE HINT(s, FORCESCAN))"),
+            }.Select(h => $"SELECT p.id, s.qty FROM dbo.pick AS p {h.Item1} dbo.stock AS s ON s.code = p.code WHERE p.id = 1 {h.Item2}"),
+            "SELECT p.id, x.qty FROM dbo.pick AS p CROSS APPLY dbo.one(p.code) AS x WHERE p.id = 1 OPTION (HASH JOIN)",
+        ];
+
+        Assert.Equal(
+            Each(bodies, Twice),
+            await Looked(bodies, waits: true, setup: "CREATE FUNCTION dbo.one (@code int) RETURNS TABLE AS RETURN SELECT s.qty FROM dbo.stock AS s WHERE s.code = @code;"));
+    }
+
+    [Fact]
+    public async Task A_hint_that_fixes_the_order_of_joins_returns_a_row_twice()
+    {
+        // The table looked up is written first, so it is read first, whole. Without the hint the server begins with the other.
+        const string read = "SELECT s.id, s.qty FROM dbo.stock AS s";
+        string[] bodies =
+        [
+            $"{read} INNER LOOP JOIN dbo.pick AS p ON s.code = p.code WHERE p.id = 1",
+            $"{read} JOIN dbo.pick AS p ON s.code = p.code WHERE p.id = 1 OPTION (LOOP JOIN, FORCE ORDER)",
+        ];
+        string[] without = [$"{read} JOIN dbo.pick AS p ON s.code = p.code WHERE p.id = 1 OPTION (LOOP JOIN)"];
+
+        Assert.Equal(Each(bodies, Twice), await Looked(bodies, waits: true));
+        Assert.Equal(Each(without, Once), await Looked(without, waits: false));
+    }
+
+    [Fact]
+    public async Task A_hint_on_one_join_has_the_whole_statement_scan()
+    {
+        // The hint is in a subquery. The read waits for the row another session holds, which one that seeks never meets.
+        const string read = "SELECT s.id, s.qty FROM dbo.stock AS s JOIN dbo.pick AS p ON s.code = p.code WHERE p.id = 1 AND EXISTS (SELECT 1 FROM dbo.pick AS a {0} JOIN dbo.pick AS b ON b.id = a.id WHERE a.id = 1)";
+        string[] hinted = [string.Format(CultureInfo.InvariantCulture, read, "INNER LOOP")];
+        string[] plain = [string.Format(CultureInfo.InvariantCulture, read, "INNER")];
+
+        Assert.Equal(Each(hinted, Once), await Looked(hinted, waits: true));
+        Assert.Equal(Each(plain, Once), await Looked(plain, waits: false));
+    }
+
+    [Fact]
+    public async Task A_hint_that_names_no_way_to_read_a_table_leaves_a_lookup_by_key_a_seek()
+    {
+        string[] hints = ["INDEX(uq_code)", "FORCESEEK(uq_code (code))", "FORCESEEK", "ROWLOCK", "UPDLOCK", "HOLDLOCK"];
+        // cspell:disable
+        string[] options =
+        [
+            "LOOP JOIN", "FAST 1", "RECOMPILE", "MAXDOP 1", "HASH GROUP", "OPTIMIZE FOR UNKNOWN", "TABLE HINT(s, FORCESEEK)",
+            "USE HINT ('FORCE_LEGACY_CARDINALITY_ESTIMATION')", "USE HINT ('DISABLE_OPTIMIZER_ROWGOAL')",
+        ];
+        // cspell:enable
+        const string read = "SELECT p.id, s.qty FROM dbo.pick AS p JOIN dbo.stock AS s";
+        string[] bodies =
+        [
+            .. hints.Select(h => $"{read} WITH ({h}) ON s.code = p.code WHERE p.id = 1"),
+            .. options.Select(o => $"{read} ON s.code = p.code WHERE p.id = 1 OPTION ({o})"),
+        ];
+
+        Assert.Equal(Each(bodies, Once), await Looked(bodies, waits: false));
+    }
+
+    // ---- reads with no hint ------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task An_inner_join_of_three_tables_can_return_a_row_twice()
+    {
+        const string from = "SELECT s.id, s.qty FROM dbo.stock AS s";
+        const string on = "JOIN dbo.pick AS p ON s.code = p.code";
+        string[] twice = [$"{from} {on} JOIN dbo.other AS o ON o.id = p.id WHERE p.id = 1", "SELECT s.id, s.qty FROM dbo.other AS o JOIN dbo.pick AS p ON o.id = p.id CROSS APPLY (SELECT t.id, t.qty FROM dbo.stock AS t WHERE t.code = p.code) AS s WHERE p.id = 1"];
+        string[] once = [$"{from} {on} WHERE p.id = 1", "SELECT s.id, s.qty FROM dbo.pick AS p CROSS APPLY (SELECT t.id, t.qty FROM dbo.stock AS t WHERE t.code = p.code) AS s WHERE p.id = 1"];
+
+        Assert.Equal(Each(twice, Twice), await Looked(twice, waits: true, setup: Few));
+        Assert.Equal(Each(once, Once), await Looked(once, waits: false, setup: Few));
+    }
+
+    /// <summary>What makes a scan of <c>dbo.stock</c>'s other index cheaper than a seek and a lookup, and a third table to join.</summary>
+    private static readonly string[] Few =
+    [
+        "DELETE dbo.stock WHERE id > 150;",
+        "ALTER TABLE dbo.stock ADD pad char(200) NOT NULL DEFAULT 'x';",
+        "ALTER INDEX ALL ON dbo.stock REBUILD;",
+        "CREATE TABLE dbo.other (id int NOT NULL PRIMARY KEY); INSERT dbo.other SELECT value FROM GENERATE_SERIES(1, 20000);",
+    ];
+
+    /// <summary>
+    /// A claim by key with no hint rests on this (docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md): a later server that scans any of these can
+    /// return a row twice. Each table is one of every width, key, place of the key, other index and size below.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table(int columns)
+    {
+        string[] key = ["a", "b", "c"];
+        key = key[..columns];
+        var list = string.Join(", ", key);
+        string[] others =
+        [
+            $"CREATE INDEX ix_other ON dbo.t (qty) INCLUDE ({list})",
+            $"CREATE INDEX ix_other ON dbo.t ({list}, qty)",
+            $"CREATE INDEX ix_other ON dbo.t ({list}) INCLUDE (qty)",
+            $"CREATE INDEX ix_other ON dbo.t ({key[^1]}, qty){(columns == 1 ? "" : $" INCLUDE ({string.Join(", ", key[..^1])})")}",
+            $"CREATE NONCLUSTERED COLUMNSTORE INDEX ix_other ON dbo.t ({list}, qty)",
+        ];
+        var where = string.Join(" AND ", key.Select(c => $"s.{c} = @{c}"));
+        string[] reads =
+        [
+            $"SELECT s.qty FROM dbo.t AS s WHERE {where}",
+            $"SELECT * FROM dbo.t AS s WHERE {where} AND s.qty > 0",
+            $"SELECT s.qty FROM dbo.t AS s WHERE {string.Join(" AND ", key.Select(c => $"s.{c} = 1"))}",
+        ];
+
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("ALTER DATABASE CURRENT SET RECOVERY SIMPLE;", Token);
+        await using var connection = await scratch.OpenAsync(Token);
+        var wrong = new List<string>();
+        string[] pads = ["", ", pad char(1500) NOT NULL DEFAULT 'x'"];
+        int[] sizes = [0, 1, 10000];
+        var tables =
+            from pad in pads
+            from kinds in new[] { ("CLUSTERED", "NONCLUSTERED"), ("NONCLUSTERED", "CLUSTERED"), ("NONCLUSTERED", "NONCLUSTERED") }
+            from other in others
+            from rows in sizes
+            select (pad, kinds.Item1, kinds.Item2, other, rows);
+        foreach (var (pad, unique, primary, other, rows) in tables)
+        {
+            // Only the key's last column tells rows apart, so a seek by less than the whole key reads them all.
+            await Read(connection, $"""
+                SET STATISTICS XML OFF; DROP TABLE IF EXISTS dbo.t;
+                CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY {primary}, {string.Join(", ", key.Select(c => $"{c} int NOT NULL"))}, qty int NOT NULL{pad}, UNIQUE {unique} ({list}));
+                """);
+            await Read(connection, $"{other}; INSERT dbo.t (id, {list}, qty) SELECT value, {string.Concat(key[..^1].Select(_ => "1, "))}value, value * 10 FROM GENERATE_SERIES(1, 10000) WHERE value <= {rows};");
+            await Read(connection, "SET STATISTICS XML ON;");
+            foreach (var read in reads)
+            {
+                if (!await Seeks(connection, $"DECLARE @a int = 1, @b int = 1, @c int = 1; {read};", "t", columns))
+                    wrong.Add($"{read} | {unique} | {other} | {rows} rows{pad}");
+            }
+        }
+
+        Assert.Empty(wrong);
+    }
+
+    /// <summary>A key compared with a value of another type is still sought where haruspex claims a row by it, and may be scanned where it doesn't.</summary>
+    [Fact]
+    public async Task A_key_is_sought_by_a_value_of_another_type_unless_that_type_converts_the_key()
+    {
+        (string Key, string Value, bool Sought)[] pairs =
+        [
+            ("int", "bigint", true), ("int", "decimal(18, 4)", true), ("int", "varchar(20)", true), ("money", "decimal(18, 4)", true), ("decimal(9, 2)", "int", true),
+            ("date", "varchar(20)", true), ("uniqueidentifier", "varchar(36)", true), ("nvarchar(20)", "varchar(20)", true), ("nvarchar(20)", "nvarchar(max)", true),
+            ("varchar(20)", "nvarchar(20)", false), ("varchar(20)", "int", false), ("int", "float", false), ("int", "sql_variant", false),
+        ];
+        await using var scratch = await server.ScratchAsync();
+        await using var connection = await scratch.OpenAsync(Token);
+        var seen = new List<(string, string, bool)>();
+        foreach (var (key, value, _) in pairs)
+        {
+            await Read(connection, $"""
+                SET STATISTICS XML OFF; DROP TABLE IF EXISTS dbo.t;
+                CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, code {key} NOT NULL UNIQUE, qty int NOT NULL, pad char(200) NOT NULL DEFAULT 'x', INDEX ix_qty (qty) INCLUDE (code));
+                """);
+            await Read(connection, "SET STATISTICS XML ON;");
+            seen.Add((key, value, await Seeks(connection, $"DECLARE @v {value}; SELECT s.qty FROM dbo.t AS s WHERE s.code = @v;", "t", 1)));
+        }
+
+        Assert.Equal(pairs, seen);
+    }
+
+    /// <summary>
+    /// Whether the plan <paramref name="batch"/> ran by reads <paramref name="table"/> by a seek on <paramref name="columns"/> columns, each by one value, or
+    /// on the unique key's own index, where a row's place doesn't change (an <c>nvarchar(max)</c> value reads a range of it); and by nothing else but a lookup of the row that seek found.
+    /// </summary>
+    private static async Task<bool> Seeks(DbConnection connection, string batch, string table, int columns)
+    {
+#pragma warning disable CA2100 // Observation tests' own batches.
+        await using var command = (SqlCommand)connection.CreateCommand();
+        command.CommandText = batch;
+#pragma warning restore CA2100
+        await using var reader = await command.ExecuteReaderAsync(Token);
+        var plans = new List<XDocument>();
+        do
+        {
+            while (await reader.ReadAsync(Token))
+            {
+                if (reader.GetName(0).StartsWith("Microsoft SQL Server", StringComparison.Ordinal))
+                    plans.Add(XDocument.Parse(reader.GetString(0)));
+            }
+        }
+        while (await reader.NextResultAsync(Token));
+
+        var reads = plans.SelectMany(p => p.Descendants()).Where(e => e.Name.LocalName is "IndexScan" or "TableScan" && Local(e, "Object").Any(o => (string?)o.Attribute("Table") == $"[{table}]")).ToList();
+        var others = reads.Where(r => (string?)r.Attribute("Lookup") is not ("1" or "true")).ToList();
+        if (others is not [var only])
+            return false;
+        if (Local(only, "Object").Any(o => ((string?)o.Attribute("Index"))?.StartsWith("[UQ__", StringComparison.Ordinal) == true) && only.Descendants().Any(e => e.Name.LocalName == "SeekKeys"))
+            return true;
+        return only.Descendants().Where(e => e.Name.LocalName == "Prefix" && (string?)e.Attribute("ScanType") == "EQ").SelectMany(p => Local(p, "RangeColumns")).SelectMany(c => Local(c, "ColumnReference")).Count() == columns;
+
+        static IEnumerable<XElement> Local(XElement parent, string name) => parent.Elements().Where(e => e.Name.LocalName == name);
+    }
+
+    [Fact]
+    public async Task A_view_with_top_is_read_by_a_scan_that_returns_a_row_twice()
+    {
+        const string from = "s.id, s.code, s.qty FROM dbo.stock AS s";
+        string[] scanned = ["SELECT v.id, v.qty FROM dbo.topped AS v WHERE v.code = 1", "SELECT v.id, v.qty FROM dbo.offset_by_none AS v WHERE v.code = 1", "SELECT v.id, v.qty FROM dbo.hinted AS v WHERE v.code = 1"];
+        string[] sought = ["SELECT v.id, v.qty FROM dbo.all_percent AS v WHERE v.code = 1", "SELECT v.id, v.qty FROM dbo.every AS v WHERE v.code = 1"];
+        string[] views =
+        [
+            $"CREATE VIEW dbo.topped AS SELECT TOP (1000) {from} ORDER BY s.qty;",
+            $"CREATE VIEW dbo.offset_by_none AS SELECT {from} ORDER BY s.qty OFFSET 0 ROWS;",
+            $"CREATE VIEW dbo.hinted AS SELECT {from} WITH (INDEX(ix_qty));",
+            $"CREATE VIEW dbo.all_percent AS SELECT TOP (100) PERCENT {from} ORDER BY s.qty;",
+            $"CREATE VIEW dbo.every AS SELECT {from};",
+        ];
+
+        Assert.Equal(Each(scanned, Twice), await Looked(scanned, waits: true, setup: views));
+        Assert.Equal(Each(sought, Once), await Looked(sought, waits: false, setup: views));
+    }
+
+    [Fact]
+    public async Task A_view_with_a_window_function_is_read_by_a_scan_that_returns_a_row_twice()
+    {
+        // The window counts every row of the view, so the filter on the view can't be part of the read.
+        const string columns = "s.id, s.code, s.qty";
+        const string from = "FROM dbo.stock AS s";
+        static string Read(string view) => $"SELECT v.id, v.qty + v.n - v.n AS qty FROM dbo.{view} AS v WHERE v.code = 1";
+        string[] scanned = [Read("counted"), Read("numbered"), Read("summed"), Read("counted_inline()")];
+        string[] sought = ["SELECT v.id, v.qty FROM dbo.counted AS v WHERE v.code = 1", Read("computed")];
+        string[] views =
+        [
+            $"CREATE VIEW dbo.counted AS SELECT {columns}, COUNT(*) OVER () AS n {from};",
+            $"CREATE VIEW dbo.numbered AS SELECT {columns}, ROW_NUMBER() OVER (ORDER BY s.qty) AS n {from};",
+            $"CREATE VIEW dbo.summed AS SELECT {columns}, SUM(s.qty) OVER (PARTITION BY s.qty) AS n {from};",
+            $"CREATE FUNCTION dbo.counted_inline () RETURNS TABLE AS RETURN SELECT {columns}, COUNT(*) OVER () AS n {from};",
+            $"CREATE VIEW dbo.computed AS SELECT {columns}, CHECKSUM(NEWID()) % 9 AS n {from};",
+        ];
+
+        Assert.Equal(Each(scanned, Twice), await Looked(scanned, waits: true, setup: views));
+        Assert.Equal(Each(sought, Once), await Looked(sought, waits: false, setup: views));
+    }
+
+    [Theory]
+    [InlineData("id", true)]
+    [InlineData("code", false)]
+    public async Task Noexpand_reads_a_view_by_an_index_that_may_return_a_row_twice(string key, bool twice)
+    {
+        string[] bodies = ["SELECT v.id, v.qty FROM dbo.kept AS v WITH (NOEXPAND) WHERE v.code = 1"];
+
+        Assert.Equal(
+            Each(bodies, twice ? Twice : Once),
+            await Looked(
+                bodies,
+                waits: twice,
+                setup:
+                [
+                    "CREATE VIEW dbo.kept WITH SCHEMABINDING AS SELECT s.id, s.code, s.qty FROM dbo.stock AS s WHERE s.qty > 0;",
+                    $"CREATE UNIQUE CLUSTERED INDEX ix_kept ON dbo.kept ({key});",
+                    "CREATE INDEX ix_kept_qty ON dbo.kept (qty) INCLUDE (code);",
+                ]));
+    }
+
+    [Theory]
+    [InlineData(false, Twice, Ended)]
+    [InlineData(true, None, Ended)]
+    public async Task What_a_scan_locks_decides_whether_a_row_is_read_twice_or_missed(bool behind, string loose, string held)
+    {
+        static string Body(string level, string hint) => $"SET TRANSACTION ISOLATION LEVEL {level}; SELECT s.id, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty){hint}) WHERE s.code = @key";
+        string[] versions = ["ALTER DATABASE CURRENT SET ALLOW_SNAPSHOT_ISOLATION ON;", "CREATE VIEW dbo.not_held AS SELECT s.id, s.code, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty), READCOMMITTEDLOCK);"];
+        static string Viewed(string level) => $"SET TRANSACTION ISOLATION LEVEL {level}; SELECT v.id, v.qty FROM dbo.not_held AS v WHERE v.code = @key";
+
+        // Rows read stay locked, so none passed is met again; only a lock on the range between them stops one from landing behind the scan.
+        string[] nothing = [Body("READ COMMITTED", ""), Body("SERIALIZABLE", ", READCOMMITTED"), Body("SNAPSHOT", ", READCOMMITTEDLOCK"), Viewed("SERIALIZABLE"), Viewed("SNAPSHOT")];
+        string[] rows = [Body("READ COMMITTED", ", UPDLOCK"), Body("REPEATABLE READ", "")];
+        string[] range = [Body("READ COMMITTED", ", HOLDLOCK"), Body("SERIALIZABLE", "")];
+        string[] committed = [Body("SNAPSHOT", "")];
+
+        string[] expected = [.. Each(nothing, loose), .. Each(rows, behind ? None : Ended), .. Each(range, held)];
+        Assert.Equal(expected, await Looked([.. nothing, .. rows, .. range], waits: true, behind, versions));
+        Assert.Equal(Each(committed, behind ? "id,qty: 3,30" : Once), await Looked(committed, waits: false, behind, versions));
+    }
+}

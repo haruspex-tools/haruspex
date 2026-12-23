@@ -66,6 +66,8 @@ fileproperty
 filetable
 fixeddrives
 fmtonly
+forcescan
+forceseek
 formatfile
 formatmessage
 formsof

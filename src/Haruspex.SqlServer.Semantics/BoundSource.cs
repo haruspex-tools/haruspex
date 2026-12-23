@@ -22,6 +22,15 @@ public sealed record BoundSource(string? Alias, SourceTarget Target, OptionalSid
     /// </summary>
     public bool Uncommitted { get; init; }
 
+    /// <summary>How a hint of its own, or of a join in its FROM clause, has it scanned; null when none does.</summary>
+    public ScanHint? Scan { get; init; }
+
+    /// <summary>
+    /// Whether only the session that reads it can write it, a temporary table or a table variable, so that no other moves its rows while a
+    /// scan reads them. A global temporary table (<c>##t</c>) is anyone's.
+    /// </summary>
+    public bool IsTheSessionsOwn => Target is RelationTarget { Relation: TableVariable or TemporaryTable { Name: ['#', not '#', ..] } };
+
     /// <summary>
     /// The full name it is known by, when it has no alias and names an object of this database, a temporary table or a
     /// table-valued function: what a column of three parts names it by. Null for a source with an alias, which hides the name

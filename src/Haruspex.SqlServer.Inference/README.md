@@ -565,7 +565,8 @@ hint of its own that reads past the snapshot (`READCOMMITTEDLOCK`, or one that t
 read the snapshot). Where the body sets no level the
 caller's may be `SNAPSHOT`, which isn't seen, so a read with no hint there is not held (decision 0053, provisional).
 
-A read with `READPAST` is never held: it skips a row another session has locked all the same
+A read that a hint has scanned isn't held either: the guard's lock is on the key it read, and the row can still move along another index ("A scan that the
+source asks for" below). A read with `READPAST` is never held: it skips a row another session has locked all the same
 (`A_read_with_readpast_skips_the_row_a_guard_holds_where_another_session_has_it_locked`). Nor does a guard or a read
 `FOR SYSTEM_TIME` or with `TABLESAMPLE` count as one of the row.
 
@@ -2243,20 +2244,40 @@ hint reads: a view, an inline function and a scalar function's body are read unc
 reads on it, and `Summaries.Function` asks a second `FunctionSummaries` that reads scalar bodies so), so a `FOR JSON` subquery inside one loses its
 `maxItems` as the same subquery written in the procedure does. A recursive scalar function read uncommitted gives its declared
 type only, since its named node is the committed reading's; that claims less. The duplicate a page split makes is not observed (it
-needs another session splitting pages during the scan); Microsoft documents it, and dropping the claim only claims less. A scan at
-`READ COMMITTED` can read a row twice as well, or miss one, when another session moves the row along the index
-(`A_scan_returns_a_row_twice_that_another_session_moves_along_its_index`,
-`A_scan_that_takes_locks_misses_a_row_that_a_guard_holds_and_another_session_moves_behind_it`), and no claim is dropped for that. Nor is a `CHECK`'s
-claim dropped under read uncommitted, though such a read can return a row that the `CHECK` is about to refuse
+needs another session splitting pages during the scan); Microsoft documents it, and dropping the claim only claims less. A `CHECK`'s
+claim isn't dropped under read uncommitted, though such a read can return a row that the `CHECK` is about to refuse
 (`A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse`). The project's README lists each. What
 is observed, in `ReadUncommittedObservationTests`, is how far the isolation level reaches
 (`A_procedures_isolation_level_holds_in_the_procedures_it_calls_and_ends_when_it_returns`): a procedure's callees run under it
 (`CallContext.ReadUncommitted`), and the caller's own level is back when the procedure that set another returns. A
 table-valued function takes no table hint, but one inside its body counts, as in a view. Other hints (`READCOMMITTED`,
-`ROWLOCK`, `INDEX`) change nothing, and `READCOMMITTED` on a table in a statement that reads uncommitted is not read, which
+`ROWLOCK`) change nothing, and `READCOMMITTED` on a table in a statement that reads uncommitted is not read, which
 only claims less. **Assumed, and stated:** an isolation level set by the outermost caller is not visible in the project, and
 haruspex assumes it is not read uncommitted; being strict would remove every key-based claim. That differs from `COUNT`,
 where being strict costs one nullable column (`count-overflow`).
+
+**A scan that the source asks for** ([decision 0242](../../docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md)). At `READ COMMITTED` too, a scan
+returns a row twice, or misses it, when another session moves the row along the index
+(`A_scan_returns_a_row_twice_that_another_session_moves_along_its_index`,
+`A_scan_that_takes_locks_misses_a_row_that_a_guard_holds_and_another_session_moves_behind_it`). So a source that a hint has scanned is treated as one read
+uncommitted is (`Cardinality.IsScanned`): no key holds, a view or an inline function is read so all through, and what a guard found may be missed. The hints are read in `ScanHint`:
+
+- **On the table** (`BoundSource.Scan`): `INDEX`, `FORCESCAN`, and `FORCESEEK` with an index (`A_hint_that_scans_returns_a_row_twice`). A hint that names one index
+  leaves the key that index is of, and no other.
+- **On a join**, anywhere in the statement (`FlowState.Scans`, for every source of it): any hint, `LOOP` too, since the server then joins in the order written and may read the
+  table looked up first and whole (`A_hint_that_fixes_the_order_of_joins_returns_a_row_twice`, `A_hint_on_one_join_has_the_whole_statement_scan`). A hint on a join in a view or an
+  inline function counts for that view's or function's own `FROM`, not for the statement that reads it.
+- **In `OPTION`** (`FlowState.Scans` again): `HASH JOIN`, `MERGE JOIN`, `FORCE ORDER`, and a `TABLE HINT` that would count on the table, each for every source of the statement
+  (`A_hint_on_a_join_or_the_statement_that_scans_returns_a_row_twice`). There a `TABLE HINT` that names the key's own index drops the claim too, which only claims less.
+- **`NOEXPAND` on a view**, which reads it by an index of the view's own, not read here (`Noexpand_reads_a_view_by_an_index_that_may_return_a_row_twice`).
+- **Any hint not known to leave a lookup by key a seek**
+  (`A_hint_that_names_no_way_to_read_a_table_leaves_a_lookup_by_key_a_seek`) counts as one that scans.
+
+`HOLDLOCK` or `SERIALIZABLE` on the table, or a level of `SERIALIZABLE` or `SNAPSHOT` that the body set and no hint of the table lowers, keeps the key
+(`What_a_scan_locks_decides_whether_a_row_is_read_twice_or_missed`). A level doesn't for a view, a function or a derived table, whose own tables may have such a hint. A temporary table or a table variable keeps its key too, since only its session writes it. A view passes on
+no key where its query has `TOP` or `OFFSET`, `TOP (100) PERCENT` apart, or its own hint scans the table (`A_view_with_top_is_read_by_a_scan_that_returns_a_row_twice`),
+or it selects a window function, which reads every row before the filter on the view (`A_view_with_a_window_function_is_read_by_a_scan_that_returns_a_row_twice`). A scan
+the optimiser picks by itself isn't seen, and is assumed not to happen; the project's README says when it was seen to.
 
 The comparison must be the key's own equality: when SQL Server converts the key to the value's type, several rows can
 match. `'5'` and `'05'` both equal 5 (`A_comparison_that_converts_the_key_can_match_several_rows`), and a `varchar` key
@@ -2396,7 +2417,7 @@ derived table would be, in its own file and with its own `ANSI_NULLS` (kept from
 `A_view_keeps_ansi_nulls_as_it_was_when_it_was_created`). Its column list names its columns
 (`A_view_column_list_names_every_column_and_no_more`); views over views, joins, `APPLY` and CTEs inside it follow the
 rules above. `WITH SCHEMABINDING` only stops its tables changing; table hints such as `NOEXPAND` change how it is read,
-not what it returns (`Noexpand_is_refused_on_a_view_without_an_index_and_on_one_with_it_returns_the_same_rows`). A view
+not what columns it returns, nor its rows while no other session writes (one that scans leaves it no key) (`Noexpand_is_refused_on_a_view_without_an_index_and_on_one_with_it_returns_the_same_rows`). A view
 outside the project stays `unresolved-table`, as does one defined more than once (created and altered: which definition
 applies depends on the order the scripts run), and one that reads itself through other views (SQL Server refuses it). A
 view whose query has `FOR XML`/`FOR JSON` is `unsupported-query`; one whose query is a set operation is read as one, and has no
@@ -2411,7 +2432,7 @@ haruspex assumes each view is bound against its tables as the project defines th
 **Keys pass through a view only when proved** (`Typer.ViewKeys`). A view that reads one table, with no join, `APPLY` or
 `GROUP BY`, and does not read it `FOR SYSTEM_TIME` other than `AS OF`, returns some of the table's rows, each once
 (`A_view_over_one_table_returns_each_of_its_rows_at_most_once`);
-`WHERE`, `TOP` and `DISTINCT` only drop rows. So each enforced key of the table whose columns the view selects whole, as
+`WHERE` and `DISTINCT` only drop rows; `TOP` and `OFFSET` have the view read by a scan ("A scan that the source asks for" above). So each enforced key of the table whose columns the view selects whole, as
 bare columns without `COLLATE`, is a key of the view, compared in the base column's type (`Cardinality.InKeysType`). Left out, each
 only claiming less: a view grouped by a whole key (`ROLLUP` and its kind would repeat it, and telling them apart is not
 worth it yet), and a view with a join that matches at most one row (proving that needs the joined side's key fixed by its

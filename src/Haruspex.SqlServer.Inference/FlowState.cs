@@ -37,6 +37,7 @@ internal sealed record FlowState
         Isolation = session.Isolation;
         Found = session.Found;
         RowLimit = session.RowLimit;
+        Scans = session.Scans;
     }
 
     /// <summary>
@@ -44,12 +45,12 @@ internal sealed record FlowState
     /// existence guard's claim rests on (<see cref="FoundRow"/>). Kept as one part, since they change together; the row limit
     /// <c>SET ROWCOUNT</c> sets is a fact of the session too, kept beside them.
     /// </summary>
-    private sealed record SessionFacts(int Transactions, IsolationLevel? Isolation, EquatableArray<FoundRow> Found, int? RowLimit = null)
+    private sealed record SessionFacts(int Transactions, IsolationLevel? Isolation, EquatableArray<FoundRow> Found, int? RowLimit = null, bool Scans = false)
     {
         public static SessionFacts None { get; } = new(0, null, []);
     }
 
-    private SessionFacts Session => new(Transactions, Isolation, Found, RowLimit);
+    private SessionFacts Session => new(Transactions, Isolation, Found, RowLimit, Scans);
 
     /// <summary>
     /// How many transactions the body has begun and not yet ended on every path here (<c>@@TRANCOUNT</c> less the caller's,
@@ -69,6 +70,9 @@ internal sealed record FlowState
     /// limit of 1 changes a claim (observed: Set_rowcount_caps_the_rows_of_a_query_and_lasts_until_the_procedure_returns).
     /// </summary>
     public int? RowLimit { get; }
+
+    /// <summary>Whether the statement being read has a hint that may have every table it reads scanned (<see cref="ScanHint.InStatement"/>); false between statements.</summary>
+    public bool Scans { get; }
 
     /// <summary>
     /// The variables the body declares that no path to here has assigned, so each certainly holds NULL: a must-fact, kept
@@ -148,6 +152,10 @@ internal sealed record FlowState
     /// <summary>This state with the isolation level a <c>SET TRANSACTION ISOLATION LEVEL</c> in the body sets.</summary>
     public FlowState WithIsolation(IsolationLevel isolation) =>
         new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Isolation = isolation });
+
+    /// <summary>This state in a statement that <paramref name="scans"/> every table it reads, or doesn't (<see cref="Scans"/>).</summary>
+    public FlowState WithScans(bool scans) => scans == Scans ? this :
+        new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Scans = scans });
 
     /// <summary>This state after <c>SET ROWCOUNT</c>: the limit it sets, or null when that is not known.</summary>
     public FlowState WithRowLimit(int? limit) =>

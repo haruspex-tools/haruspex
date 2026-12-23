@@ -13,7 +13,7 @@ public sealed partial class Binder
     /// The sources being added to one query's scope, the scope beyond it, and the names in force. A builder, not a value: each
     /// copy made for a part of the FROM adds to the one list of sources, and nothing compares two.
     /// </summary>
-    private sealed class Adding(List<BoundSource> sources, QueryScope? parent, NameEnvironment names, QueryScope? lateral = null, OptionalSideKind side = OptionalSideKind.OuterJoin)
+    private sealed class Adding(List<BoundSource> sources, QueryScope? parent, NameEnvironment names, QueryScope? lateral = null, OptionalSideKind side = OptionalSideKind.OuterJoin, bool scanned = false)
     {
         /// <summary>The query's sources so far, shared by every copy.</summary>
         public List<BoundSource> Sources { get; } = sources;
@@ -33,14 +33,17 @@ public sealed partial class Binder
         /// <summary>How the optional side being added to came about: an outer join's, or an OUTER APPLY's right side, whole or inside.</summary>
         public OptionalSideKind Side { get; } = side;
 
+        /// <summary>Whether a hint on a join of the FROM clause has its sides scanned (<see cref="ScanHint.InJoins"/>).</summary>
+        public bool Scanned { get; } = scanned;
+
         /// <summary>The scope a derived table, <c>VALUES</c> list or call here reads beyond itself.</summary>
         public QueryScope? Outer => Lateral ?? Parent;
 
         /// <summary>The same sources, for an optional side that came about as <paramref name="kind"/> says.</summary>
-        public Adding On(OptionalSideKind kind) => new(Sources, Parent, Names, Lateral, kind);
+        public Adding On(OptionalSideKind kind) => new(Sources, Parent, Names, Lateral, kind, Scanned);
 
         /// <summary>The same sources, inside an APPLY's right side that reads <paramref name="left"/>'s columns.</summary>
-        public Adding Reading(QueryScope left) => new(Sources, Parent, Names, left, Side);
+        public Adding Reading(QueryScope left) => new(Sources, Parent, Names, left, Side, Scanned);
     }
 
     /// <param name="adding">The scope being built, and where in its FROM the reference is.</param>
@@ -63,6 +66,7 @@ public sealed partial class Binder
                 {
                     History = named.TemporalClause is { TemporalClauseType: not TemporalClauseType.AsOf },
                     Uncommitted = Uncommitted(named),
+                    Scan = adding.Scanned ? ScanHint.Any : ScanHint.Of(named.TableHints),
                     Exposed = named.Alias is null ? ExposedNameOf(named.SchemaObject, adding.Names) : null,
                     NamesSynonym = named.Alias is null && IsSynonym(named.SchemaObject, adding.Names),
                     ThroughSynonym = IsSynonym(named.SchemaObject, adding.Names),
@@ -90,6 +94,7 @@ public sealed partial class Binder
                     // A_view_a_synonym_and_a_function_bind_by_their_own_full_names).
                     adding.Sources.Add(new BoundSource(bound.Alias, new RelationTarget(bound.Relation), optional, reference)
                     {
+                        Scan = adding.Scanned ? ScanHint.Any : null,
                         Exposed = bound.Relation is TableFunctionCall { Syntax.Alias: null, Callee: KnownCallee { Function.Name: var function } }
                             ? new ExposedName(function.Schema, function.Name)
                             : null,

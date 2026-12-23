@@ -132,8 +132,12 @@ public sealed partial class Binder
     private BoundSpecification Specification(QuerySpecification query, QueryScope? outer, NameEnvironment names)
     {
         var sources = new List<BoundSource>();
-        foreach (var reference in query.FromClause?.TableReferences ?? [])
-            AddSources(new Adding(sources, outer, names), reference, optionalSideOf: null);
+        // A hint on one join fixes the order of every join, so it counts for each source of the FROM. A statement asks the same of
+        // all of itself (ScanHint.InStatement); here it is for a view or a function, which has no statement of its own.
+        var references = query.FromClause?.TableReferences ?? [];
+        var scanned = references.Any(ScanHint.InJoins);
+        foreach (var reference in references)
+            AddSources(new Adding(sources, outer, names, scanned: scanned), reference, optionalSideOf: null);
         var scope = new QueryScope(outer, sources, names);
         return new BoundSpecification(query, scope, Names(query, scope));
     }

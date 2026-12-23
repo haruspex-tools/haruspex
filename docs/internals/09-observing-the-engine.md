@@ -139,7 +139,8 @@ Server; always skipping would let CI pass while checking nothing, which a green 
 
 Some claims can't be broken by any seed a test can afford: no fixture has 2,147,483,648 rows to overflow `COUNT`, and
 under default session options an overflow is an error, not a NULL. Those rules are observed directly, in their own tests,
-instead. A rule about concurrency, such as a read-uncommitted scan returning a row twice, can't be observed reliably at all.
+instead. A rule about concurrency is harder. That a scan returns a row twice is observed by holding a lock the scan has to wait for while another
+session moves the row, but not every such rule can be arranged so: the row a page split repeats under read uncommitted isn't.
 Where the source shows that such a rule applies (a `NOLOCK` hint, or a level the procedure sets), haruspex relies on it only
 to claim less. The level a caller sets is in no source, and there haruspex assumes the caller doesn't read uncommitted
 data, which claims more ([decision 0016](../decisions/0016-visible-read-uncommitted-drops-key-claims.md)). The README lists

@@ -221,7 +221,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         var keys = new Dictionary<BoundSource, List<List<KeyColumn>>>(ReferenceEqualityComparer.Instance);
         foreach (var source in scope.Bound.Sources)
         {
-            if (source.History || (!committed && (source.Uncommitted || readUncommitted)))
+            if (source.History || (!committed && (source.Uncommitted || readUncommitted || IsScanned(source, scope))))
             {
                 // Read uncommitted (a NOLOCK or READUNCOMMITTED hint, or the procedure's isolation level), a scan can return a
                 // row twice, so no key holds either; the same rule as history.
@@ -237,7 +237,9 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             }
             else if (source.Target is TableTarget { Table: var table })
             {
-                keys[source] = [.. SchemaRules.EnforcedKeys(table).Select(k => k.Columns
+                // A hint that names one index leaves the key that index is of, whose matches keep their place in it.
+                var index = committed || HoldsWhatItReads(source, scope) ? null : source.Scan?.Index;
+                keys[source] = [.. SchemaRules.EnforcedKeys(table).Where(k => index is null || (k.Name is { } name && NameComparison.Folds(name, index))).Select(k => k.Columns
                     .Select(c => new KeyColumn(c, -1, SchemaRules.ResolveType(model, table.Column(c)?.Type)?.Type)).ToList())];
             }
             else if (source.Target is RelationTarget && scope.Of(source) is { Why: null } values)
@@ -274,6 +276,31 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         while (progress);
 
         return fixedSources;
+    }
+
+    /// <summary>
+    /// Whether a hint has <paramref name="source"/> read by a scan that can return a row twice, or miss it (<see cref="ScanHint"/>). A table
+    /// of the session's own isn't (<see cref="BoundSource.IsTheSessionsOwn"/>). A hint that names one index
+    /// is not one here for a table, whose key by that index still holds.
+    /// </summary>
+    internal static bool IsScanned(BoundSource source, ReadScope scope) =>
+        (scope.State.Scans || (source.Scan is { } scan && (scan.Index is null || source.Target is not TableTarget)))
+        && !source.IsTheSessionsOwn
+        && !HoldsWhatItReads(source, scope);
+
+    /// <summary>
+    /// Whether nothing another session does moves a row a scan of <paramref name="source"/> has yet to end with: <c>HOLDLOCK</c> or
+    /// <c>SERIALIZABLE</c> keeps the range read locked, as a body at <c>SERIALIZABLE</c> does, and one at <c>SNAPSHOT</c> reads what was committed when it
+    /// began (observed: What_a_scan_locks_decides_whether_a_row_is_read_twice_or_missed). A level counts only for a table, read with no hint but
+    /// those that choose an index, since <c>READCOMMITTED</c> and <c>READCOMMITTEDLOCK</c> undo it, and a view, a function or a derived table may read its
+    /// tables with either.
+    /// </summary>
+    private static bool HoldsWhatItReads(BoundSource source, ReadScope scope)
+    {
+        var hints = (source.Syntax as NamedTableReference)?.TableHints ?? [];
+        return hints.Any(h => h.HintKind is TableHintKind.HoldLock or TableHintKind.Serializable)
+            || (source.Target is TableTarget && scope.State.Isolation is IsolationLevel.Serializable or IsolationLevel.Snapshot
+                && hints.All(h => h is IndexTableHint or ForceSeekTableHint || h.HintKind is TableHintKind.ForceScan or TableHintKind.ForceSeek));
     }
 
     /// <summary>

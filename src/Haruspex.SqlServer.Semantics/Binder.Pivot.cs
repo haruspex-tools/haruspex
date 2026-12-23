@@ -16,7 +16,7 @@ public sealed partial class Binder
     private QueryScope Input(Adding adding, TableReference input)
     {
         var sources = new List<BoundSource>();
-        AddSources(new Adding(sources, adding.Parent, adding.Names, adding.Lateral), input, optionalSideOf: null);
+        AddSources(new Adding(sources, adding.Parent, adding.Names, adding.Lateral, scanned: ScanHint.InJoins(input)), input, optionalSideOf: null);
         return new QueryScope(adding.Outer, sources, adding.Names);
     }
 

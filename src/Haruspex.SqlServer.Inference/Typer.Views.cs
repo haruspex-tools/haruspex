@@ -25,7 +25,7 @@ internal sealed partial class Typer
         foreach (var source in scope.Bound.Sources)
         {
             if (source.Target is RelationTarget { Relation: var relation })
-                scope = scope.Attached(source, Holding(relation, source.Uncommitted, scope));
+                scope = scope.Attached(source, Holding(relation, source.Uncommitted || Cardinality.IsScanned(source, scope), scope));
         }
 
         return scope;
@@ -44,7 +44,7 @@ internal sealed partial class Typer
 
     /// <summary>What a relation holds where it is read in <paramref name="scope"/>.</summary>
     /// <param name="relation">The relation.</param>
-    /// <param name="hinted">Whether it is read with a NOLOCK or READUNCOMMITTED hint, which a view passes to every table under it.</param>
+    /// <param name="hinted">Whether it is read with a NOLOCK or READUNCOMMITTED hint, or one that scans, which a view passes to every table under it.</param>
     /// <param name="scope">The scope it is read in.</param>
     internal LocalRelationValues Holding(RelationSymbol relation, bool hinted, ReadScope scope) => relation switch
     {
@@ -331,20 +331,25 @@ internal sealed partial class Typer
     /// The keys a view has: those of its one table that it selects whole, unchanged. A view that reads one table, without a
     /// join, APPLY or GROUP BY, returns some of the table's rows, each once (observed:
     /// A_view_over_one_table_returns_each_of_its_rows_at_most_once), so no two of its rows share a key the table enforces.
-    /// WHERE, TOP and DISTINCT only drop rows. GROUP BY is left out, though grouping by a whole key keeps it, since ROLLUP and
+    /// WHERE and DISTINCT only drop rows. So does TOP, or OFFSET, but it has the view read in its own order before the filter on it, by a
+    /// scan that can return a row twice (observed: A_view_with_top_is_read_by_a_scan_that_returns_a_row_twice), so such a view has none;
+    /// <c>TOP (100) PERCENT</c> changes nothing. Nor has one with a window function, which reads the rows the filter would drop
+    /// (observed: A_view_with_a_window_function_is_read_by_a_scan_that_returns_a_row_twice). Nor has one whose own hint scans its table. GROUP BY is left out, though grouping by a whole key keeps it, since ROLLUP and
     /// its kind add rows that would share it; a join is left out, though one that matches at most one row keeps the other
     /// side's keys, because proving that needs the joined side's key fixed by the ON, and views rarely need it.
     /// </summary>
     private List<RelationKey> ViewKeys(QuerySpecification query, Row row, ReadScope scope)
     {
-        if (ReadUncommitted(scope) || query.GroupByClause is not null
-            || row.Sources is not [{ Target: TableTarget { Table: var table }, Optional: null, History: false, Uncommitted: false } source])
+        if (ReadUncommitted(scope) || query.GroupByClause is not null || query.OffsetClause is not null
+            || (query.TopRowFilter is { } top && !(top.Percent && Strip(top.Expression) is IntegerLiteral { Value: "100" }))
+            || HasWindow(query)
+            || row.Sources is not [{ Target: TableTarget { Table: var table }, Optional: null, History: false, Uncommitted: false } source] || Cardinality.IsScanned(source, scope))
         {
             return [];
         }
 
         var keys = new List<RelationKey>();
-        foreach (var key in SchemaRules.EnforcedKeys(table))
+        foreach (var key in SchemaRules.EnforcedKeys(table).Where(k => source.Scan?.Index is not { } index || (k.Name is { } name && NameComparison.Folds(name, index))))
         {
             var ordinals = new List<int>();
             var types = new List<BuiltInType>();
@@ -363,5 +368,21 @@ internal sealed partial class Typer
         }
 
         return keys;
+    }
+
+    /// <summary>Whether a query selects a window function, whatever its <c>OVER</c> says: one that partitions by the key filtered on was sought, and isn't told apart.</summary>
+    private static bool HasWindow(QuerySpecification query)
+    {
+        var windows = new WindowFinder();
+        foreach (var element in query.SelectElements)
+            element.Accept(windows);
+        return windows.Found;
+    }
+
+    private sealed class WindowFinder : TSqlFragmentVisitor
+    {
+        public bool Found { get; private set; }
+
+        public override void Visit(OverClause node) => Found = true;
     }
 }

@@ -203,6 +203,7 @@ no record was deleted to make them.
 | [0233](0233-an-operator-the-server-refuses-refuses-its-module.md) | 21 Dec 2026 | An operator the server refuses refuses its module |
 | [0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md) | 21 Dec 2026 | What else SQL Server refuses at `CREATE` refuses its module |
 | [0240](0240-json-without-its-array-wrapper-is-claimed-as-one-object.md) | 23 Dec 2026 | JSON without its array wrapper is claimed as one object, with a warning where it may be several |
+| [0242](0242-a-scan-can-repeat-or-miss-a-row.md) | 23 Dec 2026 | A scan can repeat or miss a row, so a key read by one proves nothing |
 
 ## Writing a record
 

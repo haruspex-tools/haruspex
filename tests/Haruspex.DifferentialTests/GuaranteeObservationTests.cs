@@ -10,7 +10,7 @@ namespace Haruspex.DifferentialTests;
 /// Observed on SQL Server 2025 RTM-CU10. An option a definition keeps from its creation is in <c>ExecObservationTests.Definitions.cs</c>, and
 /// a constraint left untrusted in <c>CheckConstraintObservationTests</c>.
 /// </summary>
-public class GuaranteeObservationTests(SqlServerFixture server)
+public partial class GuaranteeObservationTests(SqlServerFixture server)
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -363,7 +363,7 @@ public class GuaranteeObservationTests(SqlServerFixture server)
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT {(versions ? "ON" : "OFF")} WITH ROLLBACK IMMEDIATE;", Token);
             await scratch.ExecuteAsync("""
-                CREATE TABLE dbo.stock (id int NOT NULL PRIMARY KEY, qty int NOT NULL, code int NOT NULL UNIQUE, INDEX ix_qty (qty) INCLUDE (code));
+                CREATE TABLE dbo.stock (id int NOT NULL PRIMARY KEY, qty int NOT NULL, code int NOT NULL CONSTRAINT uq_code UNIQUE, INDEX ix_qty (qty) INCLUDE (code));
                 INSERT dbo.stock (id, qty, code) SELECT value, value * 10, value FROM GENERATE_SERIES(1, 400);
                 CREATE TABLE dbo.pick (id int NOT NULL PRIMARY KEY, stock_id int NOT NULL, code int NOT NULL);
                 INSERT dbo.pick VALUES (1, 1, 1);
@@ -379,13 +379,14 @@ public class GuaranteeObservationTests(SqlServerFixture server)
 
     /// <summary>
     /// What <paramref name="call"/> returns when another session holds row 2 of <c>dbo.stock</c> until the read waits for it, having passed row 1, and then
-    /// moves a row along the index, row 1 to its end unless <paramref name="move"/> says otherwise, and commits. A read that waits for no lock, <paramref name="waits"/> false, ends before the move.
+    /// moves a row along the index, row 1 to its end unless <paramref name="move"/> says otherwise, and commits. A read that holds what it passed, so that
+    /// each waits for the other, is the one the server ends (1205). A read that waits for no lock, <paramref name="waits"/> false, ends before the move.
     /// </summary>
     private static async Task<string> MovedDuring(ScratchDatabase scratch, bool waits = true, string call = "EXEC dbo.look;", string move = "SET qty = 99999 WHERE id = 1")
     {
         await using var writer = await scratch.OpenAsync(Token);
         await using var watcher = await scratch.OpenAsync(Token);
-        await Read(writer, "BEGIN TRAN; UPDATE dbo.stock WITH (ROWLOCK) SET qty = 21 WHERE id = 2;");
+        await Read(writer, "SET DEADLOCK_PRIORITY HIGH; BEGIN TRAN; UPDATE dbo.stock WITH (ROWLOCK) SET qty = 21 WHERE id = 2;");
 
         var (reading, look) = await Start(scratch, call);
         if (waits)

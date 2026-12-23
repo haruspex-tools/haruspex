@@ -283,6 +283,7 @@ internal sealed partial class Walker
                 catchEntries.Peek().Add(state);
             escapes?.Add(state);
 
+            state = state.WithScans(ScanHint.InStatement(statement));
             uses?.Statement(statement, Reading(state), typer);
             summaries.NotFound.Statement(statement, Reading(state), typer, binder);
             var outcome = Statement(statement, state);
@@ -296,7 +297,7 @@ internal sealed partial class Walker
                 outcome = Outcome.Ends;
             breaks = FlowState.Join(breaks, outcome.Breaks, At(statement));
             continues = FlowState.Join(continues, outcome.Continues, At(statement));
-            state = outcome.Next;
+            state = outcome.Next?.WithScans(false);
         }
 
         return blocker is null ? new Outcome(state, breaks, continues) : Outcome.Ends;
