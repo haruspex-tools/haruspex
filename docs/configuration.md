@@ -1401,6 +1401,11 @@ content by a value the baseline's content admits
 | A warning | a new key; an object that may now hold keys it doesn't list; a new trailing result set; all three fail under `"objects": "strict"` | a parameter added with a default; a key of a parameter's JSON no longer read, or content that can't be shown either way to take what the baseline's admits (HAR6049) |
 | Fits | a value that became non-null; a length, range or value set narrowed; keys in another order; a trailing result set the application may find missing (a statement that may not run), gone | a parameter widened, or that gained a default; a CLR type or typed `xml` whose definition both documents hold alike; a table type unchanged, or whose columns widened or became nullable, or that lost a key or CHECK; JSON content that widened, or a parameter that no longer reads its JSON |
 
+**What `check` doesn't see.** The IR doesn't hold the SQL type each key of a parameter's JSON is read into, so a key now read into a coarser
+date or time, a shorter `varbinary` or, without a length, a code page is no change to it, and fits, though the database may lose the value. Where a
+procedure that reads a parameter's JSON may have changed, the run names it beside "fits": compare those types by hand
+([HAR6049](diagnostics/HAR6049.md)).
+
 ## Warnings acknowledged: `acknowledge`
 
 **For a warning the team has read and decided to live with.**

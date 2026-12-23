@@ -54,7 +54,9 @@ its types don't say so. `IrReadersTests` lists each property of the IR that the 
 
 **Known gaps.** The IR doesn't keep, beside a key of a parameter's JSON, which SQL type reads it. What a key takes is said as kinds, ranges and
 lengths, so a change between two types that say those alike fits though the server may change the value: a coarser date or time (`datetime2(7)` to
-`datetime2(0)`), a shorter `varbinary` (13613), and a `bigint` that becomes a `float` for a number sent as a string.
+`datetime2(0)`), a shorter `varbinary` (13613), an unbounded string read into a code page, and a `bigint` that becomes a `float` for a number sent as a string. So wherever "fits" is said, the
+command names each procedure that reads a parameter's JSON on both sides and whose script changed, or may have. It isn't a warning: nothing is known to be wrong, and a
+warning at every edit would be passed over.
 
 **Alternatives.**
 - *Refuse any change of SQL type.* It refuses `real` to `float` and `decimal` to `numeric`, which lose nothing. A refusal blocks a deployment.
