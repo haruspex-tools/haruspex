@@ -881,10 +881,9 @@ takes it, or where values meet in one column or one `CASE` (257, 206;
 pairs: each value of a write with the column it is stored in, and the queries a set operation combines (`QueryChain`). Every pair of types, in every
 place, is held to the server's answer (`RefusedConversionObservationTests`).
 
-`CastRefusals` finds a `CAST` or `CONVERT` between types that don't convert (529), and `ArgumentRefusals` a built-in function's argument of a type it
-doesn't take (8116, 8117, 206 and others; `ArgumentTypes`). [Decision 0235](../../docs/decisions/0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md)
-lists where the table is silent and the known gaps, where a refused module is still typed: a type haruspex doesn't know, a constant that can't be converted, a
-type that can't be compared in a `DISTINCT`, `ORDER BY` or `GROUP BY` and others.
+`CastRefusals` finds a `CAST` or `CONVERT` between types that don't convert (529), `ArgumentRefusals` a built-in function's argument of a type it
+doesn't take (8116 and others; `ArgumentTypes`), and `ComparedRefusals` a type such as `xml` in a `DISTINCT`, `ORDER BY` or set operation (421, 305 and others). [Decision 0235](../../docs/decisions/0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md)
+lists where the table is silent and the known gaps, where a refused module is still typed: a type haruspex doesn't know, a constant that can't be converted and others.
 
 ## Calls
 

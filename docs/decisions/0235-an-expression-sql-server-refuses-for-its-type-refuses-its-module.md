@@ -3,7 +3,8 @@
 **Date:** 22 Dec 2026
 
 **Decision.** Where a `CAST`, `CONVERT`, `TRY_CAST` or `TRY_CONVERT` is between types that don't convert (529), or a built-in function or an
-aggregate is given an argument of a type it doesn't take (8116, 8117, 206 and others), SQL Server refuses the whole module when it is created, so
+aggregate is given an argument of a type it doesn't take (8116, 8117, 206 and others), or values of a type that can't be compared are sorted, grouped, made
+distinct or combined by a set operation (305, 421, 5335 and others), SQL Server refuses the whole module when it is created, so
 nothing of the module is typed: what reads it is unknown, and it gets
 [HAR2109](../diagnostics/HAR2109.md) where the refusal is sure, by the rule of
 [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md). It is refused only where it was observed to be and the
@@ -51,12 +52,29 @@ type or the collation changes the answer:
 | `FIRST_VALUE`, `LAST_VALUE`, `LAG`, `LEAD` | the value | the `NULL` literal, which `IGNORE NULLS` lets it take |
 | `JSON_MODIFY` | the value | `json` |
 | `PERCENTILE_CONT`, `PERCENTILE_DISC` | the fraction | everything but numbers and strings |
-| the percentiles | what they sort by | the `NULL` literal and, of `PERCENTILE_DISC`, what can't be compared |
+| the percentiles | what they sort by | the `NULL` literal |
 | `TEXTPTR` | the only one | the `NULL` literal |
 | `UNISTR` | the first | `char`, `varchar`, which it takes in a UTF-8 collation |
 
+**Values compared without an operator.** `xml`, `json`, `vector`, `text`, `ntext` and `image` can't be compared, and `ComparedRefusals` finds them where
+the server compares values (observed: `ComparedTypeObservationTests`, each type in each place at each of the eight levels):
+
+| Where | Error | When it is found |
+|---|---|---|
+| `ORDER BY`, `GROUP BY` | 305 (`xml`), 306 (`text`, `ntext`, `image`), 13636 (`json`), 42213 (`vector`) | at each item, left to right |
+| the `PARTITION BY` and `ORDER BY` of a window, and `WITHIN GROUP` | the same | after the function's arguments and their types |
+| `DISTINCT` | 421 | after the rest of its query, its `ORDER BY` included |
+| `UNION`, `INTERSECT`, `EXCEPT` | 5335 | after both queries, and before the columns of the whole chain are converted to one type |
+
+- `UNION ALL` compares nothing, and neither does a `COUNT` or an `IS NULL`. A named window is compared only where a function uses it, though what is
+  written in it is bound either way, before the select list.
+- A name or a position in an `ORDER BY` is the select list's column: `SELECT i AS x … ORDER BY x` sorts by `i`, whatever the source's `x` is.
+- `EXISTS (SELECT DISTINCT * FROM t)` is created whatever `t` holds, but with `t.*` or a column named it is refused, and so is a `DISTINCT` in one query
+  of a set operation there.
+- `DISTINCT` and a set operation have one error for every type, so one column known to be of such a type is enough, whatever the others are.
+
 **Where it is looked for.** Wherever [decision 0233](0233-an-operator-the-server-refuses-refuses-its-module.md) looks for an operator:
-`CastRefusals` and `ArgumentRefusals` are two more `ICreateCheck`s. They take their place in the same order, where the expression ends, so what is inside it comes first
+`CastRefusals`, `ArgumentRefusals` and `ComparedRefusals` are three more `ICreateCheck`s. They take their place in the same order, where the expression ends, so what is inside it comes first
 (observed: `RefusedExpressionObservationTests`, which compares whole modules of each kind with the server).
 
 **Left out, and still typed.** Each of these is refused by the server and not checked, so the rest of its module is typed though it can't be created:
@@ -77,7 +95,16 @@ type or the collation changes the answer:
 - a constant the server works out when it creates the module and can't convert: `CAST('a' AS int)` (245), `ABS('a')` (8114),
   `CAST('' AS uniqueidentifier)` (8169) or `LOG('')` (3623);
 - a derived table's column of nothing but `NULL`, which the server takes as the literal and haruspex has no type for: `SUM` of one is refused (8117);
-- a value of a type that can't be compared, in a `DISTINCT`, `ORDER BY`, `GROUP BY`, `PARTITION BY`, `UNION`, `INTERSECT` or `EXCEPT` (305, 306, 421, 5335 and others).
+- a name in an `ORDER BY` that two columns of the select list have (209), and a set operation whose queries have different numbers of columns (205).
+
+**Named with another error.** In these the server refuses the module for something that isn't checked, and the warning names the type's error. The module is
+refused either way (observed: `A_module_refused_for_more_than_a_type_is_warned_of_with_the_type_s_error`):
+
+- a query whose `GROUP BY` lacks a column it sorts by (8127);
+- a set operation of a type that can't be compared and one that doesn't convert to it or from it (206): always for `EXCEPT` and `INTERSECT`, and for `UNION` with some
+  pairs, such as a `vector` and an `int`, but not an `xml` and an `int`;
+- an aggregate over a subquery or another aggregate (130) or over a window function (4109), and a window function outside a select list and an `ORDER BY` (4108);
+- an `ORDER BY` of a constant (408) or a variable (1008), a `GROUP BY` of either (164), and a window or `WITHIN GROUP` sorted by a constant (5309).
 
 **Alternatives.**
 

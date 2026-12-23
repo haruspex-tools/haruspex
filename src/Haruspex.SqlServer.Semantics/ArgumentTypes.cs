@@ -392,7 +392,7 @@ public static class ArgumentTypes
         new(AggregateFunctions.ApproxPercentileCont, 2, 2, Percentile, SortedBetween) { LastIsColumn = true },
         new(AggregateFunctions.ApproxPercentileDisc, 2, 2, Percentile, "....ii..iiiiiiiiiiiiiiiiiiiiii?") { LastIsColumn = true },
         new(WindowFunctions.PercentileCont, 2, 2, "..............????????????????.", SortedBetween) { LastIsColumn = true },
-        new(WindowFunctions.PercentileDisc, 2, 2, "..............dddddddddddddddd.", "......................?.?i???.?") { LastIsColumn = true },
+        new(WindowFunctions.PercentileDisc, 2, 2, "..............dddddddddddddddd.", ".........................i....?") { LastIsColumn = true },
         new(ScalarFunctions.TextPtr, 1, 1, "aaaaaaaaaaaaaaaaaaaaaaaaaa...a?") { LastIsColumn = true },
         new(ScalarFunctions.RegexpLike, 2, 3, CharactersOrNull, NoMaxOrNull, NarrowNoMaxOrNull),
     ];

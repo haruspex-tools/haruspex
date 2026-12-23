@@ -79,7 +79,7 @@ public class ArgumentTypeGridTests(SqlServerFixture server)
         "window.lead of 3, argument 3: date, time(3), datetime, smalldatetime, datetime2(3), datetimeoffset(3), uniqueidentifier, xml, sql_variant, json, text, ntext, image",
         "window.percentile_cont of 2, argument 1: date, time(3), datetime, smalldatetime, datetime2(3), datetimeoffset(3), uniqueidentifier, binary(4), varbinary(10), varbinary(max), xml, sql_variant, json, vector(3), text, ntext, image, rowversion",
         "window.percentile_cont of 2, argument 2: NULL",
-        "window.percentile_disc of 2, argument 2: xml, json, text, ntext, image, NULL",
+        "window.percentile_disc of 2, argument 2: NULL",
     ];
 
     [Theory]

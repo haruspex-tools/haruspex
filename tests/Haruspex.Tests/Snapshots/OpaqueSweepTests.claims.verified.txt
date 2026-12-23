@@ -1809,19 +1809,14 @@ DECLARE @v json = (SELECT TOP (1) {0} FROM dbo.g ORDER BY id); SELECT @v AS e
     gm -> json text
     CAST(sv AS nvarchar(400)) -> json text
 SELECT {0} AS e FROM dbo.g GROUP BY {0}
-    j -> json text, never null
     CAST(j AS nvarchar(max)) -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
     JSON_MODIFY(c, '$.b', 1) -> json text, never null
-    jn -> json text
     JSON_MODIFY(cn, '$.b', N'') -> json text
     CAST(jn AS nvarchar(max)) -> json text
     JSON_OBJECT('k': 1) -> json text of known content, never null
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> json text of known content, never null
-    tx -> unknown, never null
-    ntx -> unknown, never null
-    img -> image bytes, never null
     h -> unknown, never null
     sv -> unknown, never null
     g -> unknown, never null

@@ -275,6 +275,16 @@ internal sealed class OperandTypes(Summaries summaries)
         }
     }
 
+    /// <summary>The types of the columns a star gives, null for one not known; null altogether where the star can't be expanded.</summary>
+    /// <param name="star">The star.</param>
+    /// <param name="scope">The scope of its query.</param>
+    /// <param name="binder">The binder of the module it is in.</param>
+    public IReadOnlyList<OperandType?>? Starred(SelectStarExpression star, QueryScope scope, Binder binder)
+    {
+        ArgumentNullException.ThrowIfNull(binder);
+        return binder.Star(star, scope) is ExpandedStar { Columns: var columns } ? [.. columns.Select(c => Column(c.Column, binder))] : null;
+    }
+
     /// <summary>The types of a select list's columns, a NULL literal's kept only with <paramref name="nulls"/>: one read as a column has a type, which isn't followed.</summary>
     private List<OperandType?>? Elements(BoundSpecification query, Binder binder, bool nulls)
     {
@@ -286,8 +296,8 @@ internal sealed class OperandTypes(Summaries summaries)
                 case SelectScalarExpression scalar:
                     columns.Add(Of(scalar.Expression, query.Scope, binder) is { } type && (nulls || type.Type is not null) ? type : null);
                     break;
-                case SelectStarExpression star when binder.Star(star, query.Scope) is ExpandedStar { Columns: var starred }:
-                    columns.AddRange(starred.Select(c => Column(c.Column, binder)));
+                case SelectStarExpression star when Starred(star, query.Scope, binder) is { } starred:
+                    columns.AddRange(starred);
                     break;
                 default:
                     return null;
