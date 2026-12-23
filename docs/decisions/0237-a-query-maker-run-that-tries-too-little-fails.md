@@ -40,3 +40,14 @@ checked too rarely to require: 5 of the 15 batches held one.
 **What it doesn't try.** Temporary tables, table variables and variables given a value in the body; isolation levels, locking hints and
 existence guards; `FOR SYSTEM_TIME` and `TABLESAMPLE`; views, functions, triggers and calls from one procedure to another; dynamic SQL; the types
 with no family (`xml`, `sql_variant`, `vector`, the CLR types); and compatibility levels below the newest. A clean run says nothing of those.
+
+**What it tries too seldom.** Wrong claims were put into haruspex on purpose, to see which a run finds. These forms can be written, but so
+rarely in a way that matters that the wrong claim was never found, so a clean run says next to nothing of them either:
+
+- a `CONVERT` whose style may be NULL, a `FULL JOIN` of two sources of one row each, and `COALESCE` of a `datetimeoffset` and a `date`: the
+  wrong claim changed nothing said of 2,000 procedures;
+- `NOT` of a comparison that may be UNKNOWN, `LAG` in a branch that proves its column, and `GROUP BY ALL` under a `WHERE` that empties a
+  group: it changed what was said of one to four of the 2,000;
+- a lookup by the key of a filtered unique index without the index's filter, where two rows share the key: most schemas have no such index;
+- `APPROX_PERCENTILE_DISC` over a grouped column under subtotals, where `HAVING` compares that column with a value: `HAVING` mostly tests a
+  key for NULL alone.
