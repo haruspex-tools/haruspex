@@ -163,6 +163,9 @@ db/p1.sql:1:1: warning HAR2109: lib.pair: two of its columns are named id, which
 HAR2110
 db/p1.sql:1:64: warning HAR2110: SQL Server refuses to create the procedure lib.p: the table lib.book has no column shelf (error 207).
 
+HAR2111
+db/p1.sql:1:67: warning HAR2111: The query may return more than one row, and FOR JSON with WITHOUT_ARRAY_WRAPPER then writes {…},{…}, which isn't JSON. For a list, remove WITHOUT_ARRAY_WRAPPER. For one object, compare a whole primary key or unique constraint with =, or write TOP (1) with an ORDER BY.
+
 HAR3001
 haruspex.json:1:134: error HAR3001: procedures["lib.get_book"].results.rowset: cannot read the schema schemas: …
 

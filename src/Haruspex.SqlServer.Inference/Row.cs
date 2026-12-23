@@ -17,4 +17,11 @@ internal sealed record Row(EquatableArray<RowColumn> Columns, UnknownShape? Unli
     /// have deleted it since (<see cref="FoundRow"/>): the reason a scalar subquery of it states for being empty.
     /// </summary>
     public SourceLocation? Raced { get; init; }
+
+    /// <summary>
+    /// Whether <c>FOR JSON … WITHOUT_ARRAY_WRAPPER</c> over the query may write several objects, for the warning that says so
+    /// (<see cref="SeveralObjects"/>); no claim rests on it. False for a query without that clause. A set operation's row leaves it null: its
+    /// <see cref="Rows"/> say it.
+    /// </summary>
+    public bool? Several { get; init; }
 }

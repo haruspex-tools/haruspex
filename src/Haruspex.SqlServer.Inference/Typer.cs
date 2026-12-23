@@ -155,7 +155,7 @@ internal sealed partial class Typer(
                 var row = Outermost(query, ForOf(query) is null && query is QuerySpecification returned ? scope.ReturningRows(returned) : scope);
                 return ForOf(query) switch
                 {
-                    JsonForClause json => new ResultShape(IrEncoding.Json, ForJson(row, json, subquery: false), NoRows(row), row.Rows) { ResultsUnknown = MaskedJson(row, at) },
+                    JsonForClause json => new ResultShape(IrEncoding.Json, ForJson(row, json, subquery: false), NoRows(row), row.Rows) { ResultsUnknown = MaskedJson(row, at), Several = SeveralObjects.Clause(query) is { } clause && row.Several != false ? At(clause) : null },
                     null => new ResultShape(IrEncoding.Rowset, Rowset(row), [], row.Rows) { Unnamed = UnnamedWarning(row) },
                     var other => new ResultShape(IrEncoding.Rowset, Unsupported(IrUnknownReason.UnsupportedQuery, $"{Text(other)} is not modelled yet.", at), []),
                 };
@@ -217,8 +217,20 @@ internal sealed partial class Typer(
         return new Row([.. columns], unlisted, rows, [.. scope.Bound.Sources])
         {
             Raced = rows != IrCardinality.One && cardinality.Guard(query, scope) is { Held: false, Found.At: var guard } ? guard : null,
+            Several = rows == IrCardinality.Many && SeveralObjects.Clause(query) is { } clause && MayBeSeveral(query, clause, columns, scope),
         };
     }
+
+    /// <summary>
+    /// Whether a query of many rows may be several objects under <paramref name="clause"/>: one for each row, but under <c>AUTO</c> one for
+    /// each row of the outermost source, the first whose column the select list has. A key the query fixes counts though a hint or the
+    /// isolation level reads uncommitted rows, since the SQL already writes it.
+    /// </summary>
+    private bool MayBeSeveral(QuerySpecification query, JsonForClause clause, List<RowColumn> columns, ReadScope scope) =>
+        cardinality.Of(query, scope, readUncommitted: false, committed: true) == IrCardinality.Many
+        && !(clause.Options.Any(o => o.OptionKind == JsonForClauseOptions.Auto)
+            && columns.Select(c => Placed(c, scope.Bound.Sources).In).FirstOrDefault(s => s is not null) is { } outermost
+            && cardinality.IsOneRow(outermost, query, scope));
 
     /// <summary>How many rows a statement's own query returns, read in its scope as <see cref="Enter"/> gave it.</summary>
     internal IrCardinality Rows(QuerySpecification query, ReadScope entered) => cardinality.Of(query, entered, ReadUncommitted(entered));
@@ -773,11 +785,13 @@ internal sealed partial class Typer(
         var shape = ForJson(forJson, json, subquery: true);
         if (shape is UnknownShape unknown)
             return Value.Unknown(unknown);
+        if (SeveralObjects.Clause(query) is { } unwrapped && forJson.Several == true)
+            summaries.Several.Add(At(unwrapped));
         EquatableArray<IrNullReason> empty = forJson.Rows == IrCardinality.One ? [] : [Empty(forJson, at)];
         // Without its wrapper, the text of more than one row is several values, which brackets around it make an array of
         // (observed: A_for_json_fragment_without_its_array_wrapper_holds_every_row_so_in_brackets_it_is_an_array_of_them), so
         // only text of one row at most is one JSON value as text.
-        return json.Options.Any(o => o.OptionKind == JsonForClauseOptions.WithoutArrayWrapper)
+        return SeveralObjects.Clause(query) is not null
             ? new Value(new JsonTextShape(shape), empty) { Pieces = forJson.Rows is IrCardinality.One or IrCardinality.AtMostOne ? [new JsonPiece(shape)] : null }
             : new Value(shape, empty, IsLiveJson: true);
     }

@@ -24,6 +24,12 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     public bool AtLeastOne { get; init; }
 
     /// <summary>
+    /// How many rows a CTE's query returns, for the warning HAR2111 alone (<see cref="Cardinality.Of"/>, <c>committed</c>):
+    /// <see cref="Rows"/> stays many for a CTE, so no claim rests on its count. Null for anything else.
+    /// </summary>
+    public IrCardinality? CteRows { get; init; }
+
+    /// <summary>
     /// For each column, the table columns its value is read from (<c>Typer.Reads.cs</c>), so that a query over the relation traces
     /// them through it; null where the relation doesn't trace them (a temporary table, a table-valued function).
     /// </summary>

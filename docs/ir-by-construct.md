@@ -127,8 +127,10 @@ README):
   than a list. Emitters bound an array result by it: a rowset that may be missing reads as `[]`, so only from above, and a
   `FOR JSON` array, which reads as `null` when there is no row, from one item up. A `FOR JSON` query that always returns exactly one row is never absent (observed).
 - **`WITHOUT_ARRAY_WRAPPER` is claimed as one object** even where the query is not proved to return at most one row
-  (`cardinality` is `many`). The claim is accepted because it cannot be silently wrong: several rows produce
-  `{...},{...}`, which is not valid JSON, so parsing fails loudly before any schema is applied. Where `cardinality` is
+  (`cardinality` is `many`). The claim is accepted because a caller that parses it cannot be silently wrong: several rows produce
+  `{...},{...}`, which is not valid JSON, so parsing fails loudly before any schema is applied. `json_query` and `OPENJSON` read the
+  first object and drop the rest, so the query is warned of
+  ([HAR2111](diagnostics/HAR2111.md), [decision 0240](decisions/0240-json-without-its-array-wrapper-is-claimed-as-one-object.md)). Where `cardinality` is
   `one` or `at-most-one`, it is proved and the caveat does not apply.
 - **Filters refine.** A column is non-null where a `WHERE`, an inner join's `ON` or a `HAVING` keeps only rows in which
   it cannot be null, by three-valued logic (`@x IS NULL OR c = @x` does not narrow `c`); an outer join's optional side

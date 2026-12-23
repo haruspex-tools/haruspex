@@ -74,6 +74,12 @@ public static class InferenceCodes
     /// </summary>
     public static DiagnosticCode ColumnNotFound { get; } = new(2110, DiagnosticSeverity.Warning, "A column SQL Server can't find that no unknown reports");
 
+    /// <summary>
+    /// <c>FOR JSON … WITHOUT_ARRAY_WRAPPER</c> over a query that may return more than one row (<see cref="SeveralObjects"/>): claimed as one
+    /// object, where two rows are text that isn't JSON.
+    /// </summary>
+    public static DiagnosticCode SeveralObjects { get; } = new(2111, DiagnosticSeverity.Warning, "JSON without its array wrapper that may be several objects");
+
     /// <summary>An unknown for <see cref="IrUnknownReason.UnsupportedStatement"/>.</summary>
     public static DiagnosticCode UnsupportedStatement { get; } = Unknown(2001, "A statement that isn't modelled yet");
 
