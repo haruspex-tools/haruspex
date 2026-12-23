@@ -247,4 +247,17 @@ public enum IrChangeKind
     /// under <see cref="IrFitOptions.Content"/>): set aside, never refused. Never a change <see cref="IrComparison"/> reports.
     /// </summary>
     ContentUndecided,
+
+    /// <summary>
+    /// A key a caller may leave out of a parameter's JSON may now be required by a strict read that isn't certain to run, or no longer may
+    /// (<see cref="IrField.MayBeRequired"/>). Reported only where it may be left out in both documents: one that became required, or stopped being, is a
+    /// <see cref="PresenceChanged"/>.
+    /// </summary>
+    MayBeRequiredChanged,
+
+    /// <summary>
+    /// A strict read that isn't certain to run may now fail on a null item of an array in a parameter's JSON, or no longer may
+    /// (<see cref="IrArray.ItemsMayBeNonNull"/>). Reported only where an item may be null in both documents.
+    /// </summary>
+    ItemsMayBeNonNullChanged,
 }

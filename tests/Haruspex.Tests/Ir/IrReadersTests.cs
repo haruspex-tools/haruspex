@@ -43,16 +43,13 @@ public class IrReadersTests
 
     private const string OnlyResults = "only a result has one";
 
-    /// <summary>What ought to be said and isn't: a change that may matter to the application, and that nothing found names.</summary>
-    private const string Unsaid = "nothing says it yet";
-
     /// <summary>
     /// The properties not read, each with why the fit doesn't for a result, the fit doesn't for a parameter, and the comparison doesn't; null where it does.
     /// A null's reason is read in one place alone, a tuple in a parameter's JSON, which is undecided where the two differ at all.
     /// </summary>
     private static readonly (Type Record, string Property, string? Results, string? Parameters, string? Comparison)[] NotRead =
     [
-        (typeof(IrArray), nameof(IrArray.ItemsMayBeNonNull), OnlyParameters, null, Unsaid),
+        (typeof(IrArray), nameof(IrArray.ItemsMayBeNonNull), OnlyParameters, null, null),
         (typeof(IrAssembly), nameof(IrAssembly.Version), OnlyParameters, null, null),
         (typeof(IrAssembly), nameof(IrAssembly.Sha256), OnlyParameters, null, null),
         (typeof(IrAssembly), nameof(IrAssembly.PermissionSet), OnlyParameters, null, null),
@@ -101,7 +98,7 @@ public class IrReadersTests
         (typeof(IrFacets), nameof(IrFacets.Step), Step, null, null),
         (typeof(IrFactSource), nameof(IrFactSource.Kind), Provenance, Provenance, Provenance),
         (typeof(IrFactSource), nameof(IrFactSource.Ref), Provenance, Provenance, Provenance),
-        (typeof(IrField), nameof(IrField.MayBeRequired), OnlyParameters, null, Unsaid),
+        (typeof(IrField), nameof(IrField.MayBeRequired), OnlyParameters, null, null),
         (typeof(IrField), nameof(IrField.From), Provenance, Provenance, Provenance),
         (typeof(IrField), nameof(IrField.Sides), Provenance, Provenance, Provenance),
         (typeof(IrField), nameof(IrField.Description), Provenance, Provenance, Provenance),

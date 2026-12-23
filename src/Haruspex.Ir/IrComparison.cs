@@ -498,6 +498,8 @@ public static class IrComparison
             if ((was.MinItems, was.MaxItems) != (now.MinItems, now.MaxItems))
                 Add(IrChangeKind.ItemsBoundsChanged, path, IrClaimText.Items(was.MinItems, was.MaxItems), IrClaimText.Items(now.MinItems, now.MaxItems));
             Nullability(items, was.ItemsNullableBecause, now.ItemsNullableBecause);
+            if (was.ItemsNullable && now.ItemsNullable && was.ItemsMayBeNonNull != now.ItemsMayBeNonNull)
+                Add(IrChangeKind.ItemsMayBeNonNullChanged, items, Flag(was.ItemsMayBeNonNull), Flag(now.ItemsMayBeNonNull));
             Type(items, was.Items, now.Items);
         }
 
@@ -555,6 +557,8 @@ public static class IrComparison
                 Nullability(field, before.NullableBecause, after.NullableBecause);
                 if (before.Presence != after.Presence)
                     Add(IrChangeKind.PresenceChanged, field, IrWireNames.Of(before.Presence), IrWireNames.Of(after.Presence));
+                else if (before.MayBeRequired != after.MayBeRequired)
+                    Add(IrChangeKind.MayBeRequiredChanged, field, Flag(before.MayBeRequired), Flag(after.MayBeRequired));
                 Type(field, before.Type, after.Type);
             }
         }

@@ -65,7 +65,7 @@ HAR6049, naming the value, though the change may break the application:
   certain, so its key stays optional and a null row allowed, though its procedure failed on a value without the key (observed
   under `WHERE 1 = 1`). Inference marks such a key `mayBeRequired`, and such an array `itemsMayBeNonNull`, in the IR (0.49,
   within the version as no release has carried it, decision 0163), and a key the database now requires, or a null item it now
-  refuses, is undecided there. A key read lax isn't marked, so making that read strict is still refused.
+  refuses, is undecided there. `check` reports a change of either as a changed claim, since the next baseline is judged by them. A key read lax isn't marked, so making that read strict is still refused.
 - **A split object.** Where one place's object is split across two of the database's objects, such as the empty object
   `OPENJSON` reads as no row beside one whose key a strict `WITH` path requires, no proof is found that the database takes it,
   though it may.

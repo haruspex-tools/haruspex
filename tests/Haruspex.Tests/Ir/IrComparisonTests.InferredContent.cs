@@ -36,4 +36,22 @@ public partial class IrComparisonTests
         Assert.Equal("no JSON inferred", stopped.After);
         Assert.DoesNotContain(IrComparison.Compare(passed, printed), c => c.Path.StartsWith("parameters", StringComparison.Ordinal));
     }
+
+    /// <summary>
+    /// A strict read under an <c>IF</c> isn't certain to run, so the key may still be left out, and the IR says only that the read may require it. That is what a
+    /// later <c>check --baseline</c> judges by, so it is a claim that changed: said nowhere, <c>check</c> would call the files up to date.
+    /// </summary>
+    [Theory]
+    [InlineData("JSON_VALUE(@note, 'strict $.text')", "parameters[\"@note\"]<json>.text: a strict read that may run now requires the key", "parameters[\"@note\"]<json>.text: no strict read that may run requires the key any more")]
+    [InlineData("(SELECT MAX(n) FROM OPENJSON(@note) WITH (n int 'strict $.n'))", "parameters[\"@note\"]<json>[]: a strict read that may run now fails on a null item", "parameters[\"@note\"]<json>[]: no strict read that may run fails on a null item any more")]
+    public void A_strict_read_that_may_run_is_a_change_though_the_key_may_still_be_left_out(string read, string added, string removed)
+    {
+        static string Body(string value) => Place + $"DECLARE @text nvarchar(40);\nIF DATEPART(hour, SYSDATETIME()) > 12 SELECT @text = {value};\nSELECT @text AS text;";
+        var (lax, strict) = (Infer(Body(read.Replace("strict ", "", StringComparison.Ordinal))), Infer(Body(read)));
+
+        static List<string> Said(IrDocument was, IrDocument now) => [.. IrComparison.Compare(was, now).Select(c => $"{c.Path}: {c.Description}")];
+        Assert.Contains(added, Said(lax, strict));
+        Assert.Contains(removed, Said(strict, lax));
+        Assert.Empty(Said(strict, strict));
+    }
 }
