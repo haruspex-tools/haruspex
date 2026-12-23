@@ -217,22 +217,28 @@ internal sealed partial class Typer
 
     /// <summary>
     /// A VALUES column whose every row is a string literal (the label of the unpivot idiom): never null, of type varchar of
-    /// the longest literal, at least 1, or nvarchar when any is <c>N'…'</c> (observed:
-    /// A_values_column_of_string_literals_is_a_string_of_the_longest). A varchar literal's length counts bytes of the
-    /// database's code page, which the project does not show, so one with a character beyond ASCII is left out, and so is one
-    /// holding a SQLCMD variable, whose text is not its value. Its set is the literals, each unchanged in the longer varying type
-    /// (decision 0229). Null when the column is anything else.
+    /// the longest literal, at least 1, or nvarchar when any is <c>N'…'</c>, and max when any is of max (observed:
+    /// A_values_column_of_string_literals_is_a_string_of_the_longest,
+    /// A_values_column_of_long_string_literals_is_max_when_any_is_and_else_cut_beside_a_national_one). A varchar
+    /// literal's length counts bytes of the database's code page, which the project does not show, so one with a character beyond
+    /// ASCII is left out, and so is one holding a SQLCMD variable, whose text is not its value. Its set is the literals as they are
+    /// returned (decision 0229): each unchanged, except that beside an nvarchar one, where none is of max, a varchar one over 4000
+    /// characters is cut to 4000. Null when the column is anything else.
     /// </summary>
     private static Value? Literals(List<ScalarExpression> column, Diagnostics.SourceLocation at)
     {
         var literals = column.Select(Strip).OfType<StringLiteral>().ToList();
-        if (literals.Count != column.Count || literals.Any(l => l.Collation is not null || SqlcmdVariableReference.IsIn(l) || (!l.IsNational && l.Value.Any(c => c > '\u007f'))))
+        var types = literals.Select(LiteralType).OfType<ScalarType>().ToList();
+        if (types.Count != column.Count || literals.Any(SqlcmdVariableReference.IsIn))
             return null;
-        var national = literals.Any(l => l.IsNational);
-        var length = Math.Max(1, literals.Max(l => l.Value.Length));
-        var items = literals.Select(l => l.Value).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(t => new IrValue(t, IsString: true));
+        var type = ScalarType.CharacterString(types.Any(t => t.IsNational), varying: true, types.Any(t => t.IsMax) ? -1 : types.Max(t => t.Length));
+        var items = literals
+            .Select(l => type.IsMax || l.Value.Length <= type.Length ? l.Value : l.Value[..type.Length])
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .Select(t => new IrValue(t, IsString: true));
         return WithSet(
-            new Value(SqlTypes.ToConvertedShape(ScalarType.CharacterString(national, varying: true, length), at), []),
+            new Value(SqlTypes.ToConvertedShape(type, at), []),
             new IrValueSet([.. items], IrValueMatch.Exact, [new IrFactSource(IrFactSourceKind.Expression, at.ToString())]));
     }
 

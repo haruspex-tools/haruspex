@@ -17,10 +17,10 @@ internal sealed partial class Typer
     // ---- literals -----------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// A string literal: varchar or nvarchar of its length, at least 1, never null (observed:
-    /// A_literals_type_is_its_own_digits_or_characters), and its own value, a one-item set (decision 0229). A varchar literal's
-    /// length counts bytes of the database's code page, which the project does not show, so one with a character beyond ASCII is
-    /// not typed; nor one with COLLATE, which may change the code page.
+    /// A string literal: varchar or nvarchar of its length, at least 1, or max past 8000 bytes, never null (observed:
+    /// A_literals_type_is_its_own_digits_or_characters, A_string_literal_past_8000_bytes_is_of_max), and its own value, a one-item
+    /// set (decision 0229). A varchar literal's length counts bytes of the database's code page, which the project does not show, so
+    /// one with a character beyond ASCII is not typed; nor one with COLLATE, which may change the code page.
     /// </summary>
     private Value FromString(StringLiteral literal) =>
         LiteralType(literal) is { } type
@@ -39,10 +39,13 @@ internal sealed partial class Typer
             $"The literal {Text(literal)} holds the SQLCMD variable {variable}, which a deployment replaces with its value, so its length, value and type are not the text's.",
             At(literal)));
 
-    private static ScalarType? LiteralType(StringLiteral literal) =>
-        literal.Collation is not null || (!literal.IsNational && literal.Value.Any(c => c > '\u007f'))
-            ? null
-            : new ScalarType(literal.IsNational ? BuiltInType.NVarChar : BuiltInType.VarChar, Math.Max(1, literal.Value.Length));
+    private static ScalarType? LiteralType(StringLiteral literal)
+    {
+        if (literal.Collation is not null || (!literal.IsNational && literal.Value.Any(c => c > '\u007f')))
+            return null;
+        var type = literal.IsNational ? BuiltInType.NVarChar : BuiltInType.VarChar;
+        return new ScalarType(type, literal.Value.Length > type.MostLength ? -1 : Math.Max(1, literal.Value.Length));
+    }
 
     /// <summary>
     /// A decimal literal, <c>2.50</c>: numeric whose scale is its digits after the point, trailing zeros too, and whose

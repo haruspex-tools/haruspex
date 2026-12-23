@@ -95,6 +95,12 @@ public class LiteralValueSetObservationTests(SqlServerFixture server)
         ("set_iif_neg", "SELECT IIF(n > 0, -1, 2.5) AS v FROM dbo.lit"),
         ("set_round38", "SELECT CASE WHEN n > 0 THEN 12345678901234567890123456789012345678 ELSE 2.5 END AS v FROM dbo.lit"),
         ("set_cut4000", $"SELECT CASE WHEN n > 0 THEN '{new string('a', 4001)}' ELSE 'b' END AS v FROM dbo.lit UNION ALL SELECT N'x'"),
+        ("long_bare", $"SELECT '{new string('a', 8001)}' AS v"),
+        ("long_iif", $"SELECT IIF(n > 0, 'b', N'{new string('a', 4001)}') AS v FROM dbo.lit"),
+        ("long_plus", $"SELECT c3 + N'{new string('a', 4001)}' AS v FROM dbo.lit"),
+        ("long_union", $"SELECT '{new string('a', 8001)}' AS v UNION ALL SELECT N'x'"),
+        ("long_values", $"SELECT v FROM (VALUES ('{new string('a', 8001)}'), ('b')) x (v)"),
+        ("long_values_cut", $"SELECT v FROM (VALUES ('{new string('a', 5000)}'), (N'b')) x (v)"),
         ("set_stored", """
             DECLARE @s TABLE (k int NOT NULL, c char(10) NULL, d decimal(3,1) NULL, i int NULL, v varchar(1) NULL,
                 g varchar(5) COLLATE Greek_CI_AS NULL, u varchar(1) COLLATE Latin1_General_100_CI_AS_SC_UTF8 NULL);
@@ -188,6 +194,11 @@ public class LiteralValueSetObservationTests(SqlServerFixture server)
         Assert.Equal("exact: -1|2.5", Set("set_iif_neg"));
         Assert.Equal("exact: 3|12345678901234567890123456789012345678", Set("set_round38"));
         Assert.Equal($"exact: {new string('a', 4000)}|b|x", Set("set_cut4000"));
+        Assert.Equal($"exact: {new string('a', 8001)}", Set("long_bare"));
+        Assert.Equal($"exact: {new string('a', 4001)}|b", Set("long_iif"));
+        Assert.Equal($"exact: {new string('a', 8001)}|x", Set("long_union"));
+        Assert.Equal($"exact: {new string('a', 8001)}|b", Set("long_values"));
+        Assert.Equal($"exact: {new string('a', 4000)}|b", Set("long_values_cut"));
         Assert.Equal("exact: ab        |pq        ", Set("set_stored", "c"));
         Assert.Equal("exact: 1.5|2.3", Set("set_stored", "d"));
         Assert.Equal("exact: 2|7", Set("set_stored", "i"));

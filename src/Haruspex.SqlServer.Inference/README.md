@@ -1359,7 +1359,9 @@ or a table variable's computed column is still unknown.
 
 ### Literals
 
-`'abc'` is `varchar(3)`, `N'ab'` `nvarchar(2)`, `''` `varchar(1)`; an integer within `int` is `int`, a larger one
+`'abc'` is `varchar(3)`, `N'ab'` `nvarchar(2)`, `''` `varchar(1)`. One past 8000 bytes (4000 characters for `N''`) is `max`
+(`A_string_literal_past_8000_bytes_is_of_max`), and the rules for `max` then hold of what is built from it, which isn't cut
+(`What_is_built_from_a_string_literal_of_max_is_max_and_not_cut`). An integer within `int` is `int`, a larger one
 `numeric(digits,0)`, except that `-2147483648` (int's least value, through parentheses too) is `int`; a literal signed twice
 (`-(-2147483648)`, `numeric(38,0)` on the server) is not modelled; `2.50` is `numeric(3,2)`: the scale counts the digits after the point, trailing zeros too, and the
 precision adds those before it, less leading zeros (`A_literals_type_is_its_own_digits_or_characters`). `0x0A1B` is
@@ -2308,7 +2310,9 @@ A column's type is the one of highest precedence among its rows', to which each 
 (`A_values_column_takes_the_type_of_highest_precedence_among_its_rows`: `int` and `2.5` give `numeric(2,1)`). A column whose
 rows' values all have the same shape keeps it (each value's claims hold), and is nullable when any row's value is. A column of
 string literals only (the unpivot's label) is never null, `varchar` of the longest literal (at least 1), or `nvarchar` when any
-is `N'…'` (`A_values_column_of_string_literals_is_a_string_of_the_longest`); a `varchar` literal beyond ASCII is unknown, since
+is `N'…'` (`A_values_column_of_string_literals_is_a_string_of_the_longest`), and `max` when any is; without one, a `varchar`
+literal over 4000 characters beside an `N'…'` is cut to 4000, in the claimed set too
+(`A_values_column_of_long_string_literals_is_max_when_any_is_and_else_cut_beside_a_national_one`); a `varchar` literal beyond ASCII is unknown, since
 its length in bytes depends on the database's code page. Any other column is typed as a `UNION ALL` of its rows is, by the one
 rule for combining types ("Combining types" below), column by column: `(NULL), (N'text')` is `nvarchar(4)`, null by its
 `null-literal`, and a pair SQL Server refuses is unknown naming both types. `SetTypeGridTests` checks this form too, over every
