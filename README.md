@@ -569,11 +569,14 @@ to check it where a query can.
 - **A `FOR JSON` query that fails partway inside `TRY`**, where the `CATCH` doesn't throw, sends the JSON written before the error, and
   the call succeeds. The text doesn't parse, so the generated function throws and no wrong value arrives. `THROW` in the `CATCH`
   makes it an error of the call.
-- **A table the server refuses** counts as created unless the reason is a function, sequence, operator or conversion in its computed columns, `CHECK`s or `DEFAULT`s. So
-  where a script's `CREATE TABLE` fails for something else, such as two primary keys, a procedure over the table can be said to be refused
-  ([HAR2109](docs/diagnostics/HAR2109.md)) for an error of its own, though the server creates it, and it fails only when it runs.
-- **A view or function the server refuses for an error haruspex doesn't check**, such as two columns of `FOR XML RAW` with one name (6810), counts as created. So a
-  procedure that reads it can be said to be refused for an error of its own in the same way, though the server creates it.
+- **A table that isn't there, though haruspex counts it as created**, can have a procedure over it said to be refused
+  ([HAR2109](docs/diagnostics/HAR2109.md)) for an error of its own. The server creates the procedure, and it fails only when it runs.
+  Nothing tells haruspex that the table is missing where the server is too old for a type or clause in it, where a DDL trigger rolls its
+  `CREATE TABLE` back, where a script drops, renames or creates something by SQL built at run time or by a procedure it runs, or where a
+  script's one `USE` names another database than the project's.
+- **A view or function the server refuses for an error haruspex doesn't check**, such as two columns of `FOR XML RAW` with one name (6810),
+  counts as created. A procedure that reads it and has an error of its own can then be said to be refused, though the server creates it, and
+  it fails only when it runs.
 
 A case where a claim can be wrong because of how a database is set up, run or loaded,
 and which needs a decision or a larger change before the code handles it, is listed here until it is handled. Not every bug
