@@ -10,7 +10,7 @@ what each part claims, and what a program that writes or reads one must do. *Mus
 *must not* and *may* have their usual meanings. The format's JSON Schema, generated from the model, is
 [`schemas/ir`](../../schemas/ir/README.md), a file per version, each at an address that names it; the reasons behind the format are in the
 guide's chapter [The IR as a contract](../../docs/internals/10-the-ir-as-a-contract.md). What SQL Server's constructs give in
-the IR's terms is the SQL Server front end's, in [its README](../Haruspex.SqlServer.Inference/README.md#what-each-construct-gives-in-the-ir).
+the IR's terms is in [a page of its own](../../docs/ir-by-construct.md).
 
 The IR is the product: front ends write it, emitters read it, and it is a file, so each side can be written in whatever
 language suits it; an npm package reads it for one written in JavaScript or TypeScript
@@ -632,7 +632,7 @@ parameter and refuses a typed one
 `int32`, `int64`, `decimal` or `float`, and a `datetime` as `local` (no offset) or `offset`. Dates, times, identifiers and bytes
 are kinds, not strings, because in JSON they arrive as strings in a known format and in a rowset as a driver's native
 values, so an emitter can validate them only if it knows which each one is. What each kind's JSON value looks like is the
-front end's to say, from what its engine writes ([SQL Server's](../Haruspex.SqlServer.Inference/README.md#scalars-in-json)).
+front end's to say, from what its engine writes ([SQL Server's](../../docs/ir-by-construct.md#scalars-in-json)).
 
 ## Null reasons
 
@@ -874,7 +874,7 @@ true. A parameter's facets are its declared type's: what SQL Server keeps of a v
 that type, cutting a string short or rounding a decimal without an error. So they hold inside the body, and they are also the
 rule a client checks a value against before sending it
 ([decision 0054](../../docs/decisions/0054-a-parameter-is-checked-against-its-declared-type.md)). Where SQL Server's front end finds them, and
-which constraints it trusts, is in [its README](../Haruspex.SqlServer.Inference/README.md#facets-from-types-and-constraints).
+which constraints it trusts, is in [what each construct gives](../../docs/ir-by-construct.md#facets-from-types-and-constraints).
 
 ## Results
 
