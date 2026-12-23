@@ -127,11 +127,11 @@ public static partial class IrFit
 
             /// <summary>
             /// A value that must fit one of a union's variants whole: each is tried beside the others. When none fits, the union is refused whole, or,
-            /// where a key its schema refuses is all that keeps the value out of one, for that key.
+            /// where a key its schema refuses is all that keeps the value out of one, for what keeps it out of the nearest.
             /// </summary>
             private void OneOf(IrPathSegment[] path, IrUnion union, IrType given, IReadOnlyList<IrType> beside)
             {
-                List<IrFitFinding>? key = null;
+                var trials = new List<List<IrFitFinding>>();
                 List<IrType> outer = [.. beside.Except(union.Variants)];
                 foreach (var variant in union.Variants)
                 {
@@ -143,14 +143,18 @@ public static partial class IrFit
                         return;
                     }
 
-                    if (trial.Where(f => f.Verdict == IrFitVerdict.Refused).All(f => f.Why is ListedBeside or MayBeBeside or StrictRefuses))
-                        key ??= trial;
+                    trials.Add([.. trial.Where(f => f.Verdict == IrFitVerdict.Refused)]);
                 }
 
-                if (key is not null)
-                    findings.AddRange(key);
+                // The nearest is the one with the fewest changes, and of those one that has every key: its own key widened, say, rather than another's added.
+                // One changed at its own place is another kind of value, and not near.
+                var at = IrPath.Render(path);
+                if (trials.Any(t => t.All(OfKey)))
+                    findings.AddRange(trials.Where(t => t.All(f => OfKey(f) || f.Change.Path != at)).OrderBy(t => t.Count).ThenBy(t => t.Any(OfKey)).First());
                 else
                     Refuse(IrChangeKind.TypeChanged, path, Refusal, IrClaimText.Type(union), IrClaimText.Type(given));
+
+                static bool OfKey(IrFitFinding finding) => finding.Why is ListedBeside or MayBeBeside or StrictRefuses;
             }
 
             private void Scalar(IrPathSegment[] path, IrScalar accepting, IrScalar given)
@@ -217,7 +221,7 @@ public static partial class IrFit
                 if (flow == Flow.Results)
                 {
                     return dated && InJson(path) && !IrDateTimes.TakesWritten(accepting.Sql, given.Sql)
-                        ? "the server writes it in JSON with another fraction of a second, which the application's schema refuses"
+                        ? "the server writes it in JSON with seconds the application's schema refuses, such as another number of digits after the point"
                         : null;
                 }
 

@@ -44,7 +44,7 @@ public partial class IrFitTests
 
         Assert.Empty(Fit(application, Holding(either, ("One", false, [Key("a"), Key("b")]), ("Two", false, [Key("a"), Key("b")]))));
         Assert.StartsWith(
-            "refused: shop.held results[0].b: added (string",
+            "refused: shop.held results[0].b: type changed from number (int32) to string",
             Assert.Single(Fit(application, Holding(either, ("One", false, [Key("a"), Key("b", new IrScalar(IrScalarKind.String, null, null))]), ("Two", false, [Key("a"), Key("b")])))),
             StringComparison.Ordinal);
     }
