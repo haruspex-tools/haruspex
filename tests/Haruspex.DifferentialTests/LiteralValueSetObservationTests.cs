@@ -115,6 +115,7 @@ public class LiteralValueSetObservationTests(SqlServerFixture server)
         ("long_union_nested_step", $"SELECT '{new string('a', 8001)}' AS v UNION ALL (SELECT '{new string('a', 5000)}' UNION SELECT N'b')"),
         ("long_except_step", $"SELECT '{new string('a', 5000)}' AS v EXCEPT SELECT N'b' EXCEPT SELECT '{new string('a', 8001)}'"),
         ("long_intersect_step", $"SELECT '{new string('a', 8001)}' AS v UNION ALL SELECT '{new string('a', 5000)}' INTERSECT SELECT N'{new string('a', 4000)}'"),
+        ("long_union_step_exact", $"DECLARE @m TABLE (a varchar(max) NOT NULL); INSERT @m VALUES ('m'); (SELECT '{new string('a', 5000)}' AS v UNION ALL SELECT N'b') UNION ALL SELECT m.a FROM @m AS m"),
         ("long_union_derived", $"SELECT '{new string('a', 8001)}' AS v UNION ALL SELECT q.a FROM (SELECT '{new string('a', 5000)}' AS a UNION ALL SELECT N'b') AS q"),
         ("set_stored", """
             DECLARE @s TABLE (k int NOT NULL, c char(10) NULL, d decimal(3,1) NULL, i int NULL, v varchar(1) NULL,
@@ -224,7 +225,7 @@ public class LiteralValueSetObservationTests(SqlServerFixture server)
         Assert.Equal($"exact: {new string('a', 5000)}|b", Set("long_insert_one_row"));
 
         // Which queries are combined first decides what is cut, so no set is claimed where that may matter.
-        foreach (var form in (string[])["long_union_step", "long_union_nested_left", "long_union_nested_right", "long_union_nested_step", "long_except_step", "long_intersect_step"])
+        foreach (var form in (string[])["long_union_step", "long_union_nested_left", "long_union_nested_right", "long_union_nested_step", "long_except_step", "long_intersect_step", "long_union_step_exact"])
             Assert.Null(Set(form));
         Assert.Equal($"exact: {new string('a', 4000)}|{new string('a', 8001)}|b", Set("long_union_derived"));
         Assert.Equal("exact: ab        |pq        ", Set("set_stored", "c"));

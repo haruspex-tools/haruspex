@@ -1377,6 +1377,11 @@ integer or decimal literal is its own value, a one-item `exact` set (`'order'` i
 -2.5); what becomes of it in an expression is under "Closed value sets through expressions" below. A `float` or `money`
 literal has none ([decision 0229](../../docs/decisions/0229-a-literal-is-its-own-value-and-an-operand-s-set-is-converted-with-it.md)).
 
+A string or binary literal continued on the next line, a backslash directly before the line break, holds neither, so
+`'ab\⏎cd'` is `varchar(4)`. ScriptDom keeps both, and they are removed once, where text is parsed (`ServerReading`,
+`LineContinuationObservationTests`), so a CHECK, a description, a JSON path or a string written as a column's name holds what the
+server's does.
+
 ### SQLCMD variables
 
 A string literal holding a SQLCMD variable, `'$(Region)'`, is unknown with the reason `sqlcmd-variable`: a deployment puts the
@@ -1928,6 +1933,29 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   (`Nullif_over_json_text_is_text_or_null_in_every_context`). Over live JSON it nests as text in FOR JSON but as JSON in
   `json_object`, which one shape can't say, so it is unknown.
 
+## JSON text that is cut
+
+JSON text converted to another type may no longer be JSON, and the server gives no error (`JsonTextCutObservationTests`). So the text
+is claimed as JSON only where every value that may come out arrives whole (`Typer.JsonKept.cs`), and is otherwise a string of the
+expression's type:
+
+- **`CASE`, `IIF`, `CHOOSE`, `COALESCE`, a set operation, a `VALUES` list and an `INSERT` of several rows** cut a `varchar` of over 4000
+  characters to 4000 beside a national string when none of them is `max`. A declared column counts by its type, as its documents'
+  lengths aren't known: `IIF(…, d.long, N'{}')` over a `varchar(8000)` is `nvarchar(4000)`, and `IIF(…, d.long, '{}')` is still JSON.
+- **A parameter, a variable or an expression over one takes the collation of a column beside it** in any of those forms, so its
+  characters may change: `IIF(…, @p, d.brief)` over a column of code page 850 turns a curly quotation mark into a plain one. A
+  `varchar` is still JSON there only where one part at most isn't a literal, every part is of the database's collation, or every
+  part is a table's column (SQL Server refuses to combine columns of two collations). A literal must be ASCII. An expression that
+  holds a query isn't known to be of the database's collation, since its names and its stars are read in the query's own scope.
+- **`ISNULL`** converts its second argument to its first's type, whatever that is: a `varchar(100)` cuts it to 100. Into a `varchar`,
+  national text may also change, as a character the code page lacks becomes another, and U+FF02 becomes a quotation mark. So only an
+  ASCII literal, or `varchar` text of the same collation, is still JSON there.
+- **JSON built here** is `nvarchar(max)`, which cuts nothing, but for `json_query`'s over a string not of `max`, which is `nvarchar(4000)` and cuts a
+  long `varchar` as any national string does. Which it is goes with the value (`Value.IsLongJson`); where it isn't known, a value
+  that the shorter type would cut is unknown.
+
+JSON text keeps the type of the expression that gave it (`JsonTextShape.Text`), so an expression around it knows what it may cut.
+
 ## COALESCE and ISNULL over JSON
 
 The idiom `COALESCE((SELECT … FOR JSON PATH), '[]')` for "the lines, or none" behaves differently from `ISNULL`, and was
@@ -2040,8 +2068,8 @@ types"), leaving the conversion out where it changes nothing
   where the chain is `numeric(19,4)`). Padding (`char(2)` beside `char(5)`), national text, `max`, a collation, other digits
   and another type keep the conversion, so the type is the chain's; the kind of value always is the chain's
   (`IIF(1 = 1, 'abc', 5)` is `int`, and fails when run). A string keeps its own type only where no collation can differ (no
-  `COLLATE`, and only permanent tables' columns declared without one); elsewhere, where the two types differ, it is
-  unknown.
+  `COLLATE`, no query, and only permanent tables' columns declared without one); elsewhere, where the two types differ, it
+  is unknown.
 - **Which result is taken**, where haruspex works it out: comparisons of integer, decimal and `money` literals (`money` of at
   most four places), of binary literals of one length, and of anything with a NULL constant (UNKNOWN, even of a column);
   `IS NULL`, `BETWEEN` and `IN` over these; `NOT`, `AND` and `OR`, where `AND` with FALSE and `OR` with TRUE decide whatever

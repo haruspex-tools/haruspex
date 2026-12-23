@@ -198,6 +198,19 @@ examples of what 0.1.0 does, not all of it:
     `PATINDEX` of one are `bigint`. A `varchar` literal over 4,000 characters in a `VALUES` list beside an `N'…'`, in `FROM` or in an
     `INSERT`, is cut to 4,000, and its set of values holds it cut; cut in an `INSERT`, it is no longer read as JSON. A set operation that
     mixes operators or nests others in parentheses claims no set of values that holds a string of 4,000 characters or more.
+  - **JSON text that SQL Server may cut** was still read as JSON. It is now a string of the expression's own type, so generated code that
+    parsed it returns the text. It happens to a `varchar` over 4,000 characters, a literal or a column declared to hold JSON, beside an `N'…'`
+    or an `nvarchar` column in a `CASE`, `COALESCE`, set operation or `VALUES`. Where the national string is a literal in ASCII, leave out its `N` to
+    keep the JSON: `IIF(…, d.details, '{}')`. A cast of the column to `nvarchar(max)` keeps the document whole, but its type is then a plain
+    string, as any cast column's is. It also happens to the second argument of an `ISNULL` whose first is of a shorter type, or is a `varchar`
+    when the second is national. Beside `JSON_QUERY` of a string that isn't `max`, which is `nvarchar(4000)`, such a `varchar` is now unknown.
+  - **JSON text that may take another collation** was still read as JSON, and is now a string too. A parameter, a variable or an expression
+    combined with a `varchar` column takes the column's collation, whose code page may turn a character into a quotation mark. It happens
+    unless both are known to be of the database's collation, which a column read through a view, a derived table or a subquery isn't. Declare
+    the parameter `nvarchar` to keep its characters and the JSON. For the same reason a CASE, IIF or COALESCE that the server folds to one
+    string is of an unknown type where another result is a subquery and their lengths differ.
+  - **A literal continued on the next line**, with a backslash before the line break, held both. The server removes them, so its length, its set
+    of values, and a description or a column's name written so, no longer have them.
 - **A procedure is executed by its name with every part bracketed**, `request.execute('[sales].[get_order]')`, so a procedure whose name
   holds a space, a quote, a hyphen or a semicolon can be called, where the driver refused every call. A test double that matches the name
   it is given sees the brackets ([decision 0222](decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md)).

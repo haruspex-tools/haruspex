@@ -304,9 +304,9 @@ internal sealed partial class Typer
         {
             // Only an object or an array is given; under a strict path anything else is an error.
             if (path is null || found?.Shape is not { } some || ObjectsAndArrays(some) is not { } opened)
-                return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{column.ColumnIdentifier.Value} is JSON read from a document whose shape there is not known.", where), [Because()], IsLiveJson: true);
+                return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{column.ColumnIdentifier.Value} is JSON read from a document whose shape there is not known.", where), [Because()], IsLiveJson: true) { IsLongJson = true };
             var given = !found.MayBeNull && (path.Strict || (!found.MayBeMissing && found.Variants.All(IsObjectOrArray)));
-            return new Value(opened, given ? [] : [Because()], IsLiveJson: true);
+            return new Value(opened, given ? [] : [Because()], IsLiveJson: true) { IsLongJson = true };
         }
 
         return ScalarColumn(SyntaxReader.Type(column.DataType, search.Own), found, path, where, Because);
@@ -538,6 +538,10 @@ internal sealed partial class Typer
 
         var always = !found.MayBeNull && (path.Strict || (!found.MayBeMissing && found.Variants.All(IsObjectOrArray)));
         var noted = found.Variants.All(IsObjectOrArray) ? found : found with { Notes = [.. found.Notes, "json_query gives NULL for a scalar there under a lax path"] };
-        return new Value(given, always ? documentNull : NullReasons.Join(documentNull, [PathNull(at, noted)]), IsLiveJson: true);
+        var read = JsonQueryArgument(call.Parameters[0], scope);
+        return new Value(given, always ? documentNull : NullReasons.Join(documentNull, [PathNull(at, noted)]), IsLiveJson: true)
+        {
+            IsLongJson = read.IsLiveJson ? read.IsLongJson : LiteralOf(call.Parameters[0]) is not (StringLiteral, _) && TypeOf(read) is { IsMax: true },
+        };
     }
 }

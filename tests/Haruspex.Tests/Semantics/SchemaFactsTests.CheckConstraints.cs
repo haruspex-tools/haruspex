@@ -334,6 +334,10 @@ public partial class SchemaFactsTests
     [InlineData("CREATE PROCEDURE dbo.load AS EXEC sp_executesql N'ALTER TABLE t NOCHECK CONSTRAINT ck_c';")]
     [InlineData("CREATE PROCEDURE dbo.load AS EXEC sys.sp_executesql @stmt = N'BULK INSERT dbo.t FROM ''/data/t.csv'';';")]
     [InlineData("CREATE PROCEDURE dbo.load AS EXEC (N'EXEC (N''ALTER TABLE dbo.t NOCHECK CONSTRAINT ck_c'')');")]
+    // Continued with a backslash, the outer literal is joined first, and what it holds is then a script of its own, whose literals are
+    // joined in turn (observed: Dynamic_sql_is_joined_as_a_literal_and_then_as_a_script).
+    [InlineData("CREATE PROCEDURE dbo.load AS EXEC (N'ALTER TABLE dbo.t NO\\\nCHECK CONSTRAINT ck_c');")]
+    [InlineData("CREATE PROCEDURE dbo.load AS EXEC (N'EXEC (N''ALTER TABLE dbo.t NO\\\\\n\nCHECK CONSTRAINT ck_c'')');")]
     public void A_nocheck_in_literal_dynamic_sql_of_a_body_disables_the_constraint(string script) =>
         Assert.Equal("-2147483648", Bound(Facts(Checked + script).Min));
 

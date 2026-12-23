@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference;
@@ -89,17 +90,24 @@ internal sealed partial class Typer
         [.. rows.Select((r, n) => (IReadOnlyList<Value>)[.. r.Select((value, i) => CutsBesideNational(rows, n, i) ? CutToNational(value) : value)])];
 
     /// <summary>Whether a value of an INSERT's VALUES may be cut to 4000 characters before it is stored (<see cref="CutBesideNational"/>).</summary>
+    /// <remarks>JSON built here is national, and of max where <see cref="Value.IsLongJson"/> says so; any other may be of 4000 characters at most.</remarks>
     /// <param name="rows">The rows' values.</param>
     /// <param name="row">Which row the value is in.</param>
     /// <param name="column">Which column it is in.</param>
     internal static bool CutsBesideNational(List<IReadOnlyList<Value>> rows, int row, int column) =>
         StringOf(rows[row][column]) is { IsNational: false } own && own.Length > BuiltInType.NVarChar.MostLength
-        && rows.Any(r => StringOf(r[column]) is { IsNational: true })
-        && !rows.Any(r => StringOf(r[column]) is { IsMax: true });
+        && rows.Any(r => r[column].IsLiveJson || StringOf(r[column]) is { IsNational: true })
+        && !rows.Any(r => r[column].IsLongJson || StringOf(r[column]) is { IsMax: true });
 
-    /// <summary>A value whose set holds a string of over 4000 characters, with each such string cut to 4000; any other unchanged.</summary>
+    /// <summary>
+    /// A value whose set holds a string of over 4000 characters, with each such string cut to 4000; JSON text as a string that may not
+    /// be JSON; any other unchanged.
+    /// </summary>
     private static Value CutToNational(Value value)
     {
+        // JSON cut short isn't JSON: what is left is a string of the value's type.
+        if (value.Shape is JsonTextShape { Text: { } text })
+            return value with { Shape = text.WithFacets(ScalarFacets.TypeOnly(text.Type.Facets)) };
         var national = ScalarType.CharacterString(national: true, varying: true, BuiltInType.NVarChar.MostLength);
         return value.Shape is ScalarShape { BuiltIn: { } from, Type.Facets.Values: { } set } && HoldsAsLongAs(value, national.Length + 1)
             ? SetReplaced(value, ConvertedSet(set, from, national, cutsPadding: false, stored: false))

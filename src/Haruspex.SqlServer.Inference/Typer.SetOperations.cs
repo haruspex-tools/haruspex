@@ -144,7 +144,7 @@ internal sealed partial class Typer
         for (var c = 0; c < count; c++)
         {
             var first = rows[0].Columns[c];
-            var value = SetColumn([.. rows.Select(r => r.Columns[c])], node, first.At);
+            var value = SetColumn([.. rows.Select(r => r.Columns[c])], node, first.At, atOnce);
             if (!atOnce && HoldsAsLongAs(value, BuiltInType.NVarChar.MostLength))
                 value = SetReplaced(value, null);
             columns.Add(new RowColumn(first.Name, value, first.At)
@@ -205,19 +205,34 @@ internal sealed partial class Typer
     /// One column of a set operation, from that column of every query (see <see cref="Combine(List{Row}, List{BinaryQueryExpression}, SourceLocation, bool)"/>),
     /// or of a VALUES list, from that column of every row, as a UNION ALL of its rows (<see cref="UnionAll"/>).
     /// </summary>
+    /// <param name="columns">That column of every query, or row.</param>
+    /// <param name="node">Which queries' values come out.</param>
+    /// <param name="at">Where the set operation is.</param>
+    /// <param name="atOnce">Whether the server combines them in one step (<see cref="CombinedAtOnce"/>).</param>
     /// <param name="column">How a reason it gives names the column.</param>
     /// <remarks>
     /// A column one query masks is masked in every row, whichever query gave it: <c>SELECT rating … UNION ALL SELECT 42</c> gives
     /// <c>0</c> for the 42 too (observed: <c>A_set_operation_s_column_is_masked_when_one_query_s_is</c>).
     /// </remarks>
-    private Value SetColumn(List<RowColumn> columns, SetNode node, SourceLocation at, string column = "This set operation's column")
+    private Value SetColumn(List<RowColumn> columns, SetNode node, SourceLocation at, bool atOnce = true, string column = "This set operation's column")
     {
-        var value = SetColumnUnmasked(columns, node, at, column);
+        var value = SetColumnUnmasked(columns, node, at, atOnce, column);
         return columns.Select(c => c.Value.MaskedBy).FirstOrDefault(by => by is not null) is { } masked ? value.Masked(masked, at) : value;
     }
 
+    /// <summary>
+    /// Whether combining these columns in steps may cut one: a <c>varchar</c> of over 4000 characters, not max, and a national string
+    /// not of max, which a step may combine before it meets one of max. JSON built here may be such a string (<see cref="Value.IsLongJson"/>).
+    /// </summary>
+    private static bool MayBeCutInAStep(List<RowColumn> columns)
+    {
+        var types = columns.Select(c => StringOf(c.Value)).ToList();
+        return types.Any(t => t is { IsNational: false, IsMax: false } && t.Length > BuiltInType.NVarChar.MostLength)
+            && (columns.Any(c => c.Value is { IsLiveJson: true, IsLongJson: false }) || types.Any(t => t is { IsNational: true, IsMax: false }));
+    }
+
     /// <summary>One column of a set operation, as <see cref="SetColumn"/> gives it before any mask.</summary>
-    private Value SetColumnUnmasked(List<RowColumn> columns, SetNode node, SourceLocation at, string column)
+    private Value SetColumnUnmasked(List<RowColumn> columns, SetNode node, SourceLocation at, bool atOnce, string column)
     {
         static bool IsNull(RowColumn c) => c.Expression is { } e && Strip(e) is NullLiteral;
         var given = columns.Where(c => !IsNull(c)).ToList();
@@ -242,11 +257,13 @@ internal sealed partial class Typer
         var output = node.Out.Select(i => columns[i]).Where(c => !IsNull(c)).ToList();
         if (given.Any(c => IsJson(c.Value)))
         {
-            var (json, content) = JsonContent(output.Select(c => (c.Expression ?? new NullLiteral(), c.Value)));
-            if (json)
+            var parts = output.Select(c => (c.Expression ?? new NullLiteral(), c.Value)).ToList();
+            var (json, content) = JsonContent(parts);
+            if (json && CombinedText([.. given.Select(c => (c.Expression ?? new NullLiteral(), c.Value))], at) is { } whole
+                && !MayChange(parts, whole.Type, OneCollation(given.Select(c => (c.Expression, c.HasPlainCollation, c.Origin is not null)))) && (atOnce || !MayBeCutInAStep(given)))
             {
                 var because = SetNulls(node, [.. columns.Select(c => IsNull(c) ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
-                return new Value(new JsonTextShape(content), because);
+                return new Value(JsonText(content, whole, at), because);
             }
 
             if (live)
@@ -395,7 +412,8 @@ internal sealed partial class Typer
                 values.Add(new Value(
                     Unsupported(IrUnknownReason.JsonShapeUnknown, $"{name}.{column.ColumnIdentifier.Value} is JSON read from a document: its shape is in the data.", where),
                     [JsonValue(where)],
-                    IsLiveJson: true));
+                    IsLiveJson: true)
+                { IsLongJson = true });
                 continue;
             }
 

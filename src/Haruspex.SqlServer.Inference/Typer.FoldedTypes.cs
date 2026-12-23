@@ -422,23 +422,31 @@ internal sealed partial class Typer
     /// <summary>
     /// Whether every string <paramref name="expression"/> reads is of the database's default collation, as the server derives
     /// it: no <c>COLLATE</c>, and every column a permanent table's declared without one. A variable, a parameter and a literal
-    /// take the database's default.
+    /// take the database's default. One that holds a query isn't known to be: its names and its stars are read in that query's own scope
+    /// (observed: <c>parameter_inner_name</c> and the forms after it in JsonTextCutObservationTests).
     /// </summary>
     private bool PlainCollation(ScalarExpression expression, ReadScope scope)
     {
         var finder = new CollationFinder();
         expression.Accept(finder);
-        return !finder.Collated && finder.Columns.All(c => binder.Resolve(c, scope.Bound) is TableColumn { Column.Collation: null, Table.Name.Name: var name } && !name.StartsWith('#'));
+        return !finder.Collated && !finder.HoldsQuery && finder.Columns.All(c => binder.Resolve(c, scope.Bound) is TableColumn column && IsPlain(column));
     }
 
-    /// <summary>Every column reference in an expression, and whether any part of it is under <c>COLLATE</c>.</summary>
+    /// <summary>Whether a column is a permanent table's, declared without a collation, and so of the database's. A computed one's is its expression's.</summary>
+    private static bool IsPlain(TableColumn column) => column.Column is { Collation: null, IsComputed: false } && !column.Table.Name.Name.StartsWith('#');
+
+    /// <summary>Every column reference in an expression, whether any part of it is under <c>COLLATE</c>, and whether it holds a query.</summary>
     private sealed class CollationFinder : TSqlFragmentVisitor
     {
         public List<ColumnReferenceExpression> Columns { get; } = [];
 
         public bool Collated { get; private set; }
 
+        public bool HoldsQuery { get; private set; }
+
         public override void Visit(ColumnReferenceExpression node) => Columns.Add(node);
+
+        public override void Visit(QueryExpression node) => HoldsQuery = true;
 
         public override void Visit(PrimaryExpression node) => Collated |= node.Collation is not null;
     }

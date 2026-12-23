@@ -186,9 +186,10 @@ internal sealed partial class Typer
 
             // Rows of one type hold what any of them holds (the knowledge join). The server folds the column to its literal
             // only when there is one row: of several, even the same literal, it counts the type's digits (observed:
-            // A_values_lists_int_column_is_a_constant_in_one_row_only).
+            // A_values_lists_int_column_is_a_constant_in_one_row_only). JSON text of two collations may change, though its type
+            // is one (OneCollation), so it is combined as a set operation's is, below.
             var first = column[0];
-            if (column.All(v => v.IsLiveJson == first.IsLiveJson && v.Shape == first.Shape))
+            if (column.All(v => v.IsLiveJson == first.IsLiveJson && v.Shape == first.Shape) && (first.IsLiveJson || !IsJson(first)))
             {
                 values.Add(column.Count == 1 ? first : column.Skip(1).Aggregate(first, (a, b) => Value.Join(a, b, at, $"{name}.{names[i]}")) with { Digits = IntDigits.OfType });
                 continue;
@@ -202,10 +203,13 @@ internal sealed partial class Typer
             values.Add(column.Any(v => v.IsLiveJson)
                 ? Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{name}.{names[i]}: JSON beside values of another kind is not modelled.", at))
                 : SetColumn(
-                    [.. column.Select((v, r) => new RowColumn(names[i], v, At(table.RowValues[r].ColumnValues[i]), Expression: table.RowValues[r].ColumnValues[i]))],
+                    [.. column.Select((v, r) => new RowColumn(names[i], v, At(table.RowValues[r].ColumnValues[i]), Origin(table.RowValues[r].ColumnValues[i], scope), table.RowValues[r].ColumnValues[i])
+                    {
+                        HasPlainCollation = PlainCollation(table.RowValues[r].ColumnValues[i], scope),
+                    })],
                     UnionAll(column.Count),
                     at,
-                    $"{name}.{names[i]}"));
+                    column: $"{name}.{names[i]}"));
         }
 
         return new LocalRelationValues([.. names], [.. values], null)

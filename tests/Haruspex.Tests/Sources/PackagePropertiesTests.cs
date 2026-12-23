@@ -65,4 +65,8 @@ public class PackagePropertiesTests
 
         Assert.Equal(levels, string.Join(" ", property.Levels.Select(l => $"{l.Type}:{l.Name}")));
     }
+
+    [Fact]
+    public void A_value_continued_with_a_backslash_is_joined() =>
+        Assert.Equal((true, "upside", null), PackageProperties.Value("N'up\\\nside'"));
 }

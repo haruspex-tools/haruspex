@@ -49,7 +49,7 @@ public static partial class QueryFileReader
         // runs it; ANSI_NULLS too is set on, as the walk takes it
         // (docs/decisions/0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md).
         using var reader = new StringReader(text);
-        if (OperatorGrouping.AsServer(new TSql170Parser(initialQuotedIdentifiers: true).Parse(reader, out var errors)) is not TSqlScript script || errors.Count > 0)
+        if (ServerReading.AsServer(new TSql170Parser(initialQuotedIdentifiers: true).Parse(reader, out var errors)) is not TSqlScript script || errors.Count > 0)
             return new Failed<QueryFile>([.. errors.Select(e => new Diagnostic(SourceCodes.ParseError, e.Message, new SourceLocation(relative, e.Line, e.Column)))]);
 
         if (script.Batches is not [var batch])

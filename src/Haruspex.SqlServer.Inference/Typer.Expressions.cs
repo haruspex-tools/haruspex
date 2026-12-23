@@ -98,7 +98,7 @@ internal sealed partial class Typer
 
             // A column's JSON is a string of the column's type; JSON built here is nvarchar(max).
             JsonTextShape { Text: { } text } => text.BuiltIn,
-            JsonTextShape => new ScalarType(BuiltInType.NVarChar, -1),
+            JsonTextShape { IsTypeKnown: true } => new ScalarType(BuiltInType.NVarChar, -1),
             _ => null,
         };
     }
