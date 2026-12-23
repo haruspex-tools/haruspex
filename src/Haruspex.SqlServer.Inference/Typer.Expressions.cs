@@ -455,7 +455,7 @@ internal sealed partial class Typer
         if (DimensionsOf(value) is not null)
             return FromVector(value, to, shape, call, attempt);
         if (value.IsLiveJson)
-            return FromLiveJson(value, operand, to, shape, call, scope, styled);
+            return FromLiveJson(value, operand, to, shape, call, scope, styled, attempt);
 
         var from = OperandOf(value, operand);
 
@@ -722,6 +722,8 @@ internal sealed partial class Typer
                 : Expression(literal, scope);
         }
 
+        // A plus sign gives any value back as it is: JSON is still JSON, and nests as it does without one (observed:
+        // A_plus_sign_before_json_changes_nothing).
         var operand = Expression(unary.Expression, scope);
         if (operand.Shape is UnknownShape || unary.UnaryExpressionType == UnaryExpressionType.Positive)
             return operand;

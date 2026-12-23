@@ -8,6 +8,9 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="MaxItems">The most items, when bounded.</param>
 internal sealed record ArrayShape(Shape Items, EquatableArray<IrNullReason> ItemsNullableBecause, int? MinItems = null, int? MaxItems = null) : Shape
 {
+    /// <summary>Never an <see cref="OpaqueShape"/>.</summary>
+    public Shape Items { get; init => field = value.Stated(); } = Items.Stated();
+
     /// <summary>Whether a strict read not certain to run fails on a null item (<see cref="IrArray.ItemsMayBeNonNull"/>).</summary>
     public bool ItemsMayBeNonNull { get; init; }
 }

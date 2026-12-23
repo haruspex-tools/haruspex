@@ -22,10 +22,9 @@
           "maximum": 2147483647
         },
         "quantity": {
-          "description": "SQL type smallint. Facts: min from the check types/line_list.sql:4:32.",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 32767
+          "description": "SQL type smallint. Facts: min from the check types/line_list.sql:4:32; values from the expression at procedures/basket_total.sql:7:69.",
+          "enum": [2
+          ]
         },
         "note": {
           "description": "SQL type nvarchar(200). May be null: parameter (@note).",

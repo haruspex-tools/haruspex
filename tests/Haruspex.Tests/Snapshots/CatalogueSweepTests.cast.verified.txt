@@ -1165,11 +1165,11 @@ CAST(j AS float) -> unknown unsupported-query: dbo.p1163: CAST(j AS float) conve
 CAST(j AS real) -> unknown unsupported-query: dbo.p1164: CAST(j AS real) converts json to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
 CAST(j AS float(24)) -> unknown unsupported-query: dbo.p1165: CAST(j AS float(24)) converts json to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
 CAST(j AS float(25)) -> unknown unsupported-query: dbo.p1166: CAST(j AS float(25)) converts json to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
-CAST(j AS char(3)) -> unknown (no unknown recorded)
-CAST(j AS varchar(10)) -> unknown (no unknown recorded)
-CAST(j AS varchar(max)) -> unknown (no unknown recorded)
-CAST(j AS nchar(3)) -> unknown (no unknown recorded)
-CAST(j AS nvarchar(10)) -> unknown (no unknown recorded)
+CAST(j AS char(3)) -> char(3) string {length=3}
+CAST(j AS varchar(10)) -> varchar(10) string {length<=10}
+CAST(j AS varchar(max)) -> varchar(max) string
+CAST(j AS nchar(3)) -> nchar(3) string {length<=3}
+CAST(j AS nvarchar(10)) -> nvarchar(10) string {length<=10}
 CAST(j AS nvarchar(max)) -> unknown (no unknown recorded)
 CAST(j AS date) -> unknown unsupported-query: dbo.p1173: CAST(j AS date) converts json to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
 CAST(j AS time(3)) -> unknown unsupported-query: dbo.p1174: CAST(j AS time(3)) converts json to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
@@ -1183,8 +1183,8 @@ CAST(j AS varbinary(10)) -> unknown unsupported-query: dbo.p1181: CAST(j AS varb
 CAST(j AS xml) -> unknown unsupported-query: dbo.p1182: CAST(j AS xml) converts json to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(j AS sql_variant) -> unknown unsupported-query: dbo.p1183: CAST(j AS sql_variant) converts json to sql_variant, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to sql_variant.
 CAST(j AS json) -> unknown (no unknown recorded)
-CAST(j AS varchar) -> unknown (no unknown recorded)
-CAST(j AS nvarchar) -> unknown (no unknown recorded)
+CAST(j AS varchar) -> varchar(30) string {length<=30}
+CAST(j AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(j AS varbinary) -> unknown unsupported-query: dbo.p1187: CAST(j AS varbinary) converts json to varbinary, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to varbinary.
 CAST(1 AS bit) -> bit boolean
 CAST(1 AS tinyint) -> tinyint number/uint8 {[0 255]}

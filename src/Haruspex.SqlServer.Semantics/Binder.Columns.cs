@@ -223,13 +223,13 @@ public sealed partial class Binder
 
     /// <summary>
     /// Whether a source further out may be the one a qualifier names where the nearest only may be: as for a column
-    /// (<see cref="Outranks"/>), a one-part qualifier that differs only in case from both names neither or the nearest.
+    /// (<see cref="Outranks"/>), a one-part qualifier that differs only in case from both names neither or the nearest. One further out
+    /// that is surely named doesn't, so it may be.
     /// </summary>
     private bool QualifierOutranks(List<Identifier> qualifier, (BoundSource Source, NameMatch Match) nearest, (BoundSource Source, NameMatch Match) further) =>
-        further.Match == NameMatch.Same
-        || !(qualifier is [var one]
-            && nearest.Source.Alias is { } near && Model.Names.DiffersOnlyInCase(near, one.Value)
-            && further.Source.Alias is { } far && Model.Names.DiffersOnlyInCase(far, one.Value));
+        !(qualifier is [var one]
+          && nearest.Source.Alias is { } near && Model.Names.DiffersOnlyInCase(near, one.Value)
+          && further.Source.Alias is { } far && Model.Names.DiffersOnlyInCase(far, one.Value));
 
     /// <summary>Whether any scope from <paramref name="scope"/> outward passes <paramref name="test"/>.</summary>
     private static bool Further(QueryScope? scope, Func<QueryScope, bool> test)

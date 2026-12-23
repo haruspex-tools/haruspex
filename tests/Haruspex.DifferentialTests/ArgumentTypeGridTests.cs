@@ -184,6 +184,27 @@ public class ArgumentTypeGridTests(SqlServerFixture server)
         Assert.Contains(errors, e => e is null);
     }
 
+    /// <summary>
+    /// JSON, its text and a column of each type haruspex doesn't model, through everything that takes a value (<see cref="OpaqueSweep"/>): a module
+    /// is warned of only where the server refuses it.
+    /// </summary>
+    [Fact]
+    public async Task Whatever_is_refused_over_a_value_of_no_scalar_type_is_refused_by_the_server()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var definitions = OpaqueSweep.Uses.Select((u, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {u.Body};")).ToList();
+        var warned = RefusedModules.Warned(OpaqueSweep.Table, definitions, 170);
+        List<int> refused = [.. Enumerable.Range(0, definitions.Count).Where(i => warned.ContainsKey(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")))];
+        await using var scratch = await server.ScratchAsync(Collation);
+        await scratch.ExecuteAsync(OpaqueSweep.Table, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        var errors = await RefusedModules.OnlyErrors(session, [.. refused.Select(i => definitions[i])], token);
+
+        Assert.Empty(refused.Where((_, k) => errors[k] is null).Select(i => $"{definitions[i]} haruspex {warned[string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")]}"));
+        Assert.InRange(refused.Count, definitions.Count / 10, definitions.Count - OpaqueSweep.Operands.Length);
+    }
+
     [Fact]
     public void Every_row_has_a_call_of_each_number_of_arguments_and_every_function_a_row_or_a_place_in_the_list_without()
     {

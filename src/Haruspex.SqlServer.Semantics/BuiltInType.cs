@@ -292,14 +292,15 @@ public sealed class BuiltInType
 
     /// <summary>
     /// Whether it ranks at least as high as <paramref name="other"/> in data type precedence, so that of two values of these
-    /// types the other converts to it. Throws for a type of no precedence, of which nothing is claimed.
+    /// types the other converts to it; a type does beside itself, whatever its rank. Null where it isn't known: beside another
+    /// type, where either has no precedence (<see cref="Precedence"/>), so that a caller has to say what it does then.
     /// </summary>
-    public bool RanksAtLeast(BuiltInType other)
+    public bool? RanksAtLeast(BuiltInType other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        if (Precedence is not { } mine || other.Precedence is not { } theirs)
-            throw new InvalidOperationException($"No precedence is claimed for {(Precedence is null ? this : other).Name}.");
-        return mine <= theirs;
+        if (this == other)
+            return true;
+        return Precedence is { } mine && other.Precedence is { } theirs ? mine <= theirs : null;
     }
 
     /// <summary>Whether it is one of <paramref name="types"/>.</summary>

@@ -98,4 +98,44 @@ public partial class RefinementTests
         Assert.False(Field(doc, "label").Nullable);
         Assert.Equal([IrNullRule.UnmatchedRow], Rules(doc, "a"));
     }
+
+    [Theory]
+    [InlineData("dbo.u AS y LEFT JOIN (dbo.u AS u JOIN dbo.pair AS p ON p.v = t.n) ON u.id = y.id")]
+    [InlineData("(dbo.u AS u JOIN dbo.pair AS p ON p.v = t.n) RIGHT JOIN dbo.u AS y ON u.id = y.id")]
+    [InlineData("dbo.u AS y FULL JOIN (dbo.u AS u JOIN dbo.pair AS p ON p.v = t.n) ON u.id = y.id")]
+    [InlineData("(dbo.u AS u JOIN dbo.pair AS p ON p.v = t.n) FULL JOIN dbo.u AS y ON u.id = y.id")]
+    public void An_inner_joins_on_inside_an_optional_side_proves_nothing_of_a_source_outside_it(string from)
+    {
+        // An_inner_joins_on_inside_an_optional_side_keeps_a_row_whose_outer_column_fails_it: the row of t is returned with y's
+        // row and no match, whatever the ON says of t.
+        var doc = Procedure($"SELECT x.n FROM dbo.t AS t CROSS APPLY (SELECT TOP (3) t.n FROM {from}) AS x;");
+
+        Assert.Equal([IrNullRule.NullableColumn], Rules(doc, "n"));
+    }
+
+    [Fact]
+    public void An_inner_joins_on_inside_an_optional_side_proves_what_holds_of_every_source_of_that_side()
+    {
+        // u isn't of the inner join, but is of the same optional side: where its row is there, the ON held of it
+        // (An_inner_joins_on_inside_an_optional_side_holds_of_every_row_of_that_side).
+        var doc = Procedure("""
+            SELECT u.t_id, p.v FROM dbo.t AS t
+            LEFT JOIN (dbo.u AS u CROSS APPLY (dbo.pair AS q JOIN dbo.pair AS p ON p.v = u.t_id)) ON u.id = t.id;
+            """);
+
+        Assert.Equal([IrNullRule.UnmatchedRow], Rules(doc, "t_id"));
+        Assert.Equal([IrNullRule.UnmatchedRow], Rules(doc, "v"));
+    }
+
+    [Fact]
+    public void An_inner_joins_on_proves_nothing_beyond_the_nearest_of_two_optional_sides()
+    {
+        // u's row is there without a match of its own OUTER APPLY.
+        var doc = Procedure("""
+            SELECT u.t_id FROM dbo.t AS t
+            LEFT JOIN (dbo.u AS u OUTER APPLY (dbo.pair AS q JOIN dbo.pair AS p ON p.v = u.t_id)) ON u.id = t.id;
+            """);
+
+        Assert.Equal([IrNullRule.NullableColumn, IrNullRule.UnmatchedRow], Rules(doc, "t_id"));
+    }
 }

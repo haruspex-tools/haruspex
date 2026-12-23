@@ -202,8 +202,8 @@ internal sealed partial class Typer
         var given = columns.Where(c => !IsNull(c)).ToList();
         if (given.Count == 0)
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "Every query of this set operation gives NULL in this column.", at));
-        if (given.FirstOrDefault(c => c.Value.Shape is UnknownShape) is { } unknown)
-            return unknown.Value;
+        if (given.Select(c => c.Value.AsOperand()).FirstOrDefault(v => v.Shape is UnknownShape) is { } unknown)
+            return unknown;
 
         // Over JSON a set operation's column has one form for every row. A UNION's is text when one query's JSON is never folded
         // to a constant, and JSON when every query's is json_query of a constant (observed:

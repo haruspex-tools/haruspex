@@ -36,7 +36,7 @@ internal sealed partial class Typer
         var value = read();
         notJson = value.JsonWhy;
         var shape = value.IsLiveJson ? value.Shape : value.Shape is JsonTextShape { Content: var content } ? content : Assembled(value, document);
-        return shape is null or UnknownShape or RecursiveShape ? null : (shape, value.NullableBecause);
+        return shape is null or UnknownShape or OpaqueShape or RecursiveShape ? null : (shape, value.NullableBecause);
     }
 
     // ---- paths --------------------------------------------------------------------------------------------------------

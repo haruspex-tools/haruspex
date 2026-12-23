@@ -1556,7 +1556,7 @@ DATALENGTH(bin4) -> int number/int32 {[-2147483648 2147483647]}
 DATALENGTH(vb10) -> int number/int32 {[-2147483648 2147483647]}
 DATALENGTH(x) -> int number/int32 {[-2147483648 2147483647]}
 DATALENGTH(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-DATALENGTH(j) -> unknown (no unknown recorded)
+DATALENGTH(j) -> unknown unsupported-expression: DATALENGTH(j): a length of a value of this type is not modelled.
 DATALENGTH(1) -> int number/int32 {[-2147483648 2147483647]}
 DATALENGTH(12345) -> int number/int32 {[-2147483648 2147483647]}
 DATALENGTH(2.50) -> int number/int32 {[-2147483648 2147483647]}
@@ -3421,11 +3421,11 @@ QUOTENAME(f) -> unknown unsupported-expression: QUOTENAME(f): QUOTENAME of a val
 QUOTENAME(r) -> unknown unsupported-expression: QUOTENAME(r): QUOTENAME of a value that is not a string is not modelled.
 QUOTENAME(f24) -> unknown unsupported-expression: QUOTENAME(f24): QUOTENAME of a value that is not a string is not modelled.
 QUOTENAME(f25) -> unknown unsupported-expression: QUOTENAME(f25): QUOTENAME of a value that is not a string is not modelled.
-QUOTENAME(c3) -> nvarchar(258) string {length<=258}
-QUOTENAME(v10) -> nvarchar(258) string {length<=258}
+QUOTENAME(c3) -> nvarchar(258) string null:out-of-range {length<=258}
+QUOTENAME(v10) -> nvarchar(258) string null:out-of-range {length<=258}
 QUOTENAME(vx) -> nvarchar(258) string null:out-of-range {length<=258}
-QUOTENAME(nc3) -> nvarchar(258) string {length<=258}
-QUOTENAME(nv10) -> nvarchar(258) string {length<=258}
+QUOTENAME(nc3) -> nvarchar(258) string null:out-of-range {length<=258}
+QUOTENAME(nv10) -> nvarchar(258) string null:out-of-range {length<=258}
 QUOTENAME(nvx) -> nvarchar(258) string null:out-of-range {length<=258}
 QUOTENAME(dt) -> unknown unsupported-expression: QUOTENAME(dt): QUOTENAME of a value that is not a string is not modelled.
 QUOTENAME(tm3) -> unknown unsupported-expression: QUOTENAME(tm3): QUOTENAME of a value that is not a string is not modelled.
@@ -3461,11 +3461,11 @@ QUOTENAME(f, '`') -> unknown unsupported-expression: QUOTENAME(f, '`'): QUOTENAM
 QUOTENAME(r, '`') -> unknown unsupported-expression: QUOTENAME(r, '`'): QUOTENAME of a value that is not a string is not modelled.
 QUOTENAME(f24, '`') -> unknown unsupported-expression: QUOTENAME(f24, '`'): QUOTENAME of a value that is not a string is not modelled.
 QUOTENAME(f25, '`') -> unknown unsupported-expression: QUOTENAME(f25, '`'): QUOTENAME of a value that is not a string is not modelled.
-QUOTENAME(c3, '`') -> nvarchar(258) string {length<=258}
-QUOTENAME(v10, '`') -> nvarchar(258) string {length<=258}
+QUOTENAME(c3, '`') -> nvarchar(258) string null:out-of-range {length<=258}
+QUOTENAME(v10, '`') -> nvarchar(258) string null:out-of-range {length<=258}
 QUOTENAME(vx, '`') -> nvarchar(258) string null:out-of-range {length<=258}
-QUOTENAME(nc3, '`') -> nvarchar(258) string {length<=258}
-QUOTENAME(nv10, '`') -> nvarchar(258) string {length<=258}
+QUOTENAME(nc3, '`') -> nvarchar(258) string null:out-of-range {length<=258}
+QUOTENAME(nv10, '`') -> nvarchar(258) string null:out-of-range {length<=258}
 QUOTENAME(nvx, '`') -> nvarchar(258) string null:out-of-range {length<=258}
 QUOTENAME(dt, '`') -> unknown unsupported-expression: QUOTENAME(dt, '`'): QUOTENAME of a value that is not a string is not modelled.
 QUOTENAME(tm3, '`') -> unknown unsupported-expression: QUOTENAME(tm3, '`'): QUOTENAME of a value that is not a string is not modelled.
@@ -9630,7 +9630,7 @@ UNISTR(bin4 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-exp
 UNISTR(vb10 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: vb10 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
 UNISTR(x COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: x COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
 UNISTR(sv COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-UNISTR(j COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown (no unknown recorded)
+UNISTR(j COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: j COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
 UNISTR(1 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: 1 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
 UNISTR(12345 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: 12345 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
 UNISTR(2.50 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: 2.50 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
@@ -9670,7 +9670,7 @@ EDIT_DISTANCE(bin4 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupporte
 EDIT_DISTANCE(vb10 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: vb10 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE(x COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: x COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE(sv COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-EDIT_DISTANCE(j COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown (no unknown recorded)
+EDIT_DISTANCE(j COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: j COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE(1 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 1 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE(12345 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 12345 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE(2.50 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 2.50 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
@@ -9750,7 +9750,7 @@ EDIT_DISTANCE_SIMILARITY(bin4 COLLATE Latin1_General_100_CI_AS, N'ab') -> unknow
 EDIT_DISTANCE_SIMILARITY(vb10 COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown unsupported-expression: vb10 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE_SIMILARITY(x COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown unsupported-expression: x COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE_SIMILARITY(sv COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-EDIT_DISTANCE_SIMILARITY(j COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown (no unknown recorded)
+EDIT_DISTANCE_SIMILARITY(j COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown unsupported-expression: j COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE_SIMILARITY(1 COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown unsupported-expression: 1 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE_SIMILARITY(12345 COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown unsupported-expression: 12345 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE_SIMILARITY(2.50 COLLATE Latin1_General_100_CI_AS, N'ab') -> unknown unsupported-expression: 2.50 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
@@ -9790,7 +9790,7 @@ JARO_WINKLER_DISTANCE(bin4 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown un
 JARO_WINKLER_DISTANCE(vb10 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: vb10 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 JARO_WINKLER_DISTANCE(x COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: x COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 JARO_WINKLER_DISTANCE(sv COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-JARO_WINKLER_DISTANCE(j COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown (no unknown recorded)
+JARO_WINKLER_DISTANCE(j COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: j COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 JARO_WINKLER_DISTANCE(1 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 1 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 JARO_WINKLER_DISTANCE(12345 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 12345 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 JARO_WINKLER_DISTANCE(2.50 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 2.50 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
@@ -9830,7 +9830,7 @@ JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, bin4) -> unknown 
 JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, vb10) -> unknown unsupported-expression: JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, vb10): SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.
 JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, x) -> unknown unsupported-expression: JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, x): SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.
 JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, j) -> unknown (no unknown recorded)
+JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, j) -> unknown unsupported-expression: JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, j): SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.
 JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, 1) -> unknown unsupported-expression: JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, 1): SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.
 JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, 12345) -> unknown unsupported-expression: JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, 12345): SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.
 JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, 2.50) -> unknown unsupported-expression: JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, 2.50): SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.
@@ -11073,7 +11073,7 @@ CHOOSE(id, bin4, bin4) -> binary(4) bytes null:out-of-range {length=4}
 CHOOSE(id, vb10, vb10) -> varbinary(10) bytes null:out-of-range {length<=10}
 CHOOSE(id, x, x) -> xml xml null:out-of-range
 CHOOSE(id, sv, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-CHOOSE(id, j, j) -> unknown (no unknown recorded)
+CHOOSE(id, j, j) -> unknown unsupported-expression: CHOOSE(id, j, j): over JSON, CHOOSE nests as JSON in json_object, json_array and json_modify where the server folds its index: a literal at compatibility level 150 and above, and a parameter or a variable under OPTION (RECOMPILE) (observed); json_query around it makes it JSON wherever it nests.
 CHOOSE(id, 1, 1) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
 CHOOSE(id, 12345, 12345) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
 CHOOSE(id, 2.50, 2.50) -> numeric(3,2) number/decimal null:out-of-range {digits=3,2 [-9.99 9.99]}
@@ -11193,7 +11193,7 @@ COALESCE(bin4, NULL) -> binary(4) bytes {length=4}
 COALESCE(vb10, NULL) -> varbinary(10) bytes {length<=10}
 COALESCE(x, NULL) -> xml xml
 COALESCE(sv, NULL) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-COALESCE(j, NULL) -> unknown (no unknown recorded)
+COALESCE(j, NULL) -> unknown unsupported-expression: COALESCE(j, NULL): over JSON, COALESCE nests as JSON in json_object where its last argument is JSON built here (observed), and as text in FOR JSON, which one shape can't say.
 COALESCE(1, NULL) -> int number/int32 {[-2147483648 2147483647]}
 COALESCE(12345, NULL) -> int number/int32 {[-2147483648 2147483647]}
 COALESCE(2.50, NULL) -> numeric(3,2) number/decimal {digits=3,2 [-9.99 9.99]}
@@ -11273,7 +11273,7 @@ CONVERT(varchar(30), bin4, 1) -> varchar(30) string {length<=30}
 CONVERT(varchar(30), vb10, 1) -> varchar(30) string {length<=30}
 CONVERT(varchar(30), x, 1) -> varchar(30) string {length<=30}
 CONVERT(varchar(30), sv, 1) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-CONVERT(varchar(30), j, 1) -> unknown (no unknown recorded)
+CONVERT(varchar(30), j, 1) -> varchar(30) string {length<=30}
 CONVERT(varchar(30), 1, 1) -> varchar(30) string null:arithmetic-overflow {length<=30}
 CONVERT(varchar(30), 12345, 1) -> varchar(30) string null:arithmetic-overflow {length<=30}
 CONVERT(varchar(30), 2.50, 1) -> varchar(30) string null:arithmetic-overflow {length<=30}
@@ -11353,7 +11353,7 @@ CONVERT(varchar(30), bin4, CAST(NULL AS int)) -> varchar(30) string null:null-li
 CONVERT(varchar(30), vb10, CAST(NULL AS int)) -> varchar(30) string null:null-literal {length<=30}
 CONVERT(varchar(30), x, CAST(NULL AS int)) -> varchar(30) string null:null-literal {length<=30}
 CONVERT(varchar(30), sv, CAST(NULL AS int)) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-CONVERT(varchar(30), j, CAST(NULL AS int)) -> unknown (no unknown recorded)
+CONVERT(varchar(30), j, CAST(NULL AS int)) -> varchar(30) string null:null-literal {length<=30}
 CONVERT(varchar(30), 1, CAST(NULL AS int)) -> varchar(30) string null:arithmetic-overflow,null-literal {length<=30}
 CONVERT(varchar(30), 12345, CAST(NULL AS int)) -> varchar(30) string null:arithmetic-overflow,null-literal {length<=30}
 CONVERT(varchar(30), 2.50, CAST(NULL AS int)) -> varchar(30) string null:arithmetic-overflow,null-literal {length<=30}
@@ -11713,7 +11713,7 @@ APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY bin4) -> unknown unsupported-
 APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY vb10) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY vb10): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
 APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY x) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY x): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
 APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY j) -> unknown (no unknown recorded)
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY j) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY j): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
 APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 1) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 1): SQL Server refuses a percentile ordered by a constant.
 APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 12345) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 12345): SQL Server refuses a percentile ordered by a constant.
 APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 2.50) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 2.50): SQL Server refuses a percentile ordered by a constant.
@@ -11753,7 +11753,7 @@ APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY bin4) -> unknown unsupported-
 APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY vb10) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY vb10): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
 APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY x) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY x): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
 APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY j) -> unknown (no unknown recorded)
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY j) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY j): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
 APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 1) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 1): SQL Server refuses a percentile ordered by a constant.
 APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 12345) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 12345): SQL Server refuses a percentile ordered by a constant.
 APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 2.50) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 2.50): SQL Server refuses a percentile ordered by a constant.

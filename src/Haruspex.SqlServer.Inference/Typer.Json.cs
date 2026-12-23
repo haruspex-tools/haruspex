@@ -1,3 +1,5 @@
+using Haruspex.Ir;
+using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -60,9 +62,9 @@ internal sealed partial class Typer
 
     /// <summary>
     /// <c>CAST(x AS json)</c> and its forms, where x is JSON built here: live JSON of the same shape, null when x is. Live JSON
-    /// stays live, and JSON text with known content is made live, as json_query makes it. Anything else is not modelled yet.
+    /// stays live, and JSON text is made live, as json_query makes it. Anything else is not modelled yet.
     /// The json type parses the text again, which writes a float as a number of 10 places (1.5e-11 as 0.0000000000) and refuses
-    /// one of 1e38 or more (1007; observed: Json_converted_to_json_rewrites_a_float_as_a_decimal_of_ten_places). The shape still
+    /// one past 1e28 (1007; observed: Json_converted_to_json_rewrites_a_float_as_a_decimal_of_ten_places). The shape still
     /// holds because a float in JSON claims only that it is a number, with no facets; a float facet would have to be dropped here.
     /// </summary>
     private Value JsonCast(ScalarExpression operand, TSqlFragment call, ReadScope scope)
@@ -73,7 +75,7 @@ internal sealed partial class Typer
         if (value.Shape is UnknownShape || value.IsLiveJson)
             return value;
         if (value.Shape is JsonTextShape { Content: { } content })
-            return content is UnknownShape unknown ? Value.Unknown(unknown) : new Value(content, value.NullableBecause, IsLiveJson: true);
+            return new Value(content, value.NullableBecause, IsLiveJson: true);
         return NotModelled(call, "a conversion to this type is not modelled yet.");
     }
 
@@ -95,11 +97,11 @@ internal sealed partial class Typer
     /// </summary>
     /// <param name="shape">The target type's shape.</param>
     /// <param name="styled">Whether CONVERT is given a style, which leaves the text as it is but makes it text.</param>
-    private Value FromLiveJson(Value value, ScalarExpression operand, ScalarType to, Shape shape, TSqlFragment call, ReadScope scope, bool styled)
+    private Value FromLiveJson(Value value, ScalarExpression operand, ScalarType to, Shape shape, TSqlFragment call, ReadScope scope, bool styled, bool attempt)
     {
         if (!to.IsString)
             return NotModelled(call, "a conversion of JSON is not modelled yet.");
-        var own = LiveJsonType(operand);
+        var own = LiveJsonType(operand) ?? (IsJsonTyped(operand, scope) ? ScalarType.Of(BuiltInType.Json) : null);
 
         // Live JSON is nvarchar(max) (built), nvarchar(4000) (json_query over a shorter string, observed with
         // sp_describe_first_result_set) or json, so only the first two can be its own type when it isn't known.
@@ -115,12 +117,21 @@ internal sealed partial class Typer
                         + $"and as text from {StyleMakesTextLevel} (observed); it is typed at a known level, and {LevelGiven()}" + (own is null ? "." : "; without the style it nests as JSON at every level."));
             }
 
-            return own is null ? NotModelled(call, "whether converted JSON stays JSON depends on its own type, which isn't known here.") : value;
+            if (own is not null)
+                return value;
+            if (!to.IsMax || !TextEitherWay(call, scope))
+                return NotModelled(call, "whether converted JSON stays JSON depends on its own type, which isn't known here.");
         }
 
+        // A json value longer than the type is an error, which TRY_ makes NULL; JSON built as text is cut short instead (observed:
+        // Try_cast_of_json_to_a_type_too_short_for_it_is_null_and_of_json_built_as_text_is_cut_short).
+        var because = attempt && !to.IsMax && own is not { IsString: true }
+            ? NullReasons.Join(value.NullableBecause, [new IrNullReason(IrNullRule.FailedConversion, At(call).ToString())])
+            : value.NullableBecause;
+
         return SqlTypes.IsNVarCharMax((ScalarShape)shape)
-            ? new Value(new JsonTextShape(value.Shape), value.NullableBecause)
-            : Value.Computed(shape, value.NullableBecause);
+            ? new Value(new JsonTextShape(value.Shape), because)
+            : Value.Computed(shape, because);
     }
 
     /// <summary>

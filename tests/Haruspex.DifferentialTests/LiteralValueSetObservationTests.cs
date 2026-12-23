@@ -120,6 +120,7 @@ public class LiteralValueSetObservationTests(SqlServerFixture server)
             INSERT #v (v) VALUES ('a '), ('b');
             SELECT x.v FROM #v AS x
             """),
+        ("isnull_pair", "SELECT ISNULL(IIF(n = 1, N'x', NULL), IIF(id = 1, N'😀', N'b')) AS v FROM dbo.lit"),
         ("var_short", "DECLARE @a varchar(3) = 'order'; SELECT @a AS v"),
         ("var_char", "DECLARE @b char(5) = 'ab'; SELECT @b AS v"),
         ("var_sp", "DECLARE @c varchar(5); SET @c = 'ab   '; SELECT @c AS v"),
@@ -198,7 +199,7 @@ public class LiteralValueSetObservationTests(SqlServerFixture server)
         Assert.Equal("exact: a|a |b", Set("set_temp_varchar", "v"));
 
         foreach (var (name, field) in (ValueTuple<string, string>[])[
-            ("cast_short", "v"), ("cast_char", "v"), ("isnull_vc_int", "v"), ("isnull_bit", "v"), ("isnull_greek", "v"), ("isnull_utf8", "v"),
+            ("cast_short", "v"), ("isnull_pair", "v"), ("cast_char", "v"), ("isnull_vc_int", "v"), ("isnull_bit", "v"), ("isnull_greek", "v"), ("isnull_utf8", "v"),
             ("set_isnull_vc_int", "v"), ("set_stored", "v"), ("set_stored", "g"), ("set_stored", "u"), ("upper", "v"), ("rtrim", "v"),
             ("var_short", "v"), ("var_char", "v"), ("var_sp", "v"), ("var_vc_int", "v")])
         {

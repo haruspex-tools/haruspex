@@ -170,6 +170,26 @@ public class BuiltInTypeObservationTests(SqlServerFixture server)
         Assert.True(observed.SetEquals(ranked), "Never met a type it converts with: " + string.Join(", ", ranked.Except(observed).Select(t => t.Name)));
     }
 
+    [Fact]
+    public async Task Two_values_of_one_type_of_no_precedence_are_of_that_type()
+    {
+        string[] forms =
+        [
+            "SELECT COALESCE({0}, {0}) AS e FROM dbo.t",
+            "SELECT COALESCE(CASE WHEN id = 1 THEN {0} END, {0}) AS e FROM dbo.t",
+            "SELECT CASE WHEN id = 1 THEN {0} ELSE {0} END AS e FROM dbo.t",
+            "SELECT IIF(id = 1, {0}, NULL) AS e FROM dbo.t",
+            "SELECT CHOOSE(id, {0}, {0}) AS e FROM dbo.t",
+            "SELECT {0} AS e FROM dbo.t UNION ALL SELECT {0} FROM dbo.t",
+            "SELECT v.e FROM dbo.t CROSS APPLY (VALUES ({0}), (NULL), ({0})) AS v (e)",
+        ];
+        var types = BuiltInType.All.Where(t => t.Precedence is null).ToList();
+        Assert.Equal(["geography", "geometry", "hierarchyid", "json", "vector"], types.Select(t => t.Name).Order(StringComparer.Ordinal));
+        var asked = types.SelectMany(t => forms.Select(f => (Type: t, Query: string.Format(CultureInfo.InvariantCulture, f, Column(t))))).ToList();
+        var described = await Describe([.. asked.Select(a => a.Query)]);
+        Assert.Equal(asked.Select(a => $"{a.Query}: {Declared(a.Type)}"), asked.Zip(described, (a, d) => $"{a.Query}: {d}"));
+    }
+
     /// <summary>
     /// The types the catalogue says <c>COALESCE</c> of these two gives: the one of higher precedence (either, when they rank
     /// the same), except that of two types of a length, strings or binary, it is of the higher one's family, national if either

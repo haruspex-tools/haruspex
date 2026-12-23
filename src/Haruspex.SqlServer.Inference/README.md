@@ -409,7 +409,7 @@ null (515), and the facets of both. Before any write the column holds no row and
 - **The value converted** (`Typer.AsStored`), as the server converts it on the way in, never the value written: `'G'` into
   `char(4)` is `'G   '`; a string too long for the column fails (2628) or, under the callers' `ANSI_WARNINGS` off, is cut short,
   so the cut string is what is stored either way; a decimal stored in fewer places is rounded half away from zero (`4.565` as
-  `4.57`) and one stored in an integer truncated toward zero (`-4.7` as `-4`); a number outside the type fails (8115) or is
+  `4.57`) and one stored in an integer truncated toward zero (`-4.7` as `-4`); a number outside the type (by its own bounds, not a CHECK's) fails (8115) or is
   NULL when the callers' `ANSI_WARNINGS` and `ARITHABORT` are both off, so it is left out of the set and adds
   `arithmetic-overflow` as a conversion does. `INSERT … EXEC` differs only there: its overflow fails (8114) whatever the options,
   so it adds no reason. A value set survives the conversion for strings and exact numbers only, each item converted; a
@@ -562,6 +562,10 @@ A lock is trusted only for a read of what is committed now: one at a level the b
 hint of its own that reads past the snapshot (`READCOMMITTEDLOCK`, or one that takes a lock; not `ROWLOCK` or `TABLOCK`, which
 read the snapshot). Where the body sets no level the
 caller's may be `SNAPSHOT`, which isn't seen, so a read with no hint there is not held (decision 0053, provisional).
+
+A read with `READPAST` is never held: it skips a row another session has locked all the same
+(`A_read_with_readpast_skips_the_row_a_guard_holds_where_another_session_has_it_locked`). Nor does a guard or a read
+`FOR SYSTEM_TIME` or with `TABLESAMPLE` count as one of the row.
 
 So the walk keeps each row a guard found (`FoundRow`, in `FlowState.Found`), with whether it is held, and the body's own
 transactions and isolation level beside it (`FlowState.Transactions`, `FlowState.Isolation`). A read of the guard's table
@@ -1451,11 +1455,11 @@ constructor) is `nvarchar(max)`, a constructor `RETURNING json` is `json`, and `
 
 | Converted to | Gives |
 |---|---|
-| `json` | live JSON of the same shape; JSON text with known content (`WITHOUT_ARRAY_WRAPPER`) made live, as `json_query` makes it. The `json` type parses the text again and writes a float as a number of 10 places (`1.5e-11` as `0.0000000000`, and one of `1e38` or more is refused, 1007), as a constructor `RETURNING json` does (`Json_converted_to_json_rewrites_a_float_as_a_decimal_of_ten_places`); the shape holds because a float in JSON claims no facets |
+| `json` | live JSON of the same shape; JSON text made live, as `json_query` makes it. The `json` type parses the text again and writes a float as a number of 10 places (`1.5e-11` as `0.0000000000`, and one past `1e28` is refused, 1007), as a constructor `RETURNING json` does (`Json_converted_to_json_rewrites_a_float_as_a_decimal_of_ten_places`); the shape holds because a float in JSON claims no facets |
 | its own type, no style | the same live JSON (`CAST((SELECT … FOR JSON PATH) AS nvarchar(max))`) |
 | its own type, with a style | at a level known to be 130 or above, as the rows below; at one known to be below, the same live JSON; where the level isn't known, unknown, unless only its text is read |
 | `nvarchar(max)` from another type | `json-text` with its content, which holds any JSON unchanged |
-| any other string type | a string of that type: cut short past its length without an error, `nchar` padded, `varchar` writing `?` for a character its code page lacks |
+| any other string type | a string of that type: cut short past its length without an error (a `json` value too long is an error, NULL under `TRY_`), `nchar` padded, `varchar` writing `?`, or a near one (U+FF02 as `"`), for one its code page lacks |
 | a type that is not a string | not modelled |
 
 Each is null when the JSON is. When live JSON's own type isn't known (`json_query`, a `CASE`), a conversion to `nvarchar(max)`
@@ -2117,7 +2121,7 @@ compared by reference, since one table read twice is two sources.
 |---|---|---|
 | `WHERE`, `HAVING` | any source | yes |
 | an inner join's `ON`, outside any optional side | any source | yes (`An_inner_join_after_an_outer_join_drops_its_unmatched_rows`) |
-| an inner join's `ON`, inside an optional side | any source | no: the rows it kept may be null-extended around it |
+| an inner join's `ON`, inside an optional side | the nearest such side's only (`An_inner_joins_on_inside_an_optional_side_keeps_a_row_whose_outer_column_fails_it`) | no: the rows it kept may be null-extended around it |
 | an outer join's `ON` | the optional side's only | no: it never removes a row of the kept side (`A_condition_in_the_on_of_an_outer_join_never_drops_a_row_of_the_kept_side`) |
 
 **Two places where a filter proves nothing of the row returned:**
@@ -3901,12 +3905,13 @@ sweep's grid.
   second of three characters deletes two), or 8000 bytes. NULL for a start of 0 or past the end, a negative length or an empty `s`, so always
   `out-of-range`; a NULL `r` only deletes
   (`Stuff_is_as_long_as_its_strings_less_a_literal_length_and_null_for_a_start_or_length_it_cannot_use`).
-- **`QUOTENAME`**: `nvarchar(258)`; NULL past 128 characters or for a quote it doesn't read (it reads `[ ] " ' ( ) < > { }`
-  and the backtick, a longer quote by its first character), unless the value is declared, or written, 128 characters or
-  shorter and the quote is none or a literal it reads. A declared length counts characters at most, in bytes or not
-  (`Quotename_is_nvarchar_258_and_null_past_128_characters_or_for_a_quote_it_cannot_use`).
+- **`QUOTENAME`**: `nvarchar(258)`; NULL past 128 characters, for a value holding U+0000 or for a quote it doesn't read (it reads
+  `[ ] " ' ( ) < > { }` and the backtick, a longer quote by its first character). Never NULL where a declared or
+  written length, a literal quote or none, and the text (a literal, an exact or padded set, a number, date or GUID converted,
+  `DB_NAME()`) rule all three out
+  (`Quotename_is_null_for_text_that_holds_u_0000_and_never_for_a_name_or_a_number_as_text`).
 - **`STR(x [, length [, places]])`** of a number: `varchar(10)`, or of a literal length (at least 1), or 8000; NULL for a
-  length outside 0 to 8000, so `out-of-range` unless the length and the places are literals; a number too long gives stars
+  length outside 1 to 8000, so `out-of-range` unless the length and the places are literals; a number too long gives stars
   (`Str_is_varchar_of_its_literal_length_10_by_default_and_null_for_a_length_it_cannot_use`).
 - **`TRANSLATE`**: as `REPLACE`; strings of different lengths are an error. **`SOUNDEX`** (`varchar(5)`) and **`DIFFERENCE`**
   (`int`): NULL only when an argument is

@@ -90,7 +90,10 @@ The list is observed rather than trusted: `Of_two_types_that_convert_coalesce_gi
 server for the type of `COALESCE` over every ordered pair of the 30 ranked types, and every pair the server accepts gives the
 higher one. Two of a length are the exception the rule already models: `nchar` with `varchar` is `nvarchar`, national if
 either is and varying if either is. Microsoft's list leaves out `json`, `vector` and the .NET system types, and so does the
-catalogue: it claims no precedence for them, and a rule that would need one says unknown.
+catalogue: it claims no precedence for them. `BuiltInType.RanksAtLeast` answers null for such a type beside another, so every rule that asks
+has to say what it does then, and a chain's type is unknown. Beside itself a type needs none: two `json` values are `json`
+(`Two_values_of_one_type_of_no_precedence_are_of_that_type`). `TypePairTests` puts every type beside every other in each construct that
+gives its values one type, and holds that inference ends.
 
 ### Ranges and digits
 
@@ -307,6 +310,14 @@ does. What it found wrong was one kind of claim: expressions the server refuses 
 chart refuses, an `ISNULL` whose values don't convert implicitly, `MIN` of a `bit`), which haruspex typed. They are unknown
 now. One kind is counted and left: `ISNULL` whose second value is of a type inference doesn't model, whose
 value haruspex can't see, so can't see the refusal either.
+
+A value of no type haruspex models needs a sweep of its own. Something is known of it all the same: that a `json` column's is JSON, or
+that a `NOT NULL` column of `text` is never null. A rule that hands back an operand it can't read, as its own result, must not claim
+those of it, or `DATALENGTH(j)` would be JSON. So a value gives a shape of its own for one (`OpaqueShape`), which no rule takes for an
+unknown. `OpaqueSweep` puts JSON, its text, and a column of each type not modelled through every function in every argument, and through
+the operators, expressions and statements that pass a value on. `OpaqueSweepTests` holds every claim as a snapshot, and
+`OpaqueSweepGridTests` runs each on the server. What may be claimed to be JSON text is a short list, `OpaqueSweep.KeepJson`: what gives its
+argument back as it is, or NULL, and what builds JSON. A list of what changes the text would miss the next function that does.
 
 The same test runs each expression haruspex claims never NULL, or bounded, over rows at every type's edges, under the
 caller's options that make an overflow NULL, and checks each value against the claim. An error ends a statement for every
