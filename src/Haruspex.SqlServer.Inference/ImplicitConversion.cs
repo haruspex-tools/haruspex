@@ -36,23 +36,33 @@ internal sealed record ImplicitConversion(OperandType From, OperandType To, int 
 
     /// <summary>
     /// The first of <paramref name="values"/> that the server can't convert to the type they take together, the one that ranks highest
-    /// (<see cref="BuiltInType.Precedence"/>); NULL literals don't count. Null where every one converts, or one's type isn't known.
+    /// (<see cref="BuiltInType.Precedence"/>); NULL literals don't count. Null where every one converts, or one's type isn't known, or a vector is
+    /// beside a string (<see cref="VectorBesideString"/>).
     /// </summary>
     /// <param name="values">The values' types, in the order written.</param>
     public static ImplicitConversion? Refused(IReadOnlyList<OperandType?> values)
     {
         ArgumentNullException.ThrowIfNull(values);
         var known = values.OfType<OperandType>().Where(v => v.Type is not null).ToList();
-        if (known.Count == 0 || values.Any(v => v is null))
+        if (known.Count == 0 || values.Any(v => v is null) || VectorBesideString(values))
             return null;
         var highest = Highest(known);
         return known.Select(v => Refused(v, highest)).FirstOrDefault(r => r is not null);
     }
 
     /// <summary>
+    /// Whether, of values taken together by a set operation, <c>VALUES</c>, <c>CASE</c>, <c>COALESCE</c>, <c>IIF</c> or <c>CHOOSE</c>, a vector is among <paramref name="types"/>, and a string or what may be one. The string is what the two take together, though it ranks below the vector,
+    /// and of a length haruspex has no rule for, so nothing is said of what they give (observed:
+    /// <c>RefusedConversionObservationTests.What_two_values_become_together_is_refused_a_column_only_where_the_server_refuses_it</c>).
+    /// </summary>
+    /// <param name="types">Types; null is one not known.</param>
+    public static bool VectorBesideString(IReadOnlyList<OperandType?> types) =>
+        types.Any(t => t?.Type?.Type == BuiltInType.Vector) && types.Any(t => t is null or { Type.IsString: true });
+
+    /// <summary>
     /// The first of the highest rank. A type of no published rank (<c>json</c>, <c>vector</c>, and those of the CLR) is above every type that has one (observed:
-    /// <c>RefusedConversionObservationTests</c>).
+    /// <c>RefusedConversionObservationTests</c>), and json above a vector.
     /// </summary>
     /// <param name="types">Types, at least one, none of them a NULL literal's.</param>
-    public static OperandType Highest(IEnumerable<OperandType> types) => types.OrderBy(t => t.Type?.Type.Precedence ?? 0).First();
+    public static OperandType Highest(IEnumerable<OperandType> types) => types.OrderBy(t => t.Type?.Type.Precedence ?? 0).ThenBy(t => t.Type?.Type == BuiltInType.Vector).First();
 }

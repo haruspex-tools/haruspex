@@ -97,6 +97,10 @@ stored. A `NULL` literal, and `DEFAULT` in an `INSERT`, convert to any type. The
 one kind, whatever the parentheses, so `1 UNION ALL date UNION ALL datetime` is a `datetime` though its first two alone are refused; `EXCEPT` is
 always combined two at a time (`QueryChain`).
 
+`json`, `vector` and the CLR types have no published rank. Each is above every type that has one, and `json` above a `vector`, but a `vector` beside a string is
+taken as the string. Every place in the table's last row agrees on that. Nothing is said where a `vector` stands beside a string or a value of no known type,
+since how long the string is isn't modelled.
+
 Nothing is said where a type isn't known exactly (`OperandTypes`), so a value typed for the rest of the module may still be one the server
 refuses. Nor is it where the server gives another error first, or none until the statement runs: an `INSERT` whose columns aren't all known (207) or aren't as
 many as its values (120, 213), the columns from one that can't be written on (271, 272, 273, 1077, 8102), a call with too few or too many arguments (313,

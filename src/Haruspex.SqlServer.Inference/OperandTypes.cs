@@ -149,14 +149,14 @@ internal sealed class OperandTypes(Summaries summaries)
 
     /// <summary>
     /// The type values take together in a set operation, a <c>VALUES</c> list or a <c>CASE</c>, whichever of them are NULL literals; null where one isn't
-    /// known, or the server refuses them (<see cref="ImplicitConversion.Refused(IReadOnlyList{OperandType?})"/>). Of kinds no rule of
+    /// known, or the server refuses them (<see cref="ImplicitConversion.Refused(IReadOnlyList{OperandType?})"/>), or a vector is beside a string. Of kinds no rule of
     /// length is observed for, only the kind counts.
     /// </summary>
     /// <param name="types">The values' types.</param>
     public static OperandType? Together(IReadOnlyList<OperandType?> types)
     {
         ArgumentNullException.ThrowIfNull(types);
-        if (types.Any(t => t is null) || ImplicitConversion.Refused(types) is not null)
+        if (types.Any(t => t is null) || ImplicitConversion.VectorBesideString(types) || ImplicitConversion.Refused(types) is not null)
             return null;
         var known = types.Where(t => t?.Type is not null).ToList();
         return known.Count == 0 ? OperandType.Null : Combined(known) ?? ImplicitConversion.Highest(known.OfType<OperandType>()) with { Declared = false };
