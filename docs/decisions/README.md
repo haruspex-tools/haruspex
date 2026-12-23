@@ -202,6 +202,10 @@ no record was deleted to make them.
 | [0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) | 21 Dec 2026 | A derived table, CTE or construct SQL Server refuses refuses its module |
 | [0233](0233-an-operator-the-server-refuses-refuses-its-module.md) | 21 Dec 2026 | An operator the server refuses refuses its module |
 | [0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md) | 21 Dec 2026 | What else SQL Server refuses at `CREATE` refuses its module |
+| [0235](0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md) | 22 Dec 2026 | An expression SQL Server refuses for its type refuses its module |
+| [0236](0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md) | 22 Dec 2026 | A warning over a table needs SQL Server to surely create it |
+| [0237](0237-a-query-maker-run-that-tries-too-little-fails.md) | 22 Dec 2026 | A query maker run that tries too little fails |
+| [0239](0239-an-object-beside-one-of-any-keys-is-closed-there.md) | 22 Dec 2026 | An object beside one of any keys is closed there |
 
 ## Writing a record
 

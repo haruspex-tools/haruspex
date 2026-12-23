@@ -44,20 +44,15 @@ EOMONTH({0})
     CAST(j AS varchar(5)) -> date date, never null
     CAST(jn AS nvarchar(max)) -> date date
 EOMONTH(dt, {0})
-    j -> date date, never null
     CAST(j AS nvarchar(max)) -> date date, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> date date, never null
     CAST(j AS varchar(5)) -> date date, never null
     JSON_MODIFY(c, '$.b', 1) -> date date, never null
-    jn -> date date, never null
     JSON_MODIFY(cn, '$.b', N'') -> date date, never null
     CAST(jn AS nvarchar(max)) -> date date, never null
     JSON_OBJECT('k': 1) -> date date, never null
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> date date, never null
-    tx -> date date, never null
-    ntx -> date date, never null
     h -> date date, never null
-    sv -> date date, never null
     g -> date date, never null
     gm -> date date, never null
     CAST(sv AS nvarchar(400)) -> date date, never null
@@ -172,10 +167,7 @@ JSON_VALUE({0}, '$.a')
     CAST(jn AS nvarchar(max)) -> nvarchar(4000) string {length<=4000}
     JSON_OBJECT('k': 1) -> nvarchar(4000) string {length<=4000}
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> nvarchar(4000) string {length<=4000}
-    tx -> nvarchar(4000) string {length<=4000}
-    ntx -> nvarchar(4000) string {length<=4000}
     h -> nvarchar(4000) string {length<=4000}
-    sv -> nvarchar(4000) string {length<=4000}
     g -> nvarchar(4000) string {length<=4000}
     gm -> nvarchar(4000) string {length<=4000}
     CAST(sv AS nvarchar(400)) -> nvarchar(4000) string {length<=4000}
@@ -925,9 +917,6 @@ COUNT({0}) OVER ()
     CAST(jn AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}
     JSON_OBJECT('k': 1) -> int number/int32 {[-2147483648 2147483647]}
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}
-    tx -> int number/int32 {[-2147483648 2147483647]}
-    ntx -> int number/int32 {[-2147483648 2147483647]}
-    img -> int number/int32 {[-2147483648 2147483647]}
     h -> int number/int32 {[-2147483648 2147483647]}
     sv -> int number/int32 {[-2147483648 2147483647]}
     g -> int number/int32 {[-2147483648 2147483647]}
@@ -944,9 +933,6 @@ COUNT_BIG({0}) OVER ()
     CAST(jn AS nvarchar(max)) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
     JSON_OBJECT('k': 1) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
-    tx -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
-    ntx -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
-    img -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
     h -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
     sv -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
     g -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
@@ -955,11 +941,9 @@ COUNT_BIG({0}) OVER ()
 MIN({0}) OVER ()
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
-    img -> image bytes, never null
 MAX({0}) OVER (PARTITION BY id)
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
-    img -> image bytes, never null
 FIRST_VALUE({0}) OVER (ORDER BY id)
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
@@ -991,9 +975,6 @@ COUNT({0})
     CAST(jn AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}
     JSON_OBJECT('k': 1) -> int number/int32 {[-2147483648 2147483647]}
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}
-    tx -> int number/int32 {[-2147483648 2147483647]}
-    ntx -> int number/int32 {[-2147483648 2147483647]}
-    img -> int number/int32 {[-2147483648 2147483647]}
     h -> int number/int32 {[-2147483648 2147483647]}
     sv -> int number/int32 {[-2147483648 2147483647]}
     g -> int number/int32 {[-2147483648 2147483647]}
@@ -1010,9 +991,6 @@ COUNT_BIG({0})
     CAST(jn AS nvarchar(max)) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
     JSON_OBJECT('k': 1) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
-    tx -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
-    ntx -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
-    img -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
     h -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
     sv -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
     g -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
@@ -1831,19 +1809,14 @@ DECLARE @v json = (SELECT TOP (1) {0} FROM dbo.g ORDER BY id); SELECT @v AS e
     gm -> json text
     CAST(sv AS nvarchar(400)) -> json text
 SELECT {0} AS e FROM dbo.g GROUP BY {0}
-    j -> json text, never null
     CAST(j AS nvarchar(max)) -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
     JSON_MODIFY(c, '$.b', 1) -> json text, never null
-    jn -> json text
     JSON_MODIFY(cn, '$.b', N'') -> json text
     CAST(jn AS nvarchar(max)) -> json text
     JSON_OBJECT('k': 1) -> json text of known content, never null
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> json text of known content, never null
-    tx -> unknown, never null
-    ntx -> unknown, never null
-    img -> image bytes, never null
     h -> unknown, never null
     sv -> unknown, never null
     g -> unknown, never null

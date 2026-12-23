@@ -50,7 +50,7 @@ public sealed partial class Binder
         if (procedure is not { Redefinition: null, Body: SqlBody { Statements: var body } })
             return null;
         var own = Own(procedure);
-        return own.Found(own.FirstRefusal(body, own.Declarations(procedure.Parameters, body), more), body, null, created);
+        return own.Found(own.FirstRefusal(body, own.Declarations(procedure.Parameters, body), more), body, null, created, of: procedure);
     }
 
     /// <summary>
@@ -93,14 +93,14 @@ public sealed partial class Binder
     {
         ArgumentNullException.ThrowIfNull(module);
         ArgumentNullException.ThrowIfNull(created);
-        return module switch
+        return TypesCreated(TypesOf(module), created) && module switch
         {
             View { Redefinition: not null } or Function { Redefinition: not null } => false,
             View { Query: { } query } => Own(module).NamesOnlyTheProject(query, null, created, rowsetsFound: true),
             InlineFunction inline => Own(module).NamesOnlyTheProject(inline.Query, null, created, rowsetsFound: true),
             TableFunction { Body: SqlBody { Statements: var table }, Returns: var returns } => Own(module).NamesOnlyTheProject(table, null, created, given: [.. returns.Columns.Select(c => c.Name)]),
             ScalarFunction { Body: SqlBody { Statements: var scalar } } => Own(module).NamesOnlyTheProject(scalar, null, created),
-            Table table => InDefinition(table) is var named && FunctionsCreated(named, created) && SequencesFound(named),
+            Table table => SurelyCreatedTable.Doubt(Model, table, created) is null && InDefinition(table) is var named && FunctionsCreated(named, created) && SequencesCreated(named, created),
             _ => true,
         };
     }
@@ -119,7 +119,14 @@ public sealed partial class Binder
             _ => null,
         };
         if (module is Table defined)
-            return [.. InDefinition(defined).Functions.Select(Model.FindFunction).OfType<Function>()];
+        {
+            return
+            [
+                .. InDefinition(defined).Functions.Select(Model.FindFunction).OfType<Function>(),
+                .. (defined.Creation?.ForeignKeys ?? []).Select(k => Model.FindTable(k.Referenced)).OfType<Table>().Where(t => !ReferenceEquals(t, defined)),
+            ];
+        }
+
         if (definition is null)
             return [];
         var named = new NamesWritten();
@@ -153,20 +160,20 @@ public sealed partial class Binder
             return function switch
             {
                 TableFunction { Body: SqlBody { Statements: var table }, Returns: var returns } =>
-                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns), more), table, null, created, given: [.. returns.Columns.Select(c => c.Name)]),
+                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns), more), table, null, created, given: [.. returns.Columns.Select(c => c.Name)], of: function),
                 ScalarFunction { Body: SqlBody { Statements: var scalar } } =>
-                    Found(FirstRefusal(scalar, Declarations(function.Parameters, scalar), more), scalar, null, created),
+                    Found(FirstRefusal(scalar, Declarations(function.Parameters, scalar), more), scalar, null, created, of: function),
                 _ => null,
             };
         }
 
         var declarations = Declarations(inline.Parameters);
         if (FirstRefusal(inline.Query, declarations, more) is { } refused)
-            return Found(refused, inline.Query, null, created, rowsetsFound: true);
+            return Found(refused, inline.Query, null, created, rowsetsFound: true, of: inline);
         if (inline.Query.QueryExpression is not { } query || ForOf(query) is not null || CommonTables.Repeated(inline.Query.WithCtesAndXmlNamespaces, Model.Names) is not null)
             return null;
         var names = BindWith(inline.Query.WithCtesAndXmlNamespaces, NameEnvironment.Empty.WithDeclarations(declarations)).Names;
-        return Sure(ModuleRefusal.OfColumns([], Bind(query, null, names).Names, Model.Names, view: false), inline.Query, created);
+        return Sure(ModuleRefusal.OfColumns([], Bind(query, null, names).Names, Model.Names, view: false), inline.Query, created, of: inline);
     }
 
     /// <summary>
@@ -176,8 +183,8 @@ public sealed partial class Binder
     /// Elsewhere such a function defers its statement, so one counts as a name that may be missing.
     /// </summary>
     /// <remarks>A multi-statement function's RETURNS table is declared outside its body, so its columns are <paramref name="given"/>.</remarks>
-    private FoundRefusal? Found(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, Func<SchemaObject, bool> created, bool rowsetsFound = false, IReadOnlyList<string>? given = null) =>
-        refused is null ? null : new FoundRefusal(refused, NamesOnlyTheProject(definition, trigger, created, rowsetsFound, given));
+    private FoundRefusal? Found(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, Func<SchemaObject, bool> created, bool rowsetsFound = false, IReadOnlyList<string>? given = null, SchemaObject? of = null) =>
+        refused is null ? null : new FoundRefusal(refused, (of is null || TypesCreated(TypesOf(of), created)) && NamesOnlyTheProject(definition, trigger, created, rowsetsFound, given));
 
     /// <summary>
     /// <paramref name="refused"/>, when the error it names is the one SQL Server surely gives: only when everything the definition
@@ -200,8 +207,8 @@ public sealed partial class Binder
     /// fewer warnings is the price of claiming none that is untrue.
     /// </para>
     /// </remarks>
-    private FoundRefusal? Sure(ModuleRefusal? refused, TSqlFragment definition, Func<SchemaObject, bool> created) =>
-        refused is not null && NamesOnlyTheProject(definition, null, created, rowsetsFound: true) ? new FoundRefusal(refused, true) : null;
+    private FoundRefusal? Sure(ModuleRefusal? refused, TSqlFragment definition, Func<SchemaObject, bool> created, SchemaObject? of = null) =>
+        refused is not null && (of is null || TypesCreated(TypesOf(of), created)) && NamesOnlyTheProject(definition, null, created, rowsetsFound: true) ? new FoundRefusal(refused, true) : null;
 
     /// <param name="definition">A module's or query file's text.</param>
     /// <param name="trigger">The trigger it is, or null.</param>
@@ -216,6 +223,10 @@ public sealed partial class Binder
         var named = new NamesWritten();
         definition.Accept(named);
         if (named.Unmodelled || (named.Rowsets.Count > 0 && !rowsetsFound))
+            return false;
+
+        // A trigger on a table or view that isn't there is refused for that (8197), whatever else is wrong with it.
+        if (trigger is not null && !((Model.FindTable(trigger.Parent) ?? Model.FindReadable(trigger.Parent)) is { } on && created(on)))
             return false;
 
         // What each name of a source stands for, and every column name the definition may take from them or give.
@@ -268,7 +279,7 @@ public sealed partial class Binder
             sources.Add((call.Alias?.Value ?? call.SchemaObject.BaseIdentifier.Value, returned));
         }
 
-        if (!FunctionsCreated(named, created) || named.Types.Any(t => Model.FindUserType(t) is null) || !SequencesFound(named))
+        if (!FunctionsCreated(named, created) || !named.Types.All(t => Model.FindUserType(t) is { } type && created(type)) || !SequencesCreated(named, created))
             return false;
 
         columns.AddRange(sources.SelectMany(s => s.Columns));
@@ -288,7 +299,21 @@ public sealed partial class Binder
 
     private bool FunctionsCreated(NamesWritten named, Func<SchemaObject, bool> created) => named.Functions.All(f => Model.FindFunction(f) is { } function && created(function));
 
-    private bool SequencesFound(NamesWritten named) => named.Sequences.All(s => Model.FindSequence(s) is not null);
+    private bool SequencesCreated(NamesWritten named, Func<SchemaObject, bool> created) => named.Sequences.All(s => Model.FindSequence(s) is { } sequence && created(sequence));
+
+    /// <summary>Whether each type of the project a declaration outside a module's text names, a parameter's or what a function returns, is surely there; without one the server refuses the module for that (2715).</summary>
+    private bool TypesCreated(IEnumerable<SqlType?> declared, Func<SchemaObject, bool> created) =>
+        declared.All(t => t is not { Kind: SqlTypeKind.Named } || BuiltInType.SystemAlias(t) is not null || BuiltInType.Of(t) is { Family: TypeFamily.Clr } || (SchemaRules.FindUserType(Model, t) is { } type && created(type)));
+
+    /// <summary>The types a module's declaration names outside its text: its parameters', and a function's own.</summary>
+    private static IEnumerable<SqlType?> TypesOf(SchemaObject module) => module switch
+    {
+        Procedure procedure => procedure.Parameters.Select(p => p.Type),
+        TableFunction table => [.. table.Parameters.Select(p => p.Type), .. table.Returns.Columns.Select(c => c.Type)],
+        ScalarFunction scalar => [.. scalar.Parameters.Select(p => p.Type), scalar.Returns],
+        Function function => function.Parameters.Select(p => p.Type),
+        _ => [],
+    };
 
     /// <summary>What a table's computed columns, <c>CHECK</c>s and <c>DEFAULT</c>s name, which the server resolves as it creates the table.</summary>
     private static NamesWritten InDefinition(Table table)
@@ -338,6 +363,20 @@ public sealed partial class Binder
     /// </summary>
     private sealed class NamesWritten : TSqlFragmentVisitor
     {
+        /// <summary>
+        /// The types every database has, which an unqualified name in any case means: no schema can have another of one of these names (219;
+        /// observed: <c>RefusedExpressionObservationTests.No_type_of_a_system_type_s_name_can_be_created</c>).
+        /// </summary>
+        private static readonly HashSet<string> SystemTypes = new(StringComparer.OrdinalIgnoreCase) { "sysname", "geography", "geometry", "hierarchyid" };
+
+        /// <summary>
+        /// What <c>ISJSON</c> takes as its kind, in brackets too and whatever columns there are. Anything else is refused for that (155; observed:
+        /// <c>RefusedExpressionObservationTests.The_kind_isjson_tests_for_is_a_keyword_whatever_columns_there_are</c>).
+        /// </summary>
+        private static readonly HashSet<string> JsonKinds = new(StringComparer.OrdinalIgnoreCase) { "VALUE", "ARRAY", "OBJECT", "SCALAR" };
+
+        private readonly HashSet<ScalarExpression> keywords = new(ReferenceEqualityComparer.Instance);
+
         public List<NamedTableReference> Tables { get; } = [];
 
         public List<SchemaObjectFunctionTableReference> Calls { get; } = [];
@@ -439,6 +478,8 @@ public sealed partial class Binder
 
         public override void Visit(ColumnReferenceExpression node)
         {
+            if (keywords.Contains(node))
+                return;
             if (node.ColumnType == ColumnType.Regular && node.MultiPartIdentifier is { Count: > 0 } identifier)
                 Columns.Add(identifier);
             else if (node.ColumnType != ColumnType.Wildcard)
@@ -449,6 +490,12 @@ public sealed partial class Binder
         {
             switch (call.CallTarget)
             {
+                case null when BuiltInFunctions.Named(call.FunctionName.Value)?.KeywordArgument is { } keyword && keyword < call.Parameters.Count:
+                    if (call.Parameters[keyword] is ColumnReferenceExpression { MultiPartIdentifier.Identifiers: [var kind] } && JsonKinds.Contains(kind.Value))
+                        keywords.Add(call.Parameters[keyword]);
+                    else
+                        Unmodelled = true;
+                    break;
                 case null:
                     break;
                 case MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: [var schema] }:
@@ -464,7 +511,7 @@ public sealed partial class Binder
         {
             if (node.Name is { SchemaIdentifier.Value: var schema, BaseIdentifier.Value: var type })
                 Types.Add(new ObjectName(schema, type));
-            else if (!string.Equals(node.Name.BaseIdentifier.Value, "sysname", StringComparison.OrdinalIgnoreCase))
+            else if (!SystemTypes.Contains(node.Name.BaseIdentifier.Value))
                 Unmodelled = true;
         }
 

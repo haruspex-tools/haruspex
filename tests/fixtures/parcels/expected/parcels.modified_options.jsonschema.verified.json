@@ -194,25 +194,10 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/$defs/ModifiedOptionsReroutedItem",
-                "type": "object",
-                "properties": {
-                  "postcode": {
-                    "not": {}
-                  },
-                  "line": {
-                    "not": {}
-                  }
-                }
+                "$ref": "#/$defs/ModifiedOptionsReroutedItem"
               },
               {
-                "$ref": "#/$defs/ModifiedOptionsReroutedItem2",
-                "type": "object",
-                "properties": {
-                  "depot": {
-                    "not": {}
-                  }
-                }
+                "$ref": "#/$defs/ModifiedOptionsReroutedItem2"
               }
             ]
           },

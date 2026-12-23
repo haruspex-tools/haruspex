@@ -1,4 +1,5 @@
 using Haruspex.Ir;
+using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
 
@@ -40,10 +41,6 @@ public partial class FunctionTests
     [InlineData("PARSE(written AS uniqueidentifier)")]
     [InlineData("PARSE(written AS dbo.tally)")]
     [InlineData("TRY_PARSE(written AS sysname)")]
-    [InlineData("PARSE(n AS int)")]
-    [InlineData("TRY_PARSE(mark AS int)")]
-    [InlineData("PARSE(NULL AS int)")]
-    [InlineData("PARSE(written AS int USING n)")]
     public void What_sql_server_refuses_to_parse_is_unknown_and_says_so(string call)
     {
         var doc = Parsing(call);
@@ -51,10 +48,18 @@ public partial class FunctionTests
         Assert.Contains(": SQL Server refuses", Why(doc, "a"), StringComparison.Ordinal);
     }
 
+    [Theory]
+    // Parse_and_try_parse_refuse_other_targets_and_anything_but_characters.
+    [InlineData("PARSE(n AS int)", "int", 8116)]
+    [InlineData("TRY_PARSE(mark AS int)", "uniqueidentifier", 8116)]
+    [InlineData("PARSE(NULL AS int)", "NULL", 8116)]
+    [InlineData("PARSE(written AS int USING n)", "int as argument 2", 8116)]
+    [InlineData("PARSE(old AS int)", "text", 8116)]
+    public void A_parse_of_anything_but_characters_is_not_typed(string call, string given, int error) => AssertRefused(Parsing(call), call, given, error);
+
     [Fact]
     public void A_culture_or_a_text_not_modelled_makes_the_parse_unknown()
     {
-        Unknown(Parsing("PARSE(old AS int)"), "a");
         Unknown(Parsing("PARSE((SELECT written FROM dbo.entry FOR JSON PATH) AS int)"), "a");
         Unknown(Parsing("PARSE(written AS int USING SQL_VARIANT_PROPERTY(n, 'BaseType'))"), "a");
     }

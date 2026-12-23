@@ -118,10 +118,13 @@ public class VectorTests
     {
         // A_conversion_to_a_vector_is_an_error_for_text_that_is_not_one_and_null_under_try_cast and
         // A_vector_converts_to_text_or_json_and_to_nothing_else: an int is refused (529), and so is a vector to int.
-        var doc = Procedure("SELECT CAST(p.product_id AS vector(3)) AS a, CAST(p.place AS int) AS b FROM shop.product AS p;");
-
-        Assert.StartsWith("unknown: ", Typed(doc, "a"), StringComparison.Ordinal);
-        Assert.StartsWith("unknown: ", Typed(doc, "b"), StringComparison.Ordinal);
+        // The server creates no procedure with either.
+        foreach (var (cast, types) in new[] { ("CAST(p.product_id AS vector(3))", "int to vector(3)"), ("CAST(p.place AS int)", "vector(3) to int") })
+        {
+            var doc = Procedure($"SELECT {cast} AS a, 5 AS five FROM shop.product AS p;");
+            Assert.Null(doc.Objects[0].Results);
+            Assert.Contains($"{cast} converts {types}, which SQL Server refuses (error 529)", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -332,15 +335,20 @@ public class VectorTests
     }
 
     [Theory]
+    [InlineData("VECTOR_DISTANCE('cosine', p.place, p.spec)", "varchar(100) as argument 3", 8116)]
+    [InlineData("VECTOR_DISTANCE(1, p.place, p.place)", "int as argument 1", 8116)]
+    [InlineData("VECTOR_NORM(p.spec, 'norm2')", "varchar(100) as argument 1", 8116)]
+    [InlineData("VECTOR_NORM(p.place, CAST(p.spec AS varchar(max)))", "varchar(max) as argument 2", 8116)]
+    [InlineData("VECTOR_NORMALIZE(p.product_id, 'norm2')", "int as argument 1", 8116)]
+    public void A_procedure_with_a_vector_function_of_another_type_is_not_typed(string call, string given, int error) =>
+        // The_vector_functions_refuse_what_is_not_a_vector_vectors_of_two_dimensions_and_a_metric_they_do_not_know.
+        AssertRefused(Procedure($"SELECT {call} AS v, 5 AS five FROM shop.product AS p;"), call, given, error);
+
+    [Theory]
     [InlineData("VECTOR_DISTANCE('cosine', p.place, p.hint)")]
-    [InlineData("VECTOR_DISTANCE('cosine', p.place, p.spec)")]
     [InlineData("VECTOR_DISTANCE('manhattan', p.place, p.place)")]
-    [InlineData("VECTOR_DISTANCE(1, p.place, p.place)")]
-    [InlineData("VECTOR_NORM(p.spec, 'norm2')")]
     [InlineData("VECTOR_NORM(p.place, 'norm3')")]
     [InlineData("VECTOR_NORM(p.place, 'norm2 ')")]
-    [InlineData("VECTOR_NORM(p.place, CAST(p.spec AS varchar(max)))")]
-    [InlineData("VECTOR_NORMALIZE(p.product_id, 'norm2')")]
     [InlineData("VECTOR_NORMALIZE(NULL, 'norm2')")]
     public void A_vector_function_call_the_server_refuses_is_not_typed(string call)
     {

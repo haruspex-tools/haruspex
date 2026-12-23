@@ -135,6 +135,23 @@ public static class StatementNames
             || query.SelectElements.Select(Listed).OfType<string>().Any(n => NameComparison.Folded.Equals(n, one.Value));
     }
 
+    /// <summary>
+    /// Whether an <c>ORDER BY</c> expression, out of its parentheses, is a one-part name the select list gives a column, and which, null where that isn't
+    /// sure: two columns have the name, a star may give another, or the database may tell the two names apart.
+    /// </summary>
+    /// <param name="query">The query, a set operation's first.</param>
+    /// <param name="expression">The ORDER BY expression.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static (bool Named, SelectScalarExpression? Column) SelectListColumn(QuerySpecification query, ScalarExpression expression, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(names);
+        if (expression is not ColumnReferenceExpression { MultiPartIdentifier.Identifiers: [var one] })
+            return (false, null);
+        List<SelectScalarExpression> listed = [.. query.SelectElements.OfType<SelectScalarExpression>().Where(e => Listed(e) is { } name && NameComparison.Folded.Equals(name, one.Value))];
+        return (listed.Count > 0, listed is [var only] && names.Compare(Listed(only) ?? "", one.Value) == NameMatch.Same && !query.SelectElements.Any(e => e is SelectStarExpression) ? only : null);
+    }
+
     private static string? Listed(SelectElement element) => element switch
     {
         SelectScalarExpression { ColumnName.Value: { } alias } => alias,

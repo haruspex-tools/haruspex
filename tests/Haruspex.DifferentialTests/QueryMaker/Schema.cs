@@ -16,7 +16,8 @@ internal static class Schema
         new("opened", "date", Family.Date, false),
         new("active", "bit", Family.Bit, false),
         new("label", "nvarchar(45)", Family.String, false, Computed: true),
-    ], []);
+    ], [])
+    { Keys = [new(["station_id"]), new(["code"])] };
 
     public static Table Instrument { get; } = new("qm.instrument",
     [
@@ -29,7 +30,8 @@ internal static class Schema
         new("tag", "uniqueidentifier", Family.Guid, false),
         new("fingerprint", "varbinary(16)", Family.Binary, true),
         new("kind_name", "varchar(11)", Family.String, true, Computed: true),
-    ], [new("station_id", "qm.station", "station_id")]);
+    ], [new("station_id", "qm.station", "station_id")])
+    { Keys = [new(["instrument_id"])] };
 
     public static Table Reading { get; } = new("qm.reading",
     [
@@ -43,7 +45,8 @@ internal static class Schema
         new("batch", "smallint", Family.Int, true),
         new("note", "nvarchar(max)", Family.String, true),
         new("taken_day", "date", Family.Date, true, Computed: true),
-    ], [new("instrument_id", "qm.instrument", "instrument_id")]);
+    ], [new("instrument_id", "qm.instrument", "instrument_id")])
+    { Keys = [new(["reading_id"]), new(["instrument_id", "taken_at"])] };
 
     public static Table Memo { get; } = new("qm.memo",
     [
@@ -61,8 +64,11 @@ internal static class Schema
 
     public static Table Named(string name) => Tables.Single(t => t.Name == name);
 
+    /// <summary>The tables and their script together, as a batch takes a schema.</summary>
+    public static DatabaseSchema Whole { get; } = new(File.ReadAllText(ScriptPath), Tables, Writable: true);
+
     /// <summary>The script that creates the schema, as the batch deploys it and a shrunk case repeats it.</summary>
-    public static string Script => File.ReadAllText(ScriptPath);
+    public static string Script => Whole.Script;
 
     public static string ScriptPath => Path.Combine(RepositoryPaths.Root, "tests", "Haruspex.DifferentialTests", "QueryMaker", "database", "schema.sql");
 }

@@ -166,31 +166,10 @@
           "contentSchema": {
             "anyOf": [
               {
-                "$ref": "#/$defs/GetPlanV2Body",
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "not": {}
-                  },
-                  "status": {
-                    "not": {}
-                  }
-                }
+                "$ref": "#/$defs/GetPlanV2Body"
               },
               {
-                "$ref": "#/$defs/GetPlanV2Body2",
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "not": {}
-                  },
-                  "name": {
-                    "not": {}
-                  },
-                  "retired": {
-                    "not": {}
-                  }
-                }
+                "$ref": "#/$defs/GetPlanV2Body2"
               }
             ]
           }

@@ -1,9 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Haruspex.Cli;
 using Haruspex.DifferentialTests.Server;
-using Haruspex.SqlServer.Inference;
-using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
 
@@ -43,11 +40,11 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
             await scratch.ExecuteAsync(batch, token);
         await using var session = await scratch.SessionAsync(token);
 
-        var warned = Warned(Schema, modules, level);
+        var warned = RefusedModules.Warned(Schema, modules.Select(m => m.Definition), level);
         var differences = new List<string>();
         foreach (var (name, definition) in modules)
         {
-            var error = await Created(session, definition, token);
+            var error = await RefusedModules.FirstError(session, definition, token);
             var said = warned.GetValueOrDefault(name);
             if (Unsaid.Any(u => definition.EndsWith(u.Replace("{0}", name, StringComparison.Ordinal), StringComparison.Ordinal)))
             {
@@ -81,7 +78,7 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
 
-        Assert.Equal(expected, await Created(
+        Assert.Equal(expected, await RefusedModules.FirstError(
             session,
             "CREATE PROCEDURE dbo.p AS DECLARE @t TABLE (k int, a int, b date, c xml, e bit); DECLARE @n int, @x xml, @y xml; "
                 + $"MERGE @t AS t USING (SELECT 1 AS k, GETDATE() AS g, CAST(1 AS float) AS f) AS s ON t.k = s.k WHEN MATCHED THEN UPDATE SET {set};",
@@ -117,7 +114,7 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
         await scratch.ExecuteAsync(table, token);
         await using var session = await scratch.SessionAsync(token);
         var errors = await RefusedStatements.OfAsync(session, statements);
-        var warned = Warned(table, [.. statements.Select((s, i) => ($"dbo.p{i}", $"CREATE PROCEDURE dbo.p{i} AS {s};"))], level);
+        var warned = RefusedModules.Warned(table, statements.Select((s, i) => $"CREATE PROCEDURE dbo.p{i} AS {s};"), level);
 
         var differences = new List<string>();
         for (var i = 0; i < pairs.Count; i++)
@@ -136,6 +133,100 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
         Assert.True(differences.Count == 0, $"{differences.Count} of {pairs.Count} differ at {level}:\n" + string.Join("\n", differences));
         Assert.Contains(errors, e => e is 257 or 206);
         Assert.Contains(errors, e => e is null);
+    }
+
+    /// <summary>
+    /// What takes two values together stores one type, and that is what is converted to the column's: of every ordered pair of types by a set operation and
+    /// <c>VALUES</c>, and of a type of no published rank beside any other by the rest.
+    /// </summary>
+    [Fact]
+    public async Task What_two_values_become_together_is_refused_a_column_only_where_the_server_refuses_it()
+    {
+        string[] every =
+        [
+            "INSERT INTO dbo.k (i) SELECT {0} FROM dbo.g UNION ALL SELECT {1} FROM dbo.g", "INSERT INTO dbo.k (i) SELECT {0} FROM dbo.g UNION SELECT {1} FROM dbo.g",
+            "INSERT INTO dbo.k (d) SELECT {0} FROM dbo.g UNION ALL SELECT {1} FROM dbo.g",
+        ];
+        string[] unranked =
+        [
+            "INSERT INTO dbo.k (i) SELECT {0} FROM dbo.g EXCEPT SELECT {1} FROM dbo.g", "INSERT INTO dbo.k (i) SELECT {0} FROM dbo.g INTERSECT SELECT {1} FROM dbo.g",
+            "INSERT INTO dbo.k (i) VALUES ((SELECT TOP (1) {0} FROM dbo.g)), ((SELECT TOP (1) {1} FROM dbo.g))",
+            "INSERT INTO dbo.k (i) SELECT v.z FROM dbo.g CROSS APPLY (VALUES ({0}), ({1})) AS v (z)", "INSERT INTO dbo.k (i) SELECT CASE WHEN 1 = 1 THEN {0} ELSE {1} END FROM dbo.g",
+            "INSERT INTO dbo.k (i) SELECT COALESCE({0}, {1}) FROM dbo.g", "INSERT INTO dbo.k (i) SELECT IIF(1 = 1, {0}, {1}) FROM dbo.g", "INSERT INTO dbo.k (i) SELECT CHOOSE(1, {0}, {1}) FROM dbo.g",
+            "INSERT INTO dbo.k (i) SELECT ISNULL({0}, {1}) FROM dbo.g",
+        ];
+        string[] chains =
+        [
+            "SELECT {0} AS z FROM dbo.g UNION SELECT {1} FROM dbo.g UNION ALL SELECT {2} FROM dbo.g", "SELECT {0} AS z FROM dbo.g UNION ALL (SELECT {1} FROM dbo.g UNION SELECT {2} FROM dbo.g)",
+            "INSERT INTO dbo.k (d) SELECT {0} FROM dbo.g UNION ALL SELECT {1} FROM dbo.g UNION ALL SELECT {2} FROM dbo.g", "SELECT COALESCE({0}, {1}, {2}) AS z FROM dbo.g",
+        ];
+        string[] around = ["vector(3)", "varchar(20)", "nvarchar(max)", "json", "int", "ntext", "varbinary(8)"];
+        var columns = Types.Select((_, i) => $"c{i}").ToList();
+        var few = around.Select(t => columns[Array.IndexOf(Types, t)]).ToList();
+        var ranked = Types.Select((t, i) => (Name: columns[i], Unranked: t is "json" or "vector(3)" || Clr.Contains(t))).ToList();
+        List<string> statements =
+        [
+            .. from form in every from a in columns from b in columns select string.Format(CultureInfo.InvariantCulture, form, a, b),
+            .. from form in unranked from a in ranked from b in ranked where a.Unranked || b.Unranked select string.Format(CultureInfo.InvariantCulture, form, a.Name, b.Name),
+            .. from form in chains from a in few from b in few from c in few select string.Format(CultureInfo.InvariantCulture, form, a, b, c),
+        ];
+        var token = TestContext.Current.CancellationToken;
+        var table = $"CREATE TABLE dbo.g ({string.Join(", ", Types.Select((t, i) => $"c{i} {t}{(t == "timestamp" ? "" : " NULL")}"))});";
+        const string Stored = "CREATE TABLE dbo.k (i int NULL, d datetime NULL);";
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(table, token);
+        await scratch.ExecuteAsync(Stored, token);
+        await using var session = await scratch.SessionAsync(token);
+        var errors = await RefusedStatements.OfAsync(session, statements);
+        var warned = RefusedModules.Warned($"{table}\nGO\n{Stored}", statements.Select((s, i) => $"CREATE PROCEDURE dbo.p{i} AS {s};"), 170);
+
+        var created = Enumerable.Range(0, statements.Count).Where(i => errors[i] is null && warned.ContainsKey($"dbo.p{i}")).Select(i => $"{statements[i]}: haruspex {warned[$"dbo.p{i}"]}").ToList();
+        Assert.True(created.Count == 0, $"{created.Count} of {statements.Count} are warned of and created:\n" + string.Join("\n", created.Take(60)));
+        Assert.InRange(warned.Count, statements.Count / 4, statements.Count - 1);
+    }
+
+    [Theory]
+    [InlineData("SELECT {0} AS z FROM dbo.v UNION SELECT {1} FROM dbo.v")]
+    [InlineData("SELECT {0} AS z FROM dbo.v UNION ALL SELECT {1} FROM dbo.v")]
+    [InlineData("SELECT {0} AS z FROM dbo.v EXCEPT SELECT {1} FROM dbo.v")]
+    [InlineData("SELECT {0} AS z FROM dbo.v INTERSECT SELECT {1} FROM dbo.v")]
+    [InlineData("SELECT q.z FROM dbo.v CROSS APPLY (VALUES ({0}), ({1})) AS q (z)")]
+    [InlineData("SELECT CASE WHEN id = 1 THEN {0} ELSE {1} END AS z FROM dbo.v")]
+    [InlineData("SELECT COALESCE({0}, {1}) AS z FROM dbo.v")]
+    [InlineData("SELECT IIF(id = 1, {0}, {1}) AS z FROM dbo.v")]
+    [InlineData("SELECT CHOOSE(id, {0}, {1}) AS z FROM dbo.v")]
+    [InlineData("SELECT ISNULL({0}, {1}) AS z FROM dbo.v")]
+    public async Task A_vector_beside_a_string_becomes_the_string_and_beside_json_json_but_isnull_keeps_the_first(string form)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        var isNull = form.Contains("ISNULL", StringComparison.Ordinal);
+
+        // A set operation but UNION ALL compares its values, which json and a vector can't be.
+        var compares = SetOperation().IsMatch(form);
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync("CREATE TABLE dbo.v (id int NULL, e vector(3) NULL, c char(5) NULL, vc varchar(20) NULL, vm varchar(max) NULL, nc nchar(5) NULL, nv nvarchar(20) NULL, nm nvarchar(max) NULL, j json NULL);", token);
+        await using var session = await scratch.SessionAsync(token);
+
+        var differences = new List<string>();
+        foreach (var (other, own, together) in new[]
+        {
+            ("c", "char", "varchar"), ("vc", "varchar", "varchar"), ("vm", "varchar", "varchar"), ("nc", "nchar", "nvarchar"), ("nv", "nvarchar", "nvarchar"), ("nm", "nvarchar", "nvarchar"),
+            ("'[1,2,3]'", "varchar", "varchar"), ("N'[1,2,3]'", "nvarchar", "nvarchar"), ("j", "json", "json"), ("NULL", "vector", "vector"),
+        }.Where(o => !compares || o.Item3 is "varchar" or "nvarchar"))
+        {
+            foreach (var (first, second, expected) in new[] { ("e", other, isNull ? "vector" : together), (other, "e", isNull ? own : together) })
+            {
+                await using var command = session.Command(
+                    $"DROP TABLE IF EXISTS #o; SELECT * INTO #o FROM ({string.Format(CultureInfo.InvariantCulture, form, first, second)}) AS d; "
+                    + "SELECT TYPE_NAME(user_type_id) FROM tempdb.sys.columns WHERE object_id = OBJECT_ID('tempdb..#o');");
+                var stored = (string?)await command.ExecuteScalarAsync(token);
+                if (stored != expected)
+                    differences.Add($"{first}, {second}: {stored}, not {expected}");
+            }
+        }
+
+        Assert.Empty(differences);
     }
 
     /// <summary>Whether haruspex doesn't know one of the types, or what a date and time added to bytes gives.</summary>
@@ -159,42 +250,9 @@ public partial class RefusedConversionObservationTests(SqlServerFixture server)
         return modules;
     }
 
-    private static async Task<string?> Created(DatabaseSession session, string definition, CancellationToken token)
-    {
-        await using var command = session.Command(definition);
-        try
-        {
-            await command.ExecuteNonQueryAsync(token);
-            return null;
-        }
-        catch (SqlException e)
-        {
-            return e.Errors[0].Number.ToString(CultureInfo.InvariantCulture);
-        }
-    }
-
-    /// <summary>The error haruspex warns that each module is refused with, by its name.</summary>
-    private static Dictionary<string, string> Warned(string schema, List<(string Name, string Definition)> modules, int level)
-    {
-        var dir = Directory.CreateTempSubdirectory("haruspex-conversions-");
-        try
-        {
-            File.WriteAllText(Path.Join(dir.FullName, "schema.sql"), schema);
-            File.WriteAllText(Path.Join(dir.FullName, "modules.sql"), string.Join("\nGO\n", modules.Select(m => m.Definition)));
-            File.WriteAllText(Path.Join(dir.FullName, "one.sql"), "CREATE PROCEDURE dbo.one AS SELECT 1 AS one;");
-            var project = SqlProject.Load(dir.FullName, "Latin1_General_100_CI_AS", compatibilityLevel: level);
-            var outcome = project.Infer(project.Select([ObjectPattern.Parse("dbo.one")]).Procedures);
-            return outcome.Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject).Select(d => Warning().Match(d.Message)).ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
-        }
-        finally
-        {
-            dir.Delete(recursive: true);
-        }
-    }
+    [GeneratedRegex("UNION SELECT|EXCEPT|INTERSECT")]
+    private static partial Regex SetOperation();
 
     [GeneratedRegex(@"^GO\r?$", RegexOptions.Multiline)]
     private static partial Regex Batches();
-
-    [GeneratedRegex(@"^(dbo\.\w+): .*\(error ([^)]*)\), so ")]
-    private static partial Regex Warning();
 }

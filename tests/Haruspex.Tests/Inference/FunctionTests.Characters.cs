@@ -180,11 +180,11 @@ public partial class FunctionTests
 
         // SUBSTRING refuses one that is neither an integer nor a decimal; LEFT and RIGHT convert it to int, which may overflow,
         // and refuse a date.
-        var refused = Procedure("SELECT SUBSTRING(s, f, 1) AS a, LEFT(s, m) AS b, RIGHT(s, s) AS c, LEFT(s, da) AS d FROM dbo.t;");
-        Unknown(refused, "a");
-        Assert.Equal("varchar(10) arithmetic-overflow", Typed(refused, "b"));
-        Assert.Equal("varchar(10) arithmetic-overflow", Typed(refused, "c"));
-        Unknown(refused, "d");
+        var converted = Procedure("SELECT LEFT(s, m) AS b, RIGHT(s, s) AS c FROM dbo.t;");
+        Assert.Equal("varchar(10) arithmetic-overflow", Typed(converted, "b"));
+        Assert.Equal("varchar(10) arithmetic-overflow", Typed(converted, "c"));
+        Refused("SUBSTRING(s, f, 1)", "float as argument 2", 8116);
+        Refused("LEFT(s, da)", "date as argument 2", 206);
     }
 
     [Fact]

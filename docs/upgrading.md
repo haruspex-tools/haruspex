@@ -196,6 +196,38 @@ examples of what 0.1.0 does, not all of it:
 - **A procedure is executed by its name with every part bracketed**, `request.execute('[sales].[get_order]')`, so a procedure whose name
   holds a space, a quote, a hyphen or a semicolon can be called, where the driver refused every call. A test double that matches the name
   it is given sees the brackets ([decision 0222](decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md)).
+- **A string in the JSON of a parameter**, where haruspex infers it from the procedure, is refused by the Zod module when it is longer in UTF-16 code units
+  than what reads it keeps, as a parameter of its own is and as the Valibot module does. Before, characters outside the Basic Multilingual Plane, such as
+  emoji, counted once, so a string of them could be cut in the middle of one and stored
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A number or a boolean in the JSON of a parameter**, where haruspex infers it from the procedure, is refused when every read of it is as text
+  too short for it, such as `1234567` or `true` where the procedure reads `varchar(3)`. Before, the server stored `123` or `tru`. The Zod and Valibot
+  modules check both, the plain types and the JSON Schema only the boolean. Lengthen the column the procedure reads it as, or send
+  a string that fits ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
+  refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there
+  too, so a value of neither, with one's nested key and a value the key can't hold, was accepted before and is refused.
+- **An object in a union beside a value that may hold any key**, such as a map from `JSON_OBJECTAGG`, JSON that nothing declares or an object
+  declared to allow other keys, refuses a key it doesn't list, in the Zod and Valibot modules and the JSON Schema. Before, the Zod and Valibot
+  modules took the other's value for the object's and dropped its keys. The value the server returns is accepted as before, and now keeps every key, except
+  one more than an object below the top of a recursive type, which can still be lost.
+  So too for objects inside tuples and the values of maps, which refuse the keys only their siblings list. If you add a key to such an object in the
+  database, an application generated before the change refuses it: regenerate and deploy the application before the database change, or together with it
+  ([decision 0239](decisions/0239-an-object-beside-one-of-any-keys-is-closed-there.md)).
+- **A key named `constructor` or `prototype`** in a map, any JSON or an object declared to allow other keys is kept and checked by the Valibot
+  module, as the Zod module does. Before, it was dropped without a check, so a map of numbers was accepted with text at such a key, and is refused now.
+- **A key of JSON that may be absent, named as a member every object inherits**, such as `constructor` or `valueOf`, stops the run, and nothing is
+  written. So does one that only some objects of a union have. The Zod and Valibot modules refused every value without the key before. So does one in a
+  union whose value haruspex can't check, since another object of the union was given back with a function at the key. Name it otherwise, or have
+  it always written ([HAR5011](diagnostics/HAR5011.md)).
+- **A recursive type with a null inside a map, an array, a tuple or a union**, such as an array of itself from `JSON_ARRAYAGG` with
+  `NULL ON NULL`, has a Zod module that compiles. Before, TypeScript refused it (TS7023). It takes the same values as before, and the null is
+  written `z.union([…, z.null()])`.
+- **A procedure named `record` or `set`**, whose type then has the name of one of TypeScript's own, no longer stops a Zod or Valibot module that sends JSON, or a Valibot module with a recursive
+  map, from compiling (TS2315).
+- **An imported schema named as a recursive type with "Fields" after it**, such as `import { ComponentsNodeFields }` beside a type `ComponentsNode` that
+  holds itself, is refused where the Valibot module is emitted, and nothing is written. That module did not compile before (TS2440). Import it under another
+  name ([HAR5004](diagnostics/HAR5004.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

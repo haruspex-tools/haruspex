@@ -29,7 +29,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
       return undefined
     }
     for (const key of Object.keys(item)) {
-      const path = toJsonAt((item as Record<string, unknown>)[key])
+      const path = toJsonAt(Reflect.get(item, key))
       if (path !== undefined) return [key, ...path]
     }
     return undefined
@@ -42,7 +42,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
     const parents = new WeakMap<object, readonly [object, string]>()
     let at: (string | number)[] | undefined
     try {
-      JSON.stringify(value, function (this: Record<string, unknown>, key: string, item: unknown): unknown {
+      JSON.stringify(value, function (this: object, key: string, item: unknown): unknown {
         if (typeof item === 'object' && item !== null) parents.set(item, [this, key])
         else if (typeof item === 'bigint' && at === undefined) {
           at = []
@@ -80,8 +80,8 @@ export const ListPackedRowSchema = z.object({
 export type ListPackedRow = z.infer<typeof ListPackedRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape73afde = z.strictObject({
-  sku: z.union([z.string().max(20), z.number(), z.boolean()]).nullable().optional(),
+const shapee33ae8 = z.strictObject({
+  sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number().refine((value) => String(value).length <= 20, { error: "A number of more than 20 characters, which varchar(20) doesn't keep whole" }), z.boolean()]).nullable().optional(),
   /** Any JSON object or array. */
   packing: z.union([z.record(z.string(), z.json()), z.array(z.json())]).nullable().optional(),
 })
@@ -92,7 +92,7 @@ const shape73afde = z.strictObject({
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain ListPackedLines packing
  */
-export const ListPackedLinesSchema = shape73afde
+export const ListPackedLinesSchema = shapee33ae8
 export type ListPackedLines = z.infer<typeof ListPackedLinesSchema>
 
 /**
@@ -101,7 +101,7 @@ export type ListPackedLines = z.infer<typeof ListPackedLinesSchema>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain ListPackedLines2 packing
  */
-export const ListPackedLines2Schema = shape73afde
+export const ListPackedLines2Schema = shapee33ae8
 export type ListPackedLines2 = z.infer<typeof ListPackedLines2Schema>
 
 /** crate.list_packed: its parameters, checked before anything is sent. */

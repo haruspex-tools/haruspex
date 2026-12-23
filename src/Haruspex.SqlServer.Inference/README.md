@@ -846,7 +846,11 @@ or a view or function the server doesn't surely create first counts as missing: 
 that may be missing, or one that reaches the module that names it (`CreatedModules`; observed:
 `A_module_that_reads_one_the_server_does_not_create_is_created_and_fails_when_it_runs`). So does a table whose computed column, `CHECK` or
 `DEFAULT` names such a function or a missing sequence (observed:
-`A_procedure_over_a_table_is_refused_only_where_the_server_creates_what_the_table_names`). Columns are checked by name, against every source the definition reads
+`A_procedure_over_a_table_is_refused_only_where_the_server_creates_what_the_table_names`), and one whose definition the server
+doesn't surely take or whose script may not leave it there: all it says is held to a list of forms seen to be created
+(`SurelyCreatedTable`, `AcceptedExpressions`), and what stands around it to another (`ScriptCreations`). Any other form is a doubt.
+Types, sequences and a package's tables are held to the same
+([decision 0236](../../docs/decisions/0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md)). Columns are checked by name, against every source the definition reads
 and every name it gives, not scope by scope.
 
 A derived table, CTE or `VALUES` list whose columns aren't each named once, or whose column list doesn't fit, refuses its module
@@ -877,11 +881,15 @@ A pair is refused only where both operands' types are known exactly (`OperandTyp
 operator unknown for any other reason leaves the rest of the module typed. `ExpressionsAtCreate` gives each expression, clause and
 assignment of a module, with its scope, to the checks (`ICreateCheck`), of which `OperatorRefusals` is one.
 
-`ConversionRefusals` is the other: a value of a type the server doesn't convert by itself, where a variable, a column, a parameter, a `RETURN` or `ISNULL`
+`ConversionRefusals` is another: a value of a type the server doesn't convert by itself, where a variable, a column, a parameter, a `RETURN` or `ISNULL`
 takes it, or where values meet in one column or one `CASE` (257, 206;
 [decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). The pass also gives it what a statement
 pairs: each value of a write with the column it is stored in, and the queries a set operation combines (`QueryChain`). Every pair of types, in every
 place, is held to the server's answer (`RefusedConversionObservationTests`).
+
+`CastRefusals` finds a `CAST` or `CONVERT` between types that don't convert (529), `ArgumentRefusals` a built-in function's argument of a type it
+doesn't take (8116 and others; `ArgumentTypes`), and `ComparedRefusals` a type such as `xml` in a `DISTINCT`, `ORDER BY` or set operation (421, 305 and others). [Decision 0235](../../docs/decisions/0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md)
+lists where the table is silent and the known gaps, where a refused module is still typed: a type haruspex doesn't know, a constant that can't be converted and others.
 
 ## Calls
 

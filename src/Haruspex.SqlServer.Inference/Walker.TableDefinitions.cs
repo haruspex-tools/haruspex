@@ -186,8 +186,8 @@ internal sealed partial class Walker
             return state;
         if (SyntaxReader.DropsExisting(index))
             table = table.Dropped(index.Name.Value);
-        if (index.Unique && index.FilterPredicate is null)
-            table = Added(table, SyntaxReader.Key(index, source.Within(index)));
+        if (index.Unique && index.FilterPredicate is null && SyntaxReader.Key(index, source.Within(index)) is { } key)
+            table = Added(table, key);
         return state.WithTemp(name, table);
     }
 

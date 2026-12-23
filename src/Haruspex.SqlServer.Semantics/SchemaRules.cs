@@ -129,7 +129,7 @@ public static class SchemaRules
     /// parameter's is found when its table or module is made, and can't change after; this doesn't tell them apart, which claims less
     /// for the rare type a body makes or drops.
     /// </remarks>
-    private static UserType? FindUserType(DatabaseModel model, SqlType type) =>
+    internal static UserType? FindUserType(DatabaseModel model, SqlType type) =>
         type.Schema is { } schema
             ? model.Replaced(NameSet.Types, new ObjectName(schema, type.Name)) is null ? model.FindUserType(new ObjectName(schema, type.Name)) : null
             : SchemaNames.Resolve(model.UserTypes, type.Name, SchemaSearch.Of(type), model.NameChangesIn(NameSet.Types), model.Names) is OneObject { Named: UserType one } ? one : null;

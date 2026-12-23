@@ -18,4 +18,7 @@ internal sealed record GeneratedProcedure(string Name, IReadOnlyList<Parameter> 
 
     /// <summary>Whether the procedure writes, so a call runs in a transaction rolled back after it (<see cref="Batch"/>).</summary>
     public bool Writes => Forms.Any(f => f.StartsWith("write:", StringComparison.Ordinal));
+
+    /// <summary>Whether it holds a form the server is likely to refuse, or a pair of types it may (<see cref="Generator.CreationShare"/>).</summary>
+    public bool InDoubt => Forms.Any(f => f.StartsWith("refused:", StringComparison.Ordinal) || f.StartsWith("pair:", StringComparison.Ordinal));
 }

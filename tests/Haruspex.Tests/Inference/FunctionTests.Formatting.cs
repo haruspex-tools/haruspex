@@ -32,13 +32,15 @@ public partial class FunctionTests
     public void A_format_call_the_server_refuses_when_it_is_created_is_not_modelled()
     {
         // Format_refuses_a_value_that_is_not_a_number_or_a_date_and_a_format_or_culture_that_is_not_a_string.
-        var doc = Procedure("""
-            SELECT FORMAT(s, 'x') AS a, FORMAT(CAST(1 AS bit), 'x') AS b, FORMAT(NEWID(), 'x') AS c, FORMAT(NULL, 'x') AS d, FORMAT(n, NULL) AS e,
-                   FORMAT(n, n) AS f, FORMAT(n, 'N', n) AS g, FORMAT(CAST(0x01 AS varbinary(4)), 'x') AS h, FORMAT(n, 'N', NULL) AS k
-            FROM dbo.t;
-            """);
-        foreach (var name in new[] { "a", "b", "c", "d", "e", "f", "g", "h", "k" })
-            Unknown(doc, name);
+        Refused("FORMAT(s, 'x')", "varchar(10) as argument 1", 8116);
+        Refused("FORMAT(CAST(1 AS bit), 'x')", "bit as argument 1", 8116);
+        Refused("FORMAT(NEWID(), 'x')", "uniqueidentifier as argument 1", 8116);
+        Refused("FORMAT(NULL, 'x')", "NULL as argument 1", 8116);
+        Refused("FORMAT(n, NULL)", "NULL as argument 2", 8116);
+        Refused("FORMAT(n, n)", "int as argument 2", 8116);
+        Refused("FORMAT(n, 'N', n)", "int as argument 3", 8116);
+        Refused("FORMAT(CAST(0x01 AS varbinary(4)), 'x')", "varbinary(4) as argument 1", 8116);
+        Unknown(Procedure("SELECT FORMAT(n, 'N', NULL) AS k FROM dbo.t;"), "k");
     }
 
     [Fact]
@@ -47,7 +49,7 @@ public partial class FunctionTests
         // Rand_is_a_float_null_only_for_a_null_seed_or_one_that_overflows_int.
         var doc = Procedure("""
             SELECT RAND() AS a, RAND(n) AS b, RAND(v) AS c, RAND(NULL) AS d, RAND(bi) AS e, RAND(d) AS f, RAND(s) AS g, RAND(ti) AS h,
-                   RAND(2147483647) AS k, RAND(2147483648) AS l, RAND(da) AS m
+                   RAND(2147483647) AS k, RAND(2147483648) AS l
             FROM dbo.t;
             """);
         Assert.Equal("float", Typed(doc, "a"));
@@ -60,7 +62,7 @@ public partial class FunctionTests
         Assert.Equal("float", Typed(doc, "h"));
         Assert.Equal("float", Typed(doc, "k"));
         Assert.Equal("float arithmetic-overflow", Typed(doc, "l"));
-        Unknown(doc, "m");
+        Refused("RAND(da)", "date", 206);
 
         // From 0 and below 1, which a float's bounds can't hold exactly once the value is written with fewer digits.
         Assert.Equal((null, null, null), Range(doc, "a"));
@@ -92,13 +94,16 @@ public partial class FunctionTests
     {
         // Checksum_and_binary_checksum_are_int_never_null_even_over_only_nulls: CHECKSUM refuses xml and the NULL literal, and
         // BINARY_CHECKSUM skips them, refusing only a call of nothing else.
+        Refused("CHECKSUM(NULL)", "NULL", 8116);
+        Refused("CHECKSUM(n, NULL)", "NULL as argument 2", 8116);
+        Refused("CHECKSUM(CAST(s AS xml))", "xml", 8116);
+        Refused("BINARY_CHECKSUM(NULL)", "NULL", 8184);
+
         var doc = Procedure("""
-            SELECT CHECKSUM(NULL) AS a, CHECKSUM(n, NULL) AS b, BINARY_CHECKSUM(NULL) AS c, CHECKSUM(CAST(s AS xml)) AS d, BINARY_CHECKSUM(CAST(s AS xml), NULL) AS e,
-                   BINARY_CHECKSUM(CAST(s AS xml), n) AS f
+            SELECT BINARY_CHECKSUM(CAST(s AS xml), NULL) AS e, BINARY_CHECKSUM(CAST(s AS xml), n) AS f
             FROM dbo.t;
             """);
-        foreach (var name in new[] { "a", "b", "c", "d", "e" })
-            Unknown(doc, name);
+        Unknown(doc, "e");
         Assert.Equal("int", Typed(doc, "f"));
     }
 
@@ -108,7 +113,7 @@ public partial class FunctionTests
         // Isnumeric_is_an_int_of_0_or_1_never_null_even_for_null.
         var doc = Procedure("""
             SELECT ISNUMERIC(s) AS a, ISNUMERIC(nm) AS b, ISNUMERIC(NULL) AS c, ISNUMERIC(v) AS d, ISNUMERIC(m) AS e, ISNUMERIC(dt) AS f,
-                   ISNUMERIC(CAST(1 AS bit)) AS g, ISNUMERIC(NEWID()) AS h, ISNUMERIC(da) AS k, ISNUMERIC(d2) AS l, ISNUMERIC(dto) AS m, ISNUMERIC(tm) AS o
+                   ISNUMERIC(CAST(1 AS bit)) AS g, ISNUMERIC(NEWID()) AS h
             FROM dbo.t;
             """);
         foreach (var name in new[] { "a", "b", "c", "d", "e", "f", "g", "h" })
@@ -117,7 +122,9 @@ public partial class FunctionTests
             Assert.Equal(("0", "1", "ISNUMERIC"), Range(doc, name));
         }
 
-        foreach (var name in new[] { "k", "l", "m", "o" })
-            Unknown(doc, name);
+        Refused("ISNUMERIC(da)", "date", 8116);
+        Refused("ISNUMERIC(d2)", "datetime2(3)", 8116);
+        Refused("ISNUMERIC(dto)", "datetimeoffset(4)", 8116);
+        Refused("ISNUMERIC(tm)", "time(2)", 8116);
     }
 }

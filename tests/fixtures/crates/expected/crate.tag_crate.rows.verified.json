@@ -1,0 +1,18 @@
+{
+  "procedure": "crate.tag_crate",
+  "runs": [
+    {
+      "run": "tag_crate, the longest number and boolean each column keeps",
+      "results": [
+        {
+          "columns": [{ "name": "size", "type": "varchar(3)" }, { "name": "fragile", "type": "varchar(4)" }, { "name": "zone", "type": "varchar(5)" }, { "name": "depth", "type": "varchar(25)" }],
+          "rows": [
+            ["-12", "true", "false", "-0.0000012345678901234567"],
+            ["XXL", "1234", "0.125", "true"],
+            [null, null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}
