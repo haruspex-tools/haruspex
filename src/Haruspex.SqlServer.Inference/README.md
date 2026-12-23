@@ -1886,6 +1886,10 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
     aggregates then nest the CASE as JSON
     (`A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json`,
     `A_case_on_is_not_null_of_a_column_proved_not_null_nests_as_json_under_recompile_at_every_level_below_160`).
+    `IS NULL` counts only of a column whose row an outer join can't leave out. In `LEFT JOIN … WHERE t.id IS NULL` the server knows at level 170 that every
+    row has no match, folds the test to TRUE, and nests the CASE as JSON
+    (`Is_null_of_a_column_of_an_outer_join_without_a_match_is_folded_and_the_case_nests_as_its_result_does`). Where a filter proves the row there, it
+    folds nothing (`Is_null_of_a_stored_column_is_not_folded_where_its_row_is_there`).
     A folder of scripts records no level, so the config file's `compatibilityLevel` declares it
     ([decision 0200](../../docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md)); a `.sqlproj`'s
     `CompatibilityMode` or `DSP` and a `.dacpac` do.
@@ -2009,7 +2013,7 @@ one of its results is such `nvarchar(max)` JSON. So:
 |---|---|---|
 | `COALESCE` | its first argument is built from rows, or `json_object`, and its last is a string literal or `json_query` of one | `Coalesce_over_json_built_from_rows_is_text_wherever_it_nests_at_every_level` |
 | `UNION`, `UNION ALL` | a query's JSON is built from rows, or `json_object`; then every row is text | `A_union_over_json_built_from_rows_is_text_in_every_row` |
-| `CASE`, `IIF` | every condition compares a stored column with a literal, or tests it for NULL (`IS NOT NULL` where the query's level is known to be 160 or above), a result is `nvarchar(max)` JSON, and the last result is absent, NULL, a string literal or `json_query` of one | `A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal` |
+| `CASE`, `IIF` | every condition compares a stored column with a literal, or tests it for NULL (`IS NOT NULL` where the query's level is known to be 160 or above, `IS NULL` where no outer join may leave out its row), a result is `nvarchar(max)` JSON, and the last result is absent, NULL, a string literal or `json_query` of one | `A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal` |
 | `CASE`, `IIF` directly a column of `FOR JSON` | its first condition is never constant and a result is `nvarchar(max)` JSON | `A_case_directly_a_column_of_for_json_is_text_wherever_its_first_condition_is_not_folded_when_the_type_is_derived` |
 | `CASE`, `IIF` directly a column the statement returns as rows | always | `A_case_directly_a_column_the_statement_returns_as_rows_is_the_same_text_whether_or_not_the_server_folds_it` |
 | `NULLIF` | its first argument is JSON text | `Nullif_over_json_text_is_text_or_null_in_every_context` |

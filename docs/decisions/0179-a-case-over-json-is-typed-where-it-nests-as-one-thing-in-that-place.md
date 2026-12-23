@@ -13,6 +13,9 @@ what holds everywhere. Four rules:
    a `CHECK (c IS NOT NULL)`, a `WHERE` or a join that rejects NULL. `json_object`, `json_array`, `json_modify` and the JSON
    aggregates then nest the `CASE` as JSON. Elsewhere such a `CASE` is unknown, with a reason that names the level, and says how
    to give it where haruspex reads one from that kind of source (a `.sqlproj`'s `CompatibilityMode` or `DSP`).
+   **Amended 23 Dec 2026: nor does `IS NULL` of a column on an outer join's optional side.** The server folds it to TRUE where it can
+   prove that no row matches: at level 170 in a plain `LEFT JOIN … WHERE t.id IS NULL`, and from 140 where the join's condition can't
+   hold. Such a `CASE` is unknown, unless a filter proves the row there.
 2. **Directly a column of a `FOR JSON` query, `PATH` or `AUTO`, it is text** when its first condition is never constant.
    `FOR JSON` decides how a column nests when it derives the column's type, before any plan folds a parameter or a column, and
    there a last result of JSON built here does not make it JSON. And a `CASE` or `IIF` directly a column the statement
@@ -46,6 +49,9 @@ procedure `WITH RECOMPILE`, `EXEC … WITH RECOMPILE`, a deferred compile and th
   hint or a plan guide adds it without changing the source.
 - *Type a `CASE` in a derived table or a function by the place its reader puts it.* The column nests as its reader nests the
   `CASE`, but threading the reader's place through derived tables and functions is more than the forms seen need.
+- *Keep the type over an outer join that no `WHERE … IS NULL` follows* (weighed 23 Dec 2026). A view's or an inline function's reader can
+  add that filter, so it could hold only for a statement's own result, and there it would rest on which joins the optimiser can see
+  to be empty. No fixture and no public corpus has a `CASE` over JSON that the simple rule makes unknown, so it stays simple.
 
 **Consequences.** A folder of scripts records no level, so a `CASE` over JSON on `IS NOT NULL` in a constructor or aggregate
 is unknown there, where it was text; a project that states 160 or above types it again. A config setting for a folder's

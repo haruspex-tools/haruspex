@@ -248,10 +248,11 @@ internal sealed partial class Typer
 
     /// <summary>
     /// Whether the plan never folds a CASE to one result: every condition compares a stored column with a literal other than NULL, or tests
-    /// one for NULL, <c>IS NOT NULL</c> only where <see cref="FoldedNotNull"/> finds none that may be.
+    /// one for NULL, but for what <see cref="FoldedNotNull"/> and <see cref="FoldedNull"/> find may be folded.
     /// </summary>
     private bool NeverFoldedByThePlan(TSqlFragment at, ReadScope scope) =>
-        Branches(at) is var (conditions, _, _) && conditions.All(c => OnStoredColumns(c, scope)) && FoldedNotNull(at, conditions) is null;
+        Branches(at) is var (conditions, _, _) && conditions.All(c => OnStoredColumns(c, scope)) && FoldedNotNull(at, conditions) is null
+        && FoldedNull(conditions, scope) is null;
 
     /// <summary>
     /// The <c>IS NOT NULL</c> among <paramref name="conditions"/> that the plan may fold to TRUE, and what is known of the query's level
@@ -261,6 +262,24 @@ internal sealed partial class Typer
         conditions.FirstOrDefault(TestsNotNull) is { } test && summaries.Levels.Folding(at, source) is var query && query.Level is not >= NotNullNeverFoldedLevel
             ? (test, query.Why ?? LevelGiven())
             : null;
+
+    /// <summary>
+    /// The <c>IS NULL</c> among <paramref name="conditions"/> that the plan may fold to TRUE; null where there is none. It folds one of a column
+    /// it knows an outer join gives no row for: at level 170 where the WHERE keeps only the rows without a match (<c>LEFT JOIN … WHERE t.id IS
+    /// NULL</c>), and from level 150, or 140 under OPTION (RECOMPILE), where the join can't match. Which the optimiser finds is not modelled, so
+    /// every such test of a column on an optional side counts, unless a filter proves its row matched
+    /// (observed: <c>Is_null_of_a_column_of_an_outer_join_without_a_match_is_folded_and_the_case_nests_as_its_result_does</c>,
+    /// <c>Is_null_of_a_stored_column_is_not_folded_where_its_row_is_there</c>).
+    /// </summary>
+    private BooleanExpression? FoldedNull(IReadOnlyList<BooleanExpression> conditions, ReadScope scope) => conditions.FirstOrDefault(c => TestsNullOfNoRow(c, scope));
+
+    private bool TestsNullOfNoRow(BooleanExpression condition, ReadScope scope) => condition switch
+    {
+        BooleanParenthesisExpression parenthesis => TestsNullOfNoRow(parenthesis.Expression, scope),
+        BooleanIsNullExpression { IsNot: false } isNull => Strip(isNull.Expression) is ColumnReferenceExpression column
+            && binder.Resolve(column, scope.Bound) is TableColumn { Source: { Optional: not null } source } && !scope.Facts.Matched(source),
+        _ => false,
+    };
 
     /// <summary>The results of a CASE, simple or searched, or of an IIF, the NULL literal among them; none for anything else.</summary>
     private static IEnumerable<ScalarExpression> ResultsOf(TSqlFragment at) => at switch
@@ -293,7 +312,8 @@ internal sealed partial class Typer
     /// wherever it nests (observed:
     /// <c>A_case_the_plan_may_fold_nests_as_json_in_a_constructor_and_a_functions_column_as_its_reader_nests_it</c>,
     /// <c>A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal</c>). <c>IS NOT NULL</c> counts
-    /// only where the query's level (<see cref="QueryLevels"/>) is known to be <see cref="NotNullNeverFoldedLevel"/> or above.
+    /// only where the query's level (<see cref="QueryLevels"/>) is known to be <see cref="NotNullNeverFoldedLevel"/> or above, and
+    /// <c>IS NULL</c> not of a column an outer join may give no row for (<see cref="FoldedNull"/>).
     /// </summary>
     private string? MayNestAsJson(TSqlFragment at, ReadScope scope, bool remedied)
     {
@@ -327,6 +347,13 @@ internal sealed partial class Typer
             return $"over JSON it nests as JSON in json_object, json_array, json_modify and the JSON aggregates where the server folds {Text(notNull)} "
                 + $"to TRUE, which it does below compatibility level {NotNullNeverFoldedLevel} under OPTION (RECOMPILE) wherever it can prove the column is never "
                 + $"NULL (observed); it is typed only at a level known to be {NotNullNeverFoldedLevel} or above, and {level}" + remedy;
+        }
+
+        if (FoldedNull(conditions, scope) is { } isNull)
+        {
+            return $"over JSON it nests as JSON in json_object, json_array, json_modify and the JSON aggregates where the server folds {Text(isNull)} "
+                + "to TRUE, which it does where it can prove that the column's side of an outer join has no matching row, as in LEFT JOIN … WHERE … IS "
+                + "NULL (observed)" + remedy;
         }
 
         return null;
@@ -365,6 +392,10 @@ internal sealed partial class Typer
         _ => false,
     };
 
+    /// <summary>
+    /// Whether <paramref name="condition"/> compares a stored column with a literal other than NULL, or tests one for NULL, and so is never
+    /// folded, but for the <c>IS NOT NULL</c> of <see cref="FoldedNotNull"/> and the <c>IS NULL</c> of <see cref="FoldedNull"/>.
+    /// </summary>
     private bool OnStoredColumns(BooleanExpression condition, ReadScope scope) => condition switch
     {
         BooleanParenthesisExpression parenthesis => OnStoredColumns(parenthesis.Expression, scope),

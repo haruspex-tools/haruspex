@@ -143,6 +143,27 @@ public partial class FoldingTests
     }
 
     [Theory]
+    [InlineData("FROM dbo.t AS u LEFT JOIN dbo.t AS t ON t.id = u.id + 1 WHERE t.id IS NULL", false)]
+    [InlineData("FROM dbo.t AS t RIGHT JOIN dbo.t AS u ON t.id = u.id + 1", false)]
+    [InlineData("FROM dbo.t AS u FULL JOIN dbo.t AS t ON t.id = u.id + 1", false)]
+    [InlineData("FROM dbo.t AS u LEFT JOIN (dbo.t AS t JOIN dbo.t AS w ON w.id = t.id) ON t.id = u.id", false)]
+    [InlineData("FROM dbo.t AS t", true)]
+    [InlineData("FROM dbo.t AS t LEFT JOIN dbo.t AS u ON u.id = t.id + 1 WHERE u.id IS NULL", true)]
+    [InlineData("FROM dbo.t AS u LEFT JOIN dbo.t AS t ON t.id = u.id WHERE t.id = 2", true)]
+    public void A_case_over_json_on_is_null_is_typed_only_where_no_outer_join_may_leave_the_column_without_a_row(string from, bool typed)
+    {
+        // Is_null_of_a_column_of_an_outer_join_without_a_match_is_folded_and_the_case_nests_as_its_result_does,
+        // Is_null_of_a_stored_column_is_not_folded_where_its_row_is_there.
+        var doc = Procedure($"SELECT JSON_OBJECT('a': CASE WHEN t.x IS NULL THEN JSON_OBJECT('id': 1) END, 'b': IIF((t.x IS NULL), JSON_QUERY('{{}}'), JSON_OBJECT('id': 1)), "
+            + $"'c': CASE WHEN t.x = 1 THEN JSON_OBJECT('id': 1) END) AS v {from};");
+        var fields = Fields(doc, Assert.IsType<IrJsonText>(Field(doc, "v").Type).Content!);
+        Assert.IsType<IrJsonText>(fields.Single(f => f.Name == "c").Type);
+        foreach (var name in new[] { "a", "b" })
+            Assert.Equal(typed, fields.Single(f => f.Name == name).Type is not IrUnknownType);
+        Assert.Equal(!typed, doc.Unknowns.Any(u => u.Detail.Contains("side of an outer join has no matching row", StringComparison.Ordinal)));
+    }
+
+    [Theory]
     [InlineData(null, false)]
     [InlineData(150, false)]
     [InlineData(160, true)]
