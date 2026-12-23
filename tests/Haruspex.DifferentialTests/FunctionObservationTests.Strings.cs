@@ -141,13 +141,39 @@ public partial class FunctionObservationTests
     }
 
     [Fact]
+    public async Task Quotename_is_null_for_text_that_holds_u_0000_and_never_for_a_name_or_a_number_as_text()
+    {
+        // Anywhere in the text, of any string type, and in a literal written with one.
+        Assert.Equal(
+            "a,b,c,d,e: null,null,null,null,null",
+            await Select("SELECT QUOTENAME('ab' + CHAR(0)) AS a, QUOTENAME(NCHAR(0) + N'ab') AS b, QUOTENAME(CAST('a' + CHAR(0) AS char(5))) AS c, QUOTENAME(CAST(0x610062 AS varchar(5))) AS d, QUOTENAME('a\0b') AS e;"));
+
+        // A number, a date or a GUID as text holds none.
+        Assert.Equal(
+            "a,b,c,d,e: [-1],[1],[1.50],[2026-12-22T10:11:12],[00000000-0000-0000-0000-000000000000]",
+            await Select("SELECT QUOTENAME(CAST(-1 AS varchar(11))) AS a, QUOTENAME(CAST(CAST(1 AS bit) AS varchar(5))) AS b, QUOTENAME(CAST(CAST(1.5 AS money) AS varchar(30))) AS c, QUOTENAME(CONVERT(varchar(30), CAST('2026-12-22T10:11:12' AS datetime2(0)), 126)) AS d, QUOTENAME(CAST(CAST(0x00000000000000000000000000000000 AS uniqueidentifier) AS varchar(36))) AS e;"));
+
+        // Nor does a name: the server refuses an identifier that holds one, whatever it names, and to rename one to it.
+        foreach (var statement in (string[])["CREATE DATABASE [a\0b]", "CREATE SCHEMA [a\0b]", "CREATE USER [a\0b] WITHOUT LOGIN", "CREATE TABLE dbo.[a\0b] (id int)", "CREATE TYPE dbo.[a\0b] FROM int", "SELECT 1 AS [a\0b]"])
+            Assert.Equal(" ! 1055", (await Run([], "SET PARSEONLY ON; " + statement + ";")).ToString());
+        Assert.Equal("d,s,u,c: 1,1,1,1", await Select("SELECT IIF(QUOTENAME(DB_NAME()) IS NULL, 0, 1) AS d, IIF(QUOTENAME(SCHEMA_NAME()) IS NULL, 0, 1) AS s, IIF(QUOTENAME(USER_NAME()) IS NULL, 0, 1) AS u, IIF(QUOTENAME(CURRENT_USER) IS NULL, 0, 1) AS c;"));
+
+        // A CHECK's value rules it out only under a binary collation: under another, a value that holds one equals the one without.
+        Assert.Equal(
+            "bin,ci: 0,1",
+            await Select("SELECT IIF('ab' + CHAR(0) = 'ab' COLLATE Latin1_General_BIN2, 1, 0) AS bin, IIF('ab' + CHAR(0) = 'ab' COLLATE Latin1_General_CI_AS, 1, 0) AS ci;"));
+    }
+
+    [Fact]
     public async Task Str_is_varchar_of_its_literal_length_10_by_default_and_null_for_a_length_it_cannot_use()
     {
-        // A length that isn't a literal gives 8000; one too short for the number gives stars, not NULL.
+        // A length that isn't a literal gives 8000; one too short for the number gives stars, not NULL. It is read from 1 to 8000: 0
+        // is described as varchar(1) and gives NULL.
         Assert.Equal(
             "s1 varchar(10), s2 varchar(30), s3 varchar(8000), s4 varchar(5), s5 varchar(1), s6 varchar(10)",
             await Describe($"SELECT STR(f) AS s1, STR(f, 30) AS s2, STR(f, i) AS s3, STR(d, 5, i) AS s4, STR(f, 0) AS s5, STR(i) AS s6 FROM {Strings}"));
         Assert.Equal("a,b,c: null,null,***", await Select("SELECT STR(1.0, -1) AS a, STR(1.0, 9000) AS b, STR(123456.0, 3) AS c;"));
+        Assert.Equal("a,b,c,d,e: null,null,null,*,8000", await Select("SELECT STR(1.5, 0) AS a, STR(1.5, (-0)) AS b, STR(1.5, 0, 2) AS c, STR(12.0, 1) AS d, LEN(STR(1.0, 8000)) AS e;"));
     }
 
     [Fact]

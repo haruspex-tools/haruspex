@@ -9,8 +9,7 @@ public partial class FunctionTests
         // server describes char(8000), a length its value doesn't have until it is stored.
         var doc = Procedure("""
             SELECT REGEXP_REPLACE(s, 'x', 'y') AS a, REGEXP_REPLACE(ns, 'x') AS b, REGEXP_REPLACE(vm, 'x', s, n, 0, 'i') AS c,
-                   REGEXP_REPLACE(c, 'a') AS d, REGEXP_REPLACE(s, 'x', 'y', bi) AS e, REGEXP_REPLACE(n, 'x') AS f, REGEXP_REPLACE(s, N'x', N'y') AS g,
-                   REGEXP_REPLACE(s, 'x', 'y', 1, 0, n) AS h
+                   REGEXP_REPLACE(c, 'a') AS d, REGEXP_REPLACE(s, 'x', 'y', bi) AS e, REGEXP_REPLACE(s, N'x', N'y') AS g
             FROM dbo.t;
             """);
         Assert.Equal("varchar(8000)", Typed(doc, "a"));
@@ -18,9 +17,9 @@ public partial class FunctionTests
         Assert.Equal("varchar(max) nullable-column", Typed(doc, "c"));
         Unknown(doc, "d");
         Assert.Equal("varchar(8000) nullable-column arithmetic-overflow", Typed(doc, "e"));
-        Unknown(doc, "f");
         Assert.Equal("varchar(8000)", Typed(doc, "g"));
-        Unknown(doc, "h");
+        Refused("REGEXP_REPLACE(n, 'x')", "int as argument 1", 8116);
+        Refused("REGEXP_REPLACE(s, 'x', 'y', 1, 0, n)", "int as argument 6", 8116);
 
         // A max replacement makes it max, of the string's kind.
         var max = Procedure("SELECT REGEXP_REPLACE(s, 'x', nm) AS a, REGEXP_REPLACE(ns, 'x', vm, 1, 0, 'i') AS b FROM dbo.t;");
@@ -33,18 +32,22 @@ public partial class FunctionTests
     {
         // The_regular_expression_functions_but_regexp_like_are_there_at_every_compatibility_level_and_refuse_what_they_cannot_read.
         var doc = Procedure("""
-            SELECT REGEXP_COUNT(s, vm) AS a, REGEXP_COUNT(s, 'x', 1, N'i') AS b, REGEXP_COUNT(s, 'x', ti) AS c, REGEXP_SUBSTR(s, 'x', 1, d) AS d,
-                   REGEXP_SUBSTR(s, 'x', 0) AS e, REGEXP_INSTR(s, 'x', 1, 0) AS f, REGEXP_REPLACE(s, 'x', 'y', 1, -1) AS g,
+            SELECT REGEXP_SUBSTR(s, 'x', 0) AS e, REGEXP_INSTR(s, 'x', 1, 0) AS f, REGEXP_REPLACE(s, 'x', 'y', 1, -1) AS g,
                    REGEXP_INSTR(s, 'x', 1, 1, 2) AS h, REGEXP_COUNT(s, 'x', 1, 'I') AS i, REGEXP_SUBSTR(s, '(x)', 1, 1, '', -1) AS j,
                    REGEXP_COUNT(c, CAST('x' AS nchar(1)), CAST(1 AS smallint), CAST('i' AS char(1))) AS k, REGEXP_INSTR(s, 'x', 1, 1, 0, 'ic', 0) AS l,
                    REGEXP_REPLACE(s, 'x', 'y', 1, 0, 'mi') AS m
             FROM dbo.t;
             """);
-        foreach (var name in new[] { "a", "b", "c", "d", "e", "f", "g", "h", "i", "j" })
+        foreach (var name in new[] { "e", "f", "g", "h", "i", "j" })
             Unknown(doc, name);
         Assert.Equal("int", Typed(doc, "k"));
         Assert.Equal("int", Typed(doc, "l"));
         Assert.Equal("varchar(8000)", Typed(doc, "m"));
+
+        Refused("REGEXP_COUNT(s, vm)", "varchar(max) as argument 2", 8116);
+        Refused("REGEXP_COUNT(s, 'x', 1, N'i')", "nvarchar as argument 4", 8116);
+        Refused("REGEXP_COUNT(s, 'x', ti)", "tinyint as argument 3", 8116);
+        Refused("REGEXP_SUBSTR(s, 'x', 1, d)", "decimal(9,2) as argument 4", 8116);
     }
 
     [Fact]
@@ -53,7 +56,7 @@ public partial class FunctionTests
         // Regexp_substr_is_its_strings_length_varying_and_null_when_nothing_matches.
         var doc = Procedure("""
             SELECT REGEXP_SUBSTR(s, 'x') AS a, REGEXP_SUBSTR(c, 'a', v) AS b, REGEXP_SUBSTR(nc, N'a') AS c, REGEXP_SUBSTR(nm, 'a', 1, 1, 'i', 0) AS d,
-                   REGEXP_SUBSTR(s, 'x', 1, bi) AS e, REGEXP_SUBSTR(da, 'x') AS f, REGEXP_SUBSTR('abc', 'b') AS g
+                   REGEXP_SUBSTR(s, 'x', 1, bi) AS e, REGEXP_SUBSTR('abc', 'b') AS g
             FROM dbo.t;
             """);
         Assert.Equal("varchar(10) out-of-range", Typed(doc, "a"));
@@ -61,8 +64,8 @@ public partial class FunctionTests
         Assert.Equal("nvarchar(4) nullable-column out-of-range", Typed(doc, "c"));
         Assert.Equal("nvarchar(max) nullable-column out-of-range", Typed(doc, "d"));
         Assert.Equal("varchar(10) nullable-column arithmetic-overflow out-of-range", Typed(doc, "e"));
-        Unknown(doc, "f");
         Assert.Equal("varchar(3) out-of-range", Typed(doc, "g"));
+        Refused("REGEXP_SUBSTR(da, 'x')", "date as argument 1", 8116);
     }
 
     [Fact]
@@ -71,7 +74,7 @@ public partial class FunctionTests
         // Regexp_instr_and_regexp_count_are_int_from_0_and_null_only_for_a_null_argument.
         var doc = Procedure("""
             SELECT REGEXP_INSTR(s, 'x') AS a, REGEXP_INSTR(vm, 'x', 1, 1, 1, 'i', 0) AS b, REGEXP_COUNT(s, ns) AS c, REGEXP_COUNT(s, 'x', bi) AS d,
-                   REGEXP_COUNT(c, 'a', 2, 'c') AS e, REGEXP_COUNT(n, 'x') AS f
+                   REGEXP_COUNT(c, 'a', 2, 'c') AS e
             FROM dbo.t;
             """);
         Assert.Equal("int", Typed(doc, "a"));
@@ -81,7 +84,7 @@ public partial class FunctionTests
         Assert.Equal(("0", "2147483647", "REGEXP_COUNT"), Range(doc, "c"));
         Assert.Equal("int nullable-column arithmetic-overflow", Typed(doc, "d"));
         Assert.Equal("int", Typed(doc, "e"));
-        Unknown(doc, "f");
+        Refused("REGEXP_COUNT(n, 'x')", "int as argument 1", 8116);
     }
 
     [Fact]

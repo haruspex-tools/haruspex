@@ -228,4 +228,28 @@ public class LiteralValueSetTests
             """);
         Assert.Null(Set(doc, "k"));
     }
+
+    // ---- where a set doesn't survive a conversion -------------------------------------------------------------------
+
+    [Fact]
+    public void A_set_a_check_gives_does_not_hold_in_a_shorter_column()
+    {
+        // A CHECK compares under the column's collation, so its set names no exact value to cut (observed:
+        // A_value_a_check_lists_is_cut_short_in_a_shorter_column_under_ansi_warnings_off).
+        var doc = InferProcedure.Infer(
+            "dbo.p",
+            ("o.sql", "CREATE TABLE dbo.o (kind nvarchar(20) NOT NULL CHECK (kind IN (N'retail', N'trade')));"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS CREATE TABLE #t (k nvarchar(3) NOT NULL); INSERT #t (k) SELECT o.kind FROM dbo.o AS o; SELECT t.k FROM #t AS t;"));
+
+        Assert.Null(Set(doc, "k"));
+    }
+
+    [Fact]
+    public void A_set_with_a_surrogate_pair_does_not_hold_where_a_shorter_type_may_split_it()
+    {
+        // Observed: isnull_pair, in LiteralValueSetObservationTests, which gives the first half of the pair alone.
+        var doc = Procedure("SELECT ISNULL(IIF(x.n = 1, N'x', NULL), IIF(x.id = 1, N'😀', N'b')) AS v FROM dbo.t AS x;");
+
+        Assert.Null(Set(doc, "v"));
+    }
 }

@@ -302,6 +302,47 @@ public partial class StatementFlowTests
     }
 
     [Theory]
+    [InlineData("REPEATABLE READ", "", "WITH (READPAST)")]
+    [InlineData("REPEATABLE READ", "", "WITH (UPDLOCK, READPAST)")]
+    [InlineData("READ COMMITTED", "WITH (UPDLOCK)", "WITH (READPAST)")]
+    [InlineData("READ COMMITTED", "WITH (UPDLOCK)", "WITH (XLOCK, READPAST)")]
+    public void A_read_that_skips_locked_rows_is_raced_whatever_the_guard_holds(string level, string hint, string read)
+    {
+        // A_read_with_readpast_skips_the_row_a_guard_holds_where_another_session_has_it_locked.
+        var doc = Guarded($"SET TRANSACTION ISOLATION LEVEL {level}; BEGIN TRAN;", hint, read: read);
+
+        Assert.Equal([IrNullRule.ReadTwice], Rules(doc, "code"));
+        Assert.Equal([IrNullRule.ReadTwice], Rules(doc, "card"));
+    }
+
+    private const string Dated = """
+        CREATE TABLE dbo.rate (id int NOT NULL PRIMARY KEY, amount int NOT NULL,
+            vf datetime2 GENERATED ALWAYS AS ROW START NOT NULL, vt datetime2 GENERATED ALWAYS AS ROW END NOT NULL,
+            PERIOD FOR SYSTEM_TIME (vf, vt)) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.rate_history));
+        """;
+
+    [Theory]
+    [InlineData("", "FOR SYSTEM_TIME AS OF '2001-01-01'")]
+    [InlineData("FOR SYSTEM_TIME AS OF '2001-01-01'", "")]
+    [InlineData("FOR SYSTEM_TIME AS OF '2001-01-01'", "FOR SYSTEM_TIME AS OF '2001-01-01'")]
+    [InlineData("", "TABLESAMPLE (0 PERCENT)")]
+    [InlineData("TABLESAMPLE (50 PERCENT)", "")]
+    public void A_read_of_the_past_or_of_a_sample_is_not_a_read_of_the_row_a_guard_found(string guard, string read)
+    {
+        // A_row_a_guard_holds_is_not_in_a_read_of_the_past_or_of_a_sample.
+        static IrDocument Rate(string guard, string read) => InferProcedure.Infer("dbo.p", ("rate.sql", Dated), ("p.sql", $"""
+            CREATE PROCEDURE dbo.p @id int AS
+            SET TRANSACTION ISOLATION LEVEL SERIALIZABLE; BEGIN TRAN;
+            IF NOT EXISTS (SELECT 1 FROM dbo.rate {guard} WHERE id = @id) RETURN;
+            SELECT (SELECT amount FROM dbo.rate {read} WHERE id = @id) AS amount;
+            COMMIT;
+            """));
+
+        Assert.Equal([IrNullRule.EmptySubquery], Rules(Rate(guard, read), "amount"));
+        Assert.Empty(Rules(Rate("", ""), "amount"));
+    }
+
+    [Theory]
     [InlineData("WITH (UPDLOCK, HOLDLOCK)")]
     [InlineData("WITH (UPDLOCK)")]
     [InlineData("WITH (XLOCK)")]

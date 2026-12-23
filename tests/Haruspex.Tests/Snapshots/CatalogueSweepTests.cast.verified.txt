@@ -19,18 +19,18 @@ CAST(bt AS varchar(max)) -> varchar(max) string
 CAST(bt AS nchar(3)) -> nchar(3) string {length<=3}
 CAST(bt AS nvarchar(10)) -> nvarchar(10) string {length<=10}
 CAST(bt AS nvarchar(max)) -> nvarchar(max) string
-CAST(bt AS date) -> unknown unsupported-expression: CAST(bt AS date): SQL Server refuses to convert bit to date.
-CAST(bt AS time(3)) -> unknown unsupported-expression: CAST(bt AS time(3)): SQL Server refuses to convert bit to time(3).
+CAST(bt AS date) -> unknown unsupported-query: dbo.p21: CAST(bt AS date) converts bit to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(bt AS time(3)) -> unknown unsupported-query: dbo.p22: CAST(bt AS time(3)) converts bit to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(bt AS datetime) -> datetime datetime/local
-CAST(bt AS datetime2(3)) -> unknown unsupported-expression: CAST(bt AS datetime2(3)): SQL Server refuses to convert bit to datetime2(3).
+CAST(bt AS datetime2(3)) -> unknown unsupported-query: dbo.p24: CAST(bt AS datetime2(3)) converts bit to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(bt AS smalldatetime) -> smalldatetime datetime/local
-CAST(bt AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(bt AS datetimeoffset(3)): SQL Server refuses to convert bit to datetimeoffset(3).
-CAST(bt AS uniqueidentifier) -> unknown unsupported-expression: CAST(bt AS uniqueidentifier): SQL Server refuses to convert bit to uniqueidentifier.
+CAST(bt AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p26: CAST(bt AS datetimeoffset(3)) converts bit to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(bt AS uniqueidentifier) -> unknown unsupported-query: dbo.p27: CAST(bt AS uniqueidentifier) converts bit to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(bt AS binary(4)) -> binary(4) bytes {length=4}
 CAST(bt AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(bt AS xml) -> unknown unsupported-expression: CAST(bt AS xml): SQL Server refuses to convert bit to xml.
+CAST(bt AS xml) -> unknown unsupported-query: dbo.p30: CAST(bt AS xml) converts bit to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(bt AS sql_variant) -> unknown unsupported-expression: CAST(bt AS sql_variant): a conversion to this type is not modelled yet.
-CAST(bt AS json) -> unknown unsupported-expression: CAST(bt AS json): a conversion to this type is not modelled yet.
+CAST(bt AS json) -> unknown unsupported-query: dbo.p32: CAST(bt AS json) converts bit to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(bt AS varchar) -> varchar(30) string {length<=30}
 CAST(bt AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(bt AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -55,18 +55,18 @@ CAST(ti AS varchar(max)) -> varchar(max) string
 CAST(ti AS nchar(3)) -> nchar(3) string {length<=3}
 CAST(ti AS nvarchar(10)) -> nvarchar(10) string {length<=10}
 CAST(ti AS nvarchar(max)) -> nvarchar(max) string
-CAST(ti AS date) -> unknown unsupported-expression: CAST(ti AS date): SQL Server refuses to convert tinyint to date.
-CAST(ti AS time(3)) -> unknown unsupported-expression: CAST(ti AS time(3)): SQL Server refuses to convert tinyint to time(3).
+CAST(ti AS date) -> unknown unsupported-query: dbo.p57: CAST(ti AS date) converts tinyint to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(ti AS time(3)) -> unknown unsupported-query: dbo.p58: CAST(ti AS time(3)) converts tinyint to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(ti AS datetime) -> datetime datetime/local
-CAST(ti AS datetime2(3)) -> unknown unsupported-expression: CAST(ti AS datetime2(3)): SQL Server refuses to convert tinyint to datetime2(3).
+CAST(ti AS datetime2(3)) -> unknown unsupported-query: dbo.p60: CAST(ti AS datetime2(3)) converts tinyint to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(ti AS smalldatetime) -> smalldatetime datetime/local
-CAST(ti AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(ti AS datetimeoffset(3)): SQL Server refuses to convert tinyint to datetimeoffset(3).
-CAST(ti AS uniqueidentifier) -> unknown unsupported-expression: CAST(ti AS uniqueidentifier): SQL Server refuses to convert tinyint to uniqueidentifier.
+CAST(ti AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p62: CAST(ti AS datetimeoffset(3)) converts tinyint to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(ti AS uniqueidentifier) -> unknown unsupported-query: dbo.p63: CAST(ti AS uniqueidentifier) converts tinyint to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(ti AS binary(4)) -> binary(4) bytes {length=4}
 CAST(ti AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(ti AS xml) -> unknown unsupported-expression: CAST(ti AS xml): SQL Server refuses to convert tinyint to xml.
+CAST(ti AS xml) -> unknown unsupported-query: dbo.p66: CAST(ti AS xml) converts tinyint to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(ti AS sql_variant) -> unknown unsupported-expression: CAST(ti AS sql_variant): a conversion to this type is not modelled yet.
-CAST(ti AS json) -> unknown unsupported-expression: CAST(ti AS json): a conversion to this type is not modelled yet.
+CAST(ti AS json) -> unknown unsupported-query: dbo.p68: CAST(ti AS json) converts tinyint to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(ti AS varchar) -> varchar(30) string {length<=30}
 CAST(ti AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(ti AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -91,18 +91,18 @@ CAST(si AS varchar(max)) -> varchar(max) string
 CAST(si AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(si AS nvarchar(10)) -> nvarchar(10) string {length<=10}
 CAST(si AS nvarchar(max)) -> nvarchar(max) string
-CAST(si AS date) -> unknown unsupported-expression: CAST(si AS date): SQL Server refuses to convert smallint to date.
-CAST(si AS time(3)) -> unknown unsupported-expression: CAST(si AS time(3)): SQL Server refuses to convert smallint to time(3).
+CAST(si AS date) -> unknown unsupported-query: dbo.p93: CAST(si AS date) converts smallint to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(si AS time(3)) -> unknown unsupported-query: dbo.p94: CAST(si AS time(3)) converts smallint to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(si AS datetime) -> datetime datetime/local
-CAST(si AS datetime2(3)) -> unknown unsupported-expression: CAST(si AS datetime2(3)): SQL Server refuses to convert smallint to datetime2(3).
+CAST(si AS datetime2(3)) -> unknown unsupported-query: dbo.p96: CAST(si AS datetime2(3)) converts smallint to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(si AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(si AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(si AS datetimeoffset(3)): SQL Server refuses to convert smallint to datetimeoffset(3).
-CAST(si AS uniqueidentifier) -> unknown unsupported-expression: CAST(si AS uniqueidentifier): SQL Server refuses to convert smallint to uniqueidentifier.
+CAST(si AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p98: CAST(si AS datetimeoffset(3)) converts smallint to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(si AS uniqueidentifier) -> unknown unsupported-query: dbo.p99: CAST(si AS uniqueidentifier) converts smallint to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(si AS binary(4)) -> binary(4) bytes {length=4}
 CAST(si AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(si AS xml) -> unknown unsupported-expression: CAST(si AS xml): SQL Server refuses to convert smallint to xml.
+CAST(si AS xml) -> unknown unsupported-query: dbo.p102: CAST(si AS xml) converts smallint to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(si AS sql_variant) -> unknown unsupported-expression: CAST(si AS sql_variant): a conversion to this type is not modelled yet.
-CAST(si AS json) -> unknown unsupported-expression: CAST(si AS json): a conversion to this type is not modelled yet.
+CAST(si AS json) -> unknown unsupported-query: dbo.p104: CAST(si AS json) converts smallint to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(si AS varchar) -> varchar(30) string {length<=30}
 CAST(si AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(si AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -127,18 +127,18 @@ CAST(i AS varchar(max)) -> varchar(max) string
 CAST(i AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(i AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(i AS nvarchar(max)) -> nvarchar(max) string
-CAST(i AS date) -> unknown unsupported-expression: CAST(i AS date): SQL Server refuses to convert int to date.
-CAST(i AS time(3)) -> unknown unsupported-expression: CAST(i AS time(3)): SQL Server refuses to convert int to time(3).
+CAST(i AS date) -> unknown unsupported-query: dbo.p129: CAST(i AS date) converts int to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(i AS time(3)) -> unknown unsupported-query: dbo.p130: CAST(i AS time(3)) converts int to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(i AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(i AS datetime2(3)) -> unknown unsupported-expression: CAST(i AS datetime2(3)): SQL Server refuses to convert int to datetime2(3).
+CAST(i AS datetime2(3)) -> unknown unsupported-query: dbo.p132: CAST(i AS datetime2(3)) converts int to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(i AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(i AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(i AS datetimeoffset(3)): SQL Server refuses to convert int to datetimeoffset(3).
-CAST(i AS uniqueidentifier) -> unknown unsupported-expression: CAST(i AS uniqueidentifier): SQL Server refuses to convert int to uniqueidentifier.
+CAST(i AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p134: CAST(i AS datetimeoffset(3)) converts int to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(i AS uniqueidentifier) -> unknown unsupported-query: dbo.p135: CAST(i AS uniqueidentifier) converts int to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(i AS binary(4)) -> binary(4) bytes {length=4}
 CAST(i AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(i AS xml) -> unknown unsupported-expression: CAST(i AS xml): SQL Server refuses to convert int to xml.
+CAST(i AS xml) -> unknown unsupported-query: dbo.p138: CAST(i AS xml) converts int to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(i AS sql_variant) -> unknown unsupported-expression: CAST(i AS sql_variant): a conversion to this type is not modelled yet.
-CAST(i AS json) -> unknown unsupported-expression: CAST(i AS json): a conversion to this type is not modelled yet.
+CAST(i AS json) -> unknown unsupported-query: dbo.p140: CAST(i AS json) converts int to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(i AS varchar) -> varchar(30) string {length<=30}
 CAST(i AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(i AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -163,18 +163,18 @@ CAST(bi AS varchar(max)) -> varchar(max) string
 CAST(bi AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(bi AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(bi AS nvarchar(max)) -> nvarchar(max) string
-CAST(bi AS date) -> unknown unsupported-expression: CAST(bi AS date): SQL Server refuses to convert bigint to date.
-CAST(bi AS time(3)) -> unknown unsupported-expression: CAST(bi AS time(3)): SQL Server refuses to convert bigint to time(3).
+CAST(bi AS date) -> unknown unsupported-query: dbo.p165: CAST(bi AS date) converts bigint to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(bi AS time(3)) -> unknown unsupported-query: dbo.p166: CAST(bi AS time(3)) converts bigint to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(bi AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(bi AS datetime2(3)) -> unknown unsupported-expression: CAST(bi AS datetime2(3)): SQL Server refuses to convert bigint to datetime2(3).
+CAST(bi AS datetime2(3)) -> unknown unsupported-query: dbo.p168: CAST(bi AS datetime2(3)) converts bigint to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(bi AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(bi AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(bi AS datetimeoffset(3)): SQL Server refuses to convert bigint to datetimeoffset(3).
-CAST(bi AS uniqueidentifier) -> unknown unsupported-expression: CAST(bi AS uniqueidentifier): SQL Server refuses to convert bigint to uniqueidentifier.
+CAST(bi AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p170: CAST(bi AS datetimeoffset(3)) converts bigint to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(bi AS uniqueidentifier) -> unknown unsupported-query: dbo.p171: CAST(bi AS uniqueidentifier) converts bigint to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(bi AS binary(4)) -> binary(4) bytes {length=4}
 CAST(bi AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(bi AS xml) -> unknown unsupported-expression: CAST(bi AS xml): SQL Server refuses to convert bigint to xml.
+CAST(bi AS xml) -> unknown unsupported-query: dbo.p174: CAST(bi AS xml) converts bigint to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(bi AS sql_variant) -> unknown unsupported-expression: CAST(bi AS sql_variant): a conversion to this type is not modelled yet.
-CAST(bi AS json) -> unknown unsupported-expression: CAST(bi AS json): a conversion to this type is not modelled yet.
+CAST(bi AS json) -> unknown unsupported-query: dbo.p176: CAST(bi AS json) converts bigint to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(bi AS varchar) -> varchar(30) string {length<=30}
 CAST(bi AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(bi AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -199,18 +199,18 @@ CAST(d52 AS varchar(max)) -> varchar(max) string
 CAST(d52 AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(d52 AS nvarchar(10)) -> nvarchar(10) string {length<=10}
 CAST(d52 AS nvarchar(max)) -> nvarchar(max) string
-CAST(d52 AS date) -> unknown unsupported-expression: CAST(d52 AS date): SQL Server refuses to convert decimal(5,2) to date.
-CAST(d52 AS time(3)) -> unknown unsupported-expression: CAST(d52 AS time(3)): SQL Server refuses to convert decimal(5,2) to time(3).
+CAST(d52 AS date) -> unknown unsupported-query: dbo.p201: CAST(d52 AS date) converts decimal(5,2) to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(d52 AS time(3)) -> unknown unsupported-query: dbo.p202: CAST(d52 AS time(3)) converts decimal(5,2) to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(d52 AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(d52 AS datetime2(3)) -> unknown unsupported-expression: CAST(d52 AS datetime2(3)): SQL Server refuses to convert decimal(5,2) to datetime2(3).
+CAST(d52 AS datetime2(3)) -> unknown unsupported-query: dbo.p204: CAST(d52 AS datetime2(3)) converts decimal(5,2) to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(d52 AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(d52 AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(d52 AS datetimeoffset(3)): SQL Server refuses to convert decimal(5,2) to datetimeoffset(3).
-CAST(d52 AS uniqueidentifier) -> unknown unsupported-expression: CAST(d52 AS uniqueidentifier): SQL Server refuses to convert decimal(5,2) to uniqueidentifier.
+CAST(d52 AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p206: CAST(d52 AS datetimeoffset(3)) converts decimal(5,2) to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(d52 AS uniqueidentifier) -> unknown unsupported-query: dbo.p207: CAST(d52 AS uniqueidentifier) converts decimal(5,2) to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(d52 AS binary(4)) -> binary(4) bytes {length=4}
 CAST(d52 AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(d52 AS xml) -> unknown unsupported-expression: CAST(d52 AS xml): SQL Server refuses to convert decimal(5,2) to xml.
+CAST(d52 AS xml) -> unknown unsupported-query: dbo.p210: CAST(d52 AS xml) converts decimal(5,2) to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(d52 AS sql_variant) -> unknown unsupported-expression: CAST(d52 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(d52 AS json) -> unknown unsupported-expression: CAST(d52 AS json): a conversion to this type is not modelled yet.
+CAST(d52 AS json) -> unknown unsupported-query: dbo.p212: CAST(d52 AS json) converts decimal(5,2) to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(d52 AS varchar) -> varchar(30) string {length<=30}
 CAST(d52 AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(d52 AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -235,18 +235,18 @@ CAST(d380 AS varchar(max)) -> varchar(max) string
 CAST(d380 AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(d380 AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(d380 AS nvarchar(max)) -> nvarchar(max) string
-CAST(d380 AS date) -> unknown unsupported-expression: CAST(d380 AS date): SQL Server refuses to convert decimal(38,0) to date.
-CAST(d380 AS time(3)) -> unknown unsupported-expression: CAST(d380 AS time(3)): SQL Server refuses to convert decimal(38,0) to time(3).
+CAST(d380 AS date) -> unknown unsupported-query: dbo.p237: CAST(d380 AS date) converts decimal(38,0) to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(d380 AS time(3)) -> unknown unsupported-query: dbo.p238: CAST(d380 AS time(3)) converts decimal(38,0) to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(d380 AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(d380 AS datetime2(3)) -> unknown unsupported-expression: CAST(d380 AS datetime2(3)): SQL Server refuses to convert decimal(38,0) to datetime2(3).
+CAST(d380 AS datetime2(3)) -> unknown unsupported-query: dbo.p240: CAST(d380 AS datetime2(3)) converts decimal(38,0) to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(d380 AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(d380 AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(d380 AS datetimeoffset(3)): SQL Server refuses to convert decimal(38,0) to datetimeoffset(3).
-CAST(d380 AS uniqueidentifier) -> unknown unsupported-expression: CAST(d380 AS uniqueidentifier): SQL Server refuses to convert decimal(38,0) to uniqueidentifier.
+CAST(d380 AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p242: CAST(d380 AS datetimeoffset(3)) converts decimal(38,0) to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(d380 AS uniqueidentifier) -> unknown unsupported-query: dbo.p243: CAST(d380 AS uniqueidentifier) converts decimal(38,0) to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(d380 AS binary(4)) -> binary(4) bytes {length=4}
 CAST(d380 AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(d380 AS xml) -> unknown unsupported-expression: CAST(d380 AS xml): SQL Server refuses to convert decimal(38,0) to xml.
+CAST(d380 AS xml) -> unknown unsupported-query: dbo.p246: CAST(d380 AS xml) converts decimal(38,0) to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(d380 AS sql_variant) -> unknown unsupported-expression: CAST(d380 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(d380 AS json) -> unknown unsupported-expression: CAST(d380 AS json): a conversion to this type is not modelled yet.
+CAST(d380 AS json) -> unknown unsupported-query: dbo.p248: CAST(d380 AS json) converts decimal(38,0) to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(d380 AS varchar) -> varchar(30) string null:arithmetic-overflow {length<=30}
 CAST(d380 AS nvarchar) -> nvarchar(30) string null:arithmetic-overflow {length<=30}
 CAST(d380 AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -271,18 +271,18 @@ CAST(d3838 AS varchar(max)) -> varchar(max) string
 CAST(d3838 AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(d3838 AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(d3838 AS nvarchar(max)) -> nvarchar(max) string
-CAST(d3838 AS date) -> unknown unsupported-expression: CAST(d3838 AS date): SQL Server refuses to convert decimal(38,38) to date.
-CAST(d3838 AS time(3)) -> unknown unsupported-expression: CAST(d3838 AS time(3)): SQL Server refuses to convert decimal(38,38) to time(3).
+CAST(d3838 AS date) -> unknown unsupported-query: dbo.p273: CAST(d3838 AS date) converts decimal(38,38) to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(d3838 AS time(3)) -> unknown unsupported-query: dbo.p274: CAST(d3838 AS time(3)) converts decimal(38,38) to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(d3838 AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(d3838 AS datetime2(3)) -> unknown unsupported-expression: CAST(d3838 AS datetime2(3)): SQL Server refuses to convert decimal(38,38) to datetime2(3).
+CAST(d3838 AS datetime2(3)) -> unknown unsupported-query: dbo.p276: CAST(d3838 AS datetime2(3)) converts decimal(38,38) to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(d3838 AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(d3838 AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(d3838 AS datetimeoffset(3)): SQL Server refuses to convert decimal(38,38) to datetimeoffset(3).
-CAST(d3838 AS uniqueidentifier) -> unknown unsupported-expression: CAST(d3838 AS uniqueidentifier): SQL Server refuses to convert decimal(38,38) to uniqueidentifier.
+CAST(d3838 AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p278: CAST(d3838 AS datetimeoffset(3)) converts decimal(38,38) to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(d3838 AS uniqueidentifier) -> unknown unsupported-query: dbo.p279: CAST(d3838 AS uniqueidentifier) converts decimal(38,38) to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(d3838 AS binary(4)) -> binary(4) bytes {length=4}
 CAST(d3838 AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(d3838 AS xml) -> unknown unsupported-expression: CAST(d3838 AS xml): SQL Server refuses to convert decimal(38,38) to xml.
+CAST(d3838 AS xml) -> unknown unsupported-query: dbo.p282: CAST(d3838 AS xml) converts decimal(38,38) to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(d3838 AS sql_variant) -> unknown unsupported-expression: CAST(d3838 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(d3838 AS json) -> unknown unsupported-expression: CAST(d3838 AS json): a conversion to this type is not modelled yet.
+CAST(d3838 AS json) -> unknown unsupported-query: dbo.p284: CAST(d3838 AS json) converts decimal(38,38) to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(d3838 AS varchar) -> varchar(30) string null:arithmetic-overflow {length<=30}
 CAST(d3838 AS nvarchar) -> nvarchar(30) string null:arithmetic-overflow {length<=30}
 CAST(d3838 AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -307,18 +307,18 @@ CAST(n102 AS varchar(max)) -> varchar(max) string
 CAST(n102 AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(n102 AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(n102 AS nvarchar(max)) -> nvarchar(max) string
-CAST(n102 AS date) -> unknown unsupported-expression: CAST(n102 AS date): SQL Server refuses to convert numeric(10,2) to date.
-CAST(n102 AS time(3)) -> unknown unsupported-expression: CAST(n102 AS time(3)): SQL Server refuses to convert numeric(10,2) to time(3).
+CAST(n102 AS date) -> unknown unsupported-query: dbo.p309: CAST(n102 AS date) converts numeric(10,2) to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(n102 AS time(3)) -> unknown unsupported-query: dbo.p310: CAST(n102 AS time(3)) converts numeric(10,2) to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(n102 AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(n102 AS datetime2(3)) -> unknown unsupported-expression: CAST(n102 AS datetime2(3)): SQL Server refuses to convert numeric(10,2) to datetime2(3).
+CAST(n102 AS datetime2(3)) -> unknown unsupported-query: dbo.p312: CAST(n102 AS datetime2(3)) converts numeric(10,2) to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(n102 AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(n102 AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(n102 AS datetimeoffset(3)): SQL Server refuses to convert numeric(10,2) to datetimeoffset(3).
-CAST(n102 AS uniqueidentifier) -> unknown unsupported-expression: CAST(n102 AS uniqueidentifier): SQL Server refuses to convert numeric(10,2) to uniqueidentifier.
+CAST(n102 AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p314: CAST(n102 AS datetimeoffset(3)) converts numeric(10,2) to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(n102 AS uniqueidentifier) -> unknown unsupported-query: dbo.p315: CAST(n102 AS uniqueidentifier) converts numeric(10,2) to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(n102 AS binary(4)) -> binary(4) bytes {length=4}
 CAST(n102 AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(n102 AS xml) -> unknown unsupported-expression: CAST(n102 AS xml): SQL Server refuses to convert numeric(10,2) to xml.
+CAST(n102 AS xml) -> unknown unsupported-query: dbo.p318: CAST(n102 AS xml) converts numeric(10,2) to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(n102 AS sql_variant) -> unknown unsupported-expression: CAST(n102 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(n102 AS json) -> unknown unsupported-expression: CAST(n102 AS json): a conversion to this type is not modelled yet.
+CAST(n102 AS json) -> unknown unsupported-query: dbo.p320: CAST(n102 AS json) converts numeric(10,2) to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(n102 AS varchar) -> varchar(30) string {length<=30}
 CAST(n102 AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(n102 AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -343,18 +343,18 @@ CAST(m AS varchar(max)) -> varchar(max) string null:arithmetic-overflow
 CAST(m AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(m AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(m AS nvarchar(max)) -> nvarchar(max) string null:arithmetic-overflow
-CAST(m AS date) -> unknown unsupported-expression: CAST(m AS date): SQL Server refuses to convert money to date.
-CAST(m AS time(3)) -> unknown unsupported-expression: CAST(m AS time(3)): SQL Server refuses to convert money to time(3).
+CAST(m AS date) -> unknown unsupported-query: dbo.p345: CAST(m AS date) converts money to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(m AS time(3)) -> unknown unsupported-query: dbo.p346: CAST(m AS time(3)) converts money to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(m AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(m AS datetime2(3)) -> unknown unsupported-expression: CAST(m AS datetime2(3)): SQL Server refuses to convert money to datetime2(3).
+CAST(m AS datetime2(3)) -> unknown unsupported-query: dbo.p348: CAST(m AS datetime2(3)) converts money to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(m AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(m AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(m AS datetimeoffset(3)): SQL Server refuses to convert money to datetimeoffset(3).
-CAST(m AS uniqueidentifier) -> unknown unsupported-expression: CAST(m AS uniqueidentifier): SQL Server refuses to convert money to uniqueidentifier.
+CAST(m AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p350: CAST(m AS datetimeoffset(3)) converts money to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(m AS uniqueidentifier) -> unknown unsupported-query: dbo.p351: CAST(m AS uniqueidentifier) converts money to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(m AS binary(4)) -> binary(4) bytes {length=4}
 CAST(m AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(m AS xml) -> unknown unsupported-expression: CAST(m AS xml): SQL Server refuses to convert money to xml.
+CAST(m AS xml) -> unknown unsupported-query: dbo.p354: CAST(m AS xml) converts money to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(m AS sql_variant) -> unknown unsupported-expression: CAST(m AS sql_variant): a conversion to this type is not modelled yet.
-CAST(m AS json) -> unknown unsupported-expression: CAST(m AS json): a conversion to this type is not modelled yet.
+CAST(m AS json) -> unknown unsupported-query: dbo.p356: CAST(m AS json) converts money to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(m AS varchar) -> varchar(30) string null:arithmetic-overflow {length<=30}
 CAST(m AS nvarchar) -> nvarchar(30) string null:arithmetic-overflow {length<=30}
 CAST(m AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -379,18 +379,18 @@ CAST(sm AS varchar(max)) -> varchar(max) string null:arithmetic-overflow
 CAST(sm AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(sm AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(sm AS nvarchar(max)) -> nvarchar(max) string null:arithmetic-overflow
-CAST(sm AS date) -> unknown unsupported-expression: CAST(sm AS date): SQL Server refuses to convert smallmoney to date.
-CAST(sm AS time(3)) -> unknown unsupported-expression: CAST(sm AS time(3)): SQL Server refuses to convert smallmoney to time(3).
+CAST(sm AS date) -> unknown unsupported-query: dbo.p381: CAST(sm AS date) converts smallmoney to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(sm AS time(3)) -> unknown unsupported-query: dbo.p382: CAST(sm AS time(3)) converts smallmoney to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(sm AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(sm AS datetime2(3)) -> unknown unsupported-expression: CAST(sm AS datetime2(3)): SQL Server refuses to convert smallmoney to datetime2(3).
+CAST(sm AS datetime2(3)) -> unknown unsupported-query: dbo.p384: CAST(sm AS datetime2(3)) converts smallmoney to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(sm AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(sm AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(sm AS datetimeoffset(3)): SQL Server refuses to convert smallmoney to datetimeoffset(3).
-CAST(sm AS uniqueidentifier) -> unknown unsupported-expression: CAST(sm AS uniqueidentifier): SQL Server refuses to convert smallmoney to uniqueidentifier.
+CAST(sm AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p386: CAST(sm AS datetimeoffset(3)) converts smallmoney to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(sm AS uniqueidentifier) -> unknown unsupported-query: dbo.p387: CAST(sm AS uniqueidentifier) converts smallmoney to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(sm AS binary(4)) -> binary(4) bytes {length=4}
 CAST(sm AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(sm AS xml) -> unknown unsupported-expression: CAST(sm AS xml): SQL Server refuses to convert smallmoney to xml.
+CAST(sm AS xml) -> unknown unsupported-query: dbo.p390: CAST(sm AS xml) converts smallmoney to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(sm AS sql_variant) -> unknown unsupported-expression: CAST(sm AS sql_variant): a conversion to this type is not modelled yet.
-CAST(sm AS json) -> unknown unsupported-expression: CAST(sm AS json): a conversion to this type is not modelled yet.
+CAST(sm AS json) -> unknown unsupported-query: dbo.p392: CAST(sm AS json) converts smallmoney to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(sm AS varchar) -> varchar(30) string null:arithmetic-overflow {length<=30}
 CAST(sm AS nvarchar) -> nvarchar(30) string null:arithmetic-overflow {length<=30}
 CAST(sm AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -415,18 +415,18 @@ CAST(f AS varchar(max)) -> varchar(max) string null:arithmetic-overflow
 CAST(f AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(f AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(f AS nvarchar(max)) -> nvarchar(max) string null:arithmetic-overflow
-CAST(f AS date) -> unknown unsupported-expression: CAST(f AS date): SQL Server refuses to convert float to date.
-CAST(f AS time(3)) -> unknown unsupported-expression: CAST(f AS time(3)): SQL Server refuses to convert float to time(3).
+CAST(f AS date) -> unknown unsupported-query: dbo.p417: CAST(f AS date) converts float to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(f AS time(3)) -> unknown unsupported-query: dbo.p418: CAST(f AS time(3)) converts float to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(f AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(f AS datetime2(3)) -> unknown unsupported-expression: CAST(f AS datetime2(3)): SQL Server refuses to convert float to datetime2(3).
+CAST(f AS datetime2(3)) -> unknown unsupported-query: dbo.p420: CAST(f AS datetime2(3)) converts float to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(f AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(f AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(f AS datetimeoffset(3)): SQL Server refuses to convert float to datetimeoffset(3).
-CAST(f AS uniqueidentifier) -> unknown unsupported-expression: CAST(f AS uniqueidentifier): SQL Server refuses to convert float to uniqueidentifier.
+CAST(f AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p422: CAST(f AS datetimeoffset(3)) converts float to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(f AS uniqueidentifier) -> unknown unsupported-query: dbo.p423: CAST(f AS uniqueidentifier) converts float to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(f AS binary(4)) -> binary(4) bytes null:arithmetic-overflow {length=4}
 CAST(f AS varbinary(10)) -> varbinary(10) bytes null:arithmetic-overflow {length<=10}
-CAST(f AS xml) -> unknown unsupported-expression: CAST(f AS xml): SQL Server refuses to convert float to xml.
+CAST(f AS xml) -> unknown unsupported-query: dbo.p426: CAST(f AS xml) converts float to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(f AS sql_variant) -> unknown unsupported-expression: CAST(f AS sql_variant): a conversion to this type is not modelled yet.
-CAST(f AS json) -> unknown unsupported-expression: CAST(f AS json): a conversion to this type is not modelled yet.
+CAST(f AS json) -> unknown unsupported-query: dbo.p428: CAST(f AS json) converts float to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(f AS varchar) -> varchar(30) string null:arithmetic-overflow {length<=30}
 CAST(f AS nvarchar) -> nvarchar(30) string null:arithmetic-overflow {length<=30}
 CAST(f AS varbinary) -> varbinary(30) bytes null:arithmetic-overflow {length<=30}
@@ -451,18 +451,18 @@ CAST(r AS varchar(max)) -> varchar(max) string null:arithmetic-overflow
 CAST(r AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(r AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(r AS nvarchar(max)) -> nvarchar(max) string null:arithmetic-overflow
-CAST(r AS date) -> unknown unsupported-expression: CAST(r AS date): SQL Server refuses to convert real to date.
-CAST(r AS time(3)) -> unknown unsupported-expression: CAST(r AS time(3)): SQL Server refuses to convert real to time(3).
+CAST(r AS date) -> unknown unsupported-query: dbo.p453: CAST(r AS date) converts real to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(r AS time(3)) -> unknown unsupported-query: dbo.p454: CAST(r AS time(3)) converts real to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(r AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(r AS datetime2(3)) -> unknown unsupported-expression: CAST(r AS datetime2(3)): SQL Server refuses to convert real to datetime2(3).
+CAST(r AS datetime2(3)) -> unknown unsupported-query: dbo.p456: CAST(r AS datetime2(3)) converts real to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(r AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(r AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(r AS datetimeoffset(3)): SQL Server refuses to convert real to datetimeoffset(3).
-CAST(r AS uniqueidentifier) -> unknown unsupported-expression: CAST(r AS uniqueidentifier): SQL Server refuses to convert real to uniqueidentifier.
+CAST(r AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p458: CAST(r AS datetimeoffset(3)) converts real to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(r AS uniqueidentifier) -> unknown unsupported-query: dbo.p459: CAST(r AS uniqueidentifier) converts real to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(r AS binary(4)) -> binary(4) bytes null:arithmetic-overflow {length=4}
 CAST(r AS varbinary(10)) -> varbinary(10) bytes null:arithmetic-overflow {length<=10}
-CAST(r AS xml) -> unknown unsupported-expression: CAST(r AS xml): SQL Server refuses to convert real to xml.
+CAST(r AS xml) -> unknown unsupported-query: dbo.p462: CAST(r AS xml) converts real to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(r AS sql_variant) -> unknown unsupported-expression: CAST(r AS sql_variant): a conversion to this type is not modelled yet.
-CAST(r AS json) -> unknown unsupported-expression: CAST(r AS json): a conversion to this type is not modelled yet.
+CAST(r AS json) -> unknown unsupported-query: dbo.p464: CAST(r AS json) converts real to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(r AS varchar) -> varchar(30) string null:arithmetic-overflow {length<=30}
 CAST(r AS nvarchar) -> nvarchar(30) string null:arithmetic-overflow {length<=30}
 CAST(r AS varbinary) -> varbinary(30) bytes null:arithmetic-overflow {length<=30}
@@ -487,18 +487,18 @@ CAST(f24 AS varchar(max)) -> varchar(max) string null:arithmetic-overflow
 CAST(f24 AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(f24 AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(f24 AS nvarchar(max)) -> nvarchar(max) string null:arithmetic-overflow
-CAST(f24 AS date) -> unknown unsupported-expression: CAST(f24 AS date): SQL Server refuses to convert real to date.
-CAST(f24 AS time(3)) -> unknown unsupported-expression: CAST(f24 AS time(3)): SQL Server refuses to convert real to time(3).
+CAST(f24 AS date) -> unknown unsupported-query: dbo.p489: CAST(f24 AS date) converts real to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(f24 AS time(3)) -> unknown unsupported-query: dbo.p490: CAST(f24 AS time(3)) converts real to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(f24 AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(f24 AS datetime2(3)) -> unknown unsupported-expression: CAST(f24 AS datetime2(3)): SQL Server refuses to convert real to datetime2(3).
+CAST(f24 AS datetime2(3)) -> unknown unsupported-query: dbo.p492: CAST(f24 AS datetime2(3)) converts real to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(f24 AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(f24 AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(f24 AS datetimeoffset(3)): SQL Server refuses to convert real to datetimeoffset(3).
-CAST(f24 AS uniqueidentifier) -> unknown unsupported-expression: CAST(f24 AS uniqueidentifier): SQL Server refuses to convert real to uniqueidentifier.
+CAST(f24 AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p494: CAST(f24 AS datetimeoffset(3)) converts real to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(f24 AS uniqueidentifier) -> unknown unsupported-query: dbo.p495: CAST(f24 AS uniqueidentifier) converts real to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(f24 AS binary(4)) -> binary(4) bytes null:arithmetic-overflow {length=4}
 CAST(f24 AS varbinary(10)) -> varbinary(10) bytes null:arithmetic-overflow {length<=10}
-CAST(f24 AS xml) -> unknown unsupported-expression: CAST(f24 AS xml): SQL Server refuses to convert real to xml.
+CAST(f24 AS xml) -> unknown unsupported-query: dbo.p498: CAST(f24 AS xml) converts real to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(f24 AS sql_variant) -> unknown unsupported-expression: CAST(f24 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(f24 AS json) -> unknown unsupported-expression: CAST(f24 AS json): a conversion to this type is not modelled yet.
+CAST(f24 AS json) -> unknown unsupported-query: dbo.p500: CAST(f24 AS json) converts real to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(f24 AS varchar) -> varchar(30) string null:arithmetic-overflow {length<=30}
 CAST(f24 AS nvarchar) -> nvarchar(30) string null:arithmetic-overflow {length<=30}
 CAST(f24 AS varbinary) -> varbinary(30) bytes null:arithmetic-overflow {length<=30}
@@ -523,18 +523,18 @@ CAST(f25 AS varchar(max)) -> varchar(max) string null:arithmetic-overflow
 CAST(f25 AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(f25 AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(f25 AS nvarchar(max)) -> nvarchar(max) string null:arithmetic-overflow
-CAST(f25 AS date) -> unknown unsupported-expression: CAST(f25 AS date): SQL Server refuses to convert float to date.
-CAST(f25 AS time(3)) -> unknown unsupported-expression: CAST(f25 AS time(3)): SQL Server refuses to convert float to time(3).
+CAST(f25 AS date) -> unknown unsupported-query: dbo.p525: CAST(f25 AS date) converts float to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(f25 AS time(3)) -> unknown unsupported-query: dbo.p526: CAST(f25 AS time(3)) converts float to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(f25 AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(f25 AS datetime2(3)) -> unknown unsupported-expression: CAST(f25 AS datetime2(3)): SQL Server refuses to convert float to datetime2(3).
+CAST(f25 AS datetime2(3)) -> unknown unsupported-query: dbo.p528: CAST(f25 AS datetime2(3)) converts float to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(f25 AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(f25 AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(f25 AS datetimeoffset(3)): SQL Server refuses to convert float to datetimeoffset(3).
-CAST(f25 AS uniqueidentifier) -> unknown unsupported-expression: CAST(f25 AS uniqueidentifier): SQL Server refuses to convert float to uniqueidentifier.
+CAST(f25 AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p530: CAST(f25 AS datetimeoffset(3)) converts float to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(f25 AS uniqueidentifier) -> unknown unsupported-query: dbo.p531: CAST(f25 AS uniqueidentifier) converts float to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(f25 AS binary(4)) -> binary(4) bytes null:arithmetic-overflow {length=4}
 CAST(f25 AS varbinary(10)) -> varbinary(10) bytes null:arithmetic-overflow {length<=10}
-CAST(f25 AS xml) -> unknown unsupported-expression: CAST(f25 AS xml): SQL Server refuses to convert float to xml.
+CAST(f25 AS xml) -> unknown unsupported-query: dbo.p534: CAST(f25 AS xml) converts float to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(f25 AS sql_variant) -> unknown unsupported-expression: CAST(f25 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(f25 AS json) -> unknown unsupported-expression: CAST(f25 AS json): a conversion to this type is not modelled yet.
+CAST(f25 AS json) -> unknown unsupported-query: dbo.p536: CAST(f25 AS json) converts float to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(f25 AS varchar) -> varchar(30) string null:arithmetic-overflow {length<=30}
 CAST(f25 AS nvarchar) -> nvarchar(30) string null:arithmetic-overflow {length<=30}
 CAST(f25 AS varbinary) -> varbinary(30) bytes null:arithmetic-overflow {length<=30}
@@ -641,7 +641,7 @@ CAST(vx AS uniqueidentifier) -> uniqueidentifier uuid null:arithmetic-overflow
 CAST(vx AS binary(4)) -> binary(4) bytes {length=4}
 CAST(vx AS varbinary(10)) -> varbinary(10) bytes {length<=10}
 CAST(vx AS xml) -> xml xml
-CAST(vx AS sql_variant) -> unknown unsupported-expression: CAST(vx AS sql_variant): a conversion to this type is not modelled yet.
+CAST(vx AS sql_variant) -> unknown unsupported-query: dbo.p643: CAST(vx AS sql_variant) converts varchar(max) to sql_variant, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to sql_variant.
 CAST(vx AS json) -> unknown unsupported-expression: CAST(vx AS json): a conversion to this type is not modelled yet.
 CAST(vx AS varchar) -> varchar(30) string {length<=30}
 CAST(vx AS nvarchar) -> nvarchar(30) string {length<=30}
@@ -749,26 +749,26 @@ CAST(nvx AS uniqueidentifier) -> uniqueidentifier uuid null:arithmetic-overflow
 CAST(nvx AS binary(4)) -> binary(4) bytes {length=4}
 CAST(nvx AS varbinary(10)) -> varbinary(10) bytes {length<=10}
 CAST(nvx AS xml) -> xml xml
-CAST(nvx AS sql_variant) -> unknown unsupported-expression: CAST(nvx AS sql_variant): a conversion to this type is not modelled yet.
+CAST(nvx AS sql_variant) -> unknown unsupported-query: dbo.p751: CAST(nvx AS sql_variant) converts nvarchar(max) to sql_variant, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to sql_variant.
 CAST(nvx AS json) -> unknown unsupported-expression: CAST(nvx AS json): a conversion to this type is not modelled yet.
 CAST(nvx AS varchar) -> varchar(30) string {length<=30}
 CAST(nvx AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(nvx AS varbinary) -> varbinary(30) bytes {length<=30}
-CAST(dt AS bit) -> unknown unsupported-expression: CAST(dt AS bit): SQL Server refuses to convert date to bit.
-CAST(dt AS tinyint) -> unknown unsupported-expression: CAST(dt AS tinyint): SQL Server refuses to convert date to tinyint.
-CAST(dt AS smallint) -> unknown unsupported-expression: CAST(dt AS smallint): SQL Server refuses to convert date to smallint.
-CAST(dt AS int) -> unknown unsupported-expression: CAST(dt AS int): SQL Server refuses to convert date to int.
-CAST(dt AS bigint) -> unknown unsupported-expression: CAST(dt AS bigint): SQL Server refuses to convert date to bigint.
-CAST(dt AS decimal(5,2)) -> unknown unsupported-expression: CAST(dt AS decimal(5,2)): SQL Server refuses to convert date to decimal(5,2).
-CAST(dt AS decimal(38,0)) -> unknown unsupported-expression: CAST(dt AS decimal(38,0)): SQL Server refuses to convert date to decimal(38,0).
-CAST(dt AS decimal(38,38)) -> unknown unsupported-expression: CAST(dt AS decimal(38,38)): SQL Server refuses to convert date to decimal(38,38).
-CAST(dt AS numeric(10,2)) -> unknown unsupported-expression: CAST(dt AS numeric(10,2)): SQL Server refuses to convert date to numeric(10,2).
-CAST(dt AS money) -> unknown unsupported-expression: CAST(dt AS money): SQL Server refuses to convert date to money.
-CAST(dt AS smallmoney) -> unknown unsupported-expression: CAST(dt AS smallmoney): SQL Server refuses to convert date to smallmoney.
-CAST(dt AS float) -> unknown unsupported-expression: CAST(dt AS float): SQL Server refuses to convert date to float.
-CAST(dt AS real) -> unknown unsupported-expression: CAST(dt AS real): SQL Server refuses to convert date to real.
-CAST(dt AS float(24)) -> unknown unsupported-expression: CAST(dt AS float(24)): SQL Server refuses to convert date to real.
-CAST(dt AS float(25)) -> unknown unsupported-expression: CAST(dt AS float(25)): SQL Server refuses to convert date to float.
+CAST(dt AS bit) -> unknown unsupported-query: dbo.p756: CAST(dt AS bit) converts date to bit, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to bit.
+CAST(dt AS tinyint) -> unknown unsupported-query: dbo.p757: CAST(dt AS tinyint) converts date to tinyint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to tinyint.
+CAST(dt AS smallint) -> unknown unsupported-query: dbo.p758: CAST(dt AS smallint) converts date to smallint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smallint.
+CAST(dt AS int) -> unknown unsupported-query: dbo.p759: CAST(dt AS int) converts date to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
+CAST(dt AS bigint) -> unknown unsupported-query: dbo.p760: CAST(dt AS bigint) converts date to bigint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to bigint.
+CAST(dt AS decimal(5,2)) -> unknown unsupported-query: dbo.p761: CAST(dt AS decimal(5,2)) converts date to decimal(5,2), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(5,2).
+CAST(dt AS decimal(38,0)) -> unknown unsupported-query: dbo.p762: CAST(dt AS decimal(38,0)) converts date to decimal(38,0), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(38,0).
+CAST(dt AS decimal(38,38)) -> unknown unsupported-query: dbo.p763: CAST(dt AS decimal(38,38)) converts date to decimal(38,38), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(38,38).
+CAST(dt AS numeric(10,2)) -> unknown unsupported-query: dbo.p764: CAST(dt AS numeric(10,2)) converts date to numeric(10,2), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to numeric(10,2).
+CAST(dt AS money) -> unknown unsupported-query: dbo.p765: CAST(dt AS money) converts date to money, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to money.
+CAST(dt AS smallmoney) -> unknown unsupported-query: dbo.p766: CAST(dt AS smallmoney) converts date to smallmoney, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smallmoney.
+CAST(dt AS float) -> unknown unsupported-query: dbo.p767: CAST(dt AS float) converts date to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
+CAST(dt AS real) -> unknown unsupported-query: dbo.p768: CAST(dt AS real) converts date to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(dt AS float(24)) -> unknown unsupported-query: dbo.p769: CAST(dt AS float(24)) converts date to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(dt AS float(25)) -> unknown unsupported-query: dbo.p770: CAST(dt AS float(25)) converts date to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
 CAST(dt AS char(3)) -> char(3) string {length=3}
 CAST(dt AS varchar(10)) -> varchar(10) string {length<=10}
 CAST(dt AS varchar(max)) -> varchar(max) string
@@ -776,53 +776,53 @@ CAST(dt AS nchar(3)) -> nchar(3) string {length<=3}
 CAST(dt AS nvarchar(10)) -> nvarchar(10) string {length<=10}
 CAST(dt AS nvarchar(max)) -> nvarchar(max) string
 CAST(dt AS date) -> date date
-CAST(dt AS time(3)) -> unknown unsupported-expression: CAST(dt AS time(3)): SQL Server refuses to convert date to time(3).
+CAST(dt AS time(3)) -> unknown unsupported-query: dbo.p778: CAST(dt AS time(3)) converts date to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(dt AS datetime) -> datetime datetime/local null:arithmetic-overflow
 CAST(dt AS datetime2(3)) -> datetime2(3) datetime/local
 CAST(dt AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
 CAST(dt AS datetimeoffset(3)) -> datetimeoffset(3) datetime/offset
-CAST(dt AS uniqueidentifier) -> unknown unsupported-expression: CAST(dt AS uniqueidentifier): SQL Server refuses to convert date to uniqueidentifier.
+CAST(dt AS uniqueidentifier) -> unknown unsupported-query: dbo.p783: CAST(dt AS uniqueidentifier) converts date to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(dt AS binary(4)) -> binary(4) bytes null:arithmetic-overflow {length=4}
 CAST(dt AS varbinary(10)) -> varbinary(10) bytes null:arithmetic-overflow {length<=10}
-CAST(dt AS xml) -> unknown unsupported-expression: CAST(dt AS xml): SQL Server refuses to convert date to xml.
+CAST(dt AS xml) -> unknown unsupported-query: dbo.p786: CAST(dt AS xml) converts date to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(dt AS sql_variant) -> unknown unsupported-expression: CAST(dt AS sql_variant): a conversion to this type is not modelled yet.
-CAST(dt AS json) -> unknown unsupported-expression: CAST(dt AS json): a conversion to this type is not modelled yet.
+CAST(dt AS json) -> unknown unsupported-query: dbo.p788: CAST(dt AS json) converts date to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(dt AS varchar) -> varchar(30) string {length<=30}
 CAST(dt AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(dt AS varbinary) -> varbinary(30) bytes null:arithmetic-overflow {length<=30}
-CAST(tm3 AS bit) -> unknown unsupported-expression: CAST(tm3 AS bit): SQL Server refuses to convert time(3) to bit.
-CAST(tm3 AS tinyint) -> unknown unsupported-expression: CAST(tm3 AS tinyint): SQL Server refuses to convert time(3) to tinyint.
-CAST(tm3 AS smallint) -> unknown unsupported-expression: CAST(tm3 AS smallint): SQL Server refuses to convert time(3) to smallint.
-CAST(tm3 AS int) -> unknown unsupported-expression: CAST(tm3 AS int): SQL Server refuses to convert time(3) to int.
-CAST(tm3 AS bigint) -> unknown unsupported-expression: CAST(tm3 AS bigint): SQL Server refuses to convert time(3) to bigint.
-CAST(tm3 AS decimal(5,2)) -> unknown unsupported-expression: CAST(tm3 AS decimal(5,2)): SQL Server refuses to convert time(3) to decimal(5,2).
-CAST(tm3 AS decimal(38,0)) -> unknown unsupported-expression: CAST(tm3 AS decimal(38,0)): SQL Server refuses to convert time(3) to decimal(38,0).
-CAST(tm3 AS decimal(38,38)) -> unknown unsupported-expression: CAST(tm3 AS decimal(38,38)): SQL Server refuses to convert time(3) to decimal(38,38).
-CAST(tm3 AS numeric(10,2)) -> unknown unsupported-expression: CAST(tm3 AS numeric(10,2)): SQL Server refuses to convert time(3) to numeric(10,2).
-CAST(tm3 AS money) -> unknown unsupported-expression: CAST(tm3 AS money): SQL Server refuses to convert time(3) to money.
-CAST(tm3 AS smallmoney) -> unknown unsupported-expression: CAST(tm3 AS smallmoney): SQL Server refuses to convert time(3) to smallmoney.
-CAST(tm3 AS float) -> unknown unsupported-expression: CAST(tm3 AS float): SQL Server refuses to convert time(3) to float.
-CAST(tm3 AS real) -> unknown unsupported-expression: CAST(tm3 AS real): SQL Server refuses to convert time(3) to real.
-CAST(tm3 AS float(24)) -> unknown unsupported-expression: CAST(tm3 AS float(24)): SQL Server refuses to convert time(3) to real.
-CAST(tm3 AS float(25)) -> unknown unsupported-expression: CAST(tm3 AS float(25)): SQL Server refuses to convert time(3) to float.
+CAST(tm3 AS bit) -> unknown unsupported-query: dbo.p792: CAST(tm3 AS bit) converts time(3) to bit, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to bit.
+CAST(tm3 AS tinyint) -> unknown unsupported-query: dbo.p793: CAST(tm3 AS tinyint) converts time(3) to tinyint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to tinyint.
+CAST(tm3 AS smallint) -> unknown unsupported-query: dbo.p794: CAST(tm3 AS smallint) converts time(3) to smallint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smallint.
+CAST(tm3 AS int) -> unknown unsupported-query: dbo.p795: CAST(tm3 AS int) converts time(3) to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
+CAST(tm3 AS bigint) -> unknown unsupported-query: dbo.p796: CAST(tm3 AS bigint) converts time(3) to bigint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to bigint.
+CAST(tm3 AS decimal(5,2)) -> unknown unsupported-query: dbo.p797: CAST(tm3 AS decimal(5,2)) converts time(3) to decimal(5,2), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(5,2).
+CAST(tm3 AS decimal(38,0)) -> unknown unsupported-query: dbo.p798: CAST(tm3 AS decimal(38,0)) converts time(3) to decimal(38,0), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(38,0).
+CAST(tm3 AS decimal(38,38)) -> unknown unsupported-query: dbo.p799: CAST(tm3 AS decimal(38,38)) converts time(3) to decimal(38,38), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(38,38).
+CAST(tm3 AS numeric(10,2)) -> unknown unsupported-query: dbo.p800: CAST(tm3 AS numeric(10,2)) converts time(3) to numeric(10,2), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to numeric(10,2).
+CAST(tm3 AS money) -> unknown unsupported-query: dbo.p801: CAST(tm3 AS money) converts time(3) to money, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to money.
+CAST(tm3 AS smallmoney) -> unknown unsupported-query: dbo.p802: CAST(tm3 AS smallmoney) converts time(3) to smallmoney, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smallmoney.
+CAST(tm3 AS float) -> unknown unsupported-query: dbo.p803: CAST(tm3 AS float) converts time(3) to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
+CAST(tm3 AS real) -> unknown unsupported-query: dbo.p804: CAST(tm3 AS real) converts time(3) to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(tm3 AS float(24)) -> unknown unsupported-query: dbo.p805: CAST(tm3 AS float(24)) converts time(3) to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(tm3 AS float(25)) -> unknown unsupported-query: dbo.p806: CAST(tm3 AS float(25)) converts time(3) to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
 CAST(tm3 AS char(3)) -> char(3) string {length=3}
 CAST(tm3 AS varchar(10)) -> varchar(10) string {length<=10}
 CAST(tm3 AS varchar(max)) -> varchar(max) string
 CAST(tm3 AS nchar(3)) -> nchar(3) string {length<=3}
 CAST(tm3 AS nvarchar(10)) -> nvarchar(10) string {length<=10}
 CAST(tm3 AS nvarchar(max)) -> nvarchar(max) string
-CAST(tm3 AS date) -> unknown unsupported-expression: CAST(tm3 AS date): SQL Server refuses to convert time(3) to date.
+CAST(tm3 AS date) -> unknown unsupported-query: dbo.p813: CAST(tm3 AS date) converts time(3) to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
 CAST(tm3 AS time(3)) -> time(3) time
 CAST(tm3 AS datetime) -> datetime datetime/local
 CAST(tm3 AS datetime2(3)) -> datetime2(3) datetime/local
 CAST(tm3 AS smalldatetime) -> smalldatetime datetime/local
 CAST(tm3 AS datetimeoffset(3)) -> datetimeoffset(3) datetime/offset
-CAST(tm3 AS uniqueidentifier) -> unknown unsupported-expression: CAST(tm3 AS uniqueidentifier): SQL Server refuses to convert time(3) to uniqueidentifier.
+CAST(tm3 AS uniqueidentifier) -> unknown unsupported-query: dbo.p819: CAST(tm3 AS uniqueidentifier) converts time(3) to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(tm3 AS binary(4)) -> binary(4) bytes null:arithmetic-overflow {length=4}
 CAST(tm3 AS varbinary(10)) -> varbinary(10) bytes null:arithmetic-overflow {length<=10}
-CAST(tm3 AS xml) -> unknown unsupported-expression: CAST(tm3 AS xml): SQL Server refuses to convert time(3) to xml.
+CAST(tm3 AS xml) -> unknown unsupported-query: dbo.p822: CAST(tm3 AS xml) converts time(3) to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(tm3 AS sql_variant) -> unknown unsupported-expression: CAST(tm3 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(tm3 AS json) -> unknown unsupported-expression: CAST(tm3 AS json): a conversion to this type is not modelled yet.
+CAST(tm3 AS json) -> unknown unsupported-query: dbo.p824: CAST(tm3 AS json) converts time(3) to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(tm3 AS varchar) -> varchar(30) string {length<=30}
 CAST(tm3 AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(tm3 AS varbinary) -> varbinary(30) bytes null:arithmetic-overflow {length<=30}
@@ -853,30 +853,30 @@ CAST(dtm AS datetime) -> datetime datetime/local
 CAST(dtm AS datetime2(3)) -> datetime2(3) datetime/local
 CAST(dtm AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
 CAST(dtm AS datetimeoffset(3)) -> datetimeoffset(3) datetime/offset
-CAST(dtm AS uniqueidentifier) -> unknown unsupported-expression: CAST(dtm AS uniqueidentifier): SQL Server refuses to convert datetime to uniqueidentifier.
+CAST(dtm AS uniqueidentifier) -> unknown unsupported-query: dbo.p855: CAST(dtm AS uniqueidentifier) converts datetime to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(dtm AS binary(4)) -> binary(4) bytes {length=4}
 CAST(dtm AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(dtm AS xml) -> unknown unsupported-expression: CAST(dtm AS xml): SQL Server refuses to convert datetime to xml.
+CAST(dtm AS xml) -> unknown unsupported-query: dbo.p858: CAST(dtm AS xml) converts datetime to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(dtm AS sql_variant) -> unknown unsupported-expression: CAST(dtm AS sql_variant): a conversion to this type is not modelled yet.
-CAST(dtm AS json) -> unknown unsupported-expression: CAST(dtm AS json): a conversion to this type is not modelled yet.
+CAST(dtm AS json) -> unknown unsupported-query: dbo.p860: CAST(dtm AS json) converts datetime to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(dtm AS varchar) -> varchar(30) string {length<=30}
 CAST(dtm AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(dtm AS varbinary) -> varbinary(30) bytes {length<=30}
-CAST(dt23 AS bit) -> unknown unsupported-expression: CAST(dt23 AS bit): SQL Server refuses to convert datetime2(3) to bit.
-CAST(dt23 AS tinyint) -> unknown unsupported-expression: CAST(dt23 AS tinyint): SQL Server refuses to convert datetime2(3) to tinyint.
-CAST(dt23 AS smallint) -> unknown unsupported-expression: CAST(dt23 AS smallint): SQL Server refuses to convert datetime2(3) to smallint.
-CAST(dt23 AS int) -> unknown unsupported-expression: CAST(dt23 AS int): SQL Server refuses to convert datetime2(3) to int.
-CAST(dt23 AS bigint) -> unknown unsupported-expression: CAST(dt23 AS bigint): SQL Server refuses to convert datetime2(3) to bigint.
-CAST(dt23 AS decimal(5,2)) -> unknown unsupported-expression: CAST(dt23 AS decimal(5,2)): SQL Server refuses to convert datetime2(3) to decimal(5,2).
-CAST(dt23 AS decimal(38,0)) -> unknown unsupported-expression: CAST(dt23 AS decimal(38,0)): SQL Server refuses to convert datetime2(3) to decimal(38,0).
-CAST(dt23 AS decimal(38,38)) -> unknown unsupported-expression: CAST(dt23 AS decimal(38,38)): SQL Server refuses to convert datetime2(3) to decimal(38,38).
-CAST(dt23 AS numeric(10,2)) -> unknown unsupported-expression: CAST(dt23 AS numeric(10,2)): SQL Server refuses to convert datetime2(3) to numeric(10,2).
-CAST(dt23 AS money) -> unknown unsupported-expression: CAST(dt23 AS money): SQL Server refuses to convert datetime2(3) to money.
-CAST(dt23 AS smallmoney) -> unknown unsupported-expression: CAST(dt23 AS smallmoney): SQL Server refuses to convert datetime2(3) to smallmoney.
-CAST(dt23 AS float) -> unknown unsupported-expression: CAST(dt23 AS float): SQL Server refuses to convert datetime2(3) to float.
-CAST(dt23 AS real) -> unknown unsupported-expression: CAST(dt23 AS real): SQL Server refuses to convert datetime2(3) to real.
-CAST(dt23 AS float(24)) -> unknown unsupported-expression: CAST(dt23 AS float(24)): SQL Server refuses to convert datetime2(3) to real.
-CAST(dt23 AS float(25)) -> unknown unsupported-expression: CAST(dt23 AS float(25)): SQL Server refuses to convert datetime2(3) to float.
+CAST(dt23 AS bit) -> unknown unsupported-query: dbo.p864: CAST(dt23 AS bit) converts datetime2(3) to bit, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to bit.
+CAST(dt23 AS tinyint) -> unknown unsupported-query: dbo.p865: CAST(dt23 AS tinyint) converts datetime2(3) to tinyint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to tinyint.
+CAST(dt23 AS smallint) -> unknown unsupported-query: dbo.p866: CAST(dt23 AS smallint) converts datetime2(3) to smallint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smallint.
+CAST(dt23 AS int) -> unknown unsupported-query: dbo.p867: CAST(dt23 AS int) converts datetime2(3) to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
+CAST(dt23 AS bigint) -> unknown unsupported-query: dbo.p868: CAST(dt23 AS bigint) converts datetime2(3) to bigint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to bigint.
+CAST(dt23 AS decimal(5,2)) -> unknown unsupported-query: dbo.p869: CAST(dt23 AS decimal(5,2)) converts datetime2(3) to decimal(5,2), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(5,2).
+CAST(dt23 AS decimal(38,0)) -> unknown unsupported-query: dbo.p870: CAST(dt23 AS decimal(38,0)) converts datetime2(3) to decimal(38,0), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(38,0).
+CAST(dt23 AS decimal(38,38)) -> unknown unsupported-query: dbo.p871: CAST(dt23 AS decimal(38,38)) converts datetime2(3) to decimal(38,38), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(38,38).
+CAST(dt23 AS numeric(10,2)) -> unknown unsupported-query: dbo.p872: CAST(dt23 AS numeric(10,2)) converts datetime2(3) to numeric(10,2), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to numeric(10,2).
+CAST(dt23 AS money) -> unknown unsupported-query: dbo.p873: CAST(dt23 AS money) converts datetime2(3) to money, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to money.
+CAST(dt23 AS smallmoney) -> unknown unsupported-query: dbo.p874: CAST(dt23 AS smallmoney) converts datetime2(3) to smallmoney, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smallmoney.
+CAST(dt23 AS float) -> unknown unsupported-query: dbo.p875: CAST(dt23 AS float) converts datetime2(3) to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
+CAST(dt23 AS real) -> unknown unsupported-query: dbo.p876: CAST(dt23 AS real) converts datetime2(3) to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(dt23 AS float(24)) -> unknown unsupported-query: dbo.p877: CAST(dt23 AS float(24)) converts datetime2(3) to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(dt23 AS float(25)) -> unknown unsupported-query: dbo.p878: CAST(dt23 AS float(25)) converts datetime2(3) to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
 CAST(dt23 AS char(3)) -> char(3) string {length=3}
 CAST(dt23 AS varchar(10)) -> varchar(10) string {length<=10}
 CAST(dt23 AS varchar(max)) -> varchar(max) string
@@ -889,12 +889,12 @@ CAST(dt23 AS datetime) -> datetime datetime/local null:arithmetic-overflow
 CAST(dt23 AS datetime2(3)) -> datetime2(3) datetime/local
 CAST(dt23 AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
 CAST(dt23 AS datetimeoffset(3)) -> datetimeoffset(3) datetime/offset
-CAST(dt23 AS uniqueidentifier) -> unknown unsupported-expression: CAST(dt23 AS uniqueidentifier): SQL Server refuses to convert datetime2(3) to uniqueidentifier.
+CAST(dt23 AS uniqueidentifier) -> unknown unsupported-query: dbo.p891: CAST(dt23 AS uniqueidentifier) converts datetime2(3) to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(dt23 AS binary(4)) -> binary(4) bytes null:arithmetic-overflow {length=4}
 CAST(dt23 AS varbinary(10)) -> varbinary(10) bytes null:arithmetic-overflow {length<=10}
-CAST(dt23 AS xml) -> unknown unsupported-expression: CAST(dt23 AS xml): SQL Server refuses to convert datetime2(3) to xml.
+CAST(dt23 AS xml) -> unknown unsupported-query: dbo.p894: CAST(dt23 AS xml) converts datetime2(3) to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(dt23 AS sql_variant) -> unknown unsupported-expression: CAST(dt23 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(dt23 AS json) -> unknown unsupported-expression: CAST(dt23 AS json): a conversion to this type is not modelled yet.
+CAST(dt23 AS json) -> unknown unsupported-query: dbo.p896: CAST(dt23 AS json) converts datetime2(3) to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(dt23 AS varchar) -> varchar(30) string {length<=30}
 CAST(dt23 AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(dt23 AS varbinary) -> varbinary(30) bytes null:arithmetic-overflow {length<=30}
@@ -925,30 +925,30 @@ CAST(sdt AS datetime) -> datetime datetime/local
 CAST(sdt AS datetime2(3)) -> datetime2(3) datetime/local
 CAST(sdt AS smalldatetime) -> smalldatetime datetime/local
 CAST(sdt AS datetimeoffset(3)) -> datetimeoffset(3) datetime/offset
-CAST(sdt AS uniqueidentifier) -> unknown unsupported-expression: CAST(sdt AS uniqueidentifier): SQL Server refuses to convert smalldatetime to uniqueidentifier.
+CAST(sdt AS uniqueidentifier) -> unknown unsupported-query: dbo.p927: CAST(sdt AS uniqueidentifier) converts smalldatetime to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(sdt AS binary(4)) -> binary(4) bytes {length=4}
 CAST(sdt AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(sdt AS xml) -> unknown unsupported-expression: CAST(sdt AS xml): SQL Server refuses to convert smalldatetime to xml.
+CAST(sdt AS xml) -> unknown unsupported-query: dbo.p930: CAST(sdt AS xml) converts smalldatetime to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(sdt AS sql_variant) -> unknown unsupported-expression: CAST(sdt AS sql_variant): a conversion to this type is not modelled yet.
-CAST(sdt AS json) -> unknown unsupported-expression: CAST(sdt AS json): a conversion to this type is not modelled yet.
+CAST(sdt AS json) -> unknown unsupported-query: dbo.p932: CAST(sdt AS json) converts smalldatetime to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(sdt AS varchar) -> varchar(30) string {length<=30}
 CAST(sdt AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(sdt AS varbinary) -> varbinary(30) bytes {length<=30}
-CAST(dto3 AS bit) -> unknown unsupported-expression: CAST(dto3 AS bit): SQL Server refuses to convert datetimeoffset(3) to bit.
-CAST(dto3 AS tinyint) -> unknown unsupported-expression: CAST(dto3 AS tinyint): SQL Server refuses to convert datetimeoffset(3) to tinyint.
-CAST(dto3 AS smallint) -> unknown unsupported-expression: CAST(dto3 AS smallint): SQL Server refuses to convert datetimeoffset(3) to smallint.
-CAST(dto3 AS int) -> unknown unsupported-expression: CAST(dto3 AS int): SQL Server refuses to convert datetimeoffset(3) to int.
-CAST(dto3 AS bigint) -> unknown unsupported-expression: CAST(dto3 AS bigint): SQL Server refuses to convert datetimeoffset(3) to bigint.
-CAST(dto3 AS decimal(5,2)) -> unknown unsupported-expression: CAST(dto3 AS decimal(5,2)): SQL Server refuses to convert datetimeoffset(3) to decimal(5,2).
-CAST(dto3 AS decimal(38,0)) -> unknown unsupported-expression: CAST(dto3 AS decimal(38,0)): SQL Server refuses to convert datetimeoffset(3) to decimal(38,0).
-CAST(dto3 AS decimal(38,38)) -> unknown unsupported-expression: CAST(dto3 AS decimal(38,38)): SQL Server refuses to convert datetimeoffset(3) to decimal(38,38).
-CAST(dto3 AS numeric(10,2)) -> unknown unsupported-expression: CAST(dto3 AS numeric(10,2)): SQL Server refuses to convert datetimeoffset(3) to numeric(10,2).
-CAST(dto3 AS money) -> unknown unsupported-expression: CAST(dto3 AS money): SQL Server refuses to convert datetimeoffset(3) to money.
-CAST(dto3 AS smallmoney) -> unknown unsupported-expression: CAST(dto3 AS smallmoney): SQL Server refuses to convert datetimeoffset(3) to smallmoney.
-CAST(dto3 AS float) -> unknown unsupported-expression: CAST(dto3 AS float): SQL Server refuses to convert datetimeoffset(3) to float.
-CAST(dto3 AS real) -> unknown unsupported-expression: CAST(dto3 AS real): SQL Server refuses to convert datetimeoffset(3) to real.
-CAST(dto3 AS float(24)) -> unknown unsupported-expression: CAST(dto3 AS float(24)): SQL Server refuses to convert datetimeoffset(3) to real.
-CAST(dto3 AS float(25)) -> unknown unsupported-expression: CAST(dto3 AS float(25)): SQL Server refuses to convert datetimeoffset(3) to float.
+CAST(dto3 AS bit) -> unknown unsupported-query: dbo.p936: CAST(dto3 AS bit) converts datetimeoffset(3) to bit, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to bit.
+CAST(dto3 AS tinyint) -> unknown unsupported-query: dbo.p937: CAST(dto3 AS tinyint) converts datetimeoffset(3) to tinyint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to tinyint.
+CAST(dto3 AS smallint) -> unknown unsupported-query: dbo.p938: CAST(dto3 AS smallint) converts datetimeoffset(3) to smallint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smallint.
+CAST(dto3 AS int) -> unknown unsupported-query: dbo.p939: CAST(dto3 AS int) converts datetimeoffset(3) to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
+CAST(dto3 AS bigint) -> unknown unsupported-query: dbo.p940: CAST(dto3 AS bigint) converts datetimeoffset(3) to bigint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to bigint.
+CAST(dto3 AS decimal(5,2)) -> unknown unsupported-query: dbo.p941: CAST(dto3 AS decimal(5,2)) converts datetimeoffset(3) to decimal(5,2), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(5,2).
+CAST(dto3 AS decimal(38,0)) -> unknown unsupported-query: dbo.p942: CAST(dto3 AS decimal(38,0)) converts datetimeoffset(3) to decimal(38,0), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(38,0).
+CAST(dto3 AS decimal(38,38)) -> unknown unsupported-query: dbo.p943: CAST(dto3 AS decimal(38,38)) converts datetimeoffset(3) to decimal(38,38), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(38,38).
+CAST(dto3 AS numeric(10,2)) -> unknown unsupported-query: dbo.p944: CAST(dto3 AS numeric(10,2)) converts datetimeoffset(3) to numeric(10,2), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to numeric(10,2).
+CAST(dto3 AS money) -> unknown unsupported-query: dbo.p945: CAST(dto3 AS money) converts datetimeoffset(3) to money, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to money.
+CAST(dto3 AS smallmoney) -> unknown unsupported-query: dbo.p946: CAST(dto3 AS smallmoney) converts datetimeoffset(3) to smallmoney, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smallmoney.
+CAST(dto3 AS float) -> unknown unsupported-query: dbo.p947: CAST(dto3 AS float) converts datetimeoffset(3) to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
+CAST(dto3 AS real) -> unknown unsupported-query: dbo.p948: CAST(dto3 AS real) converts datetimeoffset(3) to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(dto3 AS float(24)) -> unknown unsupported-query: dbo.p949: CAST(dto3 AS float(24)) converts datetimeoffset(3) to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(dto3 AS float(25)) -> unknown unsupported-query: dbo.p950: CAST(dto3 AS float(25)) converts datetimeoffset(3) to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
 CAST(dto3 AS char(3)) -> char(3) string {length=3}
 CAST(dto3 AS varchar(10)) -> varchar(10) string {length<=10}
 CAST(dto3 AS varchar(max)) -> varchar(max) string
@@ -961,48 +961,48 @@ CAST(dto3 AS datetime) -> datetime datetime/local null:arithmetic-overflow
 CAST(dto3 AS datetime2(3)) -> datetime2(3) datetime/local null:arithmetic-overflow
 CAST(dto3 AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
 CAST(dto3 AS datetimeoffset(3)) -> datetimeoffset(3) datetime/offset
-CAST(dto3 AS uniqueidentifier) -> unknown unsupported-expression: CAST(dto3 AS uniqueidentifier): SQL Server refuses to convert datetimeoffset(3) to uniqueidentifier.
+CAST(dto3 AS uniqueidentifier) -> unknown unsupported-query: dbo.p963: CAST(dto3 AS uniqueidentifier) converts datetimeoffset(3) to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(dto3 AS binary(4)) -> binary(4) bytes null:arithmetic-overflow {length=4}
 CAST(dto3 AS varbinary(10)) -> varbinary(10) bytes null:arithmetic-overflow {length<=10}
-CAST(dto3 AS xml) -> unknown unsupported-expression: CAST(dto3 AS xml): SQL Server refuses to convert datetimeoffset(3) to xml.
+CAST(dto3 AS xml) -> unknown unsupported-query: dbo.p966: CAST(dto3 AS xml) converts datetimeoffset(3) to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(dto3 AS sql_variant) -> unknown unsupported-expression: CAST(dto3 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(dto3 AS json) -> unknown unsupported-expression: CAST(dto3 AS json): a conversion to this type is not modelled yet.
+CAST(dto3 AS json) -> unknown unsupported-query: dbo.p968: CAST(dto3 AS json) converts datetimeoffset(3) to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(dto3 AS varchar) -> varchar(30) string {length<=30}
 CAST(dto3 AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(dto3 AS varbinary) -> varbinary(30) bytes null:arithmetic-overflow {length<=30}
-CAST(u AS bit) -> unknown unsupported-expression: CAST(u AS bit): SQL Server refuses to convert uniqueidentifier to bit.
-CAST(u AS tinyint) -> unknown unsupported-expression: CAST(u AS tinyint): SQL Server refuses to convert uniqueidentifier to tinyint.
-CAST(u AS smallint) -> unknown unsupported-expression: CAST(u AS smallint): SQL Server refuses to convert uniqueidentifier to smallint.
-CAST(u AS int) -> unknown unsupported-expression: CAST(u AS int): SQL Server refuses to convert uniqueidentifier to int.
-CAST(u AS bigint) -> unknown unsupported-expression: CAST(u AS bigint): SQL Server refuses to convert uniqueidentifier to bigint.
-CAST(u AS decimal(5,2)) -> unknown unsupported-expression: CAST(u AS decimal(5,2)): SQL Server refuses to convert uniqueidentifier to decimal(5,2).
-CAST(u AS decimal(38,0)) -> unknown unsupported-expression: CAST(u AS decimal(38,0)): SQL Server refuses to convert uniqueidentifier to decimal(38,0).
-CAST(u AS decimal(38,38)) -> unknown unsupported-expression: CAST(u AS decimal(38,38)): SQL Server refuses to convert uniqueidentifier to decimal(38,38).
-CAST(u AS numeric(10,2)) -> unknown unsupported-expression: CAST(u AS numeric(10,2)): SQL Server refuses to convert uniqueidentifier to numeric(10,2).
-CAST(u AS money) -> unknown unsupported-expression: CAST(u AS money): SQL Server refuses to convert uniqueidentifier to money.
-CAST(u AS smallmoney) -> unknown unsupported-expression: CAST(u AS smallmoney): SQL Server refuses to convert uniqueidentifier to smallmoney.
-CAST(u AS float) -> unknown unsupported-expression: CAST(u AS float): SQL Server refuses to convert uniqueidentifier to float.
-CAST(u AS real) -> unknown unsupported-expression: CAST(u AS real): SQL Server refuses to convert uniqueidentifier to real.
-CAST(u AS float(24)) -> unknown unsupported-expression: CAST(u AS float(24)): SQL Server refuses to convert uniqueidentifier to real.
-CAST(u AS float(25)) -> unknown unsupported-expression: CAST(u AS float(25)): SQL Server refuses to convert uniqueidentifier to float.
+CAST(u AS bit) -> unknown unsupported-query: dbo.p972: CAST(u AS bit) converts uniqueidentifier to bit, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to bit.
+CAST(u AS tinyint) -> unknown unsupported-query: dbo.p973: CAST(u AS tinyint) converts uniqueidentifier to tinyint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to tinyint.
+CAST(u AS smallint) -> unknown unsupported-query: dbo.p974: CAST(u AS smallint) converts uniqueidentifier to smallint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smallint.
+CAST(u AS int) -> unknown unsupported-query: dbo.p975: CAST(u AS int) converts uniqueidentifier to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
+CAST(u AS bigint) -> unknown unsupported-query: dbo.p976: CAST(u AS bigint) converts uniqueidentifier to bigint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to bigint.
+CAST(u AS decimal(5,2)) -> unknown unsupported-query: dbo.p977: CAST(u AS decimal(5,2)) converts uniqueidentifier to decimal(5,2), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(5,2).
+CAST(u AS decimal(38,0)) -> unknown unsupported-query: dbo.p978: CAST(u AS decimal(38,0)) converts uniqueidentifier to decimal(38,0), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(38,0).
+CAST(u AS decimal(38,38)) -> unknown unsupported-query: dbo.p979: CAST(u AS decimal(38,38)) converts uniqueidentifier to decimal(38,38), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(38,38).
+CAST(u AS numeric(10,2)) -> unknown unsupported-query: dbo.p980: CAST(u AS numeric(10,2)) converts uniqueidentifier to numeric(10,2), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to numeric(10,2).
+CAST(u AS money) -> unknown unsupported-query: dbo.p981: CAST(u AS money) converts uniqueidentifier to money, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to money.
+CAST(u AS smallmoney) -> unknown unsupported-query: dbo.p982: CAST(u AS smallmoney) converts uniqueidentifier to smallmoney, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smallmoney.
+CAST(u AS float) -> unknown unsupported-query: dbo.p983: CAST(u AS float) converts uniqueidentifier to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
+CAST(u AS real) -> unknown unsupported-query: dbo.p984: CAST(u AS real) converts uniqueidentifier to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(u AS float(24)) -> unknown unsupported-query: dbo.p985: CAST(u AS float(24)) converts uniqueidentifier to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(u AS float(25)) -> unknown unsupported-query: dbo.p986: CAST(u AS float(25)) converts uniqueidentifier to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
 CAST(u AS char(3)) -> char(3) string null:arithmetic-overflow {length=3}
 CAST(u AS varchar(10)) -> varchar(10) string null:arithmetic-overflow {length<=10}
 CAST(u AS varchar(max)) -> varchar(max) string
 CAST(u AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(u AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(u AS nvarchar(max)) -> nvarchar(max) string
-CAST(u AS date) -> unknown unsupported-expression: CAST(u AS date): SQL Server refuses to convert uniqueidentifier to date.
-CAST(u AS time(3)) -> unknown unsupported-expression: CAST(u AS time(3)): SQL Server refuses to convert uniqueidentifier to time(3).
-CAST(u AS datetime) -> unknown unsupported-expression: CAST(u AS datetime): SQL Server refuses to convert uniqueidentifier to datetime.
-CAST(u AS datetime2(3)) -> unknown unsupported-expression: CAST(u AS datetime2(3)): SQL Server refuses to convert uniqueidentifier to datetime2(3).
-CAST(u AS smalldatetime) -> unknown unsupported-expression: CAST(u AS smalldatetime): SQL Server refuses to convert uniqueidentifier to smalldatetime.
-CAST(u AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(u AS datetimeoffset(3)): SQL Server refuses to convert uniqueidentifier to datetimeoffset(3).
+CAST(u AS date) -> unknown unsupported-query: dbo.p993: CAST(u AS date) converts uniqueidentifier to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(u AS time(3)) -> unknown unsupported-query: dbo.p994: CAST(u AS time(3)) converts uniqueidentifier to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
+CAST(u AS datetime) -> unknown unsupported-query: dbo.p995: CAST(u AS datetime) converts uniqueidentifier to datetime, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime.
+CAST(u AS datetime2(3)) -> unknown unsupported-query: dbo.p996: CAST(u AS datetime2(3)) converts uniqueidentifier to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
+CAST(u AS smalldatetime) -> unknown unsupported-query: dbo.p997: CAST(u AS smalldatetime) converts uniqueidentifier to smalldatetime, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smalldatetime.
+CAST(u AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p998: CAST(u AS datetimeoffset(3)) converts uniqueidentifier to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
 CAST(u AS uniqueidentifier) -> uniqueidentifier uuid
 CAST(u AS binary(4)) -> binary(4) bytes {length=4}
 CAST(u AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(u AS xml) -> unknown unsupported-expression: CAST(u AS xml): SQL Server refuses to convert uniqueidentifier to xml.
+CAST(u AS xml) -> unknown unsupported-query: dbo.p1002: CAST(u AS xml) converts uniqueidentifier to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(u AS sql_variant) -> unknown unsupported-expression: CAST(u AS sql_variant): a conversion to this type is not modelled yet.
-CAST(u AS json) -> unknown unsupported-expression: CAST(u AS json): a conversion to this type is not modelled yet.
+CAST(u AS json) -> unknown unsupported-query: dbo.p1004: CAST(u AS json) converts uniqueidentifier to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(u AS varchar) -> varchar(30) string null:arithmetic-overflow {length<=30}
 CAST(u AS nvarchar) -> nvarchar(30) string null:arithmetic-overflow {length<=30}
 CAST(u AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -1017,10 +1017,10 @@ CAST(bin4 AS decimal(38,38)) -> decimal(38,38) number/decimal null:arithmetic-ov
 CAST(bin4 AS numeric(10,2)) -> numeric(10,2) number/decimal null:arithmetic-overflow {digits=10,2 [-99999999.99 99999999.99]}
 CAST(bin4 AS money) -> money number/decimal {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 CAST(bin4 AS smallmoney) -> smallmoney number/decimal {digits=10,4 [-214748.3648 214748.3647]}
-CAST(bin4 AS float) -> unknown unsupported-expression: CAST(bin4 AS float): SQL Server refuses to convert binary(4) to float.
-CAST(bin4 AS real) -> unknown unsupported-expression: CAST(bin4 AS real): SQL Server refuses to convert binary(4) to real.
-CAST(bin4 AS float(24)) -> unknown unsupported-expression: CAST(bin4 AS float(24)): SQL Server refuses to convert binary(4) to real.
-CAST(bin4 AS float(25)) -> unknown unsupported-expression: CAST(bin4 AS float(25)): SQL Server refuses to convert binary(4) to float.
+CAST(bin4 AS float) -> unknown unsupported-query: dbo.p1019: CAST(bin4 AS float) converts binary(4) to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
+CAST(bin4 AS real) -> unknown unsupported-query: dbo.p1020: CAST(bin4 AS real) converts binary(4) to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(bin4 AS float(24)) -> unknown unsupported-query: dbo.p1021: CAST(bin4 AS float(24)) converts binary(4) to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(bin4 AS float(25)) -> unknown unsupported-query: dbo.p1022: CAST(bin4 AS float(25)) converts binary(4) to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
 CAST(bin4 AS char(3)) -> char(3) string {length=3}
 CAST(bin4 AS varchar(10)) -> varchar(10) string {length<=10}
 CAST(bin4 AS varchar(max)) -> varchar(max) string
@@ -1038,7 +1038,7 @@ CAST(bin4 AS binary(4)) -> binary(4) bytes {length=4}
 CAST(bin4 AS varbinary(10)) -> varbinary(10) bytes {length<=10}
 CAST(bin4 AS xml) -> xml xml
 CAST(bin4 AS sql_variant) -> unknown unsupported-expression: CAST(bin4 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(bin4 AS json) -> unknown unsupported-expression: CAST(bin4 AS json): a conversion to this type is not modelled yet.
+CAST(bin4 AS json) -> unknown unsupported-query: dbo.p1040: CAST(bin4 AS json) converts binary(4) to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(bin4 AS varchar) -> varchar(30) string {length<=30}
 CAST(bin4 AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(bin4 AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -1053,10 +1053,10 @@ CAST(vb10 AS decimal(38,38)) -> decimal(38,38) number/decimal null:arithmetic-ov
 CAST(vb10 AS numeric(10,2)) -> numeric(10,2) number/decimal null:arithmetic-overflow {digits=10,2 [-99999999.99 99999999.99]}
 CAST(vb10 AS money) -> money number/decimal {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 CAST(vb10 AS smallmoney) -> smallmoney number/decimal {digits=10,4 [-214748.3648 214748.3647]}
-CAST(vb10 AS float) -> unknown unsupported-expression: CAST(vb10 AS float): SQL Server refuses to convert varbinary(10) to float.
-CAST(vb10 AS real) -> unknown unsupported-expression: CAST(vb10 AS real): SQL Server refuses to convert varbinary(10) to real.
-CAST(vb10 AS float(24)) -> unknown unsupported-expression: CAST(vb10 AS float(24)): SQL Server refuses to convert varbinary(10) to real.
-CAST(vb10 AS float(25)) -> unknown unsupported-expression: CAST(vb10 AS float(25)): SQL Server refuses to convert varbinary(10) to float.
+CAST(vb10 AS float) -> unknown unsupported-query: dbo.p1055: CAST(vb10 AS float) converts varbinary(10) to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
+CAST(vb10 AS real) -> unknown unsupported-query: dbo.p1056: CAST(vb10 AS real) converts varbinary(10) to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(vb10 AS float(24)) -> unknown unsupported-query: dbo.p1057: CAST(vb10 AS float(24)) converts varbinary(10) to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(vb10 AS float(25)) -> unknown unsupported-query: dbo.p1058: CAST(vb10 AS float(25)) converts varbinary(10) to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
 CAST(vb10 AS char(3)) -> char(3) string {length=3}
 CAST(vb10 AS varchar(10)) -> varchar(10) string {length<=10}
 CAST(vb10 AS varchar(max)) -> varchar(max) string
@@ -1074,43 +1074,43 @@ CAST(vb10 AS binary(4)) -> binary(4) bytes {length=4}
 CAST(vb10 AS varbinary(10)) -> varbinary(10) bytes {length<=10}
 CAST(vb10 AS xml) -> xml xml
 CAST(vb10 AS sql_variant) -> unknown unsupported-expression: CAST(vb10 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(vb10 AS json) -> unknown unsupported-expression: CAST(vb10 AS json): a conversion to this type is not modelled yet.
+CAST(vb10 AS json) -> unknown unsupported-query: dbo.p1076: CAST(vb10 AS json) converts varbinary(10) to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(vb10 AS varchar) -> varchar(30) string {length<=30}
 CAST(vb10 AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(vb10 AS varbinary) -> varbinary(30) bytes {length<=30}
-CAST(x AS bit) -> unknown unsupported-expression: CAST(x AS bit): SQL Server refuses to convert xml to bit.
-CAST(x AS tinyint) -> unknown unsupported-expression: CAST(x AS tinyint): SQL Server refuses to convert xml to tinyint.
-CAST(x AS smallint) -> unknown unsupported-expression: CAST(x AS smallint): SQL Server refuses to convert xml to smallint.
-CAST(x AS int) -> unknown unsupported-expression: CAST(x AS int): SQL Server refuses to convert xml to int.
-CAST(x AS bigint) -> unknown unsupported-expression: CAST(x AS bigint): SQL Server refuses to convert xml to bigint.
-CAST(x AS decimal(5,2)) -> unknown unsupported-expression: CAST(x AS decimal(5,2)): SQL Server refuses to convert xml to decimal(5,2).
-CAST(x AS decimal(38,0)) -> unknown unsupported-expression: CAST(x AS decimal(38,0)): SQL Server refuses to convert xml to decimal(38,0).
-CAST(x AS decimal(38,38)) -> unknown unsupported-expression: CAST(x AS decimal(38,38)): SQL Server refuses to convert xml to decimal(38,38).
-CAST(x AS numeric(10,2)) -> unknown unsupported-expression: CAST(x AS numeric(10,2)): SQL Server refuses to convert xml to numeric(10,2).
-CAST(x AS money) -> unknown unsupported-expression: CAST(x AS money): SQL Server refuses to convert xml to money.
-CAST(x AS smallmoney) -> unknown unsupported-expression: CAST(x AS smallmoney): SQL Server refuses to convert xml to smallmoney.
-CAST(x AS float) -> unknown unsupported-expression: CAST(x AS float): SQL Server refuses to convert xml to float.
-CAST(x AS real) -> unknown unsupported-expression: CAST(x AS real): SQL Server refuses to convert xml to real.
-CAST(x AS float(24)) -> unknown unsupported-expression: CAST(x AS float(24)): SQL Server refuses to convert xml to real.
-CAST(x AS float(25)) -> unknown unsupported-expression: CAST(x AS float(25)): SQL Server refuses to convert xml to float.
+CAST(x AS bit) -> unknown unsupported-query: dbo.p1080: CAST(x AS bit) converts xml to bit, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to bit.
+CAST(x AS tinyint) -> unknown unsupported-query: dbo.p1081: CAST(x AS tinyint) converts xml to tinyint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to tinyint.
+CAST(x AS smallint) -> unknown unsupported-query: dbo.p1082: CAST(x AS smallint) converts xml to smallint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smallint.
+CAST(x AS int) -> unknown unsupported-query: dbo.p1083: CAST(x AS int) converts xml to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
+CAST(x AS bigint) -> unknown unsupported-query: dbo.p1084: CAST(x AS bigint) converts xml to bigint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to bigint.
+CAST(x AS decimal(5,2)) -> unknown unsupported-query: dbo.p1085: CAST(x AS decimal(5,2)) converts xml to decimal(5,2), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(5,2).
+CAST(x AS decimal(38,0)) -> unknown unsupported-query: dbo.p1086: CAST(x AS decimal(38,0)) converts xml to decimal(38,0), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(38,0).
+CAST(x AS decimal(38,38)) -> unknown unsupported-query: dbo.p1087: CAST(x AS decimal(38,38)) converts xml to decimal(38,38), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(38,38).
+CAST(x AS numeric(10,2)) -> unknown unsupported-query: dbo.p1088: CAST(x AS numeric(10,2)) converts xml to numeric(10,2), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to numeric(10,2).
+CAST(x AS money) -> unknown unsupported-query: dbo.p1089: CAST(x AS money) converts xml to money, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to money.
+CAST(x AS smallmoney) -> unknown unsupported-query: dbo.p1090: CAST(x AS smallmoney) converts xml to smallmoney, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smallmoney.
+CAST(x AS float) -> unknown unsupported-query: dbo.p1091: CAST(x AS float) converts xml to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
+CAST(x AS real) -> unknown unsupported-query: dbo.p1092: CAST(x AS real) converts xml to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(x AS float(24)) -> unknown unsupported-query: dbo.p1093: CAST(x AS float(24)) converts xml to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(x AS float(25)) -> unknown unsupported-query: dbo.p1094: CAST(x AS float(25)) converts xml to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
 CAST(x AS char(3)) -> char(3) string {length=3}
 CAST(x AS varchar(10)) -> varchar(10) string {length<=10}
 CAST(x AS varchar(max)) -> varchar(max) string
 CAST(x AS nchar(3)) -> nchar(3) string {length<=3}
 CAST(x AS nvarchar(10)) -> nvarchar(10) string {length<=10}
 CAST(x AS nvarchar(max)) -> nvarchar(max) string
-CAST(x AS date) -> unknown unsupported-expression: CAST(x AS date): SQL Server refuses to convert xml to date.
-CAST(x AS time(3)) -> unknown unsupported-expression: CAST(x AS time(3)): SQL Server refuses to convert xml to time(3).
-CAST(x AS datetime) -> unknown unsupported-expression: CAST(x AS datetime): SQL Server refuses to convert xml to datetime.
-CAST(x AS datetime2(3)) -> unknown unsupported-expression: CAST(x AS datetime2(3)): SQL Server refuses to convert xml to datetime2(3).
-CAST(x AS smalldatetime) -> unknown unsupported-expression: CAST(x AS smalldatetime): SQL Server refuses to convert xml to smalldatetime.
-CAST(x AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(x AS datetimeoffset(3)): SQL Server refuses to convert xml to datetimeoffset(3).
-CAST(x AS uniqueidentifier) -> unknown unsupported-expression: CAST(x AS uniqueidentifier): SQL Server refuses to convert xml to uniqueidentifier.
+CAST(x AS date) -> unknown unsupported-query: dbo.p1101: CAST(x AS date) converts xml to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(x AS time(3)) -> unknown unsupported-query: dbo.p1102: CAST(x AS time(3)) converts xml to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
+CAST(x AS datetime) -> unknown unsupported-query: dbo.p1103: CAST(x AS datetime) converts xml to datetime, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime.
+CAST(x AS datetime2(3)) -> unknown unsupported-query: dbo.p1104: CAST(x AS datetime2(3)) converts xml to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
+CAST(x AS smalldatetime) -> unknown unsupported-query: dbo.p1105: CAST(x AS smalldatetime) converts xml to smalldatetime, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smalldatetime.
+CAST(x AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p1106: CAST(x AS datetimeoffset(3)) converts xml to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(x AS uniqueidentifier) -> unknown unsupported-query: dbo.p1107: CAST(x AS uniqueidentifier) converts xml to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(x AS binary(4)) -> binary(4) bytes {length=4}
 CAST(x AS varbinary(10)) -> varbinary(10) bytes {length<=10}
 CAST(x AS xml) -> xml xml
-CAST(x AS sql_variant) -> unknown unsupported-expression: CAST(x AS sql_variant): a conversion to this type is not modelled yet.
-CAST(x AS json) -> unknown unsupported-expression: CAST(x AS json): a conversion to this type is not modelled yet.
+CAST(x AS sql_variant) -> unknown unsupported-query: dbo.p1111: CAST(x AS sql_variant) converts xml to sql_variant, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to sql_variant.
+CAST(x AS json) -> unknown unsupported-query: dbo.p1112: CAST(x AS json) converts xml to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(x AS varchar) -> varchar(30) string {length<=30}
 CAST(x AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(x AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -1144,48 +1144,48 @@ CAST(sv AS datetimeoffset(3)) -> unknown unsupported-sql-type: The type sql_vari
 CAST(sv AS uniqueidentifier) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
 CAST(sv AS binary(4)) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
 CAST(sv AS varbinary(10)) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-CAST(sv AS xml) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+CAST(sv AS xml) -> unknown unsupported-query: dbo.p1146: CAST(sv AS xml) converts sql_variant to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(sv AS sql_variant) -> unknown unsupported-expression: CAST(sv AS sql_variant): a conversion to this type is not modelled yet.
-CAST(sv AS json) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+CAST(sv AS json) -> unknown unsupported-query: dbo.p1148: CAST(sv AS json) converts sql_variant to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(sv AS varchar) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
 CAST(sv AS nvarchar) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
 CAST(sv AS varbinary) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-CAST(j AS bit) -> unknown unsupported-expression: CAST(j AS bit): a conversion of JSON is not modelled yet.
-CAST(j AS tinyint) -> unknown unsupported-expression: CAST(j AS tinyint): a conversion of JSON is not modelled yet.
-CAST(j AS smallint) -> unknown unsupported-expression: CAST(j AS smallint): a conversion of JSON is not modelled yet.
-CAST(j AS int) -> unknown unsupported-expression: CAST(j AS int): a conversion of JSON is not modelled yet.
-CAST(j AS bigint) -> unknown unsupported-expression: CAST(j AS bigint): a conversion of JSON is not modelled yet.
-CAST(j AS decimal(5,2)) -> unknown unsupported-expression: CAST(j AS decimal(5,2)): a conversion of JSON is not modelled yet.
-CAST(j AS decimal(38,0)) -> unknown unsupported-expression: CAST(j AS decimal(38,0)): a conversion of JSON is not modelled yet.
-CAST(j AS decimal(38,38)) -> unknown unsupported-expression: CAST(j AS decimal(38,38)): a conversion of JSON is not modelled yet.
-CAST(j AS numeric(10,2)) -> unknown unsupported-expression: CAST(j AS numeric(10,2)): a conversion of JSON is not modelled yet.
-CAST(j AS money) -> unknown unsupported-expression: CAST(j AS money): a conversion of JSON is not modelled yet.
-CAST(j AS smallmoney) -> unknown unsupported-expression: CAST(j AS smallmoney): a conversion of JSON is not modelled yet.
-CAST(j AS float) -> unknown unsupported-expression: CAST(j AS float): a conversion of JSON is not modelled yet.
-CAST(j AS real) -> unknown unsupported-expression: CAST(j AS real): a conversion of JSON is not modelled yet.
-CAST(j AS float(24)) -> unknown unsupported-expression: CAST(j AS float(24)): a conversion of JSON is not modelled yet.
-CAST(j AS float(25)) -> unknown unsupported-expression: CAST(j AS float(25)): a conversion of JSON is not modelled yet.
+CAST(j AS bit) -> unknown unsupported-query: dbo.p1152: CAST(j AS bit) converts json to bit, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to bit.
+CAST(j AS tinyint) -> unknown unsupported-query: dbo.p1153: CAST(j AS tinyint) converts json to tinyint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to tinyint.
+CAST(j AS smallint) -> unknown unsupported-query: dbo.p1154: CAST(j AS smallint) converts json to smallint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smallint.
+CAST(j AS int) -> unknown unsupported-query: dbo.p1155: CAST(j AS int) converts json to int, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to int.
+CAST(j AS bigint) -> unknown unsupported-query: dbo.p1156: CAST(j AS bigint) converts json to bigint, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to bigint.
+CAST(j AS decimal(5,2)) -> unknown unsupported-query: dbo.p1157: CAST(j AS decimal(5,2)) converts json to decimal(5,2), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(5,2).
+CAST(j AS decimal(38,0)) -> unknown unsupported-query: dbo.p1158: CAST(j AS decimal(38,0)) converts json to decimal(38,0), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(38,0).
+CAST(j AS decimal(38,38)) -> unknown unsupported-query: dbo.p1159: CAST(j AS decimal(38,38)) converts json to decimal(38,38), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to decimal(38,38).
+CAST(j AS numeric(10,2)) -> unknown unsupported-query: dbo.p1160: CAST(j AS numeric(10,2)) converts json to numeric(10,2), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to numeric(10,2).
+CAST(j AS money) -> unknown unsupported-query: dbo.p1161: CAST(j AS money) converts json to money, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to money.
+CAST(j AS smallmoney) -> unknown unsupported-query: dbo.p1162: CAST(j AS smallmoney) converts json to smallmoney, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smallmoney.
+CAST(j AS float) -> unknown unsupported-query: dbo.p1163: CAST(j AS float) converts json to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
+CAST(j AS real) -> unknown unsupported-query: dbo.p1164: CAST(j AS real) converts json to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(j AS float(24)) -> unknown unsupported-query: dbo.p1165: CAST(j AS float(24)) converts json to real, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to real.
+CAST(j AS float(25)) -> unknown unsupported-query: dbo.p1166: CAST(j AS float(25)) converts json to float, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to float.
 CAST(j AS char(3)) -> char(3) string {length=3}
 CAST(j AS varchar(10)) -> varchar(10) string {length<=10}
 CAST(j AS varchar(max)) -> varchar(max) string
 CAST(j AS nchar(3)) -> nchar(3) string {length<=3}
 CAST(j AS nvarchar(10)) -> nvarchar(10) string {length<=10}
 CAST(j AS nvarchar(max)) -> unknown (no unknown recorded)
-CAST(j AS date) -> unknown unsupported-expression: CAST(j AS date): a conversion of JSON is not modelled yet.
-CAST(j AS time(3)) -> unknown unsupported-expression: CAST(j AS time(3)): a conversion of JSON is not modelled yet.
-CAST(j AS datetime) -> unknown unsupported-expression: CAST(j AS datetime): a conversion of JSON is not modelled yet.
-CAST(j AS datetime2(3)) -> unknown unsupported-expression: CAST(j AS datetime2(3)): a conversion of JSON is not modelled yet.
-CAST(j AS smalldatetime) -> unknown unsupported-expression: CAST(j AS smalldatetime): a conversion of JSON is not modelled yet.
-CAST(j AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(j AS datetimeoffset(3)): a conversion of JSON is not modelled yet.
-CAST(j AS uniqueidentifier) -> unknown unsupported-expression: CAST(j AS uniqueidentifier): a conversion of JSON is not modelled yet.
-CAST(j AS binary(4)) -> unknown unsupported-expression: CAST(j AS binary(4)): a conversion of JSON is not modelled yet.
-CAST(j AS varbinary(10)) -> unknown unsupported-expression: CAST(j AS varbinary(10)): a conversion of JSON is not modelled yet.
-CAST(j AS xml) -> unknown unsupported-expression: CAST(j AS xml): a conversion of JSON is not modelled yet.
-CAST(j AS sql_variant) -> unknown unsupported-expression: CAST(j AS sql_variant): a conversion to this type is not modelled yet.
+CAST(j AS date) -> unknown unsupported-query: dbo.p1173: CAST(j AS date) converts json to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(j AS time(3)) -> unknown unsupported-query: dbo.p1174: CAST(j AS time(3)) converts json to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
+CAST(j AS datetime) -> unknown unsupported-query: dbo.p1175: CAST(j AS datetime) converts json to datetime, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime.
+CAST(j AS datetime2(3)) -> unknown unsupported-query: dbo.p1176: CAST(j AS datetime2(3)) converts json to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
+CAST(j AS smalldatetime) -> unknown unsupported-query: dbo.p1177: CAST(j AS smalldatetime) converts json to smalldatetime, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to smalldatetime.
+CAST(j AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p1178: CAST(j AS datetimeoffset(3)) converts json to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(j AS uniqueidentifier) -> unknown unsupported-query: dbo.p1179: CAST(j AS uniqueidentifier) converts json to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
+CAST(j AS binary(4)) -> unknown unsupported-query: dbo.p1180: CAST(j AS binary(4)) converts json to binary(4), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to binary(4).
+CAST(j AS varbinary(10)) -> unknown unsupported-query: dbo.p1181: CAST(j AS varbinary(10)) converts json to varbinary(10), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to varbinary(10).
+CAST(j AS xml) -> unknown unsupported-query: dbo.p1182: CAST(j AS xml) converts json to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
+CAST(j AS sql_variant) -> unknown unsupported-query: dbo.p1183: CAST(j AS sql_variant) converts json to sql_variant, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to sql_variant.
 CAST(j AS json) -> unknown (no unknown recorded)
 CAST(j AS varchar) -> varchar(30) string {length<=30}
 CAST(j AS nvarchar) -> nvarchar(30) string {length<=30}
-CAST(j AS varbinary) -> unknown unsupported-expression: CAST(j AS varbinary): a conversion of JSON is not modelled yet.
+CAST(j AS varbinary) -> unknown unsupported-query: dbo.p1187: CAST(j AS varbinary) converts json to varbinary, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to varbinary.
 CAST(1 AS bit) -> bit boolean
 CAST(1 AS tinyint) -> tinyint number/uint8 {[0 255]}
 CAST(1 AS smallint) -> smallint number/int16 {[-32768 32767]}
@@ -1207,18 +1207,18 @@ CAST(1 AS varchar(max)) -> varchar(max) string
 CAST(1 AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(1 AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(1 AS nvarchar(max)) -> nvarchar(max) string
-CAST(1 AS date) -> unknown unsupported-expression: CAST(1 AS date): SQL Server refuses to convert int to date.
-CAST(1 AS time(3)) -> unknown unsupported-expression: CAST(1 AS time(3)): SQL Server refuses to convert int to time(3).
+CAST(1 AS date) -> unknown unsupported-query: dbo.p1209: CAST(1 AS date) converts int to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(1 AS time(3)) -> unknown unsupported-query: dbo.p1210: CAST(1 AS time(3)) converts int to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(1 AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(1 AS datetime2(3)) -> unknown unsupported-expression: CAST(1 AS datetime2(3)): SQL Server refuses to convert int to datetime2(3).
+CAST(1 AS datetime2(3)) -> unknown unsupported-query: dbo.p1212: CAST(1 AS datetime2(3)) converts int to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(1 AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(1 AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(1 AS datetimeoffset(3)): SQL Server refuses to convert int to datetimeoffset(3).
-CAST(1 AS uniqueidentifier) -> unknown unsupported-expression: CAST(1 AS uniqueidentifier): SQL Server refuses to convert int to uniqueidentifier.
+CAST(1 AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p1214: CAST(1 AS datetimeoffset(3)) converts int to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(1 AS uniqueidentifier) -> unknown unsupported-query: dbo.p1215: CAST(1 AS uniqueidentifier) converts int to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(1 AS binary(4)) -> binary(4) bytes {length=4}
 CAST(1 AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(1 AS xml) -> unknown unsupported-expression: CAST(1 AS xml): SQL Server refuses to convert int to xml.
+CAST(1 AS xml) -> unknown unsupported-query: dbo.p1218: CAST(1 AS xml) converts int to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(1 AS sql_variant) -> unknown unsupported-expression: CAST(1 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(1 AS json) -> unknown unsupported-expression: CAST(1 AS json): a conversion to this type is not modelled yet.
+CAST(1 AS json) -> unknown unsupported-query: dbo.p1220: CAST(1 AS json) converts int to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(1 AS varchar) -> varchar(30) string {length<=30}
 CAST(1 AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(1 AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -1243,18 +1243,18 @@ CAST(12345 AS varchar(max)) -> varchar(max) string
 CAST(12345 AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(12345 AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(12345 AS nvarchar(max)) -> nvarchar(max) string
-CAST(12345 AS date) -> unknown unsupported-expression: CAST(12345 AS date): SQL Server refuses to convert int to date.
-CAST(12345 AS time(3)) -> unknown unsupported-expression: CAST(12345 AS time(3)): SQL Server refuses to convert int to time(3).
+CAST(12345 AS date) -> unknown unsupported-query: dbo.p1245: CAST(12345 AS date) converts int to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(12345 AS time(3)) -> unknown unsupported-query: dbo.p1246: CAST(12345 AS time(3)) converts int to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(12345 AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(12345 AS datetime2(3)) -> unknown unsupported-expression: CAST(12345 AS datetime2(3)): SQL Server refuses to convert int to datetime2(3).
+CAST(12345 AS datetime2(3)) -> unknown unsupported-query: dbo.p1248: CAST(12345 AS datetime2(3)) converts int to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(12345 AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(12345 AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(12345 AS datetimeoffset(3)): SQL Server refuses to convert int to datetimeoffset(3).
-CAST(12345 AS uniqueidentifier) -> unknown unsupported-expression: CAST(12345 AS uniqueidentifier): SQL Server refuses to convert int to uniqueidentifier.
+CAST(12345 AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p1250: CAST(12345 AS datetimeoffset(3)) converts int to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(12345 AS uniqueidentifier) -> unknown unsupported-query: dbo.p1251: CAST(12345 AS uniqueidentifier) converts int to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(12345 AS binary(4)) -> binary(4) bytes {length=4}
 CAST(12345 AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(12345 AS xml) -> unknown unsupported-expression: CAST(12345 AS xml): SQL Server refuses to convert int to xml.
+CAST(12345 AS xml) -> unknown unsupported-query: dbo.p1254: CAST(12345 AS xml) converts int to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(12345 AS sql_variant) -> unknown unsupported-expression: CAST(12345 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(12345 AS json) -> unknown unsupported-expression: CAST(12345 AS json): a conversion to this type is not modelled yet.
+CAST(12345 AS json) -> unknown unsupported-query: dbo.p1256: CAST(12345 AS json) converts int to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(12345 AS varchar) -> varchar(30) string {length<=30}
 CAST(12345 AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(12345 AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -1279,18 +1279,18 @@ CAST(2.50 AS varchar(max)) -> varchar(max) string
 CAST(2.50 AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(2.50 AS nvarchar(10)) -> nvarchar(10) string {length<=10}
 CAST(2.50 AS nvarchar(max)) -> nvarchar(max) string
-CAST(2.50 AS date) -> unknown unsupported-expression: CAST(2.50 AS date): SQL Server refuses to convert numeric(3,2) to date.
-CAST(2.50 AS time(3)) -> unknown unsupported-expression: CAST(2.50 AS time(3)): SQL Server refuses to convert numeric(3,2) to time(3).
+CAST(2.50 AS date) -> unknown unsupported-query: dbo.p1281: CAST(2.50 AS date) converts numeric to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(2.50 AS time(3)) -> unknown unsupported-query: dbo.p1282: CAST(2.50 AS time(3)) converts numeric to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(2.50 AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(2.50 AS datetime2(3)) -> unknown unsupported-expression: CAST(2.50 AS datetime2(3)): SQL Server refuses to convert numeric(3,2) to datetime2(3).
+CAST(2.50 AS datetime2(3)) -> unknown unsupported-query: dbo.p1284: CAST(2.50 AS datetime2(3)) converts numeric to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(2.50 AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(2.50 AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(2.50 AS datetimeoffset(3)): SQL Server refuses to convert numeric(3,2) to datetimeoffset(3).
-CAST(2.50 AS uniqueidentifier) -> unknown unsupported-expression: CAST(2.50 AS uniqueidentifier): SQL Server refuses to convert numeric(3,2) to uniqueidentifier.
+CAST(2.50 AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p1286: CAST(2.50 AS datetimeoffset(3)) converts numeric to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(2.50 AS uniqueidentifier) -> unknown unsupported-query: dbo.p1287: CAST(2.50 AS uniqueidentifier) converts numeric to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(2.50 AS binary(4)) -> binary(4) bytes {length=4}
 CAST(2.50 AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST(2.50 AS xml) -> unknown unsupported-expression: CAST(2.50 AS xml): SQL Server refuses to convert numeric(3,2) to xml.
+CAST(2.50 AS xml) -> unknown unsupported-query: dbo.p1290: CAST(2.50 AS xml) converts numeric to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(2.50 AS sql_variant) -> unknown unsupported-expression: CAST(2.50 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(2.50 AS json) -> unknown unsupported-expression: CAST(2.50 AS json): a conversion to this type is not modelled yet.
+CAST(2.50 AS json) -> unknown unsupported-query: dbo.p1292: CAST(2.50 AS json) converts numeric to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(2.50 AS varchar) -> varchar(30) string {length<=30}
 CAST(2.50 AS nvarchar) -> nvarchar(30) string {length<=30}
 CAST(2.50 AS varbinary) -> varbinary(30) bytes {length<=30}
@@ -1387,18 +1387,18 @@ CAST(1e0 AS varchar(max)) -> varchar(max) string null:arithmetic-overflow
 CAST(1e0 AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST(1e0 AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST(1e0 AS nvarchar(max)) -> nvarchar(max) string null:arithmetic-overflow
-CAST(1e0 AS date) -> unknown unsupported-expression: CAST(1e0 AS date): SQL Server refuses to convert float to date.
-CAST(1e0 AS time(3)) -> unknown unsupported-expression: CAST(1e0 AS time(3)): SQL Server refuses to convert float to time(3).
+CAST(1e0 AS date) -> unknown unsupported-query: dbo.p1389: CAST(1e0 AS date) converts float to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST(1e0 AS time(3)) -> unknown unsupported-query: dbo.p1390: CAST(1e0 AS time(3)) converts float to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST(1e0 AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST(1e0 AS datetime2(3)) -> unknown unsupported-expression: CAST(1e0 AS datetime2(3)): SQL Server refuses to convert float to datetime2(3).
+CAST(1e0 AS datetime2(3)) -> unknown unsupported-query: dbo.p1392: CAST(1e0 AS datetime2(3)) converts float to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST(1e0 AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST(1e0 AS datetimeoffset(3)) -> unknown unsupported-expression: CAST(1e0 AS datetimeoffset(3)): SQL Server refuses to convert float to datetimeoffset(3).
-CAST(1e0 AS uniqueidentifier) -> unknown unsupported-expression: CAST(1e0 AS uniqueidentifier): SQL Server refuses to convert float to uniqueidentifier.
+CAST(1e0 AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p1394: CAST(1e0 AS datetimeoffset(3)) converts float to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST(1e0 AS uniqueidentifier) -> unknown unsupported-query: dbo.p1395: CAST(1e0 AS uniqueidentifier) converts float to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST(1e0 AS binary(4)) -> binary(4) bytes null:arithmetic-overflow {length=4}
 CAST(1e0 AS varbinary(10)) -> varbinary(10) bytes null:arithmetic-overflow {length<=10}
-CAST(1e0 AS xml) -> unknown unsupported-expression: CAST(1e0 AS xml): SQL Server refuses to convert float to xml.
+CAST(1e0 AS xml) -> unknown unsupported-query: dbo.p1398: CAST(1e0 AS xml) converts float to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST(1e0 AS sql_variant) -> unknown unsupported-expression: CAST(1e0 AS sql_variant): a conversion to this type is not modelled yet.
-CAST(1e0 AS json) -> unknown unsupported-expression: CAST(1e0 AS json): a conversion to this type is not modelled yet.
+CAST(1e0 AS json) -> unknown unsupported-query: dbo.p1400: CAST(1e0 AS json) converts float to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST(1e0 AS varchar) -> varchar(30) string null:arithmetic-overflow {length<=30}
 CAST(1e0 AS nvarchar) -> nvarchar(30) string null:arithmetic-overflow {length<=30}
 CAST(1e0 AS varbinary) -> varbinary(30) bytes null:arithmetic-overflow {length<=30}
@@ -1423,18 +1423,18 @@ CAST($1 AS varchar(max)) -> varchar(max) string null:arithmetic-overflow
 CAST($1 AS nchar(3)) -> nchar(3) string null:arithmetic-overflow {length<=3}
 CAST($1 AS nvarchar(10)) -> nvarchar(10) string null:arithmetic-overflow {length<=10}
 CAST($1 AS nvarchar(max)) -> nvarchar(max) string null:arithmetic-overflow
-CAST($1 AS date) -> unknown unsupported-expression: CAST($1 AS date): SQL Server refuses to convert money to date.
-CAST($1 AS time(3)) -> unknown unsupported-expression: CAST($1 AS time(3)): SQL Server refuses to convert money to time(3).
+CAST($1 AS date) -> unknown unsupported-query: dbo.p1425: CAST($1 AS date) converts money to date, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to date.
+CAST($1 AS time(3)) -> unknown unsupported-query: dbo.p1426: CAST($1 AS time(3)) converts money to time(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to time(3).
 CAST($1 AS datetime) -> datetime datetime/local null:arithmetic-overflow
-CAST($1 AS datetime2(3)) -> unknown unsupported-expression: CAST($1 AS datetime2(3)): SQL Server refuses to convert money to datetime2(3).
+CAST($1 AS datetime2(3)) -> unknown unsupported-query: dbo.p1428: CAST($1 AS datetime2(3)) converts money to datetime2(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetime2(3).
 CAST($1 AS smalldatetime) -> smalldatetime datetime/local null:arithmetic-overflow
-CAST($1 AS datetimeoffset(3)) -> unknown unsupported-expression: CAST($1 AS datetimeoffset(3)): SQL Server refuses to convert money to datetimeoffset(3).
-CAST($1 AS uniqueidentifier) -> unknown unsupported-expression: CAST($1 AS uniqueidentifier): SQL Server refuses to convert money to uniqueidentifier.
+CAST($1 AS datetimeoffset(3)) -> unknown unsupported-query: dbo.p1430: CAST($1 AS datetimeoffset(3)) converts money to datetimeoffset(3), which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to datetimeoffset(3).
+CAST($1 AS uniqueidentifier) -> unknown unsupported-query: dbo.p1431: CAST($1 AS uniqueidentifier) converts money to uniqueidentifier, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to uniqueidentifier.
 CAST($1 AS binary(4)) -> binary(4) bytes {length=4}
 CAST($1 AS varbinary(10)) -> varbinary(10) bytes {length<=10}
-CAST($1 AS xml) -> unknown unsupported-expression: CAST($1 AS xml): SQL Server refuses to convert money to xml.
+CAST($1 AS xml) -> unknown unsupported-query: dbo.p1434: CAST($1 AS xml) converts money to xml, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to xml.
 CAST($1 AS sql_variant) -> unknown unsupported-expression: CAST($1 AS sql_variant): a conversion to this type is not modelled yet.
-CAST($1 AS json) -> unknown unsupported-expression: CAST($1 AS json): a conversion to this type is not modelled yet.
+CAST($1 AS json) -> unknown unsupported-query: dbo.p1436: CAST($1 AS json) converts money to json, which SQL Server refuses (error 529), so the procedure cannot be created; give it a value of a type that converts to json.
 CAST($1 AS varchar) -> varchar(30) string null:arithmetic-overflow {length<=30}
 CAST($1 AS nvarchar) -> nvarchar(30) string null:arithmetic-overflow {length<=30}
 CAST($1 AS varbinary) -> varbinary(30) bytes {length<=30}

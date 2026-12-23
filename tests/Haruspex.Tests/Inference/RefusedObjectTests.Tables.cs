@@ -57,6 +57,23 @@ public partial class RefusedObjectTests
         Assert.Contains(Refusals(outcome), w => w.Message.StartsWith("sales.v: ", StringComparison.Ordinal));
     }
 
+    // Observed: each procedure is created without its table, and refused with it (529, 8117, 8116, 421, 305, 306).
+    [Theory]
+    [InlineData("SELECT CAST(1 AS date) AS z FROM dbo.t")]
+    [InlineData("SELECT SUM(CAST(1 AS bit)) AS z FROM dbo.t")]
+    [InlineData("SELECT ISJSON(1) AS z FROM dbo.t")]
+    [InlineData("SELECT DISTINCT CAST('<a/>' AS xml) AS z FROM dbo.t")]
+    [InlineData("SELECT 1 AS z FROM dbo.t ORDER BY CAST('<a/>' AS xml)")]
+    [InlineData("SELECT COUNT(*) AS z FROM dbo.t GROUP BY x")]
+    public void A_procedure_with_an_expression_refused_for_its_type_is_warned_of_only_over_a_table_that_is_created(string body)
+    {
+        foreach (var (table, warned) in new[] { ("CREATE TABLE dbo.t (id int NOT NULL, x text);", true), ("CREATE TABLE dbo.t (id int PRIMARY KEY, k int PRIMARY KEY, x text);", false) })
+        {
+            var (outcome, reader) = InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, table);
+            Assert.Equal(warned, Refusals(outcome).Any(w => w.Message.StartsWith(reader + ": ", StringComparison.Ordinal)));
+        }
+    }
+
     private static bool IsWarned(string definitions, string table)
     {
         var (outcome, reader) = InKind("procedure", "", $"SELECT 5 AS z FROM {table} AS q CROSS JOIN (SELECT 1) AS d", "Latin1_General_100_CI_AS", 170, definitions);

@@ -20,6 +20,10 @@ public class OpaqueSweepTests
     }
 
     [Fact]
+    public void Only_what_gives_json_back_as_it_is_or_builds_it_claims_json_text() =>
+        Assert.Equal(OpaqueSweep.KeepJson.Order(StringComparer.Ordinal), Said.Value.Where(s => s.Field?.Type is IrJsonText).Select(s => s.Use.Taker).Distinct().Order(StringComparer.Ordinal));
+
+    [Fact]
     public void Every_unknown_is_listed_with_its_reason() =>
         Assert.Empty(Said.Value.Where(s => s.Field is { Type: IrUnknownType } && s.Unknowns == 0).Select(s => $"{s.Use.Taker} over {s.Use.Operand}"));
 }

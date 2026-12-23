@@ -1,4 +1,5 @@
 using Haruspex.Ir;
+using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
 
@@ -68,29 +69,33 @@ public partial class FunctionTests
         Assert.Equal(typed, Typed(Over($"{call} AS a"), "a"));
 
     [Theory]
-    [InlineData("LEFT_SHIFT(bt, 1)")]
-    [InlineData("LEFT_SHIFT(rv, 1)")]
-    [InlineData("LEFT_SHIFT(s, 1)")]
-    [InlineData("LEFT_SHIFT(n, bt)")]
-    [InlineData("LEFT_SHIFT(n, NULL)")]
-    [InlineData("RIGHT_SHIFT(NULL, 1)")]
-    [InlineData("SET_BIT(n, 1, d)")]
-    [InlineData("SET_BIT(n, 1, NULL)")]
-    [InlineData("GET_BIT(d, 1)")]
-    [InlineData("GET_BIT(n, d)")]
-    [InlineData("BIT_COUNT(bt)")]
-    [InlineData("BIT_COUNT(rv)")]
-    [InlineData("BIT_COUNT(NULL)")]
-    [InlineData("BASE64_ENCODE(s)")]
-    [InlineData("BASE64_ENCODE(fixed, ti)")]
+    [InlineData("LEFT_SHIFT(bt, 1)", "bit as argument 1", 8116)]
+    [InlineData("LEFT_SHIFT(rv, 1)", "timestamp as argument 1", 8116)]
+    [InlineData("LEFT_SHIFT(s, 1)", "varchar(10) as argument 1", 8116)]
+    [InlineData("LEFT_SHIFT(n, bt)", "bit as argument 2", 8116)]
+    [InlineData("LEFT_SHIFT(n, NULL)", "NULL as argument 2", 8116)]
+    [InlineData("RIGHT_SHIFT(NULL, 1)", "NULL as argument 1", 8116)]
+    [InlineData("SET_BIT(n, 1, d)", "decimal(9,2) as argument 3", 8116)]
+    [InlineData("SET_BIT(n, 1, NULL)", "NULL as argument 3", 8116)]
+    [InlineData("GET_BIT(d, 1)", "decimal(9,2) as argument 1", 8116)]
+    [InlineData("GET_BIT(n, d)", "decimal(9,2) as argument 2", 8116)]
+    [InlineData("BIT_COUNT(bt)", "bit", 8116)]
+    [InlineData("BIT_COUNT(rv)", "timestamp", 8116)]
+    [InlineData("BIT_COUNT(NULL)", "NULL", 8116)]
+    [InlineData("BASE64_ENCODE(s)", "varchar(10)", 8116)]
+    [InlineData("BASE64_ENCODE(fixed, ti)", "tinyint as argument 2", 8116)]
+    [InlineData("BASE64_DECODE(ns)", "nvarchar(10)", 8116)]
+    [InlineData("BASE64_DECODE(fixed)", "binary(4)", 8116)]
+    [InlineData("TERTIARY_WEIGHTS(ns)", "nvarchar(10)", 8116)]
+    [InlineData("TERTIARY_WEIGHTS(n)", "int", 8116)]
+    [InlineData("TERTIARY_WEIGHTS(NULL)", "NULL", 8116)]
+    public void A_bit_base64_or_weights_call_the_server_refuses_for_an_argument_is_not_typed(string call, string given, int error) =>
+        AssertRefused(Over($"{call} AS a, 5 AS five"), call, given, error);
+
+    [Theory]
     [InlineData("BASE64_ENCODE(NULL)")]
-    [InlineData("BASE64_DECODE(ns)")]
-    [InlineData("BASE64_DECODE(fixed)")]
     [InlineData("BASE64_DECODE(NULL)")]
-    [InlineData("TERTIARY_WEIGHTS(ns)")]
-    [InlineData("TERTIARY_WEIGHTS(n)")]
-    [InlineData("TERTIARY_WEIGHTS(NULL)")]
-    public void A_bit_base64_or_weights_call_the_server_refuses_is_not_modelled(string call) =>
+    public void A_base64_call_of_a_null_literal_is_not_modelled(string call) =>
         Assert.Equal("unknown: unsupported-expression", Typed(Over($"{call} AS a"), "a"));
 
     [Fact]
@@ -134,17 +139,22 @@ public partial class FunctionTests
     }
 
     [Theory]
-    [InlineData("JSON_CONTAINS(jt, 1, '$.a')")]
+    [InlineData("JSON_CONTAINS(jt, 1, '$.a')", "nvarchar(max) as argument 1", 8116)]
+    [InlineData("JSON_CONTAINS(j, NULL, '$.a')", "NULL as argument 2", 8116)]
+    [InlineData("JSON_CONTAINS(j, fixed, '$.a')", "binary(4) as argument 2", 8116)]
+    [InlineData("JSON_CONTAINS(j, jn, '$.a')", "json as argument 2", 8116)]
+    [InlineData("JSON_CONTAINS(j, 1, n)", "int as argument 3", 8116)]
+    [InlineData("JSON_CONTAINS(j, 1, '$.a', bt)", "bit as argument 4", 8116)]
+    [InlineData("JSON_CONTAINS(j, 1, '$.a', bi)", "bigint as argument 4", 8116)]
+    public void A_json_contains_call_the_server_refuses_for_an_argument_is_not_typed(string call, string given, int error) =>
+        // Json_contains_refuses_what_it_cannot_read_and_is_there_at_every_compatibility_level.
+        AssertRefused(Over($"{call} AS a, 5 AS five"), call, given, error);
+
+    [Theory]
     [InlineData("JSON_CONTAINS(NULL, 1, '$.a')")]
     [InlineData("JSON_CONTAINS(JSON_OBJECT('a': n), 1, '$.a')")]
     [InlineData("JSON_CONTAINS((SELECT n AS a FOR JSON PATH), 1, '$.a')")]
-    [InlineData("JSON_CONTAINS(j, NULL, '$.a')")]
-    [InlineData("JSON_CONTAINS(j, fixed, '$.a')")]
-    [InlineData("JSON_CONTAINS(j, jn, '$.a')")]
     [InlineData("JSON_CONTAINS(j, 1, NULL)")]
-    [InlineData("JSON_CONTAINS(j, 1, n)")]
-    [InlineData("JSON_CONTAINS(j, 1, '$.a', bt)")]
-    [InlineData("JSON_CONTAINS(j, 1, '$.a', bi)")]
     public void A_json_contains_call_the_server_refuses_or_whose_document_may_be_text_is_not_modelled(string call) =>
         // Json_contains_refuses_what_it_cannot_read_and_is_there_at_every_compatibility_level.
         Unknown(Over($"{call} AS a"), "a");

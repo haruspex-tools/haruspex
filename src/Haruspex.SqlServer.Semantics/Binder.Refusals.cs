@@ -363,6 +363,20 @@ public sealed partial class Binder
     /// </summary>
     private sealed class NamesWritten : TSqlFragmentVisitor
     {
+        /// <summary>
+        /// The types every database has, which an unqualified name in any case means: no schema can have another of one of these names (219;
+        /// observed: <c>RefusedExpressionObservationTests.No_type_of_a_system_type_s_name_can_be_created</c>).
+        /// </summary>
+        private static readonly HashSet<string> SystemTypes = new(StringComparer.OrdinalIgnoreCase) { "sysname", "geography", "geometry", "hierarchyid" };
+
+        /// <summary>
+        /// What <c>ISJSON</c> takes as its kind, in brackets too and whatever columns there are. Anything else is refused for that (155; observed:
+        /// <c>RefusedExpressionObservationTests.The_kind_isjson_tests_for_is_a_keyword_whatever_columns_there_are</c>).
+        /// </summary>
+        private static readonly HashSet<string> JsonKinds = new(StringComparer.OrdinalIgnoreCase) { "VALUE", "ARRAY", "OBJECT", "SCALAR" };
+
+        private readonly HashSet<ScalarExpression> keywords = new(ReferenceEqualityComparer.Instance);
+
         public List<NamedTableReference> Tables { get; } = [];
 
         public List<SchemaObjectFunctionTableReference> Calls { get; } = [];
@@ -464,6 +478,8 @@ public sealed partial class Binder
 
         public override void Visit(ColumnReferenceExpression node)
         {
+            if (keywords.Contains(node))
+                return;
             if (node.ColumnType == ColumnType.Regular && node.MultiPartIdentifier is { Count: > 0 } identifier)
                 Columns.Add(identifier);
             else if (node.ColumnType != ColumnType.Wildcard)
@@ -474,6 +490,12 @@ public sealed partial class Binder
         {
             switch (call.CallTarget)
             {
+                case null when BuiltInFunctions.Named(call.FunctionName.Value)?.KeywordArgument is { } keyword && keyword < call.Parameters.Count:
+                    if (call.Parameters[keyword] is ColumnReferenceExpression { MultiPartIdentifier.Identifiers: [var kind] } && JsonKinds.Contains(kind.Value))
+                        keywords.Add(call.Parameters[keyword]);
+                    else
+                        Unmodelled = true;
+                    break;
                 case null:
                     break;
                 case MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: [var schema] }:
@@ -489,7 +511,7 @@ public sealed partial class Binder
         {
             if (node.Name is { SchemaIdentifier.Value: var schema, BaseIdentifier.Value: var type })
                 Types.Add(new ObjectName(schema, type));
-            else if (!string.Equals(node.Name.BaseIdentifier.Value, "sysname", StringComparison.OrdinalIgnoreCase))
+            else if (!SystemTypes.Contains(node.Name.BaseIdentifier.Value))
                 Unmodelled = true;
         }
 

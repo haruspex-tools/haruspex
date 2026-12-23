@@ -1,4 +1,4 @@
--bt -> unknown unsupported-query: dbo.p0: -bt has an operand of bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
+-bt -> unknown unsupported-query: dbo.p0: -bt has an operand of bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `-` takes.
 -ti -> smallint number/int16 {[-32768 32767]}
 -si -> smallint number/int16 null:arithmetic-overflow {[-32768 32767]}
 -i -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
@@ -13,24 +13,24 @@
 -r -> real number/float
 -f24 -> real number/float
 -f25 -> float number/float
--c3 -> unknown unsupported-query: dbo.p15: -c3 has an operand of char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
--v10 -> unknown unsupported-query: dbo.p16: -v10 has an operand of varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
--vx -> unknown unsupported-query: dbo.p17: -vx has an operand of varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
--nc3 -> unknown unsupported-query: dbo.p18: -nc3 has an operand of nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
--nv10 -> unknown unsupported-query: dbo.p19: -nv10 has an operand of nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
--nvx -> unknown unsupported-query: dbo.p20: -nvx has an operand of nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
--dt -> unknown unsupported-query: dbo.p21: -dt has an operand of date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without -.
--tm3 -> unknown unsupported-query: dbo.p22: -tm3 has an operand of time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without -.
--dtm -> unknown unsupported-query: dbo.p23: -dtm has an operand of datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
--dt23 -> unknown unsupported-query: dbo.p24: -dt23 has an operand of datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without -.
--sdt -> unknown unsupported-query: dbo.p25: -sdt has an operand of smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
--dto3 -> unknown unsupported-query: dbo.p26: -dto3 has an operand of datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without -.
--u -> unknown unsupported-query: dbo.p27: -u has an operand of uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without -.
--bin4 -> unknown unsupported-query: dbo.p28: -bin4 has an operand of binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
--vb10 -> unknown unsupported-query: dbo.p29: -vb10 has an operand of varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
--x -> unknown unsupported-query: dbo.p30: -x has an operand of xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without -.
--sv -> unknown unsupported-query: dbo.p31: -sv has an operand of sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type - takes.
--j -> unknown unsupported-query: dbo.p32: -j has an operand of json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without -.
+-c3 -> unknown unsupported-query: dbo.p15: -c3 has an operand of char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `-` takes.
+-v10 -> unknown unsupported-query: dbo.p16: -v10 has an operand of varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `-` takes.
+-vx -> unknown unsupported-query: dbo.p17: -vx has an operand of varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `-` takes.
+-nc3 -> unknown unsupported-query: dbo.p18: -nc3 has an operand of nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `-` takes.
+-nv10 -> unknown unsupported-query: dbo.p19: -nv10 has an operand of nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `-` takes.
+-nvx -> unknown unsupported-query: dbo.p20: -nvx has an operand of nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `-` takes.
+-dt -> unknown unsupported-query: dbo.p21: -dt has an operand of date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `-`.
+-tm3 -> unknown unsupported-query: dbo.p22: -tm3 has an operand of time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `-`.
+-dtm -> unknown unsupported-query: dbo.p23: -dtm has an operand of datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `-` takes.
+-dt23 -> unknown unsupported-query: dbo.p24: -dt23 has an operand of datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `-`.
+-sdt -> unknown unsupported-query: dbo.p25: -sdt has an operand of smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `-` takes.
+-dto3 -> unknown unsupported-query: dbo.p26: -dto3 has an operand of datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `-`.
+-u -> unknown unsupported-query: dbo.p27: -u has an operand of uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `-`.
+-bin4 -> unknown unsupported-query: dbo.p28: -bin4 has an operand of binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `-` takes.
+-vb10 -> unknown unsupported-query: dbo.p29: -vb10 has an operand of varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `-` takes.
+-x -> unknown unsupported-query: dbo.p30: -x has an operand of xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `-`.
+-sv -> unknown unsupported-query: dbo.p31: -sv has an operand of sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `-` takes.
+-j -> unknown unsupported-query: dbo.p32: -j has an operand of json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `-`.
 -1 -> int number/int32 {[-2147483648 2147483647]}
 -12345 -> int number/int32 {[-2147483648 2147483647]}
 -2.50 -> numeric(3,2) number/decimal {digits=3,2 [-9.99 9.99]}

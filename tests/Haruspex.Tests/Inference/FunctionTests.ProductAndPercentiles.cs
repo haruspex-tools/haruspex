@@ -134,15 +134,19 @@ public partial class FunctionTests
 
     [Theory]
     // Product_and_the_approximate_percentiles_refuse_what_they_cannot_read.
-    [InlineData("PRODUCT(s)")]
-    [InlineData("PRODUCT(CAST(n AS bit))")]
-    [InlineData("PRODUCT(da) OVER ()")]
+    [InlineData("PRODUCT(s)", "varchar(10)", 8117)]
+    [InlineData("PRODUCT(CAST(n AS bit))", "bit", 8117)]
+    [InlineData("PRODUCT(da) OVER ()", "date", 8117)]
+    public void A_procedure_with_a_product_of_what_is_no_number_is_not_typed(string call, string given, int error) => Refused(call, given, error);
+
+    [Theory]
+    // Product_and_the_approximate_percentiles_refuse_what_they_cannot_read.
     [InlineData("APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY s)")]
     [InlineData("APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY d)")]
     [InlineData("APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY da)")]
     [InlineData("APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 1)")]
     [InlineData("APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY n, id)")]
-    public void A_product_or_an_approximate_percentile_sql_server_refuses_is_unknown_and_says_so(string call)
+    public void An_approximate_percentile_sql_server_refuses_is_unknown_and_says_so(string call)
     {
         var doc = Procedure($"SELECT {call} AS a FROM dbo.t;");
         Unknown(doc, "a");
