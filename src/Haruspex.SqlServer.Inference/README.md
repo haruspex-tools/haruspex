@@ -2042,8 +2042,15 @@ types"), leaving the conversion out where it changes nothing
   the other side. A CASE is folded to the first result whose condition is TRUE where every one before it is FALSE or
   UNKNOWN, or to its ELSE; a condition never folded stops it, even after constant ones (`CASE WHEN 1 = 0 THEN … WHEN
   k.id > 0 …` is typed over every result). A `COALESCE` passes over NULL constants and is folded to the next argument where
-  it is a literal other than NULL or the only one left. No row takes another result, so only this one's reasons to be NULL
+  it is a literal other than NULL or the only one left; a bare NULL after it is one left too. Of NULL constants alone it folds to the last, or,
+  where that is a bare NULL, is typed over them all. No row takes another result, so only this one's reasons to be NULL
   count: `IIF(1 = 0, NULL, kind_name)` is never NULL.
+- **A NULL constant** is NULL, a cast of one, a `COALESCE` of nothing else, a `NULLIF` whose first argument is one, a CASE that constants decide and
+  that picks one, `ISNULL(NULL, NULL)`, and one joined by `+` to another or to a literal, as a number. As a string or binary value that sum counts only where the
+  config file's `session` declares `CONCAT_NULL_YIELDS_NULL` on, since with it off `NULL + 'a'` is `'a'`
+  (`A_null_added_to_a_string_is_the_string_where_concat_null_yields_null_is_off_and_to_a_number_is_null`). `ISNULL` of a typed NULL, `CHOOSE` and a CASE on a column are
+  not, nor is a NULL of a `max` type, even cast on to a short one, so nothing that names a large type counts
+  (`Which_expressions_of_only_null_are_a_null_constant_at_every_level`, `A_null_of_a_max_type_is_no_null_constant`).
 - **Never folded**: a condition or first argument that reads a column, a variable or a subquery, under any operator, cast,
   function or predicate, NULL beside it or not, that no constant decides past (`k.id + NULL IS NULL`, `ISNULL(k.qty, 1) = 1`,
   `@b = 1` under `OPTION (RECOMPILE)` too, `NOT REGEXP_LIKE(TRIM(k.note), N'^a')`, `k.name LIKE NULL`, `k.serial IS DISTINCT

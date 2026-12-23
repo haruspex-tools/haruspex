@@ -102,18 +102,21 @@ internal sealed partial class Typer
     /// <summary>
     /// How the server folds <c>COALESCE</c> over <paramref name="arguments"/>: NULL constants first are passed over, and it is
     /// folded to the next argument where that is a literal other than NULL or the only one left; it is never folded where that
-    /// argument is never constant, even when a later constant leaves the rest unread (observed:
-    /// <c>Coalesce_folds_to_its_first_constant_other_than_null_or_to_its_one_argument_left</c>).
+    /// argument is never constant, even when a later constant leaves the rest unread. Of NULL constants alone it is folded to the last,
+    /// or, where a bare NULL ends the list (<paramref name="endsBare"/>, since <paramref name="arguments"/> leaves those out), has the
+    /// type over them all (observed: <c>Coalesce_folds_to_its_first_constant_other_than_null_or_to_its_one_argument_left</c>,
+    /// <c>Coalesce_of_only_null_has_the_type_of_its_last_argument_unless_that_is_bare</c>).
     /// </summary>
-    private Folding CoalesceFolding(IReadOnlyList<ScalarExpression> arguments) => WithAnsiNulls(CoalesceFoldingAsWritten(arguments));
+    private Folding CoalesceFolding(IReadOnlyList<ScalarExpression> arguments, bool endsBare) =>
+        endsBare && arguments.All(IsNullConstant) ? Folding.None : WithAnsiNulls(CoalesceFoldingAsWritten(arguments, endsBare));
 
-    private Folding CoalesceFoldingAsWritten(IReadOnlyList<ScalarExpression> arguments)
+    private Folding CoalesceFoldingAsWritten(IReadOnlyList<ScalarExpression> arguments, bool endsBare = false)
     {
         var first = arguments.ToList().FindIndex(a => !IsNullConstant(a));
         if (first < 0)
-            return Folding.None;
+            return new Folding(Folds.Known, arguments.Count - 1, arguments[^1]);
         var argument = arguments[first];
-        if (first == arguments.Count - 1 || LiteralOf(argument) is ({ } and (IntegerLiteral or NumericLiteral or MoneyLiteral or StringLiteral or BinaryLiteral), _))
+        if ((first == arguments.Count - 1 && !endsBare) || LiteralOf(argument) is ({ } and (IntegerLiteral or NumericLiteral or MoneyLiteral or StringLiteral or BinaryLiteral), _))
             return new Folding(Folds.Known, first, argument);
         return NeverFolded(argument) ? Folding.None : new Folding(Folds.Maybe, first, argument);
     }
@@ -238,14 +241,92 @@ internal sealed partial class Typer
         return NeverFolded(expression) ? Decided.Never : Decided.Maybe;
     }
 
-    /// <summary>The NULL literal, or a CAST or CONVERT (no style) of it, through parentheses.</summary>
-    private static bool IsNullConstant(ScalarExpression expression) => Strip(expression) switch
+    /// <summary>
+    /// Whether the server takes <paramref name="expression"/> as a NULL constant when it derives a type: the NULL literal; a cast
+    /// or conversion of a NULL constant; a COALESCE of nothing else; a NULLIF whose first argument is one, whatever its second; a CASE
+    /// or IIF that constants decide, where the result they pick is one or is absent; <c>ISNULL(NULL, NULL)</c>; and one added
+    /// to another or to a literal, as a number (<see cref="IsNumber"/>) or where the callers' sessions are declared to have
+    /// <c>CONCAT_NULL_YIELDS_NULL</c> on. <c>ISNULL</c> of a typed NULL, <c>CHOOSE</c>, a subquery, a CASE on a column and NULL added to a column are not, nor are most
+    /// that read a type longer than 8,000 bytes, so false is "not known to be" wherever one is written or a column may bring it
+    /// (observed: <c>Which_expressions_of_only_null_are_a_null_constant_at_every_level</c>,
+    /// <c>A_null_of_a_max_type_is_no_null_constant</c>,
+    /// <c>A_null_added_to_a_string_is_the_string_where_concat_null_yields_null_is_off_and_to_a_number_is_null</c>).
+    /// </summary>
+    private bool IsNullConstant(ScalarExpression expression)
+    {
+        var finder = new LargeTypeFinder();
+        expression.Accept(finder);
+        return !finder.Found && IsSmallNullConstant(expression);
+    }
+
+    private bool IsSmallNullConstant(ScalarExpression expression) => Strip(expression) switch
     {
         NullLiteral => true,
-        CastCall cast => IsNullConstant(cast.Parameter),
-        ConvertCall { Style: null } convert => IsNullConstant(convert.Parameter),
+        CastCall cast => IsSmallNullConstant(cast.Parameter),
+        ConvertCall { Style: null } convert => IsSmallNullConstant(convert.Parameter),
+        TryCastCall cast => IsSmallNullConstant(cast.Parameter),
+        TryConvertCall { Style: null } convert => IsSmallNullConstant(convert.Parameter),
+        CoalesceExpression coalesce => coalesce.Expressions.All(IsSmallNullConstant),
+        NullIfExpression nullIf => IsSmallNullConstant(nullIf.FirstExpression),
+        SearchedCaseExpression searched => PicksNull(searched, [.. searched.WhenClauses.Select(w => w.ThenExpression), searched.ElseExpression]),
+        SimpleCaseExpression simple => PicksNull(simple, [.. simple.WhenClauses.Select(w => w.ThenExpression), simple.ElseExpression]),
+        IIfCall iif => PicksNull(iif, [iif.ThenExpression, iif.ElseExpression]),
+        BinaryExpression { BinaryExpressionType: BinaryExpressionType.Add } add when summaries.Session.ConcatNullYieldsNull == true || IsNumber(add) =>
+            (IsSmallNullConstant(add.FirstExpression) && IsNullOrLiteral(add.SecondExpression))
+            || (IsNullOrLiteral(add.FirstExpression) && IsSmallNullConstant(add.SecondExpression)),
+        FunctionCall { CallTarget: null, Parameters: [var value, var replacement] } call when BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) == ScalarFunctions.IsNull =>
+            Strip(value) is NullLiteral && Strip(replacement) is NullLiteral,
         _ => false,
     };
+
+    /// <summary>
+    /// Whether <paramref name="expression"/> is a number by what it is written with: a numeric literal, a cast to a number, or a sum with
+    /// either, since a string or binary value added to a number is converted to one.
+    /// </summary>
+    private static bool IsNumber(ScalarExpression expression) => Strip(expression) switch
+    {
+        BinaryExpression { BinaryExpressionType: BinaryExpressionType.Add } add => IsNumber(add.FirstExpression) || IsNumber(add.SecondExpression),
+        CastCall cast => IsNumberType(cast.DataType),
+        TryCastCall cast => IsNumberType(cast.DataType),
+        ConvertCall convert => IsNumberType(convert.DataType),
+        TryConvertCall convert => IsNumberType(convert.DataType),
+        var other => LiteralOf(other) is ({ } and (IntegerLiteral or NumericLiteral or RealLiteral or MoneyLiteral), _),
+    };
+
+    private static bool IsNumberType(DataTypeReference type) => type is SqlDataTypeReference
+    {
+        SqlDataTypeOption: SqlDataTypeOption.TinyInt or SqlDataTypeOption.SmallInt or SqlDataTypeOption.Int or SqlDataTypeOption.BigInt
+            or SqlDataTypeOption.Decimal or SqlDataTypeOption.Numeric or SqlDataTypeOption.SmallMoney or SqlDataTypeOption.Money
+            or SqlDataTypeOption.Real or SqlDataTypeOption.Float,
+    };
+
+    private bool IsNullOrLiteral(ScalarExpression expression) => LiteralOf(expression) is not null || IsSmallNullConstant(expression);
+
+    /// <summary>
+    /// Whether constants decide which of <paramref name="results"/> every row takes, and that is a NULL constant, as an absent ELSE is.
+    /// The others must be NULL constants or literals too: a column's type may be a large one, which the CASE would take.
+    /// </summary>
+    private bool PicksNull(ScalarExpression at, List<ScalarExpression?> results) =>
+        CaseFolding(at) is { Kind: Folds.Known, Result: var index }
+        && (results.ElementAtOrDefault(index) is not { } picked || IsSmallNullConstant(picked))
+        && results.All(r => r is null || IsNullOrLiteral(r));
+
+    /// <summary>Whether a fragment names a type that may be longer than 8,000 bytes (max, xml, json, text, a user's own), or holds a literal that may be.</summary>
+    private sealed class LargeTypeFinder : TSqlFragmentVisitor
+    {
+        public bool Found { get; private set; }
+
+        public override void Visit(DataTypeReference node) => Found |= node is not SqlDataTypeReference type || !IsSmall(type);
+
+        private static bool IsSmall(SqlDataTypeReference type) => type.Parameters.All(p => p is not MaxLiteral) && type.SqlDataTypeOption
+            is SqlDataTypeOption.Bit or SqlDataTypeOption.TinyInt or SqlDataTypeOption.SmallInt or SqlDataTypeOption.Int or SqlDataTypeOption.BigInt
+            or SqlDataTypeOption.Decimal or SqlDataTypeOption.Numeric or SqlDataTypeOption.SmallMoney or SqlDataTypeOption.Money or SqlDataTypeOption.Real or SqlDataTypeOption.Float
+            or SqlDataTypeOption.Date or SqlDataTypeOption.Time or SqlDataTypeOption.SmallDateTime or SqlDataTypeOption.DateTime or SqlDataTypeOption.DateTime2 or SqlDataTypeOption.DateTimeOffset
+            or SqlDataTypeOption.Char or SqlDataTypeOption.VarChar or SqlDataTypeOption.NChar or SqlDataTypeOption.NVarChar
+            or SqlDataTypeOption.Binary or SqlDataTypeOption.VarBinary or SqlDataTypeOption.UniqueIdentifier;
+
+        public override void Visit(Literal node) => Found |= node.Value?.Length > 4000;
+    }
 
     /// <summary>
     /// An integer or decimal literal of at most 38 digits, or a money literal of at most four places, signed, as an exact

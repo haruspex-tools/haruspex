@@ -1,4 +1,5 @@
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 
 namespace Haruspex.Tests.Inference;
 
@@ -251,6 +252,79 @@ public partial class FoldingTests
 
         // A cast of a literal first may be folded; haruspex doesn't say to what.
         Assert.StartsWith("unknown: ", KindType("COALESCE(CAST(0x01 AS binary(2)), CAST(0x01 AS varbinary(5)))"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("NULL")]
+    [InlineData("CAST(NULL AS varchar(16))")]
+    [InlineData("CONVERT(varchar(16), NULL)")]
+    [InlineData("TRY_CAST(NULL AS varchar(16))")]
+    [InlineData("TRY_CONVERT(varchar(16), NULL)")]
+    [InlineData("COALESCE(CAST(NULL AS varchar(16)), NULL)")]
+    [InlineData("CAST(COALESCE(COALESCE(CAST(NULL AS varchar(16)), NULL), CAST(NULL AS varchar(16))) AS varchar(12))")]
+    [InlineData("IIF(1 = 1, CAST(NULL AS varchar(16)), 'bb')")]
+    [InlineData("CASE WHEN 1 = 0 THEN CAST(NULL AS varchar(16)) END")]
+    [InlineData("CASE 1 WHEN 1 THEN CAST(NULL AS varchar(16)) END")]
+    [InlineData("NULLIF(CAST(NULL AS varchar(16)), k.kind_name)")]
+    [InlineData("CAST(CAST(NULL AS int) + 1 AS varchar(16))")]
+    [InlineData("CAST(1.5 + CAST(NULL AS decimal(4,1)) AS varchar(16))")]
+    public void An_expression_of_only_null_is_passed_over_and_decides_as_the_null_literal_does(string value)
+    {
+        // Which_expressions_of_only_null_are_a_null_constant_at_every_level.
+        Assert.Equal("varchar(1)", KindType($"COALESCE({value}, 'a')"));
+        Assert.Equal("varchar(1)", KindType($"IIF({value} IS NULL, 'a', CAST(NULL AS varchar(16)))"));
+        Assert.Equal("varchar(1)", KindType($"IIF({value} = 'x', CAST(NULL AS varchar(16)), 'a')"));
+    }
+
+    [Theory]
+    [InlineData("CAST(NULL AS varchar(16)) + 'b'")]
+    [InlineData("'b' + CAST(NULL AS varchar(16))")]
+    [InlineData("CAST(NULL AS varbinary(16)) + 0x01")]
+    public void A_null_added_to_a_string_is_a_null_constant_only_where_callers_have_concat_null_yields_null_on(string value)
+    {
+        // A_null_added_to_a_string_is_the_string_where_concat_null_yields_null_is_off_and_to_a_number_is_null.
+        static string Under(bool? on, string expression)
+        {
+            var doc = InferProcedure.Infer("dbo.p", new SessionOptions(ConcatNullYieldsNull: on), ("tables.sql", KindTables), ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT {expression} AS v FROM dbo.kind AS k;"));
+            return KindField(doc).Type is IrScalar { Sql: { } sql } ? sql : "unknown";
+        }
+
+        var passedOver = $"COALESCE(CAST({value} AS varchar(16)), 'a')";
+        var decides = $"IIF({value} IS NULL, 'a', CAST(NULL AS varchar(16)))";
+        var beside = $"IIF(k.kind_name = CAST({value} AS varchar(16)), CAST(NULL AS varchar(16)), 'a')";
+        foreach (var expression in new[] { passedOver, decides, beside })
+        {
+            Assert.Equal("varchar(1)", Under(true, expression));
+            Assert.Equal("unknown", Under(false, expression));
+            Assert.Equal("unknown", Under(null, expression));
+        }
+    }
+
+    [Theory]
+    [InlineData("ISNULL(CAST(NULL AS varchar(16)), NULL)")]
+    [InlineData("ISNULL(CAST(NULL AS varchar(16)), CAST(NULL AS varchar(16)))")]
+    [InlineData("IIF(k.id = 1, CAST(NULL AS varchar(16)), CAST(NULL AS varchar(16)))")]
+    [InlineData("CHOOSE(1, CAST(NULL AS varchar(16)), CAST(NULL AS varchar(16)))")]
+    [InlineData("CAST(NULL AS varchar(16)) + k.kind_name")]
+    [InlineData("CAST(NULL AS varchar(max))")]
+    [InlineData("CAST(CAST(NULL AS varchar(max)) AS varchar(16))")]
+    [InlineData("CAST(NULL AS varchar(16)) + CAST(NULL AS varchar(max))")]
+    [InlineData("IIF(1 = 1, CAST(NULL AS varchar(16)), CAST(NULL AS xml))")]
+    public void A_null_the_server_does_not_fold_is_never_said_to_fold(string value)
+    {
+        // The same observation, and A_null_of_a_max_type_is_no_null_constant.
+        Assert.NotEqual("varchar(1)", KindType($"COALESCE(CAST({value} AS varchar(16)), 'a')"));
+        Assert.NotEqual("varchar(1)", KindType($"IIF({value} IS NULL, 'a', CAST(NULL AS varchar(16)))"));
+    }
+
+    [Fact]
+    public void Coalesce_of_only_null_has_the_type_of_its_last_argument_unless_that_is_bare()
+    {
+        // Coalesce_of_only_null_has_the_type_of_its_last_argument_unless_that_is_bare.
+        Assert.Equal("varchar(5)", KindType("COALESCE(CAST(NULL AS varchar(16)), CAST(NULL AS varchar(5)))"));
+        Assert.Equal("varchar(16)", KindType("COALESCE(CAST(NULL AS varchar(16)), CAST(NULL AS varchar(5)), NULL)"));
+        Assert.Equal("varchar(40)", KindType("COALESCE(CAST(NULL AS varchar(40)), k.kind_name, NULL)"));
+        Assert.Equal("varchar(11)", KindType("COALESCE(CAST(NULL AS varchar(40)), NULL, k.kind_name)"));
     }
 
     [Fact]

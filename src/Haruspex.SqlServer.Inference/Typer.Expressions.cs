@@ -330,7 +330,7 @@ internal sealed partial class Typer
             return NotModelled(coalesce, combined.Why!); // Never null: a chain without a type says why (Chained).
 
         // Folded to one argument, it may keep that argument's own type (FoldedType), and only that argument is ever its value.
-        var folding = CoalesceFolding(arguments);
+        var folding = CoalesceFolding(arguments, endsBare: Strip(coalesce.Expressions[^1]) is NullLiteral);
         var folded = FoldedType(folding, [.. arguments.Select((a, i) => (a, (Value?)values[i]))], over, scope);
         if (folded.Type is not { } type)
             return NotModelled(coalesce, folded.Why!); // Never null: an unknown folded type says why (FoldedType).

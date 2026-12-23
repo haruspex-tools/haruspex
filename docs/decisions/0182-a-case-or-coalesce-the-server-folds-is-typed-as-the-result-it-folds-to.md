@@ -19,6 +19,8 @@ nothing, so the result keeps its own type. Each such expression is now typed in 
    length, and of anything with the NULL literal or a NULL cast (UNKNOWN); `IS NULL`, `BETWEEN` and `IN` over these; `NOT`,
    `AND` and `OR`, where `AND` with FALSE and `OR` with TRUE decide whatever the other side. For `COALESCE`: NULL constants
    first are passed over, and the next argument is the result where it is a literal other than NULL or the only one left.
+   A NULL constant is also a `COALESCE`, a `NULLIF`, a decided CASE or a `+` of them, but never one of a `max` type; a `COALESCE` of nothing else is folded
+   to its last argument, unless that is a bare NULL.
    No row takes any other result, so only this result's reasons to be NULL count.
 2. **Never folded**, as observed: a condition or a first argument that reads a column, a variable or a subquery, under any
    operator, cast, function or predicate (`LIKE`, `REGEXP_LIKE`, `IS DISTINCT FROM`), NULL beside it or not, that no constant
