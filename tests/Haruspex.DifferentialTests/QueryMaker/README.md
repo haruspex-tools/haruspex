@@ -145,6 +145,8 @@ once you have run it by hand. Its `session` line says whether the callers' optio
 - **A finding is a known case only when both its claim and its shape are** ([`CaseShape`](CaseShape.cs)): the shrunk procedure's body
   with its names and literals replaced by marks, and its columns and parameters by their types. A second cause that breaks the same
   claim so stays a finding.
+- **A finding that ran out of time may be neither.** One that couldn't be shrunk in time, and breaks the claim an open case breaks, is
+  reported as not judged: it is printed and kept, and doesn't fail the run. Run its seed again with more time to see which it is.
 - **They aren't folders of `tests/fixtures`**, whose snapshots are claims accepted as true. A snapshot of a wrong claim would
   record it as right.
 

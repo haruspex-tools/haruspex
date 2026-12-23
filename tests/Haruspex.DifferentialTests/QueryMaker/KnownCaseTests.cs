@@ -65,6 +65,28 @@ public class KnownCaseTests(SqlServerFixture server)
     }
 
     [Fact]
+    public void A_finding_the_time_cut_short_is_not_judged_only_when_an_open_case_breaks_its_claim()
+    {
+        var procedure = new Generator(21).Procedure(1);
+        Finding Broke(string claim) => new(claim, "broke", procedure, procedure.Body, DataMaker.Sets(21)[1], []);
+        var open = KnownCase.Parse("left-join", Open);
+        var report = new BatchReport(21);
+        // The first was shrunk in time, to another shape than the case's; the second in part; the third and the last not at all.
+        report.Findings.AddRange([
+            Broke("claim results[0][].c*: a non-null value") with { Shrunk = true },
+            Broke("claim results[1][].c*: a non-null value") with { Shrunk = true, CutShort = true },
+            Broke("claim results[2][].c*: a non-null value"),
+            Broke("claim results[0]: at most one row"),
+        ]);
+
+        report.SetApartNotJudged([open, open with { IsOpen = false, Claim = "claim results[0]: at most one row" }]);
+
+        Assert.Equal(["claim results[0][].c*: a non-null value", "claim results[0]: at most one row"], report.Findings.Select(f => f.Signature));
+        Assert.Equal(["claim results[1][].c*: a non-null value", "claim results[2][].c*: a non-null value"], report.NotJudged.Select(f => f.Signature));
+        Assert.Contains("not judged, for lack of time (an open case breaks the same claim) 2", report.Summary(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_same_shape_with_other_names_literals_and_tables_is_the_same_case()
     {
         var other = Open.Replace("crate", "barrel", StringComparison.Ordinal).Replace("t1", "t8", StringComparison.Ordinal).Replace("c1", "c4", StringComparison.Ordinal);

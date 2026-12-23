@@ -216,7 +216,7 @@ internal static partial class Batch
                 }
 
                 // The message of the last candidate that failed, which is the case shrunk: the first one's columns and types may be gone.
-                finding = finding with { Body = body, Data = data, Shrunk = true, Tries = tries, Message = shrink.Message ?? finding.Message };
+                finding = finding with { Body = body, Data = data, Shrunk = true, Tries = tries, Message = shrink.Message ?? finding.Message, CutShort = clock.Elapsed >= options.Limit };
                 if (KnownCase.All.FirstOrDefault(k => k.IsOpen && finding.Is(k, seed)) is { } known)
                 {
                     BatchReport.Count(report.SetAside, $"open case {known.Name}; {finding.Signature}");
@@ -227,6 +227,9 @@ internal static partial class Batch
                 report.Findings[i] = finding;
                 fresh++;
             }
+
+            if (clock.Elapsed >= options.Limit)
+                report.SetApartNotJudged(KnownCase.All);
         }
         finally
         {

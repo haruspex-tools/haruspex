@@ -49,6 +49,14 @@ public class QueryMakerBatchTests
                 if (keep is not null)
                     await File.WriteAllTextAsync(Path.Combine(keep, string.Create(CultureInfo.InvariantCulture, $"{report.Seed}-{n}.sql")), finding.Script(report.Seed), TestContext.Current.CancellationToken);
             }
+
+            // Neither a new finding nor surely an open case: a longer run of the seed says which.
+            foreach (var (finding, n) in report.NotJudged.Select((f, n) => (f, n + 1)))
+            {
+                output.WriteLine($"==== QM1 not judged {n}, seed {report.Seed}: {finding.Signature}\n{finding.Script(report.Seed)}==== end of not judged {n}, seed {report.Seed}\n");
+                if (keep is not null)
+                    await File.WriteAllTextAsync(Path.Combine(keep, string.Create(CultureInfo.InvariantCulture, $"{report.Seed}-not-judged-{n}.sql")), finding.Script(report.Seed), TestContext.Current.CancellationToken);
+            }
         }
 
         // A write left behind would make every later call's data, and so the batch, depend on the order of the calls.

@@ -24,6 +24,15 @@ internal sealed record Finding(string Signature, string Message, GeneratedProced
     public bool Is(KnownCase known, int seed) =>
         Batch.SameClaim(Signature, known.Claim) && CaseShape.Of(Script(seed)) == CaseShape.Of(known.Script);
 
+    /// <summary>Whether the run's time was over before the finding was as small as it gets.</summary>
+    public bool CutShort { get; init; }
+
+    /// <summary>
+    /// Whether nothing can say if the finding is one of <paramref name="cases"/>: the time was over before it was shrunk, so its shape
+    /// isn't a case's yet, and an open case breaks the same claim. One whose claim no open case breaks is new whatever its shape.
+    /// </summary>
+    public bool IsNotJudged(IEnumerable<KnownCase> cases) => CutShort && cases.Any(k => k.IsOpen && Batch.SameClaim(k.Claim, Signature));
+
     /// <summary>The finding as one script that makes the schema and the rows, creates the procedure and calls it, laid out as a case is kept.</summary>
     public string Script(int seed)
     {
