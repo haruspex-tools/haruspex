@@ -142,15 +142,26 @@ public partial class FunctionTests
         // The_cryptographic_functions_are_typed_as_the_server_describes_them_whatever_their_arguments: sql_variant.
         // The_cryptographic_functions_refuse_a_bare_null_and_an_argument_of_a_type_they_do_not_read.
         var doc = Procedure("""
-            SELECT CERTPROPERTY(id, 'Subject') AS a, ASYMKEYPROPERTY(id, 'sid') AS b, SYMKEYPROPERTY(id, 'sid') AS c, KEY_ID(NULL) AS d,
-                   CERTENCODED(ti) AS e, CERTENCODED(bi) AS f, KEY_NAME(s) AS g, KEY_GUID(id) AS h, ENCRYPTBYKEY(s, s) AS i,
-                   CRYPT_GEN_RANDOM(ti) AS j, CRYPT_GEN_RANDOM(4, 'ab') AS k, VERIFYSIGNEDBYCERT(id, s, s) AS l, SIGNBYCERT(id, s, 'p') AS m,
-                   ENCRYPTBYPASSPHRASE(N'p', id) AS n, DECRYPTBYKEY(NULL) AS o, ENCRYPTBYKEY(NEWID(), s, NULL, 'a') AS p, ENCRYPTBYCERT(id, f) AS q
+            SELECT CERTPROPERTY(id, 'Subject') AS a, ASYMKEYPROPERTY(id, 'sid') AS b, SYMKEYPROPERTY(id, 'sid') AS c,
+                   ENCRYPTBYKEY(NEWID(), s, NULL, 'a') AS p
             FROM dbo.t;
             """);
         foreach (var name in new[] { "a", "b", "c" })
             Assert.Equal("unknown: unsupported-sql-type", Typed(doc, name));
-        foreach (var name in new[] { "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q" })
-            Assert.Equal("unknown: unsupported-expression", Typed(doc, name));
+
+        Assert.Equal("unknown: unsupported-expression", Typed(doc, "p"));
+        Refused("KEY_ID(NULL)", "NULL", 8116);
+        Refused("CERTENCODED(ti)", "tinyint", 8116);
+        Refused("CERTENCODED(bi)", "bigint", 8116);
+        Refused("KEY_NAME(s)", "varchar(10)", 8116);
+        Refused("KEY_GUID(id)", "int", 8116);
+        Refused("ENCRYPTBYKEY(s, s)", "varchar(10) as argument 1", 8116);
+        Refused("CRYPT_GEN_RANDOM(ti)", "tinyint", 8116);
+        Refused("CRYPT_GEN_RANDOM(4, 'ab')", "varchar as argument 2", 8116);
+        Refused("VERIFYSIGNEDBYCERT(id, s, s)", "varchar(10) as argument 3", 8116);
+        Refused("SIGNBYCERT(id, s, 'p')", "varchar as argument 3", 8116);
+        Refused("ENCRYPTBYPASSPHRASE(N'p', id)", "int as argument 2", 8116);
+        Refused("DECRYPTBYKEY(NULL)", "NULL", 8116);
+        Refused("ENCRYPTBYCERT(id, f)", "float as argument 2", 8116);
     }
 }

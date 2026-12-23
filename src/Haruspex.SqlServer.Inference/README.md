@@ -877,11 +877,10 @@ takes it, or where values meet in one column or one `CASE` (257, 206;
 pairs: each value of a write with the column it is stored in, and the queries a set operation combines (`QueryChain`). Every pair of types, in every
 place, is held to the server's answer (`RefusedConversionObservationTests`).
 
-`CastRefusals` finds a `CAST`, `CONVERT`, `TRY_CAST` or `TRY_CONVERT` between types that don't convert (529;
-[decision 0235](../../docs/decisions/0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md)), every pair in every
-form held to the server's answer (`CastGridTests`). Known gaps, where a module the server refuses is still typed: a value of a CLR type, a
-`vector` converted to another number of dimensions (42204), a built-in function's argument of a type it doesn't take (8116 and others), and a
-type that can't be compared in a `DISTINCT`, `ORDER BY`, `GROUP BY` or set operation (421, 305 and others).
+`CastRefusals` finds a `CAST` or `CONVERT` between types that don't convert (529), and `ArgumentRefusals` a built-in function's argument of a type it
+doesn't take (8116, 8117, 206 and others; `ArgumentTypes`). [Decision 0235](../../docs/decisions/0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md)
+lists where the table is silent and the known gaps, where a refused module is still typed: a type haruspex doesn't know, a constant that can't be converted, a
+type that can't be compared in a `DISTINCT`, `ORDER BY` or `GROUP BY` and others.
 
 ## Calls
 
@@ -1434,7 +1433,7 @@ its types' edges. In words:
 
 A conversion the server refuses (`CAST` of a `date` to `int`, error 529; `ConversionChart`, Microsoft's chart as the server
 has it, observed in `The_conversion_chart_is_what_the_server_allows_implicitly_explicitly_or_not_at_all`) is unknown: a
-procedure with it can't be created, so nothing of the procedure is typed ("Objects the server refuses to create"). A literal is checked by its value instead (`ISNULL(@d, 0)` into `decimal(10,2)` fits). An assignment to a variable converts
+procedure with it can't be created. A literal is checked by its value instead (`ISNULL(@d, 0)` into `decimal(10,2)` fits). An assignment to a variable converts
 the same way, so a value assigned to a narrower variable has `arithmetic-overflow` too; so does a table-valued function's
 argument ("Table-valued functions" below). A conversion to a type that is not modelled (`xml`, `sql_variant`) is not modelled. A
 binary type without a length is 30 bytes long here too, and a binary value converted to another binary type is cut short or

@@ -66,7 +66,9 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
     }
 
     /// <summary>What was found, an inner expression before one around it that ends where it does.</summary>
-    private List<PlacedRefusal> Ordered() => [.. found.OrderBy(f => f.Offset).ThenByDescending(f => f.At.StartOffset)];
+    private List<PlacedRefusal> Ordered() => [.. InOrder(found)];
+
+    private static IOrderedEnumerable<PlacedRefusal> InOrder(IEnumerable<PlacedRefusal> refusals) => refusals.OrderBy(f => f.Offset).ThenByDescending(f => f.At.StartOffset);
 
     // ---- statements --------------------------------------------------------------------------------------------------------
 
@@ -398,9 +400,10 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
 
     private void Check(TSqlFragment node, CreateScope scope)
     {
-        conversions.Check(node, scope, found);
+        // The checks of a node's own types first: CHOOSE's index is refused before its values are (observed: RefusedExpressionObservationTests).
         foreach (var check in checks)
             check.Check(node, scope, found);
+        conversions.Check(node, scope, found);
     }
 
     private CreateScope At(QueryScope bound) => new(bound, binder, types, null);
@@ -409,6 +412,25 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
     private sealed class Nodes(ExpressionsAtCreate pass, CreateScope scope) : TSqlFragmentVisitor
     {
         public override void Visit(TSqlFragment fragment) => pass.Check(fragment, scope);
+
+        /// <summary>What a window holds is refused before what the arguments of its function hold (observed: <c>RefusedExpressionObservationTests</c>).</summary>
+        public override void ExplicitVisit(FunctionCall node)
+        {
+            if (node?.OverClause is not { } over)
+            {
+                base.ExplicitVisit(node);
+                return;
+            }
+
+            var before = pass.found.Count;
+            over.Accept(this);
+            var first = InOrder(pass.found.Skip(before)).FirstOrDefault();
+            pass.found.RemoveRange(before, pass.found.Count - before);
+            if (first is null)
+                base.ExplicitVisit(node);
+            else
+                pass.found.Add(first with { Offset = node.StartOffset });
+        }
 
         public override void ExplicitVisit(ScalarSubquery node)
         {

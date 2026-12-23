@@ -66,10 +66,10 @@ internal sealed class OperandTypes(Summaries summaries)
         .. Each(ScalarType.Of(BuiltInType.SqlVariant), ScalarFunctions.ServerProperty, ScalarFunctions.SessionContext),
     ]);
 
-    /// <summary>The functions of one argument that give a string (not <c>max</c>) back as one of its kind.</summary>
+    /// <summary>The functions that give a string (not <c>max</c>) back as one of varying length (<see cref="Widened"/>).</summary>
     private static readonly BuiltInFunction[] KeepText = [ScalarFunctions.Upper, ScalarFunctions.Lower, ScalarFunctions.LTrim, ScalarFunctions.RTrim, ScalarFunctions.Reverse, ScalarFunctions.Substring, ScalarFunctions.Left, ScalarFunctions.Right];
 
-    /// <summary>The functions that give a number back as one of its kind.</summary>
+    /// <summary>The functions that give a number back as the widest of its kind (<see cref="Widened"/>).</summary>
     private static readonly BuiltInFunction[] KeepNumber = [ScalarFunctions.Abs, ScalarFunctions.Ceiling, ScalarFunctions.Floor, ScalarFunctions.Round, AggregateFunctions.Sum, AggregateFunctions.Avg, WindowFunctions.Sum, WindowFunctions.Avg];
 
     /// <summary>The functions that give their argument's own type.</summary>
@@ -204,6 +204,16 @@ internal sealed class OperandTypes(Summaries summaries)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(binder);
+
+        // Only a string has a collation: of anything else COLLATE is what the server refuses (447, observed:
+        // A_collation_of_anything_but_a_string_is_refused_before_what_the_value_is_given_to).
+        var type = Uncollated(expression, scope, binder);
+        return expression is PrimaryExpression { Collation: not null } && (type?.Type is not { } collated || !(collated.IsString || collated.Type.IsAnyOf(BuiltInType.Text, BuiltInType.NText))) ? null : type;
+    }
+
+    /// <summary>The type of <paramref name="expression"/> as it is without its <c>COLLATE</c>.</summary>
+    private OperandType? Uncollated(ScalarExpression? expression, QueryScope scope, Binder binder)
+    {
         return expression switch
         {
             null => null,
@@ -222,7 +232,7 @@ internal sealed class OperandTypes(Summaries summaries)
             TryCastCall cast => OfTarget(cast.DataType),
             TryConvertCall convert => OfTarget(convert.DataType),
             UnaryExpression unary => Of(unary.Expression, scope, binder) is { Type: not null } operand
-                && OperandPairs.Refusal(unary.UnaryExpressionType, operand.Type, null) is null ? operand with { Declared = false } : null,
+                && OperandPairs.Refusal(unary.UnaryExpressionType, operand.Type, null) is null ? Signed(unary.UnaryExpressionType, operand) with { Declared = false } : null,
             BinaryExpression binary => Result(binary, scope, binder),
             ScalarSubquery subquery => ForClauses.Of(subquery.QueryExpression) is null && Columns(binder.Bind(subquery.QueryExpression, scope, scope.Names), binder) is [{ } only] ? only : null,
             CoalesceExpression coalesce => Chain(coalesce.Expressions, scope, binder),
@@ -466,6 +476,24 @@ internal sealed class OperandTypes(Summaries summaries)
     private OperandType? First(ScalarExpression expression, QueryScope scope, Binder binder) =>
         Of(expression, scope, binder) is { Type: not null } type ? type with { Declared = false } : null;
 
+    /// <summary>
+    /// The type SQL Server gives what a function of numbers or strings makes of one: an <c>int</c> of a <c>tinyint</c> or a <c>smallint</c>, <c>money</c> of a
+    /// <c>smallmoney</c>, a <c>float</c> of a <c>real</c>, and a string of varying length of a fixed one. A function may take the wider type alone (observed:
+    /// <c>ArgumentTypeGridTests.What_a_function_or_an_operator_gives_is_refused_as_an_argument_only_where_the_server_refuses_it</c>).
+    /// </summary>
+    private static OperandType Widened(OperandType given) =>
+        given.Type is not { Type: var type } ? given
+        : type == BuiltInType.TinyInt || type == BuiltInType.SmallInt ? given with { Type = Int }
+        : type == BuiltInType.SmallMoney ? given with { Type = ScalarType.Of(BuiltInType.Money) }
+        : type == BuiltInType.Real ? given with { Type = Float }
+        : type == BuiltInType.Char ? given with { Type = given.Type with { Type = BuiltInType.VarChar } }
+        : type == BuiltInType.NChar ? given with { Type = given.Type with { Type = BuiltInType.NVarChar } }
+        : given;
+
+    /// <summary>What a sign makes of a number: a <c>smallint</c> of a <c>tinyint</c> with a minus, which has no negative, and else its own type.</summary>
+    private static OperandType Signed(UnaryExpressionType sign, OperandType given) =>
+        sign == UnaryExpressionType.Negative && given.Type?.Type == BuiltInType.TinyInt ? given with { Type = ScalarType.Of(BuiltInType.SmallInt) } : given;
+
     /// <summary>What a built-in function gives.</summary>
     private OperandType? Called(ScalarExpression expression, QueryScope scope, Binder binder)
     {
@@ -494,9 +522,9 @@ internal sealed class OperandTypes(Summaries summaries)
         if (function == ScalarFunctions.IsNull)
             return first;
         if (KeepText.Contains(function))
-            return type is { IsString: true, IsMax: false } ? first : null;
+            return type is { IsString: true, IsMax: false } ? Widened(first) : null;
         if (KeepNumber.Contains(function))
-            return type.IsNumber ? first : null;
+            return type.IsNumber ? Widened(first) : null;
 
         // MIN and MAX take no bit, and refuse the module themselves (8117), so there is no value for an operator to take.
         if (type.Type == BuiltInType.Bit && LeastOrMost.Contains(function))

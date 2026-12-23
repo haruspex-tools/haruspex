@@ -116,13 +116,12 @@ public partial class FunctionTests
     {
         // Applock_mode_and_applock_test_are_never_null_and_an_error_for_an_argument_they_cannot_use: a NULL argument is an error.
         var doc = Procedure("""
-            SELECT APPLOCK_MODE('public', s, 'Session') AS a, APPLOCK_TEST('public', ns, 'Shared', 'Session') AS b,
-                   APPLOCK_MODE('public', id, 'Session') AS c
+            SELECT APPLOCK_MODE('public', s, 'Session') AS a, APPLOCK_TEST('public', ns, 'Shared', 'Session') AS b
             FROM dbo.t;
             """);
         Assert.Equal("nvarchar(32)", Typed(doc, "a"));
         Assert.Equal("int", Typed(doc, "b"));
-        Unknown(doc, "c");
+        Refused("APPLOCK_MODE('public', id, 'Session')", "int as argument 2", 8116);
     }
 
     [Fact]

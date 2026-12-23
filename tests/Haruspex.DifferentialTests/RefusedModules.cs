@@ -71,6 +71,40 @@ internal static partial class RefusedModules
         return errors;
     }
 
-    [GeneratedRegex(@"^(dbo\.\w+): .*\(error ([^)]*)\), so ")]
+    /// <summary>
+    /// The first error each statement is refused with in a procedure, or null for one the server takes. Those sent together are created
+    /// again without the refused ones until none is, so that an error that ends the checking of a body hides no other.
+    /// </summary>
+    /// <param name="session">A session of a database with what the statements read.</param>
+    /// <param name="statements">The statements, each of one line.</param>
+    /// <param name="token">Cancels it.</param>
+    public static async Task<IReadOnlyList<string?>> EachStatement(DatabaseSession session, IReadOnlyList<string> statements, CancellationToken token)
+    {
+        var errors = new string?[statements.Count];
+        foreach (var some in Enumerable.Range(0, statements.Count).Chunk(EachTime))
+        {
+            var left = some.ToList();
+            while (left.Count > 0)
+            {
+                await using var command = session.Command("CREATE OR ALTER PROCEDURE dbo.many AS\n" + string.Join('\n', left.Select(i => statements[i])));
+                try
+                {
+                    await command.ExecuteNonQueryAsync(token);
+                    break;
+                }
+                catch (SqlException e)
+                {
+                    foreach (SqlError error in e.Errors)
+                        errors[left[error.LineNumber - 2]] ??= error.Number.ToString(CultureInfo.InvariantCulture);
+                }
+
+                left.RemoveAll(i => errors[i] is not null);
+            }
+        }
+
+        return errors;
+    }
+
+    [GeneratedRegex(@"^(\w+\.\w+): .*\(error ([^)]*)\), so ")]
     private static partial Regex Warning();
 }

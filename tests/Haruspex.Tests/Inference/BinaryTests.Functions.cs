@@ -43,10 +43,10 @@ public partial class BinaryTests
     }
 
     [Theory]
-    [InlineData("HASHBYTES('MD5', image_id)")]
-    [InlineData("HASHBYTES('MD5', scan)")]
-    public void Hashbytes_of_a_value_that_is_neither_text_nor_binary_is_not_modelled(string expression) =>
-        Assert.StartsWith("unknown", Typed(Procedure($"SELECT {expression} AS v FROM shop.product_image;"), "v"), StringComparison.Ordinal);
+    [InlineData("HASHBYTES('MD5', image_id)", "int as argument 2")]
+    [InlineData("HASHBYTES('MD5', scan)", "image as argument 2")]
+    public void Hashbytes_of_a_value_that_is_neither_text_nor_binary_is_refused(string expression, string given) =>
+        AssertRefused(Procedure($"SELECT {expression} AS v, 5 AS five FROM shop.product_image;"), expression, given, 8116);
 
     [Fact]
     public void Compress_and_decompress_are_varbinary_max_and_null_only_for_a_null_argument()
@@ -65,9 +65,9 @@ public partial class BinaryTests
     }
 
     [Theory]
-    [InlineData("COMPRESS(image_id)")]
-    [InlineData("DECOMPRESS(code)")]
-    [InlineData("COMPRESS(scan)")]
-    public void Compress_or_decompress_of_a_value_of_another_kind_is_not_modelled(string expression) =>
-        Assert.StartsWith("unknown", Typed(Procedure($"SELECT {expression} AS v FROM shop.product_image;"), "v"), StringComparison.Ordinal);
+    [InlineData("COMPRESS(image_id)", "int")]
+    [InlineData("DECOMPRESS(code)", "varchar(10)")]
+    [InlineData("COMPRESS(scan)", "image")]
+    public void Compress_or_decompress_of_a_value_of_another_kind_is_refused(string expression, string given) =>
+        AssertRefused(Procedure($"SELECT {expression} AS v, 5 AS five FROM shop.product_image;"), expression, given, 8116);
 }

@@ -84,7 +84,7 @@ COUNT_BIG('ab') OVER () -> bigint number/int64 {[-9223372036854775808 9223372036
 COUNT_BIG(N'ab') OVER () -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(1e0) OVER () -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG($1) OVER () -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(bt) OVER () -> unknown unsupported-expression: SUM(bt) OVER (): SUM of a value of this type is not modelled yet.
+SUM(bt) OVER () -> unknown unsupported-query: dbo.p86: SUM(bt) OVER () is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
 SUM(ti) OVER () -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 SUM(si) OVER () -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 SUM(i) OVER () -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
@@ -99,32 +99,32 @@ SUM(f) OVER () -> float number/float null:arithmetic-overflow
 SUM(r) OVER () -> float number/float null:arithmetic-overflow
 SUM(f24) OVER () -> float number/float null:arithmetic-overflow
 SUM(f25) OVER () -> float number/float null:arithmetic-overflow
-SUM(c3) OVER () -> unknown unsupported-expression: SUM(c3) OVER (): SUM of a value of this type is not modelled yet.
-SUM(v10) OVER () -> unknown unsupported-expression: SUM(v10) OVER (): SUM of a value of this type is not modelled yet.
-SUM(vx) OVER () -> unknown unsupported-expression: SUM(vx) OVER (): SUM of a value of this type is not modelled yet.
-SUM(nc3) OVER () -> unknown unsupported-expression: SUM(nc3) OVER (): SUM of a value of this type is not modelled yet.
-SUM(nv10) OVER () -> unknown unsupported-expression: SUM(nv10) OVER (): SUM of a value of this type is not modelled yet.
-SUM(nvx) OVER () -> unknown unsupported-expression: SUM(nvx) OVER (): SUM of a value of this type is not modelled yet.
-SUM(dt) OVER () -> unknown unsupported-expression: SUM(dt) OVER (): SUM of a value of this type is not modelled yet.
-SUM(tm3) OVER () -> unknown unsupported-expression: SUM(tm3) OVER (): SUM of a value of this type is not modelled yet.
-SUM(dtm) OVER () -> unknown unsupported-expression: SUM(dtm) OVER (): SUM of a value of this type is not modelled yet.
-SUM(dt23) OVER () -> unknown unsupported-expression: SUM(dt23) OVER (): SUM of a value of this type is not modelled yet.
-SUM(sdt) OVER () -> unknown unsupported-expression: SUM(sdt) OVER (): SUM of a value of this type is not modelled yet.
-SUM(dto3) OVER () -> unknown unsupported-expression: SUM(dto3) OVER (): SUM of a value of this type is not modelled yet.
-SUM(u) OVER () -> unknown unsupported-expression: SUM(u) OVER (): SUM of a value of this type is not modelled yet.
-SUM(bin4) OVER () -> unknown unsupported-expression: SUM(bin4) OVER (): SUM of a value of this type is not modelled yet.
-SUM(vb10) OVER () -> unknown unsupported-expression: SUM(vb10) OVER (): SUM of a value of this type is not modelled yet.
-SUM(x) OVER () -> unknown unsupported-expression: SUM(x) OVER (): SUM of a value of this type is not modelled yet.
-SUM(sv) OVER () -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-SUM(j) OVER () -> unknown (no unknown recorded)
+SUM(c3) OVER () -> unknown unsupported-query: dbo.p101: SUM(c3) OVER () is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+SUM(v10) OVER () -> unknown unsupported-query: dbo.p102: SUM(v10) OVER () is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+SUM(vx) OVER () -> unknown unsupported-query: dbo.p103: SUM(vx) OVER () is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+SUM(nc3) OVER () -> unknown unsupported-query: dbo.p104: SUM(nc3) OVER () is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+SUM(nv10) OVER () -> unknown unsupported-query: dbo.p105: SUM(nv10) OVER () is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+SUM(nvx) OVER () -> unknown unsupported-query: dbo.p106: SUM(nvx) OVER () is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+SUM(dt) OVER () -> unknown unsupported-query: dbo.p107: SUM(dt) OVER () is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
+SUM(tm3) OVER () -> unknown unsupported-query: dbo.p108: SUM(tm3) OVER () is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
+SUM(dtm) OVER () -> unknown unsupported-query: dbo.p109: SUM(dtm) OVER () is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+SUM(dt23) OVER () -> unknown unsupported-query: dbo.p110: SUM(dt23) OVER () is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
+SUM(sdt) OVER () -> unknown unsupported-query: dbo.p111: SUM(sdt) OVER () is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+SUM(dto3) OVER () -> unknown unsupported-query: dbo.p112: SUM(dto3) OVER () is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
+SUM(u) OVER () -> unknown unsupported-query: dbo.p113: SUM(u) OVER () is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
+SUM(bin4) OVER () -> unknown unsupported-query: dbo.p114: SUM(bin4) OVER () is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+SUM(vb10) OVER () -> unknown unsupported-query: dbo.p115: SUM(vb10) OVER () is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+SUM(x) OVER () -> unknown unsupported-query: dbo.p116: SUM(x) OVER () is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
+SUM(sv) OVER () -> unknown unsupported-query: dbo.p117: SUM(sv) OVER () is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+SUM(j) OVER () -> unknown unsupported-query: dbo.p118: SUM(j) OVER () is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
 SUM(1) OVER () -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 SUM(12345) OVER () -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
 SUM(2.50) OVER () -> numeric(38,2) number/decimal {digits=38,2 [-999999999999999999999999999999999999.99 999999999999999999999999999999999999.99]}
-SUM('ab') OVER () -> unknown unsupported-expression: SUM('ab') OVER (): SUM of a value of this type is not modelled yet.
-SUM(N'ab') OVER () -> unknown unsupported-expression: SUM(N'ab') OVER (): SUM of a value of this type is not modelled yet.
+SUM('ab') OVER () -> unknown unsupported-query: dbo.p122: SUM('ab') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+SUM(N'ab') OVER () -> unknown unsupported-query: dbo.p123: SUM(N'ab') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
 SUM(1e0) OVER () -> float number/float null:arithmetic-overflow
 SUM($1) OVER () -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
-AVG(bt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(bt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
+AVG(bt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p126: AVG(bt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
 AVG(ti) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> int number/int32 null:arithmetic-overflow,empty-frame {[-2147483648 2147483647]}
 AVG(si) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> int number/int32 null:arithmetic-overflow,empty-frame {[-2147483648 2147483647]}
 AVG(i) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> int number/int32 null:arithmetic-overflow,empty-frame {[-2147483648 2147483647]}
@@ -139,32 +139,32 @@ AVG(f) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> float numb
 AVG(r) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> float number/float null:arithmetic-overflow,empty-frame
 AVG(f24) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> float number/float null:arithmetic-overflow,empty-frame
 AVG(f25) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> float number/float null:arithmetic-overflow,empty-frame
-AVG(c3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(c3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(v10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(v10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(vx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(vx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(nc3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(nc3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(nv10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(nv10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(nvx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(nvx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(dt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(dt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(tm3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(tm3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(dtm) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(dtm) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(dt23) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(dt23) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(sdt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(sdt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(dto3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(dto3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(u) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(u) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(bin4) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(bin4) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(vb10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(vb10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(x) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(x) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(sv) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-AVG(j) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown (no unknown recorded)
+AVG(c3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p141: AVG(c3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+AVG(v10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p142: AVG(v10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+AVG(vx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p143: AVG(vx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+AVG(nc3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p144: AVG(nc3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+AVG(nv10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p145: AVG(nv10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+AVG(nvx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p146: AVG(nvx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+AVG(dt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p147: AVG(dt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
+AVG(tm3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p148: AVG(tm3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
+AVG(dtm) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p149: AVG(dtm) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+AVG(dt23) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p150: AVG(dt23) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
+AVG(sdt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p151: AVG(sdt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+AVG(dto3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p152: AVG(dto3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
+AVG(u) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p153: AVG(u) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
+AVG(bin4) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p154: AVG(bin4) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+AVG(vb10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p155: AVG(vb10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+AVG(x) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p156: AVG(x) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
+AVG(sv) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p157: AVG(sv) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+AVG(j) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p158: AVG(j) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
 AVG(1) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> int number/int32 null:arithmetic-overflow,empty-frame {[-2147483648 2147483647]}
 AVG(12345) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> int number/int32 null:arithmetic-overflow,empty-frame {[-2147483648 2147483647]}
 AVG(2.50) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> numeric(38,6) number/decimal null:precision-loss,empty-frame {digits=38,6 [-99999999999999999999999999999999.999999 99999999999999999999999999999999.999999]}
-AVG('ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG('ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
-AVG(N'ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: AVG(N'ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): AVG of a value of this type is not modelled.
+AVG('ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p162: AVG('ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+AVG(N'ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p163: AVG(N'ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
 AVG(1e0) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> float number/float null:arithmetic-overflow,empty-frame
 AVG($1) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> money number/decimal null:arithmetic-overflow,empty-frame {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
-STDEV(bt) OVER () -> unknown unsupported-expression: STDEV(bt) OVER (): STDEV of a value of this type is not modelled.
+STDEV(bt) OVER () -> unknown unsupported-query: dbo.p166: STDEV(bt) OVER () is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
 STDEV(ti) OVER () -> float number/float null:too-few-values
 STDEV(si) OVER () -> float number/float null:too-few-values
 STDEV(i) OVER () -> float number/float null:too-few-values
@@ -179,32 +179,32 @@ STDEV(f) OVER () -> float number/float null:too-few-values,arithmetic-overflow
 STDEV(r) OVER () -> float number/float null:too-few-values
 STDEV(f24) OVER () -> float number/float null:too-few-values
 STDEV(f25) OVER () -> float number/float null:too-few-values,arithmetic-overflow
-STDEV(c3) OVER () -> unknown unsupported-expression: STDEV(c3) OVER (): STDEV of a value of this type is not modelled.
-STDEV(v10) OVER () -> unknown unsupported-expression: STDEV(v10) OVER (): STDEV of a value of this type is not modelled.
-STDEV(vx) OVER () -> unknown unsupported-expression: STDEV(vx) OVER (): STDEV of a value of this type is not modelled.
-STDEV(nc3) OVER () -> unknown unsupported-expression: STDEV(nc3) OVER (): STDEV of a value of this type is not modelled.
-STDEV(nv10) OVER () -> unknown unsupported-expression: STDEV(nv10) OVER (): STDEV of a value of this type is not modelled.
-STDEV(nvx) OVER () -> unknown unsupported-expression: STDEV(nvx) OVER (): STDEV of a value of this type is not modelled.
-STDEV(dt) OVER () -> unknown unsupported-expression: STDEV(dt) OVER (): STDEV of a value of this type is not modelled.
-STDEV(tm3) OVER () -> unknown unsupported-expression: STDEV(tm3) OVER (): STDEV of a value of this type is not modelled.
-STDEV(dtm) OVER () -> unknown unsupported-expression: STDEV(dtm) OVER (): STDEV of a value of this type is not modelled.
-STDEV(dt23) OVER () -> unknown unsupported-expression: STDEV(dt23) OVER (): STDEV of a value of this type is not modelled.
-STDEV(sdt) OVER () -> unknown unsupported-expression: STDEV(sdt) OVER (): STDEV of a value of this type is not modelled.
-STDEV(dto3) OVER () -> unknown unsupported-expression: STDEV(dto3) OVER (): STDEV of a value of this type is not modelled.
-STDEV(u) OVER () -> unknown unsupported-expression: STDEV(u) OVER (): STDEV of a value of this type is not modelled.
-STDEV(bin4) OVER () -> unknown unsupported-expression: STDEV(bin4) OVER (): STDEV of a value of this type is not modelled.
-STDEV(vb10) OVER () -> unknown unsupported-expression: STDEV(vb10) OVER (): STDEV of a value of this type is not modelled.
-STDEV(x) OVER () -> unknown unsupported-expression: STDEV(x) OVER (): STDEV of a value of this type is not modelled.
-STDEV(sv) OVER () -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-STDEV(j) OVER () -> unknown (no unknown recorded)
+STDEV(c3) OVER () -> unknown unsupported-query: dbo.p181: STDEV(c3) OVER () is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEV(v10) OVER () -> unknown unsupported-query: dbo.p182: STDEV(v10) OVER () is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEV(vx) OVER () -> unknown unsupported-query: dbo.p183: STDEV(vx) OVER () is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEV(nc3) OVER () -> unknown unsupported-query: dbo.p184: STDEV(nc3) OVER () is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEV(nv10) OVER () -> unknown unsupported-query: dbo.p185: STDEV(nv10) OVER () is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEV(nvx) OVER () -> unknown unsupported-query: dbo.p186: STDEV(nvx) OVER () is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEV(dt) OVER () -> unknown unsupported-query: dbo.p187: STDEV(dt) OVER () is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
+STDEV(tm3) OVER () -> unknown unsupported-query: dbo.p188: STDEV(tm3) OVER () is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
+STDEV(dtm) OVER () -> unknown unsupported-query: dbo.p189: STDEV(dtm) OVER () is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEV(dt23) OVER () -> unknown unsupported-query: dbo.p190: STDEV(dt23) OVER () is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
+STDEV(sdt) OVER () -> unknown unsupported-query: dbo.p191: STDEV(sdt) OVER () is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEV(dto3) OVER () -> unknown unsupported-query: dbo.p192: STDEV(dto3) OVER () is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
+STDEV(u) OVER () -> unknown unsupported-query: dbo.p193: STDEV(u) OVER () is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
+STDEV(bin4) OVER () -> unknown unsupported-query: dbo.p194: STDEV(bin4) OVER () is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEV(vb10) OVER () -> unknown unsupported-query: dbo.p195: STDEV(vb10) OVER () is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEV(x) OVER () -> unknown unsupported-query: dbo.p196: STDEV(x) OVER () is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
+STDEV(sv) OVER () -> unknown unsupported-query: dbo.p197: STDEV(sv) OVER () is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEV(j) OVER () -> unknown unsupported-query: dbo.p198: STDEV(j) OVER () is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
 STDEV(1) OVER () -> float number/float null:too-few-values
 STDEV(12345) OVER () -> float number/float null:too-few-values
 STDEV(2.50) OVER () -> float number/float null:too-few-values
-STDEV('ab') OVER () -> unknown unsupported-expression: STDEV('ab') OVER (): STDEV of a value of this type is not modelled.
-STDEV(N'ab') OVER () -> unknown unsupported-expression: STDEV(N'ab') OVER (): STDEV of a value of this type is not modelled.
+STDEV('ab') OVER () -> unknown unsupported-query: dbo.p202: STDEV('ab') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEV(N'ab') OVER () -> unknown unsupported-query: dbo.p203: STDEV(N'ab') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
 STDEV(1e0) OVER () -> float number/float null:too-few-values,arithmetic-overflow
 STDEV($1) OVER () -> float number/float null:too-few-values
-STDEVP(bt) OVER () -> unknown unsupported-expression: STDEVP(bt) OVER (): STDEVP of a value of this type is not modelled.
+STDEVP(bt) OVER () -> unknown unsupported-query: dbo.p206: STDEVP(bt) OVER () is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
 STDEVP(ti) OVER () -> float number/float
 STDEVP(si) OVER () -> float number/float
 STDEVP(i) OVER () -> float number/float
@@ -219,32 +219,32 @@ STDEVP(f) OVER () -> float number/float null:arithmetic-overflow
 STDEVP(r) OVER () -> float number/float
 STDEVP(f24) OVER () -> float number/float
 STDEVP(f25) OVER () -> float number/float null:arithmetic-overflow
-STDEVP(c3) OVER () -> unknown unsupported-expression: STDEVP(c3) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(v10) OVER () -> unknown unsupported-expression: STDEVP(v10) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(vx) OVER () -> unknown unsupported-expression: STDEVP(vx) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(nc3) OVER () -> unknown unsupported-expression: STDEVP(nc3) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(nv10) OVER () -> unknown unsupported-expression: STDEVP(nv10) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(nvx) OVER () -> unknown unsupported-expression: STDEVP(nvx) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(dt) OVER () -> unknown unsupported-expression: STDEVP(dt) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(tm3) OVER () -> unknown unsupported-expression: STDEVP(tm3) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(dtm) OVER () -> unknown unsupported-expression: STDEVP(dtm) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(dt23) OVER () -> unknown unsupported-expression: STDEVP(dt23) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(sdt) OVER () -> unknown unsupported-expression: STDEVP(sdt) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(dto3) OVER () -> unknown unsupported-expression: STDEVP(dto3) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(u) OVER () -> unknown unsupported-expression: STDEVP(u) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(bin4) OVER () -> unknown unsupported-expression: STDEVP(bin4) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(vb10) OVER () -> unknown unsupported-expression: STDEVP(vb10) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(x) OVER () -> unknown unsupported-expression: STDEVP(x) OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(sv) OVER () -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-STDEVP(j) OVER () -> unknown (no unknown recorded)
+STDEVP(c3) OVER () -> unknown unsupported-query: dbo.p221: STDEVP(c3) OVER () is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+STDEVP(v10) OVER () -> unknown unsupported-query: dbo.p222: STDEVP(v10) OVER () is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+STDEVP(vx) OVER () -> unknown unsupported-query: dbo.p223: STDEVP(vx) OVER () is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+STDEVP(nc3) OVER () -> unknown unsupported-query: dbo.p224: STDEVP(nc3) OVER () is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+STDEVP(nv10) OVER () -> unknown unsupported-query: dbo.p225: STDEVP(nv10) OVER () is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+STDEVP(nvx) OVER () -> unknown unsupported-query: dbo.p226: STDEVP(nvx) OVER () is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+STDEVP(dt) OVER () -> unknown unsupported-query: dbo.p227: STDEVP(dt) OVER () is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
+STDEVP(tm3) OVER () -> unknown unsupported-query: dbo.p228: STDEVP(tm3) OVER () is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
+STDEVP(dtm) OVER () -> unknown unsupported-query: dbo.p229: STDEVP(dtm) OVER () is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+STDEVP(dt23) OVER () -> unknown unsupported-query: dbo.p230: STDEVP(dt23) OVER () is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
+STDEVP(sdt) OVER () -> unknown unsupported-query: dbo.p231: STDEVP(sdt) OVER () is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+STDEVP(dto3) OVER () -> unknown unsupported-query: dbo.p232: STDEVP(dto3) OVER () is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
+STDEVP(u) OVER () -> unknown unsupported-query: dbo.p233: STDEVP(u) OVER () is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
+STDEVP(bin4) OVER () -> unknown unsupported-query: dbo.p234: STDEVP(bin4) OVER () is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+STDEVP(vb10) OVER () -> unknown unsupported-query: dbo.p235: STDEVP(vb10) OVER () is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+STDEVP(x) OVER () -> unknown unsupported-query: dbo.p236: STDEVP(x) OVER () is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
+STDEVP(sv) OVER () -> unknown unsupported-query: dbo.p237: STDEVP(sv) OVER () is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+STDEVP(j) OVER () -> unknown unsupported-query: dbo.p238: STDEVP(j) OVER () is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
 STDEVP(1) OVER () -> float number/float
 STDEVP(12345) OVER () -> float number/float
 STDEVP(2.50) OVER () -> float number/float
-STDEVP('ab') OVER () -> unknown unsupported-expression: STDEVP('ab') OVER (): STDEVP of a value of this type is not modelled.
-STDEVP(N'ab') OVER () -> unknown unsupported-expression: STDEVP(N'ab') OVER (): STDEVP of a value of this type is not modelled.
+STDEVP('ab') OVER () -> unknown unsupported-query: dbo.p242: STDEVP('ab') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+STDEVP(N'ab') OVER () -> unknown unsupported-query: dbo.p243: STDEVP(N'ab') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
 STDEVP(1e0) OVER () -> float number/float null:arithmetic-overflow
 STDEVP($1) OVER () -> float number/float
-VAR(bt) OVER () -> unknown unsupported-expression: VAR(bt) OVER (): VAR of a value of this type is not modelled.
+VAR(bt) OVER () -> unknown unsupported-query: dbo.p246: VAR(bt) OVER () is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
 VAR(ti) OVER () -> float number/float null:too-few-values
 VAR(si) OVER () -> float number/float null:too-few-values
 VAR(i) OVER () -> float number/float null:too-few-values
@@ -259,32 +259,32 @@ VAR(f) OVER () -> float number/float null:too-few-values,arithmetic-overflow
 VAR(r) OVER () -> float number/float null:too-few-values
 VAR(f24) OVER () -> float number/float null:too-few-values
 VAR(f25) OVER () -> float number/float null:too-few-values,arithmetic-overflow
-VAR(c3) OVER () -> unknown unsupported-expression: VAR(c3) OVER (): VAR of a value of this type is not modelled.
-VAR(v10) OVER () -> unknown unsupported-expression: VAR(v10) OVER (): VAR of a value of this type is not modelled.
-VAR(vx) OVER () -> unknown unsupported-expression: VAR(vx) OVER (): VAR of a value of this type is not modelled.
-VAR(nc3) OVER () -> unknown unsupported-expression: VAR(nc3) OVER (): VAR of a value of this type is not modelled.
-VAR(nv10) OVER () -> unknown unsupported-expression: VAR(nv10) OVER (): VAR of a value of this type is not modelled.
-VAR(nvx) OVER () -> unknown unsupported-expression: VAR(nvx) OVER (): VAR of a value of this type is not modelled.
-VAR(dt) OVER () -> unknown unsupported-expression: VAR(dt) OVER (): VAR of a value of this type is not modelled.
-VAR(tm3) OVER () -> unknown unsupported-expression: VAR(tm3) OVER (): VAR of a value of this type is not modelled.
-VAR(dtm) OVER () -> unknown unsupported-expression: VAR(dtm) OVER (): VAR of a value of this type is not modelled.
-VAR(dt23) OVER () -> unknown unsupported-expression: VAR(dt23) OVER (): VAR of a value of this type is not modelled.
-VAR(sdt) OVER () -> unknown unsupported-expression: VAR(sdt) OVER (): VAR of a value of this type is not modelled.
-VAR(dto3) OVER () -> unknown unsupported-expression: VAR(dto3) OVER (): VAR of a value of this type is not modelled.
-VAR(u) OVER () -> unknown unsupported-expression: VAR(u) OVER (): VAR of a value of this type is not modelled.
-VAR(bin4) OVER () -> unknown unsupported-expression: VAR(bin4) OVER (): VAR of a value of this type is not modelled.
-VAR(vb10) OVER () -> unknown unsupported-expression: VAR(vb10) OVER (): VAR of a value of this type is not modelled.
-VAR(x) OVER () -> unknown unsupported-expression: VAR(x) OVER (): VAR of a value of this type is not modelled.
-VAR(sv) OVER () -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-VAR(j) OVER () -> unknown (no unknown recorded)
+VAR(c3) OVER () -> unknown unsupported-query: dbo.p261: VAR(c3) OVER () is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VAR(v10) OVER () -> unknown unsupported-query: dbo.p262: VAR(v10) OVER () is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VAR(vx) OVER () -> unknown unsupported-query: dbo.p263: VAR(vx) OVER () is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VAR(nc3) OVER () -> unknown unsupported-query: dbo.p264: VAR(nc3) OVER () is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VAR(nv10) OVER () -> unknown unsupported-query: dbo.p265: VAR(nv10) OVER () is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VAR(nvx) OVER () -> unknown unsupported-query: dbo.p266: VAR(nvx) OVER () is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VAR(dt) OVER () -> unknown unsupported-query: dbo.p267: VAR(dt) OVER () is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
+VAR(tm3) OVER () -> unknown unsupported-query: dbo.p268: VAR(tm3) OVER () is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
+VAR(dtm) OVER () -> unknown unsupported-query: dbo.p269: VAR(dtm) OVER () is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VAR(dt23) OVER () -> unknown unsupported-query: dbo.p270: VAR(dt23) OVER () is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
+VAR(sdt) OVER () -> unknown unsupported-query: dbo.p271: VAR(sdt) OVER () is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VAR(dto3) OVER () -> unknown unsupported-query: dbo.p272: VAR(dto3) OVER () is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
+VAR(u) OVER () -> unknown unsupported-query: dbo.p273: VAR(u) OVER () is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
+VAR(bin4) OVER () -> unknown unsupported-query: dbo.p274: VAR(bin4) OVER () is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VAR(vb10) OVER () -> unknown unsupported-query: dbo.p275: VAR(vb10) OVER () is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VAR(x) OVER () -> unknown unsupported-query: dbo.p276: VAR(x) OVER () is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
+VAR(sv) OVER () -> unknown unsupported-query: dbo.p277: VAR(sv) OVER () is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VAR(j) OVER () -> unknown unsupported-query: dbo.p278: VAR(j) OVER () is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
 VAR(1) OVER () -> float number/float null:too-few-values
 VAR(12345) OVER () -> float number/float null:too-few-values
 VAR(2.50) OVER () -> float number/float null:too-few-values
-VAR('ab') OVER () -> unknown unsupported-expression: VAR('ab') OVER (): VAR of a value of this type is not modelled.
-VAR(N'ab') OVER () -> unknown unsupported-expression: VAR(N'ab') OVER (): VAR of a value of this type is not modelled.
+VAR('ab') OVER () -> unknown unsupported-query: dbo.p282: VAR('ab') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VAR(N'ab') OVER () -> unknown unsupported-query: dbo.p283: VAR(N'ab') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
 VAR(1e0) OVER () -> float number/float null:too-few-values,arithmetic-overflow
 VAR($1) OVER () -> float number/float null:too-few-values
-VARP(bt) OVER () -> unknown unsupported-expression: VARP(bt) OVER (): VARP of a value of this type is not modelled.
+VARP(bt) OVER () -> unknown unsupported-query: dbo.p286: VARP(bt) OVER () is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 VARP(ti) OVER () -> float number/float
 VARP(si) OVER () -> float number/float
 VARP(i) OVER () -> float number/float
@@ -299,32 +299,32 @@ VARP(f) OVER () -> float number/float null:arithmetic-overflow
 VARP(r) OVER () -> float number/float
 VARP(f24) OVER () -> float number/float
 VARP(f25) OVER () -> float number/float null:arithmetic-overflow
-VARP(c3) OVER () -> unknown unsupported-expression: VARP(c3) OVER (): VARP of a value of this type is not modelled.
-VARP(v10) OVER () -> unknown unsupported-expression: VARP(v10) OVER (): VARP of a value of this type is not modelled.
-VARP(vx) OVER () -> unknown unsupported-expression: VARP(vx) OVER (): VARP of a value of this type is not modelled.
-VARP(nc3) OVER () -> unknown unsupported-expression: VARP(nc3) OVER (): VARP of a value of this type is not modelled.
-VARP(nv10) OVER () -> unknown unsupported-expression: VARP(nv10) OVER (): VARP of a value of this type is not modelled.
-VARP(nvx) OVER () -> unknown unsupported-expression: VARP(nvx) OVER (): VARP of a value of this type is not modelled.
-VARP(dt) OVER () -> unknown unsupported-expression: VARP(dt) OVER (): VARP of a value of this type is not modelled.
-VARP(tm3) OVER () -> unknown unsupported-expression: VARP(tm3) OVER (): VARP of a value of this type is not modelled.
-VARP(dtm) OVER () -> unknown unsupported-expression: VARP(dtm) OVER (): VARP of a value of this type is not modelled.
-VARP(dt23) OVER () -> unknown unsupported-expression: VARP(dt23) OVER (): VARP of a value of this type is not modelled.
-VARP(sdt) OVER () -> unknown unsupported-expression: VARP(sdt) OVER (): VARP of a value of this type is not modelled.
-VARP(dto3) OVER () -> unknown unsupported-expression: VARP(dto3) OVER (): VARP of a value of this type is not modelled.
-VARP(u) OVER () -> unknown unsupported-expression: VARP(u) OVER (): VARP of a value of this type is not modelled.
-VARP(bin4) OVER () -> unknown unsupported-expression: VARP(bin4) OVER (): VARP of a value of this type is not modelled.
-VARP(vb10) OVER () -> unknown unsupported-expression: VARP(vb10) OVER (): VARP of a value of this type is not modelled.
-VARP(x) OVER () -> unknown unsupported-expression: VARP(x) OVER (): VARP of a value of this type is not modelled.
-VARP(sv) OVER () -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-VARP(j) OVER () -> unknown (no unknown recorded)
+VARP(c3) OVER () -> unknown unsupported-query: dbo.p301: VARP(c3) OVER () is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+VARP(v10) OVER () -> unknown unsupported-query: dbo.p302: VARP(v10) OVER () is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+VARP(vx) OVER () -> unknown unsupported-query: dbo.p303: VARP(vx) OVER () is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+VARP(nc3) OVER () -> unknown unsupported-query: dbo.p304: VARP(nc3) OVER () is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+VARP(nv10) OVER () -> unknown unsupported-query: dbo.p305: VARP(nv10) OVER () is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+VARP(nvx) OVER () -> unknown unsupported-query: dbo.p306: VARP(nvx) OVER () is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+VARP(dt) OVER () -> unknown unsupported-query: dbo.p307: VARP(dt) OVER () is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
+VARP(tm3) OVER () -> unknown unsupported-query: dbo.p308: VARP(tm3) OVER () is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
+VARP(dtm) OVER () -> unknown unsupported-query: dbo.p309: VARP(dtm) OVER () is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+VARP(dt23) OVER () -> unknown unsupported-query: dbo.p310: VARP(dt23) OVER () is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
+VARP(sdt) OVER () -> unknown unsupported-query: dbo.p311: VARP(sdt) OVER () is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+VARP(dto3) OVER () -> unknown unsupported-query: dbo.p312: VARP(dto3) OVER () is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
+VARP(u) OVER () -> unknown unsupported-query: dbo.p313: VARP(u) OVER () is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
+VARP(bin4) OVER () -> unknown unsupported-query: dbo.p314: VARP(bin4) OVER () is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+VARP(vb10) OVER () -> unknown unsupported-query: dbo.p315: VARP(vb10) OVER () is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+VARP(x) OVER () -> unknown unsupported-query: dbo.p316: VARP(x) OVER () is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
+VARP(sv) OVER () -> unknown unsupported-query: dbo.p317: VARP(sv) OVER () is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+VARP(j) OVER () -> unknown unsupported-query: dbo.p318: VARP(j) OVER () is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
 VARP(1) OVER () -> float number/float
 VARP(12345) OVER () -> float number/float
 VARP(2.50) OVER () -> float number/float
-VARP('ab') OVER () -> unknown unsupported-expression: VARP('ab') OVER (): VARP of a value of this type is not modelled.
-VARP(N'ab') OVER () -> unknown unsupported-expression: VARP(N'ab') OVER (): VARP of a value of this type is not modelled.
+VARP('ab') OVER () -> unknown unsupported-query: dbo.p322: VARP('ab') OVER () is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+VARP(N'ab') OVER () -> unknown unsupported-query: dbo.p323: VARP(N'ab') OVER () is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 VARP(1e0) OVER () -> float number/float null:arithmetic-overflow
 VARP($1) OVER () -> float number/float
-MIN(bt) OVER () -> unknown unsupported-expression: MIN(bt) OVER (): SQL Server refuses MIN of bit.
+MIN(bt) OVER () -> unknown unsupported-query: dbo.p326: MIN(bt) OVER () is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 MIN(ti) OVER () -> tinyint number/uint8 {[0 255]}
 MIN(si) OVER () -> smallint number/int16 {[-32768 32767]}
 MIN(i) OVER () -> int number/int32 {[-2147483648 2147483647]}
@@ -354,9 +354,9 @@ MIN(dto3) OVER () -> datetimeoffset(3) datetime/offset
 MIN(u) OVER () -> uniqueidentifier uuid
 MIN(bin4) OVER () -> binary(4) bytes {length=4}
 MIN(vb10) OVER () -> varbinary(10) bytes {length<=10}
-MIN(x) OVER () -> unknown unsupported-expression: MIN(x) OVER (): SQL Server refuses MIN of xml.
+MIN(x) OVER () -> unknown unsupported-query: dbo.p356: MIN(x) OVER () is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 MIN(sv) OVER () -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-MIN(j) OVER () -> unknown (no unknown recorded)
+MIN(j) OVER () -> unknown unsupported-query: dbo.p358: MIN(j) OVER () is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 MIN(1) OVER () -> int number/int32 {[-2147483648 2147483647]}
 MIN(12345) OVER () -> int number/int32 {[-2147483648 2147483647]}
 MIN(2.50) OVER () -> numeric(3,2) number/decimal {digits=3,2 [-9.99 9.99]}
@@ -364,7 +364,7 @@ MIN('ab') OVER () -> varchar(2) string {length<=2}
 MIN(N'ab') OVER () -> nvarchar(2) string {length<=2}
 MIN(1e0) OVER () -> float number/float
 MIN($1) OVER () -> money number/decimal {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
-MAX(bt) OVER (PARTITION BY id) -> unknown unsupported-expression: MAX(bt) OVER (PARTITION BY id): SQL Server refuses MAX of bit.
+MAX(bt) OVER (PARTITION BY id) -> unknown unsupported-query: dbo.p366: MAX(bt) OVER (PARTITION BY id) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MAX` takes.
 MAX(ti) OVER (PARTITION BY id) -> tinyint number/uint8 {[0 255]}
 MAX(si) OVER (PARTITION BY id) -> smallint number/int16 {[-32768 32767]}
 MAX(i) OVER (PARTITION BY id) -> int number/int32 {[-2147483648 2147483647]}
@@ -394,9 +394,9 @@ MAX(dto3) OVER (PARTITION BY id) -> datetimeoffset(3) datetime/offset
 MAX(u) OVER (PARTITION BY id) -> uniqueidentifier uuid
 MAX(bin4) OVER (PARTITION BY id) -> binary(4) bytes {length=4}
 MAX(vb10) OVER (PARTITION BY id) -> varbinary(10) bytes {length<=10}
-MAX(x) OVER (PARTITION BY id) -> unknown unsupported-expression: MAX(x) OVER (PARTITION BY id): SQL Server refuses MAX of xml.
+MAX(x) OVER (PARTITION BY id) -> unknown unsupported-query: dbo.p396: MAX(x) OVER (PARTITION BY id) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MAX` takes.
 MAX(sv) OVER (PARTITION BY id) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-MAX(j) OVER (PARTITION BY id) -> unknown (no unknown recorded)
+MAX(j) OVER (PARTITION BY id) -> unknown unsupported-query: dbo.p398: MAX(j) OVER (PARTITION BY id) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MAX` takes.
 MAX(1) OVER (PARTITION BY id) -> int number/int32 {[-2147483648 2147483647]}
 MAX(12345) OVER (PARTITION BY id) -> int number/int32 {[-2147483648 2147483647]}
 MAX(2.50) OVER (PARTITION BY id) -> numeric(3,2) number/decimal {digits=3,2 [-9.99 9.99]}
@@ -644,7 +644,7 @@ PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 'ab') OVER () -> unknown unsupported
 PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY N'ab') OVER () -> unknown unsupported-expression: PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY N'ab') OVER (): SQL Server refuses a percentile ordered by a constant.
 PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 1e0) OVER () -> unknown unsupported-expression: PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 1e0) OVER (): SQL Server refuses a percentile ordered by a constant.
 PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY $1) OVER () -> unknown unsupported-expression: PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY $1) OVER (): SQL Server refuses a percentile ordered by a constant.
-PRODUCT(bt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(bt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(bt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p646: PRODUCT(bt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
 PRODUCT(ti) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> int number/int32 null:arithmetic-overflow,empty-frame {[-2147483648 2147483647]}
 PRODUCT(si) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> int number/int32 null:arithmetic-overflow,empty-frame {[-2147483648 2147483647]}
 PRODUCT(i) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> int number/int32 null:arithmetic-overflow,empty-frame {[-2147483648 2147483647]}
@@ -659,28 +659,28 @@ PRODUCT(f) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> float 
 PRODUCT(r) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> float number/float null:arithmetic-overflow,empty-frame
 PRODUCT(f24) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> float number/float null:arithmetic-overflow,empty-frame
 PRODUCT(f25) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> float number/float null:arithmetic-overflow,empty-frame
-PRODUCT(c3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(c3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(v10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(v10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(vx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(vx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(nc3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(nc3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(nv10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(nv10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(nvx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(nvx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(dt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(dt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(tm3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(tm3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(dtm) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(dtm) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(dt23) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(dt23) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(sdt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(sdt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(dto3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(dto3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(u) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(u) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(bin4) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(bin4) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(vb10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(vb10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(x) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(x) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(sv) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-PRODUCT(j) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown (no unknown recorded)
+PRODUCT(c3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p661: PRODUCT(c3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
+PRODUCT(v10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p662: PRODUCT(v10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
+PRODUCT(vx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p663: PRODUCT(vx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
+PRODUCT(nc3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p664: PRODUCT(nc3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
+PRODUCT(nv10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p665: PRODUCT(nv10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
+PRODUCT(nvx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p666: PRODUCT(nvx) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
+PRODUCT(dt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p667: PRODUCT(dt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `PRODUCT`.
+PRODUCT(tm3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p668: PRODUCT(tm3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `PRODUCT`.
+PRODUCT(dtm) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p669: PRODUCT(dtm) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
+PRODUCT(dt23) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p670: PRODUCT(dt23) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `PRODUCT`.
+PRODUCT(sdt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p671: PRODUCT(sdt) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
+PRODUCT(dto3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p672: PRODUCT(dto3) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `PRODUCT`.
+PRODUCT(u) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p673: PRODUCT(u) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `PRODUCT`.
+PRODUCT(bin4) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p674: PRODUCT(bin4) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
+PRODUCT(vb10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p675: PRODUCT(vb10) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
+PRODUCT(x) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p676: PRODUCT(x) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `PRODUCT`.
+PRODUCT(sv) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p677: PRODUCT(sv) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
+PRODUCT(j) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p678: PRODUCT(j) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `PRODUCT`.
 PRODUCT(1) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> int number/int32 null:arithmetic-overflow,empty-frame {[-2147483648 2147483647]}
 PRODUCT(12345) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> int number/int32 null:arithmetic-overflow,empty-frame {[-2147483648 2147483647]}
 PRODUCT(2.50) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> numeric(38,6) number/decimal null:arithmetic-overflow,precision-loss,empty-frame {digits=38,6 [-99999999999999999999999999999999.999999 99999999999999999999999999999999.999999]}
-PRODUCT('ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT('ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
-PRODUCT(N'ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-expression: PRODUCT(N'ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT('ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p682: PRODUCT('ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given varchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
+PRODUCT(N'ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> unknown unsupported-query: dbo.p683: PRODUCT(N'ab') OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) is given nvarchar, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `PRODUCT` takes.
 PRODUCT(1e0) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> float number/float null:arithmetic-overflow,empty-frame
 PRODUCT($1) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING) -> money number/decimal null:arithmetic-overflow,empty-frame {digits=19,4 [-922337203685477.5808 922337203685477.5807]}

@@ -7,16 +7,16 @@ public partial class RefusedObjectTests
     private const string Typed = "CREATE TABLE dbo.w (id int NOT NULL PRIMARY KEY, f float NULL, d date NULL, x xml NULL, j json NULL, vm varchar(max) NULL, g uniqueidentifier NULL, b varbinary(8) NULL, bt bit NULL, dc decimal(9,2) NULL);";
 
     [Theory]
-    [InlineData("SELECT w.f % 2 AS z FROM dbo.w AS w", "w.f % 2 has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type % takes beside the other.")]
-    [InlineData("SELECT w.x + w.x AS z FROM dbo.w AS w", "w.x + w.x has operands of xml and xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types + takes.")]
-    [InlineData("SELECT ~w.f AS z FROM dbo.w AS w", "~w.f has an operand of float, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type ~ takes.")]
+    [InlineData("SELECT w.f % 2 AS z FROM dbo.w AS w", "w.f % 2 has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.")]
+    [InlineData("SELECT w.x + w.x AS z FROM dbo.w AS w", "w.x + w.x has operands of xml and xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert both to types `+` takes.")]
+    [InlineData("SELECT ~w.f AS z FROM dbo.w AS w", "~w.f has an operand of float, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `~` takes.")]
     [InlineData("SELECT -('x') AS z", "-('x') has an operand of varchar, which SQL Server refuses (error 403), so the procedure cannot be created; convert it to a number, or write it as one.")]
     [InlineData("SELECT 5 AS z FROM dbo.w AS w WHERE w.d = 1", "w.d = 1 compares date with int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type the comparison takes beside the other.")]
     [InlineData("SELECT 5 AS z FROM dbo.w AS w WHERE w.x = w.x", "w.x = w.x compares xml with xml, which SQL Server refuses (error 305), so the procedure cannot be created; convert both to types the comparison takes.")]
-    [InlineData("SELECT 5 AS z FROM dbo.w AS w WHERE w.x LIKE 'a'", "w.x LIKE 'a' has operands of xml and varchar, which SQL Server refuses (error 8116), so the procedure cannot be created; convert one of them to a type LIKE takes beside the other.")]
-    [InlineData("DECLARE @v date; SET @v += 1; SELECT 5 AS z", "SET @v += 1 has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; write it without +=.")]
-    [InlineData("DECLARE @v int; SET @v &= 1.5; SELECT 5 AS z", "SET @v &= 1.5 has operands of int and numeric, which SQL Server refuses (error 402), so the procedure cannot be created; convert the value to a type & takes beside int.")]
-    [InlineData("DECLARE @v xml; SET @v += 1; SELECT 5 AS z", "SET @v += 1 has operands of xml and int, which SQL Server refuses (error 206), so the procedure cannot be created; write it without +=.")]
+    [InlineData("SELECT 5 AS z FROM dbo.w AS w WHERE w.x LIKE 'a'", "w.x LIKE 'a' has operands of xml and varchar, which SQL Server refuses (error 8116), so the procedure cannot be created; convert one of them to a type `LIKE` takes beside the other.")]
+    [InlineData("DECLARE @v date; SET @v += 1; SELECT 5 AS z", "SET @v += 1 has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; write it without `+=`.")]
+    [InlineData("DECLARE @v int; SET @v &= 1.5; SELECT 5 AS z", "SET @v &= 1.5 has operands of int and numeric, which SQL Server refuses (error 402), so the procedure cannot be created; convert the value to a type `&` takes beside int.")]
+    [InlineData("DECLARE @v xml; SET @v += 1; SELECT 5 AS z", "SET @v += 1 has operands of xml and int, which SQL Server refuses (error 206), so the procedure cannot be created; write it without `+=`.")]
     public void A_refused_operator_is_named_with_its_operands_types_and_what_to_write(string body, string message)
     {
         var (outcome, reader) = InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Typed);
@@ -60,7 +60,7 @@ public partial class RefusedObjectTests
     [InlineData("SELECT w.f % PARSENAME(N'a', 1) AS z FROM dbo.w AS w")]
     [InlineData("SELECT w.missing % w.f AS z FROM dbo.w AS w")]
     [InlineData("SELECT CASE WHEN w.id = 1 THEN LEN(w.vm) ELSE 'a' END & 'b' AS z FROM dbo.w AS w")]
-    [InlineData("SELECT MAX(w.bt) OVER () + NULL AS z FROM dbo.w AS w")]
+    [InlineData("SELECT MAX(w.id) OVER () + NULL AS z FROM dbo.w AS w")]
     public void An_operand_whose_type_is_not_known_exactly_refuses_nothing(string query)
     {
         var (outcome, _) = InKind("procedure", "", query, "Latin1_General_100_CI_AS", 170, Typed);

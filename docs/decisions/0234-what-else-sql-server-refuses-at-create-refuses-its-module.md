@@ -140,7 +140,9 @@ element in `FOR XML PATH` (6852) are refused too, and aren't checked: a value or
   one whichever is written first; and renaming a variable can change it (observed: `Which_of_two_values_a_merge_can_t_store_comes_first_follows_no_order_found`).
   The warning names the first in the text, and the server may name another; the module is refused either way.
 - *A write through a view, a CTE, a derived table or a synonym*, whose columns' types aren't followed to the table.
-- *CLR types*, and the arguments of built-in functions other than those above (8116, 257), `CHOOSE`'s index among them.
+- *CLR types*.
+- *The arguments of built-in functions other than those above* (8116, 257), `CHOOSE`'s index among them:
+  [decision 0235](0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md) adds them.
 - *A column of nothing but `NULL`*, whose type haruspex doesn't know. The server takes it as it takes `NULL`, so nothing it refuses is missed where it is stored.
 - *An `INTERSECT` after another set operation without parentheses.* The server takes it first and the parser haruspex reads with doesn't, so the queries it groups aren't
   the server's (`QueryChain.Regrouped`).
