@@ -15,6 +15,10 @@ public class SeveralObjectsTests
         GO
         CREATE TABLE shop.line (item_id int NOT NULL, n int NOT NULL, PRIMARY KEY (item_id, n));
         GO
+        CREATE TABLE shop.box (id int NOT NULL PRIMARY KEY, doc nvarchar(max) NULL);
+        GO
+        CREATE TABLE shop.tag (k varchar(9) NOT NULL PRIMARY KEY);
+        GO
         CREATE VIEW shop.first_item AS SELECT TOP (1) i.id FROM shop.item AS i ORDER BY i.id;
         GO
         """;
@@ -44,6 +48,9 @@ public class SeveralObjectsTests
     [InlineData("SELECT i.id, l.n FROM shop.item AS i JOIN shop.line AS l ON l.item_id = i.id")]
     [InlineData("SELECT i.id, l.n FROM shop.line AS l LEFT JOIN shop.item AS i ON i.id = @id AND l.n = 1")]
     [InlineData("SELECT x.id, l.n FROM shop.line AS l CROSS APPLY (SELECT TOP (1) i.id FROM shop.item AS i WHERE i.id = l.item_id) AS x")]
+    [InlineData("SELECT i.id FROM shop.item AS i JOIN shop.line AS l ON l.item_id = i.id WHERE i.id = @id")]
+    [InlineData("SELECT i.id, 1 AS one FROM shop.item AS i JOIN shop.line AS l ON l.item_id = i.id WHERE i.id = @id")]
+    [InlineData("SELECT i.id, l.n * 2 AS d FROM shop.item AS i JOIN shop.line AS l ON l.item_id = i.id WHERE i.id = @id")]
     public void Auto_over_a_join_whose_outermost_table_may_be_several_rows_is_warned_of(string query) =>
         Assert.Single(Warnings($"{query} FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;"));
 
@@ -58,6 +65,10 @@ public class SeveralObjectsTests
     [InlineData("SELECT i.id FROM shop.item AS i WHERE i.qty = @id")]
     [InlineData("SELECT l.n FROM shop.line AS l WHERE l.item_id = @id")]
     [InlineData("WITH m AS (SELECT i.qty FROM shop.item AS i) SELECT m.qty FROM m")]
+    [InlineData("SELECT i.id FROM shop.item AS i WHERE i.id = ISNULL(i.qty, @id)")]
+    [InlineData("SELECT i.id FROM shop.item AS i WHERE i.id = (SELECT MAX(k.id) FROM shop.item AS k WHERE k.qty = i.qty)")]
+    [InlineData("SELECT i.id FROM shop.item AS i WHERE i.id = ABS(CHECKSUM(NEWID()))")]
+    [InlineData("SELECT i.id FROM shop.item AS i WHERE i.id IN (@id, @n)")]
     [InlineData("SELECT TOP (@n) i.id FROM shop.item AS i ORDER BY i.id")]
     [InlineData("SELECT TOP (1) WITH TIES i.id FROM shop.item AS i ORDER BY i.qty")]
     [InlineData("SELECT 1 AS a UNION ALL SELECT 2")]
@@ -85,8 +96,28 @@ public class SeveralObjectsTests
     [InlineData("WITH m AS (SELECT i.qty FROM shop.item AS i WHERE i.id = @id) SELECT m.qty FROM m")]
     [InlineData("SELECT l.n, i.qty FROM shop.line AS l LEFT JOIN shop.item AS i ON i.id = l.item_id WHERE l.item_id = @id AND l.n = 1")]
     [InlineData("SELECT i.id FROM shop.item AS i WITH (NOLOCK) WHERE i.id = @id")]
+    [InlineData("SELECT d.id FROM (SELECT i.id FROM shop.item AS i WITH (NOLOCK) WHERE i.id = @id) AS d")]
+    [InlineData("WITH d AS (SELECT i.id FROM shop.item AS i WITH (NOLOCK) WHERE i.id = @id) SELECT d.id FROM d")]
+    [InlineData("SELECT i.id FROM shop.item AS i WHERE i.id = SCOPE_IDENTITY()")]
+    [InlineData("SELECT i.id FROM shop.item AS i WHERE i.id = ISNULL(@id, 0)")]
+    [InlineData("SELECT i.id FROM shop.item AS i WHERE CAST(@id AS int) = i.id")]
+    [InlineData("SELECT i.id FROM shop.item AS i WHERE i.id = @id + 1")]
+    [InlineData("SELECT i.id FROM shop.item AS i WHERE i.id IN (@id)")]
+    [InlineData("SELECT i.id FROM shop.item AS i WHERE i.id = (SELECT MAX(k.id) FROM shop.item AS k)")]
+    [InlineData("SELECT i.id FROM shop.item AS i WHERE i.id = (SELECT MAX(id) FROM shop.item)")]
     public void A_query_of_one_row_at_most_is_not(string query) =>
         Assert.Empty(Warnings($"{query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;"));
+
+    // Under a SQL collation two varchar keys can be equal as nvarchar.
+    [Fact]
+    public void A_varchar_key_compared_with_a_value_computed_from_national_text_is_warned_of()
+    {
+        static List<Diagnostic> Compared(string value) => Warnings($"DECLARE @v varchar(9) = 'a', @w nvarchar(9) = N'a'; SELECT t.k FROM shop.tag AS t WHERE t.k = {value} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;");
+
+        Assert.Empty(Compared("UPPER(@v)"));
+        Assert.Single(Compared("UPPER(@w)"));
+        Assert.Single(Compared("CONCAT(@v, N'b')"));
+    }
 
     [Fact]
     public void A_whole_key_read_uncommitted_by_the_procedure_s_own_level_is_not() =>
@@ -131,14 +162,51 @@ public class SeveralObjectsTests
             Assert.Contains(reader, warning.Message, StringComparison.Ordinal);
     }
 
-    // Brackets around it are an array of every row, isjson asks whether it is JSON, and a test for NULL reads no object.
+    [Theory]
+    [InlineData($"INSERT shop.box (id, doc) VALUES (@id, {Many});")]
+    [InlineData($"INSERT shop.box (id, doc) SELECT i.id, {Many} FROM shop.item AS i;")]
+    [InlineData($"INSERT shop.box (id, doc) OUTPUT inserted.doc VALUES (@id, {Many});")]
+    [InlineData($"MERGE shop.box AS b USING (SELECT @id AS id) AS s ON b.id = s.id WHEN NOT MATCHED THEN INSERT (id, doc) VALUES (s.id, {Many});")]
+    [InlineData($"UPDATE shop.box SET doc = {Many} WHERE id = @id;")]
+    public void Text_written_to_a_table_is_warned_of(string body) => Assert.Single(Warnings(body));
+
+    [Theory]
+    [InlineData($"SELECT REPLACE({Many}, '/', '-') AS d;")]
+    [InlineData($"SELECT LTRIM({Many}) AS d;")]
+    [InlineData($"SELECT COMPRESS({Many}) AS d;")]
+    [InlineData($"DECLARE @j nvarchar(max) = {Many}; SET @j = REPLACE(@j, '/', '-'); SELECT @j AS d;")]
+    public void Text_a_function_changes_is_warned_of(string body) => Assert.Single(Warnings(body));
+
+    // What stands before the text says what it is a part of: an array, or an object with one value there.
+    [Theory]
+    [InlineData($$"""SELECT N'{"item":' + {{Many}} + N'}' AS d;""")]
+    [InlineData($$"""SELECT N'{"id":' + CAST(@id AS nvarchar(9)) + N',"item":' + {{Many}} + N'}' AS d;""")]
+    [InlineData($$"""SELECT CONCAT(N'{"ok":true,"item":', {{Many}}, N'}') AS d;""")]
+    [InlineData($$"""DECLARE @j nvarchar(max) = {{Many}}; SELECT N'{"items":[],"item":' + @j + N'}' AS d;""")]
+    [InlineData($"SELECT {Many} + N'' AS d;")]
+    [InlineData($"SELECT CONCAT({Many}, N'') AS d;")]
+    [InlineData($"DECLARE @j nvarchar(max) = {Many}; PRINT N'sent ' + @j; SELECT @j AS d;")]
+    [InlineData($"DECLARE @j nvarchar(max) = {Many}; SELECT '[' + @j + ']' AS a, @j AS d;")]
+    public void Text_joined_to_text_that_opens_no_array_is_warned_of(string body) => Assert.Single(Warnings(body));
+
+    // Brackets around it are an array of every row, isjson asks whether it is JSON, and a test for NULL reads no object. Where a value that
+    // isn't a literal stands before it, the array may be open already.
     [Theory]
     [InlineData($"SELECT '[' + {Many} + ']' AS d;")]
     [InlineData($"SELECT CONCAT('[', {Many}, ']') AS d;")]
+    [InlineData($$"""SELECT N'{"items":[' + {{Many}} + N']}' AS d;""")]
+    [InlineData($$"""SELECT N'[{"id":0},' + {{Many}} + N']' AS d;""")]
+    [InlineData($"SELECT '[' + CAST({Many} AS nvarchar(max)) + ']' AS d;")]
+    [InlineData($"SELECT '[' + REPLACE({Many}, '/', '-') + ']' AS d;")]
     [InlineData($"DECLARE @j nvarchar(max) = {Many}; SELECT '[' + @j + ']' AS d;")]
+    [InlineData($"DECLARE @j nvarchar(max) = {Many}; SELECT '[' + ISNULL(@j, '') + ']' AS d;")]
+    [InlineData($"DECLARE @j nvarchar(max) = {Many}; SELECT CONCAT('[', COALESCE(@j, ''), ']') AS d;")]
+    [InlineData($"DECLARE @j nvarchar(max) = {Many}; IF @j IS NULL SET @j = ''; SET @j = '[' + @j + ']'; SELECT @j AS d;")]
     [InlineData($"DECLARE @j nvarchar(max); SET @j = {Many}; SELECT json_query(concat('[', @j, ']')) AS d;")]
     [InlineData($"DECLARE @j nvarchar(max) = '['; SET @j += {Many}; SELECT @j + ']' AS d;")]
+    [InlineData($"DECLARE @h nvarchar(9) = '['; SELECT @h + {Many} + ']' AS d;")]
     [InlineData($"SELECT ISJSON({Many}) AS d;")]
+    [InlineData($"SELECT LEN({Many}) AS d;")]
     [InlineData($"SELECT IIF({Many} IS NULL, 0, 1) AS d;")]
     public void Text_that_is_put_in_brackets_or_asked_about_is_not(string body) => Assert.Empty(Warnings(body));
 

@@ -214,23 +214,28 @@ internal sealed partial class Typer(
         }
 
         var rows = cardinality.Of(query, scope, ReadUncommitted(scope));
+        var committed = rows == IrCardinality.Many ? cardinality.Of(query, scope, readUncommitted: false, committed: true) : rows;
         return new Row([.. columns], unlisted, rows, [.. scope.Bound.Sources])
         {
             Raced = rows != IrCardinality.One && cardinality.Guard(query, scope) is { Held: false, Found.At: var guard } ? guard : null,
-            Several = rows == IrCardinality.Many && SeveralObjects.Clause(query) is { } clause && MayBeSeveral(query, clause, columns, scope),
+            CommittedRows = committed,
+            Several = committed == IrCardinality.Many && SeveralObjects.Clause(query) is { } clause && !IsOneObject(query, clause, columns, scope),
         };
     }
 
     /// <summary>
-    /// Whether a query of many rows may be several objects under <paramref name="clause"/>: one for each row, but under <c>AUTO</c> one for
-    /// each row of the outermost source, the first whose column the select list has. A key the query fixes counts though a hint or the
-    /// isolation level reads uncommitted rows, since the SQL already writes it.
+    /// Whether <c>AUTO</c> writes a query of many rows as one object: the outermost source, the first whose column the select list has, is
+    /// one row, and a column of another source is selected too, in whose array the rows nest. Without one each row is an object of its own, an
+    /// expression over the other source's columns being a column of no table (observed:
+    /// Auto_writes_one_object_for_each_row_unless_another_table_s_column_nests_them).
     /// </summary>
-    private bool MayBeSeveral(QuerySpecification query, JsonForClause clause, List<RowColumn> columns, ReadScope scope) =>
-        cardinality.Of(query, scope, readUncommitted: false, committed: true) == IrCardinality.Many
-        && !(clause.Options.Any(o => o.OptionKind == JsonForClauseOptions.Auto)
-            && columns.Select(c => Placed(c, scope.Bound.Sources).In).FirstOrDefault(s => s is not null) is { } outermost
-            && cardinality.IsOneRow(outermost, query, scope));
+    private bool IsOneObject(QuerySpecification query, JsonForClause clause, List<RowColumn> columns, ReadScope scope)
+    {
+        if (!clause.Options.Any(o => o.OptionKind == JsonForClauseOptions.Auto))
+            return false;
+        var placed = columns.Select(c => Placed(c, scope.Bound.Sources).In).OfType<BoundSource>().ToList();
+        return placed is [var outermost, ..] && placed.Any(s => !ReferenceEquals(s, outermost)) && cardinality.IsOneRow(outermost, query, scope);
+    }
 
     /// <summary>How many rows a statement's own query returns, read in its scope as <see cref="Enter"/> gave it.</summary>
     internal IrCardinality Rows(QuerySpecification query, ReadScope entered) => cardinality.Of(query, entered, ReadUncommitted(entered));

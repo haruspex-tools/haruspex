@@ -547,7 +547,7 @@ to check it where a query can.
 - **`FOR JSON … WITHOUT_ARRAY_WRAPPER` over a query not proved to return one row at most** is claimed as one object. Over two rows
   the server sends `{…},{…}`, which isn't JSON, so the generated function throws. `json_query` and `OPENJSON` in the SQL itself read the
   first object and drop the rest without an error. Each such query gets a warning ([HAR2111](docs/diagnostics/HAR2111.md)), except where its text is
-  joined to other text.
+  put in an array, or may be, or is only tested.
 - **A read `FOR SYSTEM_TIME`** is claimed to satisfy the table's `CHECK` constraints, and `AS OF` its keys too. A history row may be
   older than either, though SQL Server trusts the constraint, so it can hold a value outside the claimed set or range, and two rows
   can share a key.

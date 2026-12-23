@@ -15,18 +15,22 @@ any schema is applied. Readers in SQL are the exception. `json_query` and `OPENJ
 error, and `json_value` reads the first alone. What they give is still an object of the claimed type, so the types hold, but rows are lost.
 That is why the warning speaks of each reader in words of its own.
 
-**What counts as one row.** What the result's cardinality counts, with three differences, each of which leaves a warning out and changes no
+**What counts as one row.** What the result's cardinality counts, with four differences, each of which leaves a warning out and changes no
 claim:
 
-- A whole key compared with `=` gets no warning though the table is read `WITH (NOLOCK)` or at `READ UNCOMMITTED`. Such a read can return a
+- A whole key compared with `=` gets no warning though the table is read `WITH (NOLOCK)` or at `READ UNCOMMITTED`, in the query itself or in one it reads. Such a read can return a
   row twice, so the cardinality stays `many`, but the SQL already does what the warning would ask for.
+- The key may be compared with any expression that is one value for the whole query, such as `SCOPE_IDENTITY()` or `ISNULL(@id, 0)`, and with
+  `IN (@id)`. The cardinality follows variables, literals and columns, whose types it knows.
 - A CTE whose query returns one row at most is one row here. The cardinality of a query over a CTE is still `many`, which claims less.
-- Under `AUTO` only the outermost table has to be one row, since the others' rows nest inside its object. It has to be one row for the
+- Under `AUTO` only the outermost table has to be one row, since the others' rows nest inside its object. That needs a column of another
+  table in the select list: an expression over one nests nothing. The outermost table has to be one row for the
   whole result: a table on the optional side of an outer join, or one that `CROSS APPLY` reads for each outer row, gives several objects.
 
-**Where nothing is said.** Text joined to other text, directly or through a variable, since `'[' + @rows + ']'` is an array of every row.
-Nothing checks that the other text is brackets, so a warning can be missing there. `ISJSON` and `IS NULL`
-only ask about the text.
+**Where nothing is said.** Where the text is a part of an array: `'[' + @rows + ']'` is an array of every row. The literals before the text decide:
+an open `[` is an array, and an open `{`, a key's colon or no bracket at all isn't, so `N'{"item":' + @row + N'}'` is warned of. After a value
+that isn't a literal nothing is said, since it may have opened the array. A variable has to be used in an array only, so a message that
+prints it doesn't hide the `SELECT` that returns it. `ISJSON`, `IS NULL` and functions that measure or cut the text only ask about it.
 
 **Alternatives.**
 

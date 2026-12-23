@@ -240,7 +240,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
             }
             else if (source.Target is RelationTarget && scope.Of(source) is { Why: null } values)
             {
-                if ((!alone || !IsApplied(source, query)) && (values.Rows != IrCardinality.Many || (committed && values.CteRows is not (null or IrCardinality.Many))))
+                if ((!alone || !IsApplied(source, query)) && (values.Rows != IrCardinality.Many || (committed && values.CommittedRows != IrCardinality.Many)))
                     fixedSources.Add(source);
                 keys[source] = [.. values.Keys.Select(k => k.Ordinals.Zip(k.Types, (o, t) => new KeyColumn(null, o, t)).ToList())];
             }
@@ -262,7 +262,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
             progress = false;
             foreach (var source in scope.Bound.Sources.Where(s => !fixedSources.Contains(s)))
             {
-                if (keys[source].Any(key => key.All(column => conditions.Any(c => Fixes(c, source, column, scope, fixedSources)))))
+                if (keys[source].Any(key => key.All(column => conditions.Any(c => Fixes(c, source, column, scope, fixedSources, committed)))))
                 {
                     fixedSources.Add(source);
                     progress = true;
@@ -376,8 +376,11 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
         _ => [condition],
     };
 
-    /// <summary>Whether a condition fixes this column of this source, given the sources already fixed.</summary>
-    private bool Fixes(Fixing fixing, BoundSource source, KeyColumn column, ReadScope scope, HashSet<BoundSource> fixedSources)
+    /// <summary>
+    /// Whether a condition fixes this column of this source, given the sources already fixed. For the warning (<paramref name="committed"/>)
+    /// <c>key IN (@p)</c> fixes it, and so does any expression that is one value for the whole query (<see cref="IsOneValue"/>).
+    /// </summary>
+    private bool Fixes(Fixing fixing, BoundSource source, KeyColumn column, ReadScope scope, HashSet<BoundSource> fixedSources, bool committed)
     {
         if (fixing.Within is { } within && !within.Contains(source))
             return false;
@@ -406,21 +409,96 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
                 else
                     return false;
 
-                return column.Type is { } keyType
-                    && ValueType(Typer.Strip(other), source, scope, fixedSources) is { } valueType
-                    && InKeysType(keyType, valueType);
+                return IsFixedBy(other);
             }
+
+            case InPredicate { NotDefined: false, Subquery: null, Values: [var only] } among when committed && IsKeyColumn(among.Expression):
+                return IsFixedBy(only);
 
             default:
                 return false;
         }
+
+        bool IsFixedBy(ScalarExpression value) =>
+            column.Type is { } keyType
+            && ((ValueType(Typer.Strip(value), source, scope, fixedSources) is { } valueType && InKeysType(keyType, valueType))
+                || (committed && IsOneValue(Typer.Strip(value), keyType, scope, fixedSources)));
+    }
+
+    /// <summary>
+    /// Whether an expression is one value for the whole query, for the warning alone: it is computed (<c>SCOPE_IDENTITY()</c>,
+    /// <c>ISNULL(@p, 0)</c>, a scalar subquery), reads no column of a source that isn't fixed, and calls nothing that gives each row a value of
+    /// its own. Its type isn't worked out: a <c>varchar</c> key compared with an <c>nvarchar</c> value can match two rows, so for such a key a
+    /// national string anywhere in the expression answers no, and one a function makes isn't seen, which only leaves a warning out.
+    /// </summary>
+    private bool IsOneValue(ScalarExpression value, BuiltInType key, ReadScope scope, HashSet<BoundSource> fixedSources)
+    {
+        if (value is Microsoft.SqlServer.TransactSql.ScriptDom.Literal or VariableReference or ColumnReferenceExpression or PrimaryExpression { Collation: not null })
+            return false;
+        var parts = new ValueParts();
+        value.Accept(parts);
+        if (parts.ForEachRow || !parts.Columns.TrueForAll(c => IsSame(c, scope.Bound)))
+            return false;
+        if (key.Family == TypeFamily.String && !key.IsNational
+            && parts.Strings.Any(s => ValueType(s, null, scope, fixedSources) is not { Type: { } type } || (type.Family == TypeFamily.String && type.IsNational)))
+        {
+            return false;
+        }
+
+        // A subquery's names are bound in its own scope first; one nested deeper is read in that scope too, which finds a column of this query's
+        // where there may be none, and so only warns more.
+        return parts.Subqueries.TrueForAll(s =>
+        {
+            if (binder.Bind(s.QueryExpression, scope.Bound, scope.Names) is not BoundSpecification bound)
+                return false;
+            var inside = new ColumnFinder();
+            s.Accept(inside);
+            return inside.Found.TrueForAll(c => IsSame(c, bound.Scope));
+        });
+
+        bool IsSame(ColumnReferenceExpression column, QueryScope within) =>
+            column.ColumnType == ColumnType.Wildcard || binder.Resolve(column, within) switch
+            {
+                TableColumn table => !Varies(table.Source),
+                RelationColumn relation => !Varies(relation.Source),
+                _ => false,
+            };
+
+        bool Varies(BoundSource source) => scope.Bound.Sources.Contains(source, ReferenceEqualityComparer.Instance) && !fixedSources.Contains(source);
+    }
+
+    /// <summary>What an expression is computed from: the columns outside its subqueries, those subqueries, and its variables and string literals.</summary>
+    private sealed class ValueParts : TSqlFragmentVisitor
+    {
+        public List<ColumnReferenceExpression> Columns { get; } = [];
+
+        public List<ScalarSubquery> Subqueries { get; } = [];
+
+        public List<ScalarExpression> Strings { get; } = [];
+
+        /// <summary>Whether it calls a function that gives each row a value of its own.</summary>
+        public bool ForEachRow { get; private set; }
+
+        public override void ExplicitVisit(ScalarSubquery node) => Subqueries.Add(node);
+
+        public override void Visit(ColumnReferenceExpression node) => Columns.Add(node);
+
+        public override void Visit(VariableReference node) => Strings.Add(node);
+
+        public override void Visit(StringLiteral node) => Strings.Add(node);
+
+        public override void Visit(NextValueForExpression node) => ForEachRow = true;
+
+        public override void Visit(FunctionCall node) =>
+            ForEachRow |= node.CallTarget is null && BuiltInFunctions.Named(node.FunctionName.Value) is { } function
+                && (function == ScalarFunctions.NewId || function == ScalarFunctions.CryptGenRandom);
     }
 
     /// <summary>
     /// The built-in type of a value that is the same for every row of the query, with no COLLATE of its own; null when it
     /// is not such a value, or its type is not known. A null literal is <see cref="KeyValue.Null"/>: it matches no row.
     /// </summary>
-    private KeyValue? ValueType(ScalarExpression value, BoundSource keySource, ReadScope scope, HashSet<BoundSource> fixedSources)
+    private KeyValue? ValueType(ScalarExpression value, BoundSource? keySource, ReadScope scope, HashSet<BoundSource> fixedSources)
     {
         return value switch
         {

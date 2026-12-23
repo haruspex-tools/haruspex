@@ -2893,17 +2893,21 @@ columns by the sources they read. Microsoft's page describes the nesting only lo
 ## JSON that may be several objects
 
 `FOR JSON … WITHOUT_ARRAY_WRAPPER` over a query not proved to return one row at most is claimed as one object and warned of, HAR2111
-([decision 0240](../../docs/decisions/0240-json-without-its-array-wrapper-is-claimed-as-one-object.md)). `Typer.MayBeSeveral` decides it: the
-query's rows are many (`Cardinality.Of`), still many when every row read is taken as committed, so that a whole key under `NOLOCK` gets no
-warning, and under `AUTO` the outermost source isn't one row on its own (`Cardinality.IsOneRow`: its key is fixed whatever the other sources
-are, or it is a relation of one row that no `APPLY` reads, and it isn't an outer join's optional side). A CTE of one row counts here
-(`LocalRelationValues.CteRows`), though the cardinality of a query over a CTE is still many. A result's warning waits for the walk, since `SET ROWCOUNT 1` bounds a result and no
-subquery. A walk that only finds the types of a query file's undeclared variables warns of nothing.
+([decision 0240](../../docs/decisions/0240-json-without-its-array-wrapper-is-claimed-as-one-object.md)). `Cardinality.Of` counts a second time for
+it (`Row.CommittedRows`), and no claim rests on that count: every row read is taken as committed, a key may be compared with any expression that
+is one value for the whole query (`Cardinality.IsOneValue`), and a CTE's count is known, though the cardinality of a query over a CTE is still
+many. Under `AUTO` the query is one object (`Typer.IsOneObject`) when a column of a second source nests the rows and the outermost source is one
+row on its own (`Cardinality.IsOneRow`): its key is fixed whatever the other sources are, or it is a relation of one row that no `APPLY` reads, and
+it isn't an outer join's optional side.
+
+A result's warning waits for the walk, since `SET ROWCOUNT 1` bounds a result and no subquery. A walk that only finds the types of a query
+file's undeclared variables warns of nothing. What an `INSERT` or a `MERGE` writes to a permanent table is read for this warning only.
 
 `SeveralObjects` then finds what reads each subquery, from the SQL, and words the message by it: `json_query`, `OPENJSON`, `json_value`,
-`json_modify` and a conversion to `json`, each through `ISNULL` or `COALESCE` too, and each through a variable, which the message then names. It says nothing where the text is joined to other text (`+`, `+=`,
-`CONCAT`, `CONCAT_WS`), directly or through a variable the same body joins, or where the SQL only tests it. Every row and reader is
-observed in `SeveralObjectsObservationTests`.
+`json_modify` and a conversion to `json`. It looks through what gives the text back (`ISNULL`, `COALESCE`, `CAST`, `REPLACE`, `LTRIM` and their kin)
+and through a variable, which the message then names. It says nothing where the text is a part of an array, by the literals before it, or may be
+one, after a value that isn't a literal, or where the SQL only asks about it. A variable is found by its name, without following the order of the
+statements. Every row and reader is observed in `SeveralObjectsObservationTests`.
 
 ## JSON built here, traced
 

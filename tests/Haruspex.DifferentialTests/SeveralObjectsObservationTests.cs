@@ -33,6 +33,32 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
         Assert.Equal($"d: {value}", (await Run($"SELECT {string.Format(null, read, Two)} AS d;")).ToString());
 
     [Theory]
+    [InlineData("REPLACE({0}, '/', '-')", """{"id":1},{"id":2}""")]
+    [InlineData("LTRIM({0})", """{"id":1},{"id":2}""")]
+    [InlineData("CAST(DECOMPRESS(COMPRESS({0})) AS nvarchar(max))", """{"id":1},{"id":2}""")]
+    [InlineData("{0} + N''", """{"id":1},{"id":2}""")]
+    [InlineData("""N'{{"item":' + {0} + N'}}'""", """{"item":{"id":1},{"id":2}}""")]
+    [InlineData("'[' + ISNULL({0}, '') + ']'", """[{"id":1},{"id":2}]""")]
+    [InlineData("""N'[{{"id":0}},' + {0} + N']'""", """[{"id":0},{"id":1},{"id":2}]""")]
+    public async Task Text_changed_or_joined_holds_every_object_still(string value, string text) =>
+        Assert.Equal($"d: {text}", (await Run($"SELECT {string.Format(null, value, Two)} AS d;")).ToString());
+
+    [Theory]
+    [InlineData("INSERT @box VALUES (1, {0});")]
+    [InlineData("INSERT @box SELECT 1, {0};")]
+    [InlineData("MERGE @box AS b USING (SELECT 1 AS id) AS s ON b.id = s.id WHEN NOT MATCHED THEN INSERT VALUES (s.id, {0});")]
+    public async Task A_table_stores_two_objects_without_an_error(string write) =>
+        Assert.Equal("""d: {"id":1},{"id":2}""", (await Run($"DECLARE @box TABLE (id int, doc nvarchar(max)); {string.Format(null, write, Two)} SELECT b.doc AS d FROM @box AS b;")).ToString());
+
+    [Theory]
+    [InlineData("i.id", """{"id":1},{"id":1},{"id":1}""")]
+    [InlineData("i.id, 1 AS one", """{"id":1,"one":1},{"id":1,"one":1},{"id":1,"one":1}""")]
+    [InlineData("i.id, l.n * 2 AS d", """{"id":1,"d":2},{"id":1,"d":4},{"id":1,"d":6}""")]
+    [InlineData("i.id, l.n * 2 AS d, l.n", """{"id":1,"d":2,"l":[{"n":1},{"n":2},{"n":3}]}""")]
+    public async Task Auto_writes_one_object_for_each_row_unless_another_table_s_column_nests_them(string columns, string text) =>
+        Assert.EndsWith($": {text}", (await Run($"SELECT {columns} FROM #item AS i JOIN #line AS l ON l.item_id = i.id WHERE i.id = 1 ORDER BY l.n FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")).ToString(), StringComparison.Ordinal);
+
+    [Theory]
     [InlineData("SELECT json_query(@j, '$') AS d;", """{"id":1}""")]
     [InlineData("SELECT o.value AS d FROM OPENJSON(@j) AS o;", "1")]
     public async Task A_variable_that_holds_two_objects_is_read_as_they_are(string read, string value) =>
