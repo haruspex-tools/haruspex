@@ -34,6 +34,8 @@ The other way round, each keeps every value and fits. So do two types that diffe
    The IR says the content takes any such value, so no witness can be named that it refuses.
 5. **`generate --baseline`** declares the type both procedures keep every value of: the `real` or the `varchar(max)`, whichever database has it. A
    `varchar(max)` beside an `nvarchar(50)` has no such type, since the longer holds fewer characters, so the procedure is left out (HAR6033).
+   A date in a result's JSON whose two types are written with different fractions is a union of the two, so the module takes either. A
+   key only one database's object lists, where the other's may hold any key, is any JSON there.
 
 **Objects in a result.** The same promise, that the application takes every value, is held for two shapes of object it was not held for.
 
@@ -64,4 +66,4 @@ lengths, so a change between two types that say those alike fits though the serv
 other of its kind, as a parameter, back from an `OUTPUT` parameter and through `FOR JSON`, and a pair fits exactly where every one arrives as it was.
 
 **In the code:** `IrSqlTypes`, `IrDateTimes`, `IrFit.Values.cs`, `IrFit.Beside.cs`, `IrFit.Content.cs`, `IrCombination.Scalars.cs`; `IrFitTests.SqlTypes.cs`, `IrFitTests.Unions.cs`,
-`IrCombinationTests.SqlTypes.cs`, `IrReadersTests`, `SqlTypeFitTests`.
+`IrCombinationTests.SqlTypes.cs`, `IrReadersTests`, `SqlTypeFitTests`, `CombinedTypesTests`.

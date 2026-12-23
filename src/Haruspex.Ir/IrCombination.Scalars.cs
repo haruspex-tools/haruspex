@@ -10,7 +10,8 @@ public static partial class IrCombination
         /// The widest scalar both results allow, facet by facet: a length, a range, digits and a value set the larger, and a fact
         /// only one has dropped. Null when the two are values of another form, which then stand side by side in a union: another
         /// kind, or another format but integers both checked as numbers (a <c>bigint</c> in a row arrives as a string, so it is
-        /// not one of them).
+        /// not one of them), or, in JSON, a date or time written with another fraction
+        /// (docs/decisions/0241-a-type-fits-only-where-the-server-keeps-every-value.md).
         /// </summary>
         /// <remarks>
         /// Inference joins facets too (<c>ScalarFacets</c> in the SQL Server front end), over its own exact decimals; this join
@@ -22,6 +23,10 @@ public static partial class IrCombination
                 return null;
             if (was == now)
                 return now;
+
+            // A date in JSON is text in its own type's form, so the wider is the one whose schema takes the other's.
+            if (inJson && was.Format == now.Format && was.Kind is IrScalarKind.Date or IrScalarKind.Time or IrScalarKind.Datetime)
+                return IrDateTimes.TakesWritten(now.Sql, was.Sql) ? now : IrDateTimes.TakesWritten(was.Sql, now.Sql) ? was : null;
 
             var wider = now;
             if (was.Format != now.Format)
