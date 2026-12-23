@@ -2047,7 +2047,8 @@ types"), leaving the conversion out where it changes nothing
 - **Never folded**: a condition or first argument that reads a column, a variable or a subquery, under any operator, cast,
   function or predicate, NULL beside it or not, that no constant decides past (`k.id + NULL IS NULL`, `ISNULL(k.qty, 1) = 1`,
   `@b = 1` under `OPTION (RECOMPILE)` too, `NOT REGEXP_LIKE(TRIM(k.note), N'^a')`, `k.name LIKE NULL`, `k.serial IS DISTINCT
-  FROM 'x'`); and `EXISTS`, `IN`, `ANY` and `ALL` over a subquery, even `1 IN (SELECT 1)`. A comparison is the exception:
+  FROM 'x'`); and `EXISTS`, `IN`, `ANY` and `ALL` over a subquery, even `1 IN (SELECT 1)`. A user's scalar function is an
+  exception, below, and so is a comparison:
   `k.id = NULL` is UNKNOWN, and folds. A full-text predicate is taken as never folded without an observation (the test
   server has no full-text search), since it reads a table's columns. The type is the chain's.
 - **May be folded**: anything else. The server folds `LEN(N'') = 0`, `CAST('1' AS int) = 1` and `'a' = 'A'` (by the
@@ -2057,6 +2058,21 @@ types"), leaving the conversion out where it changes nothing
 
 Under `ANSI_NULLS` off, as a procedure was made, nothing is taken as worked out. `ISNULL`, `NULLIF` and `CHOOSE` keep their
 types: folding changes none of them. The rule for an int's digits above keeps its own, narrower test of what is never folded.
+
+**A scalar function the server inlines.** From level 150 the server puts a simple scalar function's `RETURN` in its caller's place, and folds it there, so
+`CASE WHEN dbo.two(k.id) = 2 …` folds where the body is `RETURN 2`. Only a body of one `RETURN`, after nothing but `DECLARE`s that give no value, folds. There a parameter
+stands for its argument, through `CAST(@y AS int)` or `NULLIF(@y, NULL)` too, and a variable is NULL. Any other statement stops it, even before `RETURN 2`, and so
+does another function called in the body (`A_scalar_function_the_server_inlines_is_folded_from_level_150_where_its_one_return_is`) or a comparison with the current time
+(`A_scalar_function_that_compares_with_the_time_is_never_folded`). `Typer.InlinedFunctions.cs` reads the body so. It doesn't ask the database's level, since a
+query's hint sets another (`A_level_hint_inlines_a_scalar_function_below_level_150`). `INLINE = OFF` and `RETURNS NULL ON NULL INPUT` stop the folding too, but aren't
+told apart. A function the project doesn't show may be folded, and so may one called with its
+database's name (`A_scalar_function_called_with_its_databases_name_is_folded_too`). The describe functions give the type as if nothing were inlined, so only running the query shows it.
+
+Three costs of this rule and the next:
+
+- An expression in the body over a parameter given a constant (`RETURN @y * 1`, or `CASE WHEN @y = 2 THEN …`) is taken as one that may fold, though only a parameter unchanged does.
+- A column's method (`shape.STDistance(@p)`, `t.shape.STDistance(@p)`) looks like a function called by its schema's or its database's name, so a `CASE` on it is unknown where its results' widths differ.
+- A length that is a `CASE` comparing with a function of no column (`LEFT(@s, CASE WHEN LEN(@s) > LEN('ab') THEN 1 ELSE 2 END)`) is unknown, though it never folds.
 
 **A string's length.** The length given to `REPLICATE`, `SPACE`, `STUFF`, `STR`, `LEFT`, `RIGHT` or `SUBSTRING` sets the type as a literal does where the
 server folds it, and gives the widest type where it never does. A literal is read; a length never folded, by the list above, gives the widest type
