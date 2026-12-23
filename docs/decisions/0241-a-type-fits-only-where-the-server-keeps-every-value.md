@@ -35,6 +35,17 @@ The other way round, each keeps every value and fits. So do two types that diffe
 5. **`generate --baseline`** declares the type both procedures keep every value of: the `real` or the `varchar(max)`, whichever database has it. A
    `varchar(max)` beside an `nvarchar(50)` has no such type, since the longer holds fewer characters, so the procedure is left out (HAR6033).
 
+**Objects in a result.** The same promise, that the application takes every value, is held for two shapes of object it was not held for.
+
+6. **A key added to a variant of a union** is refused where another of the union's variants may have it. A schema library takes the first variant that accepts
+   a value, so the generated schemas tell variants apart by refusing in each the keys the others list
+   ([decision 0008](0008-objects-strip-unknown-keys-by-default.md) strips every other). With `{a}` from one branch and `{b}` from the other, a `b` added to the first makes a value neither takes.
+   The rule goes on at every depth, into fields, items and what JSON text holds, as the schemas do. Beside a type that may hold any key, such as a map, a key added is
+   refused too. A key no variant lists is stripped as before, and a value that is then another variant whole fits.
+7. **An object that may hold keys it doesn't list** (`open`, in JSON a column is declared to hold). One that becomes open is refused under `"objects": "strict"`, whose schema refuses such a
+   key, and is set aside otherwise. One that is open and no longer lists a key the application reads is refused, since the key may still arrive, with a value of another type, unless the
+   application takes any JSON there. An application whose own object is open keeps a key added, so that fits, under `strict` too.
+
 **Consequences.** Some safe changes are refused, since the IR doesn't say what would show them safe. A `varchar` in a UTF-8 collation holds
 every character, but the IR doesn't keep a parameter's collation. An application that sends only ASCII, or only whole numbers, loses nothing, but
 its types don't say so. `IrReadersTests` lists each property of the IR that the fit or the comparison doesn't read, with the reason.
@@ -52,5 +63,5 @@ lengths, so a change between two types that say those alike fits though the serv
 **Reason.** A fit is a claim that the application already running goes on working. `SqlTypeFitTests` sends values at the edges of each type to every
 other of its kind, as a parameter, back from an `OUTPUT` parameter and through `FOR JSON`, and a pair fits exactly where every one arrives as it was.
 
-**In the code:** `IrSqlTypes`, `IrDateTimes`, `IrFit.Values.cs`, `IrFit.Content.cs`, `IrCombination.Scalars.cs`; `IrFitTests.SqlTypes.cs`,
+**In the code:** `IrSqlTypes`, `IrDateTimes`, `IrFit.Values.cs`, `IrFit.Beside.cs`, `IrFit.Content.cs`, `IrCombination.Scalars.cs`; `IrFitTests.SqlTypes.cs`, `IrFitTests.Unions.cs`,
 `IrCombinationTests.SqlTypes.cs`, `IrReadersTests`, `SqlTypeFitTests`.

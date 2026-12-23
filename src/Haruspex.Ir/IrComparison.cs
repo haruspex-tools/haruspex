@@ -536,7 +536,6 @@ public static class IrComparison
         /// A reference on each side: a change of name is said, and the two types are compared field by field, once for each
         /// pair of names, so that a type that reaches itself ends the walk.
         /// </summary>
-        private static string Openness(IrObjectType type) => type.Open ? "an object that may hold other keys" : "an object of its keys alone";
 
         private void Reference(IrPathSegment[] path, string was, string now)
         {
@@ -547,7 +546,7 @@ public static class IrComparison
 
             // Whether its values may hold keys it doesn't list decides what a strict schema of it refuses.
             if (before.Types[was].Open != after.Types[now].Open)
-                Add(IrChangeKind.TypeChanged, path, Openness(before.Types[was]), Openness(after.Types[now]));
+                Add(IrChangeKind.TypeChanged, path, IrClaimText.Openness(before.Types[was]), IrClaimText.Openness(after.Types[now]));
             var fields = (Before: before.Types[was].Fields, After: after.Types[now].Fields);
             Named(path, fields.Before, fields.After, IrPath.Field, IrChangeKind.FieldRemoved, IrChangeKind.FieldAdded, IrChangeKind.FieldsReordered, f => IrClaimText.Value(f.Type, f.Nullable), Field, Renamed(fields.Before, fields.After));
 

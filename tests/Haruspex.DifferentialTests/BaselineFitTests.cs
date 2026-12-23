@@ -170,6 +170,20 @@ public partial class BaselineFitTests(SqlServerFixture server)
             StrictEnds = Ending.ResultRefused,
         },
         // n is 1 on every branch, the one value the baseline's set holds (decision 0229), so only the row's shape changes.
+        new("a key added to one variant of a union, which another lists",
+            "CREATE PROCEDURE drift.get_either AS IF 1 = 1 SELECT 1 AS a FOR JSON PATH ELSE SELECT 2 AS b FOR JSON PATH;",
+            "CREATE PROCEDURE drift.get_either AS IF 1 = 1 SELECT 1 AS a, 3 AS b FOR JSON PATH ELSE SELECT 2 AS b FOR JSON PATH;",
+            ["refused: drift.get_either results[0][].b: added (number (int32), int)"],
+            Ending.ResultRefused),
+        new("a key added to one variant of a union, which no other lists",
+            "CREATE PROCEDURE drift.get_neither AS IF 1 = 1 SELECT 1 AS a FOR JSON PATH ELSE SELECT 2 AS b FOR JSON PATH;",
+            "CREATE PROCEDURE drift.get_neither AS IF 1 = 1 SELECT 1 AS a, 3 AS c FOR JSON PATH ELSE SELECT 2 AS b FOR JSON PATH;",
+            ["ignored: drift.get_neither results[0][].c: added (number (int32), int)"],
+            Ending.Returns)
+        {
+            StrictFindings = ["refused: drift.get_neither results[0][].c: added (number (int32), int)"],
+            StrictEnds = Ending.ResultRefused,
+        },
         new("one row that becomes two branches' one row",
             "CREATE PROCEDURE drift.get_tally @mode int AS SELECT CAST(1 AS int) AS n;",
             "CREATE PROCEDURE drift.get_tally @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS n ELSE SELECT CAST(1 AS int) AS n, CAST(3 AS int) AS extra;",

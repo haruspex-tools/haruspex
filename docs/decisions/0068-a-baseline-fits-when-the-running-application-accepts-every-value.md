@@ -132,4 +132,5 @@ refused with that value; a key no longer read is warned of.
 **Amended** (23 Dec 2026, [decision 0241](0241-a-type-fits-only-where-the-server-keeps-every-value.md)). Two types the IR's kind, format and
 facets say alike are compared by their SQL type: `float` to `real` and `nvarchar(max)` to `varchar(max)` lose values without an
 error, and are refused. An `OUTPUT` parameter's value is judged by the type it comes back into. "The schemas check none" is true of a date in a row, and not of
-one in JSON, whose schema takes only the fraction its own type is written with.
+one in JSON, whose schema takes only the fraction its own type is written with. "What the application doesn't know is ignored" has two exceptions
+without `"objects": "strict"`: a key added to one variant of a union that another variant may have, and a key an object no longer lists but may still hold.

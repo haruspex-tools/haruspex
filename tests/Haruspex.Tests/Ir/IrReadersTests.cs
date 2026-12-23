@@ -134,7 +134,6 @@ public class IrReadersTests
         (typeof(IrObjectType), nameof(IrObjectType.Identity), NameOfAType, NameOfAType, NameOfAType),
         (typeof(IrObjectType), nameof(IrObjectType.Recursive), NameOfAType, NameOfAType, NameOfAType),
         (typeof(IrObjectType), nameof(IrObjectType.NameDeclared), NameOfAType, NameOfAType, NameOfAType),
-        (typeof(IrObjectType), nameof(IrObjectType.Open), Unsaid, null, null),
         (typeof(IrOverride), nameof(IrOverride.Object), InTheTypes, InTheTypes, InTheTypes),
         (typeof(IrOverride), nameof(IrOverride.Path), InTheTypes, InTheTypes, InTheTypes),
         (typeof(IrOverride), nameof(IrOverride.Setting), InTheTypes, InTheTypes, InTheTypes),

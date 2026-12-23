@@ -6,9 +6,12 @@ public static partial class IrFit
     {
         /// <summary>
         /// The pairs of type names followed so far, accepting first, which ends the walk at a recursive type. A pair met in JSON and out of it is
-        /// followed in each, since a date is written otherwise in the two.
+        /// followed in each, since a date is written otherwise in the two; so is one met beside other variants of a union, which refuse keys.
         /// </summary>
-        private readonly HashSet<(string Accepting, string Given, bool InJson)> followed = [];
+        private readonly HashSet<Followed> followed = [];
+
+        /// <summary>A pair of type names, and what about its place changes the answer.</summary>
+        private sealed record Followed(string Accepting, string Given, bool InJson, Collections.EquatableArray<IrType> Beside);
 
         /// <summary>
         /// The walk over two types at one place: whether every value of the one given (<c>given</c>) is one the other
@@ -22,9 +25,9 @@ public static partial class IrFit
         /// been kept, a later walk would take that pair as fitting.
         /// </remarks>
         private sealed partial class Values(
-            ObjectWalk walk, Flow flow, List<IrFitFinding> findings, HashSet<(string Accepting, string Given, bool InJson)>? trial = null, bool json = false)
+            ObjectWalk walk, Flow flow, List<IrFitFinding> findings, HashSet<Followed>? trial = null, bool json = false)
         {
-            private readonly HashSet<(string Accepting, string Given, bool InJson)> followed = trial ?? walk.followed;
+            private readonly HashSet<Followed> followed = trial ?? walk.followed;
 
             /// <summary>Whether the values flow from the database to the application.</summary>
             private bool Returned => flow != Flow.Parameters;
@@ -41,8 +44,10 @@ public static partial class IrFit
                 ? "the application's schema refuses some of what the procedure may now return"
                 : "the application may send what the procedure no longer takes";
 
-            public void Type(IrPathSegment[] path, IrType accepting, IrType given)
+            /// <summary>Whether every value of the type given is one the accepting type takes, beside the types a value at the place may have instead (<see cref="AtKey"/>).</summary>
+            public void Type(IrPathSegment[] path, IrType accepting, IrType given, IReadOnlyList<IrType>? beside = null)
             {
+                beside ??= [];
                 switch (accepting, given)
                 {
                     // In a result, an unknown is written as a schema that accepts anything (z.unknown(), {}). For a parameter it is
@@ -60,14 +65,14 @@ public static partial class IrFit
                         return;
                     case (IrUnion union, IrUnion variants):
                         foreach (var variant in variants.Variants)
-                            OneOf(path, union, variant);
+                            OneOf(path, union, variant, beside);
                         return;
                     case (IrUnion union, _):
-                        OneOf(path, union, given);
+                        OneOf(path, union, given, beside);
                         return;
                     case (_, IrUnion variants):
                         foreach (var variant in variants.Variants)
-                            Type(path, accepting, variant);
+                            Type(path, accepting, variant, beside);
                         return;
                 }
 
@@ -92,22 +97,22 @@ public static partial class IrFit
                         Scalar(path, scalar, (IrScalar)given);
                         break;
                     case IrArray array:
-                        Array(path, array, (IrArray)given);
+                        Array(path, array, (IrArray)given, beside);
                         break;
                     case IrTuple tuple:
-                        Tuple(path, tuple, (IrTuple)given);
+                        Tuple(path, tuple, (IrTuple)given, beside);
                         break;
                     case IrRecord record:
                         var values = (IrRecord)given;
                         IrPathSegment[] inside = [.. path, new IrPathValues()];
                         Nullability(inside, record.ValuesNullableBecause, values.ValuesNullableBecause);
-                        Type(inside, record.Values, values.Values);
+                        Type(inside, record.Values, values.Values, [.. beside.SelectMany(ValuesOf)]);
                         break;
                     case IrRef reference:
-                        Reference(path, reference.Name, ((IrRef)given).Name);
+                        Reference(path, reference.Name, ((IrRef)given).Name, beside);
                         break;
                     case IrJsonText text:
-                        JsonText(path, text, (IrJsonText)given);
+                        JsonText(path, text, (IrJsonText)given, beside);
                         break;
                     case IrImport:
                         // The application's own type, named in its config file: only the same one is known to accept the same values.
@@ -120,21 +125,32 @@ public static partial class IrFit
                 }
             }
 
-            /// <summary>A value that must fit one of a union's variants whole: each is tried, and the union is refused whole when none fits.</summary>
-            private void OneOf(IrPathSegment[] path, IrUnion union, IrType given)
+            /// <summary>
+            /// A value that must fit one of a union's variants whole: each is tried beside the others. When none fits, the union is refused whole, or,
+            /// where a key its schema refuses is all that keeps the value out of one, for that key.
+            /// </summary>
+            private void OneOf(IrPathSegment[] path, IrUnion union, IrType given, IReadOnlyList<IrType> beside)
             {
+                List<IrFitFinding>? key = null;
+                List<IrType> outer = [.. beside.Except(union.Variants)];
                 foreach (var variant in union.Variants)
                 {
                     var trial = new List<IrFitFinding>();
-                    new Values(walk, flow, trial, [.. followed], json).Type(path, variant, given);
+                    new Values(walk, flow, trial, [.. followed], json).Type(path, variant, given, Returned ? [.. union.Variants.Where(v => v != variant), .. outer] : []);
                     if (trial.All(f => f.Verdict == IrFitVerdict.Ignored))
                     {
                         findings.AddRange(trial);
                         return;
                     }
+
+                    if (trial.Where(f => f.Verdict == IrFitVerdict.Refused).All(f => f.Why is ListedBeside or MayBeBeside or StrictRefuses))
+                        key ??= trial;
                 }
 
-                Refuse(IrChangeKind.TypeChanged, path, Refusal, IrClaimText.Type(union), IrClaimText.Type(given));
+                if (key is not null)
+                    findings.AddRange(key);
+                else
+                    Refuse(IrChangeKind.TypeChanged, path, Refusal, IrClaimText.Type(union), IrClaimText.Type(given));
             }
 
             private void Scalar(IrPathSegment[] path, IrScalar accepting, IrScalar given)
@@ -267,17 +283,17 @@ public static partial class IrFit
                 static string Match(IrValueSet set) => IrWireNames.Of(set.Match) + (set.Match is IrCanonicalMatch canonical ? $" ({canonical.FoldName})" : "");
             }
 
-            private void Array(IrPathSegment[] path, IrArray accepting, IrArray given)
+            private void Array(IrPathSegment[] path, IrArray accepting, IrArray given, IReadOnlyList<IrType> beside)
             {
                 if ((given.MinItems ?? 0) < (accepting.MinItems ?? 0) || (accepting.MaxItems is { } most && !(given.MaxItems <= most)))
                     Refuse(IrChangeKind.ItemsBoundsChanged, path, Refusal, IrClaimText.Items(accepting.MinItems, accepting.MaxItems), IrClaimText.Items(given.MinItems, given.MaxItems));
 
                 IrPathSegment[] items = [.. path, new IrPathItems()];
                 Nullability(items, accepting.ItemsNullableBecause, given.ItemsNullableBecause);
-                Type(items, accepting.Items, given.Items);
+                Type(items, accepting.Items, given.Items, [.. beside.SelectMany(ItemsOf)]);
             }
 
-            private void Tuple(IrPathSegment[] path, IrTuple accepting, IrTuple given)
+            private void Tuple(IrPathSegment[] path, IrTuple accepting, IrTuple given, IReadOnlyList<IrType> beside)
             {
                 if (accepting.Items.Count != given.Items.Count)
                 {
@@ -289,17 +305,17 @@ public static partial class IrFit
                 {
                     IrPathSegment[] element = [.. path, new IrPathIndex(i)];
                     Nullability(element, accepting.Items[i].NullableBecause, given.Items[i].NullableBecause);
-                    Type(element, accepting.Items[i].Type, given.Items[i].Type);
+                    Type(element, accepting.Items[i].Type, given.Items[i].Type, [.. beside.SelectMany(b => ItemsOf(b, i, accepting.Items.Count))]);
                 }
             }
 
-            private void JsonText(IrPathSegment[] path, IrJsonText accepting, IrJsonText given)
+            private void JsonText(IrPathSegment[] path, IrJsonText accepting, IrJsonText given, IReadOnlyList<IrType> beside)
             {
                 // JSON text whose content isn't typed is checked as a string, which any JSON text is.
                 if (accepting.Content is not { } content)
                     return;
                 if (given.Content is { } inside)
-                    Type([.. path, new IrPathJson()], content, inside);
+                    Type([.. path, new IrPathJson()], content, inside, [.. beside.OfType<IrJsonText>().Select(t => t.Content).OfType<IrType>()]);
                 else
                     Refuse(IrChangeKind.TypeChanged, path, Refusal, IrClaimText.Type(accepting), IrClaimText.Type(given));
             }
@@ -309,12 +325,15 @@ public static partial class IrFit
 
             /// <summary>
             /// An object type on each side, compared field by field, once for each pair of names. A key the accepting type doesn't
-            /// list is set aside, or refused under <c>"objects": "strict"</c>; a key it lists must arrive whenever it requires it.
+            /// list is set aside, or refused under <c>"objects": "strict"</c> or where another variant of a union may have it
+            /// (<see cref="Listed"/>); a key it lists must arrive whenever it requires it. An open type (<see cref="IrObjectType.Open"/>) takes any key,
+            /// and one given may hold any, of any JSON value.
             /// A key's order is no matter: an object is read by its keys' names.
             /// </summary>
-            private void Reference(IrPathSegment[] path, string accepting, string given)
+            private void Reference(IrPathSegment[] path, string accepting, string given, IReadOnlyList<IrType> beside)
             {
-                if (!followed.Add((accepting, given, InJson(path))))
+                beside = [.. beside.Where(b => b is not IrRef same || same.Name != accepting).SelectMany(Flat).Distinct()];
+                if (!followed.Add(new Followed(accepting, given, InJson(path), [.. beside])))
                     return;
 
                 // The application reads a row by its keys, so columns without a name are compared as the key "" it finds them
@@ -323,6 +342,7 @@ public static partial class IrFit
                 var sent = IrKeyedRow.Fields(Given.Types[given]);
                 var fields = sent.ToDictionary(KeyOf, StringComparer.Ordinal);
                 var known = accepted.ToDictionary(KeyOf, StringComparer.Ordinal);
+                var (takesAny, mayHoldAny) = (Accepting.Types[accepting].Open, Given.Types[given].Open);
                 foreach (var field in accepted)
                 {
                     IrPathSegment[] at = [.. path, new IrPathKey(KeyOf(field))];
@@ -331,6 +351,8 @@ public static partial class IrFit
                         // A key the schema already allows to be left out may go: it then never arrives, which it accepts.
                         if (field.Presence == IrPresence.Always)
                             Refuse(IrChangeKind.FieldRemoved, at, "the application's schema requires the key", IrClaimText.Value(field.Type, field.Nullable), null);
+                        else if (Returned && mayHoldAny && !TakesAnyValue(field))
+                            Refuse(IrChangeKind.FieldRemoved, at, "the object may now hold any key, so this one may arrive with a value of any type", IrClaimText.Value(field.Type, field.Nullable), null);
                         continue;
                     }
 
@@ -351,17 +373,34 @@ public static partial class IrFit
                     // A key left out when null is written as optional and never null: it may now come as null.
                     if (field.Presence == IrPresence.OmittedWhenNull && arrives.Presence != IrPresence.OmittedWhenNull && arrives.NullableBecause.Count > 0)
                         Refuse(IrChangeKind.PresenceChanged, at, "the application's schema has the key left out when null, and refuses a null", IrWireNames.Of(field.Presence), IrWireNames.Of(arrives.Presence));
-                    Type(at, field.Type, arrives.Type);
+                    Type(at, field.Type, arrives.Type, [.. beside.SelectMany(b => AtKey(b, KeyOf(field)))]);
+                }
+
+                // An open type's schema keeps a key it doesn't list, whatever its value.
+                if (Returned && takesAny)
+                    return;
+
+                var strict = walk.Options.StrictObjects;
+                if (Returned && mayHoldAny)
+                {
+                    var listed = beside.Any(b => Listed(b).Any(k => !known.ContainsKey(k))) || Closed(path, beside);
+                    Report(
+                        IrChangeKind.TypeChanged,
+                        path,
+                        strict || listed ? IrFitVerdict.Refused : IrFitVerdict.Ignored,
+                        listed ? MayBeBeside : strict ? StrictRefuses : "the application's schema strips a key it doesn't list",
+                        IrClaimText.Openness(Accepting.Types[accepting]),
+                        IrClaimText.Openness(Given.Types[given]));
                 }
 
                 foreach (var field in sent.Where(f => !known.ContainsKey(KeyOf(f))))
                 {
-                    var strict = walk.Options.StrictObjects;
+                    var why = !Returned ? null : beside.Any(b => Listed(b).Contains(KeyOf(field))) ? ListedBeside : Closed(path, beside) ? MayBeBeside : null;
                     Report(
                         IrChangeKind.FieldAdded,
                         [.. path, new IrPathKey(KeyOf(field))],
-                        strict ? IrFitVerdict.Refused : IrFitVerdict.Ignored,
-                        strict ? "the application's schema, with \"objects\": \"strict\", refuses a key it doesn't list" : "the application's schema strips a key it doesn't list",
+                        strict || why is not null ? IrFitVerdict.Refused : IrFitVerdict.Ignored,
+                        why ?? (strict ? StrictRefuses : "the application's schema strips a key it doesn't list"),
                         null,
                         IrClaimText.Value(field.Type, field.Nullable));
                 }
