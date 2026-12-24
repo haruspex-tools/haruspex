@@ -2,6 +2,7 @@ using Haruspex.Cli;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Sources;
 using Haruspex.SqlServer.Sources.Projects;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -140,8 +141,23 @@ public partial class SqlProjectReaderTests
         Assert.Empty(read.Diagnostics);
         Assert.Equal(new SourceLocation("deploy/post.sql", 1, 1), Assert.Single(read.Model.FindTable(new ObjectName("dbo", "ingot"))!.Checks).DisabledAt);
         Assert.Equal(
-            new Redefinition(new ObjectName("dbo", "list"), RedefiningStatement.AlterProcedure, new SourceLocation("deploy/seed.sql", 3, 1)),
+            new Redefinition(new ObjectName("dbo", "list"), RedefiningStatement.AlterProcedure, new SourceLocation("deploy/seed.sql", 3, 1)) { Timing = RedefinitionTiming.Deployment },
             read.Model.FindProcedure(new ObjectName("dbo", "list"))!.Redefinition);
+    }
+
+    [Fact]
+    public void A_table_a_deployment_script_alters_is_changed_at_each_deployment()
+    {
+        using var folder = new TempDirectory();
+        var read = Read(
+            folder,
+            Sdk("<ItemGroup><PostDeploy Include=\"deploy\\post.sql\" /></ItemGroup>"),
+            ("p/ingot.sql", Ingot),
+            ("p/deploy/post.sql", "ALTER TABLE dbo.ingot ALTER COLUMN grade int NULL;\n"));
+
+        Assert.Equal(
+            "dbo.ingot is changed by ALTER TABLE at deploy/post.sql:1:1, in a script every deployment runs, and haruspex doesn't apply that change.",
+            Redefinitions.Why(read.Model.FindTableRedefinition(new ObjectName("dbo", "ingot"))!));
     }
 
     [Fact]

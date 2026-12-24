@@ -87,7 +87,7 @@ public static class IrReasons
     {
         IrUnknownReason.UnsupportedStatement => "a statement it runs is not modelled yet",
         IrUnknownReason.ExternalCode => "it is made by code outside the project, such as a CLR procedure",
-        IrUnknownReason.Redefined => "the object is defined more than once, so which definition applies depends on order",
+        IrUnknownReason.Redefined => "the object is defined more than once, or another statement changes it or what its name means",
         IrUnknownReason.UnsupportedQuery => "a query form is not modelled yet",
         IrUnknownReason.UnsupportedExpression => "an expression or function is not modelled yet",
         IrUnknownReason.UnsupportedSource => "a table source or join is not modelled yet",

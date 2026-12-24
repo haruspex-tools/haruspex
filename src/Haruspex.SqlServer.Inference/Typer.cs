@@ -746,14 +746,13 @@ internal sealed partial class Typer(
         : SqlTypes.ToShape(SchemaRules.ColumnFacts(model, table, column), column.Type, column.At);
 
     /// <summary>
-    /// The IR's reason for a binding problem. A table changed after its definition was reported as an unsupported
-    /// source before binding had a layer of its own, and still is; a reference form the binder does not model is
-    /// an unsupported expression.
+    /// The IR's reason for a binding problem. A reference form the binder does not model is an unsupported expression.
     /// </summary>
     private static UnknownShape Unknown(BindingProblem problem) => new(
         problem.Kind switch
         {
-            BindingProblemKind.UnsupportedSource or BindingProblemKind.TableRedefined => IrUnknownReason.UnsupportedSource,
+            BindingProblemKind.UnsupportedSource => IrUnknownReason.UnsupportedSource,
+            BindingProblemKind.TableRedefined => IrUnknownReason.Redefined,
             BindingProblemKind.UnresolvedTable => IrUnknownReason.UnresolvedTable,
             BindingProblemKind.UnresolvedColumn => IrUnknownReason.UnresolvedColumn,
             BindingProblemKind.UnsupportedReference => IrUnknownReason.UnsupportedExpression,

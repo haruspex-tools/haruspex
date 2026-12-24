@@ -2509,11 +2509,11 @@ derived table would be, in its own file and with its own `ANSI_NULLS` (kept from
 (`A_view_column_list_names_every_column_and_no_more`); views over views, joins, `APPLY` and CTEs inside it follow the
 rules above. `WITH SCHEMABINDING` only stops its tables changing; table hints such as `NOEXPAND` change how it is read,
 not what it returns (`Noexpand_is_refused_on_a_view_without_an_index_and_on_one_with_it_returns_the_same_rows`). A view
-outside the project stays `unresolved-table`, as does one defined more than once (created and altered: which definition
-applies depends on the order the scripts run), and one that reads itself through other views (SQL Server refuses it). A
-view whose query has `FOR XML`/`FOR JSON` is `unsupported-query`; one whose query is a set operation is read as one, and has no
-key. Views are read in procedures and in functions' bodies too (a table-valued function's, and a scalar function's
-subqueries).
+outside the project stays `unresolved-table`; one that two scripts define, or that one creates and another alters, is
+`redefined`, since which definition applies depends on the order the scripts run; and one that reads itself through
+other views (SQL Server refuses it). A view whose query has `FOR XML`/`FOR JSON` is `unsupported-query`; one whose
+query is a set operation is read as one, and has no key. Views are read in procedures and in functions' bodies too (a
+table-valued function's, and a scalar function's subqueries).
 
 **`SELECT *` in a view** is expanded as anywhere else ("`SELECT *`" below). SQL Server binds it when the view is created and
 keeps that list until the view is refreshed (`A_view_binds_select_star_when_it_is_created`: a column added later is not in it);

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
 
@@ -415,14 +416,15 @@ internal sealed class SchemaDeclarations
             [.. TablesInEffect().Select(t => keysNotEnforced ? TargetPlatform.WithoutKeys(t) : t).Select(AsLeft)],
             UserTypes.Values.Select(AsLeft),
             ProceduresInEffect()
-                .Select(p => p.Redefinition is null && deployed(p.Name) is { } why ? p with { Redefinition = why } : p),
+                .Select(p => p with { Redefinition = Timed(p, p.Redefinition ?? deployed(p.Name)) }),
             DefinitionsInEffect.Modules(Functions, FunctionChanges, (function, why) => function with { Redefinition = why }, alterAloneStands: false)
-                .Select(f => f.Redefinition is null && deployed(f.Name) is { } why ? f with { Redefinition = why } : f).Select(AsLeft),
-            DefinitionsInEffect.Views(Views).Select(v => v.Redefinition is null && deployed(v.Name) is { } why ? v with { Redefinition = why } : v).Select(AsLeft),
+                .Select(f => f with { Redefinition = Timed(f, f.Redefinition ?? deployed(f.Name)) }).Select(AsLeft),
+            DefinitionsInEffect.Views(Views).Select(v => v with { Redefinition = Timed(v, v.Redefinition ?? deployed(v.Name)) }).Select(AsLeft),
             SettleSynonyms(),
             Triggers,
             CascadingKeys,
-            [.. changed.Values, .. DefinitionsInEffect.TablesChangedAfter(Tables, changed, PeriodDrops, UnreadDeployments)])
+            [.. changed.Values.Concat(DefinitionsInEffect.TablesChangedAfter(Tables, changed, PeriodDrops, UnreadDeployments))
+                .Select(change => Timed(Tables.GetValueOrDefault(change.Name), change))])
         {
             Settings = settings,
             DefaultCollation = settings?.Collation,
@@ -439,6 +441,11 @@ internal sealed class SchemaDeclarations
             UnreadTriggers = [.. UnreadDeployments.Where(u => u.MayCreateTriggers).Select(u => new UnreadTriggers(u.TriggerNames is { } names ? [.. names.Order(StringComparer.OrdinalIgnoreCase)] : null, u.At))],
         };
     }
+
+    /// <summary>The change, known to be in the script that defines <paramref name="defined"/> where it is.</summary>
+    [return: NotNullIfNotNull(nameof(change))]
+    private static Redefinition? Timed(SchemaObject? defined, Redefinition? change) =>
+        change is { Timing: RedefinitionTiming.AnotherScript } && defined?.Span.Start.File == change.At.File ? change with { Timing = RedefinitionTiming.SameScript } : change;
 
     /// <summary>The object, marked as one that may not stand where a script may take it away or rename it or a part of it.</summary>
     private static T AsLeft<T>(T named, HashSet<string> takenAway)

@@ -12,8 +12,17 @@ public static class Redefinitions
         ArgumentNullException.ThrowIfNull(redefinition);
         return redefinition.Statement == RedefiningStatement.UnreadScript
             ? $"{redefinition.Name} is named in a deployment script at {redefinition.At} that haruspex can't read, so what it does to it isn't known."
-            : $"{redefinition.Name} is changed by {Statement(redefinition.Statement)} at {redefinition.At}, and which definition applies depends on the order the scripts run.";
+            : $"{redefinition.Name} is changed by {Statement(redefinition.Statement)} at {redefinition.At}, {Consequence(redefinition.Timing)}";
     }
+
+    /// <summary>What follows from when the change runs, which ends the sentence.</summary>
+    private static string Consequence(RedefinitionTiming timing) => timing switch
+    {
+        RedefinitionTiming.AnotherScript => "and which definition applies depends on the order the scripts run.",
+        RedefinitionTiming.SameScript => "in the script that defines it, and haruspex doesn't apply that change.",
+        RedefinitionTiming.Deployment => "in a script every deployment runs, and haruspex doesn't apply that change.",
+        RedefinitionTiming.AnyTime => "which may run at any time, so which definition applies isn't known.",
+    };
 
     /// <summary>Why a name may mean another object than the one the model gives it, in a sentence.</summary>
     /// <param name="written">The name as written: without its schema, or with it.</param>

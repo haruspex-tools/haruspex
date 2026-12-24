@@ -78,7 +78,7 @@ public static class InferenceCodes
     public static DiagnosticCode UnsupportedStatement { get; } = Unknown(2001, "A statement that isn't modelled yet");
 
     /// <summary>An unknown for <see cref="IrUnknownReason.Redefined"/>.</summary>
-    public static DiagnosticCode Redefined { get; } = Unknown(2003, "An object whose definition depends on the order of scripts");
+    public static DiagnosticCode Redefined { get; } = Unknown(2003, "An object defined again, or changed by another statement");
 
     /// <summary>An unknown for <see cref="IrUnknownReason.UnsupportedQuery"/>.</summary>
     public static DiagnosticCode UnsupportedQuery { get; } = Unknown(2004, "A query form that isn't modelled yet");

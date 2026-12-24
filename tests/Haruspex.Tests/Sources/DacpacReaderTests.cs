@@ -82,9 +82,9 @@ public partial class DacpacReaderTests
         Assert.Empty(read.Diagnostics);
         Assert.Equal(new SourceLocation("smelter.dacpac/postdeploy.sql", 1, 1), Assert.Single(read.Model.FindTable(Ingot)!.Checks).DisabledAt);
         Assert.Equal(
-            new Redefinition(new ObjectName("dbo", "list_ingots"), RedefiningStatement.AlterProcedure, new SourceLocation("smelter.dacpac/postdeploy.sql", 3, 1)),
+            new Redefinition(new ObjectName("dbo", "list_ingots"), RedefiningStatement.AlterProcedure, new SourceLocation("smelter.dacpac/postdeploy.sql", 3, 1)) { Timing = RedefinitionTiming.Deployment },
             read.Model.FindProcedure(new ObjectName("dbo", "list_ingots"))!.Redefinition);
-        Assert.Equal(new Redefinition(Mould, RedefiningStatement.DropTable, new SourceLocation("smelter.dacpac/predeploy.sql", 1, 1)), read.Model.FindTableRedefinition(Mould));
+        Assert.Equal(new Redefinition(Mould, RedefiningStatement.DropTable, new SourceLocation("smelter.dacpac/predeploy.sql", 1, 1)) { Timing = RedefinitionTiming.Deployment }, read.Model.FindTableRedefinition(Mould));
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public partial class DacpacReaderTests
         Assert.Equal("orchard.dacpac/[grove].[load_crates]", Assert.Single(crate.UniqueKeys, k => k.Name == "ux_crate_tag").DisabledAt?.File);
         Assert.Equal(new SourceLocation("orchard.dacpac/postdeploy.sql", 5, 1), Assert.Single(tree.Checks).DisabledAt);
         Assert.Equal(
-            new Redefinition(new ObjectName("grove", "count_trees"), RedefiningStatement.AlterProcedure, new SourceLocation("orchard.dacpac/postdeploy.sql", 11, 1)),
+            new Redefinition(new ObjectName("grove", "count_trees"), RedefiningStatement.AlterProcedure, new SourceLocation("orchard.dacpac/postdeploy.sql", 11, 1)) { Timing = RedefinitionTiming.Deployment },
             read.Model.FindProcedure(new ObjectName("grove", "count_trees"))!.Redefinition);
     }
 

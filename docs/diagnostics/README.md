@@ -68,7 +68,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 |---|---|---|
 | [HAR2001](HAR2001.md) | note | A statement that isn't modelled yet |
 | [HAR2002](HAR2002.md) | note | Results from code outside the project (retired) |
-| [HAR2003](HAR2003.md) | note | An object whose definition depends on the order of scripts |
+| [HAR2003](HAR2003.md) | note | An object defined again, or changed by another statement |
 | [HAR2004](HAR2004.md) | note | A query form that isn't modelled yet |
 | [HAR2005](HAR2005.md) | note | An expression that isn't modelled yet |
 | [HAR2006](HAR2006.md) | note | A table source that isn't modelled yet |

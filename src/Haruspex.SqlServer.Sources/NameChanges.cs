@@ -35,8 +35,9 @@ internal static class NameChanges
     /// <param name="at">Where it is.</param>
     /// <param name="caller">Whether a name without a schema is the caller's (in a body) rather than <c>dbo</c>'s.</param>
     /// <param name="deployment">Whether it is in a deployment script, where a view, function or procedure may be created.</param>
+    /// <param name="timing">When it runs, beside the definitions.</param>
     /// <param name="into">What the source declares, which this adds to.</param>
-    public static void Read(TSqlStatement statement, SourceLocation at, bool caller, bool deployment, SchemaDeclarations into)
+    public static void Read(TSqlStatement statement, SourceLocation at, bool caller, bool deployment, RedefinitionTiming timing, SchemaDeclarations into)
     {
         void Add(NameSet space, SchemaObjectName name, bool appears, string what, ObjectName? from = null)
         {
@@ -101,7 +102,7 @@ internal static class NameChanges
                 break;
             case ExecuteStatement { ExecuteSpecification.ExecutableEntity: ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called } rename }
                 when called.BaseIdentifier.Value.Equals("sp_rename", StringComparison.OrdinalIgnoreCase):
-                Rename(rename.Parameters, at, caller, into);
+                Rename(rename.Parameters, at, caller, timing, into);
                 break;
         }
     }
@@ -110,7 +111,7 @@ internal static class NameChanges
     /// <c>sp_rename</c> with literal arguments (see the remarks). Its parameters are <c>@objname</c>, <c>@newname</c> and
     /// <c>@objtype</c>, given in that order or by name.
     /// </summary>
-    private static void Rename(IList<ExecuteParameter> parameters, SourceLocation at, bool caller, SchemaDeclarations into)
+    private static void Rename(IList<ExecuteParameter> parameters, SourceLocation at, bool caller, RedefinitionTiming timing, SchemaDeclarations into)
     {
         string[] names = ["@objname", "@newname", "@objtype"];
         var given = new string?[3];
@@ -135,9 +136,9 @@ internal static class NameChanges
                 break;
             case "COLUMN" when parts.Count is 2 or 3:
                 var table = new ObjectName(parts.Count == 3 ? parts[0] : "dbo", parts[^2]);
-                into.TableChanges.TryAdd(table, new Redefinition(table, RedefiningStatement.AlterTable, at));
+                into.TableChanges.TryAdd(table, new Redefinition(table, RedefiningStatement.AlterTable, at) { Timing = timing });
                 if (parts.Count == 2 && caller)
-                    into.AnySchemaTableChanges.Add(new Redefinition(table, RedefiningStatement.AlterTable, at));
+                    into.AnySchemaTableChanges.Add(new Redefinition(table, RedefiningStatement.AlterTable, at) { Timing = timing });
                 break;
             case "INDEX" when parts.Count is 2 or 3:
                 into.KeyDisables.Add(new KeyDisable(new ObjectName(parts.Count == 3 ? parts[0] : "dbo", parts[^2]), parts.Count == 3 || !caller, parts[^1], at));

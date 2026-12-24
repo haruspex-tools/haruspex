@@ -26,7 +26,7 @@ HAR1026 W A source built for a platform other than SQL Server [Haruspex.SqlServe
 HAR1027 E A query file begins with a statement that must start a batch [Haruspex.SqlServer.Sources.SourceCodes.QueryMustStartBatch]
 HAR2001 N A statement that isn't modelled yet [Haruspex.SqlServer.Inference.InferenceCodes.UnsupportedStatement]
 HAR2002 N Results from code outside the project (retired) [Haruspex.SqlServer.Inference.InferenceCodes.ExternalCode]
-HAR2003 N An object whose definition depends on the order of scripts [Haruspex.SqlServer.Inference.InferenceCodes.Redefined]
+HAR2003 N An object defined again, or changed by another statement [Haruspex.SqlServer.Inference.InferenceCodes.Redefined]
 HAR2004 N A query form that isn't modelled yet [Haruspex.SqlServer.Inference.InferenceCodes.UnsupportedQuery]
 HAR2005 N An expression that isn't modelled yet [Haruspex.SqlServer.Inference.InferenceCodes.UnsupportedExpression]
 HAR2006 N A table source that isn't modelled yet [Haruspex.SqlServer.Inference.InferenceCodes.UnsupportedSource]

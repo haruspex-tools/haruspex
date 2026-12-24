@@ -90,7 +90,7 @@ Why a value or a result can't be typed: the IR's `unknowns` and `unknown` nodes.
 |---|---|
 | [`unsupported-statement`](unsupported-statement.md) | a statement it runs is not modelled yet |
 | [`external-code`](external-code.md) | it is made by code outside the project, such as a CLR procedure |
-| [`redefined`](redefined.md) | the object is defined more than once, so which definition applies depends on order |
+| [`redefined`](redefined.md) | the object is defined more than once, or another statement changes it or what its name means |
 | [`unsupported-query`](unsupported-query.md) | a query form is not modelled yet |
 | [`unsupported-expression`](unsupported-expression.md) | an expression or function is not modelled yet |
 | [`unsupported-source`](unsupported-source.md) | a table source or join is not modelled yet |

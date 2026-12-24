@@ -410,8 +410,8 @@ public partial class StatementFlowTests
             ("p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT t.id FROM dbo.t AS t;"),
         ];
 
-        Assert.Equal(IrUnknownReason.UnsupportedSource, Assert.Single(InferProcedure.Infer("dbo.make", files).Unknowns).Reason);
-        Assert.Equal(IrUnknownReason.UnsupportedSource, Assert.Single(InferProcedure.Infer("dbo.p", files).Unknowns).Reason);
+        Assert.Equal(IrUnknownReason.Redefined, Assert.Single(InferProcedure.Infer("dbo.make", files).Unknowns).Reason);
+        Assert.Equal(IrUnknownReason.Redefined, Assert.Single(InferProcedure.Infer("dbo.p", files).Unknowns).Reason);
     }
 
     [Theory]

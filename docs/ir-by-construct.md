@@ -138,9 +138,9 @@ README):
   the inference reference, "Refinement". A `FOR JSON` subquery that is not null has at least one item,
   since over no rows it is NULL, not `[]`.
 - **Changes after a definition withdraw claims.** A table altered (other than by adding or checking
-  constraints) or dropped after its `CREATE TABLE` becomes unknown (`unsupported-source`), and a procedure
-  altered or dropped by another script than its definition has unknown results (`redefined`), because which
-  definition applies depends on the order scripts run. Within one script, the definition that stands is read. A CLR procedure's results are unknown (`external-code`).
+  constraints) or dropped after its `CREATE TABLE` becomes unknown (`redefined`), as does what a procedure, function or view
+  altered or dropped by another script than its definition returns, because haruspex doesn't apply the change, and which
+  script runs first isn't known. Within one script, the definition that stands is read. A CLR procedure's results are unknown (`external-code`).
 - **Live JSON versus JSON text.** A `FOR JSON` subquery with its array wrapper, a JSON constructor, `json_query`
   over any JSON, and a value of the native `json` type nest as JSON, in `FOR JSON` and in the constructors, also
   through a scalar subquery. Any other string is escaped as text, even one holding JSON: a `FOR JSON` subquery
