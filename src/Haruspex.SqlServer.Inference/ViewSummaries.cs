@@ -31,7 +31,7 @@ internal sealed class ViewSummaries(DatabaseModel model)
         if (calls.TryGetValue(key, out var found))
             return found;
         if (!reading.Add(function.Name))
-            return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.UnresolvedTable, $"{function.Name} reads itself through the functions and views it reads.", function.Span.Start));
+            return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Refused, $"{function.Name} reads itself through the functions and views it reads, which SQL Server refuses.", function.Span.Start));
 
         try
         {
@@ -70,7 +70,7 @@ internal sealed class ViewSummaries(DatabaseModel model)
         if (view.Redefinition is not null)
             return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.UnresolvedTable, $"{view.Name} is defined more than once, and which definition applies depends on the order the scripts run.", Nowhere));
         if (!reading.Add(view.Name))
-            return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.UnresolvedTable, $"{view.Name} reads itself through the views it reads, which SQL Server refuses.", Nowhere));
+            return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Refused, $"{view.Name} reads itself through the views it reads, which SQL Server refuses.", Nowhere));
 
         try
         {

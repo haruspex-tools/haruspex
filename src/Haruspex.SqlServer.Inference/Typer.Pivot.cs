@@ -218,5 +218,5 @@ internal sealed partial class Typer
 
     /// <summary>An operator SQL Server refuses: unknown, saying why.</summary>
     private static LocalRelationValues Refuses(string name, string operation, string why, SourceLocation at) =>
-        LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"SQL Server refuses the {operation} {name}: {why}", at));
+        LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"SQL Server refuses the {operation} {name}: {why}", at));
 }

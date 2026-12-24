@@ -85,6 +85,7 @@ internal static class LongJson
         // Folded to 'p', it is a varchar(100) all the same, since the query's column is of another collation than the column outside it named as it is.
         ["query_folded_inner"] = "SELECT IIF(1 = 1, 'p', (SELECT TOP (1) brief FROM dbo.note)) AS v FROM dbo.doc AS d",
         ["query_folded_star"] = "SELECT IIF(1 = 1, 'p', (SELECT * FROM dbo.note)) AS v FROM dbo.doc AS d",
+        ["query_parameter_written"] = "SELECT JSON_OBJECT('a': CASE WHEN d.i = 1 THEN IIF(d.i = 1, @p, d.brief_dos) ELSE JSON_QUERY(d.wide) END) AS v FROM dbo.doc AS d",
         ["query_union"] = "SELECT JSON_QUERY(d.wide) AS v FROM dbo.doc AS d UNION SELECT d.long FROM dbo.doc AS d UNION ALL SELECT JSON_OBJECT('k': 'b') FROM dbo.doc AS d",
 
         // A json value takes any text whole, and what it holds is data.
@@ -155,7 +156,7 @@ internal static class LongJson
     public const string Argument = """{"k":"a“b"}""";
 
     /// <summary>Whether a form has the parameter <c>@p varchar(100)</c>, declared to hold <c>{"k": string}</c>.</summary>
-    public static bool TakesParameter(string form) => form.StartsWith("parameter_", StringComparison.Ordinal);
+    public static bool TakesParameter(string form) => form.Contains("parameter_", StringComparison.Ordinal);
 
     /// <summary>What haruspex infers of a form, every column but <c>i</c> and <c>plain</c> declared to hold <c>{"k": string}</c>.</summary>
     public static IrDocument Infer(string form)

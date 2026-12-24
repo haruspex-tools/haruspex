@@ -295,8 +295,7 @@ public partial class FoldingTests
                                'h': CASE WHEN t.x = 1 THEN JSON_OBJECT('id': t.id) ELSE NULL END,
                                'i': CASE WHEN t.x = 1 THEN JSON_OBJECT('id': t.id) ELSE JSON_QUERY(N'[]') END,
                                'j': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE NULL END,
-                               'k': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE JSON_QUERY(N'[]') END,
-                               'n': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE N'n/a' END) AS o,
+                               'k': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE JSON_QUERY(N'[]') END) AS o,
                    JSON_ARRAY(CASE WHEN t.x IS NOT NULL THEN JSON_OBJECT('id': t.id) ELSE JSON_OBJECT('id': t.x) END) AS r,
                    JSON_MODIFY(N'{}', '$.m', CASE WHEN @p = 1 THEN NULL ELSE JSON_ARRAY(t.id) END) AS m,
                    (SELECT JSON_ARRAYAGG(CASE WHEN u.qty > 0 THEN JSON_OBJECT('q': u.qty) END) FROM dbo.u AS u WHERE u.t_id = t.id) AS g,
@@ -308,17 +307,16 @@ public partial class FoldingTests
         Assert.Equal(["id"], Fields(doc, In("a")).Select(f => f.Name));
         Assert.IsType<IrArray>(In("b"));
         Assert.IsType<IrArray>(In("c"));
-        foreach (var name in new[] { "d", "e", "f", "j", "k", "n" })
+        foreach (var name in new[] { "d", "e", "f", "j", "k" })
             Assert.True(In(name) is IrUnknownType, name);
         Assert.Equal(["id"], Fields(doc, Assert.IsType<IrJsonText>(In("h")).Content!).Select(f => f.Name));
         Assert.IsType<IrUnion>(Assert.IsType<IrJsonText>(In("i")).Content);
         string[] Why(string expression) => [.. doc.Unknowns.Where(u => u.Detail.StartsWith(expression + ":", StringComparison.Ordinal)).Select(u => u.Detail)];
         Assert.All(Why("CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) END"), d => Assert.EndsWith("json_query around it makes it JSON wherever it nests.", d, StringComparison.Ordinal));
-        Assert.DoesNotContain("json_query around it", Assert.Single(Why("CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE N'n/a' END")), StringComparison.Ordinal);
+        var mixed = Procedure("SELECT JSON_OBJECT('n': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE N'n/a' END) AS o FROM dbo.t AS t FOR JSON PATH;", "@p int");
+        Assert.DoesNotContain("json_query around it", Assert.Single(mixed.Unknowns, u => u.Path == "results").Detail, StringComparison.Ordinal);
         Assert.Equal(["id"], Fields(doc, Assert.Single(Assert.IsType<IrTuple>(Field(doc, "r").Type).Items).Type).Select(f => f.Name));
-        Assert.True(IsUnknown(doc, "m"));
-        Assert.True(IsUnknown(doc, "m"));
-        Assert.Contains("OPTION (RECOMPILE)", Assert.Single(doc.Unknowns, u => u.Path == "results[0][].m").Detail, StringComparison.Ordinal);
+        Assert.Contains("OPTION (RECOMPILE)", Assert.Single(doc.Unknowns, u => u.Path == "results[0][].m.m").Detail, StringComparison.Ordinal);
         Assert.Contains("in json_modify as the plan decides", Assert.Single(doc.Unknowns, u => u.Path == "results[0][].o.d").Detail, StringComparison.Ordinal);
         Assert.IsType<IrJsonText>(Assert.IsType<IrArray>(Field(doc, "g").Type).Items);
         Assert.IsType<IrUnknownType>(Assert.Single(Fields(doc, Field(doc, "w").Type)).Type);

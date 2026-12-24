@@ -109,6 +109,18 @@ public partial class ExecTests
         Assert.Contains(doc.Unknowns, u => u.Object == "dbo.p" && u.Detail.Contains("8108", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("t.id", IrUnknownReason.Refused)]
+    [InlineData("+t.id AS b", IrUnknownReason.Refused)]
+    [InlineData("CAST(t.id AS int) AS b", IrUnknownReason.UnsupportedStatement)]
+    public void The_identity_function_is_said_to_be_refused_only_beside_a_column_that_surely_is_one(string beside, IrUnknownReason reason)
+    {
+        // The server takes the cast, so the way out there is to declare the results, not to change the SQL.
+        var doc = InferProcedure.Infer("*.*", ("tables.sql", IdentityTables), ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT IDENTITY(int, 1, 1) AS a, {beside}, t.k INTO #x FROM dbo.t AS t; SELECT x.k FROM #x AS x;"));
+
+        Assert.Equal(reason, Assert.Single(doc.Unknowns, u => u.Object == "dbo.p" && u.Detail.Contains("8108", StringComparison.Ordinal)).Reason);
+    }
+
     [Fact]
     public void The_identity_function_beside_an_expression_that_stays_one_makes_a_table() =>
         // Observed: The_identity_function_beside_another_identity_column_is_refused (t.id + 0 is accepted).

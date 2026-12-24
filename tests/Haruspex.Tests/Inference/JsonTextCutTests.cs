@@ -35,6 +35,7 @@ public class JsonTextCutTests
     [InlineData("query_isnull_values")]
     [InlineData("query_path")]
     [InlineData("query_union")]
+    [InlineData("query_parameter_written")]
     public void Json_beside_json_query_s_that_may_cut_it_is_unknown(string form) =>
         Assert.IsType<IrUnknownType>(Field(LongJson.Infer(form), "v").Type);
 

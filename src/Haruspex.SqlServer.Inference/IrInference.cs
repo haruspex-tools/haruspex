@@ -109,6 +109,9 @@ public static class IrInference
         // (docs/decisions/0085-json-built-as-text-is-a-note-wherever-it-is-written.md).
         warnings.AddRange(JsonTextNotes.In(model, queries, summaries.JsonText));
 
+        // A query of more than one row, perhaps, whose JSON is claimed as one object (docs/decisions/0240-json-without-its-array-wrapper-is-claimed-as-one-object.md).
+        warnings.AddRange(SeveralObjects.In(model, queries, summaries.Several));
+
         // A result set returned as FOR XML, which FOR JSON would build typed (docs/decisions/0133-an-xml-value-is-a-kind-of-its-own-a-branded-string.md).
         warnings.AddRange(XmlResultNotes.In(model, queries));
 

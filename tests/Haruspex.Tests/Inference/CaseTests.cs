@@ -368,19 +368,24 @@ public class CaseTests
     [Fact]
     public void A_fallback_that_is_not_an_empty_array_or_object_is_not_typed_where_it_is_written_as_json()
     {
-        // ISNULL writes it unchecked: 'null' is JSON null that is not SQL NULL, so the key stays; '' and 'x' are not JSON.
+        // ISNULL writes it unchecked: 'null' is JSON null that is not SQL NULL, so the key stays; '' and a column's text are not JSON,
+        // so the document isn't known to be.
         // Through COALESCE it is text: JSON text of unknown content for 'null', and a plain string for 'x'.
         var doc = Procedure($"""
-            SELECT t.id, ISNULL({Lines}, 'null') AS a, ISNULL({Lines}, '') AS b, ISNULL({Lines}, t.short) AS c,
+            SELECT t.id, ISNULL({Lines}, 'null') AS a,
                    COALESCE({Lines}, 'null') AS d, COALESCE({Lines}, 'x') AS e, ISNULL({Lines}, {Lines}) AS f
             FROM dbo.t AS t FOR JSON PATH;
             """);
         Assert.True(IsUnknown(doc, "a"));
-        Assert.True(IsUnknown(doc, "b"));
-        Assert.True(IsUnknown(doc, "c"));
         Assert.Null(Assert.IsType<IrJsonText>(Field(doc, "d").Type).Content);
         Assert.Equal("nvarchar(max)", Sql(doc, "e"));
         Assert.IsType<IrArray>(Field(doc, "f").Type);
         Assert.Equal([IrNullRule.EmptySubquery], Rules(doc, "f"));
+
+        foreach (var fallback in (string[])["''", "t.short"])
+        {
+            var raw = Procedure($"SELECT t.id, ISNULL({Lines}, {fallback}) AS a FROM dbo.t AS t FOR JSON PATH;");
+            Assert.Null(Assert.Single(raw.Objects).Results);
+        }
     }
 }

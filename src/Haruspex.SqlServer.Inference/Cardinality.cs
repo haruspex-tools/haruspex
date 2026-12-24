@@ -15,21 +15,27 @@ namespace Haruspex.SqlServer.Inference;
 /// </summary>
 /// <remarks>
 /// A collaborator of the <see cref="Typer"/>, with its inputs passed in: what each source holds and the names in force come
-/// in the <see cref="ReadScope"/>, and whether the statement reads uncommitted as an argument. It holds the model and the
-/// binder only, and keeps nothing between questions.
+/// in the <see cref="ReadScope"/>, and whether the statement reads uncommitted as an argument. It holds the model, the
+/// binder and the summaries only, and keeps nothing between questions.
 /// </remarks>
 /// <param name="model">The model whose tables' keys and column types are read.</param>
 /// <param name="binder">The binder of the body being read, which says which source a column reads.</param>
-internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
+/// <param name="summaries">What the types of expressions are read from, for the warning's count alone.</param>
+internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Summaries summaries)
 {
+    private readonly Summaries summaries = summaries;
     private readonly DatabaseModel model = model;
     private readonly Binder binder = binder;
 
     /// <summary>How many rows <paramref name="query"/> returns, read in <paramref name="scope"/>.</summary>
     /// <param name="query">The query.</param>
     /// <param name="scope">Its scope, with what each of its sources holds attached.</param>
-    /// <param name="readUncommitted">Whether the statement may read uncommitted rows, so that no key holds (<see cref="Keyed"/>).</param>
-    public IrCardinality Of(QuerySpecification query, ReadScope scope, bool readUncommitted)
+    /// <param name="readUncommitted">Whether the statement may read uncommitted rows, so that no key holds (<see cref="Fixed"/>).</param>
+    /// <param name="committed">
+    /// Whether to count as though every row read were committed, so that a hint takes no key away: for the warning that a query may return
+    /// several rows (<see cref="SeveralObjects"/>), which a key the SQL already writes answers. A claim never rests on it.
+    /// </param>
+    public IrCardinality Of(QuerySpecification query, ReadScope scope, bool readUncommitted, bool committed = false)
     {
         IrCardinality rows;
         if (query.GroupByClause is null && (query.HavingClause is not null || HasAggregate(query, scope)))
@@ -54,7 +60,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
             // Grouping never makes more rows than it reads, so a filter that fixes every source's key bounds it too; but
             // ROLLUP, CUBE and GROUPING SETS add super-aggregate rows (observed:
             // Rollup_cube_and_grouping_sets_add_rows_whose_grouped_columns_are_null).
-            rows = !Typer.SuperAggregate(query) && Keyed(query, scope, readUncommitted) ? IrCardinality.AtMostOne : IrCardinality.Many;
+            rows = !Typer.SuperAggregate(query) && Fixed(query, scope, readUncommitted, committed, alone: false) is { } found && found.Count == scope.Bound.Sources.Count ? IrCardinality.AtMostOne : IrCardinality.Many;
 
             // A keyed read of a row an existence guard found, and holds for it still, finds it: exactly one row (FoundRow).
             if (rows == IrCardinality.AtMostOne && Guard(query, scope) is { Held: true })
@@ -173,8 +179,8 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
     }
 
     /// <summary>
-    /// Whether the filters fix a whole unique key of every source, so that the query returns at most one row. A source is
-    /// fixed when each column of one of its keys is compared with <c>=</c> to a value that is the same for every row of the
+    /// The sources a whole unique key of which the filters fix, or null when that isn't known; when it is every source, the query
+    /// returns at most one row. A source is fixed when each column of one of its keys is compared with <c>=</c> to a value that is the same for every row of the
     /// query: a literal, a variable, an enclosing query's column, or a column of a source already fixed; or tested with
     /// <c>IS NULL</c>, since a key holds one NULL at most (observed: A_unique_constraint_allows_one_null_only). Then each
     /// combination of fixed sources' rows matches at most one row of the next, and there is one combination at most.
@@ -187,17 +193,25 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
     /// variables (TableVariableValues) and temporary tables (TemporaryKeys) are keyed here, and a relation of at most one row is
     /// fixed already; a CTE, or a derived table of more rows, has no key.</para>
     /// </summary>
-    private bool Keyed(QuerySpecification query, ReadScope scope, bool readUncommitted)
+    /// <param name="query">The query.</param>
+    /// <param name="scope">Its scope.</param>
+    /// <param name="readUncommitted">Whether the statement may read uncommitted rows, so that no key holds.</param>
+    /// <param name="committed">Whether to count as though every row read were committed (<see cref="Of"/>).</param>
+    /// <param name="alone">
+    /// Whether each source must be one row for the whole query, whatever the others are (<see cref="IsOneRow"/>): a relation that an
+    /// <c>APPLY</c> reads then starts unfixed, since it is at most one row for each outer row only.
+    /// </param>
+    private HashSet<BoundSource>? Fixed(QuerySpecification query, ReadScope scope, bool readUncommitted, bool committed, bool alone)
     {
         if (scope.Bound.Sources.Count == 0)
-            return false;
+            return null;
 
         // A FULL JOIN is never bounded by its sides: two sides of one row each that do not match give two rows, and a key
         // tested IS NULL matches every row the other side null-extends (observed:
         // A_full_join_of_two_queries_of_at_most_one_row_can_return_two). A WHERE that fixes a key of each side by = would
         // bound it, which is not worth the care yet, so a query with one is many.
         if (query.FromClause?.TableReferences.Any(HasFullJoin) == true)
-            return false;
+            return null;
 
         // Each source's keys: a table's enforced ones, a view's (ViewKeys), a table variable's, a temporary table's as it stands. A
         // relation of at most one row is fixed from the start: it matches at most one row for each combination of the others' rows,
@@ -207,7 +221,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
         var keys = new Dictionary<BoundSource, List<List<KeyColumn>>>(ReferenceEqualityComparer.Instance);
         foreach (var source in scope.Bound.Sources)
         {
-            if (source.History || source.Uncommitted || readUncommitted)
+            if (source.History || (!committed && (source.Uncommitted || readUncommitted)))
             {
                 // Read uncommitted (a NOLOCK or READUNCOMMITTED hint, or the procedure's isolation level), a scan can return a
                 // row twice, so no key holds either; the same rule as history.
@@ -216,10 +230,10 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
                 // WHERE fixes, which the history repeats (FOR SYSTEM_TIME on a view applies to every temporal table under
                 // it), so it bounds nothing here. TOP (1) would still bound it, but the cardinality does not say why.
                 keys[source] = [];
-                if (source.Target is RelationTarget && scope.Of(source) is { Why: null, Rows: IrCardinality.One })
+                if ((!alone || !IsApplied(source, query)) && source.Target is RelationTarget && scope.Of(source) is { Why: null, Rows: IrCardinality.One })
                     fixedSources.Add(source);
                 else if (source.Target is UnresolvedTarget)
-                    return false;
+                    return null;
             }
             else if (source.Target is TableTarget { Table: var table })
             {
@@ -228,13 +242,13 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
             }
             else if (source.Target is RelationTarget && scope.Of(source) is { Why: null } values)
             {
-                if (values.Rows != IrCardinality.Many)
+                if ((!alone || !IsApplied(source, query)) && (values.Rows != IrCardinality.Many || (committed && values.CommittedRows != IrCardinality.Many)))
                     fixedSources.Add(source);
                 keys[source] = [.. values.Keys.Select(k => k.Ordinals.Zip(k.Types, (o, t) => new KeyColumn(null, o, t)).ToList())];
             }
             else
             {
-                return false;
+                return null;
             }
         }
 
@@ -250,7 +264,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
             progress = false;
             foreach (var source in scope.Bound.Sources.Where(s => !fixedSources.Contains(s)))
             {
-                if (keys[source].Any(key => key.All(column => conditions.Any(c => Fixes(c, source, column, scope, fixedSources)))))
+                if (keys[source].Any(key => key.All(column => conditions.Any(c => Fixes(c, source, column, scope, fixedSources, committed)))))
                 {
                     fixedSources.Add(source);
                     progress = true;
@@ -259,7 +273,34 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
         }
         while (progress);
 
-        return fixedSources.Count == scope.Bound.Sources.Count;
+        return fixedSources;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="source"/> is one row for every row <paramref name="query"/> returns, though the query may return many: its key
+    /// is fixed whatever the other sources are, and it isn't on an outer join's optional side, which is null-extended for some rows. Then
+    /// <c>FOR JSON AUTO</c>, whose outermost source it is, nests every row in one object (observed:
+    /// Auto_writes_one_object_for_each_row_of_its_outermost_table_that_stays_the_same). Counted as committed, as <see cref="Of"/> may be.
+    /// </summary>
+    public bool IsOneRow(BoundSource source, QuerySpecification query, ReadScope scope) =>
+        source.Optional is null && !Typer.SuperAggregate(query) && Fixed(query, scope, readUncommitted: false, committed: true, alone: true)?.Contains(source) == true;
+
+    /// <summary>
+    /// Whether <paramref name="source"/> is on an <c>APPLY</c>'s right side, read for each row of its left, so that one row of it is one for each
+    /// of those (observed: Auto_writes_one_object_for_each_row_of_its_outermost_table_that_stays_the_same).
+    /// </summary>
+    private static bool IsApplied(BoundSource source, QuerySpecification query)
+    {
+        bool Within(TableReference reference, bool applied) => reference switch
+        {
+            UnqualifiedJoin { UnqualifiedJoinType: UnqualifiedJoinType.CrossApply or UnqualifiedJoinType.OuterApply } apply =>
+                Within(apply.FirstTableReference, applied) || Within(apply.SecondTableReference, true),
+            JoinTableReference join => Within(join.FirstTableReference, applied) || Within(join.SecondTableReference, applied),
+            JoinParenthesisTableReference parenthesis => Within(parenthesis.Join, applied),
+            _ => applied && ReferenceEquals(reference, source.Syntax),
+        };
+
+        return query.FromClause?.TableReferences.Any(r => Within(r, applied: false)) == true;
     }
 
     private static bool HasFullJoin(TableReference reference) => reference switch
@@ -337,8 +378,11 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
         _ => [condition],
     };
 
-    /// <summary>Whether a condition fixes this column of this source, given the sources already fixed.</summary>
-    private bool Fixes(Fixing fixing, BoundSource source, KeyColumn column, ReadScope scope, HashSet<BoundSource> fixedSources)
+    /// <summary>
+    /// Whether a condition fixes this column of this source, given the sources already fixed. For the warning (<paramref name="committed"/>)
+    /// <c>key IN (@p)</c> fixes it, and so does any expression that is one value for the whole query (<see cref="IsOneValue"/>).
+    /// </summary>
+    private bool Fixes(Fixing fixing, BoundSource source, KeyColumn column, ReadScope scope, HashSet<BoundSource> fixedSources, bool committed)
     {
         if (fixing.Within is { } within && !within.Contains(source))
             return false;
@@ -367,14 +411,84 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
                 else
                     return false;
 
-                return column.Type is { } keyType
-                    && ValueType(Typer.Strip(other), source, scope, fixedSources) is { } valueType
-                    && InKeysType(keyType, valueType);
+                return IsFixedBy(other);
             }
+
+            case InPredicate { NotDefined: false, Subquery: null, Values: [var only] } among when committed && IsKeyColumn(among.Expression):
+                return IsFixedBy(only);
 
             default:
                 return false;
         }
+
+        bool IsFixedBy(ScalarExpression value) =>
+            column.Type is { } keyType
+            && ((ValueType(Typer.Strip(value), source, scope, fixedSources) is { } valueType && InKeysType(keyType, valueType))
+                || (committed && IsOneValue(Typer.Strip(value), keyType, scope, fixedSources)));
+    }
+
+    /// <summary>
+    /// Whether an expression is one value for the whole query, for the warning alone: it is computed (<c>SCOPE_IDENTITY()</c>,
+    /// <c>ISNULL(@p, 0)</c>, a scalar subquery), reads no column of a source that isn't fixed, and calls nothing that gives each row a value of
+    /// its own. Its type has to leave the key as it is, as a variable's has (<see cref="InKeysType"/>): a <c>varchar</c> key compared with an
+    /// <c>int</c>, or a <c>bigint</c> key with a <c>float</c>, is converted, and two keys can become one value (observed:
+    /// A_key_converted_to_the_type_it_is_compared_with_can_match_several_rows). Where the type isn't known (<see cref="OperandTypes"/>), a
+    /// string key isn't taken to be fixed and any other is, which can leave a warning out for a <c>float</c>.
+    /// </summary>
+    private bool IsOneValue(ScalarExpression value, BuiltInType key, ReadScope scope, HashSet<BoundSource> fixedSources)
+    {
+        if (value is Microsoft.SqlServer.TransactSql.ScriptDom.Literal or VariableReference or ColumnReferenceExpression or PrimaryExpression { Collation: not null })
+            return false;
+        var parts = new ValueParts();
+        value.Accept(parts);
+        if (parts.ForEachRow || !parts.Columns.TrueForAll(c => IsSame(c, scope.Bound)))
+            return false;
+        // Types of its own, not the summaries' (Summaries.OperandTypes): those know the CTEs bound so far, so what they answer here, and
+        // would remember for the checks of what CREATE refuses, would depend on what was asked before.
+        if (new OperandTypes(summaries).Of(value, scope.Bound, binder) is { } type ? !InKeysType(key, new KeyValue(type.Type?.Type)) : key.Family == TypeFamily.String)
+            return false;
+
+        // A subquery's names are bound in its own scope first; one nested deeper is read in that scope too, which finds a column of this query's
+        // where there may be none, and so only warns more.
+        return parts.Subqueries.TrueForAll(s =>
+        {
+            if (binder.Bind(s.QueryExpression, scope.Bound, scope.Names) is not BoundSpecification bound)
+                return false;
+            var inside = new ColumnFinder();
+            s.Accept(inside);
+            return inside.Found.TrueForAll(c => IsSame(c, bound.Scope));
+        });
+
+        bool IsSame(ColumnReferenceExpression column, QueryScope within) =>
+            column.ColumnType == ColumnType.Wildcard || binder.Resolve(column, within) switch
+            {
+                TableColumn table => !Varies(table.Source),
+                RelationColumn relation => !Varies(relation.Source),
+                _ => false,
+            };
+
+        bool Varies(BoundSource source) => scope.Bound.Sources.Contains(source, ReferenceEqualityComparer.Instance) && !fixedSources.Contains(source);
+    }
+
+    /// <summary>What an expression is computed from: the columns outside its subqueries, and those subqueries.</summary>
+    private sealed class ValueParts : TSqlFragmentVisitor
+    {
+        public List<ColumnReferenceExpression> Columns { get; } = [];
+
+        public List<ScalarSubquery> Subqueries { get; } = [];
+
+        /// <summary>Whether it calls a function that gives each row a value of its own.</summary>
+        public bool ForEachRow { get; private set; }
+
+        public override void ExplicitVisit(ScalarSubquery node) => Subqueries.Add(node);
+
+        public override void Visit(ColumnReferenceExpression node) => Columns.Add(node);
+
+        public override void Visit(NextValueForExpression node) => ForEachRow = true;
+
+        public override void Visit(FunctionCall node) =>
+            ForEachRow |= node.CallTarget is null && BuiltInFunctions.Named(node.FunctionName.Value) is { } function
+                && (function == ScalarFunctions.NewId || function == ScalarFunctions.CryptGenRandom);
     }
 
     /// <summary>

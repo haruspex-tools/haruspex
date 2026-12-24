@@ -180,13 +180,13 @@ internal sealed partial class Typer
                 return NotModelled(
                     call,
                     $"JSON converted with a style to {(own is null ? "what may be " : "")}its own type nests as JSON below compatibility level {StyleMakesTextLevel}, where the server ignores the style, "
-                        + $"and as text from {StyleMakesTextLevel} (observed); it is typed at a known level, and {LevelGiven()}" + (own is null ? "." : "; without the style it nests as JSON at every level."));
+                        + $"and as text from {StyleMakesTextLevel} (observed); it is typed at a known level, and {LevelGiven()}" + (own is null ? "." : "; without the style it nests as JSON at every level.")).Marked(neverRaw: false, surelyJson: to.IsMax);
             }
 
             if (own is not null)
                 return value;
             if (!to.IsMax || !TextEitherWay(call, scope))
-                return NotModelled(call, "whether converted JSON stays JSON depends on its own type, which isn't known here.");
+                return NotModelled(call, "whether converted JSON stays JSON depends on its own type, which isn't known here.").Marked(neverRaw: false, surelyJson: to.IsMax);
         }
 
         // A json value longer than the type is an error, which TRY_ makes NULL; JSON built as text is cut short instead (observed:

@@ -1,13 +1,13 @@
 COUNT(bt) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(bt) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(bt) -> unknown unsupported-query: dbo.p2: SUM(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
-AVG(bt) -> unknown unsupported-query: dbo.p3: AVG(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
-MIN(bt) -> unknown unsupported-query: dbo.p4: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MAX(bt) -> unknown unsupported-query: dbo.p5: MAX(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MAX` takes.
-STDEV(bt) -> unknown unsupported-query: dbo.p6: STDEV(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
-STDEVP(bt) -> unknown unsupported-query: dbo.p7: STDEVP(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
-VAR(bt) -> unknown unsupported-query: dbo.p8: VAR(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
-VARP(bt) -> unknown unsupported-query: dbo.p9: VARP(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+SUM(bt) -> unknown refused: dbo.p2: SUM(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+AVG(bt) -> unknown refused: dbo.p3: AVG(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+MIN(bt) -> unknown refused: dbo.p4: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MAX(bt) -> unknown refused: dbo.p5: MAX(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MAX` takes.
+STDEV(bt) -> unknown refused: dbo.p6: STDEV(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEVP(bt) -> unknown refused: dbo.p7: STDEVP(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+VAR(bt) -> unknown refused: dbo.p8: VAR(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VARP(bt) -> unknown refused: dbo.p9: VARP(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 COUNT(ti) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(ti) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
 SUM(ti) -> int number/int32 null:empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
@@ -150,186 +150,186 @@ VAR(f25) -> float number/float null:empty-aggregate,too-few-values,arithmetic-ov
 VARP(f25) -> float number/float null:empty-aggregate,arithmetic-overflow
 COUNT(c3) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(c3) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(c3) -> unknown unsupported-query: dbo.p152: SUM(c3) is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
-AVG(c3) -> unknown unsupported-query: dbo.p153: AVG(c3) is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+SUM(c3) -> unknown refused: dbo.p152: SUM(c3) is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+AVG(c3) -> unknown refused: dbo.p153: AVG(c3) is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
 MIN(c3) -> char(3) string null:empty-aggregate {length=3}
 MAX(c3) -> char(3) string null:empty-aggregate {length=3}
-STDEV(c3) -> unknown unsupported-query: dbo.p156: STDEV(c3) is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
-STDEVP(c3) -> unknown unsupported-query: dbo.p157: STDEVP(c3) is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
-VAR(c3) -> unknown unsupported-query: dbo.p158: VAR(c3) is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
-VARP(c3) -> unknown unsupported-query: dbo.p159: VARP(c3) is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+STDEV(c3) -> unknown refused: dbo.p156: STDEV(c3) is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEVP(c3) -> unknown refused: dbo.p157: STDEVP(c3) is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+VAR(c3) -> unknown refused: dbo.p158: VAR(c3) is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VARP(c3) -> unknown refused: dbo.p159: VARP(c3) is given char(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 COUNT(v10) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(v10) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(v10) -> unknown unsupported-query: dbo.p162: SUM(v10) is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
-AVG(v10) -> unknown unsupported-query: dbo.p163: AVG(v10) is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+SUM(v10) -> unknown refused: dbo.p162: SUM(v10) is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+AVG(v10) -> unknown refused: dbo.p163: AVG(v10) is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
 MIN(v10) -> varchar(10) string null:empty-aggregate {length<=10}
 MAX(v10) -> varchar(10) string null:empty-aggregate {length<=10}
-STDEV(v10) -> unknown unsupported-query: dbo.p166: STDEV(v10) is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
-STDEVP(v10) -> unknown unsupported-query: dbo.p167: STDEVP(v10) is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
-VAR(v10) -> unknown unsupported-query: dbo.p168: VAR(v10) is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
-VARP(v10) -> unknown unsupported-query: dbo.p169: VARP(v10) is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+STDEV(v10) -> unknown refused: dbo.p166: STDEV(v10) is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEVP(v10) -> unknown refused: dbo.p167: STDEVP(v10) is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+VAR(v10) -> unknown refused: dbo.p168: VAR(v10) is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VARP(v10) -> unknown refused: dbo.p169: VARP(v10) is given varchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 COUNT(vx) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(vx) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(vx) -> unknown unsupported-query: dbo.p172: SUM(vx) is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
-AVG(vx) -> unknown unsupported-query: dbo.p173: AVG(vx) is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+SUM(vx) -> unknown refused: dbo.p172: SUM(vx) is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+AVG(vx) -> unknown refused: dbo.p173: AVG(vx) is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
 MIN(vx) -> varchar(max) string null:empty-aggregate
 MAX(vx) -> varchar(max) string null:empty-aggregate
-STDEV(vx) -> unknown unsupported-query: dbo.p176: STDEV(vx) is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
-STDEVP(vx) -> unknown unsupported-query: dbo.p177: STDEVP(vx) is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
-VAR(vx) -> unknown unsupported-query: dbo.p178: VAR(vx) is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
-VARP(vx) -> unknown unsupported-query: dbo.p179: VARP(vx) is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+STDEV(vx) -> unknown refused: dbo.p176: STDEV(vx) is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEVP(vx) -> unknown refused: dbo.p177: STDEVP(vx) is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+VAR(vx) -> unknown refused: dbo.p178: VAR(vx) is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VARP(vx) -> unknown refused: dbo.p179: VARP(vx) is given varchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 COUNT(nc3) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(nc3) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(nc3) -> unknown unsupported-query: dbo.p182: SUM(nc3) is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
-AVG(nc3) -> unknown unsupported-query: dbo.p183: AVG(nc3) is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+SUM(nc3) -> unknown refused: dbo.p182: SUM(nc3) is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+AVG(nc3) -> unknown refused: dbo.p183: AVG(nc3) is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
 MIN(nc3) -> nchar(3) string null:empty-aggregate {length=3}
 MAX(nc3) -> nchar(3) string null:empty-aggregate {length=3}
-STDEV(nc3) -> unknown unsupported-query: dbo.p186: STDEV(nc3) is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
-STDEVP(nc3) -> unknown unsupported-query: dbo.p187: STDEVP(nc3) is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
-VAR(nc3) -> unknown unsupported-query: dbo.p188: VAR(nc3) is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
-VARP(nc3) -> unknown unsupported-query: dbo.p189: VARP(nc3) is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+STDEV(nc3) -> unknown refused: dbo.p186: STDEV(nc3) is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEVP(nc3) -> unknown refused: dbo.p187: STDEVP(nc3) is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+VAR(nc3) -> unknown refused: dbo.p188: VAR(nc3) is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VARP(nc3) -> unknown refused: dbo.p189: VARP(nc3) is given nchar(3), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 COUNT(nv10) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(nv10) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(nv10) -> unknown unsupported-query: dbo.p192: SUM(nv10) is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
-AVG(nv10) -> unknown unsupported-query: dbo.p193: AVG(nv10) is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+SUM(nv10) -> unknown refused: dbo.p192: SUM(nv10) is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+AVG(nv10) -> unknown refused: dbo.p193: AVG(nv10) is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
 MIN(nv10) -> nvarchar(10) string null:empty-aggregate {length<=10}
 MAX(nv10) -> nvarchar(10) string null:empty-aggregate {length<=10}
-STDEV(nv10) -> unknown unsupported-query: dbo.p196: STDEV(nv10) is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
-STDEVP(nv10) -> unknown unsupported-query: dbo.p197: STDEVP(nv10) is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
-VAR(nv10) -> unknown unsupported-query: dbo.p198: VAR(nv10) is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
-VARP(nv10) -> unknown unsupported-query: dbo.p199: VARP(nv10) is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+STDEV(nv10) -> unknown refused: dbo.p196: STDEV(nv10) is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEVP(nv10) -> unknown refused: dbo.p197: STDEVP(nv10) is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+VAR(nv10) -> unknown refused: dbo.p198: VAR(nv10) is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VARP(nv10) -> unknown refused: dbo.p199: VARP(nv10) is given nvarchar(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 COUNT(nvx) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(nvx) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(nvx) -> unknown unsupported-query: dbo.p202: SUM(nvx) is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
-AVG(nvx) -> unknown unsupported-query: dbo.p203: AVG(nvx) is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+SUM(nvx) -> unknown refused: dbo.p202: SUM(nvx) is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+AVG(nvx) -> unknown refused: dbo.p203: AVG(nvx) is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
 MIN(nvx) -> nvarchar(max) string null:empty-aggregate
 MAX(nvx) -> nvarchar(max) string null:empty-aggregate
-STDEV(nvx) -> unknown unsupported-query: dbo.p206: STDEV(nvx) is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
-STDEVP(nvx) -> unknown unsupported-query: dbo.p207: STDEVP(nvx) is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
-VAR(nvx) -> unknown unsupported-query: dbo.p208: VAR(nvx) is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
-VARP(nvx) -> unknown unsupported-query: dbo.p209: VARP(nvx) is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+STDEV(nvx) -> unknown refused: dbo.p206: STDEV(nvx) is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEVP(nvx) -> unknown refused: dbo.p207: STDEVP(nvx) is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+VAR(nvx) -> unknown refused: dbo.p208: VAR(nvx) is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VARP(nvx) -> unknown refused: dbo.p209: VARP(nvx) is given nvarchar(max), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 COUNT(dt) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(dt) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(dt) -> unknown unsupported-query: dbo.p212: SUM(dt) is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
-AVG(dt) -> unknown unsupported-query: dbo.p213: AVG(dt) is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
+SUM(dt) -> unknown refused: dbo.p212: SUM(dt) is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
+AVG(dt) -> unknown refused: dbo.p213: AVG(dt) is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
 MIN(dt) -> date date null:empty-aggregate
 MAX(dt) -> date date null:empty-aggregate
-STDEV(dt) -> unknown unsupported-query: dbo.p216: STDEV(dt) is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
-STDEVP(dt) -> unknown unsupported-query: dbo.p217: STDEVP(dt) is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
-VAR(dt) -> unknown unsupported-query: dbo.p218: VAR(dt) is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
-VARP(dt) -> unknown unsupported-query: dbo.p219: VARP(dt) is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
+STDEV(dt) -> unknown refused: dbo.p216: STDEV(dt) is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
+STDEVP(dt) -> unknown refused: dbo.p217: STDEVP(dt) is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
+VAR(dt) -> unknown refused: dbo.p218: VAR(dt) is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
+VARP(dt) -> unknown refused: dbo.p219: VARP(dt) is given date, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
 COUNT(tm3) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(tm3) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(tm3) -> unknown unsupported-query: dbo.p222: SUM(tm3) is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
-AVG(tm3) -> unknown unsupported-query: dbo.p223: AVG(tm3) is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
+SUM(tm3) -> unknown refused: dbo.p222: SUM(tm3) is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
+AVG(tm3) -> unknown refused: dbo.p223: AVG(tm3) is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
 MIN(tm3) -> time(3) time null:empty-aggregate
 MAX(tm3) -> time(3) time null:empty-aggregate
-STDEV(tm3) -> unknown unsupported-query: dbo.p226: STDEV(tm3) is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
-STDEVP(tm3) -> unknown unsupported-query: dbo.p227: STDEVP(tm3) is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
-VAR(tm3) -> unknown unsupported-query: dbo.p228: VAR(tm3) is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
-VARP(tm3) -> unknown unsupported-query: dbo.p229: VARP(tm3) is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
+STDEV(tm3) -> unknown refused: dbo.p226: STDEV(tm3) is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
+STDEVP(tm3) -> unknown refused: dbo.p227: STDEVP(tm3) is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
+VAR(tm3) -> unknown refused: dbo.p228: VAR(tm3) is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
+VARP(tm3) -> unknown refused: dbo.p229: VARP(tm3) is given time(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
 COUNT(dtm) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(dtm) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(dtm) -> unknown unsupported-query: dbo.p232: SUM(dtm) is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
-AVG(dtm) -> unknown unsupported-query: dbo.p233: AVG(dtm) is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+SUM(dtm) -> unknown refused: dbo.p232: SUM(dtm) is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+AVG(dtm) -> unknown refused: dbo.p233: AVG(dtm) is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
 MIN(dtm) -> datetime datetime/local null:empty-aggregate
 MAX(dtm) -> datetime datetime/local null:empty-aggregate
-STDEV(dtm) -> unknown unsupported-query: dbo.p236: STDEV(dtm) is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
-STDEVP(dtm) -> unknown unsupported-query: dbo.p237: STDEVP(dtm) is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
-VAR(dtm) -> unknown unsupported-query: dbo.p238: VAR(dtm) is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
-VARP(dtm) -> unknown unsupported-query: dbo.p239: VARP(dtm) is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+STDEV(dtm) -> unknown refused: dbo.p236: STDEV(dtm) is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEVP(dtm) -> unknown refused: dbo.p237: STDEVP(dtm) is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+VAR(dtm) -> unknown refused: dbo.p238: VAR(dtm) is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VARP(dtm) -> unknown refused: dbo.p239: VARP(dtm) is given datetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 COUNT(dt23) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(dt23) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(dt23) -> unknown unsupported-query: dbo.p242: SUM(dt23) is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
-AVG(dt23) -> unknown unsupported-query: dbo.p243: AVG(dt23) is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
+SUM(dt23) -> unknown refused: dbo.p242: SUM(dt23) is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
+AVG(dt23) -> unknown refused: dbo.p243: AVG(dt23) is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
 MIN(dt23) -> datetime2(3) datetime/local null:empty-aggregate
 MAX(dt23) -> datetime2(3) datetime/local null:empty-aggregate
-STDEV(dt23) -> unknown unsupported-query: dbo.p246: STDEV(dt23) is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
-STDEVP(dt23) -> unknown unsupported-query: dbo.p247: STDEVP(dt23) is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
-VAR(dt23) -> unknown unsupported-query: dbo.p248: VAR(dt23) is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
-VARP(dt23) -> unknown unsupported-query: dbo.p249: VARP(dt23) is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
+STDEV(dt23) -> unknown refused: dbo.p246: STDEV(dt23) is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
+STDEVP(dt23) -> unknown refused: dbo.p247: STDEVP(dt23) is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
+VAR(dt23) -> unknown refused: dbo.p248: VAR(dt23) is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
+VARP(dt23) -> unknown refused: dbo.p249: VARP(dt23) is given datetime2(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
 COUNT(sdt) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(sdt) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(sdt) -> unknown unsupported-query: dbo.p252: SUM(sdt) is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
-AVG(sdt) -> unknown unsupported-query: dbo.p253: AVG(sdt) is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+SUM(sdt) -> unknown refused: dbo.p252: SUM(sdt) is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+AVG(sdt) -> unknown refused: dbo.p253: AVG(sdt) is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
 MIN(sdt) -> smalldatetime datetime/local null:empty-aggregate
 MAX(sdt) -> smalldatetime datetime/local null:empty-aggregate
-STDEV(sdt) -> unknown unsupported-query: dbo.p256: STDEV(sdt) is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
-STDEVP(sdt) -> unknown unsupported-query: dbo.p257: STDEVP(sdt) is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
-VAR(sdt) -> unknown unsupported-query: dbo.p258: VAR(sdt) is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
-VARP(sdt) -> unknown unsupported-query: dbo.p259: VARP(sdt) is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+STDEV(sdt) -> unknown refused: dbo.p256: STDEV(sdt) is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEVP(sdt) -> unknown refused: dbo.p257: STDEVP(sdt) is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+VAR(sdt) -> unknown refused: dbo.p258: VAR(sdt) is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VARP(sdt) -> unknown refused: dbo.p259: VARP(sdt) is given smalldatetime, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 COUNT(dto3) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(dto3) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(dto3) -> unknown unsupported-query: dbo.p262: SUM(dto3) is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
-AVG(dto3) -> unknown unsupported-query: dbo.p263: AVG(dto3) is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
+SUM(dto3) -> unknown refused: dbo.p262: SUM(dto3) is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
+AVG(dto3) -> unknown refused: dbo.p263: AVG(dto3) is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
 MIN(dto3) -> datetimeoffset(3) datetime/offset null:empty-aggregate
 MAX(dto3) -> datetimeoffset(3) datetime/offset null:empty-aggregate
-STDEV(dto3) -> unknown unsupported-query: dbo.p266: STDEV(dto3) is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
-STDEVP(dto3) -> unknown unsupported-query: dbo.p267: STDEVP(dto3) is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
-VAR(dto3) -> unknown unsupported-query: dbo.p268: VAR(dto3) is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
-VARP(dto3) -> unknown unsupported-query: dbo.p269: VARP(dto3) is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
+STDEV(dto3) -> unknown refused: dbo.p266: STDEV(dto3) is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
+STDEVP(dto3) -> unknown refused: dbo.p267: STDEVP(dto3) is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
+VAR(dto3) -> unknown refused: dbo.p268: VAR(dto3) is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
+VARP(dto3) -> unknown refused: dbo.p269: VARP(dto3) is given datetimeoffset(3), which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
 COUNT(u) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(u) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(u) -> unknown unsupported-query: dbo.p272: SUM(u) is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
-AVG(u) -> unknown unsupported-query: dbo.p273: AVG(u) is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
+SUM(u) -> unknown refused: dbo.p272: SUM(u) is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
+AVG(u) -> unknown refused: dbo.p273: AVG(u) is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
 MIN(u) -> uniqueidentifier uuid null:empty-aggregate
 MAX(u) -> uniqueidentifier uuid null:empty-aggregate
-STDEV(u) -> unknown unsupported-query: dbo.p276: STDEV(u) is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
-STDEVP(u) -> unknown unsupported-query: dbo.p277: STDEVP(u) is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
-VAR(u) -> unknown unsupported-query: dbo.p278: VAR(u) is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
-VARP(u) -> unknown unsupported-query: dbo.p279: VARP(u) is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
+STDEV(u) -> unknown refused: dbo.p276: STDEV(u) is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
+STDEVP(u) -> unknown refused: dbo.p277: STDEVP(u) is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
+VAR(u) -> unknown refused: dbo.p278: VAR(u) is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
+VARP(u) -> unknown refused: dbo.p279: VARP(u) is given uniqueidentifier, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
 COUNT(bin4) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(bin4) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(bin4) -> unknown unsupported-query: dbo.p282: SUM(bin4) is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
-AVG(bin4) -> unknown unsupported-query: dbo.p283: AVG(bin4) is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+SUM(bin4) -> unknown refused: dbo.p282: SUM(bin4) is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+AVG(bin4) -> unknown refused: dbo.p283: AVG(bin4) is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
 MIN(bin4) -> binary(4) bytes null:empty-aggregate {length=4}
 MAX(bin4) -> binary(4) bytes null:empty-aggregate {length=4}
-STDEV(bin4) -> unknown unsupported-query: dbo.p286: STDEV(bin4) is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
-STDEVP(bin4) -> unknown unsupported-query: dbo.p287: STDEVP(bin4) is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
-VAR(bin4) -> unknown unsupported-query: dbo.p288: VAR(bin4) is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
-VARP(bin4) -> unknown unsupported-query: dbo.p289: VARP(bin4) is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+STDEV(bin4) -> unknown refused: dbo.p286: STDEV(bin4) is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEVP(bin4) -> unknown refused: dbo.p287: STDEVP(bin4) is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+VAR(bin4) -> unknown refused: dbo.p288: VAR(bin4) is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VARP(bin4) -> unknown refused: dbo.p289: VARP(bin4) is given binary(4), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 COUNT(vb10) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(vb10) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(vb10) -> unknown unsupported-query: dbo.p292: SUM(vb10) is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
-AVG(vb10) -> unknown unsupported-query: dbo.p293: AVG(vb10) is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+SUM(vb10) -> unknown refused: dbo.p292: SUM(vb10) is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+AVG(vb10) -> unknown refused: dbo.p293: AVG(vb10) is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
 MIN(vb10) -> varbinary(10) bytes null:empty-aggregate {length<=10}
 MAX(vb10) -> varbinary(10) bytes null:empty-aggregate {length<=10}
-STDEV(vb10) -> unknown unsupported-query: dbo.p296: STDEV(vb10) is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
-STDEVP(vb10) -> unknown unsupported-query: dbo.p297: STDEVP(vb10) is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
-VAR(vb10) -> unknown unsupported-query: dbo.p298: VAR(vb10) is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
-VARP(vb10) -> unknown unsupported-query: dbo.p299: VARP(vb10) is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+STDEV(vb10) -> unknown refused: dbo.p296: STDEV(vb10) is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEVP(vb10) -> unknown refused: dbo.p297: STDEVP(vb10) is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+VAR(vb10) -> unknown refused: dbo.p298: VAR(vb10) is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VARP(vb10) -> unknown refused: dbo.p299: VARP(vb10) is given varbinary(10), which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 COUNT(x) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(x) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(x) -> unknown unsupported-query: dbo.p302: SUM(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
-AVG(x) -> unknown unsupported-query: dbo.p303: AVG(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
-MIN(x) -> unknown unsupported-query: dbo.p304: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MAX(x) -> unknown unsupported-query: dbo.p305: MAX(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MAX` takes.
-STDEV(x) -> unknown unsupported-query: dbo.p306: STDEV(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
-STDEVP(x) -> unknown unsupported-query: dbo.p307: STDEVP(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
-VAR(x) -> unknown unsupported-query: dbo.p308: VAR(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
-VARP(x) -> unknown unsupported-query: dbo.p309: VARP(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
+SUM(x) -> unknown refused: dbo.p302: SUM(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
+AVG(x) -> unknown refused: dbo.p303: AVG(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
+MIN(x) -> unknown refused: dbo.p304: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MAX(x) -> unknown refused: dbo.p305: MAX(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MAX` takes.
+STDEV(x) -> unknown refused: dbo.p306: STDEV(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
+STDEVP(x) -> unknown refused: dbo.p307: STDEVP(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
+VAR(x) -> unknown refused: dbo.p308: VAR(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
+VARP(x) -> unknown refused: dbo.p309: VARP(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
 COUNT(sv) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(sv) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(sv) -> unknown unsupported-query: dbo.p312: SUM(sv) is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
-AVG(sv) -> unknown unsupported-query: dbo.p313: AVG(sv) is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
+SUM(sv) -> unknown refused: dbo.p312: SUM(sv) is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `SUM` takes.
+AVG(sv) -> unknown refused: dbo.p313: AVG(sv) is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `AVG` takes.
 MIN(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
 MAX(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-STDEV(sv) -> unknown unsupported-query: dbo.p316: STDEV(sv) is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
-STDEVP(sv) -> unknown unsupported-query: dbo.p317: STDEVP(sv) is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
-VAR(sv) -> unknown unsupported-query: dbo.p318: VAR(sv) is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
-VARP(sv) -> unknown unsupported-query: dbo.p319: VARP(sv) is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
+STDEV(sv) -> unknown refused: dbo.p316: STDEV(sv) is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEV` takes.
+STDEVP(sv) -> unknown refused: dbo.p317: STDEVP(sv) is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `STDEVP` takes.
+VAR(sv) -> unknown refused: dbo.p318: VAR(sv) is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VAR` takes.
+VARP(sv) -> unknown refused: dbo.p319: VARP(sv) is given sql_variant, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `VARP` takes.
 COUNT(j) -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT_BIG(j) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
-SUM(j) -> unknown unsupported-query: dbo.p322: SUM(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
-AVG(j) -> unknown unsupported-query: dbo.p323: AVG(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
-MIN(j) -> unknown unsupported-query: dbo.p324: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MAX(j) -> unknown unsupported-query: dbo.p325: MAX(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MAX` takes.
-STDEV(j) -> unknown unsupported-query: dbo.p326: STDEV(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
-STDEVP(j) -> unknown unsupported-query: dbo.p327: STDEVP(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
-VAR(j) -> unknown unsupported-query: dbo.p328: VAR(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
-VARP(j) -> unknown unsupported-query: dbo.p329: VARP(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
-COUNT(*) + MIN(bt) -> unknown unsupported-query: dbo.p330: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(bt) + COUNT(*) -> unknown unsupported-query: dbo.p331: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+SUM(j) -> unknown refused: dbo.p322: SUM(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `SUM`.
+AVG(j) -> unknown refused: dbo.p323: AVG(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `AVG`.
+MIN(j) -> unknown refused: dbo.p324: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MAX(j) -> unknown refused: dbo.p325: MAX(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MAX` takes.
+STDEV(j) -> unknown refused: dbo.p326: STDEV(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEV`.
+STDEVP(j) -> unknown refused: dbo.p327: STDEVP(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `STDEVP`.
+VAR(j) -> unknown refused: dbo.p328: VAR(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VAR`.
+VARP(j) -> unknown refused: dbo.p329: VARP(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; write it without `VARP`.
+COUNT(*) + MIN(bt) -> unknown refused: dbo.p330: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(bt) + COUNT(*) -> unknown refused: dbo.p331: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT(*) + MIN(ti) -> int number/int32 null:count-overflow,empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
 MIN(ti) + COUNT(*) -> int number/int32 null:empty-aggregate,count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) + MIN(si) -> int number/int32 null:count-overflow,empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
@@ -370,30 +370,30 @@ COUNT(*) + MIN(nv10) -> unknown unsupported-expression: COUNT(*) + MIN(nv10): ar
 MIN(nv10) + COUNT(*) -> unknown unsupported-expression: MIN(nv10) + COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) + MIN(nvx) -> unknown unsupported-expression: COUNT(*) + MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) + COUNT(*) -> unknown unsupported-expression: MIN(nvx) + COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) + MIN(dt) -> unknown unsupported-query: dbo.p372: COUNT(*) + MIN(dt) has operands of int and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-MIN(dt) + COUNT(*) -> unknown unsupported-query: dbo.p373: MIN(dt) + COUNT(*) has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-COUNT(*) + MIN(tm3) -> unknown unsupported-query: dbo.p374: COUNT(*) + MIN(tm3) has operands of int and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-MIN(tm3) + COUNT(*) -> unknown unsupported-query: dbo.p375: MIN(tm3) + COUNT(*) has operands of time and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+COUNT(*) + MIN(dt) -> unknown refused: dbo.p372: COUNT(*) + MIN(dt) has operands of int and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+MIN(dt) + COUNT(*) -> unknown refused: dbo.p373: MIN(dt) + COUNT(*) has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+COUNT(*) + MIN(tm3) -> unknown refused: dbo.p374: COUNT(*) + MIN(tm3) has operands of int and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+MIN(tm3) + COUNT(*) -> unknown refused: dbo.p375: MIN(tm3) + COUNT(*) has operands of time and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
 COUNT(*) + MIN(dtm) -> datetime datetime/local null:count-overflow,empty-aggregate,arithmetic-overflow
 MIN(dtm) + COUNT(*) -> datetime datetime/local null:empty-aggregate,count-overflow,arithmetic-overflow
-COUNT(*) + MIN(dt23) -> unknown unsupported-query: dbo.p378: COUNT(*) + MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-MIN(dt23) + COUNT(*) -> unknown unsupported-query: dbo.p379: MIN(dt23) + COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+COUNT(*) + MIN(dt23) -> unknown refused: dbo.p378: COUNT(*) + MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+MIN(dt23) + COUNT(*) -> unknown refused: dbo.p379: MIN(dt23) + COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
 COUNT(*) + MIN(sdt) -> smalldatetime datetime/local null:count-overflow,empty-aggregate,arithmetic-overflow
 MIN(sdt) + COUNT(*) -> smalldatetime datetime/local null:empty-aggregate,count-overflow,arithmetic-overflow
-COUNT(*) + MIN(dto3) -> unknown unsupported-query: dbo.p382: COUNT(*) + MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-MIN(dto3) + COUNT(*) -> unknown unsupported-query: dbo.p383: MIN(dto3) + COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-COUNT(*) + MIN(u) -> unknown unsupported-query: dbo.p384: COUNT(*) + MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-MIN(u) + COUNT(*) -> unknown unsupported-query: dbo.p385: MIN(u) + COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+COUNT(*) + MIN(dto3) -> unknown refused: dbo.p382: COUNT(*) + MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+MIN(dto3) + COUNT(*) -> unknown refused: dbo.p383: MIN(dto3) + COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+COUNT(*) + MIN(u) -> unknown refused: dbo.p384: COUNT(*) + MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+MIN(u) + COUNT(*) -> unknown refused: dbo.p385: MIN(u) + COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
 COUNT(*) + MIN(bin4) -> unknown unsupported-expression: COUNT(*) + MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) + COUNT(*) -> unknown unsupported-expression: MIN(bin4) + COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) + MIN(vb10) -> unknown unsupported-expression: COUNT(*) + MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) + COUNT(*) -> unknown unsupported-expression: MIN(vb10) + COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) + MIN(x) -> unknown unsupported-query: dbo.p390: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(x) + COUNT(*) -> unknown unsupported-query: dbo.p391: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-COUNT(*) + MIN(sv) -> unknown unsupported-query: dbo.p392: COUNT(*) + MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-MIN(sv) + COUNT(*) -> unknown unsupported-query: dbo.p393: MIN(sv) + COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-COUNT(*) + MIN(j) -> unknown unsupported-query: dbo.p394: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(j) + COUNT(*) -> unknown unsupported-query: dbo.p395: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT(*) + MIN(x) -> unknown refused: dbo.p390: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(x) + COUNT(*) -> unknown refused: dbo.p391: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT(*) + MIN(sv) -> unknown refused: dbo.p392: COUNT(*) + MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+MIN(sv) + COUNT(*) -> unknown refused: dbo.p393: MIN(sv) + COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+COUNT(*) + MIN(j) -> unknown refused: dbo.p394: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(j) + COUNT(*) -> unknown refused: dbo.p395: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT(*) + 1 -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 1 + COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) + 12345 -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
@@ -408,8 +408,8 @@ COUNT(*) + 1e0 -> float number/float null:count-overflow,arithmetic-overflow
 1e0 + COUNT(*) -> float number/float null:count-overflow,arithmetic-overflow
 COUNT(*) + $1 -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 $1 + COUNT(*) -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
-COUNT(*) - MIN(bt) -> unknown unsupported-query: dbo.p410: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(bt) - COUNT(*) -> unknown unsupported-query: dbo.p411: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT(*) - MIN(bt) -> unknown refused: dbo.p410: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(bt) - COUNT(*) -> unknown refused: dbo.p411: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT(*) - MIN(ti) -> int number/int32 null:count-overflow,empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
 MIN(ti) - COUNT(*) -> int number/int32 null:empty-aggregate,count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) - MIN(si) -> int number/int32 null:count-overflow,empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
@@ -450,30 +450,30 @@ COUNT(*) - MIN(nv10) -> unknown unsupported-expression: COUNT(*) - MIN(nv10): ar
 MIN(nv10) - COUNT(*) -> unknown unsupported-expression: MIN(nv10) - COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) - MIN(nvx) -> unknown unsupported-expression: COUNT(*) - MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) - COUNT(*) -> unknown unsupported-expression: MIN(nvx) - COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) - MIN(dt) -> unknown unsupported-query: dbo.p452: COUNT(*) - MIN(dt) has operands of int and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-MIN(dt) - COUNT(*) -> unknown unsupported-query: dbo.p453: MIN(dt) - COUNT(*) has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-COUNT(*) - MIN(tm3) -> unknown unsupported-query: dbo.p454: COUNT(*) - MIN(tm3) has operands of int and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-MIN(tm3) - COUNT(*) -> unknown unsupported-query: dbo.p455: MIN(tm3) - COUNT(*) has operands of time and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+COUNT(*) - MIN(dt) -> unknown refused: dbo.p452: COUNT(*) - MIN(dt) has operands of int and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+MIN(dt) - COUNT(*) -> unknown refused: dbo.p453: MIN(dt) - COUNT(*) has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+COUNT(*) - MIN(tm3) -> unknown refused: dbo.p454: COUNT(*) - MIN(tm3) has operands of int and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+MIN(tm3) - COUNT(*) -> unknown refused: dbo.p455: MIN(tm3) - COUNT(*) has operands of time and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
 COUNT(*) - MIN(dtm) -> datetime datetime/local null:count-overflow,empty-aggregate,arithmetic-overflow
 MIN(dtm) - COUNT(*) -> datetime datetime/local null:empty-aggregate,count-overflow,arithmetic-overflow
-COUNT(*) - MIN(dt23) -> unknown unsupported-query: dbo.p458: COUNT(*) - MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-MIN(dt23) - COUNT(*) -> unknown unsupported-query: dbo.p459: MIN(dt23) - COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+COUNT(*) - MIN(dt23) -> unknown refused: dbo.p458: COUNT(*) - MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+MIN(dt23) - COUNT(*) -> unknown refused: dbo.p459: MIN(dt23) - COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
 COUNT(*) - MIN(sdt) -> smalldatetime datetime/local null:count-overflow,empty-aggregate,arithmetic-overflow
 MIN(sdt) - COUNT(*) -> smalldatetime datetime/local null:empty-aggregate,count-overflow,arithmetic-overflow
-COUNT(*) - MIN(dto3) -> unknown unsupported-query: dbo.p462: COUNT(*) - MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-MIN(dto3) - COUNT(*) -> unknown unsupported-query: dbo.p463: MIN(dto3) - COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-COUNT(*) - MIN(u) -> unknown unsupported-query: dbo.p464: COUNT(*) - MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-MIN(u) - COUNT(*) -> unknown unsupported-query: dbo.p465: MIN(u) - COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+COUNT(*) - MIN(dto3) -> unknown refused: dbo.p462: COUNT(*) - MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+MIN(dto3) - COUNT(*) -> unknown refused: dbo.p463: MIN(dto3) - COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+COUNT(*) - MIN(u) -> unknown refused: dbo.p464: COUNT(*) - MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+MIN(u) - COUNT(*) -> unknown refused: dbo.p465: MIN(u) - COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
 COUNT(*) - MIN(bin4) -> unknown unsupported-expression: COUNT(*) - MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) - COUNT(*) -> unknown unsupported-expression: MIN(bin4) - COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) - MIN(vb10) -> unknown unsupported-expression: COUNT(*) - MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) - COUNT(*) -> unknown unsupported-expression: MIN(vb10) - COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) - MIN(x) -> unknown unsupported-query: dbo.p470: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(x) - COUNT(*) -> unknown unsupported-query: dbo.p471: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-COUNT(*) - MIN(sv) -> unknown unsupported-query: dbo.p472: COUNT(*) - MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-MIN(sv) - COUNT(*) -> unknown unsupported-query: dbo.p473: MIN(sv) - COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-COUNT(*) - MIN(j) -> unknown unsupported-query: dbo.p474: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(j) - COUNT(*) -> unknown unsupported-query: dbo.p475: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT(*) - MIN(x) -> unknown refused: dbo.p470: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(x) - COUNT(*) -> unknown refused: dbo.p471: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT(*) - MIN(sv) -> unknown refused: dbo.p472: COUNT(*) - MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+MIN(sv) - COUNT(*) -> unknown refused: dbo.p473: MIN(sv) - COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+COUNT(*) - MIN(j) -> unknown refused: dbo.p474: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(j) - COUNT(*) -> unknown refused: dbo.p475: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT(*) - 1 -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 1 - COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) - 12345 -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
@@ -488,8 +488,8 @@ COUNT(*) - 1e0 -> float number/float null:count-overflow,arithmetic-overflow
 1e0 - COUNT(*) -> float number/float null:count-overflow,arithmetic-overflow
 COUNT(*) - $1 -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 $1 - COUNT(*) -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
-COUNT(*) * MIN(bt) -> unknown unsupported-query: dbo.p490: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(bt) * COUNT(*) -> unknown unsupported-query: dbo.p491: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT(*) * MIN(bt) -> unknown refused: dbo.p490: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(bt) * COUNT(*) -> unknown refused: dbo.p491: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT(*) * MIN(ti) -> int number/int32 null:count-overflow,empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
 MIN(ti) * COUNT(*) -> int number/int32 null:empty-aggregate,count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) * MIN(si) -> int number/int32 null:count-overflow,empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
@@ -530,30 +530,30 @@ COUNT(*) * MIN(nv10) -> unknown unsupported-expression: COUNT(*) * MIN(nv10): ar
 MIN(nv10) * COUNT(*) -> unknown unsupported-expression: MIN(nv10) * COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) * MIN(nvx) -> unknown unsupported-expression: COUNT(*) * MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) * COUNT(*) -> unknown unsupported-expression: MIN(nvx) * COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) * MIN(dt) -> unknown unsupported-query: dbo.p532: COUNT(*) * MIN(dt) has operands of int and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(dt) * COUNT(*) -> unknown unsupported-query: dbo.p533: MIN(dt) * COUNT(*) has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-COUNT(*) * MIN(tm3) -> unknown unsupported-query: dbo.p534: COUNT(*) * MIN(tm3) has operands of int and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(tm3) * COUNT(*) -> unknown unsupported-query: dbo.p535: MIN(tm3) * COUNT(*) has operands of time and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-COUNT(*) * MIN(dtm) -> unknown unsupported-query: dbo.p536: COUNT(*) * MIN(dtm) has operands of int and datetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(dtm) * COUNT(*) -> unknown unsupported-query: dbo.p537: MIN(dtm) * COUNT(*) has operands of datetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-COUNT(*) * MIN(dt23) -> unknown unsupported-query: dbo.p538: COUNT(*) * MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(dt23) * COUNT(*) -> unknown unsupported-query: dbo.p539: MIN(dt23) * COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-COUNT(*) * MIN(sdt) -> unknown unsupported-query: dbo.p540: COUNT(*) * MIN(sdt) has operands of int and smalldatetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(sdt) * COUNT(*) -> unknown unsupported-query: dbo.p541: MIN(sdt) * COUNT(*) has operands of smalldatetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-COUNT(*) * MIN(dto3) -> unknown unsupported-query: dbo.p542: COUNT(*) * MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(dto3) * COUNT(*) -> unknown unsupported-query: dbo.p543: MIN(dto3) * COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-COUNT(*) * MIN(u) -> unknown unsupported-query: dbo.p544: COUNT(*) * MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(u) * COUNT(*) -> unknown unsupported-query: dbo.p545: MIN(u) * COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT(*) * MIN(dt) -> unknown refused: dbo.p532: COUNT(*) * MIN(dt) has operands of int and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(dt) * COUNT(*) -> unknown refused: dbo.p533: MIN(dt) * COUNT(*) has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT(*) * MIN(tm3) -> unknown refused: dbo.p534: COUNT(*) * MIN(tm3) has operands of int and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(tm3) * COUNT(*) -> unknown refused: dbo.p535: MIN(tm3) * COUNT(*) has operands of time and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT(*) * MIN(dtm) -> unknown refused: dbo.p536: COUNT(*) * MIN(dtm) has operands of int and datetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(dtm) * COUNT(*) -> unknown refused: dbo.p537: MIN(dtm) * COUNT(*) has operands of datetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT(*) * MIN(dt23) -> unknown refused: dbo.p538: COUNT(*) * MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(dt23) * COUNT(*) -> unknown refused: dbo.p539: MIN(dt23) * COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT(*) * MIN(sdt) -> unknown refused: dbo.p540: COUNT(*) * MIN(sdt) has operands of int and smalldatetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(sdt) * COUNT(*) -> unknown refused: dbo.p541: MIN(sdt) * COUNT(*) has operands of smalldatetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT(*) * MIN(dto3) -> unknown refused: dbo.p542: COUNT(*) * MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(dto3) * COUNT(*) -> unknown refused: dbo.p543: MIN(dto3) * COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT(*) * MIN(u) -> unknown refused: dbo.p544: COUNT(*) * MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(u) * COUNT(*) -> unknown refused: dbo.p545: MIN(u) * COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 COUNT(*) * MIN(bin4) -> unknown unsupported-expression: COUNT(*) * MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) * COUNT(*) -> unknown unsupported-expression: MIN(bin4) * COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) * MIN(vb10) -> unknown unsupported-expression: COUNT(*) * MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) * COUNT(*) -> unknown unsupported-expression: MIN(vb10) * COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) * MIN(x) -> unknown unsupported-query: dbo.p550: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(x) * COUNT(*) -> unknown unsupported-query: dbo.p551: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-COUNT(*) * MIN(sv) -> unknown unsupported-query: dbo.p552: COUNT(*) * MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(sv) * COUNT(*) -> unknown unsupported-query: dbo.p553: MIN(sv) * COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-COUNT(*) * MIN(j) -> unknown unsupported-query: dbo.p554: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(j) * COUNT(*) -> unknown unsupported-query: dbo.p555: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT(*) * MIN(x) -> unknown refused: dbo.p550: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(x) * COUNT(*) -> unknown refused: dbo.p551: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT(*) * MIN(sv) -> unknown refused: dbo.p552: COUNT(*) * MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(sv) * COUNT(*) -> unknown refused: dbo.p553: MIN(sv) * COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT(*) * MIN(j) -> unknown refused: dbo.p554: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(j) * COUNT(*) -> unknown refused: dbo.p555: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT(*) * 1 -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 1 * COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) * 12345 -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
@@ -568,8 +568,8 @@ COUNT(*) * 1e0 -> float number/float null:count-overflow,arithmetic-overflow
 1e0 * COUNT(*) -> float number/float null:count-overflow,arithmetic-overflow
 COUNT(*) * $1 -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 $1 * COUNT(*) -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
-COUNT(*) / MIN(bt) -> unknown unsupported-query: dbo.p570: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(bt) / COUNT(*) -> unknown unsupported-query: dbo.p571: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT(*) / MIN(bt) -> unknown refused: dbo.p570: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(bt) / COUNT(*) -> unknown refused: dbo.p571: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT(*) / MIN(ti) -> int number/int32 null:count-overflow,empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
 MIN(ti) / COUNT(*) -> int number/int32 null:empty-aggregate,count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) / MIN(si) -> int number/int32 null:count-overflow,empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
@@ -610,30 +610,30 @@ COUNT(*) / MIN(nv10) -> unknown unsupported-expression: COUNT(*) / MIN(nv10): ar
 MIN(nv10) / COUNT(*) -> unknown unsupported-expression: MIN(nv10) / COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) / MIN(nvx) -> unknown unsupported-expression: COUNT(*) / MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) / COUNT(*) -> unknown unsupported-expression: MIN(nvx) / COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) / MIN(dt) -> unknown unsupported-query: dbo.p612: COUNT(*) / MIN(dt) has operands of int and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(dt) / COUNT(*) -> unknown unsupported-query: dbo.p613: MIN(dt) / COUNT(*) has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-COUNT(*) / MIN(tm3) -> unknown unsupported-query: dbo.p614: COUNT(*) / MIN(tm3) has operands of int and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(tm3) / COUNT(*) -> unknown unsupported-query: dbo.p615: MIN(tm3) / COUNT(*) has operands of time and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-COUNT(*) / MIN(dtm) -> unknown unsupported-query: dbo.p616: COUNT(*) / MIN(dtm) has operands of int and datetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(dtm) / COUNT(*) -> unknown unsupported-query: dbo.p617: MIN(dtm) / COUNT(*) has operands of datetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-COUNT(*) / MIN(dt23) -> unknown unsupported-query: dbo.p618: COUNT(*) / MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(dt23) / COUNT(*) -> unknown unsupported-query: dbo.p619: MIN(dt23) / COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-COUNT(*) / MIN(sdt) -> unknown unsupported-query: dbo.p620: COUNT(*) / MIN(sdt) has operands of int and smalldatetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(sdt) / COUNT(*) -> unknown unsupported-query: dbo.p621: MIN(sdt) / COUNT(*) has operands of smalldatetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-COUNT(*) / MIN(dto3) -> unknown unsupported-query: dbo.p622: COUNT(*) / MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(dto3) / COUNT(*) -> unknown unsupported-query: dbo.p623: MIN(dto3) / COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-COUNT(*) / MIN(u) -> unknown unsupported-query: dbo.p624: COUNT(*) / MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(u) / COUNT(*) -> unknown unsupported-query: dbo.p625: MIN(u) / COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT(*) / MIN(dt) -> unknown refused: dbo.p612: COUNT(*) / MIN(dt) has operands of int and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(dt) / COUNT(*) -> unknown refused: dbo.p613: MIN(dt) / COUNT(*) has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT(*) / MIN(tm3) -> unknown refused: dbo.p614: COUNT(*) / MIN(tm3) has operands of int and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(tm3) / COUNT(*) -> unknown refused: dbo.p615: MIN(tm3) / COUNT(*) has operands of time and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT(*) / MIN(dtm) -> unknown refused: dbo.p616: COUNT(*) / MIN(dtm) has operands of int and datetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(dtm) / COUNT(*) -> unknown refused: dbo.p617: MIN(dtm) / COUNT(*) has operands of datetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT(*) / MIN(dt23) -> unknown refused: dbo.p618: COUNT(*) / MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(dt23) / COUNT(*) -> unknown refused: dbo.p619: MIN(dt23) / COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT(*) / MIN(sdt) -> unknown refused: dbo.p620: COUNT(*) / MIN(sdt) has operands of int and smalldatetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(sdt) / COUNT(*) -> unknown refused: dbo.p621: MIN(sdt) / COUNT(*) has operands of smalldatetime and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT(*) / MIN(dto3) -> unknown refused: dbo.p622: COUNT(*) / MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(dto3) / COUNT(*) -> unknown refused: dbo.p623: MIN(dto3) / COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT(*) / MIN(u) -> unknown refused: dbo.p624: COUNT(*) / MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(u) / COUNT(*) -> unknown refused: dbo.p625: MIN(u) / COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
 COUNT(*) / MIN(bin4) -> unknown unsupported-expression: COUNT(*) / MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) / COUNT(*) -> unknown unsupported-expression: MIN(bin4) / COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) / MIN(vb10) -> unknown unsupported-expression: COUNT(*) / MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) / COUNT(*) -> unknown unsupported-expression: MIN(vb10) / COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) / MIN(x) -> unknown unsupported-query: dbo.p630: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(x) / COUNT(*) -> unknown unsupported-query: dbo.p631: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-COUNT(*) / MIN(sv) -> unknown unsupported-query: dbo.p632: COUNT(*) / MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(sv) / COUNT(*) -> unknown unsupported-query: dbo.p633: MIN(sv) / COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-COUNT(*) / MIN(j) -> unknown unsupported-query: dbo.p634: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(j) / COUNT(*) -> unknown unsupported-query: dbo.p635: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT(*) / MIN(x) -> unknown refused: dbo.p630: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(x) / COUNT(*) -> unknown refused: dbo.p631: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT(*) / MIN(sv) -> unknown refused: dbo.p632: COUNT(*) / MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(sv) / COUNT(*) -> unknown refused: dbo.p633: MIN(sv) / COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT(*) / MIN(j) -> unknown refused: dbo.p634: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(j) / COUNT(*) -> unknown refused: dbo.p635: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT(*) / 1 -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 1 / COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) / 12345 -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
@@ -648,8 +648,8 @@ COUNT(*) / 1e0 -> float number/float null:count-overflow,arithmetic-overflow
 1e0 / COUNT(*) -> float number/float null:count-overflow,arithmetic-overflow
 COUNT(*) / $1 -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 $1 / COUNT(*) -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
-COUNT(*) % MIN(bt) -> unknown unsupported-query: dbo.p650: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(bt) % COUNT(*) -> unknown unsupported-query: dbo.p651: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT(*) % MIN(bt) -> unknown refused: dbo.p650: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(bt) % COUNT(*) -> unknown refused: dbo.p651: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT(*) % MIN(ti) -> int number/int32 null:count-overflow,empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
 MIN(ti) % COUNT(*) -> int number/int32 null:empty-aggregate,count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) % MIN(si) -> int number/int32 null:count-overflow,empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
@@ -670,14 +670,14 @@ COUNT(*) % MIN(m) -> money number/decimal null:count-overflow,empty-aggregate,ar
 MIN(m) % COUNT(*) -> money number/decimal null:empty-aggregate,count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 COUNT(*) % MIN(sm) -> smallmoney number/decimal null:count-overflow,empty-aggregate,arithmetic-overflow {digits=10,4 [-214748.3648 214748.3647]}
 MIN(sm) % COUNT(*) -> smallmoney number/decimal null:empty-aggregate,count-overflow,arithmetic-overflow {digits=10,4 [-214748.3648 214748.3647]}
-COUNT(*) % MIN(f) -> unknown unsupported-query: dbo.p672: COUNT(*) % MIN(f) has operands of int and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(f) % COUNT(*) -> unknown unsupported-query: dbo.p673: MIN(f) % COUNT(*) has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT(*) % MIN(r) -> unknown unsupported-query: dbo.p674: COUNT(*) % MIN(r) has operands of int and real, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(r) % COUNT(*) -> unknown unsupported-query: dbo.p675: MIN(r) % COUNT(*) has operands of real and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT(*) % MIN(f24) -> unknown unsupported-query: dbo.p676: COUNT(*) % MIN(f24) has operands of int and real, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(f24) % COUNT(*) -> unknown unsupported-query: dbo.p677: MIN(f24) % COUNT(*) has operands of real and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT(*) % MIN(f25) -> unknown unsupported-query: dbo.p678: COUNT(*) % MIN(f25) has operands of int and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(f25) % COUNT(*) -> unknown unsupported-query: dbo.p679: MIN(f25) % COUNT(*) has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT(*) % MIN(f) -> unknown refused: dbo.p672: COUNT(*) % MIN(f) has operands of int and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(f) % COUNT(*) -> unknown refused: dbo.p673: MIN(f) % COUNT(*) has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT(*) % MIN(r) -> unknown refused: dbo.p674: COUNT(*) % MIN(r) has operands of int and real, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(r) % COUNT(*) -> unknown refused: dbo.p675: MIN(r) % COUNT(*) has operands of real and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT(*) % MIN(f24) -> unknown refused: dbo.p676: COUNT(*) % MIN(f24) has operands of int and real, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(f24) % COUNT(*) -> unknown refused: dbo.p677: MIN(f24) % COUNT(*) has operands of real and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT(*) % MIN(f25) -> unknown refused: dbo.p678: COUNT(*) % MIN(f25) has operands of int and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(f25) % COUNT(*) -> unknown refused: dbo.p679: MIN(f25) % COUNT(*) has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
 COUNT(*) % MIN(c3) -> unknown unsupported-expression: COUNT(*) % MIN(c3): arithmetic on these types is not modelled yet.
 MIN(c3) % COUNT(*) -> unknown unsupported-expression: MIN(c3) % COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) % MIN(v10) -> unknown unsupported-expression: COUNT(*) % MIN(v10): arithmetic on these types is not modelled yet.
@@ -690,30 +690,30 @@ COUNT(*) % MIN(nv10) -> unknown unsupported-expression: COUNT(*) % MIN(nv10): ar
 MIN(nv10) % COUNT(*) -> unknown unsupported-expression: MIN(nv10) % COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) % MIN(nvx) -> unknown unsupported-expression: COUNT(*) % MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) % COUNT(*) -> unknown unsupported-expression: MIN(nvx) % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % MIN(dt) -> unknown unsupported-query: dbo.p692: COUNT(*) % MIN(dt) has operands of int and date, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(dt) % COUNT(*) -> unknown unsupported-query: dbo.p693: MIN(dt) % COUNT(*) has operands of date and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT(*) % MIN(tm3) -> unknown unsupported-query: dbo.p694: COUNT(*) % MIN(tm3) has operands of int and time, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(tm3) % COUNT(*) -> unknown unsupported-query: dbo.p695: MIN(tm3) % COUNT(*) has operands of time and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT(*) % MIN(dtm) -> unknown unsupported-query: dbo.p696: COUNT(*) % MIN(dtm) has operands of int and datetime, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(dtm) % COUNT(*) -> unknown unsupported-query: dbo.p697: MIN(dtm) % COUNT(*) has operands of datetime and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT(*) % MIN(dt23) -> unknown unsupported-query: dbo.p698: COUNT(*) % MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(dt23) % COUNT(*) -> unknown unsupported-query: dbo.p699: MIN(dt23) % COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT(*) % MIN(sdt) -> unknown unsupported-query: dbo.p700: COUNT(*) % MIN(sdt) has operands of int and smalldatetime, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(sdt) % COUNT(*) -> unknown unsupported-query: dbo.p701: MIN(sdt) % COUNT(*) has operands of smalldatetime and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT(*) % MIN(dto3) -> unknown unsupported-query: dbo.p702: COUNT(*) % MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(dto3) % COUNT(*) -> unknown unsupported-query: dbo.p703: MIN(dto3) % COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT(*) % MIN(u) -> unknown unsupported-query: dbo.p704: COUNT(*) % MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(u) % COUNT(*) -> unknown unsupported-query: dbo.p705: MIN(u) % COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT(*) % MIN(dt) -> unknown refused: dbo.p692: COUNT(*) % MIN(dt) has operands of int and date, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(dt) % COUNT(*) -> unknown refused: dbo.p693: MIN(dt) % COUNT(*) has operands of date and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT(*) % MIN(tm3) -> unknown refused: dbo.p694: COUNT(*) % MIN(tm3) has operands of int and time, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(tm3) % COUNT(*) -> unknown refused: dbo.p695: MIN(tm3) % COUNT(*) has operands of time and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT(*) % MIN(dtm) -> unknown refused: dbo.p696: COUNT(*) % MIN(dtm) has operands of int and datetime, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(dtm) % COUNT(*) -> unknown refused: dbo.p697: MIN(dtm) % COUNT(*) has operands of datetime and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT(*) % MIN(dt23) -> unknown refused: dbo.p698: COUNT(*) % MIN(dt23) has operands of int and datetime2, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(dt23) % COUNT(*) -> unknown refused: dbo.p699: MIN(dt23) % COUNT(*) has operands of datetime2 and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT(*) % MIN(sdt) -> unknown refused: dbo.p700: COUNT(*) % MIN(sdt) has operands of int and smalldatetime, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(sdt) % COUNT(*) -> unknown refused: dbo.p701: MIN(sdt) % COUNT(*) has operands of smalldatetime and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT(*) % MIN(dto3) -> unknown refused: dbo.p702: COUNT(*) % MIN(dto3) has operands of int and datetimeoffset, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(dto3) % COUNT(*) -> unknown refused: dbo.p703: MIN(dto3) % COUNT(*) has operands of datetimeoffset and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT(*) % MIN(u) -> unknown refused: dbo.p704: COUNT(*) % MIN(u) has operands of int and uniqueidentifier, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(u) % COUNT(*) -> unknown refused: dbo.p705: MIN(u) % COUNT(*) has operands of uniqueidentifier and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
 COUNT(*) % MIN(bin4) -> unknown unsupported-expression: COUNT(*) % MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) % COUNT(*) -> unknown unsupported-expression: MIN(bin4) % COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) % MIN(vb10) -> unknown unsupported-expression: COUNT(*) % MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) % COUNT(*) -> unknown unsupported-expression: MIN(vb10) % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % MIN(x) -> unknown unsupported-query: dbo.p710: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(x) % COUNT(*) -> unknown unsupported-query: dbo.p711: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-COUNT(*) % MIN(sv) -> unknown unsupported-query: dbo.p712: COUNT(*) % MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(sv) % COUNT(*) -> unknown unsupported-query: dbo.p713: MIN(sv) % COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT(*) % MIN(j) -> unknown unsupported-query: dbo.p714: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(j) % COUNT(*) -> unknown unsupported-query: dbo.p715: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT(*) % MIN(x) -> unknown refused: dbo.p710: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(x) % COUNT(*) -> unknown refused: dbo.p711: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT(*) % MIN(sv) -> unknown refused: dbo.p712: COUNT(*) % MIN(sv) has operands of int and sql_variant, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(sv) % COUNT(*) -> unknown refused: dbo.p713: MIN(sv) % COUNT(*) has operands of sql_variant and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT(*) % MIN(j) -> unknown refused: dbo.p714: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(j) % COUNT(*) -> unknown refused: dbo.p715: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT(*) % 1 -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 1 % COUNT(*) -> int number/int32 null:count-overflow,arithmetic-overflow {[-2147483648 2147483647]}
 COUNT(*) % 12345 -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
@@ -724,12 +724,12 @@ COUNT(*) % 'ab' -> unknown unsupported-expression: COUNT(*) % 'ab': arithmetic o
 'ab' % COUNT(*) -> unknown unsupported-expression: 'ab' % COUNT(*): arithmetic on these types is not modelled yet.
 COUNT(*) % N'ab' -> unknown unsupported-expression: COUNT(*) % N'ab': arithmetic on these types is not modelled yet.
 N'ab' % COUNT(*) -> unknown unsupported-expression: N'ab' % COUNT(*): arithmetic on these types is not modelled yet.
-COUNT(*) % 1e0 -> unknown unsupported-query: dbo.p726: COUNT(*) % 1e0 has operands of int and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-1e0 % COUNT(*) -> unknown unsupported-query: dbo.p727: 1e0 % COUNT(*) has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT(*) % 1e0 -> unknown refused: dbo.p726: COUNT(*) % 1e0 has operands of int and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+1e0 % COUNT(*) -> unknown refused: dbo.p727: 1e0 % COUNT(*) has operands of float and int, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
 COUNT(*) % $1 -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 $1 % COUNT(*) -> money number/decimal null:count-overflow,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
-COUNT_BIG(*) + MIN(bt) -> unknown unsupported-query: dbo.p730: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(bt) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p731: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) + MIN(bt) -> unknown refused: dbo.p730: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(bt) + COUNT_BIG(*) -> unknown refused: dbo.p731: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT_BIG(*) + MIN(ti) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 MIN(ti) + COUNT_BIG(*) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) + MIN(si) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
@@ -770,30 +770,30 @@ COUNT_BIG(*) + MIN(nv10) -> unknown unsupported-expression: COUNT_BIG(*) + MIN(n
 MIN(nv10) + COUNT_BIG(*) -> unknown unsupported-expression: MIN(nv10) + COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) + MIN(nvx) -> unknown unsupported-expression: COUNT_BIG(*) + MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) + COUNT_BIG(*) -> unknown unsupported-expression: MIN(nvx) + COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) + MIN(dt) -> unknown unsupported-query: dbo.p772: COUNT_BIG(*) + MIN(dt) has operands of bigint and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-MIN(dt) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p773: MIN(dt) + COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-COUNT_BIG(*) + MIN(tm3) -> unknown unsupported-query: dbo.p774: COUNT_BIG(*) + MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-MIN(tm3) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p775: MIN(tm3) + COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+COUNT_BIG(*) + MIN(dt) -> unknown refused: dbo.p772: COUNT_BIG(*) + MIN(dt) has operands of bigint and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+MIN(dt) + COUNT_BIG(*) -> unknown refused: dbo.p773: MIN(dt) + COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+COUNT_BIG(*) + MIN(tm3) -> unknown refused: dbo.p774: COUNT_BIG(*) + MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+MIN(tm3) + COUNT_BIG(*) -> unknown refused: dbo.p775: MIN(tm3) + COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
 COUNT_BIG(*) + MIN(dtm) -> datetime datetime/local null:empty-aggregate,arithmetic-overflow
 MIN(dtm) + COUNT_BIG(*) -> datetime datetime/local null:empty-aggregate,arithmetic-overflow
-COUNT_BIG(*) + MIN(dt23) -> unknown unsupported-query: dbo.p778: COUNT_BIG(*) + MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-MIN(dt23) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p779: MIN(dt23) + COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+COUNT_BIG(*) + MIN(dt23) -> unknown refused: dbo.p778: COUNT_BIG(*) + MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+MIN(dt23) + COUNT_BIG(*) -> unknown refused: dbo.p779: MIN(dt23) + COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
 COUNT_BIG(*) + MIN(sdt) -> smalldatetime datetime/local null:empty-aggregate,arithmetic-overflow
 MIN(sdt) + COUNT_BIG(*) -> smalldatetime datetime/local null:empty-aggregate,arithmetic-overflow
-COUNT_BIG(*) + MIN(dto3) -> unknown unsupported-query: dbo.p782: COUNT_BIG(*) + MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-MIN(dto3) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p783: MIN(dto3) + COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-COUNT_BIG(*) + MIN(u) -> unknown unsupported-query: dbo.p784: COUNT_BIG(*) + MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-MIN(u) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p785: MIN(u) + COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+COUNT_BIG(*) + MIN(dto3) -> unknown refused: dbo.p782: COUNT_BIG(*) + MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+MIN(dto3) + COUNT_BIG(*) -> unknown refused: dbo.p783: MIN(dto3) + COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+COUNT_BIG(*) + MIN(u) -> unknown refused: dbo.p784: COUNT_BIG(*) + MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+MIN(u) + COUNT_BIG(*) -> unknown refused: dbo.p785: MIN(u) + COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
 COUNT_BIG(*) + MIN(bin4) -> unknown unsupported-expression: COUNT_BIG(*) + MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) + COUNT_BIG(*) -> unknown unsupported-expression: MIN(bin4) + COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) + MIN(vb10) -> unknown unsupported-expression: COUNT_BIG(*) + MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) + COUNT_BIG(*) -> unknown unsupported-expression: MIN(vb10) + COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) + MIN(x) -> unknown unsupported-query: dbo.p790: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(x) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p791: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-COUNT_BIG(*) + MIN(sv) -> unknown unsupported-query: dbo.p792: COUNT_BIG(*) + MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-MIN(sv) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p793: MIN(sv) + COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
-COUNT_BIG(*) + MIN(j) -> unknown unsupported-query: dbo.p794: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(j) + COUNT_BIG(*) -> unknown unsupported-query: dbo.p795: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) + MIN(x) -> unknown refused: dbo.p790: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(x) + COUNT_BIG(*) -> unknown refused: dbo.p791: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) + MIN(sv) -> unknown refused: dbo.p792: COUNT_BIG(*) + MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+MIN(sv) + COUNT_BIG(*) -> unknown refused: dbo.p793: MIN(sv) + COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `+` takes beside the other.
+COUNT_BIG(*) + MIN(j) -> unknown refused: dbo.p794: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(j) + COUNT_BIG(*) -> unknown refused: dbo.p795: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT_BIG(*) + 1 -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 1 + COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) + 12345 -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
@@ -808,8 +808,8 @@ COUNT_BIG(*) + 1e0 -> float number/float null:arithmetic-overflow
 1e0 + COUNT_BIG(*) -> float number/float null:arithmetic-overflow
 COUNT_BIG(*) + $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 $1 + COUNT_BIG(*) -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
-COUNT_BIG(*) - MIN(bt) -> unknown unsupported-query: dbo.p810: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(bt) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p811: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) - MIN(bt) -> unknown refused: dbo.p810: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(bt) - COUNT_BIG(*) -> unknown refused: dbo.p811: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT_BIG(*) - MIN(ti) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 MIN(ti) - COUNT_BIG(*) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) - MIN(si) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
@@ -850,30 +850,30 @@ COUNT_BIG(*) - MIN(nv10) -> unknown unsupported-expression: COUNT_BIG(*) - MIN(n
 MIN(nv10) - COUNT_BIG(*) -> unknown unsupported-expression: MIN(nv10) - COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) - MIN(nvx) -> unknown unsupported-expression: COUNT_BIG(*) - MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) - COUNT_BIG(*) -> unknown unsupported-expression: MIN(nvx) - COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) - MIN(dt) -> unknown unsupported-query: dbo.p852: COUNT_BIG(*) - MIN(dt) has operands of bigint and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-MIN(dt) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p853: MIN(dt) - COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-COUNT_BIG(*) - MIN(tm3) -> unknown unsupported-query: dbo.p854: COUNT_BIG(*) - MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-MIN(tm3) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p855: MIN(tm3) - COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+COUNT_BIG(*) - MIN(dt) -> unknown refused: dbo.p852: COUNT_BIG(*) - MIN(dt) has operands of bigint and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+MIN(dt) - COUNT_BIG(*) -> unknown refused: dbo.p853: MIN(dt) - COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+COUNT_BIG(*) - MIN(tm3) -> unknown refused: dbo.p854: COUNT_BIG(*) - MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+MIN(tm3) - COUNT_BIG(*) -> unknown refused: dbo.p855: MIN(tm3) - COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
 COUNT_BIG(*) - MIN(dtm) -> datetime datetime/local null:empty-aggregate,arithmetic-overflow
 MIN(dtm) - COUNT_BIG(*) -> datetime datetime/local null:empty-aggregate,arithmetic-overflow
-COUNT_BIG(*) - MIN(dt23) -> unknown unsupported-query: dbo.p858: COUNT_BIG(*) - MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-MIN(dt23) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p859: MIN(dt23) - COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+COUNT_BIG(*) - MIN(dt23) -> unknown refused: dbo.p858: COUNT_BIG(*) - MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+MIN(dt23) - COUNT_BIG(*) -> unknown refused: dbo.p859: MIN(dt23) - COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
 COUNT_BIG(*) - MIN(sdt) -> smalldatetime datetime/local null:empty-aggregate,arithmetic-overflow
 MIN(sdt) - COUNT_BIG(*) -> smalldatetime datetime/local null:empty-aggregate,arithmetic-overflow
-COUNT_BIG(*) - MIN(dto3) -> unknown unsupported-query: dbo.p862: COUNT_BIG(*) - MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-MIN(dto3) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p863: MIN(dto3) - COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-COUNT_BIG(*) - MIN(u) -> unknown unsupported-query: dbo.p864: COUNT_BIG(*) - MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-MIN(u) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p865: MIN(u) - COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+COUNT_BIG(*) - MIN(dto3) -> unknown refused: dbo.p862: COUNT_BIG(*) - MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+MIN(dto3) - COUNT_BIG(*) -> unknown refused: dbo.p863: MIN(dto3) - COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+COUNT_BIG(*) - MIN(u) -> unknown refused: dbo.p864: COUNT_BIG(*) - MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+MIN(u) - COUNT_BIG(*) -> unknown refused: dbo.p865: MIN(u) - COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
 COUNT_BIG(*) - MIN(bin4) -> unknown unsupported-expression: COUNT_BIG(*) - MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) - COUNT_BIG(*) -> unknown unsupported-expression: MIN(bin4) - COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) - MIN(vb10) -> unknown unsupported-expression: COUNT_BIG(*) - MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) - COUNT_BIG(*) -> unknown unsupported-expression: MIN(vb10) - COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) - MIN(x) -> unknown unsupported-query: dbo.p870: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(x) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p871: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-COUNT_BIG(*) - MIN(sv) -> unknown unsupported-query: dbo.p872: COUNT_BIG(*) - MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-MIN(sv) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p873: MIN(sv) - COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
-COUNT_BIG(*) - MIN(j) -> unknown unsupported-query: dbo.p874: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(j) - COUNT_BIG(*) -> unknown unsupported-query: dbo.p875: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) - MIN(x) -> unknown refused: dbo.p870: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(x) - COUNT_BIG(*) -> unknown refused: dbo.p871: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) - MIN(sv) -> unknown refused: dbo.p872: COUNT_BIG(*) - MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+MIN(sv) - COUNT_BIG(*) -> unknown refused: dbo.p873: MIN(sv) - COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `-` takes beside the other.
+COUNT_BIG(*) - MIN(j) -> unknown refused: dbo.p874: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(j) - COUNT_BIG(*) -> unknown refused: dbo.p875: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT_BIG(*) - 1 -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 1 - COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) - 12345 -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
@@ -888,8 +888,8 @@ COUNT_BIG(*) - 1e0 -> float number/float null:arithmetic-overflow
 1e0 - COUNT_BIG(*) -> float number/float null:arithmetic-overflow
 COUNT_BIG(*) - $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 $1 - COUNT_BIG(*) -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
-COUNT_BIG(*) * MIN(bt) -> unknown unsupported-query: dbo.p890: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(bt) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p891: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) * MIN(bt) -> unknown refused: dbo.p890: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(bt) * COUNT_BIG(*) -> unknown refused: dbo.p891: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT_BIG(*) * MIN(ti) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 MIN(ti) * COUNT_BIG(*) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) * MIN(si) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
@@ -930,30 +930,30 @@ COUNT_BIG(*) * MIN(nv10) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(n
 MIN(nv10) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(nv10) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) * MIN(nvx) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(nvx) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) * MIN(dt) -> unknown unsupported-query: dbo.p932: COUNT_BIG(*) * MIN(dt) has operands of bigint and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(dt) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p933: MIN(dt) * COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-COUNT_BIG(*) * MIN(tm3) -> unknown unsupported-query: dbo.p934: COUNT_BIG(*) * MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(tm3) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p935: MIN(tm3) * COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-COUNT_BIG(*) * MIN(dtm) -> unknown unsupported-query: dbo.p936: COUNT_BIG(*) * MIN(dtm) has operands of bigint and datetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(dtm) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p937: MIN(dtm) * COUNT_BIG(*) has operands of datetime and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-COUNT_BIG(*) * MIN(dt23) -> unknown unsupported-query: dbo.p938: COUNT_BIG(*) * MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(dt23) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p939: MIN(dt23) * COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-COUNT_BIG(*) * MIN(sdt) -> unknown unsupported-query: dbo.p940: COUNT_BIG(*) * MIN(sdt) has operands of bigint and smalldatetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(sdt) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p941: MIN(sdt) * COUNT_BIG(*) has operands of smalldatetime and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-COUNT_BIG(*) * MIN(dto3) -> unknown unsupported-query: dbo.p942: COUNT_BIG(*) * MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(dto3) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p943: MIN(dto3) * COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-COUNT_BIG(*) * MIN(u) -> unknown unsupported-query: dbo.p944: COUNT_BIG(*) * MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(u) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p945: MIN(u) * COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT_BIG(*) * MIN(dt) -> unknown refused: dbo.p932: COUNT_BIG(*) * MIN(dt) has operands of bigint and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(dt) * COUNT_BIG(*) -> unknown refused: dbo.p933: MIN(dt) * COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT_BIG(*) * MIN(tm3) -> unknown refused: dbo.p934: COUNT_BIG(*) * MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(tm3) * COUNT_BIG(*) -> unknown refused: dbo.p935: MIN(tm3) * COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT_BIG(*) * MIN(dtm) -> unknown refused: dbo.p936: COUNT_BIG(*) * MIN(dtm) has operands of bigint and datetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(dtm) * COUNT_BIG(*) -> unknown refused: dbo.p937: MIN(dtm) * COUNT_BIG(*) has operands of datetime and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT_BIG(*) * MIN(dt23) -> unknown refused: dbo.p938: COUNT_BIG(*) * MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(dt23) * COUNT_BIG(*) -> unknown refused: dbo.p939: MIN(dt23) * COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT_BIG(*) * MIN(sdt) -> unknown refused: dbo.p940: COUNT_BIG(*) * MIN(sdt) has operands of bigint and smalldatetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(sdt) * COUNT_BIG(*) -> unknown refused: dbo.p941: MIN(sdt) * COUNT_BIG(*) has operands of smalldatetime and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT_BIG(*) * MIN(dto3) -> unknown refused: dbo.p942: COUNT_BIG(*) * MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(dto3) * COUNT_BIG(*) -> unknown refused: dbo.p943: MIN(dto3) * COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT_BIG(*) * MIN(u) -> unknown refused: dbo.p944: COUNT_BIG(*) * MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(u) * COUNT_BIG(*) -> unknown refused: dbo.p945: MIN(u) * COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
 COUNT_BIG(*) * MIN(bin4) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(bin4) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) * MIN(vb10) -> unknown unsupported-expression: COUNT_BIG(*) * MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) * COUNT_BIG(*) -> unknown unsupported-expression: MIN(vb10) * COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) * MIN(x) -> unknown unsupported-query: dbo.p950: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(x) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p951: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-COUNT_BIG(*) * MIN(sv) -> unknown unsupported-query: dbo.p952: COUNT_BIG(*) * MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-MIN(sv) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p953: MIN(sv) * COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
-COUNT_BIG(*) * MIN(j) -> unknown unsupported-query: dbo.p954: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(j) * COUNT_BIG(*) -> unknown unsupported-query: dbo.p955: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) * MIN(x) -> unknown refused: dbo.p950: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(x) * COUNT_BIG(*) -> unknown refused: dbo.p951: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) * MIN(sv) -> unknown refused: dbo.p952: COUNT_BIG(*) * MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+MIN(sv) * COUNT_BIG(*) -> unknown refused: dbo.p953: MIN(sv) * COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `*` takes beside the other.
+COUNT_BIG(*) * MIN(j) -> unknown refused: dbo.p954: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(j) * COUNT_BIG(*) -> unknown refused: dbo.p955: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT_BIG(*) * 1 -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 1 * COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) * 12345 -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
@@ -968,8 +968,8 @@ COUNT_BIG(*) * 1e0 -> float number/float null:arithmetic-overflow
 1e0 * COUNT_BIG(*) -> float number/float null:arithmetic-overflow
 COUNT_BIG(*) * $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 $1 * COUNT_BIG(*) -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
-COUNT_BIG(*) / MIN(bt) -> unknown unsupported-query: dbo.p970: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(bt) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p971: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) / MIN(bt) -> unknown refused: dbo.p970: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(bt) / COUNT_BIG(*) -> unknown refused: dbo.p971: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT_BIG(*) / MIN(ti) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 MIN(ti) / COUNT_BIG(*) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) / MIN(si) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
@@ -1010,30 +1010,30 @@ COUNT_BIG(*) / MIN(nv10) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(n
 MIN(nv10) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(nv10) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) / MIN(nvx) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(nvx) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) / MIN(dt) -> unknown unsupported-query: dbo.p1012: COUNT_BIG(*) / MIN(dt) has operands of bigint and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(dt) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1013: MIN(dt) / COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-COUNT_BIG(*) / MIN(tm3) -> unknown unsupported-query: dbo.p1014: COUNT_BIG(*) / MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(tm3) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1015: MIN(tm3) / COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-COUNT_BIG(*) / MIN(dtm) -> unknown unsupported-query: dbo.p1016: COUNT_BIG(*) / MIN(dtm) has operands of bigint and datetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(dtm) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1017: MIN(dtm) / COUNT_BIG(*) has operands of datetime and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-COUNT_BIG(*) / MIN(dt23) -> unknown unsupported-query: dbo.p1018: COUNT_BIG(*) / MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(dt23) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1019: MIN(dt23) / COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-COUNT_BIG(*) / MIN(sdt) -> unknown unsupported-query: dbo.p1020: COUNT_BIG(*) / MIN(sdt) has operands of bigint and smalldatetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(sdt) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1021: MIN(sdt) / COUNT_BIG(*) has operands of smalldatetime and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-COUNT_BIG(*) / MIN(dto3) -> unknown unsupported-query: dbo.p1022: COUNT_BIG(*) / MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(dto3) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1023: MIN(dto3) / COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-COUNT_BIG(*) / MIN(u) -> unknown unsupported-query: dbo.p1024: COUNT_BIG(*) / MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(u) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1025: MIN(u) / COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT_BIG(*) / MIN(dt) -> unknown refused: dbo.p1012: COUNT_BIG(*) / MIN(dt) has operands of bigint and date, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(dt) / COUNT_BIG(*) -> unknown refused: dbo.p1013: MIN(dt) / COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT_BIG(*) / MIN(tm3) -> unknown refused: dbo.p1014: COUNT_BIG(*) / MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(tm3) / COUNT_BIG(*) -> unknown refused: dbo.p1015: MIN(tm3) / COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT_BIG(*) / MIN(dtm) -> unknown refused: dbo.p1016: COUNT_BIG(*) / MIN(dtm) has operands of bigint and datetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(dtm) / COUNT_BIG(*) -> unknown refused: dbo.p1017: MIN(dtm) / COUNT_BIG(*) has operands of datetime and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT_BIG(*) / MIN(dt23) -> unknown refused: dbo.p1018: COUNT_BIG(*) / MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(dt23) / COUNT_BIG(*) -> unknown refused: dbo.p1019: MIN(dt23) / COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT_BIG(*) / MIN(sdt) -> unknown refused: dbo.p1020: COUNT_BIG(*) / MIN(sdt) has operands of bigint and smalldatetime, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(sdt) / COUNT_BIG(*) -> unknown refused: dbo.p1021: MIN(sdt) / COUNT_BIG(*) has operands of smalldatetime and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT_BIG(*) / MIN(dto3) -> unknown refused: dbo.p1022: COUNT_BIG(*) / MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(dto3) / COUNT_BIG(*) -> unknown refused: dbo.p1023: MIN(dto3) / COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT_BIG(*) / MIN(u) -> unknown refused: dbo.p1024: COUNT_BIG(*) / MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(u) / COUNT_BIG(*) -> unknown refused: dbo.p1025: MIN(u) / COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
 COUNT_BIG(*) / MIN(bin4) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(bin4) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) / MIN(vb10) -> unknown unsupported-expression: COUNT_BIG(*) / MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) / COUNT_BIG(*) -> unknown unsupported-expression: MIN(vb10) / COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) / MIN(x) -> unknown unsupported-query: dbo.p1030: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(x) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1031: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-COUNT_BIG(*) / MIN(sv) -> unknown unsupported-query: dbo.p1032: COUNT_BIG(*) / MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-MIN(sv) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1033: MIN(sv) / COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
-COUNT_BIG(*) / MIN(j) -> unknown unsupported-query: dbo.p1034: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(j) / COUNT_BIG(*) -> unknown unsupported-query: dbo.p1035: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) / MIN(x) -> unknown refused: dbo.p1030: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(x) / COUNT_BIG(*) -> unknown refused: dbo.p1031: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) / MIN(sv) -> unknown refused: dbo.p1032: COUNT_BIG(*) / MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+MIN(sv) / COUNT_BIG(*) -> unknown refused: dbo.p1033: MIN(sv) / COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert one of them to a type `/` takes beside the other.
+COUNT_BIG(*) / MIN(j) -> unknown refused: dbo.p1034: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(j) / COUNT_BIG(*) -> unknown refused: dbo.p1035: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT_BIG(*) / 1 -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
 1 / COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) / 12345 -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
@@ -1048,8 +1048,8 @@ COUNT_BIG(*) / 1e0 -> float number/float null:arithmetic-overflow
 1e0 / COUNT_BIG(*) -> float number/float null:arithmetic-overflow
 COUNT_BIG(*) / $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 $1 / COUNT_BIG(*) -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
-COUNT_BIG(*) % MIN(bt) -> unknown unsupported-query: dbo.p1050: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(bt) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1051: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) % MIN(bt) -> unknown refused: dbo.p1050: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(bt) % COUNT_BIG(*) -> unknown refused: dbo.p1051: MIN(bt) is given bit, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT_BIG(*) % MIN(ti) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 MIN(ti) % COUNT_BIG(*) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) % MIN(si) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
@@ -1070,14 +1070,14 @@ COUNT_BIG(*) % MIN(m) -> money number/decimal null:empty-aggregate,arithmetic-ov
 MIN(m) % COUNT_BIG(*) -> money number/decimal null:empty-aggregate,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 COUNT_BIG(*) % MIN(sm) -> smallmoney number/decimal null:empty-aggregate,arithmetic-overflow {digits=10,4 [-214748.3648 214748.3647]}
 MIN(sm) % COUNT_BIG(*) -> smallmoney number/decimal null:empty-aggregate,arithmetic-overflow {digits=10,4 [-214748.3648 214748.3647]}
-COUNT_BIG(*) % MIN(f) -> unknown unsupported-query: dbo.p1072: COUNT_BIG(*) % MIN(f) has operands of bigint and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(f) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1073: MIN(f) % COUNT_BIG(*) has operands of float and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT_BIG(*) % MIN(r) -> unknown unsupported-query: dbo.p1074: COUNT_BIG(*) % MIN(r) has operands of bigint and real, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(r) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1075: MIN(r) % COUNT_BIG(*) has operands of real and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT_BIG(*) % MIN(f24) -> unknown unsupported-query: dbo.p1076: COUNT_BIG(*) % MIN(f24) has operands of bigint and real, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(f24) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1077: MIN(f24) % COUNT_BIG(*) has operands of real and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT_BIG(*) % MIN(f25) -> unknown unsupported-query: dbo.p1078: COUNT_BIG(*) % MIN(f25) has operands of bigint and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(f25) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1079: MIN(f25) % COUNT_BIG(*) has operands of float and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT_BIG(*) % MIN(f) -> unknown refused: dbo.p1072: COUNT_BIG(*) % MIN(f) has operands of bigint and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(f) % COUNT_BIG(*) -> unknown refused: dbo.p1073: MIN(f) % COUNT_BIG(*) has operands of float and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT_BIG(*) % MIN(r) -> unknown refused: dbo.p1074: COUNT_BIG(*) % MIN(r) has operands of bigint and real, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(r) % COUNT_BIG(*) -> unknown refused: dbo.p1075: MIN(r) % COUNT_BIG(*) has operands of real and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT_BIG(*) % MIN(f24) -> unknown refused: dbo.p1076: COUNT_BIG(*) % MIN(f24) has operands of bigint and real, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(f24) % COUNT_BIG(*) -> unknown refused: dbo.p1077: MIN(f24) % COUNT_BIG(*) has operands of real and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT_BIG(*) % MIN(f25) -> unknown refused: dbo.p1078: COUNT_BIG(*) % MIN(f25) has operands of bigint and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(f25) % COUNT_BIG(*) -> unknown refused: dbo.p1079: MIN(f25) % COUNT_BIG(*) has operands of float and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
 COUNT_BIG(*) % MIN(c3) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(c3): arithmetic on these types is not modelled yet.
 MIN(c3) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(c3) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) % MIN(v10) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(v10): arithmetic on these types is not modelled yet.
@@ -1090,30 +1090,30 @@ COUNT_BIG(*) % MIN(nv10) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(n
 MIN(nv10) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(nv10) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) % MIN(nvx) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(nvx): arithmetic on these types is not modelled yet.
 MIN(nvx) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(nvx) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % MIN(dt) -> unknown unsupported-query: dbo.p1092: COUNT_BIG(*) % MIN(dt) has operands of bigint and date, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(dt) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1093: MIN(dt) % COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT_BIG(*) % MIN(tm3) -> unknown unsupported-query: dbo.p1094: COUNT_BIG(*) % MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(tm3) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1095: MIN(tm3) % COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT_BIG(*) % MIN(dtm) -> unknown unsupported-query: dbo.p1096: COUNT_BIG(*) % MIN(dtm) has operands of bigint and datetime, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(dtm) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1097: MIN(dtm) % COUNT_BIG(*) has operands of datetime and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT_BIG(*) % MIN(dt23) -> unknown unsupported-query: dbo.p1098: COUNT_BIG(*) % MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(dt23) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1099: MIN(dt23) % COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT_BIG(*) % MIN(sdt) -> unknown unsupported-query: dbo.p1100: COUNT_BIG(*) % MIN(sdt) has operands of bigint and smalldatetime, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(sdt) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1101: MIN(sdt) % COUNT_BIG(*) has operands of smalldatetime and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT_BIG(*) % MIN(dto3) -> unknown unsupported-query: dbo.p1102: COUNT_BIG(*) % MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(dto3) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1103: MIN(dto3) % COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT_BIG(*) % MIN(u) -> unknown unsupported-query: dbo.p1104: COUNT_BIG(*) % MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(u) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1105: MIN(u) % COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT_BIG(*) % MIN(dt) -> unknown refused: dbo.p1092: COUNT_BIG(*) % MIN(dt) has operands of bigint and date, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(dt) % COUNT_BIG(*) -> unknown refused: dbo.p1093: MIN(dt) % COUNT_BIG(*) has operands of date and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT_BIG(*) % MIN(tm3) -> unknown refused: dbo.p1094: COUNT_BIG(*) % MIN(tm3) has operands of bigint and time, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(tm3) % COUNT_BIG(*) -> unknown refused: dbo.p1095: MIN(tm3) % COUNT_BIG(*) has operands of time and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT_BIG(*) % MIN(dtm) -> unknown refused: dbo.p1096: COUNT_BIG(*) % MIN(dtm) has operands of bigint and datetime, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(dtm) % COUNT_BIG(*) -> unknown refused: dbo.p1097: MIN(dtm) % COUNT_BIG(*) has operands of datetime and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT_BIG(*) % MIN(dt23) -> unknown refused: dbo.p1098: COUNT_BIG(*) % MIN(dt23) has operands of bigint and datetime2, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(dt23) % COUNT_BIG(*) -> unknown refused: dbo.p1099: MIN(dt23) % COUNT_BIG(*) has operands of datetime2 and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT_BIG(*) % MIN(sdt) -> unknown refused: dbo.p1100: COUNT_BIG(*) % MIN(sdt) has operands of bigint and smalldatetime, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(sdt) % COUNT_BIG(*) -> unknown refused: dbo.p1101: MIN(sdt) % COUNT_BIG(*) has operands of smalldatetime and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT_BIG(*) % MIN(dto3) -> unknown refused: dbo.p1102: COUNT_BIG(*) % MIN(dto3) has operands of bigint and datetimeoffset, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(dto3) % COUNT_BIG(*) -> unknown refused: dbo.p1103: MIN(dto3) % COUNT_BIG(*) has operands of datetimeoffset and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT_BIG(*) % MIN(u) -> unknown refused: dbo.p1104: COUNT_BIG(*) % MIN(u) has operands of bigint and uniqueidentifier, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(u) % COUNT_BIG(*) -> unknown refused: dbo.p1105: MIN(u) % COUNT_BIG(*) has operands of uniqueidentifier and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
 COUNT_BIG(*) % MIN(bin4) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(bin4): arithmetic on these types is not modelled yet.
 MIN(bin4) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(bin4) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) % MIN(vb10) -> unknown unsupported-expression: COUNT_BIG(*) % MIN(vb10): arithmetic on these types is not modelled yet.
 MIN(vb10) % COUNT_BIG(*) -> unknown unsupported-expression: MIN(vb10) % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % MIN(x) -> unknown unsupported-query: dbo.p1110: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(x) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1111: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-COUNT_BIG(*) % MIN(sv) -> unknown unsupported-query: dbo.p1112: COUNT_BIG(*) % MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-MIN(sv) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1113: MIN(sv) % COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-COUNT_BIG(*) % MIN(j) -> unknown unsupported-query: dbo.p1114: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
-MIN(j) % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1115: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) % MIN(x) -> unknown refused: dbo.p1110: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(x) % COUNT_BIG(*) -> unknown refused: dbo.p1111: MIN(x) is given xml, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+COUNT_BIG(*) % MIN(sv) -> unknown refused: dbo.p1112: COUNT_BIG(*) % MIN(sv) has operands of bigint and sql_variant, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+MIN(sv) % COUNT_BIG(*) -> unknown refused: dbo.p1113: MIN(sv) % COUNT_BIG(*) has operands of sql_variant and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT_BIG(*) % MIN(j) -> unknown refused: dbo.p1114: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
+MIN(j) % COUNT_BIG(*) -> unknown refused: dbo.p1115: MIN(j) is given json, which SQL Server refuses (error 8117), so the procedure cannot be created; convert it to a type `MIN` takes.
 COUNT_BIG(*) % 1 -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
 1 % COUNT_BIG(*) -> bigint number/int64 null:arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
 COUNT_BIG(*) % 12345 -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
@@ -1124,7 +1124,7 @@ COUNT_BIG(*) % 'ab' -> unknown unsupported-expression: COUNT_BIG(*) % 'ab': arit
 'ab' % COUNT_BIG(*) -> unknown unsupported-expression: 'ab' % COUNT_BIG(*): arithmetic on these types is not modelled yet.
 COUNT_BIG(*) % N'ab' -> unknown unsupported-expression: COUNT_BIG(*) % N'ab': arithmetic on these types is not modelled yet.
 N'ab' % COUNT_BIG(*) -> unknown unsupported-expression: N'ab' % COUNT_BIG(*): arithmetic on these types is not modelled yet.
-COUNT_BIG(*) % 1e0 -> unknown unsupported-query: dbo.p1126: COUNT_BIG(*) % 1e0 has operands of bigint and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
-1e0 % COUNT_BIG(*) -> unknown unsupported-query: dbo.p1127: 1e0 % COUNT_BIG(*) has operands of float and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+COUNT_BIG(*) % 1e0 -> unknown refused: dbo.p1126: COUNT_BIG(*) % 1e0 has operands of bigint and float, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
+1e0 % COUNT_BIG(*) -> unknown refused: dbo.p1127: 1e0 % COUNT_BIG(*) has operands of float and bigint, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `%` takes beside the other.
 COUNT_BIG(*) % $1 -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
 $1 % COUNT_BIG(*) -> money number/decimal null:arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}

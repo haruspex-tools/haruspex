@@ -129,8 +129,12 @@ public partial class JsonConstructorTests
     [InlineData("CASE WHEN j.id < 3 THEN j.body ELSE j.note END")]
     [InlineData("CASE WHEN j.id < 3 THEN json_object('a': j.body) ELSE N'zz' END")]
     [InlineData("coalesce(j.doc, j.note)")]
-    public void Text_that_may_not_be_json_beside_the_type_json_is_not_typed(string choice) =>
-        Assert.IsType<IrUnknownType>(Sub(Built($"json_object('x': {choice})"), "x"));
+    public void Text_that_may_not_be_json_beside_the_type_json_is_not_typed_and_nor_is_a_document_of_it(string choice)
+    {
+        // The document claims less than it could: the text is converted to json, or fails (13609), so it is never written raw.
+        Assert.IsType<IrUnknownType>(Field(Built(choice), "r").Type);
+        Assert.IsType<IrUnknownType>(Field(Built($"json_object('x': {choice})"), "r").Type);
+    }
 
     [Fact]
     public void A_union_all_with_json_of_the_type_json_nests_as_the_json_of_its_queries()

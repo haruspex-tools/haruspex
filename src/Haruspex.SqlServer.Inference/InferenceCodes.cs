@@ -74,6 +74,12 @@ public static class InferenceCodes
     /// </summary>
     public static DiagnosticCode ColumnNotFound { get; } = new(2110, DiagnosticSeverity.Warning, "A column SQL Server can't find that no unknown reports");
 
+    /// <summary>
+    /// <c>FOR JSON … WITHOUT_ARRAY_WRAPPER</c> over a query that may return more than one row (<see cref="SeveralObjects"/>): claimed as one
+    /// object, where two rows are text that isn't JSON.
+    /// </summary>
+    public static DiagnosticCode SeveralObjects { get; } = new(2111, DiagnosticSeverity.Warning, "JSON without its array wrapper that may be several objects");
+
     /// <summary>An unknown for <see cref="IrUnknownReason.UnsupportedStatement"/>.</summary>
     public static DiagnosticCode UnsupportedStatement { get; } = Unknown(2001, "A statement that isn't modelled yet");
 
@@ -160,6 +166,12 @@ public static class InferenceCodes
     public static DiagnosticCode ForXmlResult { get; } = new(2026, DiagnosticSeverity.Note, "A result set returned as FOR XML");
 
     /// <summary>
+    /// An unknown for <see cref="IrUnknownReason.Refused"/>: SQL the server refuses, or may, where something reads it. An object
+    /// it surely refuses to create has the warning <see cref="RefusedObject"/> as well, read or not.
+    /// </summary>
+    public static DiagnosticCode Refused { get; } = Unknown(2027, "Refused by SQL Server, or may be");
+
+    /// <summary>
     /// The code of the note an unknown with <paramref name="reason"/> is reported with; null for a reason only a declaration
     /// can resolve (code outside the project, an encrypted definition, dynamic SQL, a procedure chosen when it runs, a system procedure, one outside
     /// the project or one more than one schema has), whose unknowns the config layer reports instead, each once, with what to
@@ -193,6 +205,7 @@ public static class InferenceCodes
         IrUnknownReason.EncryptedDefinition => null,
         IrUnknownReason.SqlcmdVariable => SqlcmdVariable,
         IrUnknownReason.UndecidedParameter => UndecidedParameter,
+        IrUnknownReason.Refused => Refused,
     };
 
     private static DiagnosticCode Unknown(int number, string title) => new(number, DiagnosticSeverity.Note, title);

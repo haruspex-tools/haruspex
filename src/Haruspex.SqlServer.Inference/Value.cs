@@ -64,6 +64,27 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     public UnknownShape? Why => stated as UnknownShape;
 
     /// <summary>
+    /// Whether it is surely no JSON to SQL Server, so that a writer of JSON escapes it as a string or writes a number. A value of known
+    /// shape that isn't live JSON is so; one of unknown shape only where a rule said (<see cref="UnknownShape.IsNeverRaw"/>).
+    /// </summary>
+    public bool IsNeverRaw => !IsLiveJson && Why is not { IsNeverRaw: false };
+
+    /// <summary>Whether it is surely a JSON document or NULL, of a type SQL Server takes for JSON (<see cref="UnknownShape.IsSurelyJson"/>).</summary>
+    public bool IsSurelyJson => IsLiveJson || Why is { IsSurelyJson: true };
+
+    /// <summary>
+    /// The value with what is known of whether it may be written into JSON as it is, where its shape isn't known; any other value as it is.
+    /// </summary>
+    public Value Marked(bool neverRaw, bool surelyJson) => IsLiveJson || Why is not { } why || (why.IsNeverRaw == neverRaw && why.IsSurelyJson == surelyJson)
+        ? this
+        : this with { Shape = why with { IsNeverRaw = neverRaw, IsSurelyJson = surelyJson }, Digits = Digits, Pieces = Pieces };
+
+    /// <summary>
+    /// The value a place holds that takes one of <paramref name="parts"/>: marked only as every one of them is (<see cref="Marked"/>).
+    /// </summary>
+    public Value MarkedAsEach(IReadOnlyCollection<Value> parts) => Marked(parts.All(p => p.IsNeverRaw), parts.All(p => p.IsSurelyJson));
+
+    /// <summary>
     /// The value as an operand of an expression: one of a type haruspex doesn't model is only unknown there, for its own reason,
     /// since no rule says what an expression makes of it. JSON of unknown content is still JSON, which each rule reads or refuses.
     /// </summary>
@@ -217,7 +238,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// <see cref="JoinShapes"/>. The JSON's why, a witness, is the left
     /// side's when it has one. An unknown shape allows null, which the reasons then say unless both sides have the same one, whose
     /// reasons are then the two's; and it has no why of its own: an
-    /// unknown is what <c>json_query</c> over it gives anyway.
+    /// unknown is what <c>json_query</c> over it gives anyway. It is marked as never raw, or as surely JSON, only where both sides are.
     /// </para>
     /// <para>
     /// <b>Laws</b> (held by <c>ValueLatticeTests</c>): idempotent and associative as records, and commutative up to the
@@ -256,7 +277,15 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         var (shape, live, notJson) = JoinShapes(a, b, at, what);
         var same = a.stated == b.stated && a.IsLiveJson == b.IsLiveJson;
         if (shape is UnknownShape unknown)
-            return new Value(unknown, same ? because : WithUnknown(because, unknown), live) { Digits = IntDigits.Join(a.Digits, b.Digits), IsLongJson = live && a.IsLongJson && b.IsLongJson, IsTypeJson = a.IsTypeJson == b.IsTypeJson ? a.IsTypeJson : null };
+        {
+            return new Value(unknown, same ? because : WithUnknown(because, unknown), live)
+            {
+                Digits = IntDigits.Join(a.Digits, b.Digits),
+                IsLongJson = live && a.IsLongJson && b.IsLongJson,
+                IsTypeJson = a.IsTypeJson == b.IsTypeJson ? a.IsTypeJson : null,
+            }.MarkedAsEach([a, b]);
+        }
+
         return new Value(shape, because, live, a.JsonWhy ?? b.JsonWhy ?? notJson)
         {
             IsLongJson = live && a.IsLongJson && b.IsLongJson,
@@ -430,11 +459,13 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         && a.IsTypeJson == b.IsTypeJson
         && (a.JsonWhy is null) == (b.JsonWhy is null)
         && a.Pieces == b.Pieces
+        && a.IsNeverRaw == b.IsNeverRaw
+        && a.IsSurelyJson == b.IsSurelyJson
         && JsonShapes.Same(a.stated, b.stated);
 
     /// <summary>
     /// Whether every value <paramref name="a"/> allows, <paramref name="b"/> allows: the product of the facts' orders. Anything
-    /// is below a value of unknown shape (but for its reasons, which still say why it may be null); otherwise the same
+    /// is below a value of unknown shape (but for its reasons, which still say why it may be null, and its marks, which it must have too); otherwise the same
     /// liveness, the reasons a subset (<see cref="NullReasons.Below"/>), the digits within the other's (<see cref="IntDigits.Below"/>),
     /// the same pieces or the other's none known,
     /// and the shape below the other's: JSON text below a string of <c>nvarchar(max)</c> that proves only what its type does,
@@ -450,7 +481,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         }
 
         if (b.Why is not null)
-            return true;
+            return (a.IsNeverRaw || !b.IsNeverRaw) && (a.IsSurelyJson || !b.IsSurelyJson);
         if (a.IsLiveJson != b.IsLiveJson || (b.IsLongJson && !a.IsLongJson))
             return false;
         return (a.Shape, b.Shape) switch

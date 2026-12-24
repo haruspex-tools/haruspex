@@ -511,7 +511,10 @@ internal sealed partial class Walker
                 $"{statement switch { SelectStatement => "SELECT", UpdateStatement => "UPDATE", DeleteStatement => "DELETE", InsertStatement => "INSERT", MergeStatement => "MERGE", _ => "The statement" }} is not typed: {repeated}",
             _ => $"{keyword} is not modelled yet",
         };
-        blocker ??= new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{why}, so {ResultSets} cannot be listed.", At(statement));
+        var reason = statement is StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: var ctes } && CommonTables.Repeated(ctes, collation) is not null
+            ? IrUnknownReason.Refused
+            : IrUnknownReason.UnsupportedStatement;
+        blocker ??= new UnknownShape(reason, $"{why}, so {ResultSets} cannot be listed.", At(statement));
         return Outcome.Ends;
     }
 
@@ -699,6 +702,8 @@ internal sealed partial class Walker
         // Set_rowcount_caps_the_rows_of_a_query_and_lasts_until_the_procedure_returns).
         if (state.RowLimit == 1 && result.Cardinality == IrCardinality.Many)
             result = result with { Cardinality = IrCardinality.AtMostOne };
+        if (result is { Several: { } several, Cardinality: IrCardinality.Many, Shape: not UnknownShape })
+            summaries.Several.Add(several);
         appended++;
         WarnUnnamed(result);
         return state.WithResults(state.Results.Append(result, At(select)));

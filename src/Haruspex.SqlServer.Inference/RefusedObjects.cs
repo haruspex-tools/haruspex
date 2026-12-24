@@ -16,12 +16,15 @@ namespace Haruspex.SqlServer.Inference;
 /// </remarks>
 internal static class RefusedObjects
 {
+    /// <summary>What the warning adds of a procedure whose results are declared: its function is generated all the same.</summary>
+    private const string CallsFail = " Its results are declared, so where it is selected a function that calls it is generated all the same, and each call fails.";
+
     /// <summary>A warning at each object of <paramref name="model"/> SQL Server surely refuses to create, in the order of their files and positions.</summary>
     /// <param name="model">The project.</param>
     /// <param name="summaries">The run's summaries, whose bindings a view's or inline function's columns are listed from, so none is bound twice.</param>
     public static IEnumerable<Diagnostic> In(DatabaseModel model, Summaries summaries) =>
         Refusals(model, summaries)
-            .SelectMany(r => r.Why is { } why ? [(r.Span, Detail: why.Detail(r.Name, r.Kind))] : Array.Empty<(SourceSpan Span, string Detail)>())
+            .SelectMany(r => r.Why is { } why ? [(r.Span, Detail: why.Detail(r.Name, r.Kind) + (r.Declared ? CallsFail : ""))] : Array.Empty<(SourceSpan Span, string Detail)>())
             .OrderBy(r => r.Span.Start.File, StringComparer.Ordinal).ThenBy(r => r.Span.Start.Line).ThenBy(r => r.Span.Start.Column)
             .Select(r => InferenceCodes.RefusedObject.At(r.Span.Start, r.Detail));
 
@@ -34,14 +37,14 @@ internal static class RefusedObjects
     public static IEnumerable<string> Readable(DatabaseModel model, Summaries summaries) =>
         Refusals(model, summaries).Where(r => r.Why is not null && r.Kind is "view" or "function").Select(r => r.Name);
 
-    private static IEnumerable<(SourceSpan Span, string Name, string Kind, ModuleRefusal? Why)> Refusals(DatabaseModel model, Summaries summaries)
+    private static IEnumerable<(SourceSpan Span, string Name, string Kind, ModuleRefusal? Why, bool Declared)> Refusals(DatabaseModel model, Summaries summaries)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(summaries);
         ModuleRefusal? Sure(SchemaObject module) => ModuleRefusals.Of(summaries, module) is { Sure: true } found ? found.Why : null;
-        return model.Views.Select(v => (v.Span, Name: v.Name.ToString(), Kind: "view", Why: Sure(v)))
-            .Concat(model.Functions.Select(f => (f.Span, Name: f.Name.ToString(), Kind: "function", Why: Sure(f))))
-            .Concat(model.Procedures.Select(p => (p.Span, Name: p.Name.ToString(), Kind: "procedure", Why: Sure(p))))
-            .Concat(model.Triggers.Select(t => (t.Span, Name: t.Name.ToString(), Kind: "trigger", Why: Sure(t))));
+        return model.Views.Select(v => (v.Span, Name: v.Name.ToString(), Kind: "view", Why: Sure(v), Declared: false))
+            .Concat(model.Functions.Select(f => (f.Span, Name: f.Name.ToString(), Kind: "function", Why: Sure(f), Declared: false)))
+            .Concat(model.Procedures.Select(p => (p.Span, Name: p.Name.ToString(), Kind: "procedure", Why: Sure(p), Declared: summaries.Declared(p.Name) is not null)))
+            .Concat(model.Triggers.Select(t => (t.Span, Name: t.Name.ToString(), Kind: "trigger", Why: Sure(t), Declared: false)));
     }
 }

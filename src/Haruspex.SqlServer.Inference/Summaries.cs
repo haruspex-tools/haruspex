@@ -125,6 +125,12 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
 
     private readonly Dictionary<SourceLocation, Diagnostic> jsonText = [];
 
+    /// <summary>
+    /// Each <c>FOR JSON … WITHOUT_ARRAY_WRAPPER</c> clause over a query that may return more than one row, wherever a walk types it, which the
+    /// warning HAR2111 reports (<see cref="SeveralObjects"/>).
+    /// </summary>
+    public HashSet<SourceLocation> Several { get; } = [];
+
     private readonly HashSet<Diagnostic> warned = [];
 
     /// <summary>
