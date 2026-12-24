@@ -307,7 +307,7 @@ public partial class FunctionTests
 
     [Theory]
     [InlineData("OVER x WINDOW w AS (ORDER BY id)", "doesn't define (5362)")]
-    [InlineData("OVER w1 WINDOW w1 AS (w2), w2 AS (W1)", "defined on itself (5365)")]
+    [InlineData("OVER win WINDOW win AS (w2), w2 AS (WIN)", "defined on itself (5365)")]
     [InlineData("OVER (w ORDER BY id) WINDOW w AS (ORDER BY g)", "given again where 'w' gives it (4123)")]
     [InlineData("OVER w2 WINDOW w1 AS (ORDER BY id ROWS BETWEEN 1 PRECEDING AND CURRENT ROW), w2 AS (w1 ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING)", "given again where 'w1' gives it (4123)")]
     public void A_named_window_sql_server_refuses_is_unknown(string window, string why)

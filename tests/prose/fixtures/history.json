@@ -1,0 +1,5 @@
+{
+  "comment": "check.sh reads this file for haruspex.History's tokens, as it reads every text file: the next line breaks the rule, and the last passes.",
+  "reason": "XQ5 makes FORMAT unknown.",
+  "says": "FORMAT is unknown where its culture is a parameter."
+}

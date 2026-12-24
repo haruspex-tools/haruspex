@@ -76,13 +76,28 @@ spelling() {
   files '*.md' '*.cs' '.github/workflows/*.yml' | "$cspell" --no-progress --file-list stdin
 }
 
-# Vale reads only Markdown and the comments in C#, so the tokens of haruspex.History are applied here, with Perl, to the
-# other files a reader reads: the SQL, the scripts, the workflows and the project files. Each prints "file:line:rule" for
-# each line that has one. The tokens are read from the rule's YAML, so the two can't drift apart.
-history_tokens() { sed -n '/^tokens:/,$ s/^  - //p' .vale/styles/haruspex/History.yml | paste -sd '|' -; }
+# Vale reads only Markdown's prose and the comments in C#, so the tokens of haruspex.History are applied here too, with Perl,
+# to whole lines of every text file, C#'s strings among them. Each prints "file:line:rule" for each line that has one. The
+# tokens are read from the rule's YAML, so the two can't drift apart. One more is made here: the maintainer's first name
+# without the surname, as Directory.Build.props gives them, since public text says "the maintainer".
+history_tokens() {
+  local author first
+  author=$(sed -n 's/.*<Authors>\(.*\)<\/Authors>.*/\1/p' Directory.Build.props)
+  first=${author%% *}
+  if [ -z "$first" ] || [ "$first" = "$author" ]; then
+    echo "style: Directory.Build.props names no author with a first name and a surname." >&2
+    return 1
+  fi
+  sed -n '/^tokens:/,$ s/^  - //p' .vale/styles/haruspex/History.yml | paste -sd '|' -
+  printf '|\\b%s\\b(?!\\s+%s\\b)\n' "$first" "${author#* }"
+}
 
+# Reads the files' names from standard input, one to a line, and shares them among four processes.
 history_in_text() {
-  perl -ne 'BEGIN { $p = shift } print "$ARGV:$.:haruspex.History\n" if /$p/i; close ARGV if eof' "$(history_tokens)" "$@"
+  local tokens
+  tokens=$(history_tokens | tr -d '\n') || return 1
+  tr '\n' '\0' | xargs -0 -n 500 -P 4 perl -ne \
+    'BEGIN { $p = shift; $p = qr/$p/i } print "$ARGV:$.:haruspex.History\n" if /$p/; close ARGV if eof' "$tokens"
 }
 
 # A test's name is an identifier, which Vale skips, and is read as a sentence: each method's name in a C# file, its
@@ -96,34 +111,52 @@ history_in_test_names() {
       (my $name = $1) =~ tr/_/ /;
       print "$ARGV:$.:haruspex.History\n" if $name =~ /$p|(?-i:\b[A-Z]{1,2}\d{1,2}[a-z]?\d?\b)|\b\d{1,2}[a-l]\d?\b/i;
     }
-    close ARGV if eof' "$(history_tokens)" "$@"
+    close ARGV if eof' "$(history_tokens | tr -d '\n')" "$@"
 }
 
 style() {
-  local found other
+  local found other failed=0
   # Fails here, saying why, if neither a local Vale nor a local Docker can run it.
   run_vale --version > /dev/null || return 1
+  history_tokens > /dev/null || return 1
   # "file:line:col:rule:message" becomes "file:line:rule". Vale exits 1 here: the fixtures break every rule.
   found=$(run_vale --output=line "$fixtures/style.md" "$fixtures/style.cs" | cut -d: -f1,2,4)
   expect "$fixtures/style.expected" "$found" style || return 1
-  found=$(history_in_text "$fixtures/history.sql")
-  expect "$fixtures/history.expected" "$found" "style (SQL)" || return 1
+  found=$(printf '%s\n' "$fixtures/history.sql" "$fixtures/history.json" "$fixtures/style.cs" | history_in_text)
+  expect "$fixtures/history.expected" "$found" "style (whole lines)" || return 1
   found=$(history_in_test_names "$fixtures/style.cs")
   expect "$fixtures/test-names.expected" "$found" "style (test names)" || return 1
-  # The rule's own file quotes what it rules out.
+  maintainer_named || return 1
+  # Not read: a lockfile's hashes, the lists of the corpora's paths, which hold other people's names, and what isn't text. The
+  # rule's own file and the style guide quote what the rule refuses; Vale reads the guide.
+  other=$(files ':!*package-lock.json' ':!*packages.lock.json' ':!tests/corpus/fetched.json' ':!tests/corpus/manifest.json' \
+    ':!*.dacpac' ':!.vale/styles/haruspex/History.yml' ':!docs/style.md' | history_in_text)
   # shellcheck disable=SC2046
-  other=$(history_in_text $(files '*.sql' '*.mjs' '*.js' '*.ts' '*.sh' '*.yml' '*.yaml' '*.jsonc' '*.csproj' '*.props' \
-    '*.targets' '*.sqlproj' '.editorconfig' ':!.vale/styles/haruspex/History.yml'))
-  # shellcheck disable=SC2046
-  other=$(printf '%s\n' "$other" "$(history_in_test_names $(files '*.cs'))" | sed '/^$/d')
+  other=$(printf '%s\n' "$other" "$(history_in_test_names $(files '*.cs'))" | sed '/^$/d' | sort -u)
   if [ -n "$other" ]; then
     printf '%s\n' "$other" >&2
     echo "style: the lines above name the project's private history (haruspex.History)." >&2
-    return 1
+    failed=1
   fi
   # One argument per file. The repository's paths have no spaces, which `git ls-files` would otherwise quote.
   # shellcheck disable=SC2046
-  run_vale $(files '*.md' '*.cs')
+  run_vale $(files '*.md' '*.cs') || failed=1
+  return $failed
+}
+
+# The first name alone is refused and the whole name passes, over lines made here, so that no fixture holds either.
+maintainer_named() {
+  local author file=$here/node_modules/.maintainer found
+  author=$(sed -n 's/.*<Authors>\(.*\)<\/Authors>.*/\1/p' Directory.Build.props)
+  mkdir -p "${file%/*}"
+  printf '%s\n' "${author%% *} decided it." "Copyright $author" > "$file"
+  found=$(echo "$file" | history_in_text)
+  rm -f "$file"
+  if [ "$found" != "$file:1:haruspex.History" ]; then
+    echo "style (the maintainer's name): the self-test did not report the first name alone; it reported: $found" >&2
+    return 1
+  fi
+  echo "style (the maintainer's name): self-test passed."
 }
 
 diagrams() {

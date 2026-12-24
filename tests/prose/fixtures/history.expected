@@ -1,4 +1,12 @@
+tests/prose/fixtures/history.json:3:haruspex.History
 tests/prose/fixtures/history.sql:4:haruspex.History
 tests/prose/fixtures/history.sql:5:haruspex.History
 tests/prose/fixtures/history.sql:6:haruspex.History
 tests/prose/fixtures/history.sql:7:haruspex.History
+tests/prose/fixtures/history.sql:11:haruspex.History
+tests/prose/fixtures/history.sql:12:haruspex.History
+tests/prose/fixtures/style.cs:13:haruspex.History
+tests/prose/fixtures/style.cs:14:haruspex.History
+tests/prose/fixtures/style.cs:16:haruspex.History
+tests/prose/fixtures/style.cs:17:haruspex.History
+tests/prose/fixtures/style.cs:19:haruspex.History
