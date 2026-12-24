@@ -211,7 +211,7 @@ internal sealed class SchemaDeclarations
             ? new Diagnostic(SourceCodes.DefinedTwice, $"{name} is defined more than once.", at)
             : new Diagnostic(
                 SourceCodes.DefinedTwice,
-                $"{name} is defined more than once: {first}{(firstAt is null ? "" : $" ({firstAt})")} and {name} ({at}), whose names differ only in case: haruspex matches names without case, so it can't tell them apart.",
+                $"{name} is defined more than once: {first}{(firstAt is null ? "" : $" ({firstAt})")} and {name} ({at}), {CaseVariants.Alike}.",
                 at);
 
     /// <summary>

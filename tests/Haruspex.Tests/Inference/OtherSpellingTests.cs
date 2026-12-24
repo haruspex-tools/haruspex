@@ -98,6 +98,25 @@ public class OtherSpellingTests
     public void An_unpivot_is_refused_only_where_two_of_its_names_surely_are_one(string? collation, string columns, string? why) =>
         Explained(collation, why, $"SELECT u.V FROM (SELECT 1 AS a, 2 AS b) AS x UNPIVOT ({columns} IN (a)) AS u");
 
+    [Theory]
+    [InlineData("DECLARE @strasse int = 1; SET @straße = NULL; SELECT @strasse AS v;", "names @strasse and @straße")]
+    [InlineData("DECLARE @card int = 1; SET @ｃard = NULL; SELECT @card AS v;", "names @card and @ｃard")]
+    [InlineData("DECLARE @strasse TABLE (v int); INSERT @strasse VALUES (1); DELETE @straße; SELECT v FROM @strasse;", "names @strasse and @straße")]
+    [InlineData("CREATE TABLE #strasse (v int); INSERT #strasse VALUES (1); UPDATE [#straße] SET v = NULL; SELECT v FROM #strasse;", "names #strasse and #straße")]
+    public void A_body_that_names_a_local_two_ways_that_may_be_one_is_unknown(string body, string why)
+    {
+        var unknown = Assert.Single(InferProcedure.InferUnder("Latin1_General_100_CS_AS", "dbo.p", [("p.sql", $"CREATE PROCEDURE dbo.p AS {body}")]).Unknowns);
+
+        Assert.StartsWith($"The body {why}, which a server collation that no project records may take for one", unknown.Detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("DECLARE @cote int = 1, @côté int = NULL; SELECT @cote AS v;")]
+    [InlineData("CREATE TABLE #cote (v int NOT NULL); CREATE TABLE #côté (v int NULL); INSERT #cote VALUES (1); SELECT v FROM #cote;")]
+    [InlineData("DECLARE @a int = 1; EXEC dbo.q @á = 2; SELECT @a AS v;")]
+    public void A_body_that_declares_both_or_names_another_s_parameter_is_read(string body) =>
+        Assert.StartsWith("int not null", Said("Latin1_General_100_CS_AS", "CREATE PROCEDURE dbo.q @á int AS RETURN;", $"CREATE PROCEDURE dbo.p AS {body}").Split(' ', 2)[1], StringComparison.Ordinal);
+
     /// <summary>That a query's one column is unknown for a reason, or known where <paramref name="why"/> is null.</summary>
     private static void Explained(string? collation, string? why, string query)
     {

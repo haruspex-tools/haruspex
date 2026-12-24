@@ -249,7 +249,7 @@ internal sealed partial class Walker
         {
             // In a function's body, which has no calls to follow, a call is not followed either (one of a procedure fails there,
             // 557, and an extended stored procedure's is not read): the row is not known.
-            if (!followsCalls || binder.BindCall(call) is not ProcedureCall { Procedure: var callee } || summaries.TempWrites(callee.Name).Overlaps(temps))
+            if (!followsCalls || binder.BindCall(call) is not ProcedureCall { Procedure: var callee } || summaries.TempWrites(callee.Name).Any(w => temps.Any(t => NameComparison.Server.May(w.Text, t.Text))))
                 return true;
         }
 

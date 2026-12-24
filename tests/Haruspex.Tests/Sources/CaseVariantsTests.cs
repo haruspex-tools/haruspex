@@ -37,7 +37,7 @@ public class CaseVariantsTests
         Assert.Equal(2, problems.Count);
         Assert.True(problems[0].IsError);
         Assert.Equal(
-            "dbo.item declares the columns Code (tables.sql:1:53) and code (tables.sql:1:80), whose names differ only in case: haruspex matches names without case, so it can't tell them apart.",
+            "dbo.item declares the columns Code (tables.sql:1:53) and code (tables.sql:1:80), whose names differ only in case: haruspex looks up a name of this kind ignoring case, so it can't tell them apart.",
             problems[0].Message);
         Assert.Equal(new SourceLocation("tables.sql", 1, 80), problems[0].At);
         Assert.Contains("qty (tables.sql:1:95) and Qty (tables.sql:1:137)", problems[1].Message, StringComparison.Ordinal);
@@ -66,6 +66,15 @@ public class CaseVariantsTests
         Assert.Equal(SourceCodes.DefinedTwice, problem.Code);
         Assert.Contains($"{named}, whose names differ only in case", problem.Message, StringComparison.Ordinal);
     }
+
+    // Trailing spaces don't count in a name, so these differ only in case too (observed: NameCollationObservationTests).
+    [Theory]
+    [InlineData("CREATE TABLE dbo.t (v int NOT NULL);", "CREATE VIEW dbo.[T ] AS SELECT CAST(NULL AS int) AS v;")]
+    [InlineData("CREATE TABLE dbo.t (v int NOT NULL);", "CREATE TABLE dbo.[T ] (v int NULL);")]
+    [InlineData("CREATE TABLE dbo.t (v int NOT NULL, [V ] int NULL);", "")]
+    [InlineData("CREATE PROCEDURE dbo.p AS CREATE TABLE #t (v int); CREATE TABLE [#T ] (v int);", "")]
+    public void Two_names_that_differ_in_case_and_a_space_after_are_an_error(string first, string second) =>
+        Assert.Contains("whose names differ only in case", Assert.Single(Read(("a.sql", first), ("b.sql", second))).Message, StringComparison.Ordinal);
 
     [Theory]
     [InlineData("@Total int", "DECLARE @total varchar(10);", "@Total (p.sql:1:24) and @total (p.sql:3:9)")]

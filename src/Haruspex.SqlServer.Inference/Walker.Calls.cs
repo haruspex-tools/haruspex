@@ -418,7 +418,8 @@ internal sealed partial class Walker
     {
         foreach (var trigger in fired.Reached)
         {
-            foreach (var name in summaries.TempWrites(trigger).Where(n => state.Temp(n) is KnownTable))
+            var written = summaries.TempWrites(trigger);
+            foreach (var name in state.Temps.Select(t => t.Key).Where(n => state.Temp(n) is KnownTable && written.Any(w => NameComparison.Server.May(w.Text, n.Text))).ToList())
             {
                 state = state.WithTemp(name, new UnknownTable(new UnknownShape(
                     IrUnknownReason.UnsupportedStatement,

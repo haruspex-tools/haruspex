@@ -321,7 +321,9 @@ overrides:
   - filename: "**/tests/Haruspex.DifferentialTests/NameCollationObservationTests.cs"
     ignoreWords: [straße, strasse]
   - filename: "**/tests/Haruspex.DifferentialTests/NameClaimObservationTests.cs"
-    ignoreWords: [straße, strasse]
+    ignoreWords: [straße, strasse, ｃard]
+  - filename: "**/tests/Haruspex.Tests/Inference/OtherSpellingTests.cs"
+    ignoreWords: [straße, strasse, côté, ｃard]
   - filename: "**/tests/Haruspex.Tests/Model/NameMapTests.cs"
     ignoreWords: [straße, strasse, cscs, ｉtem]
   - filename: "**/tests/Haruspex.DifferentialTests/BindingObservationTests.Collations.cs"

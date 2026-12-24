@@ -94,6 +94,37 @@ public class NameClaimObservationTests(SqlServerFixture server)
         ["a column of an UNPIVOT beside another by case"] = new(
             "Latin1_General_100_CS_AS", null, "1",
             "CREATE PROCEDURE dbo.p AS SELECT u.V FROM (SELECT 1 AS a, 2 AS b) AS x UNPIVOT (V FOR v IN (a)) AS u;"),
+        ["a variable set by another spelling, with a sharp s"] = new(
+            "Latin1_General_100_CI_AS", null, "NULL",
+            "CREATE PROCEDURE dbo.p AS DECLARE @strasse int = 1; SET @straße = NULL; SELECT @strasse AS v;"),
+        ["a variable set by another spelling, full width"] = new(
+            "Latin1_General_100_CI_AS", null, "NULL",
+            "CREATE PROCEDURE dbo.p AS DECLARE @card int = 1; SET @ｃard = NULL; SELECT @card AS v;"),
+        ["a variable another procedure sets, by another spelling"] = new(
+            "Latin1_General_100_CI_AS", null, "NULL",
+            "CREATE PROCEDURE dbo.q @x int OUTPUT AS SET @x = NULL;",
+            "CREATE PROCEDURE dbo.p AS DECLARE @strasse int = 1; EXEC dbo.q @x = @straße OUTPUT; SELECT @strasse AS v;"),
+        ["a table variable changed by another spelling"] = new(
+            "Latin1_General_100_CI_AS", null, "NULL",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; DECLARE @strasse TABLE (v int NULL); INSERT @strasse VALUES (1); UPDATE @straße SET v = NULL; SELECT v FROM @strasse;"),
+        ["a column of a table variable changed by another spelling"] = new(
+            "Latin1_General_100_CI_AS", null, "NULL",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; DECLARE @t TABLE (strasse int NULL); INSERT @t VALUES (1); UPDATE @t SET [straße] = NULL; SELECT strasse AS v FROM @t;"),
+        ["a temporary table changed by another spelling"] = new(
+            "Latin1_General_100_CI_AS", null, "NULL",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; CREATE TABLE #strasse (v int NULL); INSERT #strasse VALUES (1); UPDATE [#straße] SET v = NULL; SELECT v FROM #strasse;"),
+        ["a column of a temporary table changed by another spelling"] = new(
+            "Latin1_General_100_CI_AS", null, "NULL",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; CREATE TABLE #t (strasse int NULL); INSERT #t VALUES (1); UPDATE #t SET [straße] = NULL; SELECT strasse AS v FROM #t;"),
+        ["a temporary table another procedure changes, by another spelling"] = new(
+            "Latin1_General_100_CI_AS", null, "NULL",
+            "CREATE PROCEDURE dbo.q AS UPDATE [#straße] SET v = NULL;",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; CREATE TABLE #strasse (v int NULL); INSERT #strasse VALUES (1); EXEC dbo.q; SELECT v FROM #strasse;"),
+        ["a temporary table a trigger changes, by another spelling"] = new(
+            "Latin1_General_100_CI_AS", null, "NULL",
+            "CREATE TABLE dbo.t (v int NOT NULL);",
+            "CREATE TRIGGER dbo.tr ON dbo.t AFTER INSERT AS UPDATE [#straße] SET v = NULL;",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; CREATE TABLE #strasse (v int NULL); INSERT #strasse VALUES (1); INSERT dbo.t VALUES (1); SELECT v FROM #strasse;"),
     };
 
     private static string Checked(string table, string check) => $"CREATE TABLE dbo.{table} (id int NOT NULL, k varchar(5) NOT NULL CONSTRAINT {check} CHECK (k IN ('a','b')));";

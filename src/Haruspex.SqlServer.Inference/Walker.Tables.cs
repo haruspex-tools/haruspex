@@ -463,6 +463,8 @@ internal sealed partial class Walker
                 // A column that holds a row joins what the update stores in it; one of a table variable with no row changes none.
                 if (state.Stored.TryGetValue(key, out var stored) && TableVariableColumn(tableVariable, key.Column) is { } declared)
                     state = state.WithStored(key, Value.JoinStored(stored, typer.AsStored(value, assigned, declared, cutsPadding: false, received: false, at), at, key.ToString()));
+                else if (TableVariableColumn(tableVariable, key.Column) is null)
+                    state = TableVariableWritten(state, tableVariable, null, null, null, at, $"by an update of {Text(set.Column)}, which may name it another way");
             }
 
             if (set.Column is null || table is null || columns is null)
