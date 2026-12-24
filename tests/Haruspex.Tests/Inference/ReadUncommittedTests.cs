@@ -52,9 +52,9 @@ public class ReadUncommittedTests
     [Fact]
     public void Only_the_source_read_uncommitted_loses_its_key()
     {
-        // u is fixed by its key through the ON, t by @id; with NOLOCK on u alone, u may repeat its row.
-        Assert.Equal([IrCardinality.AtMostOne], Rows(Procedure("SELECT t.name, u.note FROM dbo.t AS t JOIN dbo.u AS u ON u.id = t.id WHERE t.id = @id;")));
-        Assert.Equal([IrCardinality.Many], Rows(Procedure("SELECT t.name, u.note FROM dbo.t AS t JOIN dbo.u AS u WITH (NOLOCK) ON u.id = t.id WHERE t.id = @id;")));
+        // Each is fixed by @id, u through the ON; with NOLOCK on u alone, u may repeat its row.
+        Assert.Equal([IrCardinality.AtMostOne], Rows(Procedure("SELECT t.name, u.note FROM dbo.t AS t JOIN dbo.u AS u ON u.id = @id WHERE t.id = @id;")));
+        Assert.Equal([IrCardinality.Many], Rows(Procedure("SELECT t.name, u.note FROM dbo.t AS t JOIN dbo.u AS u WITH (NOLOCK) ON u.id = @id WHERE t.id = @id;")));
     }
 
     [Fact]

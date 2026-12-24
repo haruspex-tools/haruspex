@@ -198,5 +198,5 @@ public partial class ApplyViewTests
     public void A_keyed_view_fixes_a_join_as_a_table_does() =>
         Assert.Equal(
             IrCardinality.AtMostOne,
-            Rows(Procedure("SELECT u.label, x.name FROM dbo.u AS u JOIN dbo.v AS x ON x.id = u.t_id WHERE u.id = @id;", "@id int", View)));
+            Rows(Procedure("SELECT u.label, x.name FROM dbo.u AS u JOIN dbo.v AS x ON x.id = @id WHERE u.id = @id;", "@id int", View)));
 }

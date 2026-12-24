@@ -78,5 +78,5 @@ export const TabSummaryParamsSchema = v.strictObject({
 export type TabSummaryParams = v.InferOutput<typeof TabSummaryParamsSchema>
 
 /** cafe.tab_summary: returns rows. */
-export const TabSummarySchema = v.pipe(v.array(TabSummaryRowSchema), v.maxLength(1, "Expected at most one row"))
+export const TabSummarySchema = v.array(TabSummaryRowSchema)
 export type TabSummary = v.InferOutput<typeof TabSummarySchema>

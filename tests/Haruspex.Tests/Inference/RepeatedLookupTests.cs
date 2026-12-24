@@ -40,6 +40,20 @@ public class RepeatedLookupTests
         Bounded(bounded, $"SELECT l.id, s.qty FROM {from} WHERE l.id = @id;", "CREATE VIEW dbo.every AS SELECT s.code, s.qty FROM dbo.stock AS s;");
 
     [Theory]
+    [InlineData("dbo.link AS l JOIN dbo.stock AS s ON s.code = l.ref", false)]
+    [InlineData("dbo.stock AS s JOIN dbo.link AS l ON l.ref = s.code", false)]
+    [InlineData("dbo.link AS l JOIN dbo.stock AS s ON s.code = l.ref JOIN dbo.link AS k ON k.id = l.n", false)]
+    [InlineData("dbo.link AS l CROSS JOIN dbo.stock AS s", false)]
+    [InlineData("dbo.link AS l JOIN dbo.stock AS s ON s.code = @id", true)]
+    [InlineData("dbo.link AS l JOIN dbo.stock AS s ON s.code = 7", true)]
+    [InlineData("dbo.link AS l JOIN dbo.stock AS s ON s.code = l.ref AND s.id = @id", true)]
+    [InlineData("dbo.link AS l JOIN dbo.stock AS s WITH (HOLDLOCK) ON s.code = l.ref", true)]
+    [InlineData("dbo.link AS l JOIN dbo.stock AS s WITH (INDEX(uq_stock)) ON s.code = l.ref", true)]
+    [InlineData("dbo.link AS l JOIN dbo.part AS s ON s.a = l.ref AND s.b = @id", false)]
+    public void An_inner_join_by_a_key_compared_with_a_column_bounds_nothing(string from, bool bounded) =>
+        Bounded(bounded, $"SELECT l.id, s.qty FROM {from} WHERE l.id = @id;");
+
+    [Theory]
     [InlineData("OUTER APPLY (SELECT s.qty FROM dbo.stock AS s WHERE s.code = l.ref) AS x", false)]
     [InlineData("OUTER APPLY (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id) AS x", true)]
     [InlineData("OUTER APPLY (SELECT TOP (1) s.qty FROM dbo.stock AS s WHERE s.code = l.ref) AS x", true)]
@@ -54,6 +68,11 @@ public class RepeatedLookupTests
     [InlineData("OUTER APPLY dbo.top_one(l.ref) AS x", true)]
     [InlineData("OUTER APPLY dbo.most_of_a_kind(l.ref) AS x", true)]
     [InlineData("CROSS APPLY dbo.most(l.ref) AS x", false)]
+    [InlineData("CROSS APPLY (SELECT s.qty FROM dbo.stock AS s WHERE s.code = l.ref) AS x", false)]
+    [InlineData("CROSS APPLY (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id) AS x", true)]
+    [InlineData("CROSS APPLY (SELECT TOP (1) s.qty FROM dbo.stock AS s WHERE s.code = l.ref) AS x", true)]
+    [InlineData("CROSS APPLY dbo.one(l.ref) AS x", false)]
+    [InlineData("CROSS APPLY dbo.one(@id) AS x", true)]
     public void An_apply_by_a_key_compared_with_a_column_bounds_nothing(string apply, bool bounded) =>
         Bounded(
             bounded,

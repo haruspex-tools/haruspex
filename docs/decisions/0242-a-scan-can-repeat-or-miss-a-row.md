@@ -7,14 +7,15 @@ index, a scan or the order of joins (`INDEX`, `FORCESCAN`, `FORCESEEK` with an i
 and a hint haruspex doesn't know counts as one that scans. So does `NOEXPAND` on a view, which reads one of the view's own indexes: haruspex doesn't read those, and one that isn't on the key was seen to return a row twice. A view or an inline function whose query has `TOP`, `OFFSET` or a window function (`OVER`) passes on no key: SQL Server computes any of these before it applies the filter on the view. What rested on such a key goes with it: "at most one
 row", and, after a guard that holds the row, "exactly one row" and a value that is never null.
 
-Nor does a key bound the rows where it is compared with a column of another query's or table's row: in an outer join, in an
-`OUTER APPLY`, or in a query nested in another, whose outer query then has no bound. In a `CROSS APPLY` it does, as in an inner join, where the applied query's own `FROM` names the table. A nested query is safe only in a form that was observed to be:
+Nor does a key bound the rows where it is compared with a column of another query's or table's row: in a join, inner or outer, in an
+`APPLY`, or in a query nested in another, whose outer query then has no bound. A nested query is safe only in a form that was observed to be:
 `TOP (1)` or `FETCH NEXT 1 ROW`; the tables an `EXISTS` or `IN` itself reads; a `FOR JSON` or `FOR XML` subquery, for the outer row; a table whose rows are held; and an aggregate
 that is the whole query, that reads nothing of the outer row, or that sums up many rows for each. Any other table in a nested query counts as looked up when every column of one of its keys is named in a condition, at any depth and whatever the comparison, and so does a view, a CTE or a function whose own query has such a lookup:
 under an aggregate, a `DISTINCT` or a `GROUP BY`, in an inline function or its CTE, in a scalar function, or in a join between the subquery's own tables. A source that isn't understood counts as one too.
 A lookup by a variable or a literal alone keeps its bound, unless a hint has the table scanned or it is read uncommitted.
 A `GROUP BY` in the outer query is no protection either, since the server drops it over a key. Where such a lookup is a `FOR JSON` subquery, the outer row stays one and the array it writes has no most items; in a function's body,
 a key compared with a parameter counts as compared with a column, since the function may be called with one.
+So what a key still bounds is a lookup by a variable or a literal.
 
 **Context.** [Decision 0016](0016-visible-read-uncommitted-drops-key-claims.md) took a repeated row to need read uncommitted. It doesn't. At `READ COMMITTED`, SQL Server's default, a
 scan of an index lets go of each row as it passes. When another session changes the column the index is ordered by, the row moves: ahead of the scan, and it is
@@ -45,8 +46,8 @@ one with a subquery over another table, was seen to scan for a key that isn't cl
 A plan guide can make any lookup a scan, and no source shows one. Dropping every claim by key would take 106 of the 125 results of at most one row that haruspex finds in
 the public corpora.
 
-It isn't true of every inner join on another table's column. One or a `CROSS APPLY` of three tables was seen to scan, with no hint, and to return a row twice
-(`An_inner_join_of_three_tables_can_return_a_row_twice`). The README lists it.
+It isn't true of every join. An inner join or a `CROSS APPLY` of three tables was seen to scan, with no hint, and to return a row twice
+(`An_inner_join_of_three_tables_can_return_a_row_twice`). One of two tables wasn't, but only because its plan stopped at the first match, so it isn't told apart.
 
 **Why the safe forms are listed, and not the others.** The server reads a query and everything nested in it as one, an inline or scalar function's body too, and moves a lookup of one row to wherever it is cheapest: out of an aggregate, a filter or a
 function. This decision first listed the shapes that repeat a row, and each time it was checked the list lacked some: an aggregate that runs for an outer row

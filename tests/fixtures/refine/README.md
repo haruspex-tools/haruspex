@@ -10,7 +10,7 @@ of non-null is tested against rows that could break it.
 | `lend.authors_report` | a report filtering out nulls: `WHERE c IS NOT NULL`, and `HAVING MAX(c) IS NOT NULL` refining the aggregate; `MIN` of a column that is null for a whole group stays nullable |
 | `lend.get_member` | a lookup by primary key as one JSON object, with `COUNT_BIG`, `COUNT` and `MAX` in scalar subqueries, and an outer join whose side may be left out |
 | `lend.member_by_email` | a lookup by a unique key that is not the primary key: at most one row, the compared column never null |
-| `lend.copy_at` | a lookup by a two-column key, with a second table joined by its key: still at most one row |
+| `lend.copy_at` | a lookup by a two-column key, with a second table joined by its key, which a scan could repeat: many rows, not at most one |
 | `lend.open_loans` | a WHERE on the optional side of an outer join: the member's columns are no longer null for want of a match |
 | `lend.branch_stats` | counts and a minimum in scalar subqueries over a CTE and a derived table whose filters pass through |
 | `lend.overdue_members` | a filter's proof that survives `SELECT … INTO #t` |

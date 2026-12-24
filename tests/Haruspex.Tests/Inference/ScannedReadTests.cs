@@ -93,7 +93,7 @@ public class ScannedReadTests
     // cspell:disable-next-line
     [InlineData("JOIN", "OPTION (OPTIMIZE FOR UNKNOWN)", true)]
     public void A_hint_on_a_join_or_the_statement_that_scans_leaves_no_key(string join, string option, bool bounded) =>
-        Bounded(bounded, $"SELECT p.id, s.qty FROM dbo.pick AS p {join} dbo.stock AS s ON s.code = p.code WHERE p.id = @code {option};");
+        Bounded(bounded, $"SELECT p.id, s.qty FROM dbo.pick AS p {join} dbo.stock AS s ON s.code = @code WHERE p.id = @code {option};");
 
     [Theory]
     [InlineData("SELECT s.qty FROM dbo.stock AS s WHERE s.code = @code AND EXISTS (SELECT 1 FROM dbo.pick AS a INNER LOOP JOIN dbo.pick AS b ON b.id = a.id);")]

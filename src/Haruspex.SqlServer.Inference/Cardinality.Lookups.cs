@@ -1,18 +1,17 @@
-using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
 
-// Lookups the server may make by a scan with nothing in the source to say so: an outer join's optional side, an APPLY and a subquery that
+// Lookups the server may make by a scan with nothing in the source to say so: a join, an APPLY and a subquery that
 // each look a row up by a key, for each row of the query they are in. The server knows the row is one at most, so it doesn't check, and a scan
 // that meets it twice gives the outer row twice. docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md; README.md in this folder, "A scan that nothing asks for".
 internal sealed partial class Cardinality
 {
     /// <summary>
     /// The first subquery or scalar function call of <paramref name="query"/> that may repeat its rows, or null: one that looks up a row by a key it compares with a column from
-    /// outside it (<see cref="LookedUp(BoundQuery, ReadScope, bool, bool, bool)"/>). Where it is written doesn't matter, and neither does a GROUP BY, which the server drops over a key of the outer row
+    /// outside it (<see cref="LookedUp(BoundQuery, ReadScope, bool, bool)"/>). Where it is written doesn't matter, and neither does a GROUP BY, which the server drops over a key of the outer row
     /// (observed: A_group_by_of_a_key_gives_the_group_twice_for_a_subquery_in_its_where). An aggregate over the whole query is computed, so what WHERE and FROM read is one row after
     /// it; that holds for the rows of this query alone, and not for a query that reads it for each of its own rows (observed: An_aggregate_that_runs_for_an_outer_row_gives_that_row_twice).
     /// </summary>
@@ -60,9 +59,8 @@ internal sealed partial class Cardinality
     /// <param name="scope">What the statement reads under, and what its CTEs hold.</param>
     /// <param name="isTest">Whether <c>EXISTS</c>, <c>IN</c>, <c>ANY</c> or <c>ALL</c> reads it.</param>
     /// <param name="isRelation">Whether it is read by a name, so that a condition elsewhere may fix a row of any table in it.</param>
-    /// <param name="isWithin">Whether to leave out the tables that the query's own <c>FROM</c> names, unless an aggregate comes after them.</param>
-    internal KeyedBy LookedUp(BoundQuery query, ReadScope scope, bool isTest = false, bool isRelation = false, bool isWithin = false) =>
-        new OutsideLookups(this, scope).Of(query, isTest, isWithin, isRelation);
+    internal KeyedBy LookedUp(BoundQuery query, ReadScope scope, bool isTest = false, bool isRelation = false) =>
+        new OutsideLookups(this, scope).Of(query, isTest, isRelation);
 
     /// <summary>
     /// What a scalar function's body looks a row up with: the server inlines the body into the query, where it is as a subquery in its place (observed:
@@ -178,20 +176,16 @@ internal sealed partial class Cardinality
 
     /// <summary>
     /// Whether <paramref name="source"/>, read for each row of another, may give that row twice: an <c>APPLY</c>'s right side that looks a row up by a key it compares
-    /// with that row's column, itself or as an inline function's argument (observed: An_apply_by_a_key_compared_with_a_column_returns_the_outer_row_twice). It is then one row for
-    /// none, and no key of it is one. A table that a <c>CROSS APPLY</c>'s own <c>FROM</c> looks up is joined as an inner join's is, and counts no more than that does, unless
-    /// the right side is exactly one row, an aggregate the server drops.
+    /// with that row's column, itself or as an inline function's argument (observed: An_apply_by_a_key_compared_with_a_column_returns_the_outer_row_twice, and for a
+    /// <c>CROSS APPLY</c>, which was seen to with a third table, An_inner_join_of_three_tables_can_return_a_row_twice). It is then one row for none, and no key of it is one.
     /// </summary>
-    private static bool IsRepeatedByApply(BoundSource source, LocalRelationValues values)
-    {
-        var by = source.Optional is not null || values.Rows == IrCardinality.One ? values.LookedUp : values.LookedUpWithin;
-        return source.Target switch
+    private static bool IsRepeatedByApply(BoundSource source, LocalRelationValues values) =>
+        source.Target switch
         {
-            RelationTarget { Relation: DerivedTable } => by == KeyedBy.Column,
-            RelationTarget { Relation: TableFunctionCall call } => IsByColumn(by, call.Syntax.Parameters),
+            RelationTarget { Relation: DerivedTable } => values.LookedUp == KeyedBy.Column,
+            RelationTarget { Relation: TableFunctionCall call } => IsByColumn(values.LookedUp, call.Syntax.Parameters),
             _ => false,
         };
-    }
 
     private static bool ReadsColumn(TSqlFragment fragment)
     {

@@ -44,14 +44,11 @@ internal sealed record Row(EquatableArray<RowColumn> Columns, UnknownShape? Unli
     /// <summary>The note that a scan costs it the claim of one row at most (<see cref="RepeatedRows"/>), or null when none does.</summary>
     public Diagnostic? RepeatedBy { get; init; }
 
-    /// <summary>What from outside the query it looks up a row by a key with, so that it may repeat a row it is read for (<see cref="Cardinality.LookedUp(BoundQuery, ReadScope, bool, bool, bool)"/>).</summary>
+    /// <summary>What from outside the query it looks up a row by a key with, so that it may repeat a row it is read for (<see cref="Cardinality.LookedUp(BoundQuery, ReadScope, bool, bool)"/>).</summary>
     public KeyedBy LookedUp { get; init; }
 
     /// <summary>The same where an <c>EXISTS</c> or <c>IN</c> reads it, so that a second match of a table it reads itself adds nothing.</summary>
     public KeyedBy LookedUpInTest { get; init; }
-
-    /// <summary>The same without the tables its own <c>FROM</c> looks up, which a <c>CROSS APPLY</c> joins as an inner join would (<see cref="Cardinality"/>'s <c>IsRepeatedByApply</c>).</summary>
-    public KeyedBy LookedUpWithin { get; init; }
 
     /// <summary>
     /// Whether <c>FOR JSON … WITHOUT_ARRAY_WRAPPER</c> over the query may write several objects, for the warning that says so

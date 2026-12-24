@@ -15,7 +15,7 @@ invented.
 
 | Object | Covers |
 |---|---|
-| `Website.GetOrder` | one order or none (`WITHOUT_ARRAY_WRAPPER` over a primary key); a nested object from a join; lines as an array, absent for an order with none; nullable columns left out of the JSON |
+| `Website.GetOrder` | one object or null (`WITHOUT_ARRAY_WRAPPER`); a nested object from a join; lines as an array, absent for an order with none; nullable columns left out of the JSON |
 | `sql/getOrderLines.sql` | a query file: its parameter's type inferred from the column it is compared with; a nullable column as `null` in a row; an order with no lines. Its runs in `runs.json` call it through its generated function (`GeneratedFunctionTests`) |
 
 `Sales` is also the `orders` fixture's schema, and both deploy into one database, so `schemas.sql` creates it only when it

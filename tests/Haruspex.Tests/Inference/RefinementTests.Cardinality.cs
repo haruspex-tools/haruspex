@@ -42,10 +42,10 @@ public partial class RefinementTests
     [InlineData("SELECT t.name FROM dbo.t AS t WHERE t.code IS NULL;", IrCardinality.AtMostOne)]
     [InlineData("SELECT p.v FROM dbo.pair AS p WHERE p.a = 1 AND p.b = @x;", IrCardinality.AtMostOne)]
     [InlineData("SELECT p.a FROM dbo.pair AS p WHERE p.v IS NULL AND p.w = 'x';", IrCardinality.AtMostOne)]
-    [InlineData("SELECT u.note FROM dbo.u AS u JOIN dbo.t AS t ON t.id = u.t_id WHERE u.id = @x;", IrCardinality.AtMostOne)]
+    [InlineData("SELECT u.note FROM dbo.u AS u JOIN dbo.t AS t ON t.id = @x WHERE u.id = @x;", IrCardinality.AtMostOne)]
     [InlineData("SELECT u.note FROM dbo.u AS u LEFT JOIN dbo.t AS t ON t.id = @x WHERE u.id = @x;", IrCardinality.AtMostOne)]
     [InlineData("SELECT u.note FROM dbo.t AS t RIGHT JOIN dbo.u AS u ON t.id = @x WHERE u.id = @x;", IrCardinality.AtMostOne)]
-    [InlineData("SELECT u.note FROM dbo.u AS u, dbo.t AS t WHERE t.id = u.t_id AND u.id = @x;", IrCardinality.AtMostOne)]
+    [InlineData("SELECT u.note FROM dbo.u AS u, dbo.t AS t WHERE t.id = @x AND u.id = @x;", IrCardinality.AtMostOne)]
     [InlineData("SELECT t.n, COUNT(*) AS c FROM dbo.t AS t WHERE t.id = @x GROUP BY t.n;", IrCardinality.AtMostOne)]
     public void A_filter_fixing_a_whole_key_returns_at_most_one_row(string query, IrCardinality expected) =>
         // A_unique_constraint_allows_one_null_only: so `code IS NULL` fixes at most one row too.

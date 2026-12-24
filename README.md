@@ -189,7 +189,7 @@ Each line has its reason in the SQL. `email`, `brand` and `purchaseOrderNumber` 
 their columns allow NULL and `FOR JSON` leaves a null key out rather than writing `null`. `lines` has at least one item when
 it is there, and is absent for an order with none, because a `FOR JSON` subquery over no rows is NULL, not `[]`. The
 salesperson is always there: an inner join keeps only orders that have one. The whole result is one object or null, because
-the filter is on the primary key and `WITHOUT_ARRAY_WRAPPER` writes a single object.
+`WITHOUT_ARRAY_WRAPPER` is claimed as a single object, and no order may match.
 
 And its function, after the helpers every module of functions begins with:
 
@@ -506,12 +506,13 @@ to check it where a query can.
   SQL Server's default level, a query that scans an index can pass a row, and meet it again when an `UPDATE` of a column the index
   is ordered by moves the row ahead of the scan. A row moved the other way is missed. So a query by a whole unique key can return
   two rows where haruspex claims at most one, and `WITHOUT_ARRAY_WRAPPER` then writes text that isn't JSON. The scan may be the
-  optimiser's own choice. It was seen where the key is compared with another table's column and another index holds
-  every column the query reads. The bound is dropped for an outer join, an `OUTER APPLY`, any lookup in a subquery or a function that is run for such a row, and the array of a `FOR JSON` subquery by such a key, but not for an inner join or a plain `CROSS APPLY`, where it was
-  seen with three tables, one of 150 rows.
+  optimiser's own choice. It was seen where the key is compared with another table's column, so no row, and no array of one item, is claimed by such a key, in a join, an `APPLY`, a subquery or a function.
   Some of these were never seen to repeat a row, and [the claim is given up all the same](docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md): a scalar function that reads a table under an aggregate, or `WITH INLINE = OFF`; a subquery that names the key in a condition
   that doesn't fix it, such as `s.code + 0 = p.code`; one over a recursive CTE, a `DISTINCT` or a `UNION ALL` with a lookup in it; an aggregate over `OPENJSON` joined by a key; one that reads a view, a CTE, a derived table or a function beside any other source; and one over a view or a function with a hint inside it, even a `COUNT(*)`. A lookup in a subquery that reads `NOLOCK` or at `READ UNCOMMITTED`
-  loses its bound too, for what a page split may do to it, which the tests don't observe. It was also seen where the key is compared with a variable or a literal, in a query of more than one table over a table that has a columnstore index or that an indexed view reads; on other tables it wasn't. A plan guide can make one too. A scan that a hint asks for is seen, and drops the claims that rest on a
+  loses its bound too, for what a page split may do to it, which the tests don't observe.
+  It was also seen where the key is compared with a variable or a literal, in a query of more than one table over a table that has a columnstore index or that an indexed view reads.
+  On other tables it wasn't, and there haruspex assumes that the server
+  seeks the key. A plan guide can make it scan all the same. A scan that a hint asks for is seen too, and drops the claims that rest on a
   key ([decision 0242](docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md)). `READ_COMMITTED_SNAPSHOT` helps only a read that then takes no locks:
   with it on, each such read tried at `READ COMMITTED` returned its one row. A read with `READCOMMITTEDLOCK` or `UPDLOCK`, or at
   `REPEATABLE READ`, takes locks all the same, and still missed a row. To check, run `SELECT is_read_committed_snapshot_on FROM sys.databases WHERE name = DB_NAME()`.

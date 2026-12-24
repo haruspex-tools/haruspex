@@ -119,9 +119,9 @@ internal sealed partial class Cardinality
         private Nested? current;
         private bool isInSelect;
 
-        public KeyedBy Of(BoundQuery query, bool isTest, bool isWithin, bool isRelation)
+        public KeyedBy Of(BoundQuery query, bool isTest, bool isRelation)
         {
-            var whole = Enter(query, isTest ? Reading.Test : Reading.Rows, isRelation);
+            Enter(query, isTest ? Reading.Test : Reading.Rows, isRelation);
             for (var pass = 0; ; pass++)
             {
                 if (pass > MostPasses)
@@ -168,7 +168,7 @@ internal sealed partial class Cardinality
                     break;
             }
 
-            return owners.Where(o => !(isWithin && whole.Contains(o.Value) && !o.Value.IsSummed && o.Key.Target is TableTarget)).Select(o => Repeats(o.Key, o.Value))
+            return owners.Select(o => Repeats(o.Key, o.Value))
                 .Concat(calls.Select(c => Repeats(c.Call, c.In)))
                 .DefaultIfEmpty(KeyedBy.Nothing).Max();
         }

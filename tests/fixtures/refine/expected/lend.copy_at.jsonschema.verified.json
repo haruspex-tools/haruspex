@@ -8,8 +8,7 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/CopyAtRow"
-      },
-      "maxItems": 1
+      }
     },
     "CopyAtRow": {
       "description": "The type at results[0][] in lend.copy_at.",

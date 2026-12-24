@@ -2282,10 +2282,10 @@ the optimiser picks by itself isn't seen. The next paragraph drops the claims it
 **A scan that nothing asks for.** For a lookup by a whole key that is compared with a column, the optimiser may read another index whole, with no hint, and a match met twice gives the
 outer row twice. The server knows the key too, so it doesn't check for a second row, and it drops an aggregate over the one row. So these bound nothing:
 
-- **An outer join's optional side** whose key an equality fixes with a column (`Cardinality.ComparesColumns`; `An_outer_join_by_a_key_compared_with_a_column_returns_the_row_twice`).
+- **A joined table** whose key an equality fixes with another's column, inner join or outer (`Cardinality.JoinsColumns`; `An_outer_join_by_a_key_compared_with_a_column_returns_the_row_twice`). An inner
+  join was seen to repeat a row only with a third table (`An_inner_join_of_three_tables_can_return_a_row_twice`), and one of two isn't told apart: nothing makes the server stop at its first match there but the plan it happens to pick.
 - **An `APPLY`** of a query, or of an inline function given a column, that looks a row up so (`Cardinality.IsRepeatedByApply`;
-  `An_apply_by_a_key_compared_with_a_column_returns_the_outer_row_twice`). It passes on no key either (`An_inline_function_read_by_its_own_key_gives_the_row_twice`). A table that a
-  `CROSS APPLY`'s own `FROM` looks up keeps its bound, as an inner join's does, unless an aggregate over the whole of it comes after.
+  `An_apply_by_a_key_compared_with_a_column_returns_the_outer_row_twice`). It passes on no key either (`An_inline_function_read_by_its_own_key_gives_the_row_twice`).
 - **A query with such a scalar subquery** anywhere in it, or a call of a scalar function that is one, a view or an inline function included, which then passes on no key
   (`Cardinality.RepeatedBySubquery`; `A_scalar_subquery_by_a_key_compared_with_a_column_returns_the_outer_row_twice`).
   A `GROUP BY` of a key is dropped (`A_group_by_of_a_key_gives_the_group_twice_for_a_subquery_in_its_where`).

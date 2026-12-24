@@ -280,8 +280,8 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             foreach (var source in scope.Bound.Sources.Where(s => !fixedSources.Contains(s)))
             {
                 // A hint that names the key's own index keeps it here too: the keys of the others are gone already.
-                var optional = claimed && source.Optional is not null && source.Scan?.Index is null && RowsMayMove(source, scope.State);
-                if (keys[source].Any(key => key.All(column => conditions.Any(c => Fixes(c, source, column, scope, fixedSources, committed) && !(optional && ComparesColumns(c.Condition))))))
+                var mayScan = claimed && source.Scan?.Index is null && RowsMayMove(source, scope.State);
+                if (keys[source].Any(key => key.All(column => conditions.Any(c => Fixes(c, source, column, scope, fixedSources, committed) && !(mayScan && JoinsColumns(c.Condition, scope))))))
                 {
                     fixedSources.Add(source);
                     order?.Add(source);
@@ -307,17 +307,28 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     }
 
     /// <summary>
-    /// Whether an equality compares two columns. One that does fixes no key of an outer join's optional side, which the server may read whole for each row it is
-    /// joined to, meeting the match twice (observed: An_outer_join_by_a_key_compared_with_a_column_returns_the_row_twice); one with a variable or a literal was
-    /// always sought.
+    /// Whether an equality compares columns of two of the query's own sources. One that does fixes no key: the server may read the key's table whole for each row it is
+    /// joined to, or first, meeting the match twice (observed: An_outer_join_by_a_key_compared_with_a_column_returns_the_row_twice,
+    /// An_inner_join_of_three_tables_can_return_a_row_twice). One with a variable or a literal was always sought. A column of an enclosing query is one value
+    /// here; what looks a row up by it is judged where the query is read (<see cref="LookedUp(BoundQuery, ReadScope, bool, bool)"/>).
     /// </summary>
-    private static bool ComparesColumns(BooleanExpression condition) =>
-        condition is BooleanComparisonExpression equals && Typer.Strip(equals.FirstExpression) is ColumnReferenceExpression && Typer.Strip(equals.SecondExpression) is ColumnReferenceExpression;
+    private bool JoinsColumns(BooleanExpression condition, ReadScope scope)
+    {
+        return condition is BooleanComparisonExpression equals && IsOwn(equals.FirstExpression) && IsOwn(equals.SecondExpression);
+
+        bool IsOwn(ScalarExpression side) => Typer.Strip(side) is ColumnReferenceExpression column
+            && binder.Resolve(column, scope.Bound) switch
+            {
+                TableColumn table => scope.Bound.Sources.Contains(table.Source, ReferenceEqualityComparer.Instance),
+                RelationColumn relation => scope.Bound.Sources.Contains(relation.Source, ReferenceEqualityComparer.Instance),
+                _ => false,
+            };
+    }
 
     /// <summary>
     /// Whether a scan of <paramref name="source"/> may meet a row of it twice, or miss one, since another session may move it meanwhile. Every rule that lets
     /// a scan take a key away asks this, and nothing else decides it: a hint that scans (<see cref="IsScanned"/>), a lookup the server may make by a scan
-    /// (<see cref="LookedUp(BoundQuery, ReadScope, bool, bool, bool)"/>), and a view's <c>TOP</c> (<see cref="Typer"/>'s <c>ViewKeys</c>).
+    /// (<see cref="LookedUp(BoundQuery, ReadScope, bool, bool)"/>), and a view's <c>TOP</c> (<see cref="Typer"/>'s <c>ViewKeys</c>).
     /// </summary>
     internal static bool RowsMayMove(BoundSource source, FlowState state) => !source.IsTheSessionsOwn && !HoldsWhatItReads(source, state);
 

@@ -24,5 +24,5 @@ export const CopyAtParamsSchema = v.strictObject({
 export type CopyAtParams = v.InferOutput<typeof CopyAtParamsSchema>
 
 /** lend.copy_at: returns rows. */
-export const CopyAtSchema = v.pipe(v.array(CopyAtRowSchema), v.maxLength(1, "Expected at most one row"))
+export const CopyAtSchema = v.array(CopyAtRowSchema)
 export type CopyAt = v.InferOutput<typeof CopyAtSchema>

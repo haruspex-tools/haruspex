@@ -229,7 +229,6 @@ internal sealed partial class Typer(
             AtLeastOne = cardinality.Of(query, scope, ReadUncommitted(scope), whateverRepeats: true) == IrCardinality.One,
             LookedUp = cardinality.LookedUp(bound, scope, isRelation: true),
             LookedUpInTest = cardinality.LookedUp(bound, scope, isTest: true, isRelation: true),
-            LookedUpWithin = cardinality.LookedUp(bound, scope, isRelation: true, isWithin: true),
             Several = committed == IrCardinality.Many && SeveralObjects.Clause(query) is { } clause && !IsOneObject(query, clause, columns, scope),
         };
     }
