@@ -205,7 +205,11 @@ internal sealed partial class Typer
     /// Which results a row can take (<see cref="Reached"/>); all when null. Every result counts for the type, as the server
     /// types the expression, but only those reached for what makes it NULL and for its value set.
     /// </param>
-    private Value Results(TSqlFragment at, List<(ScalarExpression Expression, Value? Value)> results, EquatableArray<IrNullReason> also, ReadScope scope, bool[]? reached = null)
+    private Value Results(TSqlFragment at, List<(ScalarExpression Expression, Value? Value)> results, EquatableArray<IrNullReason> also, ReadScope scope, bool[]? reached = null) =>
+        MarkedAsResults(ResultsUnmarked(at, results, also, scope, reached), results, At(at), scope);
+
+    /// <summary>The value of a CASE, IIF or CHOOSE, before <see cref="MarkedAsResults"/>.</summary>
+    private Value ResultsUnmarked(TSqlFragment at, List<(ScalarExpression Expression, Value? Value)> results, EquatableArray<IrNullReason> also, ReadScope scope, bool[]? reached)
     {
         bool Reached(int i) => reached is null || reached[i];
         var given = new List<(ScalarExpression Expression, Value Value)>();
@@ -352,7 +356,7 @@ internal sealed partial class Typer
         if (Strip(nullIf.SecondExpression) is NullLiteral || value.Shape is UnknownShape)
             return value;
         if (value.IsLiveJson)
-            return NotModelled(nullIf, "over JSON, NULLIF nests as text in FOR JSON but as JSON in json_object (observed), which one shape can't say.");
+            return NotModelled(nullIf, "over JSON, NULLIF nests as text in FOR JSON but as JSON in json_object (observed), which one shape can't say.").Marked(neverRaw: false, surelyJson: true);
 
         // NULLIF compares its arguments, and xml can't be compared (305; observed over the catalogue sweep, CatalogueSweepGridTests).
         if (TypeOf(value) is { } xml && xml.Type == BuiltInType.Xml)

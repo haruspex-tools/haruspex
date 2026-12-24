@@ -281,6 +281,7 @@ split into parts along the constructs it covers. The families today:
 | JSON traced | `JsonTracingTests` | `JsonTracingObservationTests` | `tests/fixtures/kits` | "JSON built here, traced", "OPENJSON" |
 | JSON keys and JSON and XML paths without `N` | `JsonOtherTextTests`, `XmlSchemaTests` | `JsonTracingObservationTests`, `XmlSchemaObservationTests` | none | "Paths into JSON", "XML values" |
 | JSON text that is cut | `JsonTextCutTests` | `JsonTextCutObservationTests` | none | "JSON text that is cut" |
+| Text written raw into JSON | `RawJsonTests` | `RawJsonObservationTests` | none | "Text written raw into JSON", [decision 0249](docs/decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md) |
 | JSON assembled as text | `JsonAssembledTests` | `JsonAssembledObservationTests` | `tests/fixtures/beads` | "JSON assembled as text" |
 | `FOR JSON AUTO` and `ROOT` | `ForJsonAutoTests` | `ForJsonObservationTests` (`ForJsonObservationTests.Auto.cs`) | `tests/fixtures/nests` | "FOR JSON AUTO and ROOT", [decision 0144](docs/decisions/0144-for-json-auto-is-typed-from-observed-nesting.md) |
 | JSON constructors | `JsonConstructorTests` | `JsonConstructorObservationTests` | `tests/fixtures/payloads` | "JSON constructors" |

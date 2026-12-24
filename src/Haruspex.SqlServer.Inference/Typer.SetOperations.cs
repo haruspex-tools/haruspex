@@ -216,7 +216,7 @@ internal sealed partial class Typer
     /// </remarks>
     private Value SetColumn(List<RowColumn> columns, SetNode node, SourceLocation at, bool atOnce = true, string column = "This set operation's column")
     {
-        var value = SetColumnUnmasked(columns, node, at, atOnce, column);
+        var value = SetColumnUnmasked(columns, node, at, atOnce, column).MarkedAsEach([.. columns.Where(c => c.Expression is not { } e || Strip(e) is not NullLiteral).Select(c => c.Value)]);
         return columns.Select(c => c.Value.MaskedBy).FirstOrDefault(by => by is not null) is { } masked ? value.Masked(masked, at) : value;
     }
 

@@ -155,7 +155,7 @@ internal sealed partial class Typer(
                 var row = Outermost(query, ForOf(query) is null && query is QuerySpecification returned ? scope.ReturningRows(returned) : scope);
                 return ForOf(query) switch
                 {
-                    JsonForClause json => new ResultShape(IrEncoding.Json, ForJson(row, json, subquery: false), NoRows(row), row.Rows) { ResultsUnknown = MaskedJson(row, at) },
+                    JsonForClause json => new ResultShape(IrEncoding.Json, ForJson(row, json, subquery: false), NoRows(row), row.Rows) { ResultsUnknown = MaskedJson(row, at) ?? WrittenRaw(row) },
                     null => new ResultShape(IrEncoding.Rowset, Rowset(row), [], row.Rows) { Unnamed = UnnamedWarning(row) },
                     var other => new ResultShape(IrEncoding.Rowset, Unsupported(IrUnknownReason.UnsupportedQuery, $"{Text(other)} is not modelled yet.", at), []),
                 };
@@ -355,6 +355,9 @@ internal sealed partial class Typer(
         if (row.Unlisted is { } unlisted)
             return unlisted;
 
+        if (WrittenRaw(row) is { } raw)
+            return raw;
+
         var includeNulls = options.ContainsKey(JsonForClauseOptions.IncludeNullValues);
         var shape = options.ContainsKey(JsonForClauseOptions.Auto) ? AutoObject(row, includeNulls, At(clause)) : PathObject(row, includeNulls);
         if (shape is UnknownShape)
@@ -527,7 +530,7 @@ internal sealed partial class Typer(
             ids = graphIds.Close();
         }
 
-        value = MaskedIfFrom(GraphGuarded(value, ids, expression), before, expression);
+        value = MarkedByForm(MaskedIfFrom(GraphGuarded(value, ids, expression), before, expression), expression, scope);
         if (value.IsGraphId)
             graphIds.Add();
         return value;
@@ -1054,21 +1057,25 @@ internal sealed partial class Typer(
     /// <summary><c>json_object('k': v, …)</c>: an object of literal keys, never null.</summary>
     private Value JsonObjectConstructor(FunctionCall call, ReadScope scope, bool nullOnNull)
     {
+        // The values first: one that may be written raw leaves nothing known, and without one the object is JSON whatever its keys are.
+        var values = call.JsonParameters.Select(p => Selected(p.JsonValue, scope.WritingAsJson(Strip(p.JsonValue)))).ToList();
+        if (WrittenRaw([.. call.JsonParameters.Select(p => p.JsonValue)], values) is { } raw)
+            return Value.Unknown(raw);
+
         var fields = new List<FieldShape>();
         var keys = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var pair in call.JsonParameters)
+        foreach (var (pair, value) in call.JsonParameters.Zip(values))
         {
             // Keys are compared by case, as JSON compares them: 'a' and 'A' are two keys (observed).
             if (pair.JsonKeyName is not StringLiteral key)
-                return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The key {Text(pair.JsonKeyName)} of json_object is not a literal, so the object's keys are data.", At(pair.JsonKeyName)));
+                return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The key {Text(pair.JsonKeyName)} of json_object is not a literal, so the object's keys are data.", At(pair.JsonKeyName))).Marked(neverRaw: false, surelyJson: true);
             if (SqlcmdVariableReference.FirstIn(key.Value) is { } variable)
-                return Value.Unknown(Unsupported(IrUnknownReason.SqlcmdVariable, $"The key {Text(key)} of json_object holds the SQLCMD variable {variable}, which a deployment replaces with its value, so the object's keys are not known.", At(key)));
+                return Value.Unknown(Unsupported(IrUnknownReason.SqlcmdVariable, $"The key {Text(key)} of json_object holds the SQLCMD variable {variable}, which a deployment replaces with its value, so the object's keys are not known.", At(key))).Marked(neverRaw: false, surelyJson: true);
             if (OtherText(model, key) is { } other)
-                return Value.Unknown(Unsupported(IrUnknownReason.JsonShapeUnknown, $"A key of json_object may not be the one written: {other}.", At(key)));
+                return Value.Unknown(Unsupported(IrUnknownReason.JsonShapeUnknown, $"A key of json_object may not be the one written: {other}.", At(key))).Marked(neverRaw: false, surelyJson: true);
             if (!keys.Add(key.Value))
-                return Value.Unknown(Unsupported(IrUnknownReason.DuplicateColumn, $"The key '{key.Value}' is used more than once in json_object, which writes it twice.", At(pair.JsonKeyName)));
+                return Value.Unknown(Unsupported(IrUnknownReason.DuplicateColumn, $"The key '{key.Value}' is used more than once in json_object, which writes it twice.", At(pair.JsonKeyName))).Marked(neverRaw: false, surelyJson: true);
 
-            var value = Selected(pair.JsonValue, scope.WritingAsJson(Strip(pair.JsonValue)));
             var presence = value.NullableBecause.Count > 0 && !nullOnNull ? IrPresence.OmittedWhenNull : IrPresence.Always;
             fields.Add(new FieldShape(key.Value, value.Shape, presence, value.NullableBecause));
         }
@@ -1084,6 +1091,8 @@ internal sealed partial class Typer(
     private Value JsonArrayConstructor(FunctionCall call, ReadScope scope, bool nullOnNull)
     {
         var elements = call.Parameters.Select(p => Selected(p, scope.WritingAsJson(Strip(p)))).ToList();
+        if (WrittenRaw([.. call.Parameters], elements) is { } raw)
+            return Value.Unknown(raw);
         if (nullOnNull || elements.All(e => e.NullableBecause.Count == 0))
             return new Value(new TupleShape([.. elements.Select(e => new ElementShape(e.Shape, e.NullableBecause))]), [], IsLiveJson: true) { IsLongJson = true };
 
@@ -1125,6 +1134,8 @@ internal sealed partial class Typer(
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"json_arrayagg of {call.Parameters.Count} values is not modelled: {Text(call)}", At(call)));
 
         var value = Selected(call.Parameters[0], scope.InAggregate());
+        if (WrittenRaw(value, Text(call.Parameters[0]), At(call.Parameters[0])) is { } raw)
+            return Value.Unknown(raw);
         var neverEmpty = nullOnNull || value.NullableBecause.Count == 0;
         return new Value(
             new ArrayShape(value.Shape, nullOnNull ? value.NullableBecause : [], MinItems: neverEmpty ? 1 : null),
@@ -1143,6 +1154,8 @@ internal sealed partial class Typer(
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"This form of json_objectagg is not modelled: {Text(call)}", At(call)));
 
         var value = Selected(pair.JsonValue, scope.InAggregate());
+        if (WrittenRaw(value, Text(pair.JsonValue), At(pair.JsonValue)) is { } raw)
+            return Value.Unknown(raw);
         return new Value(new RecordShape(value.Shape, nullOnNull ? value.NullableBecause : []), Aggregate(call, scope), IsLiveJson: true) { IsLongJson = true };
     }
 

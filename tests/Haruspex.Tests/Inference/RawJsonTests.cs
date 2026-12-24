@@ -1,0 +1,52 @@
+using Haruspex.Ir;
+using static Haruspex.TestSupport.IrNavigation;
+
+namespace Haruspex.Tests.Inference;
+
+/// <summary>
+/// A document is claimed as JSON only where no value in it may be text that SQL Server writes as it is (decision 0249; observed:
+/// <c>RawJsonObservationTests</c>, which runs the same procedures).
+/// </summary>
+public class RawJsonTests
+{
+    private static IEnumerable<string> All => RawJson.Forms.Keys.Concat(RawJson.ClrForms.Keys);
+
+    public static TheoryData<string> Raw => [.. All.Where(f => !RawJson.IsKept(f) && !RawJson.IsDocument(f))];
+
+    public static TheoryData<string> Documents => [.. All.Where(RawJson.IsDocument)];
+
+    public static TheoryData<string> Kept => [.. All.Where(RawJson.IsKept)];
+
+    [Theory]
+    [MemberData(nameof(Raw))]
+    public void A_document_that_may_hold_raw_text_is_not_claimed_as_json(string form)
+    {
+        var type = Field(RawJson.Infer(form), "v").Type;
+
+        // Stored in a table on one of two paths, it is a string whose JSON isn't known.
+        if (form == "branches")
+            Assert.Equal("nvarchar(max)", Assert.IsType<IrScalar>(type).Sql);
+        else
+            Assert.IsType<IrUnknownType>(type);
+    }
+
+    [Theory]
+    [MemberData(nameof(Documents))]
+    public void The_results_are_unknown_where_a_statement_s_own_for_json_may_hold_raw_text(string form) =>
+        Assert.Null(Assert.Single(RawJson.Infer(form).Objects, o => o.Id.EndsWith(form, StringComparison.Ordinal)).Results);
+
+    [Theory]
+    [MemberData(nameof(Kept))]
+    public void A_document_whose_values_are_surely_json_or_surely_not_is_json(string form) =>
+        Assert.IsType<IrJsonText>(Field(RawJson.Infer(form), "v").Type);
+
+    [Fact]
+    public void The_unknown_names_the_value_and_says_how_to_write_a_string_or_json()
+    {
+        var unknown = Assert.Single(RawJson.Infer("case").Unknowns);
+
+        Assert.StartsWith("CASE WHEN c.i = 1 THEN 'abc' ELSE JSON_QUERY(c.j) END may give text that SQL Server writes into the JSON as it is", unknown.Detail, StringComparison.Ordinal);
+        Assert.Contains("add + ''", unknown.Detail, StringComparison.Ordinal);
+        Assert.Contains("A cast to nvarchar(max) isn't enough", unknown.Detail, StringComparison.Ordinal);
+    }
+}

@@ -1975,6 +1975,31 @@ expression's type:
 
 JSON text keeps the type of the expression that gave it (`JsonTextShape.Text`), so an expression around it knows what it may cut.
 
+## Text written raw into JSON
+
+Where one result of an expression is JSON, SQL Server may take the expression for JSON and write whatever text a row gives into a document
+as it is, with no error: `JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), 'abc'))` gives `{"a":abc}` (`RawJsonObservationTests`). The document isn't
+JSON then, so it is claimed as JSON only where no value in it may be such text (`Typer.RawJson.cs`,
+[decision 0249](../../docs/decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md)). A value whose type is known is told
+apart by its type. An unknown one carries two marks, both false unless a rule sets them:
+
+- **Surely no JSON** (`UnknownShape.IsNeverRaw`): a table's stored column, a variable, an operator's result (`JSON_QUERY(c.j) + ''` is
+  new text), `$IDENTITY` and `$ROWGUID`, a function that reads JSON and gives a scalar (`JSON_VALUE`, `ISJSON`, `LEN`), and any other expression that calls no function giving JSON, holds no query and names no column that may be JSON. What a
+  temporary table or a table variable stores is text, whatever wrote it. Such a value is written as a string or a number.
+- **Surely JSON** (`UnknownShape.IsSurelyJson`): `json_query`, which gives JSON, NULL or an error for any text it reads; `json_object` whose keys aren't
+  known but whose values are safe; and a `CASE`, `IIF`, `CHOOSE` or `COALESCE` whose every result is JSON that arrives whole ("JSON text that is cut"), a literal of at most
+  4,000 characters among them. `ISNULL` cuts its second argument to the first's type, which may be `nvarchar(4000)`, so there the second
+  must be such a literal. `NULLIF` gives its first argument or NULL. JSON converted to `nvarchar(max)` or `json` arrives whole, so it is
+  safe beside other JSON whether SQL Server still takes it for JSON or for text; a shorter type may cut it.
+- **Where values meet**, in a set operation, a `VALUES` list or two paths of a procedure, the mark holds only if every one has it.
+- **A parenthesis, a subquery, and a derived table's, view's, CTE's or inline function's column** pass a value on with its marks. So may a
+  cast to `nvarchar(max)`, which SQL Server can leave out where the JSON is `nvarchar(max)` already, and so it is no remedy. A computed column has its expression's marks.
+- **Every writer asks**: `json_object`, `json_array`, `json_arrayagg`, `json_objectagg` and `FOR JSON`, as a subquery or as the statement's result.
+  A set listed as JSON is parsed whatever its shape, so where the statement's own `FOR JSON` may hold such text, the procedure's results can't be listed, as with a masked one.
+
+A CLR function's text is a string until `json_query` reads it (`A_clr_function_s_text_is_a_string_in_a_document_until_json_query_reads_it`),
+and a `sql_variant` is written as a scalar, which no rule claims.
+
 ## COALESCE and ISNULL over JSON
 
 The idiom `COALESCE((SELECT … FOR JSON PATH), '[]')` for "the lines, or none" behaves differently from `ISNULL`, and was
@@ -2016,7 +2041,7 @@ observed in each position before it was typed (`CaseObservationTests`):
   (`'[1]'` is `[1]`, observed in `Under_json_query_coalesce_case_and_isnull_with_a_json_literal_give_the_json_of_the_branch_taken`),
   a live JSON value (another FOR JSON subquery, say) its JSON. Any other literal is not modelled: `'null'` is JSON `null`,
   which is not SQL NULL, so the key stays even under `ABSENT ON NULL` and the IR's "null means left out" for FOR JSON does not
-  hold; `''`, `'x'`, `'[1]x'` or a column's text make output that is not JSON. It reads its argument once, so it is NULL only when the
+  hold; `''`, `'x'`, `'[1]x'` or a column's text make output that is not JSON, so the whole document is unknown ("Text written raw into JSON"). It reads its argument once, so it is NULL only when the
   fallback is: never for a literal. Over JSON text (a subquery `WITHOUT_ARRAY_WRAPPER`) it is text, with the same content rule
   as `COALESCE` (`Without_its_array_wrapper_the_subquery_is_text_in_coalesce_and_isnull_until_json_query`).
 - In a rowset each is `nvarchar(max)` text (`In_a_rowset_coalesce_and_isnull_over_json_are_nvarchar_max_text`), as any JSON is.

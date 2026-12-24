@@ -209,6 +209,7 @@ no record was deleted to make them.
 | [0241](0241-a-type-fits-only-where-the-server-keeps-every-value.md) | 23 Dec 2026 | A type fits only where the server keeps every value |
 | [0244](0244-a-file-of-sql-is-decoded-strictly.md) | 23 Dec 2026 | A file of SQL is decoded strictly |
 | [0246](0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md) | 24 Dec 2026 | `inserted` under an `INSTEAD OF` trigger is the row proposed |
+| [0249](0249-a-document-is-json-only-where-no-value-may-be-written-raw.md) | 24 Dec 2026 | A document is JSON only where no value may be written raw |
 
 ## Writing a record
 

@@ -120,7 +120,11 @@ internal sealed partial class Typer
             Values = [.. columns.Select((c, i) =>
             {
                 var key = new ColumnSlot(name, c);
-                var held = table.Column(c) is { IsComputed: false } ? Value.Held(values[i], state.Stored.GetValueOrDefault(key)) : values[i];
+
+                // What is stored is text, which SQL Server never takes for JSON (TempColumn.Read).
+                var held = table.Column(c) is { IsComputed: false }
+                    ? Value.Held(values[i], state.Stored.GetValueOrDefault(key)).Marked(neverRaw: true, surelyJson: false)
+                    : values[i];
                 return state.Json.TryGetValue(key, out var slot) ? slot.Read(held) : held;
             })],
         };
@@ -172,6 +176,7 @@ internal sealed partial class Typer
         for (var i = 0; i < names.Count; i++)
         {
             var column = rows.Select(r => r[i]).ToList();
+            var given = column.Where((_, r) => Strip(table.RowValues[r].ColumnValues[i]) is not NullLiteral).ToList();
             if (Literals([.. table.RowValues.Select(r => r.ColumnValues[i])], at) is { } literals)
             {
                 values.Add(literals);
@@ -180,7 +185,7 @@ internal sealed partial class Typer
 
             if (column.Select(v => v.AsOperand()).FirstOrDefault(v => v.Shape is UnknownShape) is { } unknown && column.Count > 1)
             {
-                values.Add(unknown);
+                values.Add(unknown.MarkedAsEach(given));
                 continue;
             }
 

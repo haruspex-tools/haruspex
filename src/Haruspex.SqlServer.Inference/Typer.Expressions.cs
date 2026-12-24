@@ -308,6 +308,12 @@ internal sealed partial class Typer
         if (arguments.Count == 0)
             return NotModelled(coalesce, "COALESCE of NULL only is an error.");
         var values = arguments.Select(a => Expression(a, scope)).ToList();
+        return MarkedAsResults(CoalesceUnmarked(coalesce, arguments, values, scope), [.. arguments.Zip(values, (a, v) => (a, (Value?)v))], At(coalesce), scope);
+    }
+
+    /// <summary>The value of a COALESCE of <paramref name="arguments"/>, the NULL literals left out, before <see cref="MarkedAsResults"/>.</summary>
+    private Value CoalesceUnmarked(CoalesceExpression coalesce, List<ScalarExpression> arguments, List<Value> values, ReadScope scope)
+    {
         if (values.FirstOrDefault(v => v.Shape is UnknownShape) is { } unknown)
             return unknown;
         var first = values.FindIndex(v => v.NullableBecause.Count == 0);
@@ -387,6 +393,13 @@ internal sealed partial class Typer
         if (Strip(a) is NullLiteral)
             return Strip(b) is NullLiteral ? NotModelled(call, "ISNULL of NULL and NULL is not typed.") : Expression(b, scope) with { Digits = IntDigits.OfType };
         var first = Expression(a, scope);
+        return MarkedAsIsNull(IsNullUnmarked(call, first, scope), first, b);
+    }
+
+    /// <summary>The value of an ISNULL whose first argument gives <paramref name="first"/>, before <see cref="MarkedAsIsNull"/>.</summary>
+    private Value IsNullUnmarked(FunctionCall call, Value first, ReadScope scope)
+    {
+        var (a, b) = (call.Parameters[0], call.Parameters[1]);
         if (first.Shape is UnknownShape)
             return first;
 

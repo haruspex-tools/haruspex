@@ -1,0 +1,189 @@
+using System.Text;
+using Haruspex.Cli;
+using Haruspex.Ir;
+
+namespace Haruspex.TestSupport;
+
+/// <summary>
+/// Procedures that write into JSON a value that is JSON in some rows and other text in others, which SQL Server writes as it is: what
+/// the unit tests say haruspex claims, and what the differential tests check against the server.
+/// </summary>
+internal static class RawJson
+{
+    /// <summary>
+    /// <c>j</c> holds JSON or NULL, <c>s</c> text, <c>bad</c> text that isn't JSON. The table <c>mixed</c> computes a column of
+    /// either: a table of its own, since the server reads an expression a table computes as the column, wherever it is written.
+    /// </summary>
+    public const string Table = """
+        CREATE TABLE dbo.crate (
+            i int NOT NULL PRIMARY KEY, s varchar(100) NOT NULL, j nvarchar(200) NULL, m nvarchar(max) NULL, bad nvarchar(100) NULL);
+        CREATE TABLE dbo.mixed (
+            i int NOT NULL PRIMARY KEY, n int NOT NULL IDENTITY, z int NULL, e AS (CASE WHEN i = 1 THEN 'abc' ELSE JSON_QUERY('[1]') END),
+            kept AS (CASE WHEN i = 1 THEN 'abc' ELSE JSON_QUERY('[1]') END) PERSISTED);
+        """;
+
+    /// <summary>A row of JSON, one of NULL where a fallback matters, and one whose <c>m</c> is over 4000 characters.</summary>
+    public static readonly string Rows = $$"""
+        INSERT dbo.crate (i, s, j, m, bad) VALUES
+            (1, 'abc', N'{"k":"q"}', N'[2]', N'[1]x'),
+            (2, 'd e', NULL, N'["{{new string('y', 6000)}}"]', N'{"k":abc}'),
+            (3, 'f', N'[1]', NULL, N'[1]');
+        INSERT dbo.mixed (i) VALUES (1), (2);
+        """;
+
+    private const string View = "CREATE VIEW dbo.mixes AS SELECT c.i, ISNULL(JSON_QUERY(c.j), 'abc') AS e FROM dbo.crate AS c;";
+
+    private const string Function = "CREATE FUNCTION dbo.mixed_rows() RETURNS TABLE AS RETURN (SELECT c.i, ISNULL(JSON_QUERY(c.j), 'abc') AS e FROM dbo.crate AS c);";
+
+    private const string Scalar = "CREATE FUNCTION dbo.mixed_text(@i int) RETURNS nvarchar(max) AS BEGIN RETURN (SELECT ISNULL(JSON_QUERY(c.j), 'abc') FROM dbo.crate AS c WHERE c.i = @i) END;";
+
+    private const string TableType = "CREATE TYPE dbo.boxes AS TABLE (i int, e AS (CASE WHEN i = 1 THEN 'abc' ELSE JSON_QUERY('[1]') END));";
+
+    /// <summary>The objects the forms read, each a batch.</summary>
+    public static readonly IReadOnlyList<string> Objects = [View, Function, Scalar, TableType];
+
+    private const string From = "FROM dbo.crate AS c";
+
+    private const string Mixed = "ISNULL(JSON_QUERY(c.j), 'abc')";
+
+    /// <summary>
+    /// Each form's body, by name; its one column is <c>v</c>, but for one whose name starts with <c>top_</c>, whose result is a document. One
+    /// whose name ends in <c>_kept</c> is JSON in every row, and so is one that ends in <c>_cautious</c>, though haruspex doesn't claim it; any
+    /// other returns a document that isn't.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> Forms = new Dictionary<string, string>
+    {
+        // Each writer.
+        ["object"] = $"SELECT JSON_OBJECT('a': {Mixed}) AS v {From}",
+        ["array"] = $"SELECT JSON_ARRAY(1, {Mixed}) AS v {From}",
+        ["array_nulls"] = $"SELECT JSON_ARRAY({Mixed} NULL ON NULL) AS v {From}",
+        ["array_aggregate"] = $"SELECT JSON_ARRAYAGG({Mixed}) AS v {From}",
+        ["object_aggregate"] = $"SELECT JSON_OBJECTAGG(c.s: {Mixed}) AS v {From}",
+        ["for_json"] = $"SELECT (SELECT {Mixed} AS a FOR JSON PATH) AS v {From}",
+        ["for_json_unwrapped"] = $"SELECT (SELECT {Mixed} AS a FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS v {From}",
+        ["top_path"] = $"SELECT {Mixed} AS a {From} FOR JSON PATH",
+        ["top_auto"] = $"SELECT {Mixed} AS a {From} FOR JSON AUTO",
+        ["top_root"] = $"SELECT {Mixed} AS [a.b] {From} FOR JSON PATH, ROOT('r')",
+
+        // Each expression that mixes them.
+        ["case"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 1 THEN 'abc' ELSE JSON_QUERY(c.j) END) AS v {From}",
+        ["case_simple"] = $"SELECT JSON_OBJECT('a': CASE c.i WHEN 1 THEN c.s WHEN 3 THEN JSON_QUERY(c.j) END) AS v {From}",
+        ["iif"] = $"SELECT JSON_OBJECT('a': IIF(c.i = 3, JSON_QUERY(c.j), c.s)) AS v {From}",
+        ["choose"] = $"SELECT JSON_OBJECT('a': CHOOSE(c.i, 'abc', JSON_QUERY(c.j), JSON_QUERY(c.j))) AS v {From}",
+        ["coalesce"] = $"SELECT JSON_OBJECT('a': COALESCE(JSON_QUERY(c.j), 'abc')) AS v {From}",
+        ["least"] = $"SELECT JSON_OBJECT('a': LEAST(JSON_QUERY(c.j), 'abc')) AS v {From}",
+        ["greatest"] = $"SELECT JSON_OBJECT('a': GREATEST(JSON_QUERY(c.j), 'zbc')) AS v {From}",
+        ["greatest_text_first"] = $"SELECT JSON_OBJECT('a': GREATEST('zbc', JSON_QUERY(c.j))) AS v {From}",
+        ["lag"] = $"SELECT JSON_OBJECT('a': LAG(JSON_QUERY(c.j), 1, 'abc') OVER (ORDER BY c.i)) AS v {From}",
+        ["lead"] = $"SELECT JSON_OBJECT('a': LEAD(JSON_QUERY(c.j), 1, 'abc') OVER (ORDER BY c.i)) AS v {From}",
+        ["cast"] = $"SELECT JSON_OBJECT('a': ISNULL(CAST(JSON_QUERY(c.m) AS nvarchar(max)), 'abc')) AS v {From}",
+        ["collate"] = $"SELECT JSON_OBJECT('a': {Mixed} COLLATE Latin1_General_100_CI_AS) AS v {From}",
+        ["nested"] = $"SELECT JSON_OBJECT('a': JSON_ARRAY({Mixed})) AS v {From}",
+        ["nested_case"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i < 3 THEN IIF(c.i = 1, c.s, JSON_QUERY(c.j)) ELSE JSON_QUERY(c.j) END) AS v {From}",
+        ["for_json_beside_text"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 1 THEN 'abc' ELSE (SELECT 1 AS k FOR JSON PATH) END) AS v {From}",
+
+        // A fallback cut to the type of JSON_QUERY's, nvarchar(4000).
+        ["isnull_cut"] = $"SELECT JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), JSON_QUERY(c.m))) AS v {From}",
+
+        // JSON cut by a conversion, which is text until a CASE takes it for JSON.
+        ["cast_cut"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 2 THEN CAST(JSON_QUERY(c.m) AS nvarchar(4000)) ELSE JSON_QUERY(c.j) END) AS v {From}",
+
+        // Each place the value passes through.
+        ["parenthesis"] = $"SELECT JSON_OBJECT('a': (({Mixed}))) AS v {From}",
+        ["subquery"] = $"SELECT JSON_OBJECT('a': (SELECT {Mixed})) AS v {From}",
+        ["derived"] = $"SELECT JSON_OBJECT('a': q.e) AS v FROM (SELECT {Mixed} AS e {From}) AS q",
+        ["cte"] = $"WITH q AS (SELECT {Mixed} AS e {From}) SELECT JSON_OBJECT('a': q.e) AS v FROM q",
+        ["view"] = "SELECT JSON_OBJECT('a': q.e) AS v FROM dbo.mixes AS q",
+        ["function"] = "SELECT JSON_OBJECT('a': q.e) AS v FROM dbo.mixed_rows() AS q",
+        ["apply"] = $"SELECT JSON_OBJECT('a': q.e) AS v {From} CROSS APPLY (SELECT {Mixed} AS e) AS q",
+        ["computed"] = "SELECT (SELECT t.e AS a FOR JSON PATH) AS v FROM dbo.mixed AS t",
+        ["computed_persisted"] = "SELECT (SELECT t.kept AS a FOR JSON PATH) AS v FROM dbo.mixed AS t",
+        ["computed_temporary"] = "CREATE TABLE #b (i int, e AS (CASE WHEN i = 1 THEN 'abc' ELSE JSON_QUERY('[1]') END)); INSERT #b (i) VALUES (1), (2); SELECT (SELECT b.e AS a FOR JSON PATH) AS v FROM #b AS b",
+        ["computed_temporary_persisted"] = "CREATE TABLE #b (i int NOT NULL, e AS (CASE WHEN i = 1 THEN 'abc' ELSE JSON_QUERY('[1]') END) PERSISTED); INSERT #b (i) VALUES (1), (2); SELECT (SELECT b.e AS a FOR JSON PATH) AS v FROM #b AS b",
+        ["computed_variable"] = "DECLARE @b TABLE (i int, e AS (CASE WHEN i = 1 THEN 'abc' ELSE JSON_QUERY('[1]') END)); INSERT @b (i) VALUES (1), (2); SELECT (SELECT b.e AS a FOR JSON PATH) AS v FROM @b AS b",
+        ["computed_table_type"] = "DECLARE @b dbo.boxes; INSERT @b (i) VALUES (1), (2); SELECT (SELECT b.e AS a FOR JSON PATH) AS v FROM @b AS b",
+        ["computed_output"] = "UPDATE t SET z = 1 OUTPUT JSON_OBJECT('a': CASE WHEN inserted.i > 0 THEN inserted.kept END) AS v FROM dbo.mixed AS t",
+        ["openjson"] = $"SELECT JSON_OBJECT('a': ISNULL(o.k, 'abc')) AS v {From} CROSS APPLY OPENJSON(c.j) WITH (k nvarchar(max) '$.z' AS JSON) AS o",
+        ["output"] = $"UPDATE c SET s = c.s OUTPUT JSON_OBJECT('a': ISNULL(JSON_QUERY(inserted.j), 'abc')) AS v {From}",
+        ["output_derived"] = $"UPDATE c SET s = c.s OUTPUT JSON_OBJECT('a': q.e) AS v {From} JOIN (SELECT c.i, {Mixed} AS e {From}) AS q ON q.i = c.i",
+        ["merge_output"] = $"DECLARE @t TABLE (i int); MERGE @t AS t USING (SELECT c.i, {Mixed} AS e {From}) AS q ON t.i = q.i WHEN NOT MATCHED THEN INSERT (i) VALUES (q.i) OUTPUT JSON_OBJECT('a': q.e) AS v;",
+
+        // Values that meet, some of them JSON.
+        ["values"] = $"SELECT JSON_OBJECT('a': q.e) AS v {From} CROSS APPLY (VALUES (c.s), (JSON_QUERY(c.j))) AS q (e)",
+        ["values_json_first"] = $"SELECT JSON_OBJECT('a': q.e) AS v {From} CROSS APPLY (VALUES (JSON_QUERY(c.j)), (c.s)) AS q (e)",
+        ["values_mixed"] = $"SELECT JSON_OBJECT('a': q.e) AS v {From} CROSS APPLY (VALUES ({Mixed}), (JSON_QUERY(c.j))) AS q (e)",
+        ["union"] = $"SELECT JSON_OBJECT('a': q.e) AS v FROM (SELECT c.s AS e {From} UNION ALL SELECT JSON_QUERY(c.j) {From}) AS q",
+        ["union_json_first"] = $"SELECT JSON_OBJECT('a': q.e) AS v FROM (SELECT JSON_QUERY(c.j) AS e {From} UNION ALL SELECT c.s {From}) AS q",
+        ["recursive"] = $"WITH q AS (SELECT c.i, {Mixed} AS e {From} UNION ALL SELECT q.i + 10, q.e FROM q WHERE q.i < 10) SELECT JSON_OBJECT('a': q.e) AS v FROM q",
+        ["branches"] = $"DECLARE @t TABLE (e nvarchar(max)); IF (SELECT COUNT(*) FROM dbo.crate) = 3 INSERT @t SELECT JSON_OBJECT('a': {Mixed}) {From}; ELSE INSERT @t VALUES (JSON_OBJECT('a': 1)); SELECT t.e AS v FROM @t AS t",
+
+        // What is surely JSON, or surely isn't, though its shape isn't known, leaves the document JSON.
+        ["query_kept"] = $"SELECT JSON_OBJECT('a': JSON_QUERY(c.j)) AS v {From}",
+        ["query_isnull_kept"] = $"SELECT JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), '[]')) AS v {From}",
+        ["query_coalesce_kept"] = $"SELECT JSON_OBJECT('a': COALESCE(JSON_QUERY(c.j), JSON_QUERY(c.m), N'[]')) AS v {From}",
+        ["query_case_kept"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 1 THEN JSON_QUERY(c.j) WHEN c.i = 2 THEN '[]' END) AS v {From}",
+        ["query_union_kept"] = $"SELECT JSON_OBJECT('a': q.e) AS v FROM (SELECT JSON_QUERY(c.j) AS e {From} UNION ALL SELECT JSON_QUERY(c.m) {From}) AS q",
+        ["query_values_kept"] = $"SELECT JSON_OBJECT('a': q.e) AS v {From} CROSS APPLY (VALUES (JSON_QUERY(c.j)), (JSON_QUERY(c.m)), (NULL)) AS q (e)",
+        ["query_text_kept"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 1 THEN 'abc' ELSE JSON_QUERY(c.j) + '' END) AS v {From}",
+        ["query_text_isnull_kept"] = $"SELECT JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j) + '', 'abc')) AS v {From}",
+        ["nullif_kept"] = $"SELECT JSON_OBJECT('a': NULLIF(JSON_QUERY(c.j), '[1]')) AS v {From}",
+        ["nullif_built_kept"] = $"SELECT (SELECT NULLIF((SELECT c.i AS k FOR JSON PATH), '[]') AS a FOR JSON PATH) AS v {From}",
+        ["cast_query_kept"] = $"SELECT JSON_OBJECT('a': CAST(JSON_QUERY(c.m) AS nvarchar(max))) AS v {From}",
+        ["cast_case_kept"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 2 THEN CONVERT(nvarchar(max), JSON_QUERY(c.m), 0) ELSE JSON_QUERY(c.j) END) AS v {From}",
+        ["value_kept"] = $"SELECT JSON_OBJECT('a': JSON_VALUE(JSON_QUERY(c.j), '$.k'), 'b': LEN(JSON_QUERY(c.j))) AS v {From}",
+        ["identity_kept"] = "SELECT (SELECT t.$IDENTITY AS a FOR JSON PATH) AS v FROM dbo.mixed AS t",
+        ["object_keys_kept"] = $"SELECT JSON_OBJECT('a': JSON_OBJECT(c.s: JSON_QUERY(c.j))) AS v {From}",
+        ["variable_kept"] = $"DECLARE @v nvarchar(max) = (SELECT {Mixed} {From} WHERE c.i = 2); SELECT JSON_OBJECT('a': @v) AS v",
+        ["temporary_kept"] = $"SELECT {Mixed} AS e INTO #t {From}; SELECT JSON_OBJECT('a': t.e) AS v FROM #t AS t",
+        ["scalar_function_kept"] = $"SELECT JSON_OBJECT('a': dbo.mixed_text(c.i)) AS v {From}",
+        ["cursor_kept"] = $"DECLARE @v nvarchar(max); DECLARE q CURSOR LOCAL FOR SELECT {Mixed} {From} WHERE c.i = 2; OPEN q; FETCH NEXT FROM q INTO @v; CLOSE q; DEALLOCATE q; SELECT JSON_OBJECT('a': @v) AS v",
+
+        // JSON to the server, and unknown here: a literal that is a JSON string isn't read as JSON.
+        ["query_scalar_cautious"] = $"""SELECT JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), '"abc"')) AS v {From}""",
+
+        // JSON to the server, and unknown here: it writes a sql_variant as a scalar, which no rule says.
+        ["variant_cautious"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 1 THEN CAST(c.s AS sql_variant) ELSE JSON_QUERY(c.j) END) AS v {From}",
+        ["variant_isnull_cautious"] = $"SELECT JSON_OBJECT('a': ISNULL(CAST(JSON_QUERY(c.j) AS sql_variant), CAST(c.s AS sql_variant))) AS v {From}",
+    };
+
+    /// <summary>The CLR functions <see cref="ClrForms"/> read, each giving back the text it is given.</summary>
+    public static readonly IReadOnlyList<string> ClrObjects =
+    [
+        "CREATE FUNCTION dbo.clr_text(@t nvarchar(4000)) RETURNS nvarchar(max) AS EXTERNAL NAME Shelf.[Values].S_SqlString;",
+        "CREATE FUNCTION dbo.clr_rows(@t nvarchar(4000)) RETURNS TABLE (v nvarchar(max)) AS EXTERNAL NAME Shelf.[Values].T_SqlString;",
+    ];
+
+    /// <summary>Forms over a CLR function's text, which is a string to SQL Server until <c>json_query</c> reads it; named as <see cref="Forms"/> are.</summary>
+    public static readonly IReadOnlyDictionary<string, string> ClrForms = new Dictionary<string, string>
+    {
+        ["clr_scalar"] = $"SELECT JSON_OBJECT('a': ISNULL(JSON_QUERY(dbo.clr_text(c.j)), 'abc')) AS v {From}",
+        ["clr_column"] = $"SELECT JSON_OBJECT('a': ISNULL(JSON_QUERY(r.v), 'abc')) AS v {From} CROSS APPLY dbo.clr_rows(c.j) AS r",
+        ["clr_scalar_kept"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 1 THEN dbo.clr_text(c.j) ELSE 'abc' END) AS v {From}",
+        ["clr_column_kept"] = $"SELECT JSON_OBJECT('a': ISNULL(r.v, 'abc')) AS v {From} CROSS APPLY dbo.clr_rows(c.j) AS r",
+    };
+
+    /// <summary>The form as a procedure.</summary>
+    public static string Procedure(string form) => $"CREATE PROCEDURE dbo.[{form}] AS\n{(Forms.GetValueOrDefault(form) ?? ClrForms[form]).TrimEnd(';')};";
+
+    /// <summary>Whether every document the form gives is JSON, and haruspex says so.</summary>
+    public static bool IsKept(string form) => form.EndsWith("_kept", StringComparison.Ordinal);
+
+    /// <summary>Whether every document the form gives is JSON, though haruspex says it isn't known.</summary>
+    public static bool IsCautious(string form) => form.EndsWith("_cautious", StringComparison.Ordinal);
+
+    /// <summary>Whether the form's result is a document, not rows.</summary>
+    public static bool IsDocument(string form) => form.StartsWith("top_", StringComparison.Ordinal);
+
+    /// <summary>What haruspex infers of a form.</summary>
+    public static IrDocument Infer(string form)
+    {
+        using var dir = new TempDirectory();
+        dir.File("db/crate.sql", Table);
+        dir.File("db/objects.sql", string.Join("\nGO\n", ClrForms.ContainsKey(form) ? [.. Objects, .. ClrObjects] : Objects));
+        dir.File("db/form.sql", Procedure(form));
+        var project = SqlProject.Load(Path.Combine(dir.Path, "db"), "Latin1_General_100_CI_AS");
+        Assert.Empty(project.Diagnostics);
+        var config = ConfigReader.Read(Encoding.UTF8.GetBytes("{}"), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
+        return project.Infer(project.Procedures, config.Expected()).Expected();
+    }
+}
