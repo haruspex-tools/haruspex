@@ -4077,7 +4077,14 @@ and a `WINDOW` clause no `OVER` names among them, refuses the module for itself,
   caller's options (`arithmetic-overflow`), as for `CHARINDEX`'s start
   (`A_start_or_length_past_int_overflows_in_charindex_substring_left_and_right_and_one_not_a_number_is_refused`).
 - **`LEN`** (of a string) and **`DATALENGTH`** (of any scalar): `int`, `bigint` over max. `LEN` ignores trailing spaces
-  (`Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces`).
+  (`Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces`). `DATALENGTH` of a `json`, `text`, `ntext`,
+  `hierarchyid`, `sql_variant`, `geography`, `geometry` or `vector` is `int` too, NULL only when that is, whatever it holds, and with no
+  range, since it counts the form the server stores
+  (`Datalength_is_an_int_over_every_type_without_a_scalar_model_and_null_only_when_its_argument_is`). Its type has to be known exactly
+  (`Typer.Opaque`): JSON held as `nvarchar(max)` gives a `bigint`, so of JSON built here it stays unknown, and so it does of a
+  `hierarchyid` or a spatial value read through anything but its own column or variable. An alias type is read as the type under it.
+  One can be made over `text`, `ntext` and `sql_variant`, and over no other of these types
+  (`Datalength_of_an_alias_type_is_an_int_as_of_the_type_under_it_and_only_four_of_these_types_take_one`).
 - **`REPLACE`**: `varchar(8000)`, `nvarchar(4000)` if any argument is national, max only when the string searched is
   (`Replace_widens_to_8000_bytes_unless_its_string_is_max`).
 - **`STRING_ESCAPE(s, 'json')`**: `nvarchar(max)`. **`FORMATMESSAGE(format, …)`** with a string format: `nvarchar(4000)`, NULL

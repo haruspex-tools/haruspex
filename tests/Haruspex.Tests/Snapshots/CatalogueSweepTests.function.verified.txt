@@ -1555,8 +1555,8 @@ DATALENGTH(u) -> int number/int32 {[-2147483648 2147483647]}
 DATALENGTH(bin4) -> int number/int32 {[-2147483648 2147483647]}
 DATALENGTH(vb10) -> int number/int32 {[-2147483648 2147483647]}
 DATALENGTH(x) -> int number/int32 {[-2147483648 2147483647]}
-DATALENGTH(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-DATALENGTH(j) -> unknown unsupported-expression: DATALENGTH(j): a length of a value of this type is not modelled.
+DATALENGTH(sv) -> int number/int32 {[-2147483648 2147483647]}
+DATALENGTH(j) -> int number/int32 {[-2147483648 2147483647]}
 DATALENGTH(1) -> int number/int32 {[-2147483648 2147483647]}
 DATALENGTH(12345) -> int number/int32 {[-2147483648 2147483647]}
 DATALENGTH(2.50) -> int number/int32 {[-2147483648 2147483647]}

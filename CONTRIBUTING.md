@@ -269,6 +269,7 @@ split into parts along the constructs it covers. The families today:
 | What the server folds | `FoldingTests`, `QueryLevelTests` | `FoldingObservationTests` | `tests/fixtures/folds` | "What the server folds" |
 | Built-in functions | `FunctionTests` | `FunctionObservationTests` | `tests/fixtures/funcs` | "Built-in functions", "Window functions" |
 | A call's clauses, and `COLLATE` | `FunctionTests` (`FunctionTests.Clauses.cs`), `ClauseTableTests` | `ClauseObservationTests` | `tests/fixtures/funcs` | "Clauses" |
+| Functions of a type haruspex has no scalar model of | `OpaqueFunctionTests` | `OpaqueFunctionObservationTests` | none | "Built-in functions", "Window functions" |
 | Table-valued functions | `TableFunctionTests` | `TableFunctionObservationTests` | `tests/fixtures/tabs` | "Table-valued functions" |
 | CLR functions | `ClrFunctionTests` | `ClrFunctionObservationTests` | none | "CLR functions", [decision 0148](docs/decisions/0148-a-clr-function-is-typed-from-its-declaration.md) |
 | A value the server may compute again | `ComputedAgainTests` | `ComputedAgainObservationTests` | none | "CLR functions", [decision 0150](docs/decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) |

@@ -1,0 +1,77 @@
+using Haruspex.Ir;
+using static Haruspex.TestSupport.IrNavigation;
+
+namespace Haruspex.Tests.Inference;
+
+/// <summary>
+/// The functions whose result doesn't rest on what their argument holds, over the types haruspex has no scalar model of: json, text,
+/// ntext, hierarchyid, sql_variant, geography, geometry and vector. Observed in OpaqueFunctionObservationTests.
+/// </summary>
+public class OpaqueFunctionTests
+{
+    private const string Tables = """
+        CREATE TYPE dbo.Reading FROM sql_variant NOT NULL;
+        GO
+        CREATE TYPE dbo.Remark FROM ntext NULL;
+        GO
+        CREATE TABLE dbo.crate (
+            id int NOT NULL PRIMARY KEY, name varchar(20) NOT NULL, c nvarchar(max) NOT NULL,
+            j json NOT NULL, tx text NOT NULL, ntx ntext NOT NULL, img image NOT NULL, x xml NOT NULL, h hierarchyid NOT NULL,
+            sv sql_variant NOT NULL, g geography NOT NULL, gm geometry NOT NULL, v vector(2) NOT NULL, p dbo.Reading NOT NULL,
+            jn json NULL, txn text NULL, hn hierarchyid NULL, svn sql_variant NULL, gn geography NULL, vn vector(2) NULL, pn dbo.Remark NULL);
+        """;
+
+    private static IrField Read(string expression, string from = "dbo.crate AS k") =>
+        Field(InferProcedure.Infer("dbo.p", ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT {expression} AS r FROM {from};")), "r");
+
+    private static void IsInt(IrField field, params IrNullRule[] rules)
+    {
+        var scalar = Assert.IsType<IrScalar>(field.Type);
+        Assert.Equal((IrFormat.Int32, "int"), (scalar.Format, scalar.Sql));
+        Assert.All([scalar.Facets?.Min, scalar.Facets?.Max], bound => Assert.Equal(IrFactSourceKind.Type, bound?.From.Kind));
+        Assert.Equal(rules, field.NullableBecause.Select(r => r.Rule).Distinct());
+    }
+
+    [Theory]
+    [InlineData("k.j")]
+    [InlineData("k.tx")]
+    [InlineData("k.ntx")]
+    [InlineData("k.img")]
+    [InlineData("k.x")]
+    [InlineData("k.h")]
+    [InlineData("k.sv")]
+    [InlineData("k.g")]
+    [InlineData("k.gm")]
+    [InlineData("k.v")]
+    [InlineData("k.p")]
+    [InlineData("(k.j)")]
+    public void Datalength_of_a_type_not_modelled_is_an_int_null_only_when_its_argument_is(string argument) => IsInt(Read($"datalength({argument})"));
+
+    [Theory]
+    [InlineData("k.jn")]
+    [InlineData("k.txn")]
+    [InlineData("k.hn")]
+    [InlineData("k.svn")]
+    [InlineData("k.gn")]
+    [InlineData("k.vn")]
+    [InlineData("k.pn")]
+    public void Datalength_of_one_that_may_be_null_may_be(string argument) => IsInt(Read($"datalength({argument})"), IrNullRule.NullableColumn);
+
+    [Fact]
+    public void Datalength_reads_through_a_derived_table_a_join_and_an_aggregate()
+    {
+        IsInt(Read("datalength(d.h)", "(SELECT k.sv AS h FROM dbo.crate AS k) AS d"));
+        IsInt(Read("datalength(o.j)", "dbo.crate AS k LEFT JOIN dbo.crate AS o ON o.id = k.id + 1"), IrNullRule.UnmatchedRow);
+        IsInt(Read("sum(datalength(k.j))", "dbo.crate AS k GROUP BY k.id"), IrNullRule.ArithmeticOverflow);
+    }
+
+    [Theory]
+    [InlineData("json_object('a': 1)")]
+    [InlineData("json_query(k.c)")]
+    [InlineData("(SELECT 1 AS a FOR JSON PATH)")]
+    [InlineData("dbo.missing(k.id)")]
+    [InlineData("CAST(k.c AS json)")]
+    [InlineData("CASE WHEN k.id = 1 THEN k.sv ELSE k.sv END")]
+    public void Datalength_of_a_value_whose_type_is_not_known_exactly_stays_unknown(string argument) =>
+        Assert.IsType<IrUnknownType>(Read($"datalength({argument})").Type);
+}
