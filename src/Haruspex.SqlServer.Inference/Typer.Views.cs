@@ -298,22 +298,22 @@ internal sealed partial class Typer
                 var bound = binder.Bind(query, null, scope.Names);
                 var row = Query(bound, scope);
                 return Holds(bound.Listed(view.Columns, model.Names), row) is { } relation
-                    ? relation with
+                    ? WithPlain(row, r => relation with
                     {
-                        Rows = row.Rows,
-                        CommittedRows = row.CommittedRows,
-                        SoughtRows = row.SoughtRows,
-                        LookedUp = row.LookedUp,
-                        LookedUpInTest = row.LookedUpInTest,
-                        AtLeastOne = row.AtLeastOne,
-                        Keys = Keys(query, row, scope),
-                        SoughtKeys = Keys(query, row, scope, sought: true),
+                        Rows = r.Rows,
+                        CommittedRows = r.CommittedRows,
+                        SoughtRows = r.SoughtRows,
+                        LookedUp = r.LookedUp,
+                        LookedUpInTest = r.LookedUpInTest,
+                        AtLeastOne = r.AtLeastOne,
+                        Keys = Keys(query, r, scope, ReferenceEquals(r, row) ? CountedAs.Claimed : CountedAs.Plain),
+                        SoughtKeys = Keys(query, r, scope, CountedAs.Sought),
 
                         // The view's own description of a column replaces the one it keeps from the table underneath.
                         Descriptions = relation.Names is { } names
                             ? [.. names.Select((name, i) => model.Descriptions.Of(view.Name, name) ?? relation.Descriptions?[i])]
                             : relation.Descriptions,
-                    }
+                    })
                     : Unlisted(view.Name.ToString(), row, at);
             },
             LocalRelationValues.Unknown);
@@ -344,8 +344,8 @@ internal sealed partial class Typer
     }
 
     /// <summary>A set operation keeps no key (UNION ALL repeats one); a query specification's are <see cref="ViewKeys"/>.</summary>
-    private EquatableArray<RelationKey> Keys(QueryExpression query, Row row, ReadScope scope, bool sought = false) =>
-        query is QuerySpecification specification ? [.. ViewKeys(specification, row, scope, sought)] : [];
+    private EquatableArray<RelationKey> Keys(QueryExpression query, Row row, ReadScope scope, CountedAs counted) =>
+        query is QuerySpecification specification ? [.. ViewKeys(specification, row, scope, counted)] : [];
 
     /// <summary>
     /// The keys a view has: those of its one table that it selects whole, unchanged. A view that reads one table, without a
@@ -361,9 +361,11 @@ internal sealed partial class Typer
     /// <param name="query">The view's query.</param>
     /// <param name="row">Its row.</param>
     /// <param name="scope">Its scope.</param>
-    /// <param name="sought">Whether to give the keys it would have if no scan repeated a row (<see cref="CountedAs.Sought"/>).</param>
-    private List<RelationKey> ViewKeys(QuerySpecification query, Row row, ReadScope scope, bool sought)
+    /// <param name="counted">What to take the server to do with a key: for <see cref="CountedAs.Sought"/>, the keys it would have if no scan repeated a row.</param>
+    private List<RelationKey> ViewKeys(QuerySpecification query, Row row, ReadScope scope, CountedAs counted)
     {
+        var sought = counted == CountedAs.Sought;
+
         // A view under a hint that scans is read as one read uncommitted is; what reads a view uncommitted takes no key from it, sought or not.
         if (query.GroupByClause is not null
             || (!sought && (ReadUncommitted(scope) || row.Repeated))
@@ -374,7 +376,8 @@ internal sealed partial class Typer
         }
 
         var keys = new List<RelationKey>();
-        foreach (var key in SchemaRules.EnforcedKeys(table).Where(k => sought || source.Scan?.Index is not { } index || !Cardinality.RowsMayMove(source, scope.State) || (k.Name is { } name && NameComparison.Folds(name, index))))
+        foreach (var key in SchemaRules.EnforcedKeys(table).Where(k => sought || source.Scan?.Index is not { } index || !Cardinality.RowsMayMove(source, scope.State) || (k.Name is { } name && NameComparison.Folds(name, index)))
+            .Where(k => sought || !Cardinality.MayBeScannedForAKey(source, k, counted == CountedAs.Plain, scope.State)))
         {
             var ordinals = new List<int>();
             var types = new List<BuiltInType>();

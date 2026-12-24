@@ -12,7 +12,7 @@ Nor does a key bound the rows where it is compared with a column of another quer
 `TOP (1)` or `FETCH NEXT 1 ROW`; the tables an `EXISTS` or `IN` itself reads; a `FOR JSON` or `FOR XML` subquery, for the outer row; a table whose rows are held; and an aggregate
 that is the whole query, that reads nothing of the outer row, or that sums up many rows for each. Any other table in a nested query counts as looked up when every column of one of its keys is named in a condition, at any depth and whatever the comparison, and so does a view, a CTE or a function whose own query has such a lookup:
 under an aggregate, a `DISTINCT` or a `GROUP BY`, in an inline function or its CTE, in a scalar function, or in a join between the subquery's own tables. A source that isn't understood counts as one too.
-A lookup by a variable or a literal alone keeps its bound, unless a hint has the table scanned or it is read uncommitted.
+A lookup by a variable or a literal alone keeps its bound, unless a hint has the table scanned, it is read uncommitted, or the table has a columnstore index or is read by an indexed view (below).
 A `GROUP BY` in the outer query is no protection either, since the server drops it over a key. Where such a lookup is a `FOR JSON` subquery, the outer row stays one and the array it writes has no most items; in a function's body,
 a key compared with a parameter counts as compared with a column, since the function may be called with one.
 So what a key still bounds is a lookup by a variable or a literal.
@@ -40,14 +40,37 @@ twice, so one array of a `FOR JSON` subquery holds the row twice though each out
 **What is still assumed.** That SQL Server seeks where the source shows no such hint. The assumption is observed for a key compared with a variable or a literal:
 18 bodies in which a second session moved the row, and a plan for each of the ways to lay out a table that seemed likely to matter (its width, the columns of its key, whether that key is
 clustered, what other index covers the read, and 0 to 10,000 rows). Every one sought the whole key (`A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table`), so
-a later server that scans one fails a test. Two kinds of table are the exception: one with a columnstore index, and one that an indexed view reads. There a query that is more than a plain lookup, such as
-one with a subquery over another table, was seen to scan for a key that isn't clustered, with no hint, and to return a row twice or miss it
-(`A_columnstore_index_or_an_indexed_view_has_a_key_compared_with_a_variable_scanned`). The source shows both, so this is a gap and no assumption: the claim is wrong there, and the README lists it. A comparison that converts the key does scan, and no row is claimed by one.
+a later server that scans one fails a test. Two kinds of table are the exception, and
+have a rule of their own (below). A comparison that converts the key does scan, and no row is claimed by one.
 A plan guide can make any lookup a scan, and no source shows one. Dropping every claim by key would take 106 of the 125 results of at most one row that haruspex finds in
 the public corpora.
 
 It isn't true of every join. An inner join or a `CROSS APPLY` of three tables was seen to scan, with no hint, and to return a row twice
 (`An_inner_join_of_three_tables_can_return_a_row_twice`). One of two tables wasn't, but only because its plan stopped at the first match, so it isn't told apart.
+
+**A table with a columnstore index, or one that an indexed view reads.** There SQL Server was seen to scan for a key compared with a variable or a literal, with no hint, in a query that is more than a plain lookup, such as one with a
+subquery over another table, and to return a row twice or miss it (`A_columnstore_index_or_an_indexed_view_has_a_key_compared_with_a_variable_scanned`). Under an indexed view a nested lookup gave the outer row twice as well
+(`An_indexed_view_has_a_nested_lookup_by_a_variable_give_the_outer_row_twice`). So over such a table no key bounds anything, with these exceptions:
+
+- The clustered key of a table stored as rows, whose own index is the table. It was always sought. In a nested query it counts where the query's own `WHERE` compares it with a variable or a literal of its type.
+- A table whose rows are held, or a hint that names the key's own index, as for any table; and `TOP (1)`, which gives one row at most and may still miss it.
+- **A plain lookup** that is a statement's own query, and not one in a function's body. It reads one table, or one view, inline function, CTE or derived table whose own query is plain, and has no subquery, no window function, no function of the
+  project's and no table hint. The list is of what a plain query may have (`PlainLookup`), so one with anything else isn't plain.
+
+The third exception is the only claim by key that rests on what the server was seen to do and on no reason why it must. It was raced: 30 forms of a plain lookup, over a table with a nonclustered columnstore index on another column, one with it on every column, one
+stored as columns, and one an indexed view reads, with 20 to 5,000 rows, at compatibility levels 160 and 170. In each, another session held a row and moved the one looked up ahead of the read, behind it, or while it was itself held. None returned two rows or none, and none
+waited for the held row, which a scan does. `A_plain_lookup_is_sought_whatever_the_table_and_whatever_it_is_read_through` keeps 20 of the forms. For the other widths of a table, places of its key and sizes, only the plan was read, and only over
+a nonclustered columnstore index (`A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table`).
+
+The races found two things that make a plain lookup scan, neither of which its text shows: a security policy whose predicate reads a table (`A_security_policy_that_reads_a_table_has_a_plain_lookup_scanned`), and a condition on a computed column that calls a
+function which reads one (`A_computed_column_that_reads_a_table_has_a_plain_lookup_scanned`). So no lookup of a table with a security policy, or with a computed column that isn't built from the pieces above, is plain. Neither has an ordinary table scanned: the same
+forms over one were raced too.
+
+A nested lookup over a columnstore index is given up, not seen to be wrong. The server scans for it, and each time returned the outer row once (`A_columnstore_index_has_a_nested_lookup_by_a_variable_scanned_and_was_not_seen_to_repeat_the_outer_row`).
+
+What a table has is read from the source (`KeyScans`): an index that any script creates counts, in a branch or in a string that is run too, and one that a script disables or drops still counts, since the source doesn't say which ran last. A DACPAC's
+index that is stored as disabled doesn't count, as the server then doesn't read it (`A_disabled_columnstore_index_or_view_index_leaves_a_lookup_by_key_a_seek`). An indexed view counts for each table its text names, which is every table it reads
+(`What_an_indexed_view_may_read`), whether or not haruspex can resolve the query. Where there is no text to read, such as an index on a view the source doesn't define, it counts for every table. An index, a view or a policy that the source doesn't show can't be seen, and the README lists that.
 
 **Why the safe forms are listed, and not the others.** The server reads a query and everything nested in it as one, an inline or scalar function's body too, and moves a lookup of one row to wherever it is cheapest: out of an aggregate, a filter or a
 function. This decision first listed the shapes that repeat a row, and each time it was checked the list lacked some: an aggregate that runs for an outer row
@@ -81,7 +104,8 @@ since the tests move a row by an update and not by a split. No result in the fix
 - *Count only the comparisons seen to repeat a row.* It would have kept no more claims in the fixtures or the public corpora, and it kept a wrong one, for `NOT (s.code IS DISTINCT FROM p.code)`.
 - *Drop them for a key compared with a variable too.* The maintainer kept those on 23 December 2026: none had scanned in any form tried by then, and dropping them would lose "never null after a guard", which is what a guard is
   for.
+- *Drop every claim over a table with a columnstore index or an indexed view.* It is simpler, and it needs no list of what is plain. It would lose the lookup by a unique key that most such claims are, which was never seen to go wrong.
 - *Drop the claims only where the project declares that `READ_COMMITTED_SNAPSHOT` is off.* The setting helps only a read that takes no locks, and a wrong
   declaration would bring every wrong claim back.
 
-**In the code:** `ScanHint`, `BoundSource.Scan`, `FlowState.Scans`, `Cardinality.IsScanned`, `Cardinality.RepeatedBySubquery`, `Cardinality.LookedUp`, `Cardinality.OutsideLookups`, `Typer.ViewKeys`; `ScannedReadTests`, `RepeatedLookupTests`, `GuaranteeObservationTests`.
+**In the code:** `ScanHint`, `BoundSource.Scan`, `FlowState.Scans`, `Cardinality.IsScanned`, `Cardinality.RepeatedBySubquery`, `Cardinality.LookedUp`, `Cardinality.OutsideLookups`, `Cardinality.MayBeScannedForAKey`, `PlainLookup`, `KeyScans`, `Typer.ViewKeys`; `ScannedReadTests`, `RepeatedLookupTests`, `KeyScanTests`, `KeyScansTests`, `GuaranteeObservationTests`.

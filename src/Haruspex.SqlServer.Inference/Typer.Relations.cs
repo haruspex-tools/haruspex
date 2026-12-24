@@ -240,7 +240,9 @@ internal sealed partial class Typer
         if (!symbol.IsRecursive)
         {
             var row = Query(bound.Query, scope);
-            return ForXmlRelation(symbol, symbol.Definition.QueryExpression, symbol.Definition.Columns, row) ?? (Holds(symbol, row) is { } relation ? relation with { CommittedRows = row.CommittedRows, LookedUp = row.LookedUp, LookedUpInTest = row.LookedUpInTest } : Unlisted(name, row, at));
+            return ForXmlRelation(symbol, symbol.Definition.QueryExpression, symbol.Definition.Columns, row) ?? (Holds(symbol, row) is { } relation
+                ? WithPlain(row, r => relation with { CommittedRows = r.CommittedRows, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest })
+                : Unlisted(name, row, at));
         }
 
         // A recursive CTE is an anchor member, then recursive members, each joined by UNION ALL; SQL Server refuses any
@@ -302,6 +304,10 @@ internal sealed partial class Typer
             _ => Fails(IrUnknownReason.UnresolvedRecursion, $"its columns reached no fixed point in {FixedPoint.MostPasses} passes."),
         };
     }
+
+    /// <summary>What a relation is by its query's row, and by the row as a plain lookup reads it where that differs (<see cref="Row.AsPlain"/>).</summary>
+    private static LocalRelationValues WithPlain(Row row, Func<Row, LocalRelationValues> by) =>
+        row.AsPlain is { } plain ? by(row) with { AsPlain = by(plain) } : by(row);
 
     /// <summary>
     /// What a relation over a query holds: the query's values under the names binding gave the relation (its column list, or
@@ -393,7 +399,7 @@ internal sealed partial class Typer
         if (ForXmlRelation(derived, derived.Syntax.QueryExpression, derived.Syntax.Columns, row) is { } built)
             return built;
         return Holds(derived, row) is { } relation
-            ? relation with { Rows = row.Rows, CommittedRows = row.CommittedRows, SoughtRows = row.SoughtRows, LookedUp = row.LookedUp, LookedUpInTest = row.LookedUpInTest, AtLeastOne = row.AtLeastOne }
+            ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, SoughtRows = r.SoughtRows, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
             : Unlisted(name, row, at);
     }
 

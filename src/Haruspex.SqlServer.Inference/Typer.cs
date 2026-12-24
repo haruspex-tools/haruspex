@@ -155,7 +155,8 @@ internal sealed partial class Typer(
                 // Order_by_and_offset_apply_to_the_whole_set_operation_and_top_to_its_first_query).
                 // A rowset's own columns are the text of the result taken, folded or not (ReadScope.ReturnedAsRows).
                 var query = select.QueryExpression;
-                var row = Outermost(query, ForOf(query) is null && query is QuerySpecification returned ? scope.ReturningRows(returned) : scope);
+                var outermost = Outermost(query, ForOf(query) is null && query is QuerySpecification returned ? scope.ReturningRows(returned) : scope);
+                var row = outermost.AsPlain ?? outermost;
                 return ForOf(query) switch
                 {
                     JsonForClause json => new ResultShape(IrEncoding.Json, ForJson(row, json, subquery: false), NoRows(row), row.Rows) { RepeatedBy = row.RepeatedBy, ResultsUnknown = MaskedJson(row, at) ?? WrittenRaw(row), Several = SeveralObjects.Clause(query) is { } clause && row.Several != false ? At(clause) : null },
@@ -217,21 +218,29 @@ internal sealed partial class Typer(
             }
         }
 
-        var rows = cardinality.Of(query, scope, ReadUncommitted(scope));
-        var committed = rows == IrCardinality.Many ? cardinality.Of(query, scope, readUncommitted: false, CountedAs.Committed) : rows;
-        var sought = committed != rows ? cardinality.Of(query, scope, ReadUncommitted(scope), CountedAs.Sought) : rows;
-        return new Row([.. columns], unlisted, rows, [.. scope.Bound.Sources])
+        // A plain lookup is counted a second time, as a statement's own query (Row.AsPlain); what reads it another way takes the first.
+        var claimed = Counted(CountedAs.Claimed);
+        return Cardinality.IsPlainLookup(query, scope) ? claimed with { AsPlain = Counted(CountedAs.Plain) } : claimed;
+
+        Row Counted(CountedAs counted)
         {
-            Raced = rows != IrCardinality.One && cardinality.Guard(query, scope) is { Held: false, Found.At: var guard } ? guard : null,
-            CommittedRows = committed,
-            SoughtRows = sought,
-            RepeatedBy = sought != rows ? RepeatedRows.Note(cardinality.RepeatedBy(query, scope, ReadUncommitted(scope)), At) : null,
-            Repeated = cardinality.RepeatedBySubquery(query, scope) is not null,
-            AtLeastOne = cardinality.Of(query, scope, ReadUncommitted(scope), whateverRepeats: true) == IrCardinality.One,
-            LookedUp = cardinality.LookedUp(bound, scope, isRelation: true),
-            LookedUpInTest = cardinality.LookedUp(bound, scope, isTest: true, isRelation: true),
-            Several = committed == IrCardinality.Many && SeveralObjects.Clause(query) is { } clause && !IsOneObject(query, clause, columns, scope),
-        };
+            var rows = cardinality.Of(query, scope, ReadUncommitted(scope), counted);
+            var committed = rows == IrCardinality.Many ? cardinality.Of(query, scope, readUncommitted: false, CountedAs.Committed) : rows;
+            var sought = committed != rows ? cardinality.Of(query, scope, ReadUncommitted(scope), CountedAs.Sought) : rows;
+            var isPlain = counted == CountedAs.Plain;
+            return new Row([.. columns], unlisted, rows, [.. scope.Bound.Sources])
+            {
+                Raced = rows != IrCardinality.One && cardinality.Guard(query, scope) is { Held: false, Found.At: var guard } ? guard : null,
+                CommittedRows = committed,
+                SoughtRows = sought,
+                RepeatedBy = sought != rows ? RepeatedRows.Note(cardinality.RepeatedBy(query, scope, ReadUncommitted(scope), counted), At) : null,
+                Repeated = cardinality.RepeatedBySubquery(query, scope) is not null,
+                AtLeastOne = cardinality.Of(query, scope, ReadUncommitted(scope), counted, whateverRepeats: true) == IrCardinality.One,
+                LookedUp = cardinality.LookedUp(bound, scope, isRelation: true, isPlain: isPlain),
+                LookedUpInTest = cardinality.LookedUp(bound, scope, isTest: true, isRelation: true, isPlain: isPlain),
+                Several = committed == IrCardinality.Many && SeveralObjects.Clause(query) is { } clause && !IsOneObject(query, clause, columns, scope),
+            };
+        }
     }
 
     /// <summary>
@@ -249,7 +258,11 @@ internal sealed partial class Typer(
     }
 
     /// <summary>How many rows a statement's own query returns, read in its scope as <see cref="Enter"/> gave it.</summary>
-    internal IrCardinality Rows(QuerySpecification query, ReadScope entered) => cardinality.Of(query, entered, ReadUncommitted(entered));
+    /// <param name="query">The query.</param>
+    /// <param name="entered">Its scope.</param>
+    /// <param name="inFunction">Whether the statement is in a function's body, whose lookup is never a plain one, since the server may read the body as a part of the query that calls it.</param>
+    internal IrCardinality Rows(QuerySpecification query, ReadScope entered, bool inFunction) =>
+        cardinality.Of(query, entered, ReadUncommitted(entered), !inFunction && Cardinality.IsPlainLookup(query, entered) ? CountedAs.Plain : CountedAs.Claimed);
 
     /// <summary>The table column a select-list expression is, unchanged: a bare column reference without COLLATE.</summary>
     private TableColumn? Origin(ScalarExpression expression, ReadScope scope) =>

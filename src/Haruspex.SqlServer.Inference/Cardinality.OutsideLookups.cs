@@ -88,7 +88,7 @@ internal sealed partial class Cardinality
     /// <item>the tables an <c>EXISTS</c> or <c>IN</c> itself reads (Exists_and_in_stop_at_the_first_match_of_a_scan);</item>
     /// <item><c>FOR JSON</c> and <c>FOR XML</c>, for the outer row (A_subquery_for_json_or_xml_gives_the_outer_row_once);</item>
     /// <item>a table whose rows no other session can move (<see cref="RowsMayMove"/>);</item>
-    /// <item>a key compared with a variable or a literal, where no hint has it scanned (A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table), or with a column of rows an aggregate sums up, of
+    /// <item>a key compared with a variable or a literal, where no hint, columnstore index or indexed view has it scanned (A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table), or with a column of rows an aggregate sums up, of
     /// which there may be many.</item>
     /// </list>
     /// Anything else is a lookup. It is asked to drop a claim, so it errs the other way from <see cref="Fixed"/>: a table is looked up when each column of a key is named in a condition, whatever the
@@ -97,7 +97,7 @@ internal sealed partial class Cardinality
     /// query looks up, and one that can't be read is taken to look a row up by a column. A table whose key no condition names, and one whose key is compared with a column of which there may be many
     /// rows, are the two that keep a bound without being listed as safe.
     /// </summary>
-    private sealed class OutsideLookups(Cardinality cardinality, ReadScope statement) : TSqlFragmentVisitor
+    private sealed class OutsideLookups(Cardinality cardinality, ReadScope statement, bool isPlain) : TSqlFragmentVisitor
     {
         // More than any query needs to settle, each pass carrying a level one source further.
         private const int MostPasses = 50;
@@ -202,7 +202,7 @@ internal sealed partial class Cardinality
             if (!found.TryGetValue(source, out var by))
             {
                 // In a relation, a condition of the query that names it may fix the key, which isn't seen from here.
-                if (!within.IsRelation || !IsHinted(source))
+                if (!within.IsRelation || !(IsHinted(source) || MayScanForAKey(source)))
                     return held;
                 by = KeyedBy.Column;
             }
@@ -212,6 +212,11 @@ internal sealed partial class Cardinality
             if (IsHinted(source))
                 return KeyedBy.Column;
 
+            // So does an indexed view of the table (observed: An_indexed_view_has_a_nested_lookup_by_a_variable_give_the_outer_row_twice). A columnstore index wasn't seen to repeat the outer row, only to have
+            // the table scanned, and is given up with it.
+            if (MayScanForAKey(source))
+                return KeyedBy.Column;
+
             // Where every table of the query is looked up so, whatever else it reads from outside counts too.
             var whole = within.Scope.Sources.All(s => s.Target is not TableTarget || found.ContainsKey(s));
             return new[] { held, by, whole ? within.Reads : by }.Max();
@@ -219,6 +224,30 @@ internal sealed partial class Cardinality
 
         private bool IsHinted(BoundSource source) =>
             IsUncommitted(source) || IsScanned(source, statement) || (source.Scan?.Index is { } index && !NamesAFixedKey(source, index));
+
+        /// <summary>Whether the server may scan a table for a key it isn't clustered by (<see cref="MayBeScannedForAKey"/>), its query giving it no clustered key to seek.</summary>
+        private bool MayScanForAKey(BoundSource source) =>
+            source.Target is TableTarget { Table: var table }
+            && table.UniqueKeys.Any(k => MayBeScannedForAKey(source, k, isPlain, statement.State))
+            && !SchemaRules.EnforcedKeys(table).Any(k => k.IsClustered && IsSoughtBy(source, table, k));
+
+        /// <summary>
+        /// Whether the query's own <c>WHERE</c> compares each column of a key with a variable or a literal of the key's type. Not a list, nor the <c>ON</c> of an outer join, which may leave
+        /// rows of the table that it doesn't match; nor a value that converts the key, by which the server can't seek it.
+        /// </summary>
+        private bool IsSoughtBy(BoundSource source, Table table, UniqueKey key)
+        {
+            var query = bySyntax.First(e => ReferenceEquals(e.Value, owners[source])).Key;
+            if (query.WhereClause?.SearchCondition is not { } where)
+                return false;
+            var scope = statement.In(owners[source].Scope);
+            var equalities = Conjuncts(where).OfType<BooleanComparisonExpression>()
+                .Where(c => IsGiven(c.FirstExpression) || IsGiven(c.SecondExpression)).Select(c => new Fixing(c, null)).ToList();
+            return key.Columns.Select(c => new KeyColumn(c, -1, SchemaRules.ResolveType(cardinality.model, table.Column(c)?.Type)?.Type))
+                .All(c => equalities.Exists(e => cardinality.Fixes(e, source, c, scope, [], committed: false)));
+
+            static bool IsGiven(ScalarExpression value) => Typer.Strip(value) is Microsoft.SqlServer.TransactSql.ScriptDom.Literal or VariableReference;
+        }
 
         private bool IsUncommitted(BoundSource source) => source.Uncommitted || cardinality.ReadsUncommitted(statement);
 
@@ -235,7 +264,12 @@ internal sealed partial class Cardinality
         {
             // As Typer.Attach reads it: a hint on a view reaches every table under it.
             var uncommitted = IsUncommitted(source) || IsScanned(source, statement);
-            KeyedBy By(LocalRelationValues values) => isTest ? values.LookedUpInTest : values.LookedUp;
+            KeyedBy By(LocalRelationValues values)
+            {
+                var read = isPlain ? values.AsPlain ?? values : values;
+                return isTest ? read.LookedUpInTest : read.LookedUp;
+            }
+
             return source.Target switch
             {
                 TableTarget => KeyedBy.Nothing,

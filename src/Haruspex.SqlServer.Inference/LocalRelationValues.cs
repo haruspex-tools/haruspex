@@ -40,6 +40,9 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
         init;
     } = [];
 
+    /// <summary>What it is where a plain lookup that is a statement's own query reads it (<see cref="Row.AsPlain"/>); null where its own query isn't one, or is the same either way.</summary>
+    public LocalRelationValues? AsPlain { get; init; }
+
     /// <summary>What from outside a derived table's, a CTE's or an inline function's query it looks up a row by a key with (<see cref="Row.LookedUp"/>).</summary>
     public KeyedBy LookedUp { get; init; }
 

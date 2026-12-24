@@ -1,0 +1,127 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/get_sale.sql": "7470ad8b9a1257dae00f144baf8e9f34322f3575561fc284826121ac76b3df79",
+      "tables/sale.sql": "532215ce4ddc5d80b2bed0f246596b281d7fe89545f6f7b7674019398e181034"
+    }
+  },
+  "objects": [
+    {
+      "id": "silo.get_sale",
+      "name": "GetSale",
+      "kind": "procedure",
+      "at": "procedures/get_sale.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@invoice",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "GetSaleRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "at-most-one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "GetSaleRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "silo.get_sale",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "sale_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "silo.sale.sale_id",
+              "sql": "int",
+              "at": "tables/sale.sql:4:5"
+            }
+          ]
+        },
+        {
+          "name": "tonnes",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "silo.sale.tonnes",
+              "sql": "int",
+              "at": "tables/sale.sql:6:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

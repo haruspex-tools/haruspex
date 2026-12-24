@@ -2486,12 +2486,20 @@ A nested lookup read with `NOLOCK`, or at `READ UNCOMMITTED`, loses it too, by a
 
 One by less than a whole key drops nothing: the server then checks for a second row. HAR2111 counts none of this, as for a hint: a key the SQL already writes answers it.
 
+**A table that may be scanned with no hint.** Over a table that has a columnstore index or that an indexed view reads (`Table.KeyScan`, read from the source by `KeyScans`), SQL Server was seen to scan for a key compared with a variable or a literal
+(`A_columnstore_index_or_an_indexed_view_has_a_key_compared_with_a_variable_scanned`). One method decides whether such a table takes a key away (`Cardinality.MayBeScannedForAKey`), and all three places that rest on a key ask it: the query's own count, the keys a view or an
+inline function passes on, and what a nested query looks up. It answers no for the table's clustered key, for a hint that names the key's own index, for rows that can't move, and in a plain lookup.
+
+A plain lookup is a statement's own query over one source, with nothing in it that `PlainLookup` doesn't list. The list names what is known, so a syntax it lacks isn't plain. A security policy on the table, or a computed column built from anything else,
+makes none of its lookups plain. Since a view or a function doesn't know which query reads it, a plain one is counted twice: as any query, and as a statement's own plain lookup (`CountedAs.Plain`, `Row.AsPlain`, `LocalRelationValues.AsPlain`). A result, and an assignment by
+`SELECT @v = …`, takes the second; everything else takes the first, a query in a function's body and one that writes into a table among them. A form that nothing carries the second count through so loses its claim and doesn't gain one.
+
 One method says whether a scan of a source can repeat or miss a row at all (`Cardinality.RowsMayMove`): not where the rows are the session's own, or stay locked, or are read as they were at one
 moment. Each rule above, and each on hints, asks it.
 
 **The note.** HAR2112 says where a scan costs a result its bound, since the SQL doesn't show it (`RepeatedRows`). `Cardinality.Of` counts the rows a second time as though the server sought every key
 (`CountedAs.Sought`), and the note is given where the two counts differ, at the first source the scan leaves unfixed, or else at the subquery or the function call (`Cardinality.RepeatedBy`). A view and an inline
-function pass on the keys they would have too, so a scan inside one is noted where it is read. The walk drops the note where the rows go into a table, or `SET ROWCOUNT 1` bounds them.
+function pass on the keys they would have too, so a scan inside one is noted where it is read. It names the columnstore index or the indexed view where that alone costs the bound. The walk drops the note where the rows go into a table, or `SET ROWCOUNT 1` bounds them.
 
 The comparison must be the key's own equality: when SQL Server converts the key to the value's type, several rows can
 match. `'5'` and `'05'` both equal 5 (`A_comparison_that_converts_the_key_can_match_several_rows`), and a `varchar` key

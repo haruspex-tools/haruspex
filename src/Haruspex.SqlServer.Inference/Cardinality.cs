@@ -36,7 +36,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <param name="query">The query.</param>
     /// <param name="scope">Its scope, with what each of its sources holds attached.</param>
     /// <param name="readUncommitted">Whether the statement may read uncommitted rows, so that no key holds (<see cref="Fixed"/>).</param>
-    /// <param name="counted">What to take the server to do with a key; a claim rests on <see cref="CountedAs.Claimed"/> alone.</param>
+    /// <param name="counted">What to take the server to do with a key; a claim rests on <see cref="CountedAs.Claimed"/>, or on <see cref="CountedAs.Plain"/> for a statement's own plain lookup.</param>
     /// <param name="whateverRepeats">Whether to leave out that a subquery may repeat a row, which takes none away (<see cref="Row.AtLeastOne"/>).</param>
     public IrCardinality Of(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted = CountedAs.Claimed, bool whateverRepeats = false)
     {
@@ -70,7 +70,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
                 rows = IrCardinality.One;
         }
 
-        if (!whateverRepeats && counted == CountedAs.Claimed && rows != IrCardinality.Many && RepeatedBySubquery(query, scope) is not null)
+        if (!whateverRepeats && counted is CountedAs.Claimed or CountedAs.Plain && rows != IrCardinality.Many && RepeatedBySubquery(query, scope) is not null)
             rows = IrCardinality.Many;
 
         return Limited(Limited(rows, query.TopRowFilter), query.OffsetClause);
@@ -210,7 +210,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <param name="order">Given the sources in the order they were found fixed, each after those its key is compared with.</param>
     private HashSet<BoundSource>? Fixed(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted, bool alone, List<BoundSource>? order = null)
     {
-        var (claimed, committed) = (counted == CountedAs.Claimed, counted == CountedAs.Committed);
+        var (claimed, committed) = (counted is CountedAs.Claimed or CountedAs.Plain, counted == CountedAs.Committed);
         if (scope.Bound.Sources.Count == 0)
             return null;
 
@@ -247,11 +247,15 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             {
                 // A hint that names one index leaves the key that index is of, whose matches keep their place in it.
                 var index = claimed && RowsMayMove(source, scope.State) ? source.Scan?.Index : null;
-                keys[source] = [.. SchemaRules.EnforcedKeys(table).Where(k => index is null || (k.Name is { } name && NameComparison.Folds(name, index))).Select(k => k.Columns
+                keys[source] = [.. SchemaRules.EnforcedKeys(table)
+                    .Where(k => index is null || (k.Name is { } name && NameComparison.Folds(name, index)))
+                    .Where(k => !claimed || !MayBeScannedForAKey(source, k, counted == CountedAs.Plain, scope.State))
+                    .Select(k => k.Columns
                     .Select(c => new KeyColumn(c, -1, SchemaRules.ResolveType(model, table.Column(c)?.Type)?.Type)).ToList())];
             }
-            else if (source.Target is RelationTarget && scope.Of(source) is { Why: null } values)
+            else if (source.Target is RelationTarget && scope.Of(source) is { Why: null } held)
             {
+                var values = counted == CountedAs.Plain ? held.AsPlain ?? held : held;
                 if ((!alone || !IsApplied(source, query)) && (values.Rows != IrCardinality.Many || (committed && values.CommittedRows != IrCardinality.Many) || (!claimed && values.SoughtRows != IrCardinality.Many))
                     && !(claimed && IsRepeatedByApply(source, values)))
                 {
@@ -296,21 +300,24 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
 
     /// <summary>
     /// What has <paramref name="query"/>, which returns one row at most when each key is sought, return any number: the first source that a scan leaves unfixed, or else a
-    /// subquery or function call that may repeat its rows. Null for neither.
+    /// subquery or function call that may repeat its rows. Null for neither. With what the source's table has that may have it scanned, where that alone takes the key away.
     /// </summary>
-    public (BoundSource? Source, TSqlFragment? Subquery) RepeatedBy(QuerySpecification query, ReadScope scope, bool readUncommitted)
+    public (BoundSource? Source, KeyScanCause? Because, TSqlFragment? Subquery) RepeatedBy(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted)
     {
         var sought = new List<BoundSource>();
         _ = Fixed(query, scope, readUncommitted, CountedAs.Sought, alone: false, sought);
-        var claimed = Fixed(query, scope, readUncommitted, CountedAs.Claimed, alone: false);
-        return sought.Find(s => claimed?.Contains(s) != true) is { } source ? (source, null) : (null, RepeatedBySubquery(query, scope));
+        var claimed = Fixed(query, scope, readUncommitted, counted, alone: false);
+        if (sought.Find(s => claimed?.Contains(s) != true) is not { } source)
+            return (null, null, RepeatedBySubquery(query, scope));
+        var because = source.Target is TableTarget { Table.KeyScan: { } cause } && Fixed(query, scope, readUncommitted, CountedAs.Plain, alone: false)?.Contains(source) == true ? cause : null;
+        return (source, because, null);
     }
 
     /// <summary>
     /// Whether an equality compares columns of two of the query's own sources. One that does fixes no key: the server may read the key's table whole for each row it is
     /// joined to, or first, meeting the match twice (observed: An_outer_join_by_a_key_compared_with_a_column_returns_the_row_twice,
     /// An_inner_join_of_three_tables_can_return_a_row_twice). One with a variable or a literal was always sought. A column of an enclosing query is one value
-    /// here; what looks a row up by it is judged where the query is read (<see cref="LookedUp(BoundQuery, ReadScope, bool, bool)"/>).
+    /// here; what looks a row up by it is judged where the query is read (<see cref="LookedUp(BoundQuery, ReadScope, bool, bool, bool)"/>).
     /// </summary>
     private bool JoinsColumns(BooleanExpression condition, ReadScope scope)
     {
@@ -328,9 +335,39 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <summary>
     /// Whether a scan of <paramref name="source"/> may meet a row of it twice, or miss one, since another session may move it meanwhile. Every rule that lets
     /// a scan take a key away asks this, and nothing else decides it: a hint that scans (<see cref="IsScanned"/>), a lookup the server may make by a scan
-    /// (<see cref="LookedUp(BoundQuery, ReadScope, bool, bool)"/>), and a view's <c>TOP</c> (<see cref="Typer"/>'s <c>ViewKeys</c>).
+    /// (<see cref="LookedUp(BoundQuery, ReadScope, bool, bool, bool)"/>), and a view's <c>TOP</c> (<see cref="Typer"/>'s <c>ViewKeys</c>).
     /// </summary>
     internal static bool RowsMayMove(BoundSource source, FlowState state) => !source.IsTheSessionsOwn && !HoldsWhatItReads(source, state);
+
+    /// <summary>
+    /// Whether SQL Server may scan <paramref name="source"/> for a row it looks up by <paramref name="key"/>, though the key is compared with a variable or a literal and no hint asks for it: over a table that
+    /// has a columnstore index or that an indexed view reads (<see cref="Table.KeyScan"/>), it was seen to for any key but the clustered one (observed:
+    /// A_columnstore_index_or_an_indexed_view_has_a_key_compared_with_a_variable_scanned). It was never seen to in a plain lookup, nor under a hint that names the key's own index.
+    /// Every rule that lets such an index take a key away asks this.
+    /// </summary>
+    /// <param name="source">The source.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="isPlain">Whether the query is a plain lookup and a statement's own, or is read by a name in one that is (<see cref="CountedAs.Plain"/>).</param>
+    /// <param name="state">What the statement reads under.</param>
+    internal static bool MayBeScannedForAKey(BoundSource source, UniqueKey key, bool isPlain, FlowState state) =>
+        !isPlain && !key.IsClustered
+        && source.Target is TableTarget { Table.KeyScan: not null }
+        && RowsMayMove(source, state)
+        && !(source.Scan?.Index is { } index && key.Name is { } name && NameComparison.Folds(name, index));
+
+    /// <summary>
+    /// Whether <paramref name="query"/> is a plain lookup (<see cref="PlainLookup"/>) for which that makes a difference: over a table SQL Server may scan for a key, or over a
+    /// relation whose own query is one.
+    /// </summary>
+    internal static bool IsPlainLookup(QuerySpecification query, ReadScope scope) =>
+        scope.Bound.Sources is [var source]
+        && source.Target switch
+        {
+            TableTarget { Table: { KeyScan: not null } table } => PlainLookup.Is(table),
+            RelationTarget => scope.Of(source).AsPlain is not null,
+            _ => false,
+        }
+        && PlainLookup.Is(query);
 
     /// <summary>
     /// Whether a hint has <paramref name="source"/> read by a scan that can return a row twice, or miss it (<see cref="ScanHint"/>,
