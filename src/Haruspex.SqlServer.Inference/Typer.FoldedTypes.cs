@@ -67,7 +67,7 @@ internal sealed partial class Typer
     /// </summary>
     private Folding CaseFolding(TSqlFragment at) => WithAnsiNulls(CaseFoldingAsWritten(at));
 
-    private static Folding CaseFoldingAsWritten(TSqlFragment at)
+    private Folding CaseFoldingAsWritten(TSqlFragment at)
     {
         IReadOnlyList<BooleanExpression> conditions = at switch
         {
@@ -107,7 +107,7 @@ internal sealed partial class Typer
     /// </summary>
     private Folding CoalesceFolding(IReadOnlyList<ScalarExpression> arguments) => WithAnsiNulls(CoalesceFoldingAsWritten(arguments));
 
-    private static Folding CoalesceFoldingAsWritten(IReadOnlyList<ScalarExpression> arguments)
+    private Folding CoalesceFoldingAsWritten(IReadOnlyList<ScalarExpression> arguments)
     {
         var first = arguments.ToList().FindIndex(a => !IsNullConstant(a));
         if (first < 0)
@@ -130,7 +130,7 @@ internal sealed partial class Typer
     /// <c>k.id &gt; 0 AND 1 = 1</c> is not). Anything else is <see cref="Decided.Never"/> where it is never folded
     /// (<see cref="NeverFolded(BooleanExpression)"/>) and <see cref="Decided.Maybe"/> otherwise.
     /// </summary>
-    private static Decided Decide(BooleanExpression condition) => condition switch
+    private Decided Decide(BooleanExpression condition) => condition switch
     {
         BooleanParenthesisExpression parenthesis => Decide(parenthesis.Expression),
         BooleanNotExpression not => Opposite(Decide(not.Expression)),
@@ -192,7 +192,7 @@ internal sealed partial class Typer
     /// kinds, money of more places and binary of two lengths are not evaluated (observed: <c>$1.00001 = 1</c> and
     /// <c>0x01 = 0x0100</c> are not folded; a string comparison follows the database's collation).
     /// </summary>
-    private static Decided CompareConstants(BooleanComparisonType comparison, ScalarExpression first, ScalarExpression second)
+    private Decided CompareConstants(BooleanComparisonType comparison, ScalarExpression first, ScalarExpression second)
     {
         if (IsNullConstant(first) || IsNullConstant(second))
         {
@@ -229,7 +229,7 @@ internal sealed partial class Typer
     }
 
     /// <summary><c>x IS NULL</c>: TRUE of a NULL constant, FALSE of a literal other than NULL.</summary>
-    private static Decided IsNullDecided(ScalarExpression expression)
+    private Decided IsNullDecided(ScalarExpression expression)
     {
         if (IsNullConstant(expression))
             return Decided.True;
@@ -292,12 +292,14 @@ internal sealed partial class Typer
     /// ISNULL and NULLIF whose first argument is never folded, and a CASE, IIF or COALESCE never folded (observed:
     /// <c>A_case_folds_only_where_its_constants_decide_the_result_every_row_takes</c>, <c>k.id * 0</c>, <c>k.id + NULL</c>,
     /// <c>LEN(k.kind_name)</c>, <c>ISNULL(k.qty, 1)</c>, <c>NULLIF(k.id, NULL)</c>). CHOOSE is never folded only where its
-    /// index isn't: it picks a value by a number, which may be a literal. Wider than <see cref="NeverConstant(ScalarExpression)"/>,
+    /// index isn't: it picks a value by a number, which may be a literal. A scalar function the server inlines is never folded
+    /// only where what it returns isn't (<see cref="MayFoldInlined"/>). Wider than <see cref="NeverConstant(ScalarExpression)"/>,
     /// which an int's digits rest on.
     /// </summary>
-    private static bool NeverFolded(ScalarExpression expression) => Strip(expression) switch
+    private bool NeverFolded(ScalarExpression expression) => Strip(expression) switch
     {
-        ColumnReferenceExpression { ColumnType: ColumnType.Regular } or VariableReference or ScalarSubquery => true,
+        ColumnReferenceExpression { ColumnType: ColumnType.Regular } or ScalarSubquery => true,
+        VariableReference variable => InlinedAs(variable) == InlinedVariable.NeverFolded,
         BinaryExpression binary => NeverFolded(binary.FirstExpression) || NeverFolded(binary.SecondExpression),
         UnaryExpression unary => NeverFolded(unary.Expression),
         CastCall cast => NeverFolded(cast.Parameter),
@@ -316,7 +318,7 @@ internal sealed partial class Typer
         FunctionCall call when IsAggregate(call) || IsGraphPathAggregate(call) => true,
         FunctionCall { CallTarget: null } call when BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) == ScalarFunctions.Choose =>
             call.Parameters.Count > 0 && NeverFolded(call.Parameters[0]),
-        FunctionCall call => call.Parameters.Any(NeverFolded),
+        FunctionCall call => CalledWhileInlined(call) || (call.Parameters.Any(NeverFolded) && !MayFoldInlined(call)),
         _ => false,
     };
 
@@ -329,7 +331,7 @@ internal sealed partial class Typer
     /// <c>A_predicate_over_a_column_a_variable_or_a_subquery_never_folds</c> and
     /// <c>Regexp_like_over_a_column_or_a_variable_never_folds</c>).
     /// </summary>
-    private static bool NeverFolded(BooleanExpression condition) => condition switch
+    private bool NeverFolded(BooleanExpression condition) => condition switch
     {
         BooleanParenthesisExpression parenthesis => NeverFolded(parenthesis.Expression),
         BooleanNotExpression not => NeverFolded(not.Expression),
@@ -351,16 +353,17 @@ internal sealed partial class Typer
         _ => false,
     };
 
-    private static bool NotNullOperandNeverFolded(ScalarExpression first, ScalarExpression second) =>
+    private bool NotNullOperandNeverFolded(ScalarExpression first, ScalarExpression second) =>
         NeverFoldedOrNotNullLiteral(first) && NeverFoldedOrNotNullLiteral(second) && (NeverFolded(first) || NeverFolded(second));
 
     /// <summary>
     /// A value never folded, a literal other than NULL, or a CAST or CONVERT of one: an operand that can't make a comparison with a
     /// value never folded fold (observed: <c>@b &gt; CAST(1 AS bit)</c> is not folded).
     /// </summary>
-    private static bool NeverFoldedOrNotNullLiteral(ScalarExpression expression) =>
-        NeverFolded(expression) || Strip(expression) switch
+    private bool NeverFoldedOrNotNullLiteral(ScalarExpression expression) =>
+        NeverFolded(expression) || TimeWhileInlined(expression) || Strip(expression) switch
         {
+            VariableReference variable => InlinedAs(variable) == InlinedVariable.NotNullLiteral,
             CastCall cast => NotNullLiteral(cast.Parameter),
             ConvertCall { Style: null } convert => NotNullLiteral(convert.Parameter),
             var other => NotNullLiteral(other),

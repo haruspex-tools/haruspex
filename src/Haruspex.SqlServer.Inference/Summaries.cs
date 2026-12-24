@@ -107,6 +107,12 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// </summary>
     public Dictionary<object, FoundRefusal?> Refusals { get; } = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>
+    /// What each parameter is of the scalar function whose body the typer is reading as the server inlines it, by name
+    /// (<c>Typer.InlinedFunctions.cs</c>); null while it reads none.
+    /// </summary>
+    public IReadOnlyDictionary<LocalName, InlinedVariable>? Inlined { get; set; }
+
     /// <summary>Which views and functions SQL Server surely creates, which a refusal of what reads them waits on.</summary>
     public CreatedModules Created => field ??= new(this);
 
