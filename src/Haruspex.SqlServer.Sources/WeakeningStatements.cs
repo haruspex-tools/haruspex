@@ -7,7 +7,7 @@ namespace Haruspex.SqlServer.Sources;
 
 /// <summary>
 /// One walk over a parsed script, at any depth, for every statement that weakens what the model may claim of a table: one that
-/// may disable a CHECK constraint or a key, and one that may change, drop or create a table again. It is run on every script a
+/// may disable a CHECK constraint or a key, one that may change, drop or create a table again, and one that may have a key read by a scan. It is run on every script a
 /// source holds, wherever haruspex reads one: a folder's or a project's scripts, each module's text in a DACPAC, and the pre- and
 /// post-deployment scripts of a project or a package. Each records only what it finds; the passes after reading
 /// (<see cref="ConstraintTrust"/>, <see cref="DefinitionsInEffect"/>) settle what the model says.
@@ -137,6 +137,7 @@ internal static class WeakeningStatements
             }
 
             ReadKeyDisables(statement, At(statement), into);
+            into.KeyScans.Read(statement, file);
             var inBody = bodies.Holds(statement);
             if (!DroppedBeforeItsCreate(statement, defined, bodies))
                 ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), inBody || caller, into);

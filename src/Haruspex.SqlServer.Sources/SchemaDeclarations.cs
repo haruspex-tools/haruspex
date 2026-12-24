@@ -100,6 +100,9 @@ internal sealed class SchemaDeclarations
     /// <summary>Every <c>ALTER INDEX … DISABLE</c>, <c>ALTER TABLE … DROP CONSTRAINT</c> and <c>DROP INDEX</c>, wherever it is.</summary>
     public List<KeyDisable> KeyDisables { get; } = [];
 
+    /// <summary>What may have SQL Server scan a table for one of its keys (<see cref="KeyScans"/>).</summary>
+    public KeyScans KeyScans { get; } = new();
+
     /// <summary>The names scripts take away or change a part of, outside any module (<see cref="ScriptCreations.TakenAway"/>).</summary>
     public List<string> TakenAway { get; } = [];
 
@@ -151,8 +154,8 @@ internal sealed class SchemaDeclarations
     /// <summary>
     /// Whether nothing is declared: no definition, no change to one, nothing that may disable a constraint, and no error. Every
     /// record above counts, so a property added there must be added here too (<c>SchemaDeclarationsTests</c> lists them); a warning
-    /// alone leaves the declarations empty, since it changes nothing that is read. So do <see cref="TakenAway"/>, <see cref="OtherNames"/> and
-    /// <see cref="DroppedSchemas"/>, which only cast doubt on what the others hold.
+    /// alone leaves the declarations empty, since it changes nothing that is read. So do <see cref="TakenAway"/>, <see cref="OtherNames"/>,
+    /// <see cref="DroppedSchemas"/> and <see cref="KeyScans"/>, which only cast doubt on what the others hold.
     /// </summary>
     public bool IsEmpty =>
         !Diagnostics.Any(d => d.IsError)
@@ -347,7 +350,7 @@ internal sealed class SchemaDeclarations
 
     /// <summary>
     /// Each table with what other statements say of it: its masks changed, the keys added to it, the constraints and keys no longer
-    /// trusted, and the key of each full-text index (<see cref="FullTextKeys"/>). Every such statement names its table, so each table is
+    /// trusted, the key of each full-text index (<see cref="FullTextKeys"/>), and what may have it scanned for a key (<see cref="KeyScans"/>). Every such statement names its table, so each table is
     /// asked of only those that write its name, in any schema, and not of every one in the source.
     /// </summary>
     private IEnumerable<Table> TablesInEffect()
@@ -360,10 +363,11 @@ internal sealed class SchemaDeclarations
         var enforced = ByTable(enforcement, e => e.Table);
         var disabled = ByTable(disables, d => d.Table);
         var fullText = ByTable(FullTextKeys, k => k.Table);
+        var scanned = KeyScans.Settle(Tables.Keys, [.. TableChanges.Keys], Views.Keys);
         foreach (var table in Tables.Values)
         {
             var name = table.Name.Name;
-            var trusted = ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(table, masks[name]), added[name]), enforced[name], disabled[name]);
+            var trusted = scanned(ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(table, masks[name]), added[name]), enforced[name], disabled[name]));
             List<FullTextKey> keys = [.. fullText[name].Where(k => k.Table == table.Name).Select(k => k.Key)];
             yield return keys.Count == 0 ? trusted : trusted with { FullTextKeys = [.. trusted.FullTextKeys, .. keys] };
         }

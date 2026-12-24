@@ -187,6 +187,9 @@ internal static class DeploymentScripts
 
     private static bool Unnamed(string name) => name.Contains(Unset, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Whether a statement names its object through a SQLCMD variable nothing sets, so that it may be any.</summary>
+    internal static bool IsUnnamed(ObjectName name) => Unnamed(name);
+
     private static bool Unnamed(ObjectName name) => Unnamed(name.Schema) || Unnamed(name.Name) || (name.Database is { } database && Unnamed(database));
 
     /// <summary>How many of each thing a deployment script's statements record there were before it was read.</summary>

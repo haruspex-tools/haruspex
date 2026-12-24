@@ -272,20 +272,236 @@ public partial class GuaranteeObservationTests
         Assert.Equal(Each(bodies, "id,qty: 1,10;1,10"), await Looked(bodies, waits: true, setup: setup));
     }
 
-    /// <summary>The README lists this as a gap: haruspex claims one row at most of each of these.</summary>
-    [Theory]
-    [InlineData("CREATE NONCLUSTERED COLUMNSTORE INDEX ix_columns ON dbo.stock (id);")]
-    [InlineData("CREATE VIEW dbo.stocked WITH SCHEMABINDING AS SELECT s.id, s.qty, s.code FROM dbo.stock AS s;", "CREATE UNIQUE CLUSTERED INDEX ix_stocked ON dbo.stocked (qty, code);")]
-    public async Task A_columnstore_index_or_an_indexed_view_has_a_key_compared_with_a_variable_scanned(params string[] index)
-    {
-        const string plain = "SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.code = @key";
-        const string more = $"{plain} AND (SELECT COUNT(*) FROM dbo.pick) > 0";
-        string[] setup = [.. Few, .. index];
+    // ---- a table with a columnstore index, or one an indexed view reads --------------------------------------------------------
 
-        Assert.Equal(Each([more], Twice), await Looked([more], waits: true, setup: setup));
-        Assert.Equal(Each([more], None), await Looked([more], waits: true, behind: true, setup: setup));
-        Assert.Equal(Each([plain], Once), await Looked([plain], waits: false, setup: setup));
-        Assert.Equal(Each([more], Once), await Looked([more], waits: false, setup: Few));
+    private const string Columns = "CREATE NONCLUSTERED COLUMNSTORE INDEX ix_columns ON dbo.stock (id);";
+
+    private static readonly string[] Viewed =
+    [
+        "CREATE VIEW dbo.stocked WITH SCHEMABINDING AS SELECT s.id, s.qty, s.code FROM dbo.stock AS s;",
+        "CREATE UNIQUE CLUSTERED INDEX ix_stocked ON dbo.stocked (qty, code);",
+    ];
+
+    /// <summary>The same table stored as columns, whose keys are then both nonclustered.</summary>
+    private static readonly string[] Stored =
+    [
+        "DROP TABLE dbo.stock;",
+        "CREATE TABLE dbo.stock (id int NOT NULL PRIMARY KEY NONCLUSTERED, qty int NOT NULL, code int NOT NULL CONSTRAINT uq_code UNIQUE, pad char(200) NOT NULL DEFAULT 'x', INDEX ix_qty (qty) INCLUDE (code), INDEX ix_columns CLUSTERED COLUMNSTORE);",
+        "INSERT dbo.stock (id, qty, code) SELECT value, value * 10, value FROM GENERATE_SERIES(1, 150);",
+    ];
+
+    private static string[] Kind(string kind, int level, params string[] more) =>
+    [
+        .. Few,
+        .. kind switch
+        {
+            "columnstore" => [Columns],
+            "stored as columns" => Stored,
+            "indexed view" => Viewed,
+            _ => [],
+        },
+        .. more,
+        $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};",
+    ];
+
+    private const string PlainLookup = "SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.code = @key";
+    private const string MoreThanPlain = $"{PlainLookup} AND (SELECT COUNT(*) FROM dbo.pick) > 0";
+
+    [Theory]
+    [InlineData("columnstore")]
+    [InlineData("indexed view")]
+    public async Task A_columnstore_index_or_an_indexed_view_has_a_key_compared_with_a_variable_scanned(string kind)
+    {
+        Assert.Equal(Each([MoreThanPlain], Twice), await Looked([MoreThanPlain], waits: true, setup: Kind(kind, 170)));
+        Assert.Equal(Each([MoreThanPlain], None), await Looked([MoreThanPlain], waits: true, behind: true, setup: Kind(kind, 170)));
+        Assert.Equal(Each([MoreThanPlain], Once), await Looked([MoreThanPlain], waits: false, setup: Kind("neither", 170)));
+    }
+
+    /// <summary>haruspex claims one row at most of each of these over such a table, and rests it on what the server was seen to do alone.</summary>
+    [Theory]
+    [InlineData("columnstore", 160)]
+    [InlineData("columnstore", 170)]
+    [InlineData("stored as columns", 160)]
+    [InlineData("stored as columns", 170)]
+    [InlineData("indexed view", 160)]
+    [InlineData("indexed view", 170)]
+    public async Task A_plain_lookup_is_sought_whatever_the_table_and_whatever_it_is_read_through(string kind, int level)
+    {
+        // cspell:disable
+        string[] options =
+        [
+            "RECOMPILE", "LOOP JOIN", "FAST 1", "MAXDOP 1", "OPTIMIZE FOR UNKNOWN", "USE HINT ('FORCE_LEGACY_CARDINALITY_ESTIMATION')", "USE HINT ('DISABLE_OPTIMIZER_ROWGOAL')",
+        ];
+        string[] bodies =
+        [
+            PlainLookup,
+            "SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.code = 1",
+            $"{PlainLookup} AND (s.qty > 0 OR s.pad LIKE 'x%')",
+            "SELECT DISTINCT s.id, ISNULL(s.qty, 0) AS qty FROM dbo.stock AS s WHERE s.code = @key ORDER BY s.id",
+            "SELECT s.id, MAX(s.qty) AS qty FROM dbo.stock AS s WHERE s.code = @key GROUP BY s.id HAVING MAX(s.qty) > 0",
+            "SELECT TOP (5) s.id, s.qty FROM dbo.stock AS s WHERE s.code = @key ORDER BY s.pad",
+            $"{PlainLookup} ORDER BY s.pad OFFSET 0 ROWS",
+            "SELECT e.id, e.qty FROM dbo.every AS e WHERE e.code = @key",
+            "SELECT e.id, e.qty FROM dbo.every_again AS e WHERE e.code = @key",
+            "SELECT s.id, s.qty FROM dbo.same AS s WHERE s.code = @key",
+            "SELECT o.id, o.qty FROM dbo.one(@key) AS o",
+            "SELECT d.id, d.qty FROM (SELECT s.id, s.qty, s.code FROM dbo.stock AS s) AS d WHERE d.code = @key",
+            "WITH c AS (SELECT s.id, s.qty, s.code FROM dbo.stock AS s) SELECT c.id, c.qty FROM c WHERE c.code = @key",
+            .. options.Select(o => $"{PlainLookup} OPTION ({o})"),
+        ];
+        // cspell:enable
+        var setup = Kind(
+            kind,
+            level,
+            "CREATE VIEW dbo.every AS SELECT s.id, s.qty, s.code FROM dbo.stock AS s;",
+            "CREATE VIEW dbo.every_again AS SELECT e.id, e.qty, e.code FROM dbo.every AS e WHERE e.qty >= 0;",
+            "CREATE SYNONYM dbo.same FOR dbo.stock;",
+            "CREATE FUNCTION dbo.one (@code int) RETURNS TABLE AS RETURN SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.code = @code;");
+
+        Assert.Equal(Each(bodies, Once), await Looked(bodies, waits: false, setup: setup));
+    }
+
+    [Theory]
+    [InlineData("columnstore")]
+    [InlineData("indexed view")]
+    public async Task The_clustered_key_and_a_hint_that_names_the_key_s_index_have_the_table_sought_whatever_else_the_query_reads(string kind)
+    {
+        string[] sought =
+        [
+            "SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.id = @key AND (SELECT COUNT(*) FROM dbo.pick) > 0",
+            "SELECT s.id, s.qty FROM dbo.stock AS s WITH (INDEX(uq_code)) WHERE s.code = @key AND (SELECT COUNT(*) FROM dbo.pick) > 0",
+        ];
+
+        // A scan that holds what it passed waits for the move and the move for it, so the server ends one of them.
+        string[] held = ["SELECT s.id, s.qty FROM dbo.stock AS s WITH (HOLDLOCK) WHERE s.code = @key AND (SELECT COUNT(*) FROM dbo.pick) > 0"];
+
+        Assert.Equal(Each(sought, Once), await Looked(sought, waits: false, setup: Kind(kind, 170)));
+        Assert.Equal(Each(held, Ended), await Looked(held, waits: true, setup: Kind(kind, 170)));
+    }
+
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task An_indexed_view_has_a_nested_lookup_by_a_variable_give_the_outer_row_twice(int level)
+    {
+        string[] twice =
+        [
+            Kept("(SELECT s.qty FROM dbo.stock AS s WHERE s.code = @key) > 0"),
+            Kept("(SELECT s.qty FROM dbo.stock AS s WHERE s.code = 1) > 0"),
+        ];
+        string[] once = [Kept("(SELECT s.qty FROM dbo.stock AS s WHERE s.id = @key) > 0")];
+
+        Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: Kind("indexed view", level)));
+        Assert.Equal(Each(once, "id,qty: 1,10"), await Looked(once, waits: false, setup: Kind("indexed view", level)));
+    }
+
+    /// <summary>haruspex gives these up too: the server scans, though it was never seen to give the outer row twice.</summary>
+    [Fact]
+    public async Task A_columnstore_index_has_a_nested_lookup_by_a_variable_scanned_and_was_not_seen_to_repeat_the_outer_row()
+    {
+        string[] bodies = [Valued("(SELECT s.qty FROM dbo.stock AS s WHERE s.code = @key)")];
+
+        Assert.Equal(Each(bodies, "id,qty: 1,10"), await Looked(bodies, waits: true, setup: Kind("columnstore", 170)));
+    }
+
+    [Fact]
+    public async Task A_security_policy_that_reads_a_table_has_a_plain_lookup_scanned()
+    {
+        const string sees = "CREATE FUNCTION dbo.sees (@id int) RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 AS ok FROM dbo.other AS o WHERE o.id = @id;";
+        const string policy = "CREATE SECURITY POLICY dbo.policy ADD FILTER PREDICATE dbo.sees(id) ON dbo.stock WITH (STATE = ON);";
+
+        Assert.Equal(Each([PlainLookup], Twice), await Looked([PlainLookup], waits: true, setup: Kind("columnstore", 170, sees, policy)));
+        Assert.Equal(Each([PlainLookup], None), await Looked([PlainLookup], waits: true, behind: true, setup: Kind("columnstore", 170, sees, policy)));
+        Assert.Equal(Each([PlainLookup], Once), await Looked([PlainLookup], waits: false, setup: Kind("neither", 170, sees, policy)));
+    }
+
+    [Fact]
+    public async Task A_computed_column_that_reads_a_table_has_a_plain_lookup_scanned()
+    {
+        const string body = $"{PlainLookup} AND s.others = 1";
+        string[] computed =
+        [
+            "CREATE FUNCTION dbo.count_others (@id int) RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM dbo.other AS o WHERE o.id = @id); END;",
+            "ALTER TABLE dbo.stock ADD others AS dbo.count_others(code);",
+        ];
+
+        Assert.Equal(Each([body], Twice), await Looked([body], waits: true, setup: Kind("columnstore", 170, computed)));
+        Assert.Equal(Each([body], Once), await Looked([body], waits: false, setup: Kind("neither", 170, computed)));
+    }
+
+    [Fact]
+    public async Task A_disabled_columnstore_index_or_view_index_leaves_a_lookup_by_key_a_seek()
+    {
+        Assert.Equal(Each([MoreThanPlain], Once), await Looked([MoreThanPlain], waits: false, setup: Kind("columnstore", 170, "ALTER INDEX ix_columns ON dbo.stock DISABLE;")));
+        Assert.Equal(Each([MoreThanPlain], Once), await Looked([MoreThanPlain], waits: false, setup: Kind("indexed view", 170, "ALTER INDEX ix_stocked ON dbo.stocked DISABLE;")));
+    }
+
+    [Fact]
+    public async Task A_primary_key_that_says_neither_is_clustered_unless_the_table_has_another_clustered_index()
+    {
+        await using var scratch = await server.ScratchAsync();
+        await using var connection = await scratch.OpenAsync(Token);
+        (string Table, string Key)[] tables =
+        [
+            ("id int NOT NULL PRIMARY KEY, a int NOT NULL", "CLUSTERED"),
+            ("id int NOT NULL PRIMARY KEY, a int NOT NULL, INDEX ix_a UNIQUE (a)", "CLUSTERED"),
+            ("id int NOT NULL PRIMARY KEY, a int NOT NULL UNIQUE CLUSTERED", "NONCLUSTERED"),
+            ("id int NOT NULL PRIMARY KEY, a int NOT NULL, INDEX ix_a CLUSTERED (a)", "NONCLUSTERED"),
+            ("id int NOT NULL PRIMARY KEY, a int NOT NULL, INDEX ix_a CLUSTERED COLUMNSTORE", "NONCLUSTERED"),
+        ];
+        var seen = new List<(string, string)>();
+        foreach (var (table, _) in tables)
+            seen.Add((table, await Read(connection, $"DROP TABLE IF EXISTS dbo.t; CREATE TABLE dbo.t ({table}); SELECT i.type_desc AS k FROM sys.indexes AS i WHERE i.object_id = OBJECT_ID('dbo.t') AND i.is_primary_key = 1;")));
+        var unique = await Read(connection, "DROP TABLE dbo.t; CREATE TABLE dbo.t (id int NOT NULL UNIQUE); SELECT i.type_desc AS k FROM sys.indexes AS i WHERE i.object_id = OBJECT_ID('dbo.t') AND i.is_unique = 1;");
+
+        Assert.Equal(tables.Select(t => (t.Table, $"k: {t.Key}")), seen);
+        Assert.Equal("k: NONCLUSTERED", unique);
+    }
+
+    /// <summary>An indexed view names every table it reads: none that it could read through a view, a function, a synonym or a query inside it.</summary>
+    [Fact]
+    public async Task What_an_indexed_view_may_read()
+    {
+        await using var scratch = await server.ScratchAsync();
+        string[] setup =
+        [
+            "CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, a int NOT NULL);",
+            "CREATE TABLE dbo.u (id int NOT NULL PRIMARY KEY);",
+            "CREATE SYNONYM dbo.t_again FOR dbo.t;",
+            "CREATE VIEW dbo.v WITH SCHEMABINDING AS SELECT t.id FROM dbo.t AS t;",
+            "CREATE FUNCTION dbo.f () RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT t.id FROM dbo.t AS t;",
+        ];
+        foreach (var statement in setup)
+            await scratch.ExecuteAsync(statement, Token);
+        (string Query, int Error)[] views =
+        [
+            ("SELECT t.id FROM dbo.t AS t JOIN dbo.u AS u ON u.id = t.id", 0),
+            ("SELECT v.id FROM dbo.v AS v", 1937),
+            ("SELECT f.id FROM dbo.f() AS f", 10129),
+            ("SELECT s.id FROM dbo.t_again AS s", 2788),
+            ("SELECT d.id FROM (SELECT t.id FROM dbo.t AS t) AS d", 10109),
+            ("WITH c AS (SELECT t.id FROM dbo.t AS t) SELECT c.id FROM c", 10137),
+            ("SELECT t.id FROM dbo.t AS t WHERE EXISTS (SELECT 1 FROM dbo.u AS u WHERE u.id = t.id)", 10127),
+        ];
+
+        var seen = new List<(string, int)>();
+        foreach (var (query, _) in views)
+        {
+            var error = 0;
+            try
+            {
+                await scratch.ExecuteAsync($"CREATE OR ALTER VIEW dbo.x WITH SCHEMABINDING AS {query};", Token);
+                await scratch.ExecuteAsync("CREATE UNIQUE CLUSTERED INDEX ix_x ON dbo.x (id);", Token);
+            }
+            catch (SqlException refused)
+            {
+                error = refused.Number;
+            }
+
+            seen.Add((query, error));
+        }
+
+        Assert.Equal(views, seen);
     }
 
     // ---- queries that run for an outer row: what repeats it, and what was seen not to, at each level that inlines a scalar function's body ------------

@@ -1,0 +1,175 @@
+using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Sources;
+using Haruspex.SqlServer.Sources.Dacpacs;
+
+namespace Haruspex.Tests.Sources;
+
+/// <summary>What the sources say may have SQL Server scan a table for a key (<see cref="KeyScans"/>): from a folder's scripts and from a package.</summary>
+public class KeyScansTests
+{
+    private const string Bolt = "CREATE TABLE dbo.bolt (id int NOT NULL CONSTRAINT pk_bolt PRIMARY KEY, code int NOT NULL CONSTRAINT uq_bolt UNIQUE, qty int NOT NULL);\nCREATE TABLE dbo.nut (id int NOT NULL PRIMARY KEY);\n";
+
+    private const string Indexed = "CREATE VIEW dbo.bolts WITH SCHEMABINDING AS SELECT b.code, b.qty FROM dbo.bolt AS b;\n";
+
+    private static Table Read(string sql, string table = "bolt")
+    {
+        using var folder = new TempDirectory();
+        folder.File("schema.sql", sql.Replace("GO;", "\nGO\n", StringComparison.Ordinal));
+        return SqlScriptFolder.Read(folder.Path).Model.FindTable(new ObjectName("dbo", table))!;
+    }
+
+    [Theory]
+    [InlineData("CREATE NONCLUSTERED COLUMNSTORE INDEX cs ON dbo.bolt (qty);")]
+    [InlineData("CREATE COLUMNSTORE INDEX cs ON dbo.bolt (qty) WHERE qty > 0;")]
+    [InlineData("CREATE CLUSTERED COLUMNSTORE INDEX cs ON dbo.bolt;")]
+    [InlineData("IF 1 = 1 CREATE COLUMNSTORE INDEX cs ON dbo.bolt (qty);")]
+    [InlineData("CREATE PROCEDURE dbo.tune AS CREATE COLUMNSTORE INDEX cs ON bolt (qty);")]
+    [InlineData("CREATE PROCEDURE dbo.tune AS EXEC ('CREATE COLUMNSTORE INDEX cs ON dbo.bolt (qty)');")]
+    [InlineData("CREATE COLUMNSTORE INDEX cs ON dbo.bolt (qty); ALTER INDEX cs ON dbo.bolt DISABLE;")]
+    [InlineData("CREATE COLUMNSTORE INDEX cs ON dbo.bolt (qty); DROP INDEX cs ON dbo.bolt;")]
+    public void A_columnstore_index_counts_wherever_a_script_makes_it_and_though_one_disables_or_drops_it(string index)
+    {
+        var sql = Bolt + "GO;" + index;
+
+        Assert.Equal(new KeyScanCause(KeyScanKind.Columnstore, "cs"), Read(sql).KeyScan);
+        Assert.Null(Read(sql, "nut").KeyScan);
+    }
+
+    [Theory]
+    [InlineData("INDEX cs CLUSTERED COLUMNSTORE")]
+    [InlineData("INDEX cs NONCLUSTERED COLUMNSTORE (id)")]
+    public void A_columnstore_index_declared_in_its_table_counts(string index) =>
+        Assert.Equal(new KeyScanCause(KeyScanKind.Columnstore, "cs"), Read($"CREATE TABLE dbo.bolt (id int NOT NULL PRIMARY KEY NONCLUSTERED, {index});").KeyScan);
+
+    [Theory]
+    [InlineData("CREATE INDEX ix ON dbo.bolt (qty);")]
+    [InlineData("CREATE UNIQUE CLUSTERED INDEX ix ON dbo.bolt (qty);")]
+    [InlineData("CREATE COLUMNSTORE INDEX cs ON #bolt (qty);")]
+    [InlineData("CREATE PROCEDURE dbo.load AS SELECT 1 AS a INTO dbo.made; CREATE UNIQUE CLUSTERED INDEX ix ON dbo.made (a);")]
+    [InlineData("CREATE UNIQUE CLUSTERED INDEX ix ON elsewhere.dbo.other (a);")]
+    [InlineData("CREATE UNIQUE INDEX ix ON dbo.other (a);")]
+    [InlineData(Indexed)]
+    public void An_index_of_rows_a_temporary_table_s_and_a_view_without_one_don_t_count(string sql) => Assert.Null(Read(Bolt + "GO;" + sql).KeyScan);
+
+    [Theory]
+    [InlineData("CREATE UNIQUE CLUSTERED INDEX ix ON dbo.bolts (code);")]
+    [InlineData("CREATE UNIQUE CLUSTERED INDEX ix ON dbo.bolts (code); ALTER INDEX ix ON dbo.bolts DISABLE;")]
+    [InlineData("CREATE UNIQUE CLUSTERED INDEX ix ON dbo.bolts (code); DROP INDEX ix ON dbo.bolts;")]
+    [InlineData("CREATE PROCEDURE dbo.tune AS CREATE UNIQUE CLUSTERED INDEX ix ON bolts (code);")]
+    public void An_indexed_view_counts_for_each_table_its_text_names_and_no_other(string index)
+    {
+        var sql = Bolt + "GO;" + Indexed + "GO;" + index;
+
+        Assert.Equal(new KeyScanCause(KeyScanKind.IndexedView, "dbo.bolts"), Read(sql).KeyScan);
+        Assert.Null(Read(sql, "nut").KeyScan);
+    }
+
+    [Theory]
+
+    // Defined twice, so that its query isn't read: every definition's tables count.
+    [InlineData(Indexed + "GO;ALTER VIEW dbo.bolts WITH SCHEMABINDING AS SELECT n.id FROM dbo.nut AS n;")]
+
+    // Made by a statement that needn't run, and by SQL in a string.
+    [InlineData("IF 1 = 1 EXEC ('CREATE VIEW dbo.bolts WITH SCHEMABINDING AS SELECT b.code, n.id FROM dbo.bolt AS b CROSS JOIN dbo.nut AS n');GO;CREATE PROCEDURE dbo.make AS EXEC ('CREATE VIEW dbo.bolts AS SELECT b.code, n.id FROM dbo.bolt AS b CROSS JOIN dbo.nut AS n');")]
+
+    // A query the server refuses to index, with a table at a depth.
+    [InlineData("CREATE VIEW dbo.bolts AS SELECT d.code FROM (SELECT b.code FROM dbo.bolt AS b WHERE EXISTS (SELECT 1 FROM nut)) AS d;")]
+    public void An_indexed_view_haruspex_can_t_read_counts_for_every_table_its_text_names(string view)
+    {
+        var sql = Bolt + "GO;" + view + "GO;CREATE UNIQUE CLUSTERED INDEX ix ON dbo.bolts (code);";
+
+        Assert.Equal(KeyScanKind.IndexedView, Read(sql).KeyScan?.Kind);
+        Assert.Equal(KeyScanKind.IndexedView, Read(sql, "nut").KeyScan?.Kind);
+    }
+
+    [Fact]
+    public void An_index_that_may_make_an_unread_view_an_indexed_one_counts_for_every_table()
+    {
+        var sql = Bolt + "GO;CREATE UNIQUE CLUSTERED INDEX ix ON dbo.unread (code);";
+
+        Assert.Equal(new KeyScanCause(KeyScanKind.UnreadIndexedView, "dbo.unread"), Read(sql).KeyScan);
+        Assert.Equal(new KeyScanCause(KeyScanKind.UnreadIndexedView, "dbo.unread"), Read(sql, "nut").KeyScan);
+    }
+
+    [Theory]
+    [InlineData("PRIMARY KEY", "UNIQUE", "", "id")]
+    [InlineData("PRIMARY KEY CLUSTERED", "UNIQUE", "", "id")]
+    [InlineData("PRIMARY KEY NONCLUSTERED", "UNIQUE", "", "")]
+    [InlineData("PRIMARY KEY", "UNIQUE CLUSTERED", "", "code")]
+    [InlineData("PRIMARY KEY NONCLUSTERED", "UNIQUE", ", INDEX cx UNIQUE CLUSTERED (qty)", "qty")]
+    [InlineData("PRIMARY KEY", "UNIQUE", ", INDEX cx CLUSTERED (qty)", "")]
+    [InlineData("PRIMARY KEY NONCLUSTERED", "UNIQUE", "); CREATE UNIQUE CLUSTERED INDEX cx ON dbo.bolt (qty", "qty")]
+    [InlineData("PRIMARY KEY", "UNIQUE", "); CREATE CLUSTERED INDEX cx ON dbo.bolt (qty", "")]
+    [InlineData("PRIMARY KEY", "UNIQUE", "); CREATE CLUSTERED COLUMNSTORE INDEX cx ON dbo.bolt; SELECT (1", "")]
+    public void A_key_is_clustered_as_written_and_a_primary_key_that_says_neither_unless_another_index_is(string primary, string unique, string index, string clustered)
+    {
+        var table = Read($"CREATE TABLE dbo.bolt (id int NOT NULL {primary}, code int NOT NULL {unique}, qty int NOT NULL{index});");
+
+        Assert.Equal(clustered, string.Join(",", table.UniqueKeys.Where(k => k.IsClustered).SelectMany(k => k.Columns)));
+    }
+
+    [Theory]
+    [InlineData("CREATE SECURITY POLICY dbo.guard ADD FILTER PREDICATE dbo.sees(id) ON dbo.bolt;")]
+    [InlineData("CREATE SECURITY POLICY dbo.guard ADD FILTER PREDICATE dbo.sees(id) ON dbo.bolt WITH (STATE = OFF);")]
+    [InlineData("ALTER SECURITY POLICY dbo.guard ADD FILTER PREDICATE dbo.sees(id) ON dbo.bolt;")]
+    public void A_security_policy_is_known_by_each_table_it_names(string policy)
+    {
+        Assert.Equal(new ObjectName("dbo", "guard"), Read(Bolt + "GO;" + policy).SecurityPolicy);
+        Assert.Null(Read(Bolt + "GO;" + policy, "nut").SecurityPolicy);
+    }
+
+    private static string Index(string type, string on, string name, params string[] properties) =>
+        $"""<Element Type="{type}" Name="{on}.[{name}]">{string.Concat(properties.Select(p => $"""<Property Name="{p}" Value="True" />"""))}<Relationship Name="IndexedObject"><Entry><References Name="{on}" /></Entry></Relationship></Element>""";
+
+    private static DatabaseModel Package(string elements)
+    {
+        using var folder = new TempDirectory();
+        var path = Path.Combine(folder.Path, "bolts.dacpac");
+        TestPackage.Write(path, TestPackage.Table("dbo", "bolt", "id int", "code int") + TestPackage.Table("dbo", "nut", "id int") + elements);
+        return DacpacReader.Read(path).Model;
+    }
+
+    private static KeyScanKind?[] Kinds(string elements)
+    {
+        var model = Package(elements);
+        return [model.FindTable(new ObjectName("dbo", "bolt"))!.KeyScan?.Kind, model.FindTable(new ObjectName("dbo", "nut"))!.KeyScan?.Kind];
+    }
+
+    [Fact]
+    public void A_package_s_columnstore_index_counts_unless_it_is_marked_disabled()
+    {
+        Assert.Equal([KeyScanKind.Columnstore, null], Kinds(Index("SqlColumnStoreIndex", "[dbo].[bolt]", "cs", "IsClustered")));
+        Assert.Equal([KeyScanKind.Columnstore, null], Kinds(Index("SqlColumnStoreIndex", "[dbo].[bolt]", "cs")));
+        Assert.Equal([null, null], Kinds(Index("SqlColumnStoreIndex", "[dbo].[bolt]", "cs", "IsDisabled")));
+        Assert.Equal([null, null], Kinds(Index("SqlIndex", "[dbo].[bolt]", "ix", "IsClustered", "IsUnique")));
+    }
+
+    [Fact]
+    public void A_package_s_indexed_view_counts_unless_its_index_is_marked_disabled_and_for_every_table_without_its_text()
+    {
+        var view = TestPackage.View("dbo", "bolts", "SELECT b.code FROM dbo.bolt AS b");
+        var encrypted = """<Element Type="SqlView" Name="[dbo].[bolts]"><Property Name="IsEncrypted" Value="True" /></Element>""";
+
+        Assert.Equal([null, null], Kinds(view));
+        Assert.Equal([KeyScanKind.IndexedView, null], Kinds(view + Index("SqlIndex", "[dbo].[bolts]", "ix", "IsClustered", "IsUnique")));
+        Assert.Equal([null, null], Kinds(view + Index("SqlIndex", "[dbo].[bolts]", "ix", "IsClustered", "IsUnique", "IsDisabled")));
+        Assert.Equal([KeyScanKind.UnreadIndexedView, KeyScanKind.UnreadIndexedView], Kinds(encrypted + Index("SqlIndex", "[dbo].[bolts]", "ix", "IsClustered", "IsUnique")));
+        Assert.Equal([null, null], Kinds(encrypted));
+    }
+
+    [Fact]
+    public void A_real_package_s_columnstore_indexes_clustered_keys_and_security_policy_are_read()
+    {
+        var model = DacpacReader.Read(Path.Combine(RepositoryPaths.Root, "tests", "dacpacs", "corpus", "WideWorldImporters-ssdt.dacpac")).Model;
+
+        var lines = model.FindTable(new ObjectName("Sales", "InvoiceLines"))!.KeyScan!;
+        Assert.Equal(KeyScanKind.Columnstore, lines.Kind);
+        Assert.EndsWith("_Sales_InvoiceLines", lines.Name, StringComparison.Ordinal);
+        Assert.Equal(new KeyScanCause(KeyScanKind.Columnstore, "CCX_Application_Logs"), model.FindTable(new ObjectName("Application", "Logs"))!.KeyScan);
+        var customers = model.FindTable(new ObjectName("Sales", "Customers"))!;
+        Assert.Null(customers.KeyScan);
+        Assert.Equal(new ObjectName("Application", "FilterCustomersBySalesTerritoryRole"), customers.SecurityPolicy);
+        Assert.Equal([true], customers.UniqueKeys.Where(k => k.IsPrimaryKey).Select(k => k.IsClustered));
+        Assert.All(customers.UniqueKeys.Where(k => !k.IsPrimaryKey), k => Assert.False(k.IsClustered));
+    }
+}

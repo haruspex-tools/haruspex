@@ -25,7 +25,7 @@ internal static class PackageReader
     private static readonly HashSet<string> Irrelevant = new(StringComparer.Ordinal)
     {
         "SqlUser", "SqlRole", "SqlRoleMembership", "SqlLogin", "SqlPermissionStatement", "SqlApplicationRole",
-        "SqlSecurityPolicy", "SqlFilegroup", "SqlFile", "SqlPartitionFunction", "SqlPartitionScheme", "SqlColumnStoreIndex",
+        "SqlFilegroup", "SqlFile", "SqlPartitionFunction", "SqlPartitionScheme",
         "SqlStatistic", ModelXml.SqlDefaultConstraint, "SqlFullTextCatalog",
         "SqlFullTextStopList", "SqlDatabaseCredential", "SqlMasterKey", "SqlCertificate", "SqlSymmetricKey",
         "SqlAsymmetricKey", ModelXml.SqlDatabaseOptions,
@@ -107,6 +107,16 @@ internal static class PackageReader
                 case ModelXml.SqlSequence:
                     var sequence = Sequence(element, package.Name);
                     into.Define(into.Sequences, sequence.Name, sequence, sequence.Span.Start);
+                    break;
+                case ModelXml.SqlColumnStoreIndex:
+                    ReadKeyScan(element, isColumnstore: true, package.Name, into);
+                    break;
+                case ModelXml.SqlIndex when !defined.IsTable(ElementName.Object(Owner(element))):
+                    ReadKeyScan(element, isColumnstore: false, package.Name, into);
+                    break;
+                case ModelXml.SqlSecurityPolicy:
+                    foreach (var target in ModelXml.Elements(element, ModelXml.Predicates).SelectMany(p => ModelXml.References(p, ModelXml.TargetObject)))
+                        into.KeyScans.AddPolicy(ElementName.Object(ModelXml.Named(target)), ElementName.Object(ModelXml.Named(element)));
                     break;
                 case ModelXml.SqlExtendedProperty:
                     if (PackageProperties.Read(element, package.Name, defined) is { } property)
@@ -247,6 +257,24 @@ internal static class PackageReader
             if (parsed is not null)
                 WeakeningStatements.Read(parsed, file, into, deployment: false);
         }
+    }
+
+    /// <summary>
+    /// A columnstore index, or an index of a view (<see cref="KeyScans"/>). One the package marks as disabled is passed over: the server reads neither
+    /// (observed: A_disabled_columnstore_index_or_view_index_leaves_a_lookup_by_key_a_seek).
+    /// </summary>
+    private static void ReadKeyScan(XElement index, bool isColumnstore, string package, SchemaDeclarations into)
+    {
+        if (ModelXml.IsTrue(index, ModelXml.IsDisabled))
+            return;
+        var on = ElementName.Object(Owner(index));
+        into.KeyScans.AddIndex(
+            on,
+            ElementName.Last(ModelXml.Named(index)),
+            ModelXml.IsTrue(index, ModelXml.IsClustered),
+            isColumnstore,
+            ModelXml.IsTrue(index, ModelXml.IsUnique),
+            PackageLocation.Whole(PackageLocation.File(package, on), 1).Start);
     }
 
     /// <summary>The names of the package's elements of one type.</summary>
