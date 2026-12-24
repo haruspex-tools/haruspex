@@ -73,17 +73,97 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
         "DECLARE @t TABLE (a int, b int)", "CREATE TABLE #t (a int, a int)", "SELECT g.id, 1 INTO #t FROM dbo.missing AS g",
     ];
 
+    /// <summary>What a query is grouped by, and what it reads beside the groups.</summary>
+    private static readonly string[] Grouped =
+    [
+        // An item without a column of its own query, and one with a subquery or an aggregate.
+        "SELECT 5 AS z FROM dbo.g AS g GROUP BY 1", "SELECT 5 AS z FROM dbo.g AS g GROUP BY 'a'", "SELECT 5 AS z FROM dbo.g AS g GROUP BY NULL", "SELECT 5 AS z FROM dbo.g AS g GROUP BY @i", "SELECT 5 AS z FROM dbo.g AS g GROUP BY GETDATE()", "SELECT 5 AS z FROM dbo.g AS g GROUP BY g.id, @i + 1",
+        "SELECT 5 AS z FROM dbo.g AS g GROUP BY ROLLUP (g.id, 1)", "SELECT 5 AS z FROM dbo.g AS g GROUP BY CUBE (g.id, @i)", "SELECT 5 AS z FROM dbo.g AS g GROUP BY GROUPING SETS ((g.id), (1))", "SELECT 5 AS z FROM dbo.g AS g WHERE EXISTS (SELECT 1 AS o FROM dbo.h AS h GROUP BY g.a)",
+        "SELECT 5 AS z FROM dbo.g AS g GROUP BY (SELECT 1)", "SELECT 5 AS z FROM dbo.g AS g GROUP BY g.id, (SELECT MAX(h.k) FROM dbo.h AS h WHERE h.v = g.a)", "SELECT 5 AS z FROM dbo.g AS g GROUP BY SUM(g.a)", "SELECT 5 AS z FROM dbo.g AS g GROUP BY COUNT(*)",
+        "SELECT 5 AS z FROM dbo.g AS g GROUP BY g.id * 0", "SELECT 5 AS z FROM dbo.g AS g GROUP BY ()", "SELECT 5 AS z FROM dbo.g AS g GROUP BY (g.id)", "SELECT 5 AS z FROM dbo.g AS g GROUP BY GROUPING SETS ((g.id), ())", "SELECT 5 AS z FROM (VALUES (1), (2)) AS q (c) GROUP BY q.c", "SELECT 5 AS z FROM dbo.g AS g WHERE EXISTS (SELECT 1 AS o FROM dbo.h AS h GROUP BY h.k + g.a)",
+
+        // A column that is in no group.
+        "SELECT g.id FROM dbo.g AS g GROUP BY g.a", "SELECT g.a, g.id + 1 AS z FROM dbo.g AS g GROUP BY g.a", "SELECT g.a, COUNT(*) AS z FROM dbo.g AS g", "SELECT COUNT(*) AS z, g.a FROM dbo.g AS g", "SELECT * FROM dbo.g AS g GROUP BY g.id", "SELECT g.a FROM dbo.g AS g HAVING COUNT(*) > 1", "SELECT 5 AS z FROM dbo.g AS g GROUP BY g.a HAVING g.id = 1",
+        "SELECT g.a FROM dbo.g AS g GROUP BY g.a ORDER BY g.id", "SELECT g.a FROM dbo.g AS g ORDER BY COUNT(*)", "SELECT g.a, (SELECT MAX(h.k) FROM dbo.h AS h WHERE h.v = g.id) AS z FROM dbo.g AS g GROUP BY g.a", "SELECT ISNULL(g.a, 0) AS z, COUNT(*) AS y FROM dbo.g AS g", "SELECT CASE WHEN g.a = 1 THEN 1 END AS z, MAX(g.id) AS y FROM dbo.g AS g",
+        "SELECT q.c, COUNT(*) AS z FROM (SELECT 1 AS c) AS q", "SELECT @i = g.a FROM dbo.g AS g GROUP BY g.id", "INSERT dbo.h (k) SELECT g.a FROM dbo.g AS g GROUP BY g.id", "SELECT 5 AS z WHERE EXISTS (SELECT g.a FROM dbo.g AS g GROUP BY g.id)", "SELECT h.k FROM dbo.g AS g JOIN dbo.h AS h ON h.k = g.id GROUP BY g.id",
+        "SELECT g.a, COUNT(*) + SUM(g.x) AS z FROM dbo.g AS g", "SELECT g.a, SUM(g.x) AS z FROM dbo.g AS g",
+        "SELECT g.a, COUNT(*) AS z FROM dbo.g AS g GROUP BY g.a", "SELECT g.a + 1 AS z FROM dbo.g AS g GROUP BY g.a", "SELECT g.a + 1 AS z FROM dbo.g AS g GROUP BY g.a + 1", "SELECT 5 AS z, COUNT(*) AS y, @i AS v FROM dbo.g AS g", "SELECT g.a AS z FROM dbo.g AS g GROUP BY g.a ORDER BY z", "SELECT g.a FROM dbo.g AS g GROUP BY g.a ORDER BY MAX(g.id)",
+        "SELECT 5 AS z WHERE EXISTS (SELECT * FROM dbo.g AS g GROUP BY g.id)", "SELECT (SELECT COUNT(*) FROM dbo.h AS h WHERE h.k = g.id) AS z, g.a FROM dbo.g AS g", "SELECT (SELECT h.k + SUM(g.a) FROM dbo.h AS h) AS z FROM dbo.g AS g", "SELECT g.a, (SELECT MAX(h.k) FROM dbo.h AS h WHERE h.v = g.a) AS z FROM dbo.g AS g GROUP BY g.a", "SELECT MAX(g.a + g.id) AS z FROM dbo.g AS g",
+        "SELECT GROUPING(g.a) AS z FROM dbo.g AS g GROUP BY ROLLUP (g.a)", "SELECT g.a, SUM(g.id) OVER () AS z FROM dbo.g AS g",
+
+        // What a window function reads, beside what it and its window are refused for themselves.
+        "SELECT COUNT(*) AS y, NTILE(0) OVER (ORDER BY g.id) AS z FROM dbo.g AS g", "SELECT NTILE(0) OVER (ORDER BY g.id) AS z, COUNT(*) AS y FROM dbo.g AS g", "SELECT NTILE(0) OVER (ORDER BY g.id) AS z FROM dbo.g AS g GROUP BY g.a", "SELECT NTILE(0) OVER (ORDER BY g.a) AS z FROM dbo.g AS g GROUP BY g.a",
+        "SELECT SUM(g.x) OVER (ORDER BY g.a) AS z FROM dbo.g AS g GROUP BY g.a", "SELECT SUM(ABS(g.d)) OVER (ORDER BY g.id) AS z FROM dbo.g AS g GROUP BY g.a", "SELECT SUM(1) OVER (ORDER BY ABS(g.d)) AS z FROM dbo.g AS g GROUP BY g.a", "SELECT SUM(COUNT(*)) OVER (ORDER BY 1, g.id) AS z FROM dbo.g AS g", "SELECT SUM(COUNT(*)) OVER (ORDER BY g.x) AS z FROM dbo.g AS g",
+        "SELECT NTILE(g.id) OVER (ORDER BY g.a) AS z FROM dbo.g AS g GROUP BY g.a", "SELECT g.id + NTILE(0) OVER (ORDER BY g.a) AS z FROM dbo.g AS g GROUP BY g.a", "SELECT g.a FROM dbo.g AS g GROUP BY g.a ORDER BY SUM(g.x) OVER (ORDER BY g.id)", "SELECT SUM(COUNT(*)) OVER (ORDER BY g.a) AS z FROM dbo.g AS g GROUP BY g.a",
+
+        // Aggregates that are refused first for themselves say nothing here, but for what the rest of the query is.
+        "SELECT g.a, COUNT(*) AS z FROM dbo.missing AS g",
+    ];
+
+    /// <summary>What a DISTINCT of columns, and what a set operation, may not be sorted by; {0} is each in turn.</summary>
+    private static readonly string[] Worked =
+    [
+        "g.a", "g.id + 0", "g.id * 1", "-g.id", "~g.id", "ABS(g.id)", "UPPER(g.n)", "ISNULL(g.id, 0)", "ISNULL(NULL, g.id)", "CONCAT(g.n, '')", "LEFT(g.n, 5)", "GETDATE()", "NEWID()", "RAND()", "@i + 1", "-@i", "(SELECT 1)", "(SELECT MAX(h.k) FROM dbo.h AS h)", "g.id + NULL",
+        "CASE WHEN g.id = 1 THEN 1 ELSE 2 END", "CASE g.id WHEN 1 THEN 1 END", "CASE WHEN @i = 1 THEN g.id END", "CASE WHEN g.n LIKE 'a%' THEN 1 END", "SUM(g.id) OVER ()",
+        "g.id", "g.n", "(g.id)", "+g.id", "id", "1", "CASE g.id WHEN NULL THEN 1 ELSE g.id END", "CASE WHEN g.id = NULL THEN 1 ELSE g.id END", "CASE WHEN 1 = 1 THEN g.id END", "COALESCE(NULL, g.id)", "NULLIF(g.id, NULL)",
+    ];
+
+    private static readonly string[] Distinct =
+    [
+        "SELECT DISTINCT g.id + 1 AS z FROM dbo.g AS g ORDER BY g.a", "SELECT DISTINCT g.id, h.v FROM dbo.g AS g JOIN dbo.h AS h ON h.k = g.id ORDER BY h.k", "SELECT DISTINCT * FROM (SELECT g.id FROM dbo.g AS g) AS q CROSS JOIN (SELECT 1 AS one) AS o ORDER BY q.id + 1", "SELECT DISTINCT @i = g.id FROM dbo.g AS g ORDER BY g.a",
+        "SELECT q.id FROM (SELECT DISTINCT TOP (1) g.id FROM dbo.g AS g ORDER BY g.a) AS q", "SELECT DISTINCT g.x FROM dbo.g AS g ORDER BY g.a", "SELECT DISTINCT g.a, COUNT(*) AS z FROM dbo.g AS g GROUP BY g.a, g.id ORDER BY g.id", "SELECT DISTINCT TOP (2.5) g.id FROM dbo.g AS g ORDER BY g.a", "SELECT DISTINCT g.id, 1 INTO #t FROM dbo.g AS g ORDER BY g.a",
+        "SELECT (SELECT DISTINCT TOP (1) h.k FROM dbo.h AS h ORDER BY g.a) AS z FROM dbo.g AS g", "SELECT (SELECT DISTINCT TOP (1) h.k FROM dbo.h AS h ORDER BY g.a + 1) AS z FROM dbo.g AS g",
+        "SELECT DISTINCT g.id + 1 AS z FROM dbo.g AS g ORDER BY z", "SELECT DISTINCT g.id AS a FROM dbo.g AS g ORDER BY a", "SELECT DISTINCT g.id AS b FROM dbo.g AS g ORDER BY g.id", "SELECT DISTINCT * FROM dbo.h AS h ORDER BY h.v", "SELECT DISTINCT g.id + 1 AS z FROM dbo.g AS g ORDER BY g.id + 1", "SELECT DISTINCT g.id FROM dbo.g AS g ORDER BY 1", "SELECT DISTINCT @i = g.id FROM dbo.g AS g ORDER BY g.id",
+    ];
+
+    /// <summary>Set operations: how wide their queries are, and what comes before it.</summary>
+    private static readonly string[] Combined =
+    [
+        "SELECT g.id FROM dbo.g AS g UNION SELECT h.k, h.v FROM dbo.h AS h", "SELECT * FROM dbo.g AS g EXCEPT SELECT h.k FROM dbo.h AS h", "SELECT 1 AS a UNION ALL SELECT 2 UNION ALL SELECT 3, 4", "SELECT q.a FROM (SELECT 1 AS a UNION SELECT 2, 3) AS q", "SELECT 5 AS z WHERE EXISTS (SELECT 1 AS a INTERSECT SELECT 2, 3)", "INSERT dbo.h (k) SELECT 1 UNION SELECT 2, 3",
+        "WITH c AS (SELECT 1 AS a UNION ALL SELECT c.a, 1 FROM c) SELECT c.a FROM c", "SELECT 1 AS a INTERSECT SELECT 1, 2 FOR JSON PATH", "SELECT g.x FROM dbo.g AS g UNION SELECT g.x, 1 FROM dbo.g AS g", "SELECT g.id FROM dbo.g AS g UNION SELECT g.d, 1 FROM dbo.g AS g", "SELECT ABS(g.d) AS z FROM dbo.g AS g UNION SELECT 1, 2", "SELECT 1 AS a UNION SELECT 2, 3 ORDER BY 'none'",
+        "SELECT 1 AS a, 2 AS b UNION SELECT 3, 4", "SELECT * FROM dbo.h AS h UNION SELECT 1, 2", "SELECT 1 AS a, 2 AS b INTERSECT SELECT 1 AS a, 2 AS b FOR JSON PATH", "SELECT * FROM dbo.missing AS m UNION SELECT 1, 2",
+        "SELECT q.id FROM (SELECT g.id FROM dbo.g AS g UNION SELECT h.k FROM dbo.h AS h ORDER BY id + 1 OFFSET 0 ROWS) AS q", "DECLARE c CURSOR FOR SELECT g.id FROM dbo.g AS g UNION SELECT h.k FROM dbo.h AS h ORDER BY id + 1", "INSERT dbo.h (k) SELECT g.id FROM dbo.g AS g UNION SELECT h.k FROM dbo.h AS h ORDER BY id + 1", "SELECT 5 AS z WHERE EXISTS (SELECT g.id FROM dbo.g AS g UNION SELECT h.k FROM dbo.h AS h ORDER BY id + 1 OFFSET 0 ROWS)",
+    ];
+
+    /// <summary>Queries of columns that can't be compared, and those they are combined with, so that each pair shows which of 205, 206 and 5335 is first.</summary>
+    private static readonly string[] Inner = ["SELECT g.x FROM dbo.g AS g UNION SELECT g.x FROM dbo.g AS g", "SELECT g.x FROM dbo.g AS g EXCEPT SELECT g.x FROM dbo.g AS g", "SELECT g.x FROM dbo.g AS g INTERSECT SELECT g.x FROM dbo.g AS g", "SELECT g.x FROM dbo.g AS g UNION ALL SELECT g.x FROM dbo.g AS g", "SELECT g.x FROM dbo.g AS g EXCEPT SELECT g.a FROM dbo.g AS g"];
+
+    private static readonly string[] Outer = ["SELECT ABS(g.d) FROM dbo.g AS g", "SELECT g.x, 1 FROM dbo.g AS g", "SELECT g.a FROM dbo.g AS g", "SELECT g.x FROM dbo.g AS g"];
+
+    private static readonly string[] Operators = ["UNION", "UNION ALL", "EXCEPT"];
+
+    /// <summary>What a call or a CASE is written with.</summary>
+    private static readonly string[] Called =
+    [
+        "COALESCE(NULL, NULL)", "COALESCE(NULL, (NULL), -NULL)", "CASE WHEN g.a = 1 THEN NULL END", "CASE WHEN g.a = 1 THEN NULL ELSE NULL END", "CASE g.a WHEN 1 THEN NULL END", "IIF(g.a = 1, NULL, NULL)", "NULLIF(NULL, 1)", "NULLIF((NULL), g.a)", "COALESCE(CASE WHEN g.a = 1 THEN NULL END, 1)",
+        "COALESCE(NULL, 1)", "COALESCE(NULL, CAST(NULL AS int))", "CASE WHEN g.a = 1 THEN NULL ELSE 1 END", "IIF(g.a = 1, NULL, 1)", "NULLIF(1, NULL)", "NULLIF(CAST(NULL AS int), 1)", "COALESCE(NULL, (SELECT NULL))", "ISNULL(NULL, NULL)", "CONCAT(NULL, NULL)",
+        "NTILE('4') OVER (ORDER BY g.id)", "NTILE(2.5) OVER (ORDER BY g.id)", "NTILE(0) OVER (ORDER BY g.id)", "NTILE(-1) OVER (ORDER BY g.id)", "NTILE(NULL) OVER (ORDER BY g.id)", "NTILE(g.a) OVER (ORDER BY g.id)", "NTILE(g.a + 1) OVER (ORDER BY g.id)", "NTILE(ABS(g.d)) OVER (ORDER BY g.id)", "NTILE(CAST(1 AS bit)) OVER (ORDER BY g.id)", "NTILE(2e0) OVER (ORDER BY g.id)",
+        "NTILE(CAST(2 AS float)) OVER (ORDER BY g.id)", "NTILE($2) OVER (ORDER BY g.id)", "NTILE(@s) OVER (ORDER BY g.id)", "NTILE(@d) OVER (ORDER BY g.id)", "NTILE(0) OVER (ORDER BY 1)", "NTILE(2) OVER (ORDER BY 1)", "NTILE(@i) OVER (ORDER BY g.id)", "NTILE(@big) OVER (ORDER BY g.id)", "NTILE((SELECT 2)) OVER (ORDER BY g.id)", "NTILE(2) OVER (ORDER BY g.id)", "NTILE(CEILING(2.5)) OVER (ORDER BY g.id)",
+        "LEFT(g.n, -1)", "LEFT(g.n, (-1))", "RIGHT(g.n, -1)", "SUBSTRING(g.n, 1, -1)", "LEFT(NULL, -1)", "LEFT(g.x, -1)", "SUBSTRING(g.x, 1, -1)", "SUBSTRING(g.a, 1, -1)",
+        "LEFT(g.n, 0)", "LEFT(g.n, @i)", "LEFT(g.n, -@i)", "LEFT(g.n, -1.5)", "SUBSTRING(g.n, -1, 1)", "REPLICATE(g.n, -1)", "STUFF(g.n, 1, 0, 'a')", "SPACE(-1)", "LEFT(g.n, -5000000000)",
+    ];
+
+    /// <summary>What STRING_AGG's separator may be.</summary>
+    private static readonly string[] Separators =
+    [
+        "5", "g.a", "GETDATE()", "@i", "0x2C", "g.n", "h.k", "@max", "(@max)", "@s + ','", "',' + g.n", "UPPER(@s)", "ISNULL(@s, ',')", "CHAR(@i)", "LEFT(@s, 1)",
+        "','", "N','", "NULL", "@s", "(@s)", "CHAR(10)", "',' + ' '", "CAST(',' AS varchar(5))", "''",
+    ];
+
     /// <summary>A fault in each place of one query, in the server's order: each pair of them is one module.</summary>
     private static readonly (string Name, Func<Query, Query> Put)[] Faults =
     [
         ("WHERE 206", q => q with { Where = " WHERE g.d = 1" }), ("select list 8116", q => q with { List = q.List + ", ABS(g.x) AS y" }), ("window 5308", q => q with { List = q.List + ", ROW_NUMBER() OVER (ORDER BY 1) AS w" }), ("window 305", q => q with { List = q.List + ", ROW_NUMBER() OVER (ORDER BY g.x) AS wx" }),
+        ("select list 8120", q => q with { List = q.List + ", COUNT(*) AS c" }), ("select list 4127", q => q with { List = q.List + ", COALESCE(NULL, NULL) AS n" }), ("select list 536", q => q with { List = q.List + ", LEFT(g.n, -1) AS l" }),
+        ("window 4116", q => q with { List = q.List + ", NTILE(0) OVER (ORDER BY g.id) AS t" }), ("GROUP BY 164", q => q with { Group = q.Group.Length > 0 ? q.Group + ", 1" : " GROUP BY g.id, 1" }), ("GROUP BY 144", q => q with { Group = q.Group.Length > 0 ? q.Group + ", (SELECT 1)" : " GROUP BY g.id, (SELECT 1)" }),
+        ("DISTINCT 145", q => q with { Distinct = "DISTINCT ", Order = q.Order + ", g.a" }), ("DISTINCT 421", q => q with { Distinct = "DISTINCT ", List = q.List + ", g.x" }), ("ORDER BY 8127", q => q with { Group = q.Group.Length > 0 ? q.Group : " GROUP BY g.id", Order = q.Order + ", g.n" }),
         ("ORDER BY 408", q => q with { Order = q.Order + ", 'none'" }), ("ORDER BY 108", q => q with { Order = q.Order + ", 99" }), ("ORDER BY 1008", q => q with { Order = q.Order + ", @i" }), ("ORDER BY 305", q => q with { Order = q.Order + ", g.x" }), ("TOP 1060", q => q with { Top = "TOP (2.5) " }), ("TOP 4115", q => q with { Top = "TOP (g.a) " }),
         ("OFFSET 10743", q => q with { Offset = " OFFSET 2.5 ROWS" + q.Fetch }), ("FETCH 1060", q => q with { Offset = (q.Offset.Length > 0 ? " OFFSET 2.5 ROWS" : " OFFSET 0 ROWS") + " FETCH NEXT 2.5 ROWS ONLY", Fetch = " FETCH NEXT 2.5 ROWS ONLY" }), ("INTO 1038", q => q with { Into = " INTO #t", List = q.List + ", 1" }),
     ];
 
-    private sealed record Query(string Top = "", string List = "g.id", string Into = "", string Where = "", string Order = "g.id", string Offset = "", string Fetch = "")
+    private sealed record Query(string Top = "", string List = "g.id", string Into = "", string Where = "", string Group = "", string Distinct = "", string Order = "g.id", string Offset = "", string Fetch = "")
     {
-        public string Text => $"DECLARE @i int; SELECT {Top}{List}{Into} FROM dbo.g AS g{Where} ORDER BY {Order}{Offset}";
+        public string Text => $"DECLARE @i int; SELECT {Distinct}{Top}{List}{Into} FROM dbo.g AS g{Where}{Group} ORDER BY {Order}{Offset}";
     }
 
     [Theory]
@@ -124,6 +204,52 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
         ];
         // A subquery in an aggregate's own ORDER BY (130) isn't looked for.
         await RefusedModules.Compared(server, Schema, statements, level, 40, "130");
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(110)]
+    [InlineData(120)]
+    [InlineData(130)]
+    [InlineData(140)]
+    [InlineData(150)]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task What_a_query_reads_together_is_refused_as_haruspex_says(int level)
+    {
+        string[] sorted = ["DECLARE @i int; SELECT DISTINCT g.id, g.n FROM dbo.g AS g ORDER BY {0}", "DECLARE @i int; SELECT 5 AS z WHERE EXISTS (SELECT DISTINCT TOP (1) g.id, g.n FROM dbo.g AS g ORDER BY {0})"];
+        List<string> statements =
+        [
+            .. Grouped.Concat(Distinct).Concat(Combined).Select(s => "DECLARE @i int; " + s), .. sorted.SelectMany(p => Worked.Select(w => string.Format(CultureInfo.InvariantCulture, p, w))),
+            .. Worked.Where(w => w is not ("g.a" or "id")).Select(w => $"DECLARE @i int; SELECT id, n FROM dbo.g UNION SELECT id, n FROM dbo.g ORDER BY {w.Replace("g.", "", StringComparison.Ordinal)}"),
+            .. from inner in Inner from how in Operators from outer in Outer select $"{inner} {how} {outer}",
+            .. from inner in Inner from how in Operators from outer in Outer select $"{outer} {how} ({inner})",
+            .. from inner in Inner from outer in Outer select $"{outer} INTERSECT ({inner})",
+        ];
+
+        // A set operation is sorted by a name of its first query, and any other is no column there (207).
+        await RefusedModules.Compared(server, Schema, statements, level, 60, "207");
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(110)]
+    [InlineData(120)]
+    [InlineData(130)]
+    [InlineData(140)]
+    [InlineData(150)]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task What_a_call_is_written_with_is_refused_as_haruspex_says(int level)
+    {
+        const string Declared = "DECLARE @s varchar(10), @d decimal(5,0), @i int, @big bigint, @max nvarchar(max); ";
+
+        await RefusedModules.Compared(
+            server,
+            Schema,
+            [.. Called.Select(c => $"{Declared}SELECT {c} AS z FROM dbo.g AS g"), .. Separators.Select(s => $"{Declared}SELECT (SELECT STRING_AGG(g.n, {s}) FROM dbo.g AS g) AS z FROM dbo.h AS h")],
+            level,
+            30);
     }
 
     [Theory]

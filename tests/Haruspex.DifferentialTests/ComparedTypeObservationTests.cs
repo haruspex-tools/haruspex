@@ -69,8 +69,8 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
         "INSERT dbo.one (x) SELECT DISTINCT g.x FROM f", "DECLARE @x xml; SELECT @x = g.x FROM f ORDER BY g.x", "DECLARE c CURSOR FOR SELECT g.i FROM f ORDER BY g.x",
     ];
 
-    /// <summary>Errors haruspex doesn't look for, so that it says nothing: a number of columns (205), and an ambiguous name (209).</summary>
-    private static readonly string[] Unchecked = ["205", "209"];
+    /// <summary>An error haruspex doesn't look for, so that it says nothing: an ambiguous name (209).</summary>
+    private static readonly string[] Unchecked = ["209"];
 
     [Theory]
     [InlineData(100)]
@@ -174,15 +174,12 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
 
     /// <summary>What the server refuses for something haruspex doesn't check, so that the warning names another error; the module is refused either way.</summary>
     [Theory]
-    [InlineData("SELECT 5 AS z FROM dbo.g AS g GROUP BY g.i ORDER BY g.x", "8127", "305")]
     [InlineData("SELECT CAST(NULL AS vector(3)) AS z FROM dbo.g AS g UNION SELECT g.i FROM dbo.g AS g", "206", "5335")]
-    [InlineData("SELECT g.x FROM dbo.g AS g EXCEPT SELECT g.i FROM dbo.g AS g", "206", "5335")]
     [InlineData("SELECT g.x FROM dbo.g AS g UNION SELECT g.i FROM dbo.g AS g", "5335", "5335")]
     [InlineData("SELECT SUM((SELECT g.d)) AS z FROM dbo.g AS g", "130", "8117")]
     [InlineData("SELECT SUM(MAX(g.d)) AS z FROM dbo.g AS g", "130", "8117")]
     [InlineData("SELECT SUM(MAX(g.d) OVER ()) AS z FROM dbo.g AS g", "4109", "8117")]
     [InlineData("SELECT 5 AS z FROM dbo.g AS g WHERE SUM(g.d) OVER () = 1", "4108", "8117")]
-    [InlineData("DECLARE @x xml; SELECT 5 AS z FROM dbo.g AS g GROUP BY @x", "164", "305")]
     public async Task A_module_refused_for_more_than_a_type_is_warned_of_with_the_type_s_error(string statement, string error, string warned)
     {
         var token = TestContext.Current.CancellationToken;

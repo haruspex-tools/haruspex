@@ -245,17 +245,17 @@ public partial class ExpressionTests
         // Cast_and_convert_are_of_the_target_type_whatever_the_style; A_conversion_that_cannot_overflow_keeps_every_value;
         // An_overflow_is_an_error_by_default_and_null_under_the_callers_ansi_warnings_and_arithabort_off.
         var doc = Procedure("""
-            SELECT CONVERT(decimal(19,2), amount) AS a, CONVERT(decimal(19,2), total) AS b, CAST(total AS decimal(10,2)) AS c,
-                   CONVERT(decimal(19,2), COALESCE(SUM(amount), 0)) AS d, CAST(MAX(id) AS varchar(11)) AS e, CAST(MAX(id) AS varchar(5)) AS f,
+            SELECT CONVERT(decimal(19,2), COALESCE(SUM(amount), 0)) AS d, CAST(MAX(id) AS varchar(11)) AS e, CAST(MAX(id) AS varchar(5)) AS f,
                    CONVERT(varchar(10), MAX(born), 23) AS g, CONVERT(varchar(30), MAX(at), 120) AS h, CAST(MAX(n) AS bigint) AS i,
                    CAST(MAX(label) AS int) AS j, CAST(MAX(born) AS datetime2(0)) AS k, CONVERT(decimal(19,2), MAX(n)) AS l, CAST(MAX(small) AS tinyint) AS m,
                    CAST(MAX(total) AS varchar(21)) AS o, CAST(MAX(total) AS varchar(20)) AS q, CAST(MAX(at) AS date) AS r, CAST(MAX(born) AS datetime) AS s,
                    CAST(MAX(label) AS nvarchar(4)) AS v, CAST(MAX(id) AS float) AS w, CAST(MAX(ratio) AS decimal(19,2)) AS x, CONVERT(varchar(30), MAX(total), 1) AS y
             FROM dbo.t;
             """);
-        Assert.Equal("decimal(19,2) nullable-column", Typed(doc, "a"));
-        Assert.Equal("decimal(19,2) precision-loss", Typed(doc, "b"));
-        Assert.Equal("decimal(10,2) arithmetic-overflow precision-loss", Typed(doc, "c"));
+        var each = Procedure("SELECT CONVERT(decimal(19,2), amount) AS a, CONVERT(decimal(19,2), total) AS b, CAST(total AS decimal(10,2)) AS c FROM dbo.t;");
+        Assert.Equal("decimal(19,2) nullable-column", Typed(each, "a"));
+        Assert.Equal("decimal(19,2) precision-loss", Typed(each, "b"));
+        Assert.Equal("decimal(10,2) arithmetic-overflow precision-loss", Typed(each, "c"));
         Assert.Equal("decimal(19,2) arithmetic-overflow", Typed(doc, "d"));
         Assert.Equal("varchar(11) empty-aggregate", Typed(doc, "e"));
         Assert.Equal("varchar(5) empty-aggregate arithmetic-overflow", Typed(doc, "f"));

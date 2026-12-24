@@ -107,7 +107,7 @@ many as its values (120, 213), the columns from one that can't be written on (27
 8144), a recursive CTE's queries (240), an `EXEC`'s arguments, and a temporary table's columns.
 
 **What a clause says as a whole.** Some clauses are refused for what they say, whatever the types in them are otherwise taken for (`ClauseRefusals`,
-`SortConstant`; observed at each level from 100 to 170: `RefusedClauseObservationTests`):
+`GroupRefusals`, `CallRefusals` and `SortConstant`; observed at each level from 100 to 170: `RefusedClauseObservationTests`):
 
 | Clause | Refused | Error |
 |---|---|---|
@@ -115,6 +115,11 @@ many as its values (120, 213), the columns from one that can't be written on (27
 | the same | a column of their own query, in a subquery of them too | 4115 |
 | `ORDER BY` | a position the select list doesn't have; any other constant; a variable | 108, 408, 1008 |
 | the `ORDER BY` of a window, of `WITHIN GROUP` and of `JSON_ARRAYAGG` | a whole number from 1; any other constant | 5308, 5309 |
+| `GROUP BY` | an item without a column of its own query; one with a subquery or an aggregate | 164, 144 |
+| the select list, `HAVING` and `ORDER BY` of a grouped query | a column of that query that no item has, outside every aggregate | 8120, 8121, 8127 |
+| `SELECT DISTINCT … ORDER BY` | a column or an expression that isn't selected | 145 |
+| the `ORDER BY` of a statement's own set operation | an expression | 104 |
+| a set operation | queries of different numbers of columns | 205 |
 | `SELECT … INTO` | a column without a name | 1038 |
 | a table variable, or the table a function returns | a name twice, spaces at its end aside | 2705 |
 
@@ -126,10 +131,34 @@ many as its values (120, 213), the columns from one that can't be written on (27
 - A constant is a literal, signed or in parentheses, or `NULL`. The server takes `1 + 1`, `CAST(1 AS int)` and `LEN('a')` for constants too, but not `UPPER('a')` or `ISNULL('a', 'b')`, and
   no rule for it was found.
 - The columns of a table variable are read before anything the module names is looked for, so 2705 refuses it over a missing table too, but not over a missing type (2715).
+- A query is grouped where it has a `GROUP BY`, a `HAVING` or an aggregate of its own. An aggregate is of the innermost query that has a column in it, so `(SELECT h.k + SUM(g.a) FROM h)` groups
+  the query of `g`, and is created. What a correlated subquery reads counts, and a star in the select list does, but not under `EXISTS`.
+- A column that an item has only inside an expression, `GROUP BY a + 1`, may be read as `a + 1` and not as `a`. Nothing is said of it.
+- An expression a `DISTINCT` or a set operation is sorted by counts only where it surely stays one (`ComputedExpression`). The server takes `CASE WHEN 1 = 1 THEN id END` and
+  `CASE id WHEN NULL THEN 1 ELSE id END` for the column `id`. Beside a selected expression, only a column that is neither selected nor inside one counts.
+- A derived table's, a CTE's, a subquery's and a view's set operation may be sorted by an expression.
+- With a `FOR` clause on the last query of an `INTERSECT`, a subquery counts the document as that query's one column, and a statement counts the query's own columns.
 - An `INSERT`, `UPDATE`, `DELETE` or `MERGE` gives 207 for a column in its `TOP`, which isn't checked.
 
 They come in the order the server binds a query: the `FROM`, the `WHERE`, the `GROUP BY`, the `HAVING`, the select list, the `ORDER BY`, and then `TOP` or
-`FETCH`, `OFFSET`, `DISTINCT` and `INTO`. Within a clause each is found after its item's own expression, in the text's order, and before what the item's type is compared as (305).
+`FETCH`, `OFFSET`, `DISTINCT` and `INTO`. Within a clause each is found after its item's own expression, in the text's order, and before what the item's type is compared as (305). Two come elsewhere:
+
+- Without a `GROUP BY` or a `HAVING`, the server finds a column outside every aggregate only at the first aggregate, `SUM(x)` in `SELECT a, SUM(x)`, once that one is found to be refused or not.
+- A column in a window's `PARTITION BY` or `ORDER BY` is found before the function's arguments are looked at, and one in those arguments before their types are.
+
+A set operation's widths come after both of its queries and before the types of its columns. A `UNION` then finds what it can't compare (5335) before what it can't convert (206), and an
+`INTERSECT` or an `EXCEPT` after, once for all of them that are combined with each other.
+
+**What a call is written with.** These are refused for how they are written, after what is inside them:
+
+| Call | Refused | Error |
+|---|---|---|
+| `COALESCE`; `CASE` and `IIF`; `NULLIF` | nothing but `NULL` literals to give; the same; a `NULL` literal first | 4127, 8133, 4151 |
+| `NTILE` | any type but a whole number's, or a number below 1; a column of its own query | 4116, 4195 |
+| `STRING_AGG`'s separator | a type that isn't a string's; a variable of a `max` type; a column, or anything worked out from one or from a variable | 8116, 8734, 8733 |
+| `LEFT`, `RIGHT`, `SUBSTRING` | a length that is a negative whole number | 536 |
+
+`COALESCE(NULL, CAST(NULL AS int))` and `COALESCE(NULL, (SELECT NULL))` are created, and so are `ISNULL`, `CHOOSE` and `CONCAT` of `NULL`s alone. `LEFT(n, -1.5)`, `LEFT(n, -@v)` and `SUBSTRING(n, -1, 1)` are created too.
 
 **The order of conversions.** One is found where its expression ends, among decision 0233's operators, but for what a write stores:
 
@@ -164,7 +193,8 @@ read (6801), `FOR XML AUTO` with a column without a name (6809), `FOR XML RAW` w
 element in `FOR XML PATH` (6852) are refused too, and aren't checked: a value or a view's own query with one is typed.
 
 So are these, whose module is typed: a constant the server works out, as above (408, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
-10744); an aggregate or a window function in a `TOP` (162, 4108); a column twice in an `ORDER BY` (169); and a temporary table made in a function (2772).
+10744); an aggregate or a window function in a `TOP` (162, 4108); a column twice in an `ORDER BY` (169); a separator worked out from literals alone, or by a call that isn't typed, such as `UPPER(',')` and
+  `REPLACE(@s, 'a', 'b')` (8733); a percentile below level 110 (10762), which comes before a column beside its group; an aggregate over the columns of two queries (8124); and a temporary table made in a function (2772).
 
 **Conversions left out:**
 

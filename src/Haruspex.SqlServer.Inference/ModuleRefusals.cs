@@ -157,15 +157,16 @@ internal static class ModuleRefusals
 
     private static ExpressionsAtCreate Pass(Summaries summaries, Binder binder, bool inFunction, OperandType? returns)
     {
-        var reads = new ColumnReads(binder);
+        var reads = new ColumnReads(summaries.OperandTypes, binder);
         return new(
             summaries.OperandTypes,
             binder,
             new ConversionRefusals(summaries.OperandTypes, binder, summaries.Model.CompatibilityLevel, returns),
             new ComparedRefusals(summaries.OperandTypes, binder, summaries.Model, summaries.Model.CompatibilityLevel),
             new ClauseRefusals(summaries.OperandTypes, binder, reads, summaries.Model, inFunction),
+            new GroupRefusals(reads, binder, summaries.Model),
             reads,
-            [new OperatorRefusals(summaries.Model.CompatibilityLevel), new CastRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new ArgumentRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel)]);
+            [new OperatorRefusals(summaries.Model.CompatibilityLevel), new CastRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new ArgumentRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new CallRefusals(binder, summaries.Model.CompatibilityLevel)]);
     }
 
     /// <summary>What the declared level refuses in <paramref name="definition"/> at CREATE (<see cref="Typer.RefusedAtCreate"/>) and where, or null.</summary>

@@ -16,9 +16,11 @@ public partial class IrFieldTextTests
 
     private const string OrderSummary = """
         CREATE PROCEDURE shop.order_summary @order_id int AS
-        SELECT count(l.line_id) AS line_count, sum(l.price) AS total, max(l.shipped_at) AS last_shipped, o.note, o.placed_at
-        FROM shop.customer_order AS o LEFT JOIN shop.order_line AS l ON l.order_id = o.order_id
-        WHERE o.order_id = @order_id;
+        SELECT s.line_count, s.total, s.last_shipped, p.note, p.placed_at
+        FROM (SELECT count(l.line_id) AS line_count, sum(l.price) AS total, max(l.shipped_at) AS last_shipped
+              FROM shop.customer_order AS o LEFT JOIN shop.order_line AS l ON l.order_id = o.order_id
+              WHERE o.order_id = @order_id) AS s
+        CROSS JOIN shop.customer_order AS p WHERE p.order_id = @order_id;
         """;
 
     private static IrDocument Infer(string procedures = OrderSummary) =>

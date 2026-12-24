@@ -8,7 +8,8 @@ namespace Haruspex.Tests.Cli;
 /// <summary>
 /// <c>haruspex explain</c> (<see cref="Explain"/>): why a field is what it is, read from the committed IR alone, with the line of
 /// SQL each step refers to when that SQL is at hand and the reference alone when it isn't. The example is
-/// <c>shop.order_summary</c>: a count, a sum and a <c>MAX</c> over a <c>LEFT JOIN</c> without <c>GROUP BY</c>.
+/// <c>shop.order_summary</c>: a count, a sum and a <c>MAX</c> over a <c>LEFT JOIN</c> without <c>GROUP BY</c>, in a derived table beside a column
+/// as it is declared.
 /// </summary>
 public class ExplainTests
 {
@@ -25,14 +26,15 @@ public class ExplainTests
         """;
 
     private const string OrderSummary = """
-        CREATE PROCEDURE shop.order_summary @order_id int AS
+        CREATE PROCEDURE shop.order_summary @order_id int AS SELECT s.line_count, s.total, s.last_shipped, p.placed_at FROM (
         SELECT count(l.line_id) AS line_count,
                sum(l.price) AS total,
                max(l.shipped_at) AS last_shipped,
-               o.placed_at
+               max(l.price) AS dearest
         FROM shop.customer_order AS o
         LEFT JOIN shop.order_line AS l ON l.order_id = o.order_id
-        WHERE o.order_id = @order_id;
+        WHERE o.order_id = @order_id) AS s
+        CROSS JOIN shop.customer_order AS p WHERE p.order_id = @order_id;
         """;
 
     private const string Config = """{ "source": "db", "out": "generated", "schemas": { "shop": { "include": ["*"] } } }""";
@@ -345,7 +347,7 @@ public class ExplainTests
     {
         using var folder = Generated();
         folder.File("release/db/tables.sql", Tables);
-        folder.File("release/db/procedures.sql", OrderSummary.Replace("o.placed_at\n", "o.order_id\n", StringComparison.Ordinal));
+        folder.File("release/db/procedures.sql", OrderSummary.Replace("p.placed_at", "p.order_id", StringComparison.Ordinal));
         Assert.Equal(0, Run(folder, "generate", "--baseline", "release/db").ExitCode);
 
         var (exitCode, output, _) = Run(folder, "explain", "shop.order_summary", "placed_at", "--config", "haruspex.json");
@@ -595,7 +597,7 @@ public class ExplainTests
     {
         using var folder = Generated();
         folder.File("release/db/tables.sql", Tables);
-        folder.File("release/db/procedures.sql", OrderSummary.Replace("o.placed_at\n", "o.order_id\n", StringComparison.Ordinal));
+        folder.File("release/db/procedures.sql", OrderSummary.Replace("p.placed_at", "p.order_id", StringComparison.Ordinal));
         Assert.Equal(0, Run(folder, "generate", "--baseline", "release/db").ExitCode);
 
         var output = Run(folder, "explain", "shop.order_summary", "placed_at").Output;

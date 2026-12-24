@@ -84,14 +84,22 @@ internal sealed class ClauseRefusals(OperandTypes types, Binder binder, ColumnRe
     private void Whole(ScalarExpression count, string shown, string error, QueryScope around, List<PlacedRefusal> found)
     {
         // An aggregate or a window function may not be here at all (162, 4108), whatever it gives.
-        if (!observed || !AllThere(count) || types.Of(count, around, binder) is not { } type || Computes(count)
-            || type.Type?.Type.IsAnyOf(BuiltInType.TinyInt, BuiltInType.SmallInt, BuiltInType.Int, BuiltInType.BigInt) == true
-            || (type.Type?.Type.IsAnyOf(BuiltInType.Decimal, BuiltInType.Numeric) == true && !HasFraction(count, type)))
+        if (!observed || !AllThere(count) || types.Of(count, around, binder) is not { } type || Parts.Of(count) is { Aggregates.Count: > 0 } or { HasWindow: true } || IsWhole(count, type))
         {
             return;
         }
 
         found.Add(new PlacedRefusal(count, After(count), new ModuleRefusal($"{shown} is given {type.Text}, which SQL Server refuses (error {error})", "give it an `int` or a `bigint`")));
+    }
+
+    /// <summary>Whether a number of rows, or of groups, is of a type that holds whole numbers, or may be one the server takes for one.</summary>
+    /// <param name="count">The number.</param>
+    /// <param name="type">Its type.</param>
+    public static bool IsWhole(ScalarExpression count, OperandType type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return type.Type?.Type.IsAnyOf(BuiltInType.TinyInt, BuiltInType.SmallInt, BuiltInType.Int, BuiltInType.BigInt) == true
+            || (type.Type?.Type.IsAnyOf(BuiltInType.Decimal, BuiltInType.Numeric) == true && !HasFraction(count, type));
     }
 
     /// <summary>
@@ -106,25 +114,6 @@ internal sealed class ClauseRefusals(OperandTypes types, Binder binder, ColumnRe
         ScalarSubquery { QueryExpression: QuerySpecification { SelectElements: [SelectScalarExpression { Expression: NumericLiteral literal }] } } => HasFraction(literal, type),
         _ => type is { Declared: true, Type.Scale: > 0 },
     };
-
-    /// <summary>Whether an expression calls an aggregate or a window function of its own, outside any subquery.</summary>
-    private static bool Computes(ScalarExpression expression)
-    {
-        var calls = new OwnCalls();
-        expression.Accept(calls);
-        return calls.Found;
-    }
-
-    private sealed class OwnCalls : TSqlFragmentVisitor
-    {
-        public bool Found { get; private set; }
-
-        public override void Visit(FunctionCall node) => Found |= node.OverClause is not null || Typer.IsAggregate(node);
-
-        public override void ExplicitVisit(ScalarSubquery node)
-        {
-        }
-    }
 
     // ---- what is sorted by -------------------------------------------------------------------------------------------------
 
@@ -146,7 +135,7 @@ internal sealed class ClauseRefusals(OperandTypes types, Binder binder, ColumnRe
         }
         else if (sorted.Position is { } position)
         {
-            var count = Count(query);
+            var count = Count(query, binder);
             if (position < 1 || position > count)
                 Add("108", $"{shown} names column {position.ToString(CultureInfo.InvariantCulture)} of the select list{(count is 1 ? ", which has 1" : count is { } all ? string.Create(CultureInfo.InvariantCulture, $", which has {all}") : "")}", "order by a column's name, or by its position in the select list");
         }
@@ -160,8 +149,12 @@ internal sealed class ClauseRefusals(OperandTypes types, Binder binder, ColumnRe
     }
 
     /// <summary>How many columns a select list has, or null where a star in it can't be expanded.</summary>
-    private int? Count(BoundSpecification query)
+    /// <param name="query">The query.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public static int? Count(BoundSpecification query, Binder binder)
     {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(binder);
         var count = 0;
         foreach (var element in query.Query.SelectElements)
         {
@@ -199,7 +192,8 @@ internal sealed class ClauseRefusals(OperandTypes types, Binder binder, ColumnRe
         var unnamed = names.ToList().FindIndex(n => n is null);
         if (unnamed >= 0)
         {
-            found.Add(new PlacedRefusal(select, End(select), new ModuleRefusal(
+            // Past what the last item of an ORDER BY is refused for.
+            found.Add(new PlacedRefusal(query.Syntax, After(select) + 1, new ModuleRefusal(
                 string.Create(CultureInfo.InvariantCulture, $"SELECT … INTO {FragmentText.OneLine(into)} has no name for column {unnamed + 1}, which SQL Server refuses (error 1038)"),
                 "name it with AS")));
         }
@@ -225,6 +219,14 @@ internal sealed class ClauseRefusals(OperandTypes types, Binder binder, ColumnRe
                 return;
             }
         }
+    }
+
+    /// <summary>Where a set operation is combined: past its two queries, and before an <c>ORDER BY</c> of its own.</summary>
+    /// <param name="set">The operation.</param>
+    public static int Combined(BoundSetOperation set)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        return End(set.Operation.SecondQueryExpression);
     }
 
     // ---- where ---------------------------------------------------------------------------------------------------------------

@@ -42,7 +42,7 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
         switch (node)
         {
             case ExpressionGroupingSpecification grouped:
-                Compares("GROUP BY", grouped.Expression, scope.TypeOf(grouped.Expression), grouped, found);
+                Compares("GROUP BY", grouped.Expression, scope.TypeOf(grouped.Expression), grouped, found, ClauseRefusals.After(grouped));
                 break;
 
             // A window's come after the call's own arguments.
@@ -112,11 +112,13 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
     /// <summary>What a set operation compares, once both of its queries are bound and before their columns are combined.</summary>
     /// <param name="set">The operation.</param>
     /// <param name="chain">The outermost operation of the chain it is combined with, or itself.</param>
+    /// <param name="outermost">The operation after whose queries it is compared (<see cref="QueryChain.ComparedTogether"/>), or itself.</param>
     /// <param name="found">What is found.</param>
-    public void Operation(BoundSetOperation set, BoundSetOperation chain, List<PlacedRefusal> found)
+    public void Operation(BoundSetOperation set, BoundSetOperation chain, BoundSetOperation outermost, List<PlacedRefusal> found)
     {
         ArgumentNullException.ThrowIfNull(set);
         ArgumentNullException.ThrowIfNull(chain);
+        ArgumentNullException.ThrowIfNull(outermost);
         ArgumentNullException.ThrowIfNull(found);
         var operation = set.Operation;
         if (operation.All || types.Given([.. BoundQueries.Of(set)], binder) is not { Count: > 0 } given)
@@ -127,8 +129,7 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
         OperandType? Compared(int column) =>
             given.Select(q => q[column]).FirstOrDefault(t => Of(t) is not null) is { } type
             && (all is null ? type.Type?.Type != BuiltInType.Vector : !ImplicitConversion.VectorBesideString([.. all.Select(q => q[column])])) ? type : null;
-        var second = operation.SecondQueryExpression;
-        Compares(operation.BinaryQueryExpressionType.ToString().ToUpperInvariant(), [.. given[0].Select((_, i) => Compared(i))], "5335", operation, second.StartOffset + second.FragmentLength, found);
+        Compares(operation.BinaryQueryExpressionType.ToString().ToUpperInvariant(), [.. given[0].Select((_, i) => Compared(i))], "5335", outermost.Operation, ClauseRefusals.Combined(outermost), found);
     }
 
     /// <summary>What the <c>ORDER BY</c> of a set operation compares, once the columns are combined.</summary>
