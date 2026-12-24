@@ -658,16 +658,22 @@ CHECKSUM({0})
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(j AS varchar(5)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(jn AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
+    h -> int number/int32 {[-2147483648 2147483647]}, never null
+    sv -> int number/int32 {[-2147483648 2147483647]}, never null
 CHECKSUM({0}, id)
     CAST(j AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(j AS varchar(5)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(jn AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
+    h -> int number/int32 {[-2147483648 2147483647]}, never null
+    sv -> int number/int32 {[-2147483648 2147483647]}, never null
 BINARY_CHECKSUM({0})
     CAST(j AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(j AS varchar(5)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(jn AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
+    h -> int number/int32 {[-2147483648 2147483647]}, never null
+    sv -> int number/int32 {[-2147483648 2147483647]}, never null
 ISNUMERIC({0})
     CAST(j AS nvarchar(max)) -> int number/int32 {[0 1]}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> int number/int32 {[0 1]}, never null

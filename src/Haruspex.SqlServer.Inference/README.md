@@ -4530,7 +4530,10 @@ says why each claims what it does.
   (`Format_refuses_a_value_that_is_not_a_number_or_a_date_and_a_format_or_culture_that_is_not_a_string`).
 - **`CHECKSUM(…)`** and **`BINARY_CHECKSUM(…)`**, of arguments or of every column (`*`): `int`, never null, over NULL arguments
   too. `CHECKSUM` refuses `xml`, `json`, `text`, `ntext`, `image`, a spatial or vector value and the NULL literal (8116);
-  `BINARY_CHECKSUM` skips them, and is refused only when given nothing else (8184). A call it refuses is not modelled; the `*`
+  `BINARY_CHECKSUM` skips them, and is refused only when given nothing else (8184). Both read a `hierarchyid` and a `sql_variant`
+  (`Checksum_and_binary_checksum_read_a_hierarchyid_and_a_sql_variant_and_no_other_type_without_a_scalar_model`), and an alias type is read as the type under it
+  (`A_checksum_of_an_alias_type_reads_skips_or_refuses_it_as_the_type_under_it`). A call either
+  refuses is not modelled, and nor is one of a value whose type isn't known exactly (`Typer.Opaque`); the `*`
   form is typed without checking the columns, since a table holding one it refuses gives no value at all
   (`Checksum_and_binary_checksum_are_int_never_null_even_over_only_nulls`).
 - **`ISNUMERIC(x)`** of a string, a number, a `bit`, binary, a `uniqueidentifier`, a `datetime` or a `smalldatetime`, or the NULL

@@ -9309,7 +9309,7 @@ CHECKSUM(u) -> int number/int32 {[-2147483648 2147483647]}
 CHECKSUM(bin4) -> int number/int32 {[-2147483648 2147483647]}
 CHECKSUM(vb10) -> int number/int32 {[-2147483648 2147483647]}
 CHECKSUM(x) -> unknown refused: dbo.p9310: CHECKSUM(x) is given xml, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `CHECKSUM` takes.
-CHECKSUM(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+CHECKSUM(sv) -> int number/int32 {[-2147483648 2147483647]}
 CHECKSUM(j) -> unknown refused: dbo.p9312: CHECKSUM(j) is given json, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `CHECKSUM` takes.
 CHECKSUM(1) -> int number/int32 {[-2147483648 2147483647]}
 CHECKSUM(12345) -> int number/int32 {[-2147483648 2147483647]}
@@ -9349,7 +9349,7 @@ CHECKSUM(u, id) -> int number/int32 {[-2147483648 2147483647]}
 CHECKSUM(bin4, id) -> int number/int32 {[-2147483648 2147483647]}
 CHECKSUM(vb10, id) -> int number/int32 {[-2147483648 2147483647]}
 CHECKSUM(x, id) -> unknown refused: dbo.p9350: CHECKSUM(x, id) is given xml as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `CHECKSUM` takes.
-CHECKSUM(sv, id) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+CHECKSUM(sv, id) -> int number/int32 {[-2147483648 2147483647]}
 CHECKSUM(j, id) -> unknown refused: dbo.p9352: CHECKSUM(j, id) is given json as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `CHECKSUM` takes.
 CHECKSUM(1, id) -> int number/int32 {[-2147483648 2147483647]}
 CHECKSUM(12345, id) -> int number/int32 {[-2147483648 2147483647]}
@@ -9389,7 +9389,7 @@ BINARY_CHECKSUM(u) -> int number/int32 {[-2147483648 2147483647]}
 BINARY_CHECKSUM(bin4) -> int number/int32 {[-2147483648 2147483647]}
 BINARY_CHECKSUM(vb10) -> int number/int32 {[-2147483648 2147483647]}
 BINARY_CHECKSUM(x) -> unknown refused: dbo.p9390: BINARY_CHECKSUM(x) is given xml, which SQL Server refuses (error 8184), so the procedure cannot be created; convert it to a type `BINARY_CHECKSUM` takes.
-BINARY_CHECKSUM(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+BINARY_CHECKSUM(sv) -> int number/int32 {[-2147483648 2147483647]}
 BINARY_CHECKSUM(j) -> unknown refused: dbo.p9392: BINARY_CHECKSUM(j) is given json, which SQL Server refuses (error 8184), so the procedure cannot be created; convert it to a type `BINARY_CHECKSUM` takes.
 BINARY_CHECKSUM(1) -> int number/int32 {[-2147483648 2147483647]}
 BINARY_CHECKSUM(12345) -> int number/int32 {[-2147483648 2147483647]}

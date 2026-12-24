@@ -120,4 +120,54 @@ public class OpaqueFunctionObservationTests(SqlServerFixture server)
         Assert.Equal("int: 2,0,NULL", await Rows(session, "SELECT DATALENGTH(t.tx) AS v FROM dbo.t AS t ORDER BY t.id;"));
         Assert.Equal("int: 4,0,NULL", await Rows(session, "SELECT DATALENGTH(t.sv) AS v FROM dbo.t AS t ORDER BY t.id;"));
     }
+
+    [Fact]
+    public async Task A_checksum_of_an_alias_type_reads_skips_or_refuses_it_as_the_type_under_it()
+    {
+        var (database, session) = await OpenAsync();
+        await using var both = database;
+        await using var open = session;
+        await AliasAsync(session);
+        foreach (var level in Levels)
+        {
+            await Rows(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
+            foreach (var column in Aliased)
+            {
+                foreach (var call in (string[])[$"CHECKSUM(r.{column})", $"BINARY_CHECKSUM(r.{column})", $"BINARY_CHECKSUM(r.{column}, r.id)"])
+                {
+                    var said = await Rows(session, $"SELECT {call} AS v FROM dbo.a AS r ORDER BY r.id;");
+                    Assert.Equal((call, await Rows(session, $"SELECT {call} AS v FROM dbo.t AS r ORDER BY r.id;")), (call, said));
+                    Assert.DoesNotContain("NULL", said, StringComparison.Ordinal);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Checksum_and_binary_checksum_read_a_hierarchyid_and_a_sql_variant_and_no_other_type_without_a_scalar_model()
+    {
+        var (database, session) = await OpenAsync();
+        await using var both = database;
+        await using var open = session;
+        foreach (var level in Levels)
+        {
+            await Rows(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
+            foreach (var (column, _, _, _) in Types)
+            {
+                var read = column is "h" or "sv";
+                foreach (var (call, refused) in ((string, int)[])[($"CHECKSUM(t.{column})", 8116), ($"CHECKSUM(t.id, t.{column})", 8116), ($"BINARY_CHECKSUM(t.{column})", 8184), ($"BINARY_CHECKSUM(t.{column}, NULL)", 8184)])
+                {
+                    var said = await Rows(session, $"SELECT {call} AS v FROM dbo.t AS t ORDER BY t.id;");
+                    if (read)
+                        Assert.Equal((call, true, false), (call, said.StartsWith("int: ", StringComparison.Ordinal), said.Contains("NULL", StringComparison.Ordinal)));
+                    else
+                        Assert.Equal((call, $"error {refused}"), (call, said));
+                }
+
+                // Beside a value it reads, BINARY_CHECKSUM skips one it can't, and is never NULL.
+                var beside = await Rows(session, $"SELECT BINARY_CHECKSUM(t.{column}, t.id) AS v FROM dbo.t AS t ORDER BY t.id;");
+                Assert.Equal((column, true, false), (column, beside.StartsWith("int: ", StringComparison.Ordinal), beside.Contains("NULL", StringComparison.Ordinal)));
+            }
+        }
+    }
 }

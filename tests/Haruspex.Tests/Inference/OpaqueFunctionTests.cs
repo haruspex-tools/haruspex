@@ -74,4 +74,39 @@ public class OpaqueFunctionTests
     [InlineData("CASE WHEN k.id = 1 THEN k.sv ELSE k.sv END")]
     public void Datalength_of_a_value_whose_type_is_not_known_exactly_stays_unknown(string argument) =>
         Assert.IsType<IrUnknownType>(Read($"datalength({argument})").Type);
+
+    [Theory]
+    [InlineData("checksum(k.h)")]
+    [InlineData("checksum(k.svn)")]
+    [InlineData("checksum(k.id, k.hn, k.name)")]
+    [InlineData("binary_checksum(k.hn)")]
+    [InlineData("binary_checksum(k.sv, k.id)")]
+    [InlineData("binary_checksum(k.jn, k.id)")]
+    [InlineData("checksum(k.p)")]
+    [InlineData("binary_checksum(k.p)")]
+    [InlineData("binary_checksum(k.pn, k.id)")]
+    [InlineData("binary_checksum(k.tx, k.ntx, k.img, k.x, k.g, k.gm, k.v, NULL, k.id)")]
+    public void A_checksum_of_what_the_server_reads_is_an_int_never_null(string call) => IsInt(Read(call));
+
+    [Theory]
+    [InlineData("checksum(k.g)")]
+    [InlineData("binary_checksum(k.j, k.g, NULL)")]
+    [InlineData("binary_checksum(k.id, json_object('a': 1))")]
+    public void A_checksum_the_server_refuses_or_of_a_type_not_known_exactly_stays_unknown(string call) =>
+        Assert.IsType<IrUnknownType>(Read(call).Type);
+
+    [Theory]
+    [InlineData("checksum(k.j)")]
+    [InlineData("checksum(k.id, k.tx)")]
+    [InlineData("checksum(k.v)")]
+    [InlineData("checksum(k.pn)")]
+    [InlineData("binary_checksum(k.j)")]
+    public void A_procedure_with_a_checksum_surely_refused_is_one_the_server_does_not_create(string call) => IsRefused(call);
+
+    private static void IsRefused(string call)
+    {
+        var doc = InferProcedure.Infer("dbo.p", ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT {call} AS r FROM dbo.crate AS k;"));
+        Assert.Null(Assert.Single(doc.Objects).Results);
+        Assert.Contains("SQL Server refuses", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+    }
 }
