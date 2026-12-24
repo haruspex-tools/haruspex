@@ -29,23 +29,9 @@ internal static class JsonTextNotes
     /// </summary>
     public static IEnumerable<Diagnostic> In(DatabaseModel model, IReadOnlyList<QueryFile> queries, IEnumerable<Diagnostic> read)
     {
-        var bodies = new List<(SourceSpan Span, TSqlFragment? Body)>();
-        bodies.AddRange(model.Procedures.Select(p => (p.Span, (TSqlFragment?)Statements(p.Body))));
-        bodies.AddRange(model.Triggers.Select(t => (t.Span, (TSqlFragment?)Statements(t.Body))));
-        bodies.AddRange(model.Views.Select(v => (v.Span, (TSqlFragment?)v.Query)));
-        bodies.AddRange(model.Functions.Select(f => (f.Span, f switch
-        {
-            ScalarFunction scalar => (TSqlFragment?)Statements(scalar.Body),
-            TableFunction table => Statements(table.Body),
-            InlineFunction inline => inline.Query,
-        })));
-        bodies.AddRange(queries.Select(q => (q.Span, (TSqlFragment?)q.Statements)));
-
         var notes = new List<(SourceLocation At, Diagnostic Note)>();
-        foreach (var (span, body) in bodies)
+        foreach (var (span, body) in Bodies(model, queries))
         {
-            if (body is null)
-                continue;
             var finder = new Finder();
             body.Accept(finder);
             notes.AddRange(finder.Found.Select(f => (span.At(f.Expression), Note(span.At(f.Expression), f.Expression, f.Aggregated))));
@@ -60,6 +46,27 @@ internal static class JsonTextNotes
         return notes
             .OrderBy(n => n.At.File, StringComparer.Ordinal).ThenBy(n => n.At.Line).ThenBy(n => n.At.Column)
             .Select(n => n.Note);
+    }
+
+    /// <summary>The body of every module of the project written in T-SQL, and of every query file, with where it is.</summary>
+    internal static IEnumerable<(SourceSpan Span, TSqlFragment Body)> Bodies(DatabaseModel model, IReadOnlyList<QueryFile> queries)
+    {
+        var bodies = new List<(SourceSpan Span, TSqlFragment? Body)>();
+        bodies.AddRange(model.Procedures.Select(p => (p.Span, (TSqlFragment?)Statements(p.Body))));
+        bodies.AddRange(model.Triggers.Select(t => (t.Span, (TSqlFragment?)Statements(t.Body))));
+        bodies.AddRange(model.Views.Select(v => (v.Span, (TSqlFragment?)v.Query)));
+        bodies.AddRange(model.Functions.Select(f => (f.Span, f switch
+        {
+            ScalarFunction scalar => (TSqlFragment?)Statements(scalar.Body),
+            TableFunction table => Statements(table.Body),
+            InlineFunction inline => inline.Query,
+        })));
+        bodies.AddRange(queries.Select(q => (q.Span, (TSqlFragment?)q.Statements)));
+        foreach (var (span, body) in bodies)
+        {
+            if (body is not null)
+                yield return (span, body);
+        }
     }
 
     private static StatementList? Statements(ModuleBody body) => body is SqlBody { Statements: var statements } ? statements : null;

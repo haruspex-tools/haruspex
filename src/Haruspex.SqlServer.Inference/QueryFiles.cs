@@ -110,6 +110,10 @@ internal sealed class QueryFiles(DatabaseModel model, Summaries summaries)
 
         var uses = new ParameterUses(model, file.Span, summaries.Bindings.For(file.Span, SchemaSearch.Caller));
         new Walker(model, file.Span, SchemaSearch.Caller, summaries, context: CallContext.Top, uses: uses).Walk(file.Declared, copy);
+
+        // A key compared with a parameter that has no type yet fixes no row, so what this walk says of the file's rows isn't kept: the walk
+        // of what runs says it again, with the types.
+        summaries.Several.RemoveWhere(at => at.File == file.Span.Start.File);
         return uses.Found;
     }
 

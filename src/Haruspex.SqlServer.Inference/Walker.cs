@@ -702,6 +702,8 @@ internal sealed partial class Walker
         // Set_rowcount_caps_the_rows_of_a_query_and_lasts_until_the_procedure_returns).
         if (state.RowLimit == 1 && result.Cardinality == IrCardinality.Many)
             result = result with { Cardinality = IrCardinality.AtMostOne };
+        if (result is { Several: { } several, Cardinality: IrCardinality.Many, Shape: not UnknownShape })
+            summaries.Several.Add(several);
         appended++;
         WarnUnnamed(result);
         return state.WithResults(state.Results.Append(result, At(select)));

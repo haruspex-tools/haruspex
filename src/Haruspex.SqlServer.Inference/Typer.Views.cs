@@ -301,6 +301,7 @@ internal sealed partial class Typer
                     ? relation with
                     {
                         Rows = row.Rows,
+                        CommittedRows = row.CommittedRows,
                         AtLeastOne = row.Rows == IrCardinality.One,
                         Keys = Keys(query, row, scope),
 

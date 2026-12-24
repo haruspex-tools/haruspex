@@ -2441,7 +2441,7 @@ side is evaluated once for each row of its left input. Each rule is observed in 
   An outer `WHERE` on a right-side column proves the row matched, as for a left join, and drops `unmatched-lateral-row`. Joins inside an
   `OUTER APPLY`'s right side refine as an outer join's optional side does.
 - **Cardinality.** A right side of at most one row per outer row (`TOP (1)`, an aggregate, a key fixed by the outer row,
-  a one-row `VALUES`) counts as fixed in `Cardinality.Keyed`, so the query keeps the outer side's bound: at most one stays at most one,
+  a one-row `VALUES`) counts as fixed in `Cardinality.Fixed`, so the query keeps the outer side's bound: at most one stays at most one,
   for `OUTER APPLY` (one null-extended row at most) and `CROSS APPLY` alike (`Top_1_applied_gives_at_most_one_row_for_every_outer_row`).
   Otherwise many.
 - **Claims less, written down.** The outer query's own `WHERE` facts are not yet pushed while the right side is read
@@ -3039,6 +3039,25 @@ columns by the sources they read. Microsoft's page describes the nesting only lo
 - **Not modelled:** `AUTO` over a set operation, a pseudo-column such as `$IDENTITY`, a column binding can't resolve, a function
   call binding can't resolve (a synonym for a function among them), and a column of a full-text function or of `inserted` or
   `deleted`, none of them observed; a synonym without an alias, and `ROOT` without a name under `AUTO`, as above.
+
+## JSON that may be several objects
+
+`FOR JSON … WITHOUT_ARRAY_WRAPPER` over a query not proved to return one row at most is claimed as one object and warned of, HAR2111
+([decision 0240](../../docs/decisions/0240-json-without-its-array-wrapper-is-claimed-as-one-object.md)). `Cardinality.Of` counts a second time for
+it (`Row.CommittedRows`), and no claim rests on that count: every row read is taken as committed, a key may be compared with any expression that
+is one value for the whole query (`Cardinality.IsOneValue`), and a CTE's count is known, though the cardinality of a query over a CTE is still
+many. Under `AUTO` the query is one object (`Typer.IsOneObject`) when a column of a second source nests the rows and the outermost source is one
+row on its own (`Cardinality.IsOneRow`): its key is fixed whatever the other sources are, or it is a relation of one row that no `APPLY` reads, and
+it isn't an outer join's optional side.
+
+A result's warning waits for the walk, since `SET ROWCOUNT 1` bounds a result and no subquery. A walk that only finds the types of a query
+file's undeclared variables warns of nothing. What an `INSERT` or a `MERGE` writes to a permanent table is read for this warning only.
+
+`SeveralObjects` then finds what reads each subquery, from the SQL, and words the message by it: `json_query`, `OPENJSON`, `json_value`,
+`json_modify` and a conversion to `json`. It looks through what gives the text back (`ISNULL`, `COALESCE`, `CAST`, `REPLACE`, `LTRIM` and their kin)
+and through a variable, which the message then names. It says nothing where the text is a part of an array, by the literals before it, or may be
+one, after a value that isn't a literal, or where the SQL only asks about it. A variable is found by its name, without following the order of the
+statements. Every row and reader is observed in `SeveralObjectsObservationTests`.
 
 ## JSON built here, traced
 
