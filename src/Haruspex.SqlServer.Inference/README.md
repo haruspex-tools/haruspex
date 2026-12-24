@@ -1903,7 +1903,8 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   (`Case_iif_choose_and_coalesce_over_json_are_text_unless_the_server_folds_them_to_one_branch`). Where it stands decides what
   folds ([decision 0179](../../docs/decisions/0179-a-case-over-json-is-typed-where-it-nests-as-one-thing-in-that-place.md);
   "What the server folds" below). That is JSON held as text: one result of the type `json` makes the whole `json` ("The type of JSON", below), so
-  a CASE or IIF with a result that is, or may be, of that type is unknown, unless it is returned as rows or only its text is read.
+  a CASE or IIF with a result of that type is live JSON of what its results hold wherever it nests, where each is JSON or NULL, and unknown
+  where another may not be JSON, or where a result only may be of that type; returned as rows, or where only its text is read, it is text.
   Otherwise one with a result of `nvarchar(max)` JSON built here is typed in four places:
   - **Anywhere**, as JSON text of what its results hold, when every condition compares a table's stored column with a literal
     other than NULL, or tests one for NULL, and the last result is absent, NULL, a string literal or `json_query` of one.
@@ -2790,7 +2791,7 @@ and `SELECT … INTO`. Each rule is observed in `SetJoinObservationTests`.
   JSON (`Json_through_a_set_operation_is_text_except_json_query`), and the column has one form for every row. A `UNION` with a
   query whose JSON is built from a table's rows is text in every row, whatever the order
   (`A_union_over_json_built_from_rows_is_text_in_every_row`), so it is JSON text of every query's content joined, unless a query's is of
-  the type `json`, which makes the column `json` ("The type of JSON"); any other
+  the type `json`, which makes the column `json`, and live JSON of what every query gives ("The type of JSON"); any other
   set operation over live JSON is unknown ("What the server folds"). JSON text stays JSON text, its content the join of every
   query's. `FOR JSON` on a set operation is
   refused anywhere but a statement (1086, `A_for_json_subquery_over_a_set_operation_needs_a_derived_table`); over a derived
@@ -3020,6 +3021,10 @@ rule does, which claims neither. No level from 130 to 170 differs, and SQL Serve
 | `CASE`, `IIF`, `CHOOSE`, `COALESCE`, `UNION ALL` | where any result is (`One_json_value_makes_a_case_a_coalesce_and_a_union_all_json_and_datalength_of_it_an_int`) |
 | `ISNULL` | as its first argument is |
 | a vector, a graph table's id | no |
+
+So a CASE, an IIF, a COALESCE and a `UNION ALL` with a result of the type `json` are live JSON of what all their results hold, joined, where each result is
+JSON or NULL (`Typer.OfOneTypeJson`). Text beside it that may not be JSON is converted to `json` or fails (13609), which is not modelled yet, and nor is
+`CHOOSE`.
 
 A value of unknown shape says nothing of its type here, since a rule may hand back its operand's; its expression's own type is asked for instead
 (`OperandTypes`), and its document's for `json_query` and `json_modify`.

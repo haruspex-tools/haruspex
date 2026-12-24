@@ -107,6 +107,41 @@ public partial class JsonConstructorTests
         Assert.IsNotType<IrJsonText>(Field(doc, "v").Type);
     }
 
+    [Theory]
+    [InlineData("CASE WHEN j.id < 3 THEN json_object('a': j.body) END", IrNullRule.NoBranchMatched)]
+    [InlineData("iif(j.id < 3, json_object('a': j.body), NULL)", IrNullRule.NullLiteral)]
+    [InlineData("CASE WHEN j.id < 3 THEN json_object('a': j.id) ELSE json_object('a': j.body) END", null)]
+    [InlineData("coalesce(json_object('a': j.body), N'{\"a\":1}')", null)]
+    [InlineData("CASE WHEN j.id < 3 THEN json_object('a': j.body) ELSE N'{\"a\":1}' END", null)]
+    public void A_choice_of_the_type_json_nests_as_the_json_of_its_results(string choice, IrNullRule? rule)
+    {
+        foreach (var built in (string[])[$"json_object('x': {choice})", $"(SELECT {choice} AS x FOR JSON PATH)"])
+        {
+            var doc = Built(built);
+            var x = SubField(doc, "x");
+            Assert.Equal(rule is { } only ? [only] : [], Rules(x.NullableBecause));
+            Assert.All(Objects(x.Type), o => Assert.Equal("a", Assert.Single(doc.Types[o.Name].Fields).Name));
+        }
+    }
+
+    [Theory]
+    [InlineData("CASE WHEN j.id < 3 THEN j.body ELSE j.note END")]
+    [InlineData("CASE WHEN j.id < 3 THEN json_object('a': j.body) ELSE N'zz' END")]
+    [InlineData("coalesce(j.doc, j.note)")]
+    public void Text_that_may_not_be_json_beside_the_type_json_is_not_typed(string choice) =>
+        Assert.IsType<IrUnknownType>(Sub(Built($"json_object('x': {choice})"), "x"));
+
+    [Fact]
+    public void A_union_all_with_json_of_the_type_json_nests_as_the_json_of_its_queries()
+    {
+        var doc = InferProcedure.Infer("*.*", ("tables.sql", Tables), ("p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT d.v FROM (SELECT json_object('a': j.body) AS v FROM dbo.j AS j UNION ALL SELECT json_object('a': j.id) FROM dbo.j AS j) AS d FOR JSON PATH;"));
+        Assert.NotEmpty(Objects(Field(doc, "v").Type));
+    }
+
+    /// <summary>The object types a type is, itself or as a union's variants; the test fails where any is something else.</summary>
+    private static List<IrRef> Objects(IrType type) =>
+        type is IrUnion union ? [.. union.Variants.SelectMany(Objects)] : [Assert.IsType<IrRef>(type)];
+
     [Fact]
     public void A_column_select_into_makes_of_a_constructor_given_a_json_value_is_not_claimed_to_hold_text()
     {
@@ -129,10 +164,13 @@ public partial class JsonConstructorTests
     }
 
     /// <summary>The type of the key <paramref name="key"/> of the one object that the column r's JSON holds, itself or in an array.</summary>
-    private static IrType Sub(IrDocument doc, string key)
+    private static IrType Sub(IrDocument doc, string key) => SubField(doc, key).Type;
+
+    /// <summary>The key <paramref name="key"/> of the one object that the column r's JSON holds, itself or in an array.</summary>
+    private static IrField SubField(IrDocument doc, string key)
     {
         var content = Assert.IsType<IrJsonText>(Field(doc, "r").Type).Content;
         var type = content is IrArray { Items: var item } ? item : content;
-        return Fields(doc, Assert.IsType<IrRef>(type)).Single(f => f.Name == key).Type;
+        return Fields(doc, Assert.IsType<IrRef>(type)).Single(f => f.Name == key);
     }
 }

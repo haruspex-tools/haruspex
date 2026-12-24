@@ -11193,7 +11193,7 @@ COALESCE(bin4, NULL) -> binary(4) bytes {length=4}
 COALESCE(vb10, NULL) -> varbinary(10) bytes {length<=10}
 COALESCE(x, NULL) -> xml xml
 COALESCE(sv, NULL) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-COALESCE(j, NULL) -> unknown unsupported-expression: COALESCE(j, NULL): one of its results is of the type json, which makes the whole json, so it nests as JSON (observed), which is not modelled.
+COALESCE(j, NULL) -> unknown (no unknown recorded)
 COALESCE(1, NULL) -> int number/int32 {[-2147483648 2147483647]}
 COALESCE(12345, NULL) -> int number/int32 {[-2147483648 2147483647]}
 COALESCE(2.50, NULL) -> numeric(3,2) number/decimal {digits=3,2 [-9.99 9.99]}

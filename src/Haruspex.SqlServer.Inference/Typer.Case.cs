@@ -232,12 +232,13 @@ internal sealed partial class Typer
 
         var where = At(at);
 
-        // One result of the type json makes the whole CASE json, so it nests as JSON whatever the plan. The rules below are for JSON
-        // held as text, so they are asked only where every result is surely that. CHOOSE is typed only where folding is moot.
+        // One result of the type json makes the whole CASE json, so it nests as JSON whatever the plan (OfOneTypeJson). The rules
+        // below are for JSON held as text, so they are asked only where every result is surely that. CHOOSE is typed only where
+        // folding is moot.
         var ofJson = Together(given.Select(r => OfTypeJson(r.Expression, r.Value, scope)));
         var foldingMoot = ReferenceEquals(at, scope.FoldingMoot) || ReturnedAsRows(at, scope);
         if (ofJson is not false && at is not FunctionCall && !foldingMoot && given.Any(r => r.Value.IsLiveJson))
-            return NotModelled(at, ofJson is true ? OneOfTypeJson : MaybeOfTypeJson);
+            return ofJson is true ? OfOneTypeJson(at, given, JsonNulls()) : NotModelled(at, MaybeOfTypeJson);
 
         // Written into JSON by json_object or json_array, a CASE whose last result is JSON built here, and every
         // result JSON or NULL, is the JSON of the result taken (NestsAsJsonWhereWritten), unless it may be text (WrittenAsText)
@@ -438,8 +439,19 @@ internal sealed partial class Typer
         return (true, known ? content : null);
     }
 
-    /// <summary>Why a choice with a result of the type <c>json</c> is not typed as text.</summary>
-    private const string OneOfTypeJson = "one of its results is of the type json, which makes the whole json, so it nests as JSON (observed), which is not modelled.";
+    /// <summary>
+    /// A CASE, IIF or COALESCE with a result of the type <c>json</c>, which makes the whole <c>json</c>: live JSON of what its results
+    /// hold, wherever it nests and whatever the plan folds (observed:
+    /// <c>A_choice_of_the_type_json_nests_as_json_in_a_constructor_and_in_for_json</c>). Each other result is converted to
+    /// <c>json</c>, which parses it, so it is typed only where each is JSON.
+    /// </summary>
+    private Value OfOneTypeJson(TSqlFragment at, IEnumerable<(ScalarExpression Expression, Value Value)> results, EquatableArray<IrNullReason> because)
+    {
+        if (JsonContent(results) is not (true, var content))
+            return NotModelled(at, "one of its results is of the type json, which makes the whole json, and another may not be JSON, which that conversion refuses (13609, observed), so what it holds is not modelled.");
+        var held = content ?? Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(at)} is of the type json, and what one of its results holds is not known.", At(at));
+        return new Value(held, because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
+    }
 
     /// <summary>Why a choice with a result that may be of the type <c>json</c> is not typed.</summary>
     private const string MaybeOfTypeJson = "one of its results may be of the type json, which would make the whole json and nest as JSON (observed), and of any other type it may nest as text.";
@@ -461,7 +473,7 @@ internal sealed partial class Typer
         var live = values.Any(v => v.IsLiveJson);
         var ofJson = Together(arguments.Zip(values, (a, v) => OfTypeJson(a, v, scope)));
         if (live && ofJson is not false && !ReferenceEquals(coalesce, scope.FoldingMoot))
-            return NotModelled(coalesce, ofJson is true ? OneOfTypeJson : MaybeOfTypeJson);
+            return ofJson is true ? OfOneTypeJson(coalesce, arguments.Zip(values), because) : NotModelled(coalesce, MaybeOfTypeJson);
         if (live && !ReferenceEquals(coalesce, scope.FoldingMoot) && !LastResultConstant(arguments[^1]))
         {
             return NotModelled(coalesce, "over JSON, COALESCE nests as JSON in json_object where its last argument is JSON built here (observed), "

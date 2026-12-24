@@ -787,9 +787,11 @@ NULLIF({0}, {0})
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}
     CAST(jn AS nvarchar(max)) -> json text
 COALESCE({0}, NULL)
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> json text
 TRY_CAST({0} AS int)
     CAST(j AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}
@@ -1688,15 +1690,19 @@ SELECT d.e FROM dbo.g AS a LEFT JOIN (SELECT id, {0} AS e FROM dbo.g WHERE id = 
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> json text of known content
     img -> image bytes
 SELECT {0} AS e FROM dbo.g UNION ALL SELECT {0} FROM dbo.g
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> json text
     JSON_OBJECT('k': 1) -> json text of known content, never null
 SELECT {0} AS e FROM dbo.g UNION ALL SELECT NULL
+    j -> json text
     CAST(j AS nvarchar(max)) -> json text
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> json text
     JSON_OBJECT('k': 1) -> json text of known content
 SELECT {0} AS e FROM dbo.g UNION ALL SELECT 'zz'
