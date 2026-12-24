@@ -156,6 +156,8 @@ public sealed class DatabaseModel
             Descriptions = Descriptions,
             XmlSchemaCollections = XmlSchemaCollections,
             Sequences = Sequences,
+            Schemas = Schemas,
+            OtherNames = OtherNames,
             Assemblies = Assemblies,
             DdlTriggers = DdlTriggers,
             NameChanges = NameChanges,
@@ -178,6 +180,19 @@ public sealed class DatabaseModel
 
     /// <summary>The XML schema collection with this name, or null.</summary>
     public XmlSchemaCollection? FindXmlSchemaCollection(ObjectName name) => xmlSchemaCollections.GetValueOrDefault(name);
+
+    /// <summary>
+    /// The schemas the source surely creates, in the order read: <c>dbo</c>, which every database has, is not one of them. An object in
+    /// any other schema is created only where something else creates the schema first.
+    /// </summary>
+    public IReadOnlyList<CreatedSchema> Schemas { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = [];
+
+    /// <summary>
+    /// The names the source takes for what the model doesn't hold: a constraint <c>ALTER TABLE</c> adds, in its table's schema, a rule, a queue or a
+    /// table <c>SELECT … INTO</c> makes. SQL Server keeps a schema's constraints and other objects in one set of names, so such a name may be taken
+    /// before a table that uses it is created.
+    /// </summary>
+    public IReadOnlyList<ObjectName> OtherNames { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = [];
 
     /// <summary>The sequences, in source order: what <c>NEXT VALUE FOR</c> names.</summary>
     public IReadOnlyList<Sequence> Sequences

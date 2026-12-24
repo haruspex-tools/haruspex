@@ -46,6 +46,7 @@ public static class IrReasons
         IrNullRule.FailedConversion => "TRY_CAST, TRY_CONVERT and TRY_PARSE give null for a value that doesn't convert",
         IrNullRule.SubtotalRow => "ROLLUP, CUBE or GROUPING SETS add subtotal rows, which hold null in it",
         IrNullRule.MissingForAction => "a MERGE's OUTPUT has no value for it for some of its actions",
+        IrNullRule.ProposedRow => "an INSTEAD OF trigger runs in place of the write, so OUTPUT gives the row proposed, which the table never checked",
         IrNullRule.NoBranchMatched => "a CASE without ELSE is null when no condition holds",
         IrNullRule.NullLiteral => "it is, or may be, the NULL literal",
         IrNullRule.OutOfRange => "a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null",
@@ -109,6 +110,7 @@ public static class IrReasons
         IrUnknownReason.EncryptedDefinition => "the object is encrypted and its text is not in the source",
         IrUnknownReason.SqlcmdVariable => "it holds a SQLCMD variable, which a deployment replaces with its value",
         IrUnknownReason.UndecidedParameter => "nothing in the query decides the parameter's type",
+        IrUnknownReason.Refused => "the database refuses the SQL it comes from, or may, when that is created or when it runs",
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
     };
 
@@ -118,6 +120,7 @@ public static class IrReasons
         IrUnknownReason.UndecidedParameter => "declare the parameter's type in the query file (-- @param)",
         IrUnknownReason.UnnamedColumn => "give the column a name",
         IrUnknownReason.DuplicateColumn => "give each column a name of its own",
+        IrUnknownReason.Refused => "change the SQL, or the declared compatibility level, as the unknown's detail says",
         IrUnknownReason.JsonShapeUnknown => "type it in the config file with \"type\" and \"import\"",
         _ => "declare the results in the config file's \"results\"",
     };

@@ -8,7 +8,7 @@ const jsonTypeRefuses = (text: string): string | undefined => {
   try {
     const value: unknown = JSON.parse(text)
     if (typeof value !== 'object' || value === null) return 'A scalar at the top, where the json type takes an object or an array (error 13609)'
-    const open: Set<string>[] = [] // The keys seen in each object open here; an array's is empty.
+    const open: globalThis.Set<string>[] = [] // The keys seen in each object open here; an array's is empty.
     let repeated = 0 // How deep the object is whose repeated key's value this is, or 0.
     for (let at = 0; at < text.length; at++) {
       const c = text.charAt(at)

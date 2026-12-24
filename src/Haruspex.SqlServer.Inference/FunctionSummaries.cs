@@ -103,11 +103,11 @@ internal sealed class FunctionSummaries
         if (ModuleRefusals.Of(summaries, scalar) is { } found)
         {
             var detail = found.Sure ? found.Why.Detail(name.ToString(), "function") : found.Why.Either(name.ToString(), "function", resolvedAtCreate: false);
-            return new OneOf(null, new UnknownShape(IrUnknownReason.UnsupportedQuery, detail, at));
+            return new OneOf(null, new UnknownShape(IrUnknownReason.Refused, detail, at));
         }
 
         if (scalar.Body is SqlBody { Statements: var statements } && RepeatedCte.In(statements, model.Names) is { } repeated)
-            return new OneOf(null, new UnknownShape(IrUnknownReason.UnsupportedQuery, repeated.Detail(name.ToString(), "the function cannot be created", model.Names), at));
+            return new OneOf(null, new UnknownShape(IrUnknownReason.Refused, repeated.Detail(name.ToString(), "the function cannot be created", model.Names), at));
         return new OneOf(Return(scalar, summaries), null);
     }
 
@@ -341,13 +341,13 @@ internal sealed class FunctionSummaries
         if (content is not null)
         {
             return Typer.WithDefault(parameter, json
-                ? new Value(content, because, IsLiveJson: true)
+                ? new Value(content, because, IsLiveJson: true) { IsLongJson = true }
                 : Value.Computed(new JsonTextShape(content) { Text = SqlTypes.ToConvertedShape(model, type, at) as ScalarShape }, because));
         }
 
         // A json value nests as JSON (observed for variables and columns), and its shape is in the data.
         return json
-            ? new Value(new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"{parameter.Name} is a json parameter: its shape is in the data.", at), because, IsLiveJson: true)
+            ? new Value(new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"{parameter.Name} is a json parameter: its shape is in the data.", at), because, IsLiveJson: true) { IsLongJson = true }
             : Value.Computed(SqlTypes.ToConvertedShape(model, type, at), because);
     }
 

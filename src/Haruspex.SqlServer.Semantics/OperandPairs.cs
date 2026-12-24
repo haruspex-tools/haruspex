@@ -452,6 +452,29 @@ public static class OperandPairs
         return At(level, error, error);
     }
 
+    /// <summary>
+    /// Whether SQL Server surely takes <paramref name="left"/> <paramref name="op"/> <paramref name="right"/>. False where it refuses the pair, may refuse
+    /// it at a level that isn't known, or a type isn't in the table, of which <see cref="Refusal(PairOperator, ScalarType, ScalarType, int?)"/> says nothing.
+    /// </summary>
+    /// <param name="op">The operator.</param>
+    /// <param name="left">The left operand's type; null for the NULL literal.</param>
+    /// <param name="right">The right operand's type; null for the NULL literal.</param>
+    /// <param name="level">The database's compatibility level, or null where it isn't known.</param>
+    public static bool Accepts(PairOperator op, ScalarType? left, ScalarType? right, int? level) =>
+        ClassOf(left) is not null && ClassOf(right) is not null && IsObserved(level) && Levels(level).All(l => Refusal(op, left, right, l) is null);
+
+    /// <summary>Whether SQL Server surely takes a sign before <paramref name="operand"/> (<see cref="Accepts(PairOperator, ScalarType, ScalarType, int?)"/>).</summary>
+    /// <param name="op">The sign.</param>
+    /// <param name="operand">The operand's type; null for the NULL literal.</param>
+    /// <param name="level">The database's compatibility level, or null where it isn't known.</param>
+    public static bool Accepts(UnaryExpressionType op, ScalarType? operand, int? level) =>
+        ClassOf(operand) is not null && IsObserved(level) && Levels(level).All(l => Refusal(op, operand, l) is null);
+
+    private static bool IsObserved(int? level) => level is null or >= 100;
+
+    /// <summary>A level whose answers are the grids', or both kinds of level where it isn't known.</summary>
+    private static int[] Levels(int? level) => level is { } known ? [known] : [100, 110];
+
     private static string? At(int? level, string? now, string? at100) => level switch
     {
         null when now is null || at100 is null => null,

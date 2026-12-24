@@ -19,11 +19,15 @@ internal static class TypeScriptPlanner
     /// Whether the validator is imported as a namespace, <c>import * as v</c>, which no declared type may then take either: a
     /// local namespace and an exported type of one name can't merge (TS2395).
     /// </param>
+    /// <param name="recursiveBinding">
+    /// The name of what the module binds for each recursive type besides the type and its schema, from the type's name; null when it binds nothing.
+    /// No imported name may take it.
+    /// </param>
     /// <returns>
     /// The plan; or, when a name is not an identifier, an import clashes or a type is read both as rows and as JSON, every
     /// such refusal.
     /// </returns>
-    public static Outcome<TypeScriptPlan<TOptions>> Plan<TOptions>(IrDocument document, TOptions options, string library, bool namespaceImport = false)
+    public static Outcome<TypeScriptPlan<TOptions>> Plan<TOptions>(IrDocument document, TOptions options, string library, bool namespaceImport = false, Func<string, string>? recursiveBinding = null)
         where TOptions : class
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -31,7 +35,7 @@ internal static class TypeScriptPlanner
         ArgumentNullException.ThrowIfNull(library);
         var refusals = new List<Diagnostic>();
         var graph = IrTypeGraph.Of(document);
-        var imports = Imports(document, library, refusals);
+        var imports = Imports(document, library, recursiveBinding is null ? [] : document.Types.Keys.Where(graph.IsRecursive).Select(recursiveBinding), refusals);
         var entries = Entries(document, graph, refusals);
         ParameterNames(document, refusals);
         if (namespaceImport)
@@ -46,6 +50,7 @@ internal static class TypeScriptPlanner
     /// </summary>
     private static EquatableArray<TypeScriptPlanEntry> Entries(IrDocument document, IrTypeGraph graph, List<Diagnostic> refusals)
     {
+        var variants = new IrVariants(document.Types, graph);
         var position = graph.DependenciesFirst.Select((name, i) => (name, i)).ToDictionary(x => x.name, x => x.i, StringComparer.Ordinal);
         var declared = new HashSet<string>(StringComparer.Ordinal);
         var entries = new List<TypeScriptPlanEntry>();
@@ -93,10 +98,13 @@ internal static class TypeScriptPlanner
 
                 if (encodings.Single() == IrEncoding.Rowset)
                     RequireDriverColumns(name, document.Types[name], obj, refusals);
+                else
+                    RequireKeysAbsentAsWritten(name, document.Types[name], $"which {obj.Id} {(returned.Contains(name) ? "returns" : "takes")}", refusals);
                 entries.Add(new TypeScriptPlanEntry.NamedType(name, document.Types[name], encodings.Single()));
                 declared.Add(name);
             }
 
+            RequireKeysOfEveryVariant(obj, returned, reached, document, graph, variants, refusals);
             entries.Add(new TypeScriptPlanEntry.Procedure(obj));
         }
 
@@ -136,7 +144,7 @@ internal static class TypeScriptPlanner
     /// output is stable. An imported name must be an identifier, come from one module only, and not be one this module
     /// defines, or two declarations would clash.
     /// </summary>
-    private static EquatableArray<TypeScriptImport> Imports(IrDocument document, string library, List<Diagnostic> refusals)
+    private static EquatableArray<TypeScriptImport> Imports(IrDocument document, string library, IEnumerable<string> bound, List<Diagnostic> refusals)
     {
         var imports = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
         var modules = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -162,7 +170,8 @@ internal static class TypeScriptPlanner
 
         var defined = document.Objects.Select(o => o.Name).Concat(document.Objects.SelectMany(o => ParameterDeclarations(o).Select(d => d.Name))).Concat(document.Types.Keys)
             .SelectMany(n => new[] { n, TypeScriptModuleNames.SchemaOf(n) }).Append(library).Append(TypeScriptModuleNames.JsonTextHelperName).Append(TypeScriptModuleNames.MultipleOfHelperName).Append(TypeScriptModuleNames.JsonTypeHelperName).Append(TypeScriptModuleNames.JsonTypeRefusalHelperName).Append(TypeScriptModuleNames.EscapedJsonHelperName).Append(TypeScriptModuleNames.SentJsonHelperName)
-            .Append(TypeScriptModuleNames.NoArrayHelperName).Append(TypeScriptModuleNames.PlainObjectHelperName).Append(TypeScriptModuleNames.PlainRecordHelperName).Concat(TypeScriptModuleNames.CanonicalNames).ToHashSet(StringComparer.Ordinal);
+            .Append(TypeScriptModuleNames.NoArrayHelperName).Append(TypeScriptModuleNames.PlainObjectHelperName).Append(TypeScriptModuleNames.PlainRecordHelperName)
+            .Append(TypeScriptModuleNames.OpenObjectHelperName).Append(TypeScriptModuleNames.OwnKeyHelperName).Concat(TypeScriptModuleNames.CanonicalNames).Concat(bound).ToHashSet(StringComparer.Ordinal);
         foreach (var name in modules.Keys.Where(defined.Contains).Order(StringComparer.Ordinal))
             refusals.Add(TypeScriptCodes.ImportClashes.At(null, $"The imported name '{name}' is also a name this module defines or uses."));
 
@@ -223,6 +232,54 @@ internal static class TypeScriptPlanner
         if (type.Fields.FirstOrDefault(f => f.Name is { } key && TypeScriptNames.IsInheritedMember(key) && !TypeScriptNames.IsUnusableKey(key)) is { } field)
             refusals.Add(TypeScriptCodes.ColumnUnusable.At(null, $"The type {name}, which {obj.Id} returns as rows, has a column named {field.Name}, which the mssql driver hands over as an array of the member every object inherits and the value; name it otherwise in the SQL."));
     }
+
+    /// <summary>
+    /// A key of JSON that may be absent, for the reason <see cref="MayBeAbsent"/> gives of a parameter: an object without a
+    /// <c>constructor</c> key still reads the one it inherits, a function, and each library checks that as the key's value (observed:
+    /// <c>ValibotObservationTests</c>, <c>ZodObservationTests</c>). A key always written is an own key, and ordinary. Decision 0092.
+    /// </summary>
+    private static void RequireKeysAbsentAsWritten(string name, IrObjectType type, string reachedBy, List<Diagnostic> refusals)
+    {
+        if (type.Fields.FirstOrDefault(f => f.Name is { } key && IsAbsentAsInherited(key) && (f.Presence == IrPresence.Optional || (f.Presence == IrPresence.OmittedWhenNull && f.Nullable))) is { } field)
+            refusals.Add(TypeScriptCodes.AbsentKeyInherited.At(null, $"The type {name}, {reachedBy}, has a key named {field.Name}, which may be absent, and every object inherits a member of that name, so a value without the key is checked as if it held that member; name it otherwise in the SQL, or have it always written."));
+    }
+
+    /// <summary>
+    /// A key that one variant of a union has and another refuses (<see cref="IrVariants"/>), which the other's schema asks of a value without it;
+    /// and a key one always has whose type takes the inherited member, a function, so that it would take another's value without the key.
+    /// </summary>
+    private static void RequireKeysOfEveryVariant(IrObject obj, IReadOnlyCollection<string> returned, IReadOnlyList<string> reached, IrDocument document, IrTypeGraph graph, IrVariants variants, List<Diagnostic> refusals)
+    {
+        List<IrType> results = [.. (obj.Results ?? []).Select(r => r.Type), .. reached.Where(returned.Contains).SelectMany(Fields)];
+        List<IrType> parameters = [.. obj.Parameters.Select(p => p.JsonContent).OfType<IrType>(), .. reached.Where(n => !returned.Contains(n)).SelectMany(Fields)];
+        foreach (var (types, verb) in new[] { (results, "returns"), (parameters, "takes") })
+        {
+            if (Refused(types) is { } key)
+                Refuse(key, verb);
+            else if (Taken(types) is { } taken)
+                refusals.Add(TypeScriptCodes.AbsentKeyInherited.At(null, $"{obj.Id} {verb} one of several values, of which one has a key named {taken} that any value is accepted for, and every object inherits a member of that name, so another of them without the key could be taken for it, with that member added; name it otherwise in the SQL."));
+        }
+
+        IEnumerable<IrType> Fields(string name) => document.Types[name].Fields.Select(f => f.Type);
+        string? Refused(IEnumerable<IrType> types) => types.SelectMany(t => Keys(variants.Of(t))).FirstOrDefault(IsAbsentAsInherited);
+
+        // Asked of every object inside a union of two values that aren't scalars, whether or not a sibling may lack the key there.
+        string? Taken(IEnumerable<IrType> types) => types.SelectMany(IrTypeTree.Within).OfType<IrUnion>()
+            .Where(u => u.Variants.Count(v => v is not IrScalar) > 1)
+            .SelectMany(u => graph.ReachableFrom([u]))
+            .SelectMany(name => document.Types[name].Fields)
+            .FirstOrDefault(f => f.Name is { } key && IsAbsentAsInherited(key) && TakesAFunction(f.Type))?.Name;
+        static bool TakesAFunction(IrType type) => type is IrUnknownType or IrImport || (type is IrUnion union && union.Variants.Any(TakesAFunction));
+        void Refuse(string key, string verb) =>
+            refusals.Add(TypeScriptCodes.AbsentKeyInherited.At(null, $"{obj.Id} {verb} one of several objects, of which only some have a key named {key}, and every object inherits a member of that name, so a value without the key is checked as if it held that member; name it otherwise in the SQL."));
+    }
+
+    /// <summary>Every key <paramref name="refusal"/> refuses, at any depth.</summary>
+    private static IEnumerable<string> Keys(IrVariantKeys? refusal) =>
+        refusal is null ? [] : refusal.Keys.Concat(refusal.Children.SelectMany(Keys)).Concat(refusal.Fields.Where(f => !f.AsDeclared).SelectMany(f => Keys(f.Refusal)));
+
+    /// <summary>Whether an object without a key of this name reads a member it inherits; <c>__proto__</c> is refused already (<see cref="RequireUsableKeys"/>).</summary>
+    private static bool IsAbsentAsInherited(string key) => TypeScriptNames.IsInheritedMember(key) && !TypeScriptNames.IsUnusableKey(key);
 
     /// <summary>
     /// A procedure or type named as the namespace the module imports its validator under (<c>v</c>), whose exported type would

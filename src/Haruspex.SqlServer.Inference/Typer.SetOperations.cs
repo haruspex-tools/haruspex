@@ -30,9 +30,30 @@ internal sealed partial class Typer
         var members = new List<BoundQuery>();
         var operators = new List<BinaryQueryExpression>();
         Flatten(bound, members, operators);
-        var rows = members.Select(m => m is BoundParenthesis p ? Parenthesised(p, outer) : Query(m, outer)).ToList();
-        return Limited(rows.Count == 1 ? rows[0] : Combine(rows, operators, At(bound.Syntax)), OffsetOf(bound.Syntax));
+        var rows = members.Select(m => members.Count > 1 && OwnDocument(m) is { } document ? document : m is BoundParenthesis p ? Parenthesised(p, outer) : Query(m, outer)).ToList();
+        return Limited(rows.Count == 1 ? rows[0] : Combine(rows, operators, At(bound.Syntax), CombinedAtOnce(members, operators)), OffsetOf(bound.Syntax));
     }
+
+    /// <summary>
+    /// Whether the server combines the columns of a chain's queries in one step, as <see cref="Combine(List{Row}, List{BinaryQueryExpression}, SourceLocation, bool)"/> does: every operator is the same,
+    /// none after an <c>EXCEPT</c>, and no query is a set operation in parentheses. The server combines a run of one operation at once, through its
+    /// parentheses, and takes a different one as a step of its own (<see cref="QueryChain"/>).
+    /// </summary>
+    private static bool CombinedAtOnce(List<BoundQuery> members, List<BinaryQueryExpression> operators)
+    {
+        static bool Combines(BoundQuery query) => query is BoundSetOperation || (query is BoundParenthesis p && Combines(p.Inner));
+        return !members.Any(Combines)
+            && operators.Select(o => (o.BinaryQueryExpressionType, o.All)).Distinct().Count() < 2
+            && (operators.Count < 2 || operators[0].BinaryQueryExpressionType != BinaryQueryExpressionType.Except);
+    }
+
+    /// <summary>
+    /// The row of a query of a set operation that has a FOR clause for itself: created only beside an INTERSECT (<see cref="SetOperationFor"/>), where it
+    /// compares the text of a document with the other query's values. Not modelled, so its columns are unknown. Null for any other query.
+    /// </summary>
+    private Row? OwnDocument(BoundQuery member) => SetOperationFor.OfOne(member.Syntax) is { } clause
+        ? new Row([], Unsupported(IrUnknownReason.UnsupportedQuery, $"{(clause is XmlForClause ? "FOR XML" : "FOR JSON")} on a query of an INTERSECT is that query's alone, not the whole's, which is not modelled.", At(clause)))
+        : null;
 
     /// <summary>A statement's own query, bound with the names in force at <paramref name="at"/>, outside any other query.</summary>
     internal Row Outermost(QueryExpression query, ReadScope at) => Query(binder.Bind(query, null, at.Names), at);
@@ -43,11 +64,11 @@ internal sealed partial class Typer
     /// <summary>
     /// The FOR clause of a query expression. A set operation's ORDER BY, OFFSET and FOR belong to the whole of it, but the
     /// parser puts them on its last query when it is a subquery or a derived table, and on the set operation itself only when
-    /// it is a statement's; so they are looked for in both places. A query in parentheses keeps its own. (SQL Server refuses
-    /// FOR on a set operation anywhere but a statement, 1086, observed: A_for_json_subquery_over_a_set_operation_needs_a_derived_table;
-    /// so in a subquery this only stops the last query being read as a plain one.)
+    /// it is a statement's; so they are looked for in both places. A query in parentheses keeps its own. SQL Server refuses
+    /// FOR there on a set operation anywhere but a statement (1086, <see cref="SetOperationFor"/>), so in a subquery this only stops the
+    /// last query being read as a plain one; but after an INTERSECT it creates the module, and FOR is the last query's alone.
     /// </summary>
-    internal static ForClause? ForOf(QueryExpression query) => query.ForClause ?? (query is BinaryQueryExpression ? Last(query)?.ForClause : null);
+    internal static ForClause? ForOf(QueryExpression query) => ForClauses.OfWhole(query);
 
     /// <summary>The OFFSET clause of a query expression; see <see cref="ForOf"/>.</summary>
     /// <remarks>
@@ -87,9 +108,14 @@ internal sealed partial class Typer
     /// Intersect_and_except_return_the_left_sides_values_and_compare_under_the_collation).</item>
     /// <item>Rows: UNION of anything may be many; INTERSECT at most the fewer side's, EXCEPT at most the left side's. No key
     /// survives (<see cref="Row.Sources"/> is null).</item>
+    /// <item>Its set of values, unless a string may have been cut in a step this doesn't follow (<paramref name="atOnce"/> false). A varchar of
+    /// over 4000 characters is cut to 4000 beside a national string when nothing combined with them is of max, so then a set
+    /// holding a string of 4000 characters or more is not claimed (observed: <c>long_union_step</c> and the forms after it in
+    /// LiteralValueSetObservationTests).</item>
     /// </list>
     /// </summary>
-    private Row Combine(List<Row> rows, List<BinaryQueryExpression> operators, SourceLocation at)
+    /// <param name="atOnce">Whether the server combines them in one step (<see cref="CombinedAtOnce"/>).</param>
+    private Row Combine(List<Row> rows, List<BinaryQueryExpression> operators, SourceLocation at, bool atOnce)
     {
         if (rows.FirstOrDefault(r => r.Unlisted is not null) is { } unlisted)
             return new Row([], unlisted.Unlisted);
@@ -97,7 +123,7 @@ internal sealed partial class Typer
         if (rows.Any(r => r.Columns.Count != count))
         {
             // SQL Server refuses it (205), so the procedure is never created; nothing to describe.
-            var refused = Value.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, "The queries of this set operation list different numbers of columns, which SQL Server refuses.", at));
+            var refused = Value.Unknown(Unsupported(IrUnknownReason.Refused, "The queries of this set operation list different numbers of columns, which SQL Server refuses.", at));
             return new Row([.. rows[0].Columns.Select(c => c with { Value = refused, Origin = null, Description = null, Bare = null })], null);
         }
 
@@ -126,7 +152,10 @@ internal sealed partial class Typer
         for (var c = 0; c < count; c++)
         {
             var first = rows[0].Columns[c];
-            columns.Add(new RowColumn(first.Name, SetColumn([.. rows.Select(r => r.Columns[c])], node, first.At), first.At)
+            var value = SetColumn([.. rows.Select(r => r.Columns[c])], node, first.At, atOnce);
+            if (!atOnce && HoldsAsLongAs(value, BuiltInType.NVarChar.MostLength))
+                value = SetReplaced(value, null);
+            columns.Add(new RowColumn(first.Name, value, first.At)
             {
                 // Every query's columns, since a value of the set may come from any of them.
                 From = [.. rows.SelectMany(r => r.Columns[c].From).Distinct()],
@@ -181,22 +210,37 @@ internal sealed partial class Typer
         node.Left is null || (node.Right is not null && !node.Intersect && OnlyUnions(node.Left) && OnlyUnions(node.Right));
 
     /// <summary>
-    /// One column of a set operation, from that column of every query (see <see cref="Combine(List{Row}, List{BinaryQueryExpression}, SourceLocation)"/>),
+    /// One column of a set operation, from that column of every query (see <see cref="Combine(List{Row}, List{BinaryQueryExpression}, SourceLocation, bool)"/>),
     /// or of a VALUES list, from that column of every row, as a UNION ALL of its rows (<see cref="UnionAll"/>).
     /// </summary>
+    /// <param name="columns">That column of every query, or row.</param>
+    /// <param name="node">Which queries' values come out.</param>
+    /// <param name="at">Where the set operation is.</param>
+    /// <param name="atOnce">Whether the server combines them in one step (<see cref="CombinedAtOnce"/>).</param>
     /// <param name="column">How a reason it gives names the column.</param>
     /// <remarks>
     /// A column one query masks is masked in every row, whichever query gave it: <c>SELECT rating … UNION ALL SELECT 42</c> gives
     /// <c>0</c> for the 42 too (observed: <c>A_set_operation_s_column_is_masked_when_one_query_s_is</c>).
     /// </remarks>
-    private Value SetColumn(List<RowColumn> columns, SetNode node, SourceLocation at, string column = "This set operation's column")
+    private Value SetColumn(List<RowColumn> columns, SetNode node, SourceLocation at, bool atOnce = true, string column = "This set operation's column")
     {
-        var value = SetColumnUnmasked(columns, node, at, column);
+        var value = SetColumnUnmasked(columns, node, at, atOnce, column).MarkedAsEach([.. columns.Where(c => c.Expression is not { } e || Strip(e) is not NullLiteral).Select(c => c.Value)]);
         return columns.Select(c => c.Value.MaskedBy).FirstOrDefault(by => by is not null) is { } masked ? value.Masked(masked, at) : value;
     }
 
+    /// <summary>
+    /// Whether combining these columns in steps may cut one: a <c>varchar</c> of over 4000 characters, not max, and a national string
+    /// not of max, which a step may combine before it meets one of max. JSON built here may be such a string (<see cref="Value.IsLongJson"/>).
+    /// </summary>
+    private static bool MayBeCutInAStep(List<RowColumn> columns)
+    {
+        var types = columns.Select(c => StringOf(c.Value)).ToList();
+        return types.Any(t => t is { IsNational: false, IsMax: false } && t.Length > BuiltInType.NVarChar.MostLength)
+            && (columns.Any(c => c.Value is { IsLiveJson: true, IsLongJson: false }) || types.Any(t => t is { IsNational: true, IsMax: false }));
+    }
+
     /// <summary>One column of a set operation, as <see cref="SetColumn"/> gives it before any mask.</summary>
-    private Value SetColumnUnmasked(List<RowColumn> columns, SetNode node, SourceLocation at, string column)
+    private Value SetColumnUnmasked(List<RowColumn> columns, SetNode node, SourceLocation at, bool atOnce, string column)
     {
         static bool IsNull(RowColumn c) => c.Expression is { } e && Strip(e) is NullLiteral;
         var given = columns.Where(c => !IsNull(c)).ToList();
@@ -221,11 +265,13 @@ internal sealed partial class Typer
         var output = node.Out.Select(i => columns[i]).Where(c => !IsNull(c)).ToList();
         if (given.Any(c => IsJson(c.Value)))
         {
-            var (json, content) = JsonContent(output.Select(c => (c.Expression ?? new NullLiteral(), c.Value)));
-            if (json)
+            var parts = output.Select(c => (c.Expression ?? new NullLiteral(), c.Value)).ToList();
+            var (json, content) = JsonContent(parts);
+            if (json && CombinedText([.. given.Select(c => (c.Expression ?? new NullLiteral(), c.Value))], at) is { } whole
+                && !MayChange(parts, whole.Type, OneCollation(given.Select(c => (c.Expression, c.HasPlainCollation, c.Origin is not null)))) && (atOnce || !MayBeCutInAStep(given)))
             {
                 var because = SetNulls(node, [.. columns.Select(c => IsNull(c) ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
-                return new Value(new JsonTextShape(content), because);
+                return new Value(JsonText(content, whole, at), because);
             }
 
             if (live)
@@ -341,7 +387,7 @@ internal sealed partial class Typer
         {
             List<string> columns = reference.SchemaDeclarationItems.Count == 0 ? ["key", "value", "type"] : [.. reference.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
             return columns.Distinct(NameComparison.Folded).Count() != columns.Count
-                ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{name}: its column names are not distinct.", at))
+                ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}: its column names are not distinct.", at))
                 : new LocalRelationValues([.. columns], [.. traced], null);
         }
 
@@ -374,7 +420,8 @@ internal sealed partial class Typer
                 values.Add(new Value(
                     Unsupported(IrUnknownReason.JsonShapeUnknown, $"{name}.{column.ColumnIdentifier.Value} is JSON read from a document: its shape is in the data.", where),
                     [JsonValue(where)],
-                    IsLiveJson: true));
+                    IsLiveJson: true)
+                { IsLongJson = true });
                 continue;
             }
 
@@ -382,7 +429,7 @@ internal sealed partial class Typer
         }
 
         if (names.Distinct(NameComparison.Folded).Count() != names.Count)
-            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{name}: its column names are not distinct.", at));
+            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}: its column names are not distinct.", at));
         return new LocalRelationValues([.. names], [.. values], null);
     }
 }

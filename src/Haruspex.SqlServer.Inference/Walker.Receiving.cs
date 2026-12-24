@@ -32,7 +32,7 @@ internal sealed partial class Walker
                 var stored = SqlTypes.ToConvertedShape(column, at);
                 return Value.Computed(stored, Converting(value, stored, at, summaries.Session, assigned));
             case Refused refused:
-                return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedStatement, $"{Text(set)} sets {refused.Why}, which SQL Server refuses (error {refused.Error}).", at));
+                return Value.Unknown(Unsupported(IrUnknownReason.Refused, $"{Text(set)} sets {refused.Why}, which SQL Server refuses (error {refused.Error}).", at));
             case Undecided undecided:
                 return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The value {Text(set)} gives {Text(set.Variable)} is not modelled: {undecided.Why}.", at));
             default:
@@ -246,7 +246,7 @@ internal sealed partial class Walker
         foreach (var write in writes.Found)
         {
             if (PseudoColumn(write) is var (pseudo, why))
-                return Unsupported(IrUnknownReason.UnsupportedStatement, $"{Text(pseudo)} {why}, which SQL Server refuses at CREATE, so {refusal}.", At(pseudo));
+                return Unsupported(IrUnknownReason.Refused, $"{Text(pseudo)} {why}, which SQL Server refuses at CREATE, so {refusal}.", At(pseudo));
             var twice = write switch
             {
                 MergeStatement merge when !Temporary(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces) =>
@@ -257,11 +257,11 @@ internal sealed partial class Walker
                 _ => null,
             };
             if (twice is { Match: NameMatch.Unsure } unsure)
-                return Unsupported(IrUnknownReason.UnsupportedStatement, Twice(unsure, refusal), At(unsure.Second));
+                return Unsupported(IrUnknownReason.Refused, Twice(unsure, refusal), At(unsure.Second));
             if (Lists(write).Select(l => (l.What, Named: NamedTwice(l.Columns))).FirstOrDefault(l => l.Named is { Match: NameMatch.Unsure }) is { Named: var (first, second, _) } list)
             {
                 return Unsupported(
-                    IrUnknownReason.UnsupportedStatement,
+                    IrUnknownReason.Refused,
                     $"{list.What} names {Text(first)} and {Text(second)}, which may be one column, as the database's collation ({model.Names.Describe}) may take their names for one, which SQL Server refuses (error 264), so {refusal}.",
                     At(second));
             }

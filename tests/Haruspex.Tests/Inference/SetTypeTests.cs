@@ -413,6 +413,18 @@ public class SetTypeTests
     }
 
     [Fact]
+    public void A_set_operation_in_steps_claims_no_set_holding_a_string_cut_to_exactly_4000()
+    {
+        // Alone, the queries in parentheses give the literal cut to 4000. Beside a varchar(max) the server combines all three at once
+        // and returns its 5000 characters (LiteralValueSetObservationTests' long_union_step_exact), so the 4000 isn't claimed.
+        const string Max = "DECLARE @m TABLE (a varchar(max) NOT NULL); INSERT @m VALUES ('m'); ";
+        Assert.Null(Values(Procedure($"{Max}(SELECT '{new string('a', 5000)}' AS v UNION ALL SELECT N'b') UNION ALL SELECT m.a FROM @m AS m;")));
+
+        // One character shorter, nothing can have been cut.
+        Assert.Equal($"{new string('a', 3999)}|b|m", Values(Procedure($"{Max}(SELECT '{new string('a', 3999)}' AS v UNION ALL SELECT N'b') UNION ALL SELECT m.a FROM @m AS m;")));
+    }
+
+    [Fact]
     public void A_case_of_literals_past_38_digits_claims_each_literal_rounded_to_the_cut_scale()
     {
         // A 38-digit integer literal is numeric(38,0), so 2.5 beside it is rounded to 3, which the set holds (decision 0229).

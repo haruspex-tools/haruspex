@@ -538,7 +538,7 @@ public sealed partial class Binder
     {
         if (view.Query is null)
             return view.Redefinition is null ? view.Columns : null;
-        if (view.Redefinition is not null || view.Query.QueryExpression is not { } query || ForOf(query) is not null
+        if (view.Redefinition is not null || view.Query.QueryExpression is not { } query || ForClauses.OfWhole(query) is not null
             || CommonTables.Repeated(view.Query.WithCtesAndXmlNamespaces, Model.Names) is not null)
         {
             return null;
@@ -628,7 +628,7 @@ public sealed partial class Binder
         {
             InlineFunction inline => bindings.Columns(inline, () =>
             {
-                if (inline.Query.QueryExpression is not { } query || ForOf(query) is not null
+                if (inline.Query.QueryExpression is not { } query || ForClauses.OfWhole(query) is not null
                     || CommonTables.Repeated(inline.Query.WithCtesAndXmlNamespaces, Model.Names) is not null)
                 {
                     return null;
@@ -647,19 +647,6 @@ public sealed partial class Binder
             ScalarFunction => null,
         };
     }
-
-    /// <summary>
-    /// The FOR clause of a query expression: a set operation's is on its last query when it is not a statement's (see
-    /// Inference's <c>ForOf</c>, which reads it the same way).
-    /// </summary>
-    private static ForClause? ForOf(QueryExpression query) => query.ForClause ?? (query is BinaryQueryExpression ? Last(query)?.ForClause : null);
-
-    private static QuerySpecification? Last(QueryExpression query) => query switch
-    {
-        BinaryQueryExpression binary => Last(binary.SecondQueryExpression),
-        QuerySpecification specification => specification,
-        _ => null,
-    };
 
     /// <summary>
     /// Adds an unresolvable source for every alias under <paramref name="reference"/>, so that a column

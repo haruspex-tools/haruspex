@@ -61,7 +61,7 @@ internal static class ModuleRefusals
         var binder = summaries.Bindings.For(file.Span, SchemaSearch.Caller);
         var expressions = Pass(summaries, binder, returns: null).Of(file.Statements, NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters, file.Statements)));
         var found = Parsed(summaries.Model, file.Statements, parsed, returns: null)
-            ?? binder.Refused(file, summaries.Created.Surely, [.. writes, .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span)]);
+            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes, .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span)]);
         summaries.Refusals[file] = found;
         return found;
     }
@@ -70,7 +70,7 @@ internal static class ModuleRefusals
     /// The first of what SQL Server refuses as it parses <paramref name="definition"/>, before anything is bound and in the text's
     /// order (observed: <c>What_the_server_refuses_as_it_parses_is_reported_in_the_text_s_order</c>): a construct the declared level
     /// refuses (<see cref="Typer.RefusedAtCreate"/>), a MERGE that sets a variable beside a column (10723) or takes one action twice
-    /// (10714) (<paramref name="merge"/>), FOR XML or FOR JSON after a set operation (1086, <see cref="SetOperationFor.First"/>), a WITH on
+    /// (10714) (<paramref name="merge"/>), FOR XML or FOR JSON on a query of a set operation (1086, <see cref="SetOperationFor.First"/>), a WITH on
     /// a SELECT of values alone (422, <see cref="ConstantSelect.First"/>), a minus before a string or binary literal (403, <see cref="SignedLiteral.First"/>), which
     /// the table a function returns may hold too (<paramref name="returns"/>), and a FOR BROWSE out of place (<see cref="BrowseClause.First"/>).
     /// Sure whatever the definition names.
@@ -160,7 +160,8 @@ internal static class ModuleRefusals
             summaries.OperandTypes,
             binder,
             new ConversionRefusals(summaries.OperandTypes, binder, summaries.Model.CompatibilityLevel, returns),
-            [new OperatorRefusals(summaries.Model.CompatibilityLevel)]);
+            new ComparedRefusals(summaries.OperandTypes, binder, summaries.Model, summaries.Model.CompatibilityLevel),
+            [new OperatorRefusals(summaries.Model.CompatibilityLevel), new CastRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new ArgumentRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel)]);
 
     /// <summary>What the declared level refuses in <paramref name="definition"/> at CREATE (<see cref="Typer.RefusedAtCreate"/>) and where, or null.</summary>
     private static (int Offset, ModuleRefusal Why)? Level(DatabaseModel model, TSqlFragment? definition)

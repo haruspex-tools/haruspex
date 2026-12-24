@@ -143,6 +143,7 @@ internal static class ZodPrinter
             ZodExpression.Utf8BytesAtMost bytes => "(value) => new TextEncoder().encode(value).length <= " + bytes.Bytes.ToString(CultureInfo.InvariantCulture),
             ZodExpression.UnitsAtMost units => "(value) => value.length <= " + units.Units.ToString(CultureInfo.InvariantCulture),
             ZodExpression.IntegerTextRange integers => "(value) => /^-?\\d+$/.test(value) && BigInt(value) >= " + integers.Least + "n && BigInt(value) <= " + integers.Greatest + "n",
+            ZodExpression.TextAtMost text => "(value) => String(value).length <= " + text.Most.ToString(CultureInfo.InvariantCulture),
             ZodExpression.WholeNumber => "(value) => Number.isInteger(value)",
             ZodExpression.MultipleOfStep step => "(value) => " + ZodModule.MultipleOfHelperName + "(value, " + step.Digits + "n, " + step.Exponent.ToString(CultureInfo.InvariantCulture) + ")",
             ZodExpression.JsonTypeKeeps { Limits: true } => "(text) => (" + ZodModule.JsonTypeHelperName + "(text) ?? " + ZodModule.JsonTypeRefusalHelperName + "(text)) === undefined",

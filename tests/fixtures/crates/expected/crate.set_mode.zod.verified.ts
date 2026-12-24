@@ -25,7 +25,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
       return undefined
     }
     for (const key of Object.keys(item)) {
-      const path = toJsonAt((item as Record<string, unknown>)[key])
+      const path = toJsonAt(Reflect.get(item, key))
       if (path !== undefined) return [key, ...path]
     }
     return undefined
@@ -38,7 +38,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
     const parents = new WeakMap<object, readonly [object, string]>()
     let at: (string | number)[] | undefined
     try {
-      JSON.stringify(value, function (this: Record<string, unknown>, key: string, item: unknown): unknown {
+      JSON.stringify(value, function (this: object, key: string, item: unknown): unknown {
         if (typeof item === 'object' && item !== null) parents.set(item, [this, key])
         else if (typeof item === 'bigint' && at === undefined) {
           at = []
@@ -83,7 +83,7 @@ export const SetModeRowSchema = z.object({
 export type SetModeRow = z.infer<typeof SetModeRowSchema>
 
 export const SetModeOptionsSchema = z.strictObject({
-  mode: z.union([z.string().max(4000), z.number(), z.boolean()]).nullable(),
+  mode: z.union([z.string().refine((value) => value.length <= 4000, { error: "More than 4000 UTF-16 code units, which JSON_VALUE reads as NULL" }), z.number(), z.boolean()]).nullable(),
   /**
    * Any JSON object or array.
    * May be left out: no read of a parameter's JSON certain to run requires the key.

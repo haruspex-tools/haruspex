@@ -153,9 +153,11 @@ internal sealed class LatticeSample(int seed)
                 return new Value(new JsonTextShape(random.Next(3) == 0 ? null : Content(2)), Reasons()) { Digits = digits };
             case 3:
             case 4:
-                return new Value(Content(2), Reasons(), IsLiveJson: true) { Digits = digits };
+                return new Value(Content(2), Reasons(), IsLiveJson: true) { Digits = digits, IsLongJson = random.Next(2) == 0 };
             default:
-                var unknown = Unknown();
+                // Marked as surely no JSON, as surely JSON, or as neither.
+                var mark = random.Next(3);
+                var unknown = Unknown() with { IsNeverRaw = mark == 1, IsSurelyJson = mark == 2 };
                 return new Value(unknown, NullReasons.Join(Reasons(), [new IrNullReason(IrNullRule.Unknown, unknown.At.ToString())])) { Digits = digits };
         }
     }

@@ -24,7 +24,7 @@ internal sealed record JsonEdit(int Start, int Length, string Text, string What)
         ["irVersion"] = ["0.45", "0.46", "0.47", "0.48", "0.49", "0.50"],
         ["kind"] = ["string", "number", "bytes", "xml", "array", "tuple", "record", "union", "json-text", "any-json", "unknown", "query", "procedure"],
         ["presence"] = ["always", "omitted-when-null", "optional"],
-        ["rule"] = ["null-accepted", "key-unusable", "not-in-both", "no-rows", "not-run", "declared"],
+        ["rule"] = ["null-accepted", "key-unusable", "proposed-row", "not-in-both", "no-rows", "not-run", "declared"],
         ["encoding"] = ["rowset", "json"],
         ["match"] = ["exact", "canonical"],
         ["setting"] = ["column-json", "endpoint-json", "parameter-json", "function-json", "type"],

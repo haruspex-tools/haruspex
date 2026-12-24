@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference;
@@ -77,6 +78,51 @@ internal sealed partial class Typer
 
         return new IrValueSet([.. merged], sets[0].Match, [.. sets.SelectMany(s => s.From).Distinct()]);
     }
+
+    /// <summary>
+    /// The rows an INSERT's VALUES writes, each set of strings cut as the server cuts it when it combines the rows, before any is
+    /// stored: where a column has a national string in one row and none of max, a varchar of over 4000 characters in another is
+    /// cut to 4000, whatever the column written is (observed: <c>long_insert_cut</c> and the forms after it in
+    /// LiteralValueSetObservationTests). One row alone is combined with nothing.
+    /// </summary>
+    /// <param name="rows">The rows' values, as many in each.</param>
+    internal static List<IReadOnlyList<Value>> CutBesideNational(List<IReadOnlyList<Value>> rows) =>
+        [.. rows.Select((r, n) => (IReadOnlyList<Value>)[.. r.Select((value, i) => CutsBesideNational(rows, n, i) ? CutToNational(value) : value)])];
+
+    /// <summary>Whether a value of an INSERT's VALUES may be cut to 4000 characters before it is stored (<see cref="CutBesideNational"/>).</summary>
+    /// <remarks>JSON built here is national, and of max where <see cref="Value.IsLongJson"/> says so; any other may be of 4000 characters at most.</remarks>
+    /// <param name="rows">The rows' values.</param>
+    /// <param name="row">Which row the value is in.</param>
+    /// <param name="column">Which column it is in.</param>
+    internal static bool CutsBesideNational(List<IReadOnlyList<Value>> rows, int row, int column) =>
+        StringOf(rows[row][column]) is { IsNational: false } own && own.Length > BuiltInType.NVarChar.MostLength
+        && rows.Any(r => r[column].IsLiveJson || StringOf(r[column]) is { IsNational: true })
+        && !rows.Any(r => r[column].IsLongJson || StringOf(r[column]) is { IsMax: true });
+
+    /// <summary>
+    /// A value whose set holds a string of over 4000 characters, with each such string cut to 4000; JSON text as a string that may not
+    /// be JSON; any other unchanged.
+    /// </summary>
+    private static Value CutToNational(Value value)
+    {
+        // JSON cut short isn't JSON: what is left is a string of the value's type.
+        if (value.Shape is JsonTextShape { Text: { } text })
+            return value with { Shape = text.WithFacets(ScalarFacets.TypeOnly(text.Type.Facets)) };
+        var national = ScalarType.CharacterString(national: true, varying: true, BuiltInType.NVarChar.MostLength);
+        return value.Shape is ScalarShape { BuiltIn: { } from, Type.Facets.Values: { } set } && HoldsAsLongAs(value, national.Length + 1)
+            ? SetReplaced(value, ConvertedSet(set, from, national, cutsPadding: false, stored: false))
+            : value;
+    }
+
+    /// <summary>Whether a value's set holds a string of at least <paramref name="length"/> characters.</summary>
+    private static bool HoldsAsLongAs(Value value, int length) =>
+        value.Shape is ScalarShape { Type.Facets.Values: { } set } && set.Items.Any(i => i.IsString && i.Text.Length >= length);
+
+    /// <summary>The value with <paramref name="set"/> in place of its value set, or with none when it is null; its digits and pieces kept.</summary>
+    private static Value SetReplaced(Value value, IrValueSet? set) =>
+        value.Shape is ScalarShape scalar
+            ? value with { Shape = scalar.WithFacets(WithValues(scalar.Type.Facets, set)), Digits = value.Digits, Pieces = value.Pieces }
+            : value;
 
     /// <summary>
     /// A set of strings stored where trailing spaces may be cut (a temporary table's <c>varchar</c>, or its nullable <c>char</c>,

@@ -231,6 +231,25 @@ public class ZodParametersTests
         Assert.Contains("input: value })))" + JsonTypeCheck + ".nullable(),", ts, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A string in JSON the reads give is held to the UTF-16 code units the server keeps, as a parameter of its own is, and never by
+    /// <c>.max</c>, which counts code points; one in JSON a schema declares keeps <c>.max</c>, since a JSON Schema's length counts them.
+    /// </summary>
+    [Fact]
+    public void A_string_in_inferred_json_is_held_to_its_code_units_and_a_declared_one_to_its_code_points()
+    {
+        static IrScalar Text(IrLengthUnit unit, string? sql, IrFactSource from) => new(IrScalarKind.String, null, sql, new IrFacets(Length: new IrLength(5, false, unit, IrByteEncoding.Unknown, from)));
+        var text = new IrScalar(IrScalarKind.String, null, "nvarchar(max)");
+
+        var inferred = Emitted(Parameter(text) with { InferredContent = new IrArray(Text(IrLengthUnit.Utf16, "nvarchar(5)", new IrFactSource(IrFactSourceKind.Type, "nvarchar(5)"))) });
+        var read = Emitted(Parameter(text) with { InferredContent = new IrArray(Text(IrLengthUnit.Utf16, null, new IrFactSource(IrFactSourceKind.Engine, "JSON_VALUE"))) });
+        var declared = Emitted(Parameter(text) with { Content = new IrArray(Text(IrLengthUnit.CodePoints, null, new IrFactSource(IrFactSourceKind.Declared, "tags.schema.json"))) });
+
+        Assert.Contains("""z.array(z.string().refine((value) => value.length <= 5, { error: "More than 5 UTF-16 code units, which nvarchar(5) would cut short" }))""", inferred, StringComparison.Ordinal);
+        Assert.Contains("""{ error: "More than 5 UTF-16 code units, which JSON_VALUE reads as NULL" }""", read, StringComparison.Ordinal);
+        Assert.Contains("z.array(z.string().max(5))", declared, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("nvarchar(max)")]
     [InlineData("varchar(max)")]

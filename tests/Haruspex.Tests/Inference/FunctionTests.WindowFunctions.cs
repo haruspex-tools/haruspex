@@ -8,10 +8,9 @@ public partial class FunctionTests
     public void Min_and_max_of_a_bit_are_unknown_with_or_without_a_window()
     {
         // Observed: Min_and_max_of_a_bit_are_refused_with_or_without_a_window (8117).
-        var doc = Procedure("SELECT MIN(CAST(n AS bit)) AS a, MAX(CAST(n AS bit)) OVER () AS b, MAX(CAST(n AS bit)) AS c FROM dbo.t GROUP BY n;");
-        Unknown(doc, "a");
-        Unknown(doc, "b");
-        Unknown(doc, "c");
+        Refused("MIN(CAST(n AS bit))", "bit", 8117);
+        Refused("MAX(CAST(n AS bit)) OVER ()", "bit", 8117);
+        Refused("MAX(CAST(n AS bit))", "bit", 8117);
     }
 
     [Fact]

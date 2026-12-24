@@ -71,12 +71,12 @@ public class IrWireNamesTests
 
     [Fact]
     public void Null_rules_keep_their_names() => Assert.Equal(
-        ["nullable-column", "unmatched-row", "unmatched-lateral-row", "empty-subquery", "all-fields-null", "empty-aggregate", "function-result", "parameter", "null-input", "no-rows", "not-run", "variable", "count-overflow", "arithmetic-overflow", "precision-loss", "failed-conversion", "subtotal-row", "missing-for-action", "no-branch-matched", "null-literal", "out-of-range", "read-twice", "null-when-equal", "json-null-or-absent", "empty-frame", "window-edge", "domain-error", "too-few-values", "unknown", "declared", "not-in-both", "xml-value", "session-state", "computed-again", "null-accepted", "key-unusable"],
+        ["nullable-column", "unmatched-row", "unmatched-lateral-row", "empty-subquery", "all-fields-null", "empty-aggregate", "function-result", "parameter", "null-input", "no-rows", "not-run", "variable", "count-overflow", "arithmetic-overflow", "precision-loss", "failed-conversion", "subtotal-row", "missing-for-action", "proposed-row", "no-branch-matched", "null-literal", "out-of-range", "read-twice", "null-when-equal", "json-null-or-absent", "empty-frame", "window-edge", "domain-error", "too-few-values", "unknown", "declared", "not-in-both", "xml-value", "session-state", "computed-again", "null-accepted", "key-unusable"],
         Names<IrNullRule>(IrWireNames.Of));
 
     [Fact]
     public void Unknown_reasons_keep_their_names() => Assert.Equal(
-        ["unsupported-statement", "external-code", "redefined", "unsupported-query", "unsupported-expression", "unsupported-source", "unsupported-sql-type", "unresolved-table", "unresolved-column", "unnamed-column", "duplicate-column", "unresolved-recursion", "json-shape-unknown", "caller-temp-table", "varying-results", "dynamic-sql", "procedure-variable", "system-procedure", "missing-procedure", "ambiguous-procedure", "trigger-results", "hidden-column", "encrypted-definition", "sqlcmd-variable", "undecided-parameter"],
+        ["unsupported-statement", "external-code", "redefined", "unsupported-query", "unsupported-expression", "unsupported-source", "unsupported-sql-type", "unresolved-table", "unresolved-column", "unnamed-column", "duplicate-column", "unresolved-recursion", "json-shape-unknown", "caller-temp-table", "varying-results", "dynamic-sql", "procedure-variable", "system-procedure", "missing-procedure", "ambiguous-procedure", "trigger-results", "hidden-column", "encrypted-definition", "sqlcmd-variable", "undecided-parameter", "refused"],
         Names<IrUnknownReason>(IrWireNames.Of));
 
     [Fact]

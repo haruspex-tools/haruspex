@@ -100,7 +100,7 @@ internal sealed partial class Typer
         // A_cursors_query_takes_its_variables_as_they_are_when_it_is_declared), not where the FETCH reads it: any value of
         // the variable's declared type, which every assignment converts to, or null.
         if (scope.Fetched && DeclaredShape(resolved) is { } declared)
-            return Value.Computed(declared, Because(IrNullRule.Variable, name, declared), value.IsLiveJson);
+            return Value.Computed(declared, Because(IrNullRule.Variable, name, declared), value.IsLiveJson) with { IsLongJson = value.IsLongJson };
 
         // A variable holding JSON built here holds it as text.
         return scope.State.Json.TryGetValue(new VariableSlot(name), out var slot) ? slot.Read(value) : value;
@@ -190,7 +190,7 @@ internal sealed partial class Typer
         }
 
         if (!column.IsComputed && SchemaRules.ResolveType(model, column.Type)?.Type == BuiltInType.Json)
-            return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{where} is a json column: its shape is in the data.", column.At), because, IsLiveJson: true);
+            return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{where} is a json column: its shape is in the data.", column.At), because, IsLiveJson: true) { IsLongJson = true };
         if (!column.IsComputed && VectorShape(SchemaRules.ResolveType(model, column.Type)?.Scalar, column.At) is { } vector)
             return new Value(vector, because, IsLiveJson: true);
 
@@ -219,7 +219,7 @@ internal sealed partial class Typer
         // No reader reaches this with a repeated name today: the walker blocks such a statement first (Walker.Blocked), and a view
         // or function gives its own reason first (NotCreated). It stays, so that a new reader can't let the later CTE win.
         if (CommonTables.Repeated(with, model.Names) is var (repeated, why))
-            return failed(Unsupported(IrUnknownReason.UnsupportedQuery, $"This query is not typed: {why}.", At(repeated)));
+            return failed(Unsupported(IrUnknownReason.Refused, $"This query is not typed: {why}.", At(repeated)));
 
         var bound = binder.BindWith(with, at.Names);
         var scope = at.In(QueryScope.Empty(null, bound.Names));

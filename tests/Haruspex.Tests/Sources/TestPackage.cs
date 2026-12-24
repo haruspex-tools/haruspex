@@ -77,6 +77,14 @@ internal static class TestPackage
         writer.Write(text);
     }
 
+    /// <summary>Adds a part of these bytes to the package at <paramref name="path"/>.</summary>
+    public static void Part(string path, string name, byte[] bytes)
+    {
+        using var zip = ZipFile.Open(path, ZipArchiveMode.Update);
+        using var stream = zip.CreateEntry(name).Open();
+        stream.Write(bytes);
+    }
+
     /// <summary>A procedure's element, its header and body as written.</summary>
     public static string Procedure(string schema, string name, string body) =>
         $"""<Element Type="SqlProcedure" Name="[{schema}].[{name}]"><Property Name="BodyScript"><Value><![CDATA[{"\n"}{body}]]></Value></Property><Property Name="IsAnsiNullsOn" Value="True" /><Annotation Type="SysCommentsObjectAnnotation"><Property Name="HeaderContents" Value="CREATE PROCEDURE {schema}.{name} AS" /></Annotation></Element>""";

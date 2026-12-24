@@ -29,7 +29,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
       return undefined
     }
     for (const key of Object.keys(item)) {
-      const path = toJsonAt((item as Record<string, unknown>)[key])
+      const path = toJsonAt(Reflect.get(item, key))
       if (path !== undefined) return [key, ...path]
     }
     return undefined
@@ -42,7 +42,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
     const parents = new WeakMap<object, readonly [object, string]>()
     let at: (string | number)[] | undefined
     try {
-      JSON.stringify(value, function (this: Record<string, unknown>, key: string, item: unknown): unknown {
+      JSON.stringify(value, function (this: object, key: string, item: unknown): unknown {
         if (typeof item === 'object' && item !== null) parents.set(item, [this, key])
         else if (typeof item === 'bigint' && at === undefined) {
           at = []
@@ -88,22 +88,22 @@ export const LabelCrateRowSchema = z.object({
 export type LabelCrateRow = z.infer<typeof LabelCrateRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape817032 = z.strictObject({
-  label: z.union([z.string().max(10), z.number(), z.boolean()]).nullable().optional(),
+const shapea84cbb = z.strictObject({
+  label: z.union([z.string().refine((value) => value.length <= 10, { error: "More than 10 UTF-16 code units, which varchar(10) would cut short" }), z.number().refine((value) => String(value).length <= 10, { error: "A number of more than 10 characters, which varchar(10) doesn't keep whole" }), z.boolean()]).nullable().optional(),
 })
 
 /**
  * label: May be left out: no read of a parameter's JSON certain to run requires the key.
  * label: Why: haruspex explain LabelCrateLabel label
  */
-export const LabelCrateLabelSchema = shape817032
+export const LabelCrateLabelSchema = shapea84cbb
 export type LabelCrateLabel = z.infer<typeof LabelCrateLabelSchema>
 
 /**
  * label: May be left out: no read of a parameter's JSON certain to run requires the key.
  * label: Why: haruspex explain LabelCrateLabel2 label
  */
-export const LabelCrateLabel2Schema = shape817032
+export const LabelCrateLabel2Schema = shapea84cbb
 export type LabelCrateLabel2 = z.infer<typeof LabelCrateLabel2Schema>
 
 /** crate.label_crate: its parameters, checked before anything is sent. */

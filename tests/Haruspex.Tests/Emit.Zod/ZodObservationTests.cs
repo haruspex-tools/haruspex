@@ -42,6 +42,14 @@ public class ZodObservationTests
             lengths.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.True).Select(p => p.Name).Order(StringComparer.Ordinal));
     }
 
+    /// <summary>
+    /// An optional key named as a member every object inherits is read from the object's prototype where the object lacks it, and refused: why such
+    /// a key stops the run (HAR5011, decision 0092). <c>prototype</c> is a member of functions alone.
+    /// </summary>
+    [Fact]
+    public void An_absent_key_named_as_a_member_every_object_inherits_is_checked_as_that_member() =>
+        Assert.Equal(["a", "never a", "never prototype", "prototype"], Observed().GetProperty("absent").EnumerateObject().Where(p => p.Value.GetBoolean()).Select(p => p.Name).Order(StringComparer.Ordinal));
+
     [Fact]
     public void The_iso_checks_refuse_forms_rfc_3339_allows_a_time_s_offset_a_lower_case_t_and_a_leap_second()
     {

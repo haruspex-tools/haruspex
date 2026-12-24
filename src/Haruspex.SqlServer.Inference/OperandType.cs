@@ -24,4 +24,10 @@ internal sealed record OperandType(ScalarType? Type, bool Declared)
         { IsMax: true } => $"{Type.Type.Name}(max)",
         _ => Type.Type.Name,
     };
+
+    /// <summary>The types <c>CAST</c> converts it to; a NULL literal to any.</summary>
+    public IEnumerable<ScalarType> Converted() =>
+        BuiltInType.All
+            .Where(to => Type is not { Type: var from } || ConversionChart.Of(from, to) is ConversionKind.Implicit or ConversionKind.Explicit)
+            .Select(ScalarType.Of);
 }

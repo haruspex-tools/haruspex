@@ -3,6 +3,7 @@ using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.Emit.JsonSchema;
 using Haruspex.Ir;
+using Haruspex.Tests.Schemas;
 
 namespace Haruspex.Tests.Emit.JsonSchema;
 
@@ -292,25 +293,94 @@ public partial class JsonSchemaEmitterTests
         AssertSchema("""{ "anyOf": [{ "type": "string" }, { "type": "boolean" }] }""", value);
     }
 
-    [Fact]
-    public void Each_object_variant_of_a_union_refuses_the_keys_only_the_others_have()
+    private static readonly IrScalar Flag = new(IrScalarKind.Boolean, null, null);
+
+    /// <summary>A result whose rows have one field, <c>latest</c>, of <paramref name="type"/>.</summary>
+    private static IrDocument Latest(IrType type, params (string Name, IrObjectType Type)[] types)
     {
-        var flag = new IrScalar(IrScalarKind.Boolean, null, null);
-        var document = OneResult(IrEncoding.Json, Field("latest", new IrUnion([new IrRef("Badge"), new IrArray(new IrRef("NoBadge"))])));
-        document = document with
-        {
-            Types = new Dictionary<string, IrObjectType>(document.Types)
-            {
-                ["Badge"] = new([Field("sku", flag), Field("shared", flag)]),
-                ["NoBadge"] = new([Field("none", flag), Field("shared", flag)]),
-            },
-        };
+        var document = OneResult(IrEncoding.Json, Field("latest", type));
+        return document with { Types = new Dictionary<string, IrObjectType>(document.Types.Concat(types.Select(t => KeyValuePair.Create(t.Name, t.Type)))) };
+    }
 
-        var latest = Definition(Emit(document), "ListBasketsRow")["properties"]!["latest"]!;
+    private static readonly (string, IrObjectType) Badge = ("Badge", new([Field("sku", Flag), Field("shared", Flag)]));
+    private static readonly (string, IrObjectType) NoBadge = ("NoBadge", new([Field("none", Flag), Field("shared", Flag)]));
 
+    [Fact]
+    public void Each_object_variant_of_a_union_refuses_the_keys_only_the_others_have() =>
         AssertSchema(
-            """{ "anyOf": [{ "$ref": "#/$defs/Badge", "type": "object", "properties": { "none": { "not": {} } } }, { "type": "array", "items": { "$ref": "#/$defs/NoBadge", "type": "object", "properties": { "sku": { "not": {} } } } }] }""",
-            latest);
+            """{ "anyOf": [{ "$ref": "#/$defs/Badge", "type": "object", "properties": { "none": { "not": {} } } }, { "$ref": "#/$defs/NoBadge", "type": "object", "properties": { "sku": { "not": {} } } }] }""",
+            Definition(Emit(Latest(new IrUnion([new IrRef("Badge"), new IrRef("NoBadge")]), Badge, NoBadge)), "ListBasketsRow")["properties"]!["latest"]!);
+
+    [Fact]
+    public void An_object_and_an_array_of_objects_have_no_keys_to_tell_apart() =>
+        AssertSchema(
+            """{ "anyOf": [{ "$ref": "#/$defs/Badge" }, { "type": "array", "items": { "$ref": "#/$defs/NoBadge" } }] }""",
+            Definition(Emit(Latest(new IrUnion([new IrRef("Badge"), new IrArray(new IrRef("NoBadge"))]), Badge, NoBadge)), "ListBasketsRow")["properties"]!["latest"]!);
+
+    /// <summary>
+    /// A declared object of any keys may hold a key only its sibling lists, so neither refuses one: <c>{"iban":…}</c> beside other keys is a
+    /// value of the open one.
+    /// </summary>
+    [Fact]
+    public void An_open_object_in_a_union_takes_a_key_only_its_sibling_lists()
+    {
+        var open = new IrObjectType([Field("sku", Flag)]) { Open = true };
+        var document = Latest(new IrUnion([new IrRef("Open"), new IrRef("NoBadge")]), ("Open", open), NoBadge);
+
+        Assert.Equal(
+            ["both: ok", "open: ok"],
+            Verdicts(document, ("both", """{"latest":{"sku":true,"none":false,"more":1}}"""), ("open", """{"latest":{"sku":true,"none":"any value"}}""")));
+    }
+
+    /// <summary>Two rows with the same keys whose lists hold different objects: a key of one's in the other's list is read as neither's.</summary>
+    [Fact]
+    public void The_variants_of_a_union_are_told_apart_below_their_own_keys()
+    {
+        var document = Latest(
+            new IrUnion([new IrRef("Left"), new IrRef("Right")]),
+            ("Left", new([Field("x", new IrArray(new IrRef("Badge")))])), ("Right", new([Field("x", new IrArray(new IrRef("Pair")))])), Badge,
+            ("Pair", new([Field("sku", Flag), Field("shared", Flag), Field("none", Flag)])));
+
+        Assert.Equal(
+            ["left: ok", "right: ok", "wrong: refused"],
+            Verdicts(document,
+                ("left", """{"latest":{"x":[{"sku":true,"shared":true}]}}"""),
+                ("right", """{"latest":{"x":[{"sku":true,"shared":true,"none":false}]}}"""),
+                ("wrong", """{"latest":{"x":[{"sku":true,"shared":true,"none":"no flag"}]}}""")));
+    }
+
+    /// <summary>
+    /// A field, an item and a value that may be null, each holding an object that refuses a sibling's keys: the null is beside the object's
+    /// reference, which takes none, and not in the <c>type</c> next to it.
+    /// </summary>
+    [Fact]
+    public void A_null_is_taken_where_an_object_that_refuses_a_sibling_s_keys_may_be_null()
+    {
+        static (string, IrObjectType) Holder(string name, string badge) => (name, new(
+        [
+            new IrField("at", new IrRef(badge), IrPresence.Always, [Column]),
+            Field("items", new IrArray(new IrRef(badge)) { ItemsNullableBecause = [Column] }),
+            Field("values", new IrRecord(new IrRef(badge), [Column])),
+        ]));
+        var document = Latest(new IrUnion([new IrRef("Left"), new IrRef("Right"), new IrRecord(Flag, [])]), Holder("Left", "Badge"), Holder("Right", "NoBadge"), Badge, NoBadge);
+
+        Assert.Equal(
+            ["mixed: refused", "nulls: ok", "objects: ok"],
+            Verdicts(document,
+                ("nulls", """{"latest":{"at":null,"items":[null],"values":{"a":null}}}"""),
+                ("objects", """{"latest":{"at":{"none":true,"shared":true},"items":[{"none":true,"shared":true}],"values":{"a":{"none":true,"shared":true}}}}"""),
+                ("mixed", """{"latest":{"at":{"sku":true,"none":true,"shared":true},"items":[],"values":{}}}""")));
+    }
+
+    /// <summary>What Ajv in strict mode says of each document as a row of <paramref name="document"/>'s result.</summary>
+    private static IEnumerable<string> Verdicts(IrDocument document, params (string Name, string Text)[] rows)
+    {
+        using var folder = new TempDirectory();
+        var schema = Emit(document);
+        schema["$ref"] = "#/$defs/ListBasketsRow";
+        folder.File("row.schema.json", schema.ToJsonString());
+        return AjvVerdicts.Of(Path.Combine(folder.Path, "row.schema.json"), rows.ToDictionary(r => r.Name, r => r.Text, StringComparer.Ordinal))
+            .Select(v => $"{v.Key}: {(v.Value.Count == 0 ? "ok" : "refused")}").Order(StringComparer.Ordinal);
     }
 
     [Fact]

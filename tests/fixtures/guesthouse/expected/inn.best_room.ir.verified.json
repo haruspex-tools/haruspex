@@ -1,0 +1,224 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/best_room.sql": "4ec4524212cc04db3f439f4266d36585f3bc339d239d3d5361c368e3b598615b",
+      "tables/guest.sql": "e918b1e63e990b832a80ca23e5339fcaba740990c8e102b805417ef8ce45d56e"
+    }
+  },
+  "objects": [
+    {
+      "id": "inn.best_room",
+      "name": "BestRoom",
+      "kind": "procedure",
+      "at": "procedures/best_room.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@short",
+          "type": {
+            "kind": "boolean",
+            "sql": "bit"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "json",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "BestRoomRow"
+            }
+          },
+          "mayBeAbsent": true,
+          "absentBecause": [
+            {
+              "rule": "no-rows",
+              "at": "procedures/best_room.sql:3:1"
+            }
+          ],
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "BestRoomRooms": {
+      "kind": "object",
+      "identity": {
+        "procedure": "inn.best_room",
+        "path": "results[0][].rooms"
+      },
+      "fields": [
+        {
+          "name": "best",
+          "type": {
+            "ref": "BestRoomRoomsBest"
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "BestRoomRooms2": {
+      "kind": "object",
+      "identity": {
+        "procedure": "inn.best_room",
+        "path": "results[0][].rooms{}"
+      },
+      "fields": [
+        {
+          "name": "nights",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "BestRoomRoomsBest": {
+      "kind": "object",
+      "identity": {
+        "procedure": "inn.best_room",
+        "path": "results[0][].rooms.best"
+      },
+      "fields": [
+        {
+          "name": "phone",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(20)"
+              }
+            }
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "inn.guest.phone"
+            }
+          ]
+        }
+      ]
+    },
+    "BestRoomRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "inn.best_room",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "inn.guest.id",
+              "sql": "int",
+              "at": "tables/guest.sql:3:5"
+            }
+          ]
+        },
+        {
+          "name": "rooms",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "ref": "BestRoomRooms"
+              },
+              {
+                "kind": "record",
+                "values": {
+                  "ref": "BestRoomRooms2"
+                },
+                "valuesNullable": false
+              }
+            ]
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/best_room.sql:7:22"
+            },
+            {
+              "rule": "empty-subquery",
+              "at": "procedures/best_room.sql:7:14"
+            }
+          ],
+          "from": [
+            {
+              "column": "inn.guest.phone",
+              "sql": "nvarchar(20)",
+              "at": "tables/guest.sql:4:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "declarations": {
+    "columns": [
+      {
+        "column": "inn.guest.prefs",
+        "schema": "schemas/prefs.schema.json",
+        "files": {
+          "schemas/prefs.schema.json": "ea9f41d9b662b746837b3313060063afbd7cb2d56ca05f43ed8fc39b0030ea35"
+        }
+      }
+    ]
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

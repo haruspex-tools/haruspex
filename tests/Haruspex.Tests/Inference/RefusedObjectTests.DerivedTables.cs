@@ -371,10 +371,12 @@ public partial class RefusedObjectTests
     /// reads it: the procedure or query file itself, or a procedure that reads the view or function, or writes the trigger's table.
     /// <paramref name="more"/> is more of the project's SQL, if any.
     /// </summary>
-    private static (Outcome<IrDocument> Outcome, string Reader) InKind(string kind, string with, string query, string? collation, int? level, string? more = null)
+    private static (Outcome<IrDocument> Outcome, string Reader) InKind(string kind, string with, string query, string? collation, int? level, string? more = null, IReadOnlyList<string>? files = null)
     {
         using var dir = new TempDirectory();
         dir.File("tables.sql", Tables);
+        foreach (var (i, file) in (files ?? []).Index())
+            dir.File($"more{i}.sql", file);
         if (more is not null)
             dir.File("more.sql", more);
         dir.File("graph.sql", "CREATE TABLE dbo.person (id int NOT NULL) AS NODE;");

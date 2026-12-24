@@ -108,6 +108,7 @@ public static class IrWireNames
         IrNullRule.FailedConversion => "failed-conversion",
         IrNullRule.SubtotalRow => "subtotal-row",
         IrNullRule.MissingForAction => "missing-for-action",
+        IrNullRule.ProposedRow => "proposed-row",
         IrNullRule.NoBranchMatched => "no-branch-matched",
         IrNullRule.NullLiteral => "null-literal",
         IrNullRule.OutOfRange => "out-of-range",
@@ -157,6 +158,7 @@ public static class IrWireNames
         IrUnknownReason.EncryptedDefinition => "encrypted-definition",
         IrUnknownReason.SqlcmdVariable => "sqlcmd-variable",
         IrUnknownReason.UndecidedParameter => "undecided-parameter",
+        IrUnknownReason.Refused => "refused",
     };
 
     /// <summary>What an override sets (<c>setting</c>).</summary>

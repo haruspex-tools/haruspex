@@ -66,4 +66,4 @@ at the key, not the session's other settings.
 `docs/reasons` page, its schema entry and its test keep it honest.
 
 **In the code:** `Typer.Cryptographic.cs` and its rows in `Typer.FunctionTable.cs`; `IrNullRule.KeyUnusable`, `IrReasons`,
-`IrDocument.FirstKeyUnusable`, `IrJsonReader.AsLabelled` and `IrJsonSchema`'s `noKeyUnusable` in the IR.
+`IrDocument.NewNullRules`, `IrJsonReader.AsLabelled` and `IrJsonSchema`'s `noNewNullRule` in the IR.

@@ -137,12 +137,22 @@ public partial class FunctionTests
     [InlineData("CAST(s AS varchar(20))", "out-of-range")]
     [InlineData("LEFT(s, 3)", "out-of-range")]
     [InlineData("CAST(0x00 AS varchar(1))", "out-of-range")]
-    [InlineData("'a\0b'", "out-of-range")]
-    [InlineData("IIF(ti = 1, 'a\0', 'b')", "out-of-range")]
     public void Quotename_is_never_null_only_of_text_that_cannot_hold_u_0000(string text, string because)
     {
         // Quotename_is_null_for_text_that_holds_u_0000_and_never_for_a_name_or_a_number_as_text.
         var doc = Procedure($"SELECT QUOTENAME({text}) AS q FROM dbo.t;");
+
+        Assert.Equal($"nvarchar(258) {because}".TrimEnd(), Typed(doc, "q"));
+    }
+
+    [Theory]
+    [InlineData("'ab'", "")]
+    [InlineData("'a\0b'", "out-of-range")]
+    [InlineData("IIF(t.ti = 1, 'a\0', 'b')", "out-of-range")]
+    public void Quotename_may_be_null_of_a_literal_that_holds_u_0000(string text, string because)
+    {
+        // No file of SQL may hold one (docs/decisions/0244-a-file-of-sql-is-decoded-strictly.md), but text given to the reader may.
+        var doc = InferQuery.Infer(Tables, $"SELECT QUOTENAME({text}) AS q FROM dbo.t AS t;");
 
         Assert.Equal($"nvarchar(258) {because}".TrimEnd(), Typed(doc, "q"));
     }
@@ -180,11 +190,11 @@ public partial class FunctionTests
 
         // SUBSTRING refuses one that is neither an integer nor a decimal; LEFT and RIGHT convert it to int, which may overflow,
         // and refuse a date.
-        var refused = Procedure("SELECT SUBSTRING(s, f, 1) AS a, LEFT(s, m) AS b, RIGHT(s, s) AS c, LEFT(s, da) AS d FROM dbo.t;");
-        Unknown(refused, "a");
-        Assert.Equal("varchar(10) arithmetic-overflow", Typed(refused, "b"));
-        Assert.Equal("varchar(10) arithmetic-overflow", Typed(refused, "c"));
-        Unknown(refused, "d");
+        var converted = Procedure("SELECT LEFT(s, m) AS b, RIGHT(s, s) AS c FROM dbo.t;");
+        Assert.Equal("varchar(10) arithmetic-overflow", Typed(converted, "b"));
+        Assert.Equal("varchar(10) arithmetic-overflow", Typed(converted, "c"));
+        Refused("SUBSTRING(s, f, 1)", "float as argument 2", 8116);
+        Refused("LEFT(s, da)", "date as argument 2", 206);
     }
 
     [Fact]

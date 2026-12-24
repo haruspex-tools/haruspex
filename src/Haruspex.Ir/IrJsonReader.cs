@@ -251,24 +251,27 @@ public static class IrJsonReader
     /// and a document labelled 0.47 in which no side does, by its label's. Why: docs/decisions/0166-a-side-may-say-optional.md,
     /// docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md and
     /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md and
-    /// docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md.
+    /// docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md and
+    /// docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md.
     /// </summary>
     private static void AsLabelled(IrDocument document, string version)
     {
         if (version == document.Version)
             return;
 
-        // What 0.49 added first: a document holding it is labelled 0.49 whatever else it holds. A reason a key may not be usable is
-        // refused by its rule's path.
-        if (IrDocument.FirstKeyUnusable(document) is { } unusable && version != IrDocument.CurrentVersion)
-            throw new IrFormatException(unusable, $"is \"{IrWireNames.Of(IrNullRule.KeyUnusable)}\", which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
+        // What 0.49 added first: a document holding it is labelled 0.49 whatever else it holds. A reason of a rule it added is
+        // refused by its rule's path, and an unknown whose SQL the database refuses by its reason's.
+        if (IrDocument.FirstNewNullRule(document) is var (path, rule) && version != IrDocument.CurrentVersion)
+            throw new IrFormatException(path, $"is \"{IrWireNames.Of(rule)}\", which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
+        if (IrDocument.FirstRefused(document) is { } refused && version != IrDocument.CurrentVersion)
+            throw new IrFormatException(refused, $"is \"{IrWireNames.Of(IrUnknownReason.Refused)}\", which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
         if (IrDocument.FirstInferredContent(document) is { } inferred)
             throw new IrFormatException(inferred, $"is given, which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
         if (version == IrDocument.CurrentVersion)
         {
             throw new IrFormatException(
                 "$.irVersion",
-                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, a value may be null for a key it can't use, or a source's compatibility level is declared, and in this one none does. One in which none does is labelled {document.Version}.");
+                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, a value may be null for a key it can't use, a value or a result is unknown because the database refuses its SQL, or a source's compatibility level is declared, and in this one none does. One in which none does is labelled {document.Version}.");
         }
 
         if (document.HoldsUserTypeDefinitions)

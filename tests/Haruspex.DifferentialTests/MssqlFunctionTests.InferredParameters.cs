@@ -113,7 +113,7 @@ public partial class MssqlFunctionTests
             SELECT label, DATALENGTH(label) AS bytes FROM OPENJSON(@label) WITH (label varchar(10) COLLATE Latin1_General_100_CI_AS_SC_UTF8 '$.label');
             """;
 
-        // varchar(10) counts bytes: five é are ten bytes of UTF-8, kept whole, and ten a are ten. maxLength 10 counts UTF-16 units,
+        // varchar(10) counts bytes: five é are ten bytes of UTF-8, kept whole, and ten a are ten. The schema counts UTF-16 units,
         // so it takes both; it also takes ten é, which the column cuts, which only moves that loss to the server.
         var responses = await Run(Module(ReadLabel), [ReadLabel],
             new GeneratedFunctions.Call("five é", "readLabel", Params(("label", Params(("label", FiveE))))),
@@ -122,5 +122,60 @@ public partial class MssqlFunctionTests
         Assert.All(responses, r => Assert.Null(r.Error));
         Assert.Equal([FiveE, "aaaaaaaaaa"], responses.Select(r => r.Value!.Value[0].GetProperty("label").GetString()));
         Assert.Equal([10, 10], responses.Select(r => r.Value!.Value[0].GetProperty("bytes").GetInt32()));
+    }
+
+    private const string ReadTag = """
+        CREATE PROCEDURE outlet.read_tag @tags nvarchar(max) AS
+        SELECT label, JSON_VALUE(@tags, '$.name') AS name FROM OPENJSON(@tags) WITH (label nvarchar(5) '$.label');
+        """;
+
+    /// <summary>Repeats a character outside the Basic Multilingual Plane: one code point, two UTF-16 code units.</summary>
+    private static string Seedlings(int count) => string.Concat(Enumerable.Repeat("\U0001F331", count));
+
+    [Fact]
+    public async Task A_string_in_inferred_json_of_more_code_units_than_its_read_keeps_is_refused_and_one_that_fits_arrives()
+    {
+        // Three are six code units, which nvarchar(5) cuts in the middle of the third; 2,001 are 4,002, which JSON_VALUE reads as NULL.
+        // Zod's .max would take both, since it counts code points.
+        var responses = await Run(Module(ReadTag), [ReadTag],
+            new GeneratedFunctions.Call("three", "readTag", Params(("tags", Params(("label", Seedlings(3))))), Db: "untouchable"),
+            new GeneratedFunctions.Call("2,001", "readTag", Params(("tags", Params(("name", Seedlings(2001))))), Db: "untouchable"),
+            new GeneratedFunctions.Call("two and a letter, and 2,000", "readTag", Params(("tags", Params(("label", Seedlings(2) + "a"), ("name", Seedlings(2000)))))));
+
+        Assert.Equal(["HaruspexParameterError", "HaruspexParameterError"], responses.Take(2).Select(r => r.Error?.Name));
+        Assert.Null(responses[2].Error);
+        Assert.Equal(Seedlings(2) + "a", responses[2].Value!.Value[0].GetProperty("label").GetString());
+        Assert.Equal(Seedlings(2000), responses[2].Value!.Value[0].GetProperty("name").GetString());
+    }
+
+    private const string TagCrate = """
+        CREATE PROCEDURE outlet.tag_crate @tags nvarchar(max) AS
+        SELECT size, fragile, zone FROM OPENJSON(@tags) WITH (size varchar(3) '$.size', fragile varchar(4) '$.fragile', zone varchar(5) '$.zone');
+        """;
+
+    [Theory]
+    [InlineData("size", 1234)]
+    [InlineData("size", -123)]
+    [InlineData("size", true)]
+    [InlineData("fragile", false)]
+    [InlineData("zone", 1234567)]
+    [InlineData("zone", -12345)]
+    [InlineData("zone", 0.1 + 0.2)]
+    public async Task A_number_or_boolean_in_inferred_json_whose_text_its_read_would_cut_is_refused(string key, object value)
+    {
+        var responses = await Run(Module(TagCrate), [TagCrate], new GeneratedFunctions.Call("cut", "tagCrate", Params(("tags", Params((key, value)))), Db: "untouchable"));
+
+        Assert.Equal("HaruspexParameterError", Assert.Single(responses).Error?.Name);
+    }
+
+    [Fact]
+    public async Task A_number_or_boolean_in_inferred_json_whose_text_fits_its_read_arrives_whole()
+    {
+        var responses = await Run(Module(TagCrate), [TagCrate],
+            new GeneratedFunctions.Call("fits", "tagCrate", Params(("tags", new[] { Params(("size", -12), ("fragile", true), ("zone", false)), Params(("size", 1.5), ("fragile", 1234), ("zone", -1234)) }))));
+
+        var rows = Assert.Single(responses).Value!.Value;
+        Assert.Equal(["-12", "true", "false"], rows[0].EnumerateObject().Select(p => p.Value.GetString()));
+        Assert.Equal(["1.5", "1234", "-1234"], rows[1].EnumerateObject().Select(p => p.Value.GetString()));
     }
 }

@@ -294,6 +294,7 @@ public class DiagnosticMessagesTests
         (2024, () => Query("SELECT @label AS label;")),
         (2025, () => Cli(["CREATE PROCEDURE lib.p AS SELECT N'[' + string_agg(convert(nvarchar(max), b.id), N',') + N']' AS ids FROM lib.book AS b;"])),
         (2026, () => Cli(["CREATE PROCEDURE lib.p AS SELECT b.id FROM lib.book AS b FOR XML PATH('book'), ROOT('books');"])),
+        (2027, () => Cli(["CREATE VIEW lib.pair AS SELECT b.id, b.id FROM lib.book AS b;", "CREATE PROCEDURE lib.p AS SELECT x.id FROM lib.pair AS x;"])),
         (2101, () => Cli(["CREATE PROCEDURE lib.p AS INSERT INTO audit.trail (id) VALUES (1);"])),
         (2102, () => Cli(["CREATE PROCEDURE lib.p AS SELECT json_value(N'{\"shelf\": 3}', '$.room') AS room;"])),
         (2103, () => Cli(["CREATE PROCEDURE lib.p WITH EXECUTE AS OWNER AS SELECT 1 AS one;"], $"{{ {Plain}, \"session\": {{ \"unmask\": true }} }}")),
@@ -425,6 +426,9 @@ public class DiagnosticMessagesTests
         (5008, () => Emitted(Document(new() { ["Row"] = new([new IrField("__proto__", Number, IrPresence.Always, [])]) }, Rows("s.p", "Row")))),
         (5009, () => Emitted(Document(new() { ["Row"] = new([new IrField("constructor", Number, IrPresence.Always, [])]) }, Rows("s.p", "Row")))),
         (5010, () => Emitted(Document([], new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@constructor", Number, true, new IrPassedIn())], [])))),
+        (5011, () => Emitted(Document(
+            new() { ["Card"] = new([new IrField("constructor", Number, IrPresence.Optional, [])]) },
+            new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [], [new IrResult(IrEncoding.Json, new IrRef("Card"), [])])))),
         (5205, () => MssqlEmitter.Emit(
             Document([], new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@__proto__", Number, false, new IrPassedIn())], [])),
             new MssqlOptions()).Diagnostics.Select(d => d.ToString())),

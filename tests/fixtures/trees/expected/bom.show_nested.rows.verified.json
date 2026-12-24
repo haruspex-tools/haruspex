@@ -1,0 +1,29 @@
+{
+  "procedure": "bom.show_nested",
+  "runs": [
+    {
+      "run": "show_nested, four levels deep",
+      "results": [
+        { "json": "{\"by_name\":{\"parts\":{\"Wheel assembly\":{\"parts\":{\"Rim, cast\":null,\"Spoke xxxxxxxxxxxxxxxxxxxxxxxé\":null,\"Hub assembly\":{\"parts\":{\"Bearing\":null,\"Bolt M6\":null}},\"Bolt M6\":null}},\"Frame assembly\":{\"parts\":{\"Bolt M6\":null}},\"Spare kit\":{}}},\"in_a_list\":{\"parts\":[{\"parts\":[null,null,{\"parts\":[null,null]},null]},{\"parts\":[null]},{}]},\"or_note\":{\"parts\":{\"Wheel assembly\":{\"parts\":{\"Rim, cast\":{\"note\":\"used once\"},\"Spoke xxxxxxxxxxxxxxxxxxxxxxxé\":null,\"Hub assembly\":{\"parts\":{\"Bearing\":null,\"Bolt M6\":{\"note\":\"used once\"}}},\"Bolt M6\":null}},\"Frame assembly\":{\"parts\":{\"Bolt M6\":null}},\"Spare kit\":{}}},\"rows_by_name\":[{\"parts\":{\"Wheel assembly\":[{\"parts\":{\"Rim, cast\":null}},{},{\"parts\":{\"Hub assembly\":[{\"parts\":{\"Bearing\":null}},{\"parts\":{\"Bolt M6\":null}}]}},{\"parts\":{\"Bolt M6\":null}}]}},{\"parts\":{\"Frame assembly\":[{\"parts\":{\"Bolt M6\":null}}]}},{\"parts\":{\"Spare kit\":null}}],\"within\":{\"within\":[\"in\",{\"within\":[\"in\",{\"within\":[\"in\",{\"within\":[\"in\",null]}]}]}]}}" }
+      ]
+    },
+    {
+      "run": "show_nested, an assembly of one component",
+      "results": [
+        { "json": "{\"by_name\":{\"parts\":{\"Bolt M6\":null}},\"in_a_list\":{\"parts\":[null]},\"or_note\":{\"parts\":{\"Bolt M6\":null}},\"rows_by_name\":[{\"parts\":{\"Bolt M6\":null}}],\"within\":{\"within\":[\"in\",null]}}" }
+      ]
+    },
+    {
+      "run": "show_nested, nothing in either",
+      "results": [
+        { "json": "{\"by_name\":{},\"in_a_list\":{},\"or_note\":{},\"within\":{\"within\":[\"in\",null]}}" }
+      ]
+    },
+    {
+      "run": "show_nested, neither found",
+      "results": [
+        { "json": "{}" }
+      ]
+    }
+  ]
+}

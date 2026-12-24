@@ -218,12 +218,12 @@ public partial class FoldingObservationTests
     }
 
     [Fact]
-    public async Task A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds()
+    public async Task A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_over_a_whole_table()
     {
         // Over a whole table (json_modify only so: see below), in json_object, json_array and json_modify a CASE or IIF whose
         // last result is nvarchar(max) JSON built here nests as JSON
         // where the server does not fold it, and where it does it is the JSON of the result it folds to, or NULL: every result
-        // is JSON here, short (json_query of a literal or a column) or not. Not in the aggregates, where it is text unless
+        // it folds to here is nvarchar(max) JSON (folded to a shorter one, it is text: FoldingObservationTests.ConstructorValue). Not in the aggregates, where it is text unless
         // folded, nor in FOR JSON. A string literal result is written into the JSON as it is unless the CASE is folded to it, and
         // then it is a string; CHOOSE is text.
         var nesting = await NestingIn(["json_object", "json_array", "json_modify", "json_arrayagg", "FOR JSON PATH"],
@@ -310,7 +310,7 @@ public partial class FoldingObservationTests
     }
 
     [Fact]
-    public async Task A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_whatever_the_query_but_not_in_json_modify()
+    public async Task A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_in_any_query_with_a_from_but_not_in_json_modify()
     {
         // The same CASEs under a filter, a join and TOP. json_object and json_array nest each as JSON in every query; json_modify
         // nests it as JSON over a whole table, but as text under a filter on a column, a join or TOP, so the plan decides there.
@@ -449,5 +449,53 @@ public partial class FoldingObservationTests
         ]);
         Assert.Equal(6, rows.Length);
         Assert.All(rows, r => Assert.Equal("""{"id":1} | {"id":2}""", r));
+    }
+
+    private static readonly string[] JoinedColumns = ["t.i", "t.n"];
+    private static readonly bool[] EitherOrder = [false, true];
+
+    /// <summary>A CASE that is JSON where its <c>IS NULL</c> is folded and text otherwise, and an IIF that is the other way round.</summary>
+    private static (string Expression, bool FoldedIsText)[] NullTests(string column) =>
+        [($"CASE WHEN {column} IS NULL THEN {MaxJson} END", false), ($"IIF({column} IS NULL, {ShortJson}, {MaxJson})", true)];
+
+    [Fact]
+    public async Task Is_null_of_a_column_of_an_outer_join_without_a_match_is_folded_and_the_case_nests_as_its_result_does()
+    {
+        // The table's one row holds 2, so no join below finds a match.
+        (string From, Func<int, bool, bool> Folded)[] joins =
+        [
+            ("FROM dbo.t AS u LEFT JOIN dbo.t AS t ON t.i = u.i + 1 WHERE t.i IS NULL", (level, _) => level == 170),
+            ("FROM dbo.t AS t RIGHT JOIN dbo.t AS u ON t.i = u.i + 1 WHERE t.i IS NULL", (level, _) => level == 170),
+            ("FROM dbo.t AS u LEFT JOIN (dbo.t AS t JOIN dbo.t AS w ON w.i = t.i) ON t.i = u.i + 1 WHERE t.i IS NULL", (level, _) => level == 170),
+            ("FROM dbo.t AS u LEFT JOIN dbo.t AS t ON 1 = 0", (level, recompiled) => level >= 150 || (recompiled && level == 140)),
+
+            // Not where the plan keeps the join's other rows too, and not seen to be under FULL JOIN.
+            ("FROM dbo.t AS u LEFT JOIN dbo.t AS t ON t.i = u.i + 1", (_, _) => false),
+            ("FROM dbo.t AS u FULL JOIN dbo.t AS t ON t.i = u.i + 1 WHERE t.i IS NULL", (_, _) => false),
+        ];
+        Assert.Equal("", await NotAsExpected(
+            from kind in joins
+            from column in JoinedColumns
+            from test in NullTests(column)
+            select (test.Expression, kind.From, (Func<int, bool, bool>)((level, recompiled) => kind.Folded(level, recompiled) == test.FoldedIsText))));
+    }
+
+    [Fact]
+    public async Task Is_null_of_a_stored_column_is_not_folded_where_its_row_is_there()
+    {
+        // Folded, to FALSE here, the IIF whose last result is short JSON would be JSON.
+        string[] sources =
+        [
+            "FROM dbo.t AS t", "FROM dbo.t AS t WHERE t.n = 2", "FROM dbo.t AS t JOIN dbo.t AS u ON u.i = t.i",
+            "FROM dbo.t AS t LEFT JOIN dbo.t AS u ON u.i = t.i + 1 WHERE u.i IS NULL",
+            "FROM dbo.t AS u LEFT JOIN dbo.t AS t ON t.i = u.i WHERE t.i = 2", "FROM dbo.t AS u LEFT JOIN dbo.t AS t ON t.i = u.i WHERE t.n > 1",
+            "FROM dbo.t AS u LEFT JOIN dbo.t AS t ON t.i = u.i WHERE t.i IS NOT NULL", "FROM dbo.t AS u LEFT JOIN dbo.t AS t ON t.i = u.i JOIN dbo.t AS w ON w.i = t.i",
+            "FROM dbo.t AS u FULL JOIN dbo.t AS t ON t.i = u.i WHERE t.i = 2 AND u.i = 2",
+        ];
+        Assert.Equal("", await NotAsExpected(
+            from source in sources
+            from column in JoinedColumns
+            from shortFirst in EitherOrder
+            select (shortFirst ? $"IIF({column} IS NULL, {ShortJson}, {MaxJson})" : $"IIF({column} IS NULL, {MaxJson}, {ShortJson})", source, (Func<int, bool, bool>)((_, _) => !shortFirst))));
     }
 }

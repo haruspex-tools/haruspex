@@ -1,0 +1,29 @@
+// The runs of the guesthouse fixture against SQL Server, found by the differential tests. tests/fixtures/README.md says what
+// each key means.
+{
+  "setups": {
+    // FOR JSON over no rows returns no row at all, so each of its results may be absent.
+    "no guests": "DELETE FROM inn.stay; DELETE FROM inn.guest;"
+  },
+
+  "runs": [
+    { "name": "nights, the short one", "procedure": "inn.nights", "parameters": { "@short": true } },
+    { "name": "nights, the long one", "procedure": "inn.nights", "parameters": { "@short": false } },
+    { "name": "nights, no guests", "procedure": "inn.nights", "parameters": { "@short": false }, "setup": "no guests" },
+    { "name": "card, the short one", "procedure": "inn.card", "parameters": { "@short": true } },
+    { "name": "card, the long one", "procedure": "inn.card", "parameters": { "@short": false } },
+    { "name": "card, no guests", "procedure": "inn.card", "parameters": { "@short": false }, "setup": "no guests" },
+    { "name": "contact, the short one", "procedure": "inn.contact", "parameters": { "@short": true } },
+    { "name": "contact, the long one", "procedure": "inn.contact", "parameters": { "@short": false } },
+    { "name": "contact, no guests", "procedure": "inn.contact", "parameters": { "@short": false }, "setup": "no guests" },
+    { "name": "entry, the short one", "procedure": "inn.entry", "parameters": { "@short": true } },
+    { "name": "entry, the long one", "procedure": "inn.entry", "parameters": { "@short": false } },
+    { "name": "entry, no guests", "procedure": "inn.entry", "parameters": { "@short": false }, "setup": "no guests" },
+    { "name": "rooms, the short one", "procedure": "inn.rooms", "parameters": { "@short": true } },
+    { "name": "rooms, the long one", "procedure": "inn.rooms", "parameters": { "@short": false } },
+    { "name": "rooms, no guests", "procedure": "inn.rooms", "parameters": { "@short": false }, "setup": "no guests" },
+    { "name": "best_room, the short one", "procedure": "inn.best_room", "parameters": { "@short": true } },
+    { "name": "best_room, the long one", "procedure": "inn.best_room", "parameters": { "@short": false } },
+    { "name": "best_room, no guests", "procedure": "inn.best_room", "parameters": { "@short": false }, "setup": "no guests" }
+  ]
+}

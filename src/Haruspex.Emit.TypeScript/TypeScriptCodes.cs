@@ -47,4 +47,10 @@ public static class TypeScriptCodes
     /// that its absent key reads that member and a call that leaves it out is refused.
     /// </summary>
     public static DiagnosticCode LeftOutKeyInherited { get; } = new(5010, DiagnosticSeverity.Error, "A parameter that can't be left out");
+
+    /// <summary>
+    /// A key of JSON that may be absent, named as a member every object inherits (<see cref="TypeScriptNames.IsInheritedMember"/>), so that a
+    /// value without it is checked as if it held that member, and refused.
+    /// </summary>
+    public static DiagnosticCode AbsentKeyInherited { get; } = new(5011, DiagnosticSeverity.Error, "A key that can't be absent");
 }

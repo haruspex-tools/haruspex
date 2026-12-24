@@ -36,6 +36,12 @@ public sealed record Table(
     /// </summary>
     public EquatableArray<ColumnDefault> Defaults { get; init; } = [];
 
+    /// <summary>
+    /// What else its <c>CREATE TABLE</c> declares, which is read only for whether the server creates the table; null for a table whose
+    /// source doesn't give it, as another database's (<see cref="TableCreation"/>).
+    /// </summary>
+    public TableCreation? Creation { get; init; }
+
     /// <summary>What kind of graph table it is (<c>AS NODE</c> or <c>AS EDGE</c>), or none.</summary>
     public GraphKind Graph { get; init; }
 

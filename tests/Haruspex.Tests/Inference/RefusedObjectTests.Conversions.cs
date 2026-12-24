@@ -48,6 +48,20 @@ public partial class RefusedObjectTests
         CREATE FUNCTION dbo.halves(@x int) RETURNS TABLE AS RETURN SELECT @x / 2 AS z;
         """;
 
+    // Two values of one type of no published rank, one of them not as it was declared, or of another number of dimensions.
+    [Theory]
+    [InlineData("DECLARE @w vector(3); INSERT INTO @t (i) SELECT @w UNION ALL SELECT ISNULL(@w, @w)", "206")]
+    [InlineData("DECLARE @j json; INSERT INTO @t (i) SELECT @j UNION ALL SELECT ISNULL(@j, @j)", "206")]
+    [InlineData("DECLARE @w vector(3), @j json; INSERT INTO @t (i) SELECT @w UNION ALL (SELECT @j UNION ALL SELECT @w)", "206")]
+    [InlineData("DECLARE @w vector(3), @y vector(5); DECLARE @o TABLE (w vector(3)); INSERT INTO @o (w) VALUES (@w), (@y)", null)]
+    [InlineData("DECLARE @w vector(3); SELECT 5 AS z WHERE COALESCE(@w, ISNULL(@w, @w)) = 1", "402")]
+    public void Values_of_one_type_of_no_published_rank_are_of_that_type(string body, string? error)
+    {
+        var refused = Refusals(InKind("procedure", "", $"{Variables}{body}", "Latin1_General_100_CI_AS", 170).Outcome);
+
+        Assert.Equal(error, refused.Count == 0 ? null : Assert.Single(refused).Message.Split("(error ")[1].Split(')')[0]);
+    }
+
     [Theory]
     [InlineData("SET @n = '1'")]
     [InlineData("SET @v = 1")]
@@ -62,6 +76,9 @@ public partial class RefusedObjectTests
     [InlineData("SELECT 1 AS z UNION ALL SELECT @d INTERSECT SELECT @g")]
     // What is stored is what the rows take together, an int.
     [InlineData("INSERT INTO @t (v) VALUES (1), ('2')")]
+    // Or a string, of a vector and a string.
+    [InlineData("INSERT INTO @t (i) VALUES (CAST(NULL AS vector(3))), ('2')")]
+    [InlineData("INSERT INTO @t (i) SELECT '2' UNION ALL SELECT CAST(NULL AS vector(3))")]
     // A column of nothing but NULL, which the server takes as NULL.
     [InlineData("INSERT INTO @t (x) SELECT q.a FROM (SELECT NULL AS a) AS q")]
     // An argument of EXEC is converted when it runs.

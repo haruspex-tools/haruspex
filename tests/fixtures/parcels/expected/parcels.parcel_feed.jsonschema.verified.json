@@ -130,25 +130,10 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/$defs/ParcelFeedRouteItem",
-                "type": "object",
-                "properties": {
-                  "postcode": {
-                    "not": {}
-                  },
-                  "line": {
-                    "not": {}
-                  }
-                }
+                "$ref": "#/$defs/ParcelFeedRouteItem"
               },
               {
-                "$ref": "#/$defs/ParcelFeedRouteItem2",
-                "type": "object",
-                "properties": {
-                  "depot": {
-                    "not": {}
-                  }
-                }
+                "$ref": "#/$defs/ParcelFeedRouteItem2"
               }
             ]
           },

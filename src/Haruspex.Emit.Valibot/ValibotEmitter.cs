@@ -47,7 +47,7 @@ public static class ValibotEmitter
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(options);
-        return TypeScriptPlanner.Plan(document, options, ValibotModule.ValibotName, namespaceImport: true).Select(plan => ValibotPrinter.Print(ValibotLowering.Lower(plan)));
+        return TypeScriptPlanner.Plan(document, options, ValibotModule.ValibotName, namespaceImport: true, ValibotModule.FieldsOf).Select(plan => ValibotPrinter.Print(ValibotLowering.Lower(plan)));
     }
 
     /// <summary>
@@ -62,7 +62,7 @@ public static class ValibotEmitter
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(modules);
-        return TypeScriptPlanner.Plan(document, options, ValibotModule.ValibotName, namespaceImport: true)
+        return TypeScriptPlanner.Plan(document, options, ValibotModule.ValibotName, namespaceImport: true, ValibotModule.FieldsOf)
             .Select(plan => ValibotSplit.Lower(plan, modules, options.SharedModule).ToEquatableMap(m => m.Key, m => ValibotPrinter.Print(m.Value)));
     }
 }

@@ -48,7 +48,7 @@ public static class SqlScriptFolder
     /// Windows), hidden folders included, and each folder entered once by where it really is, so a link back up the tree reads each
     /// script once. A folder that can't be entered, and a script that can't be read, is an error naming it (HAR1020), not a fault.
     /// Files are read in order of their relative path, so the outcome does not depend on the file system. Each is
-    /// UTF-8 unless a byte order mark says otherwise, and is parsed with the SQL Server 2025 grammar.
+    /// decoded by <see cref="SourceText"/>, and is parsed with the SQL Server 2025 grammar.
     /// </remarks>
     /// <param name="directory">The folder.</param>
     /// <param name="queries">

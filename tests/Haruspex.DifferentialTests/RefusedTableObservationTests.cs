@@ -1,0 +1,123 @@
+using System.Globalization;
+using Haruspex.Cli;
+using Haruspex.DifferentialTests.Server;
+using Haruspex.SqlServer.Inference;
+using Microsoft.Data.SqlClient;
+
+namespace Haruspex.DifferentialTests;
+
+/// <summary>
+/// Which tables SQL Server creates, and what it then does with a module over one that has an error of its own: refuses it for that error
+/// over a table that is there, and creates it over one that isn't. haruspex says a module cannot be created only over a table it is
+/// surely right of (HAR2109), whose rule is <c>SurelyCreatedTable</c>.
+/// </summary>
+public class RefusedTableObservationTests(SqlServerFixture server)
+{
+    private const string ItsOwnError = "8155";
+
+    /// <summary>A number an environment variable sets, or another where it doesn't.</summary>
+    internal static int Setting(string name, int otherwise) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } text ? int.Parse(text, CultureInfo.InvariantCulture) : otherwise;
+
+    public static TheoryData<int> Levels => [100, 160, 170];
+
+    [Theory]
+    [MemberData(nameof(Levels))]
+    public async Task Each_form_of_table_is_created_or_refused_as_listed_and_a_procedure_over_it_accordingly(int level)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+        await using var session = await scratch.SessionAsync(token);
+        var wrong = new List<string>();
+        foreach (var form in TableForms.All)
+        {
+            // Rolled back, so that each form finds an empty database. A memory-optimised table is refused in a transaction for that (12331).
+            if (!form.Sql.Contains("MEMORY_OPTIMIZED", StringComparison.Ordinal))
+                await RunAsync(session, "BEGIN TRANSACTION;", token);
+            foreach (var before in form.Before)
+                Assert.Null(await RunAsync(session, before, token));
+            var refused = await RunAsync(session, form.Sql, token);
+            if (refused != form.Refused?.ToString(CultureInfo.InvariantCulture))
+                wrong.Add($"{form}: {refused ?? "created"}, not {form.Refused?.ToString(CultureInfo.InvariantCulture) ?? "created"}");
+
+            await RunAsync(session, "IF @@TRANCOUNT = 0 BEGIN TRANSACTION;", token);
+            var module = await RunAsync(session, $"CREATE PROCEDURE dbo.p AS SELECT 5 AS z FROM {form.Table} AS q CROSS JOIN (SELECT 1) AS d;", token);
+            if (module != (form.Refused is null ? ItsOwnError : null))
+                wrong.Add($"a procedure over {form}: {module ?? "created"}");
+            await RunAsync(session, "IF @@TRANCOUNT > 0 ROLLBACK;", token);
+        }
+
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    /// <summary>
+    /// Every table haruspex takes as created is, among tables made at random: <c>HARUSPEX_TABLES_COUNT</c> of them (300 when unset) from
+    /// the seed <c>HARUSPEX_TABLES_SEED</c> (236 when unset). One it takes as created and the server refuses is a hole in its list.
+    /// </summary>
+    [Fact]
+    public Task Every_table_made_at_random_that_haruspex_is_sure_of_is_created() => AssertCreatedAsync(random => new RandomTables(random).Next, RandomTables.Before);
+
+    /// <summary>So is every table with a computed column, <c>CHECK</c> or <c>DEFAULT</c> made at random (<see cref="RandomExpressions"/>), as many and from the same seed.</summary>
+    [Fact]
+    public Task Every_table_haruspex_is_sure_of_with_an_expression_made_at_random_is_created() => AssertCreatedAsync(random => new RandomExpressions(random).Next, RandomExpressions.Before);
+
+    private async Task AssertCreatedAsync(Func<Random, Func<string>> maker, IReadOnlyList<string> definitions)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (count, seed) = (Setting("HARUSPEX_TABLES_COUNT", 300), Setting("HARUSPEX_TABLES_SEED", 236));
+        var next = maker(new Random(seed));
+        List<string> tables = [.. Enumerable.Range(0, count).Select(_ => next())];
+        var sure = Sure(definitions, tables);
+
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var before in definitions)
+            Assert.Null(await RunAsync(session, before, token));
+        var holes = new List<string>();
+        var (created, both) = (0, 0);
+        for (var i = 0; i < tables.Count; i++)
+        {
+            var refused = await RunAsync(session, tables[i], token);
+            created += refused is null ? 1 : 0;
+            both += refused is null && sure.Contains(i) ? 1 : 0;
+            if (refused is not null && sure.Contains(i))
+                holes.Add($"{refused}: {tables[i]}");
+        }
+
+        TestContext.Current.TestOutputHelper?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"seed {seed}: {count} tables, {created} created, {both} of them surely"));
+        Assert.True(holes.Count == 0, string.Create(CultureInfo.InvariantCulture, $"seed {seed}, {holes.Count} of {sure.Count}:\n") + string.Join("\n", holes));
+
+        // Were it sure of few, this would say little.
+        Assert.True(both * 2 > created, string.Create(CultureInfo.InvariantCulture, $"sure of {both} of the {created} created"));
+    }
+
+    /// <summary>The places of the tables haruspex takes as created: those a procedure over which, with an error of its own, it warns of.</summary>
+    private static HashSet<int> Sure(IReadOnlyList<string> definitions, List<string> tables)
+    {
+        using var dir = new TempDirectory();
+        dir.File("tables.sql", string.Join("\nGO\n", [.. definitions, .. tables]));
+        dir.File("procedures.sql", string.Join("\nGO\n", tables.Select((_, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS SELECT 5 AS z FROM dbo.t{i} AS q CROSS JOIN (SELECT 1) AS d;"))));
+        var project = SqlProject.Load(dir.Path, "Latin1_General_100_CI_AS", compatibilityLevel: 170);
+        Assert.Empty(project.Diagnostics);
+        return
+        [
+            .. project.Infer(project.Procedures).Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject)
+                .Select(d => int.Parse(d.Message["dbo.p".Length..d.Message.IndexOf(':', StringComparison.Ordinal)], CultureInfo.InvariantCulture)),
+        ];
+    }
+
+    /// <summary>Runs a batch, and gives the number of its first error, or null where it has none.</summary>
+    private static async Task<string?> RunAsync(DatabaseSession session, string batch, CancellationToken token)
+    {
+        await using var command = session.Command(batch);
+        try
+        {
+            await command.ExecuteNonQueryAsync(token);
+            return null;
+        }
+        catch (SqlException error)
+        {
+            return error.Errors[0].Number.ToString(CultureInfo.InvariantCulture);
+        }
+    }
+}

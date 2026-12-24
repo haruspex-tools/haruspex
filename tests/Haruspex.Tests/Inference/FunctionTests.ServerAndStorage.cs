@@ -1,5 +1,6 @@
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
+using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
 
@@ -124,12 +125,15 @@ public partial class FunctionTests
     }
 
     [Theory]
-    [InlineData("SELECT TEXTPTR(x.v) AS a FROM dbo.tx AS x;")]
     [InlineData("SELECT TEXTPTR(x.tn) AS a FROM (SELECT tn FROM dbo.tx) AS x;")]
     [InlineData("WITH c AS (SELECT tn FROM dbo.tx) SELECT TEXTPTR(x.tn) AS a FROM c AS x;")]
     [InlineData("SELECT TEXTPTR(CAST('a' AS text)) AS a;")]
     [InlineData("SELECT TEXTPTR(x.tn, 1) AS a FROM dbo.tx AS x;")]
     public void Textptr_of_anything_the_server_refuses_is_unknown(string body) => Unknown(Pointers(body), "a");
+
+    [Fact]
+    public void A_procedure_with_textptr_of_a_column_of_another_type_is_not_typed() =>
+        AssertRefused(Pointers("SELECT TEXTPTR(x.v) AS a, 5 AS five FROM dbo.tx AS x;"), "TEXTPTR(x.v)", "varchar(max)", 8116);
 
     [Fact]
     public void Textptr_with_a_value_never_proves_its_column()
@@ -146,12 +150,15 @@ public partial class FunctionTests
     {
         // Textvalid_is_an_int_of_0_or_1_never_null_for_a_null_name_or_pointer, and
         // Textvalid_takes_a_name_and_a_pointer_of_the_types_that_convert_implicitly for d.
-        var doc = Pointers("SELECT TEXTVALID('dbo.tx.t', TEXTPTR(x.t)) AS a, TEXTVALID(NULL, NULL) AS b, TEXTVALID('dbo.tx.t') AS c, TEXTVALID('dbo.tx.t', 'x') AS d FROM dbo.tx AS x;");
+        var doc = Pointers("SELECT TEXTVALID('dbo.tx.t', TEXTPTR(x.t)) AS a, TEXTVALID(NULL, NULL) AS b, TEXTVALID('dbo.tx.t') AS c FROM dbo.tx AS x;");
         Assert.Equal("int", Typed(doc, "a"));
         Assert.Equal(("0", "1", "TEXTVALID"), Range(doc, "a"));
         Assert.Equal("int", Typed(doc, "b"));
         Unknown(doc, "c");
-        Unknown(doc, "d");
+
+        var refused = Pointers("SELECT TEXTVALID('dbo.tx.t', 'x') AS d, 5 AS five FROM dbo.tx AS x;");
+        Assert.Null(refused.Objects[0].Results);
+        Assert.Contains("TEXTVALID('dbo.tx.t', 'x') is given varchar as argument 2, which SQL Server refuses (error 257 or 260)", Assert.Single(refused.Unknowns).Detail, StringComparison.Ordinal);
     }
 
     [Theory]

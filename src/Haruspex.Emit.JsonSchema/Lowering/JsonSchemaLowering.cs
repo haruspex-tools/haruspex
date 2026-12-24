@@ -61,12 +61,12 @@ internal static class JsonSchemaLowering
     private static JsonSchemaDocument Lower(JsonSchemaPlan plan, IEnumerable<JsonSchemaPlanEntry> entries, Func<string, string?>? documentOf, string what)
     {
         var unknowns = new UnknownDetails(plan.Document);
-        var types = new TypeLowering(plan.Document.Types, unknowns, new DeclaredClaims(plan.Document), documentOf);
+        var types = new TypeLowering(plan.Document.Types, plan.Graph, unknowns, new DeclaredClaims(plan.Document), documentOf, strict: name => Strict(plan, name));
         List<SchemaProperty> definitions =
         [
             .. entries.Select(entry => entry switch
             {
-                JsonSchemaPlanEntry.NamedType named => new SchemaProperty(named.Name, ObjectType(named.Name, named.Type, plan, types)),
+                JsonSchemaPlanEntry.NamedType named => new SchemaProperty(named.Name, ObjectType(named.Name, named.Type, plan, plan.InferredTypes.Contains(named.Name) ? types.Sending : types)),
                 JsonSchemaPlanEntry.Procedure procedure => new SchemaProperty(procedure.Name, Procedure(procedure.Object, types, unknowns)),
             }),
         ];
@@ -198,7 +198,7 @@ internal static class JsonSchemaLowering
         // which would otherwise be sent as NULL (decision 0076).
         // An open object (JSON a column is declared to hold) may hold keys it doesn't list, so it is never closed. A closed one a
         // parameter's inferred JSON reaches is closed whatever the setting: a key it doesn't list is one the body never reads (decision 0181).
-        if ((!type.Open && (options.Objects == JsonSchemaObjects.Strict || plan.InferredTypes.Contains(name))) || row)
+        if (Strict(plan, name) || row)
             schema = schema.With(Keyword.AdditionalProperties, new SchemaValue.Boolean(false));
         schema = type.Identity switch
         {
@@ -213,6 +213,10 @@ internal static class JsonSchemaLowering
             ? schema.Noted(new SchemaNote("Sent as a json parameter's text, where a number below 1e-6 of more than 10 decimal places is rounded, one past 1e28 refused, and a few from 1e21 up, such as 3.8e+22, stored as a slightly different number; the generated Zod checks it.", JsonSchemaCaveat.JsonTypeNumbers))
             : schema;
     }
+
+    /// <summary>Whether a named type's definition forbids a key it doesn't list: a closed one under the strict setting, or in a parameter's inferred JSON.</summary>
+    private static bool Strict(JsonSchemaPlan plan, string name) =>
+        !plan.Document.Types[name].Open && (plan.Options.Objects == JsonSchemaObjects.Strict || plan.InferredTypes.Contains(name));
 
     /// <summary>
     /// A procedure: an object of its result sets by name when they are named, even one

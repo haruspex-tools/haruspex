@@ -15,14 +15,15 @@ internal sealed partial class Typer
 {
     /// <summary>
     /// What the path among <paramref name="arguments"/> reaches in the instance <paramref name="target"/> is, or null when nothing is proved: the target
-    /// isn't a typed instance, or a node of one, its collection's schemas aren't known, or the path isn't one that is followed.
+    /// isn't a typed instance, or a node of one, its collection's schemas aren't known, or the path isn't one that is followed or
+    /// may not be read as written (<see cref="OtherText"/>).
     /// </summary>
     private XmlReach? XmlPathReach(ScalarExpression target, IReadOnlyList<ScalarExpression> arguments, ReadScope scope) =>
         XmlPathIn(target, arguments, scope)?.Reach;
 
     /// <summary>What <see cref="XmlPathReach"/> gives, with the collection the instance is typed by.</summary>
     private (XmlSchemaCollection Collection, XmlReach Reach)? XmlPathIn(ScalarExpression target, IReadOnlyList<ScalarExpression> arguments, ReadScope scope) =>
-        arguments is [StringLiteral { Value: var text }, ..] && XmlPath.Parse(text) is { } path && XmlStartOf(target, scope) is var (collection, start)
+        arguments is [StringLiteral literal, ..] && OtherText(model, literal) is null && XmlPath.Parse(literal.Value) is { } path && XmlStartOf(target, scope) is var (collection, start)
             && collection.Declarations is { } schemas && !UsesXmlNamespaces(target)
             ? (collection, XmlPaths.Reach(schemas, start, path))
             : null;

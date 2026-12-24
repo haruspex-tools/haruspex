@@ -41,13 +41,24 @@ internal static class ProcedureRunner
         return ReadAllAsync(session, run);
     }
 
+    /// <summary>Runs a batch, such as an <c>EXEC</c> with its arguments written out, in a database of a test's own, and reads every result set it returns.</summary>
+    public static async Task<IReadOnlyList<ObservedResultSet>> RunBatchAsync(ScratchSession session, string batch)
+    {
+        await using var command = session.Command(batch);
+        return await ReadAllAsync(command).ConfigureAwait(false);
+    }
+
     private static async Task<IReadOnlyList<ObservedResultSet>> ReadAllAsync(DatabaseSession session, ProcedureRun run)
     {
         await using var command = session.Command(run.Procedure);
         command.CommandType = CommandType.StoredProcedure;
         foreach (var (name, argument) in run.Parameters)
             command.Parameters.Add(argument.Parameter(name));
+        return await ReadAllAsync(command).ConfigureAwait(false);
+    }
 
+    private static async Task<IReadOnlyList<ObservedResultSet>> ReadAllAsync(SqlCommand command)
+    {
         var sets = new List<ObservedResultSet>();
         await using var reader = await command.ExecuteReaderAsync().ConfigureAwait(false);
         do

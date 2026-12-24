@@ -64,4 +64,25 @@ public partial class GraphTableObservationTests(SqlServerFixture server)
             (await Run(setup, "SELECT v.$node_id AS n FROM dbo.obs_all AS v WHERE v.id = 1;")).ToString());
         Assert.Equal(207, (await Run(setup, "SELECT v.$node_id AS n FROM dbo.obs_listed AS v;")).Error);
     }
+
+    [Theory]
+    [InlineData("(a int NOT NULL, INDEX ix UNIQUE ($node_id)) AS NODE", 0)]
+    [InlineData("(a int NOT NULL, UNIQUE ($node_id)) AS NODE", 0)]
+    [InlineData("(a int NOT NULL, PRIMARY KEY ($node_id)) AS NODE", 0)]
+    [InlineData("(a int NOT NULL, INDEX ix UNIQUE ($edge_id)) AS EDGE", 0)]
+    [InlineData("(a int NOT NULL, INDEX ix UNIQUE ($from_id, $to_id)) AS EDGE", 0)]
+    [InlineData("(a int NOT NULL, UNIQUE ($from_id, $to_id)) AS EDGE", 0)]
+    [InlineData("(a int NOT NULL, INDEX ix UNIQUE ($edge_id)) AS NODE", 13929)]
+    [InlineData("(a int NOT NULL, INDEX ix UNIQUE ($node_id)) AS EDGE", 13929)]
+    [InlineData("(a int NOT NULL, INDEX ix UNIQUE ($node_id))", 13929)]
+    public async Task An_index_may_hold_a_graph_table_s_own_ids(string table, int error) =>
+        Assert.Equal(error, (await Run([], $"CREATE TABLE dbo.obs_ids {table};")).Error ?? 0);
+
+    [Fact]
+    public async Task A_graph_table_s_own_id_may_be_a_later_index_s_or_constraint_s_key()
+    {
+        const string Node = "CREATE TABLE dbo.obs_ids (a int NOT NULL) AS NODE;";
+        Assert.Null((await Run([Node], "CREATE UNIQUE INDEX ix ON dbo.obs_ids ($node_id);")).Error);
+        Assert.Null((await Run([Node], "ALTER TABLE dbo.obs_ids ADD CONSTRAINT uq UNIQUE ($node_id);")).Error);
+    }
 }

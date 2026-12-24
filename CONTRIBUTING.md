@@ -145,6 +145,11 @@ export HARUSPEX_TEST_SQLSERVER='Server=<host>,14330;User ID=sa;Password=<passwor
 Use the same image as `SqlServerFixture.Image`, so local runs see what CI sees. `TrustServerCertificate`
 is there because the container's certificate is self-signed; use it only for a server of your own.
 
+Beside the fixtures, the query maker generates schemas, data and procedures from a seed and holds haruspex's claims of them to the same
+server. Run a batch after a change to inference that touches a common form
+([how](tests/Haruspex.DifferentialTests/QueryMaker/README.md#running-a-batch)); it takes a minute or two. A wrong claim it finds is fixed,
+or kept as an open case with its reason.
+
 To run the tool from source:
 
 ```sh
@@ -256,12 +261,12 @@ split into parts along the constructs it covers. The families today:
 | Writes | `DmlTests` | `DmlObservationTests`, `DdlTriggerObservationTests` | `tests/fixtures/dml` | "DML", "Triggers", "Cursors" |
 | APPLY and views | `ApplyViewTests` | `ApplyViewObservationTests` | `tests/fixtures/apply` | "APPLY", "Views" |
 | PIVOT and UNPIVOT | `PivotTests` | `PivotObservationTests` | `tests/fixtures/pivots` | "PIVOT and UNPIVOT" |
-| Expressions | `ExpressionTests` | `ExpressionObservationTests`, `BitwiseGridTests`, `OperatorGroupingObservationTests` | `tests/fixtures/tabs` | "Expressions" |
+| Expressions | `ExpressionTests`, with `LineContinuationTests` in `tests/Haruspex.Tests/Syntax` | `ExpressionObservationTests`, `BitwiseGridTests`, `OperatorGroupingObservationTests`, `LineContinuationObservationTests` | `tests/fixtures/tabs` | "Expressions", "Literals" |
 | Numbers | `NumericTests` | `NumericObservationTests`, `ArithmeticGridTests` | `tests/fixtures/ledger` | "Decimal arithmetic", "Numeric functions" |
 | Compound assignments | `CompoundAssignmentTests` | `CompoundAssignmentObservationTests`, `ColumnCompoundAssignmentObservationTests` | `tests/fixtures/flow` | "A compound assignment", [decision 0224](docs/decisions/0224-a-compound-assignment-is-its-operation-converted-to-the-variable-s-type.md), [decision 0227](docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md) |
-| Objects the server refuses to create | `RefusedObjectTests` | `BindingObservationTests` (`BindingObservationTests.RefusedObjects.cs`, `BindingObservationTests.RefusedDerivedTables.cs`, `BindingObservationTests.RefusedReads.cs`, `BindingObservationTests.RefusedParsed.cs`, `BindingObservationTests.RefusedDocuments.cs`), `RefusedOperatorObservationTests`, `RefusedConversionObservationTests`, `OperandPairGridTests`, `OperandTypeObservationTests` | none | "Objects the server refuses to create", [decision 0225](docs/decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md), [decision 0232](docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md), [decision 0233](docs/decisions/0233-an-operator-the-server-refuses-refuses-its-module.md), [decision 0234](docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md) |
+| Objects the server refuses to create | `RefusedObjectTests` | `BindingObservationTests` (`BindingObservationTests.RefusedObjects.cs`, `BindingObservationTests.RefusedDerivedTables.cs`, `BindingObservationTests.RefusedReads.cs`, `BindingObservationTests.RefusedParsed.cs`, `BindingObservationTests.RefusedDocuments.cs`), `RefusedOperatorObservationTests`, `RefusedConversionObservationTests`, `RefusedTableObservationTests`, `RefusedTypeObservationTests`, `RefusedScriptObservationTests`, `OperandPairGridTests`, `OperandTypeObservationTests`, `CastGridTests`, `ArgumentTypeGridTests`, `ComparedTypeObservationTests`, `RefusedExpressionObservationTests` | none | "Objects the server refuses to create", [decision 0225](docs/decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md), [decision 0232](docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md), [decision 0233](docs/decisions/0233-an-operator-the-server-refuses-refuses-its-module.md), [decision 0234](docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md), [decision 0235](docs/decisions/0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md), [decision 0236](docs/decisions/0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md) |
 | CASE and its kin | `CaseTests` | `CaseObservationTests` | `tests/fixtures/cases` | "CASE, IIF, CHOOSE and NULLIF", "COALESCE and ISNULL over JSON" |
-| What the server folds | `FoldingTests` | `FoldingObservationTests` | `tests/fixtures/folds` | "What the server folds" |
+| What the server folds | `FoldingTests`, `QueryLevelTests` | `FoldingObservationTests` | `tests/fixtures/folds` | "What the server folds" |
 | Built-in functions | `FunctionTests` | `FunctionObservationTests` | `tests/fixtures/funcs` | "Built-in functions", "Window functions" |
 | A call's clauses, and `COLLATE` | `FunctionTests` (`FunctionTests.Clauses.cs`), `ClauseTableTests` | `ClauseObservationTests` | `tests/fixtures/funcs` | "Clauses" |
 | Table-valued functions | `TableFunctionTests` | `TableFunctionObservationTests` | `tests/fixtures/tabs` | "Table-valued functions" |
@@ -274,6 +279,9 @@ split into parts along the constructs it covers. The families today:
 | Set operations and joins | `SetJoinTests` | `SetJoinObservationTests` | `tests/fixtures/sets` | "Set operations", "CROSS JOIN and FULL OUTER JOIN", "OPENJSON" |
 | Combining types | `SetTypeTests` | `SetTypeObservationTests`, `SetTypeGridTests` | `tests/fixtures/bazaar` | "Combining types" |
 | JSON traced | `JsonTracingTests` | `JsonTracingObservationTests` | `tests/fixtures/kits` | "JSON built here, traced", "OPENJSON" |
+| JSON keys and JSON and XML paths without `N` | `JsonOtherTextTests`, `XmlSchemaTests` | `JsonTracingObservationTests`, `XmlSchemaObservationTests` | none | "Paths into JSON", "XML values" |
+| JSON text that is cut | `JsonTextCutTests` | `JsonTextCutObservationTests` | none | "JSON text that is cut" |
+| Text written raw into JSON | `RawJsonTests` | `RawJsonObservationTests` | none | "Text written raw into JSON", [decision 0249](docs/decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md) |
 | JSON assembled as text | `JsonAssembledTests` | `JsonAssembledObservationTests` | `tests/fixtures/beads` | "JSON assembled as text" |
 | `FOR JSON AUTO` and `ROOT` | `ForJsonAutoTests` | `ForJsonObservationTests` (`ForJsonObservationTests.Auto.cs`) | `tests/fixtures/nests` | "FOR JSON AUTO and ROOT", [decision 0144](docs/decisions/0144-for-json-auto-is-typed-from-observed-nesting.md) |
 | JSON constructors | `JsonConstructorTests` | `JsonConstructorObservationTests` | `tests/fixtures/payloads` | "JSON constructors" |

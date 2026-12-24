@@ -38,7 +38,7 @@ const modules = [{ label: '', schemas: await load(module) }]
 if (strictModule !== undefined)
   modules.push({ label: ' (strict)', schemas: await load(strictModule) })
 
-// The paths of keys in `input` that `output` lacks, at any depth. Dates and other class instances are values, not objects.
+// The paths of keys in `input` that `output` lacks, at any depth. Every object inherits a constructor, so only an own key counts. Dates and other class instances are values, not objects.
 const dropped = (input, output, at) => {
   if (Array.isArray(input))
     return Array.isArray(output) ? input.flatMap((item, i) => dropped(item, output[i], `${at}[${i}]`)) : []
@@ -46,7 +46,7 @@ const dropped = (input, output, at) => {
     return []
   if (output === null || typeof output !== 'object')
     return []
-  return Object.keys(input).flatMap((key) => (key in output ? dropped(input[key], output[key], `${at}.${key}`) : [`${at}.${key}`]))
+  return Object.keys(input).flatMap((key) => (Object.hasOwn(output, key) ? dropped(input[key], output[key], `${at}.${key}`) : [`${at}.${key}`]))
 }
 
 let rejected = 0

@@ -19,6 +19,12 @@ namespace Haruspex.SqlServer.Model;
 public sealed record XmlSchemaCollection(ObjectName Name, SourceSpan Span, EquatableArray<string> Schemas) : SchemaObject(Name, Span)
 {
     /// <summary>
+    /// Those of <see cref="Schemas"/> written without <c>N</c>, which SQL Server converts to the database's code page before it reads
+    /// them, so that it may hold another schema than the one written.
+    /// </summary>
+    public EquatableArray<string> WithoutN { get; init; } = [];
+
+    /// <summary>
     /// The declarations of all its schemas, compiled together; null when a schema's text isn't known or doesn't compile, so that
     /// nothing is proved from it.
     /// </summary>

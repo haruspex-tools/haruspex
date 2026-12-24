@@ -122,6 +122,11 @@ internal static partial class Facets
         }
     }
 
+    /// <summary><paramref name="number"/> refusing a number whose text is longer than what the procedure reads it as keeps, which the error names.</summary>
+    public static ValibotExpression TextAtMost(ValibotExpression number, IrTextLimit limit) => number is Noted noted
+        ? new Noted(TextAtMost(noted.Expression, limit), noted.Note)
+        : number.Then("check", new TextAtMost(limit.Most), new Text($"A number of more than {limit.Most.ToString(CultureInfo.InvariantCulture)} characters, which {limit.Text.Sql ?? "its text"} doesn't keep whole"));
+
     /// <summary><paramref name="code"/> with its notes, which its reader meets in the order given.</summary>
     private static ValibotExpression WithNotes(ValibotExpression code, IEnumerable<ValibotNote> notes) =>
         notes.Reverse().Aggregate(code, (inner, note) => new Noted(inner, note));

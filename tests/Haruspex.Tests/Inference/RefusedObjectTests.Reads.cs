@@ -60,7 +60,7 @@ public partial class RefusedObjectTests
     }
 
     [Theory]
-    // A chain read by a procedure: its last view is over a missing table, refused itself, or created.
+    // Each in a file of its own, since which of two files runs first isn't known. A chain read by a procedure: its last view is over a missing table, refused itself, or created.
     [InlineData("CREATE VIEW dbo.{0} AS SELECT id FROM dbo.{1};", "CREATE VIEW dbo.{1} AS SELECT id FROM dbo.{2};", "CREATE VIEW dbo.{2} AS SELECT id FROM dbo.nowhere;", "SELECT 5 AS z FROM dbo.{0} CROSS JOIN (SELECT 1) AS d", "")]
     [InlineData("CREATE VIEW dbo.{0} AS SELECT id FROM dbo.{1};", "CREATE VIEW dbo.{1} AS SELECT id FROM dbo.{2};", "CREATE VIEW dbo.{2} AS SELECT 7 AS id FROM (SELECT 1) AS d;", "SELECT 5 AS z FROM dbo.{0} CROSS JOIN (SELECT 1) AS d", "dbo.{2}")]
     [InlineData("CREATE VIEW dbo.{0} AS SELECT id FROM dbo.{1};", "CREATE VIEW dbo.{1} AS SELECT id FROM dbo.{2};", "CREATE VIEW dbo.{2} AS SELECT id FROM dbo.item;", "SELECT 5 AS z FROM dbo.{0} CROSS JOIN (SELECT 1) AS d", "dbo.p1")]
@@ -80,7 +80,7 @@ public partial class RefusedObjectTests
             var definitions = new[] { first, second, third }.Where(d => d.Length > 0).Select(Named).ToList();
             foreach (var text in new[] { definitions, [.. definitions.AsEnumerable().Reverse()] })
             {
-                var (outcome, _) = InKind("procedure", "", Named(query), "Latin1_General_100_CI_AS", 170, string.Join("\nGO\n", text));
+                var (outcome, _) = InKind("procedure", "", Named(query), "Latin1_General_100_CI_AS", 170, files: text);
                 Assert.Equal(warned.Length == 0 ? [] : [Named(warned)], Refusals(outcome).Select(w => w.Message[..w.Message.IndexOf(':', StringComparison.Ordinal)]));
             }
         }
@@ -99,7 +99,7 @@ public partial class RefusedObjectTests
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL CHECK (dbo.f(id) = 1)", true)]
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x int NULL DEFAULT NEXT VALUE FOR dbo.nowhere", false)]
     [InlineData("CREATE SEQUENCE dbo.numbers AS int START WITH 1;", "id int NOT NULL, x int NULL DEFAULT NEXT VALUE FOR dbo.numbers", true)]
-    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x datetime NULL DEFAULT GETDATE(), y AS (id + 1) PERSISTED, CHECK (id > 0), z varchar(5) NULL CHECK (LEN(z) > 1 AND z LIKE 'a%')", true)]
+    [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x datetime NULL DEFAULT GETDATE(), y AS (id + 1), CHECK (id > 0), z varchar(5) NULL CHECK (LEN(z) > 1 AND z LIKE 'a%')", true)]
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, d float NULL, x AS (d & 1)", false)]
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x int NULL CHECK (x & 1.5 = 1)", false)]
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, x int NULL DEFAULT ('a' & 'b')", false)]
@@ -107,9 +107,9 @@ public partial class RefusedObjectTests
     [InlineData("CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a; END;", "id int NOT NULL, d float NULL, x AS (d / 1), y int NULL DEFAULT (3 & 1), CHECK (id & 1 = 1 OR 1 << 2 * id > 0)", true)]
     public void A_procedure_over_a_table_is_warned_of_only_where_what_the_table_names_is_created(string definition, string columns, bool warned)
     {
-        foreach (var definitions in new[] { $"{definition}\nGO\nCREATE TABLE dbo.t ({columns});", $"CREATE TABLE dbo.t ({columns});\nGO\n{definition}" })
+        foreach (var definitions in new string[][] { [definition, $"CREATE TABLE dbo.t ({columns});"], [$"CREATE TABLE dbo.t ({columns});", definition] })
         {
-            var (outcome, reader) = InKind("procedure", "", "SELECT 5 AS z FROM dbo.t AS q CROSS JOIN (SELECT 1) AS d", "Latin1_General_100_CI_AS", 170, definitions);
+            var (outcome, reader) = InKind("procedure", "", "SELECT 5 AS z FROM dbo.t AS q CROSS JOIN (SELECT 1) AS d", "Latin1_General_100_CI_AS", 170, files: definitions);
 
             Assert.Equal(warned, Refusals(outcome).Any(w => w.Message.StartsWith(reader + ": ", StringComparison.Ordinal)));
         }
@@ -156,7 +156,9 @@ public partial class RefusedObjectTests
         using var dir = new TempDirectory();
         var path = Path.Combine(dir.Path, "a.dacpac");
         var body = RefusedFunction[RefusedFunction.IndexOf("BEGIN", StringComparison.Ordinal)..];
-        var table = TestPackage.Table("dbo", "t", "id int")[..^"</Element>".Length] + "<AttachedAnnotation Disambiguator=\"1\" /></Element>";
+        var table = TestPackage.Table("dbo", "t", "id int");
+        if (inline)
+            table = table[..^"</Element>".Length] + "<AttachedAnnotation Disambiguator=\"1\" /></Element>";
         TestPackage.Write(
             path,
             TestPackage.ScalarFunction("dbo", "f", body) + table

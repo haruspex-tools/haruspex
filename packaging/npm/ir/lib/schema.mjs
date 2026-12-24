@@ -733,7 +733,10 @@ export const schema = /** @type {any} */ ({
       }
      },
      {
-      "$ref": "#/$defs/noKeyUnusable"
+      "$ref": "#/$defs/noNewNullRule"
+     },
+     {
+      "$ref": "#/$defs/noRefused"
      }
     ]
    }
@@ -1040,7 +1043,10 @@ export const schema = /** @type {any} */ ({
       }
      },
      {
-      "$ref": "#/$defs/noKeyUnusable"
+      "$ref": "#/$defs/noNewNullRule"
+     },
+     {
+      "$ref": "#/$defs/noRefused"
      }
     ]
    }
@@ -1313,7 +1319,10 @@ export const schema = /** @type {any} */ ({
       }
      },
      {
-      "$ref": "#/$defs/noKeyUnusable"
+      "$ref": "#/$defs/noNewNullRule"
+     },
+     {
+      "$ref": "#/$defs/noRefused"
      }
     ]
    }
@@ -1550,7 +1559,10 @@ export const schema = /** @type {any} */ ({
        }
       },
       {
-       "$ref": "#/$defs/noKeyUnusable"
+       "$ref": "#/$defs/noNewNullRule"
+      },
+      {
+       "$ref": "#/$defs/noRefused"
       }
      ]
     }
@@ -3031,6 +3043,7 @@ export const schema = /** @type {any} */ ({
       "failed-conversion",
       "subtotal-row",
       "missing-for-action",
+      "proposed-row",
       "no-branch-matched",
       "null-literal",
       "out-of-range",
@@ -3480,7 +3493,7 @@ export const schema = /** @type {any} */ ({
    ],
    "additionalProperties": false
   },
-  "noKeyUnusable": {
+  "noNewNullRule": {
    "allOf": [
     {
      "if": {
@@ -3491,12 +3504,15 @@ export const schema = /** @type {any} */ ({
       "properties": {
        "rule": {
         "not": {
-         "const": "key-unusable"
+         "enum": [
+          "proposed-row",
+          "key-unusable"
+         ]
         }
        }
       },
       "additionalProperties": {
-       "$ref": "#/$defs/noKeyUnusable"
+       "$ref": "#/$defs/noNewNullRule"
       }
      }
     },
@@ -3507,7 +3523,40 @@ export const schema = /** @type {any} */ ({
      "then": {
       "type": "array",
       "items": {
-       "$ref": "#/$defs/noKeyUnusable"
+       "$ref": "#/$defs/noNewNullRule"
+      }
+     }
+    }
+   ]
+  },
+  "noRefused": {
+   "allOf": [
+    {
+     "if": {
+      "type": "object"
+     },
+     "then": {
+      "type": "object",
+      "properties": {
+       "reason": {
+        "not": {
+         "const": "refused"
+        }
+       }
+      },
+      "additionalProperties": {
+       "$ref": "#/$defs/noRefused"
+      }
+     }
+    },
+    {
+     "if": {
+      "type": "array"
+     },
+     "then": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/noRefused"
       }
      }
     }
@@ -4354,7 +4403,8 @@ export const schema = /** @type {any} */ ({
       "hidden-column",
       "encrypted-definition",
       "sqlcmd-variable",
-      "undecided-parameter"
+      "undecided-parameter",
+      "refused"
      ]
     }
    },
@@ -4399,7 +4449,8 @@ export const schema = /** @type {any} */ ({
       "hidden-column",
       "encrypted-definition",
       "sqlcmd-variable",
-      "undecided-parameter"
+      "undecided-parameter",
+      "refused"
      ]
     },
     "detail": {

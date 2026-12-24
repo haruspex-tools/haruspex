@@ -180,6 +180,13 @@ internal abstract record ZodExpression
     public sealed record WholeNumber : ZodExpression;
 
     /// <summary>
+    /// A predicate on a number, <c>(value) =&gt; String(value).length &lt;= n</c>, for <c>.refine</c>: the text <c>JSON.stringify</c> writes
+    /// of it is at most <paramref name="Most"/> characters, where the procedure reads it as text of that length (<see cref="Ir.IrTextLimit"/>).
+    /// </summary>
+    /// <param name="Most">The most characters.</param>
+    public sealed record TextAtMost(int Most) : ZodExpression;
+
+    /// <summary>
     /// A predicate on a number, <c>(value) =&gt; isMultipleOf(value, 1n, -2)</c>, for <c>.refine</c>: the text <c>JSON.stringify</c>
     /// writes of the number is a multiple of <paramref name="Digits"/> × 10^<paramref name="Exponent"/>, exactly, where Zod's own
     /// <c>.multipleOf</c> tests the doubles with a tolerance. Why: docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md.

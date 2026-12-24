@@ -34,6 +34,9 @@ public sealed class HaruspexSchema
     /// </summary>
     private const int MaxDepth = 1000;
 
+    /// <summary>Held while a schema compiles (<see cref="Compile"/>).</summary>
+    private static readonly Lock Compiling = new();
+
     private readonly Lazy<Validator> compiled;
     private readonly bool comments;
 
@@ -87,14 +90,14 @@ public sealed class HaruspexSchema
     /// <see cref="Explain"/>.
     /// </summary>
     internal static HaruspexSchema FromText(string path, string text, bool comments = false) =>
-        new(path, comments, () => Validator.FromText(text, null, Options(PatternTimeout), refreshCache: true));
+        new(path, comments, () => Compile(text, PatternTimeout));
 
     /// <summary>
     /// Whether <paramref name="document"/> conforms to the schema <paramref name="schema"/>, compiled with <paramref name="timeout"/>
     /// for each pattern's match: the tests' way to plant a schema, or a timeout, that the writers never use.
     /// </summary>
     internal static Conformance Check(string schema, string document, TimeSpan timeout) =>
-        Check(() => Validator.FromText(schema, null, Options(timeout), refreshCache: true), document, comments: false);
+        Check(() => Compile(schema, timeout), document, comments: false);
 
     private static Conformance Check(Func<Validator> compile, string document, bool comments)
     {
@@ -140,7 +143,18 @@ public sealed class HaruspexSchema
     }
 
     private static HaruspexSchema Embedded(string resource, bool comments) =>
-        new("schemas/" + resource, comments, () => Validator.FromText(Resource(resource), null, Options(PatternTimeout), refreshCache: true));
+        new("schemas/" + resource, comments, () => Compile(Resource(resource), PatternTimeout));
+
+    /// <summary>
+    /// The schema <paramref name="text"/>, compiled one at a time: the validator keeps what it compiles by <c>$id</c>, in one cache
+    /// for the process with no way to ask for another, and two schemas with one <c>$id</c> compiled at the same moment can each be
+    /// given the other. Asking it to refresh the cache doesn't prevent that. A compiled schema is checked against without the lock.
+    /// </summary>
+    private static Validator Compile(string text, TimeSpan timeout)
+    {
+        lock (Compiling)
+            return Validator.FromText(text, null, Options(timeout), refreshCache: true);
+    }
 
     private static Validator.Options Options(TimeSpan timeout) => new(
         additionalSchemaFiles: null,

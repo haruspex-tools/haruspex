@@ -60,15 +60,21 @@ HAR6049, naming the value, though the change may break the application:
 - **A declared baseline against inferred content.** The declaration says what the application sends, not what the baseline's
   procedure took, and the IR keeps no inferred content beside a declared one. The baseline's procedure may fail on a value its
   declaration allows (HAR2107 says where a read certain to run does: `"integer"` is held as any number, so `0.5` at an `int`
-  column both sides read), so a value the database's procedure fails on isn't shown to be new.
+  column both sides read), so a value the database's procedure fails on isn't shown to be new. A declared number or boolean the database's
+  procedure now reads as shorter text is undecided too, since the content allows it and the text would be cut without an error (`IrTextLimit`).
 - **A strict read not certain to run.** A strict read the baseline makes under a `WHERE`, a branch or `TOP` isn't counted
   certain, so its key stays optional and a null row allowed, though its procedure failed on a value without the key (observed
   under `WHERE 1 = 1`). Inference marks such a key `mayBeRequired`, and such an array `itemsMayBeNonNull`, in the IR (0.49,
   within the version as no release has carried it, decision 0163), and a key the database now requires, or a null item it now
-  refuses, is undecided there. A key read lax isn't marked, so making that read strict is still refused.
+  refuses, is undecided there. `check` reports a change of either as a changed claim, since the next baseline is judged by them. A key read lax isn't marked, so making that read strict is still refused.
 - **A split object.** Where one place's object is split across two of the database's objects, such as the empty object
   `OPENJSON` reads as no row beside one whose key a strict `WITH` path requires, no proof is found that the database takes it,
   though it may.
+
+- **Which SQL type reads a key.** The IR keeps the kinds, range and length a key takes, and not the type of the column that reads it, so a key
+  read into a coarser date or time, or a shorter `varbinary`, is not seen to change
+  ([decision 0241](0241-a-type-fits-only-where-the-server-keeps-every-value.md), which refuses a key read into a `real` and warns of one read into a
+  code page).
 
 A column that converts text takes some strings only, which the IR doesn't say. A string witness is written in the form most
 such columns take: digits where the place may hold a number but no boolean (a numeric column), a GUID where it takes only

@@ -86,11 +86,23 @@ case-sensitive, and which forms of a strict read run and which don't (`TOP (1)` 
 `WHERE`, a branch not taken, a `SET ROWCOUNT` before it, and `{}` read by `OPENJSON … WITH`). An order's lines read by `insert … select … from openjson(@lines) with (…)`, is certain to run, so
 `{"orderID": 3}` against a read of `$.orderId` is refused: no read keeps `orderID`.
 
-Two consequences of the rule, each accepting rather than refusing:
+**A number or a boolean read as text is held to the text's length.** `OPENJSON … WITH (zone varchar(5))` takes `1234567` and
+keeps `12345`, and `varchar(3)` keeps `tru` of `true`, with no error (observed). So where every read of a place gives it as text
+of at most n characters, the generated schemas take a number whose text is at most n characters, `true` only where n is at least 4,
+and `false` only where n is at least 5. A JavaScript number is never more than 25 characters, so from there nothing is checked.
+The limit is that of the string beside the number (`IrTextLimit`), so the IR has no fact for it. JSON Schema has no keyword for the
+length of a number's text, and a bound on its value would refuse `1e3`, which `varchar(3)` keeps, so there it is a note.
 
-- **`varchar(n)` and `char(n)` count bytes**, and under a UTF-8 collation a character may take up to four. The schema's
-  `maxLength` n counts UTF-16 units (Zod) or code points (JSON Schema), so it accepts some strings the column cuts. It never
-  refuses a string the column keeps: a string of at most n bytes has at most n characters
+The check isn't complete. Four consequences of the rule accept rather than refuse:
+
+- **A place read both as short text and as another type**, `varchar(3)` in one read and `int` in another, has a string of any
+  length, since the `int` keeps `"000012"`. Nothing then says that the text read cuts a number, so one it cuts is accepted.
+- **A `json` parameter's number written with an exponent** (from 1e21, or nearer to zero than 1e-6) fails at a short text column that
+  would hold it as `JSON.stringify` writes it, `1e+21` at `varchar(10)` (8115, or NULL with `ANSI_WARNINGS` and `ARITHABORT` off). There
+  an integer too long is `*` rather than cut, and any other number fails the same way, so the limit holds for `json` too (observed).
+- **`varchar(n)` and `char(n)` count bytes**, and under a UTF-8 collation a character may take up to four. The Zod and
+  Valibot modules hold it to n UTF-16 units, and the JSON Schema to n code points, so each accepts some strings the column
+  cuts. It never refuses a string the column keeps: a string of at most n bytes has at most n characters
   (`A_utf8_varchar_column_s_strings_it_keeps_are_never_refused`).
 - **A `bigint` past 2^53** is no JavaScript number: the generated function would send the value `JSON.stringify` gives, which
   is another number. The schema takes only a safe integer as a number, and the digits as a string, which the column converts
