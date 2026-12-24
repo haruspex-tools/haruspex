@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Haruspex.Cli;
 using Haruspex.Ir;
@@ -19,7 +20,8 @@ internal static class RawJson
             i int NOT NULL PRIMARY KEY, s varchar(100) NOT NULL, j nvarchar(200) NULL, m nvarchar(max) NULL, bad nvarchar(100) NULL);
         CREATE TABLE dbo.mixed (
             i int NOT NULL PRIMARY KEY, n int NOT NULL IDENTITY, z int NULL, e AS (CASE WHEN i = 1 THEN 'abc' ELSE JSON_QUERY('[1]') END),
-            kept AS (CASE WHEN i = 1 THEN 'abc' ELSE JSON_QUERY('[1]') END) PERSISTED);
+            kept AS (CASE WHEN i = 1 THEN 'abc' ELSE JSON_QUERY('[1]') END) PERSISTED,
+            none AS (CAST(NULL AS nvarchar(max))));
         """;
 
     /// <summary>A row of JSON, one of NULL where a fallback matters, and one whose <c>m</c> is over 4000 characters.</summary>
@@ -42,14 +44,21 @@ internal static class RawJson
     /// <summary>The objects the forms read, each a batch.</summary>
     public static readonly IReadOnlyList<string> Objects = [View, Function, Scalar, TableType];
 
+    /// <summary>Objects the forms read that are on the server and not in the project, which can't say what they hold.</summary>
+    public static readonly IReadOnlyList<string> Unseen =
+    [
+        "CREATE VIEW dbo.unseen AS SELECT c.i, ISNULL(JSON_QUERY(c.j), 'abc') AS e FROM dbo.crate AS c;",
+        "CREATE FUNCTION dbo.unseen_rows() RETURNS TABLE AS RETURN (SELECT c.i, ISNULL(JSON_QUERY(c.j), 'abc') AS e FROM dbo.crate AS c);",
+    ];
+
     private const string From = "FROM dbo.crate AS c";
 
     private const string Mixed = "ISNULL(JSON_QUERY(c.j), 'abc')";
 
     /// <summary>
     /// Each form's body, by name; its one column is <c>v</c>, but for one whose name starts with <c>top_</c>, whose result is a document. One
-    /// whose name ends in <c>_kept</c> is JSON in every row, and so is one that ends in <c>_cautious</c>, though haruspex doesn't claim it; any
-    /// other returns a document that isn't.
+    /// whose name ends in <c>_kept</c> is JSON in every row, and so is one that ends in <c>_cautious</c>, though haruspex doesn't claim it. One
+    /// whose name ends in <c>_from_</c> and a compatibility level returns a document that isn't from that level, and any other at every level.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> Forms = new Dictionary<string, string>
     {
@@ -64,6 +73,14 @@ internal static class RawJson
         ["top_path"] = $"SELECT {Mixed} AS a {From} FOR JSON PATH",
         ["top_auto"] = $"SELECT {Mixed} AS a {From} FOR JSON AUTO",
         ["top_root"] = $"SELECT {Mixed} AS [a.b] {From} FOR JSON PATH, ROOT('r')",
+
+        // A statement's own FOR JSON of columns that can't be listed.
+        ["top_unseen"] = "SELECT * FROM dbo.unseen FOR JSON PATH",
+        ["top_unseen_auto"] = "SELECT u.* FROM dbo.unseen AS u FOR JSON AUTO, ROOT('r')",
+        ["top_unseen_unwrapped"] = "SELECT * FROM dbo.unseen AS u WHERE u.i = 2 FOR JSON PATH, WITHOUT_ARRAY_WRAPPER",
+        ["top_unseen_derived"] = "SELECT q.* FROM (SELECT * FROM dbo.unseen) AS q FOR JSON PATH",
+        ["top_unseen_function"] = "SELECT * FROM dbo.unseen_rows() FOR JSON PATH",
+        ["top_unseen_beside"] = $"SELECT c.s, u.* {From} JOIN dbo.unseen AS u ON u.i = c.i FOR JSON PATH",
 
         // Each expression that mixes them.
         ["case"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 1 THEN 'abc' ELSE JSON_QUERY(c.j) END) AS v {From}",
@@ -81,6 +98,26 @@ internal static class RawJson
         ["nested"] = $"SELECT JSON_OBJECT('a': JSON_ARRAY({Mixed})) AS v {From}",
         ["nested_case"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i < 3 THEN IIF(c.i = 1, c.s, JSON_QUERY(c.j)) ELSE JSON_QUERY(c.j) END) AS v {From}",
         ["for_json_beside_text"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 1 THEN 'abc' ELSE (SELECT 1 AS k FOR JSON PATH) END) AS v {From}",
+
+        // A plus sign, which the server drops.
+        ["plus"] = $"SELECT JSON_OBJECT('a': +{Mixed}) AS v {From}",
+        ["plus_twice"] = $"SELECT JSON_ARRAY(+ +({Mixed})) AS v {From}",
+        ["plus_case"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i < 9 THEN +{Mixed} END) AS v {From}",
+        ["plus_isnull"] = $"SELECT JSON_OBJECT('a': ISNULL(+JSON_QUERY(c.j), 'abc')) AS v {From}",
+        ["plus_for_json"] = $"SELECT (SELECT +{Mixed} AS a FOR JSON PATH) AS v {From}",
+        ["plus_modify"] = $"SELECT JSON_MODIFY(N'{{}}', '$.a', +{Mixed}) AS v {From}",
+
+        // An ISNULL whose first argument the server folds to NULL is its second, where both have one type.
+        ["isnull_null"] = $"SELECT JSON_OBJECT('a': ISNULL(CAST(NULL AS nvarchar(4000)), {Mixed})) AS v {From}",
+        ["isnull_null_convert"] = $"SELECT JSON_ARRAY(ISNULL(CONVERT(nvarchar(4000), NULL), {Mixed})) AS v {From}",
+        ["isnull_null_max"] = $"SELECT JSON_MODIFY(N'{{}}', '$.a', ISNULL(CAST(NULL AS nvarchar(max)), ISNULL(JSON_QUERY(c.m), 'abc'))) AS v {From}",
+        ["isnull_null_case"] = $"SELECT JSON_OBJECT('a': ISNULL(CASE WHEN 1 = 0 THEN c.m END, ISNULL(JSON_QUERY(c.m), 'abc'))) AS v {From}",
+        ["isnull_null_subquery_from_140"] = $"SELECT JSON_OBJECT('a': ISNULL((SELECT d.m FROM dbo.crate AS d WHERE 1 = 0), ISNULL(JSON_QUERY(c.m), 'abc'))) AS v {From}",
+        ["isnull_null_variable"] = $"DECLARE @v nvarchar(4000); SELECT JSON_OBJECT('a': ISNULL(@v, {Mixed})) AS v {From} OPTION (RECOMPILE)",
+        ["isnull_null_choose_from_150"] = $"SELECT JSON_OBJECT('a': ISNULL(CHOOSE(5, c.m, c.m), ISNULL(JSON_QUERY(c.m), 'abc'))) AS v {From}",
+        ["isnull_null_outer_join_from_140"] = $"SELECT JSON_OBJECT('a': ISNULL(d.m, ISNULL(JSON_QUERY(c.m), 'abc'))) AS v {From} LEFT JOIN dbo.crate AS d ON 1 = 0",
+        ["isnull_null_unmatched_from_170"] = $"SELECT JSON_OBJECT('a': ISNULL(d.m, ISNULL(JSON_QUERY(c.m), 'abc'))) AS v {From} LEFT JOIN dbo.crate AS d ON d.i = c.i + 9 WHERE d.i IS NULL",
+        ["isnull_null_nested"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 3 THEN ISNULL(CAST(NULL AS nvarchar(4000)), CAST(c.s AS nvarchar(4000))) ELSE ISNULL(CAST(NULL AS nvarchar(4000)), {Mixed}) END) AS v {From}",
 
         // A fallback cut to the type of JSON_QUERY's, nvarchar(4000).
         ["isnull_cut"] = $"SELECT JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), JSON_QUERY(c.m))) AS v {From}",
@@ -139,6 +176,11 @@ internal static class RawJson
         ["query_values_kept"] = $"SELECT JSON_OBJECT('a': q.e) AS v {From} CROSS APPLY (VALUES (JSON_QUERY(c.j)), (JSON_QUERY(c.m)), (NULL)) AS q (e)",
         ["query_text_kept"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 1 THEN 'abc' ELSE JSON_QUERY(c.j) + '' END) AS v {From}",
         ["query_text_isnull_kept"] = $"SELECT JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j) + '', 'abc')) AS v {From}",
+        ["query_text_plus_kept"] = $"SELECT JSON_OBJECT('a': +(JSON_QUERY(c.j) + ''), 'b': +JSON_QUERY(c.j), 'c': + +5) AS v {From}",
+        ["isnull_column_kept"] = $"SELECT JSON_OBJECT('a': ISNULL(c.m, ISNULL(JSON_QUERY(c.m), 'abc')), 'b': ISNULL(c.m, JSON_OBJECT('k': 1))) AS v {From}",
+        ["isnull_never_null_kept"] = $"SELECT JSON_OBJECT('a': ISNULL(CAST(c.s AS nvarchar(4000)), {Mixed})) AS v {From}",
+        ["isnull_short_kept"] = $"SELECT JSON_OBJECT('a': ISNULL(CAST(NULL AS nvarchar(3999)), {Mixed}), 'b': ISNULL(CAST(NULL AS varchar(max)), ISNULL(JSON_QUERY(c.m), 'abc'))) AS v {From}",
+        ["isnull_null_text_kept"] = $"SELECT JSON_OBJECT('a': ISNULL(CAST(NULL AS nvarchar(4000)), {Mixed} + '')) AS v {From}",
         ["nullif_kept"] = $"SELECT JSON_OBJECT('a': NULLIF(JSON_QUERY(c.j), '[1]')) AS v {From}",
         ["nullif_built_kept"] = $"SELECT (SELECT NULLIF((SELECT c.i AS k FOR JSON PATH), '[]') AS a FOR JSON PATH) AS v {From}",
         ["cast_query_kept"] = $"SELECT JSON_OBJECT('a': CAST(JSON_QUERY(c.m) AS nvarchar(max))) AS v {From}",
@@ -159,6 +201,12 @@ internal static class RawJson
 
         // JSON to the server, and unknown here: a literal that is a JSON string isn't read as JSON.
         ["query_scalar_cautious"] = $"""SELECT JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), '"abc"')) AS v {From}""",
+
+        // JSON to the server, and unknown here: whether the ISNULL is a string or its second argument is for the plan to say.
+        ["isnull_null_built_cautious"] = $"SELECT JSON_OBJECT('a': ISNULL(CAST(NULL AS nvarchar(max)), JSON_OBJECT('k': 1))) AS v {From}",
+
+        // JSON to the server, and unknown here: it writes a string, though the computed column is always NULL, which was seen of this expression only.
+        ["isnull_null_computed_cautious"] = $"SELECT JSON_OBJECT('a': ISNULL(t.none, ISNULL(JSON_QUERY(c.m), 'abc'))) AS v {From} CROSS JOIN dbo.mixed AS t",
 
         // JSON to the server, and unknown here: the column holds JSON, which nothing says.
         ["modify_column_cautious"] = $"SELECT JSON_MODIFY(c.j, '$.z', 1) AS v {From}",
@@ -192,6 +240,10 @@ internal static class RawJson
 
     /// <summary>Whether every document the form gives is JSON, though haruspex says it isn't known.</summary>
     public static bool IsCautious(string form) => form.EndsWith("_cautious", StringComparison.Ordinal);
+
+    /// <summary>Whether every document the form gives is JSON at <paramref name="level"/>, whatever haruspex says.</summary>
+    public static bool IsJsonAt(string form, int level) =>
+        IsKept(form) || IsCautious(form) || (form.LastIndexOf("_from_", StringComparison.Ordinal) is > 0 and var at && level < int.Parse(form.AsSpan(at + "_from_".Length), CultureInfo.InvariantCulture));
 
     /// <summary>Whether the form's result is a document, not rows.</summary>
     public static bool IsDocument(string form) => form.StartsWith("top_", StringComparison.Ordinal);

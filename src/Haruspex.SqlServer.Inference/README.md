@@ -1984,18 +1984,23 @@ JSON then, so it is claimed as JSON only where no value in it may be such text (
 apart by its type. An unknown one carries two marks, both false unless a rule sets them:
 
 - **Surely no JSON** (`UnknownShape.IsNeverRaw`): a table's stored column, a variable, an operator's result (`JSON_QUERY(c.j) + ''` is
-  new text), `$IDENTITY` and `$ROWGUID`, a function that reads JSON and gives a scalar (`JSON_VALUE`, `ISJSON`, `LEN`), and any other expression that calls no function giving JSON, holds no query and names no column that may be JSON. What a
+  new text; but SQL Server drops a plus sign before a value, which passes on its marks), `$IDENTITY` and `$ROWGUID`, a function that reads JSON and gives a scalar (`JSON_VALUE`, `ISJSON`, `LEN`), and any other expression that calls no function giving JSON, holds no query and names no column that may be JSON. What a
   temporary table or a table variable stores is text, whatever wrote it. Such a value is written as a string or a number.
 - **Surely JSON** (`UnknownShape.IsSurelyJson`): `json_query`, which gives JSON, NULL or an error for any text it reads; `json_object` whose keys aren't
   known but whose values are safe; and a `CASE`, `IIF`, `CHOOSE` or `COALESCE` whose every result is JSON that arrives whole ("JSON text that is cut"), a literal of at most
   4,000 characters among them. `ISNULL` cuts its second argument to the first's type, which may be `nvarchar(4000)`, so there the second
   must be such a literal. `NULLIF` gives its first argument or NULL. JSON converted to `nvarchar(max)` or `json` arrives whole, so it is
   safe beside other JSON whether SQL Server still takes it for JSON or for text; a shorter type may cut it.
+- **`ISNULL` of a value the plan finds to be NULL is its second argument**, JSON or not, where both are of one type:
+  `ISNULL(CAST(NULL AS nvarchar(4000)), ISNULL(JSON_QUERY(c.j), 'abc'))` gives `abc` unquoted, and `ISNULL(CAST(NULL AS nvarchar(max)), JSON_OBJECT('k': 1))`
+  an object where a first argument with a value makes it a string (the `isnull_null` forms). It finds a subquery so, and a column of an outer join that can't match, from level 140, a `CHOOSE` past its end from 150, and a column that
+  `LEFT JOIN … WHERE d.i IS NULL` leaves NULL at 170; `OPTION (RECOMPILE)` lets it find a variable so, and `CHOOSE` at every level. JSON is `nvarchar(4000)` or `nvarchar(max)`, so with a first argument of any
+  other type it is a string, and so it is over a stored column whose row is surely there. Over any other it is surely no JSON only where both arguments are.
 - **Where values meet**, in a set operation, a `VALUES` list or two paths of a procedure, the mark holds only if every one has it.
 - **A parenthesis, a subquery, and a derived table's, view's, CTE's or inline function's column** pass a value on with its marks. So may a
   cast to `nvarchar(max)`, which SQL Server can leave out where the JSON is `nvarchar(max)` already, and so it is no remedy. A computed column has its expression's marks.
 - **Every writer asks**: `json_object`, `json_array`, `json_arrayagg`, `json_objectagg`, `json_modify` of its value and `FOR JSON`, as a subquery or as the statement's result.
-  A set listed as JSON is parsed whatever its shape, so where the statement's own `FOR JSON` may hold such text, the procedure's results can't be listed, as with a masked one.
+  A set listed as JSON is parsed whatever its shape, so where the statement's own `FOR JSON` may hold such text, or is of a `*` that can't be expanded, the procedure's results can't be listed, as with a masked one.
 
 `json_modify` gives its document back as it is but for what its path finds, with no error where the rest isn't JSON
 (`JSON_MODIFY(c.bad, '$.z', 1)` gives `[1]x`). So it gives JSON only of a document that is surely JSON, JSON text, or a literal that is

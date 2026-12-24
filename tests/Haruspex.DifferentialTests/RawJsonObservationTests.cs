@@ -8,7 +8,7 @@ namespace Haruspex.DifferentialTests;
 /// SQL Server decides once for an expression whether its result is JSON, and then writes whatever text a row gives into a document as it
 /// is: <c>JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), 'abc'))</c> gives <c>{"a":abc}</c>, with no error. Each form of <see cref="RawJson"/> not said
 /// to be kept gives such a document, and what haruspex claims of every form holds of what the server returns (decision 0249).
-/// Observed the same at levels 130 and 170 on SQL Server 2025 RTM-CU10.
+/// Observed at levels 130 and 170 on SQL Server 2025 RTM-CU10, the same but for the forms whose name says from which level.
 /// </summary>
 public class RawJsonObservationTests(SqlServerFixture server)
 {
@@ -19,7 +19,7 @@ public class RawJsonObservationTests(SqlServerFixture server)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
-        foreach (var batch in (string[])[$"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", RawJson.Table, RawJson.Rows, .. RawJson.Objects, .. RawJson.Forms.Keys.Select(RawJson.Procedure)])
+        foreach (var batch in (string[])[$"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", RawJson.Table, RawJson.Rows, .. RawJson.Objects, .. RawJson.Unseen, .. RawJson.Forms.Keys.Select(RawJson.Procedure)])
             await scratch.ExecuteAsync(batch, token);
 
         await using var session = await scratch.SessionAsync(token);
@@ -32,7 +32,7 @@ public class RawJsonObservationTests(SqlServerFixture server)
 
             // A result FOR JSON writes comes in pieces, a row each.
             var texts = observed.SelectMany(r => r.Rows).Select(r => r[0]).OfType<string>().ToList();
-            wrong.AddRange(Wrong(form, RawJson.IsDocument(form) ? [string.Concat(texts)] : texts));
+            wrong.AddRange(Wrong(form, level, RawJson.IsDocument(form) ? [string.Concat(texts)] : texts));
         }
 
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));
@@ -53,17 +53,17 @@ public class RawJsonObservationTests(SqlServerFixture server)
             await clr.ExecuteAsync($"INSERT #documents EXEC dbo.{form};");
             var gathered = await clr.CallAsync("SELECT STRING_AGG(v, N'~') AS v FROM #documents;");
             Assert.Null(gathered.Error);
-            wrong.AddRange(Wrong(form, Assert.Single(gathered.Sets)["v: ".Length..].Split('~')));
+            wrong.AddRange(Wrong(form, 170, Assert.Single(gathered.Sets)["v: ".Length..].Split('~')));
         }
 
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));
     }
 
     /// <summary>What is wrong of a form's documents: it gives one that isn't JSON, unless it is said to give none.</summary>
-    private static IEnumerable<string> Wrong(string form, IReadOnlyList<string> documents)
+    private static IEnumerable<string> Wrong(string form, int level, IReadOnlyList<string> documents)
     {
         var broken = documents.Count(d => !IsJson(d));
-        if (documents.Count == 0 || (broken > 0) == (RawJson.IsKept(form) || RawJson.IsCautious(form)))
+        if (documents.Count == 0 || (broken > 0) == RawJson.IsJsonAt(form, level))
             yield return $"dbo.{form} gave {broken} documents that aren't JSON of {documents.Count}: {string.Join(" ", documents.Select(d => d[..Math.Min(d.Length, 60)]))}";
     }
 

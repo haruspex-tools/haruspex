@@ -22,6 +22,7 @@ internal sealed partial class Typer
     /// <item><c>$IDENTITY</c> is a number and <c>$ROWGUID</c> a <c>uniqueidentifier</c>, never JSON.</item>
     /// <item>Anything else is never raw where it is made of nothing that may be JSON, and may be raw otherwise. An operator is never raw:
     /// its result is new text or a number.</item>
+    /// <item>A plus sign, which SQL Server drops, passes on its operand's marks.</item>
     /// </list>
     /// </summary>
     private Value MarkedByForm(Value value, ScalarExpression expression, ReadScope scope)
@@ -35,6 +36,7 @@ internal sealed partial class Typer
             ParenthesisExpression or ScalarSubquery => value,
             ColumnReferenceExpression { ColumnType: ColumnType.IdentityCol or ColumnType.RowGuidCol or ColumnType.PseudoColumnIdentity or ColumnType.PseudoColumnRowGuid } => value.Marked(neverRaw: true, surelyJson: false),
             ColumnReferenceExpression column => binder.Resolve(column, scope.Bound) is TableColumn { Column.IsComputed: false } ? value.Marked(neverRaw: true, surelyJson: false) : value,
+            UnaryExpression { UnaryExpressionType: UnaryExpressionType.Positive } when LiteralOf(expression) is null => value,
             BinaryExpression or UnaryExpression or VariableReference => value.Marked(neverRaw: true, surelyJson: false),
             _ => TypingOf(expression)?.Function switch
             {
@@ -98,9 +100,33 @@ internal sealed partial class Typer
     /// An ISNULL's value, marked by its arguments. It is JSON only where its first argument is (observed: an ISNULL of text and JSON is
     /// written as a string). The second is converted to the first's type, which for JSON is a national string of
     /// at least 4000 characters: a short literal arrives whole, and JSON built here may not (<c>isnull_cut</c> in RawJsonObservationTests).
+    /// But where the server may leave out the first (<see cref="MayBeItsSecond"/>), the ISNULL is a string or its second, which may be raw or JSON.
     /// </summary>
-    private Value MarkedAsIsNull(Value value, Value first, ScalarExpression second) =>
-        value.Marked(first.IsNeverRaw, first.IsSurelyJson && (Strip(second) is NullLiteral || IsShortJsonLiteral(second, null)));
+    private Value MarkedAsIsNull(Value value, FunctionCall call, Value first, Func<Value> second, ReadScope scope)
+    {
+        var (a, b) = (call.Parameters[0], call.Parameters[1]);
+        if (!first.IsNeverRaw || Strip(b) is NullLiteral || !MayBeItsSecond(a, first, scope) || second().IsNeverRaw)
+            return value.Marked(first.IsNeverRaw, first.IsSurelyJson && (Strip(b) is NullLiteral || IsShortJsonLiteral(b, null)));
+        return value.Why is null && !TextEitherWay(call, scope)
+            ? NotModelled(call, "SQL Server writes it into JSON as a string, or as its second argument is written where the plan finds the first to be NULL.")
+            : value.Marked(neverRaw: false, surelyJson: false);
+    }
+
+    /// <summary>
+    /// Whether the server may give an ISNULL's second argument in its place, JSON or not: where the plan finds the first,
+    /// <paramref name="a"/>, to be NULL and both are of one type (observed: the <c>isnull_null</c> forms of RawJsonObservationTests). JSON
+    /// is <c>nvarchar(4000)</c> or <c>nvarchar(max)</c>, so a first argument of any other type is never left out. Nor is one that is never NULL,
+    /// or a stored column, but for one of a row an outer join may not give. What else the plan finds isn't modelled, so anything else may be.
+    /// </summary>
+    private bool MayBeItsSecond(ScalarExpression a, Value first, ReadScope scope)
+    {
+        if (first.Why is null && first.NullableBecause.Count == 0)
+            return false;
+        if (TypeOf(first) is { } type && !(type.Type == BuiltInType.NVarChar && (type.IsMax || type.Length == ShortNational.Length)))
+            return false;
+        return !(Strip(a) is ColumnReferenceExpression { ColumnType: ColumnType.Regular } column
+            && binder.Resolve(column, scope.Bound) is TableColumn { Column.IsComputed: false, Source.Optional: null });
+    }
 
     /// <summary>Whether an expression is a literal that is a JSON document or the JSON null, of at most the 4000 characters every type of JSON here holds.</summary>
     private bool IsShortJsonLiteral(ScalarExpression expression, Value? value) =>
@@ -143,9 +169,10 @@ internal sealed partial class Typer
     /// <summary>
     /// Why the document <c>FOR JSON</c> writes of a row isn't known to be JSON. A statement that returns it says so of its result set,
     /// which can't be listed then: a set listed as JSON is parsed, whatever its shape, as with a masked one (<see cref="MaskedJson"/>).
+    /// Columns that can't be listed may hold such text too.
     /// </summary>
     private static UnknownShape? WrittenRaw(Row row) =>
-        row.Columns.Select(c => WrittenRaw(c.Value, $"The column {c.Name}", c.At)).FirstOrDefault(why => why is not null);
+        row.Columns.Select(c => WrittenRaw(c.Value, $"The column {c.Name}", c.At)).FirstOrDefault(why => why is not null) ?? row.Unlisted;
 
     /// <summary>Finds what may give JSON in an expression, and the columns it names.</summary>
     private sealed class JsonFinder : TSqlFragmentVisitor

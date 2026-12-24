@@ -352,9 +352,6 @@ internal sealed partial class Typer(
         var options = clause.Options.ToDictionary(o => o.OptionKind);
         var unwrapped = options.ContainsKey(JsonForClauseOptions.WithoutArrayWrapper);
         var root = options.GetValueOrDefault(JsonForClauseOptions.Root);
-        if (row.Unlisted is { } unlisted)
-            return unlisted;
-
         if (WrittenRaw(row) is { } raw)
             return raw;
 

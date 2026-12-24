@@ -487,9 +487,8 @@ internal sealed partial class Typer
     /// holding it is never left out, which is not modelled. Over JSON text (WITHOUT_ARRAY_WRAPPER) it is text. It reads a once, so it is
     /// NULL only when b is too: b's reasons say why.
     /// </summary>
-    private Value IsNullJson(FunctionCall call, ScalarExpression a, Value first, ScalarExpression b, ReadScope scope)
+    private Value IsNullJson(FunctionCall call, ScalarExpression a, Value first, ScalarExpression b, Value second, ReadScope scope)
     {
-        var second = Expression(b, scope);
         if (second.Shape is UnknownShape)
             return second;
         var (json, content) = JsonContent([(a, first), (b, second)]);
