@@ -99,6 +99,15 @@ internal sealed class ConfigApplying
         var target = procedures.Where(p => p.Equals(entry.Procedure)).ToList();
         if (target.Count == 0)
         {
+            // A query file is typed from its own text alone, so an entry for one is refused as such, not as a procedure mistyped.
+            if (document.Objects.FirstOrDefault(o => o.Kind == IrObjectKind.Query && string.Equals(o.Id, entry.Key, StringComparison.OrdinalIgnoreCase)) is { } query)
+            {
+                problems.Add(onlyDeclared
+                    ? ConfigCodes.DeclarationUnused.At(entry.At, $"the declared results are not used: {query.Id} is a query file, which takes no entry under \"procedures\". Write it so that its results can be inferred, and remove the entry.")
+                    : ConfigCodes.NoSuchProcedure.At(entry.At, $"{query.Id} is a query file, which takes no entry under \"procedures\". Remove the entry; what changes the file's types is its SQL and its comments."));
+                return;
+            }
+
             // A baseline may lack a procedure the release adds, which the combination says is in the release only (HAR6035).
             if (onlyDeclared)
                 Unused(entry, entry.Procedure.ToString());

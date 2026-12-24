@@ -391,6 +391,35 @@ public partial class ConstructTests
         Assert.Equal(detail, Regex.Replace(unknown.Detail, @"tables\.sql:\d+:\d+", "tables.sql:*"));
     }
 
+    [Theory]
+    [InlineData("CREATE VIEW", "ALTER VIEW", "ALTER VIEW at v2.sql")]
+    [InlineData("ALTER VIEW", "CREATE VIEW", "ALTER VIEW at v1.sql")]
+    [InlineData("CREATE OR ALTER VIEW", "CREATE VIEW", "CREATE OR ALTER VIEW at v1.sql")]
+    [InlineData("CREATE VIEW", "CREATE VIEW", "CREATE VIEW at v2.sql")]
+    public void A_view_two_scripts_define_is_said_to_be_changed_by_the_one_that_alters_it(string first, string second, string by)
+    {
+        var doc = InferProcedure.Infer(
+            "dbo.p",
+            ("tables.sql", Tables),
+            ("v1.sql", $"{first} dbo.v AS SELECT t.code FROM dbo.t AS t;"),
+            ("v2.sql", $"{second} dbo.v AS SELECT t.id AS code FROM dbo.t AS t;"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT v.code FROM dbo.v AS v;"));
+
+        Assert.Equal($"dbo.v is changed by {by}:1:1, and which definition applies depends on the order the scripts run.", Assert.Single(doc.Unknowns).Detail);
+    }
+
+    [Fact]
+    public void A_procedure_two_scripts_alter_and_none_creates_depends_on_their_order()
+    {
+        var doc = InferProcedure.Infer(
+            "dbo.p",
+            ("a.sql", "ALTER PROCEDURE dbo.q AS SELECT 1 AS a;"),
+            ("b.sql", "ALTER PROCEDURE dbo.q AS SELECT 'x' AS a;"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS EXEC dbo.q;"));
+
+        Assert.EndsWith("dbo.q is changed by ALTER PROCEDURE at b.sql:1:1, and which definition applies depends on the order the scripts run.", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_view_changed_in_another_script_is_redefined_and_says_where()
     {

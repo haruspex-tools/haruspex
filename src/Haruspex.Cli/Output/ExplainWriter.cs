@@ -228,12 +228,33 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
         if (field is not null)
             Field(name, places.First(p => p.Field == field), output);
         else
-            Surprises(name, places, [], output);
+            Surprises(name, places, [], null, output);
     }
 
     /// <summary>Every field of an object that is a surprise, a line each, and its unknowns.</summary>
     public void Object(IrObject obj, TextWriter output) =>
-        Surprises(obj.Id, IrFieldPlaces.Fields(document, obj), [.. document.Unknowns.Where(u => u.Object == obj.Id)], output);
+        Surprises(obj.Id, IrFieldPlaces.Fields(document, obj), [.. document.Unknowns.Where(u => u.Object == obj.Id)], Results(obj), output);
+
+    /// <summary>
+    /// What is said of an object whose results no column gives, or not all of them: that they are unknown, that they are declared, or
+    /// that they include a callee's declared ones, and where the declaration is; and whether that is all of them. Null where they
+    /// are inferred.
+    /// </summary>
+    private (string Text, bool All)? Results(IrObject obj)
+    {
+        if (obj.Results is null)
+            return ("its result sets are unknown.", true);
+        var claims = document.Overrides.Where(o => o.Object == obj.Id && o is { Path: "results", Setting: IrOverrideSetting.Results }).ToList();
+        if (claims.Count == 0)
+            return null;
+        if (claims.FirstOrDefault(c => c.Via is null) is { } own)
+            return ($"its results are declared, not inferred, {Declared([obj.Id])}{(own.Why is { } why ? $": {why}" : ".")}", true);
+        List<string> callees = [.. claims.Select(c => c.Via).OfType<string>().Distinct(StringComparer.Ordinal)];
+        return ($"its results include those of {EnglishList.Of(callees)}, declared, not inferred, {Declared(callees)}.", false);
+
+        static string Declared(List<string> ids) =>
+            $"under {EnglishList.Of([.. ids.Select(id => new IrConfigEntry(id, null, IrOverrideSetting.Results).Place)])} in the config file, or in the SQL (haruspex.results)";
+    }
 
     /// <summary>A parameter: its declared type, and that a caller may pass it as null.</summary>
     public void Parameter(IrObject obj, IrParameter parameter, TextWriter output)
@@ -336,7 +357,7 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             Say(output, $"  page {code}: {IrReasons.Page(code)}");
     }
 
-    private void Surprises(string target, IReadOnlyList<IrFieldPlace> places, IReadOnlyList<IrUnknown> unknowns, TextWriter output)
+    private void Surprises(string target, IReadOnlyList<IrFieldPlace> places, IReadOnlyList<IrUnknown> unknowns, (string Text, bool All)? results, TextWriter output)
     {
         var surprises = places.Where(p => IrSurprises.Of(p.Field)).ToList();
         if (json)
@@ -370,18 +391,24 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             return;
         }
 
-        if (surprises.Count == 0 && unknowns.Count == 0)
+        if (results is null && surprises.Count == 0 && unknowns.Count == 0)
         {
             Say(output, $"{target}: every field is what its columns declare.");
             return;
         }
 
-        Say(output, surprises.Count switch
+        if (results is { } said)
+            Say(output, $"{target}: {said.Text}");
+        if (results is null || (!results.Value.All && surprises.Count > 0))
         {
-            0 => $"{target}: no field differs from what its columns declare.",
-            1 => $"{target}: 1 field differs from what its columns declare.",
-            var n => $"{target}: {n} fields differ from what their columns declare.",
-        });
+            Say(output, surprises.Count switch
+            {
+                0 => $"{target}: no field differs from what its columns declare.",
+                1 => $"{target}: 1 field differs from what its columns declare.",
+                var n => $"{target}: {n} fields differ from what their columns declare.",
+            });
+        }
+
         var width = surprises.Count == 0 ? 0 : surprises.Max(p => p.Path.Length);
         foreach (var place in surprises)
             Say(output, $"  {place.Path.PadRight(width)}  {Summary(place.Field)}");

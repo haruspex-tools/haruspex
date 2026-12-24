@@ -1506,7 +1506,7 @@ public static class ConfigReader
         /// <summary>For a path that names a result set as <c>haruspex explain</c> does, <c>#2</c>, how the config file names it.</summary>
         private static string SetHint(string path) =>
             Regex.Match(path, "^#([1-9][0-9]{0,8})(?![0-9])") is { Success: true } set
-                ? $". The config file names a result set by its place from 0: results[{int.Parse(set.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture) - 1}]"
+                ? $" The config file names a result set by its place from 0, so write results[{int.Parse(set.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture) - 1}]."
                 : "";
 
         private PathOverride? PathOverride(JsonMember entry, string path)

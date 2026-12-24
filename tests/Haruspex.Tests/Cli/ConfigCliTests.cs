@@ -453,4 +453,70 @@ public class ConfigCliTests
         Assert.Equal(2, exitCode);
         Assert.Equal("haruspex.json: error HAR5004: The imported name 'ListProductsRowSchema' is also a name this module defines or uses.\n", error);
     }
+
+    [Theory]
+    [InlineData("\"results\": \"none\", \"why\": \"it is so\"", 0, "warning HAR4203: procedures[\"sql/tall.sql\"]: the declared results are not used: sql/tall.sql is a query file, which takes no entry under \"procedures\". Write it so that its results can be inferred, and remove the entry.")]
+    [InlineData("\"paths\": { \"n\": { \"nullable\": false, \"why\": \"it is so\" } }", 2, "error HAR4101: procedures[\"sql/tall.sql\"]: sql/tall.sql is a query file, which takes no entry under \"procedures\". Remove the entry; what changes the file's types is its SQL and its comments.")]
+    public void An_entry_for_a_query_file_is_said_to_be_one(string entry, int exitCode, string expected)
+    {
+        using var dir = new TempDirectory();
+        dir.File("database/search.sql", Dynamic);
+        dir.File("sql/tall.sql", "SELECT 1 AS n;");
+        dir.File("haruspex.json", $$"""{ "source": "database", "out": "out", "queries": "sql/*.sql", "procedures": { "sql/tall.sql": { {{entry}} } } }""");
+
+        var (code, _, error) = Run(dir.Path, "generate");
+
+        Assert.Contains(expected, error, StringComparison.Ordinal);
+        Assert.Equal(exitCode, code);
+    }
+
+    [Fact]
+    public void A_path_that_names_a_result_set_as_explain_does_is_told_the_config_file_s_way()
+    {
+        using var dir = new TempDirectory();
+        dir.File("database/search.sql", Dynamic);
+        dir.File("haruspex.json", """{ "source": "database", "out": "out", "schemas": { "rpt": { "include": ["*"] } }, "procedures": { "rpt.search": { "paths": { "#2.n": { "name": "N" } } } } }""");
+
+        var error = Run(dir.Path, "generate").Error;
+
+        Assert.Contains(" The config file names a result set by its place from 0, so write results[1].\n", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("..", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("rpt.plain", "JSON_QUERY(t.doc) AS doc", "that value, remove the declaration and override results[0].doc under", "doc")]
+    [InlineData("rpt.held", "JSON_QUERY(rpt.tree(t.id)) AS root", "it, remove the declaration and override the whole value that holds it, results[0].root, under", "root")]
+    [InlineData("rpt.several", "JSON_QUERY(CASE WHEN @@SPID = 1 THEN (SELECT JSON_QUERY(t.doc) AS doc FOR JSON PATH) ELSE (SELECT 1 AS n FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) END) AS mixed", "it, remove the declaration and override the whole value that holds it, results[0].mixed, under", "mixed")]
+    public void A_declaration_of_a_value_the_inference_can_t_type_is_told_so_first_and_the_way_is_one_it_takes(string procedure, string column, string way, string path)
+    {
+        const string Tables = """
+            CREATE SCHEMA rpt;
+            GO
+            CREATE TABLE rpt.item (id int NOT NULL PRIMARY KEY, parent int NULL, doc nvarchar(max) NULL);
+            GO
+            CREATE FUNCTION rpt.tree (@id int) RETURNS nvarchar(max) AS
+            BEGIN
+                RETURN (SELECT JSON_QUERY(i.doc) AS doc, JSON_QUERY(rpt.tree(c.id)) AS below FROM rpt.item AS i LEFT JOIN rpt.item AS c ON c.parent = i.id WHERE i.id = @id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
+            END;
+            GO
+            """;
+        using var dir = new TempDirectory();
+        dir.File("database/all.sql", $"{Tables}\nCREATE PROCEDURE {procedure} AS SELECT {column} FROM rpt.item AS t FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;");
+        string Config(string entry) => $$"""{ "source": "database", "out": "out", "schemas": { "rpt": { "include": ["*"] } }, "procedures": { "{{procedure}}": { "{{entry}} } } }""";
+        var value = path == "doc" ? """{ "type": "string" }""" : """{ "type": "object", "properties": { "doc": { "type": "string" }, "below": { "type": "string" } }, "required": ["doc", "below"] }""";
+
+        // The declaration says never null, which the inference doesn't, but that isn't what stops it.
+        dir.File("haruspex.json", Config($$"""results": { "json": { "type": "object", "properties": { "{{path}}": {{value}} }, "required": ["{{path}}"] }, "mayBeAbsent": true }, "why": "it is so" """));
+        var error = Run(dir.Path, "generate").Error;
+        Assert.Contains("the inference can't type it (json-shape-unknown)", error, StringComparison.Ordinal);
+        Assert.Contains(way + " \"paths\" with \"type\" and \"import\".", error, StringComparison.Ordinal);
+
+        // Nor is it that the declaration has another number of result sets.
+        dir.File("haruspex.json", Config("results\": \"none\", \"why\": \"it is so\""));
+        Assert.Contains(way, Run(dir.Path, "generate").Error, StringComparison.Ordinal);
+
+        dir.File("haruspex.json", Config($$"""paths": { "{{path}}": { "type": "Doc", "import": "./doc.ts" } } """));
+        var (exitCode, _, problems) = Run(dir.Path, "generate");
+        Assert.True(exitCode == 0, problems);
+    }
 }

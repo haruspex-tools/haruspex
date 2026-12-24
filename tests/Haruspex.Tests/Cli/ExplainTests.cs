@@ -629,4 +629,30 @@ public class ExplainTests
         Assert.Contains("  both databases (release/db and db) give it exactly as it is\n", output, StringComparison.Ordinal);
         Assert.Contains("  absent: the schema a column is declared to hold doesn't require the key\n", output, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Results_that_are_declared_or_unknown_are_said_to_be_so_and_not_to_be_as_columns_declare()
+    {
+        const string Procedures = """
+            CREATE PROCEDURE shop.run_it @s nvarchar(200) AS EXEC (@s);
+            GO
+            CREATE PROCEDURE shop.told @s nvarchar(200) AS EXEC (@s);
+            GO
+            CREATE PROCEDURE shop.calls AS
+            SELECT max(l.shipped_at) AS last_shipped FROM shop.order_line AS l;
+            EXEC shop.told N'SELECT 1 AS n';
+            """;
+        using var folder = Generated(Procedures);
+        folder.File("haruspex.json", Config[..^2] + """, "procedures": { "shop.told": { "results": { "rowset": { "type": "object", "properties": { "n": { "type": "integer" } }, "required": ["n"] } }, "why": "every caller sends this" } } }""");
+        var (exitCode, _, error) = Run(folder, "generate");
+        Assert.True(exitCode == 0, error);
+        const string Where = "declared, not inferred, under procedures[\"shop.told\"].results in the config file, or in the SQL (haruspex.results)";
+
+        Assert.StartsWith("shop.run_it: its result sets are unknown.\n  unknown results (dynamic-sql) at ", Run(folder, "explain", "shop.run_it").Output, StringComparison.Ordinal);
+        Assert.Equal($"shop.told: its results are {Where}: every caller sends this\n", Run(folder, "explain", "shop.told").Output);
+        Assert.StartsWith(
+            $"shop.calls: its results include those of shop.told, {Where}.\nshop.calls: 1 field differs from what its columns declare.\n",
+            Run(folder, "explain", "shop.calls").Output,
+            StringComparison.Ordinal);
+    }
 }

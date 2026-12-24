@@ -39,18 +39,29 @@ internal static class DefinitionsInEffect
             if (alterAloneStands && each is [{ Altered: { } only }])
                 yield return only;
             else if (each[0].Altered is { } altered)
-                yield return changed(altered, each[0].Why);
+                yield return changed(altered, (each.Count > 1 ? each[1] : each[0]).Why);
         }
     }
 
     /// <summary>
-    /// The views: one defined by one script keeps the definition that script leaves; one defined by two keeps its first and
-    /// records its second, since which applies depends on the order the scripts run.
+    /// The views: one defined by one script keeps the definition that script leaves; one defined by two keeps the first and
+    /// records another as its change, since which applies depends on the order the scripts run. The change is the first statement
+    /// that isn't a <c>CREATE VIEW</c>, wherever its script sorts, since that is the one to write into the <c>CREATE</c>; or else the
+    /// second.
     /// </summary>
     public static IEnumerable<View> Views(Dictionary<ObjectName, List<ViewDefinition>> definitions) =>
         definitions.Values.Select(each => each is [var only]
             ? only.View
-            : each[0].View with { Redefinition = new Redefinition(each[0].View.Name, each[1].Statement, each[1].View.Span.Start) });
+            : Several(each));
+
+    /// <summary>A view that several scripts define: the first definition but for the change, so the two are never one script's.</summary>
+    private static View Several(List<ViewDefinition> each)
+    {
+        static bool Changes(ViewDefinition definition) => definition.Statement != RedefiningStatement.CreateView;
+        var change = each.Skip(1).FirstOrDefault(Changes) ?? each.FirstOrDefault(Changes) ?? each[1];
+        var kept = each.First(definition => definition != change).View;
+        return kept with { Redefinition = new Redefinition(kept.Name, change.Statement, change.View.Span.Start) };
+    }
 
     /// <summary>
     /// What a deployment leaves of each procedure, function or view, by name: the first statement of a deployment script that
