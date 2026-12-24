@@ -46,7 +46,22 @@ public static class ConfigReader
     /// <param name="reserved">The words the generated code's language keeps, which no name in the file may be; none if null.</param>
     /// <param name="deprecations">The names the file is still read under, though replaced; <see cref="Deprecations.Shipped"/> if null.</param>
     /// <returns>The config, with any warnings; or, when it has an error, every problem found.</returns>
-    public static Outcome<HaruspexConfig> Read(string path, ReservedWords? reserved = null, Deprecations? deprecations = null)
+    public static Outcome<HaruspexConfig> Read(string path, ReservedWords? reserved = null, Deprecations? deprecations = null) =>
+        ReadFile(path, reserved, deprecations, documents: true);
+
+    /// <summary>
+    /// Reads and checks the file at <paramref name="path"/> without its services' OpenAPI documents: each service is checked as it is
+    /// written, and its document is neither read nor fetched, so the config declares none of its operations. For a command that needs
+    /// only where the config file's folders are.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="reserved">The words the generated code's language keeps, which no name in the file may be; none if null.</param>
+    /// <param name="deprecations">The names the file is still read under, though replaced; <see cref="Deprecations.Shipped"/> if null.</param>
+    /// <returns>The config, with any warnings; or, when it has an error, every problem found.</returns>
+    public static Outcome<HaruspexConfig> ReadWithoutDocuments(string path, ReservedWords? reserved = null, Deprecations? deprecations = null) =>
+        ReadFile(path, reserved, deprecations, documents: false);
+
+    private static Outcome<HaruspexConfig> ReadFile(string path, ReservedWords? reserved, Deprecations? deprecations, bool documents)
     {
         ArgumentNullException.ThrowIfNull(path);
         byte[] bytes;
@@ -60,7 +75,7 @@ public static class ConfigReader
         }
 
         // Never null: the full path of the file read above, which is never a root.
-        return Read(bytes, path, Path.GetDirectoryName(Path.GetFullPath(path))!, reserved, deprecations);
+        return Read(bytes, path, Path.GetDirectoryName(Path.GetFullPath(path))!, reserved, deprecations, documents);
     }
 
     /// <summary>Reads and checks config text.</summary>
@@ -70,14 +85,17 @@ public static class ConfigReader
     /// <param name="reserved">The words the generated code's language keeps, which no name in the file may be; none if null.</param>
     /// <param name="deprecations">The names the file is still read under, though replaced; <see cref="Deprecations.Shipped"/> if null.</param>
     /// <returns>The config, with any warnings; or, when it has an error, every problem found.</returns>
-    public static Outcome<HaruspexConfig> Read(byte[] utf8, string file, string directory, ReservedWords? reserved = null, Deprecations? deprecations = null)
+    public static Outcome<HaruspexConfig> Read(byte[] utf8, string file, string directory, ReservedWords? reserved = null, Deprecations? deprecations = null) =>
+        Read(utf8, file, directory, reserved, deprecations, documents: true);
+
+    private static Outcome<HaruspexConfig> Read(byte[] utf8, string file, string directory, ReservedWords? reserved, Deprecations? deprecations, bool documents)
     {
         ArgumentNullException.ThrowIfNull(utf8);
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(directory);
         return ConfigJson.Parse(utf8, file).Then(root =>
         {
-            var reader = new Checker(file, directory, reserved ?? ReservedWords.None);
+            var reader = new Checker(file, directory, reserved ?? ReservedWords.None, documents);
             var renamed = new ConfigRenames(deprecations ?? Deprecations.Shipped, file, reader.Problems).Rename(root, [], "");
             var config = reader.Root(renamed, directory);
 
@@ -106,7 +124,7 @@ public static class ConfigReader
         return (reader.ResultsFile(renamed, path, procedure), reader.Problems);
     }
 
-    private sealed class Checker(string file, string directory, ReservedWords reserved)
+    private sealed class Checker(string file, string directory, ReservedWords reserved, bool documents = true)
     {
         public List<Diagnostic> Problems { get; } = [];
 
@@ -1480,6 +1498,8 @@ public static class ConfigReader
                     continue;
                 }
 
+                if (!documents)
+                    continue;
                 var key = OpenApiDocuments.IsUrl(document) ? new Uri(document).AbsoluteUri : Path.GetFullPath(Path.Combine(directory, document));
                 endpoints.AddRange(new OpenApiService(Documents, SchemaFiles, Problems).Read(url, key, unlisted, at, documentAt, urlAt));
             }

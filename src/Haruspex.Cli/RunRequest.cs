@@ -30,6 +30,19 @@ internal sealed record RunRequest(EquatableArray<string> Sources, string? Config
     /// <summary>The names the config file is still read under, though replaced: the terminal's (<see cref="Terminal.Deprecations"/>).</summary>
     public Deprecations Deprecations { get; init; } = Deprecations.Shipped;
 
+    /// <summary>
+    /// Whether the config file's services have their OpenAPI documents read, and fetched where one is a URL: a run that infers needs
+    /// them. <c>explain</c> doesn't, so it never waits on a service, nor fails where one is stopped.
+    /// </summary>
+    public bool ReadsDocuments { get; init; } = true;
+
+    /// <summary>
+    /// The config file as this request, or a copy of it, first read it. A run asks for it several times (for the folder it writes, for
+    /// the run itself, and again for a baseline given as its source), and reading it again would fetch each service's document again,
+    /// which may have changed between the two. A copy made by <c>with</c> shares it.
+    /// </summary>
+    public ConfigOnce ConfigFile { get; } = new();
+
     /// <summary>Whether <c>--fit-only</c> asks <c>check</c> for the fit with the baseline alone, without the output folder.</summary>
     public bool FitOnly { get; init; }
 

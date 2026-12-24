@@ -272,3 +272,4 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR6048](HAR6048.md) | warning | Results or claims that don't hold of the baseline |
 | [HAR6049](HAR6049.md) | warning | JSON a parameter's procedure sets aside or may not take |
 | [HAR6050](HAR6050.md) | warning | A compatibility level the package records otherwise |
+| [HAR6051](HAR6051.md) | warning | No SQL to show beside an explanation |

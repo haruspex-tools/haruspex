@@ -95,12 +95,17 @@ public class DiagnosticMessagesTests
     }
 
     /// <summary>A run of <c>haruspex explain</c> with <paramref name="args"/>, in a folder whose IR <c>generate</c> wrote to <c>out</c>.</summary>
-    private static string[] Explained(params string[] args)
+    private static string[] Explained(params string[] args) => ExplainedBeside("", args);
+
+    /// <summary><see cref="Explained"/>, with <paramref name="config"/> as the config file written after the IR, unless it is empty.</summary>
+    private static string[] ExplainedBeside(string config, params string[] args)
     {
         using var folder = new TempDirectory();
         folder.File("db/tables.sql", Tables);
         folder.File("db/p1.sql", GetBook);
         HaruspexCli.Run(["generate", "db", "--include", "*.*", "--out", "out"], TextWriter.Null, TextWriter.Null, folder.Path, FixedBuild.Terminal);
+        if (config.Length > 0)
+            folder.File("haruspex.json", config);
         using var error = new StringWriter();
         HaruspexCli.Run(["explain", .. args], TextWriter.Null, error, folder.Path, FixedBuild.Terminal);
         return CliOutput.Shown(error.ToString(), folder.Path).TrimEnd('\n').Split('\n');
@@ -524,6 +529,7 @@ public class DiagnosticMessagesTests
         })),
         (6037, () => Explained("lib.get_book")),
         (6038, () => Explained("lib.get_book", "nothing", "--ir", "out/haruspex.ir.json")),
+        (6051, () => ExplainedBeside("""{ "source": "db", "out": 5 }""", "lib.get_book", "--ir", "out/haruspex.ir.json")),
         (6039, () => Regenerated(f => f.File("out/haruspex.files.json", "{ \"files\": "))),
         (6040, () => Regenerated(f => Listing(f, "../notes.ts"))),
         (6041, () => Regenerated(

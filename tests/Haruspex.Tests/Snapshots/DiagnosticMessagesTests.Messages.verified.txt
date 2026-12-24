@@ -604,3 +604,6 @@ db/p1.sql:1:1: warning HAR6049: lib.shelve parameters["@books"]<json>.note: remo
 HAR6050
 haruspex.json: warning HAR6050: "compatibilityLevel" is 120, but atelier.dacpac records 170, which is the one used.
 
+HAR6051
+haruspex: warning HAR6051: no line of the SQL is shown, since the config file that says where it is can't be used: haruspex.json:1:26: error HAR3005: out: must be a string.
+

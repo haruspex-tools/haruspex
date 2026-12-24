@@ -41,7 +41,7 @@ public class SourceReadsTests
         ["XmlSchemaCanonicalForm.Digests"] = "XML already in a string, from a script or a package read before.",
         ["DacPackage.Open"] = "A package's bytes, a zip archive, whose deployment scripts SourceText decodes.",
         ["DacPackage.DeploymentScripts"] = "The bytes of a package's part, which SourceText decodes.",
-        ["ConfigReader.Read"] = Json,
+        ["ConfigReader.ReadFile"] = Json,
         ["SchemaFiles.Load"] = Json,
         ["OpenApiDocuments.ReadFile"] = Json,
         ["EarlierOutput.Read"] = Own,

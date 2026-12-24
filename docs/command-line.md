@@ -209,7 +209,7 @@ Fixed, so scripts and CI can rely on them. A run over several modules exits with
 |---|---|
 | 0 | Success, with or without warnings and notes; `init` wrote its file |
 | 1 | The input has errors (SQL that doesn't parse, an object defined twice, a file that isn't a DACPAC), the output couldn't be written, or a check failed (a baseline's included); or `init` wrote its file, but reading the source found errors |
-| 2 | The command line or the config file is wrong; or `init` wrote nothing: a config file is already there, or it found no database or more than one |
+| 2 | The command line or the config file is wrong, or a file or URL the config file names, such as a schema or a service's OpenAPI document, can't be read; or `init` wrote nothing: a config file is already there, or it found no database or more than one |
 | 3 | A fault in haruspex itself: an internal error, or a file it would write that breaks its own schema ([HAR6045](diagnostics/HAR6045.md)), which it doesn't write |
 
 ## Environment variables
@@ -360,7 +360,9 @@ candidate's side is always its own type's field, so the type that lacks it can o
 A baseline given as an IR file that records no field's source columns (one a program
 wrote through the library may leave them out) says nothing of where its fields came from, and `explain` says so. The codes are the IR's own, each with a page in
 [the reasons](reasons/README.md). Asking about something the IR doesn't have is HAR6038, which lists what it has; no IR to read is
-HAR6037.
+HAR6037. It reads the config file only to find the IR and the SQL, and never reads or fetches a service's OpenAPI document. A config
+file with an error is reported as `check` reports it, with exit code 2; with `--ir` the answer is printed all the same, with no line
+of SQL and a warning that says why ([HAR6051](diagnostics/HAR6051.md)).
 
 **`--json`** writes one document, specified by [`schemas/haruspex.explain.schema.json`](../schemas/haruspex.explain.schema.json),
 which it names in `$schema` and is checked against before it is written (one that breaks it is [HAR6045](diagnostics/HAR6045.md),

@@ -161,6 +161,9 @@ internal static class CliCodes
     /// <summary><c>explain</c> has no IR to read: none named, none in the config file's output folder, or one it can't read.</summary>
     public static DiagnosticCode ExplainNoIr { get; } = new(6037, DiagnosticSeverity.Error, "No IR to explain");
 
+    /// <summary><c>explain</c> answers from the IR <c>--ir</c> names, but the config file, which says where the SQL is, can't be used.</summary>
+    public static DiagnosticCode ExplainNoSql { get; } = new(6051, DiagnosticSeverity.Warning, "No SQL to show beside an explanation");
+
     /// <summary>What <c>explain</c> is asked about isn't in the IR: no such object or type, field or parameter.</summary>
     public static DiagnosticCode ExplainNotFound { get; } = new(6038, DiagnosticSeverity.Error, "Nothing of that name to explain");
 

@@ -84,7 +84,7 @@ internal static class ModuleRun
     }
 
     /// <summary>The config file and what it says; the defaults when there is none.</summary>
-    private sealed record Settings(HaruspexConfig Config, string? Path);
+    internal sealed record Settings(HaruspexConfig Config, string? Path);
 
     /// <summary>
     /// What the run is asked: the settings, the folders to read and write, the command line's patterns, and the build that runs.
@@ -148,8 +148,10 @@ internal static class ModuleRun
         public IReadOnlyCollection<ObjectName>? ByFile { get; } = byFile;
     }
 
-    /// <summary>The config file: named, or found by walking up from the working directory, or none.</summary>
-    private static Outcome<Settings> ReadConfig(RunRequest request)
+    /// <summary>The config file: named, or found by walking up from the working directory, or none. It is read once a run.</summary>
+    private static Outcome<Settings> ReadConfig(RunRequest request) => request.ConfigFile.Of(request, ReadConfigFile);
+
+    private static Outcome<Settings> ReadConfigFile(RunRequest request)
     {
         // Names are settled for TypeScript, whose reserved words are the Zod emitter's to know; the config is told them.
         var reserved = new ReservedWords(TypeScriptNames.Language, TypeScriptNames.IsReserved);
@@ -158,7 +160,10 @@ internal static class ModuleRun
             return new Succeeded<Settings>(new Settings(HaruspexConfig.None(request.WorkingDirectory, reserved), null));
         if (!File.Exists(path))
             return Refused<Settings>(CliCodes.ConfigNotFound, $"config file not found: {request.Config}");
-        return ConfigReader.Read(path, reserved, request.Deprecations).Then<Settings>(config => Acknowledgements.Refused(config).ToList() is { Count: > 0 } refused
+        var read = request.ReadsDocuments
+            ? ConfigReader.Read(path, reserved, request.Deprecations)
+            : ConfigReader.ReadWithoutDocuments(path, reserved, request.Deprecations);
+        return read.Then<Settings>(config => Acknowledgements.Refused(config).ToList() is { Count: > 0 } refused
             ? new Failed<Settings>([.. refused])
             : new Succeeded<Settings>(new Settings(config, path)));
     }
@@ -454,6 +459,10 @@ internal static class ModuleRun
     /// </summary>
     public static IEnumerable<Diagnostic> DeprecatedSettings(RunRequest request) =>
         ReadConfig(request).Diagnostics.Where(d => d.Code == ConfigCodes.DeprecatedSetting);
+
+    /// <summary>Why the config file <paramref name="request"/> reads can't be used, or nothing when it can, or when there is none.</summary>
+    public static EquatableArray<Diagnostic> ConfigProblems(RunRequest request) =>
+        ReadConfig(request) is Failed<Settings> { Diagnostics: var problems } ? [.. problems] : [];
 
     /// <summary>
     /// The config file <paramref name="request"/> reads, as a run would find it, or null when there is none or it can't be read,
