@@ -132,30 +132,49 @@ export function stagePlatform(folder, platform, version, binary) {
   writeJson(path.join(folder, "package.json"), platformManifest(platform, version));
 }
 
+const fixtures = path.join(repository, "tests", "fixtures");
+const recordedRows = ".rows.verified.json";
+
+/** Each fixture with recorded rows, by its folder's name, and the files that hold them. */
+function recordedFixtures() {
+  return fs
+    .readdirSync(fixtures)
+    .sort()
+    .map((name) => ({ name, expected: path.join(fixtures, name, "expected") }))
+    .filter(({ expected }) => fs.existsSync(expected))
+    .map(({ name, expected }) => ({
+      name,
+      files: fs.readdirSync(expected).sort().filter((file) => file.endsWith(recordedRows)).map((file) => path.join(expected, file)),
+    }))
+    .filter(({ files }) => files.length > 0);
+}
+
 /**
  * The conformance kit's cases, as a module: each fixture procedure with recorded rows (tests/fixtures/README.md), its IR's text and
  * the rows', with the space between their tokens left out. They are written here, from the files the tests hold to haruspex and to
  * SQL Server, and not committed again, so the package can't hold others.
  */
 export function conformanceCases() {
-  const fixtures = path.join(repository, "tests", "fixtures");
-  const suffix = ".rows.verified.json";
   const dense = (file) => fs.readFileSync(file, "utf8").replace(/("(?:[^"\\]|\\.)*")|\s+/g, (_, string = "") => string);
-  const cases = fs
-    .readdirSync(fixtures)
-    .sort()
-    .map((fixture) => path.join(fixtures, fixture, "expected"))
-    .filter((expected) => fs.existsSync(expected))
-    .flatMap((expected) => fs.readdirSync(expected).sort().filter((file) => file.endsWith(suffix)).map((file) => path.join(expected, file)))
-    .map((rows) => ({ ir: dense(`${rows.slice(0, -suffix.length)}.ir.verified.json`), rows: dense(rows) }));
+  const cases = recordedFixtures()
+    .flatMap(({ files }) => files)
+    .map((rows) => ({ ir: dense(`${rows.slice(0, -recordedRows.length)}.ir.verified.json`), rows: dense(rows) }));
   if (cases.length === 0) throw new Error(`no recorded rows were found under ${fixtures}`);
   return `export const cases = [\n${cases.map((held) => `  ${JSON.stringify(held)},\n`).join("")}];\n`;
 }
 
-/** Lays out the IR package in an empty folder, ready for `npm pack`: everything in `ir`, the kit's cases, and the licence. */
+/**
+ * Lays out the IR package in an empty folder, ready for `npm pack`: everything in `ir`, the kit's cases, haruspex's licence and, in
+ * `licenses`, that of each fixture the cases come from that has one, since its notice has to go with every copy.
+ */
 export function stageIr(folder, version) {
   fs.cpSync(path.join(here, "ir"), folder, { recursive: true });
   fs.writeFileSync(path.join(folder, "lib", "cases.mjs"), conformanceCases());
   fs.copyFileSync(path.join(repository, "LICENSE"), path.join(folder, "LICENSE"));
+  fs.mkdirSync(path.join(folder, "licenses"));
+  for (const { name } of recordedFixtures()) {
+    const license = path.join(fixtures, name, "license.txt");
+    if (fs.existsSync(license)) fs.copyFileSync(license, path.join(folder, "licenses", `${name}.txt`));
+  }
   writeJson(path.join(folder, "package.json"), irManifest(version));
 }

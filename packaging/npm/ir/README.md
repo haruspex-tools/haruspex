@@ -21,6 +21,8 @@ It holds:
 
 `@haruspex.tools/ir/conformance` holds a backend to what SQL Server returned: the recorded results of haruspex's own test databases,
 each with its IR, and the function that runs a backend over them and reports what it got wrong. They are most of the package's size.
+Two of the databases are cut from Microsoft's samples, under the MIT licence, whose notices are in `licenses/adventure-works.txt` and
+`licenses/wide-world-importers.txt`. The package itself is under the Apache License 2.0 (`LICENSE`).
 
 It has no dependency, runs nothing when it is installed and uses nothing of Node's own.
 [Writing a backend](https://github.com/haruspex-tools/haruspex/blob/main/docs/writing-a-backend.md) explains how to use it, with

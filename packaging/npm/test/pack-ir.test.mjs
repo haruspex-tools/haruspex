@@ -32,11 +32,11 @@ before(() => {
 
 after(() => fs.rmSync(project, { recursive: true, force: true }));
 
-test("the tarball holds the modules, the types and the licence, and nothing of the scripts that make them", () => {
+test("the tarball holds the modules, the types and the licences, and nothing of the scripts that make them", () => {
   assert.deepEqual(
     packed.files.map((file) => file.path).sort(),
     [
-      ...["LICENSE", "README.md", "api.d.mts", "conformance.d.mts", "conformance.mjs", "index.mjs", "lib/cases.d.mts", "package.json", "types.d.mts"],
+      ...["LICENSE", "licenses/adventure-works.txt", "licenses/wide-world-importers.txt", "README.md", "api.d.mts", "conformance.d.mts", "conformance.mjs", "index.mjs", "lib/cases.d.mts", "package.json", "types.d.mts"],
       ...["cases", "check", "error", "excluded", "graph", "lost", "names", "parse", "read", "rows", "rules", "schema", "views", "walk"].map((name) => `lib/${name}.mjs`),
     ].sort(),
   );
@@ -60,6 +60,19 @@ test("the kit's cases are every recorded file with its IR, as they are but for t
     assert.deepEqual(packed.rows.match(/\d{16,}/g), rows.match(/\d{16,}/g), file);
   }
   assert.ok(fs.statSync(packed.tarball).size < 300_000, `${fs.statSync(packed.tarball).size} bytes`);
+});
+
+test("the licence of each database the kit's cases come from goes with them, as it is in the repository", () => {
+  const fixtures = path.join(repository, "tests", "fixtures");
+  const licensed = fs.readdirSync(fixtures).filter((name) => {
+    const expected = path.join(fixtures, name, "expected");
+    return fs.existsSync(path.join(fixtures, name, "license.txt")) && fs.existsSync(expected) && fs.readdirSync(expected).some((file) => file.endsWith(".rows.verified.json"));
+  });
+  const licenses = path.join(project, "node_modules", ...irPackage.split("/"), "licenses");
+  assert.deepEqual(fs.readdirSync(licenses).sort(), licensed.map((name) => `${name}.txt`).sort());
+  for (const name of licensed) assert.deepEqual(fs.readFileSync(path.join(licenses, `${name}.txt`)), fs.readFileSync(path.join(fixtures, name, "license.txt")), name);
+  const page = fs.readFileSync(path.join(repository, "packaging", "npm", "ir", "README.md"), "utf8");
+  for (const name of licensed) assert.ok(page.includes(`licenses/${name}.txt`), name);
 });
 
 test("the package depends on nothing and runs nothing when it is installed", () => {

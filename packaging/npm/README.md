@@ -68,7 +68,7 @@ The layout is esbuild's and Biome's, which solved this first:
 
 | Package | Holds | Installed |
 |---|---|---|
-| `@haruspex.tools/ir` | the reader, its types and its helpers, the conformance kit with its cases, the licence | by a backend's author |
+| `@haruspex.tools/ir` | the reader, its types and its helpers, the conformance kit with its cases, the licence and [those of the samples](#licences) | by a backend's author |
 
 It holds no binary, so `pack-ir.mjs` packs it from a clone alone, at the version the `haruspex` package of the same commit has. No
 workflow runs that script, and `publish.mjs` refuses the package, until the maintainer settles its name and publishes it.
@@ -221,3 +221,6 @@ platform package holds, beside its binary, haruspex's `LICENSE` and a `licenses`
 and the two libraries' licences and notices. The publish puts them beside the binary, the native artifact carries them, and
 the pack script refuses a binary whose artifact lacks any of them. [packaging/licenses](../licenses/README.md) says what each
 is and where it came from.
+
+The IR package's cases include recorded results from two fixtures cut from Microsoft's sample databases, under the MIT licence. Its
+`licenses` folder holds each one's notice, copied from the fixture's `license.txt` when the package is laid out.
