@@ -1219,6 +1219,17 @@ it on the stack of calls.
   (`Output_without_into_fails_on_a_table_with_an_enabled_trigger_and_works_when_it_is_disabled`), which a folder of scripts
   cannot tell. So it is typed as the `OUTPUT` result whatever triggers the table has: the call either returns it or fails,
   and a call that fails is not described. A trigger that may return results makes the results unknown first (below).
+- **`OUTPUT … INTO` under an `INSTEAD OF` trigger** gives the row the statement proposed, since the trigger runs in place of the write and the
+  table never checks it (`Output_into_gives_the_row_proposed_under_an_instead_of_trigger`): a `NOT NULL` column may be null, a `CHECK` may
+  not hold, an identity is 0 and a `rowversion` is null. `ISNULL(inserted.a, 0)` is null too where `a` is declared `NOT NULL`, as the server
+  goes by the declaration and drops the `ISNULL` (`Isnull_over_a_column_never_null_is_null_in_the_row_proposed_where_that_column_is`),
+  while `COALESCE(inserted.a, 0)` and a `CASE` that tests the column are read as written. So `ISNULL` keeps the reason of its first
+  argument, and `COALESCE` that of an argument with an `ISNULL` in it, which is NULL too from level 160: the server takes the `ISNULL`
+  as never NULL when it tests the argument, then drops it. So for an `INSERT`, or a `MERGE` that has one, each column of `inserted` keeps
+  its type alone and may be null, `proposed-row`; for an `UPDATE`, those its `SET` names and those computed do, and the rest are the
+  stored row's (`Typer.Proposed`). `deleted` is the stored row. A disabled trigger does nothing
+  (`An_instead_of_trigger_leaves_deleted_as_stored_and_changes_nothing_when_disabled`), but the project doesn't surely say it is, so it
+  counts ([decision 0246](../../docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md)).
 - `INSERT … EXEC` with `OUTPUT` into a temporary table or table variable is not modelled.
 
 ## Triggers
@@ -1524,7 +1535,8 @@ characters the code page has depends on the database's collation. It is a string
 - **`ISNULL(a, b)`** is `a`'s type (`b`'s when `a` is the `NULL` literal), to which `b` is converted, a longer string cut short
   (`Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short`). It reads `a` once: never null when `a` is
   never null (then it is `a`, with its facets), or when `b` is never null and converts to `a`'s type without overflow
-  (`ISNULL(@tinyint, 1000)` is NULL under the caller's options, observed). A value that may be `b` has only the type's facets.
+  (`ISNULL(@tinyint, 1000)` is NULL under the caller's options, observed), and `a` isn't of a row an `INSTEAD OF` trigger took
+  (`proposed-row`). A value that may be `b` has only the type's facets.
   When `b`'s type doesn't convert implicitly to `a`'s (`ConversionChart`: a `date` beside an `int`, error 206), the server
   refuses it, so it is unknown, never null or not.
 
@@ -4733,6 +4745,7 @@ constructs this front end gives each reason for:
 | `failed-conversion` | `TRY_CAST`, `TRY_CONVERT` and `TRY_PARSE` |
 | `subtotal-row` | a grouped column of a query with `ROLLUP`, `CUBE` or `GROUPING SETS` |
 | `missing-for-action` | a column of a `MERGE`'s `OUTPUT` that some of its actions don't set |
+| `proposed-row` | a column of `inserted` in an `OUTPUT … INTO` whose write an `INSTEAD OF` trigger runs in place of |
 | `no-branch-matched` | `CASE` without `ELSE` |
 | `null-literal` | a `NULL` literal, bare, converted, or a result of `CASE`, `IIF` or `CHOOSE`; a JSON `null` in a JSON literal |
 | `out-of-range` | `CHOOSE` with an index that may be out of range; a string function given a code, position, count or length it can't use (`CHAR`, `ASCII`, `STUFF`, `QUOTENAME`, …); `PARSENAME` given a part the name doesn't have, `DB_NAME` an id of no database the caller can see; `REGEXP_SUBSTR` given an occurrence or group past the matches |

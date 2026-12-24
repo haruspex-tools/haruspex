@@ -608,11 +608,14 @@ internal sealed partial class Typer(
     /// unchanged: a column reference, through aliases, joins and FOR JSON nesting. Any expression makes the value
     /// something else, and none is modelled yet, so it becomes unknown and the facts go with it.
     /// </remarks>
-    internal Value FromColumn(TableColumn bound, ReadScope scope) =>
-        MaskOf(bound) is { } by ? Unmasked(bound, scope).Masked(by, bound.Column.At) : Unmasked(bound, scope);
+    /// <param name="bound">The column.</param>
+    /// <param name="scope">The scope it is read in.</param>
+    /// <param name="proposed">Why the row is one the table never checked (<see cref="IrNullRule.ProposedRow"/>), or null for a row it holds.</param>
+    internal Value FromColumn(TableColumn bound, ReadScope scope, IrNullReason? proposed = null) =>
+        MaskOf(bound) is { } by ? Unmasked(bound, scope, proposed).Masked(by, bound.Column.At) : Unmasked(bound, scope, proposed);
 
     /// <summary>A column's value as a caller with <c>UNMASK</c> reads it; a computed column's masked as its expression is.</summary>
-    private Value Unmasked(TableColumn bound, ReadScope scope)
+    private Value Unmasked(TableColumn bound, ReadScope scope, IrNullReason? proposed)
     {
         var (source, table, column) = bound;
         var computed = column.ComputedExpression is { } expression ? ComputedColumn(bound, expression, scope) : null;
@@ -631,6 +634,11 @@ internal sealed partial class Typer(
             var own = computed?.NullableBecause ?? [new IrNullReason(IrNullRule.NullableColumn, $"{table.Name}.{column.Name}")];
             because.AddRange(proof == Facts.Proof.None ? own : Proved(own, again));
         }
+
+        // A row the table never checked may hold null in any column, and one computed from it too, whatever they declare. Why:
+        // docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md.
+        if (proposed is not null && because.Count == 0)
+            because.Add(proposed);
 
         // The optional side of an outer join, or of an OUTER APPLY, has no row when nothing matches, so every column read
         // from it can be null, whatever its declaration says; unless a filter proves the row matched.
@@ -659,7 +667,7 @@ internal sealed partial class Typer(
         // A vector column is live JSON of its declared dimensions (Typer.Vectors.cs).
         if (!column.IsComputed && VectorShape(SchemaRules.ResolveType(model, column.Type)?.Scalar, column.At) is { } vector)
             return new Value(vector, [.. because], IsLiveJson: true);
-        if (computed is null && summaries.DeclaredColumns.Content(column, this.source) is { } content)
+        if (computed is null && proposed is null && summaries.DeclaredColumns.Content(column, this.source) is { } content)
         {
             return json
                 ? new Value(content, [.. because], IsLiveJson: true) { IsLongJson = true }
@@ -678,7 +686,15 @@ internal sealed partial class Typer(
         }
 
         // What the filters prove of its values (Typer.Refinement.cs), unless the server may compute it again after them.
-        var value = Value.Computed(computed?.Shape ?? ColumnShape(table, table.Name.ToString(), column), [.. because]) with { MaskedBy = computed?.MaskedBy, ComputedAgain = again, Digits = IntDigits.OfType };
+        var shape = (computed, proposed) switch
+        {
+            ({ } stored, null) => stored.Shape,
+            ({ } held, _) => OfTypeAlone(held.Shape, column.At)
+                ?? Unsupported(IrUnknownReason.UnsupportedExpression, $"{table.Name}.{column.Name} is a computed column of a row an INSTEAD OF trigger took, which is not modelled for what it holds.", column.At),
+            (_, null) => ColumnShape(table, table.Name.ToString(), column),
+            _ => SqlTypes.ToShape(SchemaRules.ProposedFacts(model, table, column), column.Type, column.At),
+        };
+        var value = Value.Computed(shape, [.. because]) with { MaskedBy = computed?.MaskedBy, ComputedAgain = again, Digits = IntDigits.OfType };
         return Filtered(value, source, ColumnKey.Of(bound), scope);
     }
 
@@ -707,6 +723,19 @@ internal sealed partial class Typer(
             ? Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{table.Name}.{column.Name} is a computed column holding JSON, which is not modelled for a column.", column.At))
             : value;
     }
+
+    /// <summary>
+    /// What a shape says of any value of its type: a scalar's facets from the type alone, and JSON text as text. Null for a shape
+    /// that isn't one value's.
+    /// </summary>
+    internal static Shape? OfTypeAlone(Shape shape, SourceLocation at) => shape switch
+    {
+        ScalarShape scalar => scalar.WithFacets(ScalarFacets.TypeOnly(scalar.Type.Facets)),
+        JsonTextShape { Text: { } text } => text.WithFacets(ScalarFacets.TypeOnly(text.Type.Facets)),
+        JsonTextShape => SqlTypes.ToConvertedShape(new ScalarType(BuiltInType.NVarChar, -1), at),
+        UnknownShape or OpaqueShape => shape,
+        _ => null,
+    };
 
     /// <summary>A column's shape when it is not null.</summary>
     /// <param name="table">The column's table, of the schema or the body's own.</param>

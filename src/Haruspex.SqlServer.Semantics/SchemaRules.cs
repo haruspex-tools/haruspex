@@ -178,10 +178,7 @@ public static class SchemaRules
             return new ColumnFacts(null);
 
         var collation = EffectiveCollation(model, table, column);
-        var facts = TypeFacts(type, collation);
-
-        if (facts.Length is { IsFixed: true } length && MayCutPadding(model, table, column, type))
-            facts = facts with { Length = length with { IsFixed = false } };
+        var facts = ProposedFacts(model, table, column);
         foreach (var check in table.Checks)
         {
             if (CheckReader.Read(table, column, type, check, collation, model.DefaultCollation) is { } proved)
@@ -189,6 +186,23 @@ public static class SchemaRules
         }
 
         return FilterValues(facts);
+    }
+
+    /// <summary>
+    /// What a column's type guarantees of a value converted to it that the table hasn't checked, as a row an <c>INSTEAD OF</c>
+    /// trigger takes is: what <see cref="ColumnFacts"/> says, less what its CHECK constraints prove. Null type as there.
+    /// </summary>
+    public static ColumnFacts ProposedFacts(DatabaseModel model, ITable table, Column column)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(column);
+        if (column.IsComputed || ResolveType(model, column.Type) is not { } type)
+            return new ColumnFacts(null);
+
+        var facts = TypeFacts(type, EffectiveCollation(model, table, column));
+        return facts.Length is { IsFixed: true } length && MayCutPadding(model, table, column, type)
+            ? facts with { Length = length with { IsFixed = false } }
+            : facts;
     }
 
     /// <summary>

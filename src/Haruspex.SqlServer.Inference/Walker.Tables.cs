@@ -496,14 +496,9 @@ internal sealed partial class Walker
     /// (258), and null exactly where it was, since a NULL is an error (5302); but its content is any string of the type, so
     /// only the type's facets hold, and text that held JSON built here is a string that may not.
     /// </summary>
-    private static Value Rewritten(Value column, string where, SourceLocation at) => column.Shape switch
-    {
-        ScalarShape scalar => column with { Shape = scalar.WithFacets(ScalarFacets.TypeOnly(scalar.Type.Facets)) },
-        JsonTextShape { Text: { } text } => column with { Shape = text.WithFacets(ScalarFacets.TypeOnly(text.Type.Facets)) },
-        JsonTextShape => column with { Shape = SqlTypes.ToConvertedShape(new ScalarType(BuiltInType.NVarChar, -1), at) },
-        UnknownShape or OpaqueShape => column,
-        _ => Value.Unknown(Unsupported(IrUnknownReason.UnsupportedStatement, $"{where} is changed in place by .WRITE, which is not modelled for what it holds.", at)),
-    };
+    private static Value Rewritten(Value column, string where, SourceLocation at) => OfTypeAlone(column.Shape, at) is { } shape
+        ? column with { Shape = shape }
+        : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedStatement, $"{where} is changed in place by .WRITE, which is not modelled for what it holds.", at));
 
     /// <summary>What a place that held JSON built here holds after <c>SET c.WRITE(…)</c>: text that may not be JSON.</summary>
     private JsonSlot Rewritten(FunctionCallSetClause mutation, string where) =>

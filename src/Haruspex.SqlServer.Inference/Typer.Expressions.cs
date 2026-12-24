@@ -297,7 +297,10 @@ internal sealed partial class Typer
     /// tested NULL is passed over, so only the second read can make it NULL. No seed reaches it, so it has a rule of its own.
     /// An argument that reads a column the server may compute again is read twice the same way, which is <c>computed-again</c>,
     /// naming the call (observed: <c>Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null</c>); both are what
-    /// <see cref="EvaluationsOf"/> says. A NULL literal adds nothing but its place.
+    /// <see cref="EvaluationsOf"/> says. An argument with an <c>ISNULL</c> over a row an <c>INSTEAD OF</c> trigger took keeps
+    /// <c>proposed-row</c> too: from level 160 the server takes the <c>ISNULL</c> as never NULL when it tests the argument, then drops
+    /// it and gives the NULL (observed: Isnull_over_a_column_never_null_is_null_in_the_row_proposed_where_that_column_is). A NULL
+    /// literal adds nothing but its place.
     /// </summary>
     private Value Coalesce(CoalesceExpression coalesce, ReadScope scope)
     {
@@ -314,6 +317,7 @@ internal sealed partial class Typer
                 {
                     { MayDiffer: true } => (EquatableArray<IrNullReason>)[new IrNullReason(IrNullRule.ReadTwice, At(arguments[i]).ToString())],
                     { Again: { } again } => [again.Reason],
+                    _ when HoldsIsNull(arguments[i]) => [.. v.NullableBecause.Where(n => n.Rule == IrNullRule.ProposedRow)],
                     _ => [],
                 })
                 .Aggregate((EquatableArray<IrNullReason>)[], NullReasons.Join);
@@ -352,12 +356,28 @@ internal sealed partial class Typer
         return WithSet(typed, JoinedSets(folding is { Kind: Folds.Known, Result: var only } ? [values[only]] : values, type, at));
     }
 
+    /// <summary>Whether an <c>ISNULL</c> is called anywhere in <paramref name="expression"/>.</summary>
+    private static bool HoldsIsNull(ScalarExpression expression)
+    {
+        var finder = new IsNullFinder();
+        expression.Accept(finder);
+        return finder.Found;
+    }
+
+    private sealed class IsNullFinder : TSqlFragmentVisitor
+    {
+        public bool Found { get; private set; }
+
+        public override void Visit(FunctionCall node) =>
+            Found |= node.CallTarget is null && BuiltInFunctions.Named(node.FunctionName.Value, FunctionForm.Scalar) == ScalarFunctions.IsNull;
+    }
+
     /// <summary>
     /// <c>ISNULL(a, b)</c>: a's type, to which b is converted, a longer string cut short (observed:
     /// Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short); b's type when a is the NULL literal. It
     /// reads a once, so it is never null when a is never null; nor when b is never null and converts to a's type without an
     /// overflow or a rounding to fewer places, either of which would make it NULL under a caller's session options (observed
-    /// for ISNULL(@ti, 1000), and in PrecisionLossObservationTests). A value never
+    /// for ISNULL(@ti, 1000), and in PrecisionLossObservationTests), but where a is of a row an INSTEAD OF trigger took. A value never
     /// null is a itself, with its facts; otherwise only a's type's facts hold, since b may be outside a's CHECK set, but for its
     /// value set: a's and b's converted to a's type (<see cref="JoinedSets"/>).
     /// </summary>
@@ -396,8 +416,12 @@ internal sealed partial class Typer
         // An overflow converting the second, or a rounding to a's fewer places, is NULL, or an error that fails the call when
         // the callers' sessions make it one (or silent, for the rounding); then ISNULL of a second never null is never null.
         var converting = ConversionReasons(summaries.Session, second, b, type, fits, At(call));
+
+        // A column declared NOT NULL is null in a row the table never stored, and there the server, which goes by the declaration, drops the
+        // ISNULL (observed: Isnull_over_a_column_never_null_is_null_in_the_row_proposed_where_that_column_is). It keeps one over most
+        // expressions of such a column, which a reason doesn't tell apart, so any first argument with that reason keeps it.
         var either = second.NullableBecause.Count == 0 && converting.Count == 0
-            ? Typed(type, [], call)
+            ? Typed(type, [.. first.NullableBecause.Where(n => n.Rule == IrNullRule.ProposedRow)], call)
             : Typed(type, NullReasons.Join(NullReasons.Join(first.NullableBecause, second.NullableBecause), converting), call);
         // Its value is a's or b's converted to a's type, cut short or padded (decision 0229).
         return WithSet(either with { Digits = either.Digits, Pieces = EitherPieces([a, b], [first, second], type) }, JoinedSets([first, second], type, At(call)));

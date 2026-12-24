@@ -205,6 +205,7 @@ no record was deleted to make them.
 | [0235](0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md) | 22 Dec 2026 | An expression SQL Server refuses for its type refuses its module |
 | [0236](0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md) | 22 Dec 2026 | A warning over a table needs SQL Server to surely create it |
 | [0239](0239-an-object-beside-one-of-any-keys-is-closed-there.md) | 22 Dec 2026 | An object beside one of any keys is closed there |
+| [0246](0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md) | 24 Dec 2026 | `inserted` under an `INSTEAD OF` trigger is the row proposed |
 
 ## Writing a record
 
