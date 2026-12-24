@@ -41,6 +41,13 @@ public partial class RefusedObjectTests
     [InlineData("DECLARE @s varchar(max); SELECT STRING_AGG(w.vm, @s) AS z FROM dbo.w AS w", "STRING_AGG's separator @s is a variable of varchar(max), which SQL Server refuses (error 8734), so the procedure cannot be created; give it a literal, or a variable that isn't of a `max` type.")]
     [InlineData("DECLARE @s varchar(9); SELECT STRING_AGG(w.vm, UPPER(@s)) AS z FROM dbo.w AS w", "STRING_AGG's separator UPPER(@s) is worked out when the query runs, which SQL Server refuses (error 8733), so the procedure cannot be created; give it a literal, or a variable that isn't of a `max` type.")]
     [InlineData("SELECT LEFT(w.vm, -1) AS z FROM dbo.w AS w", "LEFT(w.vm, -1) has a negative length, which SQL Server refuses (error 536), so the procedure cannot be created; give it a length of 0 or more.")]
+    [InlineData("SELECT JSON_VALUE('a', '$.a') AS z", "JSON_VALUE('a', '$.a') reads text that starts with a, which isn't JSON of an object or an array, which SQL Server refuses (error 13609), so the procedure cannot be created; give it text that starts with `{` or `[`.")]
+    [InlineData("SELECT JSON_QUERY('  ') AS z", "JSON_QUERY('  ') reads empty text, which isn't JSON of an object or an array, which SQL Server refuses (error 13609), so the procedure cannot be created; give it text that starts with `{` or `[`.")]
+    [InlineData("SELECT JSON_VALUE(N'\u00A0{}', '$.a') AS z", "JSON_VALUE(N'\u00A0{}', '$.a') reads text that starts with U+00A0, which isn't JSON of an object or an array, which SQL Server refuses (error 13609), so the procedure cannot be created; give it text that starts with `{` or `[`.")]
+    // A line break in the literal isn't printed, since it would break the warning's own line.
+    [InlineData("SELECT JSON_QUERY('\nab') AS z", "JSON_QUERY of a literal reads text that starts with a, which isn't JSON of an object or an array, which SQL Server refuses (error 13609), so the procedure cannot be created; give it text that starts with `{` or `[`.")]
+    // What CHOOSE gives isn't known here: a date has no type in common with an int (206), and an int does.
+    [InlineData("SELECT w.x, CHOOSE(1, w.id) FROM dbo.w AS w EXCEPT SELECT w.x, w.id FROM dbo.w AS w", "EXCEPT compares values of xml in column 1, which SQL Server refuses (error 206 or 5335), so the procedure cannot be created; convert them to `nvarchar(max)`.")]
     // It is refused over a table that isn't there too.
     [InlineData("DECLARE @t TABLE (a int, a int); SELECT n.id FROM dbo.nowhere AS n", "the table variable @t names the column a twice, which SQL Server refuses (error 2705), so the procedure cannot be created; give one of the two another name.")]
     public void A_clause_the_server_refuses_as_a_whole_refuses_its_module(string body, string message)
@@ -82,6 +89,18 @@ public partial class RefusedObjectTests
     [InlineData("DECLARE @v bigint; SELECT NTILE(@v) OVER (ORDER BY w.f) AS z FROM dbo.w AS w")]
     [InlineData("DECLARE @s varchar(9); SELECT STRING_AGG(w.vm, @s) AS z FROM dbo.w AS w")]
     [InlineData("SELECT LEFT(w.vm, 0) AS z FROM dbo.w AS w")]
+    [InlineData("SELECT JSON_VALUE(N'\t\r\n {}', '$.a') AS z")]
+    // An em space is a space once it is in the database's code page.
+    [InlineData("SELECT JSON_VALUE('\u2003{}', '$.a') AS z")]
+    [InlineData("SELECT JSON_VALUE('{\"a\":1', '$.a') AS z")]
+    [InlineData("SELECT JSON_VALUE('a', '$.$(key)') AS z, JSON_VALUE('$(doc)', '$.a') AS y")]
+    [InlineData("DECLARE @p nvarchar(9); SELECT JSON_VALUE('a', @p) AS z")]
+    [InlineData("SELECT JSON_MODIFY('a', '$.a', 1) AS z")]
+    // Each of these fails when it runs, and is created.
+    [InlineData("SELECT CAST('a' AS int) AS z")]
+    [InlineData("SELECT ABS('a') AS z")]
+    [InlineData("SELECT CAST('' AS uniqueidentifier) AS z")]
+    [InlineData("SELECT LOG('') AS z")]
     // How many columns the star has isn't known, nor what they are named.
     [InlineData("SELECT * FROM dbo.nowhere AS n ORDER BY 9")]
     [InlineData("SELECT * FROM dbo.nowhere AS n ORDER BY 'a'")]

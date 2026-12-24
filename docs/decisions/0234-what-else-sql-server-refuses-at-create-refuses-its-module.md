@@ -157,8 +157,14 @@ A set operation's widths come after both of its queries and before the types of 
 | `NTILE` | any type but a whole number's, or a number below 1; a column of its own query | 4116, 4195 |
 | `STRING_AGG`'s separator | a type that isn't a string's; a variable of a `max` type; a column, or anything worked out from one or from a variable | 8116, 8734, 8733 |
 | `LEFT`, `RIGHT`, `SUBSTRING` | a length that is a negative whole number | 536 |
+| `JSON_VALUE`, `JSON_QUERY` | a literal whose first character, JSON's white space aside, is neither `{` nor `[`, or that has none | 13609 |
 
 `COALESCE(NULL, CAST(NULL AS int))` and `COALESCE(NULL, (SELECT NULL))` are created, and so are `ISNULL`, `CHOOSE` and `CONCAT` of `NULL`s alone. `LEFT(n, -1.5)`, `LEFT(n, -@v)` and `SUBSTRING(n, -1, 1)` are created too.
+
+The server runs `JSON_VALUE` and `JSON_QUERY` when it creates the module where both the text and the path are literals, and reads as far as the path needs: `JSON_VALUE('{"a":1', '$.a')` is created. Only a space, a tab and a line break may come before the
+brace. A byte order mark, a no-break space, a form feed and a zero-width space are refused. `JSON_MODIFY`, `ISJSON` and `OPENJSON` of the same text are created, and so is every one with a path in a variable or a column.
+Most other constants that fail are created too, and fail when the module runs: `CAST('a' AS int)`, `ABS('a')`, `CAST('' AS uniqueidentifier)` and `LOG('')`. A literal with a SQLCMD variable in it isn't the text a deployment sends, so nothing is said of it. Nor of one
+without `N` that starts outside ASCII: it is changed to the database's code page first, where an em space is a space.
 
 **The order of conversions.** One is found where its expression ends, among decision 0233's operators, but for what a write stores:
 
@@ -194,7 +200,8 @@ element in `FOR XML PATH` (6852) are refused too, and aren't checked: a value or
 
 So are these, whose module is typed: a constant the server works out, as above (408, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
 10744); an aggregate or a window function in a `TOP` (162, 4108); a column twice in an `ORDER BY` (169); a separator worked out from literals alone, or by a call that isn't typed, such as `UPPER(',')` and
-  `REPLACE(@s, 'a', 'b')` (8733); a percentile below level 110 (10762), which comes before a column beside its group; an aggregate over the columns of two queries (8124); and a temporary table made in a function (2772).
+  `REPLACE(@s, 'a', 'b')` (8733); a percentile below level 110 (10762), which comes before a column beside its group;
+  JSON worked out from literals, such as `'a' + 'b'` (13609), a path that isn't one (13607) and a `strict` path that finds nothing (13608), beside JSON in a literal; an aggregate over the columns of two queries (8124); and a temporary table made in a function (2772).
 
 **Conversions left out:**
 

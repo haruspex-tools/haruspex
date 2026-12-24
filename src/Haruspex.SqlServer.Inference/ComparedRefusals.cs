@@ -129,7 +129,11 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
         OperandType? Compared(int column) =>
             given.Select(q => q[column]).FirstOrDefault(t => Of(t) is not null) is { } type
             && (all is null ? type.Type?.Type != BuiltInType.Vector : !ImplicitConversion.VectorBesideString([.. all.Select(q => q[column])])) ? type : null;
-        Compares(operation.BinaryQueryExpressionType.ToString().ToUpperInvariant(), [.. given[0].Select((_, i) => Compared(i))], "5335", outermost.Operation, ClauseRefusals.Combined(outermost), found);
+
+        // An INTERSECT and an EXCEPT are refused for types that have none in common (206) before what they compare, and a column whose type isn't known may be one of those.
+        var known = operation.BinaryQueryExpressionType == BinaryQueryExpressionType.Union
+            || (types.Given([.. BoundQueries.Of(outermost)], binder) is { } together && together.All(q => q.All(t => t is not null)));
+        Compares(operation.BinaryQueryExpressionType.ToString().ToUpperInvariant(), [.. given[0].Select((_, i) => Compared(i))], known ? "5335" : "206 or 5335", outermost.Operation, ClauseRefusals.Combined(outermost), found);
     }
 
     /// <summary>What the <c>ORDER BY</c> of a set operation compares, once the columns are combined.</summary>

@@ -143,6 +143,24 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
         "LEFT(g.n, 0)", "LEFT(g.n, @i)", "LEFT(g.n, -@i)", "LEFT(g.n, -1.5)", "SUBSTRING(g.n, -1, 1)", "REPLICATE(g.n, -1)", "STUFF(g.n, 1, 0, 'a')", "SPACE(-1)", "LEFT(g.n, -5000000000)",
     ];
 
+    /// <summary>JSON written in the call, which the server reads when it creates the module; {0} is each start of it in turn, in a varchar and an nvarchar literal.</summary>
+    private static readonly string[] Json =
+    [
+        "JSON_VALUE('{0}', '$.a')", "JSON_VALUE(N'{0}', '$.a')", "JSON_QUERY('{0}')", "JSON_QUERY(N'{0}')",
+    ];
+
+    /// <summary>What comes before the brace: JSON's own white space is taken, and a byte order mark and any other isn't.</summary>
+    private static readonly string[] Starts = ["", " ", "\t", "\n", "\r", "\r\n", " \t\n", ((char)0xFEFF).ToString(), "\u00A0", "\v", "\f", "\u0085", "\u2028", "\u200B", "\u2003", "a", "é"];
+
+    private static readonly string[] Rests = ["{\"a\":1}", "[1]", "a", ""];
+
+    private static readonly string[] JsonCalls =
+    [
+        "JSON_VALUE('1', '$')", "JSON_VALUE('true', '$')", "JSON_VALUE('null', '$')", "JSON_VALUE('\"a\"', '$')", "JSON_VALUE('-1', '$')", "JSON_VALUE(('a'), ('$.a'))", "JSON_VALUE('a', 'lax $.a')", "JSON_VALUE('a', 'strict $.a')", "JSON_VALUE('a', ' $.a')", "JSON_VALUE('a', N'$[0]')", "JSON_QUERY('a', '$.a')",
+        "ABS(JSON_VALUE('a', '$.a'))", "JSON_VALUE(JSON_QUERY('a', '$.a'), '$.b')", "CASE WHEN 1 = 0 THEN JSON_VALUE('a', '$.a') END", "(SELECT JSON_VALUE('a', '$.a'))", "JSON_VALUE('a', 1)", "JSON_VALUE('a', NULL)",
+        "JSON_VALUE('{}', '$.a')", "JSON_VALUE('[1]', '$[0]')", "JSON_VALUE('{\"a\":1', '$.a')", "JSON_VALUE('a', @p)", "JSON_VALUE('a', g.n)", "JSON_QUERY('a', @p)", "JSON_QUERY('a', NULL)", "JSON_VALUE(@p, '$.a')", "JSON_VALUE(g.n, '$.a')", "JSON_VALUE(NULL, '$.a')", "JSON_VALUE(g.n, 'a')", "JSON_MODIFY('a', '$.a', 1)", "ISJSON('a')",
+    ];
+
     /// <summary>What STRING_AGG's separator may be.</summary>
     private static readonly string[] Separators =
     [
@@ -154,7 +172,7 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
     private static readonly (string Name, Func<Query, Query> Put)[] Faults =
     [
         ("WHERE 206", q => q with { Where = " WHERE g.d = 1" }), ("select list 8116", q => q with { List = q.List + ", ABS(g.x) AS y" }), ("window 5308", q => q with { List = q.List + ", ROW_NUMBER() OVER (ORDER BY 1) AS w" }), ("window 305", q => q with { List = q.List + ", ROW_NUMBER() OVER (ORDER BY g.x) AS wx" }),
-        ("select list 8120", q => q with { List = q.List + ", COUNT(*) AS c" }), ("select list 4127", q => q with { List = q.List + ", COALESCE(NULL, NULL) AS n" }), ("select list 536", q => q with { List = q.List + ", LEFT(g.n, -1) AS l" }),
+        ("select list 8120", q => q with { List = q.List + ", COUNT(*) AS c" }), ("select list 4127", q => q with { List = q.List + ", COALESCE(NULL, NULL) AS n" }), ("select list 13609", q => q with { List = q.List + ", JSON_VALUE('a', '$.a') AS j" }), ("select list 536", q => q with { List = q.List + ", LEFT(g.n, -1) AS l" }),
         ("window 4116", q => q with { List = q.List + ", NTILE(0) OVER (ORDER BY g.id) AS t" }), ("GROUP BY 164", q => q with { Group = q.Group.Length > 0 ? q.Group + ", 1" : " GROUP BY g.id, 1" }), ("GROUP BY 144", q => q with { Group = q.Group.Length > 0 ? q.Group + ", (SELECT 1)" : " GROUP BY g.id, (SELECT 1)" }),
         ("DISTINCT 145", q => q with { Distinct = "DISTINCT ", Order = q.Order + ", g.a" }), ("DISTINCT 421", q => q with { Distinct = "DISTINCT ", List = q.List + ", g.x" }), ("ORDER BY 8127", q => q with { Group = q.Group.Length > 0 ? q.Group : " GROUP BY g.id", Order = q.Order + ", g.n" }),
         ("ORDER BY 408", q => q with { Order = q.Order + ", 'none'" }), ("ORDER BY 108", q => q with { Order = q.Order + ", 99" }), ("ORDER BY 1008", q => q with { Order = q.Order + ", @i" }), ("ORDER BY 305", q => q with { Order = q.Order + ", g.x" }), ("TOP 1060", q => q with { Top = "TOP (2.5) " }), ("TOP 4115", q => q with { Top = "TOP (g.a) " }),
@@ -250,6 +268,44 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
             [.. Called.Select(c => $"{Declared}SELECT {c} AS z FROM dbo.g AS g"), .. Separators.Select(s => $"{Declared}SELECT (SELECT STRING_AGG(g.n, {s}) FROM dbo.g AS g) AS z FROM dbo.h AS h")],
             level,
             30);
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(110)]
+    [InlineData(120)]
+    [InlineData(130)]
+    [InlineData(140)]
+    [InlineData(150)]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task Text_that_is_not_json_is_refused_as_haruspex_says(int level)
+    {
+        List<string> statements =
+        [
+            .. from call in Json from start in Starts where start.All(char.IsAscii) || call.Contains("N'", StringComparison.Ordinal) from rest in Rests select $"SELECT {string.Format(CultureInfo.InvariantCulture, call, start + rest)} AS z FROM dbo.g AS g",
+            .. JsonCalls.Select(c => $"DECLARE @p nvarchar(9); SELECT {c} AS z FROM dbo.g AS g"),
+            "SELECT g.id FROM dbo.g AS g WHERE JSON_VALUE('a', '$.a') = 'x'", "SELECT g.id FROM dbo.g AS g ORDER BY JSON_VALUE('a', '$.a')", "SELECT COUNT(*) AS z FROM dbo.g AS g GROUP BY JSON_VALUE('a', '$.a')", "DECLARE @p nvarchar(9) = JSON_VALUE('a', '$.a'); SELECT 1 AS z", "IF 1 = 0 SELECT JSON_VALUE('a', '$.a') AS z",
+            "SELECT JSON_VALUE('a', '$.a') AS z FROM dbo.missing AS g", "SELECT JSON_VALUE('a', '$.a') AS z, SUM(g.d) AS y FROM dbo.g AS g", "SELECT SUM(g.d) AS y, JSON_VALUE('a', '$.a') AS z FROM dbo.g AS g",
+        ];
+
+        // A path that isn't one is refused for itself (13607). A varchar literal that starts outside ASCII is changed to the database's code page first, and haruspex says nothing of it.
+        await RefusedModules.Compared(server, Schema, statements, level, 40, "13607");
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(170)]
+    public async Task Queries_with_a_type_haruspex_does_not_know_are_refused_with_one_of_two_errors(int level)
+    {
+        // CHOOSE gives its values' type, which haruspex doesn't work out.
+        string[] statements =
+        [
+            .. from how in new List<string>(["EXCEPT", "INTERSECT", "UNION"]) from value in new List<string>(["g.a", "g.d"]) select $"SELECT g.x, CHOOSE(1, {value}) FROM dbo.g AS g {how} SELECT g.x, g.a FROM dbo.g AS g",
+            "SELECT g.a, CHOOSE(1, g.a) FROM dbo.g AS g EXCEPT SELECT g.a, g.a FROM dbo.g AS g",
+        ];
+        var errors = await RefusedModules.Compared(server, Schema, statements, level, 1);
+        Assert.Equal(["5335", "206", "5335", "206", "5335", "5335", null], errors);
     }
 
     [Theory]

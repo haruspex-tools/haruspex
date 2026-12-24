@@ -64,7 +64,7 @@ the server compares values (observed: `ComparedTypeObservationTests`, each type 
 | `ORDER BY`, `GROUP BY` | 305 (`xml`), 306 (`text`, `ntext`, `image`), 13636 (`json`), 42213 (`vector`) | at each item, left to right |
 | the `PARTITION BY` and `ORDER BY` of a window, and `WITHIN GROUP` | the same | after the function's arguments and their types |
 | `DISTINCT` | 421 | after the rest of its query, its `ORDER BY` included |
-| `UNION`, `INTERSECT`, `EXCEPT` | 5335 | after both queries; a `UNION`'s before the columns of the whole chain are converted to one type (206), and an `INTERSECT`'s or an `EXCEPT`'s after |
+| `UNION`, `INTERSECT`, `EXCEPT` | 5335 | after both queries; a `UNION`'s before the columns of the whole chain are converted to one type (206), and an `INTERSECT`'s or an `EXCEPT`'s after, so that one with a column of a type haruspex doesn't know is said to have either |
 
 - `UNION ALL` compares nothing, and neither does a `COUNT` or an `IS NULL`. A named window is compared only where a function uses it, though what is
   written in it is bound either way, before the select list.
@@ -92,8 +92,6 @@ the server compares values (observed: `ComparedTypeObservationTests`, each type 
 - what a function refuses for something other than one argument's type: the precision of `DATETIME2FROMPARTS`, or a string a
   percentile sorts by (10760, 402 and others);
 - the arguments of `GROUPING`, `GROUPING_ID`, `$PARTITION` and `IDENTITY`;
-- a constant the server works out when it creates the module and can't convert: `CAST('a' AS int)` (245), `ABS('a')` (8114),
-  `CAST('' AS uniqueidentifier)` (8169) or `LOG('')` (3623);
 - a derived table's column of nothing but `NULL`, which the server takes as the literal and haruspex has no type for: `SUM` of one is refused (8117);
 - a name in an `ORDER BY` that two columns of the select list have (209).
 

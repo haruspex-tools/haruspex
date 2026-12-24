@@ -15,15 +15,15 @@ namespace Haruspex.SqlServer.Inference;
 internal sealed partial class Typer
 {
     /// <summary>
-    /// <c>JSON_VALUE</c> of a document the server refuses when the procedure is created: a value that isn't text (8116), or a
-    /// string literal that isn't a JSON object or array (13609); null for any other (observed:
+    /// <c>JSON_VALUE</c> of a document it can't read: a value that isn't text, which the server refuses when the procedure is created (8116), or a
+    /// string literal that isn't a JSON object or array (13609), refused then too where the path is a literal; null for any other (observed:
     /// Json_value_eomonth_string_agg_and_percentiles_refuse_arguments_they_cannot_read).
     /// </summary>
     private Value? RefusedJsonDocument(FunctionCall call, ReadScope scope)
     {
         var document = call.Parameters[0];
         if (Strip(document) is StringLiteral literal && !SqlcmdVariableReference.IsIn(literal))
-            return JsonLiterals.IsDocumentText(literal.Value) ? null : NotModelled(call, "SQL Server refuses it: its document is not a JSON object or array.");
+            return JsonLiterals.IsDocumentText(literal.Value) ? null : NotModelled(call, "its document is not a JSON object or array.");
         var value = Expression(document, scope);
         return !value.IsLiveJson && value.Shape is ScalarShape && TypeOf(value) is { IsString: false } type
             ? NotModelled(call, $"SQL Server refuses JSON_VALUE of {type.Text}.")

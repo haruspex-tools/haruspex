@@ -1720,8 +1720,8 @@ JSON_VALUE(j, '$.a') -> nvarchar(4000) string null:json-null-or-absent {length<=
 JSON_VALUE(1, '$.a') -> unknown refused: dbo.p1719: JSON_VALUE(1, '$.a') is given int as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_VALUE` takes.
 JSON_VALUE(12345, '$.a') -> unknown refused: dbo.p1720: JSON_VALUE(12345, '$.a') is given int as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_VALUE` takes.
 JSON_VALUE(2.50, '$.a') -> unknown refused: dbo.p1721: JSON_VALUE(2.50, '$.a') is given numeric as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_VALUE` takes.
-JSON_VALUE('ab', '$.a') -> unknown unsupported-expression: JSON_VALUE('ab', '$.a'): SQL Server refuses it: its document is not a JSON object or array.
-JSON_VALUE(N'ab', '$.a') -> unknown unsupported-expression: JSON_VALUE(N'ab', '$.a'): SQL Server refuses it: its document is not a JSON object or array.
+JSON_VALUE('ab', '$.a') -> unknown refused: dbo.p1722: JSON_VALUE('ab', '$.a') reads text that starts with a, which isn't JSON of an object or an array, which SQL Server refuses (error 13609), so the procedure cannot be created; give it text that starts with `{` or `[`.
+JSON_VALUE(N'ab', '$.a') -> unknown refused: dbo.p1723: JSON_VALUE(N'ab', '$.a') reads text that starts with a, which isn't JSON of an object or an array, which SQL Server refuses (error 13609), so the procedure cannot be created; give it text that starts with `{` or `[`.
 JSON_VALUE(1e0, '$.a') -> unknown refused: dbo.p1724: JSON_VALUE(1e0, '$.a') is given float as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_VALUE` takes.
 JSON_VALUE($1, '$.a') -> unknown refused: dbo.p1725: JSON_VALUE($1, '$.a') is given money as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_VALUE` takes.
 JSON_QUERY(bt) -> unknown refused: dbo.p1726: JSON_QUERY(bt) is given bit, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_QUERY` takes.
@@ -1760,8 +1760,8 @@ JSON_QUERY(j) -> unknown (no unknown recorded)
 JSON_QUERY(1) -> unknown refused: dbo.p1759: JSON_QUERY(1) is given int, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_QUERY` takes.
 JSON_QUERY(12345) -> unknown refused: dbo.p1760: JSON_QUERY(12345) is given int, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_QUERY` takes.
 JSON_QUERY(2.50) -> unknown refused: dbo.p1761: JSON_QUERY(2.50) is given numeric, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_QUERY` takes.
-JSON_QUERY('ab') -> unknown json-shape-unknown: The literal 'ab' is not valid JSON, so it is not read as JSON here.
-JSON_QUERY(N'ab') -> unknown json-shape-unknown: The literal 'ab' is not valid JSON, so it is not read as JSON here.
+JSON_QUERY('ab') -> unknown refused: dbo.p1762: JSON_QUERY('ab') reads text that starts with a, which isn't JSON of an object or an array, which SQL Server refuses (error 13609), so the procedure cannot be created; give it text that starts with `{` or `[`.
+JSON_QUERY(N'ab') -> unknown refused: dbo.p1763: JSON_QUERY(N'ab') reads text that starts with a, which isn't JSON of an object or an array, which SQL Server refuses (error 13609), so the procedure cannot be created; give it text that starts with `{` or `[`.
 JSON_QUERY(1e0) -> unknown refused: dbo.p1764: JSON_QUERY(1e0) is given float, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_QUERY` takes.
 JSON_QUERY($1) -> unknown refused: dbo.p1765: JSON_QUERY($1) is given money, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_QUERY` takes.
 ROUND(bt, 1) -> float number/float

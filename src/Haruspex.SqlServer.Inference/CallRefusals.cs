@@ -1,3 +1,4 @@
+using System.Globalization;
 using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -6,7 +7,7 @@ namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
 /// What SQL Server refuses a module for because of what a call or a <c>CASE</c> is written with, rather than an argument's type alone: nothing but <c>NULL</c> where a
-/// type is needed, <c>NTILE</c>'s number of groups, <c>STRING_AGG</c>'s separator and a negative length (observed: <c>RefusedClauseObservationTests</c>).
+/// type is needed, <c>NTILE</c>'s number of groups, <c>STRING_AGG</c>'s separator, a negative length and text that isn't JSON (observed: <c>RefusedClauseObservationTests</c>).
 /// </summary>
 /// <remarks>The server works a constant out before it looks, so only a literal, a variable and a column are judged here (<see cref="SortConstant"/>).</remarks>
 /// <param name="binder">The binder of the module.</param>
@@ -36,6 +37,8 @@ internal sealed class CallRefusals(Binder binder, int? level) : ICreateCheck
         LeftFunctionCall { Parameters: [var text, var length] } => Negative(node, [text], length, scope),
         RightFunctionCall { Parameters: [var text, var length] } => Negative(node, [text], length, scope),
         FunctionCall { Parameters: [var text, var start, var length] } call when Named(call, ScalarFunctions.Substring) => Negative(node, [text, start], length, scope),
+        FunctionCall { Parameters: [var text, var path] } call when IsPlain(call) && (Named(call, ScalarFunctions.JsonValue) || Named(call, ScalarFunctions.JsonQuery)) => NotJson(call, text, path),
+        FunctionCall { Parameters: [var text] } call when IsPlain(call) && Named(call, ScalarFunctions.JsonQuery) => NotJson(call, text, path: null),
         _ => null,
     };
 
@@ -108,6 +111,35 @@ internal sealed class CallRefusals(Binder binder, int? level) : ICreateCheck
         SortConstant.Of(length) is { Kind: SortConstant.Kinds.Constant, Position: < 0 } && others.All(o => scope.TypeOf(o) is not null)
             ? new Refused($"{FragmentText.OneLine(call)} has a negative length", "536", "give it a length of 0 or more")
             : null;
+
+    // ---- JSON --------------------------------------------------------------------------------------------------------------
+
+    private static bool IsPlain(FunctionCall call) => !call.WithArrayWrapper && call.ReturnType is not { Count: > 0 };
+
+    /// <summary>
+    /// A literal the server reads as JSON when it creates the module, and that has neither an object nor an array at its top. It reads as far as the path needs, so a literal that starts as either
+    /// may be created whatever follows. The path has to be a literal the server takes: another is refused for itself (13607, 8116), or found only when the query runs. A SQLCMD variable in either is replaced before the server sees it.
+    /// </summary>
+    private static Refused? NotJson(FunctionCall call, ScalarExpression text, ScalarExpression? path)
+    {
+        if (Bare(text) is not StringLiteral { Collation: null } literal || SqlcmdVariableReference.IsIn(literal)
+            || (path is not null && (Bare(path) is not StringLiteral { Collation: null } steps || SqlcmdVariableReference.IsIn(steps) || JsonPath.Parse(steps.Value, out _) is null)))
+        {
+            return null;
+        }
+
+        // JSON's own white space: a byte order mark, a no-break space and a form feed before the brace are refused.
+        var read = literal.Value.TrimStart(' ', '\t', '\r', '\n');
+
+        // What a varchar literal has outside ASCII is changed to the database's code page first, an em space to a space.
+        if (read is ['{' or '[', ..] || (read is [> '\x7F', ..] && !literal.IsNational))
+            return null;
+        var start = read is [var first, ..] ? $"text that starts with {(first is > ' ' and <= '~' ? first.ToString() : string.Create(CultureInfo.InvariantCulture, $"U+{(int)first:X4}"))}" : "empty text";
+
+        // A line break in the literal would break the warning's own line.
+        var shown = literal.Value.Any(char.IsControl) ? $"{(Named(call, ScalarFunctions.JsonValue) ? "JSON_VALUE" : "JSON_QUERY")} of a literal" : FragmentText.OneLine(call);
+        return new Refused($"{shown} reads {start}, which isn't JSON of an object or an array", "13609", "give it text that starts with `{` or `[`");
+    }
 
     private static ScalarExpression Bare(ScalarExpression expression) => expression is ParenthesisExpression { Collation: null } inner ? Bare(inner.Expression) : expression;
 
