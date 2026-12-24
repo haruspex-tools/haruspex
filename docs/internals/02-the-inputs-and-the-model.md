@@ -16,6 +16,8 @@ A database project's scripts are written to be deployed, not read in order. An S
 one object to a file, in folders by schema and kind, and the build works out the order to create them in. So the folder is a
 set, not a sequence, and haruspex reads it as one: every `*.sql` file under it (or the ones a project file builds, when it is
 given them), each decoded as UTF-8 unless a byte order mark says otherwise, since SQL Server Management Studio saves UTF-16.
+A file that isn't the encoding it should be is an error, never read with characters replaced
+([decision 0244](../decisions/0244-a-file-of-sql-is-decoded-strictly.md)).
 A script written for sqlcmd is read as the server would receive it, with each `:setvar` variable replaced; a variable it
 doesn't set is the deployment's, and what it holds is unknown ("SQLCMD variables", below). Each is parsed
 with [ScriptDom](https://www.nuget.org/packages/Microsoft.SqlServer.TransactSql.ScriptDom), Microsoft's own T-SQL parser, and
@@ -148,8 +150,9 @@ decides whether `"x"` is a name or a string, and a `SET` of it takes effect wher
 batch and every batch after, under an `IF` that is false too, but not in a procedure's or trigger's body. ScriptDom starts
 each batch again with the setting it was given, so `ScriptParser` parses each batch with the setting the server has where it
 starts ([decision 0112](../decisions/0112-a-script-is-parsed-as-the-server-parses-each-batch.md)). Another file's `SET` may run
-before a script too, in an order the folder doesn't say; that isn't followed, and the default every client library uses, on,
-is assumed for both.
+before a script too, in an order the folder doesn't say; that isn't followed, and on
+is assumed for both. The ODBC `sqlcmd` turns `QUOTED_IDENTIFIER` off unless it is run with `-I`
+([what haruspex assumes](../../README.md#what-it-guarantees-and-what-it-cant-see)).
 
 ## Why the model hides ScriptDom
 

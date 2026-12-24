@@ -12,13 +12,14 @@ IS NOT NULL` naming it.
 parsed, not where it runs: from there on in its own batch and in every batch after, under an `IF` that is false too.
 `SET ANSI_DEFAULTS` sets it as well. In a procedure's or trigger's body it changes nothing: the body is parsed with the
 setting in force where it is created, and the session keeps its own. `ALTER DATABASE … SET QUOTED_IDENTIFIER OFF` changes only
-the database's default, which a connection that sets the option, as sqlcmd does, overrides (observed with sqlcmd). A synonym dropped and created again stands for its last
+the database's default, which a connection that sets the option, as sqlcmd does, overrides (observed with the Go
+sqlcmd, which sets it on; the ODBC one, version 18.7, sets it off unless it is run with `-I`, observed on 23 Dec 2026). A synonym dropped and created again stands for its last
 target, and a procedure that reads through it reads that target's columns.
 
 **What ScriptDom does.** It follows `SET QUOTED_IDENTIFIER` to the end of its batch, but starts each batch with the setting it
 was given, doesn't follow `SET ANSI_DEFAULTS`, and follows a `SET` in a body as if it were outside. So haruspex works out from
 the tokens where each batch starts and the setting there, and parses each run of batches that start alike with that setting,
-from the script with everything outside the run turned into spaces, so that every location is the script's own. Where
+from the run's own text, with ScriptDom told the offset, line and column the run starts at, so that every location is the script's own. Where
 ScriptDom would still read a `"…"` otherwise than the server does (after a `SET ANSI_DEFAULTS` in the same batch, or after a
 `SET` in a body), the script isn't read, with [HAR1001](../diagnostics/HAR1001.md) at the `"…"`.
 
@@ -57,8 +58,11 @@ diagnostic.
 
 **Alternatives.**
 - *Parse again from the `SET`, with the text before it cut off and locations shifted.* A `SET` inside a block would leave the
-  rest of the parse unbalanced, and shifting every location is a second place to get them wrong. Turning what's outside the run
-  into spaces keeps every line, column and offset as they are.
+  rest of the parse unbalanced. Cut between batches, as decided here, the text parses by itself.
+- *Turn what's outside the run into spaces*, which keeps every line, column and offset as they are. Each run then costs the whole script, so a
+  script whose modules alternate between two settings costs the square of its length: one of 1,000 modules took 24 seconds and 1.4 GB. ScriptDom shifts
+  every position by itself when it is told where the text starts. Over 20,000 random scripts and the public corpora the two ways gave the same positions,
+  with one exception: "Unexpected end of file" is now at the end of the run cut short, where it was at the end of the script.
 - *Give a diagnostic to any script that turns the option off and holds a `"…"`, and leave its modules unknown.* Sound, but it
   throws away what the server does read, which is knowable.
 - *Record a synonym's doubt in the model.* Reads through it would become unknown instead of stopping the run, and the unknown

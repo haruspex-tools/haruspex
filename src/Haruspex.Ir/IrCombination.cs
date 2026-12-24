@@ -408,6 +408,7 @@ public static partial class IrCombination
         /// <summary>A result set both return, widened: its type, its reasons to be missing, and how many rows it has.</summary>
         private IrResult Result(string id, IrPathSegment[] path, IrResult was, IrResult now)
         {
+            inJson = now.Encoding == IrEncoding.Json;
             return now with
             {
                 Type = Join(id, path, was.Type, now.Type),

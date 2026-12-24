@@ -337,6 +337,8 @@ public class IrValidatorTests
         Assert.Empty(IrValidator.Validate(doc, "dbo.p", [new ObservedResultSet(["b"], [["y"]])]).Violations);
         Assert.NotEmpty(IrValidator.Validate(doc, "dbo.p", [new ObservedResultSet(["b"], [[null]])]).Violations);
         Assert.NotEmpty(IrValidator.Validate(doc, "dbo.p", [new ObservedResultSet(["c"], [["z"]])]).Violations);
+        Assert.Empty(IrValidator.Validate(doc, "dbo.p", [new ObservedResultSet(["b"], [])]).Violations);
+        Assert.NotEmpty(IrValidator.Validate(doc, "dbo.p", [new ObservedResultSet(["c"], [])]).Violations);
     }
 
     [Fact]
@@ -358,8 +360,21 @@ public class IrValidatorTests
         var fields = new[] { Field("a", Scalar(IrScalarKind.String)), Field("b", Scalar(IrScalarKind.String)) };
 
         Assert.Empty(ValidateRowset(["a", "b"], ["x", "y"], fields).Violations);
-        Assert.Equal("results[0][0].b", Single(ValidateRowset(["a"], ["x"], fields)).Path);
-        Assert.Equal("results[0][0].c", Assert.Single(ValidateRowset(["a", "b", "c"], ["x", "y", "z"], fields).Violations).Path);
+        Assert.Equal("results[0][].b", Single(ValidateRowset(["a"], ["x"], fields)).Path);
+        Assert.Equal("results[0][].c", Assert.Single(ValidateRowset(["a", "b", "c"], ["x", "y", "z"], fields).Violations).Path);
+    }
+
+    [Theory]
+    [InlineData("a,b", null)]
+    [InlineData("a", "results[0][].b")]
+    [InlineData("a,b,c", "results[0][].c")]
+    public void A_rowset_with_no_rows_has_exactly_the_claimed_columns_too(string columns, string? broken)
+    {
+        IrField[] fields = [Field("a", Scalar(IrScalarKind.String)), Field("b", Scalar(IrScalarKind.String))];
+
+        var report = IrValidator.Validate(Doc(RowsetResult("Row"), ("Row", fields)), "dbo.p", [new ObservedResultSet(columns.Split(','), [])]);
+
+        Assert.Equal(broken, report.Violations.SingleOrDefault()?.Path);
     }
 
     [Fact]

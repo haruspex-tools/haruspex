@@ -46,6 +46,7 @@ public static class IrReasons
         IrNullRule.FailedConversion => "TRY_CAST, TRY_CONVERT and TRY_PARSE give null for a value that doesn't convert",
         IrNullRule.SubtotalRow => "ROLLUP, CUBE or GROUPING SETS add subtotal rows, which hold null in it",
         IrNullRule.MissingForAction => "a MERGE's OUTPUT has no value for it for some of its actions",
+        IrNullRule.ProposedRow => "an INSTEAD OF trigger runs in place of the write, so OUTPUT gives the row proposed, which the table never checked",
         IrNullRule.NoBranchMatched => "a CASE without ELSE is null when no condition holds",
         IrNullRule.NullLiteral => "it is, or may be, the NULL literal",
         IrNullRule.OutOfRange => "a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null",

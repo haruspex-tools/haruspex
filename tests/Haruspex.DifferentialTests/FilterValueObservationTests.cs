@@ -118,6 +118,22 @@ public class FilterValueObservationTests(SqlServerFixture server)
         Assert.Equal(nulls, await Query($"SELECT COUNT(*) - COUNT({expression}) FROM dbo.obs_tag AS t WHERE {filter};"));
 
     [Fact]
+    public async Task A_character_beyond_the_basic_plane_may_equal_the_empty_string()
+    {
+        await using var scratch = await server.ScratchAsync();
+        await using var session = await scratch.SessionAsync(TestContext.Current.CancellationToken);
+
+        // N'𝄞' has a weight from the version 100 collations on, and none before them.
+        var rows = (await ProcedureRunner.RunBatchAsync(session, """
+            SELECT IIF(N'𝄞' COLLATE Latin1_General_CI_AS = N'', 1, 0) AS old,
+                IIF(N'a𝄞' COLLATE SQL_Latin1_General_CP1_CI_AS = N'a', 1, 0) AS sql_old,
+                IIF(N'𝄞' COLLATE Latin1_General_100_CI_AS = N'', 1, 0) AS newer;
+            """))[0].Rows;
+
+        Assert.Equal("1, 1, 0", string.Join(", ", rows[0]));
+    }
+
+    [Fact]
     public async Task A_case_decided_by_a_filter_keeps_the_type_of_every_result()
     {
         // Only the first branch is taken, and its 1 comes back as numeric(2,1): the CASE's type is over every result.
@@ -126,6 +142,19 @@ public class FilterValueObservationTests(SqlServerFixture server)
                 N'SELECT CASE t.qty WHEN 1 THEN 1 WHEN 2 THEN 2.5 END AS c FROM dbo.obs_tag AS t WHERE t.qty = 1', NULL, 0);
             """));
         Assert.Equal(1.0m, await Query("SELECT CASE t.qty WHEN 1 THEN 1 WHEN 2 THEN 2.5 END FROM dbo.obs_tag AS t WHERE t.qty = 1;"));
+    }
+
+    [Fact]
+    public async Task A_filter_of_a_literal_without_n_keeps_what_the_code_page_makes_of_it()
+    {
+        // The database's code page, 1252, lacks Ω and makes it O, in the filter and in the CASE; with N it stays Ω. So a row kept by
+        // 'Ω' takes no branch of N'Ω', and one kept by N'Ω' none of 'Ω'.
+        const string rows = "(VALUES (N'O'), (N'Ω'), (N'ok')) AS t (n)";
+
+        Assert.Equal("O,ok", await Query($"SELECT STRING_AGG(t.n, ',') WITHIN GROUP (ORDER BY t.n) FROM {rows} WHERE t.n IN ('Ω', N'ok');"));
+        Assert.Equal(1, await Query($"SELECT COUNT(*) - COUNT(CASE t.n WHEN N'Ω' THEN 1 WHEN N'ok' THEN 2 END) FROM {rows} WHERE t.n IN ('Ω', N'ok');"));
+        Assert.Equal(1, await Query($"SELECT COUNT(*) - COUNT(CASE t.n WHEN 'Ω' THEN 1 WHEN N'ok' THEN 2 END) FROM {rows} WHERE t.n IN (N'Ω', N'ok');"));
+        Assert.Equal(0, await Query("SELECT COUNT(*) - COUNT(CASE t.n WHEN N'é' THEN 1 END) FROM (VALUES (N'é')) AS t (n) WHERE t.n = 'é';"));
     }
 
     [Fact]

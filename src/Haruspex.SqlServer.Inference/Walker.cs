@@ -190,12 +190,12 @@ internal sealed partial class Walker
             if (undecided?.ContainsKey(name) != true && summaries.DeclaredParameters.Content(parameter, source) is { } content)
             {
                 start.Add(new(name, WithDefault(parameter, live
-                    ? new Value(content, [.. because], IsLiveJson: true)
+                    ? new Value(content, [.. because], IsLiveJson: true) { IsLongJson = true }
                     : Value.Computed(new JsonTextShape(content) { Text = variableShapes[name] as ScalarShape }, because))));
                 continue;
             }
 
-            start.Add(new(name, Value.Computed(variableShapes[name], because, live) with { Pieces = passed?.Pieces }));
+            start.Add(new(name, Value.Computed(variableShapes[name], because, live) with { Pieces = passed?.Pieces, IsLongJson = live && variableShapes[name] is UnknownShape }));
         }
 
         body = statements;
@@ -206,7 +206,7 @@ internal sealed partial class Walker
             variableShapes[name] = typer.DeclaredShape(variable.Type, variable.At, name, out var live);
 
             // A variable holds NULL until it is assigned.
-            start.Add(new(name, Value.Computed(variableShapes[name], Because(IrNullRule.Variable, name, variableShapes[name]), live)));
+            start.Add(new(name, Value.Computed(variableShapes[name], Because(IrNullRule.Variable, name, variableShapes[name]), live) with { IsLongJson = live && variableShapes[name] is UnknownShape }));
         }
 
         var tableVariables = declarations.TableVariables.ToDictionary(t => new LocalName(t.Name), typer.TableVariableValues);
@@ -649,7 +649,7 @@ internal sealed partial class Walker
         // which names the unknown's place: the IR lists the unknown where it reaches (decision 0223).
         summaries.Assigned.Record(value.Shape);
         var because = shape is UnknownShape unknown ? NullReasons.Join(value.NullableBecause, [new IrNullReason(IrNullRule.Unknown, unknown.At.ToString())]) : Converting(value, shape, at, summaries.Session, expression);
-        var assigned = Value.Computed(shape, because, old.IsLiveJson) with { Pieces = keepsText ? Kept(value, shape) : null };
+        var assigned = Value.Computed(shape, because, old.IsLiveJson) with { IsLongJson = old.IsLongJson, Pieces = keepsText ? Kept(value, shape) : null };
         state = state.WithVariable(name, definitely ? assigned : Value.Join(old, assigned, at, name.Text));
         if (state.Json.TryGetValue(new VariableSlot(name), out var slot))
         {

@@ -6,7 +6,7 @@ namespace Haruspex.DifferentialTests;
 /// <summary>
 /// What SQL Server's JSON constructors (<c>json_object</c>, <c>json_array</c>, <c>json_arrayagg</c>,
 /// <c>json_objectagg</c>) actually write, observed and kept as tests, as <see cref="ForJsonObservationTests"/> does for
-/// FOR JSON. The inferencer's claims about the constructors (the Inference README, "JSON constructors") and the IR's
+/// FOR JSON. The inferencer's claims about the constructors (docs/ir-by-construct.md, "JSON constructors") and the IR's
 /// README rest on these; none was taken from the documentation alone. Observed on SQL Server 2025 RTM-CU10.
 /// </summary>
 /// <remarks>
@@ -252,7 +252,7 @@ public class JsonConstructorObservationTests(SqlServerFixture server)
     private const string ScalarList = "@d, @t3, @t7, @dt2, @dt2z, @dt20, @dto, @dto0, @dt, @dtz, @sdt, @g, @b1, @b0, @dec, @dec0, @m, @sm, @bi, @c, @nc";
 
     /// <summary>
-    /// The same strings FOR JSON writes (ForJsonObservationTests, the Inference README, "Scalars in JSON"): a fraction of the
+    /// The same strings FOR JSON writes (ForJsonObservationTests, docs/ir-by-construct.md, "Scalars in JSON"): a fraction of the
     /// type's scale, left out when zero; a zero offset as Z; a GUID in upper case; bit as true or false; decimals with
     /// their scale; bigint in full; char(n) padded.
     /// </summary>

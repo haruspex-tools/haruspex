@@ -109,14 +109,9 @@ internal sealed class ExplainSources(IrDocument document, HaruspexConfig? config
 
     private static string? Read(string path, int line)
     {
-        try
-        {
-            var lines = SourceLines.Of(File.ReadAllText(path));
-            return line >= 1 && line <= lines.Count ? lines[line - 1] : null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
+        if (!SourceText.TryRead(path, out var text, out _))
             return null;
-        }
+        var lines = SourceLines.Of(text);
+        return line >= 1 && line <= lines.Count ? lines[line - 1] : null;
     }
 }

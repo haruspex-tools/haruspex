@@ -19,6 +19,8 @@ nothing, so the result keeps its own type. Each such expression is now typed in 
    length, and of anything with the NULL literal or a NULL cast (UNKNOWN); `IS NULL`, `BETWEEN` and `IN` over these; `NOT`,
    `AND` and `OR`, where `AND` with FALSE and `OR` with TRUE decide whatever the other side. For `COALESCE`: NULL constants
    first are passed over, and the next argument is the result where it is a literal other than NULL or the only one left.
+   A NULL constant is also a `COALESCE`, a `NULLIF`, a decided CASE or a `+` of them, but never one of a `max` type; a `COALESCE` of nothing else is folded
+   to its last argument, unless that is a bare NULL.
    No row takes any other result, so only this result's reasons to be NULL count.
 2. **Never folded**, as observed: a condition or a first argument that reads a column, a variable or a subquery, under any
    operator, cast, function or predicate (`LIKE`, `REGEXP_LIKE`, `IS DISTINCT FROM`), NULL beside it or not, that no constant
@@ -27,6 +29,13 @@ nothing, so the result keeps its own type. Each such expression is now typed in 
    cast of a literal, or a constant that raises (`1 / 0 > 0`, which the server does not fold when it derives the type and
    which fails when run). Where folding to each possible result and not folding give one type, that is the type. Elsewhere
    it is unknown, the reason naming what the server may fold.
+
+**Amended** (23 Dec 2026). A call of a user's scalar function over a column or a variable is not always never folded: from level 150, or under a hint that
+sets it, the server inlines a simple one, and folds what it returns. `ISNULL(IIF(dbo.two(id) = 2, NULLIF('a', 'a'), 'crate'), 'order')`, over a function whose body is
+`RETURN 2`, returned `'o'` where the IR said `'a'`, `'crate'` or `'order'`. Such a call now may be folded unless the function's body shows
+otherwise ("A scalar function the server inlines", in the Inference README). Taking every such call as one that may be folded was simpler, but would have made
+`CASE WHEN dbo.is_open(@id) = 1 THEN 'yes' ELSE 'no' END` unknown for a function that reads a table, which the server never folds.
+The level is the query's: the one its hint names, or the database's ("The level a query is optimised at", there).
 
 A procedure made with `ANSI_NULLS` off takes nothing as worked out, since no folding there was observed.
 

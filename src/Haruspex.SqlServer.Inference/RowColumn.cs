@@ -31,6 +31,9 @@ internal sealed record RowColumn(string? Name, Value Value, SourceLocation At, T
     /// </summary>
     public bool JsonNeverFolded { get; init; }
 
+    /// <summary>Whether every string it reads is known to be of the database's collation (<c>Typer.PlainCollation</c>); false where nothing asked.</summary>
+    public bool HasPlainCollation { get; init; }
+
     /// <summary>
     /// What it reads when it is a bare column reference (<see cref="Binder.Reference"/>) or a column of a star, as
     /// binding resolves it; null for any other expression. <c>FOR JSON AUTO</c> nests a bare column under the source it reads,

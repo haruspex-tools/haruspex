@@ -69,7 +69,7 @@ public static class IrInference
         parameters ??= [];
         functions ??= [];
         var warnings = new List<Diagnostic>();
-        var summaries = new Summaries(model, declarations, warnings, session, columns, endpoints, parameters, functions);
+        var summaries = new Summaries(model, declarations, warnings, session, columns, endpoints, parameters, functions, queries);
 
         // UNMASK declared, but a module runs as another user, whose permissions decide what it reads: every mask is kept.
         if (session.MasksAreLifted && summaries.RunsAsAnother is { } another)
@@ -153,7 +153,7 @@ public static class IrInference
         ArgumentNullException.ThrowIfNull(column);
         if (model.FindReadable(view) is not View found)
             return [];
-        var read = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], [], []).View(found, uncommitted: false, found.Span);
+        var read = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], [], [], []).View(found, uncommitted: false, found.Span);
         var index = read.Names?.ToList().FindIndex(n => n.Equals(column, StringComparison.OrdinalIgnoreCase)) ?? -1;
         return index >= 0 && read.From is { } from && index < from.Count ? [.. from[index].Select(c => c.Column).Distinct(StringComparer.Ordinal)] : [];
     }

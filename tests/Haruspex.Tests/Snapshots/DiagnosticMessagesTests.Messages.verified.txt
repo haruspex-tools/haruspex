@@ -488,7 +488,7 @@ HAR6009
 haruspex.json: warning HAR6009: "references" is read only when the source is a .dacpac or a .sqlproj, and db is a folder of scripts.
 
 HAR6010
-haruspex.json: warning HAR6010: "collation" is Latin1_General_100_CI_AS, but atelier.dacpac records SQL_Latin1_General_CP1_CI_AS, the database's own, which is the one used.
+haruspex.json: warning HAR6010: "collation" is Latin1_General_100_CI_AS, but atelier.dacpac records SQL_Latin1_General_CP1_CI_AS, which is the one used.
 
 HAR6011
 haruspex: error HAR6011: nothing to compare with: out/haruspex.ir.json, out/haruspex.zod.ts and out/haruspex.files.json aren't there. Run haruspex generate, read what it writes, and commit it.
@@ -605,5 +605,5 @@ HAR6049
 db/p1.sql:1:1: warning HAR6049: lib.shelve parameters["@books"]<json>.note: removed (one of string, number, boolean, nullable), and the application may send {"note":0}, and the procedure no longer reads the key, which it sets aside. Nothing fails: the application already running sends it until it is redeployed.
 
 HAR6050
-haruspex.json: warning HAR6050: "compatibilityLevel" is 120, but atelier.dacpac records 170, the database's own, which is the one used.
+haruspex.json: warning HAR6050: "compatibilityLevel" is 120, but atelier.dacpac records 170, which is the one used.
 

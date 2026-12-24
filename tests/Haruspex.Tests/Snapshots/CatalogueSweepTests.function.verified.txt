@@ -3601,7 +3601,7 @@ SUBSTRING('abc', 1, sv) -> unknown refused: dbo.p3599: SUBSTRING('abc', 1, sv) i
 SUBSTRING('abc', 1, j) -> unknown refused: dbo.p3600: SUBSTRING('abc', 1, j) is given json as argument 3, which SQL Server refuses (error 8116), so the procedure cannot be created; write it without `SUBSTRING`.
 SUBSTRING('abc', 1, 1) -> varchar(1) string {length<=1}
 SUBSTRING('abc', 1, 12345) -> varchar(3) string {length<=3}
-SUBSTRING('abc', 1, 2.50) -> unknown unsupported-expression: SUBSTRING('abc', 1, 2.50): a length the server folds from constants is not modelled.
+SUBSTRING('abc', 1, 2.50) -> unknown unsupported-expression: SUBSTRING('abc', 1, 2.50): a length the server may fold from constants is not modelled; write it as an integer literal.
 SUBSTRING('abc', 1, 'ab') -> unknown refused: dbo.p3604: SUBSTRING('abc', 1, 'ab') is given varchar as argument 3, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
 SUBSTRING('abc', 1, N'ab') -> unknown refused: dbo.p3605: SUBSTRING('abc', 1, N'ab') is given nvarchar as argument 3, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
 SUBSTRING('abc', 1, 1e0) -> unknown refused: dbo.p3606: SUBSTRING('abc', 1, 1e0) is given float as argument 3, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
@@ -3641,11 +3641,11 @@ LEFT('abc', sv) -> unknown refused: dbo.p3639: LEFT('abc', sv) is given sql_vari
 LEFT('abc', j) -> unknown refused: dbo.p3640: LEFT('abc', j) is given json as argument 2, which SQL Server refuses (error 206), so the procedure cannot be created; convert it to a type `LEFT` takes.
 LEFT('abc', 1) -> varchar(1) string {length<=1}
 LEFT('abc', 12345) -> varchar(3) string {length<=3}
-LEFT('abc', 2.50) -> unknown unsupported-expression: LEFT('abc', 2.50): a length the server folds from constants is not modelled.
-LEFT('abc', 'ab') -> unknown unsupported-expression: LEFT('abc', 'ab'): a length the server folds from constants is not modelled.
-LEFT('abc', N'ab') -> unknown unsupported-expression: LEFT('abc', N'ab'): a length the server folds from constants is not modelled.
-LEFT('abc', 1e0) -> unknown unsupported-expression: LEFT('abc', 1e0): a length the server folds from constants is not modelled.
-LEFT('abc', $1) -> unknown unsupported-expression: LEFT('abc', $1): a length the server folds from constants is not modelled.
+LEFT('abc', 2.50) -> unknown unsupported-expression: LEFT('abc', 2.50): a length the server may fold from constants is not modelled; write it as an integer literal.
+LEFT('abc', 'ab') -> unknown unsupported-expression: LEFT('abc', 'ab'): a length the server may fold from constants is not modelled; write it as an integer literal.
+LEFT('abc', N'ab') -> unknown unsupported-expression: LEFT('abc', N'ab'): a length the server may fold from constants is not modelled; write it as an integer literal.
+LEFT('abc', 1e0) -> unknown unsupported-expression: LEFT('abc', 1e0): a length the server may fold from constants is not modelled; write it as an integer literal.
+LEFT('abc', $1) -> unknown unsupported-expression: LEFT('abc', $1): a length the server may fold from constants is not modelled; write it as an integer literal.
 RIGHT('abc', bt) -> varchar(3) string null:arithmetic-overflow {length<=3}
 RIGHT('abc', ti) -> varchar(3) string {length<=3}
 RIGHT('abc', si) -> varchar(3) string {length<=3}
@@ -3681,11 +3681,11 @@ RIGHT('abc', sv) -> unknown refused: dbo.p3679: RIGHT('abc', sv) is given sql_va
 RIGHT('abc', j) -> unknown refused: dbo.p3680: RIGHT('abc', j) is given json as argument 2, which SQL Server refuses (error 206), so the procedure cannot be created; convert it to a type `RIGHT` takes.
 RIGHT('abc', 1) -> varchar(1) string {length<=1}
 RIGHT('abc', 12345) -> varchar(3) string {length<=3}
-RIGHT('abc', 2.50) -> unknown unsupported-expression: RIGHT('abc', 2.50): a length the server folds from constants is not modelled.
-RIGHT('abc', 'ab') -> unknown unsupported-expression: RIGHT('abc', 'ab'): a length the server folds from constants is not modelled.
-RIGHT('abc', N'ab') -> unknown unsupported-expression: RIGHT('abc', N'ab'): a length the server folds from constants is not modelled.
-RIGHT('abc', 1e0) -> unknown unsupported-expression: RIGHT('abc', 1e0): a length the server folds from constants is not modelled.
-RIGHT('abc', $1) -> unknown unsupported-expression: RIGHT('abc', $1): a length the server folds from constants is not modelled.
+RIGHT('abc', 2.50) -> unknown unsupported-expression: RIGHT('abc', 2.50): a length the server may fold from constants is not modelled; write it as an integer literal.
+RIGHT('abc', 'ab') -> unknown unsupported-expression: RIGHT('abc', 'ab'): a length the server may fold from constants is not modelled; write it as an integer literal.
+RIGHT('abc', N'ab') -> unknown unsupported-expression: RIGHT('abc', N'ab'): a length the server may fold from constants is not modelled; write it as an integer literal.
+RIGHT('abc', 1e0) -> unknown unsupported-expression: RIGHT('abc', 1e0): a length the server may fold from constants is not modelled; write it as an integer literal.
+RIGHT('abc', $1) -> unknown unsupported-expression: RIGHT('abc', $1): a length the server may fold from constants is not modelled; write it as an integer literal.
 STR(bt) -> unknown unsupported-expression: STR(bt): STR of a value that is not a number, or with a length that is not an integer, is not modelled.
 STR(ti) -> varchar(10) string {length<=10}
 STR(si) -> varchar(10) string {length<=10}

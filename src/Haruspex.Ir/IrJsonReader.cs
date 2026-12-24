@@ -251,17 +251,18 @@ public static class IrJsonReader
     /// and a document labelled 0.47 in which no side does, by its label's. Why: docs/decisions/0166-a-side-may-say-optional.md,
     /// docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md and
     /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md and
-    /// docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md.
+    /// docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md and
+    /// docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md.
     /// </summary>
     private static void AsLabelled(IrDocument document, string version)
     {
         if (version == document.Version)
             return;
 
-        // What 0.49 added first: a document holding it is labelled 0.49 whatever else it holds. A reason a key may not be usable is
+        // What 0.49 added first: a document holding it is labelled 0.49 whatever else it holds. A reason of a rule it added is
         // refused by its rule's path, and an unknown whose SQL the database refuses by its reason's.
-        if (IrDocument.FirstKeyUnusable(document) is { } unusable && version != IrDocument.CurrentVersion)
-            throw new IrFormatException(unusable, $"is \"{IrWireNames.Of(IrNullRule.KeyUnusable)}\", which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
+        if (IrDocument.FirstNewNullRule(document) is var (path, rule) && version != IrDocument.CurrentVersion)
+            throw new IrFormatException(path, $"is \"{IrWireNames.Of(rule)}\", which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
         if (IrDocument.FirstRefused(document) is { } refused && version != IrDocument.CurrentVersion)
             throw new IrFormatException(refused, $"is \"{IrWireNames.Of(IrUnknownReason.Refused)}\", which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
         if (IrDocument.FirstInferredContent(document) is { } inferred)

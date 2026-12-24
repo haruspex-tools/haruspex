@@ -83,14 +83,14 @@ internal static class DeploymentScripts
     private static void ReadIncluding(string path, Dictionary<string, string> values, ImmutableHashSet<string> including, string folder, FolderListings listings, SchemaDeclarations into)
     {
         var relative = Path.GetRelativePath(folder, path).Replace('\\', '/');
-        string text;
-        try
+        if (!SourceText.TryRead(path, out var text, out var fault))
         {
-            text = File.ReadAllText(path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Unreadable(new SourceLocation(relative, 1, 1), $"{relative} can't be read: {ScriptFile.Why(e)}", into);
+            // What a file that can't be opened does is doubted. One that is there and holds what isn't text is an error, once
+            // however often it is included, since saving it again mends it.
+            if (!fault.Opened)
+                Unreadable(new SourceLocation(relative, 1, 1), $"{relative} can't be read: {fault.Why}", into);
+            else if (ScriptFile.Unread(relative, fault) is var error && !into.Diagnostics.Contains(error))
+                into.Diagnostics.Add(error);
             return;
         }
 
@@ -134,15 +134,8 @@ internal static class DeploymentScripts
     /// </summary>
     private static void Advance(string path, Dictionary<string, string> values, ImmutableHashSet<string> including, FolderListings listings)
     {
-        string text;
-        try
-        {
-            text = File.ReadAllText(path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
+        if (!SourceText.TryRead(path, out var text, out _))
             return;
-        }
 
         var includes = SqlcmdIncludes.Commands(text).ToDictionary(c => c.Start);
         SqlcmdVariables.Substitute(text, values, start =>
@@ -171,7 +164,7 @@ internal static class DeploymentScripts
     {
         var parser = new TSql170Parser(initialQuotedIdentifiers: true);
         using var reader = new StringReader(sent);
-        if (OperatorGrouping.AsServer(parser.Parse(reader, out var errors)) is TSqlScript script && errors.Count == 0)
+        if (ServerReading.AsServer(parser.Parse(reader, out var errors)) is TSqlScript script && errors.Count == 0)
         {
             var before = Counts.Of(into);
             WeakeningStatements.Read(script, file, into, deployment: true);

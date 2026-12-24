@@ -143,6 +143,27 @@ public partial class FoldingTests
     }
 
     [Theory]
+    [InlineData("FROM dbo.t AS u LEFT JOIN dbo.t AS t ON t.id = u.id + 1 WHERE t.id IS NULL", false)]
+    [InlineData("FROM dbo.t AS t RIGHT JOIN dbo.t AS u ON t.id = u.id + 1", false)]
+    [InlineData("FROM dbo.t AS u FULL JOIN dbo.t AS t ON t.id = u.id + 1", false)]
+    [InlineData("FROM dbo.t AS u LEFT JOIN (dbo.t AS t JOIN dbo.t AS w ON w.id = t.id) ON t.id = u.id", false)]
+    [InlineData("FROM dbo.t AS t", true)]
+    [InlineData("FROM dbo.t AS t LEFT JOIN dbo.t AS u ON u.id = t.id + 1 WHERE u.id IS NULL", true)]
+    [InlineData("FROM dbo.t AS u LEFT JOIN dbo.t AS t ON t.id = u.id WHERE t.id = 2", true)]
+    public void A_case_over_json_on_is_null_is_typed_only_where_no_outer_join_may_leave_the_column_without_a_row(string from, bool typed)
+    {
+        // Is_null_of_a_column_of_an_outer_join_without_a_match_is_folded_and_the_case_nests_as_its_result_does,
+        // Is_null_of_a_stored_column_is_not_folded_where_its_row_is_there.
+        var doc = Procedure($"SELECT JSON_OBJECT('a': CASE WHEN t.x IS NULL THEN JSON_OBJECT('id': 1) END, 'b': IIF((t.x IS NULL), JSON_QUERY('{{}}'), JSON_OBJECT('id': 1)), "
+            + $"'c': CASE WHEN t.x = 1 THEN JSON_OBJECT('id': 1) END) AS v {from};");
+        var fields = Fields(doc, Assert.IsType<IrJsonText>(Field(doc, "v").Type).Content!);
+        Assert.IsType<IrJsonText>(fields.Single(f => f.Name == "c").Type);
+        foreach (var name in new[] { "a", "b" })
+            Assert.Equal(typed, fields.Single(f => f.Name == name).Type is not IrUnknownType);
+        Assert.Equal(!typed, doc.Unknowns.Any(u => u.Detail.Contains("side of an outer join has no matching row", StringComparison.Ordinal)));
+    }
+
+    [Theory]
     [InlineData(null, false)]
     [InlineData(150, false)]
     [InlineData(160, true)]
@@ -254,11 +275,11 @@ public partial class FoldingTests
     [Fact]
     public void A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_that_json_whatever_its_conditions()
     {
-        // A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds and
+        // A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_over_a_whole_table and
         // A_case_whose_last_result_is_a_for_json_or_aggregate_subquery_is_json_as_a_value_of_a_constructor: json_object and
         // json_array write such a CASE as JSON whether the plan folds it or not, so it is the JSON of its results. json_modify
         // writes it as the plan decides
-        // (A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_whatever_the_query_but_not_in_json_modify).
+        // (A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_in_any_query_with_a_from_but_not_in_json_modify).
         // With a last result of NULL, none or json_query of a literal, the CASE nests as the plan folds it: text on a column,
         // unknown on a parameter. A string literal result, CHOOSE and a derived table's column are not typed either, and an
         // aggregate's value is text unless folded. json_query around a CASE with a result that may not be JSON is error 13609, so
@@ -301,6 +322,43 @@ public partial class FoldingTests
         Assert.Contains("in json_modify as the plan decides", Assert.Single(doc.Unknowns, u => u.Path == "results[0][].o.d").Detail, StringComparison.Ordinal);
         Assert.IsType<IrJsonText>(Assert.IsType<IrArray>(Field(doc, "g").Type).Items);
         Assert.IsType<IrUnknownType>(Assert.Single(Fields(doc, Field(doc, "w").Type)).Type);
+    }
+
+    [Theory]
+    // A short result, and a condition the plan may fold.
+    [InlineData("IIF(@p = 1, JSON_QUERY('[]'), JSON_ARRAY(t.id))", "FROM dbo.t AS t", false)]
+    [InlineData("IIF(1 = 1, JSON_QUERY('[]'), JSON_ARRAY(t.id))", "FROM dbo.t AS t", false)]
+    [InlineData("IIF(t.x + 0 = 1, JSON_QUERY('[]'), JSON_ARRAY(t.id))", "FROM dbo.t AS t", false)]
+    [InlineData("CASE WHEN t.x = 1 THEN JSON_ARRAY() WHEN @p = 1 THEN JSON_QUERY('[]') ELSE JSON_ARRAY(t.id) END", "FROM dbo.t AS t", false)]
+    [InlineData("IIF(@p = 1, JSON_QUERY('[]'), (SELECT u.qty FROM dbo.u AS u FOR JSON PATH))", "", false)]
+    // One it never folds, IS NOT NULL only at a level known to be 160 or above, which these scripts don't give.
+    [InlineData("IIF(t.x = 1, JSON_QUERY('[]'), JSON_ARRAY(t.id))", "FROM dbo.t AS t", true)]
+    [InlineData("IIF(t.x IS NULL, JSON_QUERY('[]'), JSON_ARRAY(t.id))", "FROM dbo.t AS t", true)]
+    [InlineData("IIF(t.x IS NOT NULL, JSON_QUERY('[]'), JSON_ARRAY(t.id))", "FROM dbo.t AS t", false)]
+    // No short result.
+    [InlineData("IIF(@p = 1, JSON_ARRAY(1), JSON_ARRAY(t.id))", "FROM dbo.t AS t", true)]
+    [InlineData("IIF(t.x IS NOT NULL, NULL, JSON_ARRAY(t.id))", "FROM dbo.t AS t", true)]
+    [InlineData("IIF(@p = 1, JSON_QUERY(JSON_ARRAY(1)), JSON_ARRAY(1))", "FROM (VALUES (1)) AS v(i)", true)]
+    // Without a FROM, text as written unless a result is a subquery.
+    [InlineData("IIF(@p = 1, JSON_ARRAY(1), JSON_ARRAY())", "", false)]
+    [InlineData("IIF(@p = 1, JSON_ARRAY(1), (SELECT u.qty FROM dbo.u AS u FOR JSON PATH))", "", true)]
+    [InlineData("IIF(@p = 1, (SELECT u.qty FROM dbo.u AS u FOR JSON PATH), JSON_ARRAY(1))", "", true)]
+    [InlineData("JSON_QUERY(IIF(@p = 1, JSON_QUERY('[]'), JSON_ARRAY(1)))", "", true)]
+    public void A_case_over_max_json_in_a_constructor_is_that_json_only_where_the_plan_cant_make_it_text(string written, string from, bool json)
+    {
+        // A_case_whose_last_result_is_max_json_is_json_in_a_constructor_unless_the_plan_folds_it_to_a_short_one,
+        // A_case_over_max_json_is_text_in_a_constructor_of_a_query_without_from_unless_it_is_folded_or_a_result_is_a_subquery.
+        var doc = Procedure($"SELECT JSON_OBJECT('j': {written}) AS o, JSON_ARRAY({written}) AS a {from};", "@p int");
+        var o = Assert.Single(Fields(doc, Assert.IsType<IrJsonText>(Field(doc, "o").Type).Content!)).Type;
+        // One item, or none where it may be NULL, which json_array leaves out.
+        var a = Assert.IsType<IrJsonText>(Field(doc, "a").Type).Content switch
+        {
+            IrTuple tuple => Assert.Single(tuple.Items).Type,
+            var array => Assert.IsType<IrArray>(array).Items,
+        };
+        Assert.Equal((json, json), (o is not IrUnknownType, a is not IrUnknownType));
+        if (!json)
+            Assert.All(doc.Unknowns, u => Assert.EndsWith("(observed); json_query around it makes it JSON wherever it nests.", u.Detail, StringComparison.Ordinal));
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using Haruspex.Collections;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference;
+using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.Tests.Inference;
 
@@ -34,14 +35,14 @@ public class CodePageTextTests
     [InlineData(null, "café", false)]
     [InlineData("No_Such_Collation", "café", false)]
     public void A_string_is_held_when_its_code_page_has_every_character_and_ascii_is_the_floor(string? collation, string text, bool held) =>
-        Assert.Equal(held, CodePageText.Holds(collation, text));
+        Assert.Equal(held, CodePages.Holds(collation, text));
 
     [Fact]
     public void Under_utf_8_a_lone_surrogate_is_not_held()
     {
         // As theory data, xUnit would turn the lone surrogate into U+FFFD.
-        Assert.False(CodePageText.Holds("Latin1_General_100_CI_AS_SC_UTF8", "a\ud83d"));
-        Assert.True(CodePageText.Holds("Latin1_General_100_CI_AS_SC_UTF8", "a\ud83d\ude00"));
+        Assert.False(CodePages.Holds("Latin1_General_100_CI_AS_SC_UTF8", "a\ud83d"));
+        Assert.True(CodePages.Holds("Latin1_General_100_CI_AS_SC_UTF8", "a\ud83d\ude00"));
     }
 
     [Fact]
