@@ -702,6 +702,8 @@ internal sealed partial class Walker
             result = result with { Cardinality = IrCardinality.AtMostOne };
         if (result is { Several: { } several, Cardinality: IrCardinality.Many, Shape: not UnknownShape })
             summaries.Several.Add(several);
+        if (result is { RepeatedBy: { } repeated, Cardinality: IrCardinality.Many, Shape: not UnknownShape } && !context.Inserting)
+            summaries.Warn(repeated);
         appended++;
         WarnUnnamed(result);
         return state.WithResults(state.Results.Append(result, At(select)));

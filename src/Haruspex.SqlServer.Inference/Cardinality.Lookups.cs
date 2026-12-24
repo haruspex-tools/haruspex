@@ -11,7 +11,7 @@ namespace Haruspex.SqlServer.Inference;
 internal sealed partial class Cardinality
 {
     /// <summary>
-    /// Whether the rows of <paramref name="query"/> may be repeated by a scalar subquery of its that looks up a row by a key it compares with a column from
+    /// The first scalar subquery of <paramref name="query"/> that may repeat its rows, or null: one that looks up a row by a key it compares with a column from
     /// outside it (observed: A_scalar_subquery_by_a_key_compared_with_a_column_returns_the_outer_row_twice). Where the subquery is written doesn't matter, and neither
     /// does a GROUP BY, which the server drops over a key of the outer row (observed: A_group_by_of_a_key_gives_the_group_twice_for_a_subquery_in_its_where). An aggregate
     /// over the whole query is computed, so what WHERE and FROM read is one row after it.
@@ -21,7 +21,7 @@ internal sealed partial class Cardinality
     /// <param name="scope">Its scope.</param>
     /// <param name="state">What the statement reads under.</param>
     /// <param name="least">The least that the lookup's key is compared with: in a function's body, a parameter may be the caller's column.</param>
-    internal bool IsRepeatedBySubquery(QuerySpecification query, QueryScope scope, FlowState state, KeyedBy least = KeyedBy.Column)
+    internal ScalarSubquery? RepeatedBySubquery(QuerySpecification query, QueryScope scope, FlowState state, KeyedBy least = KeyedBy.Column)
     {
         var finder = new SubqueryFinder();
         foreach (var element in query.SelectElements)
@@ -34,8 +34,8 @@ internal sealed partial class Cardinality
             query.FromClause?.Accept(finder);
         }
 
-        return finder.Found.Exists(s => ForClauses.Of(s.QueryExpression) is null && binder.Bind(s.QueryExpression, scope, scope.Names) is { } bound
-            && (LookedUp(bound, state) >= least || Specifications(bound).Any(b => IsRepeatedBySubquery(b.Query, b.Scope, state, least))));
+        return finder.Found.Find(s => ForClauses.Of(s.QueryExpression) is null && binder.Bind(s.QueryExpression, scope, scope.Names) is { } bound
+            && (LookedUp(bound, state) >= least || Specifications(bound).Any(b => RepeatedBySubquery(b.Query, b.Scope, state, least) is not null)));
     }
 
     /// <summary>
@@ -45,7 +45,7 @@ internal sealed partial class Cardinality
     /// </summary>
     internal bool RepeatsItsCaller(QuerySpecification query, ReadScope scope) =>
         Limited(Limited(IrCardinality.Many, query.TopRowFilter), query.OffsetClause) == IrCardinality.Many
-        && (IsRepeatedBySubquery(query, scope.Bound, scope.State, KeyedBy.Variable)
+        && (RepeatedBySubquery(query, scope.Bound, scope.State, KeyedBy.Variable) is not null
             || ((query.GroupByClause is not null || !query.SelectElements.Any(HasAnyAggregate))
                 && scope.Bound.Sources.Any(s => s.Target is RelationTarget && scope.Of(s) is { RepeatsItsCaller: true })));
 

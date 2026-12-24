@@ -80,6 +80,12 @@ public static class InferenceCodes
     /// </summary>
     public static DiagnosticCode SeveralObjects { get; } = new(2111, DiagnosticSeverity.Warning, "JSON without its array wrapper that may be several objects");
 
+    /// <summary>
+    /// A result that looks its row up by a key, and may still return it twice, since the server may read it by a scan (<see cref="RepeatedRows"/>), so that
+    /// it is claimed as any number of rows. A note, since nothing in the SQL is wrong.
+    /// </summary>
+    public static DiagnosticCode RepeatedRow { get; } = new(2112, DiagnosticSeverity.Note, "A result whose row a scan may return twice");
+
     /// <summary>An unknown for <see cref="IrUnknownReason.UnsupportedStatement"/>.</summary>
     public static DiagnosticCode UnsupportedStatement { get; } = Unknown(2001, "A statement that isn't modelled yet");
 

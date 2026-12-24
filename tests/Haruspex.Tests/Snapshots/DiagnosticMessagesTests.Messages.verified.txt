@@ -166,6 +166,9 @@ db/p1.sql:1:64: warning HAR2110: SQL Server refuses to create the procedure lib.
 HAR2111
 db/p1.sql:1:67: warning HAR2111: The query may return more than one row, and FOR JSON with WITHOUT_ARRAY_WRAPPER then writes {…},{…}, which isn't JSON. For a list, remove WITHOUT_ARRAY_WRAPPER. For one object, compare a whole primary key or unique constraint with =, or write TOP (1) with an ORDER BY.
 
+HAR2112
+db/p1.sql:1:85: note HAR2112: The query looks up one row by its key and may return it twice: lib.book may be read by a scan here, which meets a row again when another session moves it. So it is typed as returning any number of rows. SELECT TOP (1) returns one at most. So does WITH (HOLDLOCK) on the table looked up, which keeps other sessions from changing any row the scan read until the transaction ends.
+
 HAR3001
 haruspex.json:1:134: error HAR3001: procedures["lib.get_book"].results.rowset: cannot read the schema schemas: …
 

@@ -61,6 +61,7 @@ HAR2108 W A declared JSON parameter the procedure changes [Haruspex.SqlServer.In
 HAR2109 W An object SQL Server refuses to create [Haruspex.SqlServer.Inference.InferenceCodes.RefusedObject]
 HAR2110 W A column SQL Server can't find that no unknown reports [Haruspex.SqlServer.Inference.InferenceCodes.ColumnNotFound]
 HAR2111 W JSON without its array wrapper that may be several objects [Haruspex.SqlServer.Inference.InferenceCodes.SeveralObjects]
+HAR2112 N A result whose row a scan may return twice [Haruspex.SqlServer.Inference.InferenceCodes.RepeatedRow]
 HAR3001 E A config file, or a file it names, can't be read [Haruspex.Config.ConfigCodes.Unreadable]
 HAR3002 E The config file isn't JSON [Haruspex.Config.ConfigCodes.NotJson]
 HAR3003 E A key is written twice in one object [Haruspex.Config.ConfigCodes.KeyTwice]

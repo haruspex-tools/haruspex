@@ -56,4 +56,4 @@ without one (`A_scalar_function_whose_value_is_a_lookup_gives_the_callers_row_on
 - *Drop the claims only where the project declares that `READ_COMMITTED_SNAPSHOT` is off.* The setting helps only a read that takes no locks, and a wrong
   declaration would bring every wrong claim back.
 
-**In the code:** `ScanHint`, `BoundSource.Scan`, `FlowState.Scans`, `Cardinality.IsScanned`, `Cardinality.IsRepeatedBySubquery`, `Cardinality.RepeatsItsCaller`, `Cardinality.LookedUp`, `Typer.ViewKeys`; `ScannedReadTests`, `RepeatedLookupTests`, `GuaranteeObservationTests`.
+**In the code:** `ScanHint`, `BoundSource.Scan`, `FlowState.Scans`, `Cardinality.IsScanned`, `Cardinality.RepeatedBySubquery`, `Cardinality.RepeatsItsCaller`, `Cardinality.LookedUp`, `Typer.ViewKeys`; `ScannedReadTests`, `RepeatedLookupTests`, `GuaranteeObservationTests`.

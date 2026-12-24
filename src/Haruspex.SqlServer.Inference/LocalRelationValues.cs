@@ -29,6 +29,16 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     /// </summary>
     public IrCardinality CommittedRows { get; init; } = IrCardinality.Many;
 
+    /// <summary>How many rows it would have if the server sought every key (<see cref="Row.SoughtRows"/>), for the note HAR2112 alone.</summary>
+    public IrCardinality SoughtRows { get; init; } = IrCardinality.Many;
+
+    /// <summary>The keys it would have then, for that note alone: those a scan takes away, and <see cref="Keys"/>.</summary>
+    public EquatableArray<RelationKey> SoughtKeys
+    {
+        get => field.Count == 0 ? Keys : field;
+        init;
+    } = [];
+
     /// <summary>What from outside a derived table's or an inline function's query it looks up its row by a key with (<see cref="Row.LookedUp"/>).</summary>
     public KeyedBy LookedUp { get; init; }
 

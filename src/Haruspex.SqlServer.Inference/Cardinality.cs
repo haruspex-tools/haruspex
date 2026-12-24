@@ -31,11 +31,8 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <param name="query">The query.</param>
     /// <param name="scope">Its scope, with what each of its sources holds attached.</param>
     /// <param name="readUncommitted">Whether the statement may read uncommitted rows, so that no key holds (<see cref="Fixed"/>).</param>
-    /// <param name="committed">
-    /// Whether to count as though every row read were committed, so that a hint takes no key away: for the warning that a query may return
-    /// several rows (<see cref="SeveralObjects"/>), which a key the SQL already writes answers. A claim never rests on it.
-    /// </param>
-    public IrCardinality Of(QuerySpecification query, ReadScope scope, bool readUncommitted, bool committed = false)
+    /// <param name="counted">What to take the server to do with a key; a claim rests on <see cref="CountedAs.Claimed"/> alone.</param>
+    public IrCardinality Of(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted = CountedAs.Claimed)
     {
         IrCardinality rows;
         if (query.GroupByClause is null && (query.HavingClause is not null || HasAggregate(query, scope)))
@@ -60,14 +57,14 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             // Grouping never makes more rows than it reads, so a filter that fixes every source's key bounds it too; but
             // ROLLUP, CUBE and GROUPING SETS add super-aggregate rows (observed:
             // Rollup_cube_and_grouping_sets_add_rows_whose_grouped_columns_are_null).
-            rows = !Typer.SuperAggregate(query) && Fixed(query, scope, readUncommitted, committed, alone: false) is { } found && found.Count == scope.Bound.Sources.Count ? IrCardinality.AtMostOne : IrCardinality.Many;
+            rows = !Typer.SuperAggregate(query) && Fixed(query, scope, readUncommitted, counted, alone: false) is { } found && found.Count == scope.Bound.Sources.Count ? IrCardinality.AtMostOne : IrCardinality.Many;
 
             // A keyed read of a row an existence guard found, and holds for it still, finds it: exactly one row (FoundRow).
             if (rows == IrCardinality.AtMostOne && Guard(query, scope) is { Held: true })
                 rows = IrCardinality.One;
         }
 
-        if (!committed && rows != IrCardinality.Many && IsRepeatedBySubquery(query, scope.Bound, scope.State))
+        if (counted == CountedAs.Claimed && rows != IrCardinality.Many && RepeatedBySubquery(query, scope.Bound, scope.State) is not null)
             rows = IrCardinality.Many;
 
         return Limited(Limited(rows, query.TopRowFilter), query.OffsetClause);
@@ -199,13 +196,15 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <param name="query">The query.</param>
     /// <param name="scope">Its scope.</param>
     /// <param name="readUncommitted">Whether the statement may read uncommitted rows, so that no key holds.</param>
-    /// <param name="committed">Whether to count as though every row read were committed (<see cref="Of"/>).</param>
+    /// <param name="counted">What to take the server to do with a key (<see cref="Of"/>).</param>
     /// <param name="alone">
     /// Whether each source must be one row for the whole query, whatever the others are (<see cref="IsOneRow"/>): a relation that an
     /// <c>APPLY</c> reads then starts unfixed, since it is at most one row for each outer row only.
     /// </param>
-    private HashSet<BoundSource>? Fixed(QuerySpecification query, ReadScope scope, bool readUncommitted, bool committed, bool alone)
+    /// <param name="order">Given the sources in the order they were found fixed, each after those its key is compared with.</param>
+    private HashSet<BoundSource>? Fixed(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted, bool alone, List<BoundSource>? order = null)
     {
+        var (claimed, committed) = (counted == CountedAs.Claimed, counted == CountedAs.Committed);
         if (scope.Bound.Sources.Count == 0)
             return null;
 
@@ -224,7 +223,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         var keys = new Dictionary<BoundSource, List<List<KeyColumn>>>(ReferenceEqualityComparer.Instance);
         foreach (var source in scope.Bound.Sources)
         {
-            if (source.History || (!committed && (source.Uncommitted || readUncommitted || IsScanned(source, scope))))
+            if (source.History || (!committed && (source.Uncommitted || readUncommitted)) || (claimed && IsScanned(source, scope)))
             {
                 // Read uncommitted (a NOLOCK or READUNCOMMITTED hint, or the procedure's isolation level), a scan can return a
                 // row twice, so no key holds either; the same rule as history.
@@ -241,18 +240,19 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             else if (source.Target is TableTarget { Table: var table })
             {
                 // A hint that names one index leaves the key that index is of, whose matches keep their place in it.
-                var index = committed || HoldsWhatItReads(source, scope.State) ? null : source.Scan?.Index;
+                var index = !claimed || HoldsWhatItReads(source, scope.State) ? null : source.Scan?.Index;
                 keys[source] = [.. SchemaRules.EnforcedKeys(table).Where(k => index is null || (k.Name is { } name && NameComparison.Folds(name, index))).Select(k => k.Columns
                     .Select(c => new KeyColumn(c, -1, SchemaRules.ResolveType(model, table.Column(c)?.Type)?.Type)).ToList())];
             }
             else if (source.Target is RelationTarget && scope.Of(source) is { Why: null } values)
             {
-                if ((!alone || !IsApplied(source, query)) && (values.Rows != IrCardinality.Many || (committed && values.CommittedRows != IrCardinality.Many))
-                    && (committed || !IsRepeatedByApply(source, values)))
+                if ((!alone || !IsApplied(source, query)) && (values.Rows != IrCardinality.Many || (committed && values.CommittedRows != IrCardinality.Many) || (!claimed && values.SoughtRows != IrCardinality.Many))
+                    && !(claimed && IsRepeatedByApply(source, values)))
                 {
                     fixedSources.Add(source);
                 }
-                keys[source] = [.. values.Keys.Select(k => k.Ordinals.Zip(k.Types, (o, t) => new KeyColumn(null, o, t)).ToList())];
+
+                keys[source] = [.. (claimed ? values.Keys : values.SoughtKeys).Select(k => k.Ordinals.Zip(k.Types, (o, t) => new KeyColumn(null, o, t)).ToList())];
             }
             else
             {
@@ -260,6 +260,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             }
         }
 
+        order?.AddRange(scope.Bound.Sources.Where(fixedSources.Contains));
         var conditions = new List<Fixing>();
         if (query.WhereClause?.SearchCondition is { } where)
             conditions.AddRange(Conjuncts(where).Select(c => new Fixing(c, null)));
@@ -273,10 +274,11 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             foreach (var source in scope.Bound.Sources.Where(s => !fixedSources.Contains(s)))
             {
                 // A hint that names the key's own index keeps it here too: the keys of the others are gone already.
-                var optional = !committed && source.Optional is not null && source.Scan?.Index is null && !source.IsTheSessionsOwn && !HoldsWhatItReads(source, scope.State);
+                var optional = claimed && source.Optional is not null && source.Scan?.Index is null && !source.IsTheSessionsOwn && !HoldsWhatItReads(source, scope.State);
                 if (keys[source].Any(key => key.All(column => conditions.Any(c => Fixes(c, source, column, scope, fixedSources, committed) && !(optional && ComparesColumns(c.Condition))))))
                 {
                     fixedSources.Add(source);
+                    order?.Add(source);
                     progress = true;
                 }
             }
@@ -284,6 +286,18 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         while (progress);
 
         return fixedSources;
+    }
+
+    /// <summary>
+    /// What has <paramref name="query"/>, which returns one row at most when each key is sought, return any number: the first source that a scan leaves unfixed, or else a
+    /// scalar subquery that may repeat its rows. Null for neither.
+    /// </summary>
+    public (BoundSource? Source, ScalarSubquery? Subquery) RepeatedBy(QuerySpecification query, ReadScope scope, bool readUncommitted)
+    {
+        var sought = new List<BoundSource>();
+        _ = Fixed(query, scope, readUncommitted, CountedAs.Sought, alone: false, sought);
+        var claimed = Fixed(query, scope, readUncommitted, CountedAs.Claimed, alone: false);
+        return sought.Find(s => claimed?.Contains(s) != true) is { } source ? (source, null) : (null, RepeatedBySubquery(query, scope.Bound, scope.State));
     }
 
     /// <summary>
@@ -326,7 +340,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// Auto_writes_one_object_for_each_row_of_its_outermost_table_that_stays_the_same). Counted as committed, as <see cref="Of"/> may be.
     /// </summary>
     public bool IsOneRow(BoundSource source, QuerySpecification query, ReadScope scope) =>
-        source.Optional is null && !Typer.SuperAggregate(query) && Fixed(query, scope, readUncommitted: false, committed: true, alone: true)?.Contains(source) == true;
+        source.Optional is null && !Typer.SuperAggregate(query) && Fixed(query, scope, readUncommitted: false, CountedAs.Committed, alone: true)?.Contains(source) == true;
 
     /// <summary>
     /// Whether <paramref name="source"/> is on an <c>APPLY</c>'s right side, read for each row of its left, so that one row of it is one for each

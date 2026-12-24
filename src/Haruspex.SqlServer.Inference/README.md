@@ -2285,7 +2285,7 @@ outer row twice. The server knows the key too, so it doesn't check for a second 
 - **An outer join's optional side** whose key an equality fixes with a column (`Cardinality.ComparesColumns`; `An_outer_join_by_a_key_compared_with_a_column_returns_the_row_twice`).
 - **An `OUTER APPLY`** of a query, or of an inline function given a column, that looks its row up so; and a `CROSS APPLY` of an ungrouped aggregate over one
   (`Cardinality.IsRepeatedByApply`; `An_apply_by_a_key_compared_with_a_column_returns_the_outer_row_twice`).
-- **A query with such a scalar subquery** anywhere in it, a view or an inline function included, which then passes on no key (`Cardinality.IsRepeatedBySubquery`;
+- **A query with such a scalar subquery** anywhere in it, a view or an inline function included, which then passes on no key (`Cardinality.RepeatedBySubquery`;
   `A_scalar_subquery_by_a_key_compared_with_a_column_returns_the_outer_row_twice`). In an aggregate query with no `GROUP BY`, one in `WHERE` or `FROM` doesn't count, as an
   aggregate over the whole query is computed. A `GROUP BY` of a key is dropped (`A_group_by_of_a_key_gives_the_group_twice_for_a_subquery_in_its_where`).
 - **The JSON of a `FOR JSON` subquery** that is such a lookup: its array has no `maxItems` (`Typer.WritesItsRowOnce`; `The_json_of_a_lookup_by_a_column_can_hold_the_row_twice`). Over 50 outer
@@ -2301,6 +2301,10 @@ derived table, a CTE, a view or a function that reads something from outside, si
 (`A_scalar_subquery_by_a_key_only_the_server_knows_returns_the_outer_row_twice`). One by less than a whole key drops nothing: the server then checks. A key compared with a variable or a literal was sought in every
 table tried without a columnstore index or an indexed view (`A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table`), so it keeps its bound. So do `TOP (1)`, `HOLDLOCK` and the others above
 (`Top_1_or_holdlock_gives_one_row_where_the_same_lookup_scans`). HAR2111 counts none of this, as for a hint: a key the SQL already writes answers it.
+
+**The note.** HAR2112 says where a scan costs a result its bound, since the SQL doesn't show it (`RepeatedRows`). `Cardinality.Of` counts the rows a second time as though the server sought every key
+(`CountedAs.Sought`), and the note is given where the two counts differ, at the first source the scan leaves unfixed, or else at the subquery (`Cardinality.RepeatedBy`). A view and an inline
+function pass on the keys they would have too, so a scan inside one is noted where it is read. The walk drops the note where the rows go into a table, or `SET ROWCOUNT 1` bounds them.
 
 The comparison must be the key's own equality: when SQL Server converts the key to the value's type, several rows can
 match. `'5'` and `'05'` both equal 5 (`A_comparison_that_converts_the_key_can_match_several_rows`), and a `varchar` key

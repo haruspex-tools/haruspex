@@ -311,6 +311,7 @@ public class DiagnosticMessagesTests
         (2109, () => Cli(["CREATE VIEW lib.pair AS SELECT b.id, b.id FROM lib.book AS b;", "CREATE PROCEDURE lib.p AS SELECT 1 AS one;"])),
         (2110, () => Cli(["CREATE PROCEDURE lib.p AS SELECT b.id FROM lib.book AS b WHERE b.shelf = 1;"])),
         (2111, () => Cli(["CREATE PROCEDURE lib.p AS SELECT b.id, b.title FROM lib.book AS b FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;"])),
+        (2112, () => Cli(["CREATE PROCEDURE lib.p @id int AS SELECT b.id, o.title FROM lib.book AS b LEFT JOIN lib.book AS o ON o.id = b.copies WHERE b.id = @id;"])),
 
         (3001, () => Cli([GetBook], $"{{ {Plain}, \"procedures\": {{ \"lib.get_book\": {{ \"results\": {{ \"rowset\": \"schemas\" }}, \"why\": \"w\" }} }} }}", arrange: f => Directory.CreateDirectory(Path.Combine(f.Path, "schemas")))),
         (3002, () => Cli([GetBook], "{ \"source\": ")),

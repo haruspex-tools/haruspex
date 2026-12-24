@@ -155,8 +155,8 @@ internal sealed partial class Typer(
                 var row = Outermost(query, ForOf(query) is null && query is QuerySpecification returned ? scope.ReturningRows(returned) : scope);
                 return ForOf(query) switch
                 {
-                    JsonForClause json => new ResultShape(IrEncoding.Json, ForJson(row, json, subquery: false), NoRows(row), row.Rows) { ResultsUnknown = MaskedJson(row, at), Several = SeveralObjects.Clause(query) is { } clause && row.Several != false ? At(clause) : null },
-                    null => new ResultShape(IrEncoding.Rowset, Rowset(row), [], row.Rows) { Unnamed = UnnamedWarning(row) },
+                    JsonForClause json => new ResultShape(IrEncoding.Json, ForJson(row, json, subquery: false), NoRows(row), row.Rows) { RepeatedBy = row.RepeatedBy, ResultsUnknown = MaskedJson(row, at), Several = SeveralObjects.Clause(query) is { } clause && row.Several != false ? At(clause) : null },
+                    null => new ResultShape(IrEncoding.Rowset, Rowset(row), [], row.Rows) { RepeatedBy = row.RepeatedBy, Unnamed = UnnamedWarning(row) },
                     var other => new ResultShape(IrEncoding.Rowset, Unsupported(IrUnknownReason.UnsupportedQuery, $"{Text(other)} is not modelled yet.", at), []),
                 };
             },
@@ -214,12 +214,15 @@ internal sealed partial class Typer(
         }
 
         var rows = cardinality.Of(query, scope, ReadUncommitted(scope));
-        var committed = rows == IrCardinality.Many ? cardinality.Of(query, scope, readUncommitted: false, committed: true) : rows;
+        var committed = rows == IrCardinality.Many ? cardinality.Of(query, scope, readUncommitted: false, CountedAs.Committed) : rows;
+        var sought = committed != rows ? cardinality.Of(query, scope, ReadUncommitted(scope), CountedAs.Sought) : rows;
         return new Row([.. columns], unlisted, rows, [.. scope.Bound.Sources])
         {
             Raced = rows != IrCardinality.One && cardinality.Guard(query, scope) is { Held: false, Found.At: var guard } ? guard : null,
             CommittedRows = committed,
-            Repeated = cardinality.IsRepeatedBySubquery(query, scope.Bound, scope.State),
+            SoughtRows = sought,
+            RepeatedBy = sought != rows ? RepeatedRows.Note(cardinality.RepeatedBy(query, scope, ReadUncommitted(scope)), At) : null,
+            Repeated = cardinality.RepeatedBySubquery(query, scope.Bound, scope.State) is not null,
             LookedUp = rows is IrCardinality.Many ? KeyedBy.Nothing : cardinality.LookedUp(bound, scope.State),
             RepeatsItsCaller = parameters.Count > 0 && cardinality.RepeatsItsCaller(query, scope),
             Several = committed == IrCardinality.Many && SeveralObjects.Clause(query) is { } clause && !IsOneObject(query, clause, columns, scope),

@@ -287,8 +287,10 @@ internal sealed partial class Typer
                     {
                         Rows = row.Rows,
                         CommittedRows = row.CommittedRows,
+                        SoughtRows = row.SoughtRows,
                         AtLeastOne = row.Rows == IrCardinality.One,
                         Keys = Keys(query, row, scope),
+                        SoughtKeys = Keys(query, row, scope, sought: true),
 
                         // The view's own description of a column replaces the one it keeps from the table underneath.
                         Descriptions = relation.Names is { } names
@@ -325,7 +327,8 @@ internal sealed partial class Typer
     }
 
     /// <summary>A set operation keeps no key (UNION ALL repeats one); a query specification's are <see cref="ViewKeys"/>.</summary>
-    private EquatableArray<RelationKey> Keys(QueryExpression query, Row row, ReadScope scope) => query is QuerySpecification specification ? [.. ViewKeys(specification, row, scope)] : [];
+    private EquatableArray<RelationKey> Keys(QueryExpression query, Row row, ReadScope scope, bool sought = false) =>
+        query is QuerySpecification specification ? [.. ViewKeys(specification, row, scope, sought)] : [];
 
     /// <summary>
     /// The keys a view has: those of its one table that it selects whole, unchanged. A view that reads one table, without a
@@ -338,19 +341,23 @@ internal sealed partial class Typer
     /// its kind add rows that would share it; a join is left out, though one that matches at most one row keeps the other
     /// side's keys, because proving that needs the joined side's key fixed by the ON, and views rarely need it.
     /// </summary>
-    private List<RelationKey> ViewKeys(QuerySpecification query, Row row, ReadScope scope)
+    /// <param name="query">The view's query.</param>
+    /// <param name="row">Its row.</param>
+    /// <param name="scope">Its scope.</param>
+    /// <param name="sought">Whether to give the keys it would have if no scan repeated a row (<see cref="CountedAs.Sought"/>).</param>
+    private List<RelationKey> ViewKeys(QuerySpecification query, Row row, ReadScope scope, bool sought)
     {
-        if (ReadUncommitted(scope) || query.GroupByClause is not null || query.OffsetClause is not null
-            || (query.TopRowFilter is { } top && !(top.Percent && Strip(top.Expression) is IntegerLiteral { Value: "100" }))
-            || HasWindow(query)
-            || row.Sources is not [{ Target: TableTarget { Table: var table }, Optional: null, History: false, Uncommitted: false } source] || Cardinality.IsScanned(source, scope)
-            || row.Repeated)
+        // A view under a hint that scans is read as one read uncommitted is; what reads a view uncommitted takes no key from it, sought or not.
+        if (query.GroupByClause is not null
+            || (!sought && (ReadUncommitted(scope) || query.OffsetClause is not null || row.Repeated || HasWindow(query) || (query.TopRowFilter is { } top && !(top.Percent && Strip(top.Expression) is IntegerLiteral { Value: "100" }))))
+            || row.Sources is not [{ Target: TableTarget { Table: var table }, Optional: null, History: false, Uncommitted: false } source]
+            || (!sought && Cardinality.IsScanned(source, scope)))
         {
             return [];
         }
 
         var keys = new List<RelationKey>();
-        foreach (var key in SchemaRules.EnforcedKeys(table).Where(k => source.Scan?.Index is not { } index || (k.Name is { } name && NameComparison.Folds(name, index))))
+        foreach (var key in SchemaRules.EnforcedKeys(table).Where(k => sought || source.Scan?.Index is not { } index || (k.Name is { } name && NameComparison.Folds(name, index))))
         {
             var ordinals = new List<int>();
             var types = new List<BuiltInType>();

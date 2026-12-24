@@ -27,6 +27,12 @@ internal sealed record ResultShape(IrEncoding Encoding, Shape Shape, EquatableAr
     public Diagnostic? Unnamed { get; init; }
 
     /// <summary>
+    /// The note that a scan costs it the claim of one row at most (<see cref="RepeatedRows"/>), which the walk gives where the rows reach a
+    /// client; null for any other result.
+    /// </summary>
+    public Diagnostic? RepeatedBy { get; init; }
+
+    /// <summary>
     /// The <c>FOR JSON</c> clause that writes several objects without an array if the result has more than one row
     /// (<see cref="SeveralObjects"/>), which the walk warns of unless <c>SET ROWCOUNT</c> bounds it; null for any other result.
     /// </summary>

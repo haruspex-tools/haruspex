@@ -340,7 +340,7 @@ rules, each observed, are in the inference reference ("Expressions", "Table-valu
   its one row per call.
 - A `NOLOCK` or `READUNCOMMITTED` hint, or `READ UNCOMMITTED` set in the procedure or a caller, removes the keys of what it
   reads, so a result once `at-most-one` by a key is `many`. So does a hint that has a table scanned, such as `INDEX(…)` or `HASH JOIN`, and an outer join, an `OUTER APPLY` or a scalar subquery
-  that looks a row up by a key it compares with a column. A `FOR JSON` subquery that does has no `maxItems` instead. An isolation level the outermost caller sets is not seen: the
+  that looks a row up by a key it compares with a column (HAR2112 says where). A `FOR JSON` subquery that does has no `maxItems` instead. An isolation level the outermost caller sets is not seen: the
   IR assumes it does not read uncommitted.
 
 ## CASE, IIF, CHOOSE, NULLIF and COALESCE over JSON
