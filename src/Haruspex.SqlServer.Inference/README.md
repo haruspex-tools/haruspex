@@ -1994,8 +1994,12 @@ apart by its type. An unknown one carries two marks, both false unless a rule se
 - **Where values meet**, in a set operation, a `VALUES` list or two paths of a procedure, the mark holds only if every one has it.
 - **A parenthesis, a subquery, and a derived table's, view's, CTE's or inline function's column** pass a value on with its marks. So may a
   cast to `nvarchar(max)`, which SQL Server can leave out where the JSON is `nvarchar(max)` already, and so it is no remedy. A computed column has its expression's marks.
-- **Every writer asks**: `json_object`, `json_array`, `json_arrayagg`, `json_objectagg` and `FOR JSON`, as a subquery or as the statement's result.
+- **Every writer asks**: `json_object`, `json_array`, `json_arrayagg`, `json_objectagg`, `json_modify` of its value and `FOR JSON`, as a subquery or as the statement's result.
   A set listed as JSON is parsed whatever its shape, so where the statement's own `FOR JSON` may hold such text, the procedure's results can't be listed, as with a masked one.
+
+`json_modify` gives its document back as it is but for what its path finds, with no error where the rest isn't JSON
+(`JSON_MODIFY(c.bad, '$.z', 1)` gives `[1]x`). So it gives JSON only of a document that is surely JSON, JSON text, or a literal that is
+JSON; of any other it is unknown, and `json_query` around the document is the remedy.
 
 A CLR function's text is a string until `json_query` reads it (`A_clr_function_s_text_is_a_string_in_a_document_until_json_query_reads_it`),
 and a `sql_variant` is written as a scalar, which no rule claims.
@@ -4547,10 +4551,10 @@ the server refuses (8116), and those are not modelled; so is a literal path it c
   | with `append`, anything else | nothing changes | an error (13621) |
 
   The value is written as `FOR JSON` writes it (`Json_modify_writes_a_value_as_for_json_does_a_string_escaped_and_json_nested`): a
-  string escaped, JSON nested, `bit` as `true` or `false`. A value whose JSON form isn't known (a `CASE` of a string and
+  string escaped, JSON nested, `bit` as `true` or `false`. A value that may be written raw (a `CASE` of a string and
   `JSON_QUERY`, which is written unquoted where it gives the string:
   `Json_modify_writes_a_value_whose_json_form_differs_by_row_as_raw_text_where_it_is_not_json`) may make text that isn't JSON, so the
-  call is unknown, naming the value and keeping its reason. A document that is a scalar is an error (13609), so any JSON becomes any
+  call is unknown, naming the value and keeping its reason; so is one whose document isn't known to be JSON ("Text written raw into JSON"). A document that is a scalar is an error (13609), so any JSON becomes any
   object or array, and `$` alone is refused (13619) unless appended to, which is not modelled. A key the document may hold spelled
   otherwise than the path spells it, as "Paths into JSON" says, isn't found, and the server adds the key a second time
   (`Json_modify_finds_a_key_only_as_it_is_spelled_and_otherwise_writes_it_a_second_time`), so the result is unknown, naming it.

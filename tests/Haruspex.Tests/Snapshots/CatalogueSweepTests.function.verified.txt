@@ -9533,12 +9533,12 @@ JSON_MODIFY(f, '$.a', 1) -> unknown unsupported-query: dbo.p9531: JSON_MODIFY(f,
 JSON_MODIFY(r, '$.a', 1) -> unknown unsupported-query: dbo.p9532: JSON_MODIFY(r, '$.a', 1) is given real as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_MODIFY` takes.
 JSON_MODIFY(f24, '$.a', 1) -> unknown unsupported-query: dbo.p9533: JSON_MODIFY(f24, '$.a', 1) is given real as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_MODIFY` takes.
 JSON_MODIFY(f25, '$.a', 1) -> unknown unsupported-query: dbo.p9534: JSON_MODIFY(f25, '$.a', 1) is given float as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_MODIFY` takes.
-JSON_MODIFY(c3, '$.a', 1) -> unknown (no unknown recorded)
-JSON_MODIFY(v10, '$.a', 1) -> unknown (no unknown recorded)
-JSON_MODIFY(vx, '$.a', 1) -> unknown (no unknown recorded)
-JSON_MODIFY(nc3, '$.a', 1) -> unknown (no unknown recorded)
-JSON_MODIFY(nv10, '$.a', 1) -> unknown (no unknown recorded)
-JSON_MODIFY(nvx, '$.a', 1) -> unknown (no unknown recorded)
+JSON_MODIFY(c3, '$.a', 1) -> unknown json-shape-unknown: JSON_MODIFY(c3, '$.a', 1) modifies text that isn't known to be JSON. SQL Server reads it only as far as the path takes it and gives the rest back as it is, so the result may not be JSON. Write json_query around the document, which gives JSON, NULL or an error.
+JSON_MODIFY(v10, '$.a', 1) -> unknown json-shape-unknown: JSON_MODIFY(v10, '$.a', 1) modifies text that isn't known to be JSON. SQL Server reads it only as far as the path takes it and gives the rest back as it is, so the result may not be JSON. Write json_query around the document, which gives JSON, NULL or an error.
+JSON_MODIFY(vx, '$.a', 1) -> unknown json-shape-unknown: JSON_MODIFY(vx, '$.a', 1) modifies text that isn't known to be JSON. SQL Server reads it only as far as the path takes it and gives the rest back as it is, so the result may not be JSON. Write json_query around the document, which gives JSON, NULL or an error.
+JSON_MODIFY(nc3, '$.a', 1) -> unknown json-shape-unknown: JSON_MODIFY(nc3, '$.a', 1) modifies text that isn't known to be JSON. SQL Server reads it only as far as the path takes it and gives the rest back as it is, so the result may not be JSON. Write json_query around the document, which gives JSON, NULL or an error.
+JSON_MODIFY(nv10, '$.a', 1) -> unknown json-shape-unknown: JSON_MODIFY(nv10, '$.a', 1) modifies text that isn't known to be JSON. SQL Server reads it only as far as the path takes it and gives the rest back as it is, so the result may not be JSON. Write json_query around the document, which gives JSON, NULL or an error.
+JSON_MODIFY(nvx, '$.a', 1) -> unknown json-shape-unknown: JSON_MODIFY(nvx, '$.a', 1) modifies text that isn't known to be JSON. SQL Server reads it only as far as the path takes it and gives the rest back as it is, so the result may not be JSON. Write json_query around the document, which gives JSON, NULL or an error.
 JSON_MODIFY(dt, '$.a', 1) -> unknown unsupported-query: dbo.p9541: JSON_MODIFY(dt, '$.a', 1) is given date as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_MODIFY` takes.
 JSON_MODIFY(tm3, '$.a', 1) -> unknown unsupported-query: dbo.p9542: JSON_MODIFY(tm3, '$.a', 1) is given time(3) as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_MODIFY` takes.
 JSON_MODIFY(dtm, '$.a', 1) -> unknown unsupported-query: dbo.p9543: JSON_MODIFY(dtm, '$.a', 1) is given datetime as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_MODIFY` takes.
@@ -9554,8 +9554,8 @@ JSON_MODIFY(j, '$.a', 1) -> unknown (no unknown recorded)
 JSON_MODIFY(1, '$.a', 1) -> unknown unsupported-query: dbo.p9553: JSON_MODIFY(1, '$.a', 1) is given int as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_MODIFY` takes.
 JSON_MODIFY(12345, '$.a', 1) -> unknown unsupported-query: dbo.p9554: JSON_MODIFY(12345, '$.a', 1) is given int as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_MODIFY` takes.
 JSON_MODIFY(2.50, '$.a', 1) -> unknown unsupported-query: dbo.p9555: JSON_MODIFY(2.50, '$.a', 1) is given numeric as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_MODIFY` takes.
-JSON_MODIFY('ab', '$.a', 1) -> unknown (no unknown recorded)
-JSON_MODIFY(N'ab', '$.a', 1) -> unknown (no unknown recorded)
+JSON_MODIFY('ab', '$.a', 1) -> unknown json-shape-unknown: JSON_MODIFY('ab', '$.a', 1) modifies text that isn't known to be JSON. SQL Server reads it only as far as the path takes it and gives the rest back as it is, so the result may not be JSON. Write json_query around the document, which gives JSON, NULL or an error.
+JSON_MODIFY(N'ab', '$.a', 1) -> unknown json-shape-unknown: JSON_MODIFY(N'ab', '$.a', 1) modifies text that isn't known to be JSON. SQL Server reads it only as far as the path takes it and gives the rest back as it is, so the result may not be JSON. Write json_query around the document, which gives JSON, NULL or an error.
 JSON_MODIFY(1e0, '$.a', 1) -> unknown unsupported-query: dbo.p9558: JSON_MODIFY(1e0, '$.a', 1) is given float as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_MODIFY` takes.
 JSON_MODIFY($1, '$.a', 1) -> unknown unsupported-query: dbo.p9559: JSON_MODIFY($1, '$.a', 1) is given money as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_MODIFY` takes.
 JSON_MODIFY(N'{}', '$.a', bt) -> unknown (no unknown recorded)

@@ -16,7 +16,7 @@ with no config file, into IR version 0.46, and counted as
 1.0 promises that haruspex types at least 99.5% of fields and describes at least 95% of procedures across the 10 corpora written as applications' databases:
 Microsoft's two samples on [the corpus figures](corpus-figures.md) and the corpora under "Coverage" below
 ([decision 0172](decisions/0172-a-coverage-bar-that-can-t-fall-unnoticed.md)).
-Today it types 7,056 of 7,072 fields (99.7%) and describes 1,287 of 1,352 procedures (95.1%).
+Today it types 7,055 of 7,072 fields (99.7%) and describes 1,287 of 1,352 procedures (95.1%).
 
 Each corpus, the tools included, also has a floor at its pinned commit: the counts below, none of which may fall, nor
 what they leave unknown rise. So a fall in one corpus fails even when the sum keeps the promise, and so does one that
@@ -32,7 +32,7 @@ entry in the bar that says why.
 | WideWorldImportersDW | 2 of 2 | 17 of 21 | 2 of 2 |
 | Northwind | 25 of 25 | 7 of 7 | 7 of 7 |
 | pubs | 9 of 9 | 4 of 4 | 4 of 4 |
-| JSON demos | 3 of 3 | 7 of 7 | 3 of 3 |
+| JSON demos | 2 of 3 | 7 of 7 | 2 of 3 |
 | ProfilesRNS | 1,526 of 1,539 | 424 of 460 | 171 of 176 |
 | Chinook | 47 of 47 | 80 of 80 | 47 of 47 |
 | Ed-Fi OneRoster | 0 of 0 | 7 of 9 | 0 of 0 |
@@ -57,6 +57,7 @@ the rows at the top are where work types the most. **Places** adds the four colu
 | `unresolved-column` | 3 | 0 | 1 | 0 | 4 | 1 |
 | `unresolved-table` | 3 | 0 | 0 | 0 | 3 | 1 |
 | `unsupported-expression` | 2 | 0 | 0 | 0 | 2 | 1 |
+| `json-shape-unknown` | 1 | 0 | 0 | 0 | 1 | 1 |
 | `missing-procedure` | 0 | 0 | 1 | 0 | 1 | 1 |
 
 ### Diagnostics by code
@@ -161,7 +162,7 @@ Nothing is unknown.
 
 ### JSON demos
 
-**Typed 3 of 3 fields in JSON demos.** 3 of the 3 procedures that return fields are fully typed.
+**Typed 2 of 3 fields in JSON demos.** 2 of the 3 procedures that return fields are fully typed.
 
 From [its repository](https://github.com/microsoft/sql-server-samples) at commit `8fe3fd0c9a825fef3ae6d601e97537b612d7b214`, under `MIT` (`license.txt`, fetched with it). The setup scripts of seven of Microsoft's JSON demonstration apps, each a small database of its own, read on its own and summed: procedures that build `FOR JSON` and read `OPENJSON`. Where an app comes in several copies, one for each web framework, one copy is taken.
 
@@ -177,10 +178,10 @@ From [its repository](https://github.com/microsoft/sql-server-samples) at commit
 | Procedures whose result sets can't be listed | 0 |
 | Procedures that return no result set | 4 |
 | Procedures whose known results have no fields | 0 |
-| Procedures that return fields, fully typed | 3 |
+| Procedures that return fields, fully typed | 2 |
 | Fields | 3 |
-| Fields typed | 3 |
-| Fields typed as JSON text whose content isn't known | 1 |
+| Fields typed | 2 |
+| Fields typed as JSON text whose content isn't known | 0 |
 | Results | 3 |
 | Results of unknown shape | 0 |
 | Parameters whose JSON is inferred from the reads of it | 6 |
@@ -188,7 +189,9 @@ From [its repository](https://github.com/microsoft/sql-server-samples) at commit
 
 #### Unknowns by reason
 
-Nothing is unknown.
+| Reason | Fields | Results of unknown shape | Procedures whose result sets can't be listed | Parameters |
+|---|---:|---:|---:|---:|
+| `json-shape-unknown` | 1 | 0 | 0 | 0 |
 
 ### ProfilesRNS
 

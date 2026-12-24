@@ -206,7 +206,9 @@ examples of what 0.1.0 does, not all of it:
     when the second is national. Beside `JSON_QUERY` of a string that isn't `max`, which is `nvarchar(4000)`, such a `varchar` is now unknown.
   - **A document that may hold text SQL Server writes as it is** was still read as JSON, and is now unknown. It happens where a value is JSON in some
     rows and other text in others, as in `JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), 'abc'))`, which gives `{"a":abc}`: generated code failed on it. To write
-    a string, add `+ ''` to the JSON; to write JSON, make every value JSON, such as `'[]'`. A cast to `nvarchar(max)` isn't enough
+    a string, add `+ ''` to the JSON; to write JSON, make every value JSON, such as `'[]'`. A cast to `nvarchar(max)` isn't enough.
+    `JSON_MODIFY` of a column or parameter that isn't known to hold JSON is unknown too, since it gives back `[1]x` as it is: write `JSON_QUERY` around
+    the document. Where the document is the statement's own `FOR JSON`, the procedure's results are no longer listed
     ([decision 0249](decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md)).
   - **JSON text that may take another collation** was still read as JSON, and is now a string too. A parameter, a variable or an expression
     combined with a `varchar` column takes the column's collation, whose code page may turn a character into a quotation mark. It happens

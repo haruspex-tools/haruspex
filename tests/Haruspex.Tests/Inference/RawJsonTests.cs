@@ -1,4 +1,7 @@
+using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Inference;
+using Haruspex.SqlServer.Model;
 using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
@@ -48,5 +51,19 @@ public class RawJsonTests
         Assert.StartsWith("CASE WHEN c.i = 1 THEN 'abc' ELSE JSON_QUERY(c.j) END may give text that SQL Server writes into the JSON as it is", unknown.Detail, StringComparison.Ordinal);
         Assert.Contains("add + ''", unknown.Detail, StringComparison.Ordinal);
         Assert.Contains("A cast to nvarchar(max) isn't enough", unknown.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_temporary_column_computed_on_one_path_and_stored_on_the_other_may_be_written_raw_where_they_meet()
+    {
+        // The server refuses a second CREATE TABLE of a name in one procedure (2714), so no form reaches this.
+        var at = new SourceLocation("a.sql", 1, 1);
+        var stored = new TempColumn("e", Value.Unknown(new UnknownShape(IrUnknownReason.UnsupportedExpression, "why", at)), null);
+        var computed = stored with { MayBeComputed = true };
+        var declared = computed with { Declaration = new DeclaredTable("#b", new SourceSpan("a.sql", 1, 1, 1, 2), [], [], [], []) };
+
+        Assert.True(TempColumn.Join(stored, stored, at, "#b.e").Read.IsNeverRaw);
+        Assert.False(TempColumn.Join(stored, computed, at, "#b.e").Read.IsNeverRaw);
+        Assert.False(TempColumn.Join(stored, declared, at, "#b.e").Read.IsNeverRaw);
     }
 }

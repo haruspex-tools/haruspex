@@ -85,6 +85,8 @@ internal static class RawJson
         // A fallback cut to the type of JSON_QUERY's, nvarchar(4000).
         ["isnull_cut"] = $"SELECT JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), JSON_QUERY(c.m))) AS v {From}",
 
+        ["isnull_literal_cut"] = $"SELECT JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), N'[\"{new string('y', 5000)}\"]')) AS v {From}",
+
         // JSON cut by a conversion, which is text until a CASE takes it for JSON.
         ["cast_cut"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 2 THEN CAST(JSON_QUERY(c.m) AS nvarchar(4000)) ELSE JSON_QUERY(c.j) END) AS v {From}",
 
@@ -92,6 +94,8 @@ internal static class RawJson
         ["parenthesis"] = $"SELECT JSON_OBJECT('a': (({Mixed}))) AS v {From}",
         ["subquery"] = $"SELECT JSON_OBJECT('a': (SELECT {Mixed})) AS v {From}",
         ["derived"] = $"SELECT JSON_OBJECT('a': q.e) AS v FROM (SELECT {Mixed} AS e {From}) AS q",
+        ["derived_least"] = $"SELECT JSON_OBJECT('a': LEAST(q.e, 'zbc')) AS v FROM (SELECT {Mixed} AS e {From}) AS q",
+        ["subquery_least"] = $"WITH q AS (SELECT {Mixed} AS s {From} WHERE c.i = 2) SELECT JSON_OBJECT('a': LEAST((SELECT c.s FROM q AS c), 'zbc')) AS v {From}",
         ["cte"] = $"WITH q AS (SELECT {Mixed} AS e {From}) SELECT JSON_OBJECT('a': q.e) AS v FROM q",
         ["view"] = "SELECT JSON_OBJECT('a': q.e) AS v FROM dbo.mixes AS q",
         ["function"] = "SELECT JSON_OBJECT('a': q.e) AS v FROM dbo.mixed_rows() AS q",
@@ -117,6 +121,15 @@ internal static class RawJson
         ["recursive"] = $"WITH q AS (SELECT c.i, {Mixed} AS e {From} UNION ALL SELECT q.i + 10, q.e FROM q WHERE q.i < 10) SELECT JSON_OBJECT('a': q.e) AS v FROM q",
         ["branches"] = $"DECLARE @t TABLE (e nvarchar(max)); IF (SELECT COUNT(*) FROM dbo.crate) = 3 INSERT @t SELECT JSON_OBJECT('a': {Mixed}) {From}; ELSE INSERT @t VALUES (JSON_OBJECT('a': 1)); SELECT t.e AS v FROM @t AS t",
 
+        // JSON_MODIFY changes what its path finds and gives the rest of its text back unread.
+        ["modify_text"] = $"SELECT JSON_MODIFY(c.bad, '$.z', 1) AS v {From} WHERE c.i = 1",
+        ["modify_text_in_array"] = $"SELECT JSON_MODIFY(c.bad, '$[0].k', 1) AS v {From} WHERE c.i = 2",
+        ["modify_text_in_object"] = $"SELECT JSON_OBJECT('a': JSON_MODIFY(c.bad, '$.z', 1)) AS v {From} WHERE c.i = 1",
+        ["modify_text_isnull"] = $"SELECT JSON_MODIFY(ISNULL(c.bad, N'{{}}'), '$.z', 1) AS v {From} WHERE c.i = 1",
+        ["modify_text_twice"] = $"SELECT JSON_MODIFY(JSON_MODIFY(c.bad, '$.z', 1), '$.y', 1) AS v {From} WHERE c.i = 1",
+        ["modify_value"] = $"SELECT JSON_MODIFY(N'{{}}', '$.a', {Mixed}) AS v {From}",
+        ["top_modify_text"] = $"SELECT JSON_MODIFY(c.bad, '$.z', 1) AS a {From} WHERE c.i = 1 FOR JSON PATH",
+
         // What is surely JSON, or surely isn't, though its shape isn't known, leaves the document JSON.
         ["query_kept"] = $"SELECT JSON_OBJECT('a': JSON_QUERY(c.j)) AS v {From}",
         ["query_isnull_kept"] = $"SELECT JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), '[]')) AS v {From}",
@@ -132,6 +145,12 @@ internal static class RawJson
         ["cast_case_kept"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 2 THEN CONVERT(nvarchar(max), JSON_QUERY(c.m), 0) ELSE JSON_QUERY(c.j) END) AS v {From}",
         ["value_kept"] = $"SELECT JSON_OBJECT('a': JSON_VALUE(JSON_QUERY(c.j), '$.k'), 'b': LEN(JSON_QUERY(c.j))) AS v {From}",
         ["identity_kept"] = "SELECT (SELECT t.$IDENTITY AS a FOR JSON PATH) AS v FROM dbo.mixed AS t",
+        ["modify_query_kept"] = $"SELECT JSON_MODIFY(JSON_QUERY(c.j), '$.z', 1) AS v {From}",
+        ["modify_query_isnull_kept"] = $"SELECT JSON_MODIFY(ISNULL(JSON_QUERY(c.j), '{{}}'), '$.z', c.s) AS v {From}",
+        ["modify_query_twice_kept"] = $"SELECT JSON_OBJECT('a': JSON_MODIFY(JSON_MODIFY(JSON_QUERY(c.j), '$.z', 1), '$.y', JSON_QUERY(c.m))) AS v {From}",
+        ["modify_literal_kept"] = $"SELECT JSON_MODIFY(N'{{}}', '$.a', JSON_QUERY(c.j)) AS v {From}",
+        ["modify_built_kept"] = $"SELECT JSON_MODIFY(JSON_OBJECT('a': c.s), '$.b', {Mixed} + '') AS v {From}",
+        ["modify_text_as_value_kept"] = $"SELECT JSON_MODIFY(N'{{}}', '$.a', c.bad) AS v {From}",
         ["object_keys_kept"] = $"SELECT JSON_OBJECT('a': JSON_OBJECT(c.s: JSON_QUERY(c.j))) AS v {From}",
         ["variable_kept"] = $"DECLARE @v nvarchar(max) = (SELECT {Mixed} {From} WHERE c.i = 2); SELECT JSON_OBJECT('a': @v) AS v",
         ["temporary_kept"] = $"SELECT {Mixed} AS e INTO #t {From}; SELECT JSON_OBJECT('a': t.e) AS v FROM #t AS t",
@@ -140,6 +159,9 @@ internal static class RawJson
 
         // JSON to the server, and unknown here: a literal that is a JSON string isn't read as JSON.
         ["query_scalar_cautious"] = $"""SELECT JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), '"abc"')) AS v {From}""",
+
+        // JSON to the server, and unknown here: the column holds JSON, which nothing says.
+        ["modify_column_cautious"] = $"SELECT JSON_MODIFY(c.j, '$.z', 1) AS v {From}",
 
         // JSON to the server, and unknown here: it writes a sql_variant as a scalar, which no rule says.
         ["variant_cautious"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 1 THEN CAST(c.s AS sql_variant) ELSE JSON_QUERY(c.j) END) AS v {From}",

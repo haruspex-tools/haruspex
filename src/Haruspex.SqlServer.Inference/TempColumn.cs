@@ -84,6 +84,7 @@ internal sealed record TempColumn(string Name, Value Value, DeclaredTable? Decla
         Identity = c.Identity == d.Identity ? c.Identity : null,
         Json = c.Json is { } x && d.Json is { } y ? JsonSlot.Join(x, y) : null,
         RefusesNull = c.RefusesNull && d.RefusesNull,
+        MayBeComputed = c.MayBeComputed || d.MayBeComputed,
     }
     : c with
     {

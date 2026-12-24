@@ -297,6 +297,7 @@ public partial class FoldingTests
                                'j': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE NULL END,
                                'k': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE JSON_QUERY(N'[]') END) AS o,
                    JSON_ARRAY(CASE WHEN t.x IS NOT NULL THEN JSON_OBJECT('id': t.id) ELSE JSON_OBJECT('id': t.x) END) AS r,
+                   JSON_MODIFY(N'{}', '$.m', CASE WHEN @p = 1 THEN NULL ELSE JSON_ARRAY(t.id) END) AS m,
                    (SELECT JSON_ARRAYAGG(CASE WHEN u.qty > 0 THEN JSON_OBJECT('q': u.qty) END) FROM dbo.u AS u WHERE u.t_id = t.id) AS g,
                    (SELECT JSON_OBJECT('v': w.v) FROM (SELECT CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) END AS v) AS w) AS w
             FROM dbo.t AS t FOR JSON PATH;
@@ -315,9 +316,7 @@ public partial class FoldingTests
         var mixed = Procedure("SELECT JSON_OBJECT('n': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE N'n/a' END) AS o FROM dbo.t AS t FOR JSON PATH;", "@p int");
         Assert.DoesNotContain("json_query around it", Assert.Single(mixed.Unknowns, u => u.Path == "results").Detail, StringComparison.Ordinal);
         Assert.Equal(["id"], Fields(doc, Assert.Single(Assert.IsType<IrTuple>(Field(doc, "r").Type).Items).Type).Select(f => f.Name));
-        var modified = Procedure("SELECT JSON_MODIFY(N'{}', '$.m', CASE WHEN @p = 1 THEN NULL ELSE JSON_ARRAY(t.id) END) AS m FROM dbo.t AS t;", "@p int");
-        Assert.True(IsUnknown(modified, "m"));
-        Assert.Contains("OPTION (RECOMPILE)", Assert.Single(modified.Unknowns).Detail, StringComparison.Ordinal);
+        Assert.Contains("OPTION (RECOMPILE)", Assert.Single(doc.Unknowns, u => u.Path == "results[0][].m.m").Detail, StringComparison.Ordinal);
         Assert.Contains("in json_modify as the plan decides", Assert.Single(doc.Unknowns, u => u.Path == "results[0][].o.d").Detail, StringComparison.Ordinal);
         Assert.IsType<IrJsonText>(Assert.IsType<IrArray>(Field(doc, "g").Type).Items);
         Assert.IsType<IrUnknownType>(Assert.Single(Fields(doc, Field(doc, "w").Type)).Type);

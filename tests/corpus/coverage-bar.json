@@ -19,7 +19,8 @@
       { "date": "2026-12-04", "commit": "8fe3fd0c9a825fef3ae6d601e97537b612d7b214", "fields": 9, "fieldsTyped": 9, "procedures": 4, "proceduresDescribed": 4, "proceduresReturningFields": 4, "proceduresFullyTyped": 4 }
     ],
     "JSON demos": [
-      { "date": "2026-12-04", "commit": "8fe3fd0c9a825fef3ae6d601e97537b612d7b214", "fields": 3, "fieldsTyped": 3, "procedures": 7, "proceduresDescribed": 7, "proceduresReturningFields": 3, "proceduresFullyTyped": 3 }
+      { "date": "2026-12-04", "commit": "8fe3fd0c9a825fef3ae6d601e97537b612d7b214", "fields": 3, "fieldsTyped": 3, "procedures": 7, "proceduresDescribed": 7, "proceduresReturningFields": 3, "proceduresFullyTyped": 3 },
+      { "date": "2026-12-24", "commit": "8fe3fd0c9a825fef3ae6d601e97537b612d7b214", "fields": 3, "fieldsTyped": 2, "procedures": 7, "proceduresDescribed": 7, "proceduresReturningFields": 3, "proceduresFullyTyped": 2, "reason": "Decision 0249: JSON_MODIFY gives its document back unread but for what its path finds, so its result is JSON only where the document is known to be. dbo.InsertHero returns JSON_MODIFY of its parameter @hero, which nothing says is JSON." }
     ],
     "ProfilesRNS": [
       { "date": "2026-12-04", "commit": "5f6a46e4af905ba2073d7e913ea38847a0b3ca12", "fields": 1561, "fieldsTyped": 1550, "procedures": 460, "proceduresDescribed": 423, "proceduresReturningFields": 177, "proceduresFullyTyped": 173 },

@@ -33,9 +33,9 @@ public partial class FunctionTests
     {
         // Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document: a row carries it as text holding
         // JSON, claiming nothing of its content, as it does a json column's.
-        var doc = Procedure("SELECT JSON_MODIFY(doc, '$.a', n) AS a, JSON_MODIFY(s, ns, v) AS b, JSON_MODIFY(s, '$.a', NULL) AS c FROM dbo.t;");
+        var doc = Procedure("SELECT JSON_MODIFY(JSON_QUERY(doc), '$.a', n) AS a, JSON_MODIFY(N'{}', ns, v) AS b, JSON_MODIFY(N'{}', ns, NULL) AS c FROM dbo.t;");
         Assert.Null(Assert.IsType<IrJsonText>(Field(doc, "a").Type).Content);
-        Assert.Equal([IrNullRule.NullableColumn], Field(doc, "a").NullableBecause.Select(r => r.Rule));
+        Assert.Equal([IrNullRule.Unknown], Field(doc, "a").NullableBecause.Select(r => r.Rule)); // As json_query of a column is.
         Assert.Empty(Field(doc, "b").NullableBecause);
         Assert.Empty(Field(doc, "c").NullableBecause);
     }
@@ -47,7 +47,7 @@ public partial class FunctionTests
         // key is unknown, json-shape-unknown, rather than a string. That it nests rather than being escaped changes nothing seen
         // here while its content is unknown: a string escaped from unknown text is unknown too. The row test above shows it is
         // live JSON (text holding JSON); typing its content is what will make nesting observable, and test it.
-        var doc = Procedure("SELECT t.id, JSON_MODIFY(t.s, '$.a', 1) AS m, JSON_QUERY(JSON_MODIFY(t.s, '$.a', 1)) AS q FROM dbo.t AS t FOR JSON PATH;");
+        var doc = Procedure("SELECT t.id, JSON_MODIFY(JSON_QUERY(t.s), '$.a', 1) AS m, JSON_QUERY(JSON_MODIFY(t.s, '$.a', 1)) AS q FROM dbo.t AS t FOR JSON PATH;");
         Assert.Contains(doc.Unknowns, u => u.Path.EndsWith(".m", StringComparison.Ordinal) && u.Reason == IrUnknownReason.JsonShapeUnknown);
         Assert.Contains(doc.Unknowns, u => u.Path.EndsWith(".q", StringComparison.Ordinal) && u.Reason == IrUnknownReason.JsonShapeUnknown);
     }
@@ -57,7 +57,7 @@ public partial class FunctionTests
     {
         // Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document.
         var doc = Procedure("""
-            SELECT JSON_MODIFY(s, 'x', 1) AS g, JSON_MODIFY(s, 'append $.a', 1) AS h
+            SELECT JSON_MODIFY(s, 'x', 1) AS g, JSON_MODIFY(N'{}', 'append $.a', 1) AS h
             FROM dbo.t;
             """);
         Assert.Contains(doc.Unknowns, u => u.Path.EndsWith(".g", StringComparison.Ordinal) && u.Reason == IrUnknownReason.UnsupportedExpression);
