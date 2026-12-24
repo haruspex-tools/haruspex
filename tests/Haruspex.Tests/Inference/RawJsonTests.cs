@@ -53,6 +53,17 @@ public class RawJsonTests
         Assert.Contains("A cast to nvarchar(max) isn't enough", unknown.Detail, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("LEN", true)]
+    [InlineData("FUNCTION_OF_A_LATER_SERVER", false)]
+    public void A_function_haruspex_does_not_know_may_give_json(string function, bool json)
+    {
+        // Beside a stored column, which is never raw, so the call alone decides. No server has the function, so it is no form.
+        var type = Field(RawJson.InferProcedure("later", $"CREATE PROCEDURE dbo.later AS SELECT JSON_OBJECT('a': {function}(c.j)) AS v FROM dbo.crate AS c"), "v").Type;
+
+        Assert.Equal(json, type is IrJsonText);
+    }
+
     [Fact]
     public void A_temporary_column_computed_on_one_path_and_stored_on_the_other_may_be_written_raw_where_they_meet()
     {

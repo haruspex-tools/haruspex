@@ -249,12 +249,15 @@ internal static class RawJson
     public static bool IsDocument(string form) => form.StartsWith("top_", StringComparison.Ordinal);
 
     /// <summary>What haruspex infers of a form.</summary>
-    public static IrDocument Infer(string form)
+    public static IrDocument Infer(string form) => InferProcedure(form, Procedure(form));
+
+    /// <summary>What haruspex claims of a procedure that may be no form, since the server can't run it.</summary>
+    public static IrDocument InferProcedure(string form, string procedure)
     {
         using var dir = new TempDirectory();
         dir.File("db/crate.sql", Table);
         dir.File("db/objects.sql", string.Join("\nGO\n", ClrForms.ContainsKey(form) ? [.. Objects, .. ClrObjects] : Objects));
-        dir.File("db/form.sql", Procedure(form));
+        dir.File("db/form.sql", procedure);
         var project = SqlProject.Load(Path.Combine(dir.Path, "db"), "Latin1_General_100_CI_AS");
         Assert.Empty(project.Diagnostics);
         var config = ConfigReader.Read(Encoding.UTF8.GetBytes("{}"), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
