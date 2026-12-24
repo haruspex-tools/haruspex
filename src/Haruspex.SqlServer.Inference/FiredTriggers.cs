@@ -150,6 +150,12 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         if (view is null && !table)
         {
             Warn(name.ToString(), Subject(name), at);
+            foreach (var other in model.Tables.Select(t => t.Name).Concat(model.Views.Select(v => v.Name)).Where(o => model.MayBeNamed(name, o)))
+            {
+                if (Reaches(other, events, binder, at, visited) is { } why)
+                    return $"writes {name}, which may be {other} under {model.Names.Describe}, and {why}";
+            }
+
             return null;
         }
 
@@ -158,7 +164,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
 
         // A deployment script that can't be read may create a trigger on it, of any kind, which may return results: on a view, an
         // INSTEAD OF trigger, which returns its results in place of the write.
-        if (model.UnreadTriggers.FirstOrDefault(u => u.MayBeOn(name)) is { } unread)
+        if (model.UnreadTriggers.FirstOrDefault(u => u.MayBeOn(name, model.Names)) is { } unread)
             return $"may fire a trigger on {name} that the deployment script at {unread.At}, which can't be read, may create";
 
         var remaining = events;

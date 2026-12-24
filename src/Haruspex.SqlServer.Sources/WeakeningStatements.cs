@@ -213,7 +213,7 @@ internal static class WeakeningStatements
             case TriggerStatementBody trigger when ModuleReader.Trigger(trigger, file) is { } dml:
                 // On a table without a schema, the trigger is in the table's schema, which is the caller's.
                 into.Triggers.AddRange(caller && trigger.TriggerObject.Name.SchemaIdentifier is null
-                    ? Named(into.Tables.Keys, dml.Parent.Name).Select(t => new Trigger(new ObjectName(t.Schema, dml.Name.Name), dml.Span, t, dml.InsteadOf, dml.Events, dml.Body))
+                    ? Named(into.Tables.Keys, dml.Parent.Name, into.Names).Select(t => new Trigger(new ObjectName(t.Schema, dml.Name.Name), dml.Span, t, dml.InsteadOf, dml.Events, dml.Body))
                     : [dml]);
                 break;
             case TriggerStatementBody trigger when ModuleReader.DdlTrigger(trigger, file) is { } ddl:
@@ -225,7 +225,7 @@ internal static class WeakeningStatements
         {
             var name = SyntaxReader.Name(module);
             var names = caller && module.SchemaIdentifier is null
-                ? Named([.. into.Procedures.Keys, .. into.Functions.Keys, .. into.Views.Keys], name.Name)
+                ? Named([.. into.Procedures.Keys, .. into.Functions.Keys, .. into.Views.Keys], name.Name, into.Names)
                 : [name];
             foreach (var each in names)
                 into.Deployed.TryAdd(each, new Redefinition(each, kind, at));
@@ -375,10 +375,10 @@ internal static class WeakeningStatements
         && !bodies.Any(b => drop.StartOffset >= b.StartOffset && drop.StartOffset < b.StartOffset + b.FragmentLength)
         && drop.Objects.All(o => defined.TryGetValue(SyntaxReader.Name(o), out var created) && created > drop.StartOffset);
 
-    /// <summary>The objects of <paramref name="objects"/> named <paramref name="name"/>, in any schema; <c>dbo</c>'s when none is.</summary>
-    private static List<ObjectName> Named(IEnumerable<ObjectName> objects, string name)
+    /// <summary>The objects of <paramref name="objects"/> that <paramref name="name"/> may name, in any schema; <c>dbo</c>'s when none is.</summary>
+    private static List<ObjectName> Named(IEnumerable<ObjectName> objects, string name, NameComparison names)
     {
-        var named = objects.Where(o => o.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Distinct().ToList();
+        var named = objects.Where(o => NameComparison.Folds(o.Name, name) || names.May(o.Name, name)).Distinct().ToList();
         return named.Count > 0 ? named : [new ObjectName("dbo", name)];
     }
 

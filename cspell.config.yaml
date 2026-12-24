@@ -320,6 +320,10 @@ overrides:
     ignoreWords: [straße, strasse, Mapudungan, Uighur, cscs, ddzs, dzsdzs]
   - filename: "**/tests/Haruspex.DifferentialTests/NameCollationObservationTests.cs"
     ignoreWords: [straße, strasse]
+  - filename: "**/tests/Haruspex.DifferentialTests/NameClaimObservationTests.cs"
+    ignoreWords: [straße, strasse]
+  - filename: "**/tests/Haruspex.Tests/Model/NameMapTests.cs"
+    ignoreWords: [straße, strasse, cscs, ｉtem]
   - filename: "**/tests/Haruspex.DifferentialTests/BindingObservationTests.Collations.cs"
     ignoreWords: [códe, strasse, straße, cscs, сafe, FFIX, dszc, glnty]
   - filename: "**/tests/Haruspex.Tests/Inference/ConstructTests.Collations.cs"

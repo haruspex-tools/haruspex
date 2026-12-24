@@ -37,7 +37,7 @@ internal sealed class MaskedReaders(DatabaseModel model)
     private static Dictionary<ObjectName, string> Find(DatabaseModel model)
     {
         // The masked column each name may stand for: a table's own, by its name alone, as a body may write it.
-        var named = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var named = new NameMap<string>(model.Names);
         foreach (var table in model.Tables.Concat(model.Databases.Values.SelectMany(d => d.Tables)))
         {
             if (table.Columns.FirstOrDefault(c => c.IsMasked) is { } column)
@@ -47,7 +47,7 @@ internal sealed class MaskedReaders(DatabaseModel model)
         var readers = new Dictionary<ObjectName, string>();
         if (named.Count == 0)
             return readers;
-        var anyMask = named.Values.First();
+        var anyMask = named.Entries[0].Value;
 
         var bodies = model.Functions.Select(f => (Module)f).Concat(model.Views)
             .Select(m => (Module: m, Names: m is Function { } f && IsEncrypted(f) ? null : NamesIn(m)))
@@ -60,7 +60,7 @@ internal sealed class MaskedReaders(DatabaseModel model)
             changed = false;
             foreach (var (module, names) in bodies.Where(b => !readers.ContainsKey(b.Module.Name)))
             {
-                var by = names is null ? anyMask : names.Select(n => named.GetValueOrDefault(n)).FirstOrDefault(c => c is not null);
+                var by = names is null ? anyMask : names.SelectMany(named.MayBe).FirstOrDefault().Value;
                 if (by is null)
                     continue;
                 readers[module.Name] = by;
@@ -68,13 +68,10 @@ internal sealed class MaskedReaders(DatabaseModel model)
                 changed = true;
             }
 
-            foreach (var (name, target) in synonyms.Where(s => !named.ContainsKey(s.Name.Name)))
+            foreach (var (name, target) in synonyms.Where(s => !named.Contains(s.Name.Name)))
             {
-                if (named.GetValueOrDefault(target) is { } by)
-                {
-                    named[name.Name] = by;
-                    changed = true;
-                }
+                if (named.MayBe(target).FirstOrDefault().Value is { } by)
+                    changed |= named.TryAdd(name.Name, by);
             }
         }
         while (changed);

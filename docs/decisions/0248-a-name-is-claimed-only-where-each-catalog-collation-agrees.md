@@ -34,6 +34,10 @@ A source seldom says which it is (observed with `Microsoft.Build.Sql` 1.0.0 and 
   setting's third value. Where nothing says a database is contained, no pair is settled that its collation would settle otherwise.
 - A comparison says which mistake is safe. What rests a claim on two names being one asks `NameComparison.Is`. What takes a claim
   away asks `NameComparison.May`, which is true of a pair not settled too.
+- A statement that disables, drops, masks, alters or renames may write another name than the object's (`[café]` for `cafe` where
+  accents are ignored). It counts for every object it may be about (`ObjectsMeant`), unless the name it writes is itself an object's,
+  since two objects of one name don't deploy. `WITH CHECK CHECK CONSTRAINT`, which gives a claim back, counts only where it surely
+  names the constraint. So the collations are passed to the reader, which settles what each statement changes.
 - Variables, temporary tables, cursors and labels follow the server's collation, which no source records, in a contained database
   as well. There SQL Server compares them by the contained collation, so haruspex claims less than it could.
 
@@ -45,4 +49,4 @@ A source seldom says which it is (observed with `Microsoft.Build.Sql` 1.0.0 and 
   It leaves this one out always, but for Azure SQL Database.
 
 **In the code:** `CatalogCollations`; `NameComparison.Of`, `NameComparison.Either`, `NameComparison.Is` and
-`NameComparison.May`; `DatabaseModel.Names`; `PackageReader.CatalogCollationOf`; `ProjectSettings.CatalogCollationOf`.
+`NameComparison.May`; `DatabaseModel.Names`; `NameMap`; `ObjectsMeant`; `PackageReader.CatalogCollationOf`; `ProjectSettings.CatalogCollationOf`.

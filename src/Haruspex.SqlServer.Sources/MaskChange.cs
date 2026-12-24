@@ -32,20 +32,20 @@ internal sealed record MaskChange(ObjectName Table, bool Qualified, string Colum
 {
     /// <summary>
     /// The table with each column's mask as the changes that may name it leave it (see the remarks). A change that names a column
-    /// the table lacks is passed over, since SQL Server refuses it.
+    /// the table lacks counts for each whose name may be the one written, and otherwise is passed over, since SQL Server refuses it.
     /// </summary>
-    public static Table Applied(Table table, IReadOnlyList<MaskChange> changes)
+    public static Table Applied(Table table, IReadOnlyList<MaskChange> changes, ObjectsMeant objects)
     {
-        var relevant = changes.Where(c => c.May(table)).ToList();
+        var relevant = changes.Where(c => objects.May(c.Table, c.Qualified, table.Name)).ToList();
         if (relevant.Count == 0)
             return table;
 
         var columns = table.Columns.Select(column =>
         {
-            var named = relevant.Where(c => c.Column.Equals(column.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+            var named = relevant.Where(c => NameComparison.Folds(c.Column, column.Name) || (table.Column(c.Column) is null && objects.Names.May(c.Column, column.Name))).ToList();
             var added = named.Where(c => c.Mask is not null).ToList();
             var mask = added.Count > 0 ? added[^1].Mask : column.Mask;
-            if (mask is not null && named.Any(drop => drop.Mask is null && drop.CertainlyLast(table, added)))
+            if (mask is not null && named.Any(drop => drop.Mask is null && NameComparison.Folds(drop.Column, column.Name) && drop.CertainlyLast(table, added)))
                 mask = null;
             return mask == column.Mask ? column : column with { Mask = mask };
         });
@@ -53,19 +53,11 @@ internal sealed record MaskChange(ObjectName Table, bool Qualified, string Colum
     }
 
     /// <summary>
-    /// Whether it may be about this table: the one it names, or, when its name has no schema, any table of that name, since SQL
-    /// Server looks in the caller's default schema first and the source does not say whose.
-    /// </summary>
-    private bool May(Table table) => Qualified
-        ? Table == table.Name
-        : Table.Name.Equals(table.Name.Name, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
     /// Whether this drop certainly runs after the table's definition and after every <c>ADD MASKED</c> of the column (see the
     /// remarks).
     /// </summary>
     private bool CertainlyLast(Table table, List<MaskChange> added) =>
-        TopLevel && Qualified && At.File == table.Span.File && After(At, table.Span.Start)
+        TopLevel && Qualified && Table == table.Name && At.File == table.Span.File && After(At, table.Span.Start)
         && added.All(a => a.TopLevel && a.At.File == At.File && After(At, a.At));
 
     private static bool After(SourceLocation later, SourceLocation earlier) =>

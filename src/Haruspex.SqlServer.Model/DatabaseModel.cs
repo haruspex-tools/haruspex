@@ -295,7 +295,7 @@ public sealed class DatabaseModel
     /// <param name="name">The name, with its schema.</param>
     public NameChange? Replaced(NameSet space, ObjectName name)
     {
-        var named = NameChanges.Where(c => c.Space == space && c.Names(name.Schema, name.Name)).ToList();
+        var named = NameChanges.Where(c => c.Space == space && c.MayName(name.Schema, name.Name, Names)).ToList();
         return named.Any(c => !c.Appears) ? named.FirstOrDefault(c => c.Appears) : null;
     }
 
@@ -365,11 +365,31 @@ public sealed class DatabaseModel
     /// <summary>The statement that changes the table with this name after its definition, or null.</summary>
     public Redefinition? FindTableRedefinition(ObjectName name) => tableRedefinitions.GetValueOrDefault(name);
 
-    /// <summary>The DML triggers on this table or view, in source order.</summary>
-    public IEnumerable<Trigger> TriggersOn(ObjectName parent) => triggersOn[parent];
+    /// <summary>
+    /// The DML triggers on this table or view: those that name it, in source order, and then those that name none the model has, but
+    /// whose name for it the database may take for this one's (<see cref="MayBeNamed"/>).
+    /// </summary>
+    public IEnumerable<Trigger> TriggersOn(ObjectName parent) =>
+        triggersOn[parent].Concat((triggersElsewhere ??= [.. Triggers.Where(t => !IsTableOrView(t.Parent))]).Where(t => t.Parent != parent && MayBeNamed(t.Parent, parent)));
 
-    /// <summary>The foreign keys with actions that reference this table: deleting or updating its rows changes theirs.</summary>
-    public IEnumerable<CascadingKey> CascadingKeysTo(ObjectName referenced) => keysTo[referenced];
+    /// <summary>
+    /// The foreign keys with actions that reference this table: deleting or updating its rows changes theirs. One that names no table the
+    /// model has counts where its name may be this one's, as a trigger's does (<see cref="TriggersOn"/>).
+    /// </summary>
+    public IEnumerable<CascadingKey> CascadingKeysTo(ObjectName referenced) =>
+        keysTo[referenced].Concat((keysElsewhere ??= [.. CascadingKeys.Where(k => !IsTableOrView(k.Referenced))]).Where(k => k.Referenced != referenced && MayBeNamed(k.Referenced, referenced)));
+
+    private List<Trigger>? triggersElsewhere;
+    private List<CascadingKey>? keysElsewhere;
+
+    private bool IsTableOrView(ObjectName name) => FindTable(name) is not null || FindReadable(name) is not null;
+
+    /// <summary>
+    /// Whether the database may take <paramref name="written"/>, a name of this database written in a statement, for
+    /// <paramref name="declared"/>: unless the catalog's collation tells their names or their schemas apart.
+    /// </summary>
+    public bool MayBeNamed(ObjectName written, ObjectName declared) =>
+        written.Database is null && declared.Database is null && Names.May(written.Name, declared.Name) && Names.May(written.Schema, declared.Schema);
 
     private static T[] Keyed<T>(IEnumerable<T> objects, Dictionary<ObjectName, T> into)
         where T : SchemaObject

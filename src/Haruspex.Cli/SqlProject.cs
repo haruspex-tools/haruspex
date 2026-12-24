@@ -85,7 +85,7 @@ internal sealed class SqlProject
     /// <param name="catalogCollation">The config file's <c>catalogCollation</c>, used only when the source records none.</param>
     public static SqlProject Load(string directory, string? collation = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null, string? catalogCollation = null)
     {
-        var read = SqlScriptFolder.Read(directory, queries);
+        var read = SqlScriptFolder.Read(directory, queries, collation, catalogCollation);
         var (model, diagnostics) = Described(Declared(read.Model, collation, compatibilityLevel, catalogCollation), read.Diagnostics, descriptions);
         return new SqlProject(model, diagnostics, _ => directory, source => WithDeclaredLevel(source, read.Model, compatibilityLevel));
     }
@@ -104,7 +104,7 @@ internal sealed class SqlProject
     /// <param name="catalogCollation">The config file's <c>catalogCollation</c>, used only when the source records none.</param>
     public static SqlProject LoadFolders(string directory, IReadOnlyList<string> folders, string? collation = null, IReadOnlyList<string>? named = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null, string? catalogCollation = null)
     {
-        var read = SqlScriptFolder.ReadFolders(directory, folders, named, queries);
+        var read = SqlScriptFolder.ReadFolders(directory, folders, named, queries, collation, catalogCollation);
         var (model, diagnostics) = Described(Declared(read.Model, collation, compatibilityLevel, catalogCollation), read.Diagnostics, descriptions);
 
         // The folders as found on disk, as the locations name them, so that a change of case alone in the list changes nothing.
@@ -165,7 +165,7 @@ internal sealed class SqlProject
     /// <param name="queries">The application's query files, read with the project for what they may change; none by default.</param>
     /// <param name="catalogCollation">The config file's <c>catalogCollation</c>, used only when the source records none.</param>
     public static SqlProject LoadProject(string project, IReadOnlyList<string> references, string? collation = null, IReadOnlyCollection<string>? builds = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null, string? catalogCollation = null) =>
-        LoadProject(project, SqlProjectReader.Read(project, references, builds, queries), collation, descriptions, compatibilityLevel, catalogCollation);
+        LoadProject(project, SqlProjectReader.Read(project, references, builds, queries, collation, catalogCollation), collation, descriptions, compatibilityLevel, catalogCollation);
 
     /// <summary>The project at <paramref name="project"/>, from what reading it found.</summary>
     /// <param name="project">The <c>.sqlproj</c>.</param>
@@ -200,7 +200,7 @@ internal sealed class SqlProject
     /// <param name="catalogCollation">The config file's <c>catalogCollation</c>, used only when the source records none.</param>
     public static SqlProject LoadPackage(string package, IReadOnlyList<string> references, string? collation = null, IReadOnlyCollection<string>? builds = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null, string? catalogCollation = null)
     {
-        var read = DacpacReader.Read(package, references, builds, queries);
+        var read = DacpacReader.Read(package, references, builds, queries, collation, catalogCollation);
         var folders = Folders(read.References.Select(r => r.Found).Prepend(read.Package).OfType<LoadedPackage>());
         var beside = Path.GetDirectoryName(Path.GetFullPath(package)) ?? ".";
         var (model, diagnostics) = Described(Declared(read.Model, collation, compatibilityLevel, catalogCollation), read.Diagnostics, descriptions);

@@ -15,6 +15,12 @@ namespace Haruspex.SqlServer.Sources;
 /// </remarks>
 internal sealed class SchemaDeclarations
 {
+    /// <summary>
+    /// How the database compares names, which decides which object a statement that writes another spelling may be about
+    /// (<see cref="ObjectsMeant"/>): set before anything is read, from the collations the source or the config file names.
+    /// </summary>
+    public NameComparison Names { get; init; } = NameComparison.Of(null, null);
+
     /// <summary>Problems found while reading: parse errors and objects defined twice.</summary>
     public List<Diagnostic> Diagnostics { get; } = [];
 
@@ -48,6 +54,12 @@ internal sealed class SchemaDeclarations
 
     /// <summary>Each script's change to each procedure, in the order read (<see cref="Change{T}"/>).</summary>
     public Dictionary<ObjectName, List<Change<Procedure>>> ProcedureChanges { get; } = [];
+
+    /// <summary>
+    /// Every <c>CREATE OR ALTER</c> of a procedure or a function, in the order read: it replaces one whose name is the same under the
+    /// database's collation, though written another way (<see cref="DefinitionsInEffect.Modules"/>).
+    /// </summary>
+    public List<Redefinition> CreatedOrAltered { get; } = [];
 
     /// <summary>Every definition of a number other than 1 of a numbered procedure, wherever it is, in the order read (<see cref="SettleNumbers"/>).</summary>
     public List<OtherNumber> OtherNumbers { get; } = [];
@@ -151,8 +163,8 @@ internal sealed class SchemaDeclarations
     /// <summary>
     /// Whether nothing is declared: no definition, no change to one, nothing that may disable a constraint, and no error. Every
     /// record above counts, so a property added there must be added here too (<c>SchemaDeclarationsTests</c> lists them); a warning
-    /// alone leaves the declarations empty, since it changes nothing that is read. So do <see cref="TakenAway"/>, <see cref="OtherNames"/> and
-    /// <see cref="DroppedSchemas"/>, which only cast doubt on what the others hold.
+    /// alone leaves the declarations empty, since it changes nothing that is read. So do <see cref="TakenAway"/>, <see cref="OtherNames"/>,
+    /// <see cref="DroppedSchemas"/> and <see cref="CreatedOrAltered"/>, which only cast doubt on what the others hold.
     /// </summary>
     public bool IsEmpty =>
         !Diagnostics.Any(d => d.IsError)
@@ -304,7 +316,7 @@ internal sealed class SchemaDeclarations
     private IEnumerable<Procedure> ProceduresInEffect()
     {
         var numbered = OtherNumbers.Select(o => o.Name).ToHashSet();
-        return DefinitionsInEffect.Modules(Procedures, ProcedureChanges, (procedure, why) => procedure with { Redefinition = why }, alterAloneStands: true)
+        return DefinitionsInEffect.Modules(Procedures, ProcedureChanges, (procedure, why) => procedure with { Redefinition = why }, alterAloneStands: true, CreatedOrAltered.Where(c => c.Statement == RedefiningStatement.CreateOrAlterProcedure), Meant())
             .Select(p => numbered.Contains(p.Name) ? p with { Numbered = true } : p);
     }
 
@@ -387,21 +399,22 @@ internal sealed class SchemaDeclarations
     /// </param>
     public DatabaseModel ToModel(DatabaseSettings? settings = null, IEnumerable<UnreadPart>? unread = null, IReadOnlyDictionary<string, DatabaseModel>? databases = null, bool keysNotEnforced = false)
     {
-        var deployed = DefinitionsInEffect.Deployed(Deployed, UnreadDeployments);
-        var changed = TablesChangedAnywhere();
+        var meant = Meant();
+        var deployed = DefinitionsInEffect.Deployed(Deployed, UnreadDeployments, meant);
+        var changed = TablesChangedAnywhere(meant);
         var (enforcement, disables) = RenamedConstraints();
         return new(
-            [.. Tables.Values.Select(t => WithFullTextKeys(ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(t, MaskChanges), AddedKeys), enforcement, disables))).Select(t => keysNotEnforced ? TargetPlatform.WithoutKeys(t) : t).Select(AsLeft)],
+            [.. Tables.Values.Select(t => WithFullTextKeys(ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(t, MaskChanges, meant), AddedKeys), enforcement, disables, meant))).Select(t => keysNotEnforced ? TargetPlatform.WithoutKeys(t) : t).Select(AsLeft)],
             UserTypes.Values.Select(AsLeft),
             ProceduresInEffect()
                 .Select(p => p.Redefinition is null && deployed(p.Name) is { } why ? p with { Redefinition = why } : p),
-            DefinitionsInEffect.Modules(Functions, FunctionChanges, (function, why) => function with { Redefinition = why }, alterAloneStands: false)
+            DefinitionsInEffect.Modules(Functions, FunctionChanges, (function, why) => function with { Redefinition = why }, alterAloneStands: false, CreatedOrAltered.Where(c => c.Statement == RedefiningStatement.CreateOrAlterFunction), meant)
                 .Select(f => f.Redefinition is null && deployed(f.Name) is { } why ? f with { Redefinition = why } : f).Select(AsLeft),
-            DefinitionsInEffect.Views(Views).Select(v => v.Redefinition is null && deployed(v.Name) is { } why ? v with { Redefinition = why } : v).Select(AsLeft),
+            DefinitionsInEffect.Views(Views, meant).Select(v => v.Redefinition is null && deployed(v.Name) is { } why ? v with { Redefinition = why } : v).Select(AsLeft),
             SettleSynonyms(),
             Triggers,
             CascadingKeys,
-            [.. changed.Values, .. DefinitionsInEffect.TablesChangedAfter(Tables, changed, PeriodDrops, UnreadDeployments)])
+            [.. changed.Values, .. DefinitionsInEffect.TablesChangedAfter(Tables, changed, PeriodDrops, UnreadDeployments, meant)])
         {
             Settings = settings,
             DefaultCollation = settings?.Collation,
@@ -411,9 +424,9 @@ internal sealed class SchemaDeclarations
             ExtendedProperties = [.. ExtendedProperties.Select(p => Dacpacs.PackageProperties.Settle(p, ColumnOwner, ParameterOwner))],
             XmlSchemaCollections = [.. XmlSchemaCollections.Values.Select(WithAdditions)],
             Sequences = [.. Sequences.Values.Select(AsLeft)],
-            Schemas = [.. Schemas.Where(s => !DroppedSchemas.Contains(s.Name, StringComparer.OrdinalIgnoreCase))],
+            Schemas = [.. Schemas.Where(s => !DroppedSchemas.Any(d => MayBe(d, s.Name)))],
             OtherNames = [.. AddedConstraints, .. OtherNames],
-            Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Contains(a.Name, StringComparer.OrdinalIgnoreCase) ? a with { Definition = null } : a)],
+            Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Any(n => MayBe(n, a.Name)) ? a with { Definition = null } : a)],
             DdlTriggers = DdlTriggers,
             NameChanges = [.. NameChanges],
             UnreadTriggers = [.. UnreadDeployments.Where(u => u.MayCreateTriggers).Select(u => new UnreadTriggers(u.TriggerNames is { } names ? [.. names.Order(StringComparer.OrdinalIgnoreCase)] : null, u.At))],
@@ -423,18 +436,34 @@ internal sealed class SchemaDeclarations
     /// <summary>The object, marked as one that may not stand where a script may take it away or rename it or a part of it.</summary>
     private T AsLeft<T>(T named)
         where T : SchemaObject =>
-        named.MayNotStand is null && TakenAway.Any(t => t.Length == 0 || t.Equals(named.Name.Name, StringComparison.OrdinalIgnoreCase)) ? named with { MayNotStand = "a statement that drops, moves or renames it" } : named;
+        named.MayNotStand is null && TakenAway.Any(t => t.Length == 0 || MayBe(t, named.Name.Name)) ? named with { MayNotStand = "a statement that drops, moves or renames it" } : named;
+
+    /// <summary>Which of the objects read a statement may be about, from the name it writes.</summary>
+    private ObjectsMeant Meant() => new(Names, [.. Tables.Keys, .. Views.Keys, .. Synonyms.Keys, .. Functions.Keys, .. Procedures.Keys]);
+
+    /// <summary>Whether a name written may be a declared one: ignoring case, as every name here is found, or as the database's collation may take it.</summary>
+    private bool MayBe(string written, string declared) => NameComparison.Folds(written, declared) || Names.May(written, declared);
 
     /// <summary>
-    /// The first change of each table, with every table that a change a body writes without a schema may be
-    /// (<see cref="AnySchemaTableChanges"/>): one of that name in any schema.
+    /// The first change of each table: one that names it, one whose name for it the database may take for the table's, or one a body
+    /// writes without a schema (<see cref="AnySchemaTableChanges"/>), which may be of a table of that name in any schema.
     /// </summary>
-    private Dictionary<ObjectName, Redefinition> TablesChangedAnywhere()
+    private Dictionary<ObjectName, Redefinition> TablesChangedAnywhere(ObjectsMeant meant)
     {
         var changed = new Dictionary<ObjectName, Redefinition>(TableChanges);
+        if (TableChanges.Count > 0)
+        {
+            var otherwise = meant.Otherwise(TableChanges.Where(c => !meant.Declares(c.Key)).Select(c => (c.Key, c.Value)));
+            foreach (var table in Tables.Keys)
+            {
+                if (otherwise(table) is { } change)
+                    changed.TryAdd(table, change with { Name = table });
+            }
+        }
+
         foreach (var change in AnySchemaTableChanges)
         {
-            foreach (var table in Tables.Keys.Where(t => t.Name.Equals(change.Name.Name, StringComparison.OrdinalIgnoreCase)))
+            foreach (var table in Tables.Keys.Where(t => meant.May(change.Name, false, t)))
                 changed.TryAdd(table, change with { Name = table });
         }
 
@@ -455,11 +484,11 @@ internal sealed class SchemaDeclarations
         List<KeyDisable> disables = [.. KeyDisables];
         foreach (var change in renamed)
         {
-            foreach (var table in Tables.Values.Where(t => change.Schema is null || t.Name.Schema.Equals(change.Schema, StringComparison.OrdinalIgnoreCase)))
+            foreach (var table in Tables.Values.Where(t => change.Schema is null || MayBe(change.Schema, t.Name.Schema)))
             {
-                foreach (var check in table.Checks.Select(c => c.Name).OfType<string>().Where(n => change.Name.Equals(n, StringComparison.OrdinalIgnoreCase)))
+                foreach (var check in table.Checks.Select(c => c.Name).OfType<string>().Where(n => MayBe(change.Name, n)))
                     enforcement.Add(new Enforcement(table.Name, true, false, [check], change.At, enforcement.Count, false));
-                foreach (var key in table.UniqueKeys.Where(k => change.Name.Equals(k.Name, StringComparison.OrdinalIgnoreCase)))
+                foreach (var key in table.UniqueKeys.Where(k => k.Name is { } named && MayBe(change.Name, named)))
                     disables.Add(new KeyDisable(table.Name, true, key.Name, change.At));
             }
         }
@@ -474,7 +503,10 @@ internal sealed class SchemaDeclarations
     /// </summary>
     private XmlSchemaCollection WithAdditions(XmlSchemaCollection collection)
     {
-        var added = XmlSchemaAdditions.Where(a => a.Collection.Equals(collection.Name)).Select(a => a.Schema).ToList();
+        // One that writes another name the database may take for this collection's may add to it, so what it holds isn't known.
+        var added = XmlSchemaAdditions.Where(a => a.Collection.Equals(collection.Name)).Select(a => a.Schema)
+            .Concat(XmlSchemaAdditions.Where(a => !XmlSchemaCollections.ContainsKey(a.Collection) && Names.May(a.Collection.Name, collection.Name.Name) && Names.May(a.Collection.Schema, collection.Name.Schema)).Select(_ => (string?)null))
+            .ToList();
         var whole = added.Count == 0 ? collection
             : collection.Schemas.Count == 0 || added.Any(a => a is null) ? collection with { Schemas = [] }
             : collection with { Schemas = [.. collection.Schemas, .. added.OfType<string>()] };

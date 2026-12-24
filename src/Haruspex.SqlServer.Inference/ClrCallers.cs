@@ -28,7 +28,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="model">The model.</param>
 internal sealed class ClrCallers(DatabaseModel model)
 {
-    private readonly Lazy<(Dictionary<ObjectName, string> Functions, Dictionary<string, string> Names)> found = new(() => Find(model));
+    private readonly Lazy<(Dictionary<ObjectName, string> Functions, NameMap<string> Names)> found = new(() => Find(model));
 
     /// <summary>
     /// What a call of the scalar function <paramref name="function"/> reaches: its own name for a CLR function's, the CLR function
@@ -37,15 +37,15 @@ internal sealed class ClrCallers(DatabaseModel model)
     public string? Of(ObjectName function) => found.Value.Functions.GetValueOrDefault(function);
 
     /// <summary>What a name written in a definition may reach, by its last part alone; null when it reaches none.</summary>
-    public string? Named(string name) => found.Value.Names.GetValueOrDefault(name);
+    public string? Named(string name) => found.Value.Names.MayBe(name).FirstOrDefault().Value;
 
     /// <summary>Whether the model has a CLR scalar function at all, so that any name may reach one.</summary>
     public bool Any => found.Value.Functions.Count > 0;
 
-    private static (Dictionary<ObjectName, string>, Dictionary<string, string>) Find(DatabaseModel model)
+    private static (Dictionary<ObjectName, string>, NameMap<string>) Find(DatabaseModel model)
     {
         var functions = new Dictionary<ObjectName, string>();
-        var named = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var named = new NameMap<string>(model.Names);
         foreach (var function in model.Functions.OfType<ScalarFunction>().Where(f => f.Body is ClrBody))
         {
             functions[function.Name] = function.Name.ToString();
@@ -70,7 +70,7 @@ internal sealed class ClrCallers(DatabaseModel model)
             changed = false;
             foreach (var (definition, names) in bodies.Where(b => !done.Contains(b.Object.Name)))
             {
-                var reaches = names is null ? unread : names.Select(n => named.GetValueOrDefault(n)).FirstOrDefault(r => r is not null);
+                var reaches = names is null ? unread : names.SelectMany(named.MayBe).FirstOrDefault().Value;
                 if (reaches is null)
                     continue;
                 done.Add(definition.Name);
@@ -80,13 +80,10 @@ internal sealed class ClrCallers(DatabaseModel model)
                 changed = true;
             }
 
-            foreach (var (name, target) in synonyms.Where(s => !named.ContainsKey(s.Name.Name)))
+            foreach (var (name, target) in synonyms.Where(s => !named.Contains(s.Name.Name)))
             {
-                if (named.GetValueOrDefault(target) is { } reaches)
-                {
-                    named[name.Name] = reaches;
-                    changed = true;
-                }
+                if (named.MayBe(target).FirstOrDefault().Value is { } reaches)
+                    changed |= named.TryAdd(name.Name, reaches);
             }
         }
         while (changed);

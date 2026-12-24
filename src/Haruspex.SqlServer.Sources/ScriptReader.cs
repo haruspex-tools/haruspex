@@ -164,6 +164,8 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             case CreateProcedureStatement or CreateOrAlterProcedureStatement:
                 var procedure = ModuleReader.Procedure((ProcedureStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff };
                 procedures.Create(procedure.Name, procedure, At(statement), statement is CreateOrAlterProcedureStatement);
+                if (statement is CreateOrAlterProcedureStatement)
+                    into.CreatedOrAltered.Add(Changed(procedure.Name, RedefiningStatement.CreateOrAlterProcedure, statement));
                 break;
             case AlterProcedureStatement alter:
                 var altered = ModuleReader.Procedure(alter, file) with { AnsiNullsOff = ansiNullsOff };
@@ -172,6 +174,8 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             case CreateFunctionStatement or CreateOrAlterFunctionStatement:
                 var function = ModuleReader.Function((FunctionStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff };
                 functions.Create(function.Name, function, At(statement), statement is CreateOrAlterFunctionStatement);
+                if (statement is CreateOrAlterFunctionStatement)
+                    into.CreatedOrAltered.Add(Changed(function.Name, RedefiningStatement.CreateOrAlterFunction, statement));
                 break;
             case AlterFunctionStatement alter:
                 var alteredFunction = ModuleReader.Function(alter, file) with { AnsiNullsOff = ansiNullsOff };

@@ -30,8 +30,8 @@ public partial class SqlProjectReaderTests
 
         var unread = Assert.Single(read.Model.UnreadTriggers);
         Assert.Equal("deploy/post.sql:1:1", unread.At.ToString());
-        Assert.True(unread.MayBeOn(new ObjectName("dbo", "ingot")));
-        Assert.False(unread.MayBeOn(new ObjectName("dbo", "mould")));
+        Assert.True(unread.MayBeOn(new ObjectName("dbo", "ingot"), NameComparison.Of(null, null)));
+        Assert.False(unread.MayBeOn(new ObjectName("dbo", "mould"), NameComparison.Of(null, null)));
     }
 
     [Theory]
@@ -45,7 +45,7 @@ public partial class SqlProjectReaderTests
         var read = WithPost(folder, post);
 
         var unread = Assert.Single(read.Model.UnreadTriggers);
-        Assert.True(unread.MayBeOn(new ObjectName("dbo", "mould")));
+        Assert.True(unread.MayBeOn(new ObjectName("dbo", "mould"), NameComparison.Of(null, null)));
     }
 
     [Fact]

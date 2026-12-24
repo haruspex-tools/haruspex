@@ -27,7 +27,68 @@ public class NameClaimObservationTests(SqlServerFixture server)
             "Latin1_General_100_CI_AI", Catalog, "NULL",
             "CREATE TABLE dbo.a (café int NULL);", "CREATE TABLE dbo.b (cafe int NOT NULL);", "INSERT dbo.a VALUES (NULL); INSERT dbo.b VALUES (1);",
             "CREATE PROCEDURE dbo.p AS SELECT x.r FROM dbo.a CROSS APPLY (SELECT café AS r FROM dbo.b) AS x;"),
+
+        ["a check disabled by its name and a space"] = new(
+            "Latin1_General_100_CI_AS", null, "zz",
+            Checked("t", "ck"), "ALTER TABLE dbo.t NOCHECK CONSTRAINT [ck ];", "INSERT dbo.t VALUES (1, 'zz');", ReadsK("t")),
+        ["a check disabled by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "zz",
+            Checked("t", "cafe"), "ALTER TABLE dbo.t NOCHECK CONSTRAINT [café];", "INSERT dbo.t VALUES (1, 'zz');", ReadsK("t")),
+        ["another check validated, by case"] = new(
+            "Latin1_General_100_CS_AS", null, "zz",
+            "CREATE TABLE dbo.t (id int NOT NULL CONSTRAINT CK CHECK (id > 0), k varchar(5) NOT NULL CONSTRAINT ck CHECK (k IN ('a','b')));",
+            "ALTER TABLE dbo.t NOCHECK CONSTRAINT ck; INSERT dbo.t VALUES (1, 'zz'); ALTER TABLE dbo.t WITH CHECK CHECK CONSTRAINT CK;", ReadsK("t")),
+        ["a check disabled on its table, named with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "zz",
+            Checked("cafe", "ck"), "ALTER TABLE dbo.[café] NOCHECK CONSTRAINT ck;", "INSERT dbo.cafe VALUES (1, 'zz');", ReadsK("cafe")),
+        ["a check disabled on its table, named with a sharp s"] = new(
+            "Latin1_General_100_CI_AS", null, "zz",
+            Checked("strasse", "ck"), "ALTER TABLE dbo.[straße] NOCHECK CONSTRAINT ck;", "INSERT dbo.strasse VALUES (1, 'zz');", ReadsK("strasse")),
+        ["a check disabled on its table, in a schema named with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "zz",
+            "CREATE SCHEMA cafe;", "CREATE TABLE cafe.t (id int NOT NULL, k varchar(5) NOT NULL CONSTRAINT ck CHECK (k IN ('a','b')));", "ALTER TABLE [café].t NOCHECK CONSTRAINT ck;",
+            "INSERT cafe.t VALUES (1, 'zz');", "CREATE PROCEDURE dbo.p AS SELECT k FROM cafe.t;"),
+        ["a key disabled by its name and a space"] = new(
+            "Latin1_General_100_CI_AS", null, "1, 2",
+            "CREATE TABLE dbo.t (id int NOT NULL CONSTRAINT uq UNIQUE, v int NOT NULL);", "ALTER INDEX [uq ] ON dbo.t DISABLE;", "INSERT dbo.t VALUES (1, 1), (1, 2);",
+            "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.t WHERE id = 1 ORDER BY v;"),
+        ["a mask added by a column's name and a space"] = new(
+            "Latin1_General_100_CI_AS", null, "xxxx",
+            "CREATE TABLE dbo.t (id int NOT NULL, card char(8) NOT NULL);", "ALTER TABLE dbo.t ALTER COLUMN [card ] ADD MASKED WITH (FUNCTION = 'default()');", "INSERT dbo.t VALUES (1, 'abcdefgh');",
+            "CREATE USER low WITHOUT LOGIN; GRANT SELECT ON dbo.t TO low;", "CREATE PROCEDURE dbo.p AS EXECUTE AS USER = 'low'; SELECT card FROM dbo.t; REVERT;"),
+        ["a mask read by a function, by its table's name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "xxxx",
+            "CREATE TABLE dbo.cafe (id int NOT NULL, card char(8) MASKED WITH (FUNCTION = 'default()') NOT NULL);", "INSERT dbo.cafe VALUES (1, 'abcdefgh');",
+            "CREATE FUNCTION dbo.f() RETURNS char(8) AS BEGIN RETURN (SELECT TOP (1) card FROM dbo.[café]) END;",
+            "CREATE USER low WITHOUT LOGIN; GRANT EXECUTE ON dbo.f TO low; GRANT SELECT ON dbo.cafe TO low;", "CREATE PROCEDURE dbo.p AS EXECUTE AS USER = 'low'; SELECT dbo.f() AS v; REVERT;"),
+        ["a column altered on its table, named with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE TABLE dbo.cafe (v int NOT NULL);", "ALTER TABLE dbo.[café] ALTER COLUMN v int NULL;", "INSERT dbo.cafe VALUES (NULL);", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.cafe;"),
+        ["a procedure altered by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE PROCEDURE dbo.cafe AS SELECT 1 AS v;", "ALTER PROCEDURE dbo.[café] AS SELECT CAST(NULL AS int) AS v;", "CREATE PROCEDURE dbo.p AS EXEC dbo.cafe;"),
+        ["a procedure created or altered by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE PROCEDURE dbo.cafe AS SELECT 1 AS v;", "CREATE OR ALTER PROCEDURE dbo.[café] AS SELECT CAST(NULL AS int) AS v;", "CREATE PROCEDURE dbo.p AS EXEC dbo.cafe;"),
+        ["a function altered by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE FUNCTION dbo.cafe() RETURNS TABLE AS RETURN SELECT 1 AS v;", "ALTER FUNCTION dbo.[café]() RETURNS TABLE AS RETURN SELECT CAST(NULL AS int) AS v;", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.cafe();"),
+        ["a view altered by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "ALTER VIEW dbo.[café] AS SELECT CAST(NULL AS int) AS v;", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.cafe;"),
+        ["a trigger on its table, named with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE TABLE dbo.cafe (v int NOT NULL);", "CREATE TRIGGER dbo.tr ON dbo.[café] AFTER INSERT AS SELECT CAST(NULL AS int) AS v;",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; INSERT dbo.cafe VALUES (1); SELECT 1 AS v;"),
+        ["a table written by its name with an accent, whose trigger selects"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE TABLE dbo.cafe (v int NOT NULL);", "CREATE TRIGGER dbo.tr ON dbo.cafe AFTER INSERT AS SELECT CAST(NULL AS int) AS v;",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; INSERT dbo.[café] VALUES (1); SELECT 1 AS v;"),
     };
+
+    private static string Checked(string table, string check) => $"CREATE TABLE dbo.{table} (id int NOT NULL, k varchar(5) NOT NULL CONSTRAINT {check} CHECK (k IN ('a','b')));";
+
+    private static string ReadsK(string table) => $"CREATE PROCEDURE dbo.p AS SELECT k FROM dbo.{table};";
 
     public static TheoryData<string> Names => [.. Cases.Keys];
 
@@ -49,7 +110,7 @@ public class NameClaimObservationTests(SqlServerFixture server)
         Assert.Equal(returned, string.Join(", ", rows));
 
         // Both with the catalog's collation declared and without, which is all a folder of scripts says.
-        foreach (var said in new[] { catalog, null })
+        foreach (var said in new[] { catalog ?? "DATABASE_DEFAULT", null })
         {
             var scripts = batches.Where(b => !b.StartsWith("INSERT", StringComparison.Ordinal)).Select((b, i) => ($"{i.ToString("00", CultureInfo.InvariantCulture)}.sql", b));
             var document = InferProcedure.InferUnder(collation, said, "dbo.p", [.. scripts]);

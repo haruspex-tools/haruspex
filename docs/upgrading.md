@@ -218,6 +218,9 @@ examples of what 0.1.0 does, not all of it:
   ignores accents, may be unknown now. The database may compare its names by another collation than its own, and most sources don't
   say. Give it as [`catalogCollation`](configuration.md#the-collation-of-the-databases-names-catalogcollation), or write the name
   as it is declared ([decision 0248](decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)).
+- **A constraint, key, column, table or module that a script disables, masks, changes or drops by another spelling** (a space at the
+  end, or an accent or a case the database's collation may ignore) loses the claim that rested on it. The script was taken for one
+  about nothing.
 - **A key named `constructor` or `prototype`** in a map, any JSON or an object declared to allow other keys is kept and checked by the Valibot
   module, as the Zod module does. Before, it was dropped without a check, so a map of numbers was accepted with text at such a key, and is refused now.
 - **A key of JSON that may be absent, named as a member every object inherits**, such as `constructor` or `valueOf`, stops the run, and nothing is

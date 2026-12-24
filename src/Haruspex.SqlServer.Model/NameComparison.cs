@@ -257,6 +257,20 @@ public sealed partial class NameComparison
     /// <param name="b">The other.</param>
     public bool May(string a, string b) => Compare(a, b) != NameMatch.Different;
 
+    /// <summary>
+    /// What a name of ASCII characters alone is looked up by (<see cref="NameMap{T}"/>): two such names that may be one share a key.
+    /// Null for a name with any other character, and under a collation haruspex doesn't know, where any two may be one.
+    /// </summary>
+    internal IReadOnlyList<string>? AsciiKeys(string name)
+    {
+        var trimmed = name.AsSpan().TrimEnd(' ');
+        if (!IsAscii(trimmed) || (rule == Rule.NotModelled && either is null))
+            return null;
+        if (either is var (one, other))
+            return one.AsciiKeys(name) is { } first && other.AsciiKeys(name) is { } second ? [.. first.Select(k => "1" + k), .. second.Select(k => "2" + k)] : null;
+        return [rule == Rule.ByMoreThanCase ? Reduced(trimmed).ToString() : trimmed.ToString().ToUpperInvariant()];
+    }
+
     /// <summary>Whether SQL Server takes <paramref name="a"/> and <paramref name="b"/> for one name under this collation.</summary>
     /// <param name="a">One name, as declared or written, without brackets.</param>
     /// <param name="b">The other.</param>
