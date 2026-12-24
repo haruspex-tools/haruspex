@@ -30,7 +30,7 @@ internal sealed partial class Typer
         var members = new List<BoundQuery>();
         var operators = new List<BinaryQueryExpression>();
         Flatten(bound, members, operators);
-        var rows = members.Select(m => m is BoundParenthesis p ? Parenthesised(p, outer) : Query(m, outer)).ToList();
+        var rows = members.Select(m => members.Count > 1 && OwnDocument(m) is { } document ? document : m is BoundParenthesis p ? Parenthesised(p, outer) : Query(m, outer)).ToList();
         return Limited(rows.Count == 1 ? rows[0] : Combine(rows, operators, At(bound.Syntax), CombinedAtOnce(members, operators)), OffsetOf(bound.Syntax));
     }
 
@@ -47,6 +47,14 @@ internal sealed partial class Typer
             && (operators.Count < 2 || operators[0].BinaryQueryExpressionType != BinaryQueryExpressionType.Except);
     }
 
+    /// <summary>
+    /// The row of a query of a set operation that has a FOR clause for itself: created only beside an INTERSECT (<see cref="SetOperationFor"/>), where it
+    /// compares the text of a document with the other query's values. Not modelled, so its columns are unknown. Null for any other query.
+    /// </summary>
+    private Row? OwnDocument(BoundQuery member) => SetOperationFor.OfOne(member.Syntax) is { } clause
+        ? new Row([], Unsupported(IrUnknownReason.UnsupportedQuery, $"{(clause is XmlForClause ? "FOR XML" : "FOR JSON")} on a query of an INTERSECT is that query's alone, not the whole's, which is not modelled.", At(clause)))
+        : null;
+
     /// <summary>A statement's own query, bound with the names in force at <paramref name="at"/>, outside any other query.</summary>
     internal Row Outermost(QueryExpression query, ReadScope at) => Query(binder.Bind(query, null, at.Names), at);
 
@@ -56,11 +64,11 @@ internal sealed partial class Typer
     /// <summary>
     /// The FOR clause of a query expression. A set operation's ORDER BY, OFFSET and FOR belong to the whole of it, but the
     /// parser puts them on its last query when it is a subquery or a derived table, and on the set operation itself only when
-    /// it is a statement's; so they are looked for in both places. A query in parentheses keeps its own. (SQL Server refuses
-    /// FOR on a set operation anywhere but a statement, 1086, observed: A_for_json_subquery_over_a_set_operation_needs_a_derived_table;
-    /// so in a subquery this only stops the last query being read as a plain one.)
+    /// it is a statement's; so they are looked for in both places. A query in parentheses keeps its own. SQL Server refuses
+    /// FOR there on a set operation anywhere but a statement (1086, <see cref="SetOperationFor"/>), so in a subquery this only stops the
+    /// last query being read as a plain one; but after an INTERSECT it creates the module, and FOR is the last query's alone.
     /// </summary>
-    internal static ForClause? ForOf(QueryExpression query) => query.ForClause ?? (query is BinaryQueryExpression ? Last(query)?.ForClause : null);
+    internal static ForClause? ForOf(QueryExpression query) => ForClauses.OfWhole(query);
 
     /// <summary>The OFFSET clause of a query expression; see <see cref="ForOf"/>.</summary>
     /// <remarks>
@@ -115,7 +123,7 @@ internal sealed partial class Typer
         if (rows.Any(r => r.Columns.Count != count))
         {
             // SQL Server refuses it (205), so the procedure is never created; nothing to describe.
-            var refused = Value.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, "The queries of this set operation list different numbers of columns, which SQL Server refuses.", at));
+            var refused = Value.Unknown(Unsupported(IrUnknownReason.Refused, "The queries of this set operation list different numbers of columns, which SQL Server refuses.", at));
             return new Row([.. rows[0].Columns.Select(c => c with { Value = refused, Origin = null, Description = null, Bare = null })], null);
         }
 
@@ -379,7 +387,7 @@ internal sealed partial class Typer
         {
             List<string> columns = reference.SchemaDeclarationItems.Count == 0 ? ["key", "value", "type"] : [.. reference.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
             return columns.Distinct(NameComparison.Folded).Count() != columns.Count
-                ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{name}: its column names are not distinct.", at))
+                ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}: its column names are not distinct.", at))
                 : new LocalRelationValues([.. columns], [.. traced], null);
         }
 
@@ -421,7 +429,7 @@ internal sealed partial class Typer
         }
 
         if (names.Distinct(NameComparison.Folded).Count() != names.Count)
-            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{name}: its column names are not distinct.", at));
+            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}: its column names are not distinct.", at));
         return new LocalRelationValues([.. names], [.. values], null);
     }
 }

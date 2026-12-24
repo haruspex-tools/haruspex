@@ -143,7 +143,10 @@ public class DeclaredLevelTests
         Assert.Equal(level, Recorded(folder));
         Assert.Equal("0.49", folder["irVersion"]!.GetValue<string>());
         Assert.Null(Recorded(recorded));
-        Assert.NotEqual("0.49", recorded["irVersion"]!.GetValue<string>());
+
+        // The project's level isn't recorded, but a refusal is of the same version.
+        var refused = recorded["unknowns"]!.AsArray().Any(u => u!["reason"]!.GetValue<string>() == "refused");
+        Assert.Equal(refused, recorded["irVersion"]!.GetValue<string>() == "0.49");
     }
 
     [Theory]
