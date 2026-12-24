@@ -11,6 +11,12 @@ internal static class MarkdownText
     private static readonly HashSet<string> Skipped = new(StringComparer.Ordinal) { ".git", "bin", "obj", "node_modules" };
 
     /// <summary>
+    /// Where the tests that run generated code write it, a folder for each run, which git ignores. Each folder is deleted when its test
+    /// ends, so a file listed from one may be gone when it is read.
+    /// </summary>
+    private const string Written = "tests/emit-check/accept";
+
+    /// <summary>
     /// The Markdown that documents haruspex, as paths relative to the repository root: every <c>.md</c> file but the house
     /// style guide, whose examples are there to show a rule, and the prose checks' fixtures, which break rules on purpose.
     /// </summary>
@@ -21,14 +27,14 @@ internal static class MarkdownText
             .Where(f => f != "docs/style.md" && !f.StartsWith("tests/prose/fixtures/", StringComparison.Ordinal)),
     ];
 
-    /// <summary>Every Markdown file under <paramref name="folder"/>, in a stable order, build output and packages left out.</summary>
+    /// <summary>Every Markdown file under <paramref name="folder"/>, in a stable order, build output, packages and what tests write left out.</summary>
     public static IEnumerable<string> Files(string folder)
     {
         foreach (var file in Directory.EnumerateFiles(folder, "*.md").Order(StringComparer.Ordinal))
             yield return file;
         foreach (var sub in Directory.EnumerateDirectories(folder).Order(StringComparer.Ordinal))
         {
-            if (!Skipped.Contains(Path.GetFileName(sub)))
+            if (!Skipped.Contains(Path.GetFileName(sub)) && Relative(sub) != Written)
             {
                 foreach (var file in Files(sub))
                     yield return file;

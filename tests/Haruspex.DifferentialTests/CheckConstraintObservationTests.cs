@@ -1,5 +1,7 @@
 using Haruspex.DifferentialTests.Server;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
+using Haruspex.SqlServer.Sources;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
@@ -152,6 +154,46 @@ public class CheckConstraintObservationTests(SqlServerFixture server)
     [InlineData("nvarchar(10) COLLATE Latin1_General_100_BIN2", "N'Ω'", "N'Ω'", true)]
     public async Task A_literal_without_n_is_converted_to_the_databases_code_page_before_it_is_compared(string column, string item, string value, bool stored) =>
         Assert.Equal(stored, await Succeeds($"CREATE TABLE dbo.obs (s {column} NULL CHECK (s IN ({item}, 'ok')));", $"INSERT INTO dbo.obs VALUES ({value})"));
+
+    /// <summary>Characters some code pages hold and others lack, one that is the same in all, and a pair outside the Basic Multilingual Plane.</summary>
+    private static readonly string[] Characters = ["e", "é", "Ω", "Ā", "я", "日", "ß", "²", "€", "‘", "…", "İ", "＂", "ａ", "\\", "~", "😀"];
+
+    [Theory]
+    // For each character x, a CHECK of 'x' or 'ok' without N: where haruspex reads x as written, the server stores x. The last column
+    // is what it reads so in a database of code page 1252. 'é' never equals é in a UTF-8 column there, nor '‘' the same in one of
+    // 932, though each of the two code pages holds the character.
+    [InlineData("nvarchar(9)", "{0}", "eéß²€‘…\\~")]
+    [InlineData("nvarchar(9) COLLATE Latin1_General_100_BIN2", "{0}", "eéß²€‘…\\~")]
+    [InlineData("varchar(9)", "{0}", "eéß²€‘…\\~")]
+    [InlineData("dbo.obs_word", "{0}", "eéß²€‘…\\~")]
+    [InlineData("varchar(9) COLLATE Latin1_General_100_BIN2", "{0}", "eéß²€‘…\\~")]
+    [InlineData("varchar(9) COLLATE Cyrillic_General_BIN2", "{0}", "e\\~")]
+    [InlineData("varchar(9) COLLATE Japanese_CI_AS", "{0}", "e\\~")]
+    [InlineData("varchar(9) COLLATE Latin1_General_100_BIN2_UTF8", "{0}", "e\\~")]
+    [InlineData("nvarchar(9)", "{0} COLLATE Cyrillic_General_CI_AS", "e\\~")]
+    [InlineData("varchar(9)", "{0} COLLATE Latin1_General_100_BIN2_UTF8", "e\\~")]
+    public async Task A_literal_without_n_is_the_text_written_only_where_haruspex_reads_it(string column, string item, string read)
+    {
+        const string word = "CREATE TYPE dbo.obs_word FROM varchar(9);";
+        using var dir = new TempDirectory();
+        var claimed = new System.Text.StringBuilder();
+        foreach (var x in Characters)
+        {
+            var table = $"CREATE TABLE dbo.obs (s {column} NULL CHECK (s IN ({string.Format(System.Globalization.CultureInfo.InvariantCulture, item, $"'{x}'")}, 'ok')));";
+            dir.File("schema.sql", $"{word}\nGO\n{table}");
+            var model = SqlScriptFolder.Read(dir.Path).Model.WithDeclaredCollation("SQL_Latin1_General_CP1_CI_AS");
+            var declared = model.FindTable(new ObjectName("dbo", "obs"))!;
+            if (SchemaRules.ColumnFacts(model, declared, declared.Column("s")!).Values is null)
+                continue;
+
+            claimed.Append(x);
+            Assert.True(1 == (int?)await Query(
+                $"{word} EXEC (N'{table.Replace("'", "''", StringComparison.Ordinal)} INSERT dbo.obs VALUES (N''{x}'');');",
+                $"SELECT COUNT(*) FROM dbo.obs WHERE CAST(s AS nvarchar(9)) = N'{x}' COLLATE Latin1_General_100_BIN2;"), x);
+        }
+
+        Assert.Equal(read, claimed.ToString());
+    }
 
     [Theory]
     // LEN counts a surrogate pair as one character of nvarchar under _SC or a version 140 collation that isn't binary, and of

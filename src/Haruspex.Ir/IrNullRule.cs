@@ -103,6 +103,12 @@ public enum IrNullRule
     /// </summary>
     MissingForAction,
 
+    /// <summary>
+    /// It is a column of a row a statement proposed, which other code runs in place of storing (SQL Server's <c>INSTEAD OF</c>
+    /// trigger), so what the table requires of a stored row, a value included, was never checked of it.
+    /// </summary>
+    ProposedRow,
+
     /// <summary>It is a choice with no branch for when no condition holds (a <c>CASE</c> without <c>ELSE</c>), so NULL then.</summary>
     NoBranchMatched,
 

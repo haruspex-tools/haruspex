@@ -212,7 +212,7 @@ public class DeclaredLevelTests
 
         Assert.Equal(Claims(Generated(alone).Ir), Claims(ir));
         Assert.Null(Recorded(ir));
-        Assert.Equal(disagrees, error.Contains("haruspex.json: warning HAR6050: \"compatibilityLevel\" is 170, but db.sqlproj records 120, the database's own, which is the one used.", StringComparison.Ordinal));
+        Assert.Equal(disagrees, error.Contains("haruspex.json: warning HAR6050: \"compatibilityLevel\" is 170, but db.sqlproj records 120, which is the one used.", StringComparison.Ordinal));
         Assert.Equal(disagrees, error.Contains("HAR6050", StringComparison.Ordinal));
     }
 

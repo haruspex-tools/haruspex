@@ -279,10 +279,10 @@ internal static class ModuleRun
                 : $"\"references\" is read only when the source is a .dacpac or a .sqlproj, and {plan.Source} is a folder of scripts.")];
         IEnumerable<Diagnostic> overruled = collation is null || string.Equals(project.DefaultCollation, collation, StringComparison.OrdinalIgnoreCase)
             ? []
-            : [CliCodes.CollationOverruled.At(plan.Config.Location, $"\"collation\" is {collation}, but {Path.GetFileName(plan.Source)} records {project.DefaultCollation}, the database's own, which is the one used.")];
+            : [CliCodes.CollationOverruled.At(plan.Config.Location, $"\"collation\" is {collation}, but {Path.GetFileName(plan.Source)} records {project.DefaultCollation}, which is the one used.")];
         IEnumerable<Diagnostic> overruledLevel = level is null || project.CompatibilityLevel == level
             ? []
-            : [CliCodes.CompatibilityLevelOverruled.At(plan.Config.Location, $"\"compatibilityLevel\" is {level}, but {Path.GetFileName(plan.Source)} records {project.CompatibilityLevel}, the database's own, which is the one used.")];
+            : [CliCodes.CompatibilityLevelOverruled.At(plan.Config.Location, $"\"compatibilityLevel\" is {level}, but {Path.GetFileName(plan.Source)} records {project.CompatibilityLevel}, which is the one used.")];
         IEnumerable<Diagnostic> beside = queries is Failed<IReadOnlyList<QueryFile>> failed && project.Diagnostics.Any(d => d.IsError) ? failed.Diagnostics : [];
         return Outcome.Of(new Loaded(plan, project, queries), [.. unused, .. overruled, .. overruledLevel, .. project.Diagnostics.Select(d => Rooted(d, project)), .. beside]);
     }

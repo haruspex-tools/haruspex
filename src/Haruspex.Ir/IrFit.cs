@@ -150,7 +150,7 @@ public static partial class IrFit
                 // An OUTPUT parameter's value comes back too, declared as the application's type: the server converts the
                 // procedure's value to it, failing on one past its range (8114) and cutting a longer string short without an error.
                 if (parameter.IsOutput && now.IsOutput)
-                    new Values(this, Flow.Results, findings).Type(path, parameter.Type, now.Type);
+                    new Values(this, Flow.Outputs, findings).Type(path, parameter.Type, now.Type);
 
                 if (Options.Content)
                     Content(path, parameter, now);
@@ -268,7 +268,7 @@ public static partial class IrFit
             // application's union of arrays is read as its schemas write it, with no bound of the result's. The database's is bounded
             // in each array, since the result's bounds hold whichever branch runs (a FOR JSON query over no rows returns no row in
             // any): an application that counts on a row then meets branches that each return one.
-            new Values(this, Flow.Results, findings).Type(path, Bounded(known, known.Type), Sent(met));
+            new Values(this, Flow.Results, findings, json: known.Encoding == IrEncoding.Json).Type(path, Bounded(known, known.Type), Sent(met));
 
             static IrType Bounded(IrResult result, IrType type) => type is IrArray array ? array with { MinItems = result.Fewest(array), MaxItems = result.Most(array) } : type;
 
@@ -319,6 +319,12 @@ public static partial class IrFit
     {
         /// <summary>From the database to the application: the application's type accepts what the database's gives.</summary>
         Results,
+
+        /// <summary>
+        /// From the database to the application as an <c>OUTPUT</c> parameter's value: as <see cref="Results"/>, and the server converts it to the type the
+        /// application declares.
+        /// </summary>
+        Outputs,
 
         /// <summary>From the application to the database: the procedure's type accepts what the application's gives.</summary>
         Parameters,

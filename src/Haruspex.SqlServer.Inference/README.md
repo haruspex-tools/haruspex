@@ -82,8 +82,8 @@ observed on SQL Server 2025 RTM-CU10 and kept as a test in
 `tests/Haruspex.DifferentialTests/StatementFlowObservationTests.cs`; the test names are given below. Each later section
 names its own code and its own test class. A construct's unit tests are in the class of the same family, in
 `tests/Haruspex.Tests/Inference` ([CONTRIBUTING](../../CONTRIBUTING.md#where-a-constructs-tests-are) lists the families).
-The last section, "What each construct gives in the IR", says what each construct writes in the IR's own terms: its null
-reasons, facets, unknown reasons and nodes.
+[What each construct gives in the IR](../../docs/ir-by-construct.md) says what each construct writes in the IR's own terms: its
+null reasons, facets, unknown reasons and nodes.
 
 ## What the IR describes: calls that succeed
 
@@ -499,7 +499,9 @@ the point are joined. Each join claims only what holds on every path:
   is not known.
 - **`TRY … CATCH`**: `CATCH` starts from the join of the state before each statement inside `TRY`, at any depth, and
   the state after the last, since a result set cut short by an error still arrives with the rows sent before it
-  (`A_result_cut_short_by_an_error_in_try_still_arrives_with_the_rows_sent_before_it`).
+  (`A_result_cut_short_by_an_error_in_try_still_arrives_with_the_rows_sent_before_it`). A `FOR JSON` result cut short arrives as
+  the text written before the error, which doesn't parse
+  (`For_json_cut_short_by_an_error_in_try_arrives_as_the_text_written_before_it_and_the_call_succeeds`).
 - **`RETURN`** ends a path successfully; its state joins the end of the procedure.
 
 ## Guards
@@ -1219,6 +1221,17 @@ it on the stack of calls.
   (`Output_without_into_fails_on_a_table_with_an_enabled_trigger_and_works_when_it_is_disabled`), which a folder of scripts
   cannot tell. So it is typed as the `OUTPUT` result whatever triggers the table has: the call either returns it or fails,
   and a call that fails is not described. A trigger that may return results makes the results unknown first (below).
+- **`OUTPUT … INTO` under an `INSTEAD OF` trigger** gives the row the statement proposed, since the trigger runs in place of the write and the
+  table never checks it (`Output_into_gives_the_row_proposed_under_an_instead_of_trigger`): a `NOT NULL` column may be null, a `CHECK` may
+  not hold, an identity is 0 and a `rowversion` is null. `ISNULL(inserted.a, 0)` is null too where `a` is declared `NOT NULL`, as the server
+  goes by the declaration and drops the `ISNULL` (`Isnull_over_a_column_never_null_is_null_in_the_row_proposed_where_that_column_is`),
+  while `COALESCE(inserted.a, 0)` and a `CASE` that tests the column are read as written. So `ISNULL` keeps the reason of its first
+  argument, and `COALESCE` that of an argument with an `ISNULL` in it, which is NULL too from level 160: the server takes the `ISNULL`
+  as never NULL when it tests the argument, then drops it. So for an `INSERT`, or a `MERGE` that has one, each column of `inserted` keeps
+  its type alone and may be null, `proposed-row`; for an `UPDATE`, those its `SET` names and those computed do, and the rest are the
+  stored row's (`Typer.Proposed`). `deleted` is the stored row. A disabled trigger does nothing
+  (`An_instead_of_trigger_leaves_deleted_as_stored_and_changes_nothing_when_disabled`), but the project doesn't surely say it is, so it
+  counts ([decision 0246](../../docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md)).
 - `INSERT … EXEC` with `OUTPUT` into a temporary table or table variable is not modelled.
 
 ## Triggers
@@ -1363,7 +1376,9 @@ or a table variable's computed column is still unknown.
 
 ### Literals
 
-`'abc'` is `varchar(3)`, `N'ab'` `nvarchar(2)`, `''` `varchar(1)`; an integer within `int` is `int`, a larger one
+`'abc'` is `varchar(3)`, `N'ab'` `nvarchar(2)`, `''` `varchar(1)`. One past 8000 bytes (4000 characters for `N''`) is `max`
+(`A_string_literal_past_8000_bytes_is_of_max`), and the rules for `max` then hold of what is built from it, which isn't cut
+(`What_is_built_from_a_string_literal_of_max_is_max_and_not_cut`). An integer within `int` is `int`, a larger one
 `numeric(digits,0)`, except that `-2147483648` (int's least value, through parentheses too) is `int`; a literal signed twice
 (`-(-2147483648)`, `numeric(38,0)` on the server) is not modelled; `2.50` is `numeric(3,2)`: the scale counts the digits after the point, trailing zeros too, and the
 precision adds those before it, less leading zeros (`A_literals_type_is_its_own_digits_or_characters`). `0x0A1B` is
@@ -1374,6 +1389,11 @@ is ever null. A
 integer or decimal literal is its own value, a one-item `exact` set (`'order'` is `z.enum(["order"])`, `-2.5` the number
 -2.5); what becomes of it in an expression is under "Closed value sets through expressions" below. A `float` or `money`
 literal has none ([decision 0229](../../docs/decisions/0229-a-literal-is-its-own-value-and-an-operand-s-set-is-converted-with-it.md)).
+
+A string or binary literal continued on the next line, a backslash directly before the line break, holds neither, so
+`'ab\⏎cd'` is `varchar(4)`. ScriptDom keeps both, and they are removed once, where text is parsed (`ServerReading`,
+`LineContinuationObservationTests`), so a CHECK, a description, a JSON path or a string written as a column's name holds what the
+server's does.
 
 ### SQLCMD variables
 
@@ -1517,7 +1537,8 @@ characters the code page has depends on the database's collation. It is a string
 - **`ISNULL(a, b)`** is `a`'s type (`b`'s when `a` is the `NULL` literal), to which `b` is converted, a longer string cut short
   (`Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short`). It reads `a` once: never null when `a` is
   never null (then it is `a`, with its facets), or when `b` is never null and converts to `a`'s type without overflow
-  (`ISNULL(@tinyint, 1000)` is NULL under the caller's options, observed). A value that may be `b` has only the type's facets.
+  (`ISNULL(@tinyint, 1000)` is NULL under the caller's options, observed), and `a` isn't of a row an `INSTEAD OF` trigger took
+  (`proposed-row`). A value that may be `b` has only the type's facets.
   When `b`'s type doesn't convert implicitly to `a`'s (`ConversionChart`: a `date` beside an `int`, error 206), the server
   refuses it, so it is unknown, never null or not.
 
@@ -1548,6 +1569,12 @@ that returns one of its operands' values carries their sets, each converted to i
   keeps one set (`Value.JoinStored`).
 - **A UNION** that removes duplicates keeps one of each: `'a'` and `'a  '` give `a`, and under a case-insensitive collation
   `'Order'` and `'order'` give one. The set holding both still holds.
+- **A long `varchar` beside a national string.** Over 4000 characters, it is cut to 4000 when the two are combined and no value beside
+  them is `max`. So it is in an `INSERT`'s `VALUES` of several rows, even into an `nvarchar(max)` column (`long_insert_cut`), where
+  the set holds it cut and it isn't read as JSON (`Typer.CutBesideNational`). Queries of one set operation are combined at once, and
+  one of another kind is a step of its own: `(… UNION …) UNION ALL …` may cut what `UNION ALL` throughout wouldn't. Where operators
+  differ, a query is itself a set operation in parentheses, or an `EXCEPT` follows another, a set holding a string of 4000 characters
+  or more is not claimed (`long_union_step`; `Typer.CombinedAtOnce`).
 - **Everything else** builds its value afresh and has no set (`UPPER`, `+`, `LEFT`, a conversion to another type), unless it
   returns an operand's value unchanged: parentheses, unary `+`, `NULLIF`, `MIN` and `MAX`, a conversion to the operand's own
   type, a derived table's, view's or CTE's column, and JSON built here, which writes the value as it is. A negated literal is
@@ -1920,6 +1947,29 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   (`Nullif_over_json_text_is_text_or_null_in_every_context`). Over live JSON it nests as text in FOR JSON but as JSON in
   `json_object`, which one shape can't say, so it is unknown.
 
+## JSON text that is cut
+
+JSON text converted to another type may no longer be JSON, and the server gives no error (`JsonTextCutObservationTests`). So the text
+is claimed as JSON only where every value that may come out arrives whole (`Typer.JsonKept.cs`), and is otherwise a string of the
+expression's type:
+
+- **`CASE`, `IIF`, `CHOOSE`, `COALESCE`, a set operation, a `VALUES` list and an `INSERT` of several rows** cut a `varchar` of over 4000
+  characters to 4000 beside a national string when none of them is `max`. A declared column counts by its type, as its documents'
+  lengths aren't known: `IIF(…, d.long, N'{}')` over a `varchar(8000)` is `nvarchar(4000)`, and `IIF(…, d.long, '{}')` is still JSON.
+- **A parameter, a variable or an expression over one takes the collation of a column beside it** in any of those forms, so its
+  characters may change: `IIF(…, @p, d.brief)` over a column of code page 850 turns a curly quotation mark into a plain one. A
+  `varchar` is still JSON there only where one part at most isn't a literal, every part is of the database's collation, or every
+  part is a table's column (SQL Server refuses to combine columns of two collations). A literal must be ASCII. An expression that
+  holds a query isn't known to be of the database's collation, since its names and its stars are read in the query's own scope.
+- **`ISNULL`** converts its second argument to its first's type, whatever that is: a `varchar(100)` cuts it to 100. Into a `varchar`,
+  national text may also change, as a character the code page lacks becomes another, and U+FF02 becomes a quotation mark. So only an
+  ASCII literal, or `varchar` text of the same collation, is still JSON there.
+- **JSON built here** is `nvarchar(max)`, which cuts nothing, but for `json_query`'s over a string not of `max`, which is `nvarchar(4000)` and cuts a
+  long `varchar` as any national string does. Which it is goes with the value (`Value.IsLongJson`); where it isn't known, a value
+  that the shorter type would cut is unknown.
+
+JSON text keeps the type of the expression that gave it (`JsonTextShape.Text`), so an expression around it knows what it may cut.
+
 ## COALESCE and ISNULL over JSON
 
 The idiom `COALESCE((SELECT … FOR JSON PATH), '[]')` for "the lines, or none" behaves differently from `ISNULL`, and was
@@ -2032,8 +2082,8 @@ types"), leaving the conversion out where it changes nothing
   where the chain is `numeric(19,4)`). Padding (`char(2)` beside `char(5)`), national text, `max`, a collation, other digits
   and another type keep the conversion, so the type is the chain's; the kind of value always is the chain's
   (`IIF(1 = 1, 'abc', 5)` is `int`, and fails when run). A string keeps its own type only where no collation can differ (no
-  `COLLATE`, and only permanent tables' columns declared without one); elsewhere, where the two types differ, it is
-  unknown.
+  `COLLATE`, no query, and only permanent tables' columns declared without one); elsewhere, where the two types differ, it
+  is unknown.
 - **Which result is taken**, where haruspex works it out: comparisons of integer, decimal and `money` literals (`money` of at
   most four places), of binary literals of one length, and of anything with a NULL constant (UNKNOWN, even of a column);
   `IS NULL`, `BETWEEN` and `IN` over these; `NOT`, `AND` and `OR`, where `AND` with FALSE and `OR` with TRUE decide whatever
@@ -2045,7 +2095,8 @@ types"), leaving the conversion out where it changes nothing
 - **Never folded**: a condition or first argument that reads a column, a variable or a subquery, under any operator, cast,
   function or predicate, NULL beside it or not, that no constant decides past (`k.id + NULL IS NULL`, `ISNULL(k.qty, 1) = 1`,
   `@b = 1` under `OPTION (RECOMPILE)` too, `NOT REGEXP_LIKE(TRIM(k.note), N'^a')`, `k.name LIKE NULL`, `k.serial IS DISTINCT
-  FROM 'x'`); and `EXISTS`, `IN`, `ANY` and `ALL` over a subquery, even `1 IN (SELECT 1)`. A comparison is the exception:
+  FROM 'x'`); and `EXISTS`, `IN`, `ANY` and `ALL` over a subquery, even `1 IN (SELECT 1)`. A user's scalar function is an
+  exception, below, and so is a comparison:
   `k.id = NULL` is UNKNOWN, and folds. A full-text predicate is taken as never folded without an observation (the test
   server has no full-text search), since it reads a table's columns. The type is the chain's.
 - **May be folded**: anything else. The server folds `LEN(N'') = 0`, `CAST('1' AS int) = 1` and `'a' = 'A'` (by the
@@ -2055,6 +2106,29 @@ types"), leaving the conversion out where it changes nothing
 
 Under `ANSI_NULLS` off, as a procedure was made, nothing is taken as worked out. `ISNULL`, `NULLIF` and `CHOOSE` keep their
 types: folding changes none of them. The rule for an int's digits above keeps its own, narrower test of what is never folded.
+
+**A scalar function the server inlines.** From level 150 the server puts a simple scalar function's `RETURN` in its caller's place, and folds it there, so
+`CASE WHEN dbo.two(k.id) = 2 …` folds where the body is `RETURN 2`. Only a body of one `RETURN`, after nothing but `DECLARE`s that give no value, folds. There a parameter
+stands for its argument, through `CAST(@y AS int)` or `NULLIF(@y, NULL)` too, and a variable is NULL. Any other statement stops it, even before `RETURN 2`, and so
+does another function called in the body (`A_scalar_function_the_server_inlines_is_folded_from_level_150_where_its_one_return_is`) or a comparison with the current time
+(`A_scalar_function_that_compares_with_the_time_is_never_folded`). `Typer.InlinedFunctions.cs` reads the body so. It doesn't ask the database's level, since a
+query's hint sets another (`A_level_hint_inlines_a_scalar_function_below_level_150`). `INLINE = OFF` and `RETURNS NULL ON NULL INPUT` stop the folding too, but aren't
+told apart. A function the project doesn't show may be folded, and so may one called with its
+database's name (`A_scalar_function_called_with_its_databases_name_is_folded_too`). The describe functions give the type as if nothing were inlined, so only running the query shows it.
+
+Three costs of this rule and the next:
+
+- An expression in the body over a parameter given a constant (`RETURN @y * 1`, or `CASE WHEN @y = 2 THEN …`) is taken as one that may fold, though only a parameter unchanged does.
+- A column's method (`shape.STDistance(@p)`, `t.shape.STDistance(@p)`) looks like a function called by its schema's or its database's name, so a `CASE` on it is unknown where its results' widths differ.
+- A length that is a `CASE` comparing with a function of no column (`LEFT(@s, CASE WHEN LEN(@s) > LEN('ab') THEN 1 ELSE 2 END)`) is unknown, though it never folds.
+
+**A string's length.** The length given to `REPLICATE`, `SPACE`, `STUFF`, `STR`, `LEFT`, `RIGHT` or `SUBSTRING` sets the type as a literal does where the
+server folds it, and gives the widest type where it never does. A literal is read; a length never folded, by the list above, gives the widest type
+(`A_length_that_reads_a_column_a_variable_or_a_subquery_is_never_folded_unless_a_constant_decides_past_it`); any other is unknown, unless the string is
+max, which it stays. Nothing is folded here: `1 + 1`, `LEN('ab')` and `@@DATEFIRST` fold, `ISNULL(2, 5)`, a constant `bigint` and `@@NESTLEVEL` don't
+(`A_length_a_constant_decides_may_be_folded_though_it_reads_a_column_and_which_constants_fold_follows_no_simple_rule`). The widest type
+is no safe answer: `ISNULL` cuts its second argument to the server's type, and a number too long for it is NULL
+(`Isnull_cuts_to_the_length_a_folded_sum_gives_and_a_number_too_long_for_it_is_an_error_or_null`).
 
 Where the plan folds a value, the server's reach differs by place. Only `OPTION (RECOMPILE)` folds a parameter's or a
 variable's value: a procedure `WITH RECOMPILE`, `EXEC … WITH RECOMPILE`, a statement recompiled when a temporary table appears
@@ -2234,7 +2308,8 @@ outer join, which then matches at most one row per kept row); never under `OR`. 
 in "Views" below, and a body's temporary tables and table variables by the keys they have where they are read ("A temporary
 table's keys" above), except a source read `FOR SYSTEM_TIME` `ALL`, `BETWEEN`, `FROM … TO` or `CONTAINED IN`, table or view,
 whose history rows repeat every key (`For_system_time_other_than_as_of_repeats_a_key_through_a_table_or_a_view`; `AS OF`
-returns one version and keeps it); such a source counts as fixed
+returns one version of each row and keeps the claim, which is wrong where the history is older than the key,
+`A_history_row_may_break_a_trusted_check_and_share_a_unique_key`); such a source counts as fixed
 only when it is exactly one row (an aggregate without `GROUP BY`), never for an at-most-one bound, which may come from a key
 its own `WHERE` fixes and the history repeats; a derived table, `VALUES` list or view of at most one row (for an `APPLY`'s right side, at most one per
 outer row) counts as fixed already.
@@ -2247,8 +2322,13 @@ history is: no key holds, and only a relation of exactly one row counts as fixed
 hint reads: a view, an inline function and a scalar function's body are read uncommitted there too (`ViewSummaries` keys its
 reads on it, and `Summaries.Function` asks a second `FunctionSummaries` that reads scalar bodies so), so a `FOR JSON` subquery inside one loses its
 `maxItems` as the same subquery written in the procedure does. A recursive scalar function read uncommitted gives its declared
-type only, since its named node is the committed reading's; that claims less. The duplicate row itself is not observed (it
-needs another session splitting pages during the scan); Microsoft documents it, and dropping the claim only claims less. What
+type only, since its named node is the committed reading's; that claims less. The duplicate a page split makes is not observed (it
+needs another session splitting pages during the scan); Microsoft documents it, and dropping the claim only claims less. A scan at
+`READ COMMITTED` can read a row twice as well, or miss one, when another session moves the row along the index
+(`A_scan_returns_a_row_twice_that_another_session_moves_along_its_index`,
+`A_scan_that_takes_locks_misses_a_row_that_a_guard_holds_and_another_session_moves_behind_it`), and no claim is dropped for that. Nor is a `CHECK`'s
+claim dropped under read uncommitted, though such a read can return a row that the `CHECK` is about to refuse
+(`A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse`). The project's README lists each. What
 is observed, in `ReadUncommittedObservationTests`, is how far the isolation level reaches
 (`A_procedures_isolation_level_holds_in_the_procedures_it_calls_and_ends_when_it_returns`): a procedure's callees run under it
 (`CallContext.ReadUncommitted`), and the caller's own level is back when the procedure that set another returns. A
@@ -2312,7 +2392,9 @@ A column's type is the one of highest precedence among its rows', to which each 
 (`A_values_column_takes_the_type_of_highest_precedence_among_its_rows`: `int` and `2.5` give `numeric(2,1)`). A column whose
 rows' values all have the same shape keeps it (each value's claims hold), and is nullable when any row's value is. A column of
 string literals only (the unpivot's label) is never null, `varchar` of the longest literal (at least 1), or `nvarchar` when any
-is `N'…'` (`A_values_column_of_string_literals_is_a_string_of_the_longest`); a `varchar` literal beyond ASCII is unknown, since
+is `N'…'` (`A_values_column_of_string_literals_is_a_string_of_the_longest`), and `max` when any is; without one, a `varchar`
+literal over 4000 characters beside an `N'…'` is cut to 4000, in the claimed set too
+(`A_values_column_of_long_string_literals_is_max_when_any_is_and_else_cut_beside_a_national_one`); a `varchar` literal beyond ASCII is unknown, since
 its length in bytes depends on the database's code page. Any other column is typed as a `UNION ALL` of its rows is, by the one
 rule for combining types ("Combining types" below), column by column: `(NULL), (N'text')` is `nvarchar(4)`, null by its
 `null-literal`, and a pair SQL Server refuses is unknown naming both types. `SetTypeGridTests` checks this form too, over every
@@ -3080,8 +3162,8 @@ inferred the same way, for its callers. The schema refuses a value only where a 
   key is never read there. A read of the object's own key that fails on `{}` takes that variant away. A place that keeps `null` is nullable, with the reason `parameter` naming the read.
 - **What stays a string.** Any other use of the parameter, the first in the body (`IrNotInferredBecause.OtherUse`); a test of it
   by `ISJSON` (`IrNotInferredBecause.IsJsonTest`), which lets the procedure handle text that isn't JSON; and a path that isn't a
-  literal or has an index step (`IrNotInferredBecause.PathNotRead`). Where the body reads the parameter as JSON anywhere, the IR
-  parameter's `contentNotInferred` says which stops it and where, and `explain` names what to change.
+  literal, has an index step or may not be read as written, as "Paths into JSON" says
+  (`IrNotInferredBecause.PathNotRead`). Where the body reads the parameter as JSON anywhere, the IR parameter's `contentNotInferred` says which stops it and where, and `explain` names what to change.
 - **Passed on whole** to a procedure or function of the project (`EXEC`, `INSERT … EXEC`, a table-valued function in `FROM`, a
   scalar function's call), the parameter takes what the callee reads of its own parameter (`ParameterReads.Contents.Passed`,
   memoised per routine). The callee's tree joins the caller's root (`Node.Absorb`): what it keeps always, what it fails on only
@@ -3235,6 +3317,15 @@ fixture's `parcel_paths`. Why: [decision 0097](../../docs/decisions/0097-a-path-
 `JSON_VALUE`, `json_query` with a path and `OPENJSON` read JSON at a path. Where the JSON's shape is known (built here, or a
 column's declared JSON) and the path is a literal the reader reads, the path is walked along the type, the abstract counterpart of
 the server's walk of a document: each step finds the type there, and says whether it may find nothing or `null`, and why.
+
+**A path or key without `N` is converted to the database's code page before it is read** (`Typer.OtherText`): in a database of code
+page 1252, `'$."Ω"'` finds the key `O`, and `JSON_OBJECT('Ω': 1)` writes `{"O":1}`
+(`A_json_path_or_key_without_n_is_the_text_the_databases_code_page_makes_of_it`). So one is read only where that code page holds each
+of its characters (`CodePages`), or it is ASCII where the database's collation isn't known. Any other isn't read: `json_query`,
+`JSON_MODIFY`, `JSON_PATH_EXISTS` and `JSON_OBJECT` give an unknown, `json-shape-unknown`, that says to write `N'…'`, while `JSON_VALUE` and
+`OPENJSON` keep only what holds at any path. `JSON_OBJECTAGG` claims nothing of its key. `JSON_MODIFY` and `JSON_PATH_EXISTS` are
+unknown for any path without `N` outside ASCII, as such a literal isn't typed. A path in `OPENJSON … WITH`, `ROOT('Ω')` and a
+column's name written `'Ω'` keep their text on the server, and are read as written.
 
 **The grammar**, as observed (`A_path_is_read_as_the_server_reads_it`, `A_path_the_server_does_not_read_is_an_error_on_every_call`):
 `lax` or `strict`, in lower case only (`LAX $` is error 13607), with or without a blank before `$`; then keys and indexes, with
@@ -3544,7 +3635,14 @@ unit tests are `XmlTests`, `XmlExpressionTests` and `XmlSchemaTests`, and the fi
   node the schemas require is there. Only a table's column, a variable or a parameter declared `xml(collection)`, and a node that
   `nodes()` gives over one, are read so, and only a path of named child elements, perhaps ending in an attribute, with or without
   `[1]`, after a prolog of `declare namespace` and `declare default element namespace`; a batch with `WITH XMLNAMESPACES` proves
-  nothing. Where every step of `value()`'s path is required and its last node is an attribute, or an element of a simple type or
+  nothing. A path without `N` is converted to the database's code page first, so `'/r/Ω'` reads `O` under 1252, and one that code
+  page isn't known to hold proves nothing (`Typer.OtherText`, "Paths into JSON";
+  `An_xml_path_without_n_is_the_text_the_databases_code_page_makes_of_it`). A collection whose text has no `N` is converted too,
+  by `CREATE` and by `ALTER … ADD`, and where its XML declaration names an encoding, the converted bytes are then read in that one.
+  So a collection written so proves nothing, and the IR holds no definition of it, unless it names no encoding and the code page
+  holds the text, or the text is ASCII and names an encoding known to keep ASCII, as `utf-8` does and `hz-gb-2312` doesn't
+  (`XmlSchemaText.IsAsWritten`;
+  `A_schema_collection_written_without_n_is_the_text_the_databases_code_page_makes_of_it`). Where every step of `value()`'s path is required and its last node is an attribute, or an element of a simple type or
   simple content that isn't nillable, it is NULL only where `x` is (`A_required_node_s_value_is_never_null_in_a_typed_instance`;
   `xsi:nil` gives NULL, `A_nil_element_s_value_is_null`; the server refuses `value()` of other content, 9314). A `DOCUMENT`
   instance's top-level element is required only when the collection declares one global element that isn't abstract, since any
@@ -3750,7 +3848,7 @@ reason naming the clause: read as the call without it, the claim would be about 
 - **`TRIM(LEADING | TRAILING | BOTH chars FROM s)`** is typed as `TRIM(chars FROM s)`
   (`Trim_from_one_side_keeps_the_strings_type_and_when_it_is_null`).
 - **A JSON constructor's** pairs, `NULL ON NULL` or `ABSENT ON NULL`, and `RETURNING json`, and `json_arrayagg`'s `ORDER BY`
-  (`A_json_constructor_returning_json_is_the_constructor`; "JSON constructors", below).
+  (`A_json_constructor_returning_json_is_the_constructor`; [JSON constructors](../../docs/ir-by-construct.md#json-constructors)).
 - **`IGNORE NULLS` and `RESPECT NULLS`** in `FIRST_VALUE`, `LAST_VALUE`, `LAG` and `LEAD` ("Window functions", below).
 - **`WITHIN GROUP (GRAPH PATH)`** makes an aggregate read a shortest path's steps ("Shortest paths", above); with a percentile
   it is refused, and unknown (`A_percentile_within_group_graph_path_is_refused`).
@@ -3850,8 +3948,8 @@ and a `WINDOW` clause no `OVER` names among them, refuses the module for itself,
   (`Trimming_and_case_keep_the_strings_length_and_make_a_fixed_length_string_varying`).
 - **`LEFT`**, **`RIGHT`**, **`SUBSTRING`**: the string's type made varying, as long as an integer literal length when that is
   shorter (at least 1; the start does not count), max staying max. The server folds a constant length (`LEFT(s, 1 + 1)` is
-  `varchar(2)`) but not a decimal literal (`LEFT(s, 2.7)` is `s`'s length); neither is modelled. A length that reads a column
-  or variable gives the string's length. Past the end is `''`, never NULL; a negative length is an error (536)
+  `varchar(2)`) but not a decimal literal (`LEFT(s, 2.7)` is `s`'s length); neither is modelled. A length never folded
+  gives the string's length ("A string's length", under "What the server folds"). Past the end is `''`, never NULL; a negative length is an error (536)
   (`Left_right_and_substring_are_as_long_as_a_literal_length_allows`).
   `SUBSTRING`'s start and length must be an integer or a decimal, `LEFT`'s and `RIGHT`'s length anything that converts to
   `int` implicitly; any other is refused when the procedure is created (8116, 206), so not modelled. Each is converted to
@@ -3898,14 +3996,14 @@ sweep's grid.
 - **`CHARINDEX`**, **`PATINDEX`**: `int`, `bigint` when the string searched is max; NULL when an argument is; a start
   below 1 is 1 (`Charindex_and_patindex_are_int_or_bigint_over_max_and_null_only_for_a_null_argument`), and one wider than
   `int` may overflow, as `SUBSTRING`'s may (above).
-- **`REPLICATE(s, n)`**: the string varying, as long as `s` times a literal `n` up to 8000 bytes, or 8000 bytes otherwise, max
-  staying max. **`SPACE(n)`**: `varchar` of a literal `n` (at least 1) up to 8000, or 8000. Both NULL for a negative count.
+- **`REPLICATE(s, n)`**: the string varying, as long as `s` times a literal `n` up to 8000 bytes, or 8000 bytes for an `n` never folded
+  ("A string's length", under "What the server folds"), max staying max. **`SPACE(n)`**: `varchar` of a literal `n` (at least 1) up to 8000, or 8000 likewise. Both NULL for a negative count.
   The literal count 0 is described as `varchar(2)` whatever the string, and is not modelled
   (`Replicate_and_space_are_as_long_as_a_literal_count_allows_up_to_8000_bytes_and_null_for_a_negative_one`).
 - **`REVERSE`**: the string's length, varying (`Reverse_keeps_the_strings_length_and_makes_it_varying`).
 - **`STUFF(s, start, length, r)`**: varying, `nvarchar` if `s` or `r` is, max if either is; otherwise as long as both less what
   a literal length deletes from a literal start inside `s`, which is at most what is left from it (a length of 5 from the
-  second of three characters deletes two), or 8000 bytes. NULL for a start of 0 or past the end, a negative length or an empty `s`, so always
+  second of three characters deletes two), or 8000 bytes where neither may be folded. NULL for a start of 0 or past the end, a negative length or an empty `s`, so always
   `out-of-range`; a NULL `r` only deletes
   (`Stuff_is_as_long_as_its_strings_less_a_literal_length_and_null_for_a_start_or_length_it_cannot_use`).
 - **`QUOTENAME`**: `nvarchar(258)`; NULL past 128 characters, for a value holding U+0000 or for a quote it doesn't read (it reads
@@ -3913,7 +4011,7 @@ sweep's grid.
   written length, a literal quote or none, and the text (a literal, an exact or padded set, a number, date or GUID converted,
   `DB_NAME()`) rule all three out
   (`Quotename_is_null_for_text_that_holds_u_0000_and_never_for_a_name_or_a_number_as_text`).
-- **`STR(x [, length [, places]])`** of a number: `varchar(10)`, or of a literal length (at least 1), or 8000; NULL for a
+- **`STR(x [, length [, places]])`** of a number: `varchar(10)`, or of a literal length (at least 1), or 8000 for one never folded; NULL for a
   length outside 1 to 8000, so `out-of-range` unless the length and the places are literals; a number too long gives stars
   (`Str_is_varchar_of_its_literal_length_10_by_default_and_null_for_a_length_it_cannot_use`).
 - **`TRANSLATE`**: as `REPLACE`; strings of different lengths are an error. **`SOUNDEX`** (`varchar(5)`) and **`DIFFERENCE`**
@@ -4662,484 +4760,3 @@ holds the current row. Observed in `FunctionObservationTests`.
   (4123) when the procedure is created, so each is unknown.
 - A window function inside `COALESCE` still counts as a call read twice (`read-twice`): that it is computed once per row, as
   an aggregate is, is likely but not observed.
-
-## What each construct gives in the IR
-
-What the IR holds for each construct, in the format's terms: which null reasons, facets, unknown reasons and node kinds
-SQL Server's constructs give. The format itself, and what each of those means, is specified in
-[the IR's README](../Haruspex.Ir/README.md); the rules above say why each is sound.
-
-### Null reasons and the constructs that give them
-
-The IR names each reason a value can be null for the reason, not the construct
-([decision 0025](../../docs/decisions/0025-null-reasons-in-neutral-terms.md)); `at` points at the construct. These are the
-constructs this front end gives each reason for:
-
-| Reason | SQL Server constructs |
-|---|---|
-| `nullable-column` | a column declared nullable (or not declared `NOT NULL`), read directly or through a view, CTE, temporary table or table-valued function; `RANK` of `CONTAINSTABLE` and `FREETEXTTABLE`, which the server declares nullable |
-| `unmatched-row` | the optional side of a `LEFT`, `RIGHT` or `FULL OUTER JOIN` |
-| `unmatched-lateral-row` | the right side of an `OUTER APPLY` whose query may return no row |
-| `empty-subquery` | a scalar subquery, NULL when it returns no rows; a `FOR JSON` subquery over no rows |
-| `all-fields-null` | a nested object `FOR JSON PATH` builds from dotted aliases, left out when every value in it is null |
-| `empty-aggregate` | an aggregate without `GROUP BY`, NULL over no rows: `MIN`, `MAX`, `SUM`, `AVG`, `PRODUCT`, the statistical aggregates, the approximate percentiles, `STRING_AGG`, `json_arrayagg` and `json_objectagg`; a `PIVOT`'s column but `COUNT`'s, NULL where its group has no matching row |
-| `function-result` | a scalar user function typed from its declared return type |
-| `parameter` | a function's or procedure's parameter, which a caller may pass as NULL, until a guard proves it ("Guards") |
-| `null-input` | a call of a function declared `WITH RETURNS NULL ON NULL INPUT` with an argument that may be null |
-| `no-rows` | a top-level `FOR JSON` result over no rows, which returns no row at all |
-| `not-run` | a result inside a branch, or after a `RETURN` that may be taken |
-| `variable` | a variable until a value never null is assigned on every path, or a guard proves it ("Guards") |
-| `count-overflow` | `COUNT` (an `int`) under a caller's `ANSI_WARNINGS` and `ARITHABORT` off; never when either is declared on |
-| `arithmetic-overflow` | arithmetic, `SUM`, `AVG`, `PRODUCT`, numeric functions and conversions that can overflow or divide by zero, under the same session options |
-| `precision-loss` | a decimal rounded to fewer places by a conversion (`OPENJSON … WITH`'s too), an assignment, a common type, arithmetic whose scale is cut, `AVG` or `PRODUCT`, under a caller's `NUMERIC_ROUNDABORT` on with `ANSI_WARNINGS` and `ARITHABORT` off, and under `TRY_CAST` with `NUMERIC_ROUNDABORT` on |
-| `failed-conversion` | `TRY_CAST`, `TRY_CONVERT` and `TRY_PARSE` |
-| `subtotal-row` | a grouped column of a query with `ROLLUP`, `CUBE` or `GROUPING SETS` |
-| `missing-for-action` | a column of a `MERGE`'s `OUTPUT` that some of its actions don't set |
-| `no-branch-matched` | `CASE` without `ELSE` |
-| `null-literal` | a `NULL` literal, bare, converted, or a result of `CASE`, `IIF` or `CHOOSE`; a JSON `null` in a JSON literal |
-| `out-of-range` | `CHOOSE` with an index that may be out of range; a string function given a code, position, count or length it can't use (`CHAR`, `ASCII`, `STUFF`, `QUOTENAME`, …); `PARSENAME` given a part the name doesn't have, `DB_NAME` an id of no database the caller can see; `REGEXP_SUBSTR` given an occurrence or group past the matches |
-| `read-twice` | `COALESCE` whose argument holding a subquery or a call is read a second time |
-| `null-when-equal` | `NULLIF` |
-| `json-null-or-absent` | a column `OPENJSON` reads, `JSON_VALUE` |
-| `empty-frame` | an aggregate, `FIRST_VALUE` or `LAST_VALUE` over a `ROWS` frame that may leave out the current row |
-| `window-edge` | `LAG` and `LEAD` without a default |
-| `domain-error` | `SQRT`, `LOG`, `LOG10` and `POWER` given a value outside their domain, under the session options above |
-| `too-few-values` | `STDEV` and `VAR` over fewer than two values |
-| `unknown` | a value of unknown type |
-| `declared` | a value the config file declares may be null, in declared results |
-| `null-accepted` | a procedure's input parameter the body tests for NULL, where a NULL argument may still not fail the call ("Parameters a guard refuses NULL") |
-| `key-unusable` | an encryption, decryption or signature with a key that may not be open in the session, or not the key, passphrase, password or authenticator the bytes need ("Cryptographic functions") |
-
-### Facets from types and constraints
-
-The SQL Server front end derives them from types (`tinyint`'s range, `decimal(p, s)`'s digits and range,
-`money`'s, string lengths and, from the collation, their encoding), alias types (`CREATE TYPE … FROM`, and
-`sysname`), and CHECK constraints on one column: `IN`, `=` and OR-ed equalities give a set; `BETWEEN` and
-comparisons combined by AND give bounds; `len(col) > n` and `col <> ''` give a minimum length. Anything else is
-ignored, which is always safe. `Haruspex.SqlServer.Semantics` (`CheckReader`) says why each form is sound.
-
-Only a **trusted** constraint is read. One disabled by `ALTER TABLE … NOCHECK CONSTRAINT` checks no row, and one
-added `WITH NOCHECK` never checked the rows already there, so neither guarantees anything; they are ignored, as is
-`NOT FOR REPLICATION`. A NOCHECK counts wherever it is in a script, under IF or in a procedure body
-(the bulk-load pattern) included, and when its table has no schema it may mean a table of that name in any schema;
-when it names a constraint the table doesn't declare, it may mean an unnamed one by its generated name. A disabled
-constraint counts again only when `WITH CHECK CHECK CONSTRAINT`, which validates every row, follows it in the same
-script as a statement of its own, naming the table with its schema (across scripts the order isn't known, and inside
-a body it may not run).
-
-**The facts are about the project, not about a live database.** They hold for a database deployed from the project
-and not changed since. A database can drift from its project, for example through a constraint disabled by hand on
-the server, a column altered outside a deployment, rows written while a constraint was off, or a NOCHECK run from
-dynamic SQL built at run time (`EXEC` of a variable), whose text isn't visible. Static analysis can't see any of that. Dynamic SQL
-written as literals in a body, a query file or a deployment script is read as the statements it runs, its names the caller's
-(`LiteralDynamicSql`; observed: `An_exec_or_dynamic_sql_in_a_procedure_follows_the_caller`), and DDL built at run time is assumed
-to keep the definitions true ([decision 0217](../../docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). Comparing a deployed database with its project is a job for a schema-compare or a later haruspex check,
-not for these facts.
-
-- **Where facts come from** (`from`): `{ "engine": "$action" }` for a `MERGE`'s `$action` (0.9) and `{ "engine": "OPENJSON type" }`
-  for `OPENJSON`'s `type` (0.13), and `{ "engine": "ASCII" }`, `"ISDATE"` and `"ISJSON"` for the range each gives; `{ "expression": "<location>" }` for the literals a `CASE`, `IIF` or `CHOOSE` gives (0.12) or
-  a set operation's queries give (0.13).
-- **A length's encoding** is left out when the collation is unknown: none declared, since a folder of scripts doesn't record
-  the database's default.
-- **A `padded` value set** is what a binary collation gives: it compares exactly but, like every comparison in SQL Server,
-  ignores trailing spaces. String items of a `CHECK`'s set never end in a space: SQL Server pads the shorter side before
-  comparing, so `'a'` passes `IN ('a ')`, and the front end removes an item's trailing spaces. Those of an `expression`'s set
-  (0.12) are the values written, trailing spaces and all.
-
-### Results, presence and JSON
-
-How SQL Server's results meet the format's rules for results, presence and JSON text ("Results" and "Decisions" in the IR's
-README):
-
-- **Dates, times and identifiers are kinds, not strings.** Inside JSON they arrive as strings in a known
-  format, and in a rowset as the driver's native values, so an emitter can only validate them if it knows
-  which kind each one is: `date` (no time, no zone), `time` (no date, no zone), `datetime` with `local` (no
-  offset: `datetime`, `datetime2`, `smalldatetime`) or `offset` (`datetimeoffset`), and `uuid` (8-4-4-4-12
-  hex, not necessarily an RFC 9562 UUID). JSON *text* in a column (`json-text`) is unaffected: it is a
-  string to parse.
-- **A rowset under the name of `FOR JSON` or `FOR XML` output is unknown.** SQL Server names the one column of top-level
-  `FOR JSON` output `JSON_F52E2B61-18A1-11d1-B105-00805F49916B` (`XML_…` for `FOR XML`), and the mssql driver takes any result
-  set whose one column has that name, matching case, for that output: it joins the rows into one, in either mode, and with
-  `parseJSON` parses a JSON one (`A_rowset_whose_one_column_is_named_as_for_json_output_is_joined_into_one_row_in_either_mode`,
-  `So_is_one_named_as_for_xml_output`, `The_name_must_match_with_its_case`). So a rowset whose one column is given the name,
-  from a `SELECT` or an `OUTPUT`, doesn't arrive as rows: it is `unsupported-query`, saying why
-  (`A_rowset_whose_one_column_the_driver_takes_for_for_json_or_for_xml_output_is_unknown`).
-- **A result can be absent.** A top-level `FOR JSON` query that matches no rows returns a result set with no
-  row in it, not `[]`, `{}` or a NULL (observed, with and without `WITHOUT_ARRAY_WRAPPER` and
-  `INCLUDE_NULL_VALUES`), so a JSON result has `mayBeAbsent: true` with the reason `no-rows`. A rowset is always
-  present (with no rows, it is an empty result set). **Reader convention:** a reader that finds no row for
-  a JSON result that may be absent yields `null`, whatever its type, as the mssql driver does
-  ([decision 0048](../../docs/decisions/0048-an-absent-json-result-reads-as-null.md)). Emitters rely on it: a JSON
-  result that may be absent is nullable.
-- **A result can be missing.** A result returned inside a branch, or after a `RETURN` that may be taken, may not run,
-  and then its result set is not there at all, not empty; a result after it arrives in its place (observed). Results
-  are listed by position: `results[k]` is everything a successful path can return k-th, a `union` of the whole results when
-  paths differ (a rowset is then a union of arrays: every row of one result set comes from one statement). A position some path does not reach
-  has `not-run` in `missingBecause`, at each statement that can return it there, and so does every position after it:
-  the result sets a client receives are always the first ones listed. **Reader convention:** a reader pads the
-  missing ones as it reads an absent one, `[]` for a rowset and `null` for a JSON result, as for a JSON result with no row.
-- **The IR describes calls that succeed.** A path that ends in an error the caller sees (`THROW`, `RAISERROR` of
-  severity 11 or more, observed to fail the call even where the procedure goes on) describes no call that returns,
-  and is left out: `IF @x IS NULL THROW …` is a guard, after which the results always run.
-- **A result says how many rows it returns** (`cardinality`): `one`, `at-most-one` or `many`, counting a rowset's
-  rows, or a `FOR JSON` result's objects (its array's items, the items of the array under its key with `ROOT`, or its one
-  object without the array wrapper). It is how many
-  the query returns when it runs; whether the result set may be missing is `missingBecause`. `one` is an aggregate query
-  without `GROUP BY` or `HAVING`, or a query with no `FROM` and no filter; `at-most-one` adds `TOP (1)`, `FETCH NEXT 1`, and
-  a filter that fixes every column of a primary key or unique constraint with `=` in the key's own type (or `IS NULL`: a
-  key holds one NULL at most); `many` claims nothing. A generated client can return one row, or a row or null, rather
-  than a list. Emitters bound an array result by it: a rowset that may be missing reads as `[]`, so only from above, and a
-  `FOR JSON` array, which reads as `null` when there is no row, from one item up. A `FOR JSON` query that always returns exactly one row is never absent (observed).
-- **`WITHOUT_ARRAY_WRAPPER` is claimed as one object** even where the query is not proved to return at most one row
-  (`cardinality` is `many`). The claim is accepted because it cannot be silently wrong: several rows produce
-  `{...},{...}`, which is not valid JSON, so parsing fails loudly before any schema is applied. Where `cardinality` is
-  `one` or `at-most-one`, it is proved and the caveat does not apply.
-- **Filters refine.** A column is non-null where a `WHERE`, an inner join's `ON` or a `HAVING` keeps only rows in which
-  it cannot be null, by three-valued logic (`@x IS NULL OR c = @x` does not narrow `c`); an outer join's optional side
-  is not null-extended where a filter proves its row matched; an aggregate query's scalar subquery is never empty;
-  `COUNT_BIG` is never null, and `COUNT` only for `count-overflow`. The rules, each observed, are in
-  "Refinement" above. A `FOR JSON` subquery that is not null has at least one item,
-  since over no rows it is NULL, not `[]`.
-- **Changes after a definition withdraw claims.** A table altered (other than by adding or checking
-  constraints) or dropped after its `CREATE TABLE` becomes unknown (`unsupported-source`), and a procedure
-  altered or dropped by another script than its definition has unknown results (`redefined`), because which
-  definition applies depends on the order scripts run. Within one script, the definition that stands is read. A CLR procedure's results are unknown (`external-code`).
-- **Live JSON versus JSON text.** A `FOR JSON` subquery with its array wrapper, a JSON constructor, `json_query`
-  over any JSON, and a value of the native `json` type nest as JSON, in `FOR JSON` and in the constructors, also
-  through a scalar subquery. Any other string is escaped as text, even one holding JSON: a `FOR JSON` subquery
-  `WITHOUT_ARRAY_WRAPPER` nests as a string (`{"a":"{\"x\":1}"}`, so `json-text`) until `json_query` makes it JSON
-  again, and JSON passed through a variable is text too (all observed). Once JSON is returned as a column it is a string holding JSON (`json-text`), which the
-  consumer must parse; a `json` column and a `json` parameter are `json-text` too. A `json` value inside JSON is
-  live but of unknown shape (`json-shape-unknown`): its shape is in the data.
-- **A nested object that may be absent.** `FOR JSON PATH` builds nested objects from dotted aliases. Without
-  `INCLUDE_NULL_VALUES` an object whose values are all null is left out, so it is `omitted-when-null` with the
-  reason `all-fields-null` when every field in it can be null. With `INCLUDE_NULL_VALUES` it is always
-  written, its keys null, however deeply nested: `{"a":{"b":{"y":null}}}`. Both observed (see "Scalars in JSON").
-  An object's keys come from adjacent columns; a key reused after another column, or both a value and an object, is refused
-  (13601), so it is `duplicate-column`. Keys are compared exactly, whatever the collation: `a` and `A`, or `b.x` and `B.x`,
-  are two keys, two objects (`For_json_keys_that_differ_only_in_case_are_two_keys`).
-
-### Scalars in JSON
-
-What each kind claims about a JSON value, which the differential tests' validator checks:
-
-| Kind | JSON value |
-|---|---|
-| `string` | a string, within its length facets (counted in their unit) and `values` |
-| `number` | a number; with `uint8`, `int16`, `int32` or `int64`, an integer in that range (read exactly, not as a double); within its `min`, `max`, `digits` and `values` (compared exactly) |
-| `boolean` | `true` or `false` |
-| `date` | `"YYYY-MM-DD"` |
-| `time` | `"hh:mm:ss"`, optionally with a fraction of a second |
-| `datetime`, `local` | `"YYYY-MM-DDThh:mm:ss"`, optionally with a fraction, never an offset |
-| `datetime`, `offset` | the same followed by `Z` or `+hh:mm`/`-hh:mm` |
-| `uuid` | `"xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"` in hex digits |
-| `bytes` | base64 text, padded with `=`, as long as its bytes take within its length facet: four characters for every three bytes or part of three |
-
-The IR does not claim a precision. SQL Server's exact output was observed on SQL Server 2025 (RTM-CU10) and
-is kept as tests in `tests/Haruspex.DifferentialTests/ForJsonObservationTests.cs`:
-
-- A fraction of a second has exactly the type's scale in digits (`time(3)` gives `.100`, `datetime2(7)`
-  `.1000000`, `datetime` three), and is **left out entirely when it is zero**: `datetime2(7)` can give
-  `"2026-03-04T05:06:07"`. So a fraction may be absent whatever the scale; scale 0 never has one.
-- `smalldatetime` always has `:00` seconds and no fraction.
-- `datetimeoffset` writes a zero offset as **`Z`**, any other as `+hh:mm` or `-hh:mm`.
-- `uniqueidentifier` is written in upper case.
-- `decimal`, `numeric`, `money` and `smallmoney` keep their scale (`12.50`, `12.5000`); `bigint` is written in
-  full, beyond 2^53; `float` and `real` in exponent form (`1.000000000000000e+000`). All are JSON numbers.
-- `char(n)` and `nchar(n)` arrive padded with spaces to `n`: UTF-16 code units for `nchar`, bytes for `char`, so
-  in a UTF-8 collation `char(3)` holding `é` arrives as `"é "` (kept as a test in `CheckConstraintObservationTests`). A nullable
-  `char(n)` column of a table created while `ANSI_PADDING` is off is the exception: its values arrive with their trailing
-  spaces cut (`A_nullable_char_column_created_with_ansi_padding_off_cuts_trailing_spaces_but_nchar_and_not_null_pad`), so it is
-  at most n, as a nullable `binary(n)` column is ("Binary values").
-- A binary value is base64 text of the standard alphabet, padded, on one line, `""` for no bytes, whatever its length
-  (`For_json_writes_a_binary_value_as_padded_base64_on_one_line`, in `BinaryObservationTests`).
-
-### JSON constructors
-
-What each constructor gives, every rule observed on SQL Server 2025 RTM-CU10 and kept as a test in
-`tests/Haruspex.DifferentialTests/JsonConstructorObservationTests.cs`:
-
-| Constructor | Default null option | IR |
-|---|---|---|
-| `json_object('k': v, …)` | `NULL ON NULL`: a null value's key is kept, with null | an object; each field's presence is `always`, or `omitted-when-null` under `ABSENT ON NULL`. Never null. Keys must be literals: a key that is an expression makes the keys data (`unsupported-expression`), and a repeated key is written twice (`duplicate-column`). Keys differing in case are two keys |
-| `json_array(v, …)` | `ABSENT ON NULL`: a null element is dropped and the rest close up | under `NULL ON NULL`, or when no element can be null, a tuple; otherwise an array of the elements' types (a union when they differ) with `minItems` the elements never null and `maxItems` all of them. Never null |
-| `json_arrayagg(v [ORDER BY …])` | `ABSENT ON NULL` | an array of v; items nullable only under `NULL ON NULL`; `minItems` 1 when no item can be dropped |
-| `json_objectagg(k: v)` | `NULL ON NULL` | a record of v; values nullable only under `NULL ON NULL`. Every key is a string, whatever k's type; a repeated key is written each time |
-
-- **The aggregates over no rows are `NULL`**, not `[]` or `{}`, so without `GROUP BY` they are nullable with the reason
-  `empty-aggregate`. Under `GROUP BY` (with `ROLLUP` and `GROUP BY ()` too) no rows give no groups at all, so there
-  they are never null. A correlated subquery around one without `GROUP BY` always has its one row, so it adds nothing
-  (0.8; it added `empty-subquery` before); with `GROUP BY` it adds `empty-subquery`.
-- **Scalars are written as `FOR JSON` writes them** ("Scalars in JSON" below holds for the constructors too): the
-  same strings for `date`, `time(n)`, `datetime2(n)`, `datetimeoffset(n)`, `datetime`, `smalldatetime` and
-  `uniqueidentifier`, `true`/`false` for `bit`, decimals and money with their scale, `bigint` in full, `char(n)`
-  padded. A value keeps its facets while it passes through unchanged.
-- `RETURNING json` changes the value's SQL type (`json` rather than `nvarchar(max)`), not what is written.
-- **Availability:** `json_object` and `json_array` exist from SQL Server 2022, `json_arrayagg`, `json_objectagg` and
-  the `json` type from SQL Server 2025 and Azure SQL. Since haruspex does not yet know the target's version, it types
-  them whatever the target; a procedure using one the target lacks fails when it is created.
-
-### Scalar functions
-
-A call of a scalar user function is typed from the function. Observed on SQL Server 2025 RTM-CU10 and kept as tests
-in `tests/Haruspex.DifferentialTests/JsonFunctionObservationTests.cs`:
-
-- **A function returning JSON** (`nvarchar(max)` or `json`) whose body is `RETURN (SELECT … FOR JSON …)`,
-  `RETURN json_object(…)` (any constructor, or `json_query`), or a variable assigned one of them and returned, carries
-  that JSON's shape. A plain call returning `nvarchar(max)` is text, escaped wherever it nests (`{"x":"[{\"id\":2}]"}`):
-  `json-text` with the shape as `content`. `json_query(f(…))` embeds it as JSON, and so does a call of a function
-  returning `json`, without `json_query`.
-- **Its nullability is the body's.** FOR JSON over no rows returns NULL from the function (so a FOR JSON PATH key
-  holding it is left out: `omitted-when-null`, `empty-subquery`); a constructor never returns NULL.
-- **Parameters** inside the body are nullable (`parameter`), since the shape is the same for every call, and keep their
-  type's facets: an argument is converted to the parameter's type (a string cut short, a decimal rounded). With
-  `RETURNS NULL ON NULL INPUT` they are non-null, because a null argument makes the call NULL without running the
-  body; such a call is nullable (`null-input`) when an argument may be null.
-- **Any other function** gives its declared return type, nullable (`function-result`): a scalar function may return
-  NULL from any body. That includes a JSON body returned as a type shorter than `nvarchar(max)` (observed:
-  `nvarchar(10)` cuts the text to `[{"id":1,"`), and any body with control flow. A T-SQL body's value is converted to that
-  type as a variable's is (cut short, rounded, padded; an overflow is an error, or NULL with `ANSI_WARNINGS` and
-  `ARITHABORT` off), so the type keeps its length, digits and range (`A_scalar_functions_value_is_converted_to_its_declared_return_type`).
-  A CLR function's keeps them too ("CLR functions" above).
-- **A function that calls itself**, directly or through others, gives a recursive type named after it
-  (`<Function>Node`): its object, or the object items of its array. It is found as a least fixed point, starting from
-  no information and reading every body again until nothing changes, at most 4 steps per function in the cycle plus 4.
-  A cycle that reaches no fixed point by then, or a function every return of which calls itself again, is unknown
-  (`unresolved-recursion`). `Haruspex.SqlServer.Inference/FunctionSummaries.cs` says why the method is sound.
-- A function altered or dropped by another script than its definition is unknown (`redefined`), as a procedure is; a function not in the project, or a
-  table-valued one called as a scalar, is unknown (`unsupported-expression`).
-
-### Statement flow
-
-A procedure's statements are read in order, through temporary tables (`#t`), table variables (`@t`),
-variables, `IF`, `WHILE`, `TRY … CATCH` and CTEs, recursive ones included. What each gives, and why each join is
-sound, is above; the engine rules are observed and kept as tests in
-`tests/Haruspex.DifferentialTests/StatementFlowObservationTests.cs`. What it means for the IR:
-
-- A value that passes unchanged through a temporary table or a CTE keeps its facets and its origins: `nullable-column`
-  still names the base column, and a facet's `from` still names the base table's CHECK. A temporary table's or table
-  variable's own CHECK is named by its table: `{ "check": "#totals.ck_amount" }`, and its nullable columns as
-  `#totals.amount`.
-- A variable has its declared type, with the type's facets, and is nullable (`variable`) until a value that is never
-  null is assigned on every path. A procedure's parameter read in its body is nullable (`parameter`). Either is never null
-  where a guard proves it, until it is assigned again ("Guards" above).
-- A `#t` the procedure does not create on every path before it reads it is the caller's, if any: unknown,
-  `caller-temp-table`. Results that cannot be lined up by position are unknown, `varying-results`.
-
-### Calls and declared results
-
-A procedure's `EXEC` of another of the project is followed: the callee's result sets are its caller's at that
-point, as if its statements were there, so they carry the callee's locations (a `not-run` or `no-rows` reason, an unknown's
-`at`). What the engine does across a call is above ("Calls"). For the IR:
-
-- Calls whose results the project cannot show give the unknown reasons `dynamic-sql`, `procedure-variable`,
-  `system-procedure`, `missing-procedure` and `ambiguous-procedure` (and `external-code` for a CLR procedure, as before).
-- **Declared results.** The config file can declare a procedure's results where they can't be inferred. A selected
-  procedure's own declared results are its `results`, with an override `{ "object", "path": "results", "setting":
-  "results", "why" }`; a caller whose results include a declared callee's lists the same override with `"via"`, the
-  callee's name. So every result that rests on a person's word, not the database's, is listed.
-- Inside declared results, a value that may be null, or a key that may be left out, or a result that may be absent, has the
-  reason `declared`, at the procedure declared. A declared scalar has no SQL type, so it has no `sql`: that key is the
-  database's type, which other dialects and backends read, and a JSON Schema type is not one.
-
-### Writes, triggers and cursors
-
-Statements that write tables are read; the engine rules, each observed, are above ("DML", "Triggers", "Cursors"). For
-the IR:
-
-- A write returns no result set, on any table, unless it has an `OUTPUT` without `INTO`, which is a rowset result of
-  `cardinality` `many`, always there (with no rows when nothing was written).
-- In a `MERGE`'s `OUTPUT`, `$action` is a string whose `values` are the actions the statement has, `match` `exact`, from
-  `{ "engine": "$action" }`; a column with no value for some of its actions (`deleted` for rows inserted, `inserted` for
-  rows deleted, the source's for rows not matched by the source) has the null rule `missing-for-action`, at the statement.
-- A write or a DDL statement that fires a trigger that may return result sets makes the results unknown,
-  `trigger-results`, its detail naming the trigger and the statement in it.
-- `FETCH` without `INTO` makes the results unknown, `hidden-column`: its row carries `ROWSTAT`, a column the server marks
-  hidden, which some drivers list and others leave out, so the row's keys depend on the client.
-- A declared column of a temporary table or table variable the body writes is read with what was stored ("What a declared
-  column stores"): its null reasons are those of the values written (`null-literal` for a NULL written, `nullable-column` at
-  the column for one an insert leaves out), and a value set's source is that of the value written, `expression` at a literal.
-  No new rule or source: the facts are those of the values, carried through the table.
-
-### APPLY and views
-
-`CROSS APPLY`, `OUTER APPLY`, `VALUES` lists, `PIVOT`, `UNPIVOT` and views of the project are read; the engine rules, each observed,
-are above ("APPLY", "PIVOT and UNPIVOT", "Views"). For the IR:
-
-- A column from the right side of an `OUTER APPLY` has the null rule `unmatched-lateral-row`, at the right side, unless the
-  applied query always returns a row (an aggregate without `GROUP BY`, a query without `FROM`, a `VALUES` list) or a filter
-  proves the row matched. It is the lateral counterpart of `unmatched-row`, kept apart because the fix differs: an applied
-  query that always returns a row removes it.
-- A view's columns carry their reasons from its definition: a `nullable-column` names the base table's column, an
-  `unmatched-row` or `unmatched-lateral-row` inside the view points into the view's file.
-- A `PIVOT`'s `IN` column has `empty-aggregate` at its aggregate, but for `COUNT` and `COUNT_BIG`, which are 0 where no row
-  matches. An `UNPIVOT`'s value column has no null rule, and its name column carries its `IN` columns' names as a value set
-  from the engine.
-
-### Expressions, table-valued functions and read-uncommitted
-
-The common expressions, table-valued functions as table sources, and visible read-uncommitted are read; the engine
-rules, each observed, are above ("Expressions", "Table-valued functions",
-"Cardinality"). For the IR:
-
-- An expression's scalar has the SQL type SQL Server gives it (`decimal(38,2)` for `SUM` of a `decimal(10,2)`,
-  `nvarchar(15)` for `CONCAT` of a `varchar(5)` and an `nvarchar(10)`), with that type's facets only: a column's `CHECK` set or
-  bounds do not survive an expression, except a conversion to the column's own type or `ISNULL` of a value never null, which
-  give the value unchanged. The differential tests compare each rowset column's `sql` with the server's own description.
-- **`arithmetic-overflow`**: arithmetic, a `SUM`, or a conversion (`CAST`, `CONVERT`, an assignment, a function's argument,
-  and a value converted to the type of a set operation's column, `COALESCE` or `CASE`)
-  that can overflow its type, or a division that can divide by zero. By default that is an error, which fails the call; under
-  a caller's `ANSI_WARNINGS` and `ARITHABORT` off it is NULL, and a procedure cannot prevent that, as for `count-overflow`. So
-  `CONVERT(decimal(19,2), SUM(amount))` is nullable for it, and `COALESCE(SUM(amount), 0)` is not. A conversion that cannot
-  overflow (to a wider type, a string long enough, a date into a string) does not have it.
-- **`failed-conversion`**: `TRY_CAST`, `TRY_CONVERT` or `TRY_PARSE` of a value that may not convert, which is NULL rather than an error.
-- `COALESCE` and `ISNULL` are never null when an argument is never null, except that `COALESCE` reads an argument with a
-  subquery or a call twice, so one before the never-null argument keeps its reasons. `CONCAT` and `CONCAT_WS` are never null.
-  String `+` is null when an operand is, which holds whether or not the session concatenates NULL as empty.
-- A table-valued function's columns carry their reasons from its body or its return table: a `nullable-column` names the base
-  table's column, or `<function>.<column>` for a multi-statement function's declared table; an argument that may be null keeps
-  its reasons through the body, and one not modelled is `parameter`. A result may be `at-most-one` through a function's key or
-  its one row per call.
-- A `NOLOCK` or `READUNCOMMITTED` hint, or `READ UNCOMMITTED` set in the procedure or a caller, removes the keys of what it
-  reads, so a result once `at-most-one` by a key is `many`. An isolation level the outermost caller sets is not seen: the
-  IR assumes it does not read uncommitted.
-
-### CASE, IIF, CHOOSE, NULLIF and COALESCE over JSON
-
-`CASE`, `IIF`, `CHOOSE` and `NULLIF`, and `COALESCE` and `ISNULL` over JSON, are read; the engine rules, each
-observed, are above ("CASE, IIF, CHOOSE and NULLIF", "COALESCE and ISNULL over JSON").
-For the IR:
-
-- A `CASE`, `IIF` or `CHOOSE` has the SQL type SQL Server gives it, with that type's facets. When every result other than
-  `NULL` is a literal, it has a `values` facet of those literals, `match` `exact`, `from` `{ "expression": "<location>" }`.
-  These are values the procedure writes, so they are exact, not compared under a collation, and a string item keeps its
-  trailing spaces: `CASE … THEN 'a ' …` gives `"a "` (a literal is `varchar`, never padded). The rule above that string items
-  never end in a space is about the sets a `CHECK` gives.
-- New null rules: **`no-branch-matched`** (a `CASE` without `ELSE`, NULL when no `WHEN` holds), **`null-literal`** (a result that is the
-  `NULL` literal, at it), **`out-of-range`** (a `CHOOSE` whose index may be below 1 or above its count, or a string function given an argument it can't use), **`null-when-equal`** (a
-  `NULLIF`, NULL when its arguments are equal; otherwise it is its first argument with its facets).
-- **`read-twice`**: a `COALESCE` whose argument holding a subquery or a call, before one never null, is read a second time
-  after it was tested, and may then be NULL. It replaces the reasons that argument had: an argument tested NULL is passed
-  over, so only its second read can make the `COALESCE` NULL. In 0.11 the argument's own reasons were given, which was
-  sound but named the wrong cause. No seed can reach it, as for `arithmetic-overflow`.
-- A branch knows its condition: in `CASE WHEN x IS NULL THEN 0 ELSE x END` the `ELSE`'s `x` is never null, whatever made it
-  nullable (a column, an outer join, a `ROLLUP`), so the `CASE` is not.
-- `COALESCE` over JSON is `json-text` wherever it nests, its `content` what the arguments hold (a fallback `'[]'` removes the
-  array's `minItems`, `'{}'` adds the empty object as a variant of a `union`); `ISNULL` over JSON is JSON where it nests, with
-  the same content, and never null with a literal fallback. A `CASE`, `IIF`, `CHOOSE` or `NULLIF` over live JSON is unknown
-  (`unsupported-expression`): whether it nests as JSON depends on whether the server folds it. The exceptions: a `CASE` or `IIF`
-  on a table's stored columns whose last result is NULL or a literal, and `NULLIF` over JSON text, are `json-text` ("What the
-  server folds"); under `json_query` or assigned to a variable or column, and when every result is JSON text, `CASE`, `IIF` and
-  `CHOOSE` hold the join of their results' JSON, and any literal that is a JSON document counts as JSON, not only `'[]'` and
-  `'{}'` ("JSON built here, traced" below). A `UNION` over JSON with a query built from rows is `json-text` of every query's
-  content joined; any other set operation over live JSON is unknown.
-
-### Set operations, CROSS JOIN, FULL OUTER JOIN and OPENJSON
-
-`UNION`, `UNION ALL`, `INTERSECT`, `EXCEPT` and parenthesised queries, `CROSS JOIN`, `FULL OUTER JOIN` and `OPENJSON` are read;
-the engine rules, each observed, are above ("Set operations", "CROSS JOIN and
-FULL OUTER JOIN", "OPENJSON"). For the IR:
-
-- A set operation's column is named by its first query and has the SQL type SQL Server gives it, the one of highest
-  precedence over every query's. Its facets are those every query whose values come out shares when each is already of
-  that type, and otherwise the type's ("Types combined by precedence" below); its `values` are the union of those queries' sets (a `CHECK`'s, or the literal a
-  query gives, `from` `{ "expression": "<location>" }` as for `CASE`), each converted to the column's type, left out when any has
-  none or they are of different `match`. `INTERSECT` and `EXCEPT` give the left side's values only.
-- Its nullability: `UNION` and `UNION ALL` give every query's reasons (a `NULL` literal as `null-literal`), `INTERSECT` none
-  when either side has none and otherwise the left side's, `EXCEPT` the left side's. Its `cardinality` is `many` for a
-  `UNION`, at most the left side's for `EXCEPT` and the fewer side's for `INTERSECT`; no key passes through one.
-- A `FULL OUTER JOIN` makes both sides' columns nullable with **`unmatched-row`**, at each side, removed by a `WHERE` that proves
-  the side's row, as for a left join; such a query is `many`. A `RIGHT JOIN` makes its left side's columns nullable with
-  `unmatched-row`, as a left join does its right side's. A `CROSS JOIN` reads both sides as they are; it is `one` when
-  both sides are one row.
-- New null rule **`json-null-or-absent`**: a column `OPENJSON` reads, NULL where the JSON holds `null` (under a `strict` path too) or,
-  under a lax path, where nothing is there. `OPENJSON` without `WITH` gives `key` (`nvarchar(4000)`, never null), `value`
-  (`nvarchar(max)`, `json-null-or-absent`) and `type` (`tinyint`, never null, `values` 0 to 5 `from` `{ "engine": "OPENJSON type" }`);
-  with `WITH`, each column of its declared type with that type's facets and `json-null-or-absent`; an `AS JSON` column is JSON text
-  in a rowset and unknown (`json-shape-unknown`) where it nests, since its shape is in the data.
-
-### Built-in and window functions
-
-Date and string functions, `STRING_AGG`, `JSON_VALUE`, window functions, arithmetic and precedence over `float`, `real`,
-`money`, `smallmoney`, `datetime` and `smalldatetime`, the bare `NULL` and `GENERATE_SERIES` are read; the engine
-rules, each observed, are above ("Built-in functions", "Window functions", "Arithmetic
-and `SUM`"). For the IR:
-
-- Each has the SQL type SQL Server gives it, with that type's facets; `MIN`, `MAX`, `FIRST_VALUE`, `LAST_VALUE`,
-  `PERCENTILE_DISC` and `LAG`/`LEAD` without a default give their argument's values and keep its facets. `DATENAME` has no
-  `values`: the names depend on the session's language.
-- New null rules: **`empty-frame`** (an aggregate, `FIRST_VALUE` or `LAST_VALUE` over a `ROWS` frame that may leave out the
-  current row, NULL there over a column never null too) and **`window-edge`** (`LAG` or `LEAD` without a default, NULL past
-  the partition's edge). `json-null-or-absent` also names a `JSON_VALUE`, always nullable; `null-literal` also names a bare `NULL` (an
-  `int`) or a converted one; `arithmetic-overflow` also names arithmetic over `float`, `real`, `money`, `smallmoney`,
-  `datetime` and `smalldatetime`, unary minus over `money`, and a `LAG`/`LEAD` default that may not fit.
-- The date functions never have `arithmetic-overflow`: their overflows are errors under any session options. Ranking
-  functions are never null; `COUNT` over a window keeps `count-overflow` as `COUNT` does.
-- `GENERATE_SERIES` is a table source of one column, `value`, never null, of its arguments' type.
-- `STRING_SPLIT` is a table source of `value`, never null, of its string's type, and `ordinal`, a `bigint` from 1, when asked
-  for; unknown in a project whose compatibility level is known to be below 130.
-- `REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE` are table sources of fixed columns, never null, with `match_id` and `ordinal`
-  `bigint`s from 1 and `substring_matches` JSON of content not modelled; unknown in a project whose compatibility level is
-  known to be below 170.
-
-### Decimal arithmetic, `AVG` and the numeric functions
-
-Decimal arithmetic in full (the cap at 38 digits, `%`, a `bit` beside a number), `AVG`, `STDEV`, `STDEVP`, `VAR`, `VARP`
-(with and without `OVER`) and `ROUND`, `FLOOR`, `CEILING`, `ABS`, `SIGN`, `POWER`, `SQRT`, `SQUARE`, `LOG`, `LOG10`, `EXP` are
-read; the engine rules, each observed, are above ("Decimal arithmetic",
-"`SUM`, `AVG` and the statistical aggregates", "Numeric functions"). For the IR:
-
-- Each has the SQL type SQL Server gives it, with that type's facets (a decimal's digits and bounds, as for any decimal).
-- `arithmetic-overflow` also names a decimal result capped at 38 digits whose integer digits may not fit, a division or modulo
-  that may divide by zero, `AVG` (as `SUM`), a statistic over `float`, and `ROUND`, `FLOOR`, `CEILING`, `ABS`, `POWER`,
-  `SQUARE` and `EXP` where they may overflow. A division or modulo by a number literal of at least 1 no longer has it, for
-  any type, nor a decimal division by any literal other than 0 whose result fits.
-- New null rules: **`domain-error`** (`SQRT`, `LOG`, `LOG10` or `POWER` given a value outside its domain: an invalid floating
-  point operation, error 3623 by default and NULL under the caller's `ANSI_WARNINGS` and `ARITHABORT` off) and
-  **`too-few-values`** (`STDEV` or `VAR`, NULL over fewer than two values, with `GROUP BY` and over a window too).
-- In 0.18, **`precision-loss`**: decimal arithmetic whose scale is cut, a quotient below its threshold and `AVG` of a decimal,
-  and every conversion that rounds ("Precision lost" above). With nothing declared, a value 0.17 claimed never null for these
-  is nullable.
-
-### Types combined by precedence
-
-A set operation's column, a `VALUES` list's, `COALESCE`, and `CASE`, `IIF` and `CHOOSE` over values of different types are
-typed by one rule, data type precedence over every value, for every pair of the types the expressions model; the engine
-rules, each observed, are above ("Combining types"). For the IR:
-
-- The column has the SQL type SQL Server gives it. Pairs it used to leave unknown (decimals past 38 digits, a string beside a
-  number, a date or a `uniqueidentifier`, `bit` beside a number, the date and time types with each other, `float` beside a
-  date) now have one.
-- `arithmetic-overflow` also names a value converted to that type that may not fit it (`bigint` into `smallmoney`, `date` into
-  `smalldatetime`, a string into a number), at the value's set operation query or at the `COALESCE` or `CASE`. Such a column
-  used to be unknown.
-- A `VALUES` list's column of rows of different types, unknown before, has the type a `UNION ALL` of its rows has, with
-  the same facets, `values` and reasons to be null.
-- A set operation's facets: a query whose values convert unchanged keeps its facets, any other brings the type's, and the
-  column has the looser of each, so a range or a length covers every query. Its `values` are kept only when every query's set
-  still holds converted.
-- Types SQL Server refuses to combine (an operand type clash, 206) stay unknown (`unsupported-expression`), the detail naming
-  both types. So does a column whose scale turns on whether the server folds an int expression to a constant (a `CASE` or
-  `IIF` of int literals beside a decimal past 38 digits), the detail naming the expression.
-
-
-### JSON built here, traced
-
-JSON built in the project keeps its shape on the way to where it is read: through variables, table variables, temporary tables,
-multi-statement functions' return tables, JSON literals, `COALESCE`, `CASE`, `IIF` and `ISNULL`, and into `OPENJSON` and
-`JSON_VALUE`. The engine rules, each observed, are above ("JSON built here, traced"). For
-the IR:
-
-- More values are `json-text` with `content`, and more `json_query` results are JSON of a known type, where they were unknown
-  (`json-shape-unknown`) before. Where a place may also hold text that is not JSON built here, `json_query` over it is still
-  `json-shape-unknown`, located at the write that made it so and naming it.
-- A JSON literal's content is exact: an array is a `tuple` (`'[]'` the empty one), an object's keys are `always` present, a
-  JSON `null` is `null-literal`, and a string's or number's `values` is the literal's own, with the fact source `expression`
-  at the literal. Its scalars have no `sql` (they are JSON, not a SQL type), as 0.7 allows. JSON that may be either of two
-  shapes that do not join is a `union`.
-- `OPENJSON` and `JSON_VALUE` over such JSON can be never null, and keep the facets and `values` the JSON's own type proves.
-  `OPENJSON`'s `key` and `type`, and `JSON_VALUE` of `true` or `false`, have `values` from the fact source `engine`, its ref
-  naming the function.
-
-No record, rule or reason was added, and every meaning stays as 0.15 describes it, so the version is unchanged: a 0.15 reader
-reads these documents as they are.

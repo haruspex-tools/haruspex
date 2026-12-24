@@ -230,10 +230,15 @@ internal sealed partial class Typer
             .Append(also)
             .Aggregate((EquatableArray<IrNullReason>)[], NullReasons.Join);
 
+        var where = At(at);
+
         // Written into JSON by json_object or json_array, a CASE whose last result is JSON built here, and every
         // result JSON or NULL, is the JSON of the result taken, however the plan folds it (NestsAsJsonWhereWritten).
-        if (NestsAsJsonWhereWritten(at, results, scope) && JsonContent(given.Select(r => (r.Expression, r.Value))) is (true, { } written))
+        if (NestsAsJsonWhereWritten(at, results, scope) && JsonContent(given.Select(r => (r.Expression, r.Value))) is (true, { } written)
+            && CombinedText(given, where) is { } nested && !MayChange(given, nested.Type, OneCollation(given, scope)))
+        {
             return new Value(written, JsonNulls(), IsLiveJson: true);
+        }
 
         // Under json_query, or assigned, whether the server folds it no longer matters (ReadScope.FoldingMoot), so what it holds
         // is the join of its results' JSON, literals parsed. Directly a column of FOR JSON it is text unless folded when its type
@@ -246,11 +251,17 @@ internal sealed partial class Typer
         if (foldingMoot || given.Any(r => IsJson(r.Value)))
         {
             var (json, content) = JsonContent(given.Select(r => (r.Expression, r.Value)));
-            if (json)
-                return new Value(new JsonTextShape(content), JsonNulls());
+
+            // It is JSON only if every result arrives whole in the type they combine to. An expression around it may cut it by its own
+            // type, so where folding leaves that type open the value is unknown (below); where folding is moot nothing reads the type.
+            if (json && CombinedText(given, where) is { } whole && !MayChange(given, whole.Type, OneCollation(given, scope)))
+            {
+                var own = FoldedType(at is FunctionCall ? Folding.None : CaseFolding(at), results, whole.Type, scope).Type;
+                if (own is not null || foldingMoot)
+                    return new Value(JsonText(content, whole with { Type = own ?? whole.Type }, where), JsonNulls());
+            }
         }
 
-        var where = At(at);
         var combined = Chained([.. given.Select(r => (r.Value, r.Expression, where))]);
         if (combined.Type is not { } over)
             return NotModelled(at, combined.Why!); // Never null: a chain without a type says why (Chained).
@@ -446,11 +457,18 @@ internal sealed partial class Typer
                 + "is not JSON built from a table's rows (a FOR JSON or json_arrayagg subquery, json_object; observed).");
         }
         var (json, content) = JsonContent(arguments.Zip(values));
-        if (json)
-            return new Value(new JsonTextShape(content), because);
-        return values.Where((v, i) => !IsJson(v) && TypeOf(v) is not { IsString: true }).Any()
-            ? NotModelled(coalesce, "COALESCE of JSON and a value that is not a string is not modelled.")
-            : Typed(new ScalarType(BuiltInType.NVarChar, -1), because, coalesce);
+        if (values.Where((v, i) => !IsJson(v) && TypeOf(v) is not { IsString: true }).Any())
+            return NotModelled(coalesce, "COALESCE of JSON and a value that is not a string is not modelled.");
+        var parts = arguments.Zip(values).ToList();
+        if (CombinedText(parts, At(coalesce)) is not { } whole)
+            return NotModelled(coalesce, "the type of COALESCE over JSON and these strings is not modelled.");
+        var folded = FoldedType(CoalesceFolding(arguments), [.. parts.Select(p => (p.First, (Value?)p.Second))], whole.Type, scope);
+        if (folded is (null, { } why) && !ReferenceEquals(coalesce, scope.FoldingMoot))
+            return NotModelled(coalesce, why);
+        var type = folded.Type ?? whole.Type;
+        if (json && !MayChange(parts, whole.Type, OneCollation(parts, scope)))
+            return new Value(JsonText(content, whole with { Type = type }, At(coalesce)), because);
+        return whole.IsKnown ? Typed(type, because, coalesce) : NotModelled(coalesce, "whether COALESCE cuts a longer string beside this JSON depends on the JSON's own type, which isn't known here.");
     }
 
     /// <summary>
@@ -468,13 +486,19 @@ internal sealed partial class Typer
         if (second.Shape is UnknownShape)
             return second;
         var (json, content) = JsonContent([(a, first), (b, second)]);
+
+        // b is converted to a's type, whatever that is: cut to its length, and changed to its code page (MayChange).
+        var type = TextOf(first) ?? new(ShortNational, IsKnown: false);
+        var kept = json && !MayChange(b, second, type.Type, PlainCollation(a, scope) && PlainCollation(b, scope));
         if (first.IsLiveJson)
         {
-            return json && content is not null
-                ? new Value(content, second.NullableBecause, IsLiveJson: true)
-                : NotModelled(call, "ISNULL writes its fallback into the JSON as it is; only '[]', '{}' or JSON is modelled.");
+            return kept && content is not null
+                ? new Value(content, second.NullableBecause, IsLiveJson: true) { IsLongJson = first.IsLongJson }
+                : NotModelled(call, "ISNULL writes its fallback into the JSON as it is; only '[]', '{}' or JSON that is surely no longer than its first argument's type is modelled.");
         }
 
-        return json ? new Value(new JsonTextShape(content), second.NullableBecause) : Typed(new ScalarType(BuiltInType.NVarChar, -1), second.NullableBecause, call);
+        if (kept)
+            return new Value(JsonText(content, type, At(call)), second.NullableBecause);
+        return type.IsKnown ? Typed(type.Type, second.NullableBecause, call) : NotModelled(call, "whether ISNULL cuts its fallback depends on the type of the JSON before it, which isn't known here.");
     }
 }

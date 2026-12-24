@@ -30,7 +30,7 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 By the categories of Microsoft's T-SQL reference, read on 15 Nov 2026 (the list, with where it came from:
 [sql-server-2025-functions.txt](../tests/coverage/sql-server-2025-functions.txt)). A function in the catalogue has a row
 for each form it is called in, with its stable code, the type it gives, the reasons it may be NULL besides its
-arguments' ([what each means](../src/Haruspex.SqlServer.Inference/README.md#null-reasons-and-the-constructs-that-give-them)),
+arguments' ([what each means](ir-by-construct.md#null-reasons-and-the-constructs-that-give-them)),
 and the tests that observed it on SQL Server. Any other is what haruspex gives for a call of it.
 
 ### Aggregate functions

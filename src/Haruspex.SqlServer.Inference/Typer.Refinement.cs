@@ -233,10 +233,10 @@ internal sealed partial class Typer
         column switch
         {
             TableColumn { Column: { IsComputed: false } declared, Table: var table } => SchemaRules.ResolveType(model, declared.Type)?.Scalar is { } declaredType
-                ? CheckReader.ReadFilter(condition, isColumn, declaredType, SchemaRules.EffectiveCollation(model, table, declared), from)
+                ? CheckReader.ReadFilter(condition, isColumn, declaredType, SchemaRules.EffectiveCollation(model, table, declared), model.DefaultCollation, from)
                 : null,
             RelationColumn { Ordinal: >= 0 } local when scope.Of(local.Source).Values is { } values && TypeOf(values[local.Ordinal]) is { IsString: false } localType =>
-                CheckReader.ReadFilter(condition, isColumn, localType, null, from),
+                CheckReader.ReadFilter(condition, isColumn, localType, null, model.DefaultCollation, from),
             _ => null,
         };
 

@@ -359,4 +359,24 @@ public class CheckTests
         Assert.Equal(1, exitCode);
         Assert.Contains("db/procedures.sql:4:11: error HAR6014: shop.list_lines results[0][].sku: became nullable. Why, once generated: haruspex explain shop.list_lines sku", error, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// A strict read under an <c>IF</c> may not run, so the key may still be left out: what changes is only that it may be required, which a later
+    /// <c>check --baseline</c> judges by. Said nowhere, the committed IR would be out of date with nothing to show it.
+    /// </summary>
+    [Fact]
+    public void A_strict_read_that_may_run_fails_the_check_and_is_a_claim_generate_says_changed()
+    {
+        const string Place = "CREATE PROCEDURE shop.place_note @note nvarchar(max) AS\nDECLARE @text nvarchar(40);\nIF DATEPART(hour, SYSDATETIME()) > 12 SELECT @text = JSON_VALUE(@note, '$.text');\nSELECT @text AS text;";
+        using var folder = Generated(Place);
+        folder.File("db/procedures.sql", Place.Replace("'$.text'", "'strict $.text'", StringComparison.Ordinal));
+
+        var (exitCode, output, error) = Run(folder, "check");
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal("", output);
+        Assert.Contains("db/procedures.sql:1:1: error HAR6014: shop.place_note parameters[\"@note\"]<json>.text: a strict read that may run now requires the key", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("No claim changed", Run(folder, "generate").Output, StringComparison.Ordinal);
+        Assert.Equal(0, Run(folder, "check").ExitCode);
+    }
 }

@@ -12,7 +12,8 @@ IS NOT NULL` naming it.
 parsed, not where it runs: from there on in its own batch and in every batch after, under an `IF` that is false too.
 `SET ANSI_DEFAULTS` sets it as well. In a procedure's or trigger's body it changes nothing: the body is parsed with the
 setting in force where it is created, and the session keeps its own. `ALTER DATABASE … SET QUOTED_IDENTIFIER OFF` changes only
-the database's default, which a connection that sets the option, as sqlcmd does, overrides (observed with sqlcmd). A synonym dropped and created again stands for its last
+the database's default, which a connection that sets the option, as sqlcmd does, overrides (observed with the Go
+sqlcmd, which sets it on; the ODBC one, version 18.7, sets it off unless it is run with `-I`, observed on 23 Dec 2026). A synonym dropped and created again stands for its last
 target, and a procedure that reads through it reads that target's columns.
 
 **What ScriptDom does.** It follows `SET QUOTED_IDENTIFIER` to the end of its batch, but starts each batch with the setting it

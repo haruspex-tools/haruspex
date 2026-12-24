@@ -108,6 +108,7 @@ public static class IrWireNames
         IrNullRule.FailedConversion => "failed-conversion",
         IrNullRule.SubtotalRow => "subtotal-row",
         IrNullRule.MissingForAction => "missing-for-action",
+        IrNullRule.ProposedRow => "proposed-row",
         IrNullRule.NoBranchMatched => "no-branch-matched",
         IrNullRule.NullLiteral => "null-literal",
         IrNullRule.OutOfRange => "out-of-range",

@@ -146,7 +146,7 @@ internal sealed class SchemaDeclarations
     /// Every <c>ALTER XML SCHEMA COLLECTION … ADD</c>, in the order read: the collection it adds to and the schema's text, null when
     /// it is not a literal. Each must run after the collection is created, so each adds to it whatever order the scripts run in.
     /// </summary>
-    public List<(ObjectName Collection, string? Schema)> XmlSchemaAdditions { get; } = [];
+    public List<(ObjectName Collection, string? Schema, bool IsNational)> XmlSchemaAdditions { get; } = [];
 
     /// <summary>
     /// Whether nothing is declared: no definition, no change to one, nothing that may disable a constraint, and no error. Every
@@ -494,10 +494,11 @@ internal sealed class SchemaDeclarations
     /// </summary>
     private XmlSchemaCollection WithAdditions(XmlSchemaCollection collection)
     {
-        var added = XmlSchemaAdditions.Where(a => a.Collection.Equals(collection.Name)).Select(a => a.Schema).ToList();
+        var additions = XmlSchemaAdditions.Where(a => a.Collection.Equals(collection.Name)).ToList();
+        var added = additions.Select(a => a.Schema).ToList();
         var whole = added.Count == 0 ? collection
             : collection.Schemas.Count == 0 || added.Any(a => a is null) ? collection with { Schemas = [] }
-            : collection with { Schemas = [.. collection.Schemas, .. added.OfType<string>()] };
+            : collection with { Schemas = [.. collection.Schemas, .. added.OfType<string>()], WithoutN = [.. collection.WithoutN, .. additions.Where(a => !a.IsNational).Select(a => a.Schema).OfType<string>()] };
         return whole with { Declarations = XmlSchemaReader.Read(whole.Schemas), Documents = XmlSchemaCanonicalForm.Digests(whole.Schemas) };
     }
 }

@@ -1,13 +1,12 @@
 using System.Globalization;
 using Haruspex.DifferentialTests.Server;
-using Haruspex.SqlServer.Inference;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
 
 /// <summary>
 /// What text of a <c>varchar</c> or <c>char</c> type gives back of a string, which the reads of JSON held in such text rest on
-/// (<c>CodePageText</c>; docs/decisions/0145-varchar-json-is-read-through-its-code-page.md): which characters each code page keeps,
+/// (<c>CodePageText</c>, <c>CodePages</c>; docs/decisions/0145-varchar-json-is-read-through-its-code-page.md): which characters each code page keeps,
 /// that every UTF-16 unit comes back as one character, that a JSON escape is kept where the character written as itself is not, and
 /// which collation a column, a parameter and <c>OPENJSON … WITH</c> take. Observed on SQL Server 2025 RTM-CU10.
 /// </summary>
@@ -24,7 +23,7 @@ public class CodePageObservationTests(SqlServerFixture server)
 
     /// <summary>
     /// Every character of the Basic Multilingual Plane, but the surrogates, through <paramref name="collation"/>'s code page and
-    /// back: it is kept exactly when <c>CodePageText.Holds</c> says (.NET's encoding of the code page, with no fallback), and
+    /// back: it is kept exactly when <c>CodePages.Holds</c> says (.NET's encoding of the code page, with no fallback), and
     /// whatever it becomes is one UTF-16 unit. A pair outside the plane comes back as two units, and a lone surrogate as one.
     /// </summary>
     [Theory]
@@ -47,7 +46,7 @@ public class CodePageObservationTests(SqlServerFixture server)
         {
             count++;
             var (code, kept) = (reader.GetInt32(0), reader.GetInt32(1) == 1);
-            if (kept != CodePageText.Holds(collation, ((char)code).ToString()))
+            if (kept != SqlServer.Semantics.CodePages.Holds(collation, ((char)code).ToString()))
                 differ.Add(code.ToString("X4", CultureInfo.InvariantCulture));
             if (reader.GetInt32(2) != 1)
                 units.Add(code);

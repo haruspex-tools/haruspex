@@ -100,7 +100,7 @@ internal static class ScriptParser
         // A parse error is a position the parser gives, not a fragment: the one place a location is made from a line and column.
         foreach (var error in errors)
             diagnostics.Add(new Diagnostic(SourceCodes.ParseError, error.Message, new SourceLocation(file, error.Line, error.Column)));
-        return errors.Count == 0 ? OperatorGrouping.AsServer(fragment as TSqlScript) : null;
+        return errors.Count == 0 ? ServerReading.AsServer(fragment as TSqlScript) : null;
     }
 
     /// <summary>

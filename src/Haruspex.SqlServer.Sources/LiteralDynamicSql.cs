@@ -11,7 +11,8 @@ namespace Haruspex.SqlServer.Sources;
 /// <remarks>
 /// ScriptDom is told the offset, line and column at which the text's first character is in the file, so that what is
 /// found in it is located in the file: exactly on the literal's first line and every line after it, and one column early on a line
-/// for each quotation mark doubled before it there. One run on a linked server (<c>EXEC (…) AT</c>) runs elsewhere, and isn't read.
+/// for each quotation mark doubled before it there; and one line early for each line before it that the literal continues with a
+/// backslash, which its value doesn't hold (<see cref="ServerReading"/>). One run on a linked server (<c>EXEC (…) AT</c>) runs elsewhere, and isn't read.
 /// </remarks>
 internal static class LiteralDynamicSql
 {
@@ -24,7 +25,7 @@ internal static class LiteralDynamicSql
         var first = literals[0];
         var quote = first.IsNational ? 2 : 1;
         using var reader = new StringReader(string.Concat(literals.Select(l => l.Value)));
-        return OperatorGrouping.AsServer(new TSql170Parser(initialQuotedIdentifiers: true).Parse(reader, out var errors, first.StartOffset + quote, first.StartLine, first.StartColumn + quote)) is TSqlScript script && errors.Count == 0 ? script : null;
+        return ServerReading.AsServer(new TSql170Parser(initialQuotedIdentifiers: true).Parse(reader, out var errors, first.StartOffset + quote, first.StartLine, first.StartColumn + quote)) is TSqlScript script && errors.Count == 0 ? script : null;
     }
 
     /// <summary>

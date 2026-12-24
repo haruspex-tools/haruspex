@@ -62,6 +62,6 @@ so a value fits fewer of them; the check refuses it before it is sent, rather th
 each parameter, whose regular expression had a repeated group over each string: one of some 10 million characters overflowed the JavaScript engine's stack, so a value
 the parameter could take threw an error rather than being sent. The text written is the same (`EscapedJsonTests`). Only a module with such a parameter has the helper.
 
-**In the code:** `CodePageText` in the inference, used by `DeclaredColumns`, `DeclaredParameters`, `Typer.Converted` and
+**In the code:** `CodePages` in Semantics, which says what a code page holds; `CodePageText` in the inference, used by `DeclaredColumns`, `DeclaredParameters`, `Typer.Converted` and
 `JsonLiterals`; `ParameterLowering.Sent` and `ZodExpression.JsonSent` in the Zod emitter; `TypeScriptHelpers.EscapedJsonHelper`; `CodePageTextTests`,
 `CodePageReadTests`, `ZodParametersTests`, `CodePageObservationTests` and `MssqlFunctionTests`.

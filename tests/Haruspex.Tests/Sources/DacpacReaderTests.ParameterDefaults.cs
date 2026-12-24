@@ -1,5 +1,6 @@
 using Haruspex.Cli;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Sources.Dacpacs;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.Tests.Sources;
@@ -49,6 +50,26 @@ public partial class DacpacReaderTests
         Assert.True(parameter.HasDefault);
         Assert.True(parameter.DefaultRefused);
         Assert.False(parameter.MayBeLeftOut);
+    }
+
+    [Fact]
+    public void A_default_continued_with_a_backslash_is_joined()
+    {
+        using var folder = new TempDirectory();
+        var path = Path.Combine(folder.Path, "sealed.dacpac");
+        TestPackage.Write(path, """
+            <Element Type="SqlProcedure" Name="[dbo].[sealed]"><Property Name="IsAnsiNullsOn" Value="True" /><Property Name="IsEncrypted" Value="True" />
+              <Relationship Name="Parameters"><Entry><Element Type="SqlSubroutineParameter" Name="[dbo].[sealed].[@x]">
+                <Property Name="DefaultExpressionScript"><Value><![CDATA['up\
+            side']]></Value></Property>
+                <Relationship Name="Type"><Entry><Element Type="SqlTypeSpecifier"><Property Name="Length" Value="20" /><Relationship Name="Type"><Entry><References ExternalSource="BuiltIns" Name="[varchar]" /></Entry></Relationship></Element></Entry></Relationship>
+              </Element></Entry></Relationship>
+            </Element>
+            """);
+
+        var procedure = DacpacReader.Read(path).Model.FindProcedure(new ObjectName("dbo", "sealed"));
+
+        Assert.Equal("upside", Assert.IsType<StringLiteral>(Assert.Single(procedure!.Parameters).Default).Value);
     }
 
     [Fact]

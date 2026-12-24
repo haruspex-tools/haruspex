@@ -276,7 +276,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         var (fragment, errors) = parse(new TSql170Parser(initialQuotedIdentifiers: true), reader);
         foreach (var error in errors)
             diagnostics.Add(new Diagnostic(SourceCodes.ParseError, error.Message, new SourceLocation(at.File, error.Line, error.Column)));
-        return errors.Count == 0 ? OperatorGrouping.AsServer(fragment) : null;
+        return errors.Count == 0 ? ServerReading.AsServer(fragment) : null;
     }
 
     /// <summary>A constraint's or index's own name, or null for one declared without a name.</summary>
