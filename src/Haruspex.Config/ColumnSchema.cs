@@ -91,6 +91,13 @@ internal static class ColumnSchema
             return null;
         }
 
+        // A location in the SQL: an extended property named the schema, perhaps in a package someone else built.
+        if (at is SourceLocation && SharePath.Is(schemaPath))
+        {
+            problems.Add(ConfigCodes.ForeignReference.At(at, DeclaredSchema.OnShare(schemaPath)));
+            return null;
+        }
+
         var full = Path.GetFullPath(Path.Combine(directory, schemaPath));
         if (files.Load(full, at, schemaPath) is not { } document)
             return null;

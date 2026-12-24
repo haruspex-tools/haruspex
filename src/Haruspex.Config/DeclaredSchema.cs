@@ -823,6 +823,12 @@ internal sealed class DeclaredSchema
             return null;
         }
 
+        if (SharePath.Is(Uri.UnescapeDataString(location)))
+        {
+            Report(ConfigCodes.ForeignReference, reference.Value, refPath, OnShare(location));
+            return null;
+        }
+
         var document = Current;
         if (location.Length > 0)
         {
@@ -858,6 +864,13 @@ internal sealed class DeclaredSchema
     /// <summary>Why a schema on the network is refused, whether a <c>$ref</c> or a column's <c>json</c> names it.</summary>
     public static string Remote(string location) =>
         $"refers to {location}, which is not a local file: haruspex never fetches a schema, so keep a copy beside this one and refer to it.";
+
+    /// <summary>
+    /// Why a path to a share or a device (<see cref="SharePath"/>) is refused where a file or the SQL names it: whoever wrote that may be
+    /// anyone, and looking there contacts the server. One the config file names is the user's own, and is read.
+    /// </summary>
+    public static string OnShare(string location) =>
+        $"refers to {location}, which names a share or a device: haruspex looks there only where the config file or the command line names it, so keep a copy with your own files and refer to that.";
 
     /// <summary>The schema without one keyword, read again as if it were not written.</summary>
     private static JsonObjectValue Without(JsonObjectValue schema, string keyword) =>

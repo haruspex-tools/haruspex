@@ -364,6 +364,17 @@ public class ResultsAnnotationTests
         Assert.Equal("HAR3112", Only(run).Code);
     }
 
+    [Theory]
+    [InlineData("//server/share/apply-changes.results.json")]
+    [InlineData(@"\\server\share\apply-changes.results.json")]
+    public void A_file_on_a_share_is_refused_and_never_looked_for(string file)
+    {
+        var run = Run("dir.reconcile", On(file: file));
+
+        Assert.IsType<Failed<IrDocument>>(run);
+        Assert.Equal(("HAR3112", $"refers to {file}, which names a share or a device: haruspex looks there only where the config file or the command line names it, so keep a copy with your own files and refer to that."), Only(run));
+    }
+
     [Fact]
     public void A_missing_file_is_an_error()
     {

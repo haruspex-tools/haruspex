@@ -396,6 +396,21 @@ public class OpenApiServiceTests
     }
 
     [Theory]
+    [InlineData("//server/share/shared.json")]
+    [InlineData(@"\\\\server\\share\\shared.json")]
+    [InlineData("%2F%2F10.0.0.1/share/shared.json")]
+    [InlineData(@"\\??\\UNC\\server\\share\\shared.json")]
+    public void A_reference_to_a_share_is_unknown_and_never_looked_for(string location)
+    {
+        // Looking for a file on a share contacts its server on Windows, and whoever wrote the document wrote the reference.
+        using var dir = new TempDirectory();
+
+        var declared = Operation(dir, Answering($$"""{ "$ref": "{{location}}#/Plan" }"""));
+
+        Assert.Contains("names a share or a device", declared.Unknown, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("servers")]
     public void An_operation_or_path_that_names_servers_of_its_own_is_unknown(string keyword)
     {

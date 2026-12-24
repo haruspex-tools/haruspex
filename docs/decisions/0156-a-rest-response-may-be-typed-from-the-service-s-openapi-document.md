@@ -112,6 +112,12 @@ passes over it for this machine only where the environment says so (`NO_PROXY`),
 was asked of the proxy: the URL left the machine, against the rule above, and the answer was the proxy's. A fetch over `https` still goes
 through the proxy named, as other programs' do, since many networks have no other way out.
 
+**Amended** (24 Dec 2026). A `$ref` in a local document that names a share or a device (`\\server\share\…`, `//server/share/…`) makes the
+schema unknown, and is never looked for. On Windows, looking for a file on a share contacts its server and offers it the user's
+credentials, so a document copied from elsewhere would choose a server, as a package would
+([decision 0040](0040-a-dacpac-is-read-with-the-packages-of-its-database.md)). In a document fetched, `//host/plan.json` is a URL of the
+same scheme, as before.
+
 **Context.** A response was typed from a JSON Schema declared for each endpoint
 ([decision 0140](0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md)). Most services publish an OpenAPI document
 instead, holding every operation's responses, so a team would write again for each endpoint what the document already says.

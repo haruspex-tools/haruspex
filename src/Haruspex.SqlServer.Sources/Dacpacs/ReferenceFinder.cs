@@ -16,7 +16,7 @@ namespace Haruspex.SqlServer.Sources.Dacpacs;
 /// </list>
 /// A recorded path that names a share or a device (<c>\\host\share\…</c>, <c>//host/share/…</c>, <c>\\?\…</c>,
 /// <c>\\.\…</c>, <c>\??\…</c>) is never looked for, on any platform: the warning quotes it and says so
-/// (<see cref="NamesShareOrDevice"/>).
+/// (<see cref="SharePath"/>).
 /// </summary>
 /// <remarks>
 /// The recorded path comes last because it is a path on the machine that built the package (observed: an absolute path under
@@ -48,7 +48,7 @@ internal static class ReferenceFinder
     {
         var made = Made(reference, referrer, searchFolders).Distinct(StringComparer.Ordinal).ToList();
         var shown = made.Select(DiagnosticFormatter.PathAsShown).ToList();
-        if (NamesShareOrDevice(reference.FileName))
+        if (SharePath.Is(reference.FileName))
             shown.Add($"and not at {reference.FileName}, which names a share or a device, where haruspex never looks");
         else if (RecordedPlace(reference, referrer) is { } recorded && !made.Contains(recorded, StringComparer.Ordinal))
             shown.Add(reference.FileName);
@@ -79,43 +79,13 @@ internal static class ReferenceFinder
     private static string? RecordedPlace(PackageReference reference, string referrer)
     {
         var recorded = reference.FileName;
-        if (NamesShareOrDevice(recorded))
+        if (SharePath.Is(recorded))
             return null;
         if (DiskPath.IsRootedElsewhere(recorded))
             return recorded;
         var here = recorded.Replace('\\', Path.DirectorySeparatorChar);
         return Path.GetFullPath(Path.IsPathRooted(here) ? here : Path.Join(Beside(referrer), here));
     }
-
-    /// <summary>
-    /// Whether <paramref name="recorded"/> begins the way .NET on Windows recognises a share or a device: with two separators,
-    /// of either kind (<c>\\host\share\…</c>, <c>//host/share/…</c>, <c>\\?\UNC\…</c>, <c>\\?\C:\…</c>, <c>\\.\pipe\…</c>), or with
-    /// <c>\??\</c>, the NT object manager's own prefix (<c>\??\UNC\host\share\…</c>, <c>\??\GLOBALROOT\Device\Mup\…</c>).
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// On Windows, asking whether a file on a share exists connects to the share's host, and Windows offers that host the user's
-    /// credentials. The recorded path is written into a package by whoever built it, where no one sees it without unzipping the
-    /// package, and packages are followed transitively, a NuGet package's included; so following it would let a stranger's package
-    /// choose a host for haruspex to contact, against <c>SECURITY.md</c>'s promise that it follows no path to a share
-    /// the user didn't name. A device path may also name a share (<c>\\?\UNC\…</c>), or something that isn't a file at all, such as a pipe.
-    /// </para>
-    /// <para>
-    /// These are the two beginnings .NET's own path code treats as other than a drive or a folder, its <c>IsUnc</c> and
-    /// <c>IsDevice</c> (which takes <c>\??\</c> only as written, with backslashes): so the rule is complete for the paths .NET
-    /// hands to Windows. Every other recorded path is a drive path, rooted or relative, or relative to the drive in use; observed
-    /// on Windows, <c>/??/…</c>, <c>\??/…</c> and a path with a leading space are local.
-    /// </para>
-    /// <para>
-    /// The test is on the text, the same on every platform, so that the rule can be tested anywhere. Elsewhere <c>//host/share</c>
-    /// is the local folder <c>/host/share</c>, and passing it by costs only the one place a build on another machine left a
-    /// package, which is almost never there; the copy beside the referrer, or in a folder of <c>references</c>, is the one to
-    /// read. A project file can't reach a share this way: each path it gives is joined to its own folder.
-    /// </para>
-    /// </remarks>
-    private static bool NamesShareOrDevice(string recorded) =>
-        (recorded.Length >= 2 && (recorded[0] is '\\' or '/') && (recorded[1] is '\\' or '/'))
-        || recorded.StartsWith(@"\??\", StringComparison.Ordinal);
 
     /// <summary>The folder of the package that records the reference.</summary>
     private static string Beside(string referrer) => Path.GetDirectoryName(Path.GetFullPath(referrer)) ?? ".";

@@ -159,6 +159,12 @@ public static class ResultsAnnotations
             return null;
         }
 
+        if (SharePath.Is(filePath))
+        {
+            problems.Add(ConfigCodes.ForeignReference.At(at, DeclaredSchema.OnShare(filePath)));
+            return null;
+        }
+
         var full = Path.GetFullPath(Path.Combine(directory, filePath));
         if (files.Load(full, at, filePath) is not { } document)
             return null;
