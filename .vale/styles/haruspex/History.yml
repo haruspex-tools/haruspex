@@ -10,7 +10,7 @@
 # before a name, since SQL writes "INSERT INTO T1". The capitals are matched case-sensitively, inside (?-i:…), so a lower-case
 # alias such as a window's "(w1)" passes, and "row" is followed by a slice name, never any word, so "row by row" and
 # "row 3 of the table" pass. A name in brackets may follow other words, "(observed on Windows, 4w)"; a duration (3s), a JavaScript
-# bigint (2n) and an empty binary (0x) have its shape and pass.
+# bigint (2n) and an empty binary (0x) have its shape and pass, and so does the step of a decimal of s places (1e-s).
 #
 # Two to four capitals and a number are a slice name whatever the capitals, so a new prefix is caught the first time it
 # is used. The real terms of that shape, SQL Server's functions and updates, hashes, encodings, the diagnostics' codes and a few
@@ -49,11 +49,12 @@ tokens:
   - \bquestions round\b
   - \bchecklist items? \d+\b
   - (?-i:(?<![+\\-])\b(?!(?:ATN2|AVX2|BASE64|BIN2|CC0|CU\d+|FF02|HAR\d+|LOG10|MD[245]|SHA1|UTF8|AB12?|CD34|EF3|IJ5)\b)[A-Z]{2,4}\d{1,2}[a-z]?(?:-[a-z])?\b)
-  - (?:^|[^\w-])\d{1,2}[a-n]\d?-[a-n]\b
+  - (?:^|[^\w-])(?!1e-s\b)\d{1,2}[a-z]\d?-[a-z]\b
   - \([1-9]\d?[a-lo-rt-z][,;:)]|, [1-9]\d?[a-lo-rt-z]\)
-  - \bcoordinator\b
-  - \bprovisional until (?:the )?(?:maintainer|coordinator)\b
+  - \bco-?ordinators?\b
+  - \bprovisional until (?:the )?(?:maintainer|co-?ordinator)\b
   - \bsettles? (?:it|them) at the merge\b
   - \b(?:later slice|slice of its own|slice's (?:reviewer|review|brief))\b
   - \bthe implementer\b
-  - \baudit (?:finding|run)\b
+  - \b(?:reviewers?|reviews?|briefs?) (?:of|for) (?:the|a|an|this|that|each|every) slice\b
+  - \baudit (?:finding|run)s?\b

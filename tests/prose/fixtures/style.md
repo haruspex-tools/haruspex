@@ -133,6 +133,16 @@ Passes: MD5, SHA1, BASE64, LOG10, ATN2, UTF8, AVX2, CC0, CU10 and HAR4001 are te
 
 Passes: it took a while (3s), 2n is a bigint (2n), an empty binary (0x), and a format is provisional until 1.0.
 
+History: 6q-b typed it, and any letter may be a name's.
+
+History: after the audit findings, it holds.
+
+History: the co-ordinator agreed it.
+
+History: both reviewers of the slice observed it.
+
+Passes: the step of a decimal is 1e-s, and a slice of data has no reviewer.
+
 Passes: an audit of the server found nothing, and a reviewer reads the difference.
 
 History: V1b's rule, with one capital.

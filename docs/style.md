@@ -146,7 +146,7 @@ fixed point*, *widening*, *strongly connected component*, *dataflow analysis*.
 | *knob* and the other replaced terms in the table above | Vale (`haruspex.Terms`) |
 | No dashes as punctuation; *for example*, not *e.g.*; no exclamation marks | Vale (`haruspex.Punctuation`) |
 | Sentence-case headings | Vale (`haruspex.Headings`) |
-| No slice names, review rounds, audit findings, roles of those who work on the plan, citations of the private design document or of the notes the work is planned in | Vale (`haruspex.History`), and `tests/prose/check.sh` with the same rule's tokens in every text file, C#'s strings and test names included |
+| No slice names, review rounds, findings of an audit, roles of those who work on the plan, citations of the private design document or of the notes the work is planned in | Vale (`haruspex.History`), and `tests/prose/check.sh` with the same rule's tokens in every text file, C#'s strings and test names included |
 | *The maintainer*, never a first name | `tests/prose/check.sh`, from the name in `Directory.Build.props` |
 | No figure, name or path from private code ([decision 0020](decisions/0020-public-figures-come-from-public-corpora.md)) | review: no tool can tell such a figure from another |
 | Relative links resolve | `MarkdownLinkTests` |
