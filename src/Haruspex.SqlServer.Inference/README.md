@@ -2180,7 +2180,7 @@ inline function's `SELECT @n AS n WHERE @n IS NOT NULL` returns `n` never null.
   ("Expressions" above).
 - A scalar subquery is its one column's value, with its type and facets, and `empty-subquery` unless its query returns
   exactly one row (`A_scalar_subquery_of_an_aggregate_without_group_by_always_has_a_value_for_count`). A `FOR JSON` subquery
-  is NULL over no rows, so an array it builds has at least one item, and at most one where its query returns at most one.
+  is NULL over no rows, so an array it builds has at least one item, and at most one where its query returns at most one, unless a scan may read that row twice ("A scan that nothing asks for", below).
 - `SELECT @v = …` over a query of exactly one row ("How many rows", below: an aggregate without `GROUP BY` or `HAVING`, no
   `FROM` and no filter, an inline function whose body is one) assigns exactly once, so the variable holds the value
   assigned and nothing it held before (`A_select_assigning_from_an_aggregate_without_group_by_assigns_even_over_no_rows`,
@@ -2277,7 +2277,30 @@ uncommitted is (`Cardinality.IsScanned`): no key holds, a view or an inline func
 (`What_a_scan_locks_decides_whether_a_row_is_read_twice_or_missed`). A level doesn't for a view, a function or a derived table, whose own tables may have such a hint. A temporary table or a table variable keeps its key too, since only its session writes it. A view passes on
 no key where its query has `TOP` or `OFFSET`, `TOP (100) PERCENT` apart, or its own hint scans the table (`A_view_with_top_is_read_by_a_scan_that_returns_a_row_twice`),
 or it selects a window function, which reads every row before the filter on the view (`A_view_with_a_window_function_is_read_by_a_scan_that_returns_a_row_twice`). A scan
-the optimiser picks by itself isn't seen, and is assumed not to happen; the project's README says when it was seen to.
+the optimiser picks by itself isn't seen. The next paragraph drops the claims it was seen to break; the project's README lists what is assumed.
+
+**A scan that nothing asks for.** For a lookup by a whole key that is compared with a column, the optimiser may read another index whole, with no hint, and a match met twice gives the
+outer row twice. The server knows the key too, so it doesn't check for a second row, and it drops an aggregate over the one row. So these bound nothing:
+
+- **An outer join's optional side** whose key an equality fixes with a column (`Cardinality.ComparesColumns`; `An_outer_join_by_a_key_compared_with_a_column_returns_the_row_twice`).
+- **An `OUTER APPLY`** of a query, or of an inline function given a column, that looks its row up so; and a `CROSS APPLY` of an ungrouped aggregate over one
+  (`Cardinality.IsRepeatedByApply`; `An_apply_by_a_key_compared_with_a_column_returns_the_outer_row_twice`).
+- **A query with such a scalar subquery** anywhere in it, a view or an inline function included, which then passes on no key (`Cardinality.IsRepeatedBySubquery`;
+  `A_scalar_subquery_by_a_key_compared_with_a_column_returns_the_outer_row_twice`). In an aggregate query with no `GROUP BY`, one in `WHERE` or `FROM` doesn't count, as an
+  aggregate over the whole query is computed. A `GROUP BY` of a key is dropped (`A_group_by_of_a_key_gives_the_group_twice_for_a_subquery_in_its_where`).
+- **The JSON of a `FOR JSON` subquery** that is such a lookup: its array has no `maxItems` (`Typer.WritesItsRowOnce`; `The_json_of_a_lookup_by_a_column_can_hold_the_row_twice`). Over 50 outer
+  rows or more, the server was seen to read another index once and keep what it read, a moved row twice. In a function, a key compared with a parameter loses it too, since the server may
+  read the body as a part of the query that calls it. The outer row isn't repeated: the subquery's value is one text.
+
+An inline function given a column counts as the same query written in the `APPLY`, so one with such a scalar subquery by its parameter repeats its caller's row, whichever the `APPLY`
+(`Cardinality.RepeatsItsCaller`; `An_inline_function_that_looks_a_row_up_by_its_argument_gives_the_callers_row_twice`). A scalar function doesn't: its value was one even with a hint that has it scan
+(`A_scalar_function_whose_value_is_a_lookup_gives_the_callers_row_once`).
+
+`Cardinality.LookedUp` says whether a query is such a lookup. It is asked to drop a claim, so it errs towards yes: it takes any comparison with a key's columns, whatever its type, and any query over a
+derived table, a CTE, a view or a function that reads something from outside, since the server knows keys of those that aren't known here
+(`A_scalar_subquery_by_a_key_only_the_server_knows_returns_the_outer_row_twice`). One by less than a whole key drops nothing: the server then checks. A key compared with a variable or a literal was sought in every
+table tried without a columnstore index or an indexed view (`A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table`), so it keeps its bound. So do `TOP (1)`, `HOLDLOCK` and the others above
+(`Top_1_or_holdlock_gives_one_row_where_the_same_lookup_scans`). HAR2111 counts none of this, as for a hint: a key the SQL already writes answers it.
 
 The comparison must be the key's own equality: when SQL Server converts the key to the value's type, several rows can
 match. `'5'` and `'05'` both equal 5 (`A_comparison_that_converts_the_key_can_match_several_rows`), and a `varchar` key

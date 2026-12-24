@@ -507,8 +507,8 @@ to check it where a query can.
   is ordered by moves the row ahead of the scan. A row moved the other way is missed. So a query by a whole unique key can return
   two rows where haruspex claims at most one, and `WITHOUT_ARRAY_WRAPPER` then writes text that isn't JSON. The scan may be the
   optimiser's own choice. It was seen where the key is compared with another table's column and another index holds
-  every column the query reads: in a `LEFT JOIN` to a table of 400 rows, and in an inner join of three tables to one of 150. It wasn't seen where the key is compared with a
-  variable or a literal, in any table tried. A plan guide can make one too. A scan that a hint asks for is seen, and drops the claims that rest on a
+  every column the query reads. The bound is dropped for an outer join, an `OUTER APPLY`, a scalar subquery and the array of a `FOR JSON` subquery by such a key, but not for an inner join, where it was
+  seen with three tables, one of 150 rows. It was also seen where the key is compared with a variable or a literal, in a query of more than one table over a table that has a columnstore index or that an indexed view reads; on other tables it wasn't. Nor was it from a call of a scalar function whose value is such a lookup. A plan guide can make one too. A scan that a hint asks for is seen, and drops the claims that rest on a
   key ([decision 0242](docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md)). `READ_COMMITTED_SNAPSHOT` helps only a read that then takes no locks:
   with it on, each such read tried at `READ COMMITTED` returned its one row. A read with `READCOMMITTEDLOCK` or `UPDLOCK`, or at
   `REPEATABLE READ`, takes locks all the same, and still missed a row. To check, run `SELECT is_read_committed_snapshot_on FROM sys.databases WHERE name = DB_NAME()`.
@@ -549,7 +549,7 @@ to check it where a query can.
 - **`FOR JSON … WITHOUT_ARRAY_WRAPPER` over a query not proved to return one row at most** is claimed as one object. Over two rows
   the server sends `{…},{…}`, which isn't JSON, so the generated function throws. `json_query` and `OPENJSON` in the SQL itself read the
   first object and drop the rest without an error. Each such query gets a warning ([HAR2111](docs/diagnostics/HAR2111.md)), except where its text is
-  put in an array, or may be, or is only tested.
+  put in an array, or may be, or is only tested. A query by a whole key gets none, and a scan that meets its row twice makes two of it all the same.
 - **A read `FOR SYSTEM_TIME`** is claimed to satisfy the table's `CHECK` constraints, and `AS OF` its keys too. A history row may be
   older than either, though SQL Server trusts the constraint, so it can hold a value outside the claimed set or range, and two rows
   can share a key.
@@ -558,7 +558,8 @@ to check it where a query can.
 - **A row-level security policy isn't followed.** A guard with `HOLDLOCK` proves that a row is there, and holds it. The policy can
   still hide that row from the next statement, when what its predicate reads has changed in between: the user, after an `EXECUTE AS` in
   the procedure itself, or a table that another session writes to. A value claimed never null is then NULL, and a result claimed to
-  have exactly one row has none.
+  have exactly one row has none. A policy whose predicate looks up a value in a
+  scalar subquery, by a key and a column of the table, can also give a row twice, by the same scan as such a subquery in the query itself.
 - **A constraint disabled through `sp_msforeachtable`**, or by dynamic SQL outside any procedure in a script, still counts. So does one
   that dynamic SQL under an `IF` enables again, whether or not the `IF` runs it. The query of `sys.check_constraints` above lists each
   one that SQL Server doesn't trust.

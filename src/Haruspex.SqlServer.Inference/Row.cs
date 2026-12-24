@@ -28,6 +28,15 @@ internal sealed record Row(EquatableArray<RowColumn> Columns, UnknownShape? Unli
         init;
     } = IrCardinality.Many;
 
+    /// <summary>Whether a scalar subquery may repeat its rows (<see cref="Cardinality.IsRepeatedBySubquery"/>), so that no key of what it reads is one of its own.</summary>
+    public bool Repeated { get; init; }
+
+    /// <summary>What from outside the query it looks up its row by a key with; <see cref="KeyedBy.Nothing"/> for one of many rows, which bounds nothing.</summary>
+    public KeyedBy LookedUp { get; init; }
+
+    /// <summary>Whether, in a function's body, it may repeat the row of a caller that gives the function a column (<see cref="Cardinality.RepeatsItsCaller"/>).</summary>
+    public bool RepeatsItsCaller { get; init; }
+
     /// <summary>
     /// Whether <c>FOR JSON … WITHOUT_ARRAY_WRAPPER</c> over the query may write several objects, for the warning that says so
     /// (<see cref="SeveralObjects"/>); no claim rests on it. False for a query without that clause. A set operation's row leaves it null: its

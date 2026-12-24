@@ -29,6 +29,12 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     /// </summary>
     public IrCardinality CommittedRows { get; init; } = IrCardinality.Many;
 
+    /// <summary>What from outside a derived table's or an inline function's query it looks up its row by a key with (<see cref="Row.LookedUp"/>).</summary>
+    public KeyedBy LookedUp { get; init; }
+
+    /// <summary>Whether it may repeat the row of what calls the function it is, or is in the body of (<see cref="Row.RepeatsItsCaller"/>).</summary>
+    public bool RepeatsItsCaller { get; init; }
+
     /// <summary>
     /// For each column, the table columns its value is read from (<c>Typer.Reads.cs</c>), so that a query over the relation traces
     /// them through it; null where the relation doesn't trace them (a temporary table, a table-valued function).

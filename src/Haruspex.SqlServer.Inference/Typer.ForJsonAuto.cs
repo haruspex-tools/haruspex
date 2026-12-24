@@ -69,7 +69,7 @@ internal sealed partial class Typer
     /// <param name="row">The query's row.</param>
     /// <param name="includeNulls">Whether <c>INCLUDE_NULL_VALUES</c> is given.</param>
     /// <param name="at">Where the FOR clause is.</param>
-    private static Shape AutoObject(Row row, bool includeNulls, SourceLocation at)
+    private Shape AutoObject(Row row, bool includeNulls, SourceLocation at)
     {
         // A set operation's row has no sources: which query's FROM AUTO nests by was not observed.
         if (row.Sources is not { } sources)

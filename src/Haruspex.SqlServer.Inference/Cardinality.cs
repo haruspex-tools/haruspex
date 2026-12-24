@@ -67,6 +67,9 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
                 rows = IrCardinality.One;
         }
 
+        if (!committed && rows != IrCardinality.Many && IsRepeatedBySubquery(query, scope.Bound, scope.State))
+            rows = IrCardinality.Many;
+
         return Limited(Limited(rows, query.TopRowFilter), query.OffsetClause);
     }
 
@@ -238,14 +241,17 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             else if (source.Target is TableTarget { Table: var table })
             {
                 // A hint that names one index leaves the key that index is of, whose matches keep their place in it.
-                var index = committed || HoldsWhatItReads(source, scope) ? null : source.Scan?.Index;
+                var index = committed || HoldsWhatItReads(source, scope.State) ? null : source.Scan?.Index;
                 keys[source] = [.. SchemaRules.EnforcedKeys(table).Where(k => index is null || (k.Name is { } name && NameComparison.Folds(name, index))).Select(k => k.Columns
                     .Select(c => new KeyColumn(c, -1, SchemaRules.ResolveType(model, table.Column(c)?.Type)?.Type)).ToList())];
             }
             else if (source.Target is RelationTarget && scope.Of(source) is { Why: null } values)
             {
-                if ((!alone || !IsApplied(source, query)) && (values.Rows != IrCardinality.Many || (committed && values.CommittedRows != IrCardinality.Many)))
+                if ((!alone || !IsApplied(source, query)) && (values.Rows != IrCardinality.Many || (committed && values.CommittedRows != IrCardinality.Many))
+                    && (committed || !IsRepeatedByApply(source, values)))
+                {
                     fixedSources.Add(source);
+                }
                 keys[source] = [.. values.Keys.Select(k => k.Ordinals.Zip(k.Types, (o, t) => new KeyColumn(null, o, t)).ToList())];
             }
             else
@@ -266,7 +272,9 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             progress = false;
             foreach (var source in scope.Bound.Sources.Where(s => !fixedSources.Contains(s)))
             {
-                if (keys[source].Any(key => key.All(column => conditions.Any(c => Fixes(c, source, column, scope, fixedSources, committed)))))
+                // A hint that names the key's own index keeps it here too: the keys of the others are gone already.
+                var optional = !committed && source.Optional is not null && source.Scan?.Index is null && !source.IsTheSessionsOwn && !HoldsWhatItReads(source, scope.State);
+                if (keys[source].Any(key => key.All(column => conditions.Any(c => Fixes(c, source, column, scope, fixedSources, committed) && !(optional && ComparesColumns(c.Condition))))))
                 {
                     fixedSources.Add(source);
                     progress = true;
@@ -279,6 +287,14 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     }
 
     /// <summary>
+    /// Whether an equality compares two columns. One that does fixes no key of an outer join's optional side, which the server may read whole for each row it is
+    /// joined to, meeting the match twice (observed: An_outer_join_by_a_key_compared_with_a_column_returns_the_row_twice); one with a variable or a literal was
+    /// always sought.
+    /// </summary>
+    private static bool ComparesColumns(BooleanExpression condition) =>
+        condition is BooleanComparisonExpression equals && Typer.Strip(equals.FirstExpression) is ColumnReferenceExpression && Typer.Strip(equals.SecondExpression) is ColumnReferenceExpression;
+
+    /// <summary>
     /// Whether a hint has <paramref name="source"/> read by a scan that can return a row twice, or miss it (<see cref="ScanHint"/>). A table
     /// of the session's own isn't (<see cref="BoundSource.IsTheSessionsOwn"/>). A hint that names one index
     /// is not one here for a table, whose key by that index still holds.
@@ -286,7 +302,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     internal static bool IsScanned(BoundSource source, ReadScope scope) =>
         (scope.State.Scans || (source.Scan is { } scan && (scan.Index is null || source.Target is not TableTarget)))
         && !source.IsTheSessionsOwn
-        && !HoldsWhatItReads(source, scope);
+        && !HoldsWhatItReads(source, scope.State);
 
     /// <summary>
     /// Whether nothing another session does moves a row a scan of <paramref name="source"/> has yet to end with: <c>HOLDLOCK</c> or
@@ -295,11 +311,11 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// those that choose an index, since <c>READCOMMITTED</c> and <c>READCOMMITTEDLOCK</c> undo it, and a view, a function or a derived table may read its
     /// tables with either.
     /// </summary>
-    private static bool HoldsWhatItReads(BoundSource source, ReadScope scope)
+    private static bool HoldsWhatItReads(BoundSource source, FlowState state)
     {
         var hints = (source.Syntax as NamedTableReference)?.TableHints ?? [];
         return hints.Any(h => h.HintKind is TableHintKind.HoldLock or TableHintKind.Serializable)
-            || (source.Target is TableTarget && scope.State.Isolation is IsolationLevel.Serializable or IsolationLevel.Snapshot
+            || (source.Target is TableTarget && state.Isolation is IsolationLevel.Serializable or IsolationLevel.Snapshot
                 && hints.All(h => h is IndexTableHint or ForceSeekTableHint || h.HintKind is TableHintKind.ForceScan or TableHintKind.ForceSeek));
     }
 

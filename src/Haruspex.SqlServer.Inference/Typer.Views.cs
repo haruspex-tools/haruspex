@@ -343,7 +343,8 @@ internal sealed partial class Typer
         if (ReadUncommitted(scope) || query.GroupByClause is not null || query.OffsetClause is not null
             || (query.TopRowFilter is { } top && !(top.Percent && Strip(top.Expression) is IntegerLiteral { Value: "100" }))
             || HasWindow(query)
-            || row.Sources is not [{ Target: TableTarget { Table: var table }, Optional: null, History: false, Uncommitted: false } source] || Cardinality.IsScanned(source, scope))
+            || row.Sources is not [{ Target: TableTarget { Table: var table }, Optional: null, History: false, Uncommitted: false } source] || Cardinality.IsScanned(source, scope)
+            || row.Repeated)
         {
             return [];
         }

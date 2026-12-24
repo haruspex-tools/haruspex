@@ -393,7 +393,7 @@ internal sealed partial class Typer
         if (ForXmlRelation(derived, derived.Syntax.QueryExpression, derived.Syntax.Columns, row) is { } built)
             return built;
         return Holds(derived, row) is { } relation
-            ? relation with { Rows = row.Rows, CommittedRows = row.CommittedRows, AtLeastOne = row.Rows == IrCardinality.One }
+            ? relation with { Rows = row.Rows, CommittedRows = row.CommittedRows, LookedUp = row.LookedUp, RepeatsItsCaller = row.RepeatsItsCaller, AtLeastOne = row.Rows == IrCardinality.One }
             : Unlisted(name, row, at);
     }
 

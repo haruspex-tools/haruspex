@@ -219,6 +219,9 @@ internal sealed partial class Typer(
         {
             Raced = rows != IrCardinality.One && cardinality.Guard(query, scope) is { Held: false, Found.At: var guard } ? guard : null,
             CommittedRows = committed,
+            Repeated = cardinality.IsRepeatedBySubquery(query, scope.Bound, scope.State),
+            LookedUp = rows is IrCardinality.Many ? KeyedBy.Nothing : cardinality.LookedUp(bound, scope.State),
+            RepeatsItsCaller = parameters.Count > 0 && cardinality.RepeatsItsCaller(query, scope),
             Several = committed == IrCardinality.Many && SeveralObjects.Clause(query) is { } clause && !IsOneObject(query, clause, columns, scope),
         };
     }
@@ -409,9 +412,17 @@ internal sealed partial class Typer(
 
     /// <summary>
     /// An array of an object for each row of a query that returns some: at least one item, and exactly one when the query returns
-    /// at most one row.
+    /// at most one row that no scan may write again (<see cref="WritesItsRowOnce"/>).
     /// </summary>
-    private static ArrayShape Rows(Shape item, Row row) => new(item, [], MinItems: 1, MaxItems: row.Rows == IrCardinality.Many ? null : 1);
+    private ArrayShape Rows(Shape item, Row row) => new(item, [], MinItems: 1, MaxItems: WritesItsRowOnce(row) ? 1 : null);
+
+    /// <summary>
+    /// Whether a query of one row at most writes one object at most. One read for each row of another query doesn't, where it looks its row up by a column of that query: over many
+    /// outer rows the server scans another index once and keeps what it read, a row that moved meanwhile twice (observed: The_json_of_a_lookup_by_a_column_can_hold_the_row_twice). In a
+    /// function a parameter may be such a column, since the server reads the body as a part of the query that calls it.
+    /// </summary>
+    private bool WritesItsRowOnce(Row row) =>
+        row.Rows != IrCardinality.Many && row.LookedUp != KeyedBy.Column && (row.LookedUp != KeyedBy.Variable || parameters.Count == 0);
 
     /// <summary>
     /// The object <c>FOR JSON PATH</c> builds from a row, with a dotted alias such as <c>customer.name</c> nesting a key inside
@@ -797,7 +808,7 @@ internal sealed partial class Typer(
         // (observed: A_for_json_fragment_without_its_array_wrapper_holds_every_row_so_in_brackets_it_is_an_array_of_them), so
         // only text of one row at most is one JSON value as text.
         return SeveralObjects.Clause(query) is not null
-            ? new Value(new JsonTextShape(shape), empty) { Pieces = forJson.Rows is IrCardinality.One or IrCardinality.AtMostOne ? [new JsonPiece(shape)] : null }
+            ? new Value(new JsonTextShape(shape), empty) { Pieces = WritesItsRowOnce(forJson) ? [new JsonPiece(shape)] : null }
             : new Value(shape, empty, IsLiveJson: true);
     }
 
