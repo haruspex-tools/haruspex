@@ -963,20 +963,28 @@ MAX({0}) OVER (PARTITION BY id)
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
 FIRST_VALUE({0}) OVER (ORDER BY id)
+    j -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     img -> image bytes, never null
 LAST_VALUE({0}) OVER (ORDER BY id)
+    j -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     img -> image bytes, never null
 LAG({0}) OVER (ORDER BY id)
+    j -> json text
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}
+    jn -> json text
     img -> image bytes
 LEAD({0}, 1, {0}) OVER (ORDER BY id)
+    j -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     img -> image bytes, never null
 PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY {0}) OVER ()
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null

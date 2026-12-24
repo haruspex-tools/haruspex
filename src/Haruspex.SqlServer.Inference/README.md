@@ -3064,6 +3064,7 @@ rule does, which claims neither. No level from 130 to 170 differs, and SQL Serve
 | a column of `OPENJSON … WITH` | as it is declared, with `AS JSON` or without; without it, a string is parsed into the type (`Openjson_parses_a_string_into_a_json_column_and_gives_null_for_null_an_object_or_an_array`) |
 | `CASE`, `IIF`, `CHOOSE`, `COALESCE`, `UNION ALL` | where any result is (`One_json_value_makes_a_case_a_coalesce_and_a_union_all_json_and_datalength_of_it_an_int`) |
 | `ISNULL` | as its first argument is, or as its second where the first is the NULL literal |
+| `LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE` | as their first argument is |
 | a vector, a graph table's id | no |
 
 So a CASE, an IIF, a COALESCE and a `UNION ALL` with a result of the type `json` are live JSON of what all their results hold, joined, where each result is
@@ -4846,6 +4847,11 @@ holds the current row. Observed in `FunctionObservationTests`.
   the current one's peers (with it) are read, the current row among them
   (`A_frame_that_may_leave_out_the_current_row_can_be_empty_and_give_null_over_a_never_null_column`).
 - **`FIRST_VALUE`**, **`LAST_VALUE`**: the argument, with its facets, and `empty-frame`.
+- **Over the type `json`**, these two, `LAG` and `LEAD` give `json`, which nests as JSON wherever it goes, so each is live JSON of what its
+  argument holds ("The type of JSON"), NULL as over a scalar
+  (`The_window_functions_that_give_a_value_back_give_json_that_nests_as_json`). A default that is a string is parsed: what it holds is
+  known only for a literal or JSON traced here, and text that isn't JSON is an error (13609), never NULL
+  (`A_text_default_of_lag_and_lead_over_json_is_parsed_or_is_an_error_and_any_other_is_refused`). Over JSON held as text none is modelled.
 - **Another row's value.** `FIRST_VALUE`, `LAST_VALUE`, and `LAG` and `LEAD` unless the offset is 0, read their value in another
   row than the current one, so what a `CASE` or `IIF` branch proved of the current row's columns, rows and aggregates doesn't
   hold there: `CASE WHEN x IS NOT NULL THEN LAG(x, 1, 0) OVER (ORDER BY id) END` is NULL where the row before has a NULL `x`.

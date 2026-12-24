@@ -170,4 +170,76 @@ public class OpaqueFunctionObservationTests(SqlServerFixture server)
             }
         }
     }
+
+    [Fact]
+    public async Task The_window_functions_that_give_a_value_back_give_json_that_nests_as_json()
+    {
+        var (database, session) = await OpenAsync();
+        await using var both = database;
+        await using var open = session;
+        const string Over = "OVER (ORDER BY t.id)";
+        (string Call, string Values)[] calls =
+        [
+            ($"FIRST_VALUE(t.j) {Over}", "o,o,o"),
+            ("LAST_VALUE(t.j) OVER (ORDER BY t.id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)", "n,n,n"),
+            ($"LAST_VALUE(t.j) IGNORE NULLS {Over}", "o,a,a"),
+            ("FIRST_VALUE(t.j) OVER (ORDER BY t.id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING)", "n,o,o"),
+            ($"LAG(t.j) {Over}", "n,o,a"),
+            ($"LEAD(t.j) {Over}", "a,n,n"),
+            ($"LAG(t.j, 0) {Over}", "o,a,n"),
+            ($"LAG(t.j, 1, t.j) {Over}", "o,o,a"),
+            ($"LAG(t.j, 1, N'[]') {Over}", "a,o,a"),
+
+            // A NULL offset gives the default, not NULL.
+            ($"LAG(t.j, CAST(NULL AS int), t.j) {Over}", "o,a,n"),
+            ($"LAG(JSON_OBJECT('a': t.j)) {Over}", "n,o,o"),
+            ($"LEAD(JSON_ARRAY(t.j), 1, JSON_OBJECT('a': t.j)) {Over}", "a,a,o"),
+        ];
+        foreach (var level in Levels)
+        {
+            await Rows(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
+            foreach (var (call, values) in calls)
+            {
+                Assert.Equal((call, "json"), (call, (await Rows(session, $"SELECT {call} AS v INTO #made FROM dbo.t AS t; SELECT CAST(TYPE_NAME(c.system_type_id) AS varchar(20)) FROM tempdb.sys.columns AS c WHERE c.object_id = OBJECT_ID('tempdb..#made'); DROP TABLE #made;"))["varchar: ".Length..]));
+
+                // Read where it is nested, 'o' for an object, 'a' for an array and 'n' for null: a string would be 's'.
+                foreach (var built in (string[])["JSON_OBJECT('x': d.v)", "JSON_QUERY((SELECT d.v AS x FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES))"])
+                    Assert.Equal((call, built, values), (call, built, await Kinds(built, $"(SELECT t.id, {call} AS v FROM dbo.t AS t) AS d")));
+                foreach (var built in (string[])[$"JSON_OBJECT('x': {call})", $"(SELECT {call} AS x FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES)"])
+                {
+                    // Inside a subquery of its own a window reads one row, so only its kind is asked there.
+                    var kinds = await Kinds(built.Replace("t.id", "d.id", StringComparison.Ordinal).Replace("t.j", "d.j", StringComparison.Ordinal), "dbo.t AS d");
+                    Assert.DoesNotContain("s", kinds, StringComparison.Ordinal);
+                }
+            }
+        }
+
+        async Task<string> Kinds(string built, string from) =>
+            (await Rows(session, $"SELECT CAST(CASE LEFT(k.v, 6) WHEN '{{\"x\":{{' THEN 'o' WHEN '{{\"x\":[' THEN 'a' WHEN '{{\"x\":n' THEN 'n' ELSE 's' END AS varchar(1)) AS v FROM {from} CROSS APPLY (SELECT CAST({built} AS nvarchar(max)) AS v) AS k ORDER BY d.id;"))["varchar: ".Length..];
+    }
+
+    [Fact]
+    public async Task A_text_default_of_lag_and_lead_over_json_is_parsed_or_is_an_error_and_any_other_is_refused()
+    {
+        var (database, session) = await OpenAsync();
+        await using var both = database;
+        await using var open = session;
+        foreach (var level in Levels)
+        {
+            await Rows(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
+            foreach (var options in (string[])["", "SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; "])
+            {
+                foreach (var function in (string[])["LAG", "LEAD"])
+                {
+                    Assert.Equal((level, options, "error 13609"), (level, options, await Rows(session, $"{options}SELECT {function}(t.j, 1, N'zz') OVER (ORDER BY t.id) AS v FROM dbo.t AS t;")));
+                    Assert.Equal((level, options, "error 13609"), (level, options, await Rows(session, $"{options}SELECT {function}(t.j, 1, CAST(t.id AS varchar(3)) + 'z') OVER (ORDER BY t.id) AS v FROM dbo.t AS t;")));
+                    Assert.Equal("error 206", await Rows(session, $"{options}SELECT {function}(t.j, 1, t.id) OVER (ORDER BY t.id) AS v FROM dbo.t AS t;"));
+                }
+            }
+
+            await Rows(session, "SET ANSI_WARNINGS ON; SET ARITHABORT ON;");
+        }
+
+        Assert.Equal("error 8117", await Rows(session, "SELECT MAX(t.j) OVER (ORDER BY t.id) AS v FROM dbo.t AS t;"));
+    }
 }
