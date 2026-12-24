@@ -20,7 +20,7 @@ internal static class Check
     {
         var emitted = ModuleRun.Emitted(request, progress);
         if (emitted is not Succeeded<EmittedModule> { Value: var module })
-            return new ModuleReport(CommandName.Check, request, emitted.Diagnostics, ModuleRun.ExitCode(emitted.Diagnostics));
+            return new ModuleReport(CommandName.Check, request, emitted.Diagnostics, ModuleRun.ExitCode(emitted.Diagnostics)) { Said = OneStatement.Failed(emitted.Diagnostics) };
 
         // Each unknown is noted before the comparison, so a failed check says them too.
         var unknowns = ModuleRun.Notes(module);
@@ -49,10 +49,12 @@ internal static class Check
         var failures = compared.Concat(fit).Concat(module.Combination).Where(d => d.IsError).ToList();
         return new ModuleReport(CommandName.Check, request, [.. found], failures.Count == 0 ? HaruspexCli.ExitCodes.Success : ModuleRun.ExitCode(failures))
         {
+            Said = OneStatement.Checked(found, module),
             Out = withOut ? module.Out : null,
             Baseline = module.Baseline?.Path,
             JsonNotCompared = module.Baseline is { } known ? [.. BaselineCheck.JsonNotCompared(known.Document, module.Database)] : [],
             Document = module.Document,
+            FailsOnUnknowns = module.Config.CheckUnknowns == CheckUnknowns.Fail,
             Unknowns = unknowns,
             Acknowledged = acknowledged,
         };
@@ -74,9 +76,10 @@ internal static class Check
         var file = module.Config.File.Length == 0 ? HaruspexConfig.FileName : Path.GetFileName(module.Config.File);
         foreach (var obj in module.Document.Objects.Where(o => o.Results is null).OrderBy(o => o.Id, StringComparer.Ordinal))
         {
-            yield return At(module, obj, CliCodes.ResultsUnknown, obj.Kind == IrObjectKind.Query
-                ? $"{obj.Id}: its result sets are unknown, and check passes a query file only when they are known. Write it so that they can be inferred, or leave it out of \"queries\"."
-                : Refused(module, obj.Id) ?? Remedy(module, obj.Id, file, baseline));
+            var said = obj.Kind == IrObjectKind.Query
+                ? $"{obj.Id}: its result sets are unknown{Statement(module, obj.Id)} The check passes a query file only when they are known. {Changed(module.Database, obj.Id) ?? "Write it so that they can be inferred"}, or leave it out of \"queries\"."
+                : Refused(module, obj.Id) ?? Remedy(module, obj.Id, file, baseline);
+            yield return At(module, obj, CliCodes.ResultsUnknown, said) with { Subject = obj.Id };
         }
 
         var unknowns = module.Document.Unknowns.Count;
@@ -109,8 +112,14 @@ internal static class Check
     private static string Remedy(EmittedModule module, string id, string file, string? shown)
     {
         const string Head = "its result sets are unknown";
-        const string Passes = "and check passes a selected procedure only when they are known or declared.";
-        var plain = $"{id}: {Head}, {Passes} Declare them in {file} under procedures[\"{id}\"].results, as \"none\" or a JSON Schema, or leave the procedure out of the selection.";
+        const string Passes = "The check passes a selected procedure only when they are known or declared.";
+        const string Known = "The check passes a selected procedure only when they are known.";
+        var statement = Statement(module, id);
+        var change = Changed(module.Database, id);
+        var declare = $"{(change is null ? "Declare" : $"{change}, or declare")} them in {file} under {new IrConfigEntry(id, null, IrOverrideSetting.Results).Place}, as \"none\" or a JSON Schema, or leave the procedure out of the selection.";
+        if (!Declares(module.Database, id))
+            return $"{id}: {Head}{statement} {Known} {(change is null ? "Leave" : $"{change}, or leave")} the procedure out of the selection.";
+        var plain = $"{id}: {Head}{statement} {Passes} {declare}";
         if (module.Baseline is not { } baseline || shown is null)
             return plain;
         var fromIr = baseline.IsIr;
@@ -121,7 +130,9 @@ internal static class Check
                 : plain;
         }
 
-        const string Otherwise = "Or leave the procedure out of the selection; otherwise they are known once the baseline moves on to a release whose results can be listed.";
+        const string Otherwise = "leave the procedure out of the selection; otherwise they are known once the baseline moves on to a release whose results can be listed.";
+        if (!Declares(baseline.Document, id))
+            return $"{id}: {Head}, since the baseline's can't be listed. {Known} To pass it, {Otherwise}";
         // The release's results may rest on a declaration already there: the procedure's own, or a callee's its results are.
         var declared = module.Config.Procedures.OfType<DeclaredResultsOverride>().Any(p => p.Procedure.ToString() == id);
         // A callee's declared in the release's SQL (decision 0152) isn't the config file's, which alone a baseline is read with.
@@ -130,13 +141,31 @@ internal static class Check
             .Select(o => o.Via)
             .FirstOrDefault(via => module.Config.Procedures.OfType<DeclaredResultsOverride>().Any(p => string.Equals(p.Procedure.ToString(), via, StringComparison.OrdinalIgnoreCase)));
         var remedy = !fromIr
-            ? $"Declare them in {file} under procedures[\"{id}\"].results, as \"none\" or a JSON Schema: the baseline {shown} is read with the config file, whose declaration lists them."
+            ? $"Declare them in {file} under {new IrConfigEntry(id, null, IrOverrideSetting.Results).Place}, as \"none\" or a JSON Schema: the baseline {shown} is read with the config file, whose declaration lists them."
             : declared
                 ? $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the declaration in {file}, which lists them."
                 : through is not null
                     ? $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the declaration in {file} of {through}'s results, which lists them."
-                    : $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the config file, where a declaration under procedures[\"{id}\"].results lists them.";
-        return $"{id}: {Head}, since the baseline's can't be listed, {Passes} {remedy} {Otherwise}";
+                    : $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the config file, where a declaration under {new IrConfigEntry(id, null, IrOverrideSetting.Results).Place} lists them.";
+        return $"{id}: {Head}, since the baseline's can't be listed. {Passes} {remedy} Or {Otherwise}";
+    }
+
+    /// <summary>The statement that leaves an object's results unknown and why, as the end of the sentence that says they are.</summary>
+    private static string Statement(EmittedModule module, string id) =>
+        OneStatement.Of(module, id) is { } unknown ? $": {unknown.Detail} ({unknown.At})" : ".";
+
+    /// <summary>Whether a declaration is a way out of a procedure's unknown results in <paramref name="document"/>, as it is where nothing there makes them unknown.</summary>
+    private static bool Declares(IrDocument document, string id)
+    {
+        var unknowns = document.Unknowns.Where(u => u.Object == id && u.Path == "results").ToList();
+        return unknowns.Count == 0 || unknowns.Any(u => IrWaysOut.Of(document, u).Any(w => w.Entry is not null));
+    }
+
+    /// <summary>The change to the SQL that would make an object's results known, as the start of a sentence; null where none would.</summary>
+    private static string? Changed(IrDocument document, string id)
+    {
+        var change = document.Unknowns.Where(u => u.Object == id && u.Path == "results").Select(u => IrWaysOut.SqlChange(u.Reason)).FirstOrDefault(c => c is not null);
+        return change is null ? null : char.ToUpperInvariant(change[0]) + change[1..];
     }
 
     /// <summary>

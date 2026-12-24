@@ -19,6 +19,7 @@ internal sealed class ConfigApplying
     private readonly IReadOnlyCollection<ObjectName>? selectedByFile;
     private readonly IrDocument? declaredDocument;
     private readonly IReadOnlyList<QueryFile> queries;
+    private readonly Func<string, ObjectName?> holder;
 
     private readonly List<Diagnostic> problems = [];
     private readonly Dictionary<string, IrObjectType> types;
@@ -38,9 +39,11 @@ internal sealed class ConfigApplying
         IReadOnlyCollection<ObjectName>? selectedByFile,
         Func<string, string> importFrom,
         IrDocument? declaredDocument,
-        IReadOnlyList<QueryFile> queries)
+        IReadOnlyList<QueryFile> queries,
+        Func<string, ObjectName?> holder)
     {
         this.queries = queries;
+        this.holder = holder;
         this.document = document;
         this.config = config;
         this.procedures = procedures;
@@ -262,12 +265,21 @@ internal sealed class ConfigApplying
             var file = config.File.Length == 0 ? HaruspexConfig.FileName : Path.GetFileName(config.File);
 
             // A query file's results aren't declared in the config file yet; what it runs can be declared where it is a procedure.
+            var reached = Reached(obj, why) is { } name ? $", or declare the results of {name}" : "";
             var declare = obj.Kind == IrObjectKind.Query
-                ? "A query file's results can't be declared: write it so that they can be inferred, or declare the results of the procedure it runs."
-                : $"Declare them in {file} under procedures[\"{obj.Id}\"].results, as \"none\" or a JSON Schema, or declare the results of the procedure that runs it.";
-            problems.Add(ConfigCodes.ResultsToDeclare.At(config.Location, $"{obj.Id}: its result sets are unknown: {why.Detail} ({why.At}) {declare}"));
+                ? $"A query file's results can't be declared: write it so that they can be inferred{reached}."
+                : $"Declare them in {file} under {new IrConfigEntry(obj.Id, null, IrOverrideSetting.Results).Place}, as \"none\" or a JSON Schema{reached}.";
+            problems.Add(ConfigCodes.ResultsToDeclare.At(config.Location, $"{obj.Id}: its result sets are unknown: {why.Detail} ({why.At}) {declare}", obj.Id));
         }
     }
+
+    /// <summary>
+    /// The other procedure whose results may be declared where <paramref name="why"/> leaves an object's unknown: the one whose text
+    /// holds the statement, where a call reaches it; null where the statement is in the object's own text. A procedure called that the
+    /// project doesn't have isn't offered, since an unknown doesn't say whether it is of this database, and no entry names another's.
+    /// </summary>
+    private string? Reached(IrObject obj, IrUnknown why) =>
+        holder(why.At)?.ToString() is { } other && other != obj.Id ? $"{other}, which holds the statement" : null;
 
     /// <summary>
     /// Values a call that isn't followed leaves unknown, under <c>INSERT … EXEC</c>: its results went into a temporary table,

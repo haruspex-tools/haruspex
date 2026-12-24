@@ -109,7 +109,7 @@ public class ConfigCliTests
 
         Assert.Equal(0, exitCode);
         Assert.Equal(
-            "haruspex.json: warning HAR4204: rpt.search: its result sets are unknown: EXEC (@sql) runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (search.sql:5:1) Declare them in haruspex.json under procedures[\"rpt.search\"].results, as \"none\" or a JSON Schema, or declare the results of the procedure that runs it.\n",
+            "haruspex.json: warning HAR4204: rpt.search: its result sets are unknown: EXEC (@sql) runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (search.sql:5:1) Declare them in haruspex.json under procedures[\"rpt.search\"].results, as \"none\" or a JSON Schema.\n",
             error);
         Assert.Contains("haruspex: 1 procedure, 1 unknown.", output, StringComparison.Ordinal);
     }

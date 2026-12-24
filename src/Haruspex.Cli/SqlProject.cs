@@ -67,6 +67,9 @@ internal sealed class SqlProject
     /// <summary>Every procedure in the project, in a stable order.</summary>
     public IReadOnlyList<ObjectName> Procedures { get; }
 
+    /// <summary>The procedure whose definition holds a place in the source; null where none does.</summary>
+    public ObjectName? ProcedureAt(SourceLocation at) => model.Procedures.FirstOrDefault(p => p.Span.Holds(at))?.Name;
+
     /// <summary>
     /// The config file's declarations the last <see cref="Infer"/> left out, where it was applied to a baseline
     /// (<see cref="HaruspexConfig.AppliedToBaseline"/>): what the baseline's project can't hold, or declares otherwise in its SQL.
@@ -372,7 +375,8 @@ internal sealed class SqlProject
         LeftOutOfBaseline = leftOut;
         var inferred = IrInference.Infer(model, selected, declarations, config.Session, Queries, columns, endpoints, parameters, functions).Select(d => d with { Source = recorded(d.Source) });
         // Each script the locations point into is recorded with its hash, for explain to match a file against before it shows a line.
-        var applied = inferred.Then(document => ConfigApplication.Apply(document, config, Procedures, selectedByFile, outputDirectory, declaredDocument, Queries))
+        var applied = inferred.Then(document => ConfigApplication.Apply(document, config, Procedures, selectedByFile, outputDirectory, declaredDocument, Queries,
+                at => SourceLocation.TryParse(at, out var place) ? ProcedureAt(place) : null))
             .Select(document => document with { Source = document.Source with { Files = ScriptFiles.Of(document, folderOf) } });
         return annotationProblems.Count == 0 && resultsProblems.Count == 0
             ? applied

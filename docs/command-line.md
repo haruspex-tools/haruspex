@@ -103,17 +103,30 @@ When no claim changed but an emitted file's text did (a comment written from a r
 names the file. An earlier IR of another version, or one that doesn't read, can't be compared: the run says why and gives the
 first run's summary.
 
-**A run that fails** writes nothing, gives each error in full, and closes with a line saying so:
+**A run that fails** writes nothing, gives each error in full, and closes with a line saying so. Warnings that results can only be
+declared are counted, not given, unless you ask with `--verbose`:
 
 ```text
 db/broken.sql:1:42: error HAR1001: Incorrect syntax near 'FROM'.
 haruspex: 1 error; nothing was written.
 ```
 
+**What `check` will fail on.** A selected procedure whose results are unknown and not declared fails `check`
+([HAR6016](diagnostics/HAR6016.md)) however often the module is written, so `generate` says so under its summary:
+
+```text
+haruspex check fails on 2 procedures, whose results are unknown: kennel.find_dogs and kennel.run_report.
+```
+
+Past five it gives the count, and `--verbose` names them. A run that changes nothing says only this of them, not each warning again
+([HAR4204](diagnostics/HAR4204.md)); `--verbose` says why each is unknown. With `"check": { "unknowns": "fail" }` in the config file it says that
+`check` fails on each unknown.
+
 **`check`** says the same, but writes nothing and compares with the files in the output folder: in CI, the ones committed. When it passes it is one line:
 `haruspex: 3 procedures, 2 unknowns (--verbose lists them). src/db is up to date.` When it fails, each change is an error at
 its procedure (HAR6014), or, for a value that became nullable, at its new reason's place (the column declared nullable, the
-outer join), and the closing line says what to do. A check that fails on unknowns
+outer join), and the closing line says what to do. It also fails on a selected procedure or query file whose results are unknown,
+which is an error of its own (HAR6016), and a second closing line says that committing the module doesn't change that. A check that fails on unknowns
 (`"check": { "unknowns": "fail" }`) lists them without being asked.
 
 **`--verbose`** adds every note to the default, each unknown grouped under the procedure or query file it is in:
@@ -128,6 +141,15 @@ db/procedures.sql:5:26: note HAR2009: kennel.get_dog results[0][].nickname: The 
 **Warnings acknowledged.** A warning the config file's `acknowledge` names, by its code and subject, is counted rather than
 said (`2 warnings acknowledged (--verbose lists them).`); `--verbose` lists each with why
 ([the configuration](configuration.md#warnings-acknowledged-acknowledge)).
+
+**Said once.** Where the results of several procedures are unknown because of one statement, since they call the procedure it is in,
+the text and the annotations in GitHub say one warning, or in `check` one error, with that statement and the procedures it reaches:
+
+```text
+haruspex.json: warning HAR4204: the result sets of 3 procedures are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (procedures.sql:2:1) It is in kennel.run_report, which kennel.daily and kennel.weekly reach through a call. Declare procedures["kennel.run_report"].results in haruspex.json, as "none" or a JSON Schema.
+```
+
+`--verbose`, `--format json` and `--format sarif` give one for each procedure.
 
 ## Options
 

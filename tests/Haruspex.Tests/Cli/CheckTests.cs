@@ -291,6 +291,85 @@ public class CheckTests
         Assert.Equal(0, Run(declared, "check").ExitCode);
     }
 
+    private const string Looping = "CREATE PROCEDURE shop.twice AS\nDECLARE @i int = 0;\nWHILE @i < 2\nBEGIN\n    SELECT @i AS i;\n    SET @i += 1;\nEND;";
+    private const string Searching = "CREATE PROCEDURE shop.find_orders @sql nvarchar(200) AS\nEXEC sp_executesql @sql;";
+    private const string Selected = "\"schemas\": { \"shop\": { \"include\": [\"*\"] } }";
+
+    [Fact]
+    public void Results_that_differ_by_the_path_are_to_be_changed_in_the_sql_and_not_declared()
+    {
+        using var folder = Generated(Looping);
+
+        Assert.Contains(
+            "error HAR6016: shop.twice: its result sets are unknown: A result set is returned inside a loop, which may return it any number of times. (procedures.sql:3:1) The check passes a selected procedure only when they are known. Return the same result sets on every path, or leave the procedure out of the selection.\n",
+            Run(folder, "check").Error,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Generate_names_each_procedure_the_check_fails_on_and_no_other()
+    {
+        // The two agree on every selected procedure, whichever reason makes its results unknown.
+        using var folder = Generated(Looping + "\nGO\n" + Searching + "\nGO\nCREATE PROCEDURE shop.one AS SELECT 1 AS n;");
+        const string Fails = "haruspex check fails on 2 procedures, whose results are still unknown: shop.find_orders and shop.twice (--verbose says why).";
+
+        // Said by a run that changes nothing too: it is as true then.
+        Assert.EndsWith(Fails, Run(folder, "generate").Output.TrimEnd(), StringComparison.Ordinal);
+
+        var (exitCode, _, error) = Run(folder, "check");
+        Assert.Equal(1, exitCode);
+        Assert.Equal(["shop.find_orders", "shop.twice"], error.Split('\n').Where(l => l.Contains("error HAR6016", StringComparison.Ordinal)).Select(l => l.Split("HAR6016: ")[1].Split(':')[0]));
+        Assert.EndsWith(
+            "haruspex: the results of 2 procedures are unknown, and committing the module doesn't change that: do what each error says, or leave them out of the selection.",
+            error.TrimEnd(),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("commit what it writes", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Generate_says_nothing_of_the_check_where_it_would_pass()
+    {
+        using var folder = Generated("CREATE PROCEDURE shop.one AS SELECT 1 AS n;");
+
+        Assert.DoesNotContain("haruspex check fails", Run(folder, "generate").Output, StringComparison.Ordinal);
+        Assert.Equal(0, Run(folder, "check").ExitCode);
+    }
+
+    [Fact]
+    public void Past_five_procedures_generate_counts_them_and_verbose_names_them()
+    {
+        using var folder = Generated(string.Join("\nGO\n", Enumerable.Range(1, 6).Select(i => Looping.Replace("twice", $"twice{i}", StringComparison.Ordinal))));
+
+        Assert.Contains("haruspex check fails on 6 procedures, whose results are still unknown (--verbose names them and says why).", Run(folder, "generate").Output, StringComparison.Ordinal);
+        Assert.Contains("whose results are still unknown: shop.twice1, shop.twice2, shop.twice3, shop.twice4, shop.twice5 and shop.twice6.", Run(folder, "generate", "--verbose").Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Where_any_unknown_fails_the_check_generate_says_so_and_the_check_closes_with_what_to_do()
+    {
+        using var folder = Generated(
+            "CREATE PROCEDURE shop.one AS SELECT o.nothing FROM shop.orders AS o;",
+            config: $$"""{ "source": "db", "out": "generated", "check": { "unknowns": "fail" }, {{Selected}} }""");
+
+        Assert.EndsWith("haruspex check fails on the unknown, as \"check\": { \"unknowns\": \"fail\" } asks.", Run(folder, "generate").Output.TrimEnd(), StringComparison.Ordinal);
+        Assert.EndsWith(
+            "haruspex: 1 unknown in the module, and committing the module doesn't change that: do what haruspex explain says of it, or set \"check\": { \"unknowns\": \"report\" }.",
+            Run(folder, "check").Error.TrimEnd(),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_change_and_unknown_results_are_both_closed_the_one_that_committing_leaves_last()
+    {
+        using var folder = Generated("CREATE PROCEDURE shop.one AS SELECT 1 AS n;");
+        folder.File("db/procedures.sql", "CREATE PROCEDURE shop.one AS SELECT N'x' AS n;\nGO\n" + Searching);
+
+        var closing = Run(folder, "check").Error.TrimEnd().Split('\n')[^2..];
+
+        Assert.StartsWith("haruspex: 2 changes from the module in generated. If they are meant, run haruspex generate and commit what it writes;", closing[0], StringComparison.Ordinal);
+        Assert.StartsWith("haruspex: the results of 1 procedure are unknown, and committing the module doesn't change that: do what the error says, or leave it out", closing[1], StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Results_sql_server_refuses_are_to_be_changed_in_the_sql_and_never_declared()
     {
