@@ -889,6 +889,11 @@ place, is held to the server's answer (`RefusedConversionObservationTests`).
 doesn't take (8116 and others; `ArgumentTypes`), and `ComparedRefusals` a type such as `xml` in a `DISTINCT`, `ORDER BY` or set operation (421, 305 and others). [Decision 0235](../../docs/decisions/0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md)
 lists where the table is silent and the known gaps, where a refused module is still typed: a type haruspex doesn't know, a constant that can't be converted and others.
 
+`ClauseRefusals` is given whole clauses: a `TOP`, `OFFSET` or `FETCH` of anything but a whole number, or of a column of its own query (1060, 10743, 4115), an `ORDER BY` of a
+constant, a variable or a position that isn't there (408, 1008, 108), a `SELECT … INTO` with a column without a name (1038), and a table variable or a function's table with a
+name twice (2705), which is sure over a missing table too (`ModuleRefusal.OverMissingNames`). `ComparedRefusals` finds a window sorted by a constant (5308, 5309). `SortConstant` says what counts as one, and `ColumnReads` notes what each
+column binds to where it stands ([decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md), `RefusedClauseObservationTests`).
+
 ## Calls
 
 `EXEC` of a procedure of the project is followed: `Walker.Calls.cs` does a call, `ProcedureCalls.cs`

@@ -112,6 +112,22 @@ public static class StatementNames
 
     private static bool Is(SchemaObjectName name, string temporary) => NameComparison.Folded.Equals(name.BaseIdentifier.Value, temporary);
 
+    /// <summary>Whether a <c>SELECT … INTO</c> makes a temporary table.</summary>
+    /// <param name="select">The statement.</param>
+    public static bool MakesTemporary(SelectStatement select)
+    {
+        ArgumentNullException.ThrowIfNull(select);
+        return select.Into?.BaseIdentifier.Value.StartsWith('#') == true;
+    }
+
+    /// <summary>A table variable's name and its columns', each as written, or null for one of a table type.</summary>
+    /// <param name="declare">Its declaration.</param>
+    public static (string Name, IReadOnlyList<string> Columns)? TableVariable(DeclareTableVariableStatement declare)
+    {
+        ArgumentNullException.ThrowIfNull(declare);
+        return declare.Body is { VariableName.Value: var name, Definition.ColumnDefinitions: { } columns } ? (name, [.. columns.Select(c => c.ColumnIdentifier.Value)]) : null;
+    }
+
     /// <summary>The column a reference names, its last part as written.</summary>
     /// <param name="reference">The reference.</param>
     public static string Column(ColumnReferenceExpression reference)

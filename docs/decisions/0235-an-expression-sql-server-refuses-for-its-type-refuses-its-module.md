@@ -90,7 +90,7 @@ the server compares values (observed: `ComparedTypeObservationTests`, each type 
   value beside a `float` in `GREATEST`;
 - a call with more than 12 arguments of a function that takes any number, and one with a clause that wasn't observed, such as `RETURNING`;
 - what a function refuses for something other than one argument's type: the separator of `STRING_AGG`, the precision of
-  `DATETIME2FROMPARTS`, or a constant a percentile sorts by (8733, 10760, 5309 and others);
+  `DATETIME2FROMPARTS`, or a string a percentile sorts by (8733, 10760, 402 and others);
 - the arguments of `GROUPING`, `GROUPING_ID`, `NTILE`, `$PARTITION` and `IDENTITY`;
 - a constant the server works out when it creates the module and can't convert: `CAST('a' AS int)` (245), `ABS('a')` (8114),
   `CAST('' AS uniqueidentifier)` (8169) or `LOG('')` (3623);
@@ -104,7 +104,7 @@ refused either way (observed: `A_module_refused_for_more_than_a_type_is_warned_o
 - a set operation of a type that can't be compared and one that doesn't convert to it or from it (206): always for `EXCEPT` and `INTERSECT`, and for `UNION` with some
   pairs, such as a `vector` and an `int`, but not an `xml` and an `int`;
 - an aggregate over a subquery or another aggregate (130) or over a window function (4109), and a window function outside a select list and an `ORDER BY` (4108);
-- an `ORDER BY` of a constant (408) or a variable (1008), a `GROUP BY` of either (164), and a window or `WITHIN GROUP` sorted by a constant (5309).
+- a `GROUP BY` of a constant or a variable (164).
 
 **Alternatives.**
 

@@ -59,7 +59,7 @@ internal static class ModuleRefusals
             return known;
         var (writes, parsed) = new Walker(summaries.Model, file.Span, SchemaSearch.Caller, summaries).RefusalsAtCreate(parameters, file.Statements, null);
         var binder = summaries.Bindings.For(file.Span, SchemaSearch.Caller);
-        var expressions = Pass(summaries, binder, returns: null).Of(file.Statements, NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters, file.Statements)));
+        var expressions = Pass(summaries, binder, inFunction: false, returns: null).Of(file.Statements, NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters, file.Statements)));
         var found = Parsed(summaries.Model, file.Statements, parsed, returns: null)
             ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes, .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span)]);
         summaries.Refusals[file] = found;
@@ -123,7 +123,7 @@ internal static class ModuleRefusals
     /// <summary>What refuses a module for its expressions (<see cref="ExpressionsAtCreate"/>), wherever they stand in it.</summary>
     private static IReadOnlyList<PlacedRefusal> Expressions(Summaries summaries, SchemaObject module, Binder binder)
     {
-        var pass = Pass(summaries, binder, module switch
+        var pass = Pass(summaries, binder, inFunction: module is Function, returns: module switch
         {
             ScalarFunction function => summaries.OperandTypes.Of(function.Returns),
             Procedure => new OperandType(ScalarType.Of(BuiltInType.Int), true),
@@ -136,7 +136,7 @@ internal static class ModuleRefusals
         {
             View { Redefinition: null, Query: { } query } => pass.Of(query, none),
             InlineFunction { Redefinition: null } inline => pass.Of(inline.Query, none.WithDeclarations(binder.Declarations(inline.Parameters))),
-            TableFunction { Redefinition: null, Body: SqlBody { Statements: var body } } table => [.. pass.Of(table.Returns), .. pass.Of(body, none.WithDeclarations(binder.Declarations(table.Parameters, body, table.Returns)))],
+            TableFunction { Redefinition: null, Body: SqlBody { Statements: var body } } table => [.. pass.Of(table.Returns, table.Parameters), .. pass.Of(body, none.WithDeclarations(binder.Declarations(table.Parameters, body, table.Returns)))],
             ScalarFunction { Redefinition: null, Body: SqlBody { Statements: var body } } scalar => pass.Of(body, none.WithDeclarations(binder.Declarations(scalar.Parameters, body))),
             Procedure { Redefinition: null, Body: SqlBody { Statements: var body } } procedure => pass.Of(body, none.WithDeclarations(binder.Declarations(procedure.Parameters, body))),
             Trigger { Body: SqlBody { Statements: var body } } trigger => pass.Of(body, Rows(none.WithDeclarations(binder.Declarations([], body)), trigger)),
@@ -155,13 +155,18 @@ internal static class ModuleRefusals
         }
     }
 
-    private static ExpressionsAtCreate Pass(Summaries summaries, Binder binder, OperandType? returns) =>
-        new(
+    private static ExpressionsAtCreate Pass(Summaries summaries, Binder binder, bool inFunction, OperandType? returns)
+    {
+        var reads = new ColumnReads(binder);
+        return new(
             summaries.OperandTypes,
             binder,
             new ConversionRefusals(summaries.OperandTypes, binder, summaries.Model.CompatibilityLevel, returns),
             new ComparedRefusals(summaries.OperandTypes, binder, summaries.Model, summaries.Model.CompatibilityLevel),
+            new ClauseRefusals(summaries.OperandTypes, binder, reads, summaries.Model, inFunction),
+            reads,
             [new OperatorRefusals(summaries.Model.CompatibilityLevel), new CastRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new ArgumentRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel)]);
+    }
 
     /// <summary>What the declared level refuses in <paramref name="definition"/> at CREATE (<see cref="Typer.RefusedAtCreate"/>) and where, or null.</summary>
     private static (int Offset, ModuleRefusal Why)? Level(DatabaseModel model, TSqlFragment? definition)

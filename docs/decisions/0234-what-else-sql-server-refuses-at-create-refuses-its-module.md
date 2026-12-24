@@ -106,6 +106,31 @@ refuses. Nor is it where the server gives another error first, or none until the
 many as its values (120, 213), the columns from one that can't be written on (271, 272, 273, 1077, 8102), a call with too few or too many arguments (313,
 8144), a recursive CTE's queries (240), an `EXEC`'s arguments, and a temporary table's columns.
 
+**What a clause says as a whole.** Some clauses are refused for what they say, whatever the types in them are otherwise taken for (`ClauseRefusals`,
+`SortConstant`; observed at each level from 100 to 170: `RefusedClauseObservationTests`):
+
+| Clause | Refused | Error |
+|---|---|---|
+| `TOP`, `FETCH`, `OFFSET` | any type but `tinyint`, `smallint`, `int` and `bigint`, the `NULL` literal too | 1060, 10743 for `OFFSET` |
+| the same | a column of their own query, in a subquery of them too | 4115 |
+| `ORDER BY` | a position the select list doesn't have; any other constant; a variable | 108, 408, 1008 |
+| the `ORDER BY` of a window, of `WITHIN GROUP` and of `JSON_ARRAYAGG` | a whole number from 1; any other constant | 5308, 5309 |
+| `SELECT … INTO` | a column without a name | 1038 |
+| a table variable, or the table a function returns | a name twice, spaces at its end aside | 2705 |
+
+- A `TOP` or an `OFFSET` is read outside its query. `TOP (g.a)` in a subquery is the outer query's `g.a` where there is one, though the subquery has a `g` of its own.
+- A `TOP … PERCENT` is converted to a `float`, so it takes `'5'` and `2.5` and refuses a date (257).
+- A `decimal` is refused by its type, but the server works a constant out first and takes one without a fraction: 5000000000, which is a `decimal` to it, and
+  `CEILING(2.5)`. So a `decimal` that isn't a variable or a literal counts only where its scale isn't zero.
+- `ORDER BY 'a'` sorts by the column `a` where the select list has one. A string that may be a column's name says nothing.
+- A constant is a literal, signed or in parentheses, or `NULL`. The server takes `1 + 1`, `CAST(1 AS int)` and `LEN('a')` for constants too, but not `UPPER('a')` or `ISNULL('a', 'b')`, and
+  no rule for it was found.
+- The columns of a table variable are read before anything the module names is looked for, so 2705 refuses it over a missing table too, but not over a missing type (2715).
+- An `INSERT`, `UPDATE`, `DELETE` or `MERGE` gives 207 for a column in its `TOP`, which isn't checked.
+
+They come in the order the server binds a query: the `FROM`, the `WHERE`, the `GROUP BY`, the `HAVING`, the select list, the `ORDER BY`, and then `TOP` or
+`FETCH`, `OFFSET`, `DISTINCT` and `INTO`. Within a clause each is found after its item's own expression, in the text's order, and before what the item's type is compared as (305).
+
 **The order of conversions.** One is found where its expression ends, among decision 0233's operators, but for what a write stores:
 
 - an `INSERT` stores after its source and `TOP`, and before its `OUTPUT`, in the order of its column list; `OUTPUT INTO` stores last;
@@ -137,6 +162,9 @@ rowset function's. At a level outside those, nothing is said.
 **Left out.** `FOR XML` and `FOR JSON` on a cursor's query or a `SELECT INTO` (6819, 13602), `FOR XML EXPLICIT` over columns it can't
 read (6801), `FOR XML AUTO` with a column without a name (6809), `FOR XML RAW` with a name twice (6810) and an attribute after an
 element in `FOR XML PATH` (6852) are refused too, and aren't checked: a value or a view's own query with one is typed.
+
+So are these, whose module is typed: a constant the server works out, as above (408, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
+10744); an aggregate or a window function in a `TOP` (162, 4108); a column twice in an `ORDER BY` (169); and a temporary table made in a function (2772).
 
 **Conversions left out:**
 

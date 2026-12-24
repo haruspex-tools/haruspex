@@ -50,9 +50,8 @@ public partial class RefusedObjectTests
     [InlineData("SELECT w.id AS x FROM dbo.w AS w ORDER BY x")]
     [InlineData("SELECT w.id AS x FROM dbo.w AS w ORDER BY (x)")]
     [InlineData("SELECT w.id, w.x FROM dbo.w AS w ORDER BY 1")]
-    // Which column these name isn't known, or there is none.
+    // Which column this names isn't known.
     [InlineData("SELECT w.id AS y, w.x AS y FROM dbo.w AS w ORDER BY y")]
-    [InlineData("SELECT w.id FROM dbo.w AS w ORDER BY 3")]
     // EXISTS doesn't read a star's columns.
     [InlineData("SELECT 5 AS z WHERE EXISTS (SELECT DISTINCT * FROM dbo.w AS w)")]
     [InlineData("SELECT 5 AS z WHERE NOT EXISTS ((SELECT DISTINCT w.id, * FROM dbo.w AS w))")]

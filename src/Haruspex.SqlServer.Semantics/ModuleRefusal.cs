@@ -45,6 +45,9 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// <summary>Whether it is a <c>WITH</c> that names a CTE twice (239), which a module created all the same fails at.</summary>
     public bool RepeatsCte { get; init; }
 
+    /// <summary>Whether SQL Server refuses the module for it whatever tables and views the module names, there or not: it gives the error before it resolves them.</summary>
+    public bool OverMissingNames { get; init; }
+
     /// <summary>What a module the server creates all the same fails when it reaches: <c>its WITH</c>, or the statement.</summary>
     public string Reached => RepeatsCte ? "its WITH" : $"the statement at {Statement}";
 

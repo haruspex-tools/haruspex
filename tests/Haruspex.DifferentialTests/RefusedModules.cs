@@ -111,6 +111,33 @@ internal static partial class RefusedModules
         return errors;
     }
 
+    /// <summary>Asserts that the server's first error for each statement of a procedure is what haruspex warns of, and gives them.</summary>
+    /// <param name="server">The server.</param>
+    /// <param name="schema">What the statements read.</param>
+    /// <param name="statements">The statements, each a procedure's body.</param>
+    /// <param name="level">The compatibility level.</param>
+    /// <param name="least">How many of them the server must take at least.</param>
+    /// <param name="unchecked">Errors haruspex doesn't look for, so that it says nothing.</param>
+    public static async Task<IReadOnlyList<string?>> Compared(SqlServerFixture server, string schema, IReadOnlyList<string> statements, int level, int least, params string[] @unchecked)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+        await scratch.ExecuteAsync(schema, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        var warned = Warned(schema, statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")), level);
+        var errors = new List<string?>();
+        foreach (var statement in statements)
+            errors.Add(await FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.many AS {statement}", token));
+        var differences = statements.Select((s, i) => (Statement: s, Said: warned.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")), Error: errors[i]))
+            .Where(c => c.Said != (@unchecked.Contains(c.Error) ? null : c.Error))
+            .Select(c => $"{c.Statement} haruspex {c.Said ?? "says nothing"}, SQL Server {c.Error ?? "takes it"}").ToList();
+        Assert.True(differences.Count == 0, $"{differences.Count} of {statements.Count} differ at {level}:\n" + string.Join("\n", differences));
+        Assert.True(errors.Count(e => e is null) >= least, "The server refused more statements than it should.");
+        return errors;
+    }
+
     [GeneratedRegex(@"^(\w+\.\w+): .*\(error ([^)]*)\), so ")]
     private static partial Regex Warning();
 }
