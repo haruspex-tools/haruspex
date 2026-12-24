@@ -204,6 +204,61 @@ public partial class BindingObservationTests
     }
 
     [Fact]
+    public async Task No_collation_ignores_a_digit_or_a_mark_in_a_name_that_NameComparison_counts()
+    {
+        // Each printable ASCII character but the letters: alone, between any two letters or none, beside a digit, and beside each other one.
+        // Under each designator's collations of case and accents, of every version, which of these names are one, or are one with the letters
+        // alone. One that tells width, kana type or a variation selector apart takes no more names for one than its coarser one here.
+        await server.RequireAsync();
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await using var connection = await scratch.OpenAsync(token);
+        var collations = new List<string>();
+        await using (var names = new SqlCommand("SELECT name FROM sys.fn_helpcollations() WHERE name LIKE '%[_]CI[_]AS' OR name LIKE '%[_]CS[_]AS' OR name LIKE '%[_]CI[_]AI' ORDER BY name;", connection))
+        await using (var reader = await names.ExecuteReaderAsync(token))
+        {
+            while (await reader.ReadAsync(token))
+                collations.Add(reader.GetString(0));
+        }
+
+        await using (var fill = new SqlCommand("""
+            CREATE TABLE #l (l nvarchar(1) COLLATE Latin1_General_100_BIN2 PRIMARY KEY);
+            INSERT INTO #l SELECT NCHAR(96 + value) FROM GENERATE_SERIES(1, 26);
+            INSERT INTO #l VALUES (N'');
+            CREATE TABLE #p (p nvarchar(1) COLLATE Latin1_General_100_BIN2 PRIMARY KEY);
+            INSERT INTO #p SELECT NCHAR(value) FROM GENERATE_SERIES(33, 126) WHERE NCHAR(value) COLLATE Latin1_General_100_BIN2 NOT LIKE N'[A-Za-z]';
+            CREATE TABLE #s (v nvarchar(8) COLLATE Latin1_General_100_BIN2 PRIMARY KEY WITH (IGNORE_DUP_KEY = ON));
+            INSERT INTO #s SELECT a.l + b.l FROM #l AS a CROSS JOIN #l AS b WHERE a.l + b.l <> N'';
+            INSERT INTO #s SELECT a.l + p.p + b.l FROM #l AS a CROSS JOIN #p AS p CROSS JOIN #l AS b;
+            INSERT INTO #s SELECT p.p + q.p FROM #p AS p CROSS JOIN #p AS q;
+            INSERT INTO #s SELECT N'a' + p.p + q.p + N'b' FROM #p AS p CROSS JOIN #p AS q;
+            """, connection) { CommandTimeout = 600 })
+        {
+            await fill.ExecuteNonQueryAsync(token);
+        }
+
+        var wrong = new List<string>();
+        var together = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var collation in collations)
+        {
+            var names = NameComparison.For(collation);
+#pragma warning disable CA2100 // The test's own query.
+            await using var one = new SqlCommand($"SELECT STRING_AGG(CAST(v AS nvarchar(max)), N' ') FROM #s GROUP BY v COLLATE {collation} HAVING COUNT(*) > 1;", connection) { CommandTimeout = 600 };
+#pragma warning restore CA2100
+            await using var reader = await one.ExecuteReaderAsync(token);
+            while (await reader.ReadAsync(token))
+            {
+                var group = reader.GetString(0).Split(' ');
+                together.Add(BareDesignator(collation));
+                wrong.AddRange(group.Skip(1).Where(other => names.Compare(group[0], other) == NameMatch.Different).Select(other => $"{collation}: {group[0]} is {other}"));
+            }
+        }
+
+        Assert.Contains("Mohawk_100", together);
+        Assert.True(wrong.Count == 0, $"{wrong.Count} under {collations.Count} collations: {string.Join("; ", wrong.Take(20))}");
+    }
+
+    [Fact]
     public async Task The_characters_outside_ascii_that_may_stand_for_ascii_are_exactly_these()
     {
         // Every character of the Basic Multilingual Plane outside printable ASCII (surrogates and NUL aside), under the coarsest collation of each
@@ -443,7 +498,12 @@ public partial class BindingObservationTests
         const string contracting = "aAcChHsSzZdDlLyYnNgGjJoOeEtTiI";
         var names = new HashSet<string>(StringComparer.Ordinal);
         for (var c = '!'; c <= '~'; c++)
+        {
             names.Add(c.ToString());
+            if (!char.IsAsciiLetterOrDigit(c))
+                names.UnionWith([$"a{c}", $"{c}a", $"a{c}b", $"a{c}{c}b"]);
+        }
+
         foreach (var a in identifier)
         {
             foreach (var b in identifier)

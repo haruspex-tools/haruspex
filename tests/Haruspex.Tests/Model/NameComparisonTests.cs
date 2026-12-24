@@ -42,6 +42,7 @@ public class NameComparisonTests
     [InlineData("Finnish_Swedish_100_CI_AS", "v", "w")]
     [InlineData("Hungarian_100_CS_AS", "ccs", "cscs")]
     [InlineData("Welsh_100_CS_AS", "f", "g")]
+    [InlineData("Mohawk_100_CI_AS", "a:b", "ab")]
     public void Under_a_collation_that_compares_ascii_by_more_than_case_every_other_spelling_is_unsure(string collation, string a, string b)
     {
         var names = NameComparison.For(collation);

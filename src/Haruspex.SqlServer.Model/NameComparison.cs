@@ -59,7 +59,7 @@ public sealed partial class NameComparison
     {
         "Albanian_100", "Azeri_Cyrillic_100", "Azeri_Latin_100", "Bosnian_Latin_100", "Breton_100", "Corsican_100", "Croatian",
         "Croatian_100", "Czech", "Czech_100", "Danish_Greenlandic_100", "Danish_Norwegian", "Estonian", "Estonian_100",
-        "Finnish_Swedish", "Finnish_Swedish_100", "Frisian_100", "Hungarian", "Hungarian_100", "Maori_100", "Mapudungan_100",
+        "Finnish_Swedish", "Finnish_Swedish_100", "Frisian_100", "Hungarian", "Hungarian_100", "Maori_100", "Mapudungan_100", "Mohawk_100",
         "SQL_Croatian_CP1250", "SQL_Czech_CP1250", "SQL_Danish_Pref_CP1", "SQL_Hungarian_CP1250", "SQL_Latin1_General_CP1254",
         "SQL_Slovak_CP1250", "Serbian_Cyrillic_100", "Serbian_Latin_100", "Slovak", "Slovak_100", "Traditional_Spanish",
         "Traditional_Spanish_100", "Turkish", "Turkish_100", "Uighur_100", "Upper_Sorbian_100", "Vietnamese", "Vietnamese_100",
