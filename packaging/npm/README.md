@@ -148,17 +148,33 @@ In this order, for the first release; for a later one, from step 4:
    environment `release`, and "npm publish" allowed.
 4. **Write the release's notes**, `docs/releases/<version>.md` ([`docs/releases`](../../docs/releases/README.md)), on `main`,
    and check that `<HaruspexUpcomingVersion>` is that version.
-5. **Try a change to the workflow first**, when there is one: `gh workflow run Release --ref <branch>` from a branch holding
-   it. Run by hand, the workflow is always a dry run.
-6. **Push the tag** on the commit on `main`: `git tag v0.1.0 <commit>`, then `git push origin v0.1.0`.
-7. **Approve the npm job** when it waits for the environment's reviewer: the run's one approval.
+5. **See that CI passed on the commit** to be tagged: `gh run list --workflow CI --commit <commit>`. The release builds and
+   checks each binary, but runs neither the unit tests nor the differential ones, so the guard refuses a tag on a commit CI hasn't
+   passed on. A pull request's run doesn't count, since it tests a merge.
+6. **Make a dry run of that commit**: `gh workflow run Release --ref main` while it is `main`'s latest, and wait until it passes. Run
+   by hand, the workflow is always a dry run. It builds, packs, installs and assembles everything the release will, so what fails
+   there costs no version. It never reaches the three jobs that publish, which are first tried by a release. A change to the workflow
+   is tried the same way, from a branch that holds it (`--ref <branch>`).
+7. **See that the site may deploy from a tag**: the environment `github-pages` allows tags `v*` as well as `main`
+   ([site/README.md](../../site/README.md#setting-it-up)). Without that rule the tag's schemas aren't published, and every config file
+   the release's binary writes names an address that answers 404.
+8. **Push the tag** on the commit on `main`: `git tag v0.1.0 <commit>`, then `git push origin v0.1.0`.
+9. **See that the tag's schemas are served**, once the Site run the tag started has finished: this prints 200.
+
+   ```sh
+   curl -s -o /dev/null -w '%{http_code}\n' https://haruspex.tools/schemas/v0.1.0/haruspex.schema.json
+   ```
+
+   If it doesn't, mend the site before the next step ([site/README.md](../../site/README.md)): nothing has been published to npm yet.
+10. **Approve the npm job** when it waits for the environment's reviewer: the run's one approval.
 
 ### What runs
 
 Each job waits for the one before it, and a job that fails stops the rest:
 
 1. **Check the tag** ([`packaging/release/guard.mjs`](../release/guard.mjs)): `v` and a plain `major.minor.patch`, that version
-   is `<HaruspexUpcomingVersion>`, the commit is on `main`, and the notes are there with their "Type changes" section.
+   is `<HaruspexUpcomingVersion>`, the commit is on `main`, CI passed on that commit, and the notes are there with their
+   "Type changes" section.
 2. **Build**: CI's own native, pack and install jobs ([`build.yml`](../../.github/workflows/build.yml)) with the release's
    version. Each binary must print `<version>+<commit>` and pass the example's check, its licences and its floors; the pack
    script refuses one that doesn't say the version; the tarballs are installed on each platform.
@@ -176,9 +192,26 @@ A run that fails part way is finished from its own page with "Re-run failed jobs
 a package already published from the same tarball is skipped. A version npm already holds from another tarball can't be
 published again; that release needs a new version.
 
+**When npm has the release and the GitHub Release can't be made.** npm is published first, so a run that fails in the attestations or
+in the GitHub Release leaves packages on npm that can't be taken back. Run the failed jobs again first. If they can't pass, because the
+workflow itself is at fault, the Release is made by hand: the run keeps its files as the artifact `release-assets` for 7 days, and
+nothing else holds the same bytes afterwards, so download them at once.
+
+```sh
+gh run download <run id> --name release-assets --dir release
+```
+
+```sh
+gh release create v0.1.0 --draft --verify-tag --title "haruspex 0.1.0" --notes-file release/release-body.md release/assets/*
+```
+
+Look the draft over, then publish it with `gh release edit v0.1.0 --draft=false --latest`. What can't be made by hand is an attestation,
+which only the workflow can sign: say in the Release's text that its files have none, and take out the lines that tell a reader to check
+one. npm's own provenance isn't affected. Mend the workflow on `main`, for the next version.
+
 ### After the release
 
-The first commit on `main` after the tag does three things. The first two see that no name the release carried goes without a warning:
+The first commit on `main` after the tag does four things. The first two see that no name the release carried goes without a warning:
 
 1. Moves `<HaruspexUpcomingVersion>` on, to the version the next release will carry (`0.2.0`, or `1.0.0`).
 2. Copies `tests/Haruspex.Tests/Snapshots/PublicSurfaceTests.Surface.verified.txt`, the surface the release carried, to
@@ -186,6 +219,7 @@ The first commit on `main` after the tag does three things. The first two see th
    a name the release had leaves the surface except through the table of deprecations.
 3. Adds the next release's row to [the upgrade guide](../../docs/upgrading.md#what-each-release-changes), which `UpgradeGuideTests` asks for
    as soon as `<HaruspexUpcomingVersion>` moves.
+4. Takes "not yet released" off the release's row in [`docs/releases`](../../docs/releases/README.md), and adds the next one's.
 
 ## Making the tarballs
 

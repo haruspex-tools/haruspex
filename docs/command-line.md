@@ -10,7 +10,8 @@ essentials come first, from [what a run prints](#what-a-run-prints) to [colour](
 
 No package is published yet, so a build from source puts no `haruspex` on the `PATH`. Run it from your project's folder
 through the clone you built ([Install](../README.md#install)), as `dotnet run --project <clone>/src/Haruspex.Cli -- init`, and
-the same with `generate` or `check`; or, with the npm preview installed, as `npx haruspex init`. For CI,
+the same with `generate` or `check`; or, where there is [a preview](../README.md#a-preview-from-npm-tarballs) and you have installed it, as
+`npx haruspex init`. For CI,
 [the CLI's README](../src/Haruspex.Cli/README.md) has a GitHub Actions job to copy: it runs `check --all`, which checks one
 module as it checks several. How
 a run works inside is [the CLI's README](../src/Haruspex.Cli/README.md); why the output is designed so is
@@ -451,12 +452,14 @@ with the module's config file, or from an IR file this version wrote. The compar
 unless `--fit-only` asks for the fit alone, as the database's side below does. A query file is the application's
 own SQL, sent with the text it was built with, so it is judged only against an IR baseline whose text is unchanged; otherwise
 the check warns that it isn't (HAR6031). A baseline is never fetched: a step before the check puts it there. Two
-recipes for GitHub Actions, one for each side. Each pins its actions by commit, with the version in a comment, as haruspex's
+recipes for GitHub Actions, one for each side. Both assume that haruspex is among the application's `devDependencies`, so that
+`npm ci` installs it: from npm once 0.1.0 is there, or until then from the tarballs of a preview committed beside it. Each pins its actions by commit, with the version in a comment, as haruspex's
 own workflow does, since a tag can be moved.
 
 **The application's side**: the database as of the last release, checked out from its tag into a folder, beside the change.
-The same baseline makes the module's types work against both databases, so the module a developer generates with it, and
-commits, is the one the check compares with.
+It assumes that each release has a tag, and that one is an ancestor of the change: where none is, `git describe` fails, and the
+job with it. The same baseline makes the module's types work against both databases, so the module a developer generates with
+it, and commits, is the one the check compares with.
 
 ```yaml
 name: database

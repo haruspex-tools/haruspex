@@ -8,7 +8,7 @@ publishes them in two places: a GitHub Release, and npm. Nothing is published fr
 
 - **The tag is checked before anything is built** ([`guard.mjs`](../../packaging/release/guard.mjs)): it is `v` and a plain
   `major.minor.patch`, that version is `<HaruspexUpcomingVersion>` (the only version the build will make a release of), the commit
-  is on `main`, and the release has its notes, `docs/releases/<version>.md`, with a "Type changes" section.
+  is on `main`, CI has passed on that commit, and the release has its notes, `docs/releases/<version>.md`, with a "Type changes" section.
 - **The release is built by CI's own jobs.** The native binaries, the npm tarballs and their install on each platform are a
   reusable workflow, [`build.yml`](../../.github/workflows/build.yml), which CI calls for a preview and the release workflow
   calls with the release's version. Each binary must say `<version>+<commit>` before it is kept, and the pack script refuses
@@ -58,6 +58,13 @@ NuGet takes it over the package without its signature, so for a signed package t
 against the bill would have found it wrong. It is now the SHA-512 of the `.nupkg` itself, read where the restore put it, and the
 script refuses a package that isn't there.
 
+**Amended** (24 Dec 2026). The guard now refuses a commit CI hasn't passed on. The release repeats CI's native, pack and install jobs and
+nothing else: not the unit tests, nor the differential tests that hold every claim to a real server. It rested on `main` being green
+without asking, so a tag on a commit whose CI failed, or hadn't finished, would have been released. The guard asks GitHub for the
+runs of `ci.yml` on exactly that commit, and one that passed is enough; a pull request's doesn't count, since it tests a merge. No
+answer is a refusal. A dry run doesn't ask. The alternative, running the tests again in the release, would take as long as CI and
+could fail a release for a slow runner, on a commit already known to pass.
+
 **What the workflow can't guard.** npm's policy names the workflow's file, not the commit the file is read from, and anyone who
 may push a branch may run a workflow edited there. So the guard in the workflow doesn't stop a copy of the workflow without it.
 That is the environment's job, for npm: `release` admits only tags `v*` and waits for the maintainer's approval, and the npm
@@ -85,8 +92,8 @@ built from.
   `haruspex` and its platform packages become installable would then rest on the order they are approved, not on the workflow.
   The environment's approval is asked once, before anything is published.
 
-**Reason.** A release made by one workflow from a tag, with the checks CI runs on every pull request, can't differ from what CI
-tested, and leaves a record anyone can check: the attestations name the workflow and the commit, and npm's provenance the same.
+**Reason.** A release made by one workflow from a tag, whose binaries are built and checked by the jobs CI
+runs, on a commit whose own CI run passed, is made of what CI tested, and leaves a record anyone can check: the attestations name the workflow and the commit, and npm's provenance the same.
 
 **See also:** [`packaging/npm/README.md`, "A release"](../../packaging/npm/README.md#a-release), for what the maintainer does;
 [`docs/releases`](../releases/README.md), for the notes.

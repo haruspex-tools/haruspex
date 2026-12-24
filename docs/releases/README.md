@@ -10,6 +10,6 @@ which way, why, and an invented example, as [what an upgrade can change](../vers
 with no such change says so there. What a project has to do to move to the release goes in its row of
 [the upgrade guide](../upgrading.md#what-each-release-changes).
 
-| Release | Notes |
-|---|---|
-| 0.1.0 | [0.1.0.md](0.1.0.md) |
+| Release | Notes | |
+|---|---|---|
+| 0.1.0 | [0.1.0.md](0.1.0.md) | not yet released |

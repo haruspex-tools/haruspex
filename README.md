@@ -640,12 +640,15 @@ run that the maintainer starts by hand on `main` builds the packages as tarballs
 it contains, `haruspex.tools-<platform>-0.0.0-preview-<commit>.tgz`, where the platform is `linux-x64`, `linux-arm64`,
 `darwin-arm64`, `darwin-x64` or `win32-x64`. Only those runs' tarballs are the project's. Every other run keeps its tarballs a
 day, under a name of its own: `unreviewed-pr-haruspex-npm` for a pull request, built from code no one has reviewed, and
-`ci-haruspex-npm` for any other run. Find the latest successful run started by hand on `main`, then download its tarballs,
-with the `gh` CLI:
+`ci-haruspex-npm` for any other run. There may be no preview: none has been started, or the last one's 30 days are up. Find the
+latest successful run started by hand on `main`, with the `gh` CLI:
 
 ```sh
 gh run list --repo haruspex-tools/haruspex --workflow CI --branch main --event workflow_dispatch --status success --limit 1
 ```
+
+If it prints nothing, or the download below finds no artifact, there is no preview: [build it from source](#install) instead.
+Otherwise, download the run's tarballs:
 
 ```sh
 gh run download <run id> --repo haruspex-tools/haruspex --name haruspex-npm --dir haruspex-preview
