@@ -670,7 +670,7 @@ The statements that return nothing but change which statements run, or how the o
 
 - **`GOTO` and labels.** A `GOTO` ends its path, and the state it jumps with joins the paths at its label: a label holds what
   reaches it from the statement before, if anything does, joined with what each `GOTO` to it jumped with (`Walker.Landed`).
-  The server matches a label ignoring case, and refuses a `GOTO` to a label the body lacks, or a second label of one name,
+  The server matches a label by its own collation, so a `GOTO` that may name either of two isn't followed. It refuses a `GOTO` to a label the body lacks, or a second label of one name,
   when the procedure is created (`A_goto_jumps_forward_or_back_out_of_blocks_and_into_them_but_not_into_try`). Only a jump
   forward to a label in the `GOTO`'s own statement list, or in one around it, is followed (`BodyLabels`): the walk reaches
   such a label after the `GOTO` on every path and on every pass of a loop, so the jumps of every pass are joined there. That
@@ -2415,13 +2415,13 @@ as a star over the input would, so each keeps its type, its facts and where it c
   `IN` columns unknown.
 - **Refused** (each unknown, `unsupported-source`, its detail giving the server's error): two input columns of one name or two
   `IN` names SQL Server compares as one (8156: `[a]` and `[A]` under a case-insensitive catalogue, `[a]` and `[a ]` under any),
-  an `IN` name equal to any input column's in any case, the aggregated and the `FOR` column's included, which is refused
+  an `IN` name that is any input column's, the aggregated and the `FOR` column's included, which is refused
   before its conversion (265; `Pivot_refuses_a_name_given_twice`); `CHECKSUM_AGG`, which is
   not invariant to NULLs (406; `Pivot_refuses_an_aggregate_that_is_not_invariant_to_nulls`); an `IN` name that is no integer
   against an integer `FOR` column (8114 and 473: `[x]`, `[2025.0]`, `[0x10]`, `[null]`;
   `Pivot_refuses_an_in_name_that_does_not_convert_to_the_for_columns_type`). `COUNT(*)`, `DISTINCT` and an expression in the
-  aggregate or in `FOR` are not in the grammar (102, 156). Names are compared ignoring case, which under a case-sensitive
-  catalogue refuses more than the server does. Only an integer's conversion is checked: a query refused for another returns
+  aggregate or in `FOR` are not in the grammar (102, 156). Two names the catalog's collation only may take for one leave the operator
+  unknown too, its detail naming both and the collation. Only an integer's conversion is checked: a query refused for another returns
   no row, so nothing typed of its rows is false. Against a string `FOR` column, `[NULL]` is the string `'NULL'`.
 
 **`UNPIVOT`.** `input UNPIVOT (value FOR name IN (a, b)) AS u`:
@@ -2672,8 +2672,8 @@ gives the reasons.
 - **`KEY`** is of the type of the table's full-text key column, in its collation, an alias type's base type for one of an alias
   type, and never null (`A_full_text_search_declares_key_as_its_key_column_never_null_and_rank_an_int_it_may_make_null`). The
   key column is found from the project: `CREATE FULLTEXT INDEX … KEY INDEX ix` in a folder, or the package's `SqlFullTextIndex`
-  and its `KeyName`, read onto the table (`Table.FullTextKeys`), names a unique index, unique constraint or primary key, compared
-  ignoring case, which is followed to its one column. SQL Server takes only a unique index of one column never null, without a
+  and its `KeyName`, read onto the table (`Table.FullTextKeys`), names a unique index, unique constraint or primary key, the
+  only one whose name may be it, which is followed to its one column. SQL Server takes only a unique index of one column never null, without a
   filter, unmasked, and refuses its drop while the full-text index stands
   (`A_full_text_key_is_a_unique_index_of_one_column_never_null_unfiltered_and_never_masked`). Only the type's own facts are
   claimed: a key comes from the full-text index, which still holds a row deleted and not committed
@@ -4719,8 +4719,8 @@ holds the current row. Observed in `FunctionObservationTests`.
   empty where the `OVER` clause shows no frame (`A_window_named_in_a_window_clause_brings_its_frame_to_every_function_over_it`).
   A window may be defined on another (`w2 AS (w1 ROWS …)`, written before or after it) and `OVER (w …)` may add to the one it
   names; each element (partition, order, frame) comes from the one place along the chain that gives it
-  (`A_window_defined_on_another_named_window_takes_the_elements_of_both`). Semantics' `NamedWindows` follows the names, ignoring
-  case as for other identifiers. The server refuses a name not defined (5362), a cycle (5365) and an element given twice
+  (`A_window_defined_on_another_named_window_takes_the_elements_of_both`). Semantics' `NamedWindows` follows the names, as
+  the catalog's collation compares them: one that may be either of two leaves the window unknown. The server refuses a name not defined (5362), a cycle (5365) and an element given twice
   (4123) when the procedure is created, so each is unknown.
 - A window function inside `COALESCE` still counts as a call read twice (`read-twice`): that it is computed once per row, as
   an aggregate is, is likely but not observed.

@@ -84,6 +84,16 @@ public class NameClaimObservationTests(SqlServerFixture server)
             "Latin1_General_100_CI_AI", null, "NULL",
             "CREATE TABLE dbo.cafe (v int NOT NULL);", "CREATE TRIGGER dbo.tr ON dbo.cafe AFTER INSERT AS SELECT CAST(NULL AS int) AS v;",
             "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; INSERT dbo.[café] VALUES (1); SELECT 1 AS v;"),
+        ["a window beside another by case"] = new(
+            "Latin1_General_100_CS_AS", null, "NULL",
+            "CREATE TABLE dbo.t (id int NOT NULL, v int NOT NULL);", "INSERT dbo.t VALUES (1, 1);",
+            "CREATE PROCEDURE dbo.p AS SELECT MAX(v) OVER W AS v FROM dbo.t WINDOW w AS (ORDER BY id), W AS (ORDER BY id ROWS BETWEEN 1 PRECEDING AND 1 PRECEDING);"),
+        ["a column of a PIVOT beside another by case"] = new(
+            "Latin1_General_100_CS_AS", null, "NULL",
+            "CREATE PROCEDURE dbo.p AS SELECT p.Q AS v FROM (SELECT 'q' AS k, 5 AS n) AS x PIVOT (MAX(n) FOR k IN (q, Q)) AS p;"),
+        ["a column of an UNPIVOT beside another by case"] = new(
+            "Latin1_General_100_CS_AS", null, "1",
+            "CREATE PROCEDURE dbo.p AS SELECT u.V FROM (SELECT 1 AS a, 2 AS b) AS x UNPIVOT (V FOR v IN (a)) AS u;"),
     };
 
     private static string Checked(string table, string check) => $"CREATE TABLE dbo.{table} (id int NOT NULL, k varchar(5) NOT NULL CONSTRAINT {check} CHECK (k IN ('a','b')));";

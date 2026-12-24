@@ -1,3 +1,4 @@
+using Haruspex.SqlServer.Model;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
@@ -29,8 +30,14 @@ internal sealed class BodyLabels : TSqlFragmentVisitor
         return read;
     }
 
-    /// <summary>A label's name, without the colon that ends it.</summary>
-    public static string Name(LabelStatement label) => label.Value.TrimEnd(':');
+    /// <summary>
+    /// The one label <paramref name="jump"/> may name; null when several may be it, or none. The server's collation decides, which
+    /// nothing says (observed: A_goto_jumps_forward_or_back_out_of_blocks_and_into_them_but_not_into_try).
+    /// </summary>
+    public LabelStatement? Of(GoToStatement jump) => Named(jump) is [var (label, _)] ? label : null;
+
+    private List<(LabelStatement Label, StatementList? In)> Named(GoToStatement jump) =>
+        [.. labels.Where(l => NameComparison.Server.May(l.Label.Value.TrimEnd(':'), jump.LabelName.Value))];
 
     public override void ExplicitVisit(StatementList node)
     {
@@ -51,10 +58,9 @@ internal sealed class BodyLabels : TSqlFragmentVisitor
     public string? Unfollowed(GoToStatement jump)
     {
         var name = jump.LabelName.Value;
-        var named = labels.Where(l => string.Equals(Name(l.Label), name, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (named.Count != 1)
-            return $"GOTO {name} names {named.Count} labels of the body, not one";
-        var (label, list) = named[0];
+        var named = Named(jump);
+        if (named is not [var (label, list)])
+            return named.Count == 0 ? $"GOTO {name} names no label of the body" : $"GOTO {name} may name {named.Count} labels of the body";
         if (label.StartOffset < jump.StartOffset)
             return $"GOTO {name} jumps back, making a loop, which is not followed";
         if (list is null || !jumps[jump].Contains(list))

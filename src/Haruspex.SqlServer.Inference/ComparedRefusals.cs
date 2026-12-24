@@ -137,8 +137,8 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
     {
         if (over is null)
             return;
-        var window = NamedWindows.Resolve(queries.GetValueOrDefault(scope.Bound), over);
-        if (window.Refused is not null)
+        var window = NamedWindows.Resolve(queries.GetValueOrDefault(scope.Bound), over, model.Names);
+        if (window.Unresolved is not null)
             return;
         foreach (var partition in window.Partitions)
             Compares("PARTITION BY", partition, scope.TypeOf(partition), call, found);

@@ -83,8 +83,8 @@ public static class CheckReader
         if (check.DisabledAt is not null || check.IsNotForReplication)
             return null;
 
-        // A column another's name differs from only in case: the constraint's names can't be told apart without the database's
-        // collation, which haruspex doesn't model, and read ignoring case one column's CHECK would narrow both (decision 0107).
+        // A column another's name differs from only in case: the constraint's names are compared here ignoring case, as a table's columns
+        // are looked up everywhere, so one column's CHECK would narrow both (decision 0107).
         if (table.Columns.Any(other => Same(other.Name, column.Name) && !other.Name.Equals(column.Name, StringComparison.Ordinal)))
             return null;
 

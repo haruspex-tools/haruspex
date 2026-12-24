@@ -13,14 +13,16 @@ namespace Haruspex.SqlServer.Semantics;
 /// <param name="Read">The input's columns, as a star over it lists them, or why they can't be listed.</param>
 /// <param name="Kept">The input's columns not in the <c>IN</c> list, in order.</param>
 /// <param name="Listed">The <c>IN</c> list's columns, in the list's order.</param>
-/// <param name="Refused">Why SQL Server refuses the operator, with its error number; null when it doesn't.</param>
-/// <param name="Columns">The kept columns' names, then the value column's and the name column's; null when refused or the input's columns can't be listed.</param>
+/// <param name="Unresolved">
+/// Why the operator isn't known, as a sentence: SQL Server refuses it, with its error number, or may, by how names compare. Null when it is known.
+/// </param>
+/// <param name="Columns">The kept columns' names, then the value column's and the name column's; null when unresolved or the input's columns can't be listed.</param>
 public sealed record UnpivotTable(
     UnpivotedTableReference Syntax,
     QueryScope Input,
     StarExpansion Read,
     EquatableArray<StarColumn> Kept,
     EquatableArray<StarColumn> Listed,
-    string? Refused,
+    string? Unresolved,
     EquatableArray<string>? Columns)
     : RelationSymbol(Syntax?.Alias?.Value ?? "", Columns);

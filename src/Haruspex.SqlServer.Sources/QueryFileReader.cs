@@ -187,7 +187,7 @@ public static partial class QueryFileReader
     private static List<Parameter> Declarations(TSqlScript script, string file, StatementList statements, List<Diagnostic> problems)
     {
         var parameters = new List<Parameter>();
-        var used = BatchVariables.Undeclared(statements).Select(v => v.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var used = BatchVariables.Undeclared(statements).Select(v => v.Name).ToHashSet(NameComparison.Folded);
         var declared = BatchVariables.Declared(statements);
         foreach (var token in script.ScriptTokenStream.Where(t => t.TokenType == TSqlTokenType.SingleLineComment))
         {
@@ -210,7 +210,7 @@ public static partial class QueryFileReader
                 continue;
             }
 
-            if (parameters.Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
+            if (parameters.Any(p => NameComparison.Folds(p.Name, name)))
                 Refuse($"{name} is declared already; declare a parameter once.");
             else if (declared.Contains(name))
                 Refuse($"the file declares {name} itself, with DECLARE, so it is a variable of the batch, not a parameter.");

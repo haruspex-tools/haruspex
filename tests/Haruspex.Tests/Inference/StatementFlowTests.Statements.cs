@@ -75,7 +75,7 @@ public partial class StatementFlowTests
 
     [Theory]
     [InlineData("again:\nSET @x = @x - 1;\nIF @x > 0 GOTO again;", "GOTO again jumps back, making a loop, which is not followed")]
-    [InlineData("GOTO nowhere;", "GOTO nowhere names 0 labels of the body, not one")]
+    [InlineData("GOTO nowhere;", "GOTO nowhere names no label of the body")]
     [InlineData("GOTO inside;\nIF @x = 1 BEGIN inside: SET @x = 2; END", "GOTO inside jumps into a block it is not in, which is not followed")]
     [InlineData("GOTO inside;\nBEGIN TRY inside: SET @x = 2; END TRY BEGIN CATCH END CATCH", "GOTO inside jumps into a block it is not in, which is not followed")]
     [InlineData("GOTO inside;\nWHILE @x > 0 BEGIN inside: SET @x = @x - 1; END", "GOTO inside jumps into a block it is not in, which is not followed")]

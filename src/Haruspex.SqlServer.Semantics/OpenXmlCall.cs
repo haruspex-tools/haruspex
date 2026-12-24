@@ -42,6 +42,6 @@ public sealed record OpenXmlCall(OpenXmlTableReference Syntax, QueryScope Argume
         if (call.SchemaDeclarationItems.Count == 0)
             return EdgeColumns;
         List<string> names = [.. call.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
-        return names.Distinct(StringComparer.OrdinalIgnoreCase).Count() == names.Count ? [.. names] : null;
+        return names.Distinct(NameComparison.Folded).Count() == names.Count ? [.. names] : null;
     }
 }

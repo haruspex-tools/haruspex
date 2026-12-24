@@ -59,6 +59,55 @@ public class OtherSpellingTests
         Assert.DoesNotContain("unknown", Said("Latin1_General_100_CI_AI", [change.Replace("café", "cave", StringComparison.Ordinal), .. scripts]), StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", "W", "Many int null ")]
+    [InlineData("Latin1_General_100_CS_AS", "w", "Many int not null ")]
+    [InlineData(null, "W", "Many int null ")]
+    [InlineData(null, "w", "Many int not null ")]
+    public void A_window_is_the_one_its_name_surely_is(string? collation, string named, string said) =>
+        Assert.Equal(said, Said(collation, Unique, $"CREATE PROCEDURE dbo.p AS SELECT MAX(k) OVER {named} AS v FROM dbo.t WINDOW w AS (ORDER BY id), W AS (ORDER BY id ROWS BETWEEN 1 PRECEDING AND 1 PRECEDING);"));
+
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", "(5362)")]
+    [InlineData("Latin1_General_100_CI_AS", null)]
+    [InlineData(null, null)]
+    public void A_window_whose_name_only_may_be_the_one_defined_is_that_one(string? collation, string? why) =>
+        Explained(collation, why, "SELECT MAX(k) OVER W AS v FROM dbo.t WINDOW w AS (ORDER BY id)");
+
+    [Fact]
+    public void A_window_whose_name_may_be_either_of_two_defined_is_unknown() =>
+        Explained(null, "The window 'WIN' may be 'win' or 'Win'", "SELECT MAX(k) OVER WIN AS v FROM dbo.t WINDOW win AS (ORDER BY id), Win AS (ORDER BY k)");
+
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", "FOR k IN (q, Q)", null)]
+    [InlineData("Latin1_General_100_CS_AS", "FOR k IN (K, Q)", null)]
+    [InlineData("Latin1_General_100_CS_AS", "FOR k IN (k, Q)", "a column of its input (265)")]
+    [InlineData("Latin1_General_100_CI_AS", "FOR k IN (q, Q)", "SQL Server refuses the PIVOT p: its IN list names Q twice (8156)")]
+    [InlineData("Latin1_General_100_CI_AI", "FOR k IN ([café], cafe, Q)", "names cafe twice (8156)")]
+    [InlineData(null, "FOR k IN (q, Q)", "The PIVOT p gives two names of its IN list the names q and Q, which SQL Server refuses if it takes them for one")]
+    [InlineData(null, "FOR k IN (q, Q, [Q ])", "names Q  twice (8156)")]
+    public void A_pivot_is_refused_only_where_two_of_its_names_surely_are_one(string? collation, string list, string? why) =>
+        Explained(collation, why, $"SELECT p.Q AS v FROM (SELECT 'q' AS k, 5 AS n) AS x PIVOT (MAX(n) {list}) AS p");
+
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", "V FOR v", null)]
+    [InlineData("Latin1_General_100_CS_AS", "V FOR B", null)]
+    [InlineData("Latin1_General_100_CI_AS", "V FOR v", "(8156)")]
+    [InlineData(null, "V FOR v", "The UNPIVOT u gives its value and name columns the names V and v")]
+    [InlineData(null, "V FOR B", "a column it keeps and its value or name column the names b and B")]
+    public void An_unpivot_is_refused_only_where_two_of_its_names_surely_are_one(string? collation, string columns, string? why) =>
+        Explained(collation, why, $"SELECT u.V FROM (SELECT 1 AS a, 2 AS b) AS x UNPIVOT ({columns} IN (a)) AS u");
+
+    /// <summary>That a query's one column is unknown for a reason, or known where <paramref name="why"/> is null.</summary>
+    private static void Explained(string? collation, string? why, string query)
+    {
+        var document = InferProcedure.InferUnder(collation, "dbo.p", [("t.sql", Unique), ("p.sql", $"CREATE PROCEDURE dbo.p AS {query};")]);
+        if (why is null)
+            Assert.Empty(document.Unknowns);
+        else
+            Assert.Contains(why, Assert.Single(document.Unknowns).Detail, StringComparison.Ordinal);
+    }
+
     /// <summary>What is said of <c>dbo.p</c>'s first result: its rows, its first column's type, nullability and values, or that it is unknown.</summary>
     private static string Said(string? collation, params string[] scripts)
     {
