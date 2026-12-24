@@ -50,7 +50,7 @@ As a static analyser, haruspex reads a database's source and writes code, and th
 - **It follows no path to a share that you didn't name.** A path a DACPAC records for a package it refers to is never followed
   when it names a share or a device (`\\server\share\…`, `//server/share/…`, `\\?\…`, `\\.\…`, `\??\…`), since on Windows
   looking for a file there contacts that server; the warning that the package isn't found says so. Nor is such a path in a `$ref` of a
-  JSON Schema file or a local OpenAPI document, in an extended property that names a file, or in a results file that names its schema: each is refused, saying so. Any other path haruspex
+  JSON Schema or a local OpenAPI document, in an extended property that names a file, or in a results file that names its schema: each is refused, saying so. Any other path haruspex
   reads, whether a package recorded it or you gave it on the command line or in a config file, is read through whatever the
   file system puts behind it: a recorded `Z:\build\…` on a mapped network drive is read from that drive, and a share you name
   yourself is read from the share.

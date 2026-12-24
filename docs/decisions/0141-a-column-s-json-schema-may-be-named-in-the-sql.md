@@ -30,10 +30,10 @@ other host a build writes (a table type's column, a function, a type, an index, 
 would give, so that a folder and its package say the same.
 
 **Amended** (24 Dec 2026). A path to a share or a device is refused (HAR3112), in this property, in `haruspex.results`
-([decision 0152](0152-a-procedure-s-results-may-be-declared-in-the-sql.md)) as a schema a results
-file names and in a `$ref` of a JSON Schema file, and is never looked for: a
+([decision 0152](0152-a-procedure-s-results-may-be-declared-in-the-sql.md)), as a schema a results
+file names, or in a `$ref` of a JSON Schema, and is never looked for: a
 package someone else built may hold the property, and on Windows looking for a file on a share contacts its server and offers it the
-user's credentials ([decision 0040](0040-a-dacpac-is-read-with-the-packages-of-its-database.md)). A share the config file names is read.
+user's credentials ([decision 0040](0040-a-dacpac-is-read-with-the-packages-of-its-database.md)). A share the config file gives as a path of its own, not in a `$ref`, is read.
 
 **Context.** `columns` keeps a column's schema in one application's `haruspex.json`. A team whose database is shared, or shipped as
 a DACPAC, wants the schema with the column, where every application that reads it will find it. The design anticipated this
