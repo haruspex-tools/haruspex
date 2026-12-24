@@ -214,6 +214,10 @@ examples of what 0.1.0 does, not all of it:
   So too for objects inside tuples and the values of maps, which refuse the keys only their siblings list. If you add a key to such an object in the
   database, an application generated before the change refuses it: regenerate and deploy the application before the database change, or together with it
   ([decision 0239](decisions/0239-an-object-beside-one-of-any-keys-is-closed-there.md)).
+- **A name written in another case than it is declared**, under a collation that tells case apart, or without its accent, under one that
+  ignores accents, may be unknown now. The database may compare its names by another collation than its own, and most sources don't
+  say. Give it as [`catalogCollation`](configuration.md#the-collation-of-the-databases-names-catalogcollation), or write the name
+  as it is declared ([decision 0248](decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)).
 - **A key named `constructor` or `prototype`** in a map, any JSON or an object declared to allow other keys is kept and checked by the Valibot
   module, as the Zod module does. Before, it was dropped without a check, so a map of numbers was accepted with text at such a key, and is refused now.
 - **A key of JSON that may be absent, named as a member every object inherits**, such as `constructor` or `valueOf`, stops the run, and nothing is

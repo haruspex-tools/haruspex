@@ -405,6 +405,7 @@ internal sealed class SchemaDeclarations
         {
             Settings = settings,
             DefaultCollation = settings?.Collation,
+            CatalogCollation = settings?.CatalogCollation,
             Unread = [.. unread ?? []],
             Databases = databases ?? new Dictionary<string, DatabaseModel>(),
             ExtendedProperties = [.. ExtendedProperties.Select(p => Dacpacs.PackageProperties.Settle(p, ColumnOwner, ParameterOwner))],

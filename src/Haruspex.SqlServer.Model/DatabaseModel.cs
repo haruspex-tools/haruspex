@@ -93,11 +93,18 @@ public sealed class DatabaseModel
     public string? DefaultCollation { get; init; }
 
     /// <summary>
+    /// The collation the database compares its names by, one of <see cref="CatalogCollations"/>'s, as its source records it
+    /// (<see cref="Settings"/>) or else as the config file declares it; null when neither says, and then a name is taken for another
+    /// only where each collation it may be does.
+    /// </summary>
+    public string? CatalogCollation { get; init; }
+
+    /// <summary>
     /// How SQL Server compares this database's names, the objects', schemas' and columns' and every alias's and CTE's in its
-    /// bodies: by <see cref="DefaultCollation"/>, or as a collation not known where nothing names it
+    /// bodies: by <see cref="CatalogCollation"/>, which may be <see cref="DefaultCollation"/> or another
     /// (docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md).
     /// </summary>
-    public NameComparison Names => field ??= NameComparison.For(DefaultCollation);
+    public NameComparison Names => field ??= NameComparison.Of(DefaultCollation, CatalogCollation);
 
     /// <summary>
     /// This model, with <paramref name="collation"/> as its <see cref="DefaultCollation"/> if its source records none: a folder of
@@ -106,6 +113,14 @@ public sealed class DatabaseModel
     public DatabaseModel WithDeclaredCollation(string? collation) => collation is null || DefaultCollation is not null
         ? this
         : With(Settings, collation, CompatibilityLevel, LevelIsDeclared);
+
+    /// <summary>
+    /// This model, with <paramref name="catalog"/> as its <see cref="CatalogCollation"/> if its source records none. A source that
+    /// records one keeps its own.
+    /// </summary>
+    public DatabaseModel WithDeclaredCatalogCollation(string? catalog) => catalog is null || CatalogCollation is not null
+        ? this
+        : With(Settings, DefaultCollation, CompatibilityLevel, LevelIsDeclared, catalog);
 
     /// <summary>
     /// The database's compatibility level, which decides what some functions and expressions give: the one its source records
@@ -143,13 +158,14 @@ public sealed class DatabaseModel
     /// </summary>
     public DatabaseModel WithSettings(DatabaseSettings settings) => With(settings, DefaultCollation, level: null, declared: false);
 
-    private DatabaseModel With(DatabaseSettings? settings, string? collation, int? level, bool declared) =>
+    private DatabaseModel With(DatabaseSettings? settings, string? collation, int? level, bool declared, string? catalog = null) =>
         new(Tables, UserTypes, Procedures, Functions, Views, Synonyms, Triggers, CascadingKeys, TableRedefinitions)
         {
             Settings = settings,
             Unread = Unread,
             Databases = Databases,
             DefaultCollation = collation,
+            CatalogCollation = catalog ?? CatalogCollation ?? settings?.CatalogCollation,
             CompatibilityLevel = level,
             LevelIsDeclared = declared,
             ExtendedProperties = ExtendedProperties,

@@ -5,6 +5,7 @@ config key acknowledge[].subject
 config key acknowledge[].why
 config key baseline
 config key builds
+config key catalogCollation
 config key check
 config key check.unknowns
 config key collation
@@ -71,6 +72,9 @@ config key session.numericRoundAbort
 config key session.unmask
 config key source
 config key split
+config value catalogCollation "DATABASE_DEFAULT"
+config value catalogCollation "Latin1_General_100_CI_AS_KS_WS_SC"
+config value catalogCollation "SQL_Latin1_General_CP1_CI_AS"
 config value check.unknowns "fail"
 config value check.unknowns "report"
 config value comments "all"

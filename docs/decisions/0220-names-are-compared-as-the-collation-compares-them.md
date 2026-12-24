@@ -3,7 +3,9 @@
 **Date:** 15 Dec 2026
 
 **Amended by** [decision 0226](0226-accents-are-folded-as-each-collation-folds-them.md): under a collation that ignores accents,
-a letter is taken for its base where every such collation of its designator does so.
+a letter is taken for its base where every such collation of its designator does so; and by
+[decision 0248](0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md): what this record calls the database's collation
+is its catalog's, which may be another.
 
 **Decision.** A name is taken for another only as SQL Server's collation for it compares them, and the comparison has three
 answers: the same, different, or not settled (`NameMatch`). The database's collation decides columns, aliases, CTEs, derived

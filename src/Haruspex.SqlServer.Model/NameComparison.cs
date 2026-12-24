@@ -74,11 +74,24 @@ public sealed partial class NameComparison
     /// </summary>
     private readonly int accents;
 
+    /// <summary>The two comparisons this one stands for, where which of them holds is not known (<see cref="Either"/>); null for any other.</summary>
+    private readonly (NameComparison One, NameComparison Other)? either;
+
     private NameComparison(Rule rule, string describe, int accents = -1)
     {
         this.rule = rule;
         Describe = describe;
         this.accents = accents;
+    }
+
+    /// <summary>
+    /// Either of the two. Where <paramref name="one"/> leaves even names of ASCII characters unsettled, it is reason enough, so it
+    /// alone is named.
+    /// </summary>
+    private NameComparison(NameComparison one, NameComparison other)
+        : this(one.Plain && other.Plain ? Rule.CaseNotKnown : Rule.NotModelled, one.SettlesAsciiNames ? $"{one.Describe}, or {other.Describe} if the database was created with it for its catalog" : one.Describe)
+    {
+        either = (one, other);
     }
 
     private enum Rule
@@ -123,6 +136,31 @@ public sealed partial class NameComparison
     }
 
     /// <summary>
+    /// The comparison of a database's names: under the catalog's collation, which is the database's own unless it was created with
+    /// another or is contained. Where nothing says which, the answer is what the database's own and the one other it may have been
+    /// given both say; a contained database's settles no pair that those two don't
+    /// (docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md).
+    /// </summary>
+    /// <param name="collation">The database's own collation, or null when nothing names it.</param>
+    /// <param name="catalog">One of <see cref="CatalogCollations"/>'s, or null when nothing says.</param>
+    public static NameComparison Of(string? collation, string? catalog) => catalog switch
+    {
+        null => Either(For(collation), For(CatalogCollations.Latin1)),
+        _ when string.Equals(catalog, CatalogCollations.DatabaseDefault, StringComparison.OrdinalIgnoreCase) => For(collation),
+        _ => For(catalog),
+    };
+
+    /// <summary>What both comparisons say, and <see cref="NameMatch.Unsure"/> where they differ: the names are compared by one of them, and nothing says which.</summary>
+    /// <param name="one">One comparison.</param>
+    /// <param name="other">The other.</param>
+    public static NameComparison Either(NameComparison one, NameComparison other)
+    {
+        ArgumentNullException.ThrowIfNull(one);
+        ArgumentNullException.ThrowIfNull(other);
+        return one.either is null && other.either is null && one.rule == other.rule && one.accents == other.accents ? one : new(one, other);
+    }
+
+    /// <summary>
     /// Whether two names in a namespace where no two may differ only in case are one, as every lookup there takes them: ignoring
     /// case and trailing spaces. Within such a namespace (a table's columns, a schema's objects: reading refuses a pair, HAR1022) a
     /// name in another case than the one it matches is refused where names are compared by case, so the statement never runs.
@@ -139,6 +177,9 @@ public sealed partial class NameComparison
     /// a collation known and outside <see cref="NotPlain"/>'s designators.
     /// </summary>
     public bool SettlesAsciiNames => rule is Rule.IgnoringCase or Rule.ByCase;
+
+    /// <summary>Whether the comparison takes names of ASCII characters as every collation outside <see cref="NotPlain"/> does, by case or not.</summary>
+    private bool Plain => rule != Rule.NotModelled;
 
     /// <summary>
     /// Whether the two differ only in the case of ASCII letters under a collation not known, which is assumed to settle ASCII names:
@@ -159,6 +200,19 @@ public sealed partial class NameComparison
     /// <summary>The collation the comparison stands for, in words for a reason: <c>the collation Latin1_General_100_CS_AS</c>.</summary>
     public string Describe { get; }
 
+    /// <summary>
+    /// Whether the two are surely one name: what a claim asks before it rests on their being one. A statement that takes a claim away
+    /// asks <see cref="May"/> instead, so that a pair not settled never leaves the claim standing.
+    /// </summary>
+    /// <param name="a">One name, as declared or written, without brackets.</param>
+    /// <param name="b">The other.</param>
+    public bool Is(string a, string b) => Compare(a, b) == NameMatch.Same;
+
+    /// <summary>Whether the two may be one name: they are, or nothing haruspex knows says they aren't (<see cref="Is"/>).</summary>
+    /// <param name="a">One name, as declared or written, without brackets.</param>
+    /// <param name="b">The other.</param>
+    public bool May(string a, string b) => Compare(a, b) != NameMatch.Different;
+
     /// <summary>Whether SQL Server takes <paramref name="a"/> and <paramref name="b"/> for one name under this collation.</summary>
     /// <param name="a">One name, as declared or written, without brackets.</param>
     /// <param name="b">The other.</param>
@@ -166,6 +220,8 @@ public sealed partial class NameComparison
     {
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
+        if (either is var (one, other))
+            return one.Compare(a, b) is var match && match == other.Compare(a, b) ? match : NameMatch.Unsure;
         var x = a.AsSpan().TrimEnd(' ');
         var y = b.AsSpan().TrimEnd(' ');
         if (x.SequenceEqual(y))

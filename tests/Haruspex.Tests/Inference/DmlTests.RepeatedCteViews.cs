@@ -347,7 +347,8 @@ public partial class DmlTests
 
     /// <summary>
     /// The document of <c>dbo.p1</c>, <c>dbo.p2</c> and so on, one for each of <paramref name="reads"/>, over the standard tables and
-    /// <paramref name="definitions"/>, and of any procedure of <c>dbo</c> those define, under <paramref name="collation"/>.
+    /// <paramref name="definitions"/>, and of any procedure of <c>dbo</c> those define, under <paramref name="collation"/>, which
+    /// the database compares its names by too.
     /// </summary>
     private static IrDocument Reading(string? collation, string definitions, params string[] reads)
     {
@@ -356,7 +357,7 @@ public partial class DmlTests
         dir.File("defined.sql", definitions);
         for (var i = 0; i < reads.Length; i++)
             dir.File($"p{i + 1}.sql", $"CREATE PROCEDURE dbo.p{i + 1} AS {reads[i]}");
-        var project = SqlProject.Load(dir.Path, collation);
+        var project = SqlProject.Load(dir.Path, collation, catalogCollation: CatalogCollations.DatabaseDefault);
         Assert.Empty(project.Diagnostics);
         return project.Infer(project.Select([ObjectPattern.Parse("dbo.p*")]).Procedures, HaruspexConfig.None(".")).Expected();
     }

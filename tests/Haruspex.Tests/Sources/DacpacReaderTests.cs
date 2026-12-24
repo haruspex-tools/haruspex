@@ -451,6 +451,28 @@ public partial class DacpacReaderTests
         Assert.Equal(new DatabaseSettings("Japanese_CI_AS_KS_WS", 150, false, false, false, false, false, false, false, false), off);
     }
 
+    [Theory]
+    // As DacFx writes them: the catalog's for Azure SQL Database alone, the containment for either.
+    [InlineData("", null)]
+    [InlineData("""<Property Name="CatalogCollation" Value="0" />""", "DATABASE_DEFAULT")]
+    [InlineData("""<Property Name="CatalogCollation" Value="2" />""", "SQL_Latin1_General_CP1_CI_AS")]
+    [InlineData("""<Property Name="CatalogCollation" Value="7" />""", null)]
+    [InlineData("""<Property Name="Containment" Value="1" />""", "Latin1_General_100_CI_AS_KS_WS_SC")]
+    public void The_catalog_s_collation_is_read_where_the_package_writes_it_and_isn_t_known_elsewhere(string written, string? catalog)
+    {
+        using var dir = new TempDirectory();
+        var path = Path.Combine(dir.Path, "app.dacpac");
+        TestPackage.Write(path, TestPackage.Procedure("dbo", "p", "SELECT 1 AS one;"), "Latin1_General_100_CS_AS", written);
+
+        var model = DacpacReader.Read(path).Model;
+
+        Assert.Equal(catalog, model.CatalogCollation);
+        Assert.Equal(catalog, model.Settings!.CatalogCollation);
+        Assert.Equal("Latin1_General_100_CS_AS", model.DefaultCollation);
+        // Its own, where it records one; the config file's where it doesn't.
+        Assert.Equal(catalog ?? "DATABASE_DEFAULT", model.WithDeclaredCatalogCollation("DATABASE_DEFAULT").CatalogCollation);
+    }
+
     [Fact]
     public void A_computed_column_persisted_not_null_is_not_null() =>
         Assert.Equal(DeclaredNullability.NotNull, Kiln(Atelier.Value).Column("peak_k")!.Nullability);

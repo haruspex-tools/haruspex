@@ -461,6 +461,7 @@ can tell from its first lines whether it applies. A file that uses every setting
   "baseline": "release/database",           // the database before the change being made; see "The baseline"
   "references": ["../shared/bin/Release"],  // more folders to find the DACPACs a .dacpac or .sqlproj refers to in
   "collation": "Latin1_General_100_CI_AS",  // the database's default, for a folder of .sql files; see "The database's collation"
+  "catalogCollation": "DATABASE_DEFAULT",   // what the database compares its names by; see "The collation of the database's names"
   "compatibilityLevel": 160,                // the database's, for a folder of .sql files; see "The database's compatibility level"
   "descriptions": ["MS_Description"],       // the extended properties that describe; see "Descriptions"
   "queries": "sql",                         // the application's query files: a folder, files or patterns; see "Query files"
@@ -579,6 +580,27 @@ haruspex has proven (`SQL_Latin1_General_CP1_CI_AS`, `Latin1_General_CI_AS`, `La
 `"paid"` ([decision 0043](decisions/0043-a-value-set-is-canonical-by-a-fold-observed-from-the-server.md)). Any other set, and
 every set of an `nchar` or `nvarchar` column, is a comment saying the values match as the database compares strings; an
 override can still declare it exact (`"values": "exact"`).
+
+## The collation of the database's names: `catalogCollation`
+
+**For a database whose collation tells case apart or ignores accents**, where a reason says a name may be one of two.
+
+SQL Server compares the names of tables, columns and aliases by the collation of the database's catalog. That is the database's
+own, unless the database was created with a `CATALOG_COLLATION` or is contained. Few sources record it: a folder of scripts doesn't,
+and neither does a package for a version of SQL Server, whatever its project says. With none known, haruspex takes one name for
+another only where the database's collation and `SQL_Latin1_General_CP1_CI_AS` both do. A name written as it is declared is settled
+either way.
+
+Ask the database for it:
+
+```sql
+SELECT catalog_collation_type_desc FROM sys.databases WHERE name = DB_NAME();
+```
+
+It is one of `DATABASE_DEFAULT`, `SQL_Latin1_General_CP1_CI_AS` and `Latin1_General_100_CI_AS_KS_WS_SC`, the last for a contained
+database. Any other value is an error at the setting ([HAR3005](diagnostics/HAR3005.md)). A source that records its own wins, and
+one that disagrees with `catalogCollation` is a warning ([HAR6010](diagnostics/HAR6010.md)).
+[Decision 0248](decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md) gives the reasons.
 
 ## The database's compatibility level: `compatibilityLevel`
 

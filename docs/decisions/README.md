@@ -206,6 +206,7 @@ no record was deleted to make them.
 | [0236](0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md) | 22 Dec 2026 | A warning over a table needs SQL Server to surely create it |
 | [0237](0237-a-query-maker-run-that-tries-too-little-fails.md) | 22 Dec 2026 | A query maker run that tries too little fails |
 | [0239](0239-an-object-beside-one-of-any-keys-is-closed-there.md) | 22 Dec 2026 | An object beside one of any keys is closed there |
+| [0248](0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md) | 24 Dec 2026 | A name is claimed only where each catalog collation agrees |
 
 ## Writing a record
 

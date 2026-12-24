@@ -112,6 +112,7 @@ public static class DescriptionFinder
             Unread = model.Unread,
             Databases = model.Databases,
             DefaultCollation = model.DefaultCollation,
+            CatalogCollation = model.CatalogCollation,
             CompatibilityLevel = model.CompatibilityLevel,
             LevelIsDeclared = model.LevelIsDeclared,
             ExtendedProperties = model.ExtendedProperties,
