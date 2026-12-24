@@ -1979,9 +1979,14 @@ JSON text keeps the type of the expression that gave it (`JsonTextShape.Text`), 
 
 Where one result of an expression is JSON, SQL Server may take the expression for JSON and write whatever text a row gives into a document
 as it is, with no error: `JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), 'abc'))` gives `{"a":abc}` (`RawJsonObservationTests`). The document isn't
-JSON then, so it is claimed as JSON only where no value in it may be such text (`Typer.RawJson.cs`,
-[decision 0249](../../docs/decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md)). A value whose type is known is told
-apart by its type. An unknown one carries two marks, both false unless a rule sets them:
+JSON then. That is JSON held as text; beside a value of the type `json` it converts the other text to `json`, which fails where
+it isn't JSON (13609). Whether a value of unknown type is the one or the other isn't told apart here, so the reason says what
+holds for both: a string is written by a cast to `nvarchar(max)` and `+ ''` together, since the cast alone may leave JSON held
+as text as it was and `+ ''` alone is refused for `json` (402)
+(`The_advice_for_a_document_holds_for_json_held_as_text_and_for_the_type_json`). So a document is claimed as JSON only where no
+value in it may be such text (`Typer.RawJson.cs`,
+[decision 0249](../../docs/decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md)). A value whose type is
+known is told apart by its type. An unknown one carries two marks, both false unless a rule sets them:
 
 - **Surely no JSON** (`UnknownShape.IsNeverRaw`): a table's stored column, a variable, an operator's result (`JSON_QUERY(c.j) + ''` is
   new text; but SQL Server drops a plus sign before a value, which passes on its marks), `$IDENTITY` and `$ROWGUID`, a function that reads JSON and gives a scalar (`JSON_VALUE`, `ISJSON`, `LEN`), and any other expression that calls no function giving JSON, holds no query and names no column that may be JSON. What a
@@ -1998,11 +2003,12 @@ apart by its type. An unknown one carries two marks, both false unless a rule se
   other type it is a string, and so it is over a stored column whose row is surely there. Over any other it is surely no JSON only where both arguments are.
 - **Where values meet**, in a set operation, a `VALUES` list or two paths of a procedure, the mark holds only if every one has it.
 - **A parenthesis, a subquery, and a derived table's, view's, CTE's or inline function's column** pass a value on with its marks. So may a
-  cast to `nvarchar(max)`, which SQL Server can leave out where the JSON is `nvarchar(max)` already, and so it is no remedy. A computed column has its expression's marks.
+  cast to `nvarchar(max)`, which SQL Server can leave out where the JSON is `nvarchar(max)` already, and so it is no remedy
+  alone. A computed column has its expression's marks.
 - **Every writer asks**: `json_object`, `json_array`, `json_arrayagg`, `json_objectagg`, `json_modify` of its value and `FOR JSON`, as a subquery or as the statement's result.
   A set listed as JSON is parsed whatever its shape, so where the statement's own `FOR JSON` may hold such text, or is of a `*` that can't be expanded, the procedure's results can't be listed, as with a masked one.
 
-`json_modify` gives its document back as it is but for what its path finds, with no error where the rest isn't JSON
+`json_modify` gives a document held as text back as it is but for what its path finds, with no error where the rest isn't JSON
 (`JSON_MODIFY(c.bad, '$.z', 1)` gives `[1]x`). So it gives JSON only of a document that is surely JSON, JSON text, or a literal that is
 JSON; of any other it is unknown, and `json_query` around the document is the remedy.
 

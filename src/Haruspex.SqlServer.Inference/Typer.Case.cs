@@ -500,7 +500,7 @@ internal sealed partial class Typer
         {
             return kept && content is not null
                 ? new Value(content, second.NullableBecause, IsLiveJson: true) { IsLongJson = first.IsLongJson }
-                : NotModelled(call, "ISNULL writes its fallback into the JSON as it is; only '[]', '{}' or JSON that is surely no longer than its first argument's type is modelled.");
+                : NotModelled(call, "ISNULL writes its fallback into JSON held as text as it is, and converts it beside a value of the type json; only '[]', '{}' or JSON that is surely no longer than its first argument's type is modelled.");
         }
 
         if (kept)
