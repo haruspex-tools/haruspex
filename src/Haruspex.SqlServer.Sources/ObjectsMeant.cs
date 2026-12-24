@@ -9,7 +9,8 @@ namespace Haruspex.SqlServer.Sources;
 /// </summary>
 /// <remarks>
 /// A written name that is itself an object's is that object's alone: were it another's too, the database would hold two objects
-/// of one name, and the project wouldn't deploy.
+/// of one name, and the project wouldn't deploy. Where one may have been dropped before the other was made it would, and then neither's
+/// definition is trusted, whatever changes it (<see cref="Replacements"/>).
 /// </remarks>
 /// <param name="names">How the database compares names.</param>
 /// <param name="declared">Every object the source declares.</param>

@@ -76,6 +76,45 @@ public class NameClaimObservationTests(SqlServerFixture server)
         ["a view altered by its name with an accent"] = new(
             "Latin1_General_100_CI_AI", null, "NULL",
             "CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "ALTER VIEW dbo.[café] AS SELECT CAST(NULL AS int) AS v;", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.cafe;"),
+        ["a procedure dropped and created again by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE PROCEDURE dbo.cafe AS SELECT 1 AS v;", "DROP PROCEDURE dbo.[café];", "CREATE PROCEDURE dbo.[café] AS SELECT CAST(NULL AS int) AS v;", "CREATE PROCEDURE dbo.p AS EXEC dbo.cafe;"),
+        ["a procedure dropped and created again by its name with a sharp s"] = new(
+            "Latin1_General_100_CI_AS", null, "NULL",
+            "CREATE PROCEDURE dbo.strasse AS SELECT 1 AS v;", "DROP PROCEDURE dbo.[straße];", "CREATE PROCEDURE dbo.[straße] AS SELECT CAST(NULL AS int) AS v;", "CREATE PROCEDURE dbo.p AS EXEC dbo.strasse;"),
+        ["a procedure renamed, and created again by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE PROCEDURE dbo.cafe AS SELECT 1 AS v;", "EXEC sp_rename 'dbo.cafe', 'old';", "CREATE PROCEDURE dbo.[café] AS SELECT CAST(NULL AS int) AS v;", "CREATE PROCEDURE dbo.p AS EXEC dbo.cafe;"),
+        ["a function dropped and created again by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE FUNCTION dbo.cafe() RETURNS TABLE AS RETURN SELECT 1 AS v;", "DROP FUNCTION dbo.[café];", "CREATE FUNCTION dbo.[café]() RETURNS TABLE AS RETURN SELECT CAST(NULL AS int) AS v;", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.cafe();"),
+        ["a view dropped and created again by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "DROP VIEW dbo.[café];", "CREATE VIEW dbo.[café] AS SELECT CAST(NULL AS int) AS v;", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.cafe;"),
+        ["a view dropped and created again in dynamic SQL by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "DROP VIEW dbo.[café]; EXEC ('CREATE VIEW dbo.[café] AS SELECT CAST(NULL AS int) AS v');", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.cafe;"),
+        ["a table dropped and created again by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE TABLE dbo.cafe (v int NOT NULL);", "DROP TABLE dbo.[café];", "CREATE TABLE dbo.[café] (v int NULL);", "INSERT dbo.cafe VALUES (NULL);", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.cafe;"),
+        ["a synonym dropped and created again by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE TABLE dbo.a (v int NOT NULL);", "CREATE TABLE dbo.b (v int NULL);", "INSERT dbo.b VALUES (NULL);", "CREATE SYNONYM dbo.cafe FOR dbo.a;", "DROP SYNONYM dbo.[café];", "CREATE SYNONYM dbo.[café] FOR dbo.b;", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.cafe;"),
+        ["a synonym dropped, and created again under a condition by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE TABLE dbo.a (v int NOT NULL);", "CREATE TABLE dbo.b (v int NULL);", "INSERT dbo.b VALUES (NULL);", "CREATE SYNONYM dbo.cafe FOR dbo.a;", "DROP SYNONYM dbo.[café]; IF 1 = 1 CREATE SYNONYM dbo.[café] FOR dbo.b;", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.cafe;"),
+        ["a type dropped and created again by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE TYPE dbo.cafe AS TABLE (v int NOT NULL);", "DROP TYPE dbo.[café];", "CREATE TYPE dbo.[café] AS TABLE (v int NULL);", "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; DECLARE @t dbo.cafe; INSERT @t VALUES (NULL); SELECT v FROM @t;"),
+        ["an XML schema collection dropped and created again by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE XML SCHEMA COLLECTION dbo.cafe AS N'<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"><xs:element name=\"r\"><xs:complexType><xs:sequence><xs:element name=\"c\" type=\"xs:int\"/></xs:sequence></xs:complexType></xs:element></xs:schema>';",
+            "DROP XML SCHEMA COLLECTION dbo.[café];",
+            "CREATE XML SCHEMA COLLECTION dbo.[café] AS N'<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"><xs:element name=\"r\"><xs:complexType><xs:sequence><xs:element name=\"c\" type=\"xs:int\" minOccurs=\"0\"/></xs:sequence></xs:complexType></xs:element></xs:schema>';",
+            "CREATE TABLE dbo.t (doc xml(DOCUMENT dbo.cafe) NOT NULL);", "INSERT dbo.t VALUES (N'<r/>');", "CREATE PROCEDURE dbo.p AS SELECT doc.value('(/r/c)[1]', 'int') AS v FROM dbo.t;"),
+        ["a sequence dropped and created again by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "3000000000",
+            "CREATE SEQUENCE dbo.cafe AS int;", "DROP SEQUENCE dbo.[café];", "CREATE SEQUENCE dbo.[café] AS bigint START WITH 3000000000;", "CREATE PROCEDURE dbo.p AS SELECT NEXT VALUE FOR dbo.cafe AS v;"),
         ["a trigger on its table, named with an accent"] = new(
             "Latin1_General_100_CI_AI", null, "NULL",
             "CREATE TABLE dbo.cafe (v int NOT NULL);", "CREATE TRIGGER dbo.tr ON dbo.[café] AFTER INSERT AS SELECT CAST(NULL AS int) AS v;",
@@ -177,7 +216,7 @@ public class NameClaimObservationTests(SqlServerFixture server)
         }
     }
 
-    /// <summary>The claim the rows break, or null when each holds: the count of rows, and the field's nullability, length and values.</summary>
+    /// <summary>The claim the rows break, or null when each holds: the count of rows, and the field's nullability, type where it is <c>int</c>, length and values.</summary>
     private static string? Broken(IrDocument document, List<string> rows)
     {
         if (document.Objects.Single(o => o.ToString().Contains("dbo.p", StringComparison.Ordinal)).Results is not [var result, ..])
@@ -194,6 +233,8 @@ public class NameClaimObservationTests(SqlServerFixture server)
         if (field.Type is not IrScalar scalar)
             return null;
         var values = rows.Where(r => r != "NULL").ToList();
+        if (scalar.Sql == "int" && values.Find(v => !int.TryParse(v, CultureInfo.InvariantCulture, out _)) is { } large)
+            return $"an int, of {large}";
         if (scalar.Facets?.Values is { } set && values.Find(v => !set.Items.Any(i => i.Text == v)) is { } other)
             return $"a set of values without {other}";
         return scalar.Facets?.Length is { IsFixed: true, Value: var length } && values.Find(v => v.Length != length) is { } shorter ? $"{length} characters, of {shorter}" : null;

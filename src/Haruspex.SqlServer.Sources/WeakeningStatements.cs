@@ -141,6 +141,8 @@ internal static class WeakeningStatements
             if (!DroppedBeforeItsCreate(statement, defined, bodies))
                 ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), inBody || caller, into);
 
+            ReadNames(statement, At, inBody || caller, isRead: inBody || deployment, into);
+
             // What may make a name mean another object: in a body or a query file, which run at any time, or in a deployment script,
             // which runs after the definitions. A database script's own statements are played in its order by ScriptReader.
             if (inBody || deployment)
@@ -154,6 +156,31 @@ internal static class WeakeningStatements
             if ((inBody || deployment) && LiteralDynamicSql.Batch(statement) is { } dynamic)
                 Read(dynamic, dynamic.Batches.SelectMany(b => b.Statements), file, into, deployment: true, caller: inBody || caller);
         }
+    }
+
+    /// <summary>
+    /// Records every name a statement makes or takes away, wherever it is, a definition's own among them, and in dynamic SQL written as
+    /// literals: what says whether an object may have been dropped and made again by another spelling of its name
+    /// (<see cref="Replacements"/>).
+    /// </summary>
+    /// <param name="statement">The statement.</param>
+    /// <param name="at">Where a part of the script is.</param>
+    /// <param name="caller">Whether a name without a schema is the caller's.</param>
+    /// <param name="isRead">Whether the dynamic SQL it runs is read as a script of its own, which records its names.</param>
+    /// <param name="into">What the source declares, which this adds to.</param>
+    private static void ReadNames(TSqlStatement statement, Func<TSqlFragment, SourceLocation> at, bool caller, bool isRead, SchemaDeclarations into)
+    {
+        into.NamesWritten.AddRange(NameChanges.Of(statement, at(statement), caller, modules: true));
+        if (statement is not ExecuteStatement execute)
+            return;
+        if (NameChanges.Renamed(execute) is "")
+            into.NamesNotRead.Add(at(execute));
+        if (isRead || LiteralDynamicSql.Batch(execute) is not { } dynamic)
+            return;
+        var found = new Found();
+        dynamic.Accept(found);
+        foreach (var inner in found.Statements)
+            ReadNames(inner, at, caller: true, isRead: false, into);
     }
 
     /// <summary>

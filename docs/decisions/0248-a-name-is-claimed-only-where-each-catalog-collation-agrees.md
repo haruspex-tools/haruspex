@@ -38,6 +38,11 @@ A source seldom says which it is (observed with `Microsoft.Build.Sql` 1.0.0 and 
   accents are ignored). It counts for every object it may be about (`ObjectsMeant`), unless the name it writes is itself an object's,
   since two objects of one name don't deploy. `WITH CHECK CHECK CONSTRAINT`, which gives a claim back, counts only where it surely
   names the constraint. So the collations are passed to the reader, which settles what each statement changes.
+- Two such objects do deploy where the first is dropped in between: `CREATE PROCEDURE dbo.cafe`, `DROP PROCEDURE dbo.[café]`,
+  `CREATE PROCEDURE dbo.[café]`. `EXEC dbo.cafe` then runs the second (observed: `NameClaimObservationTests`). So where a statement
+  may take an object's name away and another may make it again, and either writes another spelling, neither definition is trusted
+  (`Replacements`). The order of the statements isn't followed. So `init` takes a script that only drops or renames as one of the
+  database's (`QueryOnlyScripts`): left out, its drop would go unseen.
 - Variables, temporary tables, cursors and labels follow the server's collation, which no source records, in a contained database
   as well. There SQL Server compares them by the contained collation, so haruspex claims less than it could.
 - A body that names a variable or a temporary table two ways that may be one, `@cafe` and `@café`, is unknown, and the reason names
@@ -55,4 +60,4 @@ A source seldom says which it is (observed with `Microsoft.Build.Sql` 1.0.0 and 
   It leaves this one out always, but for Azure SQL Database.
 
 **In the code:** `CatalogCollations`; `NameComparison.Of`, `NameComparison.Either`, `NameComparison.Is` and
-`NameComparison.May`; `DatabaseModel.Names`; `NameMap`; `ObjectsMeant`; `SharedSpelling`; `NamedWindows`; `PackageReader.CatalogCollationOf`; `ProjectSettings.CatalogCollationOf`.
+`NameComparison.May`; `DatabaseModel.Names`; `NameMap`; `ObjectsMeant`; `Replacements`; `SharedSpelling`; `NamedWindows`; `PackageReader.CatalogCollationOf`; `ProjectSettings.CatalogCollationOf`.

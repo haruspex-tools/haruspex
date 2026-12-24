@@ -2,6 +2,7 @@ using System.Globalization;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Sources;
+using Haruspex.Tests.Sources;
 using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
@@ -144,6 +145,84 @@ public class OtherSpellingTests
         var model = SqlScriptFolder.Read(dir.Path, collation: collation, catalogCollation: CatalogCollations.DatabaseDefault).Model;
 
         Assert.Equal(stands, Assert.Single(model.UserTypes).MayNotStand is null);
+    }
+
+    [Theory]
+    [InlineData("CREATE PROCEDURE dbo.cafe AS SELECT 1 AS v;", "DROP PROCEDURE dbo.[café];", "CREATE PROCEDURE dbo.[café] AS SELECT CAST(NULL AS int) AS v;", "EXEC dbo.cafe")]
+    [InlineData("CREATE FUNCTION dbo.cafe() RETURNS TABLE AS RETURN SELECT 1 AS v;", "DROP FUNCTION dbo.[café];", "CREATE FUNCTION dbo.[café]() RETURNS TABLE AS RETURN SELECT CAST(NULL AS int) AS v;", "SELECT v FROM dbo.cafe()")]
+    [InlineData("CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "DROP VIEW dbo.[café];", "CREATE VIEW dbo.[café] AS SELECT CAST(NULL AS int) AS v;", "SELECT v FROM dbo.cafe")]
+    [InlineData("CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "DROP VIEW dbo.[café];", "EXEC ('CREATE VIEW dbo.[café] AS SELECT CAST(NULL AS int) AS v');", "SELECT v FROM dbo.cafe")]
+    [InlineData("CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "DROP VIEW dbo.[café];", "EXEC ('CREATE VIEW dbo.cafe AS SELECT CAST(NULL AS int) AS v');", "SELECT v FROM dbo.cafe")]
+    [InlineData("CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "EXEC ('DROP VIEW dbo.[café]');", "CREATE VIEW dbo.[café] AS SELECT CAST(NULL AS int) AS v;", "SELECT v FROM dbo.cafe")]
+    [InlineData("CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "DROP VIEW dbo.[café];", "CREATE TABLE dbo.[café] (v int NULL);", "SELECT v FROM dbo.cafe")]
+    [InlineData("CREATE TABLE dbo.cafe (v int NOT NULL);", "DROP TABLE dbo.[café];", "CREATE TABLE dbo.[café] (v int NULL);", "SELECT v FROM dbo.cafe")]
+    [InlineData("CREATE TABLE dbo.cafe (v int NOT NULL);", "DROP TABLE dbo.[café];", "CREATE TABLE dbo.[café] (v int NULL);", "INSERT dbo.cafe OUTPUT inserted.v DEFAULT VALUES")]
+    [InlineData("CREATE TABLE dbo.cafe (v int NOT NULL);", "DECLARE @o sysname = 'cafe'; EXEC sp_rename @o, 'old';", "CREATE TABLE dbo.[café] (v int NULL);", "SELECT v FROM dbo.cafe")]
+    [InlineData("CREATE TABLE dbo.cafe (v int NOT NULL);", "CREATE SCHEMA old;\nGO\nALTER SCHEMA old TRANSFER dbo.cafe;", "CREATE TABLE dbo.[café] (v int NULL);", "SELECT v FROM dbo.cafe")]
+    [InlineData("CREATE SYNONYM dbo.cafe FOR dbo.a;", "DROP SYNONYM dbo.[café];", "CREATE SYNONYM dbo.[café] FOR dbo.b;", "SELECT v FROM dbo.cafe")]
+    [InlineData("CREATE TYPE dbo.cafe AS TABLE (v int NOT NULL);", "DROP TYPE dbo.[café];", "CREATE TYPE dbo.[café] AS TABLE (v int NULL);", "DECLARE @t dbo.cafe; SELECT v FROM @t")]
+    [InlineData("CREATE SEQUENCE dbo.cafe AS int;", "DROP SEQUENCE dbo.[café];", "CREATE SEQUENCE dbo.[café] AS bigint;", "SELECT NEXT VALUE FOR dbo.cafe AS v")]
+    public void An_object_made_again_by_another_spelling_is_neither_definition(string first, string drop, string second, string read)
+    {
+        const string Tables = "CREATE TABLE dbo.a (v int NOT NULL);\nGO\nCREATE TABLE dbo.b (v int NULL);";
+        var body = $"CREATE PROCEDURE dbo.p AS {read};";
+        string[] otherKnown = ["int not null", "int null"];
+
+        // In a script each, in one, and with the second definition made first by the files' order.
+        foreach (var scripts in new string[][] { [Tables, first, drop, second, body], [Tables, $"{first}\nGO\n{drop}\nGO\n{second}", body], [Tables, second, drop, first, body] })
+            Assert.DoesNotContain(otherKnown, known => Said("Latin1_General_100_CI_AI", scripts).Contains(known, StringComparison.Ordinal));
+
+        // Two objects, where nothing takes the first away or the names surely differ.
+        var claim = Said("Latin1_General_100_CI_AI", Tables, first, second, body);
+        Assert.Contains(otherKnown, known => claim.Contains(known, StringComparison.Ordinal));
+        Assert.Equal(claim, Said("Latin1_General_100_CI_AI", Tables, first, "DROP TABLE dbo.cave;", second, body));
+        if (!second.StartsWith("CREATE TYPE", StringComparison.Ordinal))
+            Assert.Equal(claim, Said("Latin1_General_100_CI_AI", Tables, first, "DROP TYPE dbo.[café];", second, body));
+        if (drop.Contains("[café]", StringComparison.Ordinal))
+            Assert.Equal(claim, Said("Latin1_General_100_CI_AI", Tables, first, drop.Replace("[café]", "cave", StringComparison.Ordinal), second.Replace("[café]", "cave", StringComparison.Ordinal), body));
+    }
+
+    [Theory]
+    [InlineData("DROP XML SCHEMA COLLECTION dbo.[café];", true)]
+    [InlineData("DROP XML SCHEMA COLLECTION dbo.cave;", false)]
+    [InlineData("DROP TYPE dbo.[café];", false)]
+    public void An_xml_schema_collection_made_again_by_another_spelling_is_neither(string drop, bool isReplaced)
+    {
+        var model = Model("CREATE XML SCHEMA COLLECTION dbo.cafe AS N'<a/>';", drop, "CREATE XML SCHEMA COLLECTION dbo.[café] AS N'<b/>';");
+
+        Assert.All(model.XmlSchemaCollections, c => Assert.Equal(isReplaced, model.Replaced(NameSet.XmlSchemaCollections, c.Name) is not null));
+    }
+
+    [Theory]
+    [InlineData("DROP ASSEMBLY [café];", false)]
+    [InlineData("DROP ASSEMBLY cave;", true)]
+    [InlineData("DROP PROCEDURE dbo.[café];", true)]
+    public void An_assembly_made_again_by_another_spelling_is_neither(string drop, bool isKnown)
+    {
+        var model = Model(Created("cafe"), drop, Created("café"));
+        static string Created(string name) => $"CREATE ASSEMBLY [{name}] FROM {TestClrAssembly.Literal(TestClrAssembly.Bytes(name))};";
+
+        Assert.Equal(2, model.Assemblies.Count);
+        Assert.All(model.Assemblies, a => Assert.Equal(isKnown, a.Definition is not null));
+    }
+
+    [Fact]
+    public void The_reason_says_where_the_other_definition_is()
+    {
+        var document = InferProcedure.InferUnder(
+            "Latin1_General_100_CI_AI", "dbo.*",
+            [("1.sql", "CREATE PROCEDURE dbo.cafe AS SELECT 1 AS v;"), ("2.sql", "DROP PROCEDURE dbo.[café];\nGO\nCREATE PROCEDURE dbo.[café] AS SELECT 2 AS v;"), ("3.sql", "CREATE VIEW dbo.w AS SELECT 1 AS v;\nGO\nDROP VIEW dbo.[ẃ];\nGO\nCREATE VIEW dbo.[ẃ] AS SELECT 2 AS v;"), ("4.sql", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.w;")]);
+
+        Assert.Contains(document.Unknowns, u => u.Detail == "dbo.cafe is changed by a statement that may make it again by another spelling of its name at 2.sql:3:1, and which definition applies depends on the order the scripts run.");
+        Assert.Contains(document.Unknowns, u => u.Detail.Contains("dbo.w may mean another object: the CREATE VIEW at 3.sql:5:1 may make dbo.ẃ", StringComparison.Ordinal));
+    }
+
+    private static DatabaseModel Model(params string[] scripts)
+    {
+        using var dir = new TempDirectory();
+        for (var i = 0; i < scripts.Length; i++)
+            dir.File($"{i.ToString(CultureInfo.InvariantCulture)}.sql", scripts[i]);
+        return SqlScriptFolder.Read(dir.Path, collation: "Latin1_General_100_CI_AI", catalogCollation: CatalogCollations.DatabaseDefault).Model;
     }
 
     /// <summary>That a query's one column is unknown for a reason, or known where <paramref name="why"/> is null.</summary>

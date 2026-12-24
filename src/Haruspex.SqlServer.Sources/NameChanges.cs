@@ -38,10 +38,23 @@ internal static class NameChanges
     /// <param name="into">What the source declares, which this adds to.</param>
     public static void Read(TSqlStatement statement, SourceLocation at, bool caller, bool deployment, SchemaDeclarations into)
     {
+        into.NameChanges.AddRange(Of(statement, at, caller, deployment));
+        if (statement is ExecuteStatement execute && Renaming(execute) is { } renaming)
+            ReadPart(renaming, at, caller, into);
+    }
+
+    /// <summary>What <paramref name="statement"/> may do to a name, in the order it does it: none for a statement that does nothing to one.</summary>
+    /// <param name="statement">The statement.</param>
+    /// <param name="at">Where it is.</param>
+    /// <param name="caller">Whether a name without a schema is the caller's rather than <c>dbo</c>'s.</param>
+    /// <param name="modules">Whether a view, function or procedure it creates counts.</param>
+    public static IReadOnlyList<NameChange> Of(TSqlStatement statement, SourceLocation at, bool caller, bool modules)
+    {
+        var changes = new List<NameChange>();
         void Add(NameSet space, SchemaObjectName name, bool appears, string what, ObjectName? from = null)
         {
             if (Permanent(name))
-                into.NameChanges.Add(new NameChange(space, Schema(name, caller), name.BaseIdentifier.Value, appears, what, at, from));
+                changes.Add(new NameChange(space, Schema(name, caller), name.BaseIdentifier.Value, appears, what, at, from));
         }
 
         switch (statement)
@@ -74,13 +87,13 @@ internal static class NameChanges
             case CreateXmlSchemaCollectionStatement collection:
                 Add(NameSet.XmlSchemaCollections, collection.Name, appears: true, "CREATE XML SCHEMA COLLECTION");
                 break;
-            case ViewStatementBody { } view when deployment && view is not AlterViewStatement:
+            case ViewStatementBody { } view when modules && view is not AlterViewStatement:
                 Add(NameSet.Objects, view.SchemaObjectName, appears: true, view is CreateOrAlterViewStatement ? "CREATE OR ALTER VIEW" : "CREATE VIEW");
                 break;
-            case FunctionStatementBody function when deployment && function is not AlterFunctionStatement:
+            case FunctionStatementBody function when modules && function is not AlterFunctionStatement:
                 Add(NameSet.Objects, function.Name, appears: true, function is CreateOrAlterFunctionStatement ? "CREATE OR ALTER FUNCTION" : "CREATE FUNCTION");
                 break;
-            case ProcedureStatementBody procedure when deployment && procedure is not AlterProcedureStatement:
+            case ProcedureStatementBody procedure when modules && procedure is not AlterProcedureStatement:
                 Add(NameSet.Objects, procedure.ProcedureReference.Name, appears: true, procedure is CreateOrAlterProcedureStatement ? "CREATE OR ALTER PROCEDURE" : "CREATE PROCEDURE");
                 break;
             case AlterSchemaStatement transfer:
@@ -93,46 +106,55 @@ internal static class NameChanges
                 Add(space, transfer.ObjectName, appears: false, "ALTER SCHEMA … TRANSFER");
                 if (Permanent(transfer.ObjectName))
                 {
-                    into.NameChanges.Add(new NameChange(
+                    changes.Add(new NameChange(
                         space, transfer.Name.Value, transfer.ObjectName.BaseIdentifier.Value, Appears: true, "ALTER SCHEMA … TRANSFER", at, From(transfer.ObjectName, caller),
                         FromAnySchema: caller && transfer.ObjectName.SchemaIdentifier is null));
                 }
 
                 break;
-            case ExecuteStatement { ExecuteSpecification.ExecutableEntity: ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called } rename }
-                when called.BaseIdentifier.Value.Equals("sp_rename", StringComparison.OrdinalIgnoreCase):
-                Rename(rename.Parameters, at, caller, into);
+            case ExecuteStatement execute when Renaming(execute) is { Old: { Count: <= 2 } parts, New: var renamed, Kind: var kind } && (kind is null or "OBJECT" or "USERDATATYPE"):
+                var set = kind == "USERDATATYPE" ? NameSet.Types : NameSet.Objects;
+                var schema = parts.Count == 2 ? parts[0] : caller ? null : "dbo";
+                changes.Add(new NameChange(set, schema, parts[^1], Appears: false, "sp_rename", at));
+                changes.Add(new NameChange(set, schema, renamed, Appears: true, "sp_rename", at, new ObjectName(schema ?? "dbo", parts[^1]), FromAnySchema: schema is null));
                 break;
         }
+
+        return changes;
     }
 
     /// <summary>
-    /// <c>sp_rename</c> with literal arguments (see the remarks). Its parameters are <c>@objname</c>, <c>@newname</c> and
-    /// <c>@objtype</c>, given in that order or by name.
+    /// What an <c>sp_rename</c> with literal arguments renames (see the remarks): the parts of the old name, the new one, and the kind it
+    /// gives, in capitals; null for any other statement. Its parameters are <c>@objname</c>, <c>@newname</c> and <c>@objtype</c>, given in
+    /// that order or by name.
     /// </summary>
-    private static void Rename(IList<ExecuteParameter> parameters, SourceLocation at, bool caller, SchemaDeclarations into)
+    private static (List<string> Old, string New, string? Kind)? Renaming(ExecuteStatement execute)
     {
+        if (execute.ExecuteSpecification?.ExecutableEntity is not ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called, Parameters: var parameters }
+            || !called.BaseIdentifier.Value.Equals("sp_rename", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
         string[] names = ["@objname", "@newname", "@objtype"];
         var given = new string?[3];
         for (var i = 0; i < parameters.Count; i++)
         {
             var slot = parameters[i].Variable is { } named ? Array.FindIndex(names, n => n.Equals(named.Name, StringComparison.OrdinalIgnoreCase)) : i;
             if (slot is < 0 or > 2 || parameters[i].ParameterValue is not StringLiteral literal)
-                return;
+                return null;
             given[slot] = literal.Value;
         }
 
-        if (given[0] is not { } old || given[1] is not { } renamed || Parsed(old) is not { } parts)
-            return;
-        var kind = given[2]?.Trim().ToUpperInvariant();
-        switch (kind)
+        return given[0] is { } old && given[1] is { } renamed && Parsed(old) is { } parts ? (parts, renamed, given[2]?.Trim().ToUpperInvariant()) : null;
+    }
+
+    /// <summary>The rename of a column or an index, which changes its table.</summary>
+    private static void ReadPart((List<string> Old, string New, string? Kind) renaming, SourceLocation at, bool caller, SchemaDeclarations into)
+    {
+        var parts = renaming.Old;
+        switch (renaming.Kind)
         {
-            case null or "OBJECT" or "USERDATATYPE" when parts.Count <= 2:
-                var space = kind == "USERDATATYPE" ? NameSet.Types : NameSet.Objects;
-                var schema = parts.Count == 2 ? parts[0] : caller ? null : "dbo";
-                into.NameChanges.Add(new NameChange(space, schema, parts[^1], Appears: false, "sp_rename", at));
-                into.NameChanges.Add(new NameChange(space, schema, renamed, Appears: true, "sp_rename", at, new ObjectName(schema ?? "dbo", parts[^1]), FromAnySchema: schema is null));
-                break;
             case "COLUMN" when parts.Count is 2 or 3:
                 var table = new ObjectName(parts.Count == 3 ? parts[0] : "dbo", parts[^2]);
                 into.TableChanges.TryAdd(table, new Redefinition(table, RedefiningStatement.AlterTable, at));

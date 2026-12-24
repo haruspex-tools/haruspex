@@ -119,6 +119,22 @@ public class NameCollationObservationTests(SqlServerFixture server)
         { "Latin1_General_100_CI_AI", Catalog, "case, space, ß" },
     };
 
+    /// <summary>
+    /// An assembly's name is the catalog's too. It is asked of the one every database has, whose drop is refused as the system's (6560)
+    /// where it is found, and as of none (15151) where it isn't.
+    /// </summary>
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AI", null, 'y', 'ý', 6560)]
+    [InlineData("Latin1_General_100_CI_AI", Catalog, 'y', 'ý', 15151)]
+    [InlineData("Latin1_General_100_CS_AS", null, 'S', 's', 15151)]
+    [InlineData("Latin1_General_100_CS_AS", Catalog, 'S', 's', 6560)]
+    public async Task An_assembly_is_dropped_by_any_spelling_the_catalog_takes_for_its_name(string collation, string? catalogCollation, char letter, char other, int error)
+    {
+        await using var scratch = await server.ScratchAsync(collation, catalogCollation);
+        var refused = await Assert.ThrowsAsync<SqlException>(() => scratch.ExecuteAsync($"DROP ASSEMBLY [{"Microsoft.SqlServer.Types".Replace(letter, other)}];", TestContext.Current.CancellationToken));
+        Assert.Equal(error, refused.Number);
+    }
+
     [Theory]
     [MemberData(nameof(Databases))]
     public async Task Each_kind_of_name_is_compared_by_the_collation_that_decides_it(string collation, string? catalogCollation, string oneName)
