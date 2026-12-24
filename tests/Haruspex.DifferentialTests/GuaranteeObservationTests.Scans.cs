@@ -273,6 +273,22 @@ public partial class GuaranteeObservationTests
         Assert.Equal(Each(bodies, "id,qty: 1,10;1,10"), await Looked(bodies, waits: true, setup: setup));
     }
 
+    /// <summary>The README lists this as a gap: haruspex claims one row at most of each of these.</summary>
+    [Theory]
+    [InlineData("CREATE NONCLUSTERED COLUMNSTORE INDEX ix_columns ON dbo.stock (id);")]
+    [InlineData("CREATE VIEW dbo.stocked WITH SCHEMABINDING AS SELECT s.id, s.qty, s.code FROM dbo.stock AS s;", "CREATE UNIQUE CLUSTERED INDEX ix_stocked ON dbo.stocked (qty, code);")]
+    public async Task A_columnstore_index_or_an_indexed_view_has_a_key_compared_with_a_variable_scanned(params string[] index)
+    {
+        const string plain = "SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.code = @key";
+        const string more = $"{plain} AND (SELECT COUNT(*) FROM dbo.pick) > 0";
+        string[] setup = [.. Few, .. index];
+
+        Assert.Equal(Each([more], Twice), await Looked([more], waits: true, setup: setup));
+        Assert.Equal(Each([more], None), await Looked([more], waits: true, behind: true, setup: setup));
+        Assert.Equal(Each([plain], Once), await Looked([plain], waits: false, setup: setup));
+        Assert.Equal(Each([more], Once), await Looked([more], waits: false, setup: Few));
+    }
+
     [Fact]
     public async Task A_scalar_function_whose_value_is_a_lookup_gives_the_callers_row_once()
     {

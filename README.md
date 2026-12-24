@@ -555,6 +555,12 @@ to check it where a query can.
   can share a key.
 - **A read of uncommitted data**, under `NOLOCK` or `READ UNCOMMITTED`, keeps what the table's `CHECK` constraints prove, though it
   can return a row that a `CHECK` is about to refuse.
+- **A key of a table with a columnstore index, or of one that an indexed view reads**, still bounds the rows of a query that compares it with a variable or a
+  literal. SQL Server can scan such a table for the key, with no hint, where the query is more than a plain lookup, such as one with a subquery over
+  another table. A row that another session moves meanwhile is then returned twice, or missed, after a guard that holds it too. `TOP (1)` keeps it from being returned
+  twice, and `HOLDLOCK` on the table keeps the claim. To list such tables, run
+  `SELECT OBJECT_NAME(object_id) FROM sys.indexes WHERE type IN (5, 6)` and
+  `SELECT DISTINCT d.referenced_entity_name FROM sys.sql_expression_dependencies AS d JOIN sys.indexes AS i ON i.object_id = d.referencing_id JOIN sys.views AS v ON v.object_id = i.object_id`.
 - **A row-level security policy isn't followed.** A guard with `HOLDLOCK` proves that a row is there, and holds it. The policy can
   still hide that row from the next statement, when what its predicate reads has changed in between: the user, after an `EXECUTE AS` in
   the procedure itself, or a table that another session writes to. A value claimed never null is then NULL, and a result claimed to

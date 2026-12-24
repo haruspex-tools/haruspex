@@ -37,7 +37,8 @@ twice, so one array of a `FOR JSON` subquery holds the row twice though each out
 18 bodies in which a second session moved the row, and a plan for each of the ways to lay out a table that seemed likely to matter (its width, the columns of its key, whether that key is
 clustered, what other index covers the read, and 0 to 10,000 rows). Every one sought the whole key (`A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table`), so
 a later server that scans one fails a test. Two kinds of table are the exception: one with a columnstore index, and one that an indexed view reads. There a query that is more than a plain lookup, such as
-one with a subquery over another table, was seen to scan for a key that isn't clustered, and to return a row twice or miss it. A comparison that converts the key does scan, and no row is claimed by one.
+one with a subquery over another table, was seen to scan for a key that isn't clustered, with no hint, and to return a row twice or miss it
+(`A_columnstore_index_or_an_indexed_view_has_a_key_compared_with_a_variable_scanned`). The source shows both, so this is a gap and no assumption: the claim is wrong there, and the README lists it. A comparison that converts the key does scan, and no row is claimed by one.
 A plan guide can make any lookup a scan, and no source shows one. Dropping every claim by key would take 106 of the 125 results of at most one row that haruspex finds in
 the public corpora.
 
