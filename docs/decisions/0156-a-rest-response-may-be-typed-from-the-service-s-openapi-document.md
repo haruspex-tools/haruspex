@@ -107,6 +107,11 @@ the document doesn't give for every status, or gives in a form haruspex can't re
   labelled 0.42; the reader refuses an operation's `document` in a document labelled earlier, and a document labelled 0.42
   that records none.
 
+**Amended** (24 Dec 2026). A fetch over `http` uses no proxy. The platform's client takes the proxy the environment or the system names, and
+passes over it for this machine only where the environment says so (`NO_PROXY`), so with `HTTP_PROXY` set a document at `http://localhost`
+was asked of the proxy: the URL left the machine, against the rule above, and the answer was the proxy's. A fetch over `https` still goes
+through the proxy named, as other programs' do, since many networks have no other way out.
+
 **Context.** A response was typed from a JSON Schema declared for each endpoint
 ([decision 0140](0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md)). Most services publish an OpenAPI document
 instead, holding every operation's responses, so a team would write again for each endpoint what the document already says.

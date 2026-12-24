@@ -130,7 +130,16 @@ internal sealed class OpenApiDocuments(string directory, List<Diagnostic> proble
             // No credentials and no cookies are ever sent: the document is fetched as anyone may fetch it.
             // No redirect is followed: the IR names the document by the URL the config file writes, so a document served from another
             // is named there instead.
-            using var handler = new SocketsHttpHandler { Credentials = null, UseCookies = false, PreAuthenticate = false, AllowAutoRedirect = false };
+            // Over http, which Refused allows only on this machine, no proxy is used: one the environment names would be sent the URL, and
+            // its answer taken for the service's.
+            using var handler = new SocketsHttpHandler
+            {
+                Credentials = null,
+                UseCookies = false,
+                PreAuthenticate = false,
+                AllowAutoRedirect = false,
+                UseProxy = uri.Scheme != Uri.UriSchemeHttp,
+            };
             using var client = new HttpClient(handler, disposeHandler: false) { Timeout = Timeout };
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             request.Headers.Accept.ParseAdd("application/json");
