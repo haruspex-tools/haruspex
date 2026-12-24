@@ -253,7 +253,7 @@ public partial class ForJsonAutoTests
     {
         var unknown = Unknown(Procedure(body), "results[0]");
 
-        Assert.Equal(IrUnknownReason.UnsupportedQuery, unknown.Reason);
+        Assert.Equal(IrUnknownReason.Refused, unknown.Reason);
         Assert.Contains("13600", unknown.Detail, StringComparison.Ordinal);
     }
 

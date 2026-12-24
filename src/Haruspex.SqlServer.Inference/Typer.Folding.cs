@@ -187,7 +187,7 @@ internal sealed partial class Typer
     /// <c>A_case_directly_a_column_of_for_json_is_text_in_a_nested_path_a_function_and_a_batch</c>). So it is text where the
     /// server never folds it when it derives a type (<see cref="NeverFoldsToOneResult"/>) and a result is JSON of type
     /// <c>nvarchar(max)</c> (<see cref="MaxJson"/>). A set operation's FOR is on the set operation, not on its last query, in a
-    /// statement, and SQL Server refuses it anywhere else (1086), so the query's own FOR says it.
+    /// statement, and anywhere else SQL Server refuses it (1086), or it is that query's alone, so the query's own FOR says it.
     /// </summary>
     private bool NestsAsTextInForJson(TSqlFragment at, ReadScope scope) =>
         scope.Query is { ForClause: JsonForClause } query

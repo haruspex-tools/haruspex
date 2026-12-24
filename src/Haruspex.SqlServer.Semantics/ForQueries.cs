@@ -12,7 +12,7 @@ namespace Haruspex.SqlServer.Semantics;
 /// </remarks>
 public static class ForQueries
 {
-    /// <summary>Those queries, in the order they start. A set operation is refused for another reason (<see cref="SetOperationFor"/>), so none is here.</summary>
+    /// <summary>Those queries, in the order they start. A set operation is none of them: a clause on one of its queries refuses the module as the text is parsed, or is that query's alone (<see cref="SetOperationFor"/>), which is then here.</summary>
     /// <param name="definition">A module's statements, a view's or inline function's query, or a query file's statements.</param>
     public static IReadOnlyList<ForQuery> Of(TSqlFragment definition)
     {

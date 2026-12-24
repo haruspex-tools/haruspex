@@ -219,7 +219,7 @@ internal sealed partial class Typer
         // No reader reaches this with a repeated name today: the walker blocks such a statement first (Walker.Blocked), and a view
         // or function gives its own reason first (NotCreated). It stays, so that a new reader can't let the later CTE win.
         if (CommonTables.Repeated(with, model.Names) is var (repeated, why))
-            return failed(Unsupported(IrUnknownReason.UnsupportedQuery, $"This query is not typed: {why}.", At(repeated)));
+            return failed(Unsupported(IrUnknownReason.Refused, $"This query is not typed: {why}.", At(repeated)));
 
         var bound = binder.BindWith(with, at.Names);
         var scope = at.In(QueryScope.Empty(null, bound.Names));

@@ -292,6 +292,42 @@ public class CheckTests
     }
 
     [Fact]
+    public void Results_sql_server_refuses_are_to_be_changed_in_the_sql_and_never_declared()
+    {
+        const string Refused = "CREATE PROCEDURE shop.count_orders AS\nDECLARE @n int;\nSET @n = GETDATE();\nSELECT @n AS n;";
+        const string Detail = "shop.count_orders: SET @n = GETDATE() converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.";
+        using var folder = Generated(Refused, config: """{ "source": "db", "out": "generated", "emit": ["zod", "mssql"], "schemas": { "shop": { "include": ["*"] } } }""");
+
+        var (exitCode, _, error) = Run(folder, "check");
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains(
+            "db/procedures.sql:1:1: error HAR6016: shop.count_orders: its result sets are unknown, since the database refuses the SQL they come from, or may, when that is created or when it runs. To pass the check, change the SQL, or the declared compatibility level, as said here, or leave the procedure out of the selection. " + Detail,
+            error,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Declare them", error, StringComparison.Ordinal);
+
+        // The generated comment takes its advice from the same reason.
+        var mssql = File.ReadAllText(Path.Combine(folder.Path, "generated", HaruspexCli.MssqlFileName));
+        Assert.Contains("Its result sets can't be listed: the database refuses the SQL it comes from, or may, when that is created or when it runs (refused).", mssql, StringComparison.Ordinal);
+        Assert.DoesNotContain("declare the results", mssql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Results_declared_of_a_procedure_sql_server_refuses_apply_and_the_warning_says_each_call_fails()
+    {
+        const string Refused = "CREATE PROCEDURE shop.count_orders AS\nDECLARE @n int;\nSET @n = GETDATE();\nSELECT @n AS n;";
+        using var declared = Generated(Refused, config: """{ "source": "db", "out": "generated", "schemas": { "shop": { "include": ["*"] } }, "procedures": { "shop.count_orders": { "results": "none", "why": "it is created by hand" } } }""");
+
+        var (exitCode, _, error) = Run(declared, "check");
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("warning HAR2109: shop.count_orders: SET @n = GETDATE() converts datetime to int implicitly", error, StringComparison.Ordinal);
+        Assert.Contains("CAST or CONVERT. Its results are declared, so where it is selected a function that calls it is generated all the same, and each call fails.", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("HAR6016", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Unknowns_are_noted_and_pass_unless_the_config_file_fails_them()
     {
         const string Unknown = "CREATE PROCEDURE shop.list_notes AS\nSELECT json_query(o.note) AS note FROM shop.orders AS o FOR JSON PATH;";
