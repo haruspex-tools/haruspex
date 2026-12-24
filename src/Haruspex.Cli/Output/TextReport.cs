@@ -210,7 +210,7 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
             yield return outputStyle.Strong($"Unknowns: {compared.New.Count} new, {compared.Resolved.Count} resolved, {compared.Unchanged} as before{listed}.");
             foreach (var added in compared.New)
             {
-                var place = added.Note is { } note ? $" ({DiagnosticFormatter.Parts(Relative(note)).Place})" : "";
+                var place = added.Note is { } note ? $" ({DiagnosticFormatter.Parts(DisplayPath.Of(workingDirectory, note)).Place})" : "";
                 yield return $"  {outputStyle.Changed("+")} {Visible.Of($"{added.Unknown.Object} {added.Unknown.Path}")}: {(added.OnlyInBaseline ? InBaselineOnly : Reason(added.Unknown.Reason))}{Visible.Of(place)}";
             }
 
@@ -309,7 +309,7 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
     /// <summary>A diagnostic as compilers write one, its file shown from the working directory, and its head coloured by severity.</summary>
     private string Line(Diagnostic diagnostic)
     {
-        var (place, _, text) = DiagnosticFormatter.Parts(Relative(diagnostic));
+        var (place, _, text) = DiagnosticFormatter.Parts(DisplayPath.Of(workingDirectory, diagnostic));
         var word = DiagnosticFormatter.Word(diagnostic.Severity);
         var code = errorStyle.Link(diagnostic.Code.ToString(), DiagnosticPages.Of(diagnostic.Code));
         var styled = diagnostic.Severity switch
@@ -320,15 +320,6 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
         };
         return $"{Visible.Of(place)}: {styled} {code}: {Visible.Of(text)}";
     }
-
-    /// <summary>The diagnostic with its file shown from the working directory (<see cref="Shown"/>).</summary>
-    private Diagnostic Relative(Diagnostic diagnostic) => diagnostic.At switch
-    {
-        SourceLocation at => diagnostic with { At = at with { File = Shown(at.File) } },
-        JsonLocation at => diagnostic with { At = at with { File = Shown(at.File) } },
-        FileLocation at => diagnostic with { At = at with { File = Shown(at.File) } },
-        null => diagnostic,
-    };
 
     /// <summary>
     /// A path as the report shows it: from the working directory when it is below it, which is shorter and what a developer

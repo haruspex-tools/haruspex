@@ -107,6 +107,7 @@ public class ConfigReadOnceTests
         var (exitCode, output, error) = Run(folder, "explain", "shop.get_orders");
 
         Assert.Equal((HaruspexCli.ExitCodes.Usage, ""), (exitCode, output));
+        Assert.StartsWith("haruspex.json:", error, StringComparison.Ordinal);
         Assert.Contains($"error {code}: ", error, StringComparison.Ordinal);
         Assert.DoesNotContain("HAR6037", error, StringComparison.Ordinal);
         Assert.Contains($"error {code}: ", Run(folder, "check") is var (_, said, wrong) ? said + wrong : "", StringComparison.Ordinal);
@@ -148,8 +149,7 @@ public class ConfigReadOnceTests
         Assert.Equal(0, exitCode);
         Assert.NotEmpty(output);
         Assert.DoesNotContain("CREATE TABLE", output, StringComparison.Ordinal);
-        Assert.Contains("warning HAR6051: no line of the SQL is shown, since the config file that says where it is can't be used: ", error, StringComparison.Ordinal);
-        Assert.Contains("HAR3004", error, StringComparison.Ordinal);
+        Assert.Contains("warning HAR6051: no line of the SQL is shown, since the config file that says where it is can't be used: haruspex.json:1:19: error HAR3004: ", error, StringComparison.Ordinal);
     }
 
     [Fact]

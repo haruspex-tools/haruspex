@@ -19,4 +19,13 @@ internal static class DisplayPath
         var below = relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) && !Path.IsPathRooted(relative);
         return DiagnosticFormatter.PathAsShown(below ? relative : path);
     }
+
+    /// <summary><paramref name="diagnostic"/> with its file shown from <paramref name="workingDirectory"/>, as <see cref="From"/> shows a path.</summary>
+    public static Diagnostic Of(string workingDirectory, Diagnostic diagnostic) => diagnostic.At switch
+    {
+        SourceLocation at => diagnostic with { At = at with { File = From(workingDirectory, at.File) } },
+        JsonLocation at => diagnostic with { At = at with { File = From(workingDirectory, at.File) } },
+        FileLocation at => diagnostic with { At = at with { File = From(workingDirectory, at.File) } },
+        null => diagnostic,
+    };
 }
