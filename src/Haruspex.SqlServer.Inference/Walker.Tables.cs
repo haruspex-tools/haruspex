@@ -180,7 +180,7 @@ internal sealed partial class Walker
 
     /// <param name="expression">
     /// The expression stored, when <c>SELECT … INTO</c> makes the column from it: a FOR JSON subquery or a constructor not
-    /// <c>RETURNING json</c> makes an <c>nvarchar(max)</c> column, holding the JSON as text (observed:
+    /// of the type <c>json</c> makes an <c>nvarchar(max)</c> column, holding the JSON as text (observed:
     /// Select_into_makes_nvarchar_max_of_built_json_and_json_of_returning_json).
     /// </param>
     /// <remarks>
@@ -192,7 +192,7 @@ internal sealed partial class Walker
     /// (<see cref="WithAndWithoutTrailingSpaces"/>).
     /// </remarks>
     private static Value Stored(Value value, string column, SourceLocation at, ScalarExpression? expression = null) => value.IsLiveJson
-        ? expression is not null && BuiltAsText(expression) && value.Why is null
+        ? expression is not null && BuiltAsText(value, expression) && value.Why is null
             ? new Value(new JsonTextShape(value.Shape), value.NullableBecause)
             : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"JSON stored in {column} is text unless its SQL type is json, which is not tracked yet.", at))
         : SpacesCut(Unfixed(value));

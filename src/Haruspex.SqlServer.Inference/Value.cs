@@ -82,6 +82,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         ComputedAgain = original.ComputedAgain;
         IsGraphId = original.IsGraphId;
         IsLongJson = original.IsLongJson;
+        IsTypeJson = original.IsTypeJson;
         Digits = IntDigits.Unknown;
         Pieces = null;
     }
@@ -139,6 +140,15 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// </summary>
     public bool IsLongJson { get; init; }
 
+    /// <summary>
+    /// For JSON, whether its SQL type is <c>json</c>, and not a string or a vector: JSON of the type <c>json</c> nests as JSON
+    /// whatever it goes through, and one value of it makes a CASE, a COALESCE, a UNION ALL or a constructor of it <c>json</c> too
+    /// (observed: <c>A_constructor_given_a_json_value_is_json_and_any_other_is_nvarchar_max</c>). Null where no rule said, which claims
+    /// neither. Kept by <c>with</c>, and joined flat. Read through <see cref="Typer"/>'s <c>OfTypeJson</c>, since an unknown value that a rule
+    /// hands back may carry its operand's.
+    /// </summary>
+    public bool? IsTypeJson { get; init; }
+
     /// <summary>Whether it is masked (<see cref="MaskedBy"/>).</summary>
     public bool IsMasked => MaskedBy is not null;
 
@@ -164,6 +174,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
                     IsLiveJson: true)
                 {
                     MaskedBy = by,
+                    IsTypeJson = IsTypeJson,
                     Digits = Digits,
                 };
         }
@@ -245,10 +256,11 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         var (shape, live, notJson) = JoinShapes(a, b, at, what);
         var same = a.stated == b.stated && a.IsLiveJson == b.IsLiveJson;
         if (shape is UnknownShape unknown)
-            return new Value(unknown, same ? because : WithUnknown(because, unknown), live) { Digits = IntDigits.Join(a.Digits, b.Digits), IsLongJson = live && a.IsLongJson && b.IsLongJson };
+            return new Value(unknown, same ? because : WithUnknown(because, unknown), live) { Digits = IntDigits.Join(a.Digits, b.Digits), IsLongJson = live && a.IsLongJson && b.IsLongJson, IsTypeJson = a.IsTypeJson == b.IsTypeJson ? a.IsTypeJson : null };
         return new Value(shape, because, live, a.JsonWhy ?? b.JsonWhy ?? notJson)
         {
             IsLongJson = live && a.IsLongJson && b.IsLongJson,
+            IsTypeJson = a.IsTypeJson == b.IsTypeJson ? a.IsTypeJson : null,
             Digits = IntDigits.Join(a.Digits, b.Digits),
             Pieces = a.Pieces == b.Pieces ? a.Pieces : null,
         };

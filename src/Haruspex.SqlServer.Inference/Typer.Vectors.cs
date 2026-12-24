@@ -94,7 +94,7 @@ internal sealed partial class Typer
         if (VectorShape(target, At(call)) is not { } shape)
             return NotModelled(call, $"a conversion to {target.Text} is not modelled.");
         if (Strip(operand) is NullLiteral)
-            return new Value(shape, [new IrNullReason(IrNullRule.NullLiteral, At(operand).ToString())], IsLiveJson: true);
+            return new Value(shape, [new IrNullReason(IrNullRule.NullLiteral, At(operand).ToString())], IsLiveJson: true) { IsTypeJson = false };
 
         var value = Expression(operand, scope);
         if (value.Shape is UnknownShape)
@@ -102,14 +102,14 @@ internal sealed partial class Typer
         if (DimensionsOf(value) is { } n)
         {
             return n == target.Precision
-                ? new Value(shape, value.NullableBecause, IsLiveJson: true)
+                ? new Value(shape, value.NullableBecause, IsLiveJson: true) { IsTypeJson = false }
                 : NotModelled(call, $"SQL Server refuses to convert a vector of {n} dimensions to {target.Text} (42204).");
         }
 
         if (!value.IsLiveJson && TypeOf(value) is not { IsString: true })
             return NotModelled(call, $"SQL Server converts only text, json and a vector to {target.Text}.");
         var because = attempt ? NullReasons.Join(value.NullableBecause, [new IrNullReason(IrNullRule.FailedConversion, At(call).ToString())]) : value.NullableBecause;
-        return new Value(shape, because, IsLiveJson: true);
+        return new Value(shape, because, IsLiveJson: true) { IsTypeJson = false };
     }
 
     /// <summary>
@@ -135,8 +135,8 @@ internal sealed partial class Typer
     private Value VectorToJson(Value vector)
     {
         if (summaries.Session.OverflowIsAnError || vector.Shape is not ArrayShape array)
-            return vector;
-        return new Value(array with { MinItems = null }, vector.NullableBecause, IsLiveJson: true);
+            return vector with { IsTypeJson = true, Digits = vector.Digits, Pieces = vector.Pieces };
+        return new Value(array with { MinItems = null }, vector.NullableBecause, IsLiveJson: true) { IsTypeJson = true };
     }
 
     /// <summary>
@@ -198,7 +198,7 @@ internal sealed partial class Typer
         if (literal is not ("cosine" or "norminf"))
             because = NullReasons.Join(because, Overflow(call));
         if (function == ScalarFunctions.VectorNormalize)
-            return new Value(values[0].Shape, because, IsLiveJson: true);
+            return new Value(values[0].Shape, because, IsLiveJson: true) { IsTypeJson = false };
         return Typed(ScalarType.Of(BuiltInType.Float), because, call);
     }
 }

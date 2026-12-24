@@ -379,7 +379,8 @@ of them, or of any other column without a name of its own.
   underneath, isn't modelled. What it makes in a permanent table isn't followed, as no `SELECT … INTO` one is.
 - **JSON** stored in a column is text once stored (`Json_stored_in_a_temporary_table_is_text_but_json_through_a_cte_stays_json`).
   `SELECT … INTO` makes `nvarchar(max)` of a `FOR JSON` subquery or a constructor, so the column is JSON text of its content
-  ("JSON built here, traced", below), but `json` of one `RETURNING json`, which is not tracked, so other live JSON selected into a table is unknown. A
+  ("JSON built here, traced", below), but `json` of a constructor of the type `json` ("The type of JSON", below), which is not tracked, so other live
+  JSON selected into a table is unknown. A
   declared `nvarchar(max)` column holds the JSON its writes put in it ("JSON built here, traced", below).
 - `DELETE` and `TRUNCATE` remove rows, which changes nothing a column may hold. `MERGE` writes as the statements its actions
   hold do ("DML" below). A write through a CTE over it, or an `ALTER TABLE` form not listed, makes it unknown.
@@ -1472,9 +1473,7 @@ padded with zeros, never NULL ("Binary values" below).
 type: converted to that same type, or to `json`, it is still JSON, which `FOR JSON` and the constructors nest unescaped;
 converted to any other type, or with any style (even 0), it is text, which they escape. Below compatibility level 130 the
 server ignores a style given with the value's own type, a NULL one included, so there the JSON is still JSON
-(`Json_converted_with_a_style_to_its_own_type_is_json_below_level_130_and_text_from_it`). Built JSON (a `FOR JSON` subquery, a
-constructor) is `nvarchar(max)`, a constructor `RETURNING json` is `json`, and `json_query` follows its argument
-(`nvarchar(4000)` over a literal). So:
+(`Json_converted_with_a_style_to_its_own_type_is_json_below_level_130_and_text_from_it`). Which type JSON is of is said under "The type of JSON", below. So:
 
 | Converted to | Gives |
 |---|---|
@@ -1903,7 +1902,9 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   constant condition picks, when it keeps that result's JSON
   (`Case_iif_choose_and_coalesce_over_json_are_text_unless_the_server_folds_them_to_one_branch`). Where it stands decides what
   folds ([decision 0179](../../docs/decisions/0179-a-case-over-json-is-typed-where-it-nests-as-one-thing-in-that-place.md);
-  "What the server folds" below). A CASE or IIF with a result of `nvarchar(max)` JSON built here is typed in four places:
+  "What the server folds" below). That is JSON held as text: one result of the type `json` makes the whole `json` ("The type of JSON", below), so
+  a CASE or IIF with a result that is, or may be, of that type is unknown, unless it is returned as rows or only its text is read.
+  Otherwise one with a result of `nvarchar(max)` JSON built here is typed in four places:
   - **Anywhere**, as JSON text of what its results hold, when every condition compares a table's stored column with a literal
     other than NULL, or tests one for NULL, and the last result is absent, NULL, a string literal or `json_query` of one.
     `IS NOT NULL` counts only where the query's level ("The level a query is optimised at", below) is known to be 160 or above: below it, under
@@ -2788,7 +2789,8 @@ and `SELECT … INTO`. Each rule is observed in `SetJoinObservationTests`.
 - **JSON.** A `FOR JSON` subquery or a constructor comes out of a set operation as text, but `json_query` of a constant stays
   JSON (`Json_through_a_set_operation_is_text_except_json_query`), and the column has one form for every row. A `UNION` with a
   query whose JSON is built from a table's rows is text in every row, whatever the order
-  (`A_union_over_json_built_from_rows_is_text_in_every_row`), so it is JSON text of every query's content joined; any other
+  (`A_union_over_json_built_from_rows_is_text_in_every_row`), so it is JSON text of every query's content joined, unless a query's is of
+  the type `json`, which makes the column `json` ("The type of JSON"); any other
   set operation over live JSON is unknown ("What the server folds"). JSON text stays JSON text, its content the join of every
   query's. `FOR JSON` on a set operation is
   refused anywhere but a statement (1086, `A_for_json_subquery_over_a_set_operation_needs_a_derived_table`); over a derived
@@ -3002,6 +3004,26 @@ columns by the sources they read. Microsoft's page describes the nesting only lo
   call binding can't resolve (a synonym for a function among them), and a column of a full-text function or of `inserted` or
   `deleted`, none of them observed; a synonym without an alias, and `ROOT` without a name under `AUTO`, as above.
 
+## The type of JSON
+
+JSON is of the SQL type `json` or a string, and only a string's nesting rests on what the server folds: a value of the type `json` nests as JSON
+whatever it goes through (`A_choice_of_the_type_json_nests_as_json_in_a_constructor_and_in_for_json`). `Value.IsTypeJson` says which, and is null where no
+rule does, which claims neither. No level from 130 to 170 differs, and SQL Server 2025 is the first to have the type.
+
+| Expression | Of the type `json` |
+|---|---|
+| a column, variable or parameter declared `json`, a conversion to it, a function returning it | yes |
+| `json_object`, `json_array`, `json_arrayagg`, `json_objectagg` | with `RETURNING json`, or where any value given is, whatever the others are; else `nvarchar(max)` (`A_constructor_given_a_json_value_is_json_and_any_other_is_nvarchar_max`) |
+| a `FOR JSON` subquery | no: `nvarchar(max)`, even over a `json` column |
+| `json_query`, `json_modify` | as their document is (`Json_query_and_json_modify_follow_their_document_and_openjson_gives_a_column_its_declared_type`) |
+| a column of `OPENJSON … WITH` | as it is declared |
+| `CASE`, `IIF`, `CHOOSE`, `COALESCE`, `UNION ALL` | where any result is (`One_json_value_makes_a_case_a_coalesce_and_a_union_all_json_and_datalength_of_it_an_int`) |
+| `ISNULL` | as its first argument is |
+| a vector, a graph table's id | no |
+
+A value of unknown shape says nothing of its type here, since a rule may hand back its operand's; its expression's own type is asked for instead
+(`OperandTypes`), and its document's for `json_query` and `json_modify`.
+
 ## JSON built here, traced
 
 The code is `Typer.Json.cs and Walker.Json.cs`, `Typer.JsonReads.cs`, `JsonSlot.cs` and `JsonLiterals.cs`. JSON built
@@ -3015,7 +3037,7 @@ Every rule is observed in `JsonTracingObservationTests`.
 | CTE, derived table, view, inline function | its expression is the query's, so live JSON stays live |
 | variable of `nvarchar(max)` | text of its content (`JsonSlot`) |
 | table variable or `#table` column of `nvarchar(max)`, declared | text of what its writes put in it |
-| `#table` column `SELECT … INTO` makes | text, when it is a `FOR JSON` subquery or a constructor not `RETURNING json` |
+| `#table` column `SELECT … INTO` makes | text, when it is a `FOR JSON` subquery or a constructor not of the type `json` |
 | multi-statement function's return table | text of what its body writes |
 | literal | its exact shape, when it is valid JSON of an object or array |
 | `COALESCE`, `ISNULL`, `CASE`, `IIF`, `CHOOSE` | the join of its arguments' or results' JSON |

@@ -248,6 +248,12 @@ internal sealed partial class Typer
         var live = given.Any(c => c.Value.IsLiveJson);
         if (live && !OnlyUnions(node))
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "Over JSON, INTERSECT and EXCEPT come out in the form of the first query's value (observed), which is not modelled.", at));
+        if (live && Together(given.Select(c => OfTypeJson(c.Value))) is not false)
+        {
+            return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "One query's JSON is, or may be, of the type json, which makes the whole column "
+                + "json, so it nests as JSON (observed), which is not modelled.", at));
+        }
+
         if (live && !given.Any(c => c.JsonNeverFolded))
         {
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "A UNION over JSON is JSON in every row when every query's JSON is "
@@ -413,7 +419,7 @@ internal sealed partial class Typer
                     Unsupported(IrUnknownReason.JsonShapeUnknown, $"{name}.{column.ColumnIdentifier.Value} is JSON read from a document: its shape is in the data.", where),
                     [JsonValue(where)],
                     IsLiveJson: true)
-                { IsLongJson = true });
+                { IsLongJson = true, IsTypeJson = IsJson(column.DataType) });
                 continue;
             }
 

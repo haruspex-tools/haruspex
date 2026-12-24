@@ -1,0 +1,138 @@
+using Haruspex.Ir;
+
+namespace Haruspex.Tests.Inference;
+
+// The SQL type of JSON built here: json where a value given to the constructor is, and nvarchar(max) otherwise. Observed in
+// JsonTypeObservationTests (A_constructor_given_a_json_value_is_json_and_any_other_is_nvarchar_max and the ones after it).
+public partial class JsonConstructorTests
+{
+    /// <summary>Constructors that are of the type json, since a value given to them is.</summary>
+    public static TheoryData<string> OfTypeJson =>
+    [
+        "json_object('a': j.body)",
+        "json_array(j.body)",
+        "json_object('a': j.id, 'b': j.body)",
+        "json_object('a': j.doc ABSENT ON NULL)",
+        "json_object('a': json_object('b': j.body))",
+        "json_object('a': json_array(j.id RETURNING json))",
+        "json_object('a': (SELECT j.body))",
+        "json_object('a': json_query(j.body))",
+        "json_object('a': json_modify(j.body, '$.z', 1))",
+        "json_object('a': isnull(j.doc, j.body))",
+        "json_object('a': d.v)",
+        "json_object('a': d.w)",
+        "json_object('a': j.id RETURNING json)",
+        "(SELECT json_arrayagg(k.body) FROM dbo.j AS k)",
+        "(SELECT json_objectagg(k.label: k.doc) FROM dbo.jl AS k)",
+    ];
+
+    /// <summary>Constructors that are nvarchar(max), since no value given to them is of the type json.</summary>
+    public static TheoryData<string> OfTypeText =>
+    [
+        "json_object('a': j.id)",
+        "json_object('a': NULL)",
+        "json_object()",
+        "json_object('a': json_object('b': j.id))",
+        "json_object('a': json_query(j.note))",
+        "json_object('a': cast(j.body AS nvarchar(max)))",
+        "json_object('a': json_value(j.body, '$.a'))",
+        "json_object('a': (SELECT j.body AS b FOR JSON PATH))",
+        "json_object('a': d.t)",
+        "json_object('a': o.v)",
+    ];
+
+    private static IrDocument Built(string select)
+    {
+        const string Json = """
+            CREATE TABLE dbo.j (id int NOT NULL PRIMARY KEY, doc json NULL, body json NOT NULL, note nvarchar(max) NOT NULL);
+            GO
+            CREATE TABLE dbo.jl (label nvarchar(20) NOT NULL PRIMARY KEY, doc json NULL);
+            GO
+            """;
+        return InferProcedure.Infer("*.*", ("tables.sql", Json), ("p.sql", $"""
+            CREATE PROCEDURE dbo.p AS
+            SELECT {select} AS r
+            FROM dbo.j AS j
+            CROSS APPLY (SELECT j.body AS v, json_object('c': j.body) AS w, json_object('c': j.id) AS t) AS d
+            CROSS APPLY OPENJSON(j.note) WITH (v nvarchar(max) '$.v' AS JSON) AS o;
+            """));
+    }
+
+    [Theory]
+    [MemberData(nameof(OfTypeJson))]
+    public void A_choice_of_json_of_the_type_json_is_never_claimed_to_be_text(string built)
+    {
+        foreach (var choice in (string[])[$"CASE WHEN j.id < 3 THEN {built} END", $"CASE WHEN j.id < 3 THEN {built} ELSE N'[]' END", $"iif(j.id < 3, {built}, NULL)", $"coalesce({built}, N'[]')"])
+        {
+            Assert.IsNotType<IrJsonText>(Sub(Built($"json_object('x': {choice})"), "x"));
+            Assert.IsNotType<IrJsonText>(Sub(Built($"(SELECT {choice} AS x FOR JSON PATH)"), "x"));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(OfTypeText))]
+    public void A_case_of_json_built_as_text_is_still_text(string built)
+    {
+        Assert.IsType<IrJsonText>(Sub(Built($"json_object('x': CASE WHEN j.id < 3 THEN {built} END)"), "x"));
+        Assert.IsType<IrJsonText>(Sub(Built($"(SELECT CASE WHEN j.id < 3 THEN {built} END AS x FOR JSON PATH)"), "x"));
+    }
+
+    [Theory]
+    [MemberData(nameof(OfTypeJson))]
+    public void The_length_of_json_of_the_type_json_is_never_claimed_to_be_a_bigint(string built)
+    {
+        foreach (var choice in (string[])[$"CASE WHEN j.id < 3 THEN {built} END", $"coalesce({built}, N'[]')", built])
+            Assert.IsNotType<IrScalar>(Field(Built($"datalength({choice})"), "r").Type);
+    }
+
+    [Theory]
+    [MemberData(nameof(OfTypeText))]
+    public void The_length_of_a_case_of_json_built_as_text_is_a_bigint(string built) =>
+        Assert.Equal(IrFormat.Int64, Assert.IsType<IrScalar>(Field(Built($"datalength(CASE WHEN j.id < 3 THEN {built} END)"), "r").Type).Format);
+
+    [Theory]
+    [InlineData("CASE WHEN j.id < 3 THEN j.body ELSE json_object('z': j.id) END")]
+    [InlineData("CASE WHEN j.id < 3 THEN json_object('z': j.id) ELSE j.body END")]
+    [InlineData("CASE WHEN j.id < 3 THEN json_query(j.body) ELSE (SELECT j.id AS z FOR JSON PATH) END")]
+    [InlineData("CASE WHEN j.id < 3 THEN json_object('a': 1 RETURNING json) ELSE json_object('z': j.id) END")]
+    public void One_result_of_the_type_json_makes_the_whole_case_json(string choice) =>
+        Assert.IsNotType<IrJsonText>(Sub(Built($"(SELECT {choice} AS x FOR JSON PATH)"), "x"));
+
+    [Theory]
+    [InlineData("SELECT json_object('a': j.body) AS v FROM dbo.j AS j UNION ALL SELECT N'[]'")]
+    [InlineData("SELECT json_object('a': j.id) AS v FROM dbo.j AS j UNION ALL SELECT j.body FROM dbo.j AS j")]
+    public void A_union_with_json_of_the_type_json_is_never_claimed_to_be_text(string union)
+    {
+        var doc = InferProcedure.Infer("*.*", ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT d.v FROM ({union}) AS d FOR JSON PATH;"));
+        Assert.IsNotType<IrJsonText>(Field(doc, "v").Type);
+    }
+
+    [Fact]
+    public void A_column_select_into_makes_of_a_constructor_given_a_json_value_is_not_claimed_to_hold_text()
+    {
+        var doc = Procedure("SELECT json_object('a': j.body) AS v, json_object('a': j.id) AS t INTO #v FROM dbo.j AS j;\nSELECT v.v, v.t FROM #v AS v FOR JSON PATH;");
+        Assert.IsNotType<IrJsonText>(Field(doc, "v").Type);
+        Assert.IsType<IrJsonText>(Field(doc, "t").Type);
+    }
+
+    [Theory]
+    [InlineData("concat(json_object('a': j.body), N'')")]
+    [InlineData("json_object('a': j.body) + N''")]
+    public void Text_beside_a_constructor_of_the_type_json_is_refused_and_not_typed(string text) =>
+        Assert.IsType<IrUnknownType>(Field(Built(text), "r").Type);
+
+    [Fact]
+    public void A_cast_of_a_constructor_of_the_type_json_to_nvarchar_max_is_text()
+    {
+        Assert.IsType<IrJsonText>(Sub(Built("json_object('x': cast(json_object('a': j.body) AS nvarchar(max)))"), "x"));
+        Assert.IsNotType<IrJsonText>(Sub(Built("json_object('x': cast(json_object('a': j.id) AS nvarchar(max)))"), "x"));
+    }
+
+    /// <summary>The type of the key <paramref name="key"/> of the one object that the column r's JSON holds, itself or in an array.</summary>
+    private static IrType Sub(IrDocument doc, string key)
+    {
+        var content = Assert.IsType<IrJsonText>(Field(doc, "r").Type).Content;
+        var type = content is IrArray { Items: var item } ? item : content;
+        return Fields(doc, Assert.IsType<IrRef>(type)).Single(f => f.Name == key).Type;
+    }
+}

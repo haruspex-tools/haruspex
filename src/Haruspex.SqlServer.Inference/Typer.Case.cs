@@ -232,6 +232,13 @@ internal sealed partial class Typer
 
         var where = At(at);
 
+        // One result of the type json makes the whole CASE json, so it nests as JSON whatever the plan. The rules below are for JSON
+        // held as text, so they are asked only where every result is surely that. CHOOSE is typed only where folding is moot.
+        var ofJson = Together(given.Select(r => OfTypeJson(r.Expression, r.Value, scope)));
+        var foldingMoot = ReferenceEquals(at, scope.FoldingMoot) || ReturnedAsRows(at, scope);
+        if (ofJson is not false && at is not FunctionCall && !foldingMoot && given.Any(r => r.Value.IsLiveJson))
+            return NotModelled(at, ofJson is true ? OneOfTypeJson : MaybeOfTypeJson);
+
         // Written into JSON by json_object or json_array, a CASE whose last result is JSON built here, and every
         // result JSON or NULL, is the JSON of the result taken (NestsAsJsonWhereWritten), unless it may be text (WrittenAsText)
         // or a result may not arrive whole.
@@ -240,14 +247,13 @@ internal sealed partial class Typer
             if (WrittenAsText(at, scope) is { } text)
                 return NotModelled(at, text);
             if (CombinedText(given, where) is { } nested && !MayChange(given, nested.Type, OneCollation(given, scope)))
-                return new Value(written, JsonNulls(), IsLiveJson: true);
+                return new Value(written, JsonNulls(), IsLiveJson: true) { IsTypeJson = ofJson };
         }
 
         // Under json_query, or assigned, whether the server folds it no longer matters (ReadScope.FoldingMoot), so what it holds
         // is the join of its results' JSON, literals parsed. Directly a column of FOR JSON it is text unless folded when its type
         // is derived (NestsAsTextInForJson), and directly a column the statement returns as rows it is the text of the result
         // taken, folded or not (ReturnedAsRows). Elsewhere, JSON text in every result is JSON text.
-        var foldingMoot = ReferenceEquals(at, scope.FoldingMoot) || ReturnedAsRows(at, scope);
         if (given.Any(r => r.Value.IsLiveJson) && !foldingMoot && !NestsAsTextInForJson(at, scope) && MayNestAsJson(at, scope, JsonContent(given.Select(r => (r.Expression, r.Value))) is (true, not null)) is { } why)
             return NotModelled(at, why);
 
@@ -261,7 +267,7 @@ internal sealed partial class Typer
             {
                 var own = FoldedType(at is FunctionCall ? Folding.None : CaseFolding(at), results, whole.Type, scope).Type;
                 if (own is not null || foldingMoot)
-                    return new Value(JsonText(content, whole with { Type = own ?? whole.Type }, where), JsonNulls());
+                    return new Value(JsonText(content, whole with { Type = own ?? whole.Type }, where), JsonNulls()) { IsTypeJson = ofJson };
             }
         }
 
@@ -432,6 +438,12 @@ internal sealed partial class Typer
         return (true, known ? content : null);
     }
 
+    /// <summary>Why a choice with a result of the type <c>json</c> is not typed as text.</summary>
+    private const string OneOfTypeJson = "one of its results is of the type json, which makes the whole json, so it nests as JSON (observed), which is not modelled.";
+
+    /// <summary>Why a choice with a result that may be of the type <c>json</c> is not typed.</summary>
+    private const string MaybeOfTypeJson = "one of its results may be of the type json, which would make the whole json and nest as JSON (observed), and of any other type it may nest as text.";
+
     /// <summary>
     /// <c>COALESCE</c> with a JSON argument: text wherever it nests, never live JSON (observed:
     /// Coalesce_over_a_for_json_subquery_nests_as_escaped_text_and_isnull_as_json), nvarchar(max) in a rowset, unless the server
@@ -447,6 +459,9 @@ internal sealed partial class Typer
         // no live argument can be folded to. In json_object it is JSON too where its last argument is JSON built here (observed:
         // Coalesce_over_json_built_from_rows_is_text_wherever_it_nests_at_every_level), as a CASE is (MayNestAsJson).
         var live = values.Any(v => v.IsLiveJson);
+        var ofJson = Together(arguments.Zip(values, (a, v) => OfTypeJson(a, v, scope)));
+        if (live && ofJson is not false && !ReferenceEquals(coalesce, scope.FoldingMoot))
+            return NotModelled(coalesce, ofJson is true ? OneOfTypeJson : MaybeOfTypeJson);
         if (live && !ReferenceEquals(coalesce, scope.FoldingMoot) && !LastResultConstant(arguments[^1]))
         {
             return NotModelled(coalesce, "over JSON, COALESCE nests as JSON in json_object where its last argument is JSON built here (observed), "
@@ -470,7 +485,7 @@ internal sealed partial class Typer
             return NotModelled(coalesce, why);
         var type = folded.Type ?? whole.Type;
         if (json && !MayChange(parts, whole.Type, OneCollation(parts, scope)))
-            return new Value(JsonText(content, whole with { Type = type }, At(coalesce)), because);
+            return new Value(JsonText(content, whole with { Type = type }, At(coalesce)), because) { IsTypeJson = ofJson };
         return whole.IsKnown ? Typed(type, because, coalesce) : NotModelled(coalesce, "whether COALESCE cuts a longer string beside this JSON depends on the JSON's own type, which isn't known here.");
     }
 
@@ -496,7 +511,7 @@ internal sealed partial class Typer
         if (first.IsLiveJson)
         {
             return kept && content is not null
-                ? new Value(content, second.NullableBecause, IsLiveJson: true) { IsLongJson = first.IsLongJson }
+                ? new Value(content, second.NullableBecause, IsLiveJson: true) { IsLongJson = first.IsLongJson, IsTypeJson = first.IsTypeJson }
                 : NotModelled(call, "ISNULL writes its fallback into the JSON as it is; only '[]', '{}' or JSON that is surely no longer than its first argument's type is modelled.");
         }
 
