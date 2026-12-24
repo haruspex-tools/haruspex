@@ -72,7 +72,8 @@ internal static class ModuleRefusals
     /// refuses (<see cref="Typer.RefusedAtCreate"/>), a MERGE that sets a variable beside a column (10723) or takes one action twice
     /// (10714) (<paramref name="merge"/>), FOR XML or FOR JSON on a query of a set operation (1086, <see cref="SetOperationFor.First"/>), a WITH on
     /// a SELECT of values alone (422, <see cref="ConstantSelect.First"/>), a minus before a string or binary literal (403, <see cref="SignedLiteral.First"/>), which
-    /// the table a function returns may hold too (<paramref name="returns"/>), and a FOR BROWSE out of place (<see cref="BrowseClause.First"/>).
+    /// the table a function returns may hold too (<paramref name="returns"/>), a FOR BROWSE out of place (<see cref="BrowseClause.First"/>) and a
+    /// subquery in a PRINT or an OUTPUT (<see cref="MisplacedSubquery.First"/>).
     /// Sure whatever the definition names.
     /// </summary>
     private static FoundRefusal? Parsed(DatabaseModel model, TSqlFragment? definition, PlacedRefusal? merge, DeclaredTable? returns)
@@ -99,6 +100,8 @@ internal static class ModuleRefusals
                 found.Add((end, unread));
             if (definition is not null && BrowseClause.First(definition) is var (browse, clause))
                 found.Add((clause, browse));
+            if (definition is not null && MisplacedSubquery.First(definition) is var (misplaced, start))
+                found.Add((start, misplaced));
         }
 
         return found.Count == 0 ? null : new FoundRefusal(found.MinBy(f => f.Offset).Why, Sure: true);

@@ -192,6 +192,12 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// <param name="error">The error the server gives there.</param>
     public static ModuleRefusal Browse(string place, int error) => new($"its FOR BROWSE {place}, which SQL Server refuses (error {error})", "remove FOR BROWSE");
 
+    /// <summary>What refuses a module, as SQL Server parses it, for a subquery where none may be (<see cref="MisplacedSubquery"/>).</summary>
+    /// <param name="clause">What holds it, such as <c>PRINT</c>.</param>
+    /// <param name="error">The error the server gives there.</param>
+    /// <param name="remedy">What to write instead.</param>
+    public static ModuleRefusal Subquery(string clause, int error, string remedy) => new($"its {clause} has a subquery, which SQL Server refuses (error {error})", remedy);
+
     /// <summary>
     /// What refuses a module for a derived table or CTE, in the order SQL Server checks them (observed:
     /// <c>Where_several_derived_tables_are_refused_the_server_reports_one_first</c>): with a column list, one of another length than

@@ -103,16 +103,24 @@ internal sealed class ClauseRefusals(OperandTypes types, Binder binder, ColumnRe
     }
 
     /// <summary>
-    /// Whether a <c>decimal</c> is refused: a variable is whatever its scale, but the server takes a constant without a fraction, such as 5000000000 or
+    /// Whether a <c>decimal</c> is refused: a variable is whatever its scale, but the server takes a constant without a fraction, such as 5000000000, <c>2.</c> or
     /// <c>CEILING(2.5)</c> (observed), so anything else counts only where its scale is known and isn't zero.
     /// </summary>
     private static bool HasFraction(ScalarExpression count, OperandType type) => count switch
     {
         ParenthesisExpression inner => HasFraction(inner.Expression, type),
         VariableReference => true,
-        NumericLiteral literal => literal.Value.Contains('.', StringComparison.Ordinal),
-        ScalarSubquery { QueryExpression: QuerySpecification { SelectElements: [SelectScalarExpression { Expression: NumericLiteral literal }] } } => HasFraction(literal, type),
+        NumericLiteral literal => literal.Value.IndexOf('.', StringComparison.Ordinal) is >= 0 and var point && point < literal.Value.Length - 1,
+        ScalarSubquery { QueryExpression: QuerySpecification { SelectElements: [SelectScalarExpression { Expression: { } only }] } } when IsNumber(only) => true,
         _ => type is { Declared: true, Type.Scale: > 0 },
+    };
+
+    /// <summary>Whether a value is a literal number, signed or in parentheses: a <c>decimal</c> one is refused in a subquery, 5000000000 too, as the server doesn't work it out there (observed).</summary>
+    private static bool IsNumber(ScalarExpression value) => value switch
+    {
+        ParenthesisExpression inner => IsNumber(inner.Expression),
+        UnaryExpression { UnaryExpressionType: UnaryExpressionType.Positive or UnaryExpressionType.Negative } signed => IsNumber(signed.Expression),
+        _ => value is NumericLiteral,
     };
 
     // ---- what is sorted by -------------------------------------------------------------------------------------------------
@@ -139,7 +147,7 @@ internal sealed class ClauseRefusals(OperandTypes types, Binder binder, ColumnRe
             if (position < 1 || position > count)
                 Add("108", $"{shown} names column {position.ToString(CultureInfo.InvariantCulture)} of the select list{(count is 1 ? ", which has 1" : count is { } all ? string.Create(CultureInfo.InvariantCulture, $", which has {all}") : "")}", "order by a column's name, or by its position in the select list");
         }
-        else if (sorted.Text is not { } text || NamesNone(query, text))
+        else if (sorted.Text is not { } text || (text.Length == 0 && !(combined && Assigns(query))) || NamesNone(query, text))
         {
             Add("408", $"{shown} sorts by a constant", combined ? "order by a column of the first query" : "order by a column, or by (SELECT NULL) where any order will do");
         }
@@ -169,10 +177,13 @@ internal sealed class ClauseRefusals(OperandTypes types, Binder binder, ColumnRe
         return count;
     }
 
-    /// <summary>Whether a string surely names no column of the select list, as <c>ORDER BY 'a'</c> does where one is named <c>a</c> (observed).</summary>
+    /// <summary>Whether a query assigns to variables, which the server refuses in a set operation before what it is sorted by (10734, observed).</summary>
+    private static bool Assigns(BoundSpecification query) => query.Query.SelectElements.Any(e => e is SelectSetVariable);
+
+    /// <summary>Whether a string surely names no column of the select list, as <c>ORDER BY 'a'</c> does where one is named <c>a</c>, and <c>ORDER BY ' '</c> where one has no name; an empty string names none (observed).</summary>
     private bool NamesNone(BoundSpecification query, string text) =>
-        Binder.KnownNames(query) is { } names && !query.Query.SelectElements.Any(e => e is SelectSetVariable)
-        && names.All(n => n is null || model.Names.Compare(n.TrimEnd(' '), text.TrimEnd(' ')) == NameMatch.Different);
+        Binder.KnownNames(query) is { } names && !Assigns(query)
+        && names.All(n => model.Names.Compare((n ?? "").TrimEnd(' '), text.TrimEnd(' ')) == NameMatch.Different);
 
     // ---- what is made ------------------------------------------------------------------------------------------------------
 

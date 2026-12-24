@@ -1,4 +1,3 @@
-using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
@@ -10,9 +9,6 @@ namespace Haruspex.SqlServer.Inference;
 /// </summary>
 internal static class ComputedExpression
 {
-    /// <summary>The functions without an argument that were seen to stay calls; <c>PI()</c> is a constant.</summary>
-    private static readonly BuiltInFunction[] Called = [ScalarFunctions.GetDate, ScalarFunctions.GetUtcDate, ScalarFunctions.SysDateTime, ScalarFunctions.NewId, ScalarFunctions.Rand];
-
     /// <summary>Whether <paramref name="expression"/> surely is one; false for a form that wasn't observed.</summary>
     /// <param name="expression">An expression, out of its parentheses.</param>
     public static bool Surely(ScalarExpression expression)
@@ -23,9 +19,8 @@ internal static class ComputedExpression
         return expression switch
         {
             ScalarSubquery => true,
-            BinaryExpression or LeftFunctionCall or RightFunctionCall or UnaryExpression { UnaryExpressionType: not UnaryExpressionType.Positive } => Reads(expression),
-            FunctionCall { Parameters.Count: 0 } call => Typer.TypingOf(call)?.Function is { } function && Called.Contains(function),
-            FunctionCall call => call.OverClause is not null || Typer.IsAggregate(call) || Reads(call),
+            BinaryExpression or LeftFunctionCall or RightFunctionCall or UnaryExpression { UnaryExpressionType: not UnaryExpressionType.Positive } => WorkedAway.Stays(expression),
+            FunctionCall call => WorkedAway.IsCalled(call) || WorkedAway.Stays(call),
 
             // A condition that reads nothing, or has a NULL, an AND or an OR in it, may be worked out: CASE id WHEN NULL THEN 1 ELSE id END is the column id.
             SearchedCaseExpression searched => searched.WhenClauses.All(w => w.WhenExpression switch

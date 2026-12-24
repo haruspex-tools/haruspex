@@ -32,6 +32,8 @@ internal sealed class GroupRefusals(ColumnReads reads, Binder binder, DatabaseMo
         var items = Items(query.Query.GroupByClause);
         foreach (var item in items)
             Item(item, query.Scope, found);
+        if (items.Any(IsCollatedConstant) || RefusesWindow(query.Query) || GroupsAnother(query, items))
+            return;
         Ungrouped(query, items, exists, found);
         Distinct(query, found);
     }
@@ -56,8 +58,8 @@ internal sealed class GroupRefusals(ColumnReads reads, Binder binder, DatabaseMo
         foreach (var call in reads.AggregatesIn(item, scope))
             found.Add(new PlacedRefusal(call, End(call), Why($"{shown} has an aggregate", "144", Remedy)));
 
-        // A window function and a method are refused for what they are (4108, 4148).
-        if (parts.Subqueries.Count > 0 || parts.Aggregates.Count > 0 || parts.HasWindow || parts.HasMethod)
+        // A window function and a method are refused for what they are (4108, 4148), and a number with a COLLATE for that (447).
+        if (parts.Subqueries.Count > 0 || parts.Aggregates.Count > 0 || parts.HasWindow || parts.HasMethod || item.Expression is PrimaryExpression { Collation: not null })
             return;
         var columns = reads.In(item.Expression);
         if (columns.All(c => ColumnReads.SourceOf(c.To) is { } source && !scope.Sources.Contains(source)) && !parts.OtherColumns)
@@ -67,6 +69,32 @@ internal sealed class GroupRefusals(ColumnReads reads, Binder binder, DatabaseMo
                 "164",
                 SortConstant.Of(item.Expression) is { Position: not null } ? "name the column to group by, since a number is no position there" : "group by a column of the query, or leave the item out"));
         }
+    }
+
+    /// <summary>Whether an item is a constant with a <c>COLLATE</c>, which the server refuses for what it is (447, 164) before a column beside it.</summary>
+    private bool IsCollatedConstant(ExpressionGroupingSpecification item) => item.Expression is PrimaryExpression { Collation: not null } && reads.In(item.Expression).Count == 0;
+
+    /// <summary>Whether a <c>WHERE</c> or a <c>HAVING</c> has a window function, which the server refuses before a column beside it (4108).</summary>
+    private static bool RefusesWindow(QuerySpecification query) =>
+        (query.WhereClause is { } where && Windows(where).Count > 0) || (query.HavingClause is { } having && Windows(having).Count > 0);
+
+    /// <summary>Whether a call is a <c>GROUPING</c> or a <c>GROUPING_ID</c>.</summary>
+    /// <param name="call">A call.</param>
+    internal static bool IsGrouping(FunctionCall call) =>
+        BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Aggregate) is { } function && (function == AggregateFunctions.Grouping || function == AggregateFunctions.GroupingId);
+
+    /// <summary>
+    /// Whether a <c>GROUPING</c> or a <c>GROUPING_ID</c> of the query may be of what it isn't grouped by, which the server refuses before a column beside it (8161): of anything
+    /// but a column that is an item, or what is written as an item is.
+    /// </summary>
+    private bool GroupsAnother(BoundSpecification query, List<ExpressionGroupingSpecification> items)
+    {
+        var grouped = items.Select(i => Bare(i.Expression)).ToList();
+        return Clauses(query.Query).SelectMany(c => reads.AggregatesIn(c.At, query.Scope)).Where(IsGrouping).SelectMany(a => a.Parameters).Select(Bare).Any(p => !grouped.Any(g => IsSame(g, p)));
+
+        bool IsSame(ScalarExpression item, ScalarExpression of) => item is ColumnReferenceExpression && of is ColumnReferenceExpression
+            ? reads.In(item) is [{ To: var one }] && reads.In(of) is [{ To: var other }] && ColumnReads.Same(one, other)
+            : FragmentText.OneLine(item) == FragmentText.OneLine(of);
     }
 
     // ---- a column beside a group -------------------------------------------------------------------------------------------
@@ -132,7 +160,7 @@ internal sealed class GroupRefusals(ColumnReads reads, Binder binder, DatabaseMo
         .. (query.OrderByClause?.OrderByElements ?? []).Where(e => !StatementNames.NamesSelectListColumn(query, e.Expression)).Select(e => ((TSqlFragment)e, "ORDER BY")),
     ];
 
-    /// <summary>The query's own columns that <paramref name="part"/> reads outside every aggregate, in a subquery of it too.</summary>
+    /// <summary>The query's own columns that <paramref name="part"/> surely reads (<see cref="WorkedAway"/>) outside every aggregate, in a subquery of it too.</summary>
     private IEnumerable<(string Shown, Resolution To, ColumnReferenceExpression? Column)> Outside(BoundSpecification query, TSqlFragment part, bool exists)
     {
         if (part is SelectStarExpression star)
@@ -142,7 +170,8 @@ internal sealed class GroupRefusals(ColumnReads reads, Binder binder, DatabaseMo
                 : [];
         }
 
-        return reads.In(part).Where(r => ColumnReads.SourceOf(r.To) is { } source && query.Scope.Sources.Contains(source) && !reads.IsTaken(r.Column)).Select(r => (FragmentText.OneLine(r.Column), r.To, (ColumnReferenceExpression?)r.Column));
+        var away = WorkedAway.In(part);
+        return reads.In(part).Where(r => ColumnReads.SourceOf(r.To) is { } source && query.Scope.Sources.Contains(source) && !reads.IsTaken(r.Column) && !away.Any(a => Holds(a, r.Column))).Select(r => (FragmentText.OneLine(r.Column), r.To, (ColumnReferenceExpression?)r.Column));
     }
 
     // ---- DISTINCT ----------------------------------------------------------------------------------------------------------

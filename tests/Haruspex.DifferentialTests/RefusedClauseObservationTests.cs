@@ -22,8 +22,8 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
     /// <summary>Numbers of rows; the last are taken.</summary>
     private static readonly string[] Counts =
     [
-        "'5'", "2.5", "5.0", "1e0", "$5", "0x05", "NULL", "GETDATE()", "N'a'", "CAST('5' AS varchar(10))", "CAST(5 AS bit)", "CAST(5 AS decimal(5,1))", "CAST(5 AS float)", "@s", "@d", "@m", "@b", "(SELECT 2.5)",
-        "5", "CAST(2.5 AS int)", "5000000000", "CEILING(2.5)", "@i", "@big", "@i + 1", "(SELECT 2)", "(SELECT MAX(h.k) FROM dbo.h AS h)", "CAST(5 AS tinyint)", "CAST(5 AS smallint)", "ABS(@i)", "ISNULL(@i, 5)",
+        "'5'", "2.5", "5.0", "1e0", "$5", "0x05", "NULL", "GETDATE()", "N'a'", "CAST('5' AS varchar(10))", "CAST(5 AS bit)", "2.0", "CAST(5 AS decimal(5,1))", "CAST(5 AS float)", "@s", "@d", "@m", "@b", "(SELECT 2.5)",
+        "5", "CAST(2.5 AS int)", "5000000000", "2.", "5000000000.", "(SELECT 2.)", "(SELECT (2.))", "(SELECT +2.)", "(SELECT 5000000000)", "CEILING(2.5)", "@i", "@big", "@i + 1", "(SELECT 2)", "(SELECT MAX(h.k) FROM dbo.h AS h)", "CAST(5 AS tinyint)", "CAST(5 AS smallint)", "ABS(@i)", "ISNULL(@i, 5)",
     ];
 
     private const string Variables = "DECLARE @s varchar(10), @d decimal(5,0), @m money, @b bit, @i int, @big bigint; ";
@@ -54,6 +54,9 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
         "SELECT g.id, g.n FROM dbo.g AS g ORDER BY 2", "SELECT * FROM dbo.g AS g ORDER BY 5", "SELECT *, 1 AS b FROM dbo.g AS g ORDER BY 6", "SELECT @i = g.id FROM dbo.g AS g ORDER BY 1", "SELECT g.id AS a FROM dbo.g AS g ORDER BY 'a'", "SELECT * FROM dbo.g AS g ORDER BY 'n'",
         "SELECT g.id FROM dbo.g AS g ORDER BY (SELECT 1)", "SELECT g.id FROM dbo.g AS g ORDER BY GETDATE()", "SELECT g.id FROM dbo.g AS g ORDER BY UPPER('a')", "SELECT g.id FROM dbo.g AS g ORDER BY -@i", "SELECT g.id FROM dbo.g AS g ORDER BY @i + 1", "SELECT g.id FROM dbo.g AS g ORDER BY CASE @i WHEN 1 THEN g.id END",
         "SELECT q.id FROM (SELECT TOP (1) g.id FROM dbo.g AS g ORDER BY 'a') AS q", "SELECT q.id FROM (SELECT TOP (1) g.id FROM dbo.g AS g ORDER BY 2) AS q", "DECLARE c CURSOR FOR SELECT g.id FROM dbo.g AS g ORDER BY 'a'", "SELECT g.id FROM dbo.g AS g ORDER BY 'a' FOR JSON PATH",
+
+        // A column without a name is one of an empty name, and spaces alone are one too.
+        "SELECT g.id FROM dbo.g AS g ORDER BY ' '", "SELECT g.id FROM dbo.g AS g ORDER BY ''", "SELECT 1 FROM dbo.g AS g ORDER BY 'a'", "SELECT 1 FROM dbo.g AS g ORDER BY ' '", "SELECT 1 FROM dbo.g AS g ORDER BY ''", "SELECT DISTINCT 1 FROM dbo.g AS g ORDER BY N''", "SELECT DISTINCT 1 FROM dbo.g AS g ORDER BY N'  '", "SELECT 1 FROM dbo.g AS g UNION ALL SELECT 2 ORDER BY ' '",
     ];
 
     /// <summary>What a window sorts by; {0} is each of <see cref="SortedInside"/>.</summary>
@@ -100,6 +103,25 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
         "SELECT g.a, COUNT(*) AS z FROM dbo.missing AS g",
     ];
 
+    /// <summary>What the server works away before it looks at which columns are read, <c>g.a</c> with it, each beside the nearest that keeps the column. Each stands in a query grouped by <c>g.n</c>.</summary>
+    private static readonly string[] Away =
+    [
+        "CASE WHEN 1 = 0 THEN g.a END", "CASE WHEN 1 = 1 THEN 1 ELSE g.a END", "CASE WHEN @i = 1 AND 1 = 0 THEN g.a END", "CASE WHEN @i = 1 OR 1 = 1 THEN 1 ELSE g.a END", "CASE WHEN NOT 1 = 1 THEN g.a END", "CASE WHEN g.n = NULL THEN g.a END", "CASE WHEN LEN('a') = 2 THEN g.a END",
+        "CASE WHEN DATEDIFF(day, '2020-01-01', '2021-01-01') = 1 THEN g.a END", "CASE WHEN GETDATE() = NULL THEN g.a END", "CASE WHEN CAST(NULL AS int) = @i THEN g.a END", "CASE WHEN NULLIF(1, 1) = @i THEN g.a END", "CASE WHEN 1 IN (2, 3) THEN g.a END", "CASE WHEN 1 BETWEEN 2 AND @i THEN g.a END",
+        "CASE WHEN g.a = NULL THEN 1 END", "CASE WHEN g.a IS NULL OR 1 = 1 THEN 1 END", "CASE WHEN g.a IN (NULL) THEN 1 END", "CASE WHEN g.a BETWEEN NULL AND NULL THEN 1 END", "CASE WHEN @i = 1 THEN 1 WHEN 1 = 0 THEN g.a END", "CASE 1 WHEN 2 THEN g.a ELSE 5 END", "CASE g.a WHEN NULL THEN 1 END", "CASE g.n WHEN NULL THEN g.a ELSE 1 END",
+        "IIF(1 = 1, 1, g.a)", "COALESCE(1, g.a)", "COALESCE(@i, 1, g.a)", "NULLIF(NULL + 1, g.a)", "ABS(CASE WHEN 1 = 0 THEN g.a END)", "1 + CASE WHEN 1 = 0 THEN g.a END", "CAST(CASE WHEN 1 = 0 THEN g.a END AS bigint)", "ROW_NUMBER() OVER (PARTITION BY CASE WHEN 1 = 0 THEN g.a END ORDER BY g.n)",
+        "(SELECT MAX(h.k) FROM dbo.h AS h WHERE h.v = g.a AND 1 = 0)", "(SELECT MAX(h.k) FROM dbo.h AS h WHERE h.v = 1 AND g.a = NULL)", "(SELECT COUNT(*) FROM dbo.h AS h JOIN dbo.h AS i ON 1 = 0 AND i.v = g.a)", "(SELECT COUNT(*) FROM dbo.h AS h GROUP BY h.k HAVING 1 = 0 AND MAX(h.v) = g.a)",
+        "CASE WHEN GROUPING(g.n) = 1 THEN g.a END", "CASE WHEN GROUPING_ID(g.n) + 0 = 0 THEN 1 ELSE g.a END", "COALESCE(GROUPING(g.n), g.a)", "NULLIF(GROUPING(g.n), g.a)", "CASE GROUPING(g.n) WHEN 1 THEN g.a END", "(SELECT MAX(h.k) FROM dbo.h AS h WHERE GROUPING(g.n) = 1 AND h.v = g.a)",
+        "CASE WHEN ISJSON(NULL, VALUE) = 1 THEN g.a END", "CASE ISJSON(NULL, VALUE) WHEN 1 THEN g.a ELSE 1 END", "NULLIF(ISJSON(NULL, VALUE), g.a)", "CASE WHEN g.a = ISJSON(NULL, OBJECT) THEN 1 END", "CASE WHEN g.a BETWEEN ISJSON(NULL, ARRAY) AND NULL THEN 1 END",
+        "CASE WHEN ISJSON(NULL) = 1 THEN g.a END", "CASE WHEN ISJSON(g.n, VALUE) = 1 THEN g.a END",
+        "GROUPING(g.n) + g.a", "CASE WHEN COUNT(*) = 1 THEN g.a END", "COALESCE(MAX(g.id), g.a)", "NULLIF(COUNT(*), g.a)",
+        "CASE WHEN @i = 1 THEN g.a END", "CASE WHEN @i = 1 THEN 1 ELSE g.a END", "CASE WHEN @i = 1 AND g.n = N'a' THEN g.a END", "CASE WHEN @i = 1 OR @i IS NULL THEN 1 ELSE g.a END", "CASE WHEN NOT @i = 1 THEN g.a END", "CASE WHEN g.n <> g.n THEN g.a END", "CASE WHEN LEN(g.n) = 2 THEN g.a END",
+        "CASE WHEN DATEDIFF(day, '2020-01-01', @i) = 1 THEN g.a END", "CASE WHEN GETDATE() = @i THEN g.a END", "CASE WHEN CAST(1 AS int) = @i THEN g.a END", "CASE WHEN NULLIF(@i, 1) = @i THEN g.a END", "CASE WHEN @i IN (2, 3) THEN g.a END", "CASE WHEN 1 IN (SELECT 2) THEN g.a END", "CASE WHEN @i BETWEEN 2 AND 1 THEN g.a END",
+        "CASE WHEN g.a = 1 THEN 1 END", "CASE WHEN g.a IS NULL THEN 1 END", "CASE WHEN g.id IS NULL THEN 1 END", "CASE WHEN g.a IN (1, 2) THEN 1 END", "CASE WHEN g.a BETWEEN 1 AND 2 THEN 1 END", "CASE WHEN g.a IS DISTINCT FROM 1 THEN 1 END", "CASE WHEN g.a = 1 THEN 1 WHEN 1 = 1 THEN 1 END", "CASE @i WHEN 2 THEN g.a ELSE 5 END", "CASE g.a WHEN 1 THEN 1 END", "CASE 1 WHEN g.a THEN 1 END",
+        "CASE WHEN EXISTS (SELECT 1 WHERE 1 = 0) THEN g.a END", "CASE WHEN g.n LIKE '%' THEN g.a END", "IIF(@i = 1, 1, g.a)", "COALESCE(g.a, 1)", "COALESCE(@i, g.a)", "COALESCE((SELECT NULL), g.a)", "NULLIF(1, g.a)", "ISNULL(1, g.a)", "CHOOSE(1, 1, g.a)", "g.a * 0", "g.a + NULL", "ABS(NULL * g.a)", "CASE WHEN @i + NULL = 1 THEN g.a END",
+        "(SELECT MAX(h.k) FROM dbo.h AS h WHERE h.v = g.a)", "(SELECT MAX(h.k) FROM dbo.h AS h WHERE h.v = 1 AND g.a = 1)", "(SELECT COUNT(*) FROM dbo.h AS h JOIN dbo.h AS i ON i.v = g.a)", "(SELECT g.a WHERE 1 = 0)", "(SELECT TOP (0) g.a FROM dbo.h AS h)",
+    ];
+
     /// <summary>What a DISTINCT of columns, and what a set operation, may not be sorted by; {0} is each in turn.</summary>
     private static readonly string[] Worked =
     [
@@ -121,6 +143,10 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
     [
         "SELECT g.id FROM dbo.g AS g UNION SELECT h.k, h.v FROM dbo.h AS h", "SELECT * FROM dbo.g AS g EXCEPT SELECT h.k FROM dbo.h AS h", "SELECT 1 AS a UNION ALL SELECT 2 UNION ALL SELECT 3, 4", "SELECT q.a FROM (SELECT 1 AS a UNION SELECT 2, 3) AS q", "SELECT 5 AS z WHERE EXISTS (SELECT 1 AS a INTERSECT SELECT 2, 3)", "INSERT dbo.h (k) SELECT 1 UNION SELECT 2, 3",
         "WITH c AS (SELECT 1 AS a UNION ALL SELECT c.a, 1 FROM c) SELECT c.a FROM c", "SELECT 1 AS a INTERSECT SELECT 1, 2 FOR JSON PATH", "SELECT g.x FROM dbo.g AS g UNION SELECT g.x, 1 FROM dbo.g AS g", "SELECT g.id FROM dbo.g AS g UNION SELECT g.d, 1 FROM dbo.g AS g", "SELECT ABS(g.d) AS z FROM dbo.g AS g UNION SELECT 1, 2", "SELECT 1 AS a UNION SELECT 2, 3 ORDER BY 'none'",
+
+        // A FOR clause makes the last query one column, but where it is the statement's.
+        "SELECT (SELECT 1 AS a, 2 AS b INTERSECT SELECT 1 AS a, 2 AS b FOR JSON PATH) AS z", "SELECT 5 AS z WHERE EXISTS (SELECT 1 AS a, 2 AS b INTERSECT SELECT 1 AS a, 2 AS b FOR JSON PATH)",
+        "SELECT (SELECT N'a' AS a INTERSECT SELECT 1 AS a, 2 AS b FOR JSON PATH) AS z", "SELECT 5 AS z WHERE EXISTS (SELECT 1 AS a INTERSECT SELECT 1 AS a, 2 AS b FOR XML PATH)", "SELECT q.a FROM (SELECT N'a' AS a INTERSECT SELECT 1 AS a, 2 AS b FOR JSON PATH) AS q (a)",
         "SELECT 1 AS a, 2 AS b UNION SELECT 3, 4", "SELECT * FROM dbo.h AS h UNION SELECT 1, 2", "SELECT 1 AS a, 2 AS b INTERSECT SELECT 1 AS a, 2 AS b FOR JSON PATH", "SELECT * FROM dbo.missing AS m UNION SELECT 1, 2",
         "SELECT q.id FROM (SELECT g.id FROM dbo.g AS g UNION SELECT h.k FROM dbo.h AS h ORDER BY id + 1 OFFSET 0 ROWS) AS q", "DECLARE c CURSOR FOR SELECT g.id FROM dbo.g AS g UNION SELECT h.k FROM dbo.h AS h ORDER BY id + 1", "INSERT dbo.h (k) SELECT g.id FROM dbo.g AS g UNION SELECT h.k FROM dbo.h AS h ORDER BY id + 1", "SELECT 5 AS z WHERE EXISTS (SELECT g.id FROM dbo.g AS g UNION SELECT h.k FROM dbo.h AS h ORDER BY id + 1 OFFSET 0 ROWS)",
     ];
@@ -247,6 +273,26 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
 
         // A set operation is sorted by a name of its first query, and any other is no column there (207).
         await RefusedModules.Compared(server, Schema, statements, level, 60, "207");
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(110)]
+    [InlineData(120)]
+    [InlineData(130)]
+    [InlineData(140)]
+    [InlineData(150)]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task What_the_server_works_away_is_not_said_to_be_read(int level)
+    {
+        string[] places =
+        [
+            "SELECT {0} AS z FROM dbo.g AS g GROUP BY g.n", "SELECT 5 AS z FROM dbo.g AS g GROUP BY g.n HAVING {0} IS NULL AND @i = 1", "SELECT @i = 1 FROM dbo.g AS g GROUP BY g.n ORDER BY g.n, @i + {0}",
+        ];
+        var statements = places.SelectMany((p, i) => Away.Where(a => i == 0 || !a.Contains(" OVER ", StringComparison.Ordinal)).Select(a => "DECLARE @i int; " + string.Format(CultureInfo.InvariantCulture, p, a)));
+
+        await RefusedModules.Compared(server, Schema, [.. statements], level, 90);
     }
 
     [Theory]
