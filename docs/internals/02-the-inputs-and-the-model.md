@@ -16,6 +16,8 @@ A database project's scripts are written to be deployed, not read in order. An S
 one object to a file, in folders by schema and kind, and the build works out the order to create them in. So the folder is a
 set, not a sequence, and haruspex reads it as one: every `*.sql` file under it (or the ones a project file builds, when it is
 given them), each decoded as UTF-8 unless a byte order mark says otherwise, since SQL Server Management Studio saves UTF-16.
+A file that isn't the encoding it should be is an error, never read with characters replaced
+([decision 0244](../decisions/0244-a-file-of-sql-is-decoded-strictly.md)).
 A script written for sqlcmd is read as the server would receive it, with each `:setvar` variable replaced; a variable it
 doesn't set is the deployment's, and what it holds is unknown ("SQLCMD variables", below). Each is parsed
 with [ScriptDom](https://www.nuget.org/packages/Microsoft.SqlServer.TransactSql.ScriptDom), Microsoft's own T-SQL parser, and

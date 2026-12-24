@@ -20,7 +20,7 @@ namespace Haruspex.SqlServer.Sources;
 internal static class ConstraintTrust
 {
     /// <summary>The table with each check a NOCHECK may have left untrusted, and each key a disable or a drop may leave unenforced, marked so.</summary>
-    public static Table Trusted(Table table, IReadOnlyList<Enforcement> changes, IReadOnlyList<KeyDisable> disables)
+    public static Table Trusted(Table table, IEnumerable<Enforcement> changes, IEnumerable<KeyDisable> disables)
     {
         var keys = Keys(table, disables);
         var relevant = changes.Where(c => c.May(table)).ToList();
@@ -46,7 +46,7 @@ internal static class ConstraintTrust
     /// the table doesn't declare, since SQL Server generates one. Re-enabling (a rebuild) or adding it again is not followed,
     /// which only claims less.
     /// </summary>
-    private static EquatableArray<UniqueKey> Keys(Table table, IReadOnlyList<KeyDisable> disables)
+    private static EquatableArray<UniqueKey> Keys(Table table, IEnumerable<KeyDisable> disables)
     {
         var relevant = disables.Where(d => d.May(table)).ToList();
         if (relevant.Count == 0)

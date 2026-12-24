@@ -107,7 +107,12 @@ foreach (var column in orders.Columns)
   and literals written without `N`. A value then maps to the one string whose fold it shares
   ([decision 0043](../../docs/decisions/0043-a-value-set-is-canonical-by-a-fold-observed-from-the-server.md)). An `N'…'` literal
   makes the server compare by the collation's Unicode rules instead, and a literal without `N` outside printable ASCII is
-  converted to the database's code page first, so either set is `Collation` (`CheckReader`). A column without
+  converted to the database's code page first, so either set is `Collation` (`CheckReader`). Where that conversion may change the
+  literal, no set is read: `CHECK (c IN ('Ω', 'ok'))` in a database of code page 1252 lets in `O`, not `Ω`. The literal is known to
+  be compared as written only where it is ASCII, or where the database's code page holds it (`CodePages`) and the column is
+  `nchar`, `nvarchar` or of that same code page; under a `COLLATE` in the condition, or where the database's collation isn't known,
+  only where it is ASCII (observed: `A_literal_without_n_is_the_text_written_only_where_haruspex_reads_it`). A filter and a `CASE`
+  read their literals by the same rule. A column without
   `COLLATE` takes the database's default only when it is a table of the schema (`SchemaRules.EffectiveCollation`): a temporary
   table's columns take `tempdb`'s, which the model doesn't know.
 

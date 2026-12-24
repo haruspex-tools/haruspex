@@ -345,7 +345,7 @@ internal static partial class ParameterReads
                 return;
             }
 
-            if (Path((node.RowPattern as StringLiteral)?.Value ?? "$", name, node) is not { } path)
+            if (IsOther(node.RowPattern, name) || Path((node.RowPattern as StringLiteral)?.Value ?? "$", name, node) is not { } path)
                 return;
 
             List<Column>? columns = null;
@@ -396,10 +396,19 @@ internal static partial class ParameterReads
                 return;
             }
 
-            if (Path(pattern, name, node) is not { } path)
+            if (IsOther(node.Parameters.ElementAtOrDefault(1), name) || Path(pattern, name, node) is not { } path)
                 return;
             var whole = certain && WholeValue(Current(), node, form);
             Add(name, value ? new ValueRead(path, whole, At(node), FragmentText.OneLine(node)) : new QueryRead(path, whole, At(node), FragmentText.OneLine(node)));
+        }
+
+        /// <summary>Whether a path may not be read as written (<see cref="Typer.OtherText"/>), with the parameter then stopped.</summary>
+        private bool IsOther(ScalarExpression? path, LocalName name)
+        {
+            if (path is not StringLiteral literal || Typer.OtherText(model, literal) is not { } why)
+                return false;
+            Stop(name, IrNotInferredBecause.PathNotRead, $"The path may not be the one written: {why}.", literal);
+            return true;
         }
 
         /// <summary>A path of keys alone, read as SQL Server reads it; null, with the parameter stopped, for any other.</summary>

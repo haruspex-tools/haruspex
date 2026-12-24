@@ -80,6 +80,9 @@ internal sealed class DacPackage(string Path, string Sha256, PackageOrigin Origi
                 return null;
             }
 
+            if (DeploymentScripts(zip, path, diagnostics) is not { } scripts)
+                return null;
+
             return new DacPackage(
                 path,
                 Convert.ToHexStringLower(SHA256.HashData(bytes)),
@@ -87,7 +90,7 @@ internal sealed class DacPackage(string Path, string Sha256, PackageOrigin Origi
                 elements,
                 [.. Header(root)],
                 HeaderCompatibility(root) ?? ProviderLevel(root),
-                [.. DeploymentScripts(zip)],
+                scripts,
                 (string?)root.Attribute("DspName") ?? "");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or XmlException)
@@ -121,16 +124,32 @@ internal sealed class DacPackage(string Path, string Sha256, PackageOrigin Origi
         return product?.Split(',')[0].Trim() == Builder ? PackageOrigin.Built : PackageOrigin.Unknown;
     }
 
-    /// <summary>The deployment scripts the package holds, each as text without its byte order mark.</summary>
-    private static IEnumerable<(string Part, string Text)> DeploymentScripts(ZipArchive zip)
+    /// <summary>
+    /// The deployment scripts the package holds, each as text without its byte order mark (<see cref="SourceText"/>); null when any has none,
+    /// with why added to <paramref name="diagnostics"/> for each.
+    /// </summary>
+    private static List<(string Part, string Text)>? DeploymentScripts(ZipArchive zip, string path, ICollection<Diagnostic> diagnostics)
     {
+        var scripts = new List<(string, string)>();
+        var whole = true;
         foreach (var part in DeploymentParts)
         {
             if (zip.GetEntry(part) is not { } entry)
                 continue;
-            using var reader = new StreamReader(entry.Open(), System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-            yield return (part, reader.ReadToEnd());
+            using var stream = entry.Open();
+            using var bytes = new MemoryStream();
+            stream.CopyTo(bytes);
+            if (SourceText.TryDecode(bytes.ToArray(), out var text, out var fault))
+            {
+                scripts.Add((part, text));
+                continue;
+            }
+
+            whole = false;
+            diagnostics.Add(SourceCodes.UnreadablePackage.At(new FileLocation(path), $"{System.IO.Path.GetFileName(path)} can't be read: in its {part}, line {fault.Line}, column {fault.Column}, {fault.Why}. Build the package again from scripts saved as UTF-8."));
         }
+
+        return whole ? scripts : null;
     }
 
     /// <summary>A part of the package as XML, or null when it has none; a DTD is refused, as a package never has one.</summary>

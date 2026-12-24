@@ -60,7 +60,7 @@ internal sealed partial class Typer
                 $"{Text(call)} writes {Text(call.Parameters[2])}, whose JSON form is not known, so what it makes may not be JSON: {detail}",
                 At(call)));
         }
-        return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape.Stated(), value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true);
+        return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape.Stated(), value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true) { IsLongJson = true };
     }
 
     /// <summary>
@@ -150,13 +150,16 @@ internal sealed partial class Typer
 
     /// <summary>
     /// Why a call of JSON_PATH_EXISTS or JSON_MODIFY is not modelled, by its document and path, or null when both are read: an
-    /// unknown document or path, one the server refuses (one that isn't a string or JSON, the NULL literal as a path, an error
-    /// when it runs, a literal path it can't read), or one not read.
+    /// unknown document or path, a literal path that may not be read as written (<see cref="OtherText"/>), one the server refuses
+    /// (one that isn't a string or JSON, the NULL literal as a path, an error when it runs, a literal path it can't read), or one
+    /// not read.
     /// </summary>
     private Value? PathRefused(FunctionCall call, Value document, Value path, bool modify)
     {
         if (document.Shape is UnknownShape && !document.IsLiveJson)
             return document;
+        if (LiteralOf(call.Parameters[1]) is (StringLiteral written, false) && OtherText(model, written) is { } other)
+            return Value.Unknown(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(call)} has a path that may not be the one written: {other}.", At(call)));
         if (path.Shape is UnknownShape)
             return path;
         if (!document.IsLiveJson && Strip(call.Parameters[0]) is not NullLiteral && StringOf(document) is null)

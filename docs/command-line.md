@@ -443,6 +443,8 @@ rest once it has been redeployed. A function whose return shape changes, one res
 warning (HAR6028): the running application keeps its own functions, but each call changes when it is next built. A JSON
 parameter's content is judged too: a refusal names a value the running application may send that the database fails on
 or loses, and a key it no longer reads is a warning (HAR6049). `generate --baseline` judges a parameter's SQL type only.
+Neither sees the type each key of that JSON is read into, so where such a procedure may have changed, both name it beside "fits"
+([HAR6049](diagnostics/HAR6049.md)).
 
 The baseline is given with `--baseline` or `"baseline"` in the config file, for one module at a time. It is read as a source is,
 with the module's config file, or from an IR file this version wrote. The comparison with the output folder is still made,

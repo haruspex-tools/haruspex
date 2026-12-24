@@ -146,7 +146,7 @@ internal sealed class SchemaDeclarations
     /// Every <c>ALTER XML SCHEMA COLLECTION … ADD</c>, in the order read: the collection it adds to and the schema's text, null when
     /// it is not a literal. Each must run after the collection is created, so each adds to it whatever order the scripts run in.
     /// </summary>
-    public List<(ObjectName Collection, string? Schema)> XmlSchemaAdditions { get; } = [];
+    public List<(ObjectName Collection, string? Schema, bool IsNational)> XmlSchemaAdditions { get; } = [];
 
     /// <summary>
     /// Whether nothing is declared: no definition, no change to one, nothing that may disable a constraint, and no error. Every
@@ -345,10 +345,29 @@ internal sealed class SchemaDeclarations
         return list;
     }
 
-    /// <summary>The table with the key of each full-text index read for it (<see cref="FullTextKeys"/>).</summary>
-    private Table WithFullTextKeys(Table table) => FullTextKeys.Any(k => k.Table == table.Name)
-        ? table with { FullTextKeys = [.. table.FullTextKeys, .. FullTextKeys.Where(k => k.Table == table.Name).Select(k => k.Key)] }
-        : table;
+    /// <summary>
+    /// Each table with what other statements say of it: its masks changed, the keys added to it, the constraints and keys no longer
+    /// trusted, and the key of each full-text index (<see cref="FullTextKeys"/>). Every such statement names its table, so each table is
+    /// asked of only those that write its name, in any schema, and not of every one in the source.
+    /// </summary>
+    private IEnumerable<Table> TablesInEffect()
+    {
+        static ILookup<string, T> ByTable<T>(IEnumerable<T> all, Func<T, ObjectName> table) => all.ToLookup(t => table(t).Name, NameComparison.Folded);
+
+        var (enforcement, disables) = RenamedConstraints();
+        var masks = ByTable(MaskChanges, m => m.Table);
+        var added = ByTable(AddedKeys, k => k.Table);
+        var enforced = ByTable(enforcement, e => e.Table);
+        var disabled = ByTable(disables, d => d.Table);
+        var fullText = ByTable(FullTextKeys, k => k.Table);
+        foreach (var table in Tables.Values)
+        {
+            var name = table.Name.Name;
+            var trusted = ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(table, masks[name]), added[name]), enforced[name], disabled[name]);
+            List<FullTextKey> keys = [.. fullText[name].Where(k => k.Table == table.Name).Select(k => k.Key)];
+            yield return keys.Count == 0 ? trusted : trusted with { FullTextKeys = [.. trusted.FullTextKeys, .. keys] };
+        }
+    }
 
     /// <summary>
     /// The level type of what a package's column or index property is on, from everything read: a package may set one on what
@@ -389,9 +408,11 @@ internal sealed class SchemaDeclarations
     {
         var deployed = DefinitionsInEffect.Deployed(Deployed, UnreadDeployments);
         var changed = TablesChangedAnywhere();
-        var (enforcement, disables) = RenamedConstraints();
+        var takenAway = TakenAway.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        T AsLeft<T>(T named)
+            where T : SchemaObject => SchemaDeclarations.AsLeft(named, takenAway);
         return new(
-            [.. Tables.Values.Select(t => WithFullTextKeys(ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(t, MaskChanges), AddedKeys), enforcement, disables))).Select(t => keysNotEnforced ? TargetPlatform.WithoutKeys(t) : t).Select(AsLeft)],
+            [.. TablesInEffect().Select(t => keysNotEnforced ? TargetPlatform.WithoutKeys(t) : t).Select(AsLeft)],
             UserTypes.Values.Select(AsLeft),
             ProceduresInEffect()
                 .Select(p => p.Redefinition is null && deployed(p.Name) is { } why ? p with { Redefinition = why } : p),
@@ -420,9 +441,9 @@ internal sealed class SchemaDeclarations
     }
 
     /// <summary>The object, marked as one that may not stand where a script may take it away or rename it or a part of it.</summary>
-    private T AsLeft<T>(T named)
+    private static T AsLeft<T>(T named, HashSet<string> takenAway)
         where T : SchemaObject =>
-        named.MayNotStand is null && TakenAway.Any(t => t.Length == 0 || t.Equals(named.Name.Name, StringComparison.OrdinalIgnoreCase)) ? named with { MayNotStand = "a statement that drops, moves or renames it" } : named;
+        named.MayNotStand is null && (takenAway.Contains("") || takenAway.Contains(named.Name.Name)) ? named with { MayNotStand = "a statement that drops, moves or renames it" } : named;
 
     /// <summary>
     /// The first change of each table, with every table that a change a body writes without a schema may be
@@ -473,10 +494,11 @@ internal sealed class SchemaDeclarations
     /// </summary>
     private XmlSchemaCollection WithAdditions(XmlSchemaCollection collection)
     {
-        var added = XmlSchemaAdditions.Where(a => a.Collection.Equals(collection.Name)).Select(a => a.Schema).ToList();
+        var additions = XmlSchemaAdditions.Where(a => a.Collection.Equals(collection.Name)).ToList();
+        var added = additions.Select(a => a.Schema).ToList();
         var whole = added.Count == 0 ? collection
             : collection.Schemas.Count == 0 || added.Any(a => a is null) ? collection with { Schemas = [] }
-            : collection with { Schemas = [.. collection.Schemas, .. added.OfType<string>()] };
+            : collection with { Schemas = [.. collection.Schemas, .. added.OfType<string>()], WithoutN = [.. collection.WithoutN, .. additions.Where(a => !a.IsNational).Select(a => a.Schema).OfType<string>()] };
         return whole with { Declarations = XmlSchemaReader.Read(whole.Schemas), Documents = XmlSchemaCanonicalForm.Digests(whole.Schemas) };
     }
 }

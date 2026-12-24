@@ -314,8 +314,8 @@ internal static class PackageReader
     private static XmlSchemaCollection XmlSchemaCollection(XElement element, string package)
     {
         var name = ElementName.Object(ModelXml.Named(element));
-        var (read, text, _) = PackageProperties.Value(ModelXml.Property(element, ModelXml.SchemaExpression));
-        return new XmlSchemaCollection(name, PackageLocation.Whole(PackageLocation.File(package, name), 1), read && text is not null ? [text] : []);
+        var (read, text, isNational, _) = PackageProperties.Value(ModelXml.Property(element, ModelXml.SchemaExpression));
+        return new XmlSchemaCollection(name, PackageLocation.Whole(PackageLocation.File(package, name), 1), read && text is not null ? [text] : []) { WithoutN = read && text is not null && !isNational ? [text] : [] };
     }
 
     /// <summary>

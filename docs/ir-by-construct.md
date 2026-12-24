@@ -45,6 +45,7 @@ constructs this front end gives each reason for:
 | `declared` | a value the config file declares may be null, in declared results |
 | `null-accepted` | a procedure's input parameter the body tests for NULL, where a NULL argument may still not fail the call ("Parameters a guard refuses NULL") |
 | `key-unusable` | an encryption, decryption or signature with a key that may not be open in the session, or not the key, passphrase, password or authenticator the bytes need ("Cryptographic functions") |
+| `proposed-row` | a column of `inserted` in an `OUTPUT … INTO` whose write an `INSTEAD OF` trigger runs in place of |
 
 ## Facets from types and constraints
 
@@ -330,7 +331,9 @@ rules, each observed, are in the inference reference ("Expressions", "Table-valu
   overflow (to a wider type, a string long enough, a date into a string) does not have it.
 - **`failed-conversion`**: `TRY_CAST`, `TRY_CONVERT` or `TRY_PARSE` of a value that may not convert, which is NULL rather than an error.
 - `COALESCE` and `ISNULL` are never null when an argument is never null, except that `COALESCE` reads an argument with a
-  subquery or a call twice, so one before the never-null argument keeps its reasons. `CONCAT` and `CONCAT_WS` are never null.
+  subquery or a call twice, so one before the never-null argument keeps its reasons, and that both can be null over a row an
+  `INSTEAD OF` trigger took: `ISNULL` keeps `proposed-row` where its first argument has it, and `COALESCE` where an argument that
+  has it holds an `ISNULL`. `CONCAT` and `CONCAT_WS` are never null.
   String `+` is null when an operand is, which holds whether or not the session concatenates NULL as empty.
 - A table-valued function's columns carry their reasons from its body or its return table: a `nullable-column` names the base
   table's column, or `<function>.<column>` for a multi-statement function's declared table; an argument that may be null keeps

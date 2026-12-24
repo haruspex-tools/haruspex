@@ -4,7 +4,7 @@ This is the specification of haruspex's intermediate representation (the IR) in 
 version 0.49, which reads 0.46, the format reset before haruspex's first release, labels a document 0.47 only when a field's
 side says `optional`, labels it 0.48 only when it holds the definition of an `xml` schema collection or a CLR type, and labels it
 0.49, provisional until the maintainer settles it at the merge, only when a parameter's JSON is inferred or says why it isn't,
-a number is `whole` or has a `step`, a table type's column is JSON text, a reason's rule is `key-unusable`, or a source's
+a number is `whole` or has a `step`, a table type's column is JSON text, a reason's rule is `key-unusable` or `proposed-row`, or a source's
 `compatibilityLevel` is given ("Changelog", below): what a document holds,
 what each part claims, and what a program that writes or reads one must do. *Must*,
 *must not* and *may* have their usual meanings. The format's JSON Schema, generated from the model, is
@@ -194,7 +194,7 @@ of program handle one.
 - must refuse `whole` on a value that isn't a number, and in a document labelled before 0.49;
 - must refuse `step` on a value that isn't a number, a `step` whose `value` isn't above 0, and either in a document labelled
   before 0.49;
-- must refuse a reason whose rule is `key-unusable` in a document labelled before 0.49, by the path of its `rule`;
+- must refuse a reason whose rule is `key-unusable` or `proposed-row` in a document labelled before 0.49, by the path of its `rule`;
 - must refuse a table type's column whose `type` is JSON text in a document labelled before 0.49, by the path of its `type`;
 - must refuse a source's `compatibilityLevel` that is no whole number above 0, and one in a document labelled before 0.49;
 - must refuse a binary value with a `format`, or with any facet but `length` or `maxLength`, and a binary value's length in
@@ -664,6 +664,7 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `failed-conversion` | it is a conversion that gives null rather than an error when the value doesn't convert |
 | `subtotal-row` | it is a grouped column, and the query adds subtotal rows, which total over it and hold null in it |
 | `missing-for-action` | it is a column a statement taking several actions reports, which some of the actions don't set |
+| `proposed-row` | (0.49, provisional) it is a column of a row a statement proposed, where other code runs in place of storing it, so the table never checked it: SQL Server's `INSTEAD OF` trigger |
 | `no-branch-matched` | it is a choice with no branch for when none of its conditions holds |
 | `null-literal` | it is, or may be, the null literal |
 | `out-of-range` | it is given an index, a code, a position, a count or a length that may be outside the range it reads, or a name or an id that may resolve to nothing, or to something the caller isn't allowed to see, and gives null for it: SQL Server's `CHOOSE`, `CHAR` and `STUFF` past their ranges, and `DB_NAME(id)`, `IDENT_CURRENT`, `OBJECT_ID` and the other catalogue functions, even of an object the project defines |
@@ -955,12 +956,13 @@ of one name win, where `mssql` collects them into an array.
 ## The SQL type a scalar keeps
 
 A scalar's `sql` is the source's own name for its type, which the format doesn't define. The IR has no fact yet for a date or
-time type's range or the places of its fraction, so four readers parse `sql` for them, by the names SQL Server's front end
+time type's range or the places of its fraction, nor for what tells `float` from `real` or `varchar(max)` from `nvarchar(max)`, so four readers parse `sql` for them, by the names SQL Server's front end
 spells ([decision 0041](../../docs/decisions/0041-a-type-is-spelt-with-its-defaults-written-out.md)): `date`, `time(n)`, `datetime2(n)`, `datetimeoffset(n)`, `datetime` and `smalldatetime`,
 with `n` from 0 to 7. `IrFit` asks by them whether a procedure takes every date or time an application sends, and `IrCombination`
 which of two types both procedures take; the Zod emitter (`DateTimes`) and the JSON Schema emitter (`SentScalars`) check a date
 or time parameter's range and fraction by them. All four read the name through `IrDateTimes`, which holds the one pattern that
-spells these types. `IrCombination` also spells a combined decimal from
+spells these types. `IrFit` and `IrCombination` ask of a number or a string through `IrSqlTypes`, by the name before its length: whether every
+value of one type is kept by the other ([decision 0241](../../docs/decisions/0241-a-type-fits-only-where-the-server-keeps-every-value.md)). `IrCombination` also spells a combined decimal from
 `decimal(p,s)` or `numeric(p,s)`, and `IrFit` compares two types it doesn't model by the name an unknown gives them in its
 `detail` ("The type hierarchyid is not modelled yet.").
 
@@ -1168,7 +1170,9 @@ and a number's `step` facet on 10 Dec 2026 (6n-i), within 0.49 too, and a docume
 and a table type's column of JSON text on 10 Dec 2026, within 0.49 too, and a document in which one is labelled 0.49 ("Table
 types", above; [decision 0196](../../docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md));
 and a source's `compatibilityLevel` on 12 Dec 2026, within 0.49 too, and a document whose source or baseline has one is labelled
-0.49 ("A document", above; [decision 0200](../../docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md))
+0.49 ("A document", above; [decision 0200](../../docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md));
+and the null rule `proposed-row` on 24 Dec 2026, within 0.49 too, and a document in which a reason has it is labelled 0.49
+("Null reasons", above; [decision 0246](../../docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md))
 ([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
 
 *Widened in place* (5 Dec 2026, in 0.48). The null rule `out-of-range` ("Null reasons", above) says that it covers a name or an

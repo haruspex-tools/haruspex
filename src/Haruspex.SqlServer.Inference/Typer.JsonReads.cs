@@ -42,12 +42,25 @@ internal sealed partial class Typer
     // ---- paths --------------------------------------------------------------------------------------------------------
 
     /// <summary>
+    /// Why a JSON path or key, or an XML method's path, may not be read as written, or null when it is: one without <c>N</c> is
+    /// <c>varchar</c> in the database's code page first, where a character it lacks becomes another, so <c>'$."Ω"'</c> finds
+    /// <c>O</c> under 1252 (observed: A_json_path_or_key_without_n_is_the_text_the_databases_code_page_makes_of_it,
+    /// An_xml_path_without_n_is_the_text_the_databases_code_page_makes_of_it). A path in <c>OPENJSON … WITH</c>, a <c>ROOT</c>, a
+    /// name in <c>WITH XMLNAMESPACES</c> and a column's name keep their text, so they aren't asked about. Under <c>COLLATE</c> only
+    /// ASCII is known.
+    /// </summary>
+    internal static string? OtherText(DatabaseModel model, StringLiteral literal) =>
+        literal.IsNational || CodePages.Holds(literal.Collation is null ? model.DefaultCollation : null, literal.Value)
+            ? null
+            : $"{Text(literal)} has no N, so SQL Server converts it to the database's code page, which isn't known to hold every character of it, and may read other text: write N{Text(literal)}";
+
+    /// <summary>
     /// What a literal path finds in <paramref name="document"/> (<see cref="JsonPathWalk"/>), warning when the shape says it can
-    /// never find anything there; null when the path is not a literal that is read, or what it finds is not known.
+    /// never find anything there; null when the path is not a literal that is read as written, or what it finds is not known.
     /// </summary>
     private (JsonPath Path, JsonPathWalk.Found Found)? Walk(Shape document, ScalarExpression pathArgument, TSqlFragment call)
     {
-        if (LiteralOf(pathArgument) is not ({ } literal and StringLiteral, false) || JsonPath.Parse(literal.Value, out _) is not { } path
+        if (LiteralOf(pathArgument) is not (StringLiteral literal, false) || OtherText(model, literal) is not null || JsonPath.Parse(literal.Value, out _) is not { } path
             || JsonPathWalk.Follow(document, path) is not { } found)
         {
             return null;
@@ -304,9 +317,9 @@ internal sealed partial class Typer
         {
             // Only an object or an array is given; under a strict path anything else is an error.
             if (path is null || found?.Shape is not { } some || ObjectsAndArrays(some) is not { } opened)
-                return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{column.ColumnIdentifier.Value} is JSON read from a document whose shape there is not known.", where), [Because()], IsLiveJson: true);
+                return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{column.ColumnIdentifier.Value} is JSON read from a document whose shape there is not known.", where), [Because()], IsLiveJson: true) { IsLongJson = true };
             var given = !found.MayBeNull && (path.Strict || (!found.MayBeMissing && found.Variants.All(IsObjectOrArray)));
-            return new Value(opened, given ? [] : [Because()], IsLiveJson: true);
+            return new Value(opened, given ? [] : [Because()], IsLiveJson: true) { IsLongJson = true };
         }
 
         return ScalarColumn(SyntaxReader.Type(column.DataType, search.Own), found, path, where, Because);
@@ -517,8 +530,10 @@ internal sealed partial class Typer
     private Value JsonQueryAt(FunctionCall call, ReadScope scope)
     {
         var at = At(call);
-        if (LiteralOf(call.Parameters[1]) is not ({ } literal and StringLiteral, false))
+        if (LiteralOf(call.Parameters[1]) is not (StringLiteral literal, false))
             return Value.Unknown(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(call)} reads JSON at a path that is not a literal, so what it finds is not known.", at));
+        if (OtherText(model, literal) is { } other)
+            return Value.Unknown(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(call)} reads JSON at a path that may not be the one written: {other}.", at));
         if (JsonPath.Parse(literal.Value, out var why) is null)
             return Value.Unknown(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(call)} reads JSON at a path that is not read: {why}.", at));
         if (DocumentOf(call.Parameters[0], scope, out var notJson) is not ({ } document, var documentNull))
@@ -538,6 +553,10 @@ internal sealed partial class Typer
 
         var always = !found.MayBeNull && (path.Strict || (!found.MayBeMissing && found.Variants.All(IsObjectOrArray)));
         var noted = found.Variants.All(IsObjectOrArray) ? found : found with { Notes = [.. found.Notes, "json_query gives NULL for a scalar there under a lax path"] };
-        return new Value(given, always ? documentNull : NullReasons.Join(documentNull, [PathNull(at, noted)]), IsLiveJson: true);
+        var read = JsonQueryArgument(call.Parameters[0], scope);
+        return new Value(given, always ? documentNull : NullReasons.Join(documentNull, [PathNull(at, noted)]), IsLiveJson: true)
+        {
+            IsLongJson = read.IsLiveJson ? read.IsLongJson : LiteralOf(call.Parameters[0]) is not (StringLiteral, _) && TypeOf(read) is { IsMax: true },
+        };
     }
 }

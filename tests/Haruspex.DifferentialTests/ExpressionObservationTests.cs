@@ -40,6 +40,72 @@ public partial class ExpressionObservationTests(SqlServerFixture server)
             await Describe("SELECT 2.5 AS a, 0.5 AS b, 1.234 AS c, 100.00 AS d, 0.05 AS e, 007.10 AS f, 2147483648 AS g, 2147483647 AS h, 'abc' AS i, N'ab' AS j, '' AS k, -2147483648 AS l, -(2147483648) AS m, -2147483649 AS n, -(-2147483648) AS o, - -2147483648 AS p"));
     }
 
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AS", "varchar(8000), varchar(max), varchar(4001), varchar(max), nvarchar(4000), nvarchar(max), nvarchar(4000), nvarchar(max)")]
+    [InlineData("Latin1_General_100_CI_AS_SC_UTF8", "varchar(8000), varchar(max), varchar(max), varchar(max), nvarchar(4000), nvarchar(max), nvarchar(4000), nvarchar(max)")]
+    [InlineData("Japanese_CI_AS", "varchar(8000), varchar(max), varchar(max), varchar(max), nvarchar(4000), nvarchar(max), nvarchar(4000), nvarchar(max)")]
+    public async Task A_string_literal_past_8000_bytes_is_of_max(string collation, string types)
+    {
+        // Its bytes are counted in the database's code page: 4001 kana are 4001 question marks in Latin1, 8002 bytes in Shift JIS
+        // and 12003 in UTF-8. An N'' literal counts UTF-16 code units, two for a character beyond the basic plane.
+        static string Of(char c, int length) => new(c, length);
+        string[] literals =
+        [
+            $"'{Of('a', 8000)}'", $"'{Of('a', 8001)}'", $"'{Of('\u3042', 4001)}'", $"'{Of('\u3042', 8001)}'", $"N'{Of('\u3042', 4000)}'", $"N'{Of('\u3042', 4001)}'",
+            $"N'{string.Concat(Enumerable.Repeat("\U0001F600", 2000))}'", $"N'{string.Concat(Enumerable.Repeat("\U0001F600", 2001))}'",
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(collation);
+        await using var session = await scratch.SessionAsync(token);
+        var described = new List<string>();
+        foreach (var literal in literals)
+        {
+            await using var command = session.Command("SELECT system_type_name FROM sys.dm_exec_describe_first_result_set(@query, NULL, 0);");
+            command.Parameters.AddWithValue("@query", $"SELECT {literal} AS a;");
+            described.Add((string)await command.ExecuteScalarAsync(token));
+        }
+
+        Assert.Equal(types, string.Join(", ", described));
+    }
+
+    [Theory]
+    [InlineData("'", "varchar", 8000)]
+    [InlineData("N'", "nvarchar", 4000)]
+    public async Task What_is_built_from_a_string_literal_of_max_is_max_and_not_cut(string open, string type, int most)
+    {
+        // Two literals that aren't max are cut at 8000 bytes under +, however long they are together, and one that is max isn't.
+        // LEN and DATALENGTH of max are bigint. ISNULL cuts to its first argument's type as ever.
+        string Literal(int length) => open + new string('x', length) + "'";
+        var (half, longer) = (Literal((most / 2) + 500), Literal(most + 1));
+        var select = $"SELECT {half} + {half} AS cut, a + {longer} AS plus, {half} + {half} + {longer} AS late, CONCAT({longer}, 'b') AS joined, UPPER({longer}) AS upper, "
+            + $"REPLICATE({longer}, 2) AS twice, LEFT({longer}, 5) AS start, COALESCE(a, {longer}) AS filled, IIF(i = 2, 'a', {longer}) AS either, ISNULL(a, {longer}) AS first FROM {Row}";
+
+        Assert.Equal(
+            $"cut {type}({most}), plus {type}(max), late {type}(max), joined {type}(max), upper {type}(max), twice {type}(max), start {type}(max), filled {type}(max), either {type}(max), first varchar(5)",
+            await Describe(select));
+        Assert.Equal(
+            $"cut,plus,late,joined,upper,twice,start,filled,either,first: {most},{most + 2},{(2 * most) + 1},{most + 2},{most + 1},{2 * (most + 1)},5,1,{most + 1},1",
+            (await Run($"SELECT LEN(cut) AS cut, LEN(plus) AS plus, LEN(late) AS late, LEN(joined) AS joined, LEN(upper) AS upper, LEN(twice) AS twice, LEN(start) AS start, LEN(filled) AS filled, LEN(either) AS either, LEN(first) AS first FROM ({select}) AS q;")).ToString());
+        Assert.Equal("l bigint, d bigint", await Describe($"SELECT LEN({longer}) AS l, DATALENGTH({longer}) AS d"));
+    }
+
+    [Fact]
+    public async Task A_values_column_of_long_string_literals_is_max_when_any_is_and_else_cut_beside_a_national_one()
+    {
+        static string Column(string first, string second) => $"(VALUES ({first}), ({second})) AS v (a)";
+        var (x5000, x8001, n4001) = ($"'{new string('x', 5000)}'", $"'{new string('x', 8001)}'", $"N'{new string('x', 4001)}'");
+        (string Column, string Type, int Longest)[] forms =
+        [
+            (Column(x8001, "'b'"), "varchar(max)", 8001), (Column(x8001, "N'b'"), "nvarchar(max)", 8001), (Column(n4001, "'b'"), "nvarchar(max)", 4001),
+            (Column(x5000, n4001), "nvarchar(max)", 5000), (Column(x5000, "N'b'"), "nvarchar(4000)", 4000), (Column(x5000, "'b'"), "varchar(5000)", 5000),
+        ];
+        foreach (var (column, type, longest) in forms)
+        {
+            Assert.Equal($"a {type}", await Describe($"SELECT a FROM {column}"));
+            Assert.Equal($"n: {longest}", (await Run($"SELECT MAX(LEN(a)) AS n FROM {column};")).ToString());
+        }
+    }
+
     [Fact]
     public async Task A_binary_literal_is_varbinary_of_its_bytes()
     {

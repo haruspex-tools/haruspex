@@ -24,7 +24,7 @@ internal sealed partial class Typer
         {
             var parsed = JsonLiterals.Parse(literal.Value, text.IsNational, parameter.At);
             sent = declared.IsLiveJson
-                ? new Value(parsed, [], IsLiveJson: true)
+                ? new Value(parsed, [], IsLiveJson: true) { IsLongJson = true }
                 : Value.Computed(new JsonTextShape(parsed) { Text = (declared.Shape as JsonTextShape)?.Text }, []);
         }
         else
