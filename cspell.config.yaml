@@ -318,6 +318,8 @@ overrides:
     ignoreWords: [straße, strasse]
   - filename: "**/src/Haruspex.SqlServer.Model/NameComparison.cs"
     ignoreWords: [straße, strasse, Mapudungan, Uighur]
+  - filename: "**/tests/Haruspex.DifferentialTests/NameCollationObservationTests.cs"
+    ignoreWords: [straße, strasse]
   - filename: "**/tests/Haruspex.DifferentialTests/BindingObservationTests.Collations.cs"
     ignoreWords: [códe, strasse, straße, cscs, сafe, FFIX]
   - filename: "**/tests/Haruspex.Tests/Inference/ConstructTests.Collations.cs"
