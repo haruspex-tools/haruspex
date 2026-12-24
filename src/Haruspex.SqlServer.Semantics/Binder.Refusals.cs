@@ -147,7 +147,7 @@ public sealed partial class Binder
     {
         if (FirstRefusal(select, null, more) is { } refused)
             return Found(refused, select, null, created, rowsetsFound: true);
-        if (select.QueryExpression is not { } query || ForOf(query) is not null || CommonTables.Repeated(select.WithCtesAndXmlNamespaces, Model.Names) is not null)
+        if (select.QueryExpression is not { } query || ForClauses.OfWhole(query) is not null || CommonTables.Repeated(select.WithCtesAndXmlNamespaces, Model.Names) is not null)
             return null;
         var names = BindWith(select.WithCtesAndXmlNamespaces, NameEnvironment.Empty).Names;
         return Sure(ModuleRefusal.OfColumns(view.Columns, Bind(query, null, names).Names, Model.Names, view: true), select, created);
@@ -170,7 +170,7 @@ public sealed partial class Binder
         var declarations = Declarations(inline.Parameters);
         if (FirstRefusal(inline.Query, declarations, more) is { } refused)
             return Found(refused, inline.Query, null, created, rowsetsFound: true, of: inline);
-        if (inline.Query.QueryExpression is not { } query || ForOf(query) is not null || CommonTables.Repeated(inline.Query.WithCtesAndXmlNamespaces, Model.Names) is not null)
+        if (inline.Query.QueryExpression is not { } query || ForClauses.OfWhole(query) is not null || CommonTables.Repeated(inline.Query.WithCtesAndXmlNamespaces, Model.Names) is not null)
             return null;
         var names = BindWith(inline.Query.WithCtesAndXmlNamespaces, NameEnvironment.Empty.WithDeclarations(declarations)).Names;
         return Sure(ModuleRefusal.OfColumns([], Bind(query, null, names).Names, Model.Names, view: false), inline.Query, created, of: inline);

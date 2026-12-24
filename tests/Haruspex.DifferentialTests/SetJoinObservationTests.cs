@@ -153,6 +153,22 @@ public class SetJoinObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task A_for_clause_beside_an_intersect_is_its_own_query_s_alone()
+    {
+        // The first query's row comes out only where it is the text of the other's document, under the first query's name.
+        Assert.Equal("""a: [{"b":"x"}]""", await Select("""SELECT * FROM (SELECT N'[{"b":"x"}]' AS a INTERSECT SELECT N'x' AS b FOR JSON PATH) AS d;"""));
+        Assert.Equal("a: ", await Select("SELECT * FROM (SELECT N'x' AS a INTERSECT SELECT N'x' AS a FOR JSON PATH) AS d;"));
+        Assert.Equal("""a: <row b="x"/>""", await Select("""SELECT * FROM (SELECT N'<row b="x"/>' AS a INTERSECT SELECT N'x' AS b FOR XML RAW) AS d;"""));
+        Assert.Equal("""doc: [{"b":"x"}]""", await Select("""SELECT * FROM ((SELECT N'x' AS b FOR JSON PATH) INTERSECT SELECT N'[{"b":"x"}]') AS d (doc);"""));
+
+        // A query's document as a value is the way to have one in any other set operation.
+        Assert.Equal("doc: a;[{\"b\":\"x\"}]", await Select("SELECT d.doc FROM (SELECT N'a' AS doc UNION ALL SELECT (SELECT N'x' AS b FOR JSON PATH) AS document) AS d;"));
+
+        // A statement's is the whole's.
+        Assert.Equal("""JSON_F52E2B61-18A1-11d1-B105-00805F49916B: [{"a":"x"}]""", await Select("SELECT N'x' AS a INTERSECT SELECT N'x' FOR JSON PATH;"));
+    }
+
+    [Fact]
     public async Task Json_through_a_set_operation_is_text_except_json_query()
     {
         // A FOR JSON subquery and a constructor come out of UNION as text, escaped in FOR JSON; json_query stays JSON. Not

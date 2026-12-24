@@ -859,7 +859,7 @@ observed at compatibility 160 and 170 (`BindingObservationTests.RefusedDerivedTa
 relation, or a view's or inline function's own, is refused for its names (13605, 13603, 13601) or for reading no table (13600, 6800),
 after what its query holds and before its relation's columns; a statement's own is checked only when it runs, but for
 `FOR XML AUTO, TYPE` (`ForQueries`, `BindingObservationTests.RefusedDocuments.cs`). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
-`FOR JSON` after a set operation (1086), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`), a minus before a string, binary or ODBC literal
+`FOR JSON` on a query of a set operation (1086, `SetOperationFor`), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`), a minus before a string, binary or ODBC literal
 (403, `SignedLiteral`) and a
 `FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`), comes first, in
 the text's order (`ModuleRefusals`;
@@ -2679,11 +2679,15 @@ and `SELECT … INTO`. Each rule is observed in `SetJoinObservationTests`.
   (`A_union_over_json_built_from_rows_is_text_in_every_row`), so it is JSON text of every query's content joined; any other
   set operation over live JSON is unknown ("What the server folds"). JSON text stays JSON text, its content the join of every
   query's. `FOR JSON` on a set operation is
-  refused anywhere but a statement (1086, `A_for_json_subquery_over_a_set_operation_needs_a_derived_table`); over a derived
-  table that is one it is the usual `FOR JSON`.
+  refused anywhere but a statement (1086, `A_for_json_subquery_over_a_set_operation_needs_a_derived_table`), over a derived
+  table that is one it is the usual `FOR JSON`, and beside an `INTERSECT` it is one query's alone (below).
 - **Where the parser puts ORDER BY, OFFSET and FOR.** On the set operation in a statement, but on its last query in a subquery
   or derived table (`Typer.ForOf`, `Typer.OffsetOf`); they belong to the whole either way
-  (`Order_by_and_offset_apply_to_the_whole_set_operation_and_top_to_its_first_query`). `TOP` belongs to its own query.
+  (`Order_by_and_offset_apply_to_the_whole_set_operation_and_top_to_its_first_query`), but for a `FOR XML` or `FOR JSON`
+  after an `INTERSECT` anywhere but in a statement. SQL Server refuses such a clause on any query of a set operation (1086) unless an `INTERSECT` stands
+  beside that query, and then it is that query's alone: its document's text is compared with the other query's column
+  (`A_for_clause_on_a_query_of_a_set_operation_is_refused_unless_an_intersect_stands_beside_it`,
+  `A_for_clause_beside_an_intersect_is_its_own_query_s_alone`, `SetOperationFor`). What that gives is unknown. `TOP` belongs to its own query.
 - **Rows.** `UNION` and `UNION ALL` are many (two queries of at most one row each give two). `INTERSECT` is at most one when
   either side is, `EXCEPT` when its left side is; one row is never claimed, since either may give none. `OFFSET … FETCH` on
   the whole applies as on a query. No key passes through a set operation (`UNION ALL` repeats one), so a view or inline

@@ -41,7 +41,7 @@ variable set beside a column in a `MERGE` (10723), whatever the `MERGE` writes.
 **The order.** Where several apply, the server reports one, observed by
 `Where_several_derived_tables_are_refused_the_server_reports_one_first`: first what it refuses as it parses the text, in the
 text's order, before anything bound: a construct the level refuses, a `MERGE` that sets a variable beside a column (10723), and
-`FOR XML` or `FOR JSON` after a set operation in a derived table or CTE (1086), over a missing table too (observed:
+`FOR XML` or `FOR JSON` on a query of a set operation (1086), over a missing table too (observed:
 `What_the_server_refuses_as_it_parses_is_reported_in_the_text_s_order`, for 195 and 10762 among the level's errors); then the
 statements in order; in a statement, its `WITH`'s CTEs in order, a name an earlier CTE has (239) at that CTE, before its
 query, and after the earlier CTE's own refusal; in a query, its `FROM` (its sources left to right, an `ON` after its join's
@@ -92,8 +92,9 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
   which the server refuses with an error of its own (1038). A query that ends in `FOR XML` or `FOR JSON` is one column without a
   name, whatever its select list holds, so a list of one name creates it and no list is refused (8155); parentheses around
   the query change nothing (`BoundQuery.RelationNames`, `ForClauses`). `FOR BROWSE` there is refused as the text is parsed (176,
-  [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). A set operation before the `FOR` is refused as the text is parsed (1086,
-  `SetOperationFor`). `FOR JSON`'s names are checked first, at the query (`ModuleRefusal.OfJson`,
+  [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). A `FOR XML` or `FOR JSON` on a query of a set operation is refused as the text is parsed (1086,
+  `SetOperationFor`), in a subquery and as a view's or inline function's own query too, unless an `INTERSECT` stands beside that query: the clause is then that query's alone, and the set
+  operation's names are its first query's. `FOR JSON`'s names are checked first, at the query (`ModuleRefusal.OfJson`,
   [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). A name twice is shown as the server names it, its trailing spaces kept (observed: `Identitycol_and_rowguidcol_in_a_derived_table_are_named_after_their_column`,
   `A_derived_table_s_names_are_refused_as_written`).
 - Sure is decision 0225's rule: everything the definition names is the project's. A multi-statement function's `RETURNS`

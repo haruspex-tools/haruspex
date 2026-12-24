@@ -158,16 +158,17 @@ public sealed record ModuleRefusal(string Why, string Remedy)
         new($"{shown} is AUTO over no table, which SQL Server refuses (error {(xml ? 6800 : 13600)})", $"write it as {(xml ? "RAW or PATH" : "PATH")}, or read a table in its FROM");
 
     /// <summary>
-    /// What refuses a module, as SQL Server parses it, for a derived table or CTE whose query puts <c>FOR XML</c> or <c>FOR JSON</c>
-    /// after a set operation (1086).
+    /// What refuses a module, as SQL Server parses it, for <c>FOR XML</c> or <c>FOR JSON</c> on a query of a set operation (1086, <see cref="SetOperationFor"/>).
     /// </summary>
-    /// <param name="relation"><c>derived table</c> or <c>CTE</c>.</param>
-    /// <param name="name">Its name.</param>
+    /// <param name="place">What holds the set operation, such as <c>a subquery in it</c>.</param>
     /// <param name="clause"><c>FOR XML</c> or <c>FOR JSON</c>.</param>
-    public static ModuleRefusal AfterSetOperation(string relation, string name, string clause)
+    /// <param name="ends">Whether it ends the set operation, so that it was meant for the whole, or is on one query in parentheses, meant for that alone.</param>
+    public static ModuleRefusal InSetOperation(string place, string clause, bool ends)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        return new($"its {relation} {Shown(name)} has {clause} after a set operation, which SQL Server refuses (error 1086)", $"put the set operation in a derived table of its own, and {clause} on a query over it");
+        ArgumentNullException.ThrowIfNull(place);
+        return ends
+            ? new($"{place} has {clause} after a set operation, which SQL Server refuses (error 1086)", $"put the set operation in a derived table of its own, and {clause} on a query over it")
+            : new($"{place} has {clause} on one query of a set operation, which SQL Server refuses (error 1086)", $"select that query's document as a value instead, SELECT (SELECT … {clause} …) AS document");
     }
 
     /// <summary>What refuses a module, as SQL Server parses it, for a <c>WITH</c> on a <c>SELECT</c> of values alone (422, <see cref="ConstantSelect"/>).</summary>

@@ -72,6 +72,9 @@ internal sealed class OperandTypes(Summaries summaries)
     /// <summary>The functions that give a number back as the widest of its kind (<see cref="Widened"/>).</summary>
     private static readonly BuiltInFunction[] KeepNumber = [ScalarFunctions.Abs, ScalarFunctions.Ceiling, ScalarFunctions.Floor, ScalarFunctions.Round, AggregateFunctions.Sum, AggregateFunctions.Avg, WindowFunctions.Sum, WindowFunctions.Avg];
 
+    /// <summary>The type of what <c>FOR XML</c> without <c>TYPE</c>, or <c>FOR JSON</c>, gives.</summary>
+    private static readonly OperandType DocumentText = new(ScalarType.CharacterString(national: true, varying: true, -1), false);
+
     /// <summary>The functions that give their argument's own type.</summary>
     private static readonly BuiltInFunction[] KeepType = [AggregateFunctions.Min, AggregateFunctions.Max, WindowFunctions.Min, WindowFunctions.Max, WindowFunctions.FirstValue, WindowFunctions.LastValue, WindowFunctions.Lag, WindowFunctions.Lead];
 
@@ -136,7 +139,7 @@ internal sealed class OperandTypes(Summaries summaries)
         {
             BoundParenthesis parenthesis => Given(parenthesis.Inner, binder),
             BoundSetOperation set => !QueryChain.Regrouped(set) && Given(QueryChain.Of(set), binder) is { } queries ? [.. queries[0].Select((_, i) => Together([.. queries.Select(q => q[i])]))] : null,
-            BoundSpecification specification => Elements(specification, binder, nulls: true),
+            BoundSpecification { Query: var written } specification => Document(written) ?? Elements(specification, binder, nulls: true),
         };
     }
 
@@ -271,12 +274,24 @@ internal sealed class OperandTypes(Summaries summaries)
                 if (Columns(set.First, binder) is not { } first || Columns(set.Second, binder) is not { } second || first.Count != second.Count)
                     return null;
                 return [.. first.Zip(second, (a, b) => Combined([a, b]))];
-            case BoundSpecification specification:
-                return Elements(specification, binder, nulls: false);
+            case BoundSpecification { Query: var written } specification:
+                return Document(written) ?? Elements(specification, binder, nulls: false);
             default:
                 return null;
         }
     }
+
+    /// <summary>
+    /// What a query with <c>FOR XML</c> or <c>FOR JSON</c> gives: one column, an <c>nvarchar(max)</c>, or not known with <c>TYPE</c>, which gives an
+    /// <c>xml</c> the server refuses beside another type with an error this doesn't tell apart (observed:
+    /// <c>A_document_beside_an_intersect_is_compared_as_the_nvarchar_max_it_is</c>). Null for any other query.
+    /// </summary>
+    private static IReadOnlyList<OperandType?>? Document(QuerySpecification query) => query.ForClause switch
+    {
+        JsonForClause => [DocumentText],
+        XmlForClause xml => [xml.Options.Any(o => o.OptionKind == XmlForClauseOptions.Type) ? null : DocumentText],
+        _ => null,
+    };
 
     /// <summary>The types of the columns a star gives, null for one not known; null altogether where the star can't be expanded.</summary>
     /// <param name="star">The star.</param>
