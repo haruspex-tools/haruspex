@@ -94,6 +94,12 @@ public class NameClaimObservationTests(SqlServerFixture server)
         ["a view dropped and created again in dynamic SQL by its name with an accent"] = new(
             "Latin1_General_100_CI_AI", null, "NULL",
             "CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "DROP VIEW dbo.[café]; EXEC ('CREATE VIEW dbo.[café] AS SELECT CAST(NULL AS int) AS v');", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.cafe;"),
+        ["a view dropped in dynamic SQL without its schema, and created again by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "EXEC ('DROP VIEW [café]');", "CREATE VIEW dbo.[café] AS SELECT CAST(NULL AS int) AS v;", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.cafe;"),
+        ["a view dropped, and created again in dynamic SQL without its schema by its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "NULL",
+            "CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "DROP VIEW dbo.[café]; EXEC ('CREATE VIEW [café] AS SELECT CAST(NULL AS int) AS v');", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.cafe;"),
         ["a table dropped and created again by its name with an accent"] = new(
             "Latin1_General_100_CI_AI", null, "NULL",
             "CREATE TABLE dbo.cafe (v int NOT NULL);", "DROP TABLE dbo.[café];", "CREATE TABLE dbo.[café] (v int NULL);", "INSERT dbo.cafe VALUES (NULL);", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.cafe;"),

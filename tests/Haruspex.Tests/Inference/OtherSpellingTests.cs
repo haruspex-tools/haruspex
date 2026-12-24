@@ -154,6 +154,8 @@ public class OtherSpellingTests
     [InlineData("CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "DROP VIEW dbo.[café];", "EXEC ('CREATE VIEW dbo.[café] AS SELECT CAST(NULL AS int) AS v');", "SELECT v FROM dbo.cafe")]
     [InlineData("CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "DROP VIEW dbo.[café];", "EXEC ('CREATE VIEW dbo.cafe AS SELECT CAST(NULL AS int) AS v');", "SELECT v FROM dbo.cafe")]
     [InlineData("CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "EXEC ('DROP VIEW dbo.[café]');", "CREATE VIEW dbo.[café] AS SELECT CAST(NULL AS int) AS v;", "SELECT v FROM dbo.cafe")]
+    [InlineData("CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "EXEC ('DROP VIEW [café]');", "CREATE VIEW dbo.[café] AS SELECT CAST(NULL AS int) AS v;", "SELECT v FROM dbo.cafe")]
+    [InlineData("CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "DROP VIEW dbo.[café];", "EXEC ('CREATE VIEW [café] AS SELECT CAST(NULL AS int) AS v');", "SELECT v FROM dbo.cafe")]
     [InlineData("CREATE VIEW dbo.cafe AS SELECT 1 AS v;", "DROP VIEW dbo.[café];", "CREATE TABLE dbo.[café] (v int NULL);", "SELECT v FROM dbo.cafe")]
     [InlineData("CREATE TABLE dbo.cafe (v int NOT NULL);", "DROP TABLE dbo.[café];", "CREATE TABLE dbo.[café] (v int NULL);", "SELECT v FROM dbo.cafe")]
     [InlineData("CREATE TABLE dbo.cafe (v int NOT NULL);", "DROP TABLE dbo.[café];", "CREATE TABLE dbo.[café] (v int NULL);", "INSERT dbo.cafe OUTPUT inserted.v DEFAULT VALUES")]
