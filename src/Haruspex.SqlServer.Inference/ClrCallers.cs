@@ -120,7 +120,7 @@ internal sealed class ClrCallers(DatabaseModel model)
     /// <summary>Collects the value of every identifier a walk of a tree meets.</summary>
     private sealed class Identifiers : TSqlFragmentVisitor
     {
-        public HashSet<string> Found { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> Found { get; } = new(StringComparer.Ordinal);
 
         public override void Visit(Identifier node) => Found.Add(node.Value);
     }

@@ -34,6 +34,16 @@ public partial class SqlProjectReaderTests
         Assert.False(unread.MayBeOn(new ObjectName("dbo", "mould"), NameComparison.Of(null, null)));
     }
 
+    [Fact]
+    public void An_unread_deployment_script_names_a_table_it_also_writes_in_another_case()
+    {
+        using var folder = new TempDirectory();
+        var read = WithPost(folder, ":on error exit\nPRINT 'Ingot'; SELECT 1 AS INGOT;\nCREATE TRIGGER dbo.tr ON dbo.ingot AFTER INSERT AS SELECT 1 AS said;\n");
+
+        var unread = Assert.Single(read.Model.UnreadTriggers);
+        Assert.True(unread.MayBeOn(new ObjectName("dbo", "ingot"), NameComparison.Of("Latin1_General_100_CS_AS", CatalogCollations.DatabaseDefault)));
+    }
+
     [Theory]
     // An include not found: its text isn't known.
     [InlineData(":r .\\missing.sql\n")]

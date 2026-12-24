@@ -49,8 +49,8 @@ internal sealed class ObjectsMeant(NameComparison names, IEnumerable<ObjectName>
         where T : class
     {
         var byName = new NameMap<List<(ObjectName Written, T Change)>>(Names);
-        foreach (var same in changes.Where(c => c.Written.Database is null).GroupBy(c => c.Written.Name, NameComparison.Folded))
-            byName.TryAdd(same.Key, [.. same]);
+        foreach (var same in changes.Where(c => c.Written.Database is null).GroupBy(c => c.Written.Name, StringComparer.Ordinal))
+            byName.Add(same.Key, [.. same]);
         return named => byName.MayBe(named.Name).SelectMany(e => e.Value)
             .FirstOrDefault(c => c.Written != named && (NameComparison.Folds(c.Written.Schema, named.Schema) || Names.May(c.Written.Schema, named.Schema))).Change;
     }

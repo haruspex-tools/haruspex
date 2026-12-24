@@ -275,7 +275,8 @@ internal static class DeploymentScripts
     private static HashSet<string> Identifiers(TSql170Parser parser, string text, bool inStrings)
     {
         using var reader = new StringReader(text);
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Each as written: one in another case may be another name.
+        var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var token in parser.GetTokenStream(reader, out _))
         {
             if (token.TokenType == TSqlTokenType.Identifier)

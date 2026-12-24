@@ -169,20 +169,24 @@ internal sealed class QueryLevels(DatabaseModel model, IReadOnlyList<QueryFile> 
         private readonly HashSet<string> found = new(NameComparison.Folded);
 
         /// <summary>Those not all ASCII, which alone may be the same as a name that isn't one of <see cref="found"/>, by their accents.</summary>
-        private readonly HashSet<string> accented = new(NameComparison.Folded);
+        private readonly HashSet<string> accented = new(StringComparer.Ordinal);
+
+        /// <summary>Every one, as written.</summary>
+        private readonly HashSet<string> written = new(StringComparer.Ordinal);
 
         public bool Any => found.Count > 0;
 
         public void Add(string name)
         {
             found.Add(name);
+            written.Add(name);
             if (!Ascii.IsValid(name))
                 accented.Add(name);
         }
 
         /// <summary>Whether one of the names is <paramref name="name"/>, as the database compares <paramref name="names"/>.</summary>
         public bool Has(string name, NameComparison names) =>
-            found.Contains(name) || (Ascii.IsValid(name) ? accented : found).Any(f => names.Compare(f, name) == NameMatch.Same);
+            found.Contains(name) || (Ascii.IsValid(name) ? accented : written).Any(f => names.Compare(f, name) == NameMatch.Same);
 
         public override void Visit(Identifier node) => Add(node.Value);
     }

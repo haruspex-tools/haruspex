@@ -31,7 +31,7 @@ namespace Haruspex.SqlServer.Inference;
 /// </remarks>
 internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnings, Summaries summaries)
 {
-    private readonly HashSet<string> warned = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> warned = new(NameComparison.Folded);
 
     /// <summary>
     /// While the body of a trigger SQL Server refuses to create is followed, what <see cref="Refused"/> says of it, so that a ROLLBACK

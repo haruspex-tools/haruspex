@@ -35,6 +35,16 @@ public class NameMapTests
     }
 
     [Fact]
+    public void A_name_added_in_two_cases_is_found_by_the_one_the_collation_may_take_for_it()
+    {
+        var map = new NameMap<int>(NameComparison.For("Latin1_General_100_CS_AI"));
+        map.Add("CAFÉ", 1);
+        map.Add("café", 2);
+
+        Assert.Equal(("café", 2), Assert.Single(map.MayBe("cafe")));
+    }
+
+    [Fact]
     public void A_name_it_holds_in_another_case_is_not_added_again()
     {
         var map = new NameMap<int>(NameComparison.For("Latin1_General_100_CS_AS"));

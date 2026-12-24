@@ -9,7 +9,7 @@ namespace Haruspex.SqlServer.Sources;
 /// table, procedure, function and view whose name it holds is doubted. A keyword search would miss an <c>ALTER</c>, so the
 /// names are every identifier in its tokens, which claims less than a search for what it does would.
 /// </summary>
-/// <param name="identifiers">The names it holds, ignoring case; null when not even those are known (an include not found), so that it names every object.</param>
+/// <param name="identifiers">The names it holds, each as written; null when not even those are known (an include not found), so that it names every object.</param>
 /// <param name="at">Where it is.</param>
 /// <param name="mayCreateTriggers">
 /// Whether it may create a trigger: its text may say <c>TRIGGER</c>, in any case, or isn't known (<see cref="UnreadTriggers"/>).
@@ -25,7 +25,7 @@ internal sealed class UnreadDeployment(IReadOnlySet<string>? identifiers, Source
     /// <summary>The names a trigger it may create may be on; null for every name.</summary>
     public IReadOnlySet<string>? TriggerNames { get; } = triggerNames;
 
-    /// <summary>The names it holds, ignoring case; null for every name.</summary>
+    /// <summary>The names it holds, each as written; null for every name.</summary>
     public IReadOnlySet<string>? Identifiers { get; } = identifiers;
 
     /// <summary>Where it is.</summary>
@@ -42,7 +42,7 @@ internal sealed class UnreadDeployment(IReadOnlySet<string>? identifiers, Source
         {
             byName = new NameMap<string>(names);
             foreach (var identifier in Identifiers)
-                byName.TryAdd(identifier, identifier);
+                byName.Add(identifier, identifier);
         }
 
         return byName.MayBe(name.Name).Any();

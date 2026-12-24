@@ -30,14 +30,26 @@ public sealed class NameMap<T>(NameComparison names)
     public bool TryAdd(string name, T value)
     {
         ArgumentNullException.ThrowIfNull(name);
-        var index = entries.Count;
-        if (!exact.TryAdd(name, index))
+        if (Contains(name))
             return false;
+        Add(name, value);
+        return true;
+    }
+
+    /// <summary>
+    /// Adds a name, even one it holds in another case: where accents are ignored and case isn't, <c>cafe</c> may be <c>café</c> and
+    /// not <c>CAFÉ</c>.
+    /// </summary>
+    public void Add(string name, T value)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var index = entries.Count;
+        exact.TryAdd(name, index);
         entries.Add((name, value));
         if (names.AsciiKeys(name) is not { } keys)
         {
             unkeyed.Add(index);
-            return true;
+            return;
         }
 
         foreach (var key in keys)
@@ -46,8 +58,6 @@ public sealed class NameMap<T>(NameComparison names)
                 byKey[key] = same = [];
             same.Add(index);
         }
-
-        return true;
     }
 
     /// <summary>The value of <paramref name="name"/> itself, or null.</summary>
