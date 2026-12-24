@@ -258,4 +258,30 @@ public class XmlSchemaObservationTests(SqlServerFixture server)
                 "DECLARE @x xml(DOCUMENT dbo.obs_round) = N'<r hi=\"99.995\" lo=\"-0.005\"/>'; SELECT @x.value('(/r/@hi)[1]', 'decimal(5,2)') AS hi, @x.value('(/r/@lo)[1]', 'decimal(4,2)') AS lo;",
                 """CREATE XML SCHEMA COLLECTION dbo.obs_round AS N'<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:attribute name="hi" use="required"><xs:simpleType><xs:restriction base="xs:decimal"><xs:maxInclusive value="99.995"/></xs:restriction></xs:simpleType></xs:attribute><xs:attribute name="lo" use="required"><xs:simpleType><xs:restriction base="xs:decimal"><xs:minInclusive value="-0.005"/></xs:restriction></xs:simpleType></xs:attribute></xs:complexType></xs:element></xs:schema>';""")).ToString());
     }
+
+    [Theory]
+    // The database's code page is 1252, which lacks Ω and makes it O: a method's path without N is converted before it is read.
+    [InlineData("doc.value({0}'(/r/Ω)[1]', 'int')", "null;7", "5;5")]
+    [InlineData("doc.value({0}'(/r/@Ω)[1]', 'int')", "null;null", "1;1")]
+    [InlineData("doc.exist({0}'/r/Ω')", "False;True", "True;True")]
+    [InlineData("CAST(doc.query({0}'/r/Ω') AS nvarchar(40))", ";<O>7</O>", "<Ω>5</Ω>;<Ω>5</Ω>")]
+    [InlineData("(SELECT COUNT(*) FROM t.doc.nodes({0}'/r/Ω') AS n(c))", "0;1", "1;1")]
+    // One the code page holds is read as written.
+    [InlineData("doc.value({0}'(/r/é)[1]', 'int')", "6;6", "6;6")]
+    public async Task An_xml_path_without_n_is_the_text_the_databases_code_page_makes_of_it(string expression, string without, string with)
+    {
+        string[] setup =
+        [
+            """
+            CREATE XML SCHEMA COLLECTION dbo.obs_greek AS N'<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType>
+            <xs:sequence><xs:element name="Ω" type="xs:int"/><xs:element name="é" type="xs:int"/><xs:element name="O" type="xs:int" minOccurs="0"/></xs:sequence>
+            <xs:attribute name="Ω" type="xs:int" use="required"/><xs:attribute name="O" type="xs:int"/></xs:complexType></xs:element></xs:schema>';
+            """,
+            "CREATE TABLE dbo.obs_greeks (n int NOT NULL PRIMARY KEY, doc xml(DOCUMENT dbo.obs_greek) NOT NULL);",
+            "INSERT dbo.obs_greeks VALUES (1, N'<r Ω=\"1\"><Ω>5</Ω><é>6</é></r>'), (2, N'<r Ω=\"1\"><Ω>5</Ω><é>6</é><O>7</O></r>');",
+        ];
+
+        Assert.Equal($"v: {without}", (await Run($"SELECT {expression.Replace("{0}", "", StringComparison.Ordinal)} AS v FROM dbo.obs_greeks AS t ORDER BY n;", setup)).ToString());
+        Assert.Equal($"v: {with}", (await Run($"SELECT {expression.Replace("{0}", "N", StringComparison.Ordinal)} AS v FROM dbo.obs_greeks AS t ORDER BY n;", setup)).ToString());
+    }
 }

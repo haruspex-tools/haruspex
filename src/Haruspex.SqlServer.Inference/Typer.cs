@@ -1063,6 +1063,8 @@ internal sealed partial class Typer(
                 return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The key {Text(pair.JsonKeyName)} of json_object is not a literal, so the object's keys are data.", At(pair.JsonKeyName)));
             if (SqlcmdVariableReference.FirstIn(key.Value) is { } variable)
                 return Value.Unknown(Unsupported(IrUnknownReason.SqlcmdVariable, $"The key {Text(key)} of json_object holds the SQLCMD variable {variable}, which a deployment replaces with its value, so the object's keys are not known.", At(key)));
+            if (OtherText(model, key) is { } other)
+                return Value.Unknown(Unsupported(IrUnknownReason.JsonShapeUnknown, $"A key of json_object may not be the one written: {other}.", At(key)));
             if (!keys.Add(key.Value))
                 return Value.Unknown(Unsupported(IrUnknownReason.DuplicateColumn, $"The key '{key.Value}' is used more than once in json_object, which writes it twice.", At(pair.JsonKeyName)));
 

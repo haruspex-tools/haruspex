@@ -274,6 +274,7 @@ split into parts along the constructs it covers. The families today:
 | Set operations and joins | `SetJoinTests` | `SetJoinObservationTests` | `tests/fixtures/sets` | "Set operations", "CROSS JOIN and FULL OUTER JOIN", "OPENJSON" |
 | Combining types | `SetTypeTests` | `SetTypeObservationTests`, `SetTypeGridTests` | `tests/fixtures/bazaar` | "Combining types" |
 | JSON traced | `JsonTracingTests` | `JsonTracingObservationTests` | `tests/fixtures/kits` | "JSON built here, traced", "OPENJSON" |
+| JSON keys and JSON and XML paths without `N` | `JsonOtherTextTests`, `XmlSchemaTests` | `JsonTracingObservationTests`, `XmlSchemaObservationTests` | none | "Paths into JSON", "XML values" |
 | JSON text that is cut | `JsonTextCutTests` | `JsonTextCutObservationTests` | none | "JSON text that is cut" |
 | JSON assembled as text | `JsonAssembledTests` | `JsonAssembledObservationTests` | `tests/fixtures/beads` | "JSON assembled as text" |
 | `FOR JSON AUTO` and `ROOT` | `ForJsonAutoTests` | `ForJsonObservationTests` (`ForJsonObservationTests.Auto.cs`) | `tests/fixtures/nests` | "FOR JSON AUTO and ROOT", [decision 0144](docs/decisions/0144-for-json-auto-is-typed-from-observed-nesting.md) |

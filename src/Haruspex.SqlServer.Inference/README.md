@@ -3130,8 +3130,8 @@ inferred the same way, for its callers. The schema refuses a value only where a 
   key is never read there. A read of the object's own key that fails on `{}` takes that variant away. A place that keeps `null` is nullable, with the reason `parameter` naming the read.
 - **What stays a string.** Any other use of the parameter, the first in the body (`IrNotInferredBecause.OtherUse`); a test of it
   by `ISJSON` (`IrNotInferredBecause.IsJsonTest`), which lets the procedure handle text that isn't JSON; and a path that isn't a
-  literal or has an index step (`IrNotInferredBecause.PathNotRead`). Where the body reads the parameter as JSON anywhere, the IR
-  parameter's `contentNotInferred` says which stops it and where, and `explain` names what to change.
+  literal, has an index step or may not be read as written, as "Paths into JSON" says
+  (`IrNotInferredBecause.PathNotRead`). Where the body reads the parameter as JSON anywhere, the IR parameter's `contentNotInferred` says which stops it and where, and `explain` names what to change.
 - **Passed on whole** to a procedure or function of the project (`EXEC`, `INSERT … EXEC`, a table-valued function in `FROM`, a
   scalar function's call), the parameter takes what the callee reads of its own parameter (`ParameterReads.Contents.Passed`,
   memoised per routine). The callee's tree joins the caller's root (`Node.Absorb`): what it keeps always, what it fails on only
@@ -3285,6 +3285,15 @@ fixture's `parcel_paths`. Why: [decision 0097](../../docs/decisions/0097-a-path-
 `JSON_VALUE`, `json_query` with a path and `OPENJSON` read JSON at a path. Where the JSON's shape is known (built here, or a
 column's declared JSON) and the path is a literal the reader reads, the path is walked along the type, the abstract counterpart of
 the server's walk of a document: each step finds the type there, and says whether it may find nothing or `null`, and why.
+
+**A path or key without `N` is converted to the database's code page before it is read** (`Typer.OtherText`): in a database of code
+page 1252, `'$."Ω"'` finds the key `O`, and `JSON_OBJECT('Ω': 1)` writes `{"O":1}`
+(`A_json_path_or_key_without_n_is_the_text_the_databases_code_page_makes_of_it`). So one is read only where that code page holds each
+of its characters (`CodePages`), or it is ASCII where the database's collation isn't known. Any other isn't read: `json_query`,
+`JSON_MODIFY`, `JSON_PATH_EXISTS` and `JSON_OBJECT` give an unknown, `json-shape-unknown`, that says to write `N'…'`, while `JSON_VALUE` and
+`OPENJSON` keep only what holds at any path. `JSON_OBJECTAGG` claims nothing of its key. `JSON_MODIFY` and `JSON_PATH_EXISTS` are
+unknown for any path without `N` outside ASCII, as such a literal isn't typed. A path in `OPENJSON … WITH`, `ROOT('Ω')` and a
+column's name written `'Ω'` keep their text on the server, and are read as written.
 
 **The grammar**, as observed (`A_path_is_read_as_the_server_reads_it`, `A_path_the_server_does_not_read_is_an_error_on_every_call`):
 `lax` or `strict`, in lower case only (`LAX $` is error 13607), with or without a blank before `$`; then keys and indexes, with
@@ -3594,7 +3603,9 @@ unit tests are `XmlTests`, `XmlExpressionTests` and `XmlSchemaTests`, and the fi
   node the schemas require is there. Only a table's column, a variable or a parameter declared `xml(collection)`, and a node that
   `nodes()` gives over one, are read so, and only a path of named child elements, perhaps ending in an attribute, with or without
   `[1]`, after a prolog of `declare namespace` and `declare default element namespace`; a batch with `WITH XMLNAMESPACES` proves
-  nothing. Where every step of `value()`'s path is required and its last node is an attribute, or an element of a simple type or
+  nothing. A path without `N` is converted to the database's code page first, so `'/r/Ω'` reads `O` under 1252, and one that code
+  page isn't known to hold proves nothing (`Typer.OtherText`, "Paths into JSON";
+  `An_xml_path_without_n_is_the_text_the_databases_code_page_makes_of_it`). Where every step of `value()`'s path is required and its last node is an attribute, or an element of a simple type or
   simple content that isn't nillable, it is NULL only where `x` is (`A_required_node_s_value_is_never_null_in_a_typed_instance`;
   `xsi:nil` gives NULL, `A_nil_element_s_value_is_null`; the server refuses `value()` of other content, 9314). A `DOCUMENT`
   instance's top-level element is required only when the collection declares one global element that isn't abstract, since any

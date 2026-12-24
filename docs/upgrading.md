@@ -214,6 +214,13 @@ examples of what 0.1.0 does, not all of it:
     the union under `"values": "exact"`, named `Ω`; and a `CASE` over such a filter could be typed never null and be null. Now no set is
     claimed where the text may change. Text outside ASCII keeps its set only where the database's `collation` is known, its code page holds the
     text, and the column is `nvarchar` or of the same code page. Write `N'Ω'` to compare with the character itself.
+  - **A JSON path or key without `N`** was read as written, though SQL Server converts it to the database's code page too: `'$."Ω"'` finds `O`
+    under code page 1252, and `JSON_OBJECT('Ω': 1)` writes it. One with text outside ASCII now gives an unknown, or for `JSON_VALUE` and `OPENJSON`
+    a plain type, and a parameter's JSON isn't inferred from it, unless the database's `collation` is known and its code page holds the text.
+    Write `N'$."Ω"'`. A path in `OPENJSON … WITH` isn't converted, and is read as before.
+  - **An XML method's path without `N`** was followed in the schema collection as written, though SQL Server converts it as it does a JSON path:
+    `'(/r/Ω)[1]'` was typed never null where the collection requires `Ω`, and SQL Server read `O`. Where the code page isn't known to hold the
+    text, nothing is taken from the collection now. Write `N'(/r/Ω)[1]'`.
   - **A literal continued on the next line**, with a backslash before the line break, held both. The server removes them, so its length, its set
     of values, and a description or a column's name written so, no longer have them.
 - **`OUTPUT inserted.… INTO` on a table with an `INSTEAD OF` trigger** was typed as the stored row, though SQL Server gives the row the statement

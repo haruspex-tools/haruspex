@@ -529,4 +529,40 @@ public class XmlSchemaTests
         Assert.Equal([IrNullRule.XmlValue], Rules(qualified, "v"));
         Assert.Empty(Field(unqualified, "v").NullableBecause);
     }
+
+    // ---- a path without N ---------------------------------------------------------------------------------------------
+
+    private const string Greek = """
+        CREATE XML SCHEMA COLLECTION dbo.greek AS N'<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:sequence>
+        <xs:element name="Ω" type="xs:int"/><xs:element name="é" type="xs:int"/><xs:element name="O" type="xs:int" minOccurs="0"/></xs:sequence></xs:complexType></xs:element></xs:schema>';
+        GO
+        CREATE TABLE dbo.t (id int NOT NULL, doc xml(DOCUMENT dbo.greek) NOT NULL);
+        """;
+
+    private static IrDocument Under(string? collation, string query) =>
+        InferProcedure.InferUnder(collation, "dbo.p", ("t.sql", Greek), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{query}"));
+
+    [Theory]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", "Ω", false)]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", "é", true)]
+    [InlineData("Greek_CI_AS", "Ω", true)]
+    [InlineData("Greek_CI_AS", "é", false)]
+    [InlineData(null, "é", false)]
+    public void A_path_without_n_is_followed_only_where_the_databases_code_page_holds_it(string? collation, string name, bool followed)
+    {
+        // An_xml_path_without_n_is_the_text_the_databases_code_page_makes_of_it: under 1252 '/r/Ω' reads O, which may be missing.
+        var doc = Under(collation, $"SELECT doc.value('(/r/{name})[1]', 'int') AS v, doc.value(N'(/r/{name})[1]', 'int') AS n FROM dbo.t;");
+
+        Assert.Equal(followed ? [] : [IrNullRule.XmlValue], Rules(doc, "v"));
+        Assert.Empty(Rules(doc, "n"));
+    }
+
+    [Fact]
+    public void Nodes_at_a_path_without_n_that_may_be_another_gives_a_node_of_no_known_declaration()
+    {
+        static IrDocument Nodes(string n) => Under("SQL_Latin1_General_CP1_CI_AS", $"SELECT r.c.value('.', 'int') AS v FROM dbo.t AS o CROSS APPLY o.doc.nodes({n}'/r/Ω') AS r(c);");
+
+        Assert.Equal([IrNullRule.XmlValue], Rules(Nodes(""), "v"));
+        Assert.Empty(Rules(Nodes("N"), "v"));
+    }
 }
