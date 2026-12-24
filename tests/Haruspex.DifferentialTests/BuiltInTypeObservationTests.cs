@@ -190,6 +190,29 @@ public class BuiltInTypeObservationTests(SqlServerFixture server)
         Assert.Equal(asked.Select(a => $"{a.Query}: {Declared(a.Type)}"), asked.Zip(described, (a, d) => $"{a.Query}: {d}"));
     }
 
+    [Fact]
+    public async Task A_type_of_no_precedence_beside_one_it_converts_to_is_accepted()
+    {
+        // The conditions ask for the type the two combine to, outside the derived table that combines them. Accepted when created: 'x' is
+        // no hierarchyid, so some fail when they run.
+        string[] both = ["d.e = 'x'", "d.e = d.e"], strings = ["varchar(20)", "nvarchar(20)", "char(8)", "varchar(max)", "nvarchar(max)"];
+        string[] others = ["varbinary(20)", "varbinary(max)", .. strings];
+        var pairs = strings.Select(s => (Type: "vector(3)", Other: s, Conditions: (string[])[.. both, "d.e = 1", "d.e LIKE 'x'"]))
+            .Concat(others.Select(s => (Type: "hierarchyid", Other: s, Conditions: both)));
+        foreach (var (type, other, conditions) in pairs)
+        {
+            foreach (var (first, second) in new[] { (type, other), (other, type) })
+            {
+                foreach (var condition in conditions)
+                {
+                    string[] setup = [$"CREATE TABLE dbo.obs_pair (id int NOT NULL, a {first} NULL, b {second} NULL);"];
+                    var outcome = await ObservedCall.Run(server, setup, $"CREATE PROCEDURE dbo.obs_pairs AS SELECT 1 AS z FROM (SELECT CASE g.id WHEN 1 THEN g.a ELSE g.b END AS e FROM dbo.obs_pair AS g) AS d WHERE {condition};");
+                    Assert.True(outcome.Error is null, $"{first}, {second}, {condition}: {outcome.Error}");
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// The types the catalogue says <c>COALESCE</c> of these two gives: the one of higher precedence (either, when they rank
     /// the same), except that of two types of a length, strings or binary, it is of the higher one's family, national if either

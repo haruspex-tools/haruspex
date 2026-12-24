@@ -1,12 +1,14 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using Testcontainers.MsSql;
 
 namespace Haruspex.DifferentialTests.Server;
 
 /// <summary>
 /// The server the query maker's batches run on (spike QM1, <c>QueryMaker/README.md</c>): the one <c>HARUSPEX_TEST_SQLSERVER</c>
-/// names, never a container, since a batch is run by hand, on purpose, and only by an explicit test. Each batch has a database of
+/// names, or a container of the run's own where it names none (<see cref="StartAsync"/>). Each batch has a database of
 /// its own, named <c>hxqm1_</c> with its seed, which it creates and drops; it never touches the shared test database.
 /// </summary>
 internal static class QueryMakerServer
@@ -28,15 +30,35 @@ internal static class QueryMakerServer
     /// <summary>How long one call may run: a generated query with four sources over thirty rows each takes well under a second.</summary>
     public static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(10);
 
-    public static string? Server =>
-        Environment.GetEnvironmentVariable(SqlServerFixture.ServerVariable) is { Length: > 0 } server ? server : null;
+    /// <summary>The server named, or the one <see cref="StartAsync"/> started.</summary>
+    private static string? Server
+    {
+        get => Environment.GetEnvironmentVariable(SqlServerFixture.ServerVariable) is { Length: > 0 } server ? server : field;
+        set;
+    }
+
+    /// <summary>
+    /// Starts a container of the pinned image when no server is named, as <see cref="RestartedServer"/> does, and removes it when
+    /// what this returns is disposed. Its password is made for the run and never printed.
+    /// </summary>
+    public static async Task<IAsyncDisposable?> StartAsync(Action<string> report)
+    {
+        if (Server is not null)
+            return null;
+        ContainerStart.RequireDocker($"the query maker, which {SqlServerFixture.ServerVariable} gives no server, can't run");
+        var password = $"Hx!{Guid.NewGuid():N}aA1";
+        var container = await ContainerStart.StartAsync(_ => new MsSqlBuilder(SqlServerFixture.Image).WithPassword(password).Build(), ContainerStart.Patience, report).ConfigureAwait(false);
+        Server = container.GetConnectionString();
+        return container;
+    }
 
     /// <summary>A database of the batch's own, dropped when it is disposed.</summary>
     public static async Task<ScratchDatabase> CreateAsync(int seed)
     {
         var server = Server ?? throw new InvalidOperationException($"{SqlServerFixture.ServerVariable} is not set: the query maker needs a server of its own to run on.");
         var name = $"{Prefix}{seed.ToString(CultureInfo.InvariantCulture).Replace('-', 'm')}_{Guid.NewGuid():N}"[..40];
-        await ExecuteOnMasterAsync(server, $"CREATE DATABASE [{name}];").ConfigureAwait(false);
+        var databases = Databases(server);
+        await databases.CreateAsync(name).ConfigureAwait(false);
         var connection = new SqlConnectionStringBuilder(server)
         {
             InitialCatalog = name,
@@ -44,11 +66,53 @@ internal static class QueryMakerServer
             ApplicationName = "haruspex-query-maker",
             CommandTimeout = (int)CallTimeout.TotalSeconds,
         };
-        return new ScratchDatabase(connection.ConnectionString, () => DropAsync(server, name));
+        return new ScratchDatabase(connection.ConnectionString, () => databases.DropAsync(name));
     }
 
-    private static Task DropAsync(string server, string name) =>
-        ExecuteOnMasterAsync(server, $"IF DB_ID(N'{name}') IS NOT NULL BEGIN ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{name}]; END;");
+    private static readonly Lock Starting = new();
+    private static RunDatabases? running;
+
+    /// <summary>
+    /// The run's databases. SIGTERM (<c>timeout</c>, <c>docker stop</c>, a cancelled job) and process exit drop them, as
+    /// <see cref="SqlServerFixture"/> does its own and for its reasons: a batch's own drop isn't always reached then.
+    /// </summary>
+    private static RunDatabases Databases(string server)
+    {
+        lock (Starting)
+        {
+            if (running is null)
+            {
+                running = new RunDatabases(name => ExecuteOnMasterAsync(server, $"CREATE DATABASE [{name}];"), name => DropAsync(server, name));
+#pragma warning disable CA2000 // Disposed at process exit, below: a registration that is collected ends its own.
+                var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ => running.StopOnExit());
+#pragma warning restore CA2000
+                AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+                {
+                    running.StopOnExit();
+                    terminate.Dispose();
+                };
+            }
+
+            return running;
+        }
+    }
+
+    private static async Task DropAsync(string server, string name)
+    {
+        // A call still running when SIGTERM starts the drop can take the single user's place between the ALTER and the DROP.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await ExecuteOnMasterAsync(server, $"IF DB_ID(N'{name}') IS NOT NULL BEGIN ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{name}]; END;").ConfigureAwait(false);
+                return;
+            }
+            catch (SqlException) when (attempt < 5)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt)).ConfigureAwait(false);
+            }
+        }
+    }
 
     private static async Task ExecuteOnMasterAsync(string server, string sql)
     {

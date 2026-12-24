@@ -10,7 +10,7 @@ what each part claims, and what a program that writes or reads one must do. *Mus
 *must not* and *may* have their usual meanings. The format's JSON Schema, generated from the model, is
 [`schemas/ir`](../../schemas/ir/README.md), a file per version, each at an address that names it; the reasons behind the format are in the
 guide's chapter [The IR as a contract](../../docs/internals/10-the-ir-as-a-contract.md). What SQL Server's constructs give in
-the IR's terms is the SQL Server front end's, in [its README](../Haruspex.SqlServer.Inference/README.md#what-each-construct-gives-in-the-ir).
+the IR's terms is in [a page of its own](../../docs/ir-by-construct.md).
 
 The IR is the product: front ends write it, emitters read it, and it is a file, so each side can be written in whatever
 language suits it; an npm package reads it for one written in JavaScript or TypeScript
@@ -632,7 +632,7 @@ parameter and refuses a typed one
 `int32`, `int64`, `decimal` or `float`, and a `datetime` as `local` (no offset) or `offset`. Dates, times, identifiers and bytes
 are kinds, not strings, because in JSON they arrive as strings in a known format and in a rowset as a driver's native
 values, so an emitter can validate them only if it knows which each one is. What each kind's JSON value looks like is the
-front end's to say, from what its engine writes ([SQL Server's](../Haruspex.SqlServer.Inference/README.md#scalars-in-json)).
+front end's to say, from what its engine writes ([SQL Server's](../../docs/ir-by-construct.md#scalars-in-json)).
 
 ## Null reasons
 
@@ -875,7 +875,7 @@ true. A parameter's facets are its declared type's: what SQL Server keeps of a v
 that type, cutting a string short or rounding a decimal without an error. So they hold inside the body, and they are also the
 rule a client checks a value against before sending it
 ([decision 0054](../../docs/decisions/0054-a-parameter-is-checked-against-its-declared-type.md)). Where SQL Server's front end finds them, and
-which constraints it trusts, is in [its README](../Haruspex.SqlServer.Inference/README.md#facets-from-types-and-constraints).
+which constraints it trusts, is in [what each construct gives](../../docs/ir-by-construct.md#facets-from-types-and-constraints).
 
 ## Results
 
@@ -956,12 +956,13 @@ of one name win, where `mssql` collects them into an array.
 ## The SQL type a scalar keeps
 
 A scalar's `sql` is the source's own name for its type, which the format doesn't define. The IR has no fact yet for a date or
-time type's range or the places of its fraction, so four readers parse `sql` for them, by the names SQL Server's front end
+time type's range or the places of its fraction, nor for what tells `float` from `real` or `varchar(max)` from `nvarchar(max)`, so four readers parse `sql` for them, by the names SQL Server's front end
 spells ([decision 0041](../../docs/decisions/0041-a-type-is-spelt-with-its-defaults-written-out.md)): `date`, `time(n)`, `datetime2(n)`, `datetimeoffset(n)`, `datetime` and `smalldatetime`,
 with `n` from 0 to 7. `IrFit` asks by them whether a procedure takes every date or time an application sends, and `IrCombination`
 which of two types both procedures take; the Zod emitter (`DateTimes`) and the JSON Schema emitter (`SentScalars`) check a date
 or time parameter's range and fraction by them. All four read the name through `IrDateTimes`, which holds the one pattern that
-spells these types. `IrCombination` also spells a combined decimal from
+spells these types. `IrFit` and `IrCombination` ask of a number or a string through `IrSqlTypes`, by the name before its length: whether every
+value of one type is kept by the other ([decision 0241](../../docs/decisions/0241-a-type-fits-only-where-the-server-keeps-every-value.md)). `IrCombination` also spells a combined decimal from
 `decimal(p,s)` or `numeric(p,s)`, and `IrFit` compares two types it doesn't model by the name an unknown gives them in its
 `detail` ("The type hierarchyid is not modelled yet.").
 

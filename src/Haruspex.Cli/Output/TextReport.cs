@@ -71,6 +71,19 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
             error.WriteLine(closing);
     }
 
+    /// <summary>What a fit doesn't say of a parameter's JSON, wherever one is claimed and a procedure that reads some may have changed; empty otherwise.</summary>
+    private static string NotCompared(ModuleReport module)
+    {
+        const int Named = 3;
+        var procedures = module.JsonNotCompared;
+        if (procedures.Count == 0)
+            return "";
+        List<string> names = [.. procedures.Take(Named).Select(Visible.Of)];
+        if (procedures.Count > Named)
+            names.Add($"{procedures.Count - Named} more");
+        return $" That doesn't cover the type each key of a parameter's JSON is read into, and {EnglishList.Of(names)} may have changed one: see https://haruspex.tools/diagnostics/HAR6049.";
+    }
+
     /// <summary>The line naming the files <c>generate</c> removed; null when it removed none.</summary>
     private string? Removed(ModuleReport module) =>
         module.Removed.Count == 0 ? null : $"Removed {EnglishList.Of([.. module.Removed.Select(Shown)])}, which this run no longer writes.";
@@ -121,12 +134,12 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
                 (null, { } baseline) => $"It fits the baseline {Shown(baseline)}.",
                 (null, null) => "",
             };
-            return $"haruspex: {OneLine(module, counted)}. {verdict}";
+            return $"haruspex: {OneLine(module, counted)}. {verdict}{NotCompared(module)}";
         }
         if (module.Since is SinceLastRun.Compared { Nothing: true } && module.Removed.Count == 0)
             return $"haruspex: nothing changed since the last run: {OneLine(module, counted)}.";
 
-        var combined = module.Baseline is { } against ? $" Its types work against the baseline {Shown(against)} too." : "";
+        var combined = module.Baseline is { } against ? $" Its types work against the baseline {Shown(against)} too.{NotCompared(module)}" : "";
         var lines = new List<string> { $"haruspex: {counted}. Wrote {WrittenFiles(module)}.{combined}" };
         if (Removed(module) is { } removed)
             lines.Add(removed);

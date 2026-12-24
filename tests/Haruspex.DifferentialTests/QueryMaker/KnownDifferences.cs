@@ -6,44 +6,12 @@ using Haruspex.Ir;
 namespace Haruspex.DifferentialTests.QueryMaker;
 
 /// <summary>
-/// Type differences of a cause already known and recorded as a bug of its own, which a batch counts apart instead of reporting
-/// as findings, so that a new finding stands out. The check still runs: a difference is set aside only when its shape is the
-/// known cause's, and every other difference is reported.
+/// Broken claims that the documentation gives as limits, which a batch counts apart instead of reporting as findings, so that a
+/// new finding stands out. The check still runs: a claim is set aside only when its shape is the limit's, and every other is
+/// reported. A bug is never set aside here: it is a case in <c>cases/</c> (README.md), replayed by the suite.
 /// </summary>
 internal static class KnownDifferences
 {
-    /// <summary>
-    /// QM1-a, recorded as a bug of its own: SQL Server folds a <c>CASE</c> or <c>IIF</c> whose condition is a constant, and a
-    /// <c>COALESCE</c> whose first argument is one, to the branch that survives, and describes that branch's type alone, where
-    /// the IR gives the type of every branch combined. Folding keeps the family of the precedence type, so it changes only the
-    /// length and digits, never wider than the IR's, the spelling of numeric and decimal (a literal's is numeric, a column's
-    /// decimal, so it follows the branch left), and a varying type to the fixed one of a branch (varchar(12) to char(4)).
-    /// </summary>
-    public const string Folding = "QM1-a: the server folds a constant CASE, IIF or COALESCE and describes a narrower type";
-
-    /// <summary>The known cause of the difference between the IR's <paramref name="ours"/> and the server's <paramref name="theirs"/>, or null.</summary>
-    public static string? Of(string ours, string theirs)
-    {
-        var (ourName, ourSizes) = Parse(ours);
-        var (theirName, theirSizes) = Parse(theirs);
-        if (!(ourName == theirName || Folds.Contains((ourName, theirName))) || ourSizes.Length != theirSizes.Length)
-            return null;
-        if (ourSizes.Zip(theirSizes).Any(p => p.Second > p.First))
-            return null;
-
-        // A decimal's whole digits too: decimal(10,0) is not narrower than decimal(10,4), whose whole part is six digits.
-        if (IsDecimal(ourName) && ourSizes.Length == 2 && theirSizes[0] - theirSizes[1] > ourSizes[0] - ourSizes[1])
-            return null;
-        return Folding;
-    }
-
-    private static bool IsDecimal(string name) => name is "DECIMAL" or "NUMERIC";
-
-    // The IR's type, then the server's, where folding changes the name. A fixed type in the IR and a varying one from the
-    // server was never seen, and is still reported.
-    private static readonly HashSet<(string, string)> Folds =
-        [("NUMERIC", "DECIMAL"), ("DECIMAL", "NUMERIC"), ("VARCHAR", "CHAR"), ("NVARCHAR", "NCHAR"), ("VARBINARY", "BINARY")];
-
     /// <summary>
     /// A documented limit (the Inference README's claims, on <c>WITHOUT_ARRAY_WRAPPER</c>): a <c>FOR JSON</c> result without
     /// its array wrapper is claimed as one object even where the query may return several rows, whose text is then several
@@ -64,7 +32,7 @@ internal static class KnownDifferences
     /// </summary>
     public static string? Of(Validation.Violation violation, IrObject target)
     {
-        if (violation.Claim == "a string holding JSON" && SeveralObjects(violation.Value))
+        if (violation.Claim == "a string holding JSON" && SeveralObjects(violation.Text ?? Quoted(violation.Value)))
             return WithoutArrayWrapperColumn;
         if (violation.Claim != "valid JSON" || !violation.Value.Contains("is invalid after a single JSON value", StringComparison.Ordinal))
             return null;
@@ -76,14 +44,27 @@ internal static class KnownDifferences
             : null;
     }
 
-    // Whether a violation's value, written as a JSON string and not cut short, holds text that is not JSON but in brackets is
-    // an array of two or more objects: what WITHOUT_ARRAY_WRAPPER writes over several rows.
-    private static bool SeveralObjects(string value)
+    // The text a value written as a JSON string holds, or null.
+    private static string? Quoted(string value)
     {
         try
         {
-            if (JsonNode.Parse(value) is not JsonValue quoted || !quoted.TryGetValue<string>(out var text))
-                return false;
+            return JsonNode.Parse(value) is JsonValue quoted && quoted.TryGetValue<string>(out var text) ? text : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    // Whether a text is not JSON but in brackets is an array of two or more objects: what WITHOUT_ARRAY_WRAPPER writes over
+    // several rows.
+    private static bool SeveralObjects(string? text)
+    {
+        if (text is null)
+            return false;
+        try
+        {
             try
             {
                 JsonNode.Parse(text);
@@ -99,18 +80,5 @@ internal static class KnownDifferences
         {
             return false;
         }
-    }
-
-    /// <summary>A type's name and the numbers in its parentheses, with <c>max</c> as the largest.</summary>
-    private static (string Name, long[] Sizes) Parse(string type)
-    {
-        var open = type.IndexOf('(', StringComparison.Ordinal);
-        if (open < 0)
-            return (type.Trim().ToUpperInvariant(), []);
-        var name = type[..open].Trim().ToUpperInvariant();
-        var sizes = type[(open + 1)..].TrimEnd(')').Split(',')
-            .Select(s => s.Trim() is var t && t.Equals("max", StringComparison.OrdinalIgnoreCase) ? long.MaxValue : long.Parse(t, CultureInfo.InvariantCulture))
-            .ToArray();
-        return (name, sizes);
     }
 }

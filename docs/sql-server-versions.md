@@ -15,7 +15,8 @@ that image lacks: they run on the same build with the package added, on a develo
 
 **A compatibility level isn't a version.** A database at level 150 on SQL Server 2025 is run by the 2025 engine, which keeps some of
 the older behaviour and not the rest. The tables here say what the 2025 server does at each level, and nothing of what SQL Server
-2019, whose own level is 150, does.
+2019, whose own level is 150, does. Nor is a database's level always its project's: a publish may leave another
+([what haruspex assumes](../README.md#what-it-guarantees-and-what-it-cant-see)).
 
 ## What ran at which level
 

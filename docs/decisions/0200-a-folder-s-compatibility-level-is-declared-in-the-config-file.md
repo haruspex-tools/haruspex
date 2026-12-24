@@ -50,6 +50,7 @@ owner could say it only by writing a project file around the scripts.
 **Alternatives.**
 - *Let the setting win over a project's or a package's level.* The database deployed from the project has the project's level, so a
   stale setting would give types that are wrong, and a warning would be all that said so.
+  Corrected on 23 Dec 2026: the database doesn't always have the project's level, as the amendment below says.
 - *Take any whole number.* A level the server doesn't support is a slip, such as 16 for 160, and every comparison with it would
   still give an answer.
 - *Record the level the source gives too.* It is read from the source and is nobody's assumption, so recording it would change
@@ -61,5 +62,13 @@ owner could say it only by writing a project file around the scripts.
 **Reason.** The level is a fact about the database that only its owner knows, so it is a declaration, recorded where the claims
 that rest on it are read, as a declared session and a declared build are
 ([decision 0122](0122-the-ir-records-the-packages-declared-builds.md)).
+
+**Amended** (23 Dec 2026). A project's level still wins over the setting, but not because the database has it. Observed with DacFx
+170.5.96: a publish with SqlPackage's defaults leaves the level and the collation of a database that exists, and a new database has the
+project's collation and the server's level. With
+`/p:ScriptDatabaseCompatibility=True` and `/p:ScriptDatabaseCollation=True`, the one that exists takes
+both. The project's level wins because it is the one its SQL is written for and built against, and the two can be
+made to agree. That the database has it is an assumption, and [the README](../../README.md#what-it-guarantees-and-what-it-cant-see)
+lists it with the query that checks it.
 
 **See also:** [Configuration](../configuration.md#the-databases-compatibility-level-compatibilitylevel).

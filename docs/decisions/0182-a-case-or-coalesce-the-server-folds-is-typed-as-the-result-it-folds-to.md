@@ -28,6 +28,12 @@ nothing, so the result keeps its own type. Each such expression is now typed in 
    which fails when run). Where folding to each possible result and not folding give one type, that is the type. Elsewhere
    it is unknown, the reason naming what the server may fold.
 
+**Amended** (23 Dec 2026). A call of a user's scalar function over a column or a variable is not always never folded: from level 150, or under a hint that
+sets it, the server inlines a simple one, and folds what it returns. `ISNULL(IIF(dbo.two(id) = 2, NULLIF('a', 'a'), 'crate'), 'order')`, over a function whose body is
+`RETURN 2`, returned `'o'` where the IR said `'a'`, `'crate'` or `'order'`. Such a call now may be folded unless the function's body shows
+otherwise ("A scalar function the server inlines", in the Inference README). Taking every such call as one that may be folded was simpler, but would have made
+`CASE WHEN dbo.is_open(@id) = 1 THEN 'yes' ELSE 'no' END` unknown for a function that reads a table, which the server never folds.
+
 A procedure made with `ANSI_NULLS` off takes nothing as worked out, since no folding there was observed.
 
 **Context.** A random query maker, run against the test server, found twelve fields over six seeds where haruspex gave the chain's type and the

@@ -53,6 +53,24 @@ public partial class MarkdownLinkTests
         Assert.Equal(["notes", "notes-1", "notes-2"], Anchors("# Notes\n## Notes\n### Notes\n").Order(StringComparer.Ordinal));
 
     [Fact]
+    public void Markdown_another_test_writes_for_its_own_run_is_not_the_repository_s()
+    {
+        // Other tests fill and delete these folders while this project runs, so a file listed from one may be gone when it is read.
+        var folder = Directory.CreateDirectory(Path.Combine(RepositoryPaths.EmitCheck, "accept", Guid.NewGuid().ToString("N")));
+        try
+        {
+            var written = Path.Combine(folder.FullName, "written.md");
+            File.WriteAllText(written, "# Written by a test");
+
+            Assert.DoesNotContain(written, MarkdownText.Files(RepositoryPaths.EmitCheck));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void A_link_inside_code_is_not_a_link() =>
         Assert.Equal(["real.md"], Links("[a](real.md)\n`[b](inline.md)`\n```\n[c](fenced.md)\n```\n").Select(l => l.Target));
 

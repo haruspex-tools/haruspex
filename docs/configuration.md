@@ -565,7 +565,8 @@ their key constraints are then claimed, on your word that every one is enforced.
 
 A column without `COLLATE` takes the database's default collation. A `.dacpac` records it, and a `.sqlproj` gives it; a folder
 of scripts doesn't, so `collation` declares it. A package's or a project's own wins, and one that disagrees with `collation` is
-a warning ([HAR6010](diagnostics/HAR6010.md)). The name must be one SQL Server 2025 has, as `sys.fn_helpcollations()` lists
+a warning ([HAR6010](diagnostics/HAR6010.md)). The database may still have another than its project
+([what haruspex assumes](../README.md#what-it-guarantees-and-what-it-cant-see)). The name must be one SQL Server 2025 has, as `sys.fn_helpcollations()` lists
 them, in any case, and not one of Unicode only (such as `Indic_General_100_CI_AS`), which no database can have; any other is
 an error at the setting ([HAR3005](diagnostics/HAR3005.md)). A name haruspex can't place
 is never read as some other collation's, which a misspelt `_UTF8` would otherwise be: the lengths of `char` and `varchar`
@@ -600,7 +601,8 @@ at the setting ([HAR3005](diagnostics/HAR3005.md)).
 
 - **A source's own level wins.** A package's or a project's is the one used, and one that disagrees with `compatibilityLevel` is a
   warning ([HAR6050](diagnostics/HAR6050.md)). A project whose `CompatibilityMode` haruspex can't evaluate says so
-  ([HAR1008](diagnostics/HAR1008.md)), and the declared level is then used.
+  ([HAR1008](diagnostics/HAR1008.md)), and the declared level is then used. The database may still have another level than its
+  project ([what haruspex assumes](../README.md#what-it-guarantees-and-what-it-cant-see)).
 - **A level may take a claim away.** Declared 120, `STRING_SPLIT` is unknown, since a database at 120 doesn't have it.
 - **It is your word**, so change it when the database's level changes. An `ALTER DATABASE` in a script isn't read for it. The IR
   records the level where it was used (`source.compatibilityLevel`), each generated file's header says it, and `check` fails when it
@@ -1399,9 +1401,21 @@ content by a value the baseline's content admits
 
 | Change | Results (to the application) | Parameters (to the database) |
 |---|---|---|
-| Fails the check | a key or result set removed; a value that may now be null, a key that may now be left out, a key left out when null that may now arrive as `null`, a result that may now be absent or not be sent; a type of another kind; a length, range, number of digits, number of rows or value set widened; a procedure gone | a parameter added without a default, removed, narrowed (a date or time to a narrower range or a coarser fraction too), of a type now unknown, of a CLR type or typed `xml` whose definition changed or isn't held in both documents, of a table type whose definition changed so that a row the application sends may be refused or go to another column, no longer `OUTPUT`, or that lost its default; an `OUTPUT` parameter whose value, which comes back, widened, as a result's would; JSON content that now fails on or loses a value the baseline's content admits, named in the message (a key a strict read requires, a shorter length, a narrower range, fewer digits, a kind no longer kept, a value set or an array's bounds narrowed) |
-| A warning | a new key; a new trailing result set; both fail under `"objects": "strict"` | a parameter added with a default; a key of a parameter's JSON no longer read, or content that can't be shown either way to take what the baseline's admits (HAR6049) |
+| Fails the check | a key or result set removed; a value that may now be null, a key that may now be left out, a key left out when null that may now arrive as `null`, a result that may now be absent or not be sent; a type of another kind; a length, range, number of digits, number of rows or value set widened; a date or time in JSON, written with another number of digits in its fraction; a key added to one variant of a union that another variant may have; a procedure gone | a parameter added without a default, removed, narrowed (a date or time to a narrower range or a coarser fraction, a `float` to a `real` and Unicode text to a `char` or `varchar` too), of a type now unknown, of a CLR type or typed `xml` whose definition changed or isn't held in both documents, of a table type whose definition changed so that a row the application sends may be refused or go to another column, no longer `OUTPUT`, or that lost its default; an `OUTPUT` parameter whose value, which comes back, widened, as a result's would; JSON content that now fails on or loses a value the baseline's content admits, named in the message (a key a strict read requires, a shorter length, a narrower range, fewer digits, a `real` that rounds, a kind no longer kept, a value set or an array's bounds narrowed) |
+| A warning | a new key; an object that may now hold keys it doesn't list; a new trailing result set; all three fail under `"objects": "strict"` | a parameter added with a default; a key of a parameter's JSON no longer read, or content that can't be shown either way to take what the baseline's admits (HAR6049) |
 | Fits | a value that became non-null; a length, range or value set narrowed; keys in another order; a trailing result set the application may find missing (a statement that may not run), gone | a parameter widened, or that gained a default; a CLR type or typed `xml` whose definition both documents hold alike; a table type unchanged, or whose columns widened or became nullable, or that lost a key or CHECK; JSON content that widened, or a parameter that no longer reads its JSON |
+
+**What `check` doesn't see.** The IR doesn't hold the SQL type each key of a parameter's JSON is read into, so a key now read into a coarser
+date or time, a shorter `varbinary`, a `varchar(max)` or a type that converts text is no change to it, and fits, though the database may lose the value or fail on it. Where a
+procedure that reads a parameter's JSON may have changed, the run names it beside "fits": compare those types by hand
+([HAR6049](diagnostics/HAR6049.md)).
+
+Nor does the IR hold the collation of a `varchar` parameter, which is the database's. If the database's collation changes between the two, each such parameter fits,
+though a character its new code page lacks arrives as another without an error, as `é` does from `Latin1_General_CI_AS` to `Cyrillic_General_CI_AS`. The run
+doesn't say so: before changing a database's collation, look at what the application sends in each `varchar`.
+
+`check` compares what a call sends and gets back, not what the procedure does with it. A parameter's default that changes, or a column it writes to
+that becomes shorter or `NOT NULL`, fits too.
 
 ## Warnings acknowledged: `acknowledge`
 

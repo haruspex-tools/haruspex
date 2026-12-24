@@ -116,6 +116,26 @@ internal static class BaselineCheck
         }
     }
 
+    /// <summary>
+    /// The procedures a fit says less of than it seems to: each reads the JSON of a parameter in both documents, and its own script changed between them.
+    /// The IR holds what a key of that JSON takes and not which SQL type reads it, so one now read into a coarser date or a shorter binary is no change
+    /// to it (docs/decisions/0241-a-type-fits-only-where-the-server-keeps-every-value.md). A script is compared by the hash both sources give; where one gives none, as a package does, whether
+    /// it changed isn't known, and the procedure is among them. One that only passes the JSON on to a procedure that changed isn't found.
+    /// </summary>
+    public static IReadOnlyList<string> JsonNotCompared(IrDocument application, IrDocument database)
+    {
+        var known = application.Objects.ToDictionary(o => o.Id, StringComparer.Ordinal);
+        return [.. database.Objects
+            .Where(o => known.TryGetValue(o.Id, out var was) && !Unchanged(was, o)
+                && o.Parameters.Any(p => p.JsonContent is not null && was.Parameters.Any(q => q.Name == p.Name && q.JsonContent is not null)))
+            .Select(o => o.Id)
+            .Order(StringComparer.Ordinal)];
+
+        bool Unchanged(IrObject was, IrObject now) => Script(application, was) is { } before && before == Script(database, now);
+
+        static string? Script(IrDocument document, IrObject obj) => SourceLocation.TryParse(obj.At, out var at) ? document.Source.Files.GetValueOrDefault(at.File) : null;
+    }
+
     /// <summary>A diagnostic at the object's place in the SQL, under the folder it was read from; with no place when there is none.</summary>
     private static Diagnostic At(EmittedModule module, IrObject? obj, DiagnosticCode code, string message) =>
         ModuleRun.Rooted(code.At(obj is not null && SourceLocation.TryParse(obj.At, out var at) ? at : null, message), module.Project);

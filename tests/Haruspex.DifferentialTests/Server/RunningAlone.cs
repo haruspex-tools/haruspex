@@ -13,7 +13,8 @@ namespace Haruspex.DifferentialTests.Server;
 /// The sweeps decrypt beside the other tests: <c>CatalogueSweepGridTests</c>, over the expressions of <c>CatalogueSweep</c>, and
 /// <c>ForJsonObservationTests</c> and <c>ExecObservationTests</c>, over those of <c>AutoPlacement</c>. They make no key and no
 /// ciphertext, and the server recorded no 0x80090010 for any of the three, each run by itself, where it recorded 102 for the tests
-/// here.
+/// here. The query maker's tests and batches decrypt beside the others too, with no key and no ciphertext, and left none by themselves
+/// on 23 Dec 2026, where the tests here left 101.
 /// </remarks>
 [CollectionDefinition(DisableParallelization = true)]
 public sealed class RunningAlone;

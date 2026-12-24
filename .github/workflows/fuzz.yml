@@ -1,0 +1,76 @@
+name: Fuzz
+
+# The query maker (tests/Haruspex.DifferentialTests/QueryMaker/README.md): schemas, data and procedures made from a seed, run on
+# SQL Server, and held to what haruspex claims of them. It never runs on a push or a pull request: what it finds was there
+# before the change, and which seed finds it is luck, so it would fail a change for another's fault.
+on:
+  # Nightly, at 03:41 UTC: off the hour, since GitHub delays or drops scheduled runs at busy times. A run takes about half an
+  # hour of a runner. Weekly ("41 3 * * 1") is the cheaper choice, at a seventh of the minutes and of the seeds.
+  schedule:
+    - cron: "41 3 * * *"
+  # By hand, from the Actions page or `gh workflow run Fuzz --ref <branch> -f seed=1477`: to run a seed again, or to try a branch.
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: The first batch's seed. Left empty, it is made from the run's number.
+        required: false
+        type: string
+      minutes:
+        description: How long to go on, in minutes.
+        required: false
+        default: "20"
+        type: string
+
+# Read-only: it writes nothing to the repository, and opens no issue.
+permissions:
+  contents: read
+
+# One run at a time on a branch, and the later one waits: a run cut short has said nothing.
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  query-maker:
+    name: Query maker
+    runs-on: ubuntu-latest
+    # Twice what a run of 20 minutes takes with its build and its server's start.
+    timeout-minutes: 60
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      # Actions are pinned to commit SHAs, not tags, because a tag can be moved.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      - run: dotnet build tests/Haruspex.DifferentialTests -c Release
+
+      # Its server is a container the test starts and removes. Each run has a thousand seeds of its own, so no two try the same
+      # one, and small batches, so that a run tries more schemas.
+      - name: Run the query maker
+        env:
+          SEED: ${{ inputs.seed }}
+          HARUSPEX_QM_MINUTES: ${{ inputs.minutes || '20' }}
+          HARUSPEX_QM_PROCEDURES: "50"
+          HARUSPEX_QM_KEEP: ${{ runner.temp }}/fuzz
+          HARUSPEX_REQUIRE_SQLSERVER: "1"
+        run: |
+          export HARUSPEX_QM_SEED="${SEED:-$((GITHUB_RUN_NUMBER * 1000))}"
+          echo "The first seed is $HARUSPEX_QM_SEED."
+          dotnet test --no-build --project tests/Haruspex.DifferentialTests -c Release \
+            --filter-class Haruspex.DifferentialTests.QueryMaker.QueryMakerBatchTests --explicit only --output detailed
+
+      # Each batch's report, and each finding as a script ready to be kept as a case.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: fuzz-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fuzz
+          if-no-files-found: warn
+          retention-days: 90

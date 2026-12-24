@@ -58,6 +58,63 @@ public partial class FunctionTests
         Unknown(doc, "b13");
     }
 
+    [Theory]
+    [InlineData("REPLICATE(s, {0})", "varchar(8000)")]
+    [InlineData("SPACE({0})", "varchar(8000)")]
+    [InlineData("STUFF(s, {0}, 1, 'x')", "varchar(8000)")]
+    [InlineData("STUFF(s, 1, {0}, 'x')", "varchar(8000)")]
+    [InlineData("STR(f, {0})", "varchar(8000)")]
+    [InlineData("LEFT(s, {0})", "varchar(10)")]
+    [InlineData("RIGHT(s, {0})", "varchar(10)")]
+    [InlineData("SUBSTRING(s, 1, {0})", "varchar(10)")]
+    public void A_length_the_server_never_folds_leaves_the_widest_type_and_one_it_may_fold_gives_an_unknown(string call, string widest)
+    {
+        // A_length_that_reads_a_column_a_variable_or_a_subquery_is_never_folded_unless_a_constant_decides_past_it.
+        string[] never =
+        [
+            "n", "v", "n * 0 + 2", "n % 1", "@n - 1 + 2", "LEN(@s) - 1", "10 - LEN(s)", "CHARINDEX('x', @s) - 1", "PATINDEX('%x%', s)", "ABS(n)", "DATEPART(month, da)",
+            "CAST(n AS int)", "TRY_CAST(s AS int)", "ISNULL(v, 2)", "ISNULL(NULLIF(CHARINDEX('x', @s), 0) - 1, LEN(@s))", "NULLIF(n, 0)", "COALESCE(v, 2)",
+            "CASE WHEN n > 0 THEN 2 ELSE 2 END", "IIF(v IS NULL, 5, 2)", "IIF(@n = 1, 2, 3)", "IIF(LEN(@s) > 5, 5, LEN(@s))", "(SELECT MAX(t2.n) FROM dbo.t AS t2)",
+        ];
+        Assert.All(never, n => Assert.StartsWith(widest, Typed(WithLength(call, n), "a"), StringComparison.Ordinal));
+
+        // A_length_a_constant_decides_may_be_folded_though_it_reads_a_column_and_which_constants_fold_follows_no_simple_rule. The last
+        // are never folded, but only an observation of each says so, and nothing tells them from @@DATEFIRST.
+        string[] maybe =
+        [
+            "1 + 1", "3 - 1", "7 / 3", "~(-3)", "CAST('2' AS int)", "ABS(-2)", "LEN('ab')", "IIF(1 = 1, 2, n)", "CASE WHEN n = NULL THEN n ELSE 2 END", "COALESCE(2, n)",
+            "@@DATEFIRST", "@@NESTLEVEL + 1",
+        ];
+        Assert.All(maybe, n => Unknown(WithLength(call, n), "a"));
+    }
+
+    [Fact]
+    public void A_max_string_stays_max_whatever_its_length_folds_to()
+    {
+        // The observation of the same name.
+        var doc = Procedure("SELECT REPLICATE(vm, 1 + 1) AS a, STUFF(vm, 1 + 0, 1, 'x') AS b, STUFF(s, 1 + 0, 1, vm) AS c, LEFT(vm, 1 + 1) AS d, SUBSTRING(nm, 1, 1 + 1) AS e FROM dbo.t;");
+        Assert.All(["a", "b", "c", "d"], n => Assert.StartsWith("varchar(max)", Typed(doc, n), StringComparison.Ordinal));
+        Assert.StartsWith("nvarchar(max)", Typed(doc, "e"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("ISNULL(IIF(1 = 1, NULLIF('a', 'a'), REPLICATE(N'', 0 - 1)), 'order')")]
+    [InlineData("ISNULL(IIF(1 = 1, NULLIF('a', 'a'), STUFF(N'a', 1, 1 + 0, N'x')), 'order')")]
+    [InlineData("ISNULL(IIF(1 = 1, NULLIF('a', 'a'), CONCAT(N'', SPACE(0 - 1))), 'order')")]
+    [InlineData("ISNULL(IIF(1 = 1, NULLIF('a', 'a'), LEFT(ns, IIF(1 = 1, 1, n))), 'order')")]
+    [InlineData("ISNULL(SPACE(0 - 1), 12.5)")]
+    [InlineData("ISNULL((SELECT x.a FROM (SELECT IIF(1 = 1, NULLIF('a', 'a'), UPPER(REPLICATE(N'', 0 - 1))) AS a) AS x), 'order')")]
+    public void Isnull_claims_nothing_of_a_value_it_cuts_to_a_length_the_server_may_fold(string expression) =>
+        // Isnull_cuts_to_the_length_a_folded_sum_gives_and_a_number_too_long_for_it_is_an_error_or_null.
+        Unknown(Procedure($"SELECT {expression} AS a FROM dbo.t;"), "a");
+
+    [Fact]
+    public void The_reason_for_a_length_that_may_be_folded_says_to_write_a_literal() =>
+        Assert.Contains("write it as an integer literal", Assert.Single(Procedure("SELECT SPACE(1 + 2) AS a;").Unknowns).Detail, StringComparison.Ordinal);
+
+    private static IrDocument WithLength(string call, string length) =>
+        Procedure($"DECLARE @n int = 1, @s varchar(10) = 'x'; SELECT {call.Replace("{0}", length, StringComparison.Ordinal)} AS a FROM dbo.t;");
+
     [Fact]
     public void Len_datalength_replace_and_string_escape()
     {
