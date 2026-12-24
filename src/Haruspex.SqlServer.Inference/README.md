@@ -3017,7 +3017,7 @@ rule does, which claims neither. No level from 130 to 170 differs, and SQL Serve
 | `json_object`, `json_array`, `json_arrayagg`, `json_objectagg` | with `RETURNING json`, or where any value given is, whatever the others are; else `nvarchar(max)` (`A_constructor_given_a_json_value_is_json_and_any_other_is_nvarchar_max`) |
 | a `FOR JSON` subquery | no: `nvarchar(max)`, even over a `json` column |
 | `json_query`, `json_modify` | as their document is (`Json_query_and_json_modify_follow_their_document_and_openjson_gives_a_column_its_declared_type`) |
-| a column of `OPENJSON … WITH` | as it is declared |
+| a column of `OPENJSON … WITH` | as it is declared, with `AS JSON` or without; without it, a string is parsed into the type (`Openjson_parses_a_string_into_a_json_column_and_gives_null_for_null_an_object_or_an_array`) |
 | `CASE`, `IIF`, `CHOOSE`, `COALESCE`, `UNION ALL` | where any result is (`One_json_value_makes_a_case_a_coalesce_and_a_union_all_json_and_datalength_of_it_an_int`) |
 | `ISNULL` | as its first argument is, or as its second where the first is the NULL literal |
 | a vector, a graph table's id | no |

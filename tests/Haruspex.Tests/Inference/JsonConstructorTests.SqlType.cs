@@ -1,4 +1,5 @@
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 
 namespace Haruspex.Tests.Inference;
 
@@ -178,6 +179,73 @@ public partial class JsonConstructorTests
             ("tables.sql", Tables),
             ("fs.sql", $"CREATE FUNCTION dbo.fs (@i int) RETURNS json AS\nBEGIN\n    RETURN {returned};\nEND;"),
             ("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT {select} AS r FROM dbo.j AS j;"));
+    }
+
+    [Theory]
+    [InlineData("OPENJSON(j.note) WITH (v json '$.v') AS o")]
+    [InlineData("OPENJSON(json_object('v': j.note)) WITH (v json) AS o")]
+    [InlineData("OPENJSON(json_object('v': j.id)) WITH (v json 'strict $.v') AS o")]
+    [InlineData("OPENJSON(j.note) WITH (v json '$.v' AS JSON) AS o")]
+    [InlineData("OPENJSON(json_object('v': json_object('a': j.id))) WITH (v json '$.v' AS JSON) AS o")]
+    public void A_column_declared_json_in_an_openjson_is_of_the_type_json_with_as_json_or_without(string source)
+    {
+        foreach (var given in (string[])["o.v", "json_object('a': o.v)", "CASE WHEN j.id < 3 THEN o.v END", "CASE WHEN j.id < 3 THEN json_object('a': o.v) END"])
+        {
+            NeverText(Read($"json_object('x': {given})"), "x");
+            NeverText(Read($"(SELECT {given} AS x FOR JSON PATH)"), "x");
+            Assert.NotEqual("bigint", (Field(Read($"datalength({given})"), "r").Type as IrScalar)?.Sql);
+        }
+
+        // Without AS JSON, null, an object or an array at the path gives NULL.
+        if (!source.Contains("AS JSON", StringComparison.Ordinal))
+            Assert.NotEmpty(Field(Read("o.v"), "r").NullableBecause);
+
+        IrDocument Read(string select) => InferProcedure.Infer(
+            "dbo.p",
+            ("tables.sql", "CREATE TABLE dbo.j (id int NOT NULL PRIMARY KEY, note nvarchar(max) NOT NULL);"),
+            ("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT {select} AS r FROM dbo.j AS j CROSS APPLY {source};"));
+    }
+
+    [Theory]
+    [InlineData("@held")]
+    [InlineData("@given")]
+    public void A_json_variable_or_parameter_is_of_the_type_json(string name)
+    {
+        foreach (var choice in (string[])[$"CASE WHEN j.id < 3 THEN {name} END", $"CASE WHEN j.id < 3 THEN json_object('a': {name}) END", $"coalesce(json_array({name}), N'[]')"])
+        {
+            NeverText(Read($"json_object('x': {choice})"), "x");
+            NeverText(Read($"(SELECT {choice} AS x FOR JSON PATH)"), "x");
+            Assert.NotEqual("bigint", (Field(Read($"datalength({choice})"), "r").Type as IrScalar)?.Sql);
+        }
+
+        static IrDocument Read(string select) =>
+            Procedure($"DECLARE @held json = (SELECT TOP (1) k.body FROM dbo.j AS k ORDER BY k.id);\nSELECT {select} AS r FROM dbo.j AS j;", "@given json");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_vector_converted_to_json_is_of_the_type_json(bool overflowIsAnError)
+    {
+        foreach (var choice in (string[])["CASE WHEN e.id < 3 THEN CAST(e.v AS json) END", "CASE WHEN e.id < 3 THEN json_object('a': CAST(e.v AS json)) END"])
+        {
+            NeverText(Read($"json_object('x': {choice})"), "x");
+            NeverText(Read($"(SELECT {choice} AS x FOR JSON PATH)"), "x");
+            Assert.NotEqual("bigint", (Field(Read($"datalength({choice})"), "r").Type as IrScalar)?.Sql);
+        }
+
+        IrDocument Read(string select) => InferProcedure.Infer(
+            "dbo.p",
+            new SessionOptions(AnsiWarnings: overflowIsAnError, ArithAbort: overflowIsAnError),
+            ("tables.sql", "CREATE TABLE dbo.e (id int NOT NULL PRIMARY KEY, v vector(2) NOT NULL);"),
+            ("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT {select} AS r FROM dbo.e AS e;"));
+    }
+
+    /// <summary>Asserts that the key <paramref name="name"/> isn't claimed to hold a string.</summary>
+    private static void NeverText(IrDocument doc, string name)
+    {
+        var type = Sub(doc, name);
+        Assert.False(type is IrJsonText or IrScalar, $"{name} is claimed to hold a string: {type}");
     }
 
     /// <summary>The object types a type is, itself or as a union's variants; the test fails where any is something else.</summary>

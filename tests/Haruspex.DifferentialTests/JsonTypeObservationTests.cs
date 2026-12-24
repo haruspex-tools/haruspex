@@ -1,4 +1,5 @@
 using Haruspex.DifferentialTests.Server;
+using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
 
@@ -109,6 +110,28 @@ public class JsonTypeObservationTests(SqlServerFixture server)
         {
             Assert.Equal((expression, type), (expression, await AtEveryLevel(session, TypeOf(expression))));
         }
+    }
+
+    [Fact]
+    public async Task Openjson_parses_a_string_into_a_json_column_and_gives_null_for_null_an_object_or_an_array()
+    {
+        var (database, session) = await OpenAsync();
+        await using var both = database;
+        await using var open = session;
+
+        foreach (var (value, nested) in ((string, string)[])
+        [
+            ("\"[1]\"", "{\"a\":[1]}"), ("\"{\\\"b\\\":1}\"", "{\"a\":{\"b\":1}}"), ("null", "{\"a\":null}"), ("[1]", "{\"a\":null}"), ("{\"b\":1}", "{\"a\":null}"),
+        ])
+        {
+            Assert.Equal((value, nested), (value, await AtEveryLevel(session, Read(value))));
+        }
+
+        // Any other string, a number and true aren't documents the type takes.
+        foreach (var value in (string[])["\"zz\"", "\"5\"", "\"\"", "5", "true"])
+            Assert.Equal((value, 13609), (value, (await Assert.ThrowsAsync<SqlException>(() => Answer(session, Read(value)))).Number));
+
+        static string Read(string value) => $$"""SELECT json_object('a': o.v) FROM OPENJSON(N'{"k":{{value}}}') WITH (v json '$.k') AS o;""";
     }
 
     [Fact]
