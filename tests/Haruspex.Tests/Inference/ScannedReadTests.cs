@@ -18,6 +18,8 @@ public class ScannedReadTests
         GO
         CREATE VIEW dbo.first_thousand AS SELECT TOP (1000) s.code, s.qty FROM dbo.stock AS s ORDER BY s.qty;
         GO
+        CREATE VIEW dbo.first_thousand_held AS SELECT TOP (1000) s.code, s.qty FROM dbo.stock AS s WITH (HOLDLOCK) ORDER BY s.qty;
+        GO
         CREATE VIEW dbo.from_the_first AS SELECT s.code, s.qty FROM dbo.stock AS s ORDER BY s.qty OFFSET 0 ROWS;
         GO
         CREATE VIEW dbo.all_percent AS SELECT TOP (100) PERCENT s.code, s.qty FROM dbo.stock AS s ORDER BY s.qty;
@@ -123,6 +125,7 @@ public class ScannedReadTests
     [InlineData("numbered", false)]
     [InlineData("named_window", false)]
     [InlineData("counted_inline()", false)]
+    [InlineData("first_thousand_held", true)]
     [InlineData("from_the_first", false)]
     [InlineData("half", false)]
     [InlineData("all_percent", true)]

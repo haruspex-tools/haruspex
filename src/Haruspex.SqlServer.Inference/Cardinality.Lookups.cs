@@ -70,7 +70,7 @@ internal sealed partial class Cardinality
     {
         var (query, scope) = (bound.Query, bound.Scope);
         if (Limited(Limited(IrCardinality.Many, query.TopRowFilter), query.OffsetClause) != IrCardinality.Many
-            || scope.Sources.All(s => s.IsTheSessionsOwn || HoldsWhatItReads(s, state)))
+            || !scope.Sources.Any(s => RowsMayMove(s, state)))
         {
             return KeyedBy.Nothing;
         }

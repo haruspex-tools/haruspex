@@ -44,7 +44,7 @@ internal sealed partial class Typer
 
     /// <summary>What a relation holds where it is read in <paramref name="scope"/>.</summary>
     /// <param name="relation">The relation.</param>
-    /// <param name="hinted">Whether it is read with a NOLOCK or READUNCOMMITTED hint, or one that scans, which a view passes to every table under it.</param>
+    /// <param name="hinted">Whether it is read with a NOLOCK or READUNCOMMITTED hint, or by a scan a hint asks for, which reaches every table under a view or a function.</param>
     /// <param name="scope">The scope it is read in.</param>
     internal LocalRelationValues Holding(RelationSymbol relation, bool hinted, ReadScope scope) => relation switch
     {
@@ -54,8 +54,8 @@ internal sealed partial class Typer
         DerivedTable derived => Derived(derived, scope),
         ValuesTable values => ValuesList(values, scope.In(values.Rows)),
         ViewRelation { View: var view } => summaries.View(view, hinted || ReadUncommitted(scope), source),
-        TableFunctionCall { Callee: KnownCallee { Function: InlineFunction } } call => TableFunction(call, scope.In(call.Arguments)),
-        TableFunctionCall call => MaskedByArguments(call.Syntax.Parameters, scope.In(call.Arguments), TableFunction(call, scope.In(call.Arguments)), call.Syntax),
+        TableFunctionCall { Callee: KnownCallee { Function: InlineFunction } } call => TableFunction(call, scope.In(call.Arguments), hinted),
+        TableFunctionCall call => MaskedByArguments(call.Syntax.Parameters, scope.In(call.Arguments), TableFunction(call, scope.In(call.Arguments), hinted), call.Syntax),
         OpenJsonCall openJson => MaskedByArguments([openJson.Syntax.Variable, openJson.Syntax.RowPattern], scope.In(openJson.Arguments), OpenJsonRelation(openJson, scope.In(openJson.Arguments)), openJson.Syntax),
         OpenXmlCall openXml => OpenXmlRelation(openXml),
         SeriesCall series => MaskedByArguments(series.Syntax.Parameters, scope.In(series.Arguments), GenerateSeries(series, scope.In(series.Arguments)), series.Syntax),
@@ -349,15 +349,15 @@ internal sealed partial class Typer
     {
         // A view under a hint that scans is read as one read uncommitted is; what reads a view uncommitted takes no key from it, sought or not.
         if (query.GroupByClause is not null
-            || (!sought && (ReadUncommitted(scope) || query.OffsetClause is not null || row.Repeated || HasWindow(query) || (query.TopRowFilter is { } top && !(top.Percent && Strip(top.Expression) is IntegerLiteral { Value: "100" }))))
+            || (!sought && (ReadUncommitted(scope) || row.Repeated))
             || row.Sources is not [{ Target: TableTarget { Table: var table }, Optional: null, History: false, Uncommitted: false } source]
-            || (!sought && Cardinality.IsScanned(source, scope)))
+            || (!sought && (Cardinality.IsScanned(source, scope) || (ReadInItsOwnOrder(query) && Cardinality.RowsMayMove(source, scope.State)))))
         {
             return [];
         }
 
         var keys = new List<RelationKey>();
-        foreach (var key in SchemaRules.EnforcedKeys(table).Where(k => sought || source.Scan?.Index is not { } index || (k.Name is { } name && NameComparison.Folds(name, index))))
+        foreach (var key in SchemaRules.EnforcedKeys(table).Where(k => sought || source.Scan?.Index is not { } index || !Cardinality.RowsMayMove(source, scope.State) || (k.Name is { } name && NameComparison.Folds(name, index))))
         {
             var ordinals = new List<int>();
             var types = new List<BuiltInType>();
@@ -377,6 +377,10 @@ internal sealed partial class Typer
 
         return keys;
     }
+
+    /// <summary>Whether a view's <c>OFFSET</c>, <c>TOP</c> or window function has its rows read before anything filters them; <c>TOP (100) PERCENT</c> doesn't.</summary>
+    private static bool ReadInItsOwnOrder(QuerySpecification query) =>
+        query.OffsetClause is not null || (query.TopRowFilter is { } top && !(top.Percent && Strip(top.Expression) is IntegerLiteral { Value: "100" })) || HasWindow(query);
 
     /// <summary>Whether a query selects a window function, whatever its <c>OVER</c> says: one that partitions by the key filtered on was sought, and isn't told apart.</summary>
     private static bool HasWindow(QuerySpecification query)

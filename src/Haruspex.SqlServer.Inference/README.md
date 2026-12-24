@@ -2302,6 +2302,9 @@ derived table, a CTE, a view or a function that reads something from outside, si
 table tried without a columnstore index or an indexed view (`A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table`), so it keeps its bound. So do `TOP (1)`, `HOLDLOCK` and the others above
 (`Top_1_or_holdlock_gives_one_row_where_the_same_lookup_scans`). HAR2111 counts none of this, as for a hint: a key the SQL already writes answers it.
 
+One method says whether a scan of a source can repeat or miss a row at all (`Cardinality.RowsMayMove`): not where the rows are the session's own, or stay locked, or are read as they were at one
+moment. Each rule above, and each on hints, asks it.
+
 **The note.** HAR2112 says where a scan costs a result its bound, since the SQL doesn't show it (`RepeatedRows`). `Cardinality.Of` counts the rows a second time as though the server sought every key
 (`CountedAs.Sought`), and the note is given where the two counts differ, at the first source the scan leaves unfixed, or else at the subquery (`Cardinality.RepeatedBy`). A view and an inline
 function pass on the keys they would have too, so a scan inside one is noted where it is read. The walk drops the note where the rows go into a table, or `SET ROWCOUNT 1` bounds them.

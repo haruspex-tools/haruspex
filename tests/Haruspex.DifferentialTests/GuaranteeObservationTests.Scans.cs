@@ -298,8 +298,8 @@ public partial class GuaranteeObservationTests
     {
         const string join = $"p.id, s.qty{Outer} LEFT JOIN dbo.stock AS s";
         string[] first = [$"SELECT TOP (1) {join} ON s.code = p.code WHERE p.id = 1"];
-        string[] held = [$"SELECT {join} WITH (HOLDLOCK) ON s.code = p.code WHERE p.id = 1"];
-        string[] setup = [.. Few, "ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT OFF;"];
+        string[] held = [$"SELECT {join} WITH (HOLDLOCK) ON s.code = p.code WHERE p.id = 1", "SELECT v.id, v.qty FROM dbo.first_held AS v WHERE v.code = 1"];
+        string[] setup = [.. Few, "CREATE VIEW dbo.first_held AS SELECT TOP (1000) s.id, s.code, s.qty FROM dbo.stock AS s WITH (HOLDLOCK) ORDER BY s.qty;", "ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT OFF;"];
 
         Assert.Equal(Each(first, Once), await Looked(first, waits: false, setup: setup));
 

@@ -240,7 +240,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             else if (source.Target is TableTarget { Table: var table })
             {
                 // A hint that names one index leaves the key that index is of, whose matches keep their place in it.
-                var index = !claimed || HoldsWhatItReads(source, scope.State) ? null : source.Scan?.Index;
+                var index = claimed && RowsMayMove(source, scope.State) ? source.Scan?.Index : null;
                 keys[source] = [.. SchemaRules.EnforcedKeys(table).Where(k => index is null || (k.Name is { } name && NameComparison.Folds(name, index))).Select(k => k.Columns
                     .Select(c => new KeyColumn(c, -1, SchemaRules.ResolveType(model, table.Column(c)?.Type)?.Type)).ToList())];
             }
@@ -274,7 +274,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             foreach (var source in scope.Bound.Sources.Where(s => !fixedSources.Contains(s)))
             {
                 // A hint that names the key's own index keeps it here too: the keys of the others are gone already.
-                var optional = claimed && source.Optional is not null && source.Scan?.Index is null && !source.IsTheSessionsOwn && !HoldsWhatItReads(source, scope.State);
+                var optional = claimed && source.Optional is not null && source.Scan?.Index is null && RowsMayMove(source, scope.State);
                 if (keys[source].Any(key => key.All(column => conditions.Any(c => Fixes(c, source, column, scope, fixedSources, committed) && !(optional && ComparesColumns(c.Condition))))))
                 {
                     fixedSources.Add(source);
@@ -309,14 +309,19 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         condition is BooleanComparisonExpression equals && Typer.Strip(equals.FirstExpression) is ColumnReferenceExpression && Typer.Strip(equals.SecondExpression) is ColumnReferenceExpression;
 
     /// <summary>
-    /// Whether a hint has <paramref name="source"/> read by a scan that can return a row twice, or miss it (<see cref="ScanHint"/>). A table
-    /// of the session's own isn't (<see cref="BoundSource.IsTheSessionsOwn"/>). A hint that names one index
-    /// is not one here for a table, whose key by that index still holds.
+    /// Whether a scan of <paramref name="source"/> may meet a row of it twice, or miss one, since another session may move it meanwhile. Every rule that lets
+    /// a scan take a key away asks this, and nothing else decides it: a hint that scans (<see cref="IsScanned"/>), a lookup the server may make by a scan
+    /// (<see cref="LookedUp(BoundQuery, FlowState)"/>), and a view's <c>TOP</c> (<see cref="Typer"/>'s <c>ViewKeys</c>).
+    /// </summary>
+    internal static bool RowsMayMove(BoundSource source, FlowState state) => !source.IsTheSessionsOwn && !HoldsWhatItReads(source, state);
+
+    /// <summary>
+    /// Whether a hint has <paramref name="source"/> read by a scan that can return a row twice, or miss it (<see cref="ScanHint"/>,
+    /// <see cref="RowsMayMove"/>). A hint that names one index is not one here for a table, whose key by that index still holds.
     /// </summary>
     internal static bool IsScanned(BoundSource source, ReadScope scope) =>
         (scope.State.Scans || (source.Scan is { } scan && (scan.Index is null || source.Target is not TableTarget)))
-        && !source.IsTheSessionsOwn
-        && !HoldsWhatItReads(source, scope.State);
+        && RowsMayMove(source, scope.State);
 
     /// <summary>
     /// Whether nothing another session does moves a row a scan of <paramref name="source"/> has yet to end with: <c>HOLDLOCK</c> or
