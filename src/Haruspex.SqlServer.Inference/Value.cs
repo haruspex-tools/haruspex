@@ -427,6 +427,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         && (a.ComputedAgain is null) == (b.ComputedAgain is null)
         && a.IsGraphId == b.IsGraphId
         && a.IsLongJson == b.IsLongJson
+        && a.IsTypeJson == b.IsTypeJson
         && (a.JsonWhy is null) == (b.JsonWhy is null)
         && a.Pieces == b.Pieces
         && JsonShapes.Same(a.stated, b.stated);
@@ -443,7 +444,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     public static bool Below(Value a, Value b)
     {
         if (!NullReasons.Below(Explained(a), Explained(b)) || !IntDigits.Below(a.Digits, b.Digits) || (b.Pieces is not null && a.Pieces != b.Pieces)
-            || (a.IsMasked && !b.IsMasked) || (a.ComputedAgain is not null && b.ComputedAgain is null))
+            || (b.IsTypeJson is not null && a.IsTypeJson != b.IsTypeJson) || (a.IsMasked && !b.IsMasked) || (a.ComputedAgain is not null && b.ComputedAgain is null))
         {
             return false;
         }

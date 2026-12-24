@@ -189,6 +189,11 @@ examples of what 0.1.0 does, not all of it:
   - **JSON cast to any string type but `nvarchar(max)`** is that string, not JSON text. A shorter one may be cut short, and a `varchar`, even
     `varchar(max)`, may change a character: U+FF02 can become a plain quote, which ends a string early. `TRY_CAST` of a `json` value to
     one may be null.
+  - **A `CASE`, `IIF`, `COALESCE` or `UNION ALL` over JSON of the type `json`,** put inside other JSON, was a string where the server writes an
+    object or an array: `JSON_OBJECT('x': CASE WHEN … THEN JSON_OBJECT('a': t.doc) END)`, where `doc` is a `json` column. A constructor given a
+    `json` value is of that type too. The key is now what the results hold, so code that parsed the string reads the object instead.
+    Beside text that may not be JSON it is unknown, and so is `COALESCE(JSON_ARRAY(t.doc), N'none')` returned as a column. So is
+    `DATALENGTH` of such a choice, which was a `bigint` and is an `int`.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.
   - **A column compared in the `ON` of a join inside an `OUTER APPLY`, or on an outer join's optional side,** where the column's own table is outside that side, may be null.
   - **A row an existence guard found, read again** `FOR SYSTEM_TIME AS OF`, with `TABLESAMPLE` or with `READPAST`, may not be there.

@@ -3019,7 +3019,7 @@ rule does, which claims neither. No level from 130 to 170 differs, and SQL Serve
 | `json_query`, `json_modify` | as their document is (`Json_query_and_json_modify_follow_their_document_and_openjson_gives_a_column_its_declared_type`) |
 | a column of `OPENJSON … WITH` | as it is declared |
 | `CASE`, `IIF`, `CHOOSE`, `COALESCE`, `UNION ALL` | where any result is (`One_json_value_makes_a_case_a_coalesce_and_a_union_all_json_and_datalength_of_it_an_int`) |
-| `ISNULL` | as its first argument is |
+| `ISNULL` | as its first argument is, or as its second where the first is the NULL literal |
 | a vector, a graph table's id | no |
 
 So a CASE, an IIF, a COALESCE and a `UNION ALL` with a result of the type `json` are live JSON of what all their results hold, joined, where each result is

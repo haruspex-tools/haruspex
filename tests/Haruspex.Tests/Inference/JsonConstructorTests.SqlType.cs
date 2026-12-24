@@ -138,6 +138,48 @@ public partial class JsonConstructorTests
         Assert.NotEmpty(Objects(Field(doc, "v").Type));
     }
 
+    [Theory]
+    [InlineData("json_object('a': c.body)")]
+    [InlineData("json_array(c.body)")]
+    [InlineData("json_object('a': c.id, 'b': c.body)")]
+    public void A_choice_of_json_that_may_be_of_the_type_json_is_claimed_to_be_neither_text_nor_json(string built)
+    {
+        // A column SELECT … INTO makes of a json column is json, which isn't tracked, so what is built of it has no known type.
+        foreach (var choice in (string[])[$"CASE WHEN c.id < 3 THEN {built} END", $"coalesce({built}, N'[]')"])
+        {
+            Assert.IsType<IrUnknownType>(Sub(Made($"json_object('x': {choice})"), "x"));
+            Assert.IsType<IrUnknownType>(Sub(Made($"(SELECT {choice} AS x FOR JSON PATH)"), "x"));
+            Assert.IsType<IrUnknownType>(Field(Made($"datalength({choice})"), "r").Type);
+        }
+
+        static IrDocument Made(string select) => InferProcedure.Infer("dbo.p", ("tables.sql", Tables), ("p.sql", $"""
+            CREATE PROCEDURE dbo.p AS
+            SELECT j.id, j.body INTO #c FROM dbo.j AS j;
+            SELECT {select} AS r FROM #c AS c;
+            """));
+    }
+
+    [Theory]
+    [InlineData("json_object('b': @i)")]
+    [InlineData("json_object('b': @i RETURNING json)")]
+    public void What_a_function_returning_json_gives_is_of_the_type_json_whatever_it_builds(string returned)
+    {
+        foreach (var choice in (string[])["CASE WHEN j.id < 3 THEN dbo.fs(j.id) END", "CASE WHEN j.id < 3 THEN json_object('a': dbo.fs(j.id)) END"])
+        {
+            Assert.NotEmpty(Objects(Sub(Called($"json_object('x': {choice})"), "x")));
+            Assert.NotEmpty(Objects(Sub(Called($"(SELECT {choice} AS x FOR JSON PATH)"), "x")));
+
+            // It is an int on the server, and a bigint only over nvarchar(max).
+            Assert.NotEqual("bigint", (Field(Called($"datalength({choice})"), "r").Type as IrScalar)?.Sql);
+        }
+
+        IrDocument Called(string select) => InferProcedure.Infer(
+            "dbo.p",
+            ("tables.sql", Tables),
+            ("fs.sql", $"CREATE FUNCTION dbo.fs (@i int) RETURNS json AS\nBEGIN\n    RETURN {returned};\nEND;"),
+            ("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT {select} AS r FROM dbo.j AS j;"));
+    }
+
     /// <summary>The object types a type is, itself or as a union's variants; the test fails where any is something else.</summary>
     private static List<IrRef> Objects(IrType type) =>
         type is IrUnion union ? [.. union.Variants.SelectMany(Objects)] : [Assert.IsType<IrRef>(type)];
