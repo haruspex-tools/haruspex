@@ -20,20 +20,23 @@ fix goes to the latest commit on `main`, and nowhere else.
 
 As a static analyser, haruspex reads a database's source and writes code, and that is all it does.
 
-- **It reads the files listed here, and no others.** `haruspex generate` and `haruspex check` read each config file they are given
-  (`haruspex.json`, or one per module), the JSON Schema files it names, and the OpenAPI documents its `services` name, with the
-  files they refer to; the source it is given (a folder of `.sql` files, a `.sqlproj` with the scripts, MSBuild files and
+- **It reads the files listed here, and no others.** `haruspex generate` and `haruspex check` read a config file, `haruspex.json`:
+  each one `--config` names, or with `--all` each one in the folder given and the folders below it, or else the first one in the working
+  directory and the folders above it. They read the JSON Schema files it names and those the SQL names (the extended property
+  `haruspex.jsonSchema`), the files of declared results the SQL names (`haruspex.results`) and the OpenAPI documents its `services`
+  name, each with the files its `$ref`s name; the source it is given (a folder of `.sql` files, a `.sqlproj` with the scripts, MSBuild files and
   DACPACs its build would read, or a DACPAC with the packages it refers to, looked for beside it, in the folders the config
   file lists, and at the path recorded when it was built); the application's query files that `queries` names; and, to find a
   referenced DACPAC, the folders the config file lists and the NuGet package folders (`NUGET_PACKAGES`, `.nuget/packages` in
   your home folder, or the project's `RestorePackagesPath`). Given a baseline, they read it too: an IR file, or a source as
   above. Both also read the files already in the output folder, to compare with them or to say what changed. `haruspex explain`
-  reads the IR file, the config file and the lines of SQL the IR refers to. `haruspex init` looks through the folders below the
+  reads the IR file, the config file, found the same way, with the JSON Schema files it names, and the lines of SQL the IR refers to. `haruspex init` looks through the folders below the
   working directory, four deep, for the database, and reads the one it finds to list its schemas.
 - **It never connects to a database.** It needs no credentials and reads no data
   ([decision 0001](docs/decisions/0001-infer-from-source-never-a-live-database.md)).
-- **It opens one kind of network connection, and only when a config file asks for it.** Where a service's `openapi` is a URL,
-  `generate` and `check` fetch that document, and each document a `$ref` in it names by URL, on every run
+- **It opens one kind of network connection, to fetch an OpenAPI document of a service the config file declares.** Where a service's
+  `openapi` is a URL, `generate` and `check` fetch that document. Where a `$ref` in a service's document, or in one it refers to, is
+  a URL, they fetch that too, though the document that holds it is a local file. Both happen on every run
   ([decision 0156](docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md)). `explain` and `init`
   fetch nothing.
   - A fetch is over `https`, to any host, or over `http` to this machine only. It sends no credentials or cookies to the service,
@@ -41,8 +44,9 @@ As a static analyser, haruspex reads a database's source and writes code, and th
   - A fetch over `https` goes through the proxy the environment or the system names, if any (`HTTPS_PROXY`, for example), as
     other programs' do. One over `http` never does, so it stays on this machine.
   - Whoever writes the document, not only whoever writes the config file, chooses hosts: a `$ref` may name any `https` URL. Name a
-    document by URL only where you trust its author with that.
-  - To keep a run off the network, keep a copy of the document beside the config file, with no `$ref` to a URL, and name that.
+    document, by URL or by a copy of it, only where you trust its author with that.
+  - To keep a run off the network, name a copy of the document beside the config file, and see that no `$ref` in it, or in a
+    file it refers to, is a URL.
 - **It follows no path to a share that you didn't name.** A path a DACPAC records for a package it refers to is never followed
   when it names a share or a device (`\\server\share\…`, `//server/share/…`, `\\?\…`, `\\.\…`, `\??\…`), since on Windows
   looking for a file there contacts that server; the warning that the package isn't found says so. Nor is such a path in a `$ref` of a
