@@ -204,6 +204,8 @@ types every procedure of each schema that has one, and writes to `src/db`, or `g
   "$schema": "https://haruspex.tools/schemas/main/haruspex.schema.json",
   "source": "database",
   "out": "src/db",
+  // What to write: the schemas and their types. Add "mssql" for a function that calls each procedure through the mssql package.
+  "emit": ["zod"],
   // Which procedures to type, by schema: every one, to start. Narrow each "include" to those the application calls.
   "schemas": {
     "audit": { "include": ["*"] },
@@ -214,6 +216,14 @@ types every procedure of each schema that has one, and writes to `src/db`, or `g
   // "session": { "ansiWarnings": true, "arithAbort": true, "concatNullYieldsNull": true, "numericRoundAbort": false },
 }
 ```
+
+Two schemas can have procedures whose generated names are the same, since [a name leaves its schema
+out](configuration.md#naming). Init then gives one of the two a `prefix`, its own name, and says so: the schema with the most procedures
+keeps its names, or the first in ordinal order where they have as many. It names each pair no prefix settles, for you to
+name in `procedures` first. A schema that scripts write in two cases is one block, in the spelling most of its procedures use.
+
+When reading the source finds errors, init says them, writes the file and ends in 1. A script that doesn't parse can hide a schema, so
+correct the errors, remove `haruspex.json` and run init again. A single `.sql` file isn't a source: init asks for its folder, and ends in 2.
 
 The `session` line is written commented out, so nothing is assumed of the callers until you uncomment it: another caller, such
 as an agent job, may set less than the driver ([the callers' session](configuration.md#the-callers-session-session)).

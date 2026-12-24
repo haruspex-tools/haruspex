@@ -52,6 +52,8 @@ public class InitTests
               "$schema": "https://haruspex.tools/schemas/main/haruspex.schema.json",
               "source": "database",
               "out": "src/db",
+              // What to write: the schemas and their types. Add "mssql" for a function that calls each procedure through the mssql package.
+              "emit": ["zod"],
               // Which procedures to type, by schema: every one, to start. Narrow each "include" to those the application calls.
               "schemas": {
                 "audit": { "include": ["*"] },
@@ -410,7 +412,7 @@ public class InitTests
         Assert.Contains("db/Shop.sqlproj", error, StringComparison.Ordinal);
         Assert.Contains("error HAR1010: ", error, StringComparison.Ordinal);
         Assert.Equal(
-            "haruspex: wrote haruspex.json, which reads db/Shop.sqlproj, but reading it gave 1 error. Correct it, then run haruspex generate.\n",
+            "haruspex: wrote haruspex.json, which reads db/Shop.sqlproj, but reading it gave 1 error, so its \"schemas\", which names none, may lack some. Correct it, then remove haruspex.json and run haruspex init again.\n",
             output.ReplaceLineEndings("\n"));
         Assert.True(File.Exists(Path.Combine(folder.Path, "haruspex.json")));
     }

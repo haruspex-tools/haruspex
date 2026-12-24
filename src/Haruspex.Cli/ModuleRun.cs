@@ -219,11 +219,11 @@ internal static class ModuleRun
             }
         }
 
-        var missing = sources.Where(s => !(SqlProject.IsPackage(s.Full) || SqlProject.IsProjectFile(s.Full) ? File.Exists(s.Full) : Directory.Exists(s.Full))).ToList();
+        var missing = sources.Select(s => (s.Given, Problem: NotASource(s.Given, s.Full))).Where(s => s.Problem is not null).ToList();
         if (missing.Count > 0)
         {
             return new Failed<SourcesRead>([.. missing.Select(s => CliCodes.SourceNotFound.At(null,
-                $"{(SqlProject.IsPackage(s.Full) || SqlProject.IsProjectFile(s.Full) ? "file" : "directory")} not found: {s.Given}"))]);
+                s.Problem ?? ""))]);
         }
 
         return new Succeeded<SourcesRead>(new SourcesRead([.. sources.Select(s => s.Full)], [.. sources.Select(s => s.Given)]));
@@ -245,6 +245,11 @@ internal static class ModuleRun
             ? $"{given} is a file. A source is a folder of .sql files, a .sqlproj or a .dacpac: name its folder, {(Path.GetDirectoryName(given) is { Length: > 0 } folder ? DisplayPath.AtEnd(DiagnosticFormatter.PathAsShown(folder)) : DisplayPath.AtEnd("."))}."
             : $"directory not found: {given}";
     }
+
+    /// <summary>Whether every source is a folder with no <c>.sql</c> file in it or below it.</summary>
+    public static bool NoScripts(IEnumerable<string> sources) => sources.All(s => Directory.Exists(s)
+        && !Directory.EnumerateFiles(s, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 })
+            .Any(f => f.EndsWith(".sql", StringComparison.OrdinalIgnoreCase)));
 
     private static Outcome<string> Out(RunRequest request, Settings settings) =>
         (request.Out is { } given ? request.Resolve(given) : settings.Config.Out) is { } output
@@ -334,9 +339,13 @@ internal static class ModuleRun
     {
         var plan = loaded.Plan;
         var project = loaded.Project;
+        // A source with no procedure at all is the likelier mistake than each pattern that then matches none.
+        var none = project.Procedures.Count > 0 ? null
+            : NoScripts(plan.Folders ? plan.Sources : [plan.Source]) ? $"no .sql file was found under {EnglishList.Of([.. plan.Shown.Select(DisplayPath.AtEnd)])}"
+            : "the source has no procedure";
         var selection = plan.FromCommandLine
-            ? ProcedureSelection.Select(project.Procedures, plan.Include, plan.Config)
-            : ProcedureSelection.Select(project.Procedures, plan.Config);
+            ? ProcedureSelection.Select(project.Procedures, plan.Include, plan.Config, none)
+            : ProcedureSelection.Select(project.Procedures, plan.Config, none);
 
         // The file's own selection still decides which overrides are of selected procedures; problems with its patterns are
         // left for a run without --include, which this one-off isn't about.

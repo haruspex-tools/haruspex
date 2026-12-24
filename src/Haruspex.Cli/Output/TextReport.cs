@@ -380,13 +380,20 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
     }
 
     /// <summary>The diagnostic with its file shown from the working directory (<see cref="Shown"/>).</summary>
-    private Diagnostic Relative(Diagnostic diagnostic) => diagnostic.At switch
+    private Diagnostic Relative(Diagnostic diagnostic) => Relative(diagnostic, workingDirectory);
+
+    /// <summary>The diagnostic with its file shown from <paramref name="workingDirectory"/>, as every command shows it (<see cref="DisplayPath"/>).</summary>
+    internal static Diagnostic Relative(Diagnostic diagnostic, string workingDirectory)
     {
-        SourceLocation at => diagnostic with { At = at with { File = Shown(at.File) } },
-        JsonLocation at => diagnostic with { At = at with { File = Shown(at.File) } },
-        FileLocation at => diagnostic with { At = at with { File = Shown(at.File) } },
-        null => diagnostic,
-    };
+        string Shown(string path) => Visible.Of(DisplayPath.From(workingDirectory, path));
+        return diagnostic.At switch
+        {
+            SourceLocation at => diagnostic with { At = at with { File = Shown(at.File) } },
+            JsonLocation at => diagnostic with { At = at with { File = Shown(at.File) } },
+            FileLocation at => diagnostic with { At = at with { File = Shown(at.File) } },
+            null => diagnostic,
+        };
+    }
 
     /// <summary>
     /// A path as the report shows it: from the working directory when it is below it, which is shorter and what a developer

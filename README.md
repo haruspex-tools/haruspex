@@ -66,9 +66,9 @@ step, written by hand on them, where an absent list becomes empty, a figure gets
 
 ## Quick start
 
-`haruspex init` finds the database's files and writes a starter `haruspex.json`; `haruspex generate` writes the module. Run
-again after a change to the database, it says what changed, and nothing else (an invented kennel database, after a column
-was made nullable and a procedure added):
+`haruspex init` finds the database's files and writes a starter `haruspex.json`; `haruspex generate` writes the schemas and
+types, and with `"emit": ["zod", "mssql"]` in that file the functions too. Run again after a change to the database, it says
+what changed, and nothing else (an invented kennel database, after a column was made nullable and a procedure added):
 
 ```text
 $ haruspex generate

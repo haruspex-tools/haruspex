@@ -419,7 +419,7 @@ don't have. `generate` and `check` report each with its line.
 
 ## The settings you probably want
 
-`haruspex init` writes `source`, `out` and `schemas`, and with those alone haruspex claims only what holds whatever the
+`haruspex init` writes `source`, `out`, `emit` (with its default) and `schemas`, and with those alone haruspex claims only what holds whatever the
 callers and the build are. It writes the `mssql` package's `session` too, commented out, for you to uncomment if every caller
 connects through that driver. Most projects meet one or more of these situations, where a setting lets it claim more, or read what
 it otherwise can't. Each is a statement about your project that haruspex can't see for itself, so it is yours to make.
