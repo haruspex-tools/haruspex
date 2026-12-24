@@ -62,7 +62,8 @@ script refuses a package that isn't there.
 nothing else: not the unit tests, nor the differential tests that hold every claim to a real server. It rested on `main` being green
 without asking, so a tag on a commit whose CI failed, or hadn't finished, would have been released. The guard asks GitHub for the
 runs of `ci.yml` on exactly that commit, and one that passed is enough; a pull request's doesn't count, since it tests a merge. No
-answer is a refusal. A dry run doesn't ask. The alternative, running the tests again in the release, would take as long as CI and
+answer is a refusal. The refusal names the jobs that didn't pass and how to run them again, since a run whose only trouble is a job GitHub
+had no machine for ends as failed or cancelled like any other. It is refused all the same: what that job would have tested, nothing has. A dry run doesn't ask. The alternative, running the tests again in the release, would take as long as CI and
 could fail a release for a slow runner, on a commit already known to pass.
 
 **What the workflow can't guard.** npm's policy names the workflow's file, not the commit the file is read from, and anyone who

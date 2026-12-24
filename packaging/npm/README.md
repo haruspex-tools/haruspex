@@ -150,7 +150,10 @@ In this order, for the first release; for a later one, from step 4:
    and check that `<HaruspexUpcomingVersion>` is that version.
 5. **See that CI passed on the commit** to be tagged: `gh run list --workflow CI --commit <commit>`. The release builds and
    checks each binary, but runs neither the unit tests nor the differential ones, so the guard refuses a tag on a commit CI hasn't
-   passed on. A pull request's run doesn't count, since it tests a merge.
+   passed on. A pull request's run doesn't count, since it tests a merge. A run also ends as failed or cancelled when GitHub had no
+   machine for one of its jobs, most often a macOS one: the job is cancelled before it starts, and its page says it "was not acquired by
+   Runner". Run such jobs again before tagging, and wait until the run passes: `gh run rerun <run id> --failed`, which takes the
+   cancelled jobs too and leaves those that passed.
 6. **Make a dry run of that commit**: `gh workflow run Release --ref main` while it is `main`'s latest, and wait until it passes. Run
    by hand, the workflow is always a dry run. It builds, packs, installs and assembles everything the release will, so what fails
    there costs no version. It never reaches the three jobs that publish, which are first tried by a release. A change to the workflow
