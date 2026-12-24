@@ -38,6 +38,99 @@ public class RawJsonObservationTests(SqlServerFixture server)
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));
     }
 
+    [Theory]
+    [InlineData(130)]
+    [InlineData(170)]
+    public async Task The_advice_for_a_document_holds_for_json_held_as_text_and_for_the_type_json(int level)
+    {
+        // The second row takes the other text. JSON held as text lets it in as it is, still does once it is cast to
+        // nvarchar(max), which it is already, and is a string with + ''. A value of the type json has the other text converted
+        // to json (13609 where it isn't JSON), is a string once it is cast, and is refused with + '' alone (402). So a cast and
+        // + '' together make a string of both, and JSON in every row, under json_query, makes JSON of both.
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        foreach (var batch in (string[])[$"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", RawJson.Table, RawJson.Rows])
+            await scratch.ExecuteAsync(batch, token);
+
+        await using var session = await scratch.SessionAsync(token);
+        var expected = new List<string>();
+        var seen = new List<string>();
+        foreach (var (kind, choice) in RawJson.MixedKinds)
+        {
+            foreach (var remedy in RawJson.Remedies.Keys)
+            {
+                var gives = (kind, remedy) switch
+                {
+                    ("cast", _) or (_, "both") => "a string",
+                    ("text", "plus") => "a string",
+
+                    // CHOOSE and COALESCE of nvarchar(max) JSON and a literal are text to the server.
+                    ("text", _) when choice is "choose" or "coalesce" => "a string",
+                    ("text", _) => "raw text",
+                    (_, "none") => "13609",
+                    (_, "plus") => "402",
+                    _ => "a string",
+                };
+                expected.Add($"{kind} {choice} {remedy}: {gives}");
+                seen.Add($"{kind} {choice} {remedy}: {await Second(RawJson.Beside(kind, choice, remedy))}");
+            }
+
+            // JSON in every row, under json_query, which makes JSON of a choice the server takes for text too. JSON_MODIFY
+            // takes no value of the type json (8116), json_query's of one among them, but json_query's of one cast to text.
+            var whole = RawJson.Beside(kind, choice, "none", "'[]'");
+            foreach (var (writer, document) in new[]
+            {
+                ("object", $"JSON_OBJECT('a': JSON_QUERY({whole}))"),
+                ("array", $"JSON_ARRAY(JSON_QUERY({whole}))"),
+                ("for json", $"(SELECT JSON_QUERY({whole}) AS a FOR JSON PATH)"),
+                ("modify", $"JSON_MODIFY(N'{{}}', '$.a', JSON_QUERY(CAST({whole} AS nvarchar(max))))"),
+                ("modify as it is", $"JSON_MODIFY(N'{{}}', '$.a', JSON_QUERY({whole}))"),
+            })
+            {
+                expected.Add($"{kind} {choice} {writer}: {(writer == "modify as it is" && kind is not ("text" or "cast") ? "8116" : "JSON JSON JSON")}");
+                seen.Add($"{kind} {choice} {writer}: {await Each($"SELECT {document} AS v {RawJson.Typed} ORDER BY c.i")}");
+            }
+        }
+
+        // A cast around the whole value comes after the conversion to json, so it doesn't help a row whose text isn't JSON.
+        expected.Add("cast around: 13609");
+        seen.Add($"cast around: {await Second($"CAST({RawJson.Beside("column", "case", "none")} AS nvarchar(max))")}");
+
+        // JSON_MODIFY writes the string the advice makes.
+        expected.Add("modify string: a string a string a string");
+        seen.Add($"modify string: {await Each($"SELECT JSON_MODIFY(N'{{}}', '$.a', {RawJson.Beside("column", "case", "both")}) AS v {RawJson.Typed} ORDER BY c.i")}");
+
+        Assert.Equal(expected, seen);
+
+        // What the second row's document holds, or the error of the call.
+        async Task<string> Second(string value)
+        {
+            var documents = await Documents(RawJson.Written(value));
+            return documents.Count == 1 ? documents[0] : documents[1];
+        }
+
+        async Task<string> Each(string query) => string.Join(' ', await Documents(query));
+
+        async Task<List<string>> Documents(string query)
+        {
+            await using var command = session.Command(query);
+            var answer = await ObservedCall.Read(command, errorsAsMessages: false, token);
+            return answer.Error is { } error
+                ? [error.ToString(System.Globalization.CultureInfo.InvariantCulture)]
+                : [.. Assert.Single(answer.Sets)["v: ".Length..].Split(';').Select(Holds)];
+        }
+
+        static string Holds(string document)
+        {
+            if (!IsJson(document))
+                return "raw text";
+            using var parsed = JsonDocument.Parse(document);
+            var root = parsed.RootElement is { ValueKind: JsonValueKind.Array } array ? array[0] : parsed.RootElement;
+            var value = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("a", out var a) ? a : root;
+            return value.ValueKind == JsonValueKind.String ? "a string" : "JSON";
+        }
+    }
+
     [Fact]
     public async Task A_clr_function_s_text_is_a_string_in_a_document_until_json_query_reads_it()
     {

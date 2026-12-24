@@ -14,6 +14,7 @@ internal static class RawJson
     /// <summary>
     /// <c>j</c> holds JSON or NULL, <c>s</c> text, <c>bad</c> text that isn't JSON. The table <c>mixed</c> computes a column of
     /// either: a table of its own, since the server reads an expression a table computes as the column, wherever it is written.
+    /// <c>typed</c> holds <c>crate</c>'s JSON as the type <c>json</c>.
     /// </summary>
     public const string Table = """
         CREATE TABLE dbo.crate (
@@ -22,6 +23,7 @@ internal static class RawJson
             i int NOT NULL PRIMARY KEY, n int NOT NULL IDENTITY, z int NULL, e AS (CASE WHEN i = 1 THEN 'abc' ELSE JSON_QUERY('[1]') END),
             kept AS (CASE WHEN i = 1 THEN 'abc' ELSE JSON_QUERY('[1]') END) PERSISTED,
             none AS (CAST(NULL AS nvarchar(max))));
+        CREATE TABLE dbo.typed (i int NOT NULL PRIMARY KEY, j json NULL);
         """;
 
     /// <summary>A row of JSON, one of NULL where a fallback matters, and one whose <c>m</c> is over 4000 characters.</summary>
@@ -31,6 +33,7 @@ internal static class RawJson
             (2, 'd e', NULL, N'["{{new string('y', 6000)}}"]', N'{"k":abc}'),
             (3, 'f', N'[1]', NULL, N'[1]');
         INSERT dbo.mixed (i) VALUES (1), (2);
+        INSERT dbo.typed (i, j) SELECT c.i, c.j FROM dbo.crate AS c;
         """;
 
     private const string View = "CREATE VIEW dbo.mixes AS SELECT c.i, ISNULL(JSON_QUERY(c.j), 'abc') AS e FROM dbo.crate AS c;";
@@ -231,6 +234,52 @@ internal static class RawJson
         ["clr_scalar_kept"] = $"SELECT JSON_OBJECT('a': CASE WHEN c.i = 1 THEN dbo.clr_text(c.j) ELSE 'abc' END) AS v {From}",
         ["clr_column_kept"] = $"SELECT JSON_OBJECT('a': ISNULL(r.v, 'abc')) AS v {From} CROSS APPLY dbo.clr_rows(c.j) AS r",
     };
+
+    /// <summary>JSON as SQL Server holds it: as text, as a value of the type <c>json</c>, and such a value already cast to
+    /// text.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Kinds = new Dictionary<string, string>
+    {
+        ["text"] = "JSON_QUERY(CAST(c.j AS nvarchar(max)))",
+        ["column"] = "t.j",
+        ["given"] = "JSON_OBJECT('k': t.j)",
+        ["returning"] = "JSON_OBJECT('k': c.i RETURNING json)",
+        ["cast"] = "CAST(JSON_OBJECT('k': t.j) AS nvarchar(max))",
+    };
+
+    /// <summary>What gives JSON, <c>{0}</c>, in some rows and other text, <c>{1}</c>, in the second.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Choices = new Dictionary<string, string>
+    {
+        ["case"] = "CASE WHEN c.i = 2 THEN {1} ELSE {0} END",
+        ["iif"] = "IIF(c.i = 2, {1}, {0})",
+        ["choose"] = "CHOOSE(c.i, {0}, {1}, {0})",
+        ["coalesce"] = "COALESCE({0}, {1})",
+        ["isnull"] = "ISNULL({0}, {1})",
+    };
+
+    /// <summary>What may be written of JSON, <c>{0}</c>, to have it as a string: nothing, each half of the advice, and
+    /// both.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Remedies = new Dictionary<string, string>
+    {
+        ["none"] = "{0}",
+        ["plus"] = "{0} + ''",
+        ["cast"] = "CAST({0} AS nvarchar(max))",
+        ["both"] = "CAST({0} AS nvarchar(max)) + ''",
+    };
+
+    /// <summary>Each choice of each kind of JSON whose second row takes the other text: a constructor is never NULL, so its
+    /// fallback is never read.</summary>
+    public static IEnumerable<(string Kind, string Choice)> MixedKinds =>
+        Kinds.Keys.SelectMany(k => Choices.Keys.Where(c => k is "text" or "column" || c is "case" or "iif" or "choose").Select(c => (k, c)));
+
+    /// <summary>The value a choice gives of a kind of JSON, remedied, beside other text.</summary>
+    public static string Beside(string kind, string choice, string remedy, string other = "'abc'") =>
+        Choices[choice].Replace("{0}", Remedies[remedy].Replace("{0}", Kinds[kind], StringComparison.Ordinal), StringComparison.Ordinal).Replace("{1}", other, StringComparison.Ordinal);
+
+    /// <summary>The tables <see cref="Kinds"/> read, a row of the first with the same row of the second.</summary>
+    public const string Typed = $"{From} JOIN dbo.typed AS t ON t.i = c.i";
+
+    /// <summary>A query that writes a value into a document, a row for each of the table's.</summary>
+    public static string Written(string value) => $"SELECT JSON_OBJECT('a': {value}) AS v {Typed} ORDER BY c.i";
 
     /// <summary>The form as a procedure.</summary>
     public static string Procedure(string form) => $"CREATE PROCEDURE dbo.[{form}] AS\n{(Forms.GetValueOrDefault(form) ?? ClrForms[form]).TrimEnd(';')};";
