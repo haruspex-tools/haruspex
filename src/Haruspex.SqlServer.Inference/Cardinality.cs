@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
@@ -20,9 +21,13 @@ namespace Haruspex.SqlServer.Inference;
 /// </remarks>
 /// <param name="model">The model whose tables' keys and column types are read.</param>
 /// <param name="binder">The binder of the body being read, which says which source a column reads.</param>
-/// <param name="summaries">What the types of expressions are read from, for the warning's count alone.</param>
-internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Summaries summaries)
+/// <param name="summaries">What the types of expressions are read from, for the warning's count alone, and what each view and function it reads looks up.</param>
+/// <param name="source">The body being read, which reaches the views and functions asked for what they look up.</param>
+/// <param name="uncommittedReads">Whether the whole body is read uncommitted where it is used.</param>
+internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Summaries summaries, SourceSpan source, bool uncommittedReads)
 {
+    private readonly SourceSpan source = source;
+    private readonly bool uncommittedReads = uncommittedReads;
     private readonly Summaries summaries = summaries;
     private readonly DatabaseModel model = model;
     private readonly Binder binder = binder;
@@ -32,7 +37,8 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <param name="scope">Its scope, with what each of its sources holds attached.</param>
     /// <param name="readUncommitted">Whether the statement may read uncommitted rows, so that no key holds (<see cref="Fixed"/>).</param>
     /// <param name="counted">What to take the server to do with a key; a claim rests on <see cref="CountedAs.Claimed"/> alone.</param>
-    public IrCardinality Of(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted = CountedAs.Claimed)
+    /// <param name="whateverRepeats">Whether to leave out that a subquery may repeat a row, which takes none away (<see cref="Row.AtLeastOne"/>).</param>
+    public IrCardinality Of(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted = CountedAs.Claimed, bool whateverRepeats = false)
     {
         IrCardinality rows;
         if (query.GroupByClause is null && (query.HavingClause is not null || HasAggregate(query, scope)))
@@ -64,7 +70,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
                 rows = IrCardinality.One;
         }
 
-        if (counted == CountedAs.Claimed && rows != IrCardinality.Many && RepeatedBySubquery(query, scope.Bound, scope.State) is not null)
+        if (!whateverRepeats && counted == CountedAs.Claimed && rows != IrCardinality.Many && RepeatedBySubquery(query, scope) is not null)
             rows = IrCardinality.Many;
 
         return Limited(Limited(rows, query.TopRowFilter), query.OffsetClause);
@@ -252,7 +258,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
                     fixedSources.Add(source);
                 }
 
-                keys[source] = [.. (claimed ? values.Keys : values.SoughtKeys).Select(k => k.Ordinals.Zip(k.Types, (o, t) => new KeyColumn(null, o, t)).ToList())];
+                keys[source] = claimed && IsRepeatedByApply(source, values) ? [] : [.. (claimed ? values.Keys : values.SoughtKeys).Select(k => k.Ordinals.Zip(k.Types, (o, t) => new KeyColumn(null, o, t)).ToList())];
             }
             else
             {
@@ -290,14 +296,14 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
 
     /// <summary>
     /// What has <paramref name="query"/>, which returns one row at most when each key is sought, return any number: the first source that a scan leaves unfixed, or else a
-    /// scalar subquery that may repeat its rows. Null for neither.
+    /// subquery or function call that may repeat its rows. Null for neither.
     /// </summary>
-    public (BoundSource? Source, ScalarSubquery? Subquery) RepeatedBy(QuerySpecification query, ReadScope scope, bool readUncommitted)
+    public (BoundSource? Source, TSqlFragment? Subquery) RepeatedBy(QuerySpecification query, ReadScope scope, bool readUncommitted)
     {
         var sought = new List<BoundSource>();
         _ = Fixed(query, scope, readUncommitted, CountedAs.Sought, alone: false, sought);
         var claimed = Fixed(query, scope, readUncommitted, CountedAs.Claimed, alone: false);
-        return sought.Find(s => claimed?.Contains(s) != true) is { } source ? (source, null) : (null, RepeatedBySubquery(query, scope.Bound, scope.State));
+        return sought.Find(s => claimed?.Contains(s) != true) is { } source ? (source, null) : (null, RepeatedBySubquery(query, scope));
     }
 
     /// <summary>
@@ -311,7 +317,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <summary>
     /// Whether a scan of <paramref name="source"/> may meet a row of it twice, or miss one, since another session may move it meanwhile. Every rule that lets
     /// a scan take a key away asks this, and nothing else decides it: a hint that scans (<see cref="IsScanned"/>), a lookup the server may make by a scan
-    /// (<see cref="LookedUp(BoundQuery, FlowState)"/>), and a view's <c>TOP</c> (<see cref="Typer"/>'s <c>ViewKeys</c>).
+    /// (<see cref="LookedUp(BoundQuery, ReadScope, bool, bool, bool)"/>), and a view's <c>TOP</c> (<see cref="Typer"/>'s <c>ViewKeys</c>).
     /// </summary>
     internal static bool RowsMayMove(BoundSource source, FlowState state) => !source.IsTheSessionsOwn && !HoldsWhatItReads(source, state);
 

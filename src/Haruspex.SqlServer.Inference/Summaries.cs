@@ -161,6 +161,18 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
         return (uncommitted ? uncommittedFunctions : functions).Find(name, at, this);
     }
 
+    private readonly Dictionary<(ObjectName Name, bool Uncommitted), KeyedBy> lookedUp = [];
+
+    /// <summary>What a scalar function looks a row up with (<see cref="Cardinality"/>), found once per way of reading it; by a column for one that calls itself.</summary>
+    /// <param name="find">Finds it, asking for each function that its body calls.</param>
+    public KeyedBy LookedUpBy(ObjectName name, bool uncommitted, Func<KeyedBy> find)
+    {
+        if (lookedUp.TryGetValue((name, uncommitted), out var found))
+            return found;
+        lookedUp[(name, uncommitted)] = KeyedBy.Column;
+        return lookedUp[(name, uncommitted)] = find();
+    }
+
     /// <summary>What a view holds, read once per way of reading it.</summary>
     /// <param name="reader">The body that reads it, which reaches the view's.</param>
     public LocalRelationValues View(View view, bool uncommitted, SourceSpan reader)

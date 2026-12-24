@@ -140,7 +140,7 @@ internal sealed partial class Typer
             });
         }
 
-        return new Row([.. columns], null, node.Rows) { LookedUp = node.Rows == IrCardinality.Many ? KeyedBy.Nothing : rows.Max(r => r.LookedUp), RepeatsItsCaller = rows.Any(r => r.RepeatsItsCaller) };
+        return new Row([.. columns], null, node.Rows) { LookedUp = rows.Max(r => r.LookedUp), LookedUpInTest = rows.Max(r => r.LookedUpInTest), LookedUpWithin = rows.Max(r => r.LookedUpWithin) };
     }
 
     /// <summary>

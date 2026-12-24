@@ -9,7 +9,8 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="Why">Why they are not known.</param>
 internal sealed record LocalRelationValues(EquatableArray<string>? Names, EquatableArray<Value>? Values, UnknownShape? Why)
 {
-    public static LocalRelationValues Unknown(UnknownShape why) => new(null, null, why);
+    /// <summary>One that can't be read, so that what it looks up can't be told either and counts as by a column.</summary>
+    public static LocalRelationValues Unknown(UnknownShape why) => new(null, null, why) { LookedUp = KeyedBy.Column, LookedUpWithin = KeyedBy.Column, LookedUpInTest = KeyedBy.Column };
 
     /// <summary>
     /// How many rows it has where it is read (for an APPLY's right side, for each outer row): set for derived tables,
@@ -39,11 +40,14 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
         init;
     } = [];
 
-    /// <summary>What from outside a derived table's or an inline function's query it looks up its row by a key with (<see cref="Row.LookedUp"/>).</summary>
+    /// <summary>What from outside a derived table's, a CTE's or an inline function's query it looks up a row by a key with (<see cref="Row.LookedUp"/>).</summary>
     public KeyedBy LookedUp { get; init; }
 
-    /// <summary>Whether it may repeat the row of what calls the function it is, or is in the body of (<see cref="Row.RepeatsItsCaller"/>).</summary>
-    public bool RepeatsItsCaller { get; init; }
+    /// <summary>The same where an <c>EXISTS</c> or <c>IN</c> reads it (<see cref="Row.LookedUpInTest"/>).</summary>
+    public KeyedBy LookedUpInTest { get; init; }
+
+    /// <summary>The same without the tables its own <c>FROM</c> looks up, which a <c>CROSS APPLY</c> joins as an inner join would (<see cref="Cardinality"/>'s <c>IsRepeatedByApply</c>).</summary>
+    public KeyedBy LookedUpWithin { get; init; }
 
     /// <summary>
     /// For each column, the table columns its value is read from (<c>Typer.Reads.cs</c>), so that a query over the relation traces

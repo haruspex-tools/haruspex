@@ -288,7 +288,9 @@ internal sealed partial class Typer
                         Rows = row.Rows,
                         CommittedRows = row.CommittedRows,
                         SoughtRows = row.SoughtRows,
-                        AtLeastOne = row.Rows == IrCardinality.One,
+                        LookedUp = row.LookedUp,
+                        LookedUpInTest = row.LookedUpInTest,
+                        AtLeastOne = row.AtLeastOne,
                         Keys = Keys(query, row, scope),
                         SoughtKeys = Keys(query, row, scope, sought: true),
 

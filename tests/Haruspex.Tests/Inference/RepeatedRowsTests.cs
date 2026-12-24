@@ -18,6 +18,8 @@ public class RepeatedRowsTests
         GO
         CREATE VIEW dbo.with_qty AS SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = l.ref) AS qty FROM dbo.link AS l;
         GO
+        CREATE FUNCTION dbo.qty_of (@c int) RETURNS int AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c); END;
+        GO
         CREATE PROCEDURE dbo.inner_one @id int AS SELECT l.id, s.qty FROM dbo.link AS l LEFT JOIN dbo.stock AS s ON s.code = l.ref WHERE l.id = @id;
         GO
         """;
@@ -40,6 +42,7 @@ public class RepeatedRowsTests
     [InlineData("SELECT f.qty FROM\n dbo.every AS f WITH (NOEXPAND)\nWHERE f.code = @id;", "dbo.every AS f WITH (NOEXPAND) | a hint has dbo.every read by a scan")]
     [InlineData("SELECT f.qty FROM\n dbo.with_qty AS f\nWHERE f.id = @id;", "dbo.with_qty AS f | dbo.with_qty may be read by a scan here")]
     [InlineData("SELECT l.id,\n(SELECT s.qty FROM dbo.stock AS s WHERE s.code = l.ref)\nAS qty FROM dbo.link AS l WHERE l.id = @id;", "(SELECT s.qty FROM dbo.stock AS s WHERE s.code = l.ref) | this subquery's row may be looked up by a scan")]
+    [InlineData("SELECT l.id,\n dbo.qty_of(l.ref)\nAS qty FROM dbo.link AS l WHERE l.id = @id;", "dbo.qty_of(l.ref) | the row that dbo.qty_of reads may be looked up by a scan")]
     [InlineData("SELECT l.id, x.qty FROM dbo.link AS l OUTER APPLY\n(SELECT s.qty FROM dbo.stock AS s WHERE s.code = l.ref) AS x\nWHERE l.id = @id;", "(SELECT s.qty FROM dbo.stock AS s WHERE s.code = l.ref) AS x | x may be read by a scan here")]
     [InlineData("SELECT l.id, s.qty FROM dbo.link AS l LEFT JOIN\n dbo.stock AS s\nON s.code = l.ref WHERE l.id = @id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", "dbo.stock AS s | dbo.stock may be read by a scan here")]
     public void A_result_of_one_row_that_a_scan_may_repeat_gets_a_note_where_the_scan_is(string body, string note) => Assert.Equal([note], Notes(body));

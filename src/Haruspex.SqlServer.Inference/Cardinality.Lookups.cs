@@ -5,49 +5,44 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
 
-// Lookups the server may make by a scan with nothing in the source to say so: an outer join's optional side, an APPLY and a scalar subquery that
+// Lookups the server may make by a scan with nothing in the source to say so: an outer join's optional side, an APPLY and a subquery that
 // each look a row up by a key, for each row of the query they are in. The server knows the row is one at most, so it doesn't check, and a scan
 // that meets it twice gives the outer row twice. docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md; README.md in this folder, "A scan that nothing asks for".
 internal sealed partial class Cardinality
 {
     /// <summary>
-    /// The first scalar subquery of <paramref name="query"/> that may repeat its rows, or null: one that looks up a row by a key it compares with a column from
-    /// outside it (observed: A_scalar_subquery_by_a_key_compared_with_a_column_returns_the_outer_row_twice). Where the subquery is written doesn't matter, and neither
-    /// does a GROUP BY, which the server drops over a key of the outer row (observed: A_group_by_of_a_key_gives_the_group_twice_for_a_subquery_in_its_where). An aggregate
-    /// over the whole query is computed, so what WHERE and FROM read is one row after it.
-    /// One read by <c>EXISTS</c> or <c>IN</c>, and one <c>FOR JSON</c> or <c>FOR XML</c>, repeats nothing.
+    /// The first subquery or scalar function call of <paramref name="query"/> that may repeat its rows, or null: one that looks up a row by a key it compares with a column from
+    /// outside it (<see cref="LookedUp(BoundQuery, ReadScope, bool, bool, bool)"/>). Where it is written doesn't matter, and neither does a GROUP BY, which the server drops over a key of the outer row
+    /// (observed: A_group_by_of_a_key_gives_the_group_twice_for_a_subquery_in_its_where). An aggregate over the whole query is computed, so what WHERE and FROM read is one row after
+    /// it; that holds for the rows of this query alone, and not for a query that reads it for each of its own rows (observed: An_aggregate_that_runs_for_an_outer_row_gives_that_row_twice).
     /// </summary>
-    /// <param name="query">The query.</param>
-    /// <param name="scope">Its scope.</param>
-    /// <param name="state">What the statement reads under.</param>
-    /// <param name="least">The least that the lookup's key is compared with: in a function's body, a parameter may be the caller's column.</param>
-    internal ScalarSubquery? RepeatedBySubquery(QuerySpecification query, QueryScope scope, FlowState state, KeyedBy least = KeyedBy.Column)
+    internal TSqlFragment? RepeatedBySubquery(QuerySpecification query, ReadScope scope)
     {
-        var finder = new SubqueryFinder();
+        var whole = query.GroupByClause is null && query.SelectElements.Any(HasAnyAggregate);
+        var finder = new SubqueryFinder(whole);
         foreach (var element in query.SelectElements)
             element.Accept(finder);
         query.HavingClause?.Accept(finder);
         query.OrderByClause?.Accept(finder);
-        if (query.GroupByClause is not null || !query.SelectElements.Any(HasAnyAggregate))
+        if (!whole)
         {
             query.WhereClause?.Accept(finder);
             query.FromClause?.Accept(finder);
         }
 
-        return finder.Found.Find(s => ForClauses.Of(s.QueryExpression) is null && binder.Bind(s.QueryExpression, scope, scope.Names) is { } bound
-            && (LookedUp(bound, state) >= least || Specifications(bound).Any(b => RepeatedBySubquery(b.Query, b.Scope, state, least) is not null)));
+        return finder.Found.Find(f => f.Node switch
+        {
+            ScalarSubquery subquery => ForClauses.Of(subquery.QueryExpression) is null && LookedUp(binder.Bind(subquery.QueryExpression, scope.Bound, scope.Names), scope, f.IsTest) == KeyedBy.Column,
+            FunctionCall call => IsByColumn(LookedUpBy(call, scope), call.Parameters),
+            _ => false,
+        }).Node;
     }
 
-    /// <summary>
-    /// Whether a query in a function's body may repeat the row of a caller that gives the function a column: it, or a query it reads, has a scalar subquery that looks up a row by a
-    /// parameter (observed: An_inline_function_that_looks_a_row_up_by_its_argument_gives_the_callers_row_twice). It counts wherever the subquery is, since a caller may filter by what
-    /// the function selects. Not where <c>TOP (1)</c> or an aggregate over the whole query comes after it.
-    /// </summary>
-    internal bool RepeatsItsCaller(QuerySpecification query, ReadScope scope) =>
-        Limited(Limited(IrCardinality.Many, query.TopRowFilter), query.OffsetClause) == IrCardinality.Many
-        && (RepeatedBySubquery(query, scope.Bound, scope.State, KeyedBy.Variable) is not null
-            || ((query.GroupByClause is not null || !query.SelectElements.Any(HasAnyAggregate))
-                && scope.Bound.Sources.Any(s => s.Target is RelationTarget && scope.Of(s) is { RepeatsItsCaller: true })));
+    /// <summary>Whether a function that looks a row up by <paramref name="by"/> does so by a column, given <paramref name="arguments"/>.</summary>
+    private static bool IsByColumn(KeyedBy by, IEnumerable<ScalarExpression> arguments) => by == KeyedBy.Column || (by == KeyedBy.Variable && arguments.Any(ReadsColumn));
+
+    /// <summary>Whether a statement read in <paramref name="scope"/> may read what isn't committed.</summary>
+    private bool ReadsUncommitted(ReadScope scope) => uncommittedReads || scope.State.ReadUncommitted;
 
     private static bool HasAnyAggregate(SelectElement element)
     {
@@ -57,71 +52,145 @@ internal sealed partial class Cardinality
     }
 
     /// <summary>
-    /// What from outside <paramref name="query"/> it looks up its rows by a whole key with. Asked to drop a claim, so it errs the other way from <see cref="Fixed"/>: a
-    /// key's column is compared with anything, of any type; and a query over a derived table, a CTE, a view or a function is taken to be one if it reads anything from outside, since the
-    /// server knows keys of those that aren't known here (observed: A_scalar_subquery_by_a_key_only_the_server_knows_returns_the_outer_row_twice). What it selects doesn't matter: the
-    /// server drops an aggregate, a DISTINCT or a GROUP BY over one row. Nothing for a <c>TOP (1)</c> or <c>FETCH NEXT 1 ROW</c>, which stops
-    /// at one, or where every table is held or the session's own.
+    /// What from outside <paramref name="query"/>, which is read for each row of another, it looks up a row by a whole key with, so that a scan may repeat the outer row; the most that varies.
+    /// Any table in it counts, at any depth, since the server reads the whole as one query and moves a join out of an aggregate, a DISTINCT or a filter
+    /// (observed: An_aggregate_that_runs_for_an_outer_row_gives_that_row_twice). So this lists what is safe and not what isn't (<see cref="OutsideLookups"/>).
     /// </summary>
-    internal KeyedBy LookedUp(BoundQuery query, FlowState state) =>
-        Specifications(query).Select(s => LookedUp(s, state)).DefaultIfEmpty(KeyedBy.Nothing).Max();
+    /// <param name="query">The query, bound.</param>
+    /// <param name="scope">What the statement reads under, and what its CTEs hold.</param>
+    /// <param name="isTest">Whether <c>EXISTS</c>, <c>IN</c>, <c>ANY</c> or <c>ALL</c> reads it.</param>
+    /// <param name="isRelation">Whether it is read by a name, so that a condition elsewhere may fix a row of any table in it.</param>
+    /// <param name="isWithin">Whether to leave out the tables that the query's own <c>FROM</c> names, unless an aggregate comes after them.</param>
+    internal KeyedBy LookedUp(BoundQuery query, ReadScope scope, bool isTest = false, bool isRelation = false, bool isWithin = false) =>
+        new OutsideLookups(this, scope).Of(query, isTest, isWithin, isRelation);
 
-    private KeyedBy LookedUp(BoundSpecification bound, FlowState state)
+    /// <summary>
+    /// What a scalar function's body looks a row up with: the server inlines the body into the query, where it is as a subquery in its place (observed:
+    /// A_scalar_function_whose_value_is_a_lookup_gives_the_callers_row_twice). <see cref="KeyedBy.Variable"/> where that is its parameters alone, so by what a call gives it, and
+    /// <see cref="KeyedBy.Column"/> where it is so whatever it is given (observed: A_scalar_function_with_a_lookup_of_its_own_gives_the_callers_row_twice_whatever_it_is_given), or can't be told.
+    /// </summary>
+    private KeyedBy LookedUpBy(FunctionCall call, ReadScope scope)
     {
-        var (query, scope) = (bound.Query, bound.Scope);
-        if (Limited(Limited(IrCardinality.Many, query.TopRowFilter), query.OffsetClause) != IrCardinality.Many
-            || !scope.Sources.Any(s => RowsMayMove(s, state)))
-        {
+        if (FunctionSummaries.Callee(call) is not { } callee || XmlMethods.Named(call.FunctionName.Value) is not null)
             return KeyedBy.Nothing;
+        var uncommitted = ReadsUncommitted(scope);
+        return summaries.LookedUpBy(callee, uncommitted, () => model.FindFunction(callee) switch
+        {
+            ScalarFunction { Redefinition: null, Body: ClrBody } => KeyedBy.Nothing,
+            ScalarFunction { Redefinition: null, Body: SqlBody { Statements: var statements } } function =>
+                new Typer(model, function.Span, SchemaSearch.Within(function), summaries, uncommittedReads: uncommitted, ansiNullsOff: function.AnsiNullsOff).BodyLookedUp(function, statements),
+            _ => KeyedBy.Column,
+        });
+    }
+
+    /// <summary>The same for a body's statements, whose queries and calls are each asked; a FOR JSON or FOR XML query among them looks up nothing for the caller's row.</summary>
+    internal KeyedBy BodyLookedUp(ScalarFunction function, TSqlFragment statements)
+    {
+        var names = NameEnvironment.Empty.WithDeclarations(binder.Declarations(function.Parameters));
+        var scope = ReadScope.Statement(names, FlowState.Start([]));
+        var body = new BodyReads();
+        statements.Accept(body);
+        if (body.HasOther)
+            return KeyedBy.Column;
+
+        // A query that reads a table may be dropped into the caller's whatever it looks up, so it counts as one by the parameters.
+        var level = body.HasQuery ? KeyedBy.Variable : KeyedBy.Nothing;
+        foreach (var (query, isTest) in body.Queries)
+        {
+            if (ReadsOwnVariable(query))
+                return KeyedBy.Column;
+            level = Greater(level, LookedUp(binder.Bind(query, null, names), scope, isTest));
         }
 
-        var read = new OutsideReads(binder, scope);
-        query.WhereClause?.Accept(read);
-        query.FromClause?.Accept(read);
-        var by = read.HasColumn ? KeyedBy.Column : read.HasVariable ? KeyedBy.Variable : KeyedBy.Nothing;
-        if (by == KeyedBy.Nothing || scope.Sources.Any(s => s.Target is UnresolvedTarget or RelationTarget { Relation: CommonTable or DerivedTable or ViewRelation or TableFunctionCall or PseudoTable or PivotTable or UnpivotTable }))
-            return by;
-
-        var conditions = new List<BooleanExpression>();
-        if (query.WhereClause?.SearchCondition is { } where)
-            conditions.AddRange(Conjuncts(where));
-        conditions.AddRange(read.Joins.SelectMany(j => Conjuncts(j.SearchCondition)));
-        return scope.Sources.All(s => s.Target is not TableTarget { Table: var table }
-            || SchemaRules.EnforcedKeys(table).Any(k => k.Columns.All(c => conditions.Exists(condition => Compares(condition, s, c)))))
-            ? by
-            : KeyedBy.Nothing;
-
-        bool Compares(BooleanExpression condition, BoundSource source, string key)
+        foreach (var call in body.Calls)
         {
-            bool IsKey(ScalarExpression? e) => e is not null && Typer.Strip(e) is ColumnReferenceExpression reference
-                && binder.Resolve(reference, scope) is TableColumn column && ReferenceEquals(column.Source, source) && NameComparison.Folds(column.Column.Name, key);
+            // Outside the queries: a variable of the body's own may hold what a query found.
+            var by = LookedUpBy(call, scope);
+            level = Greater(level, by == KeyedBy.Variable && body.HasQuery && call.Parameters.Any(ReadsOwnVariable) ? KeyedBy.Column : by);
+        }
 
-            return condition switch
-            {
-                BooleanComparisonExpression { ComparisonType: BooleanComparisonType.Equals } equals => IsKey(equals.FirstExpression) || IsKey(equals.SecondExpression),
-                BooleanIsNullExpression { IsNot: false } isNull => IsKey(isNull.Expression),
-                InPredicate { NotDefined: false, Subquery: null } among => IsKey(among.Expression),
-                DistinctPredicate distinct => IsKey(distinct.FirstExpression) || IsKey(distinct.SecondExpression),
-                _ => false,
-            };
+        return level;
+
+        static KeyedBy Greater(KeyedBy a, KeyedBy b) => a > b ? a : b;
+
+        bool ReadsOwnVariable(TSqlFragment read)
+        {
+            var variables = new ReadVariables();
+            read.Accept(variables);
+            return variables.Found.Any(v => Binder.Resolve(v, names) is not ParameterVariable);
         }
     }
 
+    /// <summary>The variables a query reads, and not those it assigns.</summary>
+    private sealed class ReadVariables : TSqlFragmentVisitor
+    {
+        public List<VariableReference> Found { get; } = [];
+
+        public override void Visit(VariableReference node) => Found.Add(node);
+
+        public override void ExplicitVisit(SelectSetVariable node) => node.Expression?.Accept(this);
+    }
+
+    /// <summary>The queries of a scalar function's body and the calls outside them.</summary>
+    private sealed class BodyReads : TSqlFragmentVisitor
+    {
+        /// <summary>Whether a query of it reads a table or another relation.</summary>
+        public bool HasQuery { get; private set; }
+
+        /// <summary>Whether it reads one in a way not modelled here: with a CTE, or outside a query.</summary>
+        public bool HasOther { get; private set; }
+
+        public List<(QueryExpression Query, bool IsTest)> Queries { get; } = [];
+
+        public List<FunctionCall> Calls { get; } = [];
+
+        private void Add(QueryExpression query, bool isTest)
+        {
+            if (ForClauses.Of(query) is not null)
+                return;
+            var from = new FromFinder();
+            query.Accept(from);
+            HasQuery |= from.Found;
+            Queries.Add((query, isTest));
+        }
+
+        public override void ExplicitVisit(ScalarSubquery node) => Add(node.QueryExpression, false);
+
+        public override void ExplicitVisit(ExistsPredicate node) => Add(node.Subquery.QueryExpression, true);
+
+        public override void ExplicitVisit(SelectStatement node)
+        {
+            HasOther |= node.WithCtesAndXmlNamespaces is not null;
+            Add(node.QueryExpression, false);
+        }
+
+        public override void Visit(FromClause node) => HasOther = true;
+
+        public override void Visit(FunctionCall node) => Calls.Add(node);
+    }
+
+    private sealed class FromFinder : TSqlFragmentVisitor
+    {
+        public bool Found { get; private set; }
+
+        public override void Visit(FromClause node) => Found = true;
+    }
+
     /// <summary>
-    /// Whether <paramref name="source"/>, a relation of one row at most for each row it is read for, may give that row twice: an <c>APPLY</c>'s right side that looks it up by a key it compares
-    /// with that row's column, itself or as an inline function's argument (observed: An_apply_by_a_key_compared_with_a_column_returns_the_outer_row_twice). One of
-    /// exactly one row is an aggregate the server drops, whichever the <c>APPLY</c>.
+    /// Whether <paramref name="source"/>, read for each row of another, may give that row twice: an <c>APPLY</c>'s right side that looks a row up by a key it compares
+    /// with that row's column, itself or as an inline function's argument (observed: An_apply_by_a_key_compared_with_a_column_returns_the_outer_row_twice). It is then one row for
+    /// none, and no key of it is one. A table that a <c>CROSS APPLY</c>'s own <c>FROM</c> looks up is joined as an inner join's is, and counts no more than that does, unless
+    /// the right side is exactly one row, an aggregate the server drops.
     /// </summary>
     private static bool IsRepeatedByApply(BoundSource source, LocalRelationValues values)
     {
+        var by = source.Optional is not null || values.Rows == IrCardinality.One ? values.LookedUp : values.LookedUpWithin;
         return source.Target switch
         {
-            RelationTarget { Relation: DerivedTable } => OptionalOrOne() && values.LookedUp == KeyedBy.Column,
-            RelationTarget { Relation: TableFunctionCall call } => (values.RepeatsItsCaller || (OptionalOrOne() && values.LookedUp != KeyedBy.Nothing)) && call.Syntax.Parameters.Any(ReadsColumn),
+            RelationTarget { Relation: DerivedTable } => by == KeyedBy.Column,
+            RelationTarget { Relation: TableFunctionCall call } => IsByColumn(by, call.Syntax.Parameters),
             _ => false,
         };
-
-        bool OptionalOrOne() => source.Optional is not null || values.Rows == IrCardinality.One;
     }
 
     private static bool ReadsColumn(TSqlFragment fragment)
@@ -139,73 +208,15 @@ internal sealed partial class Cardinality
     };
 
     /// <summary>
-    /// What a query's clauses read from outside it, each name taken in the scope of the query it is written in, so that a nested query's name for a
-    /// source or a column hides the outer one only there; and the joins of the query's own FROM.
+    /// The subqueries and calls a query computes for its own rows: none inside another subquery or in a derived table; nor in an assignment, whose variable takes the last row's
+    /// value however many there are. Those read by <c>EXISTS</c>, <c>IN</c>, <c>ANY</c> or <c>ALL</c> are marked as tests.
     /// </summary>
-    private sealed class OutsideReads(Binder binder, QueryScope query) : TSqlFragmentVisitor
+    /// <param name="isWhole">Whether the query is one aggregate, whose arguments are then read before its one row.</param>
+    private sealed class SubqueryFinder(bool isWhole) : TSqlFragmentVisitor
     {
-        private readonly HashSet<BoundSource> own = new(query.Sources, ReferenceEqualityComparer.Instance);
-        private QueryScope scope = query;
-        private int depth;
+        public List<(TSqlFragment Node, bool IsTest)> Found { get; } = [];
 
-        public bool HasColumn { get; private set; }
-
-        public bool HasVariable { get; private set; }
-
-        public List<QualifiedJoin> Joins { get; } = [];
-
-        public override void Visit(ColumnReferenceExpression node) => HasColumn |= node.ColumnType != ColumnType.Wildcard && binder.Resolve(node, scope) switch
-        {
-            TableColumn table => !own.Contains(table.Source),
-            RelationColumn relation => !own.Contains(relation.Source),
-            UnlistedColumn unlisted => !own.Contains(unlisted.Source),
-            _ => false,
-        };
-
-        public override void Visit(VariableReference node) => HasVariable = true;
-
-        public override void Visit(QualifiedJoin node)
-        {
-            if (depth == 0)
-                Joins.Add(node);
-        }
-
-        public override void ExplicitVisit(ScalarSubquery node) => Read(binder.Bind(node.QueryExpression, scope, scope.Names));
-
-        public override void ExplicitVisit(QueryDerivedTable node)
-        {
-            // One that a PIVOT reads is a source of the operator's own scope, not of this one, so it is taken to read something from outside.
-            if (scope.Sources.Select(s => s.Target).OfType<RelationTarget>().Select(t => t.Relation).OfType<DerivedTable>().FirstOrDefault(d => ReferenceEquals(d.Syntax, node)) is { } derived)
-                Read(derived.Query);
-            else
-                HasColumn = true;
-        }
-
-        private void Read(BoundQuery nested)
-        {
-            var outer = scope;
-            depth++;
-            foreach (var specification in Specifications(nested))
-            {
-                scope = specification.Scope;
-                own.UnionWith(scope.Sources);
-                specification.Query.AcceptChildren(this);
-            }
-
-            scope = outer;
-            depth--;
-        }
-    }
-
-    /// <summary>
-    /// The scalar subqueries a query computes for its own rows: none inside another, in a derived table, or read by <c>EXISTS</c>, <c>IN</c>, <c>ANY</c> or
-    /// <c>ALL</c>; nor in an assignment, whose variable takes the last row's value however many there are.
-    /// </summary>
-    private sealed class SubqueryFinder : TSqlFragmentVisitor
-    {
-        public List<ScalarSubquery> Found { get; } = [];
-
-        public override void ExplicitVisit(ScalarSubquery node) => Found.Add(node);
+        public override void ExplicitVisit(ScalarSubquery node) => Found.Add((node, false));
 
         public override void ExplicitVisit(QueryDerivedTable node)
         {
@@ -215,17 +226,29 @@ internal sealed partial class Cardinality
         {
         }
 
-        public override void ExplicitVisit(ExistsPredicate node)
+        public override void ExplicitVisit(FunctionCall node)
         {
+            if (isWhole && Typer.IsAggregate(node))
+                return;
+            Found.Add((node, false));
+            base.ExplicitVisit(node);
         }
+
+        public override void ExplicitVisit(ExistsPredicate node) => Found.Add((node.Subquery, true));
 
         public override void ExplicitVisit(InPredicate node)
         {
             node.Expression.Accept(this);
             foreach (var value in node.Values)
                 value.Accept(this);
+            if (node.Subquery is { } subquery)
+                Found.Add((subquery, true));
         }
 
-        public override void ExplicitVisit(SubqueryComparisonPredicate node) => node.Expression.Accept(this);
+        public override void ExplicitVisit(SubqueryComparisonPredicate node)
+        {
+            node.Expression.Accept(this);
+            Found.Add((node.Subquery, true));
+        }
     }
 }

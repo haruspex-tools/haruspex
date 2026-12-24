@@ -9,6 +9,6 @@ internal enum KeyedBy
     /// <summary>A variable or a parameter: one value for a statement, but one for each row where a function's argument is a column.</summary>
     Variable,
 
-    /// <summary>A column of an enclosing query, or of the rows an <c>APPLY</c> reads it for.</summary>
+    /// <summary>A column of an enclosing query, or of the rows an <c>APPLY</c> reads it for; or what can't be told.</summary>
     Column,
 }

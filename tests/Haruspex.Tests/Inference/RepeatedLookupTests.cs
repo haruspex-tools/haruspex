@@ -133,9 +133,17 @@ public class RepeatedLookupTests
     [InlineData($"SELECT 1 AS qty WHERE ISNULL({InAFunction}, 1) > 0 EXCEPT SELECT 0", "l.ref", false)]
     [InlineData($"SELECT 1 AS qty WHERE ISNULL({InAFunction}, 1) > 0", "@id", true)]
     [InlineData($"SELECT TOP (1) 1 AS qty WHERE ISNULL({InAFunction}, 1) > 0", "l.ref", true)]
-    [InlineData($"SELECT COUNT(*) AS qty WHERE ISNULL({InAFunction}, 1) > 0", "l.ref", true)]
+    [InlineData($"SELECT COUNT(*) AS qty WHERE ISNULL({InAFunction}, 1) > 0", "l.ref", false)]
+    [InlineData($"SELECT COUNT(*) AS qty WHERE ISNULL({InAFunction}, 1) > 0", "@id", true)]
+    [InlineData($"SELECT MAX(k.n) AS qty FROM dbo.link AS k WHERE {InAFunction} > 0", "l.ref", false)]
+    [InlineData("WITH c AS (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c) SELECT MAX(c.qty) AS qty FROM c", "l.ref", false)]
+    [InlineData("WITH c AS (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c) SELECT 1 AS qty WHERE ISNULL((SELECT c.qty FROM c), 1) > 0", "l.ref", false)]
+    [InlineData("WITH c AS (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c) SELECT MAX(c.qty) AS qty FROM c", "@id", true)]
+    [InlineData("WITH c AS (SELECT s.qty FROM dbo.stock AS s WHERE s.kind = @c) SELECT MAX(d.qty) AS qty FROM (SELECT 1 AS qty UNION ALL SELECT 2) AS d WHERE EXISTS (SELECT 1 FROM c)", "l.ref", true)]
+    [InlineData($"SELECT 1 AS qty WHERE EXISTS (SELECT 1 FROM dbo.link AS k WHERE {InAFunction} > 0)", "l.ref", false)]
     [InlineData("SELECT 1 AS qty WHERE EXISTS (SELECT 1 FROM dbo.stock AS s WHERE s.code = @c)", "l.ref", true)]
-    [InlineData("SELECT dbo.qty_of(@c) AS qty", "l.ref", true)]
+    [InlineData("SELECT dbo.qty_of(@c) AS qty", "l.ref", false)]
+    [InlineData("SELECT dbo.qty_of(@c) AS qty", "@id", true)]
     public void An_inline_function_with_a_lookup_by_its_argument_counts_as_the_same_query_applied(string body, string argument, bool bounded)
     {
         foreach (var apply in (string[])["CROSS", "OUTER"])
@@ -149,7 +157,241 @@ public class RepeatedLookupTests
         }
     }
 
+    [Theory]
+    [InlineData($"SELECT k.id, 1 AS qty FROM dbo.link AS k WHERE {InAFunction} > 0", "l.ref", false)]
+    [InlineData($"SELECT k.id, {InAFunction} AS qty FROM dbo.link AS k", "l.ref", false)]
+    [InlineData("SELECT k.id, dbo.qty_of(@c) AS qty FROM dbo.link AS k", "l.ref", false)]
+    [InlineData($"SELECT k.id, 1 AS qty FROM dbo.link AS k WHERE {InAFunction} > 0", "@id", true)]
+    [InlineData("SELECT k.id, k.n AS qty FROM dbo.link AS k WHERE k.ref = @c", "l.ref", true)]
+    [InlineData("SELECT k.id, k.n AS qty FROM dbo.link AS k WHERE EXISTS (SELECT 1 FROM dbo.stock AS s WHERE s.code = @c)", "l.ref", true)]
+    public void An_inline_function_passes_on_no_key_where_its_lookup_may_repeat_a_row(string body, string argument, bool bounded)
+    {
+        foreach (var apply in (string[])["CROSS", "OUTER"])
+        {
+            Bounded(
+                bounded,
+                $"SELECT l.id, f.qty FROM dbo.link AS l {apply} APPLY dbo.looked({argument}) AS f WHERE l.id = @id AND f.id = 1;",
+                $"CREATE FUNCTION dbo.looked (@c int) RETURNS TABLE AS RETURN {body};",
+                $"CREATE FUNCTION dbo.qty_of (@c int) RETURNS int AS BEGIN RETURN {InAFunction}; END;");
+        }
+    }
+
     private const string By = "FROM dbo.stock AS s WHERE s.code = l.ref";
+    private const string Lookup = $"(SELECT s.qty {By})";
+    private const string OfItsOwn = "(SELECT s.qty FROM dbo.stock AS s WHERE s.code = k.ref)";
+
+    [Theory]
+    [InlineData($"(SELECT COUNT(*) FROM dbo.part AS g WHERE {Lookup} > 0)")]
+    [InlineData($"(SELECT MAX(1) WHERE {Lookup} > 0)")]
+    [InlineData("(SELECT COUNT(*) FROM dbo.part AS g, dbo.stock AS s WHERE s.code = l.ref AND s.qty > 0)")]
+    [InlineData("(SELECT MAX(g.qty) FROM dbo.part AS g JOIN dbo.stock AS s ON s.code = l.ref)")]
+    [InlineData("(SELECT MAX(s.qty) FROM dbo.link AS k JOIN dbo.stock AS s ON s.code = k.ref WHERE k.id = l.n)")]
+    [InlineData($"(SELECT MAX(k.n) FROM dbo.link AS k WHERE k.id = l.n AND {OfItsOwn} > 0)")]
+    [InlineData("(SELECT MAX(x.qty) FROM (SELECT s.qty FROM dbo.stock AS s WHERE s.code = l.ref UNION ALL SELECT 1) AS x)")]
+    [InlineData("(SELECT s.qty FROM dbo.link AS k LEFT JOIN dbo.stock AS s ON s.code = k.ref WHERE k.id = @id)")]
+    [InlineData("(SELECT x.qty FROM dbo.link AS k CROSS APPLY (SELECT s.qty FROM dbo.stock AS s WHERE s.code = k.ref) AS x WHERE k.id = @id)")]
+    [InlineData("(SELECT x.qty FROM dbo.link AS k OUTER APPLY (SELECT s.qty FROM dbo.stock AS s WHERE s.code = k.ref) AS x WHERE k.id = 1)")]
+    [InlineData($"(SELECT {OfItsOwn} FROM dbo.link AS k WHERE k.id = @id)")]
+    [InlineData("dbo.qty_of(l.ref)")]
+    [InlineData("dbo.qty_through(l.ref)")]
+    [InlineData("dbo.qty_assigned(l.ref) + 1")]
+    [InlineData("dbo.not_in_the_project(l.ref)")]
+    [InlineData("(SELECT MAX(g.qty) FROM dbo.part AS g WHERE dbo.qty_of(l.ref) > 0)")]
+    [InlineData($"CASE WHEN EXISTS (SELECT 1 FROM dbo.part AS g WHERE {Lookup} > 0) THEN 1 END")]
+    [InlineData($"CASE WHEN EXISTS (SELECT TOP (1) 1 FROM dbo.part AS g WHERE {Lookup} > 0) THEN 1 END")]
+    [InlineData($"CASE WHEN l.n IN (SELECT g.a FROM dbo.part AS g WHERE {Lookup} > 0) THEN 1 END")]
+    [InlineData($"CASE WHEN l.n = ANY (SELECT g.a FROM dbo.part AS g WHERE {Lookup} > 0) THEN 1 END")]
+    [InlineData("CASE WHEN EXISTS (SELECT 1 FROM dbo.part AS g WHERE dbo.qty_of(l.ref) > 0) THEN 1 END")]
+    public void A_lookup_at_any_depth_of_a_query_read_for_an_outer_row_bounds_nothing(string value)
+    {
+        Bounded(false, $"SELECT l.id, {value} AS v FROM dbo.link AS l WHERE l.id = @id;", Functions);
+        Bounded(false, $"SELECT l.id FROM dbo.link AS l WHERE l.id = @id AND {value} > 0;", Functions);
+        Bounded(false, $"SELECT l.id, x.v FROM dbo.link AS l CROSS APPLY (SELECT MAX(1) AS v WHERE l.n > 0 AND {value} > 0) AS x WHERE l.id = @id;", Functions);
+    }
+
+    [Theory]
+    [InlineData("(SELECT COUNT(*) FROM dbo.part AS g, dbo.stock AS s WHERE s.code = @id AND g.a = l.n)")]
+    [InlineData("(SELECT COUNT(*) FROM dbo.link AS k JOIN dbo.stock AS s ON s.code = k.ref WHERE k.n = l.n)")]
+    [InlineData($"(SELECT COUNT(*) FROM dbo.link AS k WHERE k.n = l.n AND {OfItsOwn} > 0)")]
+    [InlineData($"(SELECT MAX(k.n) FROM dbo.link AS k WHERE k.id = 1 AND {OfItsOwn} > 0)")]
+    [InlineData("(SELECT MAX(1) WHERE (SELECT s.qty FROM dbo.link AS k LEFT JOIN dbo.stock AS s ON s.code = k.ref WHERE k.id = @id) > 0)")]
+    [InlineData($"(SELECT TOP (1) g.qty FROM dbo.part AS g WHERE {Lookup} > 0)")]
+    [InlineData($"(SELECT s.qty {By} ORDER BY s.qty OFFSET 0 ROWS FETCH NEXT 1 ROW ONLY)")]
+    [InlineData($"LEN((SELECT g.qty FROM dbo.part AS g WHERE {Lookup} > 0 FOR JSON PATH))")]
+    [InlineData($"LEN((SELECT g.qty FROM dbo.part AS g WHERE {Lookup} > 0 FOR XML PATH('')))")]
+    [InlineData("(SELECT COUNT(*) FROM dbo.part AS g WHERE (SELECT s.qty FROM dbo.stock AS s WITH (HOLDLOCK) WHERE s.code = l.ref) > 0)")]
+    [InlineData("(SELECT COUNT(*) FROM dbo.part AS g WHERE EXISTS (SELECT 1 FROM dbo.stock AS s WHERE s.code = l.ref))")]
+    [InlineData("CASE WHEN l.ref IN (SELECT s.code FROM dbo.stock AS s) THEN 1 END")]
+    [InlineData($"CASE WHEN EXISTS (SELECT 1 FROM dbo.link AS k WHERE k.n = l.n AND {OfItsOwn} > 0) THEN 1 END")]
+    [InlineData("dbo.qty_of(@id)")]
+    [InlineData("dbo.twice(l.ref)")]
+    [InlineData("LEN(dbo.listed(l.ref))")]
+    [InlineData("LEN(dbo.listed_below(l.ref))")]
+    public void What_was_seen_to_give_an_outer_row_once_keeps_its_bound(string value) =>
+        Bounded(true, $"SELECT l.id, {value} AS v FROM dbo.link AS l WHERE l.id = @id;", Functions);
+
+    private static readonly string[] Functions =
+    [
+        $"CREATE FUNCTION dbo.qty_of (@c int) RETURNS int AS BEGIN RETURN {InAFunction}; END;",
+        "CREATE FUNCTION dbo.qty_through (@c int) RETURNS int AS BEGIN RETURN dbo.qty_of(@c); END;",
+        "CREATE FUNCTION dbo.qty_assigned (@c int) RETURNS int AS BEGIN DECLARE @q int; SELECT @q = s.qty FROM dbo.stock AS s WHERE s.code = @c; RETURN @q; END;",
+        "CREATE FUNCTION dbo.twice (@c int) RETURNS int AS BEGIN RETURN @c * 2; END;",
+        "CREATE FUNCTION dbo.listed (@c int) RETURNS nvarchar(max) AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c FOR JSON PATH); END;",
+        "CREATE FUNCTION dbo.listed_below (@c int) RETURNS nvarchar(max) AS BEGIN RETURN (SELECT s.qty, JSON_QUERY(dbo.listed_below(s.kind)) AS below FROM dbo.stock AS s WHERE s.code = @c FOR JSON PATH); END;",
+    ];
+
+    private const string Joining = "SELECT k.id, s.qty AS q FROM dbo.link AS k LEFT JOIN dbo.stock AS s ON s.code = k.ref";
+
+    [Theory]
+    [InlineData("NOT (s.code <> l.ref)", false)]
+    [InlineData("NOT (s.code <> l.ref OR s.id < 0)", false)]
+    [InlineData("s.code BETWEEN l.ref AND l.ref", false)]
+    [InlineData("s.code >= l.ref AND s.code <= l.ref", false)]
+    [InlineData("s.code = l.ref OR s.code = l.ref", false)]
+    [InlineData("l.ref IN (s.code)", false)]
+    [InlineData("s.code IS NOT DISTINCT FROM l.ref", false)]
+    [InlineData("NOT (s.code IS DISTINCT FROM l.ref)", false)]
+    [InlineData("NOT (NOT (s.code = l.ref))", false)]
+    [InlineData("s.same_code = l.ref", false)]
+    [InlineData("s.code + 0 = l.ref", false)]
+    [InlineData("CASE WHEN s.code = l.ref THEN 1 ELSE 0 END = 1", false)]
+    [InlineData("EXISTS (SELECT s.code INTERSECT SELECT l.ref)", false)]
+    [InlineData("NOT (s.code <> @id)", true)]
+    [InlineData("s.code BETWEEN @id AND @id", true)]
+    [InlineData("s.same_code = 7", true)]
+    [InlineData("s.kind = l.ref", true)]
+    [InlineData("NOT (s.kind <> l.ref)", true)]
+    public void A_key_named_in_any_condition_with_a_column_is_looked_up(string condition, bool bounded)
+    {
+        Bounded(bounded, $"SELECT l.id, (SELECT s.qty FROM dbo.keyed AS s WHERE {condition}) AS v FROM dbo.link AS l WHERE l.id = @id;", Keyed);
+        Bounded(bounded, $"SELECT l.id FROM dbo.link AS l WHERE l.id = @id AND (SELECT s.qty FROM dbo.link AS k JOIN dbo.keyed AS s ON {condition}) > 0;", Keyed);
+    }
+
+    private const string Keyed = "CREATE TABLE dbo.keyed (id int NOT NULL PRIMARY KEY, code int NOT NULL CONSTRAINT uq_keyed UNIQUE, kind int NOT NULL, qty int NOT NULL, same_code AS code);";
+
+    [Theory]
+    [InlineData("(SELECT MAX(s.qty) FROM dbo.stock AS s GROUP BY s.code HAVING s.code = l.ref)")]
+    [InlineData("(SELECT s.qty FROM dbo.stock AS s CROSS APPLY (VALUES (s.code)) AS v (c) WHERE v.c = l.ref)")]
+    [InlineData("(SELECT s.qty FROM dbo.stock AS s CROSS APPLY (SELECT s.code AS c) AS v WHERE v.c = l.ref)")]
+    [InlineData("(SELECT MAX(1) FROM (VALUES (l.ref)) AS v (c) WHERE (SELECT s.qty FROM dbo.stock AS s WHERE s.code = v.c) > 0)")]
+    [InlineData("(SELECT COUNT(*) FROM (VALUES (l.ref)) AS v (c) WHERE (SELECT s.qty FROM dbo.stock AS s WHERE s.code = v.c) > 0)")]
+    [InlineData("(SELECT s.code FROM dbo.stock AS s INTERSECT SELECT l.ref)")]
+    [InlineData("(SELECT MAX(s.qty) FROM (SELECT TOP (1) k.ref FROM dbo.link AS k) AS g JOIN dbo.stock AS s ON s.code = g.ref WHERE l.n > 0)")]
+    [InlineData("(SELECT MAX(s.qty) FROM dbo.single AS g JOIN dbo.stock AS s ON s.code = g.v WHERE l.n > 0)")]
+    [InlineData("(SELECT MAX(s.qty) FROM dbo.narrow AS g JOIN dbo.stock AS s ON s.code = g.v WHERE l.n > 0)")]
+    [InlineData("(SELECT s.qty FROM dbo.link AS g LEFT JOIN (dbo.stock AS s CROSS APPLY (VALUES (s.code)) AS v (c)) ON v.c = g.ref WHERE g.id = 7)")]
+    [InlineData("(SELECT s.qty FROM dbo.link AS g LEFT JOIN (dbo.stock AS s CROSS APPLY (VALUES (s.code)) AS w (c) CROSS APPLY (VALUES (w.c)) AS v (c)) ON v.c = g.ref WHERE g.id = 7)")]
+    [InlineData("(SELECT s.qty FROM dbo.link AS g OUTER APPLY dbo.one(g.ref) AS s WHERE g.id = 7)")]
+    [InlineData("(SELECT s.qty FROM dbo.link AS g CROSS APPLY dbo.one(g.ref) AS s WHERE g.id = 7)")]
+    [InlineData("(SELECT s.qty FROM dbo.link AS g OUTER APPLY dbo.through_one(g.ref) AS s WHERE g.id = @id)")]
+    [InlineData("(SELECT MAX(s.qty) FROM OPENJSON(CONCAT('[', l.ref, ']')) AS j JOIN dbo.stock AS s ON s.code = CONVERT(int, j.value))")]
+    public void A_key_handed_on_by_another_name_or_from_another_source_is_looked_up(string value) =>
+        Bounded(
+            false,
+            $"SELECT l.id, {value} AS v FROM dbo.link AS l WHERE l.id = @id;",
+            "CREATE TABLE dbo.single (id int NOT NULL PRIMARY KEY CHECK (id = 1), v int NOT NULL);",
+            "CREATE TABLE dbo.narrow (id int NOT NULL PRIMARY KEY CHECK (id > 0 AND id < 2), v int NOT NULL);",
+            "CREATE FUNCTION dbo.one (@c int) RETURNS TABLE AS RETURN SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c;",
+            "CREATE FUNCTION dbo.through_one (@c int) RETURNS TABLE AS RETURN SELECT o.qty FROM dbo.one(@c) AS o;");
+
+    [Fact]
+    public void A_check_that_leaves_a_key_many_values_leaves_a_join_under_an_aggregate_its_bound() =>
+        Bounded(true, "SELECT l.id, (SELECT MAX(s.qty) FROM dbo.above AS g JOIN dbo.stock AS s ON s.code = g.v WHERE l.n > 0) AS v FROM dbo.link AS l WHERE l.id = @id;", "CREATE TABLE dbo.above (id int NOT NULL PRIMARY KEY CHECK (id > 0), v int NOT NULL);");
+
+    [Theory]
+    [InlineData("dbo.joined AS x", false)]
+    [InlineData("dbo.through AS x", false)]
+    [InlineData("dbo.another_name AS x", false)]
+    [InlineData("dbo.with_stock AS x", false)]
+    [InlineData("dbo.grouped AS x", false)]
+    [InlineData("dbo.joined_in_function() AS x", false)]
+    [InlineData("dbo.not_in_the_project AS x", false)]
+    [InlineData($"({Joining}) AS x", false)]
+    [InlineData("c AS x", false)]
+    [InlineData("dbo.plain AS x", true)]
+    [InlineData("dbo.plain AS x WITH (NOLOCK)", false)]
+    [InlineData("dbo.tested AS x", true)]
+    public void A_relation_with_a_lookup_of_its_own_is_looked_up_where_its_row_is_fixed(string relation, bool bounded) =>
+        Bounded(bounded, $"WITH c AS ({Joining}) SELECT l.id FROM dbo.link AS l WHERE l.id = @id AND (SELECT x.q FROM {relation} WHERE x.id = 1) > 0;", Relations);
+
+    [Theory]
+    [InlineData("(SELECT x.q FROM dbo.joined_by(@id) AS x)", false)]
+    [InlineData("(SELECT x.q FROM dbo.joined_by(1) AS x)", false)]
+    [InlineData("(SELECT MAX(x.q) FROM dbo.joined AS x)", false)]
+    [InlineData("(SELECT TOP (1) x.q FROM dbo.joined AS x WHERE x.id = 1)", true)]
+    [InlineData("CASE WHEN EXISTS (SELECT 1 FROM dbo.joined AS x WHERE x.id = 1) THEN 1 END", true)]
+    [InlineData("CASE WHEN EXISTS (SELECT 1 FROM dbo.with_stock AS x WHERE x.id = 1) THEN 1 END", false)]
+    [InlineData("dbo.joins(@id)", false)]
+    [InlineData("dbo.joins(1)", false)]
+    [InlineData("dbo.joins_one()", false)]
+    [InlineData("dbo.reads_view()", false)]
+    [InlineData("dbo.keeps()", false)]
+    [InlineData("dbo.passes_on()", false)]
+    [InlineData("dbo.with_cte(1)", false)]
+    [InlineData("dbo.by_key(@id)", true)]
+    [InlineData("dbo.by_key(7)", true)]
+    [InlineData("dbo.by_key_uncommitted(7)", false)]
+    public void A_function_or_relation_that_looks_a_row_up_by_itself_counts_whatever_it_is_given(string value, bool bounded) =>
+        Bounded(bounded, $"SELECT l.id, {value} AS v FROM dbo.link AS l WHERE l.id = @id;", Relations);
+
+    private static readonly string[] Relations =
+    [
+        $"CREATE VIEW dbo.joined AS {Joining};",
+        "CREATE VIEW dbo.through AS SELECT j.id, j.q FROM dbo.joined AS j;",
+        "CREATE SYNONYM dbo.another_name FOR dbo.joined;",
+        "CREATE VIEW dbo.with_stock AS SELECT k.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = k.ref) AS q FROM dbo.link AS k;",
+        "CREATE VIEW dbo.grouped AS SELECT j.id, MAX(j.q) AS q FROM dbo.joined AS j GROUP BY j.id;",
+        "CREATE VIEW dbo.plain AS SELECT k.id, k.n AS q FROM dbo.link AS k;",
+        "CREATE VIEW dbo.tested AS SELECT k.id, k.n AS q FROM dbo.link AS k WHERE EXISTS (SELECT 1 FROM dbo.stock AS s WHERE s.code = k.ref);",
+        $"CREATE FUNCTION dbo.joined_in_function () RETURNS TABLE AS RETURN {Joining};",
+        $"CREATE FUNCTION dbo.joined_by (@i int) RETURNS TABLE AS RETURN {Joining} WHERE k.id = @i;",
+        $"CREATE FUNCTION dbo.joins (@i int) RETURNS int AS BEGIN RETURN (SELECT x.q FROM ({Joining}) AS x WHERE x.id = @i); END;",
+        $"CREATE FUNCTION dbo.joins_one () RETURNS int AS BEGIN RETURN (SELECT x.q FROM ({Joining}) AS x WHERE x.id = 1); END;",
+        "CREATE FUNCTION dbo.reads_view () RETURNS int AS BEGIN RETURN (SELECT x.q FROM dbo.joined AS x WHERE x.id = 1); END;",
+        "CREATE FUNCTION dbo.keeps () RETURNS int AS BEGIN DECLARE @v int = (SELECT k.ref FROM dbo.link AS k WHERE k.id = 1); RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @v); END;",
+        "CREATE FUNCTION dbo.passes_on () RETURNS int AS BEGIN DECLARE @v int = (SELECT k.ref FROM dbo.link AS k WHERE k.id = 1); RETURN dbo.by_key(@v); END;",
+        "CREATE FUNCTION dbo.with_cte (@i int) RETURNS int AS BEGIN DECLARE @q int; WITH c AS (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @i) SELECT @q = c.qty FROM c; RETURN @q; END;",
+        "CREATE FUNCTION dbo.by_key (@c int) RETURNS int AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c); END;",
+        "CREATE FUNCTION dbo.by_key_uncommitted (@c int) RETURNS int AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WITH (NOLOCK) WHERE s.code = @c); END;",
+    ];
+
+    [Theory]
+    [InlineData("INDEX(ix_qty)", false)]
+    [InlineData("FORCESCAN", false)]
+    [InlineData("INDEX(0)", false)]
+    [InlineData("INDEX(uq_stock)", true)]
+    [InlineData("INDEX(ix_qty), HOLDLOCK", true)]
+    [InlineData("NOLOCK", false)]
+    [InlineData("READUNCOMMITTED", false)]
+    [InlineData("ROWLOCK", true)]
+    public void A_hint_that_scans_or_reads_uncommitted_leaves_no_bound_where_the_key_is_compared_with_a_variable(string hint, bool bounded)
+    {
+        foreach (var key in (string[])["@id", "7"])
+        {
+            var lookup = $"SELECT s.qty FROM dbo.stock AS s WITH ({hint}) WHERE s.code =";
+            Bounded(bounded, $"SELECT l.id, ({lookup} {key}) AS v FROM dbo.link AS l WHERE l.id = @id;");
+            Bounded(bounded, $"SELECT l.id FROM dbo.link AS l WHERE l.id = @id AND dbo.hinted({key}) > 0;", $"CREATE FUNCTION dbo.hinted (@c int) RETURNS int AS BEGIN RETURN ({lookup} @c); END;");
+            Bounded(bounded, $"SELECT l.id FROM dbo.link AS l CROSS APPLY dbo.hinted({key}) AS x WHERE l.id = @id;", $"CREATE FUNCTION dbo.hinted (@c int) RETURNS TABLE AS RETURN {lookup} @c;");
+            Bounded(true, $"SELECT l.id FROM dbo.link AS l WHERE l.id = @id AND EXISTS ({lookup} {key});");
+        }
+    }
+
+    [Theory]
+    [InlineData("(SELECT s.qty FROM dbo.stock AS s WHERE s.code = 7)", IrCardinality.Many)]
+    [InlineData("dbo.by_key(7)", IrCardinality.Many)]
+    [InlineData("(SELECT TOP (1) s.qty FROM dbo.stock AS s WHERE s.code = 7)", IrCardinality.One)]
+    [InlineData("(SELECT MAX(s.qty) FROM dbo.stock AS s WHERE s.kind = 7)", IrCardinality.One)]
+    public void A_body_that_reads_uncommitted_leaves_no_bound_to_a_query_with_a_lookup(string value, IrCardinality rows) =>
+        Assert.Equal(rows, Rows($"SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; SELECT {value} AS v;", Relations));
+
+    [Fact]
+    public void A_subquery_of_one_row_that_a_scan_may_repeat_is_still_never_empty()
+    {
+        var document = InferProcedure.Infer("dbo.p", ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT (SELECT 1 AS one, (SELECT s.qty {By}) AS qty FOR JSON PATH) AS j, (SELECT COUNT_BIG(*) {By}) AS n FROM dbo.link AS l;"));
+        var row = (IrRef)((IrArray)document.Objects[0].Results![0].Type).Items;
+
+        Assert.All(document.Types[row.Name].Fields, f => Assert.False(f.Nullable));
+    }
 
     [Theory]
     [InlineData($"(SELECT s.qty {By} FOR JSON PATH)", null)]

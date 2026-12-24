@@ -14,9 +14,10 @@ internal static class RepeatedRows
     /// <summary>The note for a query whose rows <paramref name="by"/> may repeat; null when nothing found does.</summary>
     /// <param name="by">The source or the subquery.</param>
     /// <param name="at">Where a piece of the query is.</param>
-    public static Diagnostic? Note((BoundSource? Source, ScalarSubquery? Subquery) by, Func<TSqlFragment, SourceLocation> at) => by switch
+    public static Diagnostic? Note((BoundSource? Source, TSqlFragment? Subquery) by, Func<TSqlFragment, SourceLocation> at) => by switch
     {
         ({ } source, _) => InferenceCodes.RepeatedRow.At(at(source.Syntax), Message(Read(source))),
+        (_, FunctionCall call) => InferenceCodes.RepeatedRow.At(at(call), Message($"the row that {FunctionSummaries.Callee(call)} reads may be looked up by a scan")),
         (_, { } subquery) => InferenceCodes.RepeatedRow.At(at(subquery), Message("this subquery's row may be looked up by a scan")),
         _ => null,
     };

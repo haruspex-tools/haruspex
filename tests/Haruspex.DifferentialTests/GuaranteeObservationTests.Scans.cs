@@ -173,7 +173,6 @@ public partial class GuaranteeObservationTests
     [Fact]
     public async Task A_scalar_subquery_by_a_key_compared_with_a_column_returns_the_outer_row_twice()
     {
-        static string Valued(string value) => $"SELECT p.id, {value} AS qty{Outer} WHERE p.id = 1";
         const string by = "FROM dbo.stock AS s WHERE s.code = p.code";
         string[] twice =
         [
@@ -289,15 +288,368 @@ public partial class GuaranteeObservationTests
         Assert.Equal(Each([more], Once), await Looked([more], waits: false, setup: Few));
     }
 
-    [Fact]
-    public async Task A_scalar_function_whose_value_is_a_lookup_gives_the_callers_row_once()
-    {
-        // The hint has the function scan, which gives the outer row twice where the lookup is written in the query itself.
-        string[] once = [OfMany("dbo.qty_of(p.code)"), OfMany("10", "WHERE dbo.qty_of(p.code) > 0")];
-        string[] twice = ["SELECT p.id, (SELECT s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = p.code) AS qty FROM dbo.pick AS p WHERE p.id = 1"];
+    // ---- queries that run for an outer row: what repeats it, and what was seen not to, at each level that inlines a scalar function's body ------------
 
-        Assert.Equal(Each(once, Once), await Looked(once, waits: true, setup: Many));
-        Assert.Equal(Each(twice, Twice), await Looked(twice, waits: true, setup: Many));
+    private const string Lookup = "(SELECT s.qty FROM dbo.stock AS s WHERE s.code = p.code)";
+    private const string Same = "id,qty: 1,10;1,10";
+
+    /// <summary>The same lookup by a scan of the other index, which the hint has the server make in any plan.</summary>
+    private const string Scanning = "(SELECT s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = p.code)";
+
+    private static string[] At(int level, params string[] more) =>
+        [.. Few, "CREATE TABLE dbo.cfg (id int NOT NULL PRIMARY KEY, v int NOT NULL); INSERT dbo.cfg VALUES (1, 1);", .. more, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"];
+
+    private static string Valued(string value) => $"SELECT p.id, {value} AS qty{Outer} WHERE p.id = 1";
+
+    private static string Kept(string condition) => $"SELECT p.id, 10 AS qty{Outer} WHERE p.id = 1 AND {condition}";
+
+    private static string JoinedOn(string condition) => $"SELECT p.id, 10 AS qty{Outer} JOIN dbo.other AS o ON o.id = 1 AND {condition} WHERE p.id = 1";
+
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task An_aggregate_that_runs_for_an_outer_row_gives_that_row_twice(int level)
+    {
+        string[] twice =
+        [
+            Valued($"10 * (SELECT COUNT(*) FROM dbo.cfg AS g WHERE {Lookup} > 0)"),
+            $"SELECT p.id, x.v * 10 AS qty{Outer} CROSS APPLY (SELECT COUNT(*) AS v FROM dbo.cfg AS g WHERE {Lookup} > 0) AS x WHERE p.id = 1",
+            Kept("(SELECT MAX(1) WHERE p.stock_id = 1 AND (SELECT s.qty FROM dbo.pick AS g LEFT JOIN dbo.stock AS s ON s.code = g.code WHERE g.id = @key) > 0) > 0"),
+        ];
+        string[] joined = [Valued("10 * (SELECT COUNT(*) FROM dbo.cfg AS g, dbo.stock AS s WHERE s.code = p.code AND s.qty > 0)")];
+
+        Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: At(level)));
+        Assert.Equal(Each(joined, Same), await Looked(joined, waits: true, setup: At(level, "DELETE dbo.stock WHERE id > 5; ALTER INDEX ALL ON dbo.stock REBUILD;")));
+    }
+
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task An_aggregate_gives_one_row_where_it_is_the_whole_query_or_reads_nothing_of_the_outer_row(int level)
+    {
+        const string own = "(SELECT s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = g.code)";
+        string[] counted =
+        [
+            $"SELECT MAX(p.id) AS id, COUNT(*) * 10 AS qty{Outer} WHERE p.id = 1 AND {Scanning} > 0",
+            Valued($"10 * (SELECT COUNT(*) FROM dbo.pick AS g WHERE g.id = 1 AND {own} > 0)"),
+        ];
+        string[] once =
+        [
+            Valued($"10 * (SELECT MAX(g.id) FROM dbo.pick AS g WHERE g.id = @key AND {own} > 0)"),
+            Valued($"10 * (SELECT MAX(g.id) FROM dbo.pick AS g WHERE g.stock_id = p.stock_id AND {own} > 0)"),
+        ];
+
+        // One row each, though its count has the repeated row twice.
+        Assert.Equal(Each(counted, "id,qty: 1,20"), await Looked(counted, waits: true, setup: At(level)));
+        Assert.Equal(Each(once, Once), await Looked(once, waits: true, setup: At(level)));
+    }
+
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task An_inline_function_read_by_its_own_key_gives_the_row_twice(int level)
+    {
+        const string lookup = "(SELECT s.qty FROM dbo.stock AS s WHERE s.code = @code)";
+        string[] bodies = [$"SELECT p.id, 10 AS qty{Outer} CROSS APPLY dbo.kept(p.code) AS x WHERE p.id = 1 AND x.id = 1"];
+
+        Assert.Equal(Each(bodies, Same), await Looked(bodies, waits: true, setup: At(level, $"CREATE FUNCTION dbo.kept (@code int) RETURNS TABLE AS RETURN SELECT o.id FROM dbo.other AS o WHERE {lookup} > 0;")));
+    }
+
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_lookup_in_an_inline_functions_cte_gives_the_callers_row_twice(int level)
+    {
+        const string cte = "WITH c AS (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @code)";
+        string[] bodies = [$"SELECT p.id, x.qty{Outer} CROSS APPLY dbo.most(p.code) AS x WHERE p.id = 1", $"SELECT p.id, x.qty{Outer} CROSS APPLY dbo.tested(p.code) AS x WHERE p.id = 1"];
+        var setup = At(
+            level,
+            $"CREATE FUNCTION dbo.most (@code int) RETURNS TABLE AS RETURN {cte} SELECT MAX(c.qty) AS qty FROM c;",
+            $"CREATE FUNCTION dbo.tested (@code int) RETURNS TABLE AS RETURN {cte} SELECT 10 AS qty WHERE ISNULL((SELECT c.qty FROM c), 1) > 0;");
+
+        Assert.Equal([$"{bodies[0]}\n{Twice}", $"{bodies[1]}\n{Same}"], await Looked(bodies, waits: true, setup: setup));
+    }
+
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_scalar_function_whose_value_is_a_lookup_gives_the_callers_row_twice(int level)
+    {
+        const string body = "(@code int) RETURNS int {0} AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @code); END;";
+        string[] twice = [JoinedOn("dbo.qty_by(p.code) > 0"), JoinedOn("dbo.qty_through(p.code) > 0")];
+        string[] once = [JoinedOn("dbo.qty_apart(p.code) > 0")];
+        var setup = At(
+            level,
+            $"CREATE FUNCTION dbo.qty_by {body.Replace("{0}", "", StringComparison.Ordinal)}",
+            $"CREATE FUNCTION dbo.qty_apart {body.Replace("{0}", "WITH INLINE = OFF", StringComparison.Ordinal)}",
+            "CREATE FUNCTION dbo.qty_through (@code int) RETURNS int AS BEGIN RETURN dbo.qty_by(@code); END;");
+
+        Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: setup));
+        Assert.Equal(Each(once, Once), await Looked(once, waits: false, setup: setup));
+    }
+
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_join_inside_a_scalar_subquery_gives_the_outer_row_twice(int level)
+    {
+        // The subquery reads nothing of the outer row.
+        string[] twice =
+        [
+            Kept("(SELECT s.qty FROM dbo.pick AS g LEFT JOIN dbo.stock AS s ON s.code = g.code WHERE g.id = @key) > 0"),
+            Kept("(SELECT x.qty FROM dbo.pick AS g CROSS APPLY (SELECT s.qty FROM dbo.stock AS s WHERE s.code = g.code) AS x WHERE g.id = 1) > 0"),
+            Kept("(SELECT (SELECT s.qty FROM dbo.stock AS s WHERE s.code = g.code) FROM dbo.pick AS g WHERE g.id = @key) > 0"),
+        ];
+
+        Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: At(level)));
+    }
+
+    /// <summary>The server finds the key fixed however the condition says so, and by any name the query gives its column.</summary>
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_key_named_in_any_condition_gives_the_outer_row_twice(int level)
+    {
+        string[] conditions =
+        [
+            "NOT (s.code <> p.code)",
+            "s.code BETWEEN p.code AND p.code",
+            "s.code >= p.code AND s.code <= p.code",
+            "s.code = p.code OR s.code = p.code",
+            "p.code IN (s.code)",
+            "NOT (s.code IS DISTINCT FROM p.code)",
+            "NOT (NOT (s.code = p.code))",
+            "s.same_code = p.code",
+        ];
+        string[] twice =
+        [
+            .. conditions.Select(c => JoinedOn($"(SELECT s.qty FROM dbo.stock AS s WHERE {c}) > 0")),
+            JoinedOn("(SELECT MAX(s.qty) FROM dbo.stock AS s GROUP BY s.code HAVING s.code = p.code) > 0"),
+            JoinedOn("(SELECT s.qty FROM dbo.stock AS s CROSS APPLY (VALUES (s.code)) AS v (c) WHERE v.c = p.code) > 0"),
+            JoinedOn("(SELECT MAX(1) FROM (VALUES (p.code)) AS v (c) WHERE (SELECT s.qty FROM dbo.stock AS s WHERE s.code = v.c) > 0) > 0"),
+        ];
+
+        Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: At(level, "ALTER TABLE dbo.stock ADD same_code AS code;")));
+    }
+
+    private const string Joining = "SELECT g.id, s.qty AS q FROM dbo.cfg AS g LEFT JOIN dbo.stock AS s ON s.code = g.v";
+
+    /// <summary>The lookup reads nothing of the outer row, and the caller only names a relation by a key.</summary>
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_relation_whose_row_the_caller_fixes_gives_the_outer_row_twice(int level)
+    {
+        string[] relations = ["dbo.joined AS x", "dbo.selected AS x", "dbo.filtered AS x", "dbo.through AS x", "dbo.another_name AS x", "dbo.joined_in_function() AS x", $"({Joining}) AS x", "(SELECT d.id, MAX(d.q) AS q FROM dbo.joined AS d GROUP BY d.id) AS x"];
+        string[] twice =
+        [
+            .. relations.Select(r => Kept($"(SELECT x.q FROM {r} WHERE x.id = 1) > 0")),
+            $"WITH c AS ({Joining}) {Kept("(SELECT c.q FROM c WHERE c.id = 1) > 0")}",
+        ];
+        var setup = At(
+            level,
+            $"CREATE VIEW dbo.joined AS {Joining};",
+            "CREATE VIEW dbo.selected AS SELECT g.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = g.v) AS q FROM dbo.cfg AS g;",
+            "CREATE VIEW dbo.filtered AS SELECT g.id, g.v AS q FROM dbo.cfg AS g WHERE (SELECT s.qty FROM dbo.stock AS s WHERE s.code = g.v) > 0;",
+            "CREATE VIEW dbo.through AS SELECT j.id, j.q FROM dbo.joined AS j;",
+            "CREATE SYNONYM dbo.another_name FOR dbo.joined;",
+            $"CREATE FUNCTION dbo.joined_in_function () RETURNS TABLE AS RETURN {Joining};");
+
+        Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: setup));
+    }
+
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_scalar_function_with_a_lookup_of_its_own_gives_the_callers_row_twice_whatever_it_is_given(int level)
+    {
+        string[] functions = ["joins(@key)", "joins(1)", "joins_one()", "reads_view()", "keeps()", "passes_on()"];
+        string[] twice = [.. functions.Select(f => Kept($"dbo.{f} > 0"))];
+        var setup = At(
+            level,
+            $"CREATE VIEW dbo.joined AS {Joining};",
+            $"CREATE FUNCTION dbo.joins (@i int) RETURNS int AS BEGIN RETURN (SELECT x.q FROM ({Joining}) AS x WHERE x.id = @i); END;",
+            $"CREATE FUNCTION dbo.joins_one () RETURNS int AS BEGIN RETURN (SELECT x.q FROM ({Joining}) AS x WHERE x.id = 1); END;",
+            "CREATE FUNCTION dbo.reads_view () RETURNS int AS BEGIN RETURN (SELECT x.q FROM dbo.joined AS x WHERE x.id = 1); END;",
+            "CREATE FUNCTION dbo.keeps () RETURNS int AS BEGIN DECLARE @v int = (SELECT g.v FROM dbo.cfg AS g WHERE g.id = 1); RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @v); END;",
+            "CREATE FUNCTION dbo.qty_by (@code int) RETURNS int AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @code); END;",
+            "CREATE FUNCTION dbo.passes_on () RETURNS int AS BEGIN DECLARE @v int = (SELECT g.v FROM dbo.cfg AS g WHERE g.id = 1); RETURN dbo.qty_by(@v); END;");
+
+        Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: setup));
+    }
+
+    /// <summary>A key compared with a variable or a literal, which the server seeks where no hint says otherwise.</summary>
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_nested_lookup_that_a_hint_has_scanned_gives_the_outer_row_twice(int level)
+    {
+        const string hinted = "(SELECT s.qty FROM dbo.stock AS s WITH ({0}) WHERE s.code = {1}) > 0";
+        static string With(string hint, string key) => hinted.Replace("{0}", hint, StringComparison.Ordinal).Replace("{1}", key, StringComparison.Ordinal);
+        string[] twice =
+        [
+            Kept(With("INDEX(ix_qty)", "@key")),
+            Kept(With("FORCESCAN, INDEX(ix_qty)", "1")),
+            Kept("(SELECT s.qty FROM dbo.stock AS s WHERE s.code = @key) > 0") + " OPTION (TABLE HINT(s, INDEX(ix_qty)))",
+            Kept("dbo.qty_hinted(@key) > 0"),
+            Kept("(SELECT x.qty FROM dbo.hinted(@key) AS x) > 0"),
+            $"SELECT p.id, 10 AS qty{Outer} CROSS APPLY (SELECT s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = @key) AS x WHERE p.id = 1",
+        ];
+        string[] once = [Kept(With("INDEX(uq_code)", "@key"))];
+        const string body = "SELECT s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = @code";
+        var setup = At(level, $"CREATE FUNCTION dbo.qty_hinted (@code int) RETURNS int AS BEGIN RETURN ({body}); END;", $"CREATE FUNCTION dbo.hinted (@code int) RETURNS TABLE AS RETURN {body};");
+
+        Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: setup));
+        Assert.Equal(Each(once, Once), await Looked(once, waits: false, setup: setup));
+    }
+
+    /// <summary>Joined to a source of one row with no hint; read by a key with the hint inside; the key handed on by another name before the join; or applied to a column of a source of one row.</summary>
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_lookup_behind_a_name_gives_the_outer_row_twice_as_it_does_written_out(int level)
+    {
+        const string plain = "SELECT s.code, s.qty FROM dbo.stock AS s";
+        const string hinted = $"{plain} WITH (INDEX(ix_qty))";
+        static string Joined(string relation) => Kept($"(SELECT x.qty FROM dbo.cfg AS g LEFT JOIN {relation} AS x ON x.code = g.v WHERE g.id = 1) > 0");
+        static string Keyed(string relation) => Kept($"(SELECT x.qty FROM {relation} AS x WHERE x.code = @key) > 0");
+        static string HandedOn(string by) => Kept($"(SELECT s.qty FROM dbo.cfg AS g LEFT JOIN (dbo.stock AS s CROSS APPLY {by}) ON y.c = g.v WHERE g.id = 1) > 0");
+        string[] twice =
+        [
+            .. new[] { "dbo.plain", "dbo.plain_through", "dbo.another_plain", "dbo.plain_in_function()", $"({plain})" }.Select(Joined),
+            $"WITH c AS ({plain}) {Joined("c")}",
+            Kept("dbo.plain_joined() > 0"),
+            .. new[] { "dbo.hinted_view", "dbo.hinted_through", "dbo.hinted_in_function()", $"({hinted})" }.Select(Keyed),
+            $"WITH c AS ({hinted}) {Keyed("c")}",
+            HandedOn("(VALUES (s.code)) AS y (c)"),
+            HandedOn("dbo.same(s.code) AS y"),
+            Kept("(SELECT s.qty FROM dbo.cfg AS g OUTER APPLY dbo.by_code(g.v) AS s WHERE g.id = 1) > 0"),
+        ];
+        var setup = At(
+            level,
+            $"CREATE VIEW dbo.plain AS {plain};",
+            "CREATE VIEW dbo.plain_through AS SELECT v.code, v.qty FROM dbo.plain AS v;",
+            "CREATE SYNONYM dbo.another_plain FOR dbo.plain;",
+            $"CREATE FUNCTION dbo.plain_in_function () RETURNS TABLE AS RETURN {plain};",
+            "CREATE FUNCTION dbo.plain_joined () RETURNS int AS BEGIN RETURN (SELECT x.qty FROM dbo.cfg AS g LEFT JOIN dbo.plain AS x ON x.code = g.v WHERE g.id = 1); END;",
+            $"CREATE VIEW dbo.hinted_view AS {hinted};",
+            "CREATE VIEW dbo.hinted_through AS SELECT v.code, v.qty FROM dbo.hinted_view AS v;",
+            $"CREATE FUNCTION dbo.hinted_in_function () RETURNS TABLE AS RETURN {hinted};",
+            "CREATE FUNCTION dbo.same (@c int) RETURNS TABLE AS RETURN SELECT @c AS c;",
+            $"CREATE FUNCTION dbo.by_code (@c int) RETURNS TABLE AS RETURN {plain} WHERE s.code = @c;");
+
+        Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: setup));
+    }
+
+    /// <summary>
+    /// The server knows of one row by more than a key: a <c>TOP</c>, an aggregate, or a <c>CHECK</c> on the key. The last was seen to repeat it only where a hint had the lookup scan.
+    /// </summary>
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_lookup_by_a_column_of_a_source_of_one_row_gives_the_outer_row_twice_under_an_aggregate(int level)
+    {
+        static string Largest(string from, string hint = "") => Kept($"(SELECT MAX(s.qty) FROM {from} AS g JOIN dbo.stock AS s {hint} ON s.code = g.v WHERE p.id > 0) > 0");
+        string[] twice = [Largest("(SELECT TOP (1) h.v FROM dbo.heap AS h)"), Largest("(SELECT MAX(h.v) AS v FROM dbo.heap AS h)"), Largest("dbo.single", "WITH (INDEX(ix_qty))")];
+        var setup = At(
+            level,
+            "CREATE TABLE dbo.heap (id int NOT NULL, v int NOT NULL); INSERT dbo.heap VALUES (1, 1);",
+            "CREATE TABLE dbo.single (id int NOT NULL PRIMARY KEY CHECK (id = 1), v int NOT NULL); INSERT dbo.single VALUES (1, 1);");
+
+        Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: setup));
+    }
+
+    /// <summary>Seen only where a hint has the lookup scan: without one, the server sought it in every form tried.</summary>
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_lookup_nested_in_exists_or_in_gives_the_outer_row_twice(int level)
+    {
+        string[] twice =
+        [
+            Kept($"EXISTS (SELECT 1 FROM dbo.cfg AS g WHERE {Scanning} > 0)"),
+            Kept($"EXISTS (SELECT TOP (1) 1 FROM dbo.cfg AS g WHERE {Scanning} > 0)"),
+            Kept($"p.stock_id IN (SELECT g.v FROM dbo.cfg AS g WHERE {Scanning} > 0)"),
+            Kept($"p.stock_id = ANY (SELECT g.v FROM dbo.cfg AS g WHERE {Scanning} > 0)"),
+        ];
+
+        Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: At(level)));
+    }
+
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task Exists_and_in_stop_at_the_first_match_of_a_scan(int level)
+    {
+        const string scanned = "FROM dbo.stock AS s WITH (INDEX(ix_qty))";
+        string[] once =
+        [
+            Kept($"EXISTS (SELECT 1 {scanned} WHERE s.code = p.code AND s.qty > 0)"),
+            Kept($"EXISTS (SELECT 1 FROM dbo.cfg AS g CROSS JOIN dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = p.code AND s.qty > 0 AND g.v > 0)"),
+            Kept($"p.code IN (SELECT s.code {scanned} WHERE s.qty > 0)"),
+            Kept($"p.code = ANY (SELECT s.code {scanned} WHERE s.qty > 0)"),
+            JoinedOn($"EXISTS (SELECT 1 {scanned} WHERE s.code = p.code AND s.qty > 0)"),
+        ];
+
+        Assert.Equal(Each(once, Once), await Looked(once, waits: false, setup: At(level)));
+    }
+
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task Top_1_and_fetch_next_1_stop_at_the_first_match_of_a_scan(int level)
+    {
+        const string scanned = "s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = p.code";
+        string[] once =
+        [
+            Kept($"(SELECT TOP (1) {scanned}) > 0"),
+            Kept($"(SELECT {scanned} ORDER BY s.qty OFFSET 0 ROWS FETCH NEXT 1 ROW ONLY) > 0"),
+            JoinedOn($"(SELECT TOP (1) {scanned}) > 0"),
+            Kept($"(SELECT TOP (1) {Scanning} FROM dbo.cfg AS g) > 0"),
+            Kept($"(SELECT TOP (1) g.v FROM dbo.cfg AS g WHERE {Scanning} > 0) > 0"),
+            $"SELECT p.id, x.qty{Outer} CROSS APPLY (SELECT TOP (1) {scanned}) AS x WHERE p.id = 1",
+        ];
+
+        // Under an aggregate the scan goes on, and the outer row is still one.
+        string[] summed = [Kept($"(SELECT TOP (1) COUNT(*) FROM dbo.cfg AS g WHERE {Scanning} > 0) > 0")];
+
+        Assert.Equal(Each(once, Once), await Looked(once, waits: false, setup: At(level)));
+        Assert.Equal(Each(summed, Once), await Looked(summed, waits: true, setup: At(level)));
+    }
+
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_subquery_for_json_or_xml_gives_the_outer_row_once(int level)
+    {
+        const string scanned = "SELECT s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code =";
+        string[] once =
+        [
+            Kept($"LEN(({scanned} p.code FOR JSON PATH)) > 0"),
+            Kept($"LEN((SELECT g.v FROM dbo.cfg AS g WHERE {Scanning} > 0 FOR JSON PATH)) > 0"),
+            JoinedOn($"LEN(({scanned} p.code FOR XML PATH(''))) > 0"),
+            JoinedOn("LEN(dbo.listed(p.code)) > 0"),
+            JoinedOn("LEN(dbo.marked(p.code)) > 0"),
+        ];
+        var setup = At(
+            level,
+            $"CREATE FUNCTION dbo.listed (@code int) RETURNS nvarchar(max) AS BEGIN RETURN ({scanned} @code FOR JSON PATH); END;",
+            $"CREATE FUNCTION dbo.marked (@code int) RETURNS nvarchar(max) AS BEGIN RETURN ({scanned} @code FOR XML PATH('')); END;");
+
+        Assert.Equal(Each(once, Once), await Looked(once, waits: true, setup: setup));
+    }
+
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_lookup_that_holds_what_it_reads_never_gives_the_outer_row_twice(int level)
+    {
+        const string held = "(SELECT s.qty FROM dbo.stock AS s WITH ({0}, INDEX(ix_qty)) WHERE s.code = p.code) > 0";
+        string[] ended = [Kept(held.Replace("{0}", "HOLDLOCK", StringComparison.Ordinal)), Kept(held.Replace("{0}", "SERIALIZABLE", StringComparison.Ordinal)), $"SET TRANSACTION ISOLATION LEVEL SERIALIZABLE; {Kept($"{Scanning} > 0")}"];
+        string[] once = [$"SET TRANSACTION ISOLATION LEVEL SNAPSHOT; {Kept($"{Scanning} > 0")}"];
+
+        Assert.Equal(Each(ended, Ended), await Looked(ended, waits: true, setup: At(level)));
+        Assert.Equal(Each(once, Once), await Looked(once, waits: false, setup: At(level, "ALTER DATABASE CURRENT SET ALLOW_SNAPSHOT_ISOLATION ON;")));
     }
 
     [Fact]
@@ -339,7 +691,6 @@ public partial class GuaranteeObservationTests
         "INSERT dbo.pick SELECT value, 1, (value - 1) % 150 + 1 FROM GENERATE_SERIES(2, 400); UPDATE STATISTICS dbo.pick;",
         "CREATE FUNCTION dbo.listed (@code int) RETURNS nvarchar(max) AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @code FOR JSON PATH); END",
         "CREATE FUNCTION dbo.listed_inline (@code int) RETURNS TABLE AS RETURN SELECT (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @code FOR JSON PATH) AS qty;",
-        "CREATE FUNCTION dbo.qty_of (@code int) RETURNS int AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = @code); END",
         "CREATE VIEW dbo.with_list AS SELECT p.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = p.code FOR JSON PATH) AS qty FROM dbo.pick AS p;",
     ];
 
@@ -348,10 +699,13 @@ public partial class GuaranteeObservationTests
     /// return a row twice. Each table is one of every width, key, place of the key, other index and size below.
     /// </summary>
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    public async Task A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table(int columns)
+    [InlineData(1, 160)]
+    [InlineData(2, 160)]
+    [InlineData(3, 160)]
+    [InlineData(1, 170)]
+    [InlineData(2, 170)]
+    [InlineData(3, 170)]
+    public async Task A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table(int columns, int level)
     {
         string[] key = ["a", "b", "c"];
         key = key[..columns];
@@ -377,6 +731,7 @@ public partial class GuaranteeObservationTests
 
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync("ALTER DATABASE CURRENT SET RECOVERY SIMPLE;", Token);
+        await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", Token);
         await scratch.ExecuteAsync("CREATE TABLE dbo.u (id int NOT NULL PRIMARY KEY); INSERT dbo.u VALUES (1);", Token);
         await using var connection = await scratch.OpenAsync(Token);
         var wrong = new List<string>();

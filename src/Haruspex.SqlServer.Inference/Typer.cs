@@ -63,7 +63,7 @@ internal sealed partial class Typer(
     private readonly Binder binder = summaries.Bindings.For(source, search);
 
     /// <summary>How many rows a query returns (<see cref="Cardinality"/>), asked with the scope it is read in.</summary>
-    private readonly Cardinality cardinality = new(model, summaries.Bindings.For(source, search), summaries);
+    private readonly Cardinality cardinality = new(model, summaries.Bindings.For(source, search), summaries, source, uncommittedReads);
     private readonly SourceSpan source = source;
 
     /// <summary>What each scalar function returns, and what each view and table-valued function holds (<c>Typer.Views.cs</c>).</summary>
@@ -98,6 +98,9 @@ internal sealed partial class Typer(
         var names = NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters));
         return Expression(expression, ReadScope.Statement(names, FlowState.Start([])));
     }
+
+    /// <summary>What the body of <paramref name="function"/> looks a row up with (<see cref="Cardinality"/>).</summary>
+    internal KeyedBy BodyLookedUp(ScalarFunction function, TSqlFragment statements) => cardinality.BodyLookedUp(function, statements);
 
     /// <summary>A procedure's declared parameters and their types.</summary>
     public static IReadOnlyList<ParameterShape> Parameters(DatabaseModel model, Procedure procedure) =>
@@ -140,7 +143,7 @@ internal sealed partial class Typer(
         // A top-level FOR JSON query that matches no rows returns no row at all, rather than [] or {}. A
         // rowset that matches no rows is still a result set, with no rows. A query that always returns exactly one row
         // always returns its JSON (observed: For_json_over_an_aggregate_without_group_by_always_returns_its_one_object).
-        EquatableArray<IrNullReason> NoRows(Row row) => encoding == IrEncoding.Json && row.Rows != IrCardinality.One ? [new IrNullReason(IrNullRule.NoRows, at.ToString())] : [];
+        EquatableArray<IrNullReason> NoRows(Row row) => encoding == IrEncoding.Json && !row.AtLeastOne ? [new IrNullReason(IrNullRule.NoRows, at.ToString())] : [];
         EquatableArray<IrNullReason> absent = encoding == IrEncoding.Json ? [new IrNullReason(IrNullRule.NoRows, at.ToString())] : [];
 
         return WithCtes(
@@ -222,9 +225,11 @@ internal sealed partial class Typer(
             CommittedRows = committed,
             SoughtRows = sought,
             RepeatedBy = sought != rows ? RepeatedRows.Note(cardinality.RepeatedBy(query, scope, ReadUncommitted(scope)), At) : null,
-            Repeated = cardinality.RepeatedBySubquery(query, scope.Bound, scope.State) is not null,
-            LookedUp = rows is IrCardinality.Many ? KeyedBy.Nothing : cardinality.LookedUp(bound, scope.State),
-            RepeatsItsCaller = parameters.Count > 0 && cardinality.RepeatsItsCaller(query, scope),
+            Repeated = cardinality.RepeatedBySubquery(query, scope) is not null,
+            AtLeastOne = cardinality.Of(query, scope, ReadUncommitted(scope), whateverRepeats: true) == IrCardinality.One,
+            LookedUp = cardinality.LookedUp(bound, scope, isRelation: true),
+            LookedUpInTest = cardinality.LookedUp(bound, scope, isTest: true, isRelation: true),
+            LookedUpWithin = cardinality.LookedUp(bound, scope, isRelation: true, isWithin: true),
             Several = committed == IrCardinality.Many && SeveralObjects.Clause(query) is { } clause && !IsOneObject(query, clause, columns, scope),
         };
     }
@@ -785,7 +790,7 @@ internal sealed partial class Typer(
                 return only.Value;
             // A scalar subquery is not folded: (SELECT 1) counts an int's 10 digits beside a decimal (observed:
             // An_int_constant_counts_its_own_digits_beside_a_decimal).
-            return row.Rows == IrCardinality.One
+            return row.AtLeastOne
                 ? only.Value with { Digits = IntDigits.OfType, Pieces = only.Value.Pieces }
                 : only.Value with { Digits = IntDigits.OfType, NullableBecause = [.. only.Value.NullableBecause, Empty(row, at)], Pieces = only.Value.Pieces };
         }
@@ -806,7 +811,7 @@ internal sealed partial class Typer(
             return Value.Unknown(unknown);
         if (SeveralObjects.Clause(query) is { } unwrapped && forJson.Several == true)
             summaries.Several.Add(At(unwrapped));
-        EquatableArray<IrNullReason> empty = forJson.Rows == IrCardinality.One ? [] : [Empty(forJson, at)];
+        EquatableArray<IrNullReason> empty = forJson.AtLeastOne ? [] : [Empty(forJson, at)];
         // Without its wrapper, the text of more than one row is several values, which brackets around it make an array of
         // (observed: A_for_json_fragment_without_its_array_wrapper_holds_every_row_so_in_brackets_it_is_an_array_of_them), so
         // only text of one row at most is one JSON value as text.
@@ -844,7 +849,7 @@ internal sealed partial class Typer(
         var type = clause.Options.Any(o => o.OptionKind == XmlForClauseOptions.Type)
             ? ScalarType.Of(BuiltInType.Xml)
             : new ScalarType(BuiltInType.NVarChar, -1);
-        return Typed(type, row.Rows == IrCardinality.One ? [] : [Empty(row, At(query))], query);
+        return Typed(type, row.AtLeastOne ? [] : [Empty(row, At(query))], query);
     }
 
     /// <summary>

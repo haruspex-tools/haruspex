@@ -2283,30 +2283,70 @@ the optimiser picks by itself isn't seen. The next paragraph drops the claims it
 outer row twice. The server knows the key too, so it doesn't check for a second row, and it drops an aggregate over the one row. So these bound nothing:
 
 - **An outer join's optional side** whose key an equality fixes with a column (`Cardinality.ComparesColumns`; `An_outer_join_by_a_key_compared_with_a_column_returns_the_row_twice`).
-- **An `OUTER APPLY`** of a query, or of an inline function given a column, that looks its row up so; and a `CROSS APPLY` of an ungrouped aggregate over one
-  (`Cardinality.IsRepeatedByApply`; `An_apply_by_a_key_compared_with_a_column_returns_the_outer_row_twice`).
-- **A query with such a scalar subquery** anywhere in it, a view or an inline function included, which then passes on no key (`Cardinality.RepeatedBySubquery`;
-  `A_scalar_subquery_by_a_key_compared_with_a_column_returns_the_outer_row_twice`). In an aggregate query with no `GROUP BY`, one in `WHERE` or `FROM` doesn't count, as an
-  aggregate over the whole query is computed. A `GROUP BY` of a key is dropped (`A_group_by_of_a_key_gives_the_group_twice_for_a_subquery_in_its_where`).
+- **An `APPLY`** of a query, or of an inline function given a column, that looks a row up so (`Cardinality.IsRepeatedByApply`;
+  `An_apply_by_a_key_compared_with_a_column_returns_the_outer_row_twice`). It passes on no key either (`An_inline_function_read_by_its_own_key_gives_the_row_twice`). A table that a
+  `CROSS APPLY`'s own `FROM` looks up keeps its bound, as an inner join's does, unless an aggregate over the whole of it comes after.
+- **A query with such a scalar subquery** anywhere in it, or a call of a scalar function that is one, a view or an inline function included, which then passes on no key
+  (`Cardinality.RepeatedBySubquery`; `A_scalar_subquery_by_a_key_compared_with_a_column_returns_the_outer_row_twice`).
+  A `GROUP BY` of a key is dropped (`A_group_by_of_a_key_gives_the_group_twice_for_a_subquery_in_its_where`).
 - **The JSON of a `FOR JSON` subquery** that is such a lookup: its array has no `maxItems` (`Typer.WritesItsRowOnce`; `The_json_of_a_lookup_by_a_column_can_hold_the_row_twice`). Over 50 outer
   rows or more, the server was seen to read another index once and keep what it read, a moved row twice. In a function, a key compared with a parameter loses it too, since the server may
-  read the body as a part of the query that calls it. The outer row isn't repeated: the subquery's value is one text.
+  read the body as a part of the query that calls it.
 
-An inline function given a column counts as the same query written in the `APPLY`, so one with such a scalar subquery by its parameter repeats its caller's row, whichever the `APPLY`
-(`Cardinality.RepeatsItsCaller`; `An_inline_function_that_looks_a_row_up_by_its_argument_gives_the_callers_row_twice`). A scalar function doesn't: its value was one even with a hint that has it scan
-(`A_scalar_function_whose_value_is_a_lookup_gives_the_callers_row_once`).
+**What counts as such a lookup** (`Cardinality.LookedUp`, `Cardinality.OutsideLookups`). The server reads a query and all that is nested in it as one, and moves a lookup of one row out of an aggregate, a filter
+or a function's body. So any table looked up by a whole key counts, at any depth of a query that is read for each row of another, where the key is compared with a value from outside that query, or from another table joined in it. So far that was seen:
 
-`Cardinality.LookedUp` says whether a query is such a lookup. It is asked to drop a claim, so it errs towards yes: it takes any comparison with a key's columns, whatever its type, and any query over a
+- under an aggregate, or joined to what the aggregate counts (`An_aggregate_that_runs_for_an_outer_row_gives_that_row_twice`);
+- in an inline function, by its parameter, in the function's CTE too (`An_inline_function_that_looks_a_row_up_by_its_argument_gives_the_callers_row_twice`,
+  `A_lookup_in_an_inline_functions_cte_gives_the_callers_row_twice`);
+- in a scalar function, whose body the server inlines (`A_scalar_function_whose_value_is_a_lookup_gives_the_callers_row_twice`);
+- in a scalar subquery that joins its own tables and reads nothing of the outer row (`A_join_inside_a_scalar_subquery_gives_the_outer_row_twice`);
+- in a query nested in an `EXISTS`, an `IN` or an `ANY`. That one was seen only where a hint had the lookup scan (`A_lookup_nested_in_exists_or_in_gives_the_outer_row_twice`);
+- in a view, a CTE, a derived table or an inline function that joins or looks up a row of its own, where the query that reads it fixes the row, though it reads nothing of the outer one
+  (`A_relation_whose_row_the_caller_fixes_gives_the_outer_row_twice`), and in a scalar function that does so, given a literal or nothing, or that keeps what one query found in a variable and looks the next row up by
+  it (`A_scalar_function_with_a_lookup_of_its_own_gives_the_callers_row_twice_whatever_it_is_given`);
+- by a condition other than an equality (`NOT (s.code <> p.code)`, `BETWEEN`, two bounds, `OR`, `HAVING`), or by another name for the key: a computed column, or a column that `CROSS APPLY (VALUES …)` hands on
+  (`A_key_named_in_any_condition_gives_the_outer_row_twice`);
+- by a column of a source the server knows is one row, under an aggregate: by a `TOP (1)`, an aggregate or a `CHECK (id = 1)` on its key, the last seen only where a hint had the lookup scan
+  (`A_lookup_by_a_column_of_a_source_of_one_row_gives_the_outer_row_twice_under_an_aggregate`);
+- by a variable or a literal, where a hint has the table scanned (`A_nested_lookup_that_a_hint_has_scanned_gives_the_outer_row_twice`).
+
+These are safe. Anything else that names every column of a table's key in a condition counts as a lookup, whatever the comparison, and so does a source that isn't understood, since each
+list of what isn't safe had turned out to lack a shape:
+
+| Form | What was observed |
+|---|---|
+| `TOP (1)` or `FETCH NEXT 1 ROW`, but not in an `EXISTS` or `IN`, where the server drops it | `Top_1_and_fetch_next_1_stop_at_the_first_match_of_a_scan` |
+| the tables that an `EXISTS` or `IN` itself reads | `Exists_and_in_stop_at_the_first_match_of_a_scan` |
+| a `FOR JSON` or `FOR XML` subquery, for the outer row, and a scalar function with no other query | `A_subquery_for_json_or_xml_gives_the_outer_row_once` |
+| an aggregate that is the whole query, or that reads nothing of the outer row; or over rows of which each outer row may have many | `An_aggregate_gives_one_row_where_it_is_the_whole_query_or_reads_nothing_of_the_outer_row` |
+| a table whose rows stay as they are: `HOLDLOCK`, `SERIALIZABLE`, `SNAPSHOT` | `A_lookup_that_holds_what_it_reads_never_gives_the_outer_row_twice`, `What_a_scan_locks_decides_whether_a_row_is_read_twice_or_missed` |
+| a key compared with a variable or a literal, with no hint that scans or reads uncommitted | `A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table` |
+
+**How it is told.** A table is looked up when each column of one of its keys is named in a `WHERE`, an `ON` or a `HAVING`, in what a subquery there selects, or in a `FROM` that hands it on, by the most that anything named beside
+it varies by; the queries of an `INTERSECT` or an `EXCEPT` compare what they select. A key that may be disabled counts. Where an equality also compares the column with a variable or a literal, that is what it is looked up by. A view, a synonym
+for one, a CTE, a derived table and an inline function have no key known here, so each counts as looked up by a column where its query has another source, and by what is named beside any column of it otherwise
+(`A_lookup_behind_a_name_gives_the_outer_row_twice_as_it_does_written_out`); a table in one that a hint scans, or that is read uncommitted, counts whether its key is named there or not. A query behind a name so claims no more than the same
+query written out, which `WrappedLookupTests` holds for every kind of lookup. They and a scalar function are also asked what their own queries look up (`Row.LookedUp`, `Summaries.LookedUpBy`), with every table in them open to a condition of the caller's. One that can't be
+read, a scalar function with a CTE, and one that reads a variable other than its parameters in a query count as looking a row up by a column. Values, JSON, XML and split text hold no rows that a scan could meet twice.
+A row that may be repeated is still there, so a query of exactly one row then has at least one (`Row.AtLeastOne`), and what rests on that alone, a value never null, stays.
+
+**Claims given up, not seen wrong.** The rule errs towards a lookup. It takes any comparison with a key's columns, whatever its type, and any query over a
 derived table, a CTE, a view or a function that reads something from outside, since the server knows keys of those that aren't known here
-(`A_scalar_subquery_by_a_key_only_the_server_knows_returns_the_outer_row_twice`). One by less than a whole key drops nothing: the server then checks. A key compared with a variable or a literal was sought in every
-table tried without a columnstore index or an indexed view (`A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table`), so it keeps its bound. So do `TOP (1)`, `HOLDLOCK` and the others above
-(`Top_1_or_holdlock_gives_one_row_where_the_same_lookup_scans`). HAR2111 counts none of this, as for a hint: a key the SQL already writes answers it.
+(`A_scalar_subquery_by_a_key_only_the_server_knows_returns_the_outer_row_twice`). So a query loses its bound though none of these was seen to repeat a row: a scalar function that reads a table under an aggregate, an `IF`, a `WHILE`, an `ISNULL`
+or a `TOP (1)`, by `SELECT @v = …`, or declared `WITH INLINE = OFF`; an `EXISTS` over a table-valued function given a column; an inner join inside a scalar subquery by a column of the outer row; a condition that names the key and doesn't fix it (`s.code + 0 = p.code`, a `LIKE`, a `CASE`); a recursive CTE, or a
+relation with `DISTINCT` or `UNION ALL`, that has a lookup in it; an aggregate over `OPENJSON` or another rowset function joined by a key;
+a subquery that reads a view, a CTE, a derived table or a function beside any other source, though its key is compared with a variable; and any subquery over a relation with a hint inside it, a `COUNT(*)` among them.
+
+A nested lookup read with `NOLOCK`, or at `READ UNCOMMITTED`, loses it too, by a variable or a literal as well. That one rests on what a page split may do under such a read, which is documented and wasn't observed ("Read uncommitted", above).
+
+One by less than a whole key drops nothing: the server then checks for a second row. HAR2111 counts none of this, as for a hint: a key the SQL already writes answers it.
 
 One method says whether a scan of a source can repeat or miss a row at all (`Cardinality.RowsMayMove`): not where the rows are the session's own, or stay locked, or are read as they were at one
 moment. Each rule above, and each on hints, asks it.
 
 **The note.** HAR2112 says where a scan costs a result its bound, since the SQL doesn't show it (`RepeatedRows`). `Cardinality.Of` counts the rows a second time as though the server sought every key
-(`CountedAs.Sought`), and the note is given where the two counts differ, at the first source the scan leaves unfixed, or else at the subquery (`Cardinality.RepeatedBy`). A view and an inline
+(`CountedAs.Sought`), and the note is given where the two counts differ, at the first source the scan leaves unfixed, or else at the subquery or the function call (`Cardinality.RepeatedBy`). A view and an inline
 function pass on the keys they would have too, so a scan inside one is noted where it is read. The walk drops the note where the rows go into a table, or `SET ROWCOUNT 1` bounds them.
 
 The comparison must be the key's own equality: when SQL Server converts the key to the value's type, several rows can
