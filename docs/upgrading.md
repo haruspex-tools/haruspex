@@ -221,6 +221,10 @@ examples of what 0.1.0 does, not all of it:
   - **An XML method's path without `N`** was followed in the schema collection as written, though SQL Server converts it as it does a JSON path:
     `'(/r/Ω)[1]'` was typed never null where the collection requires `Ω`, and SQL Server read `O`. Where the code page isn't known to hold the
     text, nothing is taken from the collection now. Write `N'(/r/Ω)[1]'`.
+  - **An XML schema collection written without `N`**, by `CREATE` or `ALTER … ADD`, was read as written, though SQL Server converts it too: an
+    enumeration of `Ω` gave `z.enum(["Ω", "ok"])` where SQL Server stores and returns `O`. Where the code page isn't known to hold the text, or
+    its XML declaration names an encoding that may change the text, nothing is taken from it now, and a parameter typed by it doesn't
+    fit a baseline, since its definition isn't known. Write `AS N'…'`.
   - **A literal continued on the next line**, with a backslash before the line break, held both. The server removes them, so its length, its set
     of values, and a description or a column's name written so, no longer have them.
 - **`OUTPUT inserted.… INTO` on a table with an `INSTEAD OF` trigger** was typed as the stored row, though SQL Server gives the row the statement

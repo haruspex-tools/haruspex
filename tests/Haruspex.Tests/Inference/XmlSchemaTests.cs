@@ -565,4 +565,43 @@ public class XmlSchemaTests
         Assert.Equal([IrNullRule.XmlValue], Rules(Nodes(""), "v"));
         Assert.Empty(Rules(Nodes("N"), "v"));
     }
+
+    // ---- a collection without N ---------------------------------------------------------------------------------------
+
+    private static string Kinds(string name, string value) =>
+        $"""<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="{name}"><xs:simpleType><xs:restriction base="xs:string"><xs:enumeration value="{value}"/><xs:enumeration value="ok"/></xs:restriction></xs:simpleType></xs:element></xs:schema>""";
+
+    [Theory]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", "'{Ω}'", false)]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", "N'{Ω}'", true)]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", "'{é}'", true)]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", "'<?xml version=\"1.0\"?>{é}'", true)]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", "'<?xml version=\"1.0\" encoding=\"windows-1251\"?>{é}'", false)]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", "'<?xml version=\"1.0\" encoding=\"utf-8\"?>{O}'", true)]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", "'<?xml version=\"1.0\" encoding=\'\'ISO-8859-15\'\'?>{O}'", true)]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", "'<?xml version=\"1.0\" encoding=\"hz-gb-2312\"?>{O}'", false)]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", "'<?xml version=\"1.0\"?>{Ω}'", false)]
+    [InlineData("Greek_CI_AS", "'{Ω}'", true)]
+    [InlineData(null, "'{é}'", false)]
+    [InlineData(null, "'{O}'", true)]
+    public void A_collection_without_n_is_read_only_where_the_server_reads_the_text_written(string? collation, string text, bool read)
+    {
+        // A_schema_collection_written_without_n_is_the_text_the_databases_code_page_makes_of_it.
+        var value = text[text.IndexOf('{', StringComparison.Ordinal) + 1];
+        IrDocument Doc(string more, string first) => InferProcedure.InferUnder(
+            collation,
+            "dbo.p",
+            ("t.sql", $"CREATE XML SCHEMA COLLECTION dbo.kinds AS {first};\nGO\n{more}\nGO\nCREATE TABLE dbo.t (doc xml(DOCUMENT dbo.kinds) NOT NULL);"),
+            ("p.sql", "CREATE PROCEDURE dbo.p @x xml(dbo.kinds) AS\nSELECT doc.value('(/r)[1]', 'nvarchar(9)') AS v FROM dbo.t;"));
+        var schema = text.Replace($"{{{value}}}", Kinds("r", value.ToString()), StringComparison.Ordinal);
+
+        var created = Doc("", schema);
+        Assert.Equal(read ? [value.ToString(), "ok"] : null, Assert.IsType<IrScalar>(Field(created, "v").Type).Facets?.Values?.Items.Select(i => i.Text));
+        Assert.Equal(read ? 1 : 0, created.XmlSchemaCollections.Count);
+
+        // One added so is as unsure, with the rest of the collection.
+        var added = Doc($"ALTER XML SCHEMA COLLECTION dbo.kinds ADD {text.Replace($"{{{value}}}", Kinds("q", value.ToString()), StringComparison.Ordinal)};", $"N'{Kinds("r", "a")}'");
+        Assert.Equal(read ? ["a", "ok"] : null, Assert.IsType<IrScalar>(Field(added, "v").Type).Facets?.Values?.Items.Select(i => i.Text));
+        Assert.Equal(read ? 1 : 0, added.XmlSchemaCollections.Count);
+    }
 }

@@ -68,5 +68,10 @@ public class PackagePropertiesTests
 
     [Fact]
     public void A_value_continued_with_a_backslash_is_joined() =>
-        Assert.Equal((true, "upside", null), PackageProperties.Value("N'up\\\nside'"));
+        Assert.Equal((true, "upside", true, null), PackageProperties.Value("N'up\\\nside'"));
+
+    [Fact]
+    public void A_value_without_n_is_read_and_said_to_have_none() =>
+        // SQL Server converts it to the database's code page, which may change what an XML schema collection holds.
+        Assert.Equal((true, "Ω", false, null), PackageProperties.Value("'Ω'"));
 }

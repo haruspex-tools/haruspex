@@ -57,7 +57,7 @@ internal static class PackageProperties
         };
 
         var at = PackageLocation.Whole(PackageLocation.File(package, owner), 1).Start;
-        var (read, text, why) = Value(ModelXml.Property(element, "Value"));
+        var (read, text, _, why) = Value(ModelXml.Property(element, "Value"));
         return new ExtendedProperty(name, read ? text : null, [.. levels], at) { Unread = why };
     }
 
@@ -78,21 +78,21 @@ internal static class PackageProperties
     }
 
     /// <summary>
-    /// The value's text, from the literal the package holds; not read, saying why, when it isn't a string or NULL. An XML schema
+    /// The value's text, from the literal the package holds, and whether that has an <c>N</c>; not read, saying why, when it isn't a string or NULL. An XML schema
     /// collection's schema is read the same way (<c>PackageReader</c>).
     /// </summary>
-    internal static (bool Read, string? Text, string? Why) Value(string? script)
+    internal static (bool Read, string? Text, bool IsNational, string? Why) Value(string? script)
     {
         if (script is null)
-            return (true, null, null);
+            return (true, null, false, null);
         using var reader = new StringReader(script);
         var parsed = ServerReading.AsServer(new TSql170Parser(true).ParseExpression(reader, out var errors));
         return (errors.Count, parsed) switch
         {
-            (0, StringLiteral literal) => (true, literal.Value, null),
-            (0, NullLiteral) => (true, null, null),
-            (0, Literal) => (false, null, "Its value isn't text."),
-            _ => (false, null, "Its value isn't a literal."),
+            (0, StringLiteral literal) => (true, literal.Value, literal.IsNational, null),
+            (0, NullLiteral) => (true, null, false, null),
+            (0, Literal) => (false, null, false, "Its value isn't text."),
+            _ => (false, null, false, "Its value isn't a literal."),
         };
     }
 }

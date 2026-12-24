@@ -1385,7 +1385,8 @@ null, isn't known to be exact or is of another type. A claim on a key only the r
 
 A parameter typed by an `xml` schema collection or of a CLR type fits only where both sides hold its definition alike
 ([decision 0170](decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md)). A collection's
-schemas are compared by a digest of each, which reads past comments, layout and the order of attributes but not prefixes or
+schemas are held only where SQL Server is known to read them as written: with `N'…'`, or in characters the database's code page
+holds. They are compared by a digest of each, which reads past comments, layout and the order of attributes but not prefixes or
 anything else written. A package extracted from a database holds the schemas as the server writes them back, so a folder checked
 against a package extracted from it may be refused as changed where nothing was: compare a folder with a folder, or a package
 with a package built the same way. A CLR type's definition is held only where the source creates every assembly it needs from

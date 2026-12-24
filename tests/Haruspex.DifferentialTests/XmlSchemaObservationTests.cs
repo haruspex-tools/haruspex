@@ -284,4 +284,33 @@ public class XmlSchemaObservationTests(SqlServerFixture server)
         Assert.Equal($"v: {without}", (await Run($"SELECT {expression.Replace("{0}", "", StringComparison.Ordinal)} AS v FROM dbo.obs_greeks AS t ORDER BY n;", setup)).ToString());
         Assert.Equal($"v: {with}", (await Run($"SELECT {expression.Replace("{0}", "N", StringComparison.Ordinal)} AS v FROM dbo.obs_greeks AS t ORDER BY n;", setup)).ToString());
     }
+
+    [Theory]
+    // The database's code page is 1252, which lacks Ω and makes it O: the collection takes O, and refuses the Ω written.
+    [InlineData("'", "Ω", "O")]
+    [InlineData("N'", "Ω", "Ω")]
+    [InlineData("'", "é", "é")]
+    // An XML declaration's encoding reads the code page's bytes, so what the code page holds may change too.
+    [InlineData("'<?xml version=\"1.0\"?>", "é", "é")]
+    [InlineData("'<?xml version=\"1.0\" encoding=\"windows-1251\"?>", "é", "й")]
+    [InlineData("'<?xml version=\"1.0\" encoding=\"utf-8\"?>", "~{!!~}", "~{!!~}")]
+    [InlineData("'<?xml version=\"1.0\" encoding=\"hz-gb-2312\"?>", "~{!!~}", "\u3000")]
+    public async Task A_schema_collection_written_without_n_is_the_text_the_databases_code_page_makes_of_it(string open, string written, string taken)
+    {
+        static string Kind(string name, string value) =>
+            $"""<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="{name}"><xs:simpleType><xs:restriction base="xs:string"><xs:enumeration value="{value}"/></xs:restriction></xs:simpleType></xs:element></xs:schema>""";
+        string[][] made =
+        [
+            [$"CREATE XML SCHEMA COLLECTION dbo.obs_kinds AS {open}{Kind("r", written)}';"],
+            [$"CREATE XML SCHEMA COLLECTION dbo.obs_kinds AS N'{Kind("other", "a")}';", $"ALTER XML SCHEMA COLLECTION dbo.obs_kinds ADD {open}{Kind("r", written)}';"],
+        ];
+        foreach (var setup in made)
+        {
+            Task<CallOutcome> Holding(string value) => Run($"DECLARE @x xml(dbo.obs_kinds) = N'<r>{value}</r>'; SELECT @x.value('(/r)[1]', 'nvarchar(9)') AS v;", setup);
+
+            Assert.Equal($"v: {taken}", (await Holding(taken)).ToString());
+            if (taken != written)
+                Assert.Equal(6926, (await Holding(written)).Error);
+        }
+    }
 }

@@ -107,16 +107,18 @@ public static class SchemaRules
     /// The XML schema collection a typed <c>xml</c> names, found as an alias type is: by its schema when it names one, and otherwise
     /// from where it is written, in a module's schema then <c>dbo</c> (observed:
     /// <c>An_unqualified_xml_schema_collection_is_found_as_an_alias_type_is</c>); null for untyped <c>xml</c>, any other type, and
-    /// a name that finds no collection or several.
+    /// a name that finds no collection or several. Its declarations and documents aren't known where the server may hold others than
+    /// those written (<see cref="XmlSchemaText.IsAsWritten"/>).
     /// </summary>
     public static XmlSchemaCollection? ResolveXmlCollection(DatabaseModel model, SqlType? type)
     {
         ArgumentNullException.ThrowIfNull(model);
         if (type is not { Kind: SqlTypeKind.Xml, Collection: { } named })
             return null;
-        return named.Schema is { } schema
+        var found = named.Schema is { } schema
             ? model.Replaced(NameSet.XmlSchemaCollections, new ObjectName(schema, named.Name)) is null ? model.FindXmlSchemaCollection(new ObjectName(schema, named.Name)) : null
             : SchemaNames.Resolve(model.XmlSchemaCollections, named.Name, SchemaSearch.Of(type), model.NameChangesIn(NameSet.XmlSchemaCollections), model.Names) is OneObject { Named: XmlSchemaCollection one } ? one : null;
+        return found is null || found.WithoutN.All(text => XmlSchemaText.IsAsWritten(text, model.DefaultCollation)) ? found : found with { Declarations = null, Documents = null };
     }
 
     /// <summary>
