@@ -55,6 +55,8 @@ public partial class DacpacBuildPathTests
         Assert.Single(Unexpected(Package("predeploy.sql", Encoding.Unicode.GetBytes($"-- from {Path}\n"))));
         Assert.Single(Unexpected(Package("predeploy.sql", Encoding.BigEndianUnicode.GetBytes($"-- from {Path}\n"))));
         Assert.Single(Unexpected(Package(Path, [])));
+        Assert.Single(Unexpected(Package(Path[1..], [])));
+        Assert.Single(Unexpected(Package(Path[1..].Replace('/', '\\'), [])));
         Assert.Single(Unexpected(Package("model.xml", [], packageComment: $"built from {Path}")));
         Assert.Single(Unexpected(Package("model.xml", [], entryComment: $"built from {Path}")));
     }
@@ -87,6 +89,8 @@ public partial class DacpacBuildPathTests
             // Without its zero bytes, UTF-16 text of either order reads as the ASCII a path is written in.
             parts.Add((entry.FullName, Encoding.Latin1.GetString([.. content.ToArray().Where(b => b != 0)])));
             parts.Add(("an entry's name", entry.FullName));
+            // A zip's entries are named from its root without the first slash, and some tools write Windows's separator.
+            parts.Add(("an entry's name", "/" + entry.FullName.Replace('\\', '/').TrimStart('/')));
             parts.Add(($"the comment of {entry.FullName}", entry.Comment));
         }
 
