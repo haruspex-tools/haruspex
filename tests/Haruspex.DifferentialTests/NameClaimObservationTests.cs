@@ -125,6 +125,24 @@ public class NameClaimObservationTests(SqlServerFixture server)
             "CREATE TABLE dbo.t (v int NOT NULL);",
             "CREATE TRIGGER dbo.tr ON dbo.t AFTER INSERT AS UPDATE [#straße] SET v = NULL;",
             "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; CREATE TABLE #strasse (v int NULL); INSERT #strasse VALUES (1); INSERT dbo.t VALUES (1); SELECT v FROM #strasse;"),
+        ["a temporary table's key disabled by another spelling"] = new(
+            "Latin1_General_100_CI_AS", null, "1, 2",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; CREATE TABLE #t (id int NOT NULL, v int NOT NULL); CREATE UNIQUE INDEX strasse ON #t (id); ALTER INDEX [straße] ON #t DISABLE; INSERT #t VALUES (1, 1), (1, 2); SELECT v FROM #t WHERE id = 1 ORDER BY v;"),
+        ["a temporary table's key dropped by another spelling"] = new(
+            "Latin1_General_100_CI_AS", null, "1, 2",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; CREATE TABLE #t (id int NOT NULL, v int NOT NULL); CREATE UNIQUE INDEX strasse ON #t (id); DROP INDEX [straße] ON #t; INSERT #t VALUES (1, 1), (1, 2); SELECT v FROM #t WHERE id = 1 ORDER BY v;"),
+        ["a temporary table's constraint dropped by another spelling"] = new(
+            "Latin1_General_100_CI_AS", null, "1, 2",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; CREATE TABLE #t (id int NOT NULL CONSTRAINT strasse UNIQUE, v int NOT NULL); ALTER TABLE #t DROP CONSTRAINT [straße]; INSERT #t VALUES (1, 1), (1, 2); SELECT v FROM #t WHERE id = 1 ORDER BY v;"),
+        ["a temporary table's column dropped by another spelling"] = new(
+            "Latin1_General_100_CI_AS", null, "NULL",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; CREATE TABLE #t (strasse int NOT NULL, v int NULL); INSERT #t VALUES (1, NULL); ALTER TABLE #t DROP COLUMN [straße]; SELECT * FROM #t;"),
+        ["a temporary table's column altered by another spelling"] = new(
+            "Latin1_General_100_CI_AS", null, "NULL",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; CREATE TABLE #t (strasse int NOT NULL); ALTER TABLE #t ALTER COLUMN [straße] int NULL; INSERT #t VALUES (NULL); SELECT strasse AS v FROM #t;"),
+        ["a temporary table's check disabled by another spelling"] = new(
+            "Latin1_General_100_CI_AS", null, "zz",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; CREATE TABLE #t (k varchar(5) NOT NULL CONSTRAINT strasse CHECK (k IN ('a','b'))); ALTER TABLE #t NOCHECK CONSTRAINT [straße]; INSERT #t VALUES ('zz'); SELECT k FROM #t;"),
     };
 
     private static string Checked(string table, string check) => $"CREATE TABLE dbo.{table} (id int NOT NULL, k varchar(5) NOT NULL CONSTRAINT {check} CHECK (k IN ('a','b')));";
@@ -164,11 +182,13 @@ public class NameClaimObservationTests(SqlServerFixture server)
     {
         if (document.Objects.Single(o => o.ToString().Contains("dbo.p", StringComparison.Ordinal)).Results is not [var result, ..])
             return null;
-        var field = Fields(document)[0];
         if (result.Cardinality is IrCardinality.One or IrCardinality.AtMostOne && rows.Count > 1)
             return $"{result.Cardinality} row, of {rows.Count.ToString(CultureInfo.InvariantCulture)}";
         if (result.Cardinality is IrCardinality.One && rows.Count == 0)
             return "one row, of none";
+        if (result.Type is IrUnknownType or IrArray { Items: IrUnknownType })
+            return null;
+        var field = Fields(document)[0];
         if (!field.Nullable && rows.Contains("NULL"))
             return "never NULL";
         if (field.Type is not IrScalar scalar)

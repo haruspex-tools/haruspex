@@ -124,7 +124,7 @@ public static class IrInference
         // these objects, and would only move the document's version.
         var taken = analysed.SelectMany(a => a.procedure.Parameters.Select(p => (Owner: a.procedure.Name, p.Name))).ToList();
         var recorded = parameters
-            .Where(p => taken.Any(t => t.Owner == p.Owner && t.Name.Equals(p.Parameter, StringComparison.OrdinalIgnoreCase))
+            .Where(p => taken.Any(t => t.Owner == p.Owner && NameComparison.Folds(t.Name, p.Parameter))
                 || claims.Any(c => c.Setting == IrOverrideSetting.ParameterJson && c.Via == p.Record.Parameter))
             .Select(p => p.Record);
 
@@ -154,7 +154,7 @@ public static class IrInference
         if (model.FindReadable(view) is not View found)
             return [];
         var read = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], [], [], []).View(found, uncommitted: false, found.Span);
-        var index = read.Names?.ToList().FindIndex(n => n.Equals(column, StringComparison.OrdinalIgnoreCase)) ?? -1;
+        var index = read.Names?.ToList().FindIndex(n => NameComparison.Folds(n, column)) ?? -1;
         return index >= 0 && read.From is { } from && index < from.Count ? [.. from[index].Select(c => c.Column).Distinct(StringComparer.Ordinal)] : [];
     }
 }
