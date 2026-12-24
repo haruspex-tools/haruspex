@@ -26,11 +26,13 @@ jobs:
   guard:
     name: Check the tag
     # Before anything is built: the tag is v and a release's version, that version is HaruspexUpcomingVersion, the commit is on
-    # main and the release has its notes (packaging/release/guard.mjs). A dry run checks the notes and the version only.
+    # main, CI passed on that commit and the release has its notes (packaging/release/guard.mjs). A dry run checks the notes and
+    # the version only.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read # to check out the repository
+      actions: read # to ask whether CI passed on the tagged commit
     outputs:
       version: ${{ steps.guard.outputs.version }}
       notes: ${{ steps.guard.outputs.notes }}
@@ -57,6 +59,10 @@ jobs:
           node packaging/release/guard.mjs --ref "$GITHUB_REF" --commit "$GITHUB_SHA" "${dry[@]}" > "$RUNNER_TEMP/guard.txt"
           cat "$RUNNER_TEMP/guard.txt"
           cat "$RUNNER_TEMP/guard.txt" >> "$GITHUB_OUTPUT"
+        # The token only in this step, and only to gh, which asks for CI's runs.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
 
   build:
     name: Build

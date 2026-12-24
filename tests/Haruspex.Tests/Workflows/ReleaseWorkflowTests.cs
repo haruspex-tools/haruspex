@@ -36,6 +36,18 @@ public class ReleaseWorkflowTests
     }
 
     [Fact]
+    public void The_guard_may_read_ci_s_runs_and_only_its_own_step_has_the_token()
+    {
+        var text = Read("release.yml");
+        var guard = WorkflowText.Jobs(text)["guard"];
+
+        Assert.Equal(["actions: read", "contents: read"], WorkflowText.Permissions(text).Where(p => p.Job == "guard").Select(p => $"{p.Name}: {p.Level}").Order(StringComparer.Ordinal));
+        var steps = guard.Split("\n      - ");
+        Assert.Contains("GH_TOKEN: ${{ github.token }}", Assert.Single(steps, s => s.Contains("guard.mjs", StringComparison.Ordinal) && s.StartsWith("id: guard\n", StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.Single(steps, s => s.Contains("GH_TOKEN", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Only_a_pushed_tag_publishes_and_the_dry_run_follows_the_event_not_an_input()
     {
         var text = Read("release.yml");
