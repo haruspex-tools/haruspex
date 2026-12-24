@@ -15,11 +15,23 @@ internal sealed class SchemaFiles(string directory, List<Diagnostic> problems)
     private readonly Dictionary<string, (SchemaDocument? Document, string? Sha256)> read = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// The file at <paramref name="fullPath"/>, read and parsed, or null when it can't be (reported once, at
-    /// <paramref name="location"/>, the place that named it first).
+    /// The file at <paramref name="path"/>, read and parsed, or null when it can't be (reported once, at
+    /// <paramref name="location"/>, the place that named it first) or may not be (<see cref="OnShare"/>, reported at each place).
     /// </summary>
-    public SchemaDocument? Load(string fullPath, DiagnosticLocation location, string named)
+    /// <param name="folder">The folder <paramref name="path"/> is relative to.</param>
+    /// <param name="path">The path, with any escapes of a URI taken out.</param>
+    /// <param name="location">What names the file.</param>
+    /// <param name="named">The path as written there, for the message.</param>
+    /// <param name="byUser">Whether the config file names it, and not the SQL or a file either refers to: only then is a share looked at.</param>
+    public SchemaDocument? Load(string folder, string path, DiagnosticLocation location, string named, bool byUser)
     {
+        if (!byUser && SharePath.Is(path))
+        {
+            problems.Add(ConfigCodes.ForeignReference.At(location, OnShare(named)));
+            return null;
+        }
+
+        var fullPath = Path.GetFullPath(Path.Combine(folder, path));
         if (read.TryGetValue(fullPath, out var known))
             return known.Document;
         byte[] bytes;
@@ -40,6 +52,13 @@ internal sealed class SchemaFiles(string directory, List<Diagnostic> problems)
         read[fullPath] = (document, Convert.ToHexStringLower(SHA256.HashData(Text(bytes))));
         return document;
     }
+
+    /// <summary>
+    /// Why a path to a share or a device (<see cref="SharePath"/>) is refused where a file or the SQL names it: whoever wrote that may be
+    /// anyone, and looking there contacts the server. One the config file names is the user's own, and is read.
+    /// </summary>
+    private static string OnShare(string location) =>
+        $"refers to {location}, which names a share or a device: haruspex looks there only where the config file or the command line names it, so keep a copy with your own files and refer to that.";
 
     /// <summary>
     /// A file's bytes as the hash reads them: without a UTF-8 byte order mark, and with each CRLF and each lone CR as LF. The same

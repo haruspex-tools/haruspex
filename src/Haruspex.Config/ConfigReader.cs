@@ -95,7 +95,7 @@ public static class ConfigReader
         ArgumentNullException.ThrowIfNull(directory);
         return ConfigJson.Parse(utf8, file).Then(root =>
         {
-            var reader = new Checker(file, directory, reserved ?? ReservedWords.None, documents);
+            var reader = new Checker(file, directory, reserved ?? ReservedWords.None, byUser: true, documents);
             var renamed = new ConfigRenames(deprecations ?? Deprecations.Shipped, file, reader.Problems).Rename(root, [], "");
             var config = reader.Root(renamed, directory);
 
@@ -118,13 +118,14 @@ public static class ConfigReader
     /// <param name="deprecations">The names the declaration is still read under, though replaced: those of a <c>procedures</c> entry.</param>
     internal static (ResultsDeclaration? Declared, IReadOnlyList<Diagnostic> Problems) ReadResults(string file, JsonValue value, string path, string procedure, Deprecations? deprecations = null)
     {
-        var reader = new Checker(file, Path.GetDirectoryName(file) ?? ".", ReservedWords.None);
+        var reader = new Checker(file, Path.GetDirectoryName(file) ?? ".", ReservedWords.None, byUser: false);
         // What the file holds is what a procedures entry holds, so the entry's renames apply to it.
         var renamed = new ConfigRenames(deprecations ?? Deprecations.Shipped, file, reader.Problems).Rename(value, ["procedures", "*"], path);
         return (reader.ResultsFile(renamed, path, procedure), reader.Problems);
     }
 
-    private sealed class Checker(string file, string directory, ReservedWords reserved, bool documents = true)
+    /// <param name="byUser">Whether <paramref name="file"/> is the config file, which may name a share, and not one the SQL names.</param>
+    private sealed class Checker(string file, string directory, ReservedWords reserved, bool byUser, bool documents = true)
     {
         public List<Diagnostic> Problems { get; } = [];
 
@@ -1190,7 +1191,7 @@ public static class ConfigReader
                 case JsonObjectValue or JsonOtherValue { Kind: JsonTokenType.True or JsonTokenType.False }:
                     return new SchemaDocument(file, schema.Value, schemaPath);
                 case JsonStringValue { Value.Length: > 0 } reference:
-                    return SchemaFiles.Load(Path.GetFullPath(Path.Combine(directory, reference.Value)), At(reference, schemaPath), reference.Value);
+                    return SchemaFiles.Load(directory, reference.Value, At(reference, schemaPath), reference.Value, byUser);
                 default:
                     Report(ConfigCodes.WrongKind, schema.Value, schemaPath, "must be a JSON Schema, or the path of a file holding one, relative to this file.");
                     return null;

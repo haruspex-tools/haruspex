@@ -375,6 +375,18 @@ public class ResultsAnnotationTests
         Assert.Equal(("HAR3112", $"refers to {file}, which names a share or a device: haruspex looks there only where the config file or the command line names it, so keep a copy with your own files and refer to that."), Only(run));
     }
 
+    [Theory]
+    [InlineData("\"//server/share/row.json\"", "results.rowset")]
+    [InlineData("""{ "$ref": "//server/share/row.json" }""", "results.rowset.$ref")]
+    public void A_schema_on_a_share_that_the_results_file_names_is_refused(string schema, string at)
+    {
+        var run = Run("dir.reconcile", On(), results: $$"""{ "results": { "rowset": {{schema}} }, "why": "x" }""");
+
+        var found = Assert.Single(Assert.IsType<Failed<IrDocument>>(run).Diagnostics);
+        Assert.Equal(("HAR3112", at), (found.Code.ToString(), Assert.IsType<JsonLocation>(found.At).Path));
+        Assert.Contains("names a share or a device", found.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_missing_file_is_an_error()
     {

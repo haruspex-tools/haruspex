@@ -34,7 +34,7 @@ public class DeclaredSchemaCheckTests
         dir.File("schemas/lines.schema.json", schema);
         var file = Path.GetFullPath(Path.Combine(dir.Path, "schemas", "lines.schema.json"));
         var files = new SchemaFiles(dir.Path, []);
-        var document = files.Load(file, new FileLocation(file), "lines.schema.json") ?? throw new InvalidOperationException("The schema doesn't parse.");
+        var document = files.Load(dir.Path, "schemas/lines.schema.json", new FileLocation(file), "lines.schema.json", byUser: true) ?? throw new InvalidOperationException("The schema doesn't parse.");
         return new DeclaredSchemaCheck(document, document.Root, "", new Dictionary<string, SchemaDocument> { [file] = document }.ToEquatableMap(d => d.Key, d => d.Value)).Allows(value);
     }
 

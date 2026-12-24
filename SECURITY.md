@@ -24,7 +24,7 @@ As a static analyser, haruspex reads a database's source and writes code, and th
   each one `--config` names, or with `--all` each one in the folder given and the folders below it, or else the first one in the working
   directory and the folders above it. They read the JSON Schema files it names and those the SQL names (the extended property
   `haruspex.jsonSchema`), the files of declared results the SQL names (`haruspex.results`) and the OpenAPI documents its `services`
-  name, each with the files its `$ref`s name; the source it is given (a folder of `.sql` files, a `.sqlproj` with the scripts, MSBuild files and
+  name, each with the files it names in turn, by a `$ref` or as a declared result's schema; the source it is given (a folder of `.sql` files, a `.sqlproj` with the scripts, MSBuild files and
   DACPACs its build would read, or a DACPAC with the packages it refers to, looked for beside it, in the folders the config
   file lists, and at the path recorded when it was built); the application's query files that `queries` names; and, to find a
   referenced DACPAC, the folders the config file lists and the NuGet package folders (`NUGET_PACKAGES`, `.nuget/packages` in
@@ -50,7 +50,7 @@ As a static analyser, haruspex reads a database's source and writes code, and th
 - **It follows no path to a share that you didn't name.** A path a DACPAC records for a package it refers to is never followed
   when it names a share or a device (`\\server\share\…`, `//server/share/…`, `\\?\…`, `\\.\…`, `\??\…`), since on Windows
   looking for a file there contacts that server; the warning that the package isn't found says so. Nor is such a path in a `$ref` of a
-  JSON Schema file or a local OpenAPI document, or in an extended property that names a file: each is refused, saying so. Any other path haruspex
+  JSON Schema file or a local OpenAPI document, in an extended property that names a file, or in a results file that names its schema: each is refused, saying so. Any other path haruspex
   reads, whether a package recorded it or you gave it on the command line or in a config file, is read through whatever the
   file system puts behind it: a recorded `Z:\build\…` on a mapped network drive is read from that drive, and a share you name
   yourself is read from the share.

@@ -159,14 +159,7 @@ public static class ResultsAnnotations
             return null;
         }
 
-        if (SharePath.Is(filePath))
-        {
-            problems.Add(ConfigCodes.ForeignReference.At(at, DeclaredSchema.OnShare(filePath)));
-            return null;
-        }
-
-        var full = Path.GetFullPath(Path.Combine(directory, filePath));
-        if (files.Load(full, at, filePath) is not { } document)
+        if (files.Load(directory, filePath, at, filePath, byUser: false) is not { } document)
             return null;
         if (JsonPointer.Resolve(document.Root, "", pointer) is not var (root, rootPath))
         {
@@ -174,7 +167,7 @@ public static class ResultsAnnotations
             return null;
         }
 
-        var (declared, found) = ConfigReader.ReadResults(full, root, rootPath, procedure);
+        var (declared, found) = ConfigReader.ReadResults(document.File, root, rootPath, procedure);
         problems.AddRange(found);
         return found.Any(p => p.IsError) ? null : declared;
     }
