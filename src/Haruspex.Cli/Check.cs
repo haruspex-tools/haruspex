@@ -51,6 +51,7 @@ internal static class Check
         {
             Out = withOut ? module.Out : null,
             Baseline = module.Baseline?.Path,
+            JsonNotCompared = module.Baseline is { } known ? [.. BaselineCheck.JsonNotCompared(known.Document, module.Database)] : [],
             Document = module.Document,
             Unknowns = unknowns,
             Acknowledged = acknowledged,

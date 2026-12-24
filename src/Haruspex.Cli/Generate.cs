@@ -50,6 +50,7 @@ internal static class Generate
         {
             Out = written.Module.Out,
             Baseline = module.Baseline?.Path,
+            JsonNotCompared = module.Baseline is { } known ? [.. BaselineCheck.JsonNotCompared(known.Document, module.Database)] : [],
             Document = written.Module.Document,
             Written = written.Paths,
             Removed = written.Removed,
