@@ -1221,6 +1221,17 @@ it on the stack of calls.
   (`Output_without_into_fails_on_a_table_with_an_enabled_trigger_and_works_when_it_is_disabled`), which a folder of scripts
   cannot tell. So it is typed as the `OUTPUT` result whatever triggers the table has: the call either returns it or fails,
   and a call that fails is not described. A trigger that may return results makes the results unknown first (below).
+- **`OUTPUT … INTO` under an `INSTEAD OF` trigger** gives the row the statement proposed, since the trigger runs in place of the write and the
+  table never checks it (`Output_into_gives_the_row_proposed_under_an_instead_of_trigger`): a `NOT NULL` column may be null, a `CHECK` may
+  not hold, an identity is 0 and a `rowversion` is null. `ISNULL(inserted.a, 0)` is null too where `a` is declared `NOT NULL`, as the server
+  goes by the declaration and drops the `ISNULL` (`Isnull_over_a_column_never_null_is_null_in_the_row_proposed_where_that_column_is`),
+  while `COALESCE(inserted.a, 0)` and a `CASE` that tests the column are read as written. So `ISNULL` keeps the reason of its first
+  argument, and `COALESCE` that of an argument with an `ISNULL` in it, which is NULL too from level 160: the server takes the `ISNULL`
+  as never NULL when it tests the argument, then drops it. So for an `INSERT`, or a `MERGE` that has one, each column of `inserted` keeps
+  its type alone and may be null, `proposed-row`; for an `UPDATE`, those its `SET` names and those computed do, and the rest are the
+  stored row's (`Typer.Proposed`). `deleted` is the stored row. A disabled trigger does nothing
+  (`An_instead_of_trigger_leaves_deleted_as_stored_and_changes_nothing_when_disabled`), but the project doesn't surely say it is, so it
+  counts ([decision 0246](../../docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md)).
 - `INSERT … EXEC` with `OUTPUT` into a temporary table or table variable is not modelled.
 
 ## Triggers
@@ -1365,7 +1376,9 @@ or a table variable's computed column is still unknown.
 
 ### Literals
 
-`'abc'` is `varchar(3)`, `N'ab'` `nvarchar(2)`, `''` `varchar(1)`; an integer within `int` is `int`, a larger one
+`'abc'` is `varchar(3)`, `N'ab'` `nvarchar(2)`, `''` `varchar(1)`. One past 8000 bytes (4000 characters for `N''`) is `max`
+(`A_string_literal_past_8000_bytes_is_of_max`), and the rules for `max` then hold of what is built from it, which isn't cut
+(`What_is_built_from_a_string_literal_of_max_is_max_and_not_cut`). An integer within `int` is `int`, a larger one
 `numeric(digits,0)`, except that `-2147483648` (int's least value, through parentheses too) is `int`; a literal signed twice
 (`-(-2147483648)`, `numeric(38,0)` on the server) is not modelled; `2.50` is `numeric(3,2)`: the scale counts the digits after the point, trailing zeros too, and the
 precision adds those before it, less leading zeros (`A_literals_type_is_its_own_digits_or_characters`). `0x0A1B` is
@@ -1376,6 +1389,11 @@ is ever null. A
 integer or decimal literal is its own value, a one-item `exact` set (`'order'` is `z.enum(["order"])`, `-2.5` the number
 -2.5); what becomes of it in an expression is under "Closed value sets through expressions" below. A `float` or `money`
 literal has none ([decision 0229](../../docs/decisions/0229-a-literal-is-its-own-value-and-an-operand-s-set-is-converted-with-it.md)).
+
+A string or binary literal continued on the next line, a backslash directly before the line break, holds neither, so
+`'ab\⏎cd'` is `varchar(4)`. ScriptDom keeps both, and they are removed once, where text is parsed (`ServerReading`,
+`LineContinuationObservationTests`), so a CHECK, a description, a JSON path or a string written as a column's name holds what the
+server's does.
 
 ### SQLCMD variables
 
@@ -1519,7 +1537,8 @@ characters the code page has depends on the database's collation. It is a string
 - **`ISNULL(a, b)`** is `a`'s type (`b`'s when `a` is the `NULL` literal), to which `b` is converted, a longer string cut short
   (`Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short`). It reads `a` once: never null when `a` is
   never null (then it is `a`, with its facets), or when `b` is never null and converts to `a`'s type without overflow
-  (`ISNULL(@tinyint, 1000)` is NULL under the caller's options, observed). A value that may be `b` has only the type's facets.
+  (`ISNULL(@tinyint, 1000)` is NULL under the caller's options, observed), and `a` isn't of a row an `INSTEAD OF` trigger took
+  (`proposed-row`). A value that may be `b` has only the type's facets.
   When `b`'s type doesn't convert implicitly to `a`'s (`ConversionChart`: a `date` beside an `int`, error 206), the server
   refuses it, so it is unknown, never null or not.
 
@@ -1550,6 +1569,12 @@ that returns one of its operands' values carries their sets, each converted to i
   keeps one set (`Value.JoinStored`).
 - **A UNION** that removes duplicates keeps one of each: `'a'` and `'a  '` give `a`, and under a case-insensitive collation
   `'Order'` and `'order'` give one. The set holding both still holds.
+- **A long `varchar` beside a national string.** Over 4000 characters, it is cut to 4000 when the two are combined and no value beside
+  them is `max`. So it is in an `INSERT`'s `VALUES` of several rows, even into an `nvarchar(max)` column (`long_insert_cut`), where
+  the set holds it cut and it isn't read as JSON (`Typer.CutBesideNational`). Queries of one set operation are combined at once, and
+  one of another kind is a step of its own: `(… UNION …) UNION ALL …` may cut what `UNION ALL` throughout wouldn't. Where operators
+  differ, a query is itself a set operation in parentheses, or an `EXCEPT` follows another, a set holding a string of 4000 characters
+  or more is not claimed (`long_union_step`; `Typer.CombinedAtOnce`).
 - **Everything else** builds its value afresh and has no set (`UPPER`, `+`, `LEFT`, a conversion to another type), unless it
   returns an operand's value unchanged: parentheses, unary `+`, `NULLIF`, `MIN` and `MAX`, a conversion to the operand's own
   type, a derived table's, view's or CTE's column, and JSON built here, which writes the value as it is. A negated literal is
@@ -1927,6 +1952,29 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   (`Nullif_over_json_text_is_text_or_null_in_every_context`). Over live JSON it nests as text in FOR JSON but as JSON in
   `json_object`, which one shape can't say, so it is unknown.
 
+## JSON text that is cut
+
+JSON text converted to another type may no longer be JSON, and the server gives no error (`JsonTextCutObservationTests`). So the text
+is claimed as JSON only where every value that may come out arrives whole (`Typer.JsonKept.cs`), and is otherwise a string of the
+expression's type:
+
+- **`CASE`, `IIF`, `CHOOSE`, `COALESCE`, a set operation, a `VALUES` list and an `INSERT` of several rows** cut a `varchar` of over 4000
+  characters to 4000 beside a national string when none of them is `max`. A declared column counts by its type, as its documents'
+  lengths aren't known: `IIF(…, d.long, N'{}')` over a `varchar(8000)` is `nvarchar(4000)`, and `IIF(…, d.long, '{}')` is still JSON.
+- **A parameter, a variable or an expression over one takes the collation of a column beside it** in any of those forms, so its
+  characters may change: `IIF(…, @p, d.brief)` over a column of code page 850 turns a curly quotation mark into a plain one. A
+  `varchar` is still JSON there only where one part at most isn't a literal, every part is of the database's collation, or every
+  part is a table's column (SQL Server refuses to combine columns of two collations). A literal must be ASCII. An expression that
+  holds a query isn't known to be of the database's collation, since its names and its stars are read in the query's own scope.
+- **`ISNULL`** converts its second argument to its first's type, whatever that is: a `varchar(100)` cuts it to 100. Into a `varchar`,
+  national text may also change, as a character the code page lacks becomes another, and U+FF02 becomes a quotation mark. So only an
+  ASCII literal, or `varchar` text of the same collation, is still JSON there.
+- **JSON built here** is `nvarchar(max)`, which cuts nothing, but for `json_query`'s over a string not of `max`, which is `nvarchar(4000)` and cuts a
+  long `varchar` as any national string does. Which it is goes with the value (`Value.IsLongJson`); where it isn't known, a value
+  that the shorter type would cut is unknown.
+
+JSON text keeps the type of the expression that gave it (`JsonTextShape.Text`), so an expression around it knows what it may cut.
+
 ## COALESCE and ISNULL over JSON
 
 The idiom `COALESCE((SELECT … FOR JSON PATH), '[]')` for "the lines, or none" behaves differently from `ISNULL`, and was
@@ -2048,8 +2096,8 @@ types"), leaving the conversion out where it changes nothing
   where the chain is `numeric(19,4)`). Padding (`char(2)` beside `char(5)`), national text, `max`, a collation, other digits
   and another type keep the conversion, so the type is the chain's; the kind of value always is the chain's
   (`IIF(1 = 1, 'abc', 5)` is `int`, and fails when run). A string keeps its own type only where no collation can differ (no
-  `COLLATE`, and only permanent tables' columns declared without one); elsewhere, where the two types differ, it is
-  unknown.
+  `COLLATE`, no query, and only permanent tables' columns declared without one); elsewhere, where the two types differ, it
+  is unknown.
 - **Which result is taken**, where haruspex works it out: comparisons of integer, decimal and `money` literals (`money` of at
   most four places), of binary literals of one length, and of anything with a NULL constant (UNKNOWN, even of a column);
   `IS NULL`, `BETWEEN` and `IN` over these; `NOT`, `AND` and `OR`, where `AND` with FALSE and `OR` with TRUE decide whatever
@@ -2374,7 +2422,9 @@ A column's type is the one of highest precedence among its rows', to which each 
 (`A_values_column_takes_the_type_of_highest_precedence_among_its_rows`: `int` and `2.5` give `numeric(2,1)`). A column whose
 rows' values all have the same shape keeps it (each value's claims hold), and is nullable when any row's value is. A column of
 string literals only (the unpivot's label) is never null, `varchar` of the longest literal (at least 1), or `nvarchar` when any
-is `N'…'` (`A_values_column_of_string_literals_is_a_string_of_the_longest`); a `varchar` literal beyond ASCII is unknown, since
+is `N'…'` (`A_values_column_of_string_literals_is_a_string_of_the_longest`), and `max` when any is; without one, a `varchar`
+literal over 4000 characters beside an `N'…'` is cut to 4000, in the claimed set too
+(`A_values_column_of_long_string_literals_is_max_when_any_is_and_else_cut_beside_a_national_one`); a `varchar` literal beyond ASCII is unknown, since
 its length in bytes depends on the database's code page. Any other column is typed as a `UNION ALL` of its rows is, by the one
 rule for combining types ("Combining types" below), column by column: `(NULL), (N'text')` is `nvarchar(4)`, null by its
 `null-literal`, and a pair SQL Server refuses is unknown naming both types. `SetTypeGridTests` checks this form too, over every
@@ -3142,8 +3192,8 @@ inferred the same way, for its callers. The schema refuses a value only where a 
   key is never read there. A read of the object's own key that fails on `{}` takes that variant away. A place that keeps `null` is nullable, with the reason `parameter` naming the read.
 - **What stays a string.** Any other use of the parameter, the first in the body (`IrNotInferredBecause.OtherUse`); a test of it
   by `ISJSON` (`IrNotInferredBecause.IsJsonTest`), which lets the procedure handle text that isn't JSON; and a path that isn't a
-  literal or has an index step (`IrNotInferredBecause.PathNotRead`). Where the body reads the parameter as JSON anywhere, the IR
-  parameter's `contentNotInferred` says which stops it and where, and `explain` names what to change.
+  literal, has an index step or may not be read as written, as "Paths into JSON" says
+  (`IrNotInferredBecause.PathNotRead`). Where the body reads the parameter as JSON anywhere, the IR parameter's `contentNotInferred` says which stops it and where, and `explain` names what to change.
 - **Passed on whole** to a procedure or function of the project (`EXEC`, `INSERT … EXEC`, a table-valued function in `FROM`, a
   scalar function's call), the parameter takes what the callee reads of its own parameter (`ParameterReads.Contents.Passed`,
   memoised per routine). The callee's tree joins the caller's root (`Node.Absorb`): what it keeps always, what it fails on only
@@ -3297,6 +3347,15 @@ fixture's `parcel_paths`. Why: [decision 0097](../../docs/decisions/0097-a-path-
 `JSON_VALUE`, `json_query` with a path and `OPENJSON` read JSON at a path. Where the JSON's shape is known (built here, or a
 column's declared JSON) and the path is a literal the reader reads, the path is walked along the type, the abstract counterpart of
 the server's walk of a document: each step finds the type there, and says whether it may find nothing or `null`, and why.
+
+**A path or key without `N` is converted to the database's code page before it is read** (`Typer.OtherText`): in a database of code
+page 1252, `'$."Ω"'` finds the key `O`, and `JSON_OBJECT('Ω': 1)` writes `{"O":1}`
+(`A_json_path_or_key_without_n_is_the_text_the_databases_code_page_makes_of_it`). So one is read only where that code page holds each
+of its characters (`CodePages`), or it is ASCII where the database's collation isn't known. Any other isn't read: `json_query`,
+`JSON_MODIFY`, `JSON_PATH_EXISTS` and `JSON_OBJECT` give an unknown, `json-shape-unknown`, that says to write `N'…'`, while `JSON_VALUE` and
+`OPENJSON` keep only what holds at any path. `JSON_OBJECTAGG` claims nothing of its key. `JSON_MODIFY` and `JSON_PATH_EXISTS` are
+unknown for any path without `N` outside ASCII, as such a literal isn't typed. A path in `OPENJSON … WITH`, `ROOT('Ω')` and a
+column's name written `'Ω'` keep their text on the server, and are read as written.
 
 **The grammar**, as observed (`A_path_is_read_as_the_server_reads_it`, `A_path_the_server_does_not_read_is_an_error_on_every_call`):
 `lax` or `strict`, in lower case only (`LAX $` is error 13607), with or without a blank before `$`; then keys and indexes, with
@@ -3606,7 +3665,14 @@ unit tests are `XmlTests`, `XmlExpressionTests` and `XmlSchemaTests`, and the fi
   node the schemas require is there. Only a table's column, a variable or a parameter declared `xml(collection)`, and a node that
   `nodes()` gives over one, are read so, and only a path of named child elements, perhaps ending in an attribute, with or without
   `[1]`, after a prolog of `declare namespace` and `declare default element namespace`; a batch with `WITH XMLNAMESPACES` proves
-  nothing. Where every step of `value()`'s path is required and its last node is an attribute, or an element of a simple type or
+  nothing. A path without `N` is converted to the database's code page first, so `'/r/Ω'` reads `O` under 1252, and one that code
+  page isn't known to hold proves nothing (`Typer.OtherText`, "Paths into JSON";
+  `An_xml_path_without_n_is_the_text_the_databases_code_page_makes_of_it`). A collection whose text has no `N` is converted too,
+  by `CREATE` and by `ALTER … ADD`, and where its XML declaration names an encoding, the converted bytes are then read in that one.
+  So a collection written so proves nothing, and the IR holds no definition of it, unless it names no encoding and the code page
+  holds the text, or the text is ASCII and names an encoding known to keep ASCII, as `utf-8` does and `hz-gb-2312` doesn't
+  (`XmlSchemaText.IsAsWritten`;
+  `A_schema_collection_written_without_n_is_the_text_the_databases_code_page_makes_of_it`). Where every step of `value()`'s path is required and its last node is an attribute, or an element of a simple type or
   simple content that isn't nillable, it is NULL only where `x` is (`A_required_node_s_value_is_never_null_in_a_typed_instance`;
   `xsi:nil` gives NULL, `A_nil_element_s_value_is_null`; the server refuses `value()` of other content, 9314). A `DOCUMENT`
   instance's top-level element is required only when the collection declares one global element that isn't abstract, since any

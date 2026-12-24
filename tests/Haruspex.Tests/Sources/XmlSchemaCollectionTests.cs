@@ -93,6 +93,25 @@ public class XmlSchemaCollectionTests
             pattern.Columns.Where(c => c.Type is { Kind: SqlTypeKind.Xml }).Skip(1).Select(c => c.Type!.ToString()));
     }
 
+    [Theory]
+    [InlineData("N'", false)]
+    [InlineData("'", true)]
+    public void A_collection_says_which_of_its_texts_have_no_n_in_a_package_as_in_a_script(string open, bool without)
+    {
+        var literal = $"{open}{Draft}'";
+        using var folder = new TempDirectory();
+        var path = Path.Combine(folder.Path, "shop.dacpac");
+        TestPackage.Write(
+            path,
+            $"""<Element Type="SqlXmlSchemaCollection" Name="[shop].[draft_schema]"><Property Name="SchemaExpression"><Value><![CDATA[{literal}]]></Value></Property></Element>""");
+        var package = DacpacReader.Read(path).Model;
+        var script = Read(("a.sql", $"CREATE XML SCHEMA COLLECTION shop.draft_schema AS {literal};")).Model;
+
+        string[] expected = without ? [Draft] : [];
+        Assert.Equal(expected, Assert.Single(package.XmlSchemaCollections).WithoutN);
+        Assert.Equal(expected, Assert.Single(script.XmlSchemaCollections).WithoutN);
+    }
+
     // ---- declarations (decision 0139) ------------------------------------------------------------------------------------
 
     private static XmlSchemaDeclarations? Declarations(string sql) =>

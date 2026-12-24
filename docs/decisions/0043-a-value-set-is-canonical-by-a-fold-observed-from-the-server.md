@@ -51,7 +51,16 @@ are not its code-page rules. Under `SQL_Latin1_General_CP1_CI_AS`, `'v²'` equal
 `A_national_literal_compares_a_code_page_column_by_unicode_rules`). So a set with any `N'…'` literal is not canonical, and keeps
 its comment. A literal without `N` and outside printable ASCII is converted to the database's code page before it is compared,
 whatever the column (observed: `A_literal_without_n_is_converted_to_the_databases_code_page_before_it_is_compared`), so such a set
-keeps its comment under a binary collation too.
+keeps its comment under a binary collation too, where it is a set at all.
+
+**Amended** (24 Dec 2026). That conversion may make the literal another text: in a database of code page 1252, `'Ω'` is `O`, so the
+column holds `O` and refuses `Ω`, and a set that names `Ω` is false. A literal without `N` now gives a set only where it is known to be
+compared as written: it is ASCII, or the database's code page holds it and the column is `nchar`, `nvarchar` or of the same code page.
+Two code pages that both hold a character aren't enough, since `'é'` never equals `é` in a UTF-8 column of a 1252 database. Under a
+`COLLATE` in the condition, or where the database's collation isn't known, only ASCII is read. A filter and a `CASE` follow the same rule
+(observed: `A_literal_without_n_is_the_text_written_only_where_haruspex_reads_it`,
+`A_filter_of_a_literal_without_n_keeps_what_the_code_page_makes_of_it`). It gives up some true sets, such as `'€'` in a column of code
+page 1251 there: the characters that two code pages convert alike would have to be observed for each pair.
 
 **See also:** [Semantics](../../src/Haruspex.SqlServer.Semantics/README.md), "What it guarantees";
 [the IR README](../../src/Haruspex.Ir/README.md), "folds"; [Configuration](../configuration.md), "The database's collation".

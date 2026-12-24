@@ -352,6 +352,29 @@ public partial class IrFitTests
     }
 
     /// <summary>
+    /// A declared number or boolean that the procedure now reads as text shorter than it may be is cut without an error (1234567 at <c>varchar(3)</c> is 123), which
+    /// the text beside it in the inferred content says. One that always fits the text is taken, as is any at a longer one.
+    /// </summary>
+    [Theory]
+    [InlineData("""{ "type": "number" }""", "varchar(3)", 3)]
+    [InlineData("""{ "type": "number" }""", "varchar(24)", 24)]
+    [InlineData("""{ "type": "number" }""", "varchar(25)", null)]
+    [InlineData("""{ "type": "integer", "minimum": -99, "maximum": 999 }""", "varchar(3)", null)]
+    [InlineData("""{ "type": "integer", "minimum": -100, "maximum": 999 }""", "varchar(3)", 3)]
+    [InlineData("""{ "type": "boolean" }""", "varchar(4)", 4)]
+    [InlineData("""{ "type": "boolean" }""", "varchar(5)", null)]
+    public void A_declared_number_or_boolean_the_procedure_now_reads_as_shorter_text_is_undecided(string declared, string type, int? limit)
+    {
+        var schema = $$"""{ "type": "object", "properties": { "speed": {{declared}} } }""";
+
+        var findings = Content(Quoted(schema), Crate($"CREATE PROCEDURE crate.quote @options nvarchar(max) AS SELECT speed FROM OPENJSON(@options) WITH (speed {type} '$.speed');"));
+
+        Assert.Equal(
+            limit is null ? [] : [$"ignored: crate.quote parameters[\"@options\"]<json>.speed: can't be shown either way to take what was sent | the procedure now reads it as text of at most {limit}, which cuts a longer number or boolean without an error"],
+            findings);
+    }
+
+    /// <summary>
     /// A strict read the baseline makes under <c>WHERE 1 = 1</c> isn't counted certain to run, so its key is optional, but marked
     /// as one a strict read may require, and a null row as one it may fail on: the baseline's procedure failed on a value without
     /// the key too (observed), so the candidate's requiring it is undecided, not refused, naming why.

@@ -112,6 +112,21 @@ public class ColumnAnnotationTests
         Assert.Equal(("shop.p", "results", "shop.orders.settings"), (claim.Object, claim.Path, claim.Via));
     }
 
+    [Theory]
+    // The trigger may put another text in the row, or refuse it: the declaration is of what the table holds (decision 0246).
+    [InlineData("INSERT shop.orders (order_id, settings, total) OUTPUT inserted.settings INTO #seen VALUES (1, N'{}', 1);", "INSERT", false)]
+    [InlineData("UPDATE shop.orders SET settings = N'{}' OUTPUT inserted.settings INTO #seen;", "UPDATE", false)]
+    [InlineData("UPDATE shop.orders SET total = 1 OUTPUT inserted.settings INTO #seen;", "UPDATE", true)]
+    [InlineData("UPDATE shop.orders SET settings = N'{}' OUTPUT inserted.settings INTO #seen;", "DELETE", true)]
+    public void A_row_an_instead_of_trigger_takes_is_not_said_to_hold_the_json_declared(string write, string events, bool json)
+    {
+        var doc = Run(
+            $"CREATE TRIGGER shop.orders_held ON shop.orders INSTEAD OF {events} AS SET NOCOUNT ON;\nGO\nCREATE PROCEDURE shop.p AS CREATE TABLE #seen (settings nvarchar(max) NULL); {write} SELECT s.settings FROM #seen AS s;",
+            Annotation()).Expected();
+
+        Assert.Equal(json, Field(doc, "settings").Type is IrJsonText);
+    }
+
     [Fact]
     public void An_annotation_s_pointer_names_a_schema_inside_its_file_and_names_are_compared_ignoring_case()
     {

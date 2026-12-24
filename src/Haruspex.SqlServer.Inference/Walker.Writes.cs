@@ -107,8 +107,9 @@ internal sealed partial class Walker
         // Observed: Merge_output_has_null_deleted_columns_for_inserted_rows_null_inserted_columns_for_deleted_rows_and_null_source_columns_when_not_matched_by_source.
         var because = new IrNullReason(IrNullRule.MissingForAction, at.ToString());
         var through = target is { Direct: null, Named: null } ? binder.WriteThrough(spec, from, with) : null;
-        var inserted = spec is DeleteSpecification ? null : typer.Pseudo(spec, target, through, "inserted", Reading(after), actions?.Contains("DELETE") == true ? because : null, at);
-        var deleted = spec is InsertSpecification ? null : typer.Pseudo(spec, target, through, "deleted", Reading(before), actions?.Contains("INSERT") == true ? because : null, at);
+        LocalRelationValues? Inserted(bool stored) =>
+            spec is DeleteSpecification ? null : typer.Pseudo(spec, target, through, "inserted", Reading(after), actions?.Contains("DELETE") == true ? because : null, at, stored);
+        var deleted = spec is InsertSpecification ? null : typer.Pseudo(spec, target, through, "deleted", Reading(before), actions?.Contains("INSERT") == true ? because : null, at, stored: true);
 
         // A write's own TOP (1) changes at most one row, and an UPDATE's or DELETE's through a source whose TOP (1) or FETCH
         // NEXT 1 limits it does too; an INSERT or MERGE through such a source writes past it (observed:
@@ -125,7 +126,7 @@ internal sealed partial class Walker
         // Read in the state before the write: OUTPUT's own columns are inserted and deleted, which are given.
         if (spec.OutputClause is { } output)
         {
-            var row = typer.OutputRow(spec, output, output.SelectColumns, from, where, with, inserted, deleted, written, mergeActions, because, Reading(before));
+            var row = typer.OutputRow(spec, output, output.SelectColumns, from, where, with, Inserted(stored: true), deleted, written, mergeActions, because, Reading(before));
             appended++;
             var result = new ResultShape(IrEncoding.Rowset, Rowset(row), [], rows) { Unnamed = UnnamedWarning(row) };
             WarnUnnamed(result);
@@ -133,7 +134,7 @@ internal sealed partial class Walker
         }
 
         if (spec.OutputIntoClause is { } into)
-            after = OutputInto(into, typer.OutputRow(spec, into, into.SelectColumns, from, where, with, inserted, deleted, written, mergeActions, because, Reading(before)), after, at);
+            after = OutputInto(into, typer.OutputRow(spec, into, into.SelectColumns, from, where, with, Inserted(stored: false), deleted, written, mergeActions, because, Reading(before)), after, at);
 
         return after;
     }

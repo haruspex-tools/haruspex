@@ -145,6 +145,19 @@ public class FilterValueObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task A_filter_of_a_literal_without_n_keeps_what_the_code_page_makes_of_it()
+    {
+        // The database's code page, 1252, lacks Ω and makes it O, in the filter and in the CASE; with N it stays Ω. So a row kept by
+        // 'Ω' takes no branch of N'Ω', and one kept by N'Ω' none of 'Ω'.
+        const string rows = "(VALUES (N'O'), (N'Ω'), (N'ok')) AS t (n)";
+
+        Assert.Equal("O,ok", await Query($"SELECT STRING_AGG(t.n, ',') WITHIN GROUP (ORDER BY t.n) FROM {rows} WHERE t.n IN ('Ω', N'ok');"));
+        Assert.Equal(1, await Query($"SELECT COUNT(*) - COUNT(CASE t.n WHEN N'Ω' THEN 1 WHEN N'ok' THEN 2 END) FROM {rows} WHERE t.n IN ('Ω', N'ok');"));
+        Assert.Equal(1, await Query($"SELECT COUNT(*) - COUNT(CASE t.n WHEN 'Ω' THEN 1 WHEN N'ok' THEN 2 END) FROM {rows} WHERE t.n IN (N'Ω', N'ok');"));
+        Assert.Equal(0, await Query("SELECT COUNT(*) - COUNT(CASE t.n WHEN N'é' THEN 1 END) FROM (VALUES (N'é')) AS t (n) WHERE t.n = 'é';"));
+    }
+
+    [Fact]
     public async Task A_filter_on_a_variable_keeps_no_row_when_it_is_null() =>
         Assert.Null(await Query("DECLARE @n varchar(10) = NULL; SELECT TOP (1) @n FROM dbo.obs_tag AS t WHERE @n IS NOT NULL;"));
 

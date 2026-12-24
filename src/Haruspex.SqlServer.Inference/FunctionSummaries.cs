@@ -341,13 +341,13 @@ internal sealed class FunctionSummaries
         if (content is not null)
         {
             return Typer.WithDefault(parameter, json
-                ? new Value(content, because, IsLiveJson: true)
+                ? new Value(content, because, IsLiveJson: true) { IsLongJson = true }
                 : Value.Computed(new JsonTextShape(content) { Text = SqlTypes.ToConvertedShape(model, type, at) as ScalarShape }, because));
         }
 
         // A json value nests as JSON (observed for variables and columns), and its shape is in the data.
         return json
-            ? new Value(new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"{parameter.Name} is a json parameter: its shape is in the data.", at), because, IsLiveJson: true)
+            ? new Value(new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"{parameter.Name} is a json parameter: its shape is in the data.", at), because, IsLiveJson: true) { IsLongJson = true }
             : Value.Computed(SqlTypes.ToConvertedShape(model, type, at), because);
     }
 

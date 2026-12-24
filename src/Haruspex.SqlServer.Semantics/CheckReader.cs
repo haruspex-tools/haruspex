@@ -72,7 +72,8 @@ public static class CheckReader
     /// <param name="type">The column's type, resolved.</param>
     /// <param name="check">The constraint.</param>
     /// <param name="collation">The collation the column's strings compare under (<see cref="SchemaRules.EffectiveCollation"/>); null when unknown.</param>
-    public static ColumnFacts? Read(ITable table, Column column, ResolvedType type, CheckConstraint check, string? collation)
+    /// <param name="database">The database's default collation, in whose code page a literal without <c>N</c> is; null when unknown.</param>
+    public static ColumnFacts? Read(ITable table, Column column, ResolvedType type, CheckConstraint check, string? collation, string? database)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(column);
@@ -99,7 +100,7 @@ public static class CheckReader
         if (FamilyOf(type.Scalar) is not { } family)
             return null;
 
-        var reader = new Reader(c => c.MultiPartIdentifier?.Identifiers is [var name] && Same(name.Value, column.Name), family, new CheckSource(table, check), filter: false);
+        var reader = new Reader(c => c.MultiPartIdentifier?.Identifiers is [var name] && Same(name.Value, column.Name), family, new LiteralText(type.Scalar, collation, database), new CheckSource(table, check), filter: false);
         // A condition no non-null value passes would make the column always null, which is not claimed: it proves nothing here.
         var proved = reader.Condition(check.Expression) is { PassesNoValue: false } read ? read : null;
         // A COLLATE on the column or a literal it is compared with decides the comparison, by SQL Server's precedence, so the
@@ -123,16 +124,17 @@ public static class CheckReader
     /// <param name="isColumn">Whether a column reference is the column, as the caller binds it.</param>
     /// <param name="type">The column's type.</param>
     /// <param name="collation">The collation its strings compare under; null when unknown.</param>
+    /// <param name="database">The database's default collation, in whose code page a literal without <c>N</c> is; null when unknown.</param>
     /// <param name="from">The filter, as the set's source.</param>
     /// <returns>The set and how it was compared, or null when the filter proves no set this reads.</returns>
-    public static FilterValues? ReadFilter(BooleanExpression condition, Func<ColumnReferenceExpression, bool> isColumn, ScalarType type, string? collation, FactSource from)
+    public static FilterValues? ReadFilter(BooleanExpression condition, Func<ColumnReferenceExpression, bool> isColumn, ScalarType type, string? collation, string? database, FactSource from)
     {
         ArgumentNullException.ThrowIfNull(condition);
         ArgumentNullException.ThrowIfNull(isColumn);
         ArgumentNullException.ThrowIfNull(type);
         if (FamilyOf(type) is not { } family)
             return null;
-        var reader = new Reader(isColumn, family, from, filter: true);
+        var reader = new Reader(isColumn, family, new LiteralText(type, collation, database), from, filter: true);
         if (reader.Condition(condition) is not { PassesNoValue: false } proved || (proved.Numbers is null && proved.Strings is null))
             return null;
         if (proved.Numbers is { Count: 0 } || proved.Strings is { Count: 0 })
@@ -177,7 +179,8 @@ public static class CheckReader
     /// a stored value could differ from the literal. A literal without <c>N</c> is <c>varchar</c> in the database's code page,
     /// whatever the column (observed: A_literal_without_n_is_converted_to_the_databases_code_page_before_it_is_compared), and
     /// for <c>char</c> and <c>varchar</c> in a code page every literal is converted to the column's. Only printable ASCII is the
-    /// same in every code page SQL Server uses (<see cref="IsPrintableAscii"/>). A set with anything else, in a literal without
+    /// same in every code page SQL Server uses (<see cref="IsPrintableAscii"/>). A literal without <c>N</c> that may become other text
+    /// proves no set at all (<see cref="LiteralText"/>). A set with anything else outside printable ASCII, in a literal without
     /// <c>N</c> or under a code-page column, stays a collation set; an <c>N'…'</c> literal compared with a Unicode or UTF-8
     /// column is compared as written.
     /// </para>
@@ -233,6 +236,23 @@ public static class CheckReader
 
     private sealed record Family(bool IsString, int Precision, int Scale);
 
+    /// <summary>
+    /// Whether a literal without <c>N</c> is still the text written once it is compared with the column. It is <c>varchar</c> in the
+    /// database's code page, and a <c>char</c> or <c>varchar</c> column converts it to its own, where a character may become another
+    /// though both pages hold it (observed: A_literal_without_n_is_the_text_written_only_where_haruspex_reads_it). So it is where it
+    /// is ASCII; or where the database's code page holds it and the column is <c>nchar</c> or <c>nvarchar</c>, or of that same page.
+    /// Under a <c>COLLATE</c> of the condition's own, which may name another code page, only ASCII is.
+    /// </summary>
+    /// <param name="Type">The column's type.</param>
+    /// <param name="Collation">The collation its strings compare under; null when unknown.</param>
+    /// <param name="Database">The database's default collation; null when unknown.</param>
+    private sealed record LiteralText(ScalarType? Type, string? Collation, string? Database)
+    {
+        public bool IsAsWritten(string text, bool collated) =>
+            System.Text.Ascii.IsValid(text)
+            || (!collated && CodePages.Holds(Database, text) && (Type is { IsNational: true } || CodePages.AreOne(Database, Collation)));
+    }
+
     /// <summary>What a condition proves; every part optional.</summary>
     /// <param name="Numbers">A set of numbers the value is one of.</param>
     /// <param name="Strings">A set of strings the value compares equal to one of.</param>
@@ -272,9 +292,10 @@ public static class CheckReader
 
     /// <param name="isColumn">Whether a column reference is the column read.</param>
     /// <param name="family">How its values compare.</param>
+    /// <param name="written">Whether a literal without <c>N</c> is compared as written.</param>
     /// <param name="source">Where the facts come from.</param>
     /// <param name="filter">Whether the condition is a filter's, which leaves a NULL in an IN list out (see <see cref="ReadFilter"/>).</param>
-    private sealed class Reader(Func<ColumnReferenceExpression, bool> isColumn, Family family, FactSource source, bool filter)
+    private sealed class Reader(Func<ColumnReferenceExpression, bool> isColumn, Family family, LiteralText written, FactSource source, bool filter)
     {
         public FactSource Source { get; } = source;
 
@@ -285,7 +306,7 @@ public static class CheckReader
                 BooleanParenthesisExpression parenthesis => Condition(parenthesis.Expression),
                 BooleanBinaryExpression { BinaryExpressionType: BooleanBinaryExpressionType.And } and => And(Condition(and.FirstExpression), Condition(and.SecondExpression)),
                 BooleanBinaryExpression { BinaryExpressionType: BooleanBinaryExpressionType.Or } or => Or(Condition(or.FirstExpression), Condition(or.SecondExpression)),
-                InPredicate { NotDefined: false, Subquery: null } inList when IsColumn(inList.Expression) => ValueSet(inList.Values),
+                InPredicate { NotDefined: false, Subquery: null } inList when IsColumn(inList.Expression) => ValueSet(inList.Expression, inList.Values),
                 BooleanTernaryExpression { TernaryExpressionType: BooleanTernaryExpressionType.Between } between
                     when !family.IsString && IsColumn(between.FirstExpression)
                     && Number(between.SecondExpression) is { } low && Number(between.ThirdExpression) is { } high => new Proved(Min: new Bound(low, true), Max: new Bound(high, true)),
@@ -327,7 +348,7 @@ public static class CheckReader
                 : null;
         }
 
-        private Proved? ValueSet(IList<ScalarExpression> values)
+        private Proved? ValueSet(ScalarExpression column, IList<ScalarExpression> values)
         {
             // In a filter, x IN (a, NULL) is TRUE only where x = a: the NULL is UNKNOWN, and keeps no row.
             if (filter)
@@ -337,7 +358,8 @@ public static class CheckReader
             {
                 // SQL Server pads the shorter string with spaces before comparing, so a literal's own trailing spaces
                 // mean nothing: 'a' passes IN ('a '). They are removed, which makes 'b' and 'b  ' one item.
-                var strings = values.Select(String).ToList();
+                var collated = HasCollation(column) || values.Any(HasCollation);
+                var strings = values.Select(v => String(v, collated)).ToList();
                 return strings.Any(s => s is null) ? null : new Proved(Strings: [.. strings.OfType<string>().Select(s => s.TrimEnd(' ')).Distinct(StringComparer.Ordinal)]);
             }
 
@@ -348,13 +370,15 @@ public static class CheckReader
         private Proved? Comparison(BooleanComparisonExpression comparison)
         {
             var type = comparison.ComparisonType;
-            ScalarExpression other;
+            ScalarExpression column, other;
             if (IsColumn(comparison.FirstExpression))
             {
+                column = comparison.FirstExpression;
                 other = comparison.SecondExpression;
             }
             else if (IsColumn(comparison.SecondExpression))
             {
+                column = comparison.SecondExpression;
                 other = comparison.FirstExpression;
                 type = Reversed(type);
             }
@@ -364,13 +388,13 @@ public static class CheckReader
             }
 
             if (type == BooleanComparisonType.Equals)
-                return ValueSet([other]);
+                return ValueSet(column, [other]);
 
             if (family.IsString)
             {
                 // col <> '' (and so not all spaces either, which compare equal to it): at least one character.
                 return type is BooleanComparisonType.NotEqualToBrackets or BooleanComparisonType.NotEqualToExclamation
-                    && String(other) is "" ? new Proved(MinLength: 1) : null;
+                    && String(other, collated: false) is "" ? new Proved(MinLength: 1) : null;
             }
 
             if (Number(other) is not { } bound)
@@ -436,7 +460,7 @@ public static class CheckReader
 
         /// <summary>
         /// Whether a string the condition compares is a literal without <c>N</c> holding a character outside printable ASCII,
-        /// which is converted to the database's code page, which the model doesn't know, before it is compared.
+        /// which is converted to the database's code page before it is compared.
         /// </summary>
         public bool Converted { get; private set; }
 
@@ -482,12 +506,15 @@ public static class CheckReader
             return negative ? value.Negate() : value;
         }
 
-        private string? String(ScalarExpression expression)
+        /// <summary>A string literal's text, or null for anything else, or for one that may be other text once it is compared.</summary>
+        private string? String(ScalarExpression expression, bool collated)
         {
             if (!family.IsString || Literal(expression) is not StringLiteral literal)
                 return null;
             Collated |= HasCollation(expression);
             National |= literal.IsNational;
+            if (!literal.IsNational && !written.IsAsWritten(literal.Value, collated))
+                return null;
             Converted |= !literal.IsNational && !IsPrintableAscii(literal.Value);
             return literal.Value;
         }

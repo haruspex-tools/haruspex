@@ -139,7 +139,10 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                 into.Define(
                     into.XmlSchemaCollections,
                     collectionName,
-                    new XmlSchemaCollection(collectionName, SyntaxReader.Span(file, collection), collection.Expression is StringLiteral { Value: var schema } ? [schema] : []),
+                    new XmlSchemaCollection(collectionName, SyntaxReader.Span(file, collection), collection.Expression is StringLiteral { Value: var schema } ? [schema] : [])
+                    {
+                        WithoutN = collection.Expression is StringLiteral { IsNational: false, Value: var plain } ? [plain] : [],
+                    },
                     At(collection));
                 break;
             case CreateSequenceStatement sequence:
@@ -152,7 +155,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                     At(sequence));
                 break;
             case AlterXmlSchemaCollectionStatement addition:
-                into.XmlSchemaAdditions.Add((SyntaxReader.Name(addition.Name), addition.Expression is StringLiteral { Value: var added } ? added : null));
+                into.XmlSchemaAdditions.Add((SyntaxReader.Name(addition.Name), addition.Expression is StringLiteral { Value: var added } ? added : null, addition.Expression is StringLiteral { IsNational: true }));
                 break;
             case CreateTypeTableStatement table:
                 var tableType = SyntaxReader.TableType(SyntaxReader.Name(table.Name), table.Definition, SyntaxReader.Span(file, table)) with { Creation = TableCreationReader.Read(table), MayNotStand = creations?.Doubt(table), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(table) };

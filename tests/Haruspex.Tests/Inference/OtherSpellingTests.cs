@@ -1,5 +1,7 @@
 using System.Globalization;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Sources;
 using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
@@ -127,6 +129,22 @@ public class OtherSpellingTests
     [InlineData("DECLARE @a int = 1; EXEC dbo.q @á = 2; SELECT @a AS v;")]
     public void A_body_that_declares_both_or_names_another_s_parameter_is_read(string body) =>
         Assert.StartsWith("int not null", Said("Latin1_General_100_CS_AS", "CREATE PROCEDURE dbo.q @á int AS RETURN;", $"CREATE PROCEDURE dbo.p AS {body}").Split(' ', 2)[1], StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AI", "DROP TYPE dbo.[café];", false)]
+    [InlineData("Latin1_General_100_CI_AI", "DROP TYPE dbo.cave;", true)]
+    // Two drops that differ in case alone are two names here: only the second may be the type's.
+    [InlineData("Latin1_General_100_CS_AI", "DROP TYPE dbo.[CAFÉ];\nGO\nDROP TYPE dbo.[café];", false)]
+    [InlineData("Latin1_General_100_CS_AI", "DROP TYPE dbo.[CAFÉ];", true)]
+    public void A_type_a_script_may_drop_by_another_spelling_may_not_stand(string collation, string drop, bool stands)
+    {
+        using var dir = new TempDirectory();
+        dir.File("types.sql", "CREATE TYPE dbo.cafe FROM int;");
+        dir.File("drop.sql", drop);
+        var model = SqlScriptFolder.Read(dir.Path, collation: collation, catalogCollation: CatalogCollations.DatabaseDefault).Model;
+
+        Assert.Equal(stands, Assert.Single(model.UserTypes).MayNotStand is null);
+    }
 
     /// <summary>That a query's one column is unknown for a reason, or known where <paramref name="why"/> is null.</summary>
     private static void Explained(string? collation, string? why, string query)

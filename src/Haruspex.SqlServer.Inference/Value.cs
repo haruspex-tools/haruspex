@@ -81,6 +81,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         MaskedBy = original.MaskedBy;
         ComputedAgain = original.ComputedAgain;
         IsGraphId = original.IsGraphId;
+        IsLongJson = original.IsLongJson;
         Digits = IntDigits.Unknown;
         Pieces = null;
     }
@@ -129,6 +130,14 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// <see cref="MaskedBy"/> is.
     /// </summary>
     public bool IsGraphId { get; init; }
+
+    /// <summary>
+    /// For JSON built here, whether its own type is surely one that holds any text, <c>nvarchar(max)</c> or json. <c>FOR JSON</c>, the
+    /// constructors and <c>json_modify</c> give one, and <c>json_query</c> only over a string of max: over a shorter one it gives
+    /// <c>nvarchar(4000)</c>, which cuts a longer <c>varchar</c> beside it (<see cref="Typer"/>, "JSON text that is cut"). False where no rule said,
+    /// which claims less, and for any other value. Kept by <c>with</c>, and joined as both sides'.
+    /// </summary>
+    public bool IsLongJson { get; init; }
 
     /// <summary>Whether it is masked (<see cref="MaskedBy"/>).</summary>
     public bool IsMasked => MaskedBy is not null;
@@ -236,9 +245,10 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         var (shape, live, notJson) = JoinShapes(a, b, at, what);
         var same = a.stated == b.stated && a.IsLiveJson == b.IsLiveJson;
         if (shape is UnknownShape unknown)
-            return new Value(unknown, same ? because : WithUnknown(because, unknown), live) { Digits = IntDigits.Join(a.Digits, b.Digits) };
+            return new Value(unknown, same ? because : WithUnknown(because, unknown), live) { Digits = IntDigits.Join(a.Digits, b.Digits), IsLongJson = live && a.IsLongJson && b.IsLongJson };
         return new Value(shape, because, live, a.JsonWhy ?? b.JsonWhy ?? notJson)
         {
+            IsLongJson = live && a.IsLongJson && b.IsLongJson,
             Digits = IntDigits.Join(a.Digits, b.Digits),
             Pieces = a.Pieces == b.Pieces ? a.Pieces : null,
         };
@@ -267,7 +277,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
             switch (a.Shape, b.Shape)
             {
                 case (JsonTextShape x, JsonTextShape y) when JsonShapes.SameText(x.Text, y.Text):
-                    return (new JsonTextShape(x.Content is null || y.Content is null ? null : JsonShapes.Join(x.Content, y.Content)) { Text = JoinedText(x.Text, y.Text) }, false, null);
+                    return (new JsonTextShape(x.Content is null || y.Content is null ? null : JsonShapes.Join(x.Content, y.Content)) { Text = JoinedText(x.Text, y.Text), IsTypeKnown = x.IsTypeKnown && y.IsTypeKnown }, false, null);
                 case (JsonTextShape json, ScalarShape text) when IsTextOf(json, text):
                     return (JoinedText(json.Text, text) ?? text.WithFacets(ScalarFacets.TypeOnly(text.Type.Facets)), false, NotJson(at, what));
                 case (ScalarShape text, JsonTextShape json) when IsTextOf(json, text):
@@ -404,6 +414,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         && a.IsMasked == b.IsMasked
         && (a.ComputedAgain is null) == (b.ComputedAgain is null)
         && a.IsGraphId == b.IsGraphId
+        && a.IsLongJson == b.IsLongJson
         && (a.JsonWhy is null) == (b.JsonWhy is null)
         && a.Pieces == b.Pieces
         && JsonShapes.Same(a.stated, b.stated);
@@ -427,7 +438,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
 
         if (b.Why is not null)
             return true;
-        if (a.IsLiveJson != b.IsLiveJson)
+        if (a.IsLiveJson != b.IsLiveJson || (b.IsLongJson && !a.IsLongJson))
             return false;
         return (a.Shape, b.Shape) switch
         {

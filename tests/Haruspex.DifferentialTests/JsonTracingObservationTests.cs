@@ -27,6 +27,29 @@ public class JsonTracingObservationTests(SqlServerFixture server)
 
     // ---- literals ---------------------------------------------------------------------------------------------------
 
+    [Theory]
+    // The database's code page is 1252, which lacks Ω and makes it O: a path or key without N is converted before it is read.
+    [InlineData("JSON_VALUE(@d, {0}'$.\"Ω\".a')", "oh", "omega")]
+    [InlineData("JSON_QUERY(@d, {0}'$.\"Ω\"')", """{"a":"oh"}""", """{"a":"omega"}""")]
+    [InlineData("(SELECT o.a FROM OPENJSON(@d, {0}'$.\"Ω\"') WITH (a nvarchar(9)) AS o)", "oh", "omega")]
+    [InlineData("JSON_MODIFY(N'{}', {0}'$.\"Ω\"', 1)", """{"O":1}""", """{"Ω":1}""")]
+    [InlineData("JSON_OBJECT({0}'Ω': 1)", """{"O":1}""", """{"Ω":1}""")]
+    // One the code page holds is read as written.
+    [InlineData("JSON_VALUE(@d, {0}'$.\"é\".a')", "acute", "acute")]
+    [InlineData("JSON_OBJECT({0}'é': 1)", """{"é":1}""", """{"é":1}""")]
+    // But under a COLLATE of its own, only where that collation's does too.
+    [InlineData("JSON_VALUE(@d, {0}'$.\"é\".a' COLLATE Cyrillic_General_100_CI_AS)", "plain", "acute")]
+    // A path in WITH, a ROOT and a column's name are never converted.
+    [InlineData("(SELECT o.a FROM OPENJSON(@d) WITH (a nvarchar(9) '$.\"Ω\".a') AS o)", "omega", "omega")]
+    [InlineData("(SELECT 1 AS 'Ω' FOR JSON PATH, ROOT('Ā'))", """{"Ā":[{"Ω":1}]}""", """{"Ā":[{"Ω":1}]}""")]
+    public async Task A_json_path_or_key_without_n_is_the_text_the_databases_code_page_makes_of_it(string expression, string without, string with)
+    {
+        const string document = """DECLARE @d nvarchar(max) = N'{"Ω":{"a":"omega"},"O":{"a":"oh"},"é":{"a":"acute"},"e":{"a":"plain"}}';""";
+
+        Assert.Equal($"v: {without}", (await ObservedCall.Run(server, [], $"{document} SELECT {expression.Replace("{0}", "", StringComparison.Ordinal)} AS v;")).ToString());
+        Assert.Equal($"v: {with}", (await ObservedCall.Run(server, [], $"{document} SELECT {expression.Replace("{0}", "N", StringComparison.Ordinal)} AS v;")).ToString());
+    }
+
     [Fact]
     public async Task A_json_literal_is_read_exactly_and_a_bare_scalar_or_text_that_is_not_json_is_an_error()
     {

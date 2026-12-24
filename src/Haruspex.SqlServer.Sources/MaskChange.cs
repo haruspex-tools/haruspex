@@ -34,7 +34,7 @@ internal sealed record MaskChange(ObjectName Table, bool Qualified, string Colum
     /// The table with each column's mask as the changes that may name it leave it (see the remarks). A change that names a column
     /// the table lacks counts for each whose name may be the one written, and otherwise is passed over, since SQL Server refuses it.
     /// </summary>
-    public static Table Applied(Table table, IReadOnlyList<MaskChange> changes, ObjectsMeant objects)
+    public static Table Applied(Table table, IEnumerable<MaskChange> changes, ObjectsMeant objects)
     {
         var relevant = changes.Where(c => objects.May(c.Table, c.Qualified, table.Name)).ToList();
         if (relevant.Count == 0)

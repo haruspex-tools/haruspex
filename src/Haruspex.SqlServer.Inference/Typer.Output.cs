@@ -26,8 +26,27 @@ internal sealed partial class Typer
     /// <param name="statement">The scope of the state it is read in: after the write for <c>inserted</c>, before it for <c>deleted</c>.</param>
     /// <param name="merged">Why a MERGE's action gives it no row, when it has such an action.</param>
     /// <param name="at">The statement.</param>
-    internal LocalRelationValues Pseudo(DataModificationSpecification spec, DmlTarget target, WrittenThrough? through, string pseudo, ReadScope statement, IrNullReason? merged, SourceLocation at)
+    /// <param name="stored">
+    /// Whether the rows are the table's own, as <c>deleted</c>'s always are. False for <c>inserted</c> in an <c>OUTPUT … INTO</c>, which
+    /// an <c>INSTEAD OF</c> trigger may leave as the statement proposed them (<see cref="Proposed"/>); an <c>OUTPUT</c> without
+    /// <c>INTO</c> fails under an enabled trigger (334).
+    /// </param>
+    internal LocalRelationValues Pseudo(DataModificationSpecification spec, DmlTarget target, WrittenThrough? through, string pseudo, ReadScope statement, IrNullReason? merged, SourceLocation at, bool stored)
     {
+        LocalRelationValues Of(Table table, IEnumerable<(string Name, Column? Column)> columns)
+        {
+            var source = new BoundSource(table.Name.Name, new TableTarget(table), null, spec.Target);
+            var proposed = stored ? null : Proposed(spec, table, through);
+            var because = new IrNullReason(IrNullRule.ProposedRow, at.ToString());
+            var named = columns.ToList();
+            return new LocalRelationValues(
+                [.. named.Select(c => c.Name)],
+                [.. named.Select(c => c.Column is { } column
+                    ? FromColumn(new TableColumn(source, table, column), statement, proposed?.Invoke(column) == true ? because : null)
+                    : Value.Unknown(NotWritten(pseudo, c.Name, table, at)))],
+                null);
+        }
+
         LocalRelationValues values;
         if (target.Direct is { } direct)
         {
@@ -35,19 +54,14 @@ internal sealed partial class Typer
         }
         else if (Written(target, statement) is Table table)
         {
-            var source = new BoundSource(table.Name.Name, new TableTarget(table), null, spec.Target);
-            values = new LocalRelationValues([.. table.Columns.Select(c => c.Name)], [.. table.Columns.Select(c => FromColumn(new TableColumn(source, table, c), statement))], null);
+            values = Of(table, table.Columns.Select(c => (c.Name, (Column?)c)));
         }
         else if (through is { Table: { } underneath } written)
         {
             // The table's columns after or before the write, as the table declares them, under the names the CTE gives them: not
             // the CTE's projection, whose WHERE held before the write and may not after it. A row an outer join null-extends has
             // no row of the table to write, so the join never makes them null.
-            var source = new BoundSource(underneath.Name.Name, new TableTarget(underneath), null, spec.Target);
-            values = new LocalRelationValues(
-                [.. written.Columns.Select(c => c.Name)],
-                [.. written.Columns.Select(c => c.Column is { } column ? FromColumn(new TableColumn(source, underneath, column), statement) : Value.Unknown(NotWritten(pseudo, c.Name, underneath, at)))],
-                null);
+            values = Of(underneath, written.Columns.Select(c => (c.Name, c.Column)));
         }
         else
         {
@@ -59,6 +73,54 @@ internal sealed partial class Typer
         if (merged is null || values.Values is null)
             return values;
         return values with { Values = [.. values.Values.Select(v => v.Shape is UnknownShape ? v : v.WithNullableBecause(NullReasons.Join(v.NullableBecause, [merged])))] };
+    }
+
+    /// <summary>
+    /// Which columns of <c>inserted</c> an <c>INSTEAD OF</c> trigger on the table leaves as the statement proposed them, which nothing
+    /// checked against the table; null where none does. The trigger runs in place of the write: every column of an <c>INSERT</c>'s row
+    /// is so, and of an <c>UPDATE</c>'s those it sets and those computed, while the rest are the stored row's (observed:
+    /// Output_into_gives_the_row_proposed_under_an_instead_of_trigger). A MERGE reports both kinds of row in one column, so an INSERT
+    /// action makes every column so. A trigger may be disabled, which the project doesn't surely say, so one that is counts. Why:
+    /// docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md.
+    /// </summary>
+    private Func<Column, bool>? Proposed(DataModificationSpecification spec, Table table, WrittenThrough? through)
+    {
+        var instead = model.TriggersOn(table.Name).Where(t => t.InsteadOf).Aggregate(DmlEvents.None, (e, t) => e | t.Events);
+        var does = spec switch
+        {
+            InsertSpecification => DmlEvents.Insert,
+            UpdateSpecification => DmlEvents.Update,
+            MergeSpecification merge => FiredTriggers.MergeEvents(merge),
+            _ => DmlEvents.None,
+        };
+        if ((instead & does & DmlEvents.Insert) != 0)
+            return _ => true;
+        if ((instead & does & DmlEvents.Update) == 0)
+            return null;
+
+        var set = new HashSet<Column>(ReferenceEqualityComparer.Instance);
+        var columns = through?.Columns ?? [.. table.Columns.Select(c => new WrittenColumn(c.Name, c))];
+        foreach (var clause in spec is MergeSpecification { ActionClauses: var actions }
+            ? actions.Select(a => a.Action).OfType<UpdateMergeAction>().SelectMany(u => u.SetClauses)
+            : ((UpdateSpecification)spec).SetClauses)
+        {
+            if (clause is AssignmentSetClause { Column: null })
+                continue;
+            var name = clause switch
+            {
+                AssignmentSetClause { Column: { } column } when Binder.IsNamed(column) => Binder.WrittenColumn(column),
+                FunctionCallSetClause mutation => Binder.MutatedColumn(mutation),
+                _ => null,
+            };
+
+            // Every column the name may be of; a clause whose column isn't followed may set any of them.
+            var named = name is null ? [] : columns.Where(c => model.Names.Compare(c.Name, name) != NameMatch.Different).Select(c => c.Column).OfType<Column>().ToList();
+            if (named.Count == 0)
+                return _ => true;
+            set.UnionWith(named);
+        }
+
+        return column => column.IsComputed || set.Contains(column);
     }
 
     /// <summary>

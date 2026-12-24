@@ -23,6 +23,17 @@ public static partial class IrCombination
         /// <summary>Where each pair of a combined type and a baseline's type was first met, for a possible rename found between them.</summary>
         private readonly Dictionary<(string Combined, string Baseline), (string Object, IrPathSegment[] Path)> met = [];
 
+        /// <summary>
+        /// Whether the types being joined are in JSON, where a date or time is text in its own type's form. An object type met both in JSON and in a
+        /// row is joined as in JSON, whose claim is the wider.
+        /// </summary>
+        private bool inJson;
+
+        /// <summary>The object types each document has in JSON, by the names it gives them: those a <c>FOR JSON</c> result or JSON text reaches.</summary>
+        private readonly IReadOnlySet<string> baselineJson = InJson(baseline);
+
+        private readonly IReadOnlySet<string> candidateJson = InJson(candidate);
+
         /// <summary>The folds each document's sets carry, by name, gathered once (<see cref="SameFold"/>).</summary>
         private readonly EquatableMap<string, IrFold> baselineFolds = IrDocumentFolds.Of(baseline);
 
@@ -66,7 +77,13 @@ public static partial class IrCombination
                     return new IrRecord(Join(id, [.. path, new IrPathValues()], before.Values, after.Values), Reasons(before.ValuesNullableBecause, after.ValuesNullableBecause));
                 case (IrJsonText before, IrJsonText after):
                     // JSON text whose content isn't typed is checked as a string, which any JSON text is.
-                    return before.Content is { } old && after.Content is { } content ? new IrJsonText(Join(id, [.. path, new IrPathJson()], old, content)) : new IrJsonText();
+                    if (before.Content is not { } old || after.Content is not { } content)
+                        return new IrJsonText();
+                    var outer = inJson;
+                    inJson = true;
+                    var held = Join(id, [.. path, new IrPathJson()], old, content);
+                    inJson = outer;
+                    return new IrJsonText(held);
                 case (IrAnyJson before, IrAnyJson after):
                     return new IrAnyJson(before.ObjectOrArray && after.ObjectOrArray);
                 case (IrImport, IrImport) when was == now:
@@ -171,6 +188,24 @@ public static partial class IrCombination
             IrRecord record => Named(record.Values),
             _ => null,
         };
+
+        /// <summary>The object types a document has in JSON: those its <c>FOR JSON</c> results reach, and what its JSON text holds.</summary>
+        private static IReadOnlySet<string> InJson(IrDocument document)
+        {
+            var results = document.Objects.SelectMany(o => o.Results ?? []).ToList();
+            var held = results.Select(r => r.Type).Concat(document.Types.Values.SelectMany(t => t.Fields).Select(f => f.Type)).SelectMany(Texts);
+            return IrTypeGraph.Of(document).ReachableFrom([.. results.Where(r => r.Encoding == IrEncoding.Json).Select(r => r.Type), .. held]);
+
+            static IEnumerable<IrType> Texts(IrType type) => type switch
+            {
+                IrJsonText { Content: { } content } => [content],
+                IrArray array => Texts(array.Items),
+                IrTuple tuple => tuple.Items.SelectMany(i => Texts(i.Type)),
+                IrRecord record => Texts(record.Values),
+                IrUnion union => union.Variants.SelectMany(Texts),
+                _ => [],
+            };
+        }
 
         /// <summary>Whether two variants join into one rather than standing side by side in a union.</summary>
         private bool Alike(IrType was, IrType now) => (was, now) switch
@@ -394,8 +429,14 @@ public static partial class IrCombination
         private List<IrField> Fields(string name, IrObjectType own, bool mine, List<string> partnered)
         {
             var fields = own.Fields.Select(f => mine ? new Widening(f, f, null) : new Widening(f, null, (name, f))).ToList();
+            var open = own.Open;
             foreach (var was in partnered)
-                Widen(name, was, fields, mine ? own : null);
+            {
+                inJson = candidateJson.Contains(name) || baselineJson.Contains(was);
+                Widen(name, was, fields, mine ? own : null, open);
+                open |= baseline.Types[was].Open;
+            }
+
             return [.. fields.Select(Sided)];
         }
 
@@ -407,7 +448,8 @@ public static partial class IrCombination
         /// <param name="was">The baseline's type it must also accept.</param>
         /// <param name="fields">The combined type's fields so far, widened in place.</param>
         /// <param name="own">The candidate's type, whose keys say what went and what appeared; null where it has none.</param>
-        private void Widen(string name, string was, List<Widening> fields, IrObjectType? own)
+        /// <param name="open">Whether a type the fields already accept may hold keys it doesn't list, so that a key only this one lists may be any value there.</param>
+        private void Widen(string name, string was, List<Widening> fields, IrObjectType? own, bool open)
         {
             var before = baseline.Types[was].Fields;
             var had = IrKeyedRow.Named(before).ToDictionary(p => p.Name, p => p.Field, StringComparer.Ordinal);
@@ -425,7 +467,7 @@ public static partial class IrCombination
                     : (paired ? oldUnnamed.Dequeue() : null, new IrPathColumn(i + 1));
                 if (old is null)
                 {
-                    field.Claim = OneSided(field.Claim);
+                    field.Claim = OneSided(field.Claim, baseline.Types[was].Open);
                     continue;
                 }
 
@@ -433,7 +475,7 @@ public static partial class IrCombination
                 field.Baseline.Add((was, old));
             }
 
-            fields.AddRange(before.Where(f => f.Name is { } key ? !has.Contains(key) : !paired).Select(f => new Widening(OneSided(f with { Type = Adopt(f.Type) }), null, (was, f))));
+            fields.AddRange(before.Where(f => f.Name is { } key ? !has.Contains(key) : !paired).Select(f => new Widening(OneSided(f with { Type = Adopt(f.Type) }, open), null, (was, f))));
 
             // What went and appeared is the candidate's own type against this one of the baseline's, not against the others.
             var mine = own?.Fields.Select(f => f.Name).OfType<string>().ToHashSet(StringComparer.Ordinal) ?? [];
@@ -479,10 +521,11 @@ public static partial class IrCombination
         /// A key one of the two doesn't return, which may be left out; null where the other may send null. With <see cref="Field"/>,
         /// the only way combining makes a key optional: <c>IrFieldText.LeftOutWhateverItsValue</c> deduces from it that a key whose
         /// sides both send it is optional because another of the baseline's types lacks it, so a new way needs a cause there too
-        /// (<c>IrLeftOutCauseTests</c>).
+        /// (<c>IrLeftOutCauseTests</c>). Where the one that doesn't list it may hold any key, it may still have this one, with any value.
         /// </summary>
-        private static IrField OneSided(IrField field) => field with
+        private static IrField OneSided(IrField field, bool open) => field with
         {
+            Type = open ? new IrAnyJson() : field.Type,
             Presence = IrPresence.Optional,
             NullableBecause = field.Presence == IrPresence.OmittedWhenNull ? [] : field.NullableBecause,
         };
