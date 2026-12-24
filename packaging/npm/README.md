@@ -204,6 +204,17 @@ nothing else holds the same bytes afterwards, so download them at once.
 gh run download <run id> --name release-assets --dir release
 ```
 
+The failed job may have left a draft, with some of the files or none. Look for one, and delete it before making another. A published
+Release (`isDraft` is `false`) is left alone: the job had finished it.
+
+```sh
+gh release view v0.1.0 --json isDraft,assets
+```
+
+```sh
+gh release delete v0.1.0 --yes
+```
+
 ```sh
 gh release create v0.1.0 --draft --verify-tag --title "haruspex 0.1.0" --notes-file release/release-body.md release/assets/*
 ```
