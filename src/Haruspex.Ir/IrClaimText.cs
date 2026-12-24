@@ -25,6 +25,13 @@ public static class IrClaimText
         return $"{type.Bracketed} ({string.Join("; ", new[] { string.Join(", ", columns) }.Concat(keys).Concat(checks))})";
     }
 
+    /// <summary>Whether an object type's values may hold keys it doesn't list (<see cref="IrObjectType.Open"/>).</summary>
+    public static string Openness(IrObjectType type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return type.Open ? "an object that may hold other keys" : "an object of its keys alone";
+    }
+
     /// <summary>
     /// An <c>xml</c> schema collection's definition in one line (0.48): each schema document's target namespace and digest,
     /// abridged, in order: <c>[shop].[order_schema] (urn:orders 3a31af6d089e, no namespace 9c0e2b7d41aa)</c>.

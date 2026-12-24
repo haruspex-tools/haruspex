@@ -37,12 +37,22 @@ const objects = {
   'object with a required length takes [1, 2]': ok(v.object({ length: v.number() }), [1, 2]),
   'looseObject gives [{}] as {"0":{}}': JSON.stringify(v.parse(v.looseObject({ a: v.optional(v.number()) }), [{}])) === '{"0":{}}',
   'record gives [{}] as {"0":{}}': JSON.stringify(v.parse(v.record(v.string(), v.unknown()), [{}])) === '{"0":{}}',
+  'record drops constructor and prototype, unchecked': JSON.stringify(v.parse(v.record(v.string(), v.number()), { a: 1, constructor: 'x', prototype: 'y' })) === '{"a":1}',
+  'looseObject drops constructor and prototype': JSON.stringify(v.parse(v.looseObject({ a: v.number() }), { a: 1, b: 2, constructor: 'x', prototype: 'y' })) === '{"a":1,"b":2}',
+  'objectWithRest keeps them where they are listed': JSON.stringify(v.parse(v.objectWithRest({ constructor: v.string(), prototype: v.string() }, v.number()), { a: 1, constructor: 'x', prototype: 'y' })) === '{"constructor":"x","prototype":"y","a":1}',
+  'strictObject refuses constructor': !ok(v.strictObject({ a: v.number() }), { a: 1, constructor: 'x' }),
   'object drops an unknown key': JSON.stringify(v.parse(v.object({ a: v.number() }), { a: 1, b: 2 })) === '{"a":1}',
   'strictObject refuses an unknown key': !ok(v.strictObject({ a: v.number() }), { a: 1, b: 2 }),
   'tuple drops an extra item': JSON.stringify(v.parse(v.tuple([v.number()]), [1, 2])) === '[1]',
   'strictTuple refuses an extra item': !ok(v.strictTuple([v.number()]), [1, 2]),
   'a described optional key may be left out': ok(v.object({ a: v.pipe(v.optional(v.number()), v.description('d')) }), {}),
 }
+
+// An optional key an object doesn't have, by its name: whether the object is taken.
+const absent = Object.fromEntries(['constructor', 'valueOf', 'prototype', 'a'].flatMap((key) => [
+  [key, ok(v.object({ [key]: v.optional(v.number()) }), {})],
+  [`never ${key}`, ok(v.object({ [key]: v.optional(v.never()) }), {})],
+]))
 
 // Which of the names an array inherits, with its own length, are keys an object schema requires and [] has. In an object
 // literal __proto__ sets the prototype, so the entries are made from a list.
@@ -71,4 +81,4 @@ const formats = {
   'isoDate takes 2026-02-30': ok(v.pipe(v.string(), v.isoDate()), '2026-02-30'),
 }
 
-process.stdout.write(JSON.stringify({ json, lengths, objects, members, numbers, formats }, null, 1))
+process.stdout.write(JSON.stringify({ json, lengths, objects, absent, members, numbers, formats }, null, 1))

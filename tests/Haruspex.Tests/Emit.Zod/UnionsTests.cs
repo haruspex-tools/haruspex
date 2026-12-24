@@ -20,6 +20,10 @@ public class UnionsTests
         ["a maximum over an enum that fits it"] = (Z("string").Then("max", new Number("5")), Z("enum", new ArrayLiteral([new Text("SPARE")]))),
         ["a maximum over an enum value of as many code points, though more code units"] = (Z("string").Then("max", new Number("2")), Z("enum", new ArrayLiteral([new Text("\U0001F600\U0001F600")]))),
         ["a bare string over a string with checks"] = (Z("string"), Z("string").Then("min", new Number("1")).Then("regex", new PaddedValues(["a"]))),
+        ["a longer maximum of code units over a shorter one"] = (Units(60), Units(13)),
+        ["a maximum of code units over an enum that fits it"] = (Units(4), Z("enum", new ArrayLiteral([new Text("\U0001F600\U0001F600")]))),
+        ["a maximum of code points over one of as many code units"] = (Z("string").Then("max", new Number("5")), Units(5)),
+        ["a bare string over a maximum of code units"] = (Z("string"), Units(5)),
         ["a note, which changes nothing accepted"] = (new Noted(Z("string").Then("max", new Number("8")), new ZodNote("A note.")), Z("string").Then("max", new Number("8"))),
     };
 
@@ -34,9 +38,15 @@ public class UnionsTests
         ["a nullable number over an int"] = (Z("number").Then("nullable"), Z("int")),
         ["a shorter maximum over a longer one"] = (Z("string").Then("max", new Number("13")), Z("string").Then("max", new Number("60"))),
         ["a maximum over a string with no maximum"] = (Z("string").Then("max", new Number("13")), Z("string")),
+        ["a shorter maximum of code units over a longer one"] = (Units(13), Units(60)),
+        ["a maximum of code units over one of as many code points"] = (Units(5), Z("string").Then("max", new Number("5"))),
+        ["a maximum of code units over an enum value of more, though as many code points"] = (Units(2), Z("enum", new ArrayLiteral([new Text("\U0001F600\U0001F600")]))),
+        ["a maximum of code units over a string with no maximum"] = (Units(13), Z("string")),
         ["a number over a string"] = (Z("number"), Z("string")),
         ["an object over a different object"] = (new Name("ASchema"), new Name("BSchema")),
     };
+
+    private static Call Units(int most) => (Call)Z("string").Then("refine", new UnitsAtMost(most), new ObjectLiteral([]));
 
     public static TheoryData<string> CoveredNames => [.. Covered.Keys];
 

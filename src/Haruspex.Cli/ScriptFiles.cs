@@ -3,6 +3,7 @@ using System.Text;
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Sources;
 
 namespace Haruspex.Cli;
 
@@ -17,17 +18,9 @@ internal static class ScriptFiles
     /// <summary>The SHA-256 of the file at <paramref name="path"/> as this class hashes one, or null when it can't be read.</summary>
     public static string? Sha256(string path)
     {
-        try
-        {
-            if (!File.Exists(path))
-                return null;
-            var text = File.ReadAllText(path).Replace("\r\n", "\n", StringComparison.Ordinal);
-            return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
+        if (!File.Exists(path) || !SourceText.TryRead(path, out var text, out _))
             return null;
-        }
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.Replace("\r\n", "\n", StringComparison.Ordinal))));
     }
 
     /// <summary>

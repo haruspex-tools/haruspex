@@ -1,0 +1,457 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/tag_crate.sql": "175b154c0c4e0e398f81bc97c35f987fcc502349dd14cc78d6b3f4e08dce2be8"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.tag_crate",
+      "name": "TagCrate",
+      "kind": "procedure",
+      "at": "procedures/tag_crate.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@tags",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "inferredContent": {
+            "kind": "union",
+            "variants": [
+              {
+                "ref": "TagCrateTags"
+              },
+              {
+                "kind": "array",
+                "items": {
+                  "ref": "TagCrateTags2"
+                },
+                "itemsNullable": true,
+                "itemsNullableBecause": [
+                  {
+                    "rule": "parameter",
+                    "at": "procedures/tag_crate.sql:5:6",
+                    "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
+                  }
+                ]
+              }
+            ]
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "TagCrateRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "TagCrateRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.tag_crate",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "size",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(3)",
+            "maxLength": {
+              "value": 3,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(3)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/tag_crate.sql:6:5"
+            }
+          ]
+        },
+        {
+          "name": "fragile",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(4)",
+            "maxLength": {
+              "value": 4,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(4)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/tag_crate.sql:7:5"
+            }
+          ]
+        },
+        {
+          "name": "zone",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(5)",
+            "maxLength": {
+              "value": 5,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(5)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/tag_crate.sql:8:5"
+            }
+          ]
+        },
+        {
+          "name": "depth",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(25)",
+            "maxLength": {
+              "value": 25,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(25)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/tag_crate.sql:9:5"
+            }
+          ]
+        }
+      ]
+    },
+    "TagCrateTags": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.tag_crate",
+        "path": "parameters.@tags<json>"
+      },
+      "fields": [
+        {
+          "name": "size",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(3)",
+                "maxLength": {
+                  "value": 3,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(3)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/tag_crate.sql:5:6",
+              "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "fragile",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(4)",
+                "maxLength": {
+                  "value": 4,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(4)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/tag_crate.sql:5:6",
+              "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "zone",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(5)",
+                "maxLength": {
+                  "value": 5,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(5)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/tag_crate.sql:5:6",
+              "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "depth",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(25)",
+                "maxLength": {
+                  "value": 25,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(25)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/tag_crate.sql:5:6",
+              "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    },
+    "TagCrateTags2": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.tag_crate",
+        "path": "parameters.@tags<json>[]"
+      },
+      "fields": [
+        {
+          "name": "size",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(3)",
+                "maxLength": {
+                  "value": 3,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(3)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/tag_crate.sql:5:6",
+              "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "fragile",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(4)",
+                "maxLength": {
+                  "value": 4,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(4)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/tag_crate.sql:5:6",
+              "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "zone",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(5)",
+                "maxLength": {
+                  "value": 5,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(5)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/tag_crate.sql:5:6",
+              "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "depth",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(25)",
+                "maxLength": {
+                  "value": 25,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(25)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/tag_crate.sql:5:6",
+              "detail": "OPENJSON(@tags) WITH ( size varchar(3) '$.size', fragile varchar(4) '$.fragil... reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

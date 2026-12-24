@@ -9,9 +9,10 @@ namespace Haruspex.SqlServer.Sources;
 /// from a variable or an expression, isn't known, and isn't read.
 /// </summary>
 /// <remarks>
-/// The text is parsed after as many line breaks and spaces as put its first character where it is in the file, so that what is
+/// ScriptDom is told the offset, line and column at which the text's first character is in the file, so that what is
 /// found in it is located in the file: exactly on the literal's first line and every line after it, and one column early on a line
-/// for each quotation mark doubled before it there. One run on a linked server (<c>EXEC (…) AT</c>) runs elsewhere, and isn't read.
+/// for each quotation mark doubled before it there; and one line early for each line before it that the literal continues with a
+/// backslash, which its value doesn't hold (<see cref="ServerReading"/>). One run on a linked server (<c>EXEC (…) AT</c>) runs elsewhere, and isn't read.
 /// </remarks>
 internal static class LiteralDynamicSql
 {
@@ -22,9 +23,9 @@ internal static class LiteralDynamicSql
         if (statement is not ExecuteStatement { ExecuteSpecification: { LinkedServer: null } execute } || Literals(execute.ExecutableEntity) is not { Count: > 0 } literals)
             return null;
         var first = literals[0];
-        var padding = new string('\n', first.StartLine - 1) + new string(' ', first.StartColumn - 1 + (first.IsNational ? 2 : 1));
-        using var reader = new StringReader(padding + string.Concat(literals.Select(l => l.Value)));
-        return OperatorGrouping.AsServer(new TSql170Parser(initialQuotedIdentifiers: true).Parse(reader, out var errors)) is TSqlScript script && errors.Count == 0 ? script : null;
+        var quote = first.IsNational ? 2 : 1;
+        using var reader = new StringReader(string.Concat(literals.Select(l => l.Value)));
+        return ServerReading.AsServer(new TSql170Parser(initialQuotedIdentifiers: true).Parse(reader, out var errors, first.StartOffset + quote, first.StartLine, first.StartColumn + quote)) is TSqlScript script && errors.Count == 0 ? script : null;
     }
 
     /// <summary>

@@ -8,12 +8,12 @@ public partial class FunctionTests
     public void A_bare_null_is_an_int_that_is_always_null()
     {
         // A_bare_null_is_an_int.
-        var doc = Procedure("SELECT NULL AS n, CAST(NULL AS date) AS d, DATEADD(day, NULL, da) AS e FROM dbo.t;");
+        var doc = Procedure("SELECT NULL AS n, CAST(NULL AS date) AS d FROM dbo.t;");
         Assert.Equal("int null-literal", Typed(doc, "n"));
         Assert.Equal("date null-literal", Typed(doc, "d"));
 
-        // DATEADD with the NULL literal as its number does not compile (error 8116).
-        Unknown(doc, "e");
+        // DATEADD with the NULL literal as its number does not compile.
+        Refused("DATEADD(day, NULL, da)", "NULL as argument 2", 8116);
     }
 
     [Fact]

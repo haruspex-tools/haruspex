@@ -71,25 +71,10 @@
             "items": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/RoutesRoute",
-                  "type": "object",
-                  "properties": {
-                    "postcode": {
-                      "not": {}
-                    },
-                    "line": {
-                      "not": {}
-                    }
-                  }
+                  "$ref": "#/$defs/RoutesRoute"
                 },
                 {
-                  "$ref": "#/$defs/RoutesRoute2",
-                  "type": "object",
-                  "properties": {
-                    "depot": {
-                      "not": {}
-                    }
-                  }
+                  "$ref": "#/$defs/RoutesRoute2"
                 }
               ]
             },

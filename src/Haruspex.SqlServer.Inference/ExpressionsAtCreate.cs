@@ -23,8 +23,9 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="types">The types of expressions.</param>
 /// <param name="binder">The binder of the module.</param>
 /// <param name="conversions">The check that is also given what each write pairs with a column, and what rows and queries combine.</param>
+/// <param name="compared">The check that is also given each query and set operation, for what it compares.</param>
 /// <param name="checks">The other checks.</param>
-internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, ConversionRefusals conversions, IReadOnlyList<ICreateCheck> checks)
+internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, ConversionRefusals conversions, ComparedRefusals compared, IReadOnlyList<ICreateCheck> checks)
 {
     private readonly List<PlacedRefusal> found = [];
 
@@ -66,7 +67,9 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
     }
 
     /// <summary>What was found, an inner expression before one around it that ends where it does.</summary>
-    private List<PlacedRefusal> Ordered() => [.. found.OrderBy(f => f.Offset).ThenByDescending(f => f.At.StartOffset)];
+    private List<PlacedRefusal> Ordered() => [.. InOrder(found)];
+
+    private static IOrderedEnumerable<PlacedRefusal> InOrder(IEnumerable<PlacedRefusal> refusals) => refusals.OrderBy(f => f.Offset).ThenByDescending(f => f.At.StartOffset);
 
     // ---- statements --------------------------------------------------------------------------------------------------------
 
@@ -297,27 +300,33 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
 
     /// <summary>What a query holds, then what its set operations combine.</summary>
     /// <param name="query">The query.</param>
-    /// <param name="within">Whether it is part of a chain of queries that is combined at once (<see cref="QueryChain"/>).</param>
+    /// <param name="chain">The outermost operation of the chain of queries, combined at once, that it is part of; null where it isn't in one (<see cref="QueryChain"/>).</param>
     /// <param name="uncombined">Whether nothing is said of what is combined: in a recursive CTE, whose queries must be of one type already (240), and where the server groups the operations otherwise (<see cref="QueryChain.Regrouped"/>).</param>
-    private void Query(BoundQuery query, bool within = false, bool uncombined = false)
+    /// <param name="exists">Whether it is all an <c>EXISTS</c> has.</param>
+    private void Query(BoundQuery query, BoundSetOperation? chain = null, bool uncombined = false, bool exists = false)
     {
         switch (query)
         {
             case BoundSetOperation set:
                 uncombined |= QueryChain.Regrouped(set);
-                Query(set.First, QueryChain.Continues(set, set.First) is not null, uncombined);
-                Query(set.Second, QueryChain.Continues(set, set.Second) is not null, uncombined);
-                if (!within && !uncombined)
+                Query(set.First, QueryChain.Continues(set, set.First) is null ? null : chain ?? set, uncombined);
+                Query(set.Second, QueryChain.Continues(set, set.Second) is null ? null : chain ?? set, uncombined);
+                if (!uncombined)
+                    compared.Operation(set, chain ?? set, found);
+                if (chain is null && !uncombined)
                 {
                     var name = set.Operation.BinaryQueryExpressionType.ToString().ToUpperInvariant() + (set.Operation.All ? " ALL" : "");
                     conversions.Meeting(set.Operation, set.Operation.StartOffset + set.Operation.FragmentLength, types.Given(QueryChain.Of(set), binder), name, found);
                 }
 
+                if (!uncombined)
+                    compared.Sorted(set, found);
                 break;
             case BoundParenthesis parenthesis:
-                Query(parenthesis.Inner, within, uncombined);
+                Query(parenthesis.Inner, chain, uncombined, exists);
                 break;
-            case BoundSpecification { Query: var specification, Scope: var bound }:
+            case BoundSpecification { Query: var specification, Scope: var bound } whole:
+                compared.Query(whole, exists, found);
                 From(specification.FromClause, bound);
                 Expressions(
                     bound,
@@ -398,9 +407,11 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
 
     private void Check(TSqlFragment node, CreateScope scope)
     {
-        conversions.Check(node, scope, found);
+        // The checks of a node's own types first: CHOOSE's index is refused before its values are (observed: RefusedExpressionObservationTests).
         foreach (var check in checks)
             check.Check(node, scope, found);
+        conversions.Check(node, scope, found);
+        compared.Check(node, scope, found);
     }
 
     private CreateScope At(QueryScope bound) => new(bound, binder, types, null);
@@ -410,10 +421,33 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
     {
         public override void Visit(TSqlFragment fragment) => pass.Check(fragment, scope);
 
-        public override void ExplicitVisit(ScalarSubquery node)
+        /// <summary>What a window holds is refused before what the arguments of its function hold (observed: <c>RefusedExpressionObservationTests</c>).</summary>
+        public override void ExplicitVisit(FunctionCall node)
         {
-            if (node?.QueryExpression is { } query)
-                pass.Query(pass.Bind(query, scope.Bound));
+            if (node?.OverClause is not { } over)
+            {
+                base.ExplicitVisit(node);
+                return;
+            }
+
+            var before = pass.found.Count;
+            over.Accept(this);
+            var first = InOrder(pass.found.Skip(before)).FirstOrDefault();
+            pass.found.RemoveRange(before, pass.found.Count - before);
+            if (first is null)
+                base.ExplicitVisit(node);
+            else
+                pass.found.Add(first with { Offset = node.StartOffset });
+        }
+
+        public override void ExplicitVisit(ScalarSubquery node) => Subquery(node, exists: false);
+
+        public override void ExplicitVisit(ExistsPredicate node) => Subquery(node?.Subquery, exists: true);
+
+        private void Subquery(ScalarSubquery? subquery, bool exists)
+        {
+            if (subquery?.QueryExpression is { } query)
+                pass.Query(pass.Bind(query, scope.Bound), exists: exists);
         }
     }
 }

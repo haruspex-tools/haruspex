@@ -502,6 +502,11 @@ to check it where a query can.
 - **In a folder of scripts, names are compared by the database's collation.** A database created with a `CATALOG_COLLATION` of its
   own compares them by that, so `[Code]` may be the column `[code]` where haruspex takes the two for different names. To check, run
   `SELECT collation_name, catalog_collation_type_desc FROM sys.databases WHERE name = DB_NAME()`.
+- **No query's optimiser level is set where the source doesn't show it.** A `USE HINT` that names a level is read. A Query Store hint
+  or a plan guide that names one can't be seen. With a level below 160, a `CASE` over JSON on `IS NOT NULL` may nest as JSON
+  where text is claimed. A plan guide naming 150 or above in a database below 150 also inlines a scalar function, whose value may
+  then decide a `CASE`, so a string may be cut where all of it is claimed; a Query Store hint doesn't. To list any, run
+  `SELECT hints FROM sys.plan_guides WHERE hints LIKE '%COMPATIBILITY_LEVEL%' UNION ALL SELECT query_hint_text FROM sys.query_store_query_hints WHERE query_hint_text LIKE '%COMPATIBILITY_LEVEL%'`.
 - **No scan reads a row twice, or misses it, because another session moves the row while the scan runs.** At `READ COMMITTED`,
   SQL Server's default level, a query that scans an index can pass a row, and meet it again when an `UPDATE` of a column the index
   is ordered by moves the row ahead of the scan. A row moved the other way is missed. So a query by a whole unique key can return
@@ -539,6 +544,10 @@ to check it where a query can.
   `ALTER TABLE … CHECK CONSTRAINT`, `CREATE TABLE`, `ALTER FULLTEXT INDEX` or `DROP LOGIN` fires the DDL triggers for it. The project's
   are read; one `ON ALL SERVER` that isn't in the project can't be seen, and what it returns would arrive among the procedure's results
   ([decision 0216](docs/decisions/0216-a-ddl-trigger-counts-where-the-project-has-it.md)). `SELECT name FROM sys.server_triggers` lists any.
+- **Every `INSTEAD OF` trigger is in the project.** One that is only in the database takes the row in place of the table, so
+  `OUTPUT … INTO` gives the row the statement proposed, `NULL` in a `NOT NULL` column included, and haruspex describes the one the
+  table would store ([decision 0246](docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md)).
+  `SELECT OBJECT_NAME(parent_id), name FROM sys.triggers WHERE is_instead_of_trigger = 1` lists each with its table.
 - **No query reads 2^63 rows**, which is why a `SUM` of a decimal of at most 19 digits is claimed never to overflow
   ([the inference](src/Haruspex.SqlServer.Inference/README.md#sum-avg-and-the-statistical-aggregates)).
 
@@ -571,11 +580,14 @@ to check it where a query can.
 - **A `FOR JSON` query that fails partway inside `TRY`**, where the `CATCH` doesn't throw, sends the JSON written before the error, and
   the call succeeds. The text doesn't parse, so the generated function throws and no wrong value arrives. `THROW` in the `CATCH`
   makes it an error of the call.
-- **A table the server refuses** counts as created unless the reason is a function, sequence, operator or conversion in its computed columns, `CHECK`s or `DEFAULT`s. So
-  where a script's `CREATE TABLE` fails for something else, such as two primary keys, a procedure over the table can be said to be refused
-  ([HAR2109](docs/diagnostics/HAR2109.md)) for an error of its own, though the server creates it, and it fails only when it runs.
-- **A view or function the server refuses for an error haruspex doesn't check**, such as two columns of `FOR XML RAW` with one name (6810), counts as created. So a
-  procedure that reads it can be said to be refused for an error of its own in the same way, though the server creates it.
+- **A table that isn't there, though haruspex counts it as created**, can have a procedure over it said to be refused
+  ([HAR2109](docs/diagnostics/HAR2109.md)) for an error of its own. The server creates the procedure, and it fails only when it runs.
+  Nothing tells haruspex that the table is missing where the server is too old for a type or clause in it, where a DDL trigger rolls its
+  `CREATE TABLE` back, where a script drops, renames or creates something by SQL built at run time or by a procedure it runs, or where a
+  script's one `USE` names another database than the project's.
+- **A view or function the server refuses for an error haruspex doesn't check**, such as two columns of `FOR XML RAW` with one name (6810),
+  counts as created. A procedure that reads it and has an error of its own can then be said to be refused, though the server creates it, and
+  it fails only when it runs.
 
 A case where a claim can be wrong because of how a database is set up, run or loaded,
 and which needs a decision or a larger change before the code handles it, is listed here until it is handled. Not every bug

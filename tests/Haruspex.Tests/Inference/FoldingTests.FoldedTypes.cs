@@ -1,4 +1,5 @@
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 
 namespace Haruspex.Tests.Inference;
 
@@ -253,6 +254,79 @@ public partial class FoldingTests
         Assert.StartsWith("unknown: ", KindType("COALESCE(CAST(0x01 AS binary(2)), CAST(0x01 AS varbinary(5)))"), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("NULL")]
+    [InlineData("CAST(NULL AS varchar(16))")]
+    [InlineData("CONVERT(varchar(16), NULL)")]
+    [InlineData("TRY_CAST(NULL AS varchar(16))")]
+    [InlineData("TRY_CONVERT(varchar(16), NULL)")]
+    [InlineData("COALESCE(CAST(NULL AS varchar(16)), NULL)")]
+    [InlineData("CAST(COALESCE(COALESCE(CAST(NULL AS varchar(16)), NULL), CAST(NULL AS varchar(16))) AS varchar(12))")]
+    [InlineData("IIF(1 = 1, CAST(NULL AS varchar(16)), 'bb')")]
+    [InlineData("CASE WHEN 1 = 0 THEN CAST(NULL AS varchar(16)) END")]
+    [InlineData("CASE 1 WHEN 1 THEN CAST(NULL AS varchar(16)) END")]
+    [InlineData("NULLIF(CAST(NULL AS varchar(16)), k.kind_name)")]
+    [InlineData("CAST(CAST(NULL AS int) + 1 AS varchar(16))")]
+    [InlineData("CAST(1.5 + CAST(NULL AS decimal(4,1)) AS varchar(16))")]
+    public void An_expression_of_only_null_is_passed_over_and_decides_as_the_null_literal_does(string value)
+    {
+        // Which_expressions_of_only_null_are_a_null_constant_at_every_level.
+        Assert.Equal("varchar(1)", KindType($"COALESCE({value}, 'a')"));
+        Assert.Equal("varchar(1)", KindType($"IIF({value} IS NULL, 'a', CAST(NULL AS varchar(16)))"));
+        Assert.Equal("varchar(1)", KindType($"IIF({value} = 'x', CAST(NULL AS varchar(16)), 'a')"));
+    }
+
+    [Theory]
+    [InlineData("CAST(NULL AS varchar(16)) + 'b'")]
+    [InlineData("'b' + CAST(NULL AS varchar(16))")]
+    [InlineData("CAST(NULL AS varbinary(16)) + 0x01")]
+    public void A_null_added_to_a_string_is_a_null_constant_only_where_callers_have_concat_null_yields_null_on(string value)
+    {
+        // A_null_added_to_a_string_is_the_string_where_concat_null_yields_null_is_off_and_to_a_number_is_null.
+        static string Under(bool? on, string expression)
+        {
+            var doc = InferProcedure.Infer("dbo.p", new SessionOptions(ConcatNullYieldsNull: on), ("tables.sql", KindTables), ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT {expression} AS v FROM dbo.kind AS k;"));
+            return KindField(doc).Type is IrScalar { Sql: { } sql } ? sql : "unknown";
+        }
+
+        var passedOver = $"COALESCE(CAST({value} AS varchar(16)), 'a')";
+        var decides = $"IIF({value} IS NULL, 'a', CAST(NULL AS varchar(16)))";
+        var beside = $"IIF(k.kind_name = CAST({value} AS varchar(16)), CAST(NULL AS varchar(16)), 'a')";
+        foreach (var expression in new[] { passedOver, decides, beside })
+        {
+            Assert.Equal("varchar(1)", Under(true, expression));
+            Assert.Equal("unknown", Under(false, expression));
+            Assert.Equal("unknown", Under(null, expression));
+        }
+    }
+
+    [Theory]
+    [InlineData("ISNULL(CAST(NULL AS varchar(16)), NULL)")]
+    [InlineData("ISNULL(CAST(NULL AS varchar(16)), CAST(NULL AS varchar(16)))")]
+    [InlineData("IIF(k.id = 1, CAST(NULL AS varchar(16)), CAST(NULL AS varchar(16)))")]
+    [InlineData("CHOOSE(1, CAST(NULL AS varchar(16)), CAST(NULL AS varchar(16)))")]
+    [InlineData("CAST(NULL AS varchar(16)) + k.kind_name")]
+    [InlineData("CAST(NULL AS varchar(max))")]
+    [InlineData("CAST(CAST(NULL AS varchar(max)) AS varchar(16))")]
+    [InlineData("CAST(NULL AS varchar(16)) + CAST(NULL AS varchar(max))")]
+    [InlineData("IIF(1 = 1, CAST(NULL AS varchar(16)), CAST(NULL AS xml))")]
+    public void A_null_the_server_does_not_fold_is_never_said_to_fold(string value)
+    {
+        // The same observation, and A_null_of_a_max_type_is_no_null_constant.
+        Assert.NotEqual("varchar(1)", KindType($"COALESCE(CAST({value} AS varchar(16)), 'a')"));
+        Assert.NotEqual("varchar(1)", KindType($"IIF({value} IS NULL, 'a', CAST(NULL AS varchar(16)))"));
+    }
+
+    [Fact]
+    public void Coalesce_of_only_null_has_the_type_of_its_last_argument_unless_that_is_bare()
+    {
+        // Coalesce_of_only_null_has_the_type_of_its_last_argument_unless_that_is_bare.
+        Assert.Equal("varchar(5)", KindType("COALESCE(CAST(NULL AS varchar(16)), CAST(NULL AS varchar(5)))"));
+        Assert.Equal("varchar(16)", KindType("COALESCE(CAST(NULL AS varchar(16)), CAST(NULL AS varchar(5)), NULL)"));
+        Assert.Equal("varchar(40)", KindType("COALESCE(CAST(NULL AS varchar(40)), k.kind_name, NULL)"));
+        Assert.Equal("varchar(11)", KindType("COALESCE(CAST(NULL AS varchar(40)), NULL, k.kind_name)"));
+    }
+
     [Fact]
     public void Only_constants_haruspex_decides_fold_where_the_procedure_was_made_with_ansi_nulls_off()
     {
@@ -282,4 +356,90 @@ public partial class FoldingTests
         Assert.Equal("null-literal", KindNulls("IIF(k.id > 0, k.kind_name, NULL)"));
         Assert.Equal("null-literal", KindNulls("IIF(1 = 1, k.kind_name, NULL)", before: "SET ANSI_NULLS OFF;\nGO\n"));
     }
+
+    /// <summary>The type of a CASE decided by <c>dbo.f(@x int, @y int)</c>, made with <paramref name="body"/>, at a level, or null where no level is known.</summary>
+    private static string DecidedBy(string body, string call, int? level = null)
+    {
+        (string, string)[] files =
+        [
+            ("tables.sql", KindTables),
+            ("f.sql", $"CREATE FUNCTION dbo.two(@x int) RETURNS int AS BEGIN RETURN 2; END\nGO\nCREATE FUNCTION dbo.f(@x int, @y int = 2) RETURNS int AS BEGIN {body} END"),
+            ("p.sql", $"CREATE PROCEDURE dbo.p {KindParameters} AS\nSELECT CASE WHEN {call} = 2 THEN k.kind_name ELSE k.serial END AS v FROM dbo.kind AS k;"),
+        ];
+        var doc = level is { } known ? InferProcedure.InferAtLevel(known, files) : InferProcedure.Infer("dbo.p", files);
+        return KindField(doc).Type is IrScalar { Sql: { } sql } ? sql : "unknown: " + string.Join("; ", doc.Unknowns.Select(u => u.Detail));
+    }
+
+    [Theory]
+    [InlineData("RETURN 2;", "dbo.f(k.id, 2)")]
+    [InlineData("RETURN 1 + 1;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN NULL;", "dbo.f(@n, 2)")]
+    [InlineData("BEGIN RETURN (2); END", "dbo.f(@n, 2)")]
+    [InlineData("DECLARE @z int; RETURN 2;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN IIF(1 = 1, 2, @x);", "dbo.f(@n, 2)")]
+    [InlineData("RETURN IIF(1 = 1, @y, @x);", "dbo.f(@n, 2)")]
+    [InlineData("RETURN @y;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN @Y;", "dbo.f(@n, 1 + 1)")]
+    [InlineData("RETURN @x;", "dbo.f(dbo.two(@n), @n)")]
+    [InlineData("RETURN 2;", "dbo.f(@n, 2) + 1")]
+    [InlineData("RETURN 2;", "ABS(dbo.f(@n, 2))")]
+    [InlineData("RETURN +@y;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN CAST(@y AS int);", "dbo.f(@n, 2)")]
+    [InlineData("RETURN CONVERT(int, @y);", "dbo.f(@n, 2)")]
+    [InlineData("RETURN TRY_CAST(@y AS int);", "dbo.f(@n, 2)")]
+    [InlineData("RETURN TRY_CONVERT(int, @y);", "dbo.f(@n, 2)")]
+    [InlineData("RETURN NULLIF(@y, NULL);", "dbo.f(@n, 2)")]
+    [InlineData("RETURN CAST(+NULLIF(@y, NULL) AS int);", "dbo.f(@n, 2)")]
+    [InlineData("DECLARE @z int; RETURN @z;", "dbo.f(@n, 2)")]
+    [InlineData("DECLARE @z int; RETURN COALESCE(@z, 2);", "dbo.f(@n, 2)")]
+    [InlineData("DECLARE @z int; RETURN IIF(@z IS NULL, 2, 3);", "dbo.f(@n, 2)")]
+    [InlineData("DECLARE @z int; RETURN @z + 1;", "dbo.f(@n, 2)")]
+    [InlineData("DECLARE @z int, @w int; RETURN COALESCE(@z, @w, @y);", "dbo.f(@n, 2)")]
+    [InlineData("DECLARE @z int; RETURN NULLIF(@y, @z);", "dbo.f(@n, 2)")]
+    [InlineData("DECLARE @z int; RETURN CASE WHEN @x = @z THEN 3 ELSE 2 END;", "dbo.f(@n, 2)")]
+    [InlineData("DECLARE @z int; RETURN CASE WHEN @x > 0 OR @z IS NULL THEN 2 ELSE 3 END;", "dbo.f(@n, 2)")]
+    [InlineData("BEGIN DECLARE @z int; END RETURN @z;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN IIF(1 = 1, @y, CASE WHEN DATEADD(day, @x, 0) < GETDATE() THEN 1 ELSE 0 END);", "dbo.f(@n, 2)")]
+    [InlineData("RETURN CASE WHEN @y = 2 THEN 2 ELSE @x END;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN 2;", "dbo.elsewhere(@n)")]
+    [InlineData("RETURN 2;", "crates.dbo.f(@n, 2)")]
+    [InlineData("RETURN 2;", "elsewhere.dbo.f(k.id, 2)")]
+    public void A_case_a_function_the_server_inlines_may_decide_is_unknown_from_level_150(string body, string call)
+    {
+        // A_scalar_function_the_server_inlines_is_folded_from_level_150_where_its_one_return_is. A condition on a
+        // parameter given a literal wasn't seen to fold, nor was a function the project doesn't show unless called with its database's name.
+        Assert.All(new int?[] { null, 150, 170 }, l => Assert.StartsWith("unknown: ", DecidedBy(body, call, l), StringComparison.Ordinal));
+        Assert.Equal("varchar(20)", DecidedBy(body, call, 140));
+    }
+
+    [Theory]
+    [InlineData("RETURN CASE WHEN EXISTS (SELECT 1 FROM dbo.kind AS t WHERE t.id = @x) THEN 2 ELSE 3 END;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN (SELECT MAX(t.qty) FROM dbo.kind AS t WHERE t.id = @x);", "dbo.f(k.id, 2)")]
+    [InlineData("DECLARE @z int = 2; RETURN @z;", "dbo.f(@n, 2)")]
+    [InlineData("DECLARE @z int; SELECT @z = COUNT(*) FROM dbo.kind; RETURN @z;", "dbo.f(@n, 2)")]
+    [InlineData("IF @x > 0 RETURN 2; RETURN 3;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN CASE WHEN @x > 0 THEN 2 ELSE 2 END;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN ISNULL(@y, @x);", "dbo.f(@n, 2)")]
+    [InlineData("RETURN @x * 0 + 2;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN @x;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN @y;", "dbo.f(@n, k.id)")]
+    [InlineData("RETURN 2;", "dbo.f(@n, 2) + @n")]
+    [InlineData("SET @x = 1; RETURN 2;", "dbo.f(@n, 2)")]
+    [InlineData("IF @x > 0 SET @x = 1; RETURN 2;", "dbo.f(@n, 2)")]
+    [InlineData("DECLARE @z int = 2; RETURN 2;", "dbo.f(@n, 2)")]
+    [InlineData("DECLARE @z int, @w int = 1; RETURN @z;", "dbo.f(@n, 2)")]
+    [InlineData("DECLARE @z int; SET @z = NULL; RETURN @z;", "dbo.f(@n, 2)")]
+    [InlineData("DECLARE @t TABLE (a int); RETURN 2;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN 2; RETURN 3;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN dbo.two(@x);", "dbo.f(@n, 2)")]
+    [InlineData("RETURN dbo.two(2);", "dbo.f(@n, 2)")]
+    [InlineData("RETURN CASE WHEN dbo.two(@x) = 2 THEN 2 ELSE 3 END;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN CASE WHEN @x > @y THEN 2 ELSE 3 END;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN CASE WHEN @x BETWEEN 1 AND @y THEN 2 ELSE 3 END;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN CASE WHEN DATEADD(day, @x, 0) < GETDATE() THEN 2 ELSE 3 END;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN CASE WHEN DATEADD(day, @x, 0) < CAST(SYSDATETIME() AS date) THEN 2 ELSE 3 END;", "dbo.f(@n, 2)")]
+    [InlineData("RETURN CASE WHEN DATEADD(day, @x, 0) < CURRENT_TIMESTAMP THEN 2 ELSE 3 END;", "dbo.f(@n, 2)")]
+    public void A_case_a_function_decides_by_what_it_reads_is_typed_at_every_level(string body, string call) =>
+        // The observation of A_case_a_function_the_server_inlines_may_decide_is_unknown_from_level_150.
+        Assert.All(new int?[] { null, 140, 150, 170 }, l => Assert.Equal("varchar(20)", DecidedBy(body, call, l)));
 }

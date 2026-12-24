@@ -13,7 +13,9 @@ proof, not a declaration. Every rule below was observed on SQL Server 2025 CU10 
 - **The schemas.** Every schema in the collection, as `CREATE` and each `ALTER … ADD` give them and every `xs:schema` of each
   text, compiled together by .NET's XML Schema compiler in Sources into the model's declarations, which Semantics follows: Model,
   Semantics and Inference never read XML (docs/architecture.md). A collection whose text isn't known, or that the compiler
-  refuses, proves nothing.
+  refuses, proves nothing. Nor does one written without `N` whose text the server may change: it converts the text to the
+  database's code page, so `<xs:enumeration value="Ω"/>` is `O` under 1252, and then reads it in the encoding its XML declaration
+  names, if it names one. A path written without `N` that the code page may not hold isn't followed either.
 - **Paths.** Only a path of named child elements, perhaps ending in an attribute, each step with or without `[1]`, or the whole
   path in parentheses followed by `[1]`, after a prolog of `declare namespace` and `declare default element namespace`; each name
   is matched by its namespace and local name together. A batch that uses `WITH XMLNAMESPACES` proves nothing, since its prefixes

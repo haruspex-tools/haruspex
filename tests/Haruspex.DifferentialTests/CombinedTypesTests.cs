@@ -110,6 +110,18 @@ public partial class CombinedTypesTests(SqlServerFixture server)
             "CREATE PROCEDURE blend.get_card AS SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH;",
             "CREATE PROCEDURE blend.get_card AS SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH, INCLUDE_NULL_VALUES;",
             []),
+        new("a date in JSON written with fewer digits in its fraction",
+            "CREATE PROCEDURE blend.get_tick AS SELECT CAST('2026-11-16T08:30:00.1234567' AS datetime2(7)) AS at FOR JSON PATH;",
+            "CREATE PROCEDURE blend.get_tick AS SELECT CAST('2026-11-16T08:30:00.1234567' AS datetime2(3)) AS at FOR JSON PATH;",
+            []),
+        new("a date in JSON of another type",
+            "CREATE PROCEDURE blend.get_tock AS SELECT CAST('2026-11-16T08:30:00.127' AS datetime2(3)) AS at FOR JSON PATH;",
+            "CREATE PROCEDURE blend.get_tock AS SELECT CAST('2026-11-16T08:30:00' AS smalldatetime) AS at FOR JSON PATH;",
+            []),
+        new("a time in JSON text a column holds, written with more digits",
+            "CREATE PROCEDURE blend.get_chime AS SELECT (SELECT CAST('08:30:00.127' AS time(3)) AS at FOR JSON PATH) AS j;",
+            "CREATE PROCEDURE blend.get_chime AS SELECT (SELECT CAST('08:30:00.1234567' AS time(7)) AS at FOR JSON PATH) AS j;",
+            []),
         // A key one of the baseline's branches sends as null and another leaves out when null, and the one that sent it as null is
         // gone: the candidate's branch of the same keys takes both, so the combined type's baseline side says optional (IR 0.47).
         // Each branch is called against both databases, in a procedure of its own.
@@ -187,6 +199,22 @@ public partial class CombinedTypesTests(SqlServerFixture server)
         {
             Params = new() { ["qty"] = 255, ["code"] = "abcdefghij" },
             Echoed = """{"qty":255,"code":"abcdefghij"}""",
+        },
+        new("a float narrowed to a real, sent a number a real holds",
+            "CREATE PROCEDURE blend.find_mass @w float AS SELECT CAST(@w AS float) AS w;",
+            "CREATE PROCEDURE blend.find_mass @w real AS SELECT CAST(@w AS float) AS w;",
+            [])
+        {
+            Params = new() { ["w"] = 0.5 },
+            Echoed = "{\"w\":0.5}",
+        },
+        new("text without a length narrowed to a code page, sent text both hold",
+            "CREATE PROCEDURE blend.find_text @t nvarchar(max) AS SELECT CAST(@t AS nvarchar(max)) AS t;",
+            "CREATE PROCEDURE blend.find_text @t varchar(max) AS SELECT CAST(@t AS nvarchar(max)) AS t;",
+            [])
+        {
+            Params = new() { ["t"] = "caf\u00e9" },
+            Echoed = "{\"t\":\"caf\\u00E9\"}",
         },
         new("a date narrowed, sent at the narrower type's latest",
             "CREATE PROCEDURE blend.find_day @at datetime2(7) AS SELECT CONVERT(varchar(19), @at, 126) AS at;",

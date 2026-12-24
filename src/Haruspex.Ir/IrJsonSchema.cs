@@ -72,7 +72,7 @@ public static class IrJsonSchema
         ("description", $"An IR file of version {IrDocument.CurrentVersion}, {IrDocument.UserTypesVersion}, {IrDocument.OptionalSideVersion} or {IrDocument.ResetVersion}: the shapes haruspex inferred for a set of database objects, of one database or combining two, (0.47) a combined field's side that says optional, (0.48) the definitions of the xml schema collections, CLR types and assemblies its parameters take, and (0.49) a parameter's JSON inferred from what the body reads, a whole number, a number's step and a compatibility level declared in the config file. The format is described in src/Haruspex.Ir/README.md."),
         ("type", "object"),
         ("properties", Node(
-            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, a value may be null for a key it can't use (key-unusable), or a source's compatibility level is declared, else {IrDocument.UserTypesVersion} for one holding the definition of an xml schema collection, a CLR type or an assembly, else {IrDocument.OptionalSideVersion} for one in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.OptionalSideVersion, IrDocument.UserTypesVersion, IrDocument.CurrentVersion)))),
+            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, a value may be null for a key it can't use (key-unusable) or in a row its table never checked (proposed-row), or a source's compatibility level is declared, else {IrDocument.UserTypesVersion} for one holding the definition of an xml schema collection, a CLR type or an assembly, else {IrDocument.OptionalSideVersion} for one in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.OptionalSideVersion, IrDocument.UserTypesVersion, IrDocument.CurrentVersion)))),
             ("source", Source(
                 "Where the shapes were inferred from.",
                 ("baseline", Source("For a document combining two databases (0.24), where the other, the baseline, was read from.")))),
@@ -117,14 +117,14 @@ public static class IrJsonSchema
         // A document of one database says nothing only a combined one says; one combining two names its baseline (Shapes).
         ("anyOf", new JsonArray(Shape(combined: false), Shape(combined: true))),
 
-        // Labelled by content: inferred parameter content, a whole number, a step, a table type's column of JSON text, a declared compatibility level or a key-unusable
-        // reason exactly in a document labelled 0.49, a definition of a user's type in every one labelled 0.48 and in none before, and a side that says optional in every
+        // Labelled by content: inferred parameter content, a whole number, a step, a table type's column of JSON text, a declared compatibility level or a reason
+        // of a null rule it added exactly in a document labelled 0.49, a definition of a user's type in every one labelled 0.48 and in none before, and a side that says optional in every
         // one labelled 0.47 and in none labelled 0.46 (Labelled).
         ("allOf", new JsonArray(
-            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noKeyUnusable"))))),
-            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noKeyUnusable"))))),
-            Labelled(IrDocument.UserTypesVersion, Node(("allOf", new JsonArray(Node(("not", NoDefinitions())), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noKeyUnusable"))))),
-            Labelled(IrDocument.CurrentVersion, Node(("not", Node(("allOf", new JsonArray(NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noKeyUnusable"))))))))),
+            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noNewNullRule"))))),
+            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noNewNullRule"))))),
+            Labelled(IrDocument.UserTypesVersion, Node(("allOf", new JsonArray(Node(("not", NoDefinitions())), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noNewNullRule"))))),
+            Labelled(IrDocument.CurrentVersion, Node(("not", Node(("allOf", new JsonArray(NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noNewNullRule"))))))))),
         ("$defs", Definitions()));
 
     /// <summary>What a type node of the kind <paramref name="kind"/> must say of its property <paramref name="property"/>.</summary>
@@ -552,18 +552,18 @@ public static class IrJsonSchema
             ("precision", Integer()),
             ("scale", Integer()),
             ("from", Ref("factSource")))),
-        ("noKeyUnusable", Node(
-            ("description", "A value in which no reason's rule is key-unusable, nor in any value inside it: what a document labelled before 0.49 is (docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md). Every property named rule in the IR is a null rule, so this holds of every one."),
+        ("noNewNullRule", Node(
+            ("description", "A value in which no reason's rule is key-unusable or proposed-row, nor in any value inside it: what a document labelled before 0.49 is (docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md, docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md). Every property named rule in the IR is a null rule, so this holds of every one."),
             ("allOf", new JsonArray(
                 Node(
                     ("if", Node(("type", "object"))),
                     ("then", Node(
                         ("type", "object"),
-                        ("properties", Node(("rule", Node(("not", Node(("const", IrWireNames.Of(IrNullRule.KeyUnusable)))))))),
-                        ("additionalProperties", Ref("noKeyUnusable"))))),
+                        ("properties", Node(("rule", Node(("not", Node(("enum", Names([.. IrDocument.NewNullRules.Select(IrWireNames.Of)])))))))),
+                        ("additionalProperties", Ref("noNewNullRule"))))),
                 Node(
                     ("if", Node(("type", "array"))),
-                    ("then", Node(("type", "array"), ("items", Ref("noKeyUnusable"))))))))),
+                    ("then", Node(("type", "array"), ("items", Ref("noNewNullRule"))))))))),
         ("noWholeOrStep", Node(
             ("description", "A type node in which no number is whole or has a step, nor in any node inside it: what each type node of a document labelled before 0.49 is."),
             ("type", "object"),

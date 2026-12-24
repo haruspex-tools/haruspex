@@ -25,6 +25,7 @@ decides as Zod's does. It needs Valibot 1.6.0 or a later 1.x, the release every 
 | A number | `v.number()` takes an infinity | `v.pipe(v.number(), v.finite())` |
 | A decimal's step | `v.multipleOf(0.01)` refuses 0.29 and 1.1, by `%` | the shared exact helper, `v.check((value) => isMultipleOf(value, 1n, -2))` |
 | An object, a record | `v.object` takes an array that has every key it requires, and `v.record` any object | `noArray` and `plainRecord`, which the module defines ([decision 0215](0215-a-valibot-object-refuses-an-array.md)) |
+| A map, an open object | `v.record` and `v.looseObject` drop a value's `constructor` and `prototype` keys, unchecked | `plainRecord` and `openObject`, which list such a key in the schema for a value that has it |
 | A tuple | `v.tuple` drops an item past its own | `v.strictTuple` |
 | A GUID | `v.uuid()` refuses one that isn't an RFC 4122 UUID, which a `uniqueidentifier` may be | Zod 4.6.7's `z.guid()` pattern, as it is |
 | A date, a time | `v.isoTime()` refuses seconds, `v.isoDateTime()` a date-time with them, and `v.isoDate()` takes 30 February | Zod 4.6.7's own date and time patterns, as they are, then the type's own form as before |

@@ -267,15 +267,8 @@ internal static class ProjectFiles
                 continue;
             // One that can't be read is passed by here: what it would take out isn't known, and reading the deployment scripts reports
             // it (DeploymentScripts).
-            string text;
-            try
-            {
-                text = File.ReadAllText(file);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
+            if (!SourceText.TryRead(file, out var text, out _))
                 continue;
-            }
 
             foreach (var written in SqlcmdIncludes.Of(text))
             {

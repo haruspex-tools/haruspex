@@ -1,0 +1,25 @@
+check inn.guest ck_guest_notes at tables/guest.sql:6:30
+column inn.guest.id int at tables/guest.sql:3:5
+column inn.guest.notes nvarchar(max) at tables/guest.sql:6:5
+column inn.guest.phone nvarchar(20) at tables/guest.sql:4:5
+column inn.guest.prefs nvarchar(max) at tables/guest.sql:5:5
+column inn.stay.comment nvarchar(20) at tables/stay.sql:5:5
+column inn.stay.guest_id int at tables/stay.sql:2:5
+column inn.stay.nights int at tables/stay.sql:4:5
+column inn.stay.room varchar(10) at tables/stay.sql:3:5
+key inn.guest pk_guest (id) at tables/guest.sql:3:21
+key inn.stay pk_stay (guest_id, room) at tables/stay.sql:6:5
+parameter inn.best_room @short at procedures/best_room.sql:2:32
+parameter inn.card @short at procedures/card.sql:2:27
+parameter inn.contact @short at procedures/contact.sql:2:30
+parameter inn.entry @short at procedures/entry.sql:2:28
+parameter inn.nights @short at procedures/nights.sql:2:29
+parameter inn.rooms @short at procedures/rooms.sql:2:28
+procedure inn.best_room at procedures/best_room.sql:2:1
+procedure inn.card at procedures/card.sql:2:1
+procedure inn.contact at procedures/contact.sql:2:1
+procedure inn.entry at procedures/entry.sql:2:1
+procedure inn.nights at procedures/nights.sql:2:1
+procedure inn.rooms at procedures/rooms.sql:2:1
+table inn.guest at tables/guest.sql:2:1
+table inn.stay at tables/stay.sql:1:1

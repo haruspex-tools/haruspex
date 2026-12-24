@@ -25,7 +25,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
       return undefined
     }
     for (const key of Object.keys(item)) {
-      const path = toJsonAt((item as Record<string, unknown>)[key])
+      const path = toJsonAt(Reflect.get(item, key))
       if (path !== undefined) return [key, ...path]
     }
     return undefined
@@ -38,7 +38,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
     const parents = new WeakMap<object, readonly [object, string]>()
     let at: (string | number)[] | undefined
     try {
-      JSON.stringify(value, function (this: Record<string, unknown>, key: string, item: unknown): unknown {
+      JSON.stringify(value, function (this: object, key: string, item: unknown): unknown {
         if (typeof item === 'object' && item !== null) parents.set(item, [this, key])
         else if (typeof item === 'bigint' && at === undefined) {
           at = []

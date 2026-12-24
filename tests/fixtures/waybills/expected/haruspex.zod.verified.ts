@@ -45,7 +45,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
       return undefined
     }
     for (const key of Object.keys(item)) {
-      const path = toJsonAt((item as Record<string, unknown>)[key])
+      const path = toJsonAt(Reflect.get(item, key))
       if (path !== undefined) return [key, ...path]
     }
     return undefined
@@ -58,7 +58,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
     const parents = new WeakMap<object, readonly [object, string]>()
     let at: (string | number)[] | undefined
     try {
-      JSON.stringify(value, function (this: Record<string, unknown>, key: string, item: unknown): unknown {
+      JSON.stringify(value, function (this: object, key: string, item: unknown): unknown {
         if (typeof item === 'object' && item !== null) parents.set(item, [this, key])
         else if (typeof item === 'bigint' && at === undefined) {
           at = []
@@ -409,18 +409,18 @@ export const LoadLinesRowSchema = shape44e30c
 export type LoadLinesRow = z.infer<typeof LoadLinesRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape740dec = z.strictObject({
-  sku: z.union([z.string().max(20), z.number(), z.boolean()]).nullable(),
+const shapee6c1a2 = z.strictObject({
+  sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number().refine((value) => String(value).length <= 20, { error: "A number of more than 20 characters, which varchar(20) doesn't keep whole" }), z.boolean()]).nullable(),
 })
 
-export const LoadLinesLinesSchema = shape740dec
+export const LoadLinesLinesSchema = shapee6c1a2
 export type LoadLinesLines = z.infer<typeof LoadLinesLinesSchema>
 
 export const LoadLinesLines2Schema = z.strictObject({
 })
 export type LoadLinesLines2 = z.infer<typeof LoadLinesLines2Schema>
 
-export const LoadLinesLines3Schema = shape740dec
+export const LoadLinesLines3Schema = shapee6c1a2
 export type LoadLinesLines3 = z.infer<typeof LoadLinesLines3Schema>
 
 /** ship.load_lines: its parameters, checked before anything is sent. */

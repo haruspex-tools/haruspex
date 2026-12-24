@@ -1,0 +1,230 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/rooms.sql": "5072d23dbf414fcc5ff20c123412a0249ec38a1e54d02e50f004e348927101e4",
+      "tables/guest.sql": "e918b1e63e990b832a80ca23e5339fcaba740990c8e102b805417ef8ce45d56e"
+    }
+  },
+  "objects": [
+    {
+      "id": "inn.rooms",
+      "name": "Rooms",
+      "kind": "procedure",
+      "at": "procedures/rooms.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@short",
+          "type": {
+            "kind": "boolean",
+            "sql": "bit"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "json",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "RoomsRow"
+            }
+          },
+          "mayBeAbsent": true,
+          "absentBecause": [
+            {
+              "rule": "no-rows",
+              "at": "procedures/rooms.sql:3:1"
+            }
+          ],
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "RoomsRoom": {
+      "kind": "object",
+      "identity": {
+        "procedure": "inn.rooms",
+        "path": "results[0][].rooms{}"
+      },
+      "fields": [
+        {
+          "name": "comment",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(20)"
+              }
+            }
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "inn.stay.comment"
+            }
+          ]
+        }
+      ]
+    },
+    "RoomsRoom2": {
+      "kind": "object",
+      "identity": {
+        "procedure": "inn.rooms",
+        "path": "results[0][].rooms{}"
+      },
+      "fields": [
+        {
+          "name": "nights",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "comment",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(20)"
+              }
+            }
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "inn.stay.comment"
+            }
+          ]
+        }
+      ]
+    },
+    "RoomsRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "inn.rooms",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "inn.guest.id",
+              "sql": "int",
+              "at": "tables/guest.sql:3:5"
+            }
+          ]
+        },
+        {
+          "name": "rooms",
+          "type": {
+            "kind": "record",
+            "values": {
+              "kind": "union",
+              "variants": [
+                {
+                  "ref": "RoomsRoom"
+                },
+                {
+                  "ref": "RoomsRoom2"
+                }
+              ]
+            },
+            "valuesNullable": false
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/rooms.sql:6:38"
+            },
+            {
+              "rule": "empty-subquery",
+              "at": "procedures/rooms.sql:6:30"
+            },
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/rooms.sql:7:22"
+            },
+            {
+              "rule": "empty-subquery",
+              "at": "procedures/rooms.sql:7:14"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "declarations": {
+    "columns": [
+      {
+        "column": "inn.guest.prefs",
+        "schema": "schemas/prefs.schema.json",
+        "files": {
+          "schemas/prefs.schema.json": "ea9f41d9b662b746837b3313060063afbd7cb2d56ca05f43ed8fc39b0030ea35"
+        }
+      }
+    ]
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

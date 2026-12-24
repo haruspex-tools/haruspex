@@ -13,7 +13,7 @@ optional takes an array and that a record does, and said that only an untyped ca
   (`0`, `1`), its `length` and the names it inherits from `Array.prototype` and `Object.prototype` (`values`, `map`, `constructor`,
   `toString`). The rule looks at a key's name and not at its type. A key whose schema is the application's own counts as optional, since
   the module can't see whether it is.
-- **A record** is written `plainRecord(v.record(v.string(), …))`, which takes a plain object only, decided as Zod 4.6.7 decides it: by
+- **A record** is written `plainRecord(…)`, of its values' schema, which takes a plain object only, decided as Zod 4.6.7 decides it: by
   what made the object. One with no prototype is plain, and so is one of another realm, as in a test runner. `v.record` alone takes an array,
   a date, a map and a class's instance. The module's schema of any JSON value uses the same check. It compared the prototype with
   its own `Object.prototype` before, and so refused objects of those two kinds that Zod takes.

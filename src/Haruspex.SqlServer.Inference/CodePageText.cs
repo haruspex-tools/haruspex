@@ -1,8 +1,7 @@
-using System.Collections.Concurrent;
-using System.Text;
 using Haruspex.Collections;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference;
 
@@ -31,39 +30,8 @@ namespace Haruspex.SqlServer.Inference;
 /// </remarks>
 internal static class CodePageText
 {
-    private static readonly ConcurrentDictionary<int, Encoding> Encodings = new();
-
-    /// <summary>
-    /// Whether text of a collation <paramref name="collation"/> gives <paramref name="text"/> back unchanged: every character is
-    /// one its code page holds. Of a collation not known (null, or no name SQL Server has), only ASCII.
-    /// </summary>
-    public static bool Holds(string? collation, string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        switch (collation is null ? null : CollationCatalogue.CodePage(collation))
-        {
-            case null or CollationCatalogue.UnicodeOnly:
-                return Ascii.IsValid(text);
-            case CollationCatalogue.Utf8:
-                return WellFormed(text);
-            case { } codePage:
-                if (Ascii.IsValid(text))
-                    return true;
-                var encoding = Encodings.GetOrAdd(codePage, cp => CodePagesEncodingProvider.Instance.GetEncoding(cp, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)
-                    ?? throw new InvalidOperationException($"No encoding of code page {cp}."));
-                try
-                {
-                    return encoding.GetString(encoding.GetBytes(text)) == text;
-                }
-                catch (EncoderFallbackException)
-                {
-                    return false;
-                }
-        }
-    }
-
-    /// <summary>Whether every value of <paramref name="values"/> comes back unchanged (<see cref="Holds"/>); false when there is no set.</summary>
-    public static bool Keeps(IrValueSet? values, string? collation) => values is { } set && set.Items.All(v => Holds(collation, v.Text));
+    /// <summary>Whether every value of <paramref name="values"/> comes back unchanged (<see cref="CodePages.Holds"/>); false when there is no set.</summary>
+    public static bool Keeps(IrValueSet? values, string? collation) => values is { } set && set.Items.All(v => CodePages.Holds(collation, v.Text));
 
     /// <summary>
     /// <paramref name="scalar"/>, a string of JSON held as text of a collation <paramref name="collation"/>, as it is read back: its
@@ -110,7 +78,7 @@ internal static class CodePageText
     private static IrObjectType Keys(IrObjectType type, string? collation)
     {
         // JSON's keys all have names: only a rowset's row has a column without one.
-        var lost = type.Fields.Where(f => f.Name is { } key && !Holds(collation, key)).ToList();
+        var lost = type.Fields.Where(f => f.Name is { } key && !CodePages.Holds(collation, key)).ToList();
         if (lost.Count == 0)
             return type;
         return type with
@@ -137,19 +105,5 @@ internal static class CodePageText
     {
         var variants = types.SelectMany(t => t is IrUnion union ? union.Variants.AsEnumerable() : [t]).Distinct().ToList();
         return variants.Count == 1 ? variants[0] : new IrUnion([.. variants]);
-    }
-
-    /// <summary>Whether every surrogate in <paramref name="text"/> is one of a pair: a lone one comes back from UTF-8 as U+FFFD.</summary>
-    private static bool WellFormed(string text)
-    {
-        for (var i = 0; i < text.Length; i++)
-        {
-            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
-                i++;
-            else if (char.IsSurrogate(text[i]))
-                return false;
-        }
-
-        return true;
     }
 }

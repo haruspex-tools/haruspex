@@ -846,7 +846,11 @@ or a view or function the server doesn't surely create first counts as missing: 
 that may be missing, or one that reaches the module that names it (`CreatedModules`; observed:
 `A_module_that_reads_one_the_server_does_not_create_is_created_and_fails_when_it_runs`). So does a table whose computed column, `CHECK` or
 `DEFAULT` names such a function or a missing sequence (observed:
-`A_procedure_over_a_table_is_refused_only_where_the_server_creates_what_the_table_names`). Columns are checked by name, against every source the definition reads
+`A_procedure_over_a_table_is_refused_only_where_the_server_creates_what_the_table_names`), and one whose definition the server
+doesn't surely take or whose script may not leave it there: all it says is held to a list of forms seen to be created
+(`SurelyCreatedTable`, `AcceptedExpressions`), and what stands around it to another (`ScriptCreations`). Any other form is a doubt.
+Types, sequences and a package's tables are held to the same
+([decision 0236](../../docs/decisions/0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md)). Columns are checked by name, against every source the definition reads
 and every name it gives, not scope by scope.
 
 A derived table, CTE or `VALUES` list whose columns aren't each named once, or whose column list doesn't fit, refuses its module
@@ -877,11 +881,15 @@ A pair is refused only where both operands' types are known exactly (`OperandTyp
 operator unknown for any other reason leaves the rest of the module typed. `ExpressionsAtCreate` gives each expression, clause and
 assignment of a module, with its scope, to the checks (`ICreateCheck`), of which `OperatorRefusals` is one.
 
-`ConversionRefusals` is the other: a value of a type the server doesn't convert by itself, where a variable, a column, a parameter, a `RETURN` or `ISNULL`
+`ConversionRefusals` is another: a value of a type the server doesn't convert by itself, where a variable, a column, a parameter, a `RETURN` or `ISNULL`
 takes it, or where values meet in one column or one `CASE` (257, 206;
 [decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). The pass also gives it what a statement
 pairs: each value of a write with the column it is stored in, and the queries a set operation combines (`QueryChain`). Every pair of types, in every
 place, is held to the server's answer (`RefusedConversionObservationTests`).
+
+`CastRefusals` finds a `CAST` or `CONVERT` between types that don't convert (529), `ArgumentRefusals` a built-in function's argument of a type it
+doesn't take (8116 and others; `ArgumentTypes`), and `ComparedRefusals` a type such as `xml` in a `DISTINCT`, `ORDER BY` or set operation (421, 305 and others). [Decision 0235](../../docs/decisions/0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md)
+lists where the table is silent and the known gaps, where a refused module is still typed: a type haruspex doesn't know, a constant that can't be converted and others.
 
 ## Calls
 
@@ -1213,6 +1221,17 @@ it on the stack of calls.
   (`Output_without_into_fails_on_a_table_with_an_enabled_trigger_and_works_when_it_is_disabled`), which a folder of scripts
   cannot tell. So it is typed as the `OUTPUT` result whatever triggers the table has: the call either returns it or fails,
   and a call that fails is not described. A trigger that may return results makes the results unknown first (below).
+- **`OUTPUT … INTO` under an `INSTEAD OF` trigger** gives the row the statement proposed, since the trigger runs in place of the write and the
+  table never checks it (`Output_into_gives_the_row_proposed_under_an_instead_of_trigger`): a `NOT NULL` column may be null, a `CHECK` may
+  not hold, an identity is 0 and a `rowversion` is null. `ISNULL(inserted.a, 0)` is null too where `a` is declared `NOT NULL`, as the server
+  goes by the declaration and drops the `ISNULL` (`Isnull_over_a_column_never_null_is_null_in_the_row_proposed_where_that_column_is`),
+  while `COALESCE(inserted.a, 0)` and a `CASE` that tests the column are read as written. So `ISNULL` keeps the reason of its first
+  argument, and `COALESCE` that of an argument with an `ISNULL` in it, which is NULL too from level 160: the server takes the `ISNULL`
+  as never NULL when it tests the argument, then drops it. So for an `INSERT`, or a `MERGE` that has one, each column of `inserted` keeps
+  its type alone and may be null, `proposed-row`; for an `UPDATE`, those its `SET` names and those computed do, and the rest are the
+  stored row's (`Typer.Proposed`). `deleted` is the stored row. A disabled trigger does nothing
+  (`An_instead_of_trigger_leaves_deleted_as_stored_and_changes_nothing_when_disabled`), but the project doesn't surely say it is, so it
+  counts ([decision 0246](../../docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md)).
 - `INSERT … EXEC` with `OUTPUT` into a temporary table or table variable is not modelled.
 
 ## Triggers
@@ -1357,7 +1376,9 @@ or a table variable's computed column is still unknown.
 
 ### Literals
 
-`'abc'` is `varchar(3)`, `N'ab'` `nvarchar(2)`, `''` `varchar(1)`; an integer within `int` is `int`, a larger one
+`'abc'` is `varchar(3)`, `N'ab'` `nvarchar(2)`, `''` `varchar(1)`. One past 8000 bytes (4000 characters for `N''`) is `max`
+(`A_string_literal_past_8000_bytes_is_of_max`), and the rules for `max` then hold of what is built from it, which isn't cut
+(`What_is_built_from_a_string_literal_of_max_is_max_and_not_cut`). An integer within `int` is `int`, a larger one
 `numeric(digits,0)`, except that `-2147483648` (int's least value, through parentheses too) is `int`; a literal signed twice
 (`-(-2147483648)`, `numeric(38,0)` on the server) is not modelled; `2.50` is `numeric(3,2)`: the scale counts the digits after the point, trailing zeros too, and the
 precision adds those before it, less leading zeros (`A_literals_type_is_its_own_digits_or_characters`). `0x0A1B` is
@@ -1368,6 +1389,11 @@ is ever null. A
 integer or decimal literal is its own value, a one-item `exact` set (`'order'` is `z.enum(["order"])`, `-2.5` the number
 -2.5); what becomes of it in an expression is under "Closed value sets through expressions" below. A `float` or `money`
 literal has none ([decision 0229](../../docs/decisions/0229-a-literal-is-its-own-value-and-an-operand-s-set-is-converted-with-it.md)).
+
+A string or binary literal continued on the next line, a backslash directly before the line break, holds neither, so
+`'ab\⏎cd'` is `varchar(4)`. ScriptDom keeps both, and they are removed once, where text is parsed (`ServerReading`,
+`LineContinuationObservationTests`), so a CHECK, a description, a JSON path or a string written as a column's name holds what the
+server's does.
 
 ### SQLCMD variables
 
@@ -1511,7 +1537,8 @@ characters the code page has depends on the database's collation. It is a string
 - **`ISNULL(a, b)`** is `a`'s type (`b`'s when `a` is the `NULL` literal), to which `b` is converted, a longer string cut short
   (`Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short`). It reads `a` once: never null when `a` is
   never null (then it is `a`, with its facets), or when `b` is never null and converts to `a`'s type without overflow
-  (`ISNULL(@tinyint, 1000)` is NULL under the caller's options, observed). A value that may be `b` has only the type's facets.
+  (`ISNULL(@tinyint, 1000)` is NULL under the caller's options, observed), and `a` isn't of a row an `INSTEAD OF` trigger took
+  (`proposed-row`). A value that may be `b` has only the type's facets.
   When `b`'s type doesn't convert implicitly to `a`'s (`ConversionChart`: a `date` beside an `int`, error 206), the server
   refuses it, so it is unknown, never null or not.
 
@@ -1542,6 +1569,12 @@ that returns one of its operands' values carries their sets, each converted to i
   keeps one set (`Value.JoinStored`).
 - **A UNION** that removes duplicates keeps one of each: `'a'` and `'a  '` give `a`, and under a case-insensitive collation
   `'Order'` and `'order'` give one. The set holding both still holds.
+- **A long `varchar` beside a national string.** Over 4000 characters, it is cut to 4000 when the two are combined and no value beside
+  them is `max`. So it is in an `INSERT`'s `VALUES` of several rows, even into an `nvarchar(max)` column (`long_insert_cut`), where
+  the set holds it cut and it isn't read as JSON (`Typer.CutBesideNational`). Queries of one set operation are combined at once, and
+  one of another kind is a step of its own: `(… UNION …) UNION ALL …` may cut what `UNION ALL` throughout wouldn't. Where operators
+  differ, a query is itself a set operation in parentheses, or an `EXCEPT` follows another, a set holding a string of 4000 characters
+  or more is not claimed (`long_union_step`; `Typer.CombinedAtOnce`).
 - **Everything else** builds its value afresh and has no set (`UPPER`, `+`, `LEFT`, a conversion to another type), unless it
   returns an operand's value unchanged: parentheses, unary `+`, `NULLIF`, `MIN` and `MAX`, a conversion to the operand's own
   type, a derived table's, view's or CTE's column, and JSON built here, which writes the value as it is. A negated literal is
@@ -1873,11 +1906,15 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   "What the server folds" below). A CASE or IIF with a result of `nvarchar(max)` JSON built here is typed in four places:
   - **Anywhere**, as JSON text of what its results hold, when every condition compares a table's stored column with a literal
     other than NULL, or tests one for NULL, and the last result is absent, NULL, a string literal or `json_query` of one.
-    `IS NOT NULL` counts only where the project's compatibility level is known to be 160 or above: below it, under
+    `IS NOT NULL` counts only where the query's level ("The level a query is optimised at", below) is known to be 160 or above: below it, under
     `OPTION (RECOMPILE)`, the server folds it to TRUE wherever it proves the column never NULL, and the constructors and
     aggregates then nest the CASE as JSON
     (`A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json`,
     `A_case_on_is_not_null_of_a_column_proved_not_null_nests_as_json_under_recompile_at_every_level_below_160`).
+    `IS NULL` counts only of a column whose row an outer join can't leave out. In `LEFT JOIN … WHERE t.id IS NULL` the server knows at level 170 that every
+    row has no match, folds the test to TRUE, and nests the CASE as JSON
+    (`Is_null_of_a_column_of_an_outer_join_without_a_match_is_folded_and_the_case_nests_as_its_result_does`). Where a filter proves the row there, it
+    folds nothing (`Is_null_of_a_stored_column_is_not_folded_where_its_row_is_there`).
     A folder of scripts records no level, so the config file's `compatibilityLevel` declares it
     ([decision 0200](../../docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md)); a `.sqlproj`'s
     `CompatibilityMode` or `DSP` and a `.dacpac` do.
@@ -1891,12 +1928,13 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
     (`A_case_directly_a_column_the_statement_returns_as_rows_is_the_same_text_whether_or_not_the_server_folds_it`). Not a
     derived table's, a CTE's, a view's or a function's column, which a later query reads and may nest.
   - **Directly a value of `json_object` or `json_array`**, as live JSON of what its results hold, when its last
-    result is JSON built here and every other result is JSON or NULL: it nests as JSON folded or not
-    (`A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds`). A string literal
+    result is JSON built here and every other result is JSON or NULL, in a query with a `FROM`: it nests as JSON folded or not
+    (`A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_over_a_whole_table`), but not where a result may be of a shorter type than
+    `nvarchar(max)` and a condition may fold ("What the server folds" below). A string literal
     result is written in as it is, or as a string where the CASE is folded to it, so it is not typed; nor is such a CASE in
     `json_arrayagg` or `json_objectagg`, which nest it as text unless folded, nor as `json_modify`'s new value, which nests it
     as JSON over a whole table but as text under a filter, a join or `TOP`
-    (`A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_whatever_the_query_but_not_in_json_modify`).
+    (`A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_in_any_query_with_a_from_but_not_in_json_modify`).
 
   Every other CASE, IIF or CHOOSE over live JSON is unknown, the reason saying what folds it and, where every result is JSON,
   NULL or a literal that is a JSON document, that `json_query` around it makes it JSON wherever it nests (around any other
@@ -1913,6 +1951,29 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   literal it is error 4151, which is not modelled. Over JSON text it is that text or NULL, text wherever it nests
   (`Nullif_over_json_text_is_text_or_null_in_every_context`). Over live JSON it nests as text in FOR JSON but as JSON in
   `json_object`, which one shape can't say, so it is unknown.
+
+## JSON text that is cut
+
+JSON text converted to another type may no longer be JSON, and the server gives no error (`JsonTextCutObservationTests`). So the text
+is claimed as JSON only where every value that may come out arrives whole (`Typer.JsonKept.cs`), and is otherwise a string of the
+expression's type:
+
+- **`CASE`, `IIF`, `CHOOSE`, `COALESCE`, a set operation, a `VALUES` list and an `INSERT` of several rows** cut a `varchar` of over 4000
+  characters to 4000 beside a national string when none of them is `max`. A declared column counts by its type, as its documents'
+  lengths aren't known: `IIF(…, d.long, N'{}')` over a `varchar(8000)` is `nvarchar(4000)`, and `IIF(…, d.long, '{}')` is still JSON.
+- **A parameter, a variable or an expression over one takes the collation of a column beside it** in any of those forms, so its
+  characters may change: `IIF(…, @p, d.brief)` over a column of code page 850 turns a curly quotation mark into a plain one. A
+  `varchar` is still JSON there only where one part at most isn't a literal, every part is of the database's collation, or every
+  part is a table's column (SQL Server refuses to combine columns of two collations). A literal must be ASCII. An expression that
+  holds a query isn't known to be of the database's collation, since its names and its stars are read in the query's own scope.
+- **`ISNULL`** converts its second argument to its first's type, whatever that is: a `varchar(100)` cuts it to 100. Into a `varchar`,
+  national text may also change, as a character the code page lacks becomes another, and U+FF02 becomes a quotation mark. So only an
+  ASCII literal, or `varchar` text of the same collation, is still JSON there.
+- **JSON built here** is `nvarchar(max)`, which cuts nothing, but for `json_query`'s over a string not of `max`, which is `nvarchar(4000)` and cuts a
+  long `varchar` as any national string does. Which it is goes with the value (`Value.IsLongJson`); where it isn't known, a value
+  that the shorter type would cut is unknown.
+
+JSON text keeps the type of the expression that gave it (`JsonTextShape.Text`), so an expression around it knows what it may cut.
 
 ## COALESCE and ISNULL over JSON
 
@@ -2000,7 +2061,7 @@ one of its results is such `nvarchar(max)` JSON. So:
 |---|---|---|
 | `COALESCE` | its first argument is built from rows, or `json_object`, and its last is a string literal or `json_query` of one | `Coalesce_over_json_built_from_rows_is_text_wherever_it_nests_at_every_level` |
 | `UNION`, `UNION ALL` | a query's JSON is built from rows, or `json_object`; then every row is text | `A_union_over_json_built_from_rows_is_text_in_every_row` |
-| `CASE`, `IIF` | every condition compares a stored column with a literal, or tests it for NULL (`IS NOT NULL` at a level known to be 160 or above), a result is `nvarchar(max)` JSON, and the last result is absent, NULL, a string literal or `json_query` of one | `A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal` |
+| `CASE`, `IIF` | every condition compares a stored column with a literal, or tests it for NULL (`IS NOT NULL` where the query's level is known to be 160 or above, `IS NULL` where no outer join may leave out its row), a result is `nvarchar(max)` JSON, and the last result is absent, NULL, a string literal or `json_query` of one | `A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal` |
 | `CASE`, `IIF` directly a column of `FOR JSON` | its first condition is never constant and a result is `nvarchar(max)` JSON | `A_case_directly_a_column_of_for_json_is_text_wherever_its_first_condition_is_not_folded_when_the_type_is_derived` |
 | `CASE`, `IIF` directly a column the statement returns as rows | always | `A_case_directly_a_column_the_statement_returns_as_rows_is_the_same_text_whether_or_not_the_server_folds_it` |
 | `NULLIF` | its first argument is JSON text | `Nullif_over_json_text_is_text_or_null_in_every_context` |
@@ -2008,7 +2069,16 @@ one of its results is such `nvarchar(max)` JSON. So:
 The first four are text in a rowset, in `FOR JSON` and in `json_object` alike; the last two are text where they stand. And a `CASE`
 or `IIF` directly a value of `json_object` or `json_array`, whose last result is JSON built here and every other
 result JSON or NULL, is JSON there however the plan folds it
-(`A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds`). The rest are unknown:
+(`A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_over_a_whole_table`), with two exceptions,
+which are unknown:
+
+- **A result of a shorter type**, such as `json_query` of a literal, unless every condition is as in the third row: folded to that result, the
+  CASE is text (`A_case_whose_last_result_is_max_json_is_json_in_a_constructor_unless_the_plan_folds_it_to_a_short_one`).
+  `json_query` of a `max` column or variable counts as shorter, since its type isn't read here.
+- **A query without a `FROM`**, unless a result is a subquery: there the CASE is text as written, and JSON where it is folded
+  (`A_case_over_max_json_is_text_in_a_constructor_of_a_query_without_from_unless_it_is_folded_or_a_result_is_a_subquery`).
+
+`json_query` around the CASE makes it JSON in both (`Json_query_around_a_case_is_json_in_a_constructor_whatever_folds`). The rest are unknown:
 a `UNION` of `json_query` of constants is JSON in every row (text beside it is written in as it is), `INTERSECT` and `EXCEPT`
 keep the first query's form, `NULLIF` over live JSON is text in `FOR JSON` but JSON in `json_object`, and so is a `COALESCE`
 whose last result is JSON built here (`json_array()`, a `FOR JSON` subquery, `json_object`), and a `CASE` like it elsewhere.
@@ -2026,20 +2096,28 @@ types"), leaving the conversion out where it changes nothing
   where the chain is `numeric(19,4)`). Padding (`char(2)` beside `char(5)`), national text, `max`, a collation, other digits
   and another type keep the conversion, so the type is the chain's; the kind of value always is the chain's
   (`IIF(1 = 1, 'abc', 5)` is `int`, and fails when run). A string keeps its own type only where no collation can differ (no
-  `COLLATE`, and only permanent tables' columns declared without one); elsewhere, where the two types differ, it is
-  unknown.
+  `COLLATE`, no query, and only permanent tables' columns declared without one); elsewhere, where the two types differ, it
+  is unknown.
 - **Which result is taken**, where haruspex works it out: comparisons of integer, decimal and `money` literals (`money` of at
   most four places), of binary literals of one length, and of anything with a NULL constant (UNKNOWN, even of a column);
   `IS NULL`, `BETWEEN` and `IN` over these; `NOT`, `AND` and `OR`, where `AND` with FALSE and `OR` with TRUE decide whatever
   the other side. A CASE is folded to the first result whose condition is TRUE where every one before it is FALSE or
   UNKNOWN, or to its ELSE; a condition never folded stops it, even after constant ones (`CASE WHEN 1 = 0 THEN … WHEN
   k.id > 0 …` is typed over every result). A `COALESCE` passes over NULL constants and is folded to the next argument where
-  it is a literal other than NULL or the only one left. No row takes another result, so only this one's reasons to be NULL
+  it is a literal other than NULL or the only one left; a bare NULL after it is one left too. Of NULL constants alone it folds to the last, or,
+  where that is a bare NULL, is typed over them all. No row takes another result, so only this one's reasons to be NULL
   count: `IIF(1 = 0, NULL, kind_name)` is never NULL.
+- **A NULL constant** is NULL, a cast of one, a `COALESCE` of nothing else, a `NULLIF` whose first argument is one, a CASE that constants decide and
+  that picks one, `ISNULL(NULL, NULL)`, and one joined by `+` to another or to a literal, as a number. As a string or binary value that sum counts only where the
+  config file's `session` declares `CONCAT_NULL_YIELDS_NULL` on, since with it off `NULL + 'a'` is `'a'`
+  (`A_null_added_to_a_string_is_the_string_where_concat_null_yields_null_is_off_and_to_a_number_is_null`). `ISNULL` of a typed NULL, `CHOOSE` and a CASE on a column are
+  not, nor is a NULL of a `max` type, even cast on to a short one, so nothing that names a large type counts
+  (`Which_expressions_of_only_null_are_a_null_constant_at_every_level`, `A_null_of_a_max_type_is_no_null_constant`).
 - **Never folded**: a condition or first argument that reads a column, a variable or a subquery, under any operator, cast,
   function or predicate, NULL beside it or not, that no constant decides past (`k.id + NULL IS NULL`, `ISNULL(k.qty, 1) = 1`,
   `@b = 1` under `OPTION (RECOMPILE)` too, `NOT REGEXP_LIKE(TRIM(k.note), N'^a')`, `k.name LIKE NULL`, `k.serial IS DISTINCT
-  FROM 'x'`); and `EXISTS`, `IN`, `ANY` and `ALL` over a subquery, even `1 IN (SELECT 1)`. A comparison is the exception:
+  FROM 'x'`); and `EXISTS`, `IN`, `ANY` and `ALL` over a subquery, even `1 IN (SELECT 1)`. A user's scalar function is an
+  exception, below, and so is a comparison:
   `k.id = NULL` is UNKNOWN, and folds. A full-text predicate is taken as never folded without an observation (the test
   server has no full-text search), since it reads a table's columns. The type is the chain's.
 - **May be folded**: anything else. The server folds `LEN(N'') = 0`, `CAST('1' AS int) = 1` and `'a' = 'A'` (by the
@@ -2049,6 +2127,38 @@ types"), leaving the conversion out where it changes nothing
 
 Under `ANSI_NULLS` off, as a procedure was made, nothing is taken as worked out. `ISNULL`, `NULLIF` and `CHOOSE` keep their
 types: folding changes none of them. The rule for an int's digits above keeps its own, narrower test of what is never folded.
+
+**A scalar function the server inlines.** From level 150 the server puts a simple scalar function's `RETURN` in its caller's place, and folds it there, so
+`CASE WHEN dbo.two(k.id) = 2 …` folds where the body is `RETURN 2`. Only a body of one `RETURN`, after nothing but `DECLARE`s that give no value, folds. There a parameter
+stands for its argument, through `CAST(@y AS int)` or `NULLIF(@y, NULL)` too, and a variable is NULL. Any other statement stops it, even before `RETURN 2`, and so
+does another function called in the body (`A_scalar_function_the_server_inlines_is_folded_from_level_150_where_its_one_return_is`) or a comparison with the current time
+(`A_scalar_function_that_compares_with_the_time_is_never_folded`). `Typer.InlinedFunctions.cs` reads the body so, at the level of the query that calls the
+function (next). `INLINE = OFF` and `RETURNS NULL ON NULL INPUT` stop the folding too, but aren't
+told apart. A function the project doesn't show may be folded, and so may one called with its
+database's name (`A_scalar_function_called_with_its_databases_name_is_folded_too`). The describe functions give the type as if nothing were inlined, so only running the query shows it.
+
+**The level a query is optimised at** is the database's, unless its `USE HINT` names another
+(`A_level_hint_inlines_a_scalar_function_below_level_150`). Two rules here follow it: whether `IS NOT NULL` folds, even in a view or inline
+function the query reads, and whether a scalar function is inlined, only in the query itself; inside a view the database's level decides
+(`Is_not_null_folds_by_the_level_a_hint_sets_even_in_a_view_and_a_function_is_inlined_by_it_only_in_the_query_itself`). Every other difference
+between levels stays with the database's (`Only_the_test_of_is_not_null_among_the_listed_differences_follows_a_level_hint`). `QueryLevels`
+reads the hints. `DISABLE_TSQL_SCALAR_UDF_INLINING` stops inlining, and the other hints of SQL Server 2025 change nothing that folds
+(`Only_the_level_hints_and_the_one_against_inlining_change_what_folds`). With a hint or a trace flag not seen there, the level isn't known, and
+neither is that of a view's or function's body that a query with another level may read, since a body is read once for all its readers.
+
+Three costs of these rules and the next:
+
+- An expression in the body over a parameter given a constant (`RETURN @y * 1`, or `CASE WHEN @y = 2 THEN …`) is taken as one that may fold, though only a parameter unchanged does.
+- A column's method (`shape.STDistance(@p)`, `t.shape.STDistance(@p)`) looks like a function called by its schema's or its database's name, so a `CASE` on it is unknown where its results' widths differ.
+- A length that is a `CASE` comparing with a function of no column (`LEFT(@s, CASE WHEN LEN(@s) > LEN('ab') THEN 1 ELSE 2 END)`) is unknown, though it never folds.
+
+**A string's length.** The length given to `REPLICATE`, `SPACE`, `STUFF`, `STR`, `LEFT`, `RIGHT` or `SUBSTRING` sets the type as a literal does where the
+server folds it, and gives the widest type where it never does. A literal is read; a length never folded, by the list above, gives the widest type
+(`A_length_that_reads_a_column_a_variable_or_a_subquery_is_never_folded_unless_a_constant_decides_past_it`); any other is unknown, unless the string is
+max, which it stays. Nothing is folded here: `1 + 1`, `LEN('ab')` and `@@DATEFIRST` fold, `ISNULL(2, 5)`, a constant `bigint` and `@@NESTLEVEL` don't
+(`A_length_a_constant_decides_may_be_folded_though_it_reads_a_column_and_which_constants_fold_follows_no_simple_rule`). The widest type
+is no safe answer: `ISNULL` cuts its second argument to the server's type, and a number too long for it is NULL
+(`Isnull_cuts_to_the_length_a_folded_sum_gives_and_a_number_too_long_for_it_is_an_error_or_null`).
 
 Where the plan folds a value, the server's reach differs by place. Only `OPTION (RECOMPILE)` folds a parameter's or a
 variable's value: a procedure `WITH RECOMPILE`, `EXEC … WITH RECOMPILE`, a statement recompiled when a temporary table appears
@@ -2312,7 +2422,9 @@ A column's type is the one of highest precedence among its rows', to which each 
 (`A_values_column_takes_the_type_of_highest_precedence_among_its_rows`: `int` and `2.5` give `numeric(2,1)`). A column whose
 rows' values all have the same shape keeps it (each value's claims hold), and is nullable when any row's value is. A column of
 string literals only (the unpivot's label) is never null, `varchar` of the longest literal (at least 1), or `nvarchar` when any
-is `N'…'` (`A_values_column_of_string_literals_is_a_string_of_the_longest`); a `varchar` literal beyond ASCII is unknown, since
+is `N'…'` (`A_values_column_of_string_literals_is_a_string_of_the_longest`), and `max` when any is; without one, a `varchar`
+literal over 4000 characters beside an `N'…'` is cut to 4000, in the claimed set too
+(`A_values_column_of_long_string_literals_is_max_when_any_is_and_else_cut_beside_a_national_one`); a `varchar` literal beyond ASCII is unknown, since
 its length in bytes depends on the database's code page. Any other column is typed as a `UNION ALL` of its rows is, by the one
 rule for combining types ("Combining types" below), column by column: `(NULL), (N'text')` is `nvarchar(4)`, null by its
 `null-literal`, and a pair SQL Server refuses is unknown naming both types. `SetTypeGridTests` checks this form too, over every
@@ -3099,8 +3211,8 @@ inferred the same way, for its callers. The schema refuses a value only where a 
   key is never read there. A read of the object's own key that fails on `{}` takes that variant away. A place that keeps `null` is nullable, with the reason `parameter` naming the read.
 - **What stays a string.** Any other use of the parameter, the first in the body (`IrNotInferredBecause.OtherUse`); a test of it
   by `ISJSON` (`IrNotInferredBecause.IsJsonTest`), which lets the procedure handle text that isn't JSON; and a path that isn't a
-  literal or has an index step (`IrNotInferredBecause.PathNotRead`). Where the body reads the parameter as JSON anywhere, the IR
-  parameter's `contentNotInferred` says which stops it and where, and `explain` names what to change.
+  literal, has an index step or may not be read as written, as "Paths into JSON" says
+  (`IrNotInferredBecause.PathNotRead`). Where the body reads the parameter as JSON anywhere, the IR parameter's `contentNotInferred` says which stops it and where, and `explain` names what to change.
 - **Passed on whole** to a procedure or function of the project (`EXEC`, `INSERT … EXEC`, a table-valued function in `FROM`, a
   scalar function's call), the parameter takes what the callee reads of its own parameter (`ParameterReads.Contents.Passed`,
   memoised per routine). The callee's tree joins the caller's root (`Node.Absorb`): what it keeps always, what it fails on only
@@ -3254,6 +3366,15 @@ fixture's `parcel_paths`. Why: [decision 0097](../../docs/decisions/0097-a-path-
 `JSON_VALUE`, `json_query` with a path and `OPENJSON` read JSON at a path. Where the JSON's shape is known (built here, or a
 column's declared JSON) and the path is a literal the reader reads, the path is walked along the type, the abstract counterpart of
 the server's walk of a document: each step finds the type there, and says whether it may find nothing or `null`, and why.
+
+**A path or key without `N` is converted to the database's code page before it is read** (`Typer.OtherText`): in a database of code
+page 1252, `'$."Ω"'` finds the key `O`, and `JSON_OBJECT('Ω': 1)` writes `{"O":1}`
+(`A_json_path_or_key_without_n_is_the_text_the_databases_code_page_makes_of_it`). So one is read only where that code page holds each
+of its characters (`CodePages`), or it is ASCII where the database's collation isn't known. Any other isn't read: `json_query`,
+`JSON_MODIFY`, `JSON_PATH_EXISTS` and `JSON_OBJECT` give an unknown, `json-shape-unknown`, that says to write `N'…'`, while `JSON_VALUE` and
+`OPENJSON` keep only what holds at any path. `JSON_OBJECTAGG` claims nothing of its key. `JSON_MODIFY` and `JSON_PATH_EXISTS` are
+unknown for any path without `N` outside ASCII, as such a literal isn't typed. A path in `OPENJSON … WITH`, `ROOT('Ω')` and a
+column's name written `'Ω'` keep their text on the server, and are read as written.
 
 **The grammar**, as observed (`A_path_is_read_as_the_server_reads_it`, `A_path_the_server_does_not_read_is_an_error_on_every_call`):
 `lax` or `strict`, in lower case only (`LAX $` is error 13607), with or without a blank before `$`; then keys and indexes, with
@@ -3563,7 +3684,14 @@ unit tests are `XmlTests`, `XmlExpressionTests` and `XmlSchemaTests`, and the fi
   node the schemas require is there. Only a table's column, a variable or a parameter declared `xml(collection)`, and a node that
   `nodes()` gives over one, are read so, and only a path of named child elements, perhaps ending in an attribute, with or without
   `[1]`, after a prolog of `declare namespace` and `declare default element namespace`; a batch with `WITH XMLNAMESPACES` proves
-  nothing. Where every step of `value()`'s path is required and its last node is an attribute, or an element of a simple type or
+  nothing. A path without `N` is converted to the database's code page first, so `'/r/Ω'` reads `O` under 1252, and one that code
+  page isn't known to hold proves nothing (`Typer.OtherText`, "Paths into JSON";
+  `An_xml_path_without_n_is_the_text_the_databases_code_page_makes_of_it`). A collection whose text has no `N` is converted too,
+  by `CREATE` and by `ALTER … ADD`, and where its XML declaration names an encoding, the converted bytes are then read in that one.
+  So a collection written so proves nothing, and the IR holds no definition of it, unless it names no encoding and the code page
+  holds the text, or the text is ASCII and names an encoding known to keep ASCII, as `utf-8` does and `hz-gb-2312` doesn't
+  (`XmlSchemaText.IsAsWritten`;
+  `A_schema_collection_written_without_n_is_the_text_the_databases_code_page_makes_of_it`). Where every step of `value()`'s path is required and its last node is an attribute, or an element of a simple type or
   simple content that isn't nillable, it is NULL only where `x` is (`A_required_node_s_value_is_never_null_in_a_typed_instance`;
   `xsi:nil` gives NULL, `A_nil_element_s_value_is_null`; the server refuses `value()` of other content, 9314). A `DOCUMENT`
   instance's top-level element is required only when the collection declares one global element that isn't abstract, since any
@@ -3869,8 +3997,8 @@ and a `WINDOW` clause no `OVER` names among them, refuses the module for itself,
   (`Trimming_and_case_keep_the_strings_length_and_make_a_fixed_length_string_varying`).
 - **`LEFT`**, **`RIGHT`**, **`SUBSTRING`**: the string's type made varying, as long as an integer literal length when that is
   shorter (at least 1; the start does not count), max staying max. The server folds a constant length (`LEFT(s, 1 + 1)` is
-  `varchar(2)`) but not a decimal literal (`LEFT(s, 2.7)` is `s`'s length); neither is modelled. A length that reads a column
-  or variable gives the string's length. Past the end is `''`, never NULL; a negative length is an error (536)
+  `varchar(2)`) but not a decimal literal (`LEFT(s, 2.7)` is `s`'s length); neither is modelled. A length never folded
+  gives the string's length ("A string's length", under "What the server folds"). Past the end is `''`, never NULL; a negative length is an error (536)
   (`Left_right_and_substring_are_as_long_as_a_literal_length_allows`).
   `SUBSTRING`'s start and length must be an integer or a decimal, `LEFT`'s and `RIGHT`'s length anything that converts to
   `int` implicitly; any other is refused when the procedure is created (8116, 206), so not modelled. Each is converted to
@@ -3917,14 +4045,14 @@ sweep's grid.
 - **`CHARINDEX`**, **`PATINDEX`**: `int`, `bigint` when the string searched is max; NULL when an argument is; a start
   below 1 is 1 (`Charindex_and_patindex_are_int_or_bigint_over_max_and_null_only_for_a_null_argument`), and one wider than
   `int` may overflow, as `SUBSTRING`'s may (above).
-- **`REPLICATE(s, n)`**: the string varying, as long as `s` times a literal `n` up to 8000 bytes, or 8000 bytes otherwise, max
-  staying max. **`SPACE(n)`**: `varchar` of a literal `n` (at least 1) up to 8000, or 8000. Both NULL for a negative count.
+- **`REPLICATE(s, n)`**: the string varying, as long as `s` times a literal `n` up to 8000 bytes, or 8000 bytes for an `n` never folded
+  ("A string's length", under "What the server folds"), max staying max. **`SPACE(n)`**: `varchar` of a literal `n` (at least 1) up to 8000, or 8000 likewise. Both NULL for a negative count.
   The literal count 0 is described as `varchar(2)` whatever the string, and is not modelled
   (`Replicate_and_space_are_as_long_as_a_literal_count_allows_up_to_8000_bytes_and_null_for_a_negative_one`).
 - **`REVERSE`**: the string's length, varying (`Reverse_keeps_the_strings_length_and_makes_it_varying`).
 - **`STUFF(s, start, length, r)`**: varying, `nvarchar` if `s` or `r` is, max if either is; otherwise as long as both less what
   a literal length deletes from a literal start inside `s`, which is at most what is left from it (a length of 5 from the
-  second of three characters deletes two), or 8000 bytes. NULL for a start of 0 or past the end, a negative length or an empty `s`, so always
+  second of three characters deletes two), or 8000 bytes where neither may be folded. NULL for a start of 0 or past the end, a negative length or an empty `s`, so always
   `out-of-range`; a NULL `r` only deletes
   (`Stuff_is_as_long_as_its_strings_less_a_literal_length_and_null_for_a_start_or_length_it_cannot_use`).
 - **`QUOTENAME`**: `nvarchar(258)`; NULL past 128 characters, for a value holding U+0000 or for a quote it doesn't read (it reads
@@ -3932,7 +4060,7 @@ sweep's grid.
   written length, a literal quote or none, and the text (a literal, an exact or padded set, a number, date or GUID converted,
   `DB_NAME()`) rule all three out
   (`Quotename_is_null_for_text_that_holds_u_0000_and_never_for_a_name_or_a_number_as_text`).
-- **`STR(x [, length [, places]])`** of a number: `varchar(10)`, or of a literal length (at least 1), or 8000; NULL for a
+- **`STR(x [, length [, places]])`** of a number: `varchar(10)`, or of a literal length (at least 1), or 8000 for one never folded; NULL for a
   length outside 1 to 8000, so `out-of-range` unless the length and the places are literals; a number too long gives stars
   (`Str_is_varchar_of_its_literal_length_10_by_default_and_null_for_a_length_it_cannot_use`).
 - **`TRANSLATE`**: as `REPLACE`; strings of different lengths are an error. **`SOUNDEX`** (`varchar(5)`) and **`DIFFERENCE`**

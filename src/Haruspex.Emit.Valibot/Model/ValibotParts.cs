@@ -26,7 +26,6 @@ internal static class ValibotParts
         ValibotExpression.ObjectSchema obj => obj.Properties.Select(p => p.Value),
         ValibotExpression.Lazy lazy => [lazy.Target],
         ValibotExpression.LazyEntry entry => [entry.Schema],
-        ValibotExpression.JsonObject obj => [obj.Values],
         ValibotExpression.PlainRecord record => [record.Values],
         ValibotExpression.JsonText text => [text.Content],
         ValibotExpression.JsonSent sent => [sent.Content, sent.Fits],
@@ -34,6 +33,6 @@ internal static class ValibotParts
         ValibotExpression.ArrayLiteral array => array.Items,
         ValibotExpression.Name or ValibotExpression.Number or ValibotExpression.Text or ValibotExpression.PaddedValues or ValibotExpression.Canonical
             or ValibotExpression.BigIntLiteral or ValibotExpression.Pattern or ValibotExpression.TextRange or ValibotExpression.CodePoints
-            or ValibotExpression.IntegerTextRange or ValibotExpression.MultipleOfStep or ValibotExpression.JsonTypeKeeps or ValibotExpression.JsonTypeChange or ValibotExpression.JsonTypeRefusesNothing or ValibotExpression.JsonTypeRefusal => [],
+            or ValibotExpression.IntegerTextRange or ValibotExpression.MultipleOfStep or ValibotExpression.TextAtMost or ValibotExpression.Boolean or ValibotExpression.JsonTypeKeeps or ValibotExpression.JsonTypeChange or ValibotExpression.JsonTypeRefusesNothing or ValibotExpression.JsonTypeRefusal => [],
     };
 }

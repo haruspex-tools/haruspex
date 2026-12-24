@@ -74,6 +74,13 @@ public class ParameterReadObservationTests(SqlServerFixture server)
     [InlineData("nvarchar(5)", "1e3", "lax", "a: 1e3")]
     [InlineData("nvarchar(5)", "true", "lax", "a: true")]
     [InlineData("nvarchar(5)", "123456", "lax", "a: 12345")]
+    [InlineData("varchar(5)", "-12345", "lax", "a: -1234")]
+    [InlineData("varchar(5)", "0.30000000000000004", "lax", "a: 0.300")]
+    [InlineData("varchar(4)", "true", "lax", "a: true")]
+    [InlineData("varchar(1)", "false", "lax", "a: f")]
+    [InlineData("varchar(3)", "true", "lax", "a: tru")]
+    // Three characters as written, so a bound on the number's value would refuse one the column keeps.
+    [InlineData("varchar(3)", "1e3", "lax", "a: 1e3")]
     [InlineData("nvarchar(max)", "{\"x\":1}", "lax", "a: null")]
     public async Task A_with_column_converts_a_value_from_its_json_text(string type, string value, string mode, string outcome) =>
         Assert.Equal(outcome, await Run($"DECLARE @p nvarchar(max) = N'{{\"a\":{value}}}'; SELECT a FROM OPENJSON(@p) WITH (a {type} '{mode} $.a');"));
@@ -276,6 +283,13 @@ public class ParameterReadObservationTests(SqlServerFixture server)
     [InlineData("money", "1e-7", "a: 0.0000", "a: 0.0000")]
     [InlineData("smallmoney", "1e-7", "a: 0.0000", "a: 0.0000")]
     [InlineData("decimal(38,0)", "1e+21", "a: 1000000000000000000000", "a: 1000000000000000000000")]
+    // Text too short for a number doesn't cut it, as a read of nvarchar text does: an integer is an asterisk, and any other an error.
+    [InlineData("varchar(5)", "12345", "a: 12345", "a: 12345")]
+    [InlineData("varchar(5)", "1234567", "a: *", "a: *")]
+    [InlineData("varchar(5)", "-1234.5", " ! 8115", "")]
+    [InlineData("varchar(5)", "1e-7", " ! 8115", "")]
+    [InlineData("varchar(10)", "1e+21", " ! 8115", "")]
+    [InlineData("varchar(3)", "true", "a: tru", "a: tru")]
     [InlineData("bit", "1e+21", " ! 245", " ! 245")]
     [InlineData("bit", "0.5", " ! 245", " ! 245")]
     [InlineData("int", "0.5", " ! 245", " ! 245")]

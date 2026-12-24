@@ -25,7 +25,8 @@ and the passes that settle what is in effect once every script is read
 (`DefinitionsInEffect`, `ConstraintTrust`).
 
 Files are read in order of their relative path, so the result doesn't depend on the file system. Each file is UTF-8 unless
-a byte order mark says otherwise (SSMS writes UTF-16), and is parsed with the SQL Server 2025 grammar. A script written for
+a byte order mark says otherwise (SSMS writes UTF-16), and one that isn't what it should be is an error
+([decision 0244](../../docs/decisions/0244-a-file-of-sql-is-decoded-strictly.md)). Each is parsed with the SQL Server 2025 grammar. A script written for
 sqlcmd is read as the server would receive it: each `:setvar` defines a variable and each `$(name)` is replaced by its value
 first (`SqlcmdVariables`). A `$(name)` the script doesn't set is left as written, and inference reads a literal holding one as
 unknown, since a deployment sets it ([decision 0046](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0046-a-sqlcmd-variable-in-a-body-is-unknown.md)). `SqlScriptFolder.Read` can also be given which of a folder's scripts to read, such as the ones a

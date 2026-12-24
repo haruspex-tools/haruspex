@@ -46,7 +46,7 @@ internal static class ModuleTextReader
             return WithoutText(element, type, file, diagnostics);
 
         using var reader = new StringReader(text);
-        var fragment = OperatorGrouping.AsServer(Parser(element).Parse(reader, out var errors));
+        var fragment = ServerReading.AsServer(Parser(element).Parse(reader, out var errors));
         foreach (var error in errors)
             diagnostics.Add(new Diagnostic(SourceCodes.ParseError, error.Message, new SourceLocation(file, error.Line, error.Column)));
         if (errors.Count > 0 || fragment is not TSqlScript script || script.Batches.SelectMany(b => b.Statements).FirstOrDefault() is not { } statement)
@@ -93,14 +93,14 @@ internal static class ModuleTextReader
         }
 
         using var reader = new StringReader(header + body);
-        var fragment = OperatorGrouping.AsServer(Parser(element).Parse(reader, out var errors));
+        var fragment = ServerReading.AsServer(Parser(element).Parse(reader, out var errors));
         if (errors.Count > 0)
         {
             const string known = "CREATE TRIGGER t ON DATABASE FOR DROP_VIEW AS";
             var line = header.Count(c => c == '\n') + 1;
             var column = header.Length - header.LastIndexOf('\n');
             using var bodyReader = new StringReader(known + body);
-            fragment = OperatorGrouping.AsServer(Parser(element).Parse(bodyReader, out errors, 0, line, column - known.Length));
+            fragment = ServerReading.AsServer(Parser(element).Parse(bodyReader, out errors, 0, line, column - known.Length));
         }
 
         foreach (var error in errors)
@@ -239,7 +239,7 @@ internal static class ModuleTextReader
         if (ModelXml.Property(parameter, ModelXml.DefaultExpressionScript) is { } script)
         {
             using var reader = new StringReader(script);
-            @default = new TSql170Parser(true).ParseExpression(reader, out var errors);
+            @default = ServerReading.AsServer(new TSql170Parser(true).ParseExpression(reader, out var errors));
             foreach (var error in errors)
                 diagnostics.Add(new Diagnostic(SourceCodes.ParseError, error.Message, within.Start));
         }

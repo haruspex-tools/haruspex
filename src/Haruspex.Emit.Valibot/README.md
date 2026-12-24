@@ -56,6 +56,9 @@ own check differs from Zod's, the module writes another, each observed in `Valib
 - **An object and a record** refuse an array, which Valibot's own may take: through `noArray`, where no required key refuses one already, and
   `plainRecord`, two helpers the module defines
   ([decision 0215](../../docs/decisions/0215-a-valibot-object-refuses-an-array.md)).
+- **A value of any keys**, a map, an object declared to allow other keys or any JSON, keeps and checks a key named `constructor` or
+  `prototype`, which Valibot's own `v.record` and `v.looseObject` drop unchecked: through `plainRecord`, and `openObject`, a third helper.
+  A key named `__proto__` is dropped, as Zod drops it.
 - **A recursive type** is written in three parts, since TypeScript can't infer a recursive schema's type: an object of its
   non-recursive keys, a type of those and its recursive keys written out, and the schema annotated with that type. The emit check
   compares every type with the Zod module's of the same name, so a written type wider than its schema fails there.

@@ -4,6 +4,11 @@
 // optional rather than nullable.
 import * as v from 'valibot'
 
+// Whether a value has a key of its own. Valibot drops an object's constructor and prototype keys, unchecked, unless its schema
+// lists them, so the helpers below list the ones a value has.
+const hasOwnKey = (value: unknown, key: string): boolean =>
+  typeof value === 'object' && value !== null && Object.prototype.hasOwnProperty.call(value, key)
+
 // Whether a value is a plain object, as JSON.parse makes one: no array, Date or Map, which v.record takes as an object.
 const isPlainObject = (value: unknown): boolean => {
   if (typeof value !== 'object' || value === null) return false
@@ -11,18 +16,29 @@ const isPlainObject = (value: unknown): boolean => {
   return typeof made !== 'function' || Object.prototype.hasOwnProperty.call(Object(made.prototype), 'isPrototypeOf')
 }
 
+// A record schema of the values' schema, which takes a plain object only and keeps every key but __proto__.
+const plainRecord = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema>(
+  values: T,
+): v.GenericSchema<v.InferInput<v.RecordSchema<v.StringSchema<undefined>, T, undefined>>, v.InferOutput<v.RecordSchema<v.StringSchema<undefined>, T, undefined>>> => {
+  const record = v.record(v.string(), values)
+  const withPrototype = v.objectWithRest({ prototype: values }, values) as v.GenericSchema as typeof record
+  const withConstructor = v.objectWithRest({ constructor: values, prototype: v.exactOptional(values) }, values) as v.GenericSchema as typeof record
+  return v.pipe(
+    v.custom<v.InferInput<typeof record>>(isPlainObject, (issue) => `Invalid type: Expected Object but received ${issue.received}`),
+    v.lazy((input) => (hasOwnKey(input, 'constructor') ? withConstructor : hasOwnKey(input, 'prototype') ? withPrototype : record)),
+  )
+}
+
 // Any JSON value, as JSON.parse gives it: Valibot has no schema of its own for one.
 type jsonValue = string | number | boolean | null | jsonValue[] | { [key: string]: jsonValue }
-const jsonValue: v.GenericSchema<jsonValue> = v.lazy(() =>
-  v.union([
-    v.string(),
-    v.pipe(v.number(), v.finite()),
-    v.boolean(),
-    v.null(),
-    v.array(jsonValue),
-    v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue)),
-  ]),
-)
+const jsonValue: v.GenericSchema<jsonValue> = v.union([
+  v.string(),
+  v.pipe(v.number(), v.finite()),
+  v.boolean(),
+  v.null(),
+  v.array(v.lazy(() => jsonValue)),
+  plainRecord(v.lazy(() => jsonValue)),
+])
 
 export const ParcelPathsResult1DeliveryWindowSchema = v.object({
   from: v.string(),
@@ -96,7 +112,7 @@ export const ParcelPathsResult1RowSchema = v.object({
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain parcels.parcel_paths '#1.tags'
    */
-  tags: v.optional(v.union([v.array(jsonValue), v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue))])),
+  tags: v.optional(v.union([v.array(jsonValue), plainRecord(jsonValue)])),
 })
 export type ParcelPathsResult1Row = v.InferOutput<typeof ParcelPathsResult1RowSchema>
 

@@ -47,7 +47,7 @@ internal sealed partial class Typer
     /// <param name="at">Where it is read.</param>
     private RowColumn Read(StarColumn c, ReadScope scope, SourceLocation at) => c.Column switch
     {
-        TableColumn table => new RowColumn(c.Name, FromColumn(table, scope), at, table) { From = [SourceColumn(table)], Description = Described(table) },
+        TableColumn table => new RowColumn(c.Name, FromColumn(table, scope), at, table) { From = [SourceColumn(table)], Description = Described(table), HasPlainCollation = IsPlain(table) },
         RelationColumn { Relation: XmlNodesCall } => new RowColumn(c.Name, NodeColumn(c.Name, at), at),
         RelationColumn relation => new RowColumn(c.Name, FromLocal(relation.Source, relation.Ordinal, scope, at), at)
         {

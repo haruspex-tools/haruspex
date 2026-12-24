@@ -64,8 +64,8 @@ So **no session that writes shares a database with any other session**:
   the server allows it (error 1807).
 - **The tests of the cryptographic functions run while no other test of the run does** (`Server/RunningAlone.cs`). The
   server has ended connections in use within a fraction of a second of a decryption that failed, as many of theirs do on
-  purpose. That the one causes the other is likely, not proven. The sweeps also decrypt, and run beside the others: they
-  have no key and no ciphertext, and leave no failed decryption in the server's record.
+  purpose. That the one causes the other is likely, not proven. The sweeps and the query maker also decrypt, and
+  run beside the others: they have no key and no ciphertext, and leave no failed decryption in the server's record.
 - **A test that loses its connection fails with the server's record of it** (`Server/ServerRecordAttribute.cs`): the
   connections the server ended in the last two minutes, and why. It isn't run again.
 - `No_test_opens_a_connection_of_its_own` fails if a file outside the fixture names `SqlConnection`,

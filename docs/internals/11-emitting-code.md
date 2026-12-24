@@ -100,7 +100,10 @@ module has declared it, and through which TypeScript infers the type without cas
 reference back into the type's own cycle, whichever type of the cycle the plan declares first. Where the cycle runs through JSON
 text, the getter returns `jsonText(() => …)`, and TypeScript would have to infer the function's body to infer the getter, which
 names the schema being inferred: it gives up (TS7023). So JSON text whose content reaches a recursive type writes its function's
-type, `jsonText((): z.ZodType => …)`, the type the helper takes it as, which changes no type in the module.
+type, `jsonText((): z.ZodType => …)`, the type the helper takes it as, which changes no type in the module. TypeScript gives up in the same
+way where a method is called on the schema inside an argument, as in `z.array(CategorySchema.nullable())`. So a null inside a map, an
+array, a tuple or a union of a getter is written as a variant, `z.array(z.union([CategorySchema, z.null()]))`, which takes the same values
+and has the same type (`GetterNulls`).
 
 The plan also refuses, before anything is built, what the module can't say. The IR's names are identifiers by the format's
 own rule, but a name TypeScript reserves (`string`, `class`) can't name a binding, and an imported schema must come from one
@@ -229,8 +232,11 @@ wrong. Object variants are never dropped: a `z.object` strips the keys it doesn'
 changes what comes out. For the same reason each object variant refuses the keys only the others have,
 `.extend({ k: z.never().optional() })`, and does so at every depth: two branches whose rows have the same keys but whose nested
 `FOR JSON` lists differ would otherwise let the first variant take the second's value and strip its nested keys, whichever
-order the branches came in. The refusal follows fields, array items, JSON text's content and nested unions (a `JSON_QUERY` over
-a `CASE` of two subqueries) into nested objects. It is written inline, so a cycle of recursive types is gone into once: at the
+order the branches came in. The refusal follows fields, array items, a tuple's positions, a map's values, JSON text's content and nested
+unions (a `JSON_QUERY` over a `CASE` of two subqueries) into nested objects. A sibling that may hold any key, such as a map or any JSON,
+has no keys to list, so the object beside it is closed in that place instead, `NightsSchema.strict()`
+([decision 0239](../decisions/0239-an-object-beside-one-of-any-keys-is-closed-there.md)). `IrVariants` in `Haruspex.Ir` says what each variant refuses,
+and each emitter writes it in its own way. It is written inline, so a cycle of recursive types is gone into once: at the
 next object of the same cycle the keys are refused and its fields are followed no further. A Valibot copy of a recursive
 object reads the fields it doesn't change from that object's own schema, `v.lazy(() => NodeSchema.entries.next)`, which is
 declared by the time a value is parsed, and a copy in a module of types reads them by key, `Node["next"]`. Below the second
@@ -271,7 +277,8 @@ text is inside it: that text is what is sent, and a number past the range by les
 ([decision 0009](../decisions/0009-parameters-are-strict.md)), and every check is there because SQL Server would change a
 value outside it without an error: cut a string short, round a decimal, a time's fraction or a `datetime`
 ([decision 0054](../decisions/0054-a-parameter-is-checked-against-its-declared-type.md)). Two choices follow from that. A
-length is `value.length`, the UTF-16 code units SQL Server counts, not Zod's `.max`, which counts code points. A date or time
+length is `value.length`, the UTF-16 code units SQL Server counts, not Zod's `.max`, which counts code points, and a string in
+a parameter's inferred JSON is held to the same units, since the procedure reads it as a type of that length. A date or time
 is an ISO 8601 string of exactly the form its type holds, read from the type the IR keeps (`DateTimes`), the one place the
 emitter reads a SQL type's name, because the IR has no fact for a second's fraction
 ([decision 0055](../decisions/0055-dates-and-times-are-sent-as-iso-8601-strings.md)). `ParameterAcceptanceTests` sends values

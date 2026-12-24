@@ -1,5 +1,6 @@
 using Haruspex.Collections;
 using Haruspex.Ir;
+using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
 
@@ -87,6 +88,88 @@ public partial class ExpressionTests
         Assert.Equal("numeric(3,2)", Typed(doc, "z"));
         Assert.Equal("numeric(10,0)", Typed(doc, "big"));
         Assert.Equal("int", Typed(doc, "i"));
+    }
+
+    /// <summary>The lengths of a field's set of values, in ordinal order of the values; null when it has none.</summary>
+    private static string? SetLengths(IrDocument doc, string name) =>
+        Field(doc, name).Type is IrScalar { Facets.Values: { } set } ? string.Join(",", set.Items.Select(i => i.Text.Length)) : null;
+
+    /// <summary>
+    /// A string literal of <paramref name="most"/> characters keeps its length, and one more makes it max, as the server types it
+    /// (A_string_literal_past_8000_bytes_is_of_max). What is built from it is then max too, and is never said to be cut.
+    /// </summary>
+    [Theory]
+    [InlineData("'", "varchar", 8000)]
+    [InlineData("N'", "nvarchar", 4000)]
+    public void A_string_literal_past_8000_bytes_is_of_max_and_so_is_what_is_built_from_it(string open, string type, int most)
+    {
+        string Literal(int length) => open + new string('x', length) + "'";
+        var longer = Literal(most + 1);
+        var doc = Procedure($"""
+            SELECT {Literal(most)} AS most, {longer} AS past, '{new string('x', 4000)}' + {Literal(most / 2)} + 'a' AS cut, short + {longer} AS plus,
+                CONCAT({longer}, 'b') AS joined, UPPER({longer}) AS upper, REPLICATE({longer}, 2) AS twice, LEFT({longer}, 5) AS start,
+                COALESCE(short, {longer}) AS filled, IIF(id = 1, 'a', {longer}) AS either, NULLIF({longer}, 'a') AS unless, LEN({longer}) AS len,
+                ISNULL(short, {longer}) AS first, CAST({longer} AS varchar(10)) AS cast_short
+            FROM dbo.t;
+            """);
+
+        Assert.Equal($"{type}({most})", Typed(doc, "most"));
+        Assert.Equal($"{type}({most})", Typed(doc, "cut"));
+        foreach (var name in (string[])["past", "plus", "joined", "upper", "twice", "start", "filled", "either", "unless"])
+        {
+            Assert.Equal($"{type}(max)", Sql(doc, name));
+            Assert.Null(Assert.IsType<IrScalar>(Field(doc, name).Type).Facets?.Length);
+        }
+
+        Assert.Equal("bigint", Typed(doc, "len"));
+        Assert.Equal("varchar(5)", Typed(doc, "first"));
+        Assert.Equal("varchar(10)", Typed(doc, "cast_short"));
+        Assert.Equal($"{most + 1}", SetLengths(doc, "past"));
+        Assert.Equal($"1,{most + 1}", SetLengths(doc, "either"));
+    }
+
+    [Theory]
+    [InlineData("'", 8001, "'b'", "varchar(max)", "1,8001")]
+    [InlineData("N'", 4001, "'b'", "nvarchar(max)", "1,4001")]
+    [InlineData("'", 8001, "N'b'", "nvarchar(max)", "1,8001")]
+    [InlineData("'", 5000, "N'b'", "nvarchar(4000)", "1,4000")]
+    [InlineData("'", 5000, "'b'", "varchar(5000)", "1,5000")]
+    public void A_values_column_of_long_string_literals_is_max_or_cut_as_the_server_converts_them(string open, int length, string other, string type, string set)
+    {
+        // A_values_column_of_long_string_literals_is_max_when_any_is_and_else_cut_beside_a_national_one.
+        var doc = Procedure($"SELECT v.a FROM (VALUES ({open}{new string('x', length)}'), ({other})) AS v (a);");
+
+        Assert.Equal(type, Typed(doc, "a"));
+        Assert.Equal(set, SetLengths(doc, "a"));
+    }
+
+    [Theory]
+    [InlineData("INSERT @t VALUES ({0}), (N'b');", "1,4000")]
+    [InlineData("INSERT @t VALUES ({0}), ('b');", "1,5000")]
+    [InlineData("INSERT @t VALUES ({0}), (N'b'), ({1});", "1,5000,8001")]
+    [InlineData("INSERT @t VALUES ({0}); INSERT @t VALUES (N'b');", "1,5000")]
+    [InlineData("INSERT @t SELECT {0} UNION ALL SELECT N'b';", "1,4000")]
+    public void A_long_varchar_inserted_beside_a_national_string_is_held_cut(string inserts, string set)
+    {
+        // The rows of one VALUES are combined before they are stored: the differential tests' long_insert_cut and the forms after it.
+        var doc = Procedure($"DECLARE @t TABLE (a nvarchar(max)); {inserts.Replace("{0}", $"'{new string('x', 5000)}'", StringComparison.Ordinal).Replace("{1}", $"'{new string('x', 8001)}'", StringComparison.Ordinal)} SELECT a FROM @t;");
+
+        Assert.Equal(set, string.Join(",", SetLengths(doc, "a")!.Split(',').Order(StringComparer.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData("SELECT {0} AS a UNION ALL SELECT N'b' UNION ALL SELECT {1}", "5000,8001,1")]
+    [InlineData("SELECT {0} AS a UNION SELECT N'b' UNION ALL SELECT {1}", null)]
+    [InlineData("(SELECT {0} AS a UNION ALL SELECT N'b') UNION ALL SELECT {1}", null)]
+    [InlineData("SELECT {1} AS a UNION ALL (SELECT {0} UNION ALL SELECT N'b')", null)]
+    [InlineData("SELECT {0} AS a EXCEPT SELECT N'b' EXCEPT SELECT {1}", null)]
+    [InlineData("(SELECT 'xx' AS a UNION SELECT N'b') UNION ALL SELECT 'xxx'", "1,2,3")]
+    public void A_set_operation_whose_steps_may_cut_a_string_claims_no_set_of_it(string query, string? set)
+    {
+        // Which queries are combined first decides what is cut: the differential tests' long_union_step and the forms after it.
+        var doc = Procedure(query.Replace("{0}", $"'{new string('a', 5000)}'", StringComparison.Ordinal).Replace("{1}", $"'{new string('a', 8001)}'", StringComparison.Ordinal) + ";");
+
+        Assert.Equal(set, SetLengths(doc, "a"));
     }
 
     [Fact]
@@ -311,17 +394,21 @@ public partial class ExpressionTests
         // The conversion chart (ConversionChart; observed: The_conversion_chart_is_what_the_server_allows_implicitly_explicitly_or_not_at_all):
         // CAST and TRY_CAST refuse a date into int (529), and ISNULL a date as int's second argument (206), whether or not the
         // first can be NULL. A procedure with either can't be created, so it describes nothing that runs.
-        var doc = Procedure("SELECT CAST(born AS int) AS a, TRY_CAST(born AS int) AS b, CAST(born AS varchar(10)) AS e, ISNULL(id, small) AS f FROM dbo.t;");
-        Assert.StartsWith("unknown: unsupported-expression", Typed(doc, "a"), StringComparison.Ordinal);
-        Assert.StartsWith("unknown: unsupported-expression", Typed(doc, "b"), StringComparison.Ordinal);
+        var doc = Procedure("SELECT CAST(born AS varchar(10)) AS e, ISNULL(id, small) AS f FROM dbo.t;");
         Assert.Equal("varchar(10)", Typed(doc, "e"));
         Assert.Equal("int", Typed(doc, "f"));
 
-        foreach (var first in new[] { "id", "n" })
+        foreach (var (expression, why) in new[]
         {
-            var refused = Procedure($"SELECT ISNULL({first}, born) AS c FROM dbo.t;");
+            ("CAST(born AS int)", "converts date to int, which SQL Server refuses (error 529)"),
+            ("TRY_CAST(born AS int)", "converts date to int, which SQL Server refuses (error 529)"),
+            ("ISNULL(id, born)", "converts date to int implicitly, which SQL Server refuses (error 206)"),
+            ("ISNULL(n, born)", "converts date to int implicitly, which SQL Server refuses (error 206)"),
+        })
+        {
+            var refused = Procedure($"SELECT {expression} AS c, 5 AS five FROM dbo.t;");
             Assert.Null(refused.Objects[0].Results);
-            Assert.Contains($"ISNULL({first}, born) converts date to int implicitly, which SQL Server refuses (error 206)", Assert.Single(refused.Unknowns).Detail, StringComparison.Ordinal);
+            Assert.Contains($"{expression} {why}", Assert.Single(refused.Unknowns).Detail, StringComparison.Ordinal);
         }
     }
 
@@ -356,17 +443,17 @@ public partial class ExpressionTests
     }
 
     [Fact]
-    public void Concat_of_a_json_column_is_unknown_with_a_reason_not_json_text()
+    public void A_procedure_with_concat_of_a_json_column_is_unknown_since_the_server_refuses_it()
     {
         // A json column is live JSON whose shape is unknown, not an unknown value: it is no argument to pass through. SQL Server
-        // refuses CONCAT of json (Msg 257), so the call stays not modelled, with a reason the IR records.
-        var doc = InferProcedure.Infer(
+        // refuses CONCAT and CONCAT_WS of json (257, ArgumentTypeGridTests), so it creates no procedure with one.
+        static IrDocument Of(string call) => InferProcedure.Infer(
             "dbo.p",
             ("tables.sql", Tables + "\nCREATE TABLE dbo.d (id int NOT NULL PRIMARY KEY, j json NULL);\nGO\n"),
-            ("p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT CONCAT(d.j, 'x') AS a, CONCAT_WS(',', d.j, 'x') AS b FROM dbo.d AS d;"));
+            ("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT {call} AS a, d.id FROM dbo.d AS d;"));
 
-        Assert.Equal("unknown: unsupported-expression", Sql(doc, "a"));
-        Assert.Equal("unknown: unsupported-expression", Sql(doc, "b"));
+        AssertRefused(Of("CONCAT(d.j, 'x')"), "CONCAT(d.j, 'x')", "json as argument 1", 257);
+        AssertRefused(Of("CONCAT_WS(',', d.j, 'x')"), "CONCAT_WS(',', d.j, 'x')", "json as argument 2", 257);
     }
 
     [Fact]

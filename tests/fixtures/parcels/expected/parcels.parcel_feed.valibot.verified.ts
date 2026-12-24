@@ -4,6 +4,11 @@
 // optional rather than nullable.
 import * as v from 'valibot'
 
+// Whether a value has a key of its own. Valibot drops an object's constructor and prototype keys, unchecked, unless its schema
+// lists them, so the helpers below list the ones a value has.
+const hasOwnKey = (value: unknown, key: string): boolean =>
+  typeof value === 'object' && value !== null && Object.prototype.hasOwnProperty.call(value, key)
+
 // Whether a value is a plain object, as JSON.parse makes one: no array, Date or Map, which v.record takes as an object.
 const isPlainObject = (value: unknown): boolean => {
   if (typeof value !== 'object' || value === null) return false
@@ -11,18 +16,41 @@ const isPlainObject = (value: unknown): boolean => {
   return typeof made !== 'function' || Object.prototype.hasOwnProperty.call(Object(made.prototype), 'isPrototypeOf')
 }
 
+// A record schema of the values' schema, which takes a plain object only and keeps every key but __proto__.
+const plainRecord = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema>(
+  values: T,
+): v.GenericSchema<v.InferInput<v.RecordSchema<v.StringSchema<undefined>, T, undefined>>, v.InferOutput<v.RecordSchema<v.StringSchema<undefined>, T, undefined>>> => {
+  const record = v.record(v.string(), values)
+  const withPrototype = v.objectWithRest({ prototype: values }, values) as v.GenericSchema as typeof record
+  const withConstructor = v.objectWithRest({ constructor: values, prototype: v.exactOptional(values) }, values) as v.GenericSchema as typeof record
+  return v.pipe(
+    v.custom<v.InferInput<typeof record>>(isPlainObject, (issue) => `Invalid type: Expected Object but received ${issue.received}`),
+    v.lazy((input) => (hasOwnKey(input, 'constructor') ? withConstructor : hasOwnKey(input, 'prototype') ? withPrototype : record)),
+  )
+}
+
+// A loose object schema that keeps every key but __proto__. It has the object's entries.
+const openObject = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } => {
+  const withPrototype = v.looseObject({ prototype: v.unknown(), ...schema.entries }) as v.GenericSchema as T
+  const withConstructor = v.looseObject({ constructor: v.unknown(), prototype: v.exactOptional(v.unknown()), ...schema.entries }) as v.GenericSchema as T
+  return Object.assign(
+    v.lazy((input) => (hasOwnKey(input, 'constructor') ? withConstructor : hasOwnKey(input, 'prototype') ? withPrototype : schema)),
+    { entries: schema.entries },
+  )
+}
+
 // Any JSON value, as JSON.parse gives it: Valibot has no schema of its own for one.
 type jsonValue = string | number | boolean | null | jsonValue[] | { [key: string]: jsonValue }
-const jsonValue: v.GenericSchema<jsonValue> = v.lazy(() =>
-  v.union([
-    v.string(),
-    v.pipe(v.number(), v.finite()),
-    v.boolean(),
-    v.null(),
-    v.array(jsonValue),
-    v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue)),
-  ]),
-)
+const jsonValue: v.GenericSchema<jsonValue> = v.union([
+  v.string(),
+  v.pipe(v.number(), v.finite()),
+  v.boolean(),
+  v.null(),
+  v.array(v.lazy(() => jsonValue)),
+  plainRecord(v.lazy(() => jsonValue)),
+])
 
 export const ParcelFeedOptionsWindowSchema = v.object({
   from: v.string(),
@@ -51,13 +79,13 @@ export const ParcelFeedOptionsSchema = v.object({
 })
 export type ParcelFeedOptions = v.InferOutput<typeof ParcelFeedOptionsSchema>
 
-export const ParcelFeedRouteItemSchema = v.looseObject({
+export const ParcelFeedRouteItemSchema = openObject(v.looseObject({
   kind: v.picklist(["depot"]),
   depot: v.string(),
-})
+}))
 export type ParcelFeedRouteItem = v.InferOutput<typeof ParcelFeedRouteItemSchema>
 
-export const ParcelFeedRouteItem2Schema = v.looseObject({
+export const ParcelFeedRouteItem2Schema = openObject(v.looseObject({
   kind: v.picklist(["address"]),
   postcode: v.string(),
   /**
@@ -65,7 +93,7 @@ export const ParcelFeedRouteItem2Schema = v.looseObject({
    * Why: haruspex explain parcels.parcel_feed 'route[].line'
    */
   line: v.optional(v.string()),
-})
+}))
 export type ParcelFeedRouteItem2 = v.InferOutput<typeof ParcelFeedRouteItem2Schema>
 
 export const ParcelFeedRowSchema = v.object({
@@ -73,7 +101,7 @@ export const ParcelFeedRowSchema = v.object({
   options: v.optional(ParcelFeedOptionsSchema),
   route: v.pipe(v.array(v.union([ParcelFeedRouteItem2Schema, ParcelFeedRouteItemSchema])), v.minLength(1)),
   /** Any JSON object or array. */
-  extra: v.optional(v.union([v.array(jsonValue), v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue))])),
+  extra: v.optional(v.union([v.array(jsonValue), plainRecord(jsonValue)])),
 })
 export type ParcelFeedRow = v.InferOutput<typeof ParcelFeedRowSchema>
 

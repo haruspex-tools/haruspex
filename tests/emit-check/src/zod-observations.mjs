@@ -45,7 +45,14 @@ const numbers = Object.fromEntries(
       finiteAsReal: Number.isFinite(Math.fround(v)),
     }]))
 
+// An optional key an object doesn't have, by its name: whether the object is taken.
+const absent = Object.fromEntries(['constructor', 'valueOf', 'prototype', 'a'].flatMap((key) => [
+  [key, z.object({ [key]: z.number().optional() }).safeParse({}).success],
+  [`never ${key}`, z.object({ [key]: z.never().optional() }).safeParse({}).success],
+]))
+
 process.stdout.write(JSON.stringify({
+  absent,
   numbers,
   lengths,
   json: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, json.safeParse(v).success])),

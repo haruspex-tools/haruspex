@@ -6,6 +6,8 @@ import {
   type ComponentsNode,
   type GetAssemblyRow,
   type ListItemsRow,
+  type PartsByNameNode,
+  type PartsInAListNode,
 } from '../generated/trees.zod'
 
 // A tree three levels deep: a leaf has no components key (FOR JSON over no rows is NULL, so the key is left out).
@@ -53,6 +55,13 @@ export const tagWithoutNote: ListItemsRow = { ...item, tag: { id: 7 } }
 
 // @ts-expect-error The text is a string, not the object.
 export const textAsObject: ListItemsRow = { ...item, relatedText: { id: 7, title: 'Hose', category: 'Garden' } }
+
+// A null inside a map or an array of the type itself is a null there, and what isn't null is the type again.
+export const byName: PartsByNameNode = { parts: { Wheel: { parts: { Rim: null } }, Bolt: null } }
+export const inAList: PartsInAListNode = { parts: [null, { parts: [null] }, {}] }
+
+// @ts-expect-error A part in the map is null or an object, at any depth.
+export const wrongPart: PartsByNameNode = { parts: { Wheel: { parts: { Rim: 'cast' } } } }
 
 // The schema parses a tree at run time too; parse's result has the same type.
 export const parsed: ComponentsNode = ComponentsNodeSchema.parse(wheel)

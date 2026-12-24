@@ -27,8 +27,6 @@ EOMONTH('ab'): 241
 EOMONTH(N'ab'): 241
 EOMONTH(dt, i): 517
 EOMONTH(dt, d52): 517
-EOMONTH(dt, sv): refused 260
-EOMONTH(dt, j): refused 206
 EOMONTH(dt, 'ab'): 245
 EOMONTH(dt, N'ab'): 245
 DATEFROMPARTS(12345, 1, 1): 289
@@ -70,7 +68,6 @@ JSON_VALUE(vx, '$.a'): 13609
 JSON_VALUE(nc3, '$.a'): 13609
 JSON_VALUE(nv10, '$.a'): 13609
 JSON_VALUE(nvx, '$.a'): 13609
-JSON_VALUE(sv, '$.a'): refused 8116
 DECOMPRESS(bin4): 9826
 PARSE('ab' AS int): 9819
 PARSE(N'ab' AS int): 9819

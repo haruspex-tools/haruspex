@@ -75,7 +75,7 @@ public class ValibotArrayTests
     {
         var module = ValibotEmitter.Emit(Document).Expected();
 
-        Assert.All(Passable.Keys, name => Assert.Matches($@"(?m)^(?:export )?const \w+ = noArray\(v\.\w+\({{\n(?:  .*\n)*}}\)\)\nexport type {name} |^export const {name}Schema = shape", module));
+        Assert.All(Passable.Keys, name => Assert.Matches($@"(?m)^(?:export )?const \w+ = noArray\((?:openObject\()?v\.\w+\({{\n(?:  .*\n)*}}\)\)\)?\nexport type {name} |^export const {name}Schema = shape", module));
         Assert.All(Safe.Keys, name => Assert.Contains($"export const {name}Schema = v.object({{\n", module, StringComparison.Ordinal));
     }
 

@@ -16,6 +16,7 @@ JSON each run sends, so the runs carry the edges: a `smallint` at both its bound
 | `crate.set_mode` | `JSON_VALUE(@options, 'strict $.mode')` and `JSON_QUERY(@options, '$.limits')` as variables' initial values, certain to run: an object only, `mode` a required scalar, `limits` an optional object or array |
 | `crate.read_totals` | `bigint`, `decimal`, `bit`, `date` and `uniqueidentifier` columns, each converting its value from the JSON text: what each keeps |
 | `crate.label_crate` | a `varchar(10)` column under a UTF-8 collation, which counts bytes where the schema counts characters |
+| `crate.tag_crate` | columns too short for some numbers and booleans, which arrive as their text: `varchar(3)` takes a number of three characters and no boolean, `varchar(4)` takes `true`, `varchar(5)` takes both, and `varchar(25)` every number |
 | `crate.check_manifest` | `ISJSON(@manifest)`, a use other than a read, which lets text that isn't JSON through: the parameter stays a string |
 | `crate.first_sku` | a path with an index step, which isn't read: the parameter stays a string |
 | `crate.place_order` | the order passed whole to `crate.place_lines` by a call certain to run: it takes what `place_lines` reads, `sku` required |

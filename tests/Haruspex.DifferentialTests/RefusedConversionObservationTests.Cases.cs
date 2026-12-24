@@ -37,7 +37,9 @@ public partial class RefusedConversionObservationTests
     /// <summary>Statements of a procedure and a trigger, after <see cref="Declared"/>.</summary>
     private static readonly string[] Statements =
     [
+        "SELECT CHOOSE(@d, 1, 2) AS z",
         "UPDATE @t SET i = @g, j = @f % 2",
+        "SELECT TRY_CAST(@d AS int) AS z",
         "UPDATE @t SET j = @f % 2, i = @g",
         "UPDATE @t SET i = @g, x = @g",
         "UPDATE @t SET x = @g, i = @g",
@@ -359,7 +361,6 @@ public partial class RefusedConversionObservationTests
         "INSERT INTO @t (i, i) VALUES (1, 2, 3)",
         "MERGE @t AS t USING (SELECT 1 AS k) AS s ON t.k = s.k WHEN NOT MATCHED THEN INSERT (i, i) VALUES (1);",
         "SELECT CASE WHEN 1 = 1 THEN 1 WHEN 1 = 2 THEN @d ELSE CAST('/' AS hierarchyid) END AS z",
-        "SELECT CHOOSE(@d, 1, 2) AS z",
         "WITH c AS (SELECT 1 AS n UNION ALL SELECT GETDATE() FROM c) SELECT n FROM c",
         "WITH c AS (SELECT 1 AS n UNION ALL SELECT @d FROM c) SELECT n FROM c",
         "SELECT 1 AS z, 1 UNION ALL SELECT @d",
@@ -386,7 +387,6 @@ public partial class RefusedConversionObservationTests
         "WITH q AS (SELECT i FROM @t) INSERT INTO q (i) VALUES (@g)",
         "WITH c AS (SELECT 1 AS n UNION ALL SELECT @d UNION ALL SELECT n FROM c) SELECT n FROM c",
         "WITH c AS (SELECT 1 AS n UNION ALL SELECT n FROM c UNION ALL SELECT @d) SELECT n FROM c",
-        "SELECT TRY_CAST(@d AS int) AS z",
         "MERGE @t AS t USING (SELECT 1 AS k, @g AS g, @f AS f) AS s ON t.k = s.k WHEN MATCHED THEN UPDATE SET lacking = 1, i = s.g;",
         "SET @n = @g; SELECT 5 AS z FROM dbo.nowhere",
         "SELECT 1 AS z UNION ALL SELECT @d INTERSECT SELECT 1",

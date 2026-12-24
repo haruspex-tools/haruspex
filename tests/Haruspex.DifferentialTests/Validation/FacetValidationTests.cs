@@ -126,6 +126,17 @@ public class FacetValidationTests
     }
 
     [Fact]
+    public void A_set_under_a_collation_is_matched_without_the_characters_a_collation_gives_no_weight()
+    {
+        var facets = new IrFacets(Values: new IrValueSet([new IrValue("a\U0001D11E", true)], IrValueMatch.Collation, [From]));
+
+        Assert.Empty(Row(Text("nvarchar(9)", facets), "a").Violations);
+        Assert.Empty(Row(Text("nvarchar(9)", facets), "\U0001D11EA").Violations);
+        Assert.Single(Row(Text("nvarchar(9)", facets), "").Violations);
+        Assert.Single(Row(Text("nvarchar(9)", facets), "b\U0001D11E").Violations);
+    }
+
+    [Fact]
     public void A_set_exact_but_for_trailing_spaces_is_matched_after_removing_them()
     {
         var facets = new IrFacets(Values: new IrValueSet([new IrValue("a.b", true)], IrValueMatch.Padded, [From]));

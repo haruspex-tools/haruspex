@@ -93,7 +93,8 @@ internal static class WeakeningStatements
     /// </param>
     private static void Read(TSqlFragment root, IEnumerable<TSqlStatement> statements, string file, SchemaDeclarations into, bool deployment, bool caller)
     {
-        var topLevel = statements.ToHashSet(ReferenceEqualityComparer.Instance);
+        List<TSqlStatement> written = [.. statements];
+        var topLevel = written.ToHashSet<object>(ReferenceEqualityComparer.Instance);
         var found = new Found();
         root.Accept(found);
         SourceLocation At(TSqlFragment fragment) => SyntaxReader.Span(file, fragment).Start;
@@ -102,7 +103,7 @@ internal static class WeakeningStatements
         var defined = topLevel.OfType<CreateTableStatement>().Where(_ => !deployment)
             .GroupBy(c => SyntaxReader.Name(c.SchemaObjectName))
             .ToDictionary(g => g.Key, g => g.Max(c => c.StartOffset));
-        var bodies = topLevel.OfType<TSqlStatement>().Where(s => s is ProcedureStatementBody or FunctionStatementBody or TriggerStatementBody).ToList();
+        var bodies = new ModuleBodies([.. written.Where(s => s is ProcedureStatementBody or FunctionStatementBody or TriggerStatementBody)]);
 
         foreach (var statement in found.Statements)
         {
@@ -136,7 +137,7 @@ internal static class WeakeningStatements
             }
 
             ReadKeyDisables(statement, At(statement), into);
-            var inBody = InBody(statement, bodies);
+            var inBody = bodies.Holds(statement);
             if (!DroppedBeforeItsCreate(statement, defined, bodies))
                 ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), inBody || caller, into);
 
@@ -370,9 +371,9 @@ internal static class WeakeningStatements
     /// The script runs in its order, so the <c>CREATE TABLE</c> after the drop is the table that stands, as the last definition
     /// of a procedure in its script is (decision 0080); one in a body may run after it, and stays a change.
     /// </summary>
-    private static bool DroppedBeforeItsCreate(TSqlStatement statement, Dictionary<ObjectName, int> defined, List<TSqlStatement> bodies) =>
+    private static bool DroppedBeforeItsCreate(TSqlStatement statement, Dictionary<ObjectName, int> defined, ModuleBodies bodies) =>
         statement is DropTableStatement drop
-        && !bodies.Any(b => drop.StartOffset >= b.StartOffset && drop.StartOffset < b.StartOffset + b.FragmentLength)
+        && bodies.Around(drop) is null
         && drop.Objects.All(o => defined.TryGetValue(SyntaxReader.Name(o), out var created) && created > drop.StartOffset);
 
     /// <summary>The objects of <paramref name="objects"/> named <paramref name="name"/>, in any schema; <c>dbo</c>'s when none is.</summary>
@@ -381,10 +382,6 @@ internal static class WeakeningStatements
         var named = objects.Where(o => o.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Distinct().ToList();
         return named.Count > 0 ? named : [new ObjectName("dbo", name)];
     }
-
-    /// <summary>Whether <paramref name="statement"/> is inside a procedure's, function's or trigger's body.</summary>
-    private static bool InBody(TSqlStatement statement, List<TSqlStatement> bodies) =>
-        bodies.Any(b => !ReferenceEquals(b, statement) && statement.StartOffset >= b.StartOffset && statement.StartOffset < b.StartOffset + b.FragmentLength);
 
     private static bool IsTemporary(SchemaObjectName name) => name.BaseIdentifier.Value.StartsWith('#');
 

@@ -62,18 +62,28 @@ public class ValibotObservationTests
     /// <summary>
     /// <c>v.object</c>, <c>v.looseObject</c>, <c>v.strictObject</c> and <c>v.record</c> take an array where every key is optional,
     /// reading it as an object of its indexes, so the module writes such an object through a helper (decision 0215); <c>v.object</c> drops
-    /// an unknown key and <c>v.strictObject</c> refuses one; <c>v.tuple</c> drops an extra item, so the emitter writes
+    /// an unknown key and <c>v.strictObject</c> refuses one; <c>v.record</c> and <c>v.looseObject</c> drop a value's own
+    /// <c>constructor</c> and <c>prototype</c>, unchecked, unless its entries list them, so each is written through a helper that lists them; <c>v.tuple</c> drops an extra item, so the emitter writes
     /// <c>v.strictTuple</c>, which refuses one; and a key whose schema pipes <c>v.optional</c> into a description stays optional.
     /// </summary>
     [Fact]
     public void Objects_take_arrays_tuples_drop_extra_items_and_a_described_optional_key_stays_optional() =>
         Assert.Equal(
             [
-                "a described optional key may be left out", "looseObject gives [{}] as {\"0\":{}}", "looseObject takes []", "object drops an unknown key",
-                "object takes [1]", "object takes []", "object with a required length takes [1, 2]", "record gives [{}] as {\"0\":{}}", "record takes [1]",
-                "strictObject refuses an unknown key", "strictObject takes []", "strictTuple refuses an extra item", "tuple drops an extra item",
+                "a described optional key may be left out", "looseObject drops constructor and prototype", "looseObject gives [{}] as {\"0\":{}}", "looseObject takes []", "object drops an unknown key",
+                "object takes [1]", "object takes []", "object with a required length takes [1, 2]",
+                "objectWithRest keeps them where they are listed", "record drops constructor and prototype, unchecked", "record gives [{}] as {\"0\":{}}", "record takes [1]",
+                "strictObject refuses an unknown key", "strictObject refuses constructor", "strictObject takes []", "strictTuple refuses an extra item", "tuple drops an extra item",
             ],
             Holding("objects"));
+
+    /// <summary>
+    /// An optional key named as a member every object inherits is read from the object's prototype where the object lacks it, and refused: why such
+    /// a key stops the run (HAR5011, decision 0092). <c>prototype</c> is a member of functions alone.
+    /// </summary>
+    [Fact]
+    public void An_absent_key_named_as_a_member_every_object_inherits_is_checked_as_that_member() =>
+        Assert.Equal(["a", "never a", "never prototype", "prototype"], Holding("absent"));
 
     /// <summary>
     /// The keys an array has beside its indexes, each one a required key of a schema that takes <c>[]</c>: the list that decides which

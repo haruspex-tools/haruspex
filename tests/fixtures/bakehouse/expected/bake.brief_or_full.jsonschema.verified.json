@@ -9,7 +9,24 @@
         {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/BriefOrFullRow"
+            "$ref": "#/$defs/BriefOrFullRow",
+            "type": "object",
+            "properties": {
+              "sales": {
+                "description": "Left out when null: empty-subquery (procedures/brief_or_full.sql:11:9).",
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/BriefOrFullSale",
+                  "type": "object",
+                  "properties": {
+                    "loaves": {
+                      "not": {}
+                    }
+                  }
+                },
+                "minItems": 1
+              }
+            }
           }
         },
         {

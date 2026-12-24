@@ -64,6 +64,7 @@ filegroupproperty
 filegroups
 fileproperty
 filetable
+fillfactor
 fixeddrives
 fmtonly
 formatfile
@@ -114,6 +115,7 @@ nodetype
 noexec
 noexpand
 nonclustered
+norecompute
 norminf
 nowait
 ntext
@@ -171,6 +173,7 @@ semanticsimilaritydetailstable
 semanticsimilaritytable
 serverproperty
 sessionproperty
+setuser
 showplan
 signbyasymkey
 signbycert
@@ -196,6 +199,7 @@ tablesample
 Tamazight
 tablock
 tempdb
+textimage
 textptr
 textsize
 textvalid

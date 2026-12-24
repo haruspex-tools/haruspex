@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Valibot.Model;
+using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 using Haruspex.Tests.Emit.Zod;
 
@@ -161,4 +162,45 @@ public class ValibotVerdictTests
         ["value"] = value,
         ["accepted"] = accepted,
     };
+
+    /// <summary>
+    /// A row of a map of numbers, an open object, an open object that lists <c>constructor</c> itself, and any JSON.
+    /// </summary>
+    private static IrDocument AnyKeys() => new(
+        new IrSource("tsql"),
+        [new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [], [new IrResult(IrEncoding.Json, new IrArray(new IrRef("Row")), [])])],
+        new Dictionary<string, IrObjectType>
+        {
+            ["Row"] = new(
+            [
+                new IrField("map", new IrRecord(Int, []), IrPresence.Optional, []), new IrField("open", new IrRef("Open"), IrPresence.Optional, []),
+                new IrField("listed", new IrRef("Listed"), IrPresence.Optional, []), new IrField("any", new IrAnyJson(), IrPresence.Optional, []),
+            ]),
+            ["Open"] = new([new IrField("model", new IrScalar(IrScalarKind.String, null, null), IrPresence.Always, [])]) { Open = true },
+            ["Listed"] = new([new IrField("constructor", Int, IrPresence.Always, [])]) { Open = true },
+        },
+        []);
+
+    /// <summary>
+    /// A map, an open object and any JSON keep every key and check every value of theirs, <c>constructor</c> and <c>prototype</c> included, which
+    /// Valibot's own drop unchecked. The Zod module is held to the same cases.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"map":{"a":1,"constructor":2,"prototype":3}}""", true)]
+    [InlineData("""{"map":{"prototype":3}}""", true)]
+    [InlineData("""{"map":{"a":1,"constructor":"x"}}""", false)]
+    [InlineData("""{"map":{"constructor":1,"prototype":"x"}}""", false)]
+    [InlineData("""{"map":{"constructor":1,"a":"x"}}""", false)]
+    [InlineData("""{"open":{"model":"m","constructor":"Lodge","prototype":null,"wheels":4}}""", true)]
+    [InlineData("""{"open":{"model":"m","prototype":null}}""", true)]
+    [InlineData("""{"open":{"model":1,"constructor":"Lodge"}}""", false)]
+    [InlineData("""{"listed":{"constructor":1,"prototype":"x"}}""", true)]
+    [InlineData("""{"listed":{"constructor":"x","prototype":"x"}}""", false)]
+    [InlineData("""{"any":{"constructor":[{"prototype":{"constructor":null}}]}}""", true)]
+    public void A_value_of_any_keys_keeps_and_checks_every_key(string row, bool accepted)
+    {
+        JsonArray Cases() => [new JsonObject { ["schema"] = "RowSchema", ["value"] = JsonNode.Parse(row), ["accepted"] = accepted, ["kept"] = accepted }];
+        ZodVerdictTests.Verdicts("module.ts", ValibotEmitter.Emit(AnyKeys()).Expected(), Cases());
+        ZodVerdictTests.Verdicts("module.ts", ZodEmitter.Emit(AnyKeys()).Expected(), Cases());
+    }
 }

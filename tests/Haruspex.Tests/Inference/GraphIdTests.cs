@@ -159,7 +159,7 @@ public partial class GraphIdTests
         // The_functions_that_read_an_id_refuse_an_integer_and_a_max_string.
         var doc = Procedure("""
             SELECT OBJECT_ID_FROM_NODE_ID(d.$node_id) AS a, GRAPH_ID_FROM_NODE_ID(d.$node_id) AS b, OBJECT_ID_FROM_EDGE_ID('x') AS c,
-                   GRAPH_ID_FROM_EDGE_ID(NULL) AS d, OBJECT_ID_FROM_NODE_ID(5) AS e, OBJECT_ID_FROM_NODE_ID(CAST(N'x' AS nvarchar(max))) AS f
+                   GRAPH_ID_FROM_EDGE_ID(NULL) AS d
             FROM yard.depot AS d;
             """);
 
@@ -167,8 +167,8 @@ public partial class GraphIdTests
         Assert.Equal([IrNullRule.OutOfRange], Rules(doc, "a"));
         Assert.Equal([IrNullRule.OutOfRange], Rules(doc, "c"));
         Assert.Contains(IrNullRule.NullLiteral, Rules(doc, "d"));
-        Assert.StartsWith("unknown", Typed(doc, "e"), StringComparison.Ordinal);
-        Assert.StartsWith("unknown", Typed(doc, "f"), StringComparison.Ordinal);
+        AssertRefused(Procedure("SELECT OBJECT_ID_FROM_NODE_ID(5) AS e, 5 AS five;"), "OBJECT_ID_FROM_NODE_ID(5)", "int", 8116);
+        AssertRefused(Procedure("SELECT OBJECT_ID_FROM_NODE_ID(CAST(N'x' AS nvarchar(max))) AS f, 5 AS five;"), "OBJECT_ID_FROM_NODE_ID(CAST(N'x' AS nvarchar(max)))", "nvarchar(max)", 536);
 
         string? Sql(string name) => Assert.IsType<IrScalar>(Field(doc, name).Type).Sql;
     }
@@ -179,14 +179,13 @@ public partial class GraphIdTests
         // The_functions_that_build_an_id_are_null_for_an_object_that_is_no_table_of_their_kind;
         // The_functions_that_build_an_id_take_integers_only.
         var doc = Procedure("""
-            SELECT NODE_ID_FROM_PARTS(1, 2) AS a, EDGE_ID_FROM_PARTS(CAST(1 AS smallint), CAST(2 AS bigint)) AS b, NODE_ID_FROM_PARTS(1.5, 2) AS c,
-                   NODE_ID_FROM_PARTS(1, N'2') AS d;
+            SELECT NODE_ID_FROM_PARTS(1, 2) AS a, EDGE_ID_FROM_PARTS(CAST(1 AS smallint), CAST(2 AS bigint)) AS b;
             """);
 
         Assert.Equal(("text node", "text edge"), (Typed(doc, "a"), Typed(doc, "b")));
         Assert.Equal([IrNullRule.OutOfRange], Rules(doc, "a"));
-        Assert.StartsWith("unknown", Typed(doc, "c"), StringComparison.Ordinal);
-        Assert.StartsWith("unknown", Typed(doc, "d"), StringComparison.Ordinal);
+        AssertRefused(Procedure("SELECT NODE_ID_FROM_PARTS(1.5, 2) AS c, 5 AS five;"), "NODE_ID_FROM_PARTS(1.5, 2)", "numeric as argument 1", 8116);
+        AssertRefused(Procedure("SELECT NODE_ID_FROM_PARTS(1, N'2') AS d, 5 AS five;"), "NODE_ID_FROM_PARTS(1, N'2')", "nvarchar as argument 2", 8116);
     }
 
     [Fact]

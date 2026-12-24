@@ -11,11 +11,13 @@ internal sealed class TempDirectory : IDisposable
 
     public string Path { get; }
 
-    public string File(string relativePath, string contents)
+    public string File(string relativePath, string contents) => File(relativePath, System.Text.Encoding.UTF8.GetBytes(contents));
+
+    public string File(string relativePath, byte[] contents)
     {
         var full = System.IO.Path.Combine(Path, relativePath);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(full)!);
-        System.IO.File.WriteAllText(full, contents);
+        System.IO.File.WriteAllBytes(full, contents);
         return full;
     }
 

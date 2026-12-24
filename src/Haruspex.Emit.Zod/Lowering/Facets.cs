@@ -46,7 +46,8 @@ namespace Haruspex.Emit.Zod.Lowering;
 /// <c>MssqlDriverObservationTests.A_rowset_bigint_arrives_as_the_text_of_its_digits</c>), so it is checked as text: digits in the
 /// form the driver writes them, then its range, the type's or a CHECK's, compared as a JavaScript <c>bigint</c>, which holds every
 /// value exactly (<see cref="BigIntText"/>).</para>
-/// <para><b>Strings.</b> Zod counts a string's length in code points; <c>nvarchar(n)</c> counts UTF-16 code units, of which a
+/// <para><b>Strings.</b> This is of a string read; one sent is held to its length as the server counts it
+/// (<see cref="AtMost"/>). Zod counts a string's length in code points; <c>nvarchar(n)</c> counts UTF-16 code units, of which a
 /// code point is one or two, and <c>varchar(n)</c> bytes, of which it is one in a single-byte collation and up to four in UTF-8 or
 /// two in a double-byte one. So <c>n</c> is always a maximum, and a fixed length (<c>nchar(n)</c>, <c>char(n)</c>) or a minimum is
 /// a minimum only of the fewest code points it can hold: <c>.length(n)</c> only in a single-byte collation (or for one code unit),
@@ -61,7 +62,12 @@ internal static partial class Facets
     private static readonly BigInteger SafeInteger = BigInteger.Pow(2, 53);
 
     /// <summary>A string, with its value set, pattern and length as checks, and a note for each fact left out or weakened.</summary>
-    public static ZodExpression String(IrScalar scalar)
+    /// <param name="scalar">The string.</param>
+    /// <param name="sent">
+    /// Whether a caller sends it, in a parameter's inferred JSON: its length is then checked as the server counts it
+    /// (<see cref="AtMost"/>), since a longer string is cut without an error.
+    /// </param>
+    public static ZodExpression String(IrScalar scalar, bool sent = false)
     {
         var facets = scalar.Facets;
         if (facets?.Values is { Match: IrExactMatch } exact && exact.Items.All(i => i.IsString))
@@ -82,6 +88,9 @@ internal static partial class Facets
             var items = padded.Items.Select(i => i.Text.TrimEnd(' ')).Distinct(StringComparer.Ordinal);
             code = code.Then("regex", new PaddedValues([.. items]));
         }
+
+        if (sent && facets?.Length is { Unit: not IrLengthUnit.CodePoints } longest)
+            return WithNotes(AtMost(code, scalar, longest, inTable: false), notes);
 
         // Zod counts a string's length in code points (observed: ZodObservationTests), and SQL Server in UTF-16 code units or
         // bytes, of which a code point takes one or more. So the length is a maximum of code points, and a fixed length or a minimum
@@ -108,6 +117,42 @@ internal static partial class Facets
 
         return WithNotes(code, notes);
     }
+
+    /// <summary>
+    /// <paramref name="code"/> refusing a string longer than <paramref name="length"/>, for one a caller sends. A length in UTF-16
+    /// code units is exact, as JavaScript's <c>length</c> counts them, and so is one in bytes of UTF-8, which a <c>TextEncoder</c>
+    /// counts. One in bytes of another code page is checked in code units, of which a character takes no more than it takes bytes:
+    /// necessary but, outside a single-byte code page, not enough.
+    /// </summary>
+    /// <remarks>
+    /// Not <c>.max(n)</c>: Zod 4.6.7 counts a string's length in code points, so a character outside the Basic Multilingual Plane
+    /// counts once, where SQL Server counts two code units, and a value of <c>n</c> code points but more code units would pass
+    /// and be cut short (<c>ParameterAcceptanceTests</c>, <c>MssqlFunctionTests</c>).
+    /// </remarks>
+    /// <param name="code">The string's schema.</param>
+    /// <param name="scalar">The string, whose type the error names.</param>
+    /// <param name="length">Its length.</param>
+    /// <param name="inTable">Whether it is a column of a table-valued parameter's row, which the server refuses rather than cuts.</param>
+    public static ZodExpression AtMost(ZodExpression code, IrScalar scalar, IrLength length, bool inTable)
+    {
+        var n = length.Value.ToString(CultureInfo.InvariantCulture);
+        var loses = $"which {TooLong(scalar, length, inTable)}";
+        return length is { Unit: IrLengthUnit.Bytes, Encoding: IrByteEncoding.Utf8 }
+            ? code.Then("refine", new Utf8BytesAtMost(length.Value), Error($"More than {n} bytes of UTF-8, {loses}"))
+            : code.Then("refine", new UnitsAtMost(length.Value), Error($"More than {n} UTF-16 code units, {loses}"));
+    }
+
+    /// <summary>What becomes of text longer than <paramref name="length"/>: cut by a type, refused in a table's column, and read as NULL by <c>JSON_VALUE</c>, whose limit is the engine's.</summary>
+    private static string TooLong(IrScalar scalar, IrLength length, bool inTable) =>
+        length.From is { Kind: IrFactSourceKind.Engine } engine ? $"{engine.Ref} reads as NULL"
+        : $"{scalar.Sql ?? "the string"} {(inTable ? "doesn't hold" : "would cut short")}";
+
+    private static ObjectLiteral Error(string message) => new([new ZodProperty("error", new Text(message))]);
+
+    /// <summary><paramref name="number"/> refusing a number whose text is longer than what the procedure reads it as keeps, which the error names.</summary>
+    public static ZodExpression TextAtMost(ZodExpression number, IrTextLimit limit) => number is Noted noted
+        ? new Noted(TextAtMost(noted.Expression, limit), noted.Note)
+        : number.Then("refine", new TextAtMost(limit.Most), Error($"A number of more than {limit.Most.ToString(CultureInfo.InvariantCulture)} characters, which {limit.Text.Sql ?? "its text"} doesn't keep whole"));
 
     /// <summary><paramref name="code"/> with its notes, which its reader meets in the order given.</summary>
     private static ZodExpression WithNotes(ZodExpression code, IEnumerable<ZodNote> notes) =>

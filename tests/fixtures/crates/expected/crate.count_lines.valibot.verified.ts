@@ -25,7 +25,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
       return undefined
     }
     for (const key of Object.keys(item)) {
-      const path = toJsonAt((item as Record<string, unknown>)[key])
+      const path = toJsonAt(Reflect.get(item, key))
       if (path !== undefined) return [key, ...path]
     }
     return undefined
@@ -38,7 +38,7 @@ const sentJson = (value: unknown, fail: (message: string) => void): string => {
     const parents = new WeakMap<object, readonly [object, string]>()
     let at: (string | number)[] | undefined
     try {
-      JSON.stringify(value, function (this: Record<string, unknown>, key: string, item: unknown): unknown {
+      JSON.stringify(value, function (this: object, key: string, item: unknown): unknown {
         if (typeof item === 'object' && item !== null) parents.set(item, [this, key])
         else if (typeof item === 'bigint' && at === undefined) {
           at = []
@@ -89,18 +89,18 @@ export const CountLinesRowSchema = v.object({
 export type CountLinesRow = v.InferOutput<typeof CountLinesRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapead22df = v.strictObject({
-  sku: v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite()), v.boolean()])),
+const shapec030f2 = v.strictObject({
+  sku: v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite(), v.check((value) => String(value).length <= 20, "A number of more than 20 characters, which varchar(20) doesn't keep whole")), v.boolean()])),
 })
 
-export const CountLinesLinesSchema = shapead22df
+export const CountLinesLinesSchema = shapec030f2
 export type CountLinesLines = v.InferOutput<typeof CountLinesLinesSchema>
 
 export const CountLinesLines2Schema = noArray(v.strictObject({
 }))
 export type CountLinesLines2 = v.InferOutput<typeof CountLinesLines2Schema>
 
-export const CountLinesLines3Schema = shapead22df
+export const CountLinesLines3Schema = shapec030f2
 export type CountLinesLines3 = v.InferOutput<typeof CountLinesLines3Schema>
 
 /** crate.count_lines: its parameters, checked before anything is sent. */

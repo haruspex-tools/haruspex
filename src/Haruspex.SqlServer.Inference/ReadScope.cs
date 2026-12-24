@@ -81,9 +81,9 @@ internal sealed class ReadScope
 
     /// <summary>
     /// The expression being read as a value that <c>json_object</c> or <c>json_array</c> writes into its JSON, where a CASE or IIF
-    /// whose last result is JSON built here nests as JSON whatever the plan (observed:
-    /// A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds,
-    /// A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_whatever_the_query_but_not_in_json_modify).
+    /// whose last result is JSON built here nests as JSON, unless it is in a query without a FROM clause or is folded to a shorter type (observed:
+    /// A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_over_a_whole_table,
+    /// A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_in_any_query_with_a_from_but_not_in_json_modify).
     /// Not <c>json_modify</c>'s new value, which the plan decides. Only the expression
     /// itself: inside it, or through a column or variable, it nests as its own reader decides.
     /// </summary>

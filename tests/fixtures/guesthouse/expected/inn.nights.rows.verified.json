@@ -1,0 +1,23 @@
+{
+  "procedure": "inn.nights",
+  "runs": [
+    {
+      "run": "nights, the short one",
+      "results": [
+        { "json": "[{\"id\":1,\"nights\":{\"total\":3}},{\"id\":2,\"nights\":{\"total\":4}},{\"id\":3,\"nights\":{}},{\"id\":4,\"nights\":{\"total\":3}},{\"id\":5,\"nights\":{\"total\":2}}]" }
+      ]
+    },
+    {
+      "run": "nights, the long one",
+      "results": [
+        { "json": "[{\"id\":1,\"nights\":{\"101\":2,\"best\":1}},{\"id\":2,\"nights\":{\"best\":4}},{\"id\":3},{\"id\":4,\"nights\":{\"total\":3}},{\"id\":5,\"nights\":{\"prototype\":2}}]" }
+      ]
+    },
+    {
+      "run": "nights, no guests",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

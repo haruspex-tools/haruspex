@@ -56,7 +56,7 @@ public class QueryOnlyScriptsTests
         { "Tables", "CREATE TABLE garden.plant (id int NOT NULL);" },
         { "TableChanges", "ALTER TABLE garden.plant ADD note nvarchar(20) NULL;" },
         { "PeriodDrops", "ALTER TABLE garden.plant DROP PERIOD FOR SYSTEM_TIME;" },
-        { "AddedKeys", "ALTER TABLE garden.plant ADD CONSTRAINT pk_plant PRIMARY KEY (id);" },
+        { "AddedKeys", "ALTER TABLE garden.plant ADD PRIMARY KEY (id);" },
         { "FullTextKeys", "CREATE FULLTEXT INDEX ON garden.plant (name) KEY INDEX pk_plant;" },
         { "UserTypes", "CREATE TYPE garden.height FROM decimal(5, 2) NOT NULL;" },
         { "Procedures", "CREATE PROCEDURE garden.p AS SELECT 1 AS one;" },
@@ -66,11 +66,13 @@ public class QueryOnlyScriptsTests
         { "FunctionChanges", "ALTER FUNCTION garden.f() RETURNS int AS BEGIN RETURN 2; END;" },
         { "Views", "CREATE VIEW garden.v AS SELECT 1 AS one;" },
         { "Sequences", "CREATE SEQUENCE garden.tag AS int;" },
+        { "Schemas", "CREATE SCHEMA garden;" },
+        { "AddedConstraints", "ALTER TABLE garden.plant ADD CONSTRAINT ck_plant CHECK (id > 0);" },
         { "Synonyms", "CREATE SYNONYM garden.s FOR garden.plant;" },
         { "ConditionalSynonyms", "IF 1 = 1 CREATE SYNONYM garden.s FOR garden.plant;" },
         { "Triggers", "CREATE TRIGGER garden.t ON garden.plant AFTER INSERT AS SELECT 1 AS one;" },
         { "DdlTriggers", "CREATE TRIGGER t ON DATABASE FOR CREATE_TABLE AS PRINT 'made';" },
-        { "CascadingKeys", "ALTER TABLE garden.water_log ADD CONSTRAINT fk_plant FOREIGN KEY (plant_id) REFERENCES garden.plant (id) ON DELETE CASCADE;" },
+        { "CascadingKeys", "ALTER TABLE garden.water_log ADD FOREIGN KEY (plant_id) REFERENCES garden.plant (id) ON DELETE CASCADE;" },
         { "Enforcement", "ALTER TABLE garden.plant NOCHECK CONSTRAINT ck_height;" },
         { "MaskChanges", "ALTER TABLE garden.plant ALTER COLUMN name ADD MASKED WITH (FUNCTION = 'default()');" },
         { "KeyDisables", "ALTER INDEX ix_plant ON garden.plant DISABLE;" },
@@ -143,8 +145,11 @@ public class QueryOnlyScriptsTests
         }),
     ];
 
+    /// <summary>The records that only cast doubt on what the others hold, which aren't counted: a script of <c>SELECT … INTO</c> may be a query.</summary>
+    private static readonly string[] OnlyDoubts = ["DroppedSchemas", "OtherNames", "TakenAway"];
+
     private static IEnumerable<string> RecordNames() =>
-        typeof(SchemaDeclarations).GetProperties().Where(p => p.Name != nameof(SchemaDeclarations.IsEmpty)).Select(p => p.Name);
+        typeof(SchemaDeclarations).GetProperties().Select(p => p.Name).Except([nameof(SchemaDeclarations.IsEmpty), .. OnlyDoubts]);
 
     /// <summary>
     /// Every record of <c>SchemaDeclarations</c> is one <see cref="SchemaDeclarations.IsEmpty"/> counts. A record added there
@@ -154,12 +159,12 @@ public class QueryOnlyScriptsTests
     [Fact]
     public void Every_record_of_the_declarations_is_counted_as_declaring_something()
     {
-        var records = typeof(SchemaDeclarations).GetProperties().Where(p => p.Name != nameof(SchemaDeclarations.IsEmpty)).Select(p => p.Name).Order(StringComparer.Ordinal);
+        var records = RecordNames().Order(StringComparer.Ordinal);
 
         Assert.Equal(
             [
-                "AddedKeys", "AlteredAssemblies", "AnySchemaTableChanges", "Assemblies", "CascadingKeys", "ConditionalSynonyms", "DdlTriggers", "Deployed", "Diagnostics", "Enforcement", "ExtendedProperties", "FullTextKeys", "FunctionChanges", "Functions",
-                "KeyDisables", "MaskChanges", "NameChanges", "OtherNumbers", "PeriodDrops", "ProcedureChanges", "Procedures", "Sequences", "Synonyms", "TableChanges", "Tables", "Triggers",
+                "AddedConstraints", "AddedKeys", "AlteredAssemblies", "AnySchemaTableChanges", "Assemblies", "CascadingKeys", "ConditionalSynonyms", "DdlTriggers", "Deployed", "Diagnostics", "Enforcement", "ExtendedProperties", "FullTextKeys", "FunctionChanges", "Functions",
+                "KeyDisables", "MaskChanges", "NameChanges", "OtherNumbers", "PeriodDrops", "ProcedureChanges", "Procedures", "Schemas", "Sequences", "Synonyms", "TableChanges", "Tables", "Triggers",
                 "UnreadDeployments", "UserTypes", "Views", "XmlSchemaAdditions", "XmlSchemaCollections",
             ],
             records);

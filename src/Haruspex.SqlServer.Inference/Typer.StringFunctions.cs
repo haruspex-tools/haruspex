@@ -129,7 +129,7 @@ internal sealed partial class Typer
 
     /// <summary>
     /// <c>REPLICATE(s, n)</c>: s's type varying, as long as s times a literal n (from 1) up to 8000 bytes, or 8000 bytes when n
-    /// isn't a literal; max staying max. NULL when n is negative (observed:
+    /// is never folded (<see cref="MayBeFolded"/>); max staying max. NULL when n is negative (observed:
     /// Replicate_and_space_are_as_long_as_a_literal_count_allows_up_to_8000_bytes_and_null_for_a_negative_one). The literal 0 is
     /// described oddly (varchar(2), whatever s) and is not modelled.
     /// </summary>
@@ -144,13 +144,15 @@ internal sealed partial class Typer
         var count = NumberOf(call.Parameters[1]);
         if (count is <= 0)
             return NotModelled(call, "REPLICATE by a count of 0 or less is not modelled.");
+        if (!type.IsMax && MayBeFolded(call, call.Parameters[1]) is { } folded)
+            return folded;
         var length = type.IsMax ? -1 : count is { } n ? (int)Math.Min(type.Length * n, most) : most;
         var because = count is null ? NullReasons.Join(Reasons(values), [OutOfRangeAt(call)]) : Reasons(values);
         return Typed(ScalarType.CharacterString(type.IsNational, varying: true, length), because, call);
     }
 
     /// <summary>
-    /// <c>SPACE(n)</c>: varchar of a literal n (at least 1) up to 8000, or 8000 when n isn't a literal; NULL when n is negative
+    /// <c>SPACE(n)</c>: varchar of a literal n (at least 1) up to 8000, or 8000 when n is never folded (<see cref="MayBeFolded"/>); NULL when n is negative
     /// (observed in the same test as <c>REPLICATE</c>). A bigint is not modelled.
     /// </summary>
     private Value Space(FunctionCall call, ReadScope scope)
@@ -163,6 +165,8 @@ internal sealed partial class Typer
         var count = NumberOf(call.Parameters[0]);
         if (count is < 0)
             return NotModelled(call, "SPACE of a negative count is not modelled.");
+        if (MayBeFolded(call, call.Parameters[0]) is { } folded)
+            return folded;
         var length = count is { } n ? (int)Math.Clamp(n, 1, BuiltInType.MostBytes) : BuiltInType.MostBytes;
         var because = count is null ? NullReasons.Join(value.NullableBecause, [OutOfRangeAt(call)]) : value.NullableBecause;
         return Typed(ScalarType.CharacterString(national: false, varying: true, length), because, call);
@@ -170,7 +174,7 @@ internal sealed partial class Typer
 
     /// <summary>
     /// <c>STUFF(s, start, length, r)</c>: varying, nvarchar when s or r is, max when either is; otherwise as long as both less
-    /// what a literal length deletes from a literal start, or 8000 bytes. NULL when s, start or length is, and for a start of 0 or
+    /// what a literal length deletes from a literal start, or 8000 bytes where neither may be folded (<see cref="MayBeFolded"/>). NULL when s, start or length is, and for a start of 0 or
     /// past s's end, a negative length or an empty s, none of which the types rule out; a NULL r only deletes (observed:
     /// Stuff_is_as_long_as_its_strings_less_a_literal_length_and_null_for_a_start_or_length_it_cannot_use).
     /// </summary>
@@ -203,6 +207,10 @@ internal sealed partial class Typer
             if (sum < 1 || sum > most)
                 return NotModelled(call, "this length of STUFF's result is not modelled.");
             length = (int)sum;
+        }
+        else if (MayBeFolded(call, call.Parameters[1], call.Parameters[2]) is { } folded)
+        {
+            return folded;
         }
         else
         {
@@ -281,7 +289,7 @@ internal sealed partial class Typer
 
     /// <summary>
     /// <c>STR(x [, length [, decimals]])</c> of a number: varchar(10), or of a literal length (at least 1), or 8000 when the
-    /// length isn't a literal. NULL when the length isn't one from 1 to 8000 or the decimals aren't a literal; a number too long
+    /// length is never folded (<see cref="MayBeFolded"/>). NULL when the length isn't one from 1 to 8000 or the decimals aren't a literal; a number too long
     /// for the length gives stars, not NULL (observed:
     /// Str_is_varchar_of_its_literal_length_10_by_default_and_null_for_a_length_it_cannot_use).
     /// </summary>
@@ -295,6 +303,8 @@ internal sealed partial class Typer
         var given = call.Parameters.Count > 1 ? NumberOf(call.Parameters[1]) : 10;
         if (given is < 0 or > 8000)
             return NotModelled(call, "STR of a length outside 0 to 8000 is not modelled.");
+        if (call.Parameters.Count > 1 && MayBeFolded(call, call.Parameters[1]) is { } folded)
+            return folded;
         var length = given is { } n ? (int)Math.Max(n, 1) : BuiltInType.MostBytes;
         var exact = given is > 0 && (call.Parameters.Count < 3 || NumberOf(call.Parameters[2]) is >= 0);
         return Typed(ScalarType.CharacterString(national: false, varying: true, length), exact ? Reasons(values) : NullReasons.Join(Reasons(values), [OutOfRangeAt(call)]), call);

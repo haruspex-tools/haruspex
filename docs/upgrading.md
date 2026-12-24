@@ -193,9 +193,85 @@ examples of what 0.1.0 does, not all of it:
   - **A column compared in the `ON` of a join inside an `OUTER APPLY`, or on an outer join's optional side,** where the column's own table is outside that side, may be null.
   - **A row an existence guard found, read again** `FOR SYSTEM_TIME AS OF`, with `TABLESAMPLE` or with `READPAST`, may not be there.
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
+  - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
+    refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and
+    `PATINDEX` of one are `bigint`. A `varchar` literal over 4,000 characters in a `VALUES` list beside an `N'…'`, in `FROM` or in an
+    `INSERT`, is cut to 4,000, and its set of values holds it cut; cut in an `INSERT`, it is no longer read as JSON. A set operation that
+    mixes operators or nests others in parentheses claims no set of values that holds a string of 4,000 characters or more.
+  - **JSON text that SQL Server may cut** was still read as JSON. It is now a string of the expression's own type, so generated code that
+    parsed it returns the text. It happens to a `varchar` over 4,000 characters, a literal or a column declared to hold JSON, beside an `N'…'`
+    or an `nvarchar` column in a `CASE`, `COALESCE`, set operation or `VALUES`. Where the national string is a literal in ASCII, leave out its `N` to
+    keep the JSON: `IIF(…, d.details, '{}')`. A cast of the column to `nvarchar(max)` keeps the document whole, but its type is then a plain
+    string, as any cast column's is. It also happens to the second argument of an `ISNULL` whose first is of a shorter type, or is a `varchar`
+    when the second is national. Beside `JSON_QUERY` of a string that isn't `max`, which is `nvarchar(4000)`, such a `varchar` is now unknown.
+  - **JSON text that may take another collation** was still read as JSON, and is now a string too. A parameter, a variable or an expression
+    combined with a `varchar` column takes the column's collation, whose code page may turn a character into a quotation mark. It happens
+    unless both are known to be of the database's collation, which a column read through a view, a derived table or a subquery isn't. Declare
+    the parameter `nvarchar` to keep its characters and the JSON. For the same reason a CASE, IIF or COALESCE that the server folds to one
+    string is of an unknown type where another result is a subquery and their lengths differ.
+  - **A string without `N` in a `CHECK`, a filter or a `CASE`** was read as written, though SQL Server first converts it to the database's
+    code page. `CHECK (mark IN ('Ω', 'ok'))` in a database of code page 1252 lets in `O` and refuses `Ω`, but the generated comment, and
+    the union under `"values": "exact"`, named `Ω`; and a `CASE` over such a filter could be typed never null and be null. Now no set is
+    claimed where the text may change. Text outside ASCII keeps its set only where the database's `collation` is known, its code page holds the
+    text, and the column is `nvarchar` or of the same code page. Write `N'Ω'` to compare with the character itself.
+  - **A JSON path or key without `N`** was read as written, though SQL Server converts it to the database's code page too: `'$."Ω"'` finds `O`
+    under code page 1252, and `JSON_OBJECT('Ω': 1)` writes it. One with text outside ASCII now gives an unknown, or for `JSON_VALUE` and `OPENJSON`
+    a plain type, and a parameter's JSON isn't inferred from it, unless the database's `collation` is known and its code page holds the text.
+    Write `N'$."Ω"'`. A path in `OPENJSON … WITH` isn't converted, and is read as before.
+  - **An XML method's path without `N`** was followed in the schema collection as written, though SQL Server converts it as it does a JSON path:
+    `'(/r/Ω)[1]'` was typed never null where the collection requires `Ω`, and SQL Server read `O`. Where the code page isn't known to hold the
+    text, nothing is taken from the collection now. Write `N'(/r/Ω)[1]'`.
+  - **An XML schema collection written without `N`**, by `CREATE` or `ALTER … ADD`, was read as written, though SQL Server converts it too: an
+    enumeration of `Ω` gave `z.enum(["Ω", "ok"])` where SQL Server stores and returns `O`. Where the code page isn't known to hold the text, or
+    its XML declaration names an encoding that may change the text, nothing is taken from it now, and a parameter typed by it doesn't
+    fit a baseline, since its definition isn't known. Write `AS N'…'`.
+  - **A literal continued on the next line**, with a backslash before the line break, held both. The server removes them, so its length, its set
+    of values, and a description or a column's name written so, no longer have them.
+- **`OUTPUT inserted.… INTO` on a table with an `INSTEAD OF` trigger** was typed as the stored row, though SQL Server gives the row the statement
+  proposed: a `NOT NULL` column may be null, and a value may break its `CHECK`. Every column of `inserted` is now nullable there and keeps only its
+  type, or for an `UPDATE` the columns it sets and those computed. `ISNULL` over one is nullable too, as SQL Server drops it; `COALESCE` of the column itself isn't. An identity read this way is 0, not the new row's number. Read the row
+  from the table after the write to have its stored values
+  ([decision 0246](decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md)).
 - **A procedure is executed by its name with every part bracketed**, `request.execute('[sales].[get_order]')`, so a procedure whose name
   holds a space, a quote, a hyphen or a semicolon can be called, where the driver refused every call. A test double that matches the name
   it is given sees the brackets ([decision 0222](decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md)).
+- **A string in the JSON of a parameter**, where haruspex infers it from the procedure, is refused by the Zod module when it is longer in UTF-16 code units
+  than what reads it keeps, as a parameter of its own is and as the Valibot module does. Before, characters outside the Basic Multilingual Plane, such as
+  emoji, counted once, so a string of them could be cut in the middle of one and stored
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A number or a boolean in the JSON of a parameter**, where haruspex infers it from the procedure, is refused when every read of it is as text
+  too short for it, such as `1234567` or `true` where the procedure reads `varchar(3)`. Before, the server stored `123` or `tru`. The Zod and Valibot
+  modules check both, the plain types and the JSON Schema only the boolean. Lengthen the column the procedure reads it as, or send
+  a string that fits ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
+  refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there
+  too, so a value of neither, with one's nested key and a value the key can't hold, was accepted before and is refused.
+- **An object in a union beside a value that may hold any key**, such as a map from `JSON_OBJECTAGG`, JSON that nothing declares or an object
+  declared to allow other keys, refuses a key it doesn't list, in the Zod and Valibot modules and the JSON Schema. Before, the Zod and Valibot
+  modules took the other's value for the object's and dropped its keys. The value the server returns is accepted as before, and now keeps every key, except
+  one more than an object below the top of a recursive type, which can still be lost.
+  So too for objects inside tuples and the values of maps, which refuse the keys only their siblings list. If you add a key to such an object in the
+  database, an application generated before the change refuses it: regenerate and deploy the application before the database change, or together with it
+  ([decision 0239](decisions/0239-an-object-beside-one-of-any-keys-is-closed-there.md)).
+- **A key named `constructor` or `prototype`** in a map, any JSON or an object declared to allow other keys is kept and checked by the Valibot
+  module, as the Zod module does. Before, it was dropped without a check, so a map of numbers was accepted with text at such a key, and is refused now.
+- **A key of JSON that may be absent, named as a member every object inherits**, such as `constructor` or `valueOf`, stops the run, and nothing is
+  written. So does one that only some objects of a union have. The Zod and Valibot modules refused every value without the key before. So does one in a
+  union whose value haruspex can't check, since another object of the union was given back with a function at the key. Name it otherwise, or have
+  it always written ([HAR5011](diagnostics/HAR5011.md)).
+- **A recursive type with a null inside a map, an array, a tuple or a union**, such as an array of itself from `JSON_ARRAYAGG` with
+  `NULL ON NULL`, has a Zod module that compiles. Before, TypeScript refused it (TS7023). It takes the same values as before, and the null is
+  written `z.union([…, z.null()])`.
+- **A procedure named `record` or `set`**, whose type then has the name of one of TypeScript's own, no longer stops a Zod or Valibot module that sends JSON, or a Valibot module with a recursive
+  map, from compiling (TS2315).
+- **An imported schema named as a recursive type with "Fields" after it**, such as `import { ComponentsNodeFields }` beside a type `ComponentsNode` that
+  holds itself, is refused where the Valibot module is emitted, and nothing is written. That module did not compile before (TS2440). Import it under another
+  name ([HAR5004](diagnostics/HAR5004.md)).
+- **A file of SQL that isn't UTF-8**, or UTF-16 or UTF-32 with its byte order mark, is an error naming the file, the line and the column. Before, each character that didn't decode was
+  read as U+FFFD without a word, so a column's name, a `CHECK`'s value or a query file's text could be wrong in the generated code. An
+  accented letter in a comment is enough. One run names every such file, and the error's page says how to convert many at once
+  ([HAR1020](diagnostics/HAR1020.md), [decision 0244](decisions/0244-a-file-of-sql-is-decoded-strictly.md)). A file that holds a NUL character is refused
+  too, and so is a DACPAC whose deployment script is in another encoding ([HAR1005](diagnostics/HAR1005.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

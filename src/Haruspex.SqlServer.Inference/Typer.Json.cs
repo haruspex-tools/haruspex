@@ -72,10 +72,12 @@ internal sealed partial class Typer
         var value = Expression(operand, scope);
         if (DimensionsOf(value) is not null)
             return VectorToJson(value);
-        if (value.Shape is UnknownShape || value.IsLiveJson)
+        if (value.IsLiveJson)
+            return value with { IsLongJson = true, Digits = value.Digits, Pieces = value.Pieces };
+        if (value.Shape is UnknownShape)
             return value;
         if (value.Shape is JsonTextShape { Content: { } content })
-            return new Value(content, value.NullableBecause, IsLiveJson: true);
+            return new Value(content, value.NullableBecause, IsLiveJson: true) { IsLongJson = true };
         return NotModelled(call, "a conversion to this type is not modelled yet.");
     }
 

@@ -10,7 +10,7 @@ public partial class FunctionTests
         // Json_path_exists_is_an_int_of_0_or_1_and_null_only_for_a_null_document: a NULL path is an error, not NULL.
         var doc = Procedure("""
             SELECT JSON_PATH_EXISTS(s, '$.a') AS a, JSON_PATH_EXISTS(doc, ns) AS b, JSON_PATH_EXISTS(c, vm) AS c, JSON_PATH_EXISTS(JSON_OBJECT('k': n), '$.k') AS d,
-                   JSON_PATH_EXISTS(n, '$') AS e, JSON_PATH_EXISTS(s, n) AS f, JSON_PATH_EXISTS(s, NULL) AS g, JSON_PATH_EXISTS(NULL, '$') AS h,
+                   JSON_PATH_EXISTS(s, NULL) AS g, JSON_PATH_EXISTS(NULL, '$') AS h,
                    JSON_PATH_EXISTS(s, 'x') AS k, JSON_PATH_EXISTS(s, 'strict $.a[0]') AS l
             FROM dbo.t;
             """);
@@ -19,12 +19,13 @@ public partial class FunctionTests
         Assert.Equal("int nullable-column", Typed(doc, "b"));
         Assert.Equal("int", Typed(doc, "c"));
         Assert.Equal("int", Typed(doc, "d"));
-        Unknown(doc, "e");
-        Unknown(doc, "f");
         Unknown(doc, "g");
         Assert.Equal("int null-literal", Typed(doc, "h"));
         Unknown(doc, "k");
         Assert.Equal("int", Typed(doc, "l"));
+
+        Refused("JSON_PATH_EXISTS(n, '$')", "int as argument 1", 8116);
+        Refused("JSON_PATH_EXISTS(s, n)", "int as argument 2", 8116);
     }
 
     [Fact]
@@ -56,13 +57,18 @@ public partial class FunctionTests
     {
         // Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document.
         var doc = Procedure("""
-            SELECT JSON_MODIFY(n, '$.a', 1) AS a, JSON_MODIFY(s, n, 1) AS b, JSON_MODIFY(s, NULL, 1) AS c, JSON_MODIFY(s, '$.a', da) AS d,
-                   JSON_MODIFY(s, '$.a', m) AS e, JSON_MODIFY(s, '$.a', NEWID()) AS f, JSON_MODIFY(s, 'x', 1) AS g, JSON_MODIFY(s, 'append $.a', 1) AS h
+            SELECT JSON_MODIFY(s, 'x', 1) AS g, JSON_MODIFY(s, 'append $.a', 1) AS h
             FROM dbo.t;
             """);
-        foreach (var name in new[] { "a", "b", "c", "d", "e", "f", "g" })
-            Assert.Contains(doc.Unknowns, u => u.Path.EndsWith("." + name, StringComparison.Ordinal) && u.Reason == IrUnknownReason.UnsupportedExpression);
+        Assert.Contains(doc.Unknowns, u => u.Path.EndsWith(".g", StringComparison.Ordinal) && u.Reason == IrUnknownReason.UnsupportedExpression);
         Assert.IsType<IrJsonText>(Field(doc, "h").Type);
+
+        Refused("JSON_MODIFY(n, '$.a', 1)", "int as argument 1", 8116);
+        Refused("JSON_MODIFY(s, n, 1)", "int as argument 2", 8116);
+        Refused("JSON_MODIFY(s, NULL, 1)", "NULL as argument 2", 8116);
+        Refused("JSON_MODIFY(s, '$.a', da)", "date as argument 3", 8116);
+        Refused("JSON_MODIFY(s, '$.a', m)", "money as argument 3", 8116);
+        Refused("JSON_MODIFY(s, '$.a', NEWID())", "uniqueidentifier as argument 3", 8116);
     }
 
     [Fact]
@@ -71,7 +77,7 @@ public partial class FunctionTests
         // Unistr_keeps_its_strings_type_and_length_varying_and_is_null_only_for_a_null_argument.
         var doc = Procedure("""
             SELECT UNISTR(ns) AS a, UNISTR(nc) AS b, UNISTR(nm) AS c, UNISTR(N'ab\0041') AS d, UNISTR(s, ns) AS e, UNISTR(c) AS f,
-                   UNISTR(ns, N'#') AS g, UNISTR(n) AS h, UNISTR(ns, N'##') AS k, UNISTR(ns, N'') AS l, UNISTR(ns, n) AS m
+                   UNISTR(ns, N'#') AS g, UNISTR(ns, N'##') AS k, UNISTR(ns, N'') AS l
             FROM dbo.t;
             """);
         Assert.Equal("nvarchar(20) nullable-column", Typed(doc, "a"));
@@ -81,7 +87,9 @@ public partial class FunctionTests
         Assert.Equal("varchar(10) nullable-column", Typed(doc, "e"));
         Assert.Equal("varchar(5)", Typed(doc, "f"));
         Assert.Equal("nvarchar(20) nullable-column", Typed(doc, "g"));
-        foreach (var name in new[] { "h", "k", "l", "m" })
+        foreach (var name in new[] { "k", "l" })
             Unknown(doc, name);
+        Refused("UNISTR(n)", "int", 8116);
+        Refused("UNISTR(ns, n)", "int as argument 2", 8116);
     }
 }
