@@ -32,7 +32,7 @@ internal static class Init
     /// the address the build in <paramref name="terminal"/> names it (<see cref="SchemaAddress"/>).
     /// </summary>
     /// <returns>
-    /// The exit code: 0; 2 when it finds a config file, no database or more than one; 1 when it can't write, or when reading the source
+    /// The exit code: 0; 2 when it finds a config file, no database or more than one, or is given what isn't a source; 1 when it can't write, or when reading the source
     /// finds errors, which it says.
     /// </returns>
     public static int Run(string? source, TextWriter output, TextWriter error, string workingDirectory, Terminal terminal)
@@ -214,9 +214,9 @@ internal static class Init
     private static Outcome<Chosen> Given(string source, string workingDirectory)
     {
         var path = Path.GetFullPath(Path.Combine(workingDirectory, source));
-        return File.Exists(path) || Directory.Exists(path)
-            ? new Succeeded<Chosen>(new Chosen(path, [], [], [], []))
-            : ModuleRun.Refused<Chosen>(CliCodes.SourceNotFound, $"not found: {source}");
+        return ModuleRun.NotASource(source, path) is { } problem
+            ? ModuleRun.Refused<Chosen>(CliCodes.SourceNotFound, problem)
+            : new Succeeded<Chosen>(new Chosen(path, [], [], [], []));
     }
 
     /// <summary>

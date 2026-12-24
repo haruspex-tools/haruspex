@@ -229,6 +229,23 @@ internal static class ModuleRun
         return new Succeeded<SourcesRead>(new SourcesRead([.. sources.Select(s => s.Full)], [.. sources.Select(s => s.Given)]));
     }
 
+    /// <summary>
+    /// Why a path isn't a source to read, or null when it is: a folder, or a project file or a package that is there. A file of any
+    /// other kind is there too, so the message says what it is rather than that a directory isn't.
+    /// </summary>
+    /// <param name="given">The path as it was given.</param>
+    /// <param name="full">The full path.</param>
+    public static string? NotASource(string given, string full)
+    {
+        if (SqlProject.IsPackage(full) || SqlProject.IsProjectFile(full))
+            return File.Exists(full) ? null : $"file not found: {given}";
+        if (Directory.Exists(full))
+            return null;
+        return File.Exists(full)
+            ? $"{given} is a file. A source is a folder of .sql files, a .sqlproj or a .dacpac: name its folder, {(Path.GetDirectoryName(given) is { Length: > 0 } folder ? DisplayPath.AtEnd(DiagnosticFormatter.PathAsShown(folder)) : DisplayPath.AtEnd("."))}."
+            : $"directory not found: {given}";
+    }
+
     private static Outcome<string> Out(RunRequest request, Settings settings) =>
         (request.Out is { } given ? request.Resolve(given) : settings.Config.Out) is { } output
             ? new Succeeded<string>(output)

@@ -532,6 +532,23 @@ public class InitTests
         Assert.False(File.Exists(Path.Combine(folder.Path, "haruspex.json")));
     }
 
+    [Theory]
+    [InlineData("db/p.sql", "db", "db")]
+    [InlineData("notes.txt", ".", "\".\"")]
+    public void A_file_that_is_no_project_or_package_is_refused_with_the_folder_to_name(string file, string named, string said)
+    {
+        using var folder = new TempDirectory();
+        folder.File(file, Procedure);
+
+        var (exitCode, output, error) = Run(folder, file);
+
+        Assert.Equal(2, exitCode);
+        Assert.Equal("", output);
+        Assert.Equal($"haruspex: error HAR6004: {file} is a file. A source is a folder of .sql files, a .sqlproj or a .dacpac: name its folder, {said}.\n", error.ReplaceLineEndings("\n"));
+        Assert.False(File.Exists(Path.Combine(folder.Path, "haruspex.json")));
+        Assert.Equal(0, Run(folder, named).ExitCode);
+    }
+
     [Fact]
     public void A_source_with_no_procedure_gives_a_config_that_selects_none_and_says_so()
     {

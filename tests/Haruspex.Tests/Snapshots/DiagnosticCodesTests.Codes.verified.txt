@@ -165,7 +165,7 @@ HAR5207 E A procedure's name can't be sent [Haruspex.Emit.Mssql.MssqlCodes.Proce
 HAR6001 E The command line doesn't parse [Haruspex.Cli.CliCodes.BadCommandLine]
 HAR6002 E The config file isn't there [Haruspex.Cli.CliCodes.ConfigNotFound]
 HAR6003 E No source is given [Haruspex.Cli.CliCodes.NoSource]
-HAR6004 E The source isn't there [Haruspex.Cli.CliCodes.SourceNotFound]
+HAR6004 E The source isn't there, or isn't a source [Haruspex.Cli.CliCodes.SourceNotFound]
 HAR6005 E No output folder is given [Haruspex.Cli.CliCodes.NoOut]
 HAR6006 E An --include pattern isn't well formed [Haruspex.Cli.CliCodes.BadInclude]
 HAR6007 E Nothing is selected [Haruspex.Cli.CliCodes.NothingSelected]

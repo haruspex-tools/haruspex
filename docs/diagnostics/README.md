@@ -227,7 +227,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR6001](HAR6001.md) | error | The command line doesn't parse |
 | [HAR6002](HAR6002.md) | error | The config file isn't there |
 | [HAR6003](HAR6003.md) | error | No source is given |
-| [HAR6004](HAR6004.md) | error | The source isn't there |
+| [HAR6004](HAR6004.md) | error | The source isn't there, or isn't a source |
 | [HAR6005](HAR6005.md) | error | No output folder is given |
 | [HAR6006](HAR6006.md) | error | An --include pattern isn't well formed |
 | [HAR6007](HAR6007.md) | error | Nothing is selected |
