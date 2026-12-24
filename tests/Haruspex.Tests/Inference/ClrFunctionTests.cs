@@ -118,7 +118,7 @@ public class ClrFunctionTests
 
     [Fact]
     public void A_clr_table_functions_computed_column_is_unknown() =>
-        Assert.Equal(IrUnknownReason.ExternalCode, Assert.Single(Column("AS 1").Unknowns).Reason);
+        Assert.Equal(IrUnknownReason.Refused, Assert.Single(Column("AS 1").Unknowns).Reason);
 
     [Fact]
     public void A_clr_table_function_called_with_the_wrong_number_of_arguments_is_unknown() =>

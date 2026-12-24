@@ -205,6 +205,7 @@ no record was deleted to make them.
 | [0235](0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md) | 22 Dec 2026 | An expression SQL Server refuses for its type refuses its module |
 | [0236](0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md) | 22 Dec 2026 | A warning over a table needs SQL Server to surely create it |
 | [0239](0239-an-object-beside-one-of-any-keys-is-closed-there.md) | 22 Dec 2026 | An object beside one of any keys is closed there |
+| [0247](0247-a-refusal-is-an-unknown-reason-of-its-own.md) | 23 Dec 2026 | A refusal is an unknown reason of its own |
 
 ## Writing a record
 

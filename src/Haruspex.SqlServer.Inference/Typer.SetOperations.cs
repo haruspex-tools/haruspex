@@ -97,7 +97,7 @@ internal sealed partial class Typer
         if (rows.Any(r => r.Columns.Count != count))
         {
             // SQL Server refuses it (205), so the procedure is never created; nothing to describe.
-            var refused = Value.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, "The queries of this set operation list different numbers of columns, which SQL Server refuses.", at));
+            var refused = Value.Unknown(Unsupported(IrUnknownReason.Refused, "The queries of this set operation list different numbers of columns, which SQL Server refuses.", at));
             return new Row([.. rows[0].Columns.Select(c => c with { Value = refused, Origin = null, Description = null, Bare = null })], null);
         }
 
@@ -341,7 +341,7 @@ internal sealed partial class Typer
         {
             List<string> columns = reference.SchemaDeclarationItems.Count == 0 ? ["key", "value", "type"] : [.. reference.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
             return columns.Distinct(NameComparison.Folded).Count() != columns.Count
-                ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{name}: its column names are not distinct.", at))
+                ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}: its column names are not distinct.", at))
                 : new LocalRelationValues([.. columns], [.. traced], null);
         }
 
@@ -382,7 +382,7 @@ internal sealed partial class Typer
         }
 
         if (names.Distinct(NameComparison.Folded).Count() != names.Count)
-            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{name}: its column names are not distinct.", at));
+            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}: its column names are not distinct.", at));
         return new LocalRelationValues([.. names], [.. values], null);
     }
 }

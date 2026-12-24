@@ -109,6 +109,7 @@ public static class IrReasons
         IrUnknownReason.EncryptedDefinition => "the object is encrypted and its text is not in the source",
         IrUnknownReason.SqlcmdVariable => "it holds a SQLCMD variable, which a deployment replaces with its value",
         IrUnknownReason.UndecidedParameter => "nothing in the query decides the parameter's type",
+        IrUnknownReason.Refused => "the database refuses the SQL it comes from, or may, when that is created or when it runs",
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
     };
 
@@ -118,6 +119,7 @@ public static class IrReasons
         IrUnknownReason.UndecidedParameter => "declare the parameter's type in the query file (-- @param)",
         IrUnknownReason.UnnamedColumn => "give the column a name",
         IrUnknownReason.DuplicateColumn => "give each column a name of its own",
+        IrUnknownReason.Refused => "change the SQL, or the declared compatibility level, as the unknown's detail says",
         IrUnknownReason.JsonShapeUnknown => "type it in the config file with \"type\" and \"import\"",
         _ => "declare the results in the config file's \"results\"",
     };

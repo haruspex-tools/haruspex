@@ -21,9 +21,10 @@ export type IrDocument = {
   /**
    * The IR's version, which a reader checks before anything else, the oldest that says all the document says: 0.49
    * for a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a
-   * step, a table type's column is JSON text, a value may be null for a key it can't use (key-unusable), or a
-   * source's compatibility level is declared, else 0.48 for one holding the definition of an xml schema collection,
-   * a CLR type or an assembly, else 0.47 for one in which a field's side says optional, else 0.46.
+   * step, a table type's column is JSON text, a value may be null for a key it can't use (key-unusable), a value or
+   * a result is unknown because the database refuses its SQL (refused), or a source's compatibility level is
+   * declared, else 0.48 for one holding the definition of an xml schema collection, a CLR type or an assembly, else
+   * 0.47 for one in which a field's side says optional, else 0.46.
    */
   readonly "irVersion": "0.46" | "0.47" | "0.48" | "0.49";
   /**
@@ -399,7 +400,7 @@ export type IrUnknown = {
   readonly "object": string;
   /** Where in the object, in the IR's path syntax. */
   readonly "path": string;
-  readonly "reason": "unsupported-statement" | "external-code" | "redefined" | "unsupported-query" | "unsupported-expression" | "unsupported-source" | "unsupported-sql-type" | "unresolved-table" | "unresolved-column" | "unnamed-column" | "duplicate-column" | "unresolved-recursion" | "json-shape-unknown" | "caller-temp-table" | "varying-results" | "dynamic-sql" | "procedure-variable" | "system-procedure" | "missing-procedure" | "ambiguous-procedure" | "trigger-results" | "hidden-column" | "encrypted-definition" | "sqlcmd-variable" | "undecided-parameter";
+  readonly "reason": "unsupported-statement" | "external-code" | "redefined" | "unsupported-query" | "unsupported-expression" | "unsupported-source" | "unsupported-sql-type" | "unresolved-table" | "unresolved-column" | "unnamed-column" | "duplicate-column" | "unresolved-recursion" | "json-shape-unknown" | "caller-temp-table" | "varying-results" | "dynamic-sql" | "procedure-variable" | "system-procedure" | "missing-procedure" | "ambiguous-procedure" | "trigger-results" | "hidden-column" | "encrypted-definition" | "sqlcmd-variable" | "undecided-parameter" | "refused";
   /** A human-readable explanation. */
   readonly "detail": string;
   /** The source location of the construct. */
@@ -938,7 +939,7 @@ export type IrImport = {
 /** A value whose type is not known. */
 export type IrUnknownType = {
   readonly "kind": "unknown";
-  readonly "reason": "unsupported-statement" | "external-code" | "redefined" | "unsupported-query" | "unsupported-expression" | "unsupported-source" | "unsupported-sql-type" | "unresolved-table" | "unresolved-column" | "unnamed-column" | "duplicate-column" | "unresolved-recursion" | "json-shape-unknown" | "caller-temp-table" | "varying-results" | "dynamic-sql" | "procedure-variable" | "system-procedure" | "missing-procedure" | "ambiguous-procedure" | "trigger-results" | "hidden-column" | "encrypted-definition" | "sqlcmd-variable" | "undecided-parameter";
+  readonly "reason": "unsupported-statement" | "external-code" | "redefined" | "unsupported-query" | "unsupported-expression" | "unsupported-source" | "unsupported-sql-type" | "unresolved-table" | "unresolved-column" | "unnamed-column" | "duplicate-column" | "unresolved-recursion" | "json-shape-unknown" | "caller-temp-table" | "varying-results" | "dynamic-sql" | "procedure-variable" | "system-procedure" | "missing-procedure" | "ambiguous-procedure" | "trigger-results" | "hidden-column" | "encrypted-definition" | "sqlcmd-variable" | "undecided-parameter" | "refused";
 };
 
 /** A table column a value is read from (0.25). */

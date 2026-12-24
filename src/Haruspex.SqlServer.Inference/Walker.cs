@@ -511,7 +511,10 @@ internal sealed partial class Walker
                 $"{statement switch { SelectStatement => "SELECT", UpdateStatement => "UPDATE", DeleteStatement => "DELETE", InsertStatement => "INSERT", MergeStatement => "MERGE", _ => "The statement" }} is not typed: {repeated}",
             _ => $"{keyword} is not modelled yet",
         };
-        blocker ??= new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{why}, so {ResultSets} cannot be listed.", At(statement));
+        var reason = statement is StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: var ctes } && CommonTables.Repeated(ctes, collation) is not null
+            ? IrUnknownReason.Refused
+            : IrUnknownReason.UnsupportedStatement;
+        blocker ??= new UnknownShape(reason, $"{why}, so {ResultSets} cannot be listed.", At(statement));
         return Outcome.Ends;
     }
 

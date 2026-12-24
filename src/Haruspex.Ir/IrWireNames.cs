@@ -157,6 +157,7 @@ public static class IrWireNames
         IrUnknownReason.EncryptedDefinition => "encrypted-definition",
         IrUnknownReason.SqlcmdVariable => "sqlcmd-variable",
         IrUnknownReason.UndecidedParameter => "undecided-parameter",
+        IrUnknownReason.Refused => "refused",
     };
 
     /// <summary>What an override sets (<c>setting</c>).</summary>

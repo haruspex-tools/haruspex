@@ -156,14 +156,14 @@ internal sealed partial class Typer
         var table = symbol.Syntax;
         var at = At(table);
         var name = symbol.Name.Length > 0 ? symbol.Name : "(VALUES)";
-        LocalRelationValues Fails(string detail) => LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{name}: {detail}", at));
+        LocalRelationValues Refuses(string detail) => LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}: {detail}", at));
 
         // SQL Server requires a name for every column (8155) and the same number of values in every row (10709).
         if (table.Columns.Count == 0 || table.RowValues.Any(r => r.ColumnValues.Count != table.Columns.Count))
-            return Fails("a VALUES list needs a name for each column and as many values in each row.");
+            return Refuses("a VALUES list needs a name for each column and as many values in each row.");
         var names = table.Columns.Select(c => c.Value).ToList();
         if (names.Distinct(NameComparison.Folded).Count() != names.Count)
-            return Fails("its column names are not distinct.");
+            return Refuses("its column names are not distinct.");
 
         // Its rows are read with no FROM of their own: an enclosing query's columns, or an APPLY's left input's.
         // Each is a select list's column, so it carries what the server may compute again (Projected).
@@ -315,11 +315,11 @@ internal sealed partial class Typer
         if (ModuleRefusals.Of(summaries, module) is { } found)
         {
             var detail = found.Sure ? found.Why.Detail(name, kind) : found.Why.Either(name, kind, resolvedAtCreate);
-            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, detail, module.Span.Start));
+            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, detail, module.Span.Start));
         }
 
         return RepeatedCte.In(definition, model.Names) is { } repeated
-            ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, repeated.Detail(name, $"the {kind} cannot be created", model.Names), At(repeated.At)))
+            ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, repeated.Detail(name, $"the {kind} cannot be created", model.Names), At(repeated.At)))
             : null;
     }
 

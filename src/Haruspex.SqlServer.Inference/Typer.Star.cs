@@ -72,5 +72,5 @@ internal sealed partial class Typer
     private static LocalRelationValues Unlisted(string relation, Row row, SourceLocation at) =>
         LocalRelationValues.Unknown(row.Unlisted is { } why
             ? why with { Detail = $"{relation}: {why.Detail}" }
-            : Unsupported(IrUnknownReason.UnsupportedQuery, $"{relation}: its columns cannot be listed: a column has no name of its own, or its column list does not match its query, which SQL Server refuses.", at));
+            : Unsupported(IrUnknownReason.Refused, $"{relation}: its columns cannot be listed: a column has no name of its own, or its column list does not match its query, which SQL Server refuses.", at));
 }

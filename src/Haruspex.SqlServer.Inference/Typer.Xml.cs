@@ -76,7 +76,7 @@ internal sealed partial class Typer
     /// a conversion, <c>GROUP BY</c> or <c>COUNT</c> (493 and 525: observed), so it has no value to type.
     /// </summary>
     private static Value NodeColumn(string name, SourceLocation at) => Value.Unknown(new UnknownShape(
-        IrUnknownReason.UnsupportedExpression,
+        IrUnknownReason.Refused,
         $"The column {name} that XML's nodes() returns can't be used directly: the server takes it only with an XML method, value(), exist(), query() or nodes(), or in IS NULL (493).",
         at));
 

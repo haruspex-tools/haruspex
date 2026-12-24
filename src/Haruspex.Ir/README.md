@@ -4,7 +4,7 @@ This is the specification of haruspex's intermediate representation (the IR) in 
 version 0.49, which reads 0.46, the format reset before haruspex's first release, labels a document 0.47 only when a field's
 side says `optional`, labels it 0.48 only when it holds the definition of an `xml` schema collection or a CLR type, and labels it
 0.49, provisional until the maintainer settles it at the merge, only when a parameter's JSON is inferred or says why it isn't,
-a number is `whole` or has a `step`, a table type's column is JSON text, a reason's rule is `key-unusable`, or a source's
+a number is `whole` or has a `step`, a table type's column is JSON text, a reason's rule is `key-unusable`, an unknown's reason is `refused`, or a source's
 `compatibilityLevel` is given ("Changelog", below): what a document holds,
 what each part claims, and what a program that writes or reads one must do. *Must*,
 *must not* and *may* have their usual meanings. The format's JSON Schema, generated from the model, is
@@ -195,6 +195,8 @@ of program handle one.
 - must refuse `step` on a value that isn't a number, a `step` whose `value` isn't above 0, and either in a document labelled
   before 0.49;
 - must refuse a reason whose rule is `key-unusable` in a document labelled before 0.49, by the path of its `rule`;
+- must refuse an unknown, a type's or a listed one, whose reason is `refused` in a document labelled before 0.49, by the path of its
+  `reason`;
 - must refuse a table type's column whose `type` is JSON text in a document labelled before 0.49, by the path of its `type`;
 - must refuse a source's `compatibilityLevel` that is no whole number above 0, and one in a document labelled before 0.49;
 - must refuse a binary value with a `format`, or with any facet but `length` or `maxLength`, and a binary value's length in
@@ -731,6 +733,7 @@ in a `WHERE`, has no entry.
 | `encrypted-definition` | (0.19) a module created `WITH ENCRYPTION` whose definition the source doesn't hold, such as a DACPAC extracted from a database |
 | `sqlcmd-variable` | (0.21) a literal or a name holding a SQLCMD variable, `$(Region)`, which a deployment replaces with its value, so nothing drawn from the written text holds |
 | `undecided-parameter` | (0.22) a query's parameter whose uses don't decide its type: none does, or two decide differently; a declaration in the file decides it instead |
+| `refused` | (0.49, provisional) SQL the database refuses, or may, when it is created or when it runs; the detail says which, the error and what to change, and no declaration makes it run |
 
 An override is `{ "object", "path", "setting", "via"?, "why"? }`: a claim the config file made rather than inference, kept so
 that what the database proves and what a person asserts stay apart. `setting` is `not-null` (declared never null), `type`
@@ -1168,7 +1171,10 @@ and a number's `step` facet on 10 Dec 2026 (6n-i), within 0.49 too, and a docume
 and a table type's column of JSON text on 10 Dec 2026, within 0.49 too, and a document in which one is labelled 0.49 ("Table
 types", above; [decision 0196](../../docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md));
 and a source's `compatibilityLevel` on 12 Dec 2026, within 0.49 too, and a document whose source or baseline has one is labelled
-0.49 ("A document", above; [decision 0200](../../docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md))
+0.49 ("A document", above; [decision 0200](../../docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md));
+and the unknown reason `refused` on 23 Dec 2026, within 0.49 too, and a document in which an unknown has it is labelled 0.49
+("Unknowns and overrides", above; [decision 0247](../../docs/decisions/0247-a-refusal-is-an-unknown-reason-of-its-own.md)). What it says was
+`unsupported-query` or another reason of a form not modelled before
 ([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
 
 *Widened in place* (5 Dec 2026, in 0.48). The null rule `out-of-range` ("Null reasons", above) says that it covers a name or an

@@ -416,7 +416,7 @@ internal sealed partial class Typer(
             switch (keys.Add(column.Name))
             {
                 case JsonPathKey.EmptyPart:
-                    return Unsupported(IrUnknownReason.UnsupportedQuery, $"The alias '{column.Name}' is not a valid FOR JSON path.", column.At);
+                    return Unsupported(IrUnknownReason.Refused, $"The alias '{column.Name}' is not a valid FOR JSON path.", column.At);
                 case JsonPathKey.Taken:
                     return new UnknownShape(IrUnknownReason.DuplicateColumn, $"The alias '{column.Name}' clashes with another key in the same JSON object.", column.At);
             }
@@ -696,7 +696,7 @@ internal sealed partial class Typer(
     {
         var (source, table, column) = bound;
         if (inComputedColumn)
-            return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{table.Name}.{column.Name} is a computed column, which another computed column can't read (1759).", column.At));
+            return Value.Unknown(Unsupported(IrUnknownReason.Refused, $"{table.Name}.{column.Name} is a computed column, which another computed column can't read: SQL Server refuses it (1759).", column.At));
 
         var row = QueryScope.OfRow(source with { Optional = null }, scope.Bound.Names);
         // A computed column's expression names no table or type, and a function in it has its schema, so no search is needed.
@@ -839,7 +839,7 @@ internal sealed partial class Typer(
                     ? LocalRelationValues.Unknown(unknown)
                     : new LocalRelationValues([columns[0].Value], [value], null) { Rows = IrCardinality.One, AtLeastOne = true };
             case XmlForClause:
-                return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{symbol.Name}: a FOR XML query gives one column, which a column list must name (8155).", at));
+                return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{symbol.Name}: a FOR XML query gives one column, which a column list must name (8155).", at));
             default:
                 return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{symbol.Name}: a derived table or CTE whose query has this FOR clause is not modelled.", at));
         }

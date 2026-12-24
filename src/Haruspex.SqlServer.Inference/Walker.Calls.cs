@@ -228,7 +228,7 @@ internal sealed partial class Walker
         // stored procedure (xp_…) may be called there, and is not followed either. The walk stops at the call, so the function's
         // table is as declared, which claims nothing a call could contradict.
         if (!followsCalls)
-            return new Called(null, ResultTrack.None, new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{Text(execute)} calls a procedure from a function's body, which SQL Server refuses when the function runs (557); it is not followed.", at));
+            return new Called(null, ResultTrack.None, new UnknownShape(IrUnknownReason.Refused, $"{Text(execute)} calls a procedure from a function's body, which SQL Server refuses when the function runs (557); it is not followed.", at));
         var temps = state.Temps;
         var needEscapes = catchEntries.Count > 0 || escapes is not null;
 

@@ -112,6 +112,7 @@ Why a value or a result can't be typed: the IR's `unknowns` and `unknown` nodes.
 | [`encrypted-definition`](encrypted-definition.md) | the object is encrypted and its text is not in the source |
 | [`sqlcmd-variable`](sqlcmd-variable.md) | it holds a SQLCMD variable, which a deployment replaces with its value |
 | [`undecided-parameter`](undecided-parameter.md) | nothing in the query decides the parameter's type |
+| [`refused`](refused.md) | the database refuses the SQL it comes from, or may, when that is created or when it runs |
 
 ## Cardinalities
 

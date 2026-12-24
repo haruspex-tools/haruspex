@@ -69,7 +69,7 @@ internal sealed partial class Typer
     /// (An_outer_join_never_nulls_the_written_tables_columns_but_may_null_the_others_where_described_not_null; decision 0180).
     /// </summary>
     private static UnknownShape NotWritten(string pseudo, string name, Table written, SourceLocation at) => pseudo == "inserted"
-        ? Unsupported(IrUnknownReason.UnsupportedStatement, $"inserted.{name} in the OUTPUT at {at} is a column of another source of the join than {written.Name}, the table written: SQL Server refuses it (404).", at)
+        ? Unsupported(IrUnknownReason.Refused, $"inserted.{name} in the OUTPUT at {at} is a column of another source of the join than {written.Name}, the table written: SQL Server refuses it (404).", at)
         : Unsupported(IrUnknownReason.UnsupportedStatement, $"deleted.{name} in the OUTPUT at {at} is a column of another source of the join than {written.Name}, the table written. deleted holds it as the join found it: null where an outer join extends it, even where SQL Server describes it as not null, which is not modelled.", at);
 
     /// <summary>

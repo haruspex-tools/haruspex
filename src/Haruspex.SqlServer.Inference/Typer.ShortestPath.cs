@@ -151,7 +151,7 @@ internal sealed partial class Typer
     /// </summary>
     private Value? OffPath(BoundSource source, ColumnReferenceExpression column, ReadScope scope) =>
         !scope.OnPathSteps && OnPath(source)
-            ? Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"SQL Server refuses {Text(column)} outside an aggregate WITHIN GROUP (GRAPH PATH), since it is a FOR PATH table's (13961).", At(column)))
+            ? Value.Unknown(Unsupported(IrUnknownReason.Refused, $"SQL Server refuses {Text(column)} outside an aggregate WITHIN GROUP (GRAPH PATH), since it is a FOR PATH table's (13961).", At(column)))
             : null;
 
     /// <summary>

@@ -70,14 +70,15 @@ public sealed record IrDocument(
 
     /// <summary>
     /// Whether a parameter holds inferred content, or why it isn't inferred, or a number is whole or has a step, or a table type's column
-    /// is JSON text, or a value may be null for a key it can't use, or its source's or baseline's compatibility level is declared (0.49).
+    /// is JSON text, or a value may be null for a key it can't use, or a value or a result is unknown because the database refuses its SQL, or its
+    /// source's or baseline's compatibility level is declared (0.49).
     /// </summary>
     internal bool HoldsInferredContent => FirstInferredContent(this) is not null;
 
     /// <summary>
     /// The path of the first thing 0.49 added that the document holds, or null when it holds none: a parameter's inferred content or
     /// why it isn't inferred, a key a strict read may require, a whole number, a step, a table type's column of JSON text, a declared
-    /// compatibility level, or a reason a key may not be usable.
+    /// compatibility level, a reason a key may not be usable, or an unknown whose reason is a refusal.
     /// </summary>
     internal static string? FirstInferredContent(IrDocument document)
     {
@@ -125,7 +126,9 @@ public sealed record IrDocument(
 
         // A reason a key may not be usable (0.49). Why:
         // docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md.
-        return FirstKeyUnusable(document);
+        // An unknown whose SQL the database refuses (0.49). Why:
+        // docs/decisions/0247-a-refusal-is-an-unknown-reason-of-its-own.md.
+        return FirstKeyUnusable(document) ?? FirstRefused(document);
     }
 
     /// <summary>The path of the first table type's column whose type is JSON text (0.49), to its <c>type</c>; null when none is.</summary>
@@ -146,6 +149,20 @@ public sealed record IrDocument(
     /// <summary>The path of the first reason of the rule <see cref="IrNullRule.KeyUnusable"/> (0.49), to its <c>rule</c>; null when none is.</summary>
     internal static string? FirstKeyUnusable(IrDocument document) =>
         IrDocumentReasons.Of(document).FirstOrDefault(r => r.Reason.Rule == IrNullRule.KeyUnusable) is { Path: { } path } ? path + ".rule" : null;
+
+    /// <summary>The path of the first unknown whose reason is <see cref="IrUnknownReason.Refused"/> (0.49), a type's or a listed one's, to its <c>reason</c>; null when none is.</summary>
+    internal static string? FirstRefused(IrDocument document)
+    {
+        if (IrDocumentScalars.Nodes(document).FirstOrDefault(n => n.Node is IrUnknownType { Reason: IrUnknownReason.Refused }) is { Path: { } path })
+            return path + ".reason";
+        for (var i = 0; i < document.Unknowns.Count; i++)
+        {
+            if (document.Unknowns[i].Reason == IrUnknownReason.Refused)
+                return $"$.unknowns[{i}].reason";
+        }
+
+        return null;
+    }
 
     /// <summary>Whether it holds the definition of an <c>xml</c> schema collection, a CLR type or an assembly (0.48).</summary>
     internal bool HoldsUserTypeDefinitions => XmlSchemaCollections.Count > 0 || ClrTypes.Count > 0 || Assemblies.Count > 0;

@@ -75,16 +75,26 @@ internal static class Check
         {
             yield return At(module, obj, CliCodes.ResultsUnknown, obj.Kind == IrObjectKind.Query
                 ? $"{obj.Id}: its result sets are unknown, and check passes a query file only when they are known. Write it so that they can be inferred, or leave it out of \"queries\"."
-                : Remedy(module, obj.Id, file, baseline));
+                : Refused(module, obj.Id) ?? Remedy(module, obj.Id, file, baseline));
         }
 
         var unknowns = module.Document.Unknowns.Count;
         if (module.Config.CheckUnknowns == CheckUnknowns.Fail && unknowns > 0)
         {
             yield return CliCodes.UnknownsFail.At(module.Config.Location,
-                $"{unknowns} unknown{(unknowns == 1 ? "" : "s")} in the module, each said above, and \"check\": {{ \"unknowns\": \"fail\" }} fails the check on any. Type each (an override, declared results), or set it to \"report\".");
+                $"{unknowns} unknown{(unknowns == 1 ? "" : "s")} in the module, each said above, and \"check\": {{ \"unknowns\": \"fail\" }} fails the check on any. Type each (an override, declared results, or for one that is refused a change to the SQL), or set it to \"report\".");
         }
     }
+
+    /// <summary>
+    /// What HAR6016 says of a procedure whose SQL the release's database refuses, or may: no declaration makes a call of it return,
+    /// so none is asked for, with a baseline or without. Null where something else makes its results unknown.
+    /// Why: docs/decisions/0247-a-refusal-is-an-unknown-reason-of-its-own.md.
+    /// </summary>
+    private static string? Refused(EmittedModule module, string id) =>
+        module.Database.Unknowns.FirstOrDefault(u => u.Object == id && u.Path == "results" && u.Reason == IrUnknownReason.Refused) is { } refused
+            ? $"{id}: its result sets are unknown, since the database refuses the SQL they come from, or may, when that is created or when it runs. To pass the check, change the SQL, or the declared compatibility level, as said here, or leave the procedure out of the selection. {refused.Detail}"
+            : null;
 
     /// <summary>
     /// What HAR6016 says of a procedure whose combined results can't be listed: a remedy that works for the baseline given. Where

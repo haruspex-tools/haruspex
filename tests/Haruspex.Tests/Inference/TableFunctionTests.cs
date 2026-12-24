@@ -157,7 +157,7 @@ public class TableFunctionTests
     public void What_is_not_modelled_is_unknown()
     {
         // A column list at the call is refused (317); a scalar function is not a table. A body that is a UNION is read.
-        Assert.StartsWith("unknown: unsupported-source", Typed(Procedure("SELECT f.a FROM dbo.t_by_id(@id) AS f (a, b, c);"), "a"), StringComparison.Ordinal);
+        Assert.StartsWith("unknown: refused", Typed(Procedure("SELECT f.a FROM dbo.t_by_id(@id) AS f (a, b, c);"), "a"), StringComparison.Ordinal);
         Assert.Equal("int parameter", Typed(Procedure("SELECT f.a FROM dbo.both(@id) AS f;"), "a"));
         Assert.StartsWith("unknown: unresolved-table", Typed(Procedure("SELECT f.x FROM dbo.scalar(@id) AS f;"), "x"), StringComparison.Ordinal);
         Assert.StartsWith("unknown: unresolved-table", Typed(Procedure("SELECT f.x FROM dbo.missing(@id) AS f;"), "x"), StringComparison.Ordinal);

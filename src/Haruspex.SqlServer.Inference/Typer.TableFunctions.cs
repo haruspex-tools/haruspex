@@ -25,7 +25,7 @@ internal sealed partial class Typer
         // A column list at the call is refused for a function (observed: 317), and so are table hints (a syntax error); XML's
         // nodes(), which takes one, binding tells apart (XmlNodesCall).
         if (call.Columns.Count > 0)
-            return Fails(IrUnknownReason.UnsupportedSource, "a table-valued function cannot have a column alias (317).");
+            return Fails(IrUnknownReason.Refused, "a table-valued function cannot have a column alias, which SQL Server refuses (317).");
         // Which function the call names, binding resolved; why none, it says, and the words for it are said here.
         return symbol.Callee switch
         {
@@ -135,7 +135,7 @@ internal sealed partial class Typer
             UniqueKeys = [],
         };
         var values = declared.Columns.Zip(table.Columns, (c, original) => c.IsComputed
-            ? Value.Unknown(Unsupported(IrUnknownReason.ExternalCode, $"{name}.{c.Name} is declared as a computed column, which SQL Server refuses in a CLR function (6526).", c.At))
+            ? Value.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}.{c.Name} is declared as a computed column, which SQL Server refuses in a CLR function (6526).", c.At))
             : SqlTypes.ClrRefuses(model, c.Type, column: true, c.At) is { } refused
                 ? Value.Unknown(refused)
                 : Declared(DeclaredValue(declared, c, name, temporary: false), original));

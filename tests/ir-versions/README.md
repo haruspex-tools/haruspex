@@ -14,7 +14,8 @@ only one in which a parameter's JSON is inferred or says why it isn't
 ([decision 0194](../../docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md)), a table type's column is JSON text
 ([decision 0196](../../docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md)), a value may
 be null for a key it can't use
-([decision 0193](../../docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md)), or a source's
+([decision 0193](../../docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md)), an unknown's
+SQL is refused ([decision 0247](../../docs/decisions/0247-a-refusal-is-an-unknown-reason-of-its-own.md)), or a source's
 compatibility level is declared
 ([decision 0200](../../docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md)). The reader
 refuses rather than migrates; the guide's chapter [The IR as a contract](../../docs/internals/10-the-ir-as-a-contract.md) says

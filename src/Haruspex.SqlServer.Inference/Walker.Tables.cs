@@ -57,7 +57,8 @@ internal sealed partial class Walker
             if (select.QueryExpression is QuerySpecification made && made.SelectElements.Any(e => e is SelectScalarExpression { Expression: IdentityFunctionCall })
                 && identity.Count(i => i != false) > 1)
             {
-                return Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement,
+                // Refused only where the other surely is one: a cast of an identity column may be one here, and the server takes it.
+                return Unknown(name, Unsupported(identity.Count(i => i == true) > 1 ? IrUnknownReason.Refused : IrUnknownReason.UnsupportedStatement,
                     $"{how} {name} makes an identity column by IDENTITY() beside another column that may be one, which SQL Server refuses (8108).", at));
             }
 

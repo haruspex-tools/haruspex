@@ -259,16 +259,18 @@ public static class IrJsonReader
             return;
 
         // What 0.49 added first: a document holding it is labelled 0.49 whatever else it holds. A reason a key may not be usable is
-        // refused by its rule's path.
+        // refused by its rule's path, and an unknown whose SQL the database refuses by its reason's.
         if (IrDocument.FirstKeyUnusable(document) is { } unusable && version != IrDocument.CurrentVersion)
             throw new IrFormatException(unusable, $"is \"{IrWireNames.Of(IrNullRule.KeyUnusable)}\", which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
+        if (IrDocument.FirstRefused(document) is { } refused && version != IrDocument.CurrentVersion)
+            throw new IrFormatException(refused, $"is \"{IrWireNames.Of(IrUnknownReason.Refused)}\", which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
         if (IrDocument.FirstInferredContent(document) is { } inferred)
             throw new IrFormatException(inferred, $"is given, which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
         if (version == IrDocument.CurrentVersion)
         {
             throw new IrFormatException(
                 "$.irVersion",
-                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, a value may be null for a key it can't use, or a source's compatibility level is declared, and in this one none does. One in which none does is labelled {document.Version}.");
+                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, a value may be null for a key it can't use, a value or a result is unknown because the database refuses its SQL, or a source's compatibility level is declared, and in this one none does. One in which none does is labelled {document.Version}.");
         }
 
         if (document.HoldsUserTypeDefinitions)
