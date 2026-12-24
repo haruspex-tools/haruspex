@@ -314,6 +314,24 @@ public class CheckTests
     }
 
     [Fact]
+    public void A_query_file_sql_server_refuses_is_to_be_changed_in_its_sql()
+    {
+        using var folder = new TempDirectory();
+        folder.File("db/tables.sql", "CREATE TABLE shop.orders (id int NOT NULL);");
+        folder.File("queries/total.sql", "DECLARE @n int;\nSET @n = GETDATE();\nSELECT @n AS n;");
+        folder.File("haruspex.json", """{ "source": "db", "out": "generated", "queries": "queries" }""");
+        Assert.Equal(0, Run(folder, "generate").ExitCode);
+
+        var (exitCode, _, error) = Run(folder, "check");
+
+        Assert.Equal(1, exitCode);
+        var said = Assert.Single(error.Split('\n'), l => l.Contains("HAR6016", StringComparison.Ordinal));
+        Assert.Contains("its result sets are unknown, since the database refuses its SQL, or may. To pass the check, change the SQL, or the declared compatibility level, as said here, or leave it out of \"queries\". ", said, StringComparison.Ordinal);
+        Assert.Contains("SQL Server refuses (error 257)", said, StringComparison.Ordinal);
+        Assert.DoesNotContain("can be inferred", said, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Results_declared_of_a_procedure_sql_server_refuses_apply_and_the_warning_says_each_call_fails()
     {
         const string Refused = "CREATE PROCEDURE shop.count_orders AS\nDECLARE @n int;\nSET @n = GETDATE();\nSELECT @n AS n;";
