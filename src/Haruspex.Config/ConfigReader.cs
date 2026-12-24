@@ -1503,11 +1503,17 @@ public static class ConfigReader
             return method + " " + Regex.Replace(text, @"\{[^{}]*\}", "{}");
         }
 
+        /// <summary>For a path that names a result set as <c>haruspex explain</c> does, <c>#2</c>, how the config file names it.</summary>
+        private static string SetHint(string path) =>
+            Regex.Match(path, "^#([1-9][0-9]{0,8})(?![0-9])") is { Success: true } set
+                ? $". The config file names a result set by its place from 0: results[{int.Parse(set.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture) - 1}]"
+                : "";
+
         private PathOverride? PathOverride(JsonMember entry, string path)
         {
             var at = new JsonLocation(file, path, entry.Line, entry.Column);
             if (!IrPath.TryParse(entry.Name, out _, out var problem))
-                Problems.Add(ConfigCodes.BadPath.At(at, problem));
+                Problems.Add(ConfigCodes.BadPath.At(at, problem + SetHint(entry.Name)));
             if (Object(entry.Value, path) is not { } body)
                 return null;
 

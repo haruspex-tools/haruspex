@@ -31,9 +31,10 @@ internal static class IrMutations
         return Records(document, seen).Select(m => (m.Path, (IrDocument)m.Copy));
     }
 
-    /// <summary>Whether <paramref name="type"/> is a record of the format's. A place in a path is one only to an operation.</summary>
+    /// <summary>Whether <paramref name="type"/> is a record of the format's. A place in a path, and what can be done about a value, are ones only to an operation.</summary>
     private static bool IsRecord(Type type) =>
-        type.IsVisible && !type.IsAbstract && type.Assembly == typeof(IrDocument).Assembly && type.GetMethod("<Clone>$") is not null && !type.IsSubclassOf(typeof(IrPathSegment));
+        type.IsVisible && !type.IsAbstract && type.Assembly == typeof(IrDocument).Assembly && type.GetMethod("<Clone>$") is not null && !type.IsSubclassOf(typeof(IrPathSegment))
+        && type != typeof(IrWayOut) && type != typeof(IrConfigEntry);
 
     private static void Collect(object? value, Dictionary<PropertyInfo, HashSet<object?>> seen)
     {

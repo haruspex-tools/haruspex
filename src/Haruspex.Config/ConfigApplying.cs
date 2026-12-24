@@ -57,10 +57,34 @@ internal sealed class ConfigApplying
     {
         foreach (var entry in config.Procedures)
             Override(entry);
+        LeaveOutWhatIsNotReached();
         NameQuerySets();
         WarnOfResultsToDeclare();
         WarnOfValuesUnknownAfterCalls();
         return Named();
+    }
+
+    /// <summary>
+    /// Takes away the unknowns inside a recursive function's type that an override has replaced: they are listed by the function's
+    /// name (<c>&lt;kit.tree&gt;.label</c>), not under the path overridden, so they are looked for by what each procedure's results
+    /// still reach. The output no longer holds the type, and an unknown it doesn't show isn't counted
+    /// (docs/decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md).
+    /// </summary>
+    private void LeaveOutWhatIsNotReached()
+    {
+        var typed = claims.Where(c => c.Setting == IrOverrideSetting.Type).Select(c => c.Object).ToHashSet(StringComparer.Ordinal);
+        if (!unknowns.Any(u => typed.Contains(u.Object) && u.Path.StartsWith('<')))
+            return;
+        var graph = IrTypeGraph.Of(document with { Types = types });
+        for (var i = 0; i < document.Objects.Count; i++)
+        {
+            var id = document.Objects[i].Id;
+            if (!typed.Contains(id) || results[i] is not { } kept)
+                continue;
+            var reached = graph.ReachableFrom(kept.Select(r => r.Type)).Select(name => types[name].Identity).OfType<IrTypeIdentity>()
+                .Where(t => t.Owner == IrTypeOwner.Function).Select(t => $"<{t.Object}>").ToHashSet(StringComparer.Ordinal);
+            unknowns.RemoveAll(u => u.Object == id && u.Path.StartsWith('<') && !reached.Contains(u.Path[..(u.Path.IndexOf('>', StringComparison.Ordinal) + 1)]));
+        }
     }
 
     /// <summary>One procedure's overrides: found, selected and given once, then applied.</summary>
@@ -268,7 +292,9 @@ internal sealed class ConfigApplying
                 {
                     var never = obj.Kind == IrObjectKind.Query
                         ? "A query file's paths can't be overridden yet."
-                        : $"If the data rules out null, override {(one ? "its path" : "their paths")} under \"paths\" with \"nullable\": false and why.";
+                        : call.All(u => IrWaysOut.Reaches(document, u))
+                            ? $"If the data rules out null, override {(one ? "its path" : "their paths")} under \"paths\" with \"nullable\": false and why."
+                            : $"{(one ? "It is" : "One of them is")} inside a value of several types, or of a type several procedures share, which no path reaches, so only a change to the SQL settles it.";
                     problems.Add(ConfigCodes.UnknownAfterCall.At(config.Location,
                         $"{obj.Id}: {string.Join(", ", paths)}: {call.Key.Detail} A declaration can't settle {(one ? "it" : "them")}: after a call that is not followed, temporary tables are unknown even when its results are declared. {never}"));
                     continue;
@@ -276,11 +302,29 @@ internal sealed class ConfigApplying
 
                 var type = obj.Kind == IrObjectKind.Query
                     ? "A query file's paths can't be overridden yet."
-                    : "To type the value, override its path under \"paths\" with \"type\" and \"import\".";
+                    : ToType(call);
                 problems.Add(ConfigCodes.UnknownAfterCall.At(config.Location,
                     $"{obj.Id}: {string.Join(", ", paths)} {(one ? "is" : "are")} unknown: {call.Key.Detail} A declaration can't type {(one ? "it" : "them")}: after a call that is not followed, temporary tables are unknown even when its results are declared. {type}"));
             }
         }
+    }
+
+    /// <summary>
+    /// How to type values a call leaves unknown: each by its own path, or, inside a value of several types, by the path of the whole
+    /// value, which the message names since it isn't the one it lists.
+    /// </summary>
+    private string ToType(IEnumerable<IrUnknown> values)
+    {
+        const string Setting = "with \"type\" and \"import\".";
+        var entries = values.Select(u => IrWaysOut.Of(document, u).Select(w => w.Entry).OfType<IrConfigEntry>().FirstOrDefault() is { Path: { } path }
+            ? (Path: path, Whole: !IrWaysOut.Reaches(document, u))
+            : ((string Path, bool Whole)?)null).ToList();
+        if (entries.All(e => e is { Whole: false }))
+            return $"To type the value, override its path under \"paths\" {Setting}";
+        var wholes = entries.OfType<(string Path, bool Whole)>().Where(e => e.Whole).Select(e => $"\"{e.Path.Replace("\"", "\\\"", StringComparison.Ordinal)}\"").Distinct(StringComparer.Ordinal).ToList();
+        return wholes.Count == 0
+            ? "No path reaches the value, so only a change to the SQL settles it."
+            : $"No path reaches inside a value of several types: to type it, override the whole value, {string.Join(", ", wholes)}, under \"paths\" {Setting}";
     }
 
     /// <summary>The document with every name settled, its claims listed; or, after an error anywhere, every problem.</summary>

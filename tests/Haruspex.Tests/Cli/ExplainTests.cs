@@ -139,6 +139,7 @@ public class ExplainTests
               null empty-aggregate at procedures.sql:4:8: it is an aggregate over rows that may be none, and null over none
                 | max(l.shipped_at) AS last_shipped,
               to change it: if the data rules it out, declare it in the config file with "nullable": false and why
+                in haruspex.json: procedures["shop.order_summary"].paths["[].last_shipped"]
               page nullable-column: https://haruspex.tools/reasons/nullable-column
               page unmatched-row: https://haruspex.tools/reasons/unmatched-row
               page empty-aggregate: https://haruspex.tools/reasons/empty-aggregate

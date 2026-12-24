@@ -33,10 +33,23 @@ shop.order_summary last_shipped: datetime (local), datetime2(0), nullable
   null empty-aggregate at procedures/order_summary.sql:11:8: it is an aggregate over rows that may be none, and null over none
     | max(l.shipped_at) AS last_shipped
   to change it: if the data rules it out, declare it in the config file with "nullable": false and why
+    in haruspex.json: procedures["shop.order_summary"].paths["[].last_shipped"]
   page nullable-column: https://haruspex.tools/reasons/nullable-column
   page unmatched-row: https://haruspex.tools/reasons/unmatched-row
   page empty-aggregate: https://haruspex.tools/reasons/empty-aggregate
 ```
+
+## What can be done depends on the place
+
+A page says what to do about its reason. Where that is an entry in the config file, the value's place decides whether it can be
+written, so `haruspex explain` prints the entry for the field asked about:
+
+- a value of a procedure's results is overridden under `"paths"`, by its own path;
+- a value inside one of several types has no path of its own, so the type of the whole value is overridden;
+- a recursive function's type is shared by the procedures that reach it, so the type of the value that holds it is overridden;
+- a query file's values, and those of a procedure whose results are declared, take no entry, and only a change to the SQL is given.
+
+`"nullable": false` works in the first place alone ([decision 0250](../decisions/0250-advice-is-given-for-the-place-as-well-as-the-reason.md)).
 
 ## Null rules
 

@@ -325,6 +325,7 @@ shop.order_summary last_shipped: datetime (local), datetime2(0), nullable
   null empty-aggregate at procedures/order_summary.sql:11:8: it is an aggregate over rows that may be none, and null over none
     | max(l.shipped_at) AS last_shipped
   to change it: if the data rules it out, declare it in the config file with "nullable": false and why
+    in haruspex.json: procedures["shop.order_summary"].paths["[].last_shipped"]
   page nullable-column: https://haruspex.tools/reasons/nullable-column
   …
 ```
@@ -344,7 +345,7 @@ Run haruspex explain shop.order_summary <field> for a field in full.
 | Argument or option | What it is |
 |---|---|
 | `object` | The procedure, as `schema.name`, its parts in brackets or not and in any case (`[shop].[Order_Summary]`), two that differ only in case being refused; a query file, by its path; its generated name; or a generated type, by its name (a type a function owns, which several objects reach). |
-| `field` | The field's path in the object's results, as the config file's paths are written (`lines[].qty`; the `[]` may be left out). With several result sets, the set first: by its name (`summary.total`) or, when they have none, its place from 1 (`#2.total`). A parameter with its `@` (`@order_id`). Without it, the object's surprises. |
+| `field` | The field's path in the object's results, as the config file's paths are written (`lines[].qty`), but that the `[]` may be left out, a rowset's own `[]` always is, and a result set is named otherwise. With several result sets, the set comes first: by its name (`summary.total`) or, when they have none, its place from 1 (`#2.total`), where the config file writes `results[1]`. `explain` prints the config file's own path under a way out that is an entry there. A parameter with its `@` (`@order_id`). Without it, the object's surprises. |
 | `--ir` | The IR file. By default, `haruspex.ir.json` in the config file's output folder. |
 | `--config`, `-c` | The config file, which says where the IR and the SQL are. By default, found as `generate` finds it. |
 | `--json` | One JSON document for tools, below. |
@@ -376,8 +377,8 @@ has one, `nullable`, `presence`, whether it is a `surprise`, whether its type di
 A field named in full adds the config file's `override` when there is one, `sides`
 for a combined field (`baseline` and `candidate`, each with its `source`, or `null` where that database doesn't return the
 key, and for the baseline whether it says where its fields came from, `derived`) or `sameInBoth` where both give it alike, and
-its `waysOut`. Without a field, `fields`
-lists the surprises and `unknowns` the object's (`path`, `reason`, `detail`, `at`); a parameter gives `parameter` (`name`,
+its `waysOut`, with `configPath`, the place in the config file of the entry one of them names. Without a field, `fields`
+lists the surprises and `unknowns` the object's (`path`, `reason`, `detail`, `at`, `waysOut`, `configPath`); a parameter gives `parameter` (`name`,
 `value`, `sql`, `hasDefault`, `output`, `refusesNull`, and `refusedBy`, each with its `at`, `error` and `line` when at hand, and
 `defaultRefused` when its default is a NULL it refuses, or `acceptedBecause` as a field's `nullableBecause`, and
 `inferredContent`, the JSON inferred from what the body reads, in words, or `contentNotInferred`, its `because`, `detail`, `at`

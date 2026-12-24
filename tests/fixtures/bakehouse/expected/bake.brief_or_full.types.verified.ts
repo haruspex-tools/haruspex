@@ -18,7 +18,6 @@ export interface BriefOrFullRow {
   /**
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain bake.brief_or_full '[].sales'
    */
   sales?: BriefOrFullSale[] | undefined
@@ -34,7 +33,6 @@ export interface BriefOrFullRow2 {
   /**
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain bake.brief_or_full '[].sales'
    */
   sales?: BriefOrFullSale2[] | undefined

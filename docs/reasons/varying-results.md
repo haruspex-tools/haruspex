@@ -8,7 +8,7 @@ Result sets that cannot be listed because which are returned depends on the path
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, return the same result sets on every path. A declaration can't help: a list of result sets can't say which of them a call returns.
 
 ## What it rests on
 

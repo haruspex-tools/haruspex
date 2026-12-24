@@ -210,6 +210,7 @@ no record was deleted to make them.
 | [0244](0244-a-file-of-sql-is-decoded-strictly.md) | 23 Dec 2026 | A file of SQL is decoded strictly |
 | [0246](0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md) | 24 Dec 2026 | `inserted` under an `INSTEAD OF` trigger is the row proposed |
 | [0247](0247-a-refusal-is-an-unknown-reason-of-its-own.md) | 23 Dec 2026 | A refusal is an unknown reason of its own |
+| [0250](0250-advice-is-given-for-the-place-as-well-as-the-reason.md) | 24 Dec 2026 | Advice is given for the place as well as the reason |
 
 ## Writing a record
 

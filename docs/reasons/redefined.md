@@ -16,7 +16,7 @@ A procedure or a view that one script creates and then alters is read as that sc
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, keep one definition: write the change into the object's `CREATE`. Or, for one value, override its type under `"paths"` in the config file, with `"type"` and `"import"`; for all that a procedure returns, declare the results in the config file's `"results"`.
 
 ## What it rests on
 

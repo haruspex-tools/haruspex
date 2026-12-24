@@ -171,4 +171,24 @@ public partial class GenerateBaselineTests
         Assert.Equal(["results[0][].status"], IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Unknowns.Select(u => u.Path));
         EachCountedUnknownIsNamedOnce(folder, output, error);
     }
+
+    [Theory]
+    [InlineData("release/db")]
+    [InlineData("release/haruspex.ir.json")]
+    public void A_value_inside_one_of_several_types_the_baseline_leaves_unknown_is_said_to_be_beyond_any_path(string baseline)
+    {
+        // An override of a path into one of several types is refused (HAR4105), so the warning doesn't ask for one.
+        static string Filled(string by) =>
+            $"CREATE PROCEDURE shop.get_order @order_id int AS\nCREATE TABLE #t (order_id int NOT NULL, status varchar(10) NOT NULL);\nINSERT INTO #t (order_id, status) {by};\n"
+            + "SELECT JSON_QUERY(CASE WHEN @order_id > 0 THEN (SELECT t.status FROM #t AS t FOR JSON PATH) ELSE (SELECT 1 AS n FOR JSON PATH) END) AS j;";
+        using var folder = Project(Filled("EXEC (N'SELECT order_id, status FROM shop.orders;')"), Filled("SELECT order_id, status FROM shop.orders"));
+        Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
+
+        var (exitCode, _, error) = Run(folder, "generate", "--baseline", baseline);
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("the combined value is unknown, since the baseline's is (dynamic-sql: ", error, StringComparison.Ordinal);
+        Assert.Contains(" No path in the config file reaches it. Otherwise it is known once the baseline moves on", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"paths\"", error, StringComparison.Ordinal);
+    }
 }

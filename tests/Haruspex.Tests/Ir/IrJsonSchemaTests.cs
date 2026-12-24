@@ -442,8 +442,9 @@ public class IrJsonSchemaTests
     [Fact]
     public void Every_property_of_every_ir_record_is_in_the_schema()
     {
+        // What can be done about a value (IrWaysOut) is worked out from the document, not written in it.
         var records = typeof(IrDocument).Assembly.GetExportedTypes()
-            .Where(t => t.GetMethod("<Clone>$") is not null && !t.IsAbstract && !t.IsSubclassOf(typeof(IrPathSegment)));
+            .Where(t => t.GetMethod("<Clone>$") is not null && !t.IsAbstract && !t.IsSubclassOf(typeof(IrPathSegment)) && t != typeof(IrWayOut) && t != typeof(IrConfigEntry));
         var properties = records.SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => $"{t.Name}.{p.Name}"));
 
         Assert.Equal(properties.Order(StringComparer.Ordinal), Properties.Select(p => $"{p.Record.Name}.{p.Property}").Order(StringComparer.Ordinal));
