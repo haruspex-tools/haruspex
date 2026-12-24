@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using Haruspex.Diagnostics;
+using Haruspex.Ir;
 using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -150,13 +151,16 @@ internal sealed partial class Typer
         }));
     }
 
-    /// <summary>Why a document isn't known to be JSON once <paramref name="value"/> is written into it; null where it is.</summary>
+    /// <summary>
+    /// Why a document isn't known to be JSON once <paramref name="value"/> is written into it; null where it is. A value SQL Server
+    /// refuses says that alone, since writing it another way doesn't help.
+    /// </summary>
     /// <param name="value">The value.</param>
     /// <param name="what">What it is, as the reason names it.</param>
     /// <param name="at">Where it is written.</param>
     private static UnknownShape? WrittenRaw(Value value, string what, SourceLocation at) => value.Why is not { } why || value.IsNeverRaw || value.IsSurelyJson
         ? null
-        : why.IsWrittenRaw ? why : new UnknownShape(
+        : why.IsWrittenRaw || why.Reason == IrUnknownReason.Refused ? why : new UnknownShape(
             why.Reason,
             $"{what} may give text that SQL Server writes into the JSON as it is, so the document may not be JSON. To write a string, add + '' to the JSON in it; to write JSON, make every value it may give a JSON object or array. "
                 + $"A cast to nvarchar(max) isn't enough: SQL Server may leave it out where the JSON is nvarchar(max) already. Its own shape isn't known: {why.Detail}",

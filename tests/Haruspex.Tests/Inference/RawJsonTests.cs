@@ -65,6 +65,15 @@ public class RawJsonTests
     }
 
     [Fact]
+    public void A_document_of_a_value_the_server_refuses_says_so_and_not_how_to_write_it_otherwise()
+    {
+        var unknown = Assert.Single(RawJson.InferProcedure("refused", "CREATE PROCEDURE dbo.refused AS SELECT JSON_OBJECT('a': q.x) AS v FROM (VALUES (1, 2)) AS q(x, x)").Unknowns);
+
+        Assert.Equal(IrUnknownReason.Refused, unknown.Reason);
+        Assert.DoesNotContain("may give text", unknown.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_temporary_column_computed_on_one_path_and_stored_on_the_other_may_be_written_raw_where_they_meet()
     {
         // The server refuses a second CREATE TABLE of a name in one procedure (2714), so no form reaches this.
