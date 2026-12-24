@@ -27,4 +27,9 @@ source then. The source may also be a DACPAC, read with the packages of its data
 evaluated in part (the part of MSBuild a database project's build reads, the rest reported), and since [decision 0127](0127-a-source-may-be-several-folders.md) several folders read as
 one database. Each is a file or a folder of the project, never a server.
 
+**Amended** (24 Dec 2026, [decision 0156](0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md)). "No network" holds
+of the database, not of the whole tool: since 29 Nov 2026 a config file may name a service's OpenAPI document by URL, which `generate`
+and `check` then fetch. No database is ever connected to, and a config file that names no URL keeps a run off the network, but for
+files on a network drive. [`SECURITY.md`](../../SECURITY.md) says what a fetch does.
+
 **See also:** [the guide, "The shape of the problem"](../internals/01-the-shape-of-the-problem.md).

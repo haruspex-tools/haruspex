@@ -127,6 +127,7 @@ internal sealed class OpenApiDocuments(string directory, List<Diagnostic> proble
 
         try
         {
+            // The one network connection haruspex opens: SECURITY.md says what a fetch does and doesn't do, so a change here changes it too.
             // No credentials and no cookies are ever sent: the document is fetched as anyone may fetch it.
             // No redirect is followed: the IR names the document by the URL the config file writes, so a document served from another
             // is named there instead.

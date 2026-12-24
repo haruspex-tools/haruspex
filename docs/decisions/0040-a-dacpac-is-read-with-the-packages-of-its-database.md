@@ -57,5 +57,9 @@ drive or a folder. Testing the text rather than asking the platform keeps the ru
 every platform; elsewhere `//server/share/…` is a local folder, and passing it by costs only the last place, the build
 machine's. A project file's paths need no such rule: each is joined to the project's folder, so none can name a share.
 
+**Amended** (24 Dec 2026). `SECURITY.md` no longer says that haruspex opens no network connection, since a service's OpenAPI document may
+be fetched where the config file names it by URL ([decision 0156](0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md)).
+The rule above is unchanged: nothing a package records makes haruspex contact a host.
+
 **See also:** [The inputs and the model](../internals/02-the-inputs-and-the-model.md), "A DACPAC becomes the same model"; `ReferenceFinder`,
 `DacpacReader`; [HAR1003](../diagnostics/HAR1003.md).
