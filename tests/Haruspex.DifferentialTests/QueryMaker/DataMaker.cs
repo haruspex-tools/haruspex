@@ -4,15 +4,18 @@ using System.Text;
 namespace Haruspex.DifferentialTests.QueryMaker;
 
 /// <summary>
-/// Makes a batch's data sets for <see cref="Schema"/>, seeded, leaning on edge values. Every row is made to meet the schema's
+/// Makes a batch's data sets, seeded, leaning on edge values. Every row is made to meet the schema's
 /// constraints (keys unique, foreign keys found, CHECKs met), so the server should refuse none; the batch counts any it does, by
 /// table. The same seed gives the same rows, byte for byte.
 /// </summary>
-internal static class DataMaker
+internal static partial class DataMaker
 {
     /// <summary>The data sets of a batch: one of each kind.</summary>
-    public static IReadOnlyList<DataSet> Sets(int seed) =>
-        [.. Enum.GetValues<DataKind>().Select((kind, i) => new Maker(new Random(Generator.Mix(seed, 100_000 + i)), kind).Make())];
+    public static IReadOnlyList<DataSet> Sets(int seed) => Sets(seed, Schema.Whole);
+
+    /// <summary>The data sets of a batch over <paramref name="schema"/>.</summary>
+    public static IReadOnlyList<DataSet> Sets(int seed, DatabaseSchema schema) =>
+        [.. Enum.GetValues<DataKind>().Select((kind, i) => new Maker(new Random(Generator.Mix(seed, 100_000 + i)), kind).Make(schema) with { Schema = schema })];
 
     public static string Name(DataKind kind) => kind switch
     {
@@ -22,17 +25,19 @@ internal static class DataMaker
         _ => "random",
     };
 
-    private sealed class Maker(Random random, DataKind kind)
+    private sealed partial class Maker(Random random, DataKind kind)
     {
         private readonly List<Row> rows = [];
 
         // For Duplicates: the values each column repeats.
         private readonly Dictionary<string, List<string>> repeated = new(StringComparer.Ordinal);
 
-        public DataSet Make()
+        public DataSet Make(DatabaseSchema schema)
         {
             if (kind == DataKind.Empty)
                 return new DataSet(Name(kind), kind, []);
+            if (!schema.Writable)
+                return Made(schema);
 
             // In Duplicates, one table is left empty; when it is a parent, its children's foreign keys are NULL or the children are empty too.
             var emptied = kind == DataKind.Duplicates ? Pick(Schema.Tables).Name : null;
@@ -169,7 +174,7 @@ internal static class DataMaker
                         ["9999999999999999999999999999.9999999999", "-9999999999999999999999999999.9999999999", "0.0000000001"], s => s)),
                     ("ord", Value("ord", true, () => Next(0, 1000).ToString(CultureInfo.InvariantCulture), ["-9223372036854775808", "9223372036854775807"], s => s)),
                     ("doc", Value("doc", true, Json, JsonEdges, s => Text(s, unicode: true))),
-                    ("spec", Value("spec", true, Json, JsonEdges, s => Text(s, unicode: true))));
+                    ("spec", Value("spec", true, Json, JsonTypeEdges, s => Text(s, unicode: true))));
             }
         }
 
@@ -181,6 +186,9 @@ internal static class DataMaker
             "{\"o\":{\"b\":true,\"o\":{\"b\":false}},\"arr\":[1,\"two\",null,1.5e300]}",
             "{\"s\":\"crème café\",\"n\":-1.7976931348623157e308}", "[[[[[]]]]]", "{\"s\":\"" + new string('x', 5000) + "\"}",
         ];
+
+        // The json type keeps a float as a decimal of ten places, and refuses one of 1e38 or more (1007).
+        private static readonly string[] JsonTypeEdges = [.. JsonEdges.Where(j => !j.Contains("e30", StringComparison.Ordinal)), "{\"n\":1.5e20,\"arr\":[1,\"two\",null,-1.5e-11]}"];
 
         private string Json() => Next(3) switch
         {
@@ -217,7 +225,7 @@ internal static class DataMaker
         /// <summary>A string for a column of <paramref name="type"/> and <paramref name="length"/> (-1 for max).</summary>
         private string String(string type, int length, bool nullable)
         {
-            var unicode = type == "nvarchar";
+            var unicode = type[0] == 'n';
             var limit = length < 0 ? (unicode ? 5000 : 9000) : length;
             List<string> edges = ["", " ", "a ", new('x', limit)];
             if (unicode)
@@ -230,6 +238,9 @@ internal static class DataMaker
             {
                 edges.Add("café");
             }
+
+            // A short column takes only the edges that fit it.
+            edges.RemoveAll(e => e.Length > limit);
 
             return Value($"{type}({length})", nullable, () => Letters(Next(1, Math.Min(limit, 12) + 1)), edges, s => Text(s, unicode));
         }

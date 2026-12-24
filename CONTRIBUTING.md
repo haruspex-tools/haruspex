@@ -145,6 +145,11 @@ export HARUSPEX_TEST_SQLSERVER='Server=<host>,14330;User ID=sa;Password=<passwor
 Use the same image as `SqlServerFixture.Image`, so local runs see what CI sees. `TrustServerCertificate`
 is there because the container's certificate is self-signed; use it only for a server of your own.
 
+Beside the fixtures, the query maker generates schemas, data and procedures from a seed and holds haruspex's claims of them to the same
+server. Run a batch after a change to inference that touches a common form
+([how](tests/Haruspex.DifferentialTests/QueryMaker/README.md#running-a-batch)); it takes a minute or two. A wrong claim it finds is fixed,
+or kept as an open case with its reason.
+
 To run the tool from source:
 
 ```sh

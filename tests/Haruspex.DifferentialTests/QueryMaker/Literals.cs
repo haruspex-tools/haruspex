@@ -33,5 +33,14 @@ internal static class Literals
             "N'{\"a\":1}'", "CAST(N'{\"o\":{\"b\":true},\"arr\":[1,2]}' AS json)", "JSON_OBJECT()", "JSON_ARRAY()"],
     };
 
+    /// <summary>Values the data gives a key's columns often and a lookup by the key asks for, so that a lookup finds rows.</summary>
+    public static IReadOnlyList<string> Sought(Family family) => family switch
+    {
+        Family.Int => ["1", "2", "7"],
+        Family.String => ["'a'", "'b'"],
+        Family.Date => ["'2024-02-29'", "'2000-01-01'"],
+        _ => For(family),
+    };
+
     public static IReadOnlyList<string> For(Family family) => ByFamily[family];
 }

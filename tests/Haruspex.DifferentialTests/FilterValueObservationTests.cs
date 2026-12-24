@@ -118,6 +118,22 @@ public class FilterValueObservationTests(SqlServerFixture server)
         Assert.Equal(nulls, await Query($"SELECT COUNT(*) - COUNT({expression}) FROM dbo.obs_tag AS t WHERE {filter};"));
 
     [Fact]
+    public async Task A_character_beyond_the_basic_plane_may_equal_the_empty_string()
+    {
+        await using var scratch = await server.ScratchAsync();
+        await using var session = await scratch.SessionAsync(TestContext.Current.CancellationToken);
+
+        // N'𝄞' has a weight from the version 100 collations on, and none before them.
+        var rows = (await ProcedureRunner.RunBatchAsync(session, """
+            SELECT IIF(N'𝄞' COLLATE Latin1_General_CI_AS = N'', 1, 0) AS old,
+                IIF(N'a𝄞' COLLATE SQL_Latin1_General_CP1_CI_AS = N'a', 1, 0) AS sql_old,
+                IIF(N'𝄞' COLLATE Latin1_General_100_CI_AS = N'', 1, 0) AS newer;
+            """))[0].Rows;
+
+        Assert.Equal("1, 1, 0", string.Join(", ", rows[0]));
+    }
+
+    [Fact]
     public async Task A_case_decided_by_a_filter_keeps_the_type_of_every_result()
     {
         // Only the first branch is taken, and its 1 comes back as numeric(2,1): the CASE's type is over every result.
