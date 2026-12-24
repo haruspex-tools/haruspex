@@ -153,17 +153,22 @@ internal sealed partial class Typer
 
     /// <summary>
     /// Why a document isn't known to be JSON once <paramref name="value"/> is written into it; null where it is. A value SQL Server
-    /// refuses says that alone, since writing it another way doesn't help.
+    /// refuses says that alone, since writing it another way doesn't help. Whether the JSON is text or of the type <c>json</c>
+    /// isn't known here, so the reason says only what holds for both (observed:
+    /// The_advice_for_a_document_holds_for_json_held_as_text_and_for_the_type_json).
     /// </summary>
     /// <param name="value">The value.</param>
     /// <param name="what">What it is, as the reason names it.</param>
     /// <param name="at">Where it is written.</param>
-    private static UnknownShape? WrittenRaw(Value value, string what, SourceLocation at) => value.Why is not { } why || value.IsNeverRaw || value.IsSurelyJson
+    /// <param name="modified">Whether <c>json_modify</c> writes it, which takes no value of the type <c>json</c> (8116),
+    /// <c>json_query</c>'s of one among them.</param>
+    private static UnknownShape? WrittenRaw(Value value, string what, SourceLocation at, bool modified = false) => value.Why is not { } why || value.IsNeverRaw || value.IsSurelyJson
         ? null
         : why.IsWrittenRaw || why.Reason == IrUnknownReason.Refused ? why : new UnknownShape(
             why.Reason,
-            $"{what} may give text that SQL Server writes into the JSON as it is, so the document may not be JSON. To write a string, add + '' to the JSON in it; to write JSON, make every value it may give a JSON object or array. "
-                + $"A cast to nvarchar(max) isn't enough: SQL Server may leave it out where the JSON is nvarchar(max) already. Its own shape isn't known: {why.Detail}",
+            $"{what} may give text that isn't JSON, which SQL Server may write into the document as it is where the JSON beside it is held as text. "
+                + $"To write JSON, make every value it may give a JSON object or array, and put {(modified ? "json_query(CAST(... AS nvarchar(max)))" : "json_query")} around the whole. "
+                + $"To write a string, make a string of the JSON inside it: CAST(... AS nvarchar(max)) + ''. Its own shape isn't known: {why.Detail}",
             at)
         { IsWrittenRaw = true };
 
