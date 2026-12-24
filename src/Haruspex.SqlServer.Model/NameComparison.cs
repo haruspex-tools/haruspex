@@ -15,7 +15,8 @@ namespace Haruspex.SqlServer.Model;
 /// a trailing tab counts.</item>
 /// <item>Under a collation of <see cref="NotPlain"/>'s designators, even names of ASCII characters alone compare by more than case:
 /// <c>cH</c> isn't <c>ch</c> where <c>ch</c> is one letter (Czech, Slovak and others), Turkish and Azeri keep <c>i</c> apart from
-/// <c>I</c>, and <c>v</c> is <c>w</c> under Finnish_Swedish.</item>
+/// <c>I</c>, and <c>v</c> is <c>w</c> under Finnish_Swedish. What each takes for one that differs by more than case is little, and
+/// <see cref="Alike"/> lists it, so any other two are different.</item>
 /// <item>Under every other collation, two names of ASCII characters alone are one exactly when they are one ignoring the case of
 /// ASCII letters (<c>_CI</c>) or as they are (<c>_CS</c>, <c>_BIN</c>, <c>_BIN2</c>).</item>
 /// <item>A character outside ASCII may stand for none or several others: <c>straße</c> is <c>strasse</c> and <c>æ</c> is
@@ -37,7 +38,8 @@ namespace Haruspex.SqlServer.Model;
 /// one with itself (decision 0226). Then two names are <see cref="NameMatch.Unsure"/> when the rules above don't settle them: a pair
 /// with a character outside ASCII that could match if each such character stood for what it may (<see cref="MayMatch"/>); a pair
 /// either of which has a character of <see cref="MayCombineWithAscii"/> and isn't the other as written (<see cref="Joins"/>); under a
-/// collation of those designators, every pair that isn't the same as written; and where the collation isn't known, a pair that
+/// collation of those designators, every pair that isn't the same as written but may match once <see cref="Reduced"/>; under a
+/// collation haruspex doesn't know, every pair that isn't the same as written; and where nothing names the collation, a pair that
 /// differs only in case.
 /// </para>
 /// </remarks>
@@ -66,6 +68,35 @@ public sealed partial class NameComparison
         "Welsh_100",
     };
 
+    /// <summary>
+    /// What a collation of <see cref="NotPlain"/>'s designators may take for one beside case, for each that takes anything (observed:
+    /// No_collation_takes_two_ascii_names_for_one_that_NameComparison_tells_apart): two letters, the first taken for the second; one
+    /// character, which counts for nothing beside a letter; or <see cref="Doubled"/>.
+    /// </summary>
+    private static readonly Dictionary<string, string> Alike = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Estonian"] = "WV",
+        ["Estonian_100"] = "WV",
+        ["Finnish_Swedish"] = "WV",
+        ["Finnish_Swedish_100"] = "WV",
+        ["Frisian_100"] = "YI",
+        ["Hungarian"] = Doubled,
+        ["Hungarian_100"] = Doubled,
+        ["Maori_100"] = "-",
+        ["Mohawk_100"] = ":",
+        ["SQL_Hungarian_CP1250"] = Doubled,
+        ["Welsh_100"] = "GF",
+    };
+
+    /// <summary>
+    /// For Hungarian, in <see cref="Alike"/>: a letter written with more than one character is doubled by its first alone, so
+    /// <c>ccs</c> is <c>cscs</c> and <c>ddzs</c> is <c>dzsdzs</c>.
+    /// </summary>
+    private const string Doubled = "doubled letters";
+
+    /// <summary>The letters Hungarian writes with more than one character, longest first, and the empty one, which stands for any one character.</summary>
+    private static readonly string[] HungarianLetters = ["DZS", "CS", "DZ", "GY", "LY", "NY", "SZ", "TY", "ZS", ""];
+
     private readonly Rule rule;
 
     /// <summary>
@@ -74,14 +105,18 @@ public sealed partial class NameComparison
     /// </summary>
     private readonly int accents;
 
+    /// <summary>What the collation may take for one beside case (<see cref="Alike"/>); empty where nothing.</summary>
+    private readonly string alike;
+
     /// <summary>The two comparisons this one stands for, where which of them holds is not known (<see cref="Either"/>); null for any other.</summary>
     private readonly (NameComparison One, NameComparison Other)? either;
 
-    private NameComparison(Rule rule, string describe, int accents = -1)
+    private NameComparison(Rule rule, string describe, int accents = -1, string alike = "")
     {
         this.rule = rule;
         Describe = describe;
         this.accents = accents;
+        this.alike = alike;
     }
 
     /// <summary>
@@ -89,7 +124,7 @@ public sealed partial class NameComparison
     /// alone is named.
     /// </summary>
     private NameComparison(NameComparison one, NameComparison other)
-        : this(one.Plain && other.Plain ? Rule.CaseNotKnown : Rule.NotModelled, one.SettlesAsciiNames ? $"{one.Describe}, or {other.Describe} if the database was created with it for its catalog" : one.Describe)
+        : this(one.TellsAsciiNamesApart && other.TellsAsciiNamesApart ? Rule.CaseNotKnown : Rule.NotModelled, one.SettlesAsciiNames ? $"{one.Describe}, or {other.Describe} if the database was created with it for its catalog" : one.Describe)
     {
         either = (one, other);
     }
@@ -104,6 +139,9 @@ public sealed partial class NameComparison
 
         /// <summary>ASCII names that differ only in case may or may not be one.</summary>
         CaseNotKnown,
+
+        /// <summary>Names that aren't the same as written may or may not be one where they are alike once <see cref="Reduced"/>.</summary>
+        ByMoreThanCase,
 
         /// <summary>Names that aren't the same as written may or may not be one.</summary>
         NotModelled,
@@ -129,8 +167,10 @@ public sealed partial class NameComparison
         var ci = collation.IndexOf("_CI_", StringComparison.OrdinalIgnoreCase);
         var cs = collation.IndexOf("_CS_", StringComparison.OrdinalIgnoreCase);
         var options = ci >= 0 ? ci : cs;
-        if (options < 0 || NotPlain.Contains(collation[..options]))
+        if (options < 0)
             return new(Rule.NotModelled, describe);
+        if (NotPlain.Contains(collation[..options]))
+            return new(Rule.ByMoreThanCase, describe, alike: Alike.GetValueOrDefault(collation[..options], ""));
         var accents = collation.AsSpan(options).Contains("_AI", StringComparison.OrdinalIgnoreCase) && AccentSetOf.TryGetValue(collation[..options], out var set) ? set : -1;
         return new(ci >= 0 ? Rule.IgnoringCase : Rule.ByCase, describe, accents);
     }
@@ -157,7 +197,7 @@ public sealed partial class NameComparison
     {
         ArgumentNullException.ThrowIfNull(one);
         ArgumentNullException.ThrowIfNull(other);
-        return one.either is null && other.either is null && one.rule == other.rule && one.accents == other.accents ? one : new(one, other);
+        return one.either is null && other.either is null && one.rule == other.rule && one.accents == other.accents && one.alike == other.alike ? one : new(one, other);
     }
 
     /// <summary>
@@ -178,8 +218,12 @@ public sealed partial class NameComparison
     /// </summary>
     public bool SettlesAsciiNames => rule is Rule.IgnoringCase or Rule.ByCase;
 
-    /// <summary>Whether the comparison takes names of ASCII characters as every collation outside <see cref="NotPlain"/> does, by case or not.</summary>
-    private bool Plain => rule != Rule.NotModelled;
+    /// <summary>
+    /// Whether two names of ASCII characters alone that differ by more than case are always <see cref="NameMatch.Different"/>, so that a
+    /// name can be changed to settle a pair: under every collation known but those of <see cref="NotPlain"/>'s designators, and where
+    /// none is named.
+    /// </summary>
+    public bool TellsAsciiNamesApart => rule is Rule.IgnoringCase or Rule.ByCase or Rule.CaseNotKnown;
 
     /// <summary>
     /// Whether the two differ only in the case of ASCII letters under a collation not known, which is assumed to settle ASCII names:
@@ -228,6 +272,14 @@ public sealed partial class NameComparison
             return NameMatch.Same;
         if (rule == Rule.NotModelled || Joins(x) || Joins(y))
             return NameMatch.Unsure;
+        if (rule == Rule.ByMoreThanCase)
+        {
+            // Two alike once reduced are only a pair that may match: each of these collations tells apart some that differ in case alone.
+            x = Reduced(x);
+            y = Reduced(y);
+            return x.SequenceEqual(y) || (!(IsAscii(x) && IsAscii(y)) && MayMatch(x, y)) ? NameMatch.Unsure : NameMatch.Different;
+        }
+
         if (accents >= 0)
         {
             // Each letter replaced by the base the collation takes it for leaves the name one with itself, so every rule below
@@ -241,6 +293,47 @@ public sealed partial class NameComparison
         if (AsciiFolded(x, y))
             return rule == Rule.IgnoringCase ? NameMatch.Same : rule == Rule.ByCase && IsAscii(x) && IsAscii(y) ? NameMatch.Different : NameMatch.Unsure;
         return IsAscii(x) && IsAscii(y) ? NameMatch.Different : MayMatch(x, y) ? NameMatch.Unsure : NameMatch.Different;
+    }
+
+    /// <summary>
+    /// A name with what a collation of <see cref="NotPlain"/>'s designators may take for one made alike: its letters without case, and
+    /// what <see cref="alike"/> says. In Hungarian that writes once each letter or character written twice running, so names that
+    /// differ in a doubled letter alone, which the server tells apart, are alike too.
+    /// </summary>
+    private ReadOnlySpan<char> Reduced(ReadOnlySpan<char> name)
+    {
+        var reduced = new List<char>(name.Length);
+        foreach (var c in name)
+        {
+            var letter = Fold(c);
+            if (alike.Length == 1 && letter == alike[0])
+                continue;
+            reduced.Add(alike.Length == 2 && letter == alike[0] ? alike[1] : letter);
+            if (alike == Doubled)
+            {
+                foreach (var letters in HungarianLetters)
+                    WriteOnce(reduced, letters);
+            }
+        }
+
+        return reduced.ToArray();
+    }
+
+    /// <summary>Takes away the end of <paramref name="written"/> where it is <paramref name="letters"/> (any one character when empty) twice running.</summary>
+    private static void WriteOnce(List<char> written, string letters)
+    {
+        var length = Math.Max(letters.Length, 1);
+        var start = written.Count - (2 * length);
+        if (start < 0)
+            return;
+        for (var i = 0; i < length; i++)
+        {
+            var c = written[start + i];
+            if (c != written[start + length + i] || (letters.Length > 0 && c != letters[i]))
+                return;
+        }
+
+        written.RemoveRange(start + length, length);
     }
 
     /// <summary>
@@ -313,7 +406,7 @@ public sealed partial class NameComparison
     /// for any run of one or more characters outside ASCII, and ASCII letters matched ignoring case: a pattern on each side, which
     /// match when some string matches both. Neither name has a character that joins its neighbours (<see cref="Joins"/>).
     /// </summary>
-    private static bool MayMatch(ReadOnlySpan<char> x, ReadOnlySpan<char> y)
+    private bool MayMatch(ReadOnlySpan<char> x, ReadOnlySpan<char> y)
     {
         var p = Pattern(x);
         var q = Pattern(y);
@@ -349,7 +442,7 @@ public sealed partial class NameComparison
     /// any characters; each other one a character outside ASCII followed by a run of them. A name with a character that joins its
     /// neighbours never gets here (<see cref="Joins"/>).
     /// </summary>
-    private static List<Step> Pattern(ReadOnlySpan<char> name)
+    private List<Step> Pattern(ReadOnlySpan<char> name)
     {
         var steps = new List<Step>(name.Length);
         for (var i = 0; i < name.Length; i++)
@@ -380,7 +473,7 @@ public sealed partial class NameComparison
     /// <c>ａー</c> is <c>aa</c> under <c>Latin1_General_100_CI_AS</c>); a rule for what each does would have to be right for every
     /// sequence of them, and no sweep reaches every sequence.
     /// </summary>
-    private static bool Joins(ReadOnlySpan<char> name)
+    private bool Joins(ReadOnlySpan<char> name)
     {
         foreach (var c in name)
         {
@@ -393,11 +486,11 @@ public sealed partial class NameComparison
 
     /// <summary>Whether a character outside printable ASCII may stand for any run: one of <see cref="MayStandForAscii"/>, NUL or half
     /// of a surrogate pair, which weren't observed.</summary>
-    private static bool StandsForAny(char c) => !Settled(c) && (c == '\0' || char.IsSurrogate(c) || MayStandForAscii(c));
+    private bool StandsForAny(char c) => !Settled(c) && (c == '\0' || char.IsSurrogate(c) || MayStandForAscii(c) || (rule == Rule.ByMoreThanCase && MayStandForAsciiThere(c)));
 
     /// <summary>Whether a character outside printable ASCII may act on a character next to it: one of
     /// <see cref="MayCombineWithAscii"/>, NUL or half of a surrogate pair, which weren't observed.</summary>
-    private static bool Combines(char c) => c == '\0' || char.IsSurrogate(c) || MayCombineWithAscii(c);
+    private bool Combines(char c) => c == '\0' || char.IsSurrogate(c) || MayCombineWithAscii(c) || (rule == Rule.ByMoreThanCase && MayCombineWithAsciiThere(c));
 
     /// <summary>Whether some character is of both steps' classes.</summary>
     private static bool Meet(Step a, Step b) => a.Class == Any || b.Class == Any || a.Class == b.Class;

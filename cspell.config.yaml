@@ -317,11 +317,11 @@ overrides:
   - filename: "**/docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md"
     ignoreWords: [straße, strasse]
   - filename: "**/src/Haruspex.SqlServer.Model/NameComparison.cs"
-    ignoreWords: [straße, strasse, Mapudungan, Uighur]
+    ignoreWords: [straße, strasse, Mapudungan, Uighur, cscs, ddzs, dzsdzs]
   - filename: "**/tests/Haruspex.DifferentialTests/NameCollationObservationTests.cs"
     ignoreWords: [straße, strasse]
   - filename: "**/tests/Haruspex.DifferentialTests/BindingObservationTests.Collations.cs"
-    ignoreWords: [códe, strasse, straße, cscs, сafe, FFIX]
+    ignoreWords: [códe, strasse, straße, cscs, сafe, FFIX, dszc, glnty]
   - filename: "**/tests/Haruspex.Tests/Inference/ConstructTests.Collations.cs"
     ignoreWords: [códe]
   # The accent table (written by BindingObservationTests from the server's answers) names every designator as SQL Server
@@ -329,7 +329,7 @@ overrides:
   - filename: "**/src/Haruspex.SqlServer.Model/NameComparison.Accents.g.cs"
     ignoreRegExpList: ["/\"[A-Za-z0-9_]+\"/g"]
   - filename: "**/tests/Haruspex.Tests/Model/NameComparisonTests.cs"
-    ignoreWords: [cscs, straße, strasse, Größe, groesse, FFIX, сafe, ёлка, елка, нетx, άλφα, αλφα]
+    ignoreWords: [cscs, ddzs, dzsdzs, sszs, straße, strasse, Größe, groesse, FFIX, сafe, ёлка, елка, нетx, άλφα, αλφα]
   # .NET's method for a string's canonical decomposition, from which the accent table's candidates are drawn.
   - filename: "**/tests/Haruspex.DifferentialTests/BindingObservationTests.Accents.cs"
     ignoreRegExpList: ["/\\.Normalize\\(NormalizationForm\\.FormD\\)/g"]

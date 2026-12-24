@@ -116,7 +116,7 @@ public partial class DmlTests
     [Theory]
     [InlineData("Latin1_General_100_CI_AS", "a", "á")]
     [InlineData("Latin1_General_100_CI_AS", "strasse", "straße")]
-    [InlineData("Turkish_100_CI_AS", "a", "b")]
+    [InlineData("Finnish_Swedish_100_CI_AS", "v", "w")]
     [InlineData("Not_A_Collation", "a", "b")]
     public void A_with_whose_ctes_may_be_one_name_under_the_collation_is_unknown_with_why(string collation, string first, string second)
     {

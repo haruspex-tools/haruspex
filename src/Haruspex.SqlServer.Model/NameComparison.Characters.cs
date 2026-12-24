@@ -15,6 +15,21 @@ public sealed partial class NameComparison
     /// </summary>
     internal static bool MayCombineWithAscii(char c) => In(CombiningWithAscii, c);
 
+    /// <summary>
+    /// Whether a collation of <see cref="NotPlain"/>'s designators may take <paramref name="c"/> for ASCII characters or for nothing,
+    /// where none of <see cref="MayStandForAscii"/> does (observed: The_characters_outside_ascii_that_may_stand_for_ascii_are_exactly_these).
+    /// </summary>
+    internal static bool MayStandForAsciiThere(char c) =>
+        c is '\u0166' or '\u0167' or '\u02A3' or '\u02A5' or '\u02A6' or '\u2106' or '\u2116' or '\u211E' or '\u2121' or '\u3394' or '\u33C7' or '\uFB05' or '\uFE63';
+
+    /// <summary>
+    /// Whether a collation of <see cref="NotPlain"/>'s designators may take <paramref name="c"/> and an ASCII character beside it for
+    /// something other than the two, where none of <see cref="MayCombineWithAscii"/> does (observed:
+    /// The_characters_outside_ascii_that_may_combine_with_an_ascii_one_are_exactly_these).
+    /// </summary>
+    internal static bool MayCombineWithAsciiThere(char c) =>
+        c is '\u00B7' or '\u0179' or '\u017A' or '\u017D' or '\u017E' or '\u01F1' or '\u01F2' or '\u01F3' or '\u211E';
+
     /// <summary>Whether <paramref name="c"/> is in one of <paramref name="ranges"/>, inclusive ranges in order.</summary>
     private static bool In(ReadOnlySpan<ushort> ranges, char c)
     {

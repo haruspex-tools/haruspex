@@ -41,15 +41,37 @@ public class NameComparisonTests
     [InlineData("Czech_100_CI_AS", "cH", "ch")]
     [InlineData("Finnish_Swedish_100_CI_AS", "v", "w")]
     [InlineData("Hungarian_100_CS_AS", "ccs", "cscs")]
-    [InlineData("Welsh_100_CS_AS", "f", "g")]
+    [InlineData("Hungarian_100_CI_AS", "ddzs", "dzsdzs")]
+    [InlineData("Hungarian_100_CI_AS", "SZS", "sszs")]
+    [InlineData("SQL_Hungarian_CP1250_CS_AS", "ccs", "cscs")]
+    [InlineData("Welsh_100_CS_AS", "FF", "ff")]
+    [InlineData("Frisian_100_CI_AI", "ij", "Yj")]
+    [InlineData("Maori_100_CI_AS", "a-b", "ab")]
     [InlineData("Mohawk_100_CI_AS", "a:b", "ab")]
-    public void Under_a_collation_that_compares_ascii_by_more_than_case_every_other_spelling_is_unsure(string collation, string a, string b)
+    [InlineData("Welsh_100_CS_AS", "fan", "gan")]
+    [InlineData("Danish_Norwegian_CI_AS", "Køb", "Kåb")]
+    public void Under_a_collation_that_compares_ascii_by_more_than_case_a_spelling_it_may_take_for_another_is_unsure(string collation, string a, string b)
     {
         var names = NameComparison.For(collation);
 
         Assert.False(names.SettlesAsciiNames);
         Assert.Equal(NameMatch.Unsure, names.Compare(a, b));
         Assert.Equal(NameMatch.Same, names.Compare(a, a + " "));
+    }
+
+    [Theory]
+    [InlineData("Turkish_100_CI_AS", "a", "b")]
+    [InlineData("Danish_Norwegian_CI_AS", "item", "order")]
+    [InlineData("Finnish_Swedish_100_CI_AS", "wave", "ward")]
+    [InlineData("Hungarian_100_CI_AS", "cash", "cast")]
+    [InlineData("Danish_Norwegian_CI_AS", "Køb", "order")]
+    [InlineData("Danish_Norwegian_CI_AS", "vest", "west")]
+    [InlineData("Maori_100_CI_AS", "a:b", "ab")]
+    public void Under_a_collation_that_compares_ascii_by_more_than_case_other_names_are_different(string collation, string a, string b)
+    {
+        // Observed: No_collation_takes_two_ascii_names_for_one_that_NameComparison_tells_apart.
+        Assert.Equal(NameMatch.Different, NameComparison.For(collation).Compare(a, b));
+        Assert.Equal(NameMatch.Different, NameComparison.Of(collation, null).Compare(a, b));
     }
 
     [Theory]

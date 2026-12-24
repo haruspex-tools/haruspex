@@ -33,9 +33,15 @@ SQL Server's rule only for a case-insensitive collation and names without traili
 
 **What follows from it.**
 
-- `NameComparison.For` gives the rule from the collation's name: binary, ignoring case, by case, or not modelled for the 41
-  designators and any name the catalogue doesn't hold. Under a rule not modelled, only names the same after the trailing spaces are
-  settled, and any other pair is not.
+- `NameComparison.For` gives the rule from the collation's name: binary, ignoring case, by case, by more than case for the 41
+  designators, or not modelled for a name the catalogue doesn't hold. Under a rule not modelled, only names the same after the
+  trailing spaces are settled, and any other pair is not.
+- Under the 41 designators, names the same after the trailing spaces are one, and a pair that may be one is not settled. Any other
+  pair is different, so `item` and `order` are two names under Danish. What each designator takes for one beside case is little
+  (observed over every string of up to four letters: `No_collation_takes_two_ascii_names_for_one_that_NameComparison_tells_apart`):
+  `v` and `w` in Finnish_Swedish and Estonian, `i` and `y` in Frisian, `f` and `g` in Welsh, a letter such as `cs` written
+  twice, or doubled by its first character alone, in Hungarian, and a `-` in Maori and a `:` in Mohawk, which count for nothing beside
+  a letter. `NameComparison.Alike` lists them.
 - Under the assumption, every pair of ASCII names that differ only in case is one name or two, all alike. So a column the
   nearest scope has in another case is read where a scope further out has the name only in another case too: either the
   collation ignores case and the nearest is read, or it counts case and the statement is refused (207). This holds of columns
