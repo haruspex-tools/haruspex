@@ -11,7 +11,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <summary>
 /// What a procedure's parameter holds as JSON, inferred from how the body reads it (0.49): a value is refused only where a read
 /// certain to run fails on it, or where no read keeps it. A parameter passed whole to a procedure or function of the project takes
-/// what that callee reads of it (6n-b, <c>ParameterReads.Callees.cs</c>). Why, and each rule's observation:
+/// what that callee reads of it (<c>ParameterReads.Callees.cs</c>). Why, and each rule's observation:
 /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md.
 /// </summary>
 /// <remarks>

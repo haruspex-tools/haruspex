@@ -34,9 +34,9 @@ Each clause is decided as follows (observed in `ClauseObservationTests`):
 `BooleanExpression`: a `WHERE`, an `ON`, a `CASE` or `IIF` condition), which is read only to prove a value non-null, and which
 treats a node it doesn't know as proving nothing; nor the nodes below a clause (an `ORDER BY`'s items, a frame's bounds).
 
-**Context.** Audit finding F005: the function table checked a call's number of arguments and nothing else, so a property no
+**Context.** The function table checked a call's number of arguments and nothing else, so a property no
 rule read was read as its default, and the call was typed as the call without it. `json_query(x WITH ARRAY WRAPPER)` was
-typed as `x`'s object where the server returns an array (A5 fixed that one). The README says anything new is unknown until
+typed as `x`'s object where the server returns an array. The README says anything new is unknown until
 modelled. A new version of ScriptDom that adds a property to a node the typer accepts would have broken that claim with no
 test failing.
 

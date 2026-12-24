@@ -13,8 +13,8 @@ last only for a document that holds a user type's definition
 0.46 to 0.49, the last only for a document in which a parameter's JSON is inferred from what the procedure reads, or says why it
 isn't ([decision 0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)), or a number is
 whole ([decision 0190](../../docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)) or has a step
-([decision 0194](../../docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md)). 0.49 is
-provisional until the maintainer settles it at the merge. Each IR haruspex writes is checked
+([decision 0194](../../docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md)). No release has
+carried 0.49, so it may still change. Each IR haruspex writes is checked
 against the schema of the document's own label, so a document labelled 0.46 is checked against `0.46.schema.json`.
 
 - **The current version's file** is generated from the model by `IrJsonSchema` and never edited by hand

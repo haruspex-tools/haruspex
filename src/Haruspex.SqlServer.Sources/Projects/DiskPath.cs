@@ -95,7 +95,7 @@ internal static class DiskPath
     /// The path is read from its root down, as <see cref="Locate(string, string, FolderListings, out string?)"/> reads one, rather than by asking the folder for its link and
     /// then each folder above it in turn, which is how it was first written. That asked the root too, and Windows can't read a
     /// link at a drive's root (<c>C:\</c>) or a share's (<c>\\server\share</c>): .NET reads one through <c>FindFirstFile</c>, which
-    /// opens no root, so every project read on Windows failed with <c>DirectoryNotFoundException</c> (7w, the first Windows run).
+    /// opens no root, so every project read on Windows failed with <c>DirectoryNotFoundException</c> (observed on Windows).
     /// A root is no link, so it is taken as written, without touching the disk; on Windows in capitals, since its drive letter,
     /// server and share are named in any case.
     /// </para>
@@ -106,7 +106,7 @@ internal static class DiskPath
     /// links too. <see cref="FileSystemInfo.ResolveLinkTarget"/> reads a symbolic link on every platform and a junction on
     /// Windows. Asked for the end of a chain instead, it throws for a link that leads to nothing, and for a junction read through a
     /// share (<c>\\localhost\C$\…</c>) it gives a path that has lost its <c>\\</c> and so names a folder under the working one (both
-    /// observed, 7w): one link at a time, a junction gives the path it records, and that is all that is read.
+    /// observed on Windows): one link at a time, a junction gives the path it records, and that is all that is read.
     /// </para>
     /// <para>
     /// The root is taken for itself, so a drive that is another folder under a second name (<c>subst</c>, a mapped drive) or a

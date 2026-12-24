@@ -49,9 +49,9 @@ and `EDGE_ID_FROM_PARTS` give the id above, of any bigint, and are NULL for NULL
 (`out-of-range`); they take `int`, `bigint` and `smallint` and refuse a decimal, a string and `sql_variant` (8116). Their
 observations are in `GraphTableObservationTests`, as the function table names them.
 
-**Context.** GR1 typed the pseudo-columns and the six functions. No corpus haruspex measures uses either; the atelier DACPAC
-project has the only graph tables. The coordinator approved this shape on 8 Dec 2026, with the constructors unknown through one
-mark on the value, `SHORTEST_PATH` left for a later slice, and `SELECT *` over a graph table left unknown, since it names the ids'
+**Context.** This decision types the pseudo-columns and the six functions. No corpus haruspex measures uses either; the atelier DACPAC
+project has the only graph tables. This shape was decided on 8 Dec 2026, with the constructors unknown through one
+mark on the value, `SHORTEST_PATH` left out, and `SELECT *` over a graph table left unknown, since it names the ids'
 columns with a suffix the server chooses when it creates the table, which no source holds.
 
 **Alternatives.**

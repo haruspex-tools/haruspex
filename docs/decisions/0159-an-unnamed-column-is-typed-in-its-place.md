@@ -1,6 +1,6 @@
 # An unnamed column is typed in its place
 
-**Date:** 30 Nov 2026. The maintainer chose this (option (d) of four) on 30 Nov 2026; IR 0.44 agreed with the coordinator the
+**Date:** 30 Nov 2026. The maintainer chose this (option (d) of four) on 30 Nov 2026, and IR 0.44 was decided the
 same day.
 
 **Decision.** A result column without a name is typed in its place, as any column is. The IR holds it as SQL Server sends it: a
@@ -54,4 +54,4 @@ declared anyway, which is (d) without typing it. Reading such a result with the 
 invented for each column, which no one wrote.
 
 **Not decided here.** Two columns of one name are folded by the same rule, NULL-dropping included, so `duplicate-column` is
-right to keep them unknown; the Inference README's "an array of both" understates it. That is a slice of its own.
+right to keep them unknown; the Inference README's "an array of both" understates it.

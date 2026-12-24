@@ -59,8 +59,8 @@ document in which a column is JSON text is labelled 0.49, as no release has carr
   key (1750); and creates a CHECK on a `json` column and `json NOT NULL DEFAULT '{}'`.
 
 **Context.** Decision 0188 typed a `vector` parameter and left the column unknown, since the IR's table type held a scalar
-column only. No corpus or DACPAC haruspex measures has a table type with a `json` or `vector` column. The coordinator
-approved the design on 10 Dec 2026, choosing the value over the text and an unchecked `json` column.
+column only. No corpus or DACPAC haruspex measures has a table type with a `json` or `vector` column. The
+design was decided on 10 Dec 2026, choosing the value over the text and an unchecked `json` column.
 
 **Alternatives.**
 - *Take the vector column's text*, as a result hands it over. Rejected as 0188 rejected it for the parameter: the schema would

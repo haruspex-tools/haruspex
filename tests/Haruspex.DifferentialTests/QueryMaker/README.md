@@ -1,6 +1,6 @@
 # The query maker
 
-A random query maker, used as a soundness oracle (spike QM1). It generates a schema, procedures and data from a seed, runs each procedure on a real SQL Server and checks what comes back against the IR haruspex inferred for it, with the
+A random query maker, used as a soundness oracle. It generates a schema, procedures and data from a seed, runs each procedure on a real SQL Server and checks what comes back against the IR haruspex inferred for it, with the
 same validator the fixtures are held to ([`IrValidator`](../Validation/IrValidator.cs)). A claim that a value breaks is
 shrunk to a small case, written out as one script, ready to become an observation test.
 
@@ -41,7 +41,7 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
    procedure's.
 
 The report counts what was generated, created, inferred and run, the errors by kind, the claims checked by kind and the forms
-used, and by reason the columns said to be nullable that never held NULL ([`NullsSeen`](NullsSeen.cs)), which no value judged. It prints each failure as a script between `==== QM1 finding` and `==== end of finding` lines. Its digest is a hash of
+used, and by reason the columns said to be nullable that never held NULL ([`NullsSeen`](NullsSeen.cs)), which no value judged. It prints each failure as a script between `==== query maker finding` and `==== end of finding` lines. Its digest is a hash of
 every procedure and data set, so two runs of a seed can be compared at a glance.
 
 ## Why it is built this way

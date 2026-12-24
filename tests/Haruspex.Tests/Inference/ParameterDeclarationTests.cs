@@ -92,7 +92,7 @@ public class ParameterDeclarationTests
     [Fact]
     public void A_caller_passing_its_parameter_to_a_declared_one_stays_a_string_and_is_told_to_declare_its_own()
     {
-        // A declaration is a person's claim, and inferred content is proven (6n-b): the caller stays a string, with a note.
+        // A declaration is a person's claim, and inferred content is proven: the caller stays a string, with a note.
         var doc = Run("CREATE PROCEDURE shop.caller @o nvarchar(max) AS SELECT json_value(@o, '$.x') AS x; EXEC shop.place_order @order = @o;", parameters: Configured).Expected();
 
         var parameter = Object(doc, "shop.caller").Parameters.Single(p => p.Name == "@o");

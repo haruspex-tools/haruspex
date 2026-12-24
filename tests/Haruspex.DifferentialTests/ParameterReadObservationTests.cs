@@ -145,7 +145,7 @@ public class ParameterReadObservationTests(SqlServerFixture server)
     /// decimal's or money's last, which rounds away from the range. It fails the call where <c>ANSI_WARNINGS</c> or <c>ARITHABORT</c>
     /// is on, and with both off the call goes on (the column gives NULL, or a value it read before:
     /// <see cref="With_both_options_off_an_overflowing_with_column_gives_null_or_the_value_it_last_read"/>). So a declaration that
-    /// allows one is warned of only where the project declares a session with either on (6n-e).
+    /// allows one is warned of only where the project declares a session with either on.
     /// </summary>
     [Theory]
     [InlineData("tinyint", "256", 244)]

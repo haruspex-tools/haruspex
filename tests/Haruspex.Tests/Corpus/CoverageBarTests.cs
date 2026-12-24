@@ -185,10 +185,10 @@ public class CoverageBarTests
     public void A_floor_lowered_with_no_reason_fails_and_with_one_passes()
     {
         var lowered = Bar(("A", [Floor(34, 32, 10, 10), Floor(34, 31, 10, 10, date: "2026-12-05")]));
-        var said = Bar(("A", [Floor(34, 32, 10, 10), Floor(34, 31, 10, 10, reason: "COV9 makes FORMAT unknown where its culture is a parameter.", date: "2026-12-05")]));
+        var said = Bar(("A", [Floor(34, 32, 10, 10), Floor(34, 31, 10, 10, reason: "This change makes FORMAT unknown where its culture is a parameter.", date: "2026-12-05")]));
 
         Assert.Equal(
-            ["A's entry of 2026-12-05 lowers its bar (fields typed from 32 to 31, fields not typed from 2 to 3) and gives no reason: a lowered bar says why, with the slice or decision."],
+            ["A's entry of 2026-12-05 lowers its bar (fields typed from 32 to 31, fields not typed from 2 to 3) and gives no reason: a lowered bar says why, with the decision or the change."],
             lowered.History(_ => true));
         Assert.Empty(said.History(_ => true));
     }
@@ -199,7 +199,7 @@ public class CoverageBarTests
         var lowered = Bar(("A", [Floor(34, 32, 10, 8), Floor(34, 32, 9, 8, date: "2026-12-05")]));
 
         Assert.Equal(
-            ["A's entry of 2026-12-05 lowers its bar (procedures from 10 to 9) and gives no reason: a lowered bar says why, with the slice or decision."],
+            ["A's entry of 2026-12-05 lowers its bar (procedures from 10 to 9) and gives no reason: a lowered bar says why, with the decision or the change."],
             lowered.History(_ => true));
     }
 

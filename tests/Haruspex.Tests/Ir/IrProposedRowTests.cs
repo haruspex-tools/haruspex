@@ -5,7 +5,7 @@ using Haruspex.Tests.Schemas;
 namespace Haruspex.Tests.Ir;
 
 /// <summary>
-/// The null rule <c>proposed-row</c> (<see cref="IrNullRule.ProposedRow"/>, in provisional 0.49): a value of a row a statement
+/// The null rule <c>proposed-row</c> (<see cref="IrNullRule.ProposedRow"/>, in 0.49): a value of a row a statement
 /// proposed and its table never checked. It labels its document 0.49, and is refused in one labelled before it, as
 /// <c>key-unusable</c> is (<see cref="IrKeyUnusableTests"/>). Why:
 /// docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md.

@@ -401,7 +401,7 @@ public partial class StatementFlowTests
         // A_callers_snapshot_transaction_that_has_read_nothing_still_misses_the_row_the_guard_waited_for: a caller's open
         // snapshot transaction, even one that has read nothing, makes a read with no hint in the body read its snapshot, and
         // the caller's level is not seen.
-        // Claiming nothing there is provisional: the alternative is to assume the caller isn't in one (decision 0016).
+        // So nothing is claimed there: haruspex doesn't assume that the caller isn't in one (decision 0053).
         var doc = Guarded("BEGIN TRAN;", "WITH (UPDLOCK, HOLDLOCK)", read: read);
 
         Assert.Equal(rule is { } r ? [r] : [], Rules(doc, "code"));

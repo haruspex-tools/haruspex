@@ -4,7 +4,7 @@ namespace Haruspex.DifferentialTests;
 
 /// <summary>
 /// What happens to a JSON parameter passed whole to a procedure or a function of the project, observed and kept as tests: what a
-/// caller's schema taken from its callee's rests on (decision 0181, as 6n-b amended it). A callee's strict read fails the caller's
+/// caller's schema taken from its callee's rests on (decision 0181, as amended on 8 Dec 2026). A callee's strict read fails the caller's
 /// call only where the call runs and the read runs inside it, so each link of that chain has a case of its own; a function's call,
 /// or a read inside it, may be skipped by the optimiser where its value isn't needed. Observed on SQL Server 2025 RTM-CU10, at
 /// compatibility levels 160 and 170 alike.

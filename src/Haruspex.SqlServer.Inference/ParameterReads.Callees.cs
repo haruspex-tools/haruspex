@@ -7,10 +7,10 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
-/// A parameter passed whole to a procedure or function of the project (6n-b): the callee's reads of it are reads of the caller's,
+/// A parameter passed whole to a procedure or function of the project: the callee's reads of it are reads of the caller's,
 /// so the caller takes what the callee keeps, and what it fails on where the call is certain to run. Observed in
 /// <c>CalleeReadObservationTests</c>: a parameter passed whole reaches the callee unchanged, and a callee's strict read fails the
-/// caller only where the call runs and the read runs inside it. Why: decision 0181, as 6n-b amended it.
+/// caller only where the call runs and the read runs inside it. Why: decision 0181, as amended on 8 Dec 2026.
 /// </summary>
 internal static partial class ParameterReads
 {

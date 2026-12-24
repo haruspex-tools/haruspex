@@ -563,7 +563,7 @@ still finds it depends on what holds it, all observed with a second session dele
 A lock is trusted only for a read of what is committed now: one at a level the body set that isn't `SNAPSHOT`, or one with a
 hint of its own that reads past the snapshot (`READCOMMITTEDLOCK`, or one that takes a lock; not `ROWLOCK` or `TABLOCK`, which
 read the snapshot). Where the body sets no level the
-caller's may be `SNAPSHOT`, which isn't seen, so a read with no hint there is not held (decision 0053, provisional).
+caller's may be `SNAPSHOT`, which isn't seen, so a read with no hint there is not held (decision 0053).
 
 A read with `READPAST` is never held: it skips a row another session has locked all the same
 (`A_read_with_readpast_skips_the_row_a_guard_holds_where_another_session_has_it_locked`). Nor does a guard or a read

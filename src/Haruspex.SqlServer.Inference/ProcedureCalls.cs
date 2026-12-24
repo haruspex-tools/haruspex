@@ -105,7 +105,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         parameters = [.. parameters.Select(p => nulls.TryGetValue(new LocalName(p.Name), out var found) ? p with { Null = found } : p)];
 
         // What the body reads of each undeclared input parameter of a string type or json (0.49), and what the procedures and
-        // functions it passes one to whole read of it (6n-b), from the definition that runs.
+        // functions it passes one to whole read of it, from the definition that runs.
         var inferred = summaries.ParameterContents.Infer(procedure);
 
         // Where a parameter's declaration allows a value a read certain to run fails on (decision 0183), or a number it changes

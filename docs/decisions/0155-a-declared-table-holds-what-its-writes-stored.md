@@ -60,7 +60,7 @@ A `ROLLBACK` left a table variable's rows and undid a temporary table's. A trigg
 
 - *Keep the inserted values as they are.* Wrong for every conversion above: a `char(4)` column would claim `'G'`, which it never
   holds.
-- *Track only nullability.* Sound and simpler, but it leaves the value sets the slice was asked for, and the conversion rules are
+- *Track only nullability.* Sound and simpler, but it leaves the value sets out, and the conversion rules are
   the same work for both.
 - *Treat a NULL as any other value.* The join would drop every value set as soon as one insert leaves the column out, which is the
   common case.

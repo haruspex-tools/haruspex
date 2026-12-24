@@ -58,8 +58,8 @@ one makes them NULL where nothing matches. A scalar subquery (13957) and an inli
 *`FOR JSON AUTO`* nests `LAST_VALUE` under the `FOR PATH` table's alias
 (`For_json_auto_nests_a_graph_path_aggregate_under_its_for_path_table`); one observation is no rule, so it is unknown.
 
-**Context.** GR1 ([decision 0186](0186-a-graph-id-is-json-text-holding-its-object.md)) left `SHORTEST_PATH`'s columns
-unmodelled. The coordinator approved this shape on 9 Dec 2026, with the cardinality fix first as its own commit. The `routes`
+**Context.** [Decision 0186](0186-a-graph-id-is-json-text-holding-its-object.md) left `SHORTEST_PATH`'s columns
+unmodelled. This shape was decided on 9 Dec 2026, with the cardinality fix first as its own commit. The `routes`
 fixture holds procedures over paths and their runs.
 
 **Alternatives.**

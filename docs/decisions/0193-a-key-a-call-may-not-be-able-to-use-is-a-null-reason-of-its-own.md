@@ -7,7 +7,7 @@ able to use is nullable for a reason of its own, the null rule `key-unusable` (`
 it encrypts, decrypts or signs with a key that may not be usable: not open in the session, or not the key, passphrase, password or
 authenticator its bytes need".
 
-- **The rule joins IR 0.49**, which is still provisional, as `callee`, 6n-d's marks and `whole`
+- **The rule joins IR 0.49**, which no release has carried, as `callee`, `mayBeRequired`, `itemsMayBeNonNull` and `whole`
   ([decision 0190](0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)) did: a document that holds a reason of it is
   labelled 0.49, and one that holds none keeps its label. The reader refuses one in a document labelled before 0.49, by the path
   of its `rule`, and the schema refuses it there too. It has no way out. The maintainer settles 0.49 at the merge.
@@ -47,13 +47,13 @@ passwords and authenticators that don't fit (`A_decryption_is_null_for_bytes_its
 refusal in `IrKeyUnusableTests`.
 
 **Context.** A decryption needs a null reason for a key it can't use. A closed key is session state, but a wrong passphrase or bytes that
-aren't ciphertext aren't, and `DECRYPTBYPASSPHRASE` reads no session state at all. The coordinator approved the rule, its name
-and text, on 10 Dec 2026, and its place in 0.49 rather than a version of its own.
+aren't ciphertext aren't, and `DECRYPTBYPASSPHRASE` reads no session state at all. The rule, its name
+and text, and its place in 0.49 rather than a version of its own were decided on 10 Dec 2026.
 
 **Alternatives.**
 - *`session-state` for the closed key and `out-of-range` for the rest.* Sound, since every case stays nullable, but both texts
   mislead the reader of a decryption, and it widens `session-state` to cases that read no session.
-- *IR 0.50.* 0.49 is still provisional, so the rule joins it rather than starting a version of its own.
+- *IR 0.50.* No release has carried 0.49, so the rule joins it rather than starting a version of its own.
 - *Never null after an `OPEN SYMMETRIC KEY` in the procedure.* The open key doesn't make the bytes its ciphertext, and position
   never narrows (0146).
 - *`ENCRYPTBYPASSPHRASE` of a short text as never null.* Every text observed under about 7,900 bytes gave bytes, but the claim would

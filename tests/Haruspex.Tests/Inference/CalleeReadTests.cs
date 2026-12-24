@@ -3,9 +3,9 @@ using Haruspex.Ir;
 namespace Haruspex.Tests.Inference;
 
 /// <summary>
-/// A JSON parameter passed whole to a procedure or function of the project takes what the callee reads of it (6n-b): the keys and
+/// A JSON parameter passed whole to a procedure or function of the project takes what the callee reads of it: the keys and
 /// kinds it keeps, and, only where the call and the callee's read are both certain to run, what it fails on. What stays a string,
-/// and why. Each rule rests on an observation in <c>CalleeReadObservationTests</c>. Why: decision 0181, as 6n-b amended it.
+/// and why. Each rule rests on an observation in <c>CalleeReadObservationTests</c>. Why: decision 0181, as amended on 8 Dec 2026.
 /// </summary>
 public class CalleeReadTests
 {

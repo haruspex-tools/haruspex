@@ -175,7 +175,7 @@ public class IsolationTests(SqlServerFixture server)
             // A server of one test's own, which the test restarts.
             Path.Combine("Server", "RestartedServer.cs"),
 
-            // The query maker's (spike QM1): a database of each batch's own, on the server HARUSPEX_TEST_SQLSERVER names, used only
+            // The query maker's: a database of each batch's own, on the server HARUSPEX_TEST_SQLSERVER names, used only
             // by an explicit test, which CI and the gates never run.
             Path.Combine("Server", "QueryMakerServer.cs"),
         ];

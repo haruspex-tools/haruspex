@@ -110,7 +110,7 @@ internal sealed class BatchReport(int seed)
     public string Summary()
     {
         var text = new StringBuilder();
-        text.Append(CultureInfo.InvariantCulture, $"== QM1 batch, seed {Seed}: {Elapsed.TotalSeconds:F0} s{(StoppedAtBudget ? ", stopped at its time budget" : "")}\n");
+        text.Append(CultureInfo.InvariantCulture, $"== query maker batch, seed {Seed}: {Elapsed.TotalSeconds:F0} s{(StoppedAtBudget ? ", stopped at its time budget" : "")}\n");
         text.Append(CultureInfo.InvariantCulture, $"digest {Digest}, over {(Written ? "the schema written by hand" : "a schema made from the seed")}, the callers' options {(Declared ? "declared" : "not declared")}\n");
         text.Append(CultureInfo.InvariantCulture, $"generated {Generated} ({Unmodelled} with a form haruspex doesn't model); meant to be created {MeantValid}, created on the server {Created}; inferred by haruspex {Inferred} (results listed and every column typed {Typed}, partly unknown {PartlyUnknown})\n");
         text.Append(CultureInfo.InvariantCulture, $"calls {Calls}, validated {Validated}\n");

@@ -55,7 +55,7 @@ version doesn't move: these are nodes and facets a 0.49 reader already reads.
   (`ZodObservationTests`).
 
 **Context.** Decision 0184 typed a vector read in a rowset, and left the parameter unknown, so a procedure that searches by a
-vector took anything. No corpus haruspex measures uses the type. The coordinator approved this design on 9 Dec 2026, choosing the value over
+vector took anything. No corpus haruspex measures uses the type. This design was decided on 9 Dec 2026, choosing the value over
 the text and the range on parameters only.
 
 **Alternatives.**

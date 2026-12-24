@@ -26,7 +26,7 @@ sent is one of those states, and is made, not assumed. So:
 **Context.** Observed on SQL Server 2025 RTM-CU10 (`FunctionObservationTests.SessionAndServer.cs`), at every compatibility level
 from 100. SqlClient always sends an application name and a host name, so the login that leaves them out is made in Node, by the
 driver the mssql package uses, with its login changed. A startup procedure and an unnamed server need a restart, so that test
-starts a server of its own. The slice's brief expected `APP_NAME()` to be NULL for a client that sent no name. The server gave
+starts a server of its own. `APP_NAME()` was expected to be NULL for a client that sent no name. The server gave
 the empty string instead.
 
 **Alternatives.**

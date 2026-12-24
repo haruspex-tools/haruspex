@@ -3,7 +3,7 @@
 This is the specification of haruspex's intermediate representation (the IR) in its file form, `haruspex.ir.json`, at
 version 0.49, which reads 0.46, the format reset before haruspex's first release, labels a document 0.47 only when a field's
 side says `optional`, labels it 0.48 only when it holds the definition of an `xml` schema collection or a CLR type, and labels it
-0.49, provisional until the maintainer settles it at the merge, only when a parameter's JSON is inferred or says why it isn't,
+0.49, which no release has carried and so may still change, only when a parameter's JSON is inferred or says why it isn't,
 a number is `whole` or has a `step`, a table type's column is JSON text, a reason's rule is `key-unusable` or `proposed-row`, or a source's
 `compatibilityLevel` is given ("Changelog", below): what a document holds,
 what each part claims, and what a program that writes or reads one must do. *Must*,
@@ -664,7 +664,7 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `failed-conversion` | it is a conversion that gives null rather than an error when the value doesn't convert |
 | `subtotal-row` | it is a grouped column, and the query adds subtotal rows, which total over it and hold null in it |
 | `missing-for-action` | it is a column a statement taking several actions reports, which some of the actions don't set |
-| `proposed-row` | (0.49, provisional) it is a column of a row a statement proposed, where other code runs in place of storing it, so the table never checked it: SQL Server's `INSTEAD OF` trigger |
+| `proposed-row` | (0.49) it is a column of a row a statement proposed, where other code runs in place of storing it, so the table never checked it: SQL Server's `INSTEAD OF` trigger |
 | `no-branch-matched` | it is a choice with no branch for when none of its conditions holds |
 | `null-literal` | it is, or may be, the null literal |
 | `out-of-range` | it is given an index, a code, a position, a count or a length that may be outside the range it reads, or a name or an id that may resolve to nothing, or to something the caller isn't allowed to see, and gives null for it: SQL Server's `CHOOSE`, `CHAR` and `STUFF` past their ranges, and `DB_NAME(id)`, `IDENT_CURRENT`, `OBJECT_ID` and the other catalogue functions, even of an object the project defines |
@@ -682,7 +682,7 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `session-state` | (0.38) it reads the state of the session or the server, which holds no value in some states: SQL Server's `SCOPE_IDENTITY()` and `@@IDENTITY` before an insert gives an identity, the error functions outside a `CATCH`, `CONTEXT_INFO()` before it is set, `@@REMSERVER` with no remote caller, `@@SERVERNAME` on a server with no local name, `SCHEMA_ID()` and `SCHEMA_NAME()` for a user whose default schema does not exist, `COLUMNS_UPDATED()` outside a DML trigger and `EVENTDATA()` outside a DDL trigger, a procedure a trigger runs included; where it is read never removes it; `detail` says which states; `at` is the call |
 | `computed-again` | (0.39) it is computed by a call the server may run again after a filter, a `CASE` branch or `COALESCE` tested it: SQL Server's CLR scalar function, or a T-SQL scalar function that reaches one, which the server copies into the filter and the select list; so the test proves nothing of what is read, and the value keeps its other reasons; `detail` names the call; `at` is the call |
 | `null-accepted` | (0.43) only on a parameter: the body tests it for NULL, as a guard would, but a NULL argument may still not fail the call; `at` is where the NULL's path is let through (a `RETURN` or the end, an assignment, a statement with an effect, or a construct not followed), and `detail` says which ("A parameter a NULL argument fails", below) |
-| `key-unusable` | (0.49, provisional) it is encrypted, decrypted or signed with a key the call may not be able to use, and gives null rather than an error: SQL Server's `ENCRYPTBYKEY` and `DECRYPTBYKEY` when the symmetric key isn't open in the session, a decryption of bytes that are another key's ciphertext or none, by a wrong passphrase or with an authenticator that doesn't fit, and a protected private key's missing or wrong password; where it is read never removes it; `detail` says which states; `at` is the call ([decision 0193](../../docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md)) |
+| `key-unusable` | (0.49) it is encrypted, decrypted or signed with a key the call may not be able to use, and gives null rather than an error: SQL Server's `ENCRYPTBYKEY` and `DECRYPTBYKEY` when the symmetric key isn't open in the session, a decryption of bytes that are another key's ciphertext or none, by a wrong passphrase or with an authenticator that doesn't fit, and a protected private key's missing or wrong password; where it is read never removes it; `detail` says which states; `at` is the call ([decision 0193](../../docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md)) |
 
 ## Unknowns and overrides
 
@@ -1154,18 +1154,18 @@ A version says which properties a document uses, not whose rules made its claims
 changing the format. From 0.30 a document names the build that wrote it (`source.writtenBy`), which says that; a document labelled
 before 0.30 names none, and its label says only which properties it uses.
 
-**0.49** (7 Dec 2026, a parameter's JSON inferred from what the procedure reads; provisional until the maintainer settles it at
-the merge). A parameter's `inferredContent` and `contentNotInferred` ("Parameters whose JSON is inferred", above; [decision
+**0.49** (7 Dec 2026, a parameter's JSON inferred from what the procedure reads; no release has carried it, so it may still
+change). A parameter's `inferredContent` and `contentNotInferred` ("Parameters whose JSON is inferred", above; [decision
 0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)). Only a document in which a
 parameter has one is labelled 0.49: a document in which none has is written as before, labelled 0.48 or earlier by what else it
 says, and means what it meant: this reader reads it. A reader refuses either in a document labelled before 0.49, and the label
-0.49 on a document that holds neither. The reason `callee` was added on 8 Dec 2026 (6n-b), within 0.49, and the content a callee's
-reads give; a field's `mayBeRequired` and an array's `itemsMayBeNonNull` on 9 Dec 2026 (6n-d), within 0.49 as no release has
-carried it; a number's `whole` facet on 9 Dec 2026 (6n-g), within 0.49 too, and a document in which a number is whole is
+0.49 on a document that holds neither. The reason `callee` was added on 8 Dec 2026, within 0.49, and the content a callee's
+reads give; a field's `mayBeRequired` and an array's `itemsMayBeNonNull` on 9 Dec 2026, within 0.49 as no release has
+carried it; a number's `whole` facet on 9 Dec 2026, within 0.49 too, and a document in which a number is whole is
 labelled 0.49 ("Facets", above; [decision 0190](../../docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md));
 the null rule `key-unusable` on 10 Dec 2026, within 0.49 too, and a document in which a reason has it is labelled 0.49
 ("Null reasons", above; [decision 0193](../../docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md));
-and a number's `step` facet on 10 Dec 2026 (6n-i), within 0.49 too, and a document in which a number has one is labelled 0.49
+and a number's `step` facet on 10 Dec 2026, within 0.49 too, and a document in which a number has one is labelled 0.49
 ("Facets", above; [decision 0194](../../docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md));
 and a table type's column of JSON text on 10 Dec 2026, within 0.49 too, and a document in which one is labelled 0.49 ("Table
 types", above; [decision 0196](../../docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md));
@@ -1244,48 +1244,48 @@ above; [decision 0159](../../docs/decisions/0159-an-unnamed-column-is-typed-in-i
 it. Only a document that holds one is labelled 0.44: a document that holds none is written as before, labelled 0.43 or earlier
 by what else it says, and means what it meant: this reader reads it.
 
-**0.43** (30 Nov 2026, what a NULL argument does to a parameter; provisional until the maintainer settles it at the merge). A
+**0.43** (30 Nov 2026, what a NULL argument does to a parameter). A
 parameter's `nullable`, with `refusedBy` or `nullableBecause`, and the null rule `null-accepted` ("A parameter a NULL argument
 fails", above; [decision 0158](../../docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md)). Only a document that
 says it of some parameter is labelled 0.43: a document that says it of none is written as before, labelled 0.42 or earlier by
 what else it says, and means what it meant: this reader reads it.
 
-**0.42** (29 Nov 2026, operations of services' OpenAPI documents; provisional until the maintainer settles it at the merge). An
+**0.42** (29 Nov 2026, operations of services' OpenAPI documents). An
 endpoint's `document` ("Endpoint declarations", above; [decision
 0156](../../docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md)). Only a document that records
 one is labelled 0.42: a document that records none is written as before, labelled 0.41 or earlier by what else it says, and
 means what it meant: this reader reads it.
 
-**0.41** (29 Nov 2026, facts a filter proves; provisional until the maintainer settles it at the merge). The fact source
+**0.41** (29 Nov 2026, facts a filter proves). The fact source
 `filter` ("Facets", above; [decision 0153](../../docs/decisions/0153-a-filter-proves-the-values-it-compares-a-column-with.md)):
 a value set a filter proves, of any match the format has. Only a document that holds one is labelled 0.41: a document that holds
 none is written as before, labelled 0.40 or earlier by what else it says, and means what it meant: this reader reads it.
 
-**0.40** (29 Nov 2026, declared CLR functions; provisional until the maintainer settles it at the merge). The document's
+**0.40** (29 Nov 2026, declared CLR functions). The document's
 `functions` and the override setting `function-json` ("Function declarations" and "Unknowns and overrides", above; [decision
 0151](../../docs/decisions/0151-json-a-clr-function-returns-may-be-declared.md)). Only a document that declares the JSON a CLR
 function returns is labelled 0.40: a document that declares none is written as before, labelled 0.39 or earlier by what else it
 says, and means what it meant: this reader reads it.
 
-**0.39** (28 Nov 2026, values the server may compute again; provisional until the maintainer settles it at the merge). The null
+**0.39** (28 Nov 2026, values the server may compute again). The null
 rule `computed-again` ("Null reasons", above; [decision
 0150](../../docs/decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md)). Only a document that holds a
 reason of that rule is labelled 0.39: a document that holds none is written as before, labelled 0.38 or earlier by what else it
 says, and means what it meant: this reader reads it.
 
-**0.38** (28 Nov 2026, values of the session's state; provisional until the maintainer settles it at the merge). The null rule
+**0.38** (28 Nov 2026, values of the session's state). The null rule
 `session-state` ("Null reasons", above; [decision
 0146](../../docs/decisions/0146-a-session-value-is-nullable-unless-it-is-never-null-in-any-state.md)). Only a document that holds
 a reason of that rule is labelled 0.38: a document that holds none is written as before, labelled 0.37 or earlier by what else it
 says, and means what it meant: this reader reads it.
 
-**0.37** (27 Nov 2026, declared parameters; provisional until the maintainer settles it at the merge). The document's
+**0.37** (27 Nov 2026, declared parameters). The document's
 `parameters`, a parameter's `content`, and the override setting `parameter-json` ("Parameter declarations" and "Unknowns and
 overrides", above; [decision 0143](../../docs/decisions/0143-a-parameter-s-json-may-be-declared.md)). Only a document that
 declares a parameter's JSON is labelled 0.37: a document that declares none is written as before, labelled 0.36 or earlier by
 what else it says, and means what it meant: this reader reads it.
 
-**0.36** (27 Nov 2026, declared endpoints; provisional until the maintainer settles it at the merge). The document's
+**0.36** (27 Nov 2026, declared endpoints). The document's
 `endpoints`, and the override setting `endpoint-json` ("Endpoint declarations" and "Unknowns and overrides", above;
 [decision 0140](../../docs/decisions/0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md)). Only a document
 that declares an endpoint's response is labelled 0.36: a document that declares none is written as before, labelled 0.35 or

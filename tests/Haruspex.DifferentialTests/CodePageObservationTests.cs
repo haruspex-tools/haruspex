@@ -142,7 +142,7 @@ public class CodePageObservationTests(SqlServerFixture server)
 
     /// <summary>
     /// A path never finds a key written as an escape, in <c>nvarchar</c> as in <c>varchar</c>, though <c>OPENJSON</c> gives the key
-    /// decoded and <c>json_value</c> reads an escaped value (observed first by the slice's reviewer). So the generated function sends
+    /// decoded and <c>json_value</c> reads an escaped value. So the generated function sends
     /// keys as written, and a literal with an escaped key is not read as JSON (<c>JsonLiterals</c>). The escapes are built with
     /// <c>NCHAR(92)</c>, a backslash.
     /// </summary>

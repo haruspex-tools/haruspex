@@ -12,7 +12,7 @@ types and the IR are as they were. The warning is never wrong, so it is given on
 says nothing.
 
 1. **The tree.** The procedure's reads of the parameter are read as 0181 reads an undeclared one, with what a callee it passes
-   the parameter to whole reads (6n-b), into the same tree: what each place keeps and fails on, now with each failure's read and
+   the parameter to whole reads, into the same tree: what each place keeps and fails on, now with each failure's read and
    each `OPENJSON … WITH` column certain to run that converts the value there, by its type. The tree is only consulted: what is
    inferred and typed doesn't change.
 2. **What is counted.** Four failures, each from a read certain to run by 0181's rule 3:
@@ -84,7 +84,7 @@ parameter's content by a value of the same kind
 - *Shorten a long value, with the whole in `explain`.* `explain` reads only the IR, so keeping the value there would change the
   IR; the values are small by construction instead.
 
-**Amended** (6n-e, 9 Dec 2026). Three failures at a `WITH` column that converts a number are added to rule 2's list: a number
+**Amended** (9 Dec 2026). Three failures at a `WITH` column that converts a number are added to rule 2's list: a number
 past the column's range, where the project declares a session under which an overflow is an error; a number written with an
 exponent, whatever the session; and a number with a fraction at `bit`, whatever the session. Observed at compatibility levels 160 and 170 alike, under each of the four combinations of the
 caller's `ANSI_WARNINGS` and `ARITHABORT` (`ParameterReadObservationTests`):
@@ -106,9 +106,9 @@ caller's `ANSI_WARNINGS` and `ARITHABORT` (`ParameterReadObservationTests`):
   ±3.4028236e38. The schema decides as before (rule 4), so a declared `minimum`, `maximum`, `exclusiveMinimum` or
   `exclusiveMaximum` that refuses that value keeps the warning silent, and one that allows it doesn't. The generated function now
   checks those bounds too, so it refuses a caller's value past them before anything is sent
-  ([decision 0189](0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)); the schema as written still decides here. Where the schema can't say, it is silent; it says of `multipleOf` exactly since 6n-h
+  ([decision 0189](0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)); the schema as written still decides here. Where the schema can't say, it is silent; it says of `multipleOf` exactly
   (amended below). A number is compared as the exact value its text writes, whatever
-  its size or exponent: a `decimal` rounded `1e-30` to 0, so `maximum: 0` allowed it, and couldn't hold `1e29` (fixed in 6n-f,
+  its size or exponent: a `decimal` rounded `1e-30` to 0, so `maximum: 0` allowed it, and couldn't hold `1e29` (now exact,
   `A_number_is_compared_exactly_whatever_its_size_or_exponent`).
   `float` is silent: no number a double holds is past its range.
 - **A number written with an exponent.** The column converts the JSON text as a string is converted, and the integer types, `bit`,
@@ -154,7 +154,7 @@ caller's `ANSI_WARNINGS` and `ARITHABORT` (`ParameterReadObservationTests`):
 that it doesn't with both options off, and that the remedy in the SQL lets it through. In `waybills`, `ship.weigh` gains `1e-7`
 at `decimal(9,3)`, and `ship.narrow_lines` declares `int`'s range, so that it stays a declaration narrower than the read.
 
-**Amended** (6n-h, 10 Dec 2026). The schema is asked of `multipleOf` too, exactly, as draft 2020-12 defines it (the value divided
+**Amended** (10 Dec 2026). The schema is asked of `multipleOf` too, exactly, as draft 2020-12 defines it (the value divided
 by the step an integer, on the values the texts write), where it answered can't say. So a declared step that allows a value a read
 fails on is now warned of (256 at `tinyint` under `multipleOf: 2`), and one that refuses each value tried stays silent. A number a
 read changes rather than fails on is HAR2108's

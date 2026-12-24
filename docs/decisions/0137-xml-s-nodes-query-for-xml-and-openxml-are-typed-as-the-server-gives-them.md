@@ -36,7 +36,7 @@ with XML expressions and to include `OPENXML`, and each of these has one result 
   would describe a value no client receives.
 - *Leave `query()` for the collections.* Its result is untyped `xml` whatever the collection, so waiting would gain nothing.
 - *A null rule of its own for `OPENXML`.* It would mean the same as `xml-value`, NULL where a path finds no node, and would
-  change the IR. Provisional until the maintainer settles it.
+  change the IR.
 - *Type a `FOR XML` subquery whose columns are unknown.* Its type doesn't depend on them, but such a column may be one the
   server refuses there, which would make the query an error, so it stays unknown.
 

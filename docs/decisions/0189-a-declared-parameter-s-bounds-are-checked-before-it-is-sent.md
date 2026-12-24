@@ -24,7 +24,7 @@ number a caller passes.
   `.gt(b)`, `.lt(b)`. Any other bound is `.min` of the least double whose text the bound allows, or `.max` of the greatest, which
   is the nearest double to `b` or one of its two neighbours, found by comparing their texts with `b` exactly; the generated code
   says so in a comment.
-- **The worked example**, 6n-e's remedy at 21 integer digits: `"maximum": 999999999999999868928`, the greatest double under
+- **The worked example**, 0183's remedy at 21 integer digits: `"maximum": 999999999999999868928`, the greatest double under
   1e21. That double is the number itself, but `JSON.stringify` writes it `999999999999999900000`, which the maximum refuses. So
   the check is `.max(999999999999999700000)`, the text of the double below it, which the maximum allows. A caller passing the
   bound's own double is refused before any connection, as the declaration refuses the text it would send
@@ -63,9 +63,9 @@ Among the numbers are bounds on both sides, inclusive and exclusive, that no dou
 checked as inclusive, a bound dropped, the nearest double used in place of the exact one, and an upper bound's double sought in
 the lower's order or a lower's in the upper's, fails it.
 
-**Context.** 0183's remedies, and 6n-e's, tell a user to declare `minimum` and `maximum` on a JSON parameter's numbers, and `check`
+**Context.** 0183's remedies tell a user to declare `minimum` and `maximum` on a JSON parameter's numbers, and `check`
 honours them. The generated function didn't, so a caller passing 300 for a declared `maximum` of 255 got past it, and the server
-refused the call or, under options the project declares off, read another row's value (6n-e). The coordinator approved this design
+refused the call or, under options the project declares off, read another row's value. This design was decided
 on 9 Dec 2026, choosing parameters only.
 
 **Alternatives.**

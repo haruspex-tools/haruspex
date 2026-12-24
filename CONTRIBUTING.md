@@ -176,7 +176,7 @@ refreshed is in [tests/corpus/README.md](tests/corpus/README.md).
 
 **A change that lowers a figure below the coverage bar says why, or doesn't merge.** `CoverageBarTests` holds every corpus to
 its floor in `tests/corpus/coverage-bar.json`, and the corpora written as applications' databases to 1.0's promise, whatever
-the pages say. To lower a floor, append an entry with the new counts and a reason naming the slice or decision; lowering the
+the pages say. To lower a floor, append an entry with the new counts and a reason naming the decision or the change; lowering the
 promise needs a decision of its own. When a change types more, raise the floors it passes in the same commit
 ([decision 0172](docs/decisions/0172-a-coverage-bar-that-can-t-fall-unnoticed.md);
 [how](tests/corpus/README.md#the-coverage-bar)).
@@ -188,7 +188,7 @@ rewritten harvest are the whole change.
 
 1. **Check its licence.** It must be public, and its licence or terms must allow downloading it for analysis. A repository
    with no licence is a pause, not a yes: all rights are reserved, and publishing counts from it is the project's act, so ask
-   the maintainer first. A copyleft licence is fine, since nothing from the corpus is committed.
+   the maintainer first. A copyleft licence is fine, since none of the corpus's code is committed.
 2. **Add its entry** to `tests/corpus/fetched.json`, in the format
    [the corpus README](tests/corpus/README.md#the-manifest) gives: an `id`, its name and kind, the repository, the licence
    and its notices, the paths to take, how to read it, and what it is. Leave `commit`, `committed` and `files` empty.
@@ -204,8 +204,9 @@ rewritten harvest are the whole change.
 5. **Rewrite the harvest** with `HARUSPEX_ACCEPT=1 dotnet test --filter CorpusHarvestTests`, and read it. The page heads each
    corpus with its name, so if `tests/prose/check.sh` flags the name, add it to `.cspell/words.txt` and to the heading
    exceptions in `.vale/styles/haruspex/Headings.yml`, beside the other corpora's, since it is a name.
-6. **Commit the entry and the page together.** Nothing else from the corpus is committed: not its code, not a name from it,
-   not the IR or Zod haruspex makes of it. A gap it shows becomes a fixture of invented SQL, never a copy of its code.
+6. **Commit the entry and the page together.** Nothing else from the corpus is committed: not its code, nor
+   the IR or Zod haruspex makes of it. A name from it is committed only in the manifest's file paths and, for a corpus under a
+   permissive licence, in the `reason` of a lowered floor that needs it. A gap it shows becomes a fixture of invented SQL, never a copy of its code.
 
 ## Writing
 
@@ -450,7 +451,7 @@ dictionary of common misspellings is CC BY-SA 4.0, and `elkjs`, a layout engine 
 never calls, is EPL-2.0. Both would matter only to someone redistributing them, which this repository does not.
 
 The corpora are data, not dependencies. The fetched ones are never in the repository: each is under its own licence, named
-in `tests/corpus/fetched.json`, and only counts made from it are committed. Every file in the repository that isn't
+in `tests/corpus/fetched.json`, and only counts made from it and the manifest's file paths are committed, with a name in a lowered floor's reason. Every file in the repository that isn't
 haruspex's own is in this list, with its licence beside it and a record of where it came from. A new one is added to the list
 with both.
 

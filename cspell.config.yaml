@@ -431,7 +431,6 @@ overrides:
   # The ciphers' names a column encryption key and an encrypted column are declared with.
   - filename: "**/tests/Haruspex.DifferentialTests/GuaranteeObservationTests.cs"
     ignoreWords: [hmac, oaep]
-  # The query maker's databases are named for its slice, QM1, with the prefix every database a slice makes on the shared test
-  # server takes (hxqm1_), so a leftover one is recognisable.
+  # The query maker's databases take a prefix of their own on the test server (hxqm1_), so a leftover one is recognisable.
   - filename: "**/tests/Haruspex.DifferentialTests/{QueryMaker/*,Server/QueryMakerServer.cs}"
     ignoreWords: [hxqm]

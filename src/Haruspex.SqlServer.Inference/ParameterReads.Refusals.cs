@@ -13,7 +13,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
-/// A declared JSON parameter whose declaration allows a value the procedure is certain to fail on (6n-c, HAR2107): a witness, a value
+/// A declared JSON parameter whose declaration allows a value the procedure is certain to fail on (HAR2107): a witness, a value
 /// the declared schema itself allows (<see cref="DeclaredParameter.Allows"/> says yes) that a read certain to run fails on. Why:
 /// docs/decisions/0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md.
 /// </summary>
@@ -33,7 +33,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <para>
 /// A witness is never a guess at what the server does with a value: each failing value is one observed to fail
 /// (<c>ParameterReadObservationTests</c>), whatever the session's <c>ANSI_WARNINGS</c> and <c>ARITHABORT</c>, but a number past a
-/// column's range, which fails only where either is on, and so is named only where the project declares that session (6n-e). Where
+/// column's range, which fails only where either is on, and so is named only where the project declares that session. Where
 /// the schema can't say whether it allows a witness (a <c>pattern</c>, a format it doesn't check), or no witness is found, nothing
 /// is said.
 /// </para>

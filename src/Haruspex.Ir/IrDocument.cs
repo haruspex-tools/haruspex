@@ -21,7 +21,7 @@ public sealed record IrDocument(
 {
     /// <summary>
     /// The IR format's newest version, which labels a document holding what it added: a parameter's JSON inferred from the body's
-    /// reads, or why it isn't (<see cref="HoldsInferredContent"/>). Provisional until the maintainer settles it. The IR is versioned
+    /// reads, or why it isn't (<see cref="HoldsInferredContent"/>). No release has carried it, so it may still change. The IR is versioned
     /// separately from the tool, because it is a file that other programs read: a change a reader would notice changes this. 0.46 is
     /// the format reset before haruspex's first release (<see cref="ResetVersion"/>); a later version is labelled by content, so that
     /// a reader of an earlier one goes on reading every document that uses nothing newer (<see cref="Version"/>).

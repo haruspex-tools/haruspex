@@ -30,7 +30,7 @@ kept, summed):
 | the same with `INLINE = OFF` | 0 | 0 | 0 |
 | the marked function of a constant argument | 0: every row or none, computed once | 0 | 0 |
 | an unmarked CLR function | 0 | 0 | 0 |
-| a computed column over the marked one, persisted or not | about half (the reviewer's: 492 / 992, persisted 486 / 1,010) | 474 / 2,000 | |
+| a computed column over the marked one, persisted or not | about half (in a second run, 492 / 992, persisted 486 / 1,010) | 474 / 2,000 | |
 | the same `PERSISTED NOT NULL` | 0 of 5,850: what was stored is read | 0 | |
 | the same persisted, with an index on it (read by the index or not) | 0 of 3,033 | 0 of 6,000 | |
 | a schema-bound view over the marked function, with a clustered index, read without `NOEXPAND` | 1,531 / 3,040 | 1,501 / 6,000 | |
@@ -40,7 +40,7 @@ kept, summed):
 | a T-SQL function over a view of `NEWID()`, default, `INLINE = OFF`, schema-bound | 0 | 0 | 0 |
 | rows stored first: `SELECT … INTO`, a table variable, `INSERT … EXEC`, a multi-statement function | 0 | 0 | 0 |
 
-The reviewer's own probe agreed, and found the T-SQL wrapper and the computed column. Only `IsDeterministic = true` matters, not
+A second probe, written apart from the first, agreed, and found the T-SQL wrapper and the computed column. Only `IsDeterministic = true` matters, not
 `IsPrecise = true`.
 
 **Alternatives.**
@@ -69,7 +69,7 @@ that means another object only marks more. On both vendored corpora and every fe
 plan read what the index stored. Both are marked all the same, as the computed column and the view are without an index or the
 hint: whether a plan reads the index is the server's choice, which haruspex can't see, and the view read without the hint
 was observed computed again (`An_indexed_view_over_a_marked_clr_function_computes_it_again_unless_read_by_its_index`). A
-`PERSISTED NOT NULL` column stays never null, as before this decision. A CTE over the T-SQL wrapper let no NULL through in the implementer's three runs, where a derived table did; it is
+`PERSISTED NOT NULL` column stays never null, as before this decision. A CTE over the T-SQL wrapper let no NULL through in three runs, where a derived table did; it is
 marked as a derived table is, as a plan that varies is not a rule. The constant-argument and `INLINE = OFF` cases are marked
 for the same reason.
 

@@ -358,9 +358,8 @@ read the snapshot. So does `SET TRANSACTION ISOLATION LEVEL READ COMMITTED` befo
 A caller's snapshot transaction does the same to a body that sets no level, and the caller's level isn't seen, so there a
 read with no hint claims nothing: that is why the first example sets its level. Assuming instead that no caller is in an open
 snapshot transaction, as [decision 0016](../decisions/0016-visible-read-uncommitted-drops-key-claims.md) assumes no caller
-reads uncommitted, is the alternative
-[decision 0053](../decisions/0053-a-guard-narrows-the-state-and-a-select-that-may-assign-nothing-is-kept-for-one.md) records;
-the choice is provisional until the maintainer makes it.
+reads uncommitted, would fail silently where it fails, so haruspex doesn't
+([decision 0053](../decisions/0053-a-guard-narrows-the-state-and-a-select-that-may-assign-nothing-is-kept-for-one.md)).
 
 ## Fixed points
 

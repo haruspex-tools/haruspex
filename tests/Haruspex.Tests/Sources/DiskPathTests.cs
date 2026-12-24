@@ -12,7 +12,7 @@ public class DiskPathTests
     [Fact]
     public void A_root_is_real_as_it_is_and_is_never_asked_for_a_link()
     {
-        // Windows can't read a link at a drive's root: asking it threw DirectoryNotFoundException for 'C:\' (7w).
+        // Windows can't read a link at a drive's root: asking it threw DirectoryNotFoundException for 'C:\' (observed on Windows).
         var root = Path.GetPathRoot(Path.GetTempPath())!;
 
         Assert.Equal(OperatingSystem.IsWindows() ? root.ToUpperInvariant() : root, DiskPath.Real(root));

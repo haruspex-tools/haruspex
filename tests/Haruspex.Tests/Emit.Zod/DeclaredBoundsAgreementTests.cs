@@ -14,7 +14,7 @@ namespace Haruspex.Tests.Emit.Zod;
 public class DeclaredBoundsAgreementTests
 {
     /// <summary>
-    /// Each declared number: the bounds 6n-e's remedies write, bounds a double keeps the digits of, bounds whose nearest double is
+    /// Each declared number: the bounds HAR2107's remedies write, bounds a double keeps the digits of, bounds whose nearest double is
     /// written otherwise (so that the check is the double next to it), both forms on one side, and bounds at a double's edges.
     /// </summary>
     internal static readonly string[] Numbers =

@@ -4,7 +4,7 @@ An invented weighbridge's database whose procedures take JSON parameters declare
 ([decision 0143](../../../docs/decisions/0143-a-parameter-s-json-may-be-declared.md)), and whose config file declares that its callers
 set `ANSI_WARNINGS` on ([decision 0038](../../../docs/decisions/0038-the-callers-session-is-declared.md)). Under that session a number
 past a column's range fails the call, so a declaration that allows one is warned of (HAR2107,
-[decision 0183](../../../docs/decisions/0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md), as amended for 6n-e); with
+[decision 0183](../../../docs/decisions/0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md), as amended on 9 Dec 2026); with
 nothing declared, as in `waybills`, it is silent, as a caller with both options off gets NULL or a value read before, and the call
 goes on. A number past a column's scale, which the column never holds, whatever the session, is warned of too (HAR2108,
 [decision 0192](../../../docs/decisions/0192-a-declared-number-a-read-changes-is-warned-of.md)), on `yard.weigh_load` (`1.005`),

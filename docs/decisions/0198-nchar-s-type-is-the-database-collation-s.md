@@ -22,9 +22,9 @@ known, the call is unknown, `unsupported-expression`, and its reason names the c
 its code (`Nchar_converts_its_code_to_int_so_a_bigint_past_it_overflows_and_a_decimal_is_cut`), in
 `FunctionObservationTests.Nchar.cs`.
 
-**Context.** `NCHAR` is the most used of the functions FN4 types: 158 calls in the public corpora, most in tools for database
+**Context.** `NCHAR` is in common use: 158 calls in the public corpora, most in tools for database
 administrators. A database's source records its collation only as a package or a project does; a folder of scripts doesn't, and
-then the config file's `collation` says it, or nothing does. The coordinator approved the rule on 11 Dec 2026.
+then the config file's `collation` says it, or nothing does. The rule was decided on 11 Dec 2026.
 
 **Alternatives.**
 - *`nvarchar(2)` where the collation isn't known*, since its values cover `nchar(1)`'s. The IR names the SQL type, and a client

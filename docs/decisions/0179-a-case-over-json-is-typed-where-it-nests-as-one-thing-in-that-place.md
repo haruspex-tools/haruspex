@@ -27,7 +27,7 @@ what holds everywhere. Four rules:
    literal that is a JSON document, that `json_query` around it makes it JSON wherever it nests. Around any other result
    `json_query` is error 13609, so the reason doesn't offer it.
 
-**Context.** Slice P25 observed every condition and last result in each place a value nests, at levels 130 to 170, as written
+**Context.** The tests observed every condition and last result in each place a value nests, at levels 130 to 170, as written
 and under `OPTION (RECOMPILE)`, through `sp_executesql`, procedures (with `WITH RECOMPILE` too), `EXEC … WITH RECOMPILE`,
 batches, a recompile from a temporary table, and level 170's optional parameter plan optimisation (`FoldingObservationTests`).
 Two findings drove it. Decision 0088's rule typed `c IS NOT NULL` as text everywhere, which was wrong at 130 to 150 under

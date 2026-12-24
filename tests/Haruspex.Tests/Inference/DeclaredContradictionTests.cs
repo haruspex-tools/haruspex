@@ -227,13 +227,13 @@ public class DeclaredContradictionTests
 
     [Fact]
     public void A_functions_parameter_is_silent() =>
-        // A function's reads run only as its callers call it; 0183 leaves functions to a later slice.
+        // A function's reads run only as its callers call it; 0183 leaves functions out.
         Assert.Empty(Refused(Run(
             "CREATE FUNCTION dbo.f(@p nvarchar(max)) RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku')); END;",
             Lines,
             "dbo.f.@p")));
 
-    // ---- a number past a column's range, or written with an exponent (6n-e) ----------------------------------------------
+    // ---- a number past a column's range, or written with an exponent ----------------------------------------------
 
     private static string Column(string column) => $"CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT c FROM OPENJSON(@p) WITH (c {column} '$.c');";
 
@@ -301,7 +301,7 @@ public class DeclaredContradictionTests
 
     /// <summary>
     /// A bound past what a <c>decimal</c> holds is compared exactly: <c>maximum: 1e39</c> allows 3.4028236e38, past <c>real</c>'s range,
-    /// so it is warned of, and <c>maximum: 3.4e38</c> refuses it. Before 6n-f the schema read numbers as decimals and said nothing.
+    /// so it is warned of, and <c>maximum: 3.4e38</c> refuses it. A <c>decimal</c> can't hold either number.
     /// </summary>
     [Theory]
     [InlineData("""{ "type": "number", "maximum": 1e39 }""", true)]
@@ -323,7 +323,7 @@ public class DeclaredContradictionTests
     [InlineData("""{ "type": "integer", "minimum": 0, "maximum": 1000 }""", "256")]
     [InlineData("""{ "type": "integer", "exclusiveMinimum": -1, "maximum": 255 }""", null)]
     [InlineData("""{ "type": "integer", "exclusiveMinimum": -2, "maximum": 255 }""", "-1")]
-    // A step is checked exactly (since 6n-h): 256 is a multiple of 2, so it is warned of, and of 3 it isn't, nor is -1 at least 0.
+    // A step is checked exactly: 256 is a multiple of 2, so it is warned of, and of 3 it isn't, nor is -1 at least 0.
     [InlineData("""{ "type": "integer", "minimum": 0, "maximum": 1000, "multipleOf": 2 }""", "256")]
     [InlineData("""{ "type": "integer", "minimum": 0, "maximum": 1000, "multipleOf": 3 }""", null)]
     public void A_declared_bound_decides_whether_a_number_past_the_range_is_allowed(string c, string? witness)
@@ -356,7 +356,7 @@ public class DeclaredContradictionTests
     public void Each_range_remedy_applied_is_silent(string column, string c) =>
         Assert.Empty(Refused(Run(Column(column), Number(c), session: """{ "ansiWarnings": true }""")));
 
-    // ---- what the body, its callees and a json parameter do to them (6n-e, review) -----------------------------------------
+    // ---- what the body, its callees and a json parameter do to them -----------------------------------------
 
     private const string Bounded = """{ "type": "object", "properties": { "c": { "type": "integer", "minimum": -1000, "maximum": 1000 } } }""";
 

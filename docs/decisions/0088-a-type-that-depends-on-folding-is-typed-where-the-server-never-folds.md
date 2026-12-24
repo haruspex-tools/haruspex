@@ -26,7 +26,7 @@ and leaves it unknown elsewhere, saying what the server does. That covers two qu
   `CASE` or `IIF` whose every condition compares a table's stored column with a literal, or tests it for NULL, with a result
   of `nvarchar(max)` JSON, when its last result is absent, NULL or a literal, and `NULLIF` over JSON text.
 
-**Context.** On one application's corpus, 14 of 43 unknowns were these forms. Observing them (`FoldingObservationTests`)
+**Context.** A trial on a real application found these forms behind many of its unknowns. Observing them (`FoldingObservationTests`)
 showed the earlier model was also wrong in two places. It gave a derived table's literal its own digits inside arithmetic, and
 `ISNULL` of a literal the literal's. Dividing by either gave too few places, a `multipleOf` that rejects real values. The
 server's two foldings differ in reach. A derived table's `json_query(N'[1]')` is folded into a `COALESCE` over it, and a

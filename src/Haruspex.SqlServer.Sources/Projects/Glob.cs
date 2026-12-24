@@ -63,7 +63,7 @@ internal sealed class Glob
     /// </summary>
     /// <remarks>
     /// A build then takes the pattern itself as the item, the name of a file, which isn't there, and stops: a dangling junction
-    /// anywhere under <c>**/*.sql</c> gave <c>SQL72001: File "…\**\*.sql" does not exist</c> (observed on Windows, 7w). Linux lists a
+    /// anywhere under <c>**/*.sql</c> gave <c>SQL72001: File "…\**\*.sql" does not exist</c> (observed on Windows). Linux lists a
     /// symbolic link to nothing as no folder at all, so there the walk passes it by, as .NET's listing, which MSBuild uses, does.
     /// </remarks>
     /// <param name="unexpanded">Why a build can't expand it, when it can't.</param>

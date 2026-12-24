@@ -51,7 +51,7 @@ before the synonym is made, so it is unknown instead (a name change, `SchemaName
 `CREATE`, as a `CREATE` after a drop that may not run is, and the synonym is left out of the model. The pass that finds it runs
 once every script is read, before a read gathers its diagnostics (`SchemaDeclarations.SettleSynonyms`).
 
-**Context.** Audit run 1's F004 and F009. Folders of scripts SSMS generated for old procedures are where `QUOTED_IDENTIFIER` is
+**Context.** Folders of scripts SSMS generated for old procedures are where `QUOTED_IDENTIFIER` is
 off and `"…"` holds strings, and the whole file was parsed with it on: a string that happened to name a column was typed as
 the column. A folder of numbered migrations that moves a synonym kept its first target, the one no longer in effect, with no
 diagnostic.

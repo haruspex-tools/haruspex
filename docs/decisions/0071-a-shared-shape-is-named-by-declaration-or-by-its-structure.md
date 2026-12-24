@@ -14,13 +14,13 @@ written in full in `$defs`, under its own name. The maintainer accepted the desi
 **Context.** Identical shapes were declared once under the first type in the module's order, and the rest were aliases of it:
 a trial of the npm preview on a real application found `OrdersResult2RowSchema = InvoicesResult3RowSchema` for a one-row
 `{ total }`, which reads oddly, and names one procedure's type after another's, so adding or removing a procedure could change
-what another's alias pointed at. On that application's corpus there were 561 aliases, one shape shared 123 times; writing each
-out in full would have added about 155 KB to a 582 KB module.
+what another's alias pointed at. The trial had many such aliases, and writing each shape out in full would have made the module much
+larger.
 
 **Alternatives.**
 - *Keep the first procedure's name*, with the procedures sorted so that "first" is stable. The smallest change, but one
   procedure's names still read as another's, and adding a procedure before it renames the declaration.
-- *Write every shape out in full*, as JSON Schema does. The clearest, but 27 % larger on that corpus.
+- *Write every shape out in full*, as JSON Schema does. The clearest, but the module is larger, by each shape once for every type that shares it.
 - *A name made from the types that share it*, such as the first in order. That name changes whenever a procedure sharing the
   shape is added or removed; a hash of the structure changes only when the shape does.
 - *In JSON Schema, a shared definition in `$defs` with each type a `$ref` to it.* Every definition in `$defs` can be referred to,

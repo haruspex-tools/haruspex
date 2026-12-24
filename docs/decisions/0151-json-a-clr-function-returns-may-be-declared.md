@@ -1,7 +1,6 @@
 # JSON a CLR function returns may be declared
 
-**Date:** 29 Nov 2026. IR 0.40 was agreed with the coordinator on 29 Nov 2026, and is provisional until the maintainer settles it
-at the merge.
+**Date:** 29 Nov 2026
 
 **Decision.** JSON text a CLR function returns may be declared to be of a schema: a scalar function's value, in the config file
 (`functions["rest.get_plan"].jsonSchema`, named so by
@@ -57,8 +56,8 @@ function, at the function's own level, and on a CLR table function's column
 (`The_server_takes_the_property_on_a_clr_scalar_function_and_on_a_clr_table_functions_column`).
 
 **Context.** On-premises databases call REST services and read files through CLR functions, and pass on the JSON they return:
-`json_query(rest.get_plan(p.id))` under `FOR JSON`, or `OPENJSON(l.payload)` over a line a CLR function read. CLR1 typed such a
-function from its declaration ([decision 0148](0148-a-clr-function-is-typed-from-its-declaration.md)), so its value was a
+`json_query(rest.get_plan(p.id))` under `FOR JSON`, or `OPENJSON(l.payload)` over a line a CLR function read. Such a
+function was typed from its declaration ([decision 0148](0148-a-clr-function-is-typed-from-its-declaration.md)), so its value was a
 string and its JSON of unknown content, and nothing could declare it: an annotation on a function was HAR4116, and on a table
 function's column HAR4113, whose reason (the column reads a table column) is a T-SQL function's, not a CLR one's.
 

@@ -83,7 +83,7 @@ public partial class MssqlFunctionTests
     [Fact]
     public async Task A_varchar_parameter_s_json_escapes_what_its_code_page_lacks_so_it_arrives_intact()
     {
-        // Sent as itself, ā through the driver into code page 1252 is ? (observed by ANN2), and an emoji ??. Escaped, each UTF-16
+        // Sent as itself, ā through the driver into code page 1252 is ? (observed), and an emoji ??. Escaped, each UTF-16
         // unit is ASCII, which every code page keeps, and json_value reads the escapes back as the characters
         // (docs/decisions/0145-varchar-json-is-read-through-its-code-page.md).
         var response = Assert.Single(await Run(Declared(), [ReadOrder], new GeneratedFunctions.Call("code page", "readOrder", Params(("order", null), ("label", Params(("mode", "fast"), ("note", "ā😀")))))));
@@ -157,7 +157,7 @@ public partial class MssqlFunctionTests
 
     /// <summary>
     /// The database module of <see cref="CountBays"/>, its <c>@load</c> declared with bounds: <c>tinyint</c>'s range, as 0183's remedy
-    /// writes it, and 6n-e's remedy bound at 21 integer digits, the greatest double under 1e21, which <c>JSON.stringify</c> writes as
+    /// writes it, and the remedy's bound at 21 integer digits, the greatest double under 1e21, which <c>JSON.stringify</c> writes as
     /// a number past it.
     /// </summary>
     private static IrDocument Bounded()

@@ -11,7 +11,7 @@ to nothing says it may be defined in the missing package, and the IR lists the r
 two packages of one database is an error, as two definitions in a folder are.
 
 **Context.** One database is often split across projects, each building its own DACPAC and referring to the others it uses;
-a real one has more than a hundred. A build copies every referenced package into the referring project's `bin` folder, and
+a real one may have many. A build copies every referenced package into the referring project's `bin` folder, and
 records each reference with an absolute path on the build machine and, for another database, the database's name or the
 SQLCMD variable that names it.
 

@@ -82,7 +82,8 @@ and what that did to the figures.
 Fetching is the default for a corpus: a contributor adds one with an entry in `fetched.json` and the regenerated harvest,
 and the repository holds none of its code, so it redistributes nobody's work and needs no review of what vendoring a
 licence would ask. That is also why a corpus under a copyleft licence, such as Bitwarden's server under the AGPL, can be
-measured: what is committed is counts, never its code, names, IR or generated Zod. [CONTRIBUTING](../../CONTRIBUTING.md#adding-a-corpus)
+measured: what is committed is counts and the manifest, whose file paths hold names of objects, and never its code, IR or
+generated Zod. A lowered floor's `reason` may name the objects concerned, for a corpus under a permissive licence only. [CONTRIBUTING](../../CONTRIBUTING.md#adding-a-corpus)
 says how to add one and what its licence must allow.
 
 ### Fetching them
@@ -160,7 +161,9 @@ from a raised one. Where git's history is there, a test also compares the file w
 fails if an entry was changed rather than appended.
 
 - **Raising a floor**: append an entry with today's counts, which the failing test names. No reason is needed.
-- **Lowering a floor**: append an entry with the new counts and a `reason`, a sentence naming the slice or decision.
+- **Lowering a floor**: append an entry with the new counts and a `reason`, a sentence naming the decision or the change, and its
+  effect on the counts. It names an object of the corpus only where the reason needs it, and only for a corpus under a
+  permissive licence.
 - **Refreshing a corpus** (`refresh.mjs`, or `fetch.mjs pin`): append an entry at the new commit, with today's counts, and a
   `reason` saying the corpus moved where any count is higher. Commit it with the refresh and the pages.
 - **Adding a corpus**: its first entry, today's counts at its pinned commit.

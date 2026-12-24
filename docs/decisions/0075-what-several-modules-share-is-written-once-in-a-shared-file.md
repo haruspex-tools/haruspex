@@ -23,7 +23,7 @@ module, so every name and every shape is what the unsplit output gives.
 - A shared file is written only when something is shared.
 
 **Context.** Two modules can't import each other: that would make the order of modules matter and a change in one break another.
-And a shape a trial application's procedures shared was shared 123 times; writing it into each module would undo what decision
+And many procedures of an application may share one shape; writing it into each module would undo what decision
 0071 saved.
 
 **Alternatives.**

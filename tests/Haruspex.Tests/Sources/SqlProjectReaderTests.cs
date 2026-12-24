@@ -909,7 +909,7 @@ public partial class SqlProjectReaderTests
     [Fact]
     public void A_project_read_through_a_share_follows_its_junctions()
     {
-        // A junction's end, asked for through \\localhost\C$, named a folder under the working one, and the read crashed (7w).
+        // A junction's end, asked for through \\localhost\C$, named a folder under the working one, and the read crashed (observed on Windows).
         using var folder = new TempDirectory();
         folder.File("p/real.sql", Proc("real"));
         folder.File("shared/linked.sql", Proc("linked"));

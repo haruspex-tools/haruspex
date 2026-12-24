@@ -65,7 +65,7 @@ so a written type wider than its schema fails there (`EmitCheckTests.A_recursive
   out and the type it takes not, so a parameter's JSON of a recursive type is typed `unknown` before it is checked.
 
 **Context.** Valibot is the other schema library many TypeScript projects choose, smaller in a bundle than Zod. The design was
-spiked against Valibot 1.6.0 and approved by the coordinator on 11 Dec 2026, with Valibot as the one new dependency, pinned exactly
+tried against Valibot 1.6.0 and decided on 11 Dec 2026, with Valibot as the one new dependency, pinned exactly
 in the emit check's package and declared as an optional peer in the npm package.
 
 **Alternatives.**

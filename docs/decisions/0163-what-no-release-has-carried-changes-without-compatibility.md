@@ -17,7 +17,7 @@ are decided here.
 
 **Context.** One declaration had three words: `json` in the config file, `haruspex.jsonSchema` in the SQL, and `schema` in the IR.
 `json` also names a result's encoding in the same file, so a reader of `{ "json": "orders.schema.json" }` had to know which block
-it was in to know what it meant. No release of haruspex has been made, so no user's config holds the old key. Richard,
+it was in to know what it meant. No release of haruspex has been made, so no user's config holds the old key. The maintainer,
 1 Dec 2026, on the rename: "I think we don't have to worry about backward compatibility with no users yet."
 
 A code retired keeps its declaration, its page and a line in the diagnostics table, so that a user who met it can still look it up.

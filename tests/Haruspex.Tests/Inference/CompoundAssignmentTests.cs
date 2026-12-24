@@ -224,7 +224,7 @@ public partial class CompoundAssignmentTests
         Assert.Empty(doc.Unknowns);
     }
 
-    // Where AR8 meets the refusal of a WITH that names a CTE twice (error 239): the compound form claims what its written-out form
+    // Where a compound assignment meets the refusal of a WITH that names a CTE twice (error 239): the compound form claims what its written-out form
     // claims there too.
     private const string TwiceView = "CREATE VIEW dbo.twice AS WITH a AS (SELECT n FROM dbo.t), a AS (SELECT id AS n FROM dbo.t) SELECT n FROM a;\nGO\n";
 

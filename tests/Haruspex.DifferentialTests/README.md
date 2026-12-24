@@ -80,7 +80,7 @@ reading run of the same tables runs to its end, waiting on no lock of it.
 Why a room per writer rather than one gate: until 25 Nov 2026 every write session took the one database alone and waited
 for every reader, on the reasoning that writes were "a dozen setups and a few dozen observation tests". By then there
 were 111 runs with a setup and some 600 observation tests, every call of which writes, so writers held the database for
-nearly the whole run and the suite ran almost serially (audit finding F049). Deploying and seeding a copy takes seconds,
+nearly the whole run and the suite ran almost serially. Deploying and seeding a copy takes seconds,
 once per room, and a run makes no more rooms than it has writers at once. Measured on a 10-core x86-64 machine under
 WSL, the whole project, back to back with a load average of 8 to 13 from other work: 7 min 3 s with the gate, using 69%
 of one core, and 2 min 52 s with rooms, using 183%; under a load of 17 to 40, 12 min 55 s and 3 min 46 s. A run of the

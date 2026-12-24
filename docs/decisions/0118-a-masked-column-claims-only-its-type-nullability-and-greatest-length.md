@@ -50,7 +50,7 @@ it, are taken to read it; a masked value of unknown shape in a top-level `FOR JS
 unknown, and so is a json column's own mask there, though it is JSON; and one module anywhere that runs as another user keeps
 every mask, whichever procedures reach it.
 
-**Context.** Audit finding F012: nothing read `MASKED WITH`, so a masked column kept its CHECK facets and fixed length, and a
+**Context.** Nothing read `MASKED WITH`, so a masked column kept its CHECK facets and fixed length, and a
 caller without `UNMASK`, the reason to mask a column, received `0` where the generated schema said 1 to 5. The guide and the
 package reader said permissions can't change what a procedure returns. The maintainer, 24 Nov 2026, chose to model masking, with a
 setting that restores the claims, over listing masking as an assumption of the guarantee.

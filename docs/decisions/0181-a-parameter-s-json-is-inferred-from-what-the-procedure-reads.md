@@ -28,7 +28,7 @@ refuses, which only moves the failure to the server.
 3. **Certain to run** is exactly this, and nothing is added to it by inference: a statement in the body's own list (`BEGIN …
    END` opened), not inside `IF`, `WHILE`, `TRY` or `CATCH`, with no `RETURN`, `GOTO`, `BREAK`, `CONTINUE`, `WAITFOR`,
    `SET ROWCOUNT`, or `SET NOEXEC` or `FMTONLY` on, before it; and in it, either `OPENJSON` as the only source of the statement's own query
-   (`SELECT` or `INSERT … SELECT`) with no CTE, `WHERE`, `HAVING`, `TOP` or `OFFSET` (`HAVING` added by 6n-b: one that keeps no group
+   (`SELECT` or `INSERT … SELECT`) with no CTE, `WHERE`, `HAVING`, `TOP` or `OFFSET` (`HAVING` added 8 Dec 2026: one that keeps no group
    stops the read, observed), or `JSON_VALUE` or `JSON_QUERY` as the whole value
    of a `SET`, a `DECLARE`'s initial value or a select list with no `FROM`. A strict read certain to run makes its key
    required and refuses what it fails on; any other read only keeps. The caller's session is taken to run with `ROWCOUNT` 0,
@@ -40,7 +40,7 @@ refuses, which only moves the failure to the server.
    read of the object's own key fails on it, while `[{}]` and an object with some other key are refused.
 5. **A declaration wins.** A declared parameter (0143) is never inferred.
 
-**Amended** (6n-b, 8 Dec 2026). A parameter passed whole to a procedure or function of the project takes what that callee
+**Amended** (8 Dec 2026). A parameter passed whole to a procedure or function of the project takes what that callee
 reads of it, and a function's parameter is inferred, for its callers' sake:
 
 6. **Passed on whole.** `EXEC dbo.callee @p` (or `@target = @p`), `INSERT … EXEC`, a table-valued function as a source and
@@ -69,12 +69,13 @@ reads of it, and a function's parameter is inferred, for its callers' sake:
    the same parameter in the same position adds nothing; every other cycle stops, rather than solving the cycle's union.
    `explain` names the callee, and suggests declaring the caller's parameter, never the callee's where it isn't the project's.
 
-The IR value `callee` of `IrNotInferredBecause` joins 0.49, which is still provisional.
+The IR value `callee` of `IrNotInferredBecause` joins 0.49, which no release has carried.
 
-**The IR, 0.49, provisional.** `IrParameter.InferredContent` (`inferredContent`) holds the content, with its object types in
+**The IR, 0.49.** `IrParameter.InferredContent` (`inferredContent`) holds the content, with its object types in
 `types`; `IrParameter.ContentNotInferred` (`contentNotInferred`) says why a parameter the body reads as JSON stays a string.
 Neither is ever beside `content` or the other. A document that holds either is labelled 0.49, every other as before, so only
-the snapshots of parameters that gain one change. The version stays provisional until the maintainer settles it at the merge.
+the snapshots of parameters that gain one change. No release has carried 0.49, so it may still change
+([decision 0163](0163-what-no-release-has-carried-changes-without-compatibility.md)).
 
 **Emitters.** As for 0143's declared content: the Zod parameter takes the value, checks it, sends `JSON.stringify`'s text and
 checks that against the parameter's type. An inferred object is `z.strictObject`, and in JSON Schema
@@ -128,6 +129,6 @@ type only.
 
 **Consequences.** WideWorldImporters' 36 procedures that insert or update rows from JSON take typed JSON; one, whose
 `ISJSON` guard lets other text through, stays a string. An
-`OUTPUT` parameter stays a string. Since 6n-b a parameter passed on to a callee of the project takes the callee's schema. Where a
+`OUTPUT` parameter stays a string. A parameter passed on to a callee of the project takes the callee's schema. Where a
 declaration allows a value a read certain to run fails on, HAR2107 says so
 ([decision 0183](0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md)).

@@ -82,7 +82,7 @@ public partial class ConstructTests
     [InlineData("Latin1_General_100_CI_AS", "CREATE TABLE dbo.ct (café varchar(11) NOT NULL);", "cafe")]
     [InlineData(null, "CREATE TABLE dbo.ct (code varchar(11) NOT NULL);", "Code")]
     // Another source of the same scope whose columns aren't known may have the name as written: café is not cafe where accents
-    // count, so the server reads otherdb's cafe; where case counts, it reads otherdb's Code (observed on the reviewer's
+    // count, so the server reads otherdb's cafe; where case counts, it reads otherdb's Code (observed on a
     // container). So a column the collation only may take for the name is unknown beside it.
     public void A_column_the_collation_only_may_match_is_unknown_beside_a_source_whose_columns_are_not_known(string? collation, string table, string written)
     {
@@ -103,7 +103,7 @@ public partial class ConstructTests
     [Fact]
     public void A_name_that_differs_only_in_case_from_an_inner_and_an_outer_column_is_unknown_under_a_collation_haruspex_does_not_model()
     {
-        // Turkish_100_CI_AS keeps I apart from i, so Id is the outer ID and not the inner id (observed on the reviewer's
+        // Turkish_100_CI_AS keeps I apart from i, so Id is the outer ID and not the inner id (observed on a
         // container): the case-only narrowing holds only where the collation is not known.
         // Each table has the one column, so no other column the collation may take for the name hides the rule.
         var doc = InferProcedure.InferUnder(

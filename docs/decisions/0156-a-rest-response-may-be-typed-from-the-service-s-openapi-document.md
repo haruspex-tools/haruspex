@@ -1,6 +1,6 @@
 # A REST response may be typed from the service's OpenAPI document
 
-**Date:** 29 Nov 2026; provisional until the coordinator agrees it and the maintainer settles it at the merge.
+**Date:** 29 Nov 2026
 
 **Decision.** A service entry in the config file (`services`) names the URL the SQL calls a service at and the service's OpenAPI
 document, a local file or a URL. Each operation of the document declares an endpoint, as an `endpoints` entry does
@@ -28,7 +28,7 @@ the document doesn't give for every status, or gives in a form haruspex can't re
   overlap is two matches for a call that may reach both, which is unknown.
 - **What every status holds.** `result` is the body of a reply of any status (decision 0140), so an operation's response is
   the union of the schemas of every status it lists, each range (`4XX`) and `default` included, under every media type. SQL
-  Server parses a body that is a JSON object or array whatever its `Content-Type` (observed in REST1's review, a reply with none
+  Server parses a body that is a JSON object or array whatever its `Content-Type` (observed, a reply with none
   included), so a schema under `text/json`, `text/plain` or `application/xml` may be the body's as well as one under
   `application/json`, and joins the union; the inference keeps only what may be an object or an array, since any other body
   fails a call that accepts JSON (11558). A media type without a schema may hold any JSON.
@@ -107,7 +107,8 @@ the document doesn't give for every status, or gives in a form haruspex can't re
   labelled 0.42; the reader refuses an operation's `document` in a document labelled earlier, and a document labelled 0.42
   that records none.
 
-**Context.** REST1 typed a response from a JSON Schema declared for each endpoint. Most services publish an OpenAPI document
+**Context.** A response was typed from a JSON Schema declared for each endpoint
+([decision 0140](0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md)). Most services publish an OpenAPI document
 instead, holding every operation's responses, so a team would write again for each endpoint what the document already says.
 
 **Alternatives.**
