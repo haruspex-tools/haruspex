@@ -53,7 +53,7 @@ internal sealed partial class Typer
 
         // A value that may be written as raw text makes the document text that is not JSON: a CASE of a string and JSON_QUERY writes the
         // string unquoted (observed: Json_modify_writes_a_value_whose_json_form_differs_by_row_as_raw_text_where_it_is_not_json).
-        if (WrittenRaw(value, Text(call.Parameters[2]), At(call.Parameters[2])) is { } raw)
+        if (WrittenRaw(value, Text(call.Parameters[2]), At(call.Parameters[2]), modified: true) is { } raw)
             return Value.Unknown(raw);
 
         // It reads the document only as far as its path takes it, and gives the rest back as it is, with no error (observed:

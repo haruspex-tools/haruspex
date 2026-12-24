@@ -206,7 +206,7 @@ public partial class FunctionTests
         var doc = Procedure("SELECT t.id, JSON_MODIFY(N'{\"a\":1}', '$.b', CASE WHEN t.id > 1 THEN t.ns ELSE JSON_QUERY(N'{\"x\":1}') END) AS m FROM dbo.t AS t;");
 
         Unknown(doc, "m");
-        Assert.StartsWith("CASE WHEN t.id > 1 THEN t.ns ELSE JSON_QUERY(N'{\"x\":1}') END may give text that SQL Server writes into the JSON as it is", Assert.Single(doc.Unknowns, u => u.Path.EndsWith(".m", StringComparison.Ordinal)).Detail, StringComparison.Ordinal);
+        Assert.StartsWith("CASE WHEN t.id > 1 THEN t.ns ELSE JSON_QUERY(N'{\"x\":1}') END may give text that isn't JSON, which SQL Server may write into the document as it is", Assert.Single(doc.Unknowns, u => u.Path.EndsWith(".m", StringComparison.Ordinal)).Detail, StringComparison.Ordinal);
     }
 
     [Fact]
