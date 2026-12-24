@@ -7,7 +7,8 @@
 // It is written from what the build already records and checks, rather than by a scanner that guesses from the binary:
 // - the libraries compiled in are those the command's lock file resolves (its Direct, Transitive and CentralTransitive
 //   packages; its Project entries are haruspex's own projects, part of the binary itself), each with the licence its package
-//   states and the content hash NuGet checked at restore;
+//   states and the SHA-512 of its .nupkg as nuget.org serves it, which a restore keeps, so that a reader can compare a download with
+//   it. The lock file's content hash isn't that hash: NuGet takes it over the package without its signature;
 // - the .NET runtime each binary links, and the AOT compiler that built it, are named by the folders the publish puts their
 //   licences in beside the binary (packaging/licenses/README.md), so the versions are the ones that were linked.
 // The two are checked against each other: a library the lock file names must have its licence folder beside the binary, and
@@ -39,15 +40,23 @@ function declaredLicense(packages, id, version) {
   return found ? found[1].trim() : "NOASSERTION";
 }
 
-/** A NuGet package as an SPDX package, with the hash given in hex. */
-function nugetPackage(id, version, { contentHash, license = "NOASSERTION" } = {}) {
+/** The SHA-512 of a package's file, in hex, from where a restore puts it. Refuses a package that isn't there. */
+function packageHash(packages, id, version) {
+  const [name, folder] = [id.toLowerCase(), version.toLowerCase()];
+  const file = path.join(packages, name, folder, `${name}.${folder}.nupkg`);
+  if (!fs.existsSync(file)) throw new Error(`${file} isn't there, and its hash goes in the bill: run dotnet restore src/Haruspex.Cli first`);
+  return crypto.createHash("sha512").update(fs.readFileSync(file)).digest("hex");
+}
+
+/** A NuGet package as an SPDX package, with the SHA-512 of its file, in hex, where it is known. */
+function nugetPackage(id, version, { sha512, license = "NOASSERTION" } = {}) {
   return {
     SPDXID: spdxId("nuget", id, version),
     name: id,
     versionInfo: version,
     downloadLocation: `https://www.nuget.org/api/v2/package/${id}/${version}`,
     filesAnalyzed: false,
-    ...(contentHash ? { checksums: [{ algorithm: "SHA512", checksumValue: Buffer.from(contentHash, "base64").toString("hex") }] } : {}),
+    ...(sha512 ? { checksums: [{ algorithm: "SHA512", checksumValue: sha512 }] } : {}),
     licenseConcluded: "NOASSERTION",
     licenseDeclared: license,
     copyrightText: "NOASSERTION",
@@ -62,7 +71,7 @@ function libraries(lock, packages) {
   if (frameworks.length !== 1) throw new Error(`${lock} has ${frameworks.length} frameworks, and the command is built for one`);
   return Object.entries(graph[frameworks[0]])
     .filter(([, entry]) => entry.type !== "Project")
-    .map(([id, entry]) => nugetPackage(id, entry.resolved, { contentHash: entry.contentHash, license: declaredLicense(packages, id, entry.resolved) }))
+    .map(([id, entry]) => nugetPackage(id, entry.resolved, { sha512: packageHash(packages, id, entry.resolved), license: declaredLicense(packages, id, entry.resolved) }))
     .sort((a, b) => a.SPDXID.localeCompare(b.SPDXID, "en"));
 }
 

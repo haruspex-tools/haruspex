@@ -40,7 +40,7 @@ provenance and a bill of materials, and publishing by trusted publishing with no
 
 **The bill of materials is written, not scanned.** [`sbom.mjs`](../../packaging/release/sbom.mjs) writes it from what the build
 already records and checks: the libraries the command's lock file resolves, each with the licence its package states and the
-hash NuGet checked, and the runtime and compiler each binary was built with, named by the licence folders the publish lays out
+SHA-512 of its `.nupkg`, and the runtime and compiler each binary was built with, named by the licence folders the publish lays out
 beside it. A scanner (Syft, or Microsoft's SBOM tool) would be a downloaded program in a job of the release, reading a Native
 AOT binary that records none of this, to find what the lock file already says. The script refuses a binary whose licence
 folders and the lock file's libraries differ, so the bill lists exactly the libraries the publish shipped with their notices.
@@ -49,9 +49,14 @@ What it doesn't cover: the parts of a Native AOT binary that come from the machi
 package, such as the C runtime's startup files and any static library of the platform's toolchain (on Linux, glibc's and
 clang's; on Windows, the C++ build tools'; on macOS, Xcode's). They are named only by the runner image each binary was built
 on, which `build.yml` names. The runtime pack and the compiler package are listed by name and version, without a licence
-expression, since their packages aren't restored where the bill is written; their licence texts are in the archive beside
+expression or a checksum, since their packages aren't restored where the bill is written; their licence texts are in the archive beside
 the binary. The document written for a linux-x64 binary built as a release was checked against SPDX 2.3's JSON Schema on 6 Dec 2026;
 the tests check its structure and its parts, not the schema, which would be a new dependency.
+
+**Amended** (24 Dec 2026). Each library's checksum was the lock file's content hash, which is not the hash of the file nuget.org serves:
+NuGet takes it over the package without its signature, so for a signed package the two differ, and a reader who checked a download
+against the bill would have found it wrong. It is now the SHA-512 of the `.nupkg` itself, read where the restore put it, and the
+script refuses a package that isn't there.
 
 **What the workflow can't guard.** npm's policy names the workflow's file, not the commit the file is read from, and anyone who
 may push a branch may run a workflow edited there. So the guard in the workflow doesn't stop a copy of the workflow without it.

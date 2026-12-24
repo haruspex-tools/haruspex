@@ -56,6 +56,12 @@ before(() => {
     );
   }
   // YamlDotNet's nuspec is left out: its licence is then not asserted.
+  // A signed package's own hash isn't the lock file's content hash, which NuGet takes without the signature.
+  for (const [id, version] of [["System.CommandLine", "2.0.14"], ["NodaTime", "3.3.1"], ["YamlDotNet", "18.1.2"]]) {
+    const folder = path.join(packages, id.toLowerCase(), version);
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, `${id.toLowerCase()}.${version}.nupkg`), `the signed package ${id} ${version}`);
+  }
 });
 
 after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -104,13 +110,12 @@ test("each binary contains every library the lock file resolves, and no project"
   }
 });
 
-test("a library carries its licence from its package, its purl and its content hash", () => {
+test("a library carries its licence from its package, and its purl", () => {
   const doc = make();
   const commandLine = doc.packages.find((p) => p.SPDXID === "SPDXRef-nuget-System.CommandLine-2.0.14");
   assert.equal(commandLine.versionInfo, "2.0.14");
   assert.equal(commandLine.licenseDeclared, "MIT");
   assert.equal(commandLine.licenseConcluded, "NOASSERTION");
-  assert.deepEqual(commandLine.checksums, [{ algorithm: "SHA512", checksumValue: Buffer.alloc(64, 1).toString("hex") }]);
   assert.ok(commandLine.externalRefs.some((r) => r.referenceLocator === "pkg:nuget/System.CommandLine@2.0.14"));
   // A licence its package doesn't state is not asserted, never guessed.
   assert.equal(doc.packages.find((p) => p.name === "YamlDotNet").licenseDeclared, "NOASSERTION");
@@ -197,17 +202,53 @@ test("the command's own lock file and the committed licences make a bill that li
     fs.mkdirSync(path.join(folder, "licenses", entry.name));
   }
   fs.writeFileSync(path.join(folder, "haruspex"), "binary");
+  // Its packages stand in for the restored ones, which a machine that runs only these tests may not have.
+  const lockFile = path.join(repository, "src", "Haruspex.Cli", "packages.lock.json");
+  const restored = path.join(root, "real-packages");
+  for (const [id, { type, resolved }] of Object.values(JSON.parse(fs.readFileSync(lockFile, "utf8")).dependencies).flatMap(Object.entries)) {
+    if (type === "Project") continue;
+    const [name, at] = [id.toLowerCase(), resolved.toLowerCase()];
+    fs.mkdirSync(path.join(restored, name, at), { recursive: true });
+    fs.writeFileSync(path.join(restored, name, at, `${name}.${at}.nupkg`), id);
+  }
   const doc = sbom({
     binaries: path.dirname(folder),
     version: "0.1.0",
     commit,
     created,
-    lock: path.join(repository, "src", "Haruspex.Cli", "packages.lock.json"),
-    packages: path.join(root, "no-packages"),
+    lock: lockFile,
+    packages: restored,
   });
   const libraries = doc.packages.filter((p) => p.SPDXID.startsWith("SPDXRef-nuget-") && !/NativeAOT|ILCompiler/.test(p.name));
   assert.deepEqual(
     libraries.map((p) => `${p.name}.${p.versionInfo}`).sort(),
     fs.readdirSync(committed, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort(),
+  );
+});
+
+test("each library's checksum is the SHA-512 of the package nuget.org serves, not the lock file's content hash", () => {
+  const doc = make();
+  for (const [id, version] of [["System.CommandLine", "2.0.14"], ["NodaTime", "3.3.1"], ["YamlDotNet", "18.1.2"]]) {
+    const bytes = `the signed package ${id} ${version}`;
+    assert.deepEqual(
+      doc.packages.find((p) => p.name === id).checksums,
+      [{ algorithm: "SHA512", checksumValue: crypto.createHash("sha512").update(bytes).digest("hex") }],
+      id,
+    );
+  }
+});
+
+test("the runtime and the compiler carry no checksum, since their packages aren't restored where the bill is written", () => {
+  const toolchain = make().packages.filter((p) => /NativeAOT|ILCompiler/.test(p.name));
+  assert.equal(toolchain.length, 4);
+  for (const part of toolchain) assert.equal(part.checksums, undefined, part.name);
+});
+
+test("refuses a library whose package isn't in the packages folder, naming the file", () => {
+  const empty = path.join(root, "nuget-empty");
+  fs.mkdirSync(empty, { recursive: true });
+  assert.throws(
+    () => sbom({ binaries, version: "0.1.0", commit, created, lock, packages: empty }),
+    /system\.commandline\.2\.0\.14\.nupkg.*dotnet restore/s,
   );
 });
