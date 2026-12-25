@@ -32,11 +32,12 @@ export interface PlaceOrderRow {
 }
 
 /** A shape several types share, declared once; each is exported under its own name. */
-interface shape727bdd {
+interface shape0b75b8 {
   /** In one of its forms: varchar(20): at most 20 UTF-16 code units. */
   sku: string | number | boolean | null
   /** In one of its forms: smallint: a whole number, -32768 to 32767. */
   qty?: string | number | null | undefined
+  /** The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type. */
   packing?: Record<string, JsonValue> | JsonValue[] | null | undefined
 }
 
@@ -46,7 +47,7 @@ interface shape727bdd {
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain PlaceOrderOrder packing
  */
-export type PlaceOrderOrder = shape727bdd
+export type PlaceOrderOrder = shape0b75b8
 
 export type PlaceOrderOrder2 = Record<string, never>
 
@@ -56,7 +57,7 @@ export type PlaceOrderOrder2 = Record<string, never>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain PlaceOrderOrder3 packing
  */
-export type PlaceOrderOrder3 = shape727bdd
+export type PlaceOrderOrder3 = shape0b75b8
 
 /** crate.place_order: its parameters. Nothing here checks them. */
 export interface PlaceOrderParams {

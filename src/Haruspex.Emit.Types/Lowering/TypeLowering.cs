@@ -41,8 +41,8 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
         // type of what it parses to.
         IrJsonText { Content: { } content } => new Noted(Unions.String, $"JSON text, which parses to {Printing.TypesPrinter.Inline(Type(content, IrEncoding.Json, refusal?.Child(0)))}."),
         IrJsonText => new Noted(Unions.String, "JSON text."),
-        IrAnyJson { ObjectOrArray: true } => Unions.Of(RecordOf(new JsonValue()), new ArrayOf(new JsonValue())),
-        IrAnyJson => new JsonValue(),
+        IrAnyJson json when sent => new Noted(AnyJson(json), IrFieldText.NotSaidByTheReads),
+        IrAnyJson json => AnyJson(json),
         IrUnknownType unknown => new Noted(Unions.Unknown, $"Not known ({IrWireNames.Of(unknown.Reason)}); the IR's unknowns say why."),
     };
 
@@ -58,6 +58,10 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
         IrPresence.Optional => new TypeProperty(key, Unions.Nullable(value, field.Nullable), Optional: true),
         _ => new TypeProperty(key, Unions.Nullable(value, field.Nullable)),
     };
+
+    /// <summary>Any JSON value, or any object or array.</summary>
+    private static TypeExpression AnyJson(IrAnyJson json) =>
+        json.ObjectOrArray ? Unions.Of(RecordOf(new JsonValue()), new ArrayOf(new JsonValue())) : new JsonValue();
 
     /// <summary><c>Record&lt;string, T&gt;</c>.</summary>
     private static Global RecordOf(TypeExpression values) => new(GlobalType.Record, [Unions.String, values]);

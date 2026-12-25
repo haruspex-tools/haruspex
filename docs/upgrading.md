@@ -269,6 +269,12 @@ examples of what 0.1.0 does, not all of it:
   too short for it, such as `1234567` or `true` where the procedure reads `varchar(3)`. Before, the server stored `123` or `tru`. The Zod and Valibot
   modules check both, the plain types and the JSON Schema only the boolean. Lengthen the column the procedure reads it as, or send
   a string that fits ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A list of plain values in the JSON of a parameter**, such as `[1,2]` or the `tags` of `{"name":"x","tags":["a","b"]}`, was refused where the
+  procedure reads it with a column at `'$'`, as in `OPENJSON(@item, '$.tags') WITH (tag varchar(20) '$')`. Any object or array is accepted there
+  now, and the other keys keep their types. Where another column of that `WITH` names a key, each item is a plain value or the object the named keys
+  describe, which still refuses any other key. A list alone has no type for its elements, because haruspex doesn't describe what such a column reads: to give them one, declare the parameter's
+  JSON under [`parameters`](configuration.md#json-a-parameter-takes-parameters). The generated comment on any JSON inferred for a parameter
+  now says so ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 - **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
   refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there
   too, so a value of neither, with one's nested key and a value the key can't hold, was accepted before and is refused.

@@ -920,7 +920,8 @@ only for a procedure's parameter whose every use is a JSON read haruspex underst
 function of the project whose JSON for it is inferred, and only as far as those reads go: a value is refused where a read certain
 to run fails on it, or no read keeps it
 ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)); `explain` says, for a parameter
-it doesn't infer, which use stops it. Otherwise it types the JSON only when it is declared
+it doesn't infer, which use stops it. What a read keeps whole, or reads only as a list of plain values (`["a","b"]`, by a column at `'$'`), is any JSON
+object or array; where another column names a key of the same items, each item is a plain value or the object the keys describe. Otherwise it types the JSON only when it is declared
 ([decision 0143](decisions/0143-a-parameter-s-json-may-be-declared.md)), and a declaration wins over what the reads give.
 `parameters` declares it, once for the parameter, with a JSON Schema file:
 

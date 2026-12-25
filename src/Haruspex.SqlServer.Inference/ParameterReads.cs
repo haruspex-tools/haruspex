@@ -307,6 +307,10 @@ internal static partial class ParameterReads
         private LocalName? Candidate(ScalarExpression? expression) =>
             expression is VariableReference v && candidates.Contains(new LocalName(v.Name)) ? new LocalName(v.Name) : null;
 
+        /// <summary>Whether the parameter <paramref name="name"/> is of type <c>json</c>.</summary>
+        private bool FromJson(LocalName name) =>
+            parameters.Any(p => new LocalName(p.Name) == name && SchemaRules.ResolveType(model, p.Type)?.Type?.Family == TypeFamily.Json);
+
         private void Stop(LocalName name, IrNotInferredBecause because, string detail, TSqlFragment at) =>
             Stopped.TryAdd(name, new IrContentNotInferred(because, detail, At(at).ToString()));
 
@@ -364,7 +368,7 @@ internal static partial class ParameterReads
                 }
             }
 
-            Add(name, new OpenJsonRead(path, certain && OnlySource(Current(), node, form), At(node), text, columns is null ? null : [.. columns], model));
+            Add(name, new OpenJsonRead(path, certain && OnlySource(Current(), node, form), At(node), text, columns is null ? null : [.. columns], model, FromJson(name)));
         }
 
         public override void Visit(FunctionCall node)
@@ -442,8 +446,12 @@ internal static partial class ParameterReads
         public Cause Through(Cause inner) => this with { Text = $"{Text}, whose {inner.Text}" };
     }
 
-    /// <summary>A <c>WITH</c> column certain to run that converts the value at a node: its type, and the read it is in.</summary>
-    internal sealed record Conversion(ResolvedType Type, Cause By);
+    /// <summary>
+    /// A <c>WITH</c> column certain to run that converts the value at a node: its type, and the read it is in. <paramref name="Lenient"/> where an
+    /// element of a <c>json</c> parameter's array is read itself, which <c>int</c>, <c>smallint</c>, <c>tinyint</c> and <c>bit</c> give NULL for where they
+    /// fail on a key's value (observed in <c>A_column_at_the_element_itself_of_a_json_parameter_loses_what_one_at_a_key_fails_on</c>).
+    /// </summary>
+    internal sealed record Conversion(ResolvedType Type, Cause By, bool Lenient = false);
 
     /// <summary>
     /// One use of the parameter that keeps and may fail: a read in the body, or a callee's reads of it. An interface, not a base
@@ -552,9 +560,10 @@ internal static partial class ParameterReads
 
     /// <summary>
     /// <c>OPENJSON</c> at its path: without <c>WITH</c>, an object or array kept whole; with it, an object, or an array of objects,
-    /// each of which its columns read (observed: an item that isn't an object is a row of NULLs under lax paths).
+    /// each of which its columns read (observed: an item that isn't an object is a row of NULLs under lax paths), or any object or
+    /// array where a column reads the items themselves.
     /// </summary>
-    private sealed record OpenJsonRead(JsonPath Path, bool Certain, SourceLocation At, string Text, EquatableArray<Column>? Columns, DatabaseModel Model)
+    private sealed record OpenJsonRead(JsonPath Path, bool Certain, SourceLocation At, string Text, EquatableArray<Column>? Columns, DatabaseModel Model, bool FromJson)
         : Read(Path, Certain, At, Text)
     {
         public override void Apply(Node root)
@@ -576,31 +585,55 @@ internal static partial class ParameterReads
                 return;
             }
 
+            // An object in the array's place is a row too. A column at '$' returns it whole only as JSON of a json parameter, and any other
+            // gives NULL for it (observed in A_column_at_an_object_itself_returns_it_only_as_json_of_a_json_parameter).
             node.KeepsObject = node.KeepsArray = true;
-            node.Row ??= new Node { NullBecause = Because };
+            if (FromJson && Columns.Any(c => c.Path.Steps.Count == 0 && c.AsJson))
+            {
+                node.NullBecause ??= Because;
+                node.WholeObject = true;
+            }
+
             foreach (var column in Columns)
-                Read(node.Row, column);
+                Read(node.Row ??= new Node { NullBecause = Because }, column);
         }
 
+        /// <summary>
+        /// Whether <paramref name="column"/>, which reads each element itself, fails on one that is null: under strict, where the parameter is of type
+        /// <c>json</c> and the column is <c>AS JSON</c> or of that type. Every other gives a row of NULL (observed in
+        /// <c>A_null_element_read_itself_fails_only_as_json_of_a_json_parameter</c>).
+        /// </summary>
+        private bool FailsOnNull(Column column) =>
+            FromJson && (column.AsJson || SchemaRules.ResolveType(Model, column.Type)?.Type?.Family == TypeFamily.Json);
+
+        /// <summary>
+        /// One column's read of a row: of a key of it, or at <c>'$'</c> of the element itself, 1 of <c>[1,2]</c>, which is then the row's own
+        /// value (observed in <c>A_column_at_the_element_itself_reads_an_array_s_plain_values</c>).
+        /// </summary>
         private void Read(Node row, Column column)
         {
             var strict = column.Path.Strict;
-            if (strict)
-                Strictly(row, Kinds.Null); // observed: a null item is 13608 under a strict column
+            var own = column.Path.Steps.Count == 0;
+            if (strict && (!own || FailsOnNull(column)))
+                Strictly(row, Kinds.Null); // observed: a null item is 13608 under a strict column of a key
             var node = Follow(row, column.Path, fromRoot: false);
-            if (column.Path.Steps.Count == 0)
-                return;
-            if (column.AsJson)
+            var family = SchemaRules.ResolveType(Model, column.Type)?.Type?.Family;
+
+            // A binary column gives bytes for an element of a json parameter's array whatever it is, and fails on none.
+            var bytes = own && FromJson && family == TypeFamily.Binary;
+            if (column.AsJson || bytes)
             {
                 node.KeepWhole();
-                node.Keep(Kinds.Null);
-                if (strict)
+                node.Keep(bytes ? Kinds.Null | Kinds.Scalars : Kinds.Null);
+                if (strict && !bytes)
                     Strictly(node, Kinds.Missing | Kinds.Scalars);
                 return;
             }
 
             node.Keep(Kinds.Null);
             var (keeps, fails) = Converted(column.Type, node);
+            if (own)
+                (keeps, fails) = OfElement(SchemaRules.ResolveType(Model, column.Type)?.Type, keeps, fails);
             node.Keep(keeps);
             if (Certain)
             {
@@ -609,12 +642,25 @@ internal static partial class ParameterReads
                 // Which column converts it, for what fails on some values of a kind rather than all (a string that isn't a number,
                 // a number with a fraction at an integer type): the schema doesn't refuse those, but a warning may name one.
                 if (SchemaRules.ResolveType(Model, column.Type) is { } resolved)
-                    node.Converts.Add(new Conversion(resolved, Cause));
+                    node.Converts.Add(new Conversion(resolved, Cause, Lenient: own && FromJson));
             }
 
             if (strict)
                 Strictly(node, Kinds.Missing | Kinds.Object | Kinds.Array);
         }
+
+        /// <summary>
+        /// What a column of <paramref name="type"/> at <c>'$'</c> keeps and fails on, where that differs from the same column at a key: an integer
+        /// type under <c>bigint</c> loses a boolean of a <c>json</c> parameter's array rather than fail on it, and a <c>json</c> column keeps only the
+        /// JSON a string holds (observed in <c>A_column_at_the_element_itself_of_a_json_parameter_loses_what_one_at_a_key_fails_on</c> and
+        /// <c>A_json_column_at_the_element_itself_keeps_no_plain_value_but_text_that_is_json</c>).
+        /// </summary>
+        private (Kinds Keeps, Kinds Fails) OfElement(BuiltInType? type, Kinds keeps, Kinds fails) => type?.Family switch
+        {
+            TypeFamily.Json => (Kinds.String, Kinds.None),
+            TypeFamily.Integer when FromJson && type != BuiltInType.BigInt => (keeps, Kinds.None),
+            _ => (keeps, fails),
+        };
 
         /// <summary>
         /// What a column of <paramref name="declared"/> keeps of the JSON value converted from its text, and the kinds every value of
@@ -688,6 +734,12 @@ internal static partial class ParameterReads
         /// <summary>Whether a read keeps it whole, any object or array, so an object here may hold keys no read names.</summary>
         public bool Whole { get; private set; }
 
+        /// <summary>
+        /// Whether a read returns an object here whole, but not each element of an array here, as a column <c>AS JSON</c> at <c>'$'</c> does of a
+        /// <c>json</c> parameter: what it returns of an element is the <see cref="Row"/>'s to say.
+        /// </summary>
+        public bool WholeObject { get; set; }
+
         public List<IrScalar> Strings { get; } = [];
 
         public List<IrScalar> Numbers { get; } = [];
@@ -739,6 +791,7 @@ internal static partial class ParameterReads
                 Converts.AddRange(other.Converts.Select(c => c with { By = call.Through(c.By) }));
             }
             Whole |= other.Whole;
+            WholeObject |= other.WholeObject;
             NullBecause ??= other.NullBecause;
             Strings.AddRange(other.Strings);
             Numbers.AddRange(other.Numbers);
@@ -757,7 +810,7 @@ internal static partial class ParameterReads
         {
             if (b is null)
                 return a;
-            var merged = new Node { Keeps = a.Keeps | b.Keeps, Fails = a.Fails | b.Fails, MayFail = a.MayFail | b.MayFail, Whole = a.Whole || b.Whole, NullBecause = a.NullBecause ?? b.NullBecause };
+            var merged = new Node { Keeps = a.Keeps | b.Keeps, Fails = a.Fails | b.Fails, MayFail = a.MayFail | b.MayFail, Whole = a.Whole || b.Whole, WholeObject = a.WholeObject || b.WholeObject, NullBecause = a.NullBecause ?? b.NullBecause };
             merged.Strings.AddRange([.. a.Strings, .. b.Strings]);
             merged.Numbers.AddRange([.. a.Numbers, .. b.Numbers]);
             merged.Converts.AddRange([.. a.Converts, .. b.Converts]);
@@ -804,22 +857,31 @@ internal static partial class ParameterReads
         if ((allowed & Kinds.Boolean) != 0)
             variants.Add(new ScalarShape(new IrScalar(IrScalarKind.Boolean, null, null), null));
 
-        var whole = node.Whole && node.Fields.Count == 0 && node.Row is null;
+        // Where the elements are read themselves and nothing reads a key here, the place is any object or array, as OPENJSON without WITH
+        // leaves it.
+        var whole = (node.Whole || node.Row is not null) && node.Fields.Count == 0 && node.Row is not { Fields.Count: > 0 };
         if (whole && (allowed & (Kinds.Object | Kinds.Array)) == (Kinds.Object | Kinds.Array))
         {
             variants.Add(new AnyJsonShape(ObjectOrArray: true));
             return variants;
         }
 
-        if ((allowed & Kinds.Object) != 0 && Object(Node.Merge(node, node.Row), open: node.Whole) is { } obj)
+        if ((allowed & Kinds.Object) != 0)
         {
-            variants.Add(obj);
+            // A column that fails on an object fails on one in the array's place too, whatever its keys, but the empty one.
+            var refused = node.Row is { } r && (r.Fails & Kinds.Object) != 0;
+            var described = refused ? null : Object(Node.Merge(node, node.Row), open: node.Whole || node.WholeObject);
+            if (described is not null)
+                variants.Add(described);
 
             // The empty object gives OPENJSON … WITH no row, so a key its rows require is never read there (observed in
             // An_empty_object_gives_openjson_with_no_row_and_its_strict_columns_never_fail). Unless a read of the object's own fails on
             // it, the empty object is allowed, as a variant of its own: one key or more still makes a row that must hold them.
-            if (node.Row is { } row && row.Fields.Values.Any(f => (f.Fails & Kinds.Missing) != 0) && !node.Fields.Values.Any(f => (f.Fails & Kinds.Missing) != 0))
+            if ((refused || (described is not null && node.Row?.Fields.Values.Any(f => (f.Fails & Kinds.Missing) != 0) == true))
+                && !node.Fields.Values.Any(f => (f.Fails & Kinds.Missing) != 0))
+            {
                 variants.Add(new ObjectShape([]) { Open = false });
+            }
         }
         if ((allowed & Kinds.Array) != 0)
         {
@@ -827,14 +889,32 @@ internal static partial class ParameterReads
             {
                 variants.Add(new ArrayShape(new AnyJsonShape(), node.NullBecause is { } because ? [because] : []));
             }
-            else if (node.Row is { } row && Object(row, open: false) is { } item)
+            else if (node.Row is { } row && Items(row) is { Count: > 0 } items)
             {
+                var item = items.Count == 1 ? items[0] : new UnionShape([.. items]);
                 var itemNull = (row.Fails & Kinds.Null) == 0 ? row.NullBecause : null;
                 variants.Add(new ArrayShape(item, itemNull is { } why ? [why] : []) { ItemsMayBeNonNull = itemNull is not null && (row.MayFail & Kinds.Null) != 0 });
             }
         }
 
         return variants;
+    }
+
+    /// <summary>
+    /// What an array's element may be, but null: what the columns keep of it, which is the object the keys describe and a plain value where a
+    /// column reads the element itself. Where one returns it as JSON, that is any object or array, but no plain value, which it gives NULL for
+    /// (observed in <c>An_element_read_itself_and_by_a_key_is_a_plain_value_or_the_object</c>), less what a strict column fails on: both, where it
+    /// reads the element itself, and an array or an object without the key, where it reads a key.
+    /// </summary>
+    private static List<Shape> Items(Node row)
+    {
+        var items = Variants(row, root: false);
+        if (!row.Whole)
+            return items;
+        Shape? returned = (row.Fails & (Kinds.Object | Kinds.Array)) == 0 ? new AnyJsonShape(ObjectOrArray: true)
+            : (row.Fails & Kinds.Object) == 0 && Object(row, open: true) is { } keyed ? new ObjectShape([.. keyed.Fields.Where(f => f.Presence == IrPresence.Always).Select(f => f with { Type = new AnyJsonShape() })]) { Open = true }
+            : null;
+        return [.. items.OfType<ScalarShape>(), .. returned is null ? Array.Empty<Shape>() : [returned]];
     }
 
     /// <summary>

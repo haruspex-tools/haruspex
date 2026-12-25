@@ -53,8 +53,8 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
         IrJsonText => new Noted(Z("string"), new ZodNote("A string holding JSON.")),
 
         // z.json() accepts every value JSON.parse gives and nothing else (observed in the pinned Zod: ZodObservationTests).
-        IrAnyJson { ObjectOrArray: true } => new Noted(Z("union", new ArrayLiteral([Z("record", Z("string"), Z("json")), Z("array", Z("json"))])), new ZodNote("Any JSON object or array.")),
-        IrAnyJson => new Noted(Z("json"), new ZodNote("Any JSON value.")),
+        IrAnyJson { ObjectOrArray: true } json => new Noted(Z("union", new ArrayLiteral([Z("record", Z("string"), Z("json")), Z("array", Z("json"))])), new ZodNote(IrFieldText.AnyJson(json, sent))),
+        IrAnyJson json => new Noted(Z("json"), new ZodNote(IrFieldText.AnyJson(json, sent))),
         IrUnknownType unknown => new Noted(Z("unknown"), new ZodNote($"Not known ({IrWireNames.Of(unknown.Reason)}); the IR's unknowns say why.")),
     };
 

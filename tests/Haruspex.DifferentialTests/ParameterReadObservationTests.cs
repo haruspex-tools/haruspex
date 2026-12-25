@@ -413,6 +413,205 @@ public class ParameterReadObservationTests(SqlServerFixture server)
         Assert.Equal(outcome, await Run($"DECLARE @p nvarchar(max) = N'[{{\"a\":1}},3,[1],null]'; SELECT a FROM OPENJSON(@p) WITH (a int '{mode} $.a');"));
 
     /// <summary>
+    /// A column at <c>'$'</c> reads the element itself: an array's plain values, each a row, and an array's objects and arrays whole where
+    /// it is <c>AS JSON</c>. A scalar in the array's place gives no row and no error, lax or strict, so it is lost. A strict column of another
+    /// type fails on an element, or a value in the array's place, that is an object or an array.
+    /// </summary>
+    [Theory]
+    [InlineData("int '$'", "[1,2]", "a: 1;2")]
+    [InlineData("int '$'", "[\"abc\"]", " ! 245")]
+    [InlineData("int '$'", "[{\"n\":1},[2]]", "a: null;null")]
+    [InlineData("int '$'", "{\"n\":1}", "a: null")]
+    [InlineData("int '$'", "5", "a: ")]
+    [InlineData("varchar(3) '$'", "[\"abc\",7]", "a: abc;7")]
+    [InlineData("varchar(3) '$'", "\"abc\"", "a: ")]
+    [InlineData("varchar(3) '$'", "true", "a: ")]
+    [InlineData("int 'strict $'", "[{\"n\":1}]", " ! 13624")]
+    [InlineData("int 'strict $'", "{\"n\":1}", " ! 13608")]
+    [InlineData("int 'strict $'", "{}", "a: ")]
+    [InlineData("int 'strict $'", "5", "a: ")]
+    [InlineData("nvarchar(max) '$' AS JSON", "[{\"n\":1},[2]]", "a: {\"n\":1};[2]")]
+    [InlineData("nvarchar(max) '$' AS JSON", "[1]", "a: null")]
+    [InlineData("nvarchar(max) '$' AS JSON", "{\"n\":1}", "a: null")]
+    [InlineData("nvarchar(max) '$' AS JSON", "{\"n\":1}", "a: {\"n\":1}", "json")]
+    [InlineData("nvarchar(max) '$' AS JSON", "5", "a: ", "json")]
+    public async Task A_column_at_the_element_itself_reads_an_array_s_plain_values(string column, string tags, string outcome, string type = "nvarchar(max)") =>
+        Assert.Equal(outcome, await Run($"DECLARE @p {type} = N'{{\"tags\":{tags}}}'; SELECT a FROM OPENJSON(@p, '$.tags') WITH (a {column});"));
+
+    /// <summary>
+    /// An object read by a column at <c>'$'</c> and by its keys: the column returns it whole only <c>AS JSON</c> from a <c>json</c> parameter.
+    /// Any other gives NULL for it, but a binary one of a <c>json</c> parameter, which fails, so a key's value is only what the key's own column keeps, and a key no column names is lost.
+    /// </summary>
+    [Theory]
+    [InlineData("nvarchar(max)", "int '$'", "null | abc")]
+    [InlineData("nvarchar(max)", "nvarchar(max) '$'", "null | abc")]
+    [InlineData("nvarchar(max)", "nvarchar(max) '$' AS JSON", "null | abc")]
+    [InlineData("nvarchar(max)", "json '$'", "null | abc")]
+    [InlineData("nvarchar(max)", "json '$' AS JSON", "null | abc")]
+    [InlineData("json", "int '$'", "null | abc")]
+    [InlineData("json", "nvarchar(max) '$'", "null | abc")]
+    [InlineData("json", "nvarchar(max) '$' AS JSON", "{\"n\":\"abcdef\",\"x\":1} | abc")]
+    [InlineData("json", "json '$'", "null | abc")]
+    [InlineData("json", "json '$' AS JSON", "{\"n\":\"abcdef\",\"x\":1} | abc")]
+    [InlineData("json", "varbinary(max) '$'", " ! 13612")]
+    [InlineData("nvarchar(max)", "varbinary(max) '$'", "null | abc")]
+    public async Task A_column_at_an_object_itself_returns_it_only_as_json_of_a_json_parameter(string type, string column, string outcome) =>
+        Assert.Equal(Beside(outcome), await ReadBeside(type, "{\"n\":\"abcdef\",\"x\":1}", column, "'$.n'"));
+
+    /// <summary>
+    /// An element read by a column at <c>'$'</c> and by its key <c>n</c>: a plain value is the first's, and an object the second's, cut as its
+    /// column cuts it. An array is a row of NULLs, so it is lost, and any element of a kind that a strict column can't read fails.
+    /// </summary>
+    [Theory]
+    [InlineData("int '$'", "'$.n'", "1", "1 | null")]
+    [InlineData("int '$'", "'$.n'", "null", "null | null")]
+    [InlineData("bigint '$'", "'$.n'", "true", " ! 8114")]
+    [InlineData("int '$'", "'$.n'", "{\"n\":\"abcdef\",\"x\":1}", "null | abc")]
+    [InlineData("int '$'", "'$.n'", "[{\"n\":\"abc\"}]", "null | null")]
+    [InlineData("nvarchar(10) '$'", "'$.n'", "\"abc\"", "abc | null")]
+    [InlineData("nvarchar(10) '$'", "'$.n'", "true", "true | null")]
+    [InlineData("nvarchar(10) 'strict $'", "'$.n'", "null", "null | null")]
+    [InlineData("nvarchar(10) 'strict $'", "'$.n'", "[1]", " ! 13624")]
+    [InlineData("nvarchar(10) 'strict $'", "'$.n'", "{\"n\":\"abc\"}", " ! 13624")]
+    [InlineData("nvarchar(10) 'strict $'", "'$.n'", "{}", " ! 13624")]
+    [InlineData("nvarchar(10) '$'", "'strict $.n'", "{\"n\":\"abc\"}", "null | abc")]
+    [InlineData("nvarchar(10) '$'", "'strict $.n'", "1", " ! 13608")]
+    [InlineData("nvarchar(10) '$'", "'strict $.n'", "null", " ! 13608")]
+    [InlineData("nvarchar(max) '$' AS JSON", "'$.n'", "{\"n\":\"abcdef\",\"x\":1}", "{\"n\":\"abcdef\",\"x\":1} | abc")]
+    [InlineData("nvarchar(max) '$' AS JSON", "'$.n'", "[1]", "[1] | null")]
+    [InlineData("nvarchar(max) '$' AS JSON", "'$.n'", "1", "null | null")]
+    [InlineData("nvarchar(max) 'strict $' AS JSON", "'$.n'", "1", " ! 13624")]
+    public async Task An_element_read_itself_and_by_a_key_is_a_plain_value_or_the_object(string column, string key, string element, string outcome)
+    {
+        var expected = Beside(outcome);
+        Assert.Equal(expected, await ReadBeside("nvarchar(max)", $"[{element}]", column, key));
+        Assert.Equal(expected, await ReadBeside("json", $"[{element}]", column, key));
+    }
+
+    /// <summary>
+    /// A strict column beside one <c>AS JSON</c> at <c>'$'</c> fails the call on items the other returns whole: at <c>'$'</c> on every object and array,
+    /// and at a key on an array and on an object without it. An object with the key comes back whole, however the key's own column cuts it.
+    /// </summary>
+    [Theory]
+    [InlineData("s varchar(3) 'strict $'", "{\"n\":1}", " ! 13624")]
+    [InlineData("s varchar(3) 'strict $'", "{}", " ! 13624")]
+    [InlineData("s varchar(3) 'strict $'", "[1]", " ! 13624")]
+    [InlineData("s varchar(3) 'strict $'", "[]", " ! 13624")]
+    [InlineData("s varchar(3) 'strict $.n'", "{}", " ! 13608")]
+    [InlineData("s varchar(3) 'strict $.n'", "[1]", " ! 13608")]
+    [InlineData("s varchar(3) 'strict $.n'", "[]", " ! 13608")]
+    [InlineData("s varchar(3) 'strict $.n'", "{\"n\":\"abcdef\",\"x\":1}", "j,s: {\"n\":\"abcdef\",\"x\":1},abc")]
+    public async Task A_strict_column_beside_as_json_fails_on_items_as_json_returns(string strict, string element, string outcome)
+    {
+        foreach (var type in new[] { "nvarchar(max)", "json" })
+            Assert.Equal(outcome, await Run($"DECLARE @p {type} = N'[{element}]'; SELECT j, s FROM OPENJSON(@p) WITH (j nvarchar(max) '$' AS JSON, {strict});"));
+    }
+
+    /// <summary>A strict column at <c>'$'</c> over an object in the array's place: every one fails, whatever its keys, but <c>AS JSON</c> of a <c>json</c> parameter.</summary>
+    [Theory]
+    [InlineData("nvarchar(max)", "int 'strict $'", " ! 13608")]
+    [InlineData("nvarchar(max)", "nvarchar(max) 'strict $' AS JSON", " ! 13608")]
+    [InlineData("json", "int 'strict $'", " ! 13624")]
+    [InlineData("json", "nvarchar(max) 'strict $' AS JSON", "{\"n\":\"abc\"} | abc")]
+    public async Task A_strict_column_at_an_object_itself_fails_unless_it_is_json_of_a_json_parameter(string type, string column, string outcome) =>
+        Assert.Equal(Beside(outcome), await ReadBeside(type, "{\"n\":\"abc\"}", column, "'$.n'"));
+
+    /// <summary>What a column of type <c>json</c> at <c>'$'</c>, not <c>AS JSON</c>, makes of a plain value: a string's text read again as JSON, and a number or a boolean the same from a string parameter, and NULL from a <c>json</c> one.</summary>
+    [Theory]
+    [InlineData("nvarchar(max)", "1", " ! 13609")]
+    [InlineData("nvarchar(max)", "true", " ! 13609")]
+    [InlineData("nvarchar(max)", "\"abc\"", " ! 13609")]
+    [InlineData("nvarchar(max)", "\"[1]\"", "[1] | null")]
+    [InlineData("json", "1", "null | null")]
+    [InlineData("json", "true", "null | null")]
+    [InlineData("json", "\"abc\"", " ! 13609")]
+    [InlineData("json", "\"[1]\"", "[1] | null")]
+    public async Task A_json_column_at_the_element_itself_keeps_no_plain_value_but_text_that_is_json(string type, string element, string outcome) =>
+        Assert.Equal(Beside(outcome), await ReadBeside(type, $"[{element}]", "json '$'", "'$.n'"));
+
+    /// <summary>
+    /// What a column at <c>'$'</c> makes of an element that is a boolean, a number or a string, from either type of parameter: what a column of its
+    /// type makes of a key's value.
+    /// </summary>
+    [Theory]
+    [InlineData("bigint", "true", " ! 8114")]
+    [InlineData("decimal(5,2)", "true", " ! 8114")]
+    [InlineData("float", "true", " ! 8114")]
+    [InlineData("date", "true", " ! 241")]
+    [InlineData("bit", "true", "a: True")]
+    [InlineData("varchar(3)", "true", "a: tru")]
+    [InlineData("uniqueidentifier", "true", " ! 8169")]
+    [InlineData("uniqueidentifier", "1", " ! 8169")]
+    [InlineData("date", "2024", "a: 01/01/2024 00:00:00")]
+    [InlineData("int", "\"3\"", "a: 3")]
+    public async Task A_column_at_the_element_itself_converts_it_as_a_key_s_value(string column, string element, string outcome)
+    {
+        var fromString = await Run($"DECLARE @p nvarchar(max) = N'[{element}]'; SELECT a FROM OPENJSON(@p) WITH (a {column} '$');");
+        var fromJson = await Run($"DECLARE @p json = N'[{element}]'; SELECT a FROM OPENJSON(@p) WITH (a {column} '$');");
+        Assert.Equal((outcome, outcome), (fromString, fromJson));
+    }
+
+    /// <summary>
+    /// Where a column at <c>'$'</c> of an element of a <c>json</c> parameter's array differs from one at a key, and from one of a string parameter's:
+    /// an integer type under <c>bigint</c>, or <c>bit</c>, gives NULL for what the others fail on, and a binary type gives bytes for an object or an
+    /// array, under strict as well. A number past an integer type's range still fails.
+    /// </summary>
+    [Theory]
+    [InlineData("int", "true", " ! 245", "a: null")]
+    [InlineData("smallint", "true", " ! 245", "a: null")]
+    [InlineData("tinyint", "true", " ! 245", "a: null")]
+    [InlineData("int", "0.5", " ! 245", "a: null")]
+    [InlineData("smallint", "0.5", " ! 245", "a: null")]
+    [InlineData("tinyint", "0.5", " ! 245", "a: null")]
+    [InlineData("bigint", "0.5", " ! 8114", " ! 8114")]
+    [InlineData("bit", "0.5", " ! 245", "a: null")]
+    [InlineData("bit", "1e+21", " ! 245", "a: null")]
+    [InlineData("int", "\"x\"", " ! 245", " ! 245", false)]
+    [InlineData("int", "99999999999", " ! 248", " ! 8115", false)]
+    [InlineData("varbinary(9)", "{}", "a: null", "bytes", false)]
+    [InlineData("varbinary(9)", "[]", "a: null", "bytes", false)]
+    public async Task A_column_at_the_element_itself_of_a_json_parameter_loses_what_one_at_a_key_fails_on(string column, string element, string fromString, string fromJson, bool keyFails = true)
+    {
+        foreach (var mode in new[] { "lax", "strict" })
+        {
+            async Task<string> Read(string type, string json, string path) =>
+                (await Run($"DECLARE @p {type} = N'{json}'; SELECT a FROM OPENJSON(@p) WITH (a {column} '{mode} {path}');")).Replace("System.Byte[]", "bytes", StringComparison.Ordinal);
+
+            if (mode == "lax" || element is not ("{}" or "[]"))
+                Assert.Equal(fromString, await Read("nvarchar(max)", $"[{element}]", "$"));
+            Assert.Equal(fromJson == "bytes" ? "a: bytes" : fromJson, await Read("json", $"[{element}]", "$"));
+            if (keyFails)
+                Assert.Equal(fromString, await Read("json", $"[{{\"k\":{element}}}]", "$.k"));
+        }
+    }
+
+    private async Task<string> ReadBeside(string type, string json, string column, string key) =>
+        await Run($"DECLARE @p {type} = N'{json}'; SELECT a, n FROM OPENJSON(@p) WITH (a {column}, n varchar(3) {key});");
+
+    /// <summary>The row <paramref name="outcome"/> says, as an observed call writes it: <c>1 | null</c> is an <c>a</c> of 1 and no <c>n</c>.</summary>
+    private static string Beside(string outcome) =>
+        outcome.Split(" | ") is [var a, var n] ? $"a,n: {a},{n}" : outcome;
+
+    /// <summary>
+    /// A <c>null</c> element read itself under strict fails where a parameter of type <c>json</c> is read by a column <c>AS JSON</c> or of that
+    /// type. From a string, and by a column of another type, it is a row of NULL, as it is under lax.
+    /// </summary>
+    [Theory]
+    [InlineData("nvarchar(max)", "int 'strict $'", "a: null")]
+    [InlineData("nvarchar(max)", "nvarchar(max) 'strict $'", "a: null")]
+    [InlineData("nvarchar(max)", "nvarchar(max) 'strict $' AS JSON", "a: null")]
+    [InlineData("nvarchar(max)", "json 'strict $'", "a: null")]
+    [InlineData("nvarchar(max)", "json 'strict $' AS JSON", "a: null")]
+    [InlineData("json", "int 'strict $'", "a: null")]
+    [InlineData("json", "nvarchar(max) 'strict $'", "a: null")]
+    [InlineData("json", "nvarchar(max) '$' AS JSON", "a: null")]
+    [InlineData("json", "nvarchar(max) 'strict $' AS JSON", " ! 13624")]
+    [InlineData("json", "json 'strict $'", " ! 13624")]
+    [InlineData("json", "json 'strict $' AS JSON", " ! 13624")]
+    public async Task A_null_element_read_itself_fails_only_as_json_of_a_json_parameter(string type, string column, string outcome) =>
+        Assert.Equal(outcome, await Run($"DECLARE @p {type} = N'[null]'; SELECT a FROM OPENJSON(@p) WITH (a {column});"));
+
+    /// <summary>
     /// A key is found only as it is cased, and of two keys alike the first is read, by every read and under strict without an
     /// error. A <c>WITH</c> column with no path reads the key spelled as the column is named.
     /// </summary>

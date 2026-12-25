@@ -51,6 +51,76 @@ public partial class MssqlFunctionTests
     }
 
     [Fact]
+    public async Task A_list_of_plain_values_is_taken_and_the_other_keys_keep_their_types()
+    {
+        const string Tagged = """
+            CREATE PROCEDURE outlet.read_tags @item nvarchar(max) AS
+            SET NOCOUNT ON;
+            SELECT tag FROM OPENJSON(@item, '$.tags') WITH (tag varchar(20) '$');
+            SELECT name FROM OPENJSON(@item) WITH (name varchar(20) '$.name');
+            """;
+        const string Ids = "CREATE PROCEDURE outlet.read_ids @ids nvarchar(max) AS SELECT id FROM OPENJSON(@ids) WITH (id int '$');";
+
+        var responses = await Run(Module(Tagged, Ids), [Tagged, Ids],
+            new GeneratedFunctions.Call("a list", "readIds", Params(("ids", Enumerable.Range(1, 2)))),
+            new GeneratedFunctions.Call("a key's list", "readTags", Params(("item", Params(("name", "a"), ("tags", "x y".Split(' ')))))),
+            new GeneratedFunctions.Call("a scalar in the list's place", "readTags", Params(("item", Params(("tags", "x")))), Db: "untouchable"),
+            new GeneratedFunctions.Call("a name that is an object", "readTags", Params(("item", Params(("name", Params())))), Db: "untouchable"));
+
+        Assert.All(responses.Take(2), r => Assert.Null(r.Error));
+        Assert.Equal([1, 2], responses[0].Value!.Value.EnumerateArray().Select(r => r.GetProperty("id").GetInt32()));
+        Assert.Contains("\"tag\":\"x\"", responses[1].Value!.Value.GetRawText().Replace(" ", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.All(responses.Skip(2), r => Assert.Equal("HaruspexParameterError", r.Error?.Name));
+    }
+
+    /// <summary>An array whose items are read themselves and by a key takes plain values and the object the key's column describes, and no more.</summary>
+    [Theory]
+    [InlineData("nvarchar(max)")]
+    [InlineData("json")]
+    public async Task A_list_read_itself_and_by_a_key_takes_plain_values_and_the_object_and_refuses_what_is_lost(string type)
+    {
+        var parts = $"CREATE PROCEDURE outlet.read_parts @parts {type} AS SELECT id, n FROM OPENJSON(@parts) WITH (id int '$', n varchar(3) '$.n');";
+        static Dictionary<string, object?> Named(string n) => Params(("n", n));
+        object[] taken = [new object[] { 1, 2 }, new object?[] { 1, Named("abc"), null }, Named("abc")];
+        object[] refused =
+        [
+            new object[] { Named("abcdef") },
+            new object[] { Params(("n", "abc"), ("z", 1)) },
+            new object[] { 1, new object[] { 2 } },
+            new object[] { true },
+            Named("abcdef"),
+            Params(("n", "abc"), ("z", 1)),
+        ];
+
+        var responses = await Run(Module(parts), [parts], [
+            .. taken.Select((p, i) => new GeneratedFunctions.Call($"taken {i}", "readParts", Params(("parts", p)))),
+            .. refused.Select((p, i) => new GeneratedFunctions.Call($"refused {i}", "readParts", Params(("parts", p)), Db: "untouchable")),
+        ]);
+
+        Assert.All(responses.Take(taken.Length), r => Assert.Null(r.Error));
+        Assert.Equal([1, 2], responses[0].Value!.Value.EnumerateArray().Select(r => r.GetProperty("id").GetInt32()));
+        Assert.Equal("abc", responses[1].Value!.Value[1].GetProperty("n").GetString());
+        Assert.All(responses.Skip(taken.Length), r => Assert.Equal("HaruspexParameterError", r.Error?.Name));
+    }
+
+    /// <summary>A column <c>AS JSON</c> at <c>'$'</c> returns an item that is an object or an array, and loses a plain one, which is refused.</summary>
+    [Theory]
+    [InlineData("nvarchar(max)")]
+    [InlineData("json")]
+    public async Task A_list_read_as_json_and_by_a_key_takes_objects_and_arrays_and_refuses_plain_values(string type)
+    {
+        var parts = $"CREATE PROCEDURE outlet.read_parts @parts {type} AS SELECT c, n FROM OPENJSON(@parts) WITH (c nvarchar(max) '$' AS JSON, n int '$.n');";
+
+        var responses = await Run(Module(parts), [parts],
+            new GeneratedFunctions.Call("an array and an object", "readParts", Params(("parts", new object[] { new object[] { 1 }, Params(("z", 1)) }))),
+            new GeneratedFunctions.Call("plain values", "readParts", Params(("parts", new object[] { 1, "s" })), Db: "untouchable"));
+
+        Assert.Null(responses[0].Error);
+        Assert.Equal(["[1]", "{\"z\":1}"], responses[0].Value!.Value.EnumerateArray().Select(r => r.GetProperty("c").GetRawText().Replace("\\\"", "\"", StringComparison.Ordinal).Trim('"')));
+        Assert.Equal("HaruspexParameterError", responses[1].Error?.Name);
+    }
+
+    [Fact]
     public async Task A_strict_read_under_top_requires_nothing_and_the_server_agrees()
     {
         const string FirstSku = """

@@ -44,9 +44,9 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
             $"Declared by the config file to be {import.Name} from {import.From}, an application's schema this document can't refer to, so any value is accepted here.")),
         IrJsonText text => JsonText(text, place, refusal),
         // anyOf rather than a list of types, which Ajv's strict mode refuses (allowUnionTypes) and other validators may too.
-        IrAnyJson { ObjectOrArray: true } => Schema.Any.With(Keyword.AnyOf, new SchemaValue.List([new SchemaValue.Nested(Schema.OfType("object")), new SchemaValue.Nested(Schema.OfType("array"))]))
-            .Noted(new SchemaNote("Any JSON object or array.")),
-        IrAnyJson => Schema.Any.Noted(new SchemaNote("Any JSON value.")),
+        IrAnyJson { ObjectOrArray: true } json => Schema.Any.With(Keyword.AnyOf, new SchemaValue.List([new SchemaValue.Nested(Schema.OfType("object")), new SchemaValue.Nested(Schema.OfType("array"))]))
+            .Noted(new SchemaNote(IrFieldText.AnyJson(json, sent))),
+        IrAnyJson json => Schema.Any.Noted(new SchemaNote(IrFieldText.AnyJson(json, sent))),
         IrUnknownType unknown => Schema.Any.Noted(unknowns.Note(unknown.Reason, place)),
     };
 

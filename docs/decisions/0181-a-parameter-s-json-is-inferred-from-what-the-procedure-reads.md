@@ -71,6 +71,32 @@ reads of it, and a function's parameter is inferred, for its callers' sake:
 
 The IR value `callee` of `IrNotInferredBecause` joins 0.49, which is still provisional.
 
+**Amended** (25 Dec 2026):
+
+10. **A column at `'$'`** (`WITH (tag varchar(20) '$')`) reads an array's elements themselves, `"a"` and `"b"` of `["a","b"]`, and no key of
+    them. Where nothing reads a key there, the place is any JSON object or array, as for `OPENJSON` without `WITH`, whether that is the
+    parameter itself or a key such as `$.tags`, whose siblings keep their types. A scalar there gives no row and no error (observed), so no
+    read keeps it (`A_column_at_the_element_itself_reads_an_array_s_plain_values`).
+
+    Beside a column that names a key (`WITH (id int '$', n varchar(3) '$.n')`), an item is one of what the columns keep: a plain value of a
+    kind the column at `'$'` keeps, or the object the keys describe, closed as it is without that column. So `[1,{"n":"abc"}]` is accepted, and
+    `[{"n":"abcdef"}]` is refused. A kind that a strict column certain to run fails on is left out: an object under `'strict $'`, and a
+    plain value or null under `'strict $.n'`. An array inside the array is refused: under lax it is a row of NULLs, so all it held is lost, and
+    under strict it fails (observed, `An_element_read_itself_and_by_a_key_is_a_plain_value_or_the_object`).
+
+    `AS JSON` returns more. An item that is an object or an array comes back whole from either type of parameter, so an item is any object
+    or array, and a plain value only where another column at `'$'` keeps it, since `AS JSON` gives NULL for one, or fails under strict. What a
+    strict column certain to run fails on is left out there too: every object and array under `'strict $'`, and an array, or an object without
+    `n`, under `'strict $.n'` (observed, `A_strict_column_beside_as_json_fails_on_items_as_json_returns`). An
+    object in the array's place comes back whole only from a `json` parameter, and is open only there; any other column at `'$'` gives NULL for
+    it, or fails (a binary column, from a `json` parameter), so a key no column names is lost (observed, `A_column_at_an_object_itself_returns_it_only_as_json_of_a_json_parameter`).
+
+    A `null` element under `'strict $'` fails only where a `json` parameter is read by a column `AS JSON` or of type `json`, and is a row of
+    NULL otherwise (observed), so HAR2107 says it of a declared parameter only there. An element the column can't convert, such as `"x"` at
+    `int '$'`, is warned of as a key's value is, and so is a number the column changes, such as `1.005` at `decimal(5,2) '$'` (HAR2108). From a `json` parameter a few aren't failures: `int`, `smallint` and `tinyint` give NULL for a
+    boolean or a fraction, and `bit` for a fraction, so HAR2107 says nothing of them. A binary column gives bytes there for any element, so an
+    item is any JSON (observed, `A_column_at_the_element_itself_of_a_json_parameter_loses_what_one_at_a_key_fails_on`).
+
 **The IR, 0.49, provisional.** `IrParameter.InferredContent` (`inferredContent`) holds the content, with its object types in
 `types`; `IrParameter.ContentNotInferred` (`contentNotInferred`) says why a parameter the body reads as JSON stays a string.
 Neither is ever beside `content` or the other. A document that holds either is labelled 0.49, every other as before, so only
@@ -78,7 +104,9 @@ the snapshots of parameters that gain one change. The version stays provisional 
 
 **Emitters.** As for 0143's declared content: the Zod parameter takes the value, checks it, sends `JSON.stringify`'s text and
 checks that against the parameter's type. An inferred object is `z.strictObject`, and in JSON Schema
-`additionalProperties: false`, whatever the `objects` setting, since a key it would strip is a key the procedure loses.
+`additionalProperties: false`, whatever the `objects` setting, since a key it would strip is a key the procedure loses. Where the content is
+any JSON, the generated comment says that the reads don't say what it holds, and that declaring the parameter's JSON gives it a type. The
+IR doesn't record which read left it so, so the comment names none.
 
 **Context.** Every read was observed on SQL Server 2025 RTM-CU10 at levels 160 and 170, with the same outcomes
 (`ParameterReadObservationTests`): what each read keeps, converts and fails on at the root and below it, that keys are

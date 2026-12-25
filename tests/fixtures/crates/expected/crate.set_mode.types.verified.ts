@@ -27,6 +27,7 @@ export interface SetModeOptions {
   /** In one of its forms: The string: at most 4000 UTF-16 code units. */
   mode: string | number | boolean | null
   /**
+   * The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type.
    * May be left out: no read of a parameter's JSON certain to run requires the key.
    * Why: haruspex explain SetModeOptions limits
    */
