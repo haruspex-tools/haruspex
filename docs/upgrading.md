@@ -203,6 +203,8 @@ examples of what 0.1.0 does, not all of it:
     isn't known. Declare either option on in the config file, or convert the number to a decimal, to keep the claims.
   - **`JSON_QUERY` of an item of a `JSON_ARRAY` whose earlier items may be NULL,** and `OPENJSON … WITH … AS JSON` over one, claimed only the items whose
     shape is known: `JSON_QUERY(JSON_ARRAY(JSON_QUERY(CASE … END), t.doc), '$[0]')` finds `doc` where the first is NULL and left out. It is unknown now.
+  - **`'$' AS JSON` in `OPENJSON … WITH` over an object held as text** was claimed to be the object, and SQL Server gives NULL. It is unknown now, saying so.
+    Over an array, or an object of the type `json`, the claim was right and stays.
   - **A column declared `json` in `OPENJSON … WITH`, without `AS JSON`,** put inside other JSON, was a string where the server parses the string and
     writes the object or the array it holds. The key is unknown now, and so is `DATALENGTH` of the column.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.

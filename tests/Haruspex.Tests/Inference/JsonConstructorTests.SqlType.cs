@@ -391,6 +391,26 @@ public partial class JsonConstructorTests
         }
     }
 
+    // Observed in Openjson_gives_the_object_it_opens_as_json_only_from_the_type_json.
+    [Theory]
+    [InlineData("json_object('z': j.id)", "$", null)]
+    [InlineData("json_object('z': j.id)", "strict $", null)]
+    [InlineData("json_object('k': json_object('z': j.id)), '$.k'", "$", null)]
+    [InlineData("json_object('z': j.id RETURNING json)", "$", false)]
+    [InlineData("json_object('k': json_object('z': j.id), 'b': j.body), '$.k'", "strict $", false)]
+    [InlineData("json_array(json_object('z': j.id))", "$", false)]
+    [InlineData("json_query(CASE WHEN j.id = 1 THEN json_object('z': j.id) ELSE json_array(json_object('z': j.id)) END)", "$", true)]
+    [InlineData("json_query(CASE WHEN j.id = 1 THEN json_object('z': j.id) ELSE json_array(json_object('z': j.id)) END)", "strict $", false)]
+    public void The_object_openjson_opens_is_given_as_json_only_from_the_type_json(string document, string path, bool? mayBeNull)
+    {
+        var field = Field(InferProcedure.Infer("dbo.p", ("j.sql", "CREATE TABLE dbo.j (id int NOT NULL PRIMARY KEY, body json NOT NULL);"), ("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT q.v AS r FROM dbo.j AS j CROSS APPLY OPENJSON({document}) WITH (v nvarchar(max) '{path}' AS JSON) AS q;")), "r");
+        if (mayBeNull is null)
+            Assert.True(field.Type is IrJsonText { Content: null } or IrUnknownType, $"{field.Type}");
+        else
+            Assert.NotNull(Assert.IsType<IrJsonText>(field.Type).Content);
+        Assert.Equal(mayBeNull ?? true, field.NullableBecause.Count > 0);
+    }
+
     [Fact]
     public void A_path_that_may_find_a_recursive_functions_json_is_claimed_to_find_that_too()
     {

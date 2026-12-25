@@ -204,6 +204,32 @@ public class JsonTypeObservationTests(SqlServerFixture server)
         }
     }
 
+    [Fact]
+    public async Task Openjson_gives_the_object_it_opens_as_json_only_from_the_type_json()
+    {
+        var (database, session) = await OpenAsync();
+        await using var both = database;
+        await using var open = session;
+
+        const string Text = "json_object('z': 1)";
+        foreach (var (document, found) in new[]
+        {
+            (Text, "NULL"),
+            ($"json_object('k': {Text}), '$.k'", "NULL"),
+            ($"json_array({Text}), '$[0]'", "NULL"),
+            ($"json_array({Text})", """{"z":1}"""),
+            ("json_object('z': 1 RETURNING json)", """{"z":1}"""),
+            ("json_array(json_object('z': 1) RETURNING json), 'strict $[0]'", """{"z":1}"""),
+        })
+        {
+            foreach (var declared in new[] { "nvarchar(max)", "json" })
+                Assert.Equal((document, declared, found), (document, declared, await AtEveryLevel(session, $"SELECT ISNULL(CAST(o.v AS nvarchar(max)), N'NULL') FROM OPENJSON({document}) WITH (v {declared} '$' AS JSON) AS o;")));
+        }
+
+        var refused = await Assert.ThrowsAsync<SqlException>(() => Answer(session, $"SELECT o.v FROM OPENJSON({Text}) WITH (v nvarchar(max) 'strict $' AS JSON) AS o;"));
+        Assert.Equal(13608, refused.Number);
+    }
+
     private const string OutOfRange = """
         CREATE TABLE dbo.w (id int NOT NULL PRIMARY KEY, j json NOT NULL, jn json NULL, v vector(2) NOT NULL, f float NOT NULL, r real NOT NULL, x sql_variant NOT NULL);
         INSERT dbo.w VALUES (1, N'{"a":1}', NULL, '[1e35,2]', 1e35, 1e35, CAST(1e35 AS float));

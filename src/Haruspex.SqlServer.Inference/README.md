@@ -3523,7 +3523,9 @@ A recursive node or an unknown is not walked, and the function falls back to its
   `json_array(json_query(CASE … END), t.doc)` is `doc` where the `CASE` is NULL and left out
   (`A_path_to_an_item_that_closes_up_over_a_null_finds_the_one_after_it`).
 - **`OPENJSON` at a row path** opens only an object or array there (`Openjson_opens_only_an_object_or_array_at_its_path`); an
-  object of no keys has no rows, and under strict is refused as a scalar is.
+  object of no keys has no rows, and under strict is refused as a scalar is. The object it opens is its one row, and a `WITH` column
+  `'$' AS JSON` gives that object only from the type `json`: held as text it is NULL, or an error under strict
+  (`Openjson_gives_the_object_it_opens_as_json_only_from_the_type_json`), and so NULL or the object where the type isn't known.
 - **A `WITH` column is typed by its declared SQL type, never by the schema**
   (`Openjson_with_under_a_strict_path_errs_where_nothing_is_there_but_gives_null_for_null`). Where every row has a scalar there
   that is never `null` (or the path is strict), it is never NULL when its conversion keeps the value (into its own type, or a
