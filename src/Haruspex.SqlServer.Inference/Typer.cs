@@ -679,7 +679,7 @@ internal sealed partial class Typer(
         var proof = scope.Facts.Proved(source, ColumnKey.Of(bound));
         var because = new List<IrNullReason>();
         var isHistory = cardinality.MayBeHistory(source);
-        var isJudged = cardinality.IsJudged(source);
+        var isJudged = cardinality.IsJudged(source, scope.State);
         if (!SchemaRules.IsNeverNull(model, table, column))
         {
             // A history row's computed column is what was stored, by the definition of its time, so it may be null whatever the expression is now.
@@ -774,8 +774,8 @@ internal sealed partial class Typer(
             return Value.Unknown(Unsupported(IrUnknownReason.Refused, $"{table.Name}.{column.Name} is a computed column, which another computed column can't read: SQL Server refuses it (1759).", column.At));
 
         var row = QueryScope.OfRow(source with { Optional = null }, scope.Bound.Names);
-        // A computed column's expression names no table or type, and a function in it has its schema, so no search is needed.
-        var value = new Typer(model, table.Span, SchemaSearch.Caller, summaries, ansiNullsOff: table is Table { AnsiNullsOff: true }, inComputedColumn: true).Expression(expression, scope.In(row));
+        // A computed column's expression names no table or type, and a function in it has its schema, so no search is needed. It is read as the table is.
+        var value = new Typer(model, table.Span, SchemaSearch.Caller, summaries, ansiNullsOff: table is Table { AnsiNullsOff: true }, read: BodyRead, inComputedColumn: true).Expression(expression, scope.In(row));
         return value.IsLiveJson
             ? Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{table.Name}.{column.Name} is a computed column holding JSON, which is not modelled for a column.", column.At))
             : value;

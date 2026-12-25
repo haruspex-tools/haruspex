@@ -21,7 +21,8 @@ public sealed record BoundSource(string? Alias, SourceTarget Target, OptionalSid
 
     /// <summary>
     /// Whether it is read with a <c>NOLOCK</c> or <c>READUNCOMMITTED</c> hint, which on a view applies to every table under it. A
-    /// scan under read-uncommitted can return a row twice, or miss one, while pages split, so no key of it holds.
+    /// scan under read-uncommitted can return a row twice, or miss one, while pages split, so no key of it holds; and it can return a
+    /// row that a <c>CHECK</c> is about to refuse, so none proves anything of it.
     /// </summary>
     public bool Uncommitted { get; init; }
 

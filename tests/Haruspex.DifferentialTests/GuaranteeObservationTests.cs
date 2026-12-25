@@ -248,28 +248,85 @@ public partial class GuaranteeObservationTests(SqlServerFixture server)
         Assert.Contains(error == "515" ? "13531" : "13525", await Read(session, "ALTER TABLE dbo.account SET (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.account_was, DATA_CONSISTENCY_CHECK = OFF));"), StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("WITH (NOLOCK)", "", "id,qty: 2,77")]
-    [InlineData("", "SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;", "id,qty: 2,77")]
-    [InlineData("WITH (READPAST)", "", "id,qty: ")]
-    public async Task A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse(string hint, string level, string read)
+    private const string Dirty = "SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;";
+
+    /// <summary>
+    /// A database whose <c>dbo.crate</c> has a first <c>CHECK</c> that calls a function, which waits on another session's lock on <c>dbo.gate</c>. That holds a write between
+    /// writing the row and judging it by the second <c>CHECK</c>.
+    /// </summary>
+    private async Task<ScratchDatabase> WithSlowCheck()
     {
-        // The table's first CHECK calls a function that waits on another session's lock, which holds the INSERT between writing the row and judging it.
-        await using var scratch = await server.ScratchAsync();
+        var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync("CREATE TABLE dbo.gate (id int NOT NULL PRIMARY KEY); INSERT dbo.gate VALUES (1);", Token);
-        await scratch.ExecuteAsync("CREATE FUNCTION dbo.passes(@id int) RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM dbo.gate WITH (READCOMMITTEDLOCK) WHERE id = 1); END", Token);
-        await scratch.ExecuteAsync("CREATE TABLE dbo.crate (id int NOT NULL PRIMARY KEY, qty int NOT NULL, CONSTRAINT ck_a CHECK (dbo.passes(id) = 1)); ALTER TABLE dbo.crate ADD CONSTRAINT ck_b CHECK (qty BETWEEN 1 AND 5);", Token);
+        await scratch.ExecuteAsync("CREATE FUNCTION dbo.passes(@id int, @qty int) RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM dbo.gate WITH (READCOMMITTEDLOCK) WHERE id = 1); END", Token);
+        await scratch.ExecuteAsync("CREATE TABLE dbo.crate (id int NOT NULL PRIMARY KEY, qty int NOT NULL, CONSTRAINT ck_a CHECK (dbo.passes(id, qty) = 1)); ALTER TABLE dbo.crate ADD CONSTRAINT ck_b CHECK (qty BETWEEN 1 AND 5);", Token);
+        return scratch;
+    }
+
+    [Theory]
+    [InlineData("SELECT c.id, c.qty FROM dbo.crate AS c WITH (NOLOCK) WHERE c.id = 2;", "id,qty: 2,77")]
+    [InlineData(Dirty + "SELECT c.id, c.qty FROM dbo.crate AS c WHERE c.id = 2;", "id,qty: 2,77")]
+    [InlineData(Dirty + "SELECT c.id, c.qty FROM dbo.crate AS c WITH (ROWLOCK) WHERE c.id = 2;", "id,qty: 2,77")]
+    [InlineData("SELECT c.id, c.qty FROM dbo.crate AS c WITH (READPAST) WHERE c.id = 2;", "id,qty: ")]
+    [InlineData("SELECT v.qty FROM dbo.crates_again AS v WITH (NOLOCK) WHERE v.id = 2;", "qty: 77")]
+    [InlineData(Dirty + "SELECT v.qty FROM dbo.crates_again AS v WHERE v.id = 2;", "qty: 77")]
+    [InlineData(Dirty + "SELECT f.qty FROM dbo.crates_of(2) AS f;", "qty: 77")]
+    [InlineData(Dirty + "SELECT f.qty FROM dbo.crates_kept() AS f WHERE f.id = 2;", "qty: 77")]
+    [InlineData(Dirty + "SELECT dbo.qty_of(2) AS qty;", "qty: 77")]
+    [InlineData("SELECT MAX(c.qty) AS qty, MAX(c.qty * 2) AS twice FROM dbo.crate AS c WITH (NOLOCK);", "qty,twice: 77,154")]
+    [InlineData("SELECT c.many FROM dbo.crate AS c WITH (NOLOCK) WHERE c.id = 2;", "many: 77")]
+    [InlineData("SELECT v.many FROM dbo.crates_computed AS v WITH (NOLOCK) WHERE v.id = 2;", "many: 77")]
+    [InlineData(Dirty + "SELECT v.many FROM dbo.crates_computed AS v WHERE v.id = 2;", "many: 77")]
+    [InlineData(Dirty + "SELECT v.held FROM dbo.crates_computed AS v WHERE v.id = 2;", "held: 77")]
+
+    // A hint doesn't reach a function that a computed column calls: it reads at the statement's level, and waits.
+    [InlineData("SET LOCK_TIMEOUT 200; SELECT c.held FROM dbo.crate AS c WITH (NOLOCK) WHERE c.id = 2;", " ! 1222")]
+    [InlineData("SET LOCK_TIMEOUT 200; SELECT v.held FROM dbo.crates_computed AS v WITH (NOLOCK) WHERE v.id = 2;", " ! 1222")]
+    public async Task A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse(string query, string read)
+    {
+        await using var scratch = await WithSlowCheck();
+        await scratch.ExecuteAsync("CREATE VIEW dbo.crates AS SELECT id, qty FROM dbo.crate;", Token);
+        await scratch.ExecuteAsync("CREATE VIEW dbo.crates_again AS SELECT id, qty FROM dbo.crates;", Token);
+        await scratch.ExecuteAsync("CREATE FUNCTION dbo.crates_of (@id int) RETURNS TABLE AS RETURN SELECT qty FROM dbo.crate WHERE id = @id;", Token);
+        await scratch.ExecuteAsync("CREATE FUNCTION dbo.crates_kept () RETURNS @kept TABLE (id int, qty int) AS BEGIN INSERT @kept SELECT id, qty FROM dbo.crate; RETURN; END", Token);
+        await scratch.ExecuteAsync("CREATE FUNCTION dbo.qty_of (@id int) RETURNS int AS BEGIN RETURN (SELECT qty FROM dbo.crate WHERE id = @id); END", Token);
+        await scratch.ExecuteAsync("ALTER TABLE dbo.crate ADD many AS (qty), held AS (dbo.qty_of(id));", Token);
+        await scratch.ExecuteAsync("CREATE VIEW dbo.crates_computed AS SELECT id, many, held FROM dbo.crate;", Token);
         await using var holder = await scratch.OpenAsync(Token);
         await using var reader = await scratch.OpenAsync(Token);
         await Read(holder, "BEGIN TRAN; UPDATE dbo.gate SET id = 1 WHERE id = 1;");
 
         var (writing, insert) = await Start(scratch, "INSERT dbo.crate VALUES (2, 77);");
         await ScratchDatabase.BlockedByAsync(reader, writing, await ScratchDatabase.SessionOfAsync(holder, Token), insert, Token);
-        Assert.Equal(read, await Read(reader, $"{level} SELECT c.id, c.qty FROM dbo.crate AS c {hint} WHERE c.id = 2;"));
+        Assert.Equal(read, await Read(reader, query));
 
         await Read(holder, "ROLLBACK;");
         Assert.Contains("547", await insert, StringComparison.Ordinal);
-        Assert.Equal("id,qty: ", await Read(reader, "SELECT c.id, c.qty FROM dbo.crate AS c;"));
+        Assert.Equal("id,qty: ", await Read(reader, "SET TRANSACTION ISOLATION LEVEL READ COMMITTED; SELECT c.id, c.qty FROM dbo.crate AS c;"));
+    }
+
+    [Theory]
+    [InlineData("UPDATE dbo.crate SET qty = 2 OUTPUT deleted.qty WHERE id = 1;")]
+    [InlineData("DELETE dbo.crate OUTPUT deleted.qty WHERE id = 1;")]
+    [InlineData("MERGE dbo.crate AS t USING (SELECT 1 AS id) AS s ON s.id = t.id WHEN MATCHED THEN DELETE OUTPUT deleted.qty;")]
+    public async Task A_write_waits_for_the_row_it_changes_and_gives_no_row_it_refuses(string write)
+    {
+        await using var scratch = await WithSlowCheck();
+        await scratch.ExecuteAsync("INSERT dbo.crate VALUES (1, 3);", Token);
+        await using var holder = await scratch.OpenAsync(Token);
+        await using var writer = await scratch.OpenAsync(Token);
+        await Read(holder, "BEGIN TRAN; UPDATE dbo.gate SET id = 1 WHERE id = 1;");
+
+        var (writing, update) = await Start(scratch, "UPDATE dbo.crate SET qty = 77 WHERE id = 1;");
+        await ScratchDatabase.BlockedByAsync(writer, writing, await ScratchDatabase.SessionOfAsync(holder, Token), update, Token);
+        Assert.Equal("qty: 77", await Read(writer, "SELECT qty FROM dbo.crate WITH (NOLOCK) WHERE id = 1;"));
+        Assert.Contains("1222", await Read(writer, $"SET LOCK_TIMEOUT 200; {Dirty} {write}"), StringComparison.Ordinal);
+
+        await Read(holder, "ROLLBACK;");
+        Assert.Contains("547", await update, StringComparison.Ordinal);
+        var refused = await Read(writer, "SET LOCK_TIMEOUT -1; UPDATE dbo.crate SET qty = 88 OUTPUT inserted.qty WHERE id = 1;");
+        Assert.Contains("547", refused, StringComparison.Ordinal);
+        Assert.DoesNotContain("88", refused, StringComparison.Ordinal);
     }
 
     [Fact]

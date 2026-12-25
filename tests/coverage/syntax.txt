@@ -91,7 +91,7 @@ IndexDefinition | INDEX in CREATE TABLE | within CreateTableStatement | | |
 
 [Statements about the session and its transactions]
 PredicateSetStatement | SET option ON or OFF | partly unsupported-statement | The callers' session | An option that changes no result (NOCOUNT, XACT_ABORT) is read; one that changes what a statement gives (ANSI_WARNINGS, ARITHABORT, …) isn't modelled. | SET NOCOUNT ON; SELECT 1 AS a; && SET ANSI_WARNINGS OFF; SELECT 1 AS a;
-SetTransactionIsolationLevelStatement | SET TRANSACTION ISOLATION LEVEL | modelled | The state | Changes no shape; under READ UNCOMMITTED a key may not hold, so key claims are dropped. | SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; SELECT id FROM dbo.toy;
+SetTransactionIsolationLevelStatement | SET TRANSACTION ISOLATION LEVEL | modelled | The state | Changes no shape; under READ UNCOMMITTED a key or a CHECK may not hold, so their claims are dropped. | SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; SELECT id FROM dbo.toy;
 BeginTransactionStatement | BEGIN TRANSACTION | no-effect | The state | Changes nothing here. | BEGIN TRANSACTION; SELECT 1 AS a; COMMIT;
 CommitTransactionStatement | COMMIT | no-effect | The state | Changes nothing here. | BEGIN TRANSACTION; COMMIT;
 SaveTransactionStatement | SAVE TRANSACTION | no-effect | The state | Changes nothing here. | BEGIN TRANSACTION; SAVE TRANSACTION s; COMMIT;
@@ -613,7 +613,7 @@ SubqueryComparisonPredicateType.Any | ANY, SOME | no-effect | | Proves nothing a
 SubqueryComparisonPredicateType.None | | not-parsed | | The parser writes a comparison with a subquery's value as a comparison, so a SubqueryComparisonPredicate is always ALL or ANY. | SELECT price FROM dbo.toy WHERE price = (SELECT MAX(qty) FROM dbo.box);
 
 [Hints]
-TableHint | WITH ( NOLOCK ), … | modelled | How many rows (`Cardinality.cs`) | Changes no column; NOLOCK reads uncommitted rows, so key claims are dropped. | SELECT id FROM dbo.toy WITH (NOLOCK);
+TableHint | WITH ( NOLOCK ), … | modelled | How many rows (`Cardinality.cs`) | Changes no column; NOLOCK reads uncommitted rows, so key claims are dropped, and what a CHECK proves. | SELECT id FROM dbo.toy WITH (NOLOCK);
 LiteralTableHint | WITH ( SPATIAL_WINDOW_MAX_CELLS = … ) | no-effect | | Changes no result. | SELECT id FROM dbo.toy WITH (SPATIAL_WINDOW_MAX_CELLS = 10);
 IndexTableHint | WITH ( INDEX ( … ) ), WITH ( INDEX = … ) | no-effect | | Changes no result. | SELECT id FROM dbo.toy WITH (INDEX (1));
 ForceSeekTableHint | WITH ( FORCESEEK ( … ) ) | no-effect | | Changes no result. | SELECT id FROM dbo.toy WITH (FORCESEEK (1 (id)));

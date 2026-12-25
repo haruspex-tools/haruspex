@@ -2406,9 +2406,12 @@ hint reads: a view, an inline function and a scalar function's body are read unc
 reads on it, and `Summaries.Function` asks another `FunctionSummaries` that reads scalar bodies so), so a `FOR JSON` subquery inside one loses its
 `maxItems` as the same subquery written in the procedure does. A recursive scalar function read uncommitted gives its declared
 type only, since its named node is the committed reading's; that claims less. The duplicate a page split makes is not observed (it
-needs another session splitting pages during the scan); Microsoft documents it, and dropping the claim only claims less. A `CHECK`'s
-claim isn't dropped under read uncommitted, though such a read can return a row that the `CHECK` is about to refuse
-(`A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse`). The project's README lists each. What
+needs another session splitting pages during the scan); Microsoft documents it, and dropping the claim only claims less. Such a read
+can also return a row that a `CHECK` is about to refuse (`A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse`), so what a `CHECK`
+proves goes too, wherever the keys do ([decision 0251](../../docs/decisions/0251-a-row-no-constraint-judged-keeps-its-columns-types.md), `Cardinality.IsJudged`).
+A computed column is read as its table is, through a view too.
+`NOT NULL` stays, and so do the checks of a temporary table or a table variable, which only its session writes. Those of `inserted` and `deleted` go
+with the level, though they would hold (`A_write_waits_for_the_row_it_changes_and_gives_no_row_it_refuses`): no rule of their own is worth it. What
 is observed, in `ReadUncommittedObservationTests`, is how far the isolation level reaches
 (`A_procedures_isolation_level_holds_in_the_procedures_it_calls_and_ends_when_it_returns`): a procedure's callees run under it
 (`CallContext.ReadUncommitted`), and the caller's own level is back when the procedure that set another returns. A

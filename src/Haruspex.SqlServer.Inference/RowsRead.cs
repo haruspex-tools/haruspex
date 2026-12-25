@@ -6,7 +6,7 @@ namespace Haruspex.SqlServer.Inference;
 /// </summary>
 /// <param name="Uncommitted">
 /// Under a <c>NOLOCK</c> or <c>READUNCOMMITTED</c> hint, or in a statement that reads uncommitted: a scan may meet a row twice or miss it, and a row may be
-/// one that its table is about to refuse.
+/// one that a constraint is about to refuse.
 /// </param>
 /// <param name="Scanned">By a scan that a hint asks for, which may meet a row twice or miss it.</param>
 /// <param name="History">Under <c>FOR SYSTEM_TIME</c>, in any form: a row may be one the table held once, which its constraints never judged.</param>

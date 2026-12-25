@@ -527,9 +527,8 @@ to check it where a query can.
 *The caller's session*
 
 - **No caller reads uncommitted data.** A `NOLOCK` hint, or a level the procedure sets itself, is seen, and drops the claims that
-  rest on a key; the level a caller sets is not
-  ([decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md)). What such a read still claims of a `CHECK`
-  is among the gaps below.
+  rest on a key or a `CHECK`; the level a caller sets is not
+  ([decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md)).
 - **The caller's session sends each result whole, and no other.** `SET TEXTSIZE 10` cuts a `varchar(max)` value, or JSON in a column,
   to 10 bytes without an error. `SET FMTONLY ON` sends every result with no rows, even one of exactly one row, and `SET NOEXEC ON`
   sends none at all. `SET STATISTICS XML ON` adds a result set, the plan, after each query's own.
@@ -563,8 +562,6 @@ to check it where a query can.
   the server sends `{…},{…}`, which isn't JSON, so the generated function throws. `json_query` and `OPENJSON` in the SQL itself read the
   first object and drop the rest without an error. Each such query gets a warning ([HAR2111](docs/diagnostics/HAR2111.md)), except where its text is
   put in an array, or may be, or is only tested. A query by a whole key gets none, and a scan that meets its row twice makes two of it all the same.
-- **A read of uncommitted data**, under `NOLOCK` or `READ UNCOMMITTED`, keeps what the table's `CHECK` constraints prove, though it
-  can return a row that a `CHECK` is about to refuse.
 - **A columnstore index, an indexed view or a security policy that the source doesn't show**, because it was added on the server or by another project's scripts. Over a table with either of the
   first two, SQL Server can scan for a key that isn't clustered, or for any key where the view reads another table too, with no hint, where the query is more than a plain lookup of that table, such as one with a subquery over another table, or where a security policy on the
   table reads another. A row that another session moves meanwhile is then returned twice, or missed, after a guard that holds it too. Where the source shows the index or the view, haruspex claims no row by such a key; where it doesn't, the claim

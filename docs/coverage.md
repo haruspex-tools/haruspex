@@ -695,7 +695,7 @@ Each construct as ScriptDom names it. What a modelled construct gives is explain
 | Syntax | Node | Claim | What it gives |
 |---|---|---|---|
 | `SET option ON or OFF` | `PredicateSetStatement` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#the-callers-session) in part; otherwise unknown, [`unsupported-statement`](diagnostics/HAR2001.md) | An option that changes no result (NOCOUNT, XACT_ABORT) is read; one that changes what a statement gives (ANSI_WARNINGS, ARITHABORT, …) isn't modelled. |
-| `SET TRANSACTION ISOLATION LEVEL` | `SetTransactionIsolationLevelStatement` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#the-state) | Changes no shape; under READ UNCOMMITTED a key may not hold, so key claims are dropped. |
+| `SET TRANSACTION ISOLATION LEVEL` | `SetTransactionIsolationLevelStatement` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#the-state) | Changes no shape; under READ UNCOMMITTED a key or a CHECK may not hold, so their claims are dropped. |
 | `BEGIN TRANSACTION` | `BeginTransactionStatement` | read, changing no result | Changes nothing here. |
 | `COMMIT` | `CommitTransactionStatement` | read, changing no result | Changes nothing here. |
 | `SAVE TRANSACTION` | `SaveTransactionStatement` | read, changing no result | Changes nothing here. |
@@ -1007,7 +1007,7 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 
 | Syntax | Node | Claim | What it gives |
 |---|---|---|---|
-| `WITH ( NOLOCK ), …` | `TableHint` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#how-many-rows-cardinalitycs) | Changes no column; NOLOCK reads uncommitted rows, so key claims are dropped. |
+| `WITH ( NOLOCK ), …` | `TableHint` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#how-many-rows-cardinalitycs) | Changes no column; NOLOCK reads uncommitted rows, so key claims are dropped, and what a CHECK proves. |
 | `WITH ( SPATIAL_WINDOW_MAX_CELLS = … )` | `LiteralTableHint` | read, changing no result | Changes no result. |
 | `WITH ( INDEX ( … ) ), WITH ( INDEX = … )` | `IndexTableHint` | read, changing no result | Changes no result. |
 | `WITH ( FORCESEEK ( … ) )` | `ForceSeekTableHint` | read, changing no result | Changes no result. |

@@ -359,7 +359,16 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// Whether its table's <c>CHECK</c> constraints judged each row a read of <paramref name="source"/> returns, so that what they prove holds of it. Every fact a
     /// constraint gives a column asks this, and nothing else decides it.
     /// </summary>
-    internal bool IsJudged(BoundSource source) => !MayBeHistory(source);
+    /// <remarks>
+    /// A row read uncommitted may be one that its writer has put in the table and a <c>CHECK</c> is about to refuse (observed:
+    /// A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse). A row that the statement itself writes is locked and judged before it is
+    /// given (observed: A_write_waits_for_the_row_it_changes_and_gives_no_row_it_refuses), but <c>inserted</c> and <c>deleted</c> have no rule of their own here, which only claims less. A scan that a hint asks for meets only judged rows, twice or not.
+    /// A temporary table and a table variable aren't asked about: only their session writes them, so it reads none half written.
+    /// </remarks>
+    /// <param name="source">The source, a table.</param>
+    /// <param name="state">What the statement reads under.</param>
+    internal bool IsJudged(BoundSource source, FlowState state) =>
+        !MayBeHistory(source) && !(source.Uncommitted || read.Uncommitted || state.ReadUncommitted);
 
     /// <summary>
     /// Whether SQL Server may scan <paramref name="source"/> for a row it looks up by <paramref name="key"/>, though the key is compared with a variable or a literal and no hint asks for it: over a table that
