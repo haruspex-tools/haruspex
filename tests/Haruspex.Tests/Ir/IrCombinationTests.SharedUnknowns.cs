@@ -223,4 +223,26 @@ public partial class IrCombinationTests
         Assert.Null(combined.Document.Objects.Single().Results);
         Assert.Equal(["results"], combined.Document.Unknowns.Select(u => u.Path));
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Two_functions_that_call_each_other_combine_with_one_that_calls_itself(bool released)
+    {
+        // The release's one type takes the baseline's two: widening it by the first is what pairs it with the second.
+        static string Function(string name, string calls, string note) => $"""
+            CREATE FUNCTION shop.{name} (@id int) RETURNS nvarchar(max) AS
+            BEGIN
+                RETURN (SELECT s.id, {note}, JSON_QUERY(shop.{calls}(s.id)) AS children FROM shop.shelves AS s WHERE s.parent_id = @id FOR JSON PATH);
+            END;
+            GO
+
+            """;
+        var two = Function("tree", "branch", Known) + Function("branch", "tree", Unshaped) + GetTree("tree", "get_tree");
+        var one = Tree(Known);
+
+        var unknown = CombinedUnknowns(released ? two : one, released ? one : two);
+
+        Assert.Equal([released ? "shop.get_tree <shop.tree>.note" : "shop.get_tree <shop.branch>.note"], unknown);
+    }
 }
