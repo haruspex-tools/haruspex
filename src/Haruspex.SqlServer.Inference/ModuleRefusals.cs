@@ -33,7 +33,8 @@ internal static class ModuleRefusals
         var model = summaries.Model;
         var binder = summaries.Bindings.For(module.Span, SchemaSearch.Within(module));
         var (writes, parsed) = Writes(summaries, module);
-        IReadOnlyList<PlacedRefusal> placed = [.. writes, .. Expressions(summaries, module, binder), .. AutoWithoutTable(model, Definition(module), module.Span)];
+        var (expressions, unread) = Expressions(summaries, module, binder);
+        IReadOnlyList<PlacedRefusal> placed = [.. writes.Where(w => !unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(model, Definition(module), module.Span)];
         bool Created(SchemaObject named) => summaries.Created.Before(named, module);
         var found = Parsed(model, Definition(module), parsed, (module as TableFunction)?.Returns) ?? module switch
         {
@@ -59,9 +60,10 @@ internal static class ModuleRefusals
             return known;
         var (writes, parsed) = new Walker(summaries.Model, file.Span, SchemaSearch.Caller, summaries).RefusalsAtCreate(parameters, file.Statements, null);
         var binder = summaries.Bindings.For(file.Span, SchemaSearch.Caller);
-        var expressions = Pass(summaries, binder, file.Span, inFunction: false, returns: null).Of(file.Statements, NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters, file.Statements)));
+        var pass = Pass(summaries, binder, file.Span, inFunction: false, returns: null);
+        var expressions = pass.Of(file.Statements, NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters, file.Statements)));
         var found = Parsed(summaries.Model, file.Statements, parsed, returns: null)
-            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes, .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span)]);
+            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span)]);
         summaries.Refusals[file] = found;
         return found;
     }
@@ -125,8 +127,8 @@ internal static class ModuleRefusals
             : ([], null);
     }
 
-    /// <summary>What refuses a module for its expressions (<see cref="ExpressionsAtCreate"/>), wherever they stand in it.</summary>
-    private static IReadOnlyList<PlacedRefusal> Expressions(Summaries summaries, SchemaObject module, Binder binder)
+    /// <summary>What refuses a module for its expressions (<see cref="ExpressionsAtCreate"/>), wherever they stand in it, and what of its writes the server doesn't read.</summary>
+    private static (IReadOnlyList<PlacedRefusal> Placed, IReadOnlySet<TSqlFragment> Unread) Expressions(Summaries summaries, SchemaObject module, Binder binder)
     {
         var pass = Pass(summaries, binder, module.Span, inFunction: module is Function, returns: module switch
         {
@@ -148,7 +150,7 @@ internal static class ModuleRefusals
             Table table => pass.Of(table),
             _ => [],
         };
-        return [.. defaults, .. held];
+        return ([.. defaults, .. held], pass.Unread);
 
         // A trigger's inserted and deleted have its table's columns.
         NameEnvironment Rows(NameEnvironment names, Trigger trigger)

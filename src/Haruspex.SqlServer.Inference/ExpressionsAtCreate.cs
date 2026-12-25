@@ -33,6 +33,13 @@ namespace Haruspex.SqlServer.Inference;
 internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, ColumnReads reads, IReadOnlyList<ICreateCheck> checks)
 {
     private readonly List<PlacedRefusal> found = [];
+    private readonly HashSet<TSqlFragment> unread = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// The clauses of the <c>SET</c>s and the <c>OUTPUT INTO</c>s gone through that the server may not read, since their write is through what may not take it
+    /// (<see cref="WrittenColumns.Reads"/>).
+    /// </summary>
+    public IReadOnlySet<TSqlFragment> Unread => unread;
 
     /// <summary>What the checks find in a view's or inline function's query.</summary>
     /// <param name="select">The query.</param>
@@ -232,7 +239,10 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         From(update.FromClause, bound);
         Expressions(bound, update.WhereClause);
         Top(update.TopRowFilter, QueryScope.Empty(null, names), null);
-        Assignments(update.SetClauses, bound, update.Target, update.FromClause, update);
+        if (stored.Reads(update, update.FromClause, names, binder))
+            Assignments(update.SetClauses, bound, update.Target, update.FromClause, update);
+        else
+            unread.UnionWith(update.SetClauses);
         Output(update, update.FromClause, update.WhereClause?.SearchCondition, names);
     }
 
@@ -258,10 +268,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         Expressions(bound, merge.SearchCondition);
         Top(merge.TopRowFilter, QueryScope.Empty(null, names), null);
 
-        // An INSERT's columns are gone through before what an UPDATE stores. Through another source, one of them that isn't there or is named twice isn't looked for,
-        // so nothing is said of what the UPDATE stores.
-        var inserts = merge.ActionClauses.Select(c => c.Action).OfType<InsertMergeAction>().Where(i => i.Columns.Count > 0).Select(i => stored.Of(merge.Target, null, i.Columns, names, binder));
-        var known = binder.WrittenTable(merge.Target, null, names) is not null || inserts.All(i => i is not null && i.Select(c => c.Column).Distinct(ReferenceEqualityComparer.Instance).Count() == i.Count);
+        // Through another source, a MERGE whose actions write two tables or name a column twice is refused for that, so nothing is said of the values it stores.
+        var known = binder.WrittenTable(merge.Target, null, names) is not null || stored.OfMerge(merge, names, binder) is not null;
         foreach (var clause in merge.ActionClauses)
         {
             Expressions(bound, clause.SearchCondition);
@@ -272,7 +280,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                     break;
                 case InsertMergeAction { Source: { RowValues: { Count: > 0 } rows } values } insert:
                     Expressions(bound, [.. rows]);
-                    conversions.Stored(values, Rows(values, rows, bound), stored.Of(merge.Target, null, insert.Columns, names, binder), insert.Columns, "the MERGE's value", merge, found);
+                    conversions.Stored(values, Rows(values, rows, bound), known ? stored.Of(merge.Target, null, insert.Columns, names, binder) : null, insert.Columns, "the MERGE's value", merge, found);
                     break;
             }
         }
@@ -312,6 +320,15 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     /// <summary>A write's <c>OUTPUT</c>, whose <c>inserted</c> and <c>deleted</c> have the target's columns where it is one table.</summary>
     private void Output(DataModificationSpecification write, FromClause? from, BooleanExpression? where, NameEnvironment names)
     {
+        if (write.OutputClause is null && write.OutputIntoClause is null)
+            return;
+        if (!stored.Reads(write, from, names, binder))
+        {
+            if (write.OutputIntoClause is { } unheeded)
+                unread.Add(unheeded);
+            return;
+        }
+
         var written = binder.WrittenTable(write.Target, from, names);
         Collections.EquatableArray<string>? columns = written is null ? null : [.. written.Columns.Select(c => c.Name)];
         foreach (var (clause, list) in new (TSqlFragment?, IList<SelectElement>?)[] { (write.OutputClause, write.OutputClause?.SelectColumns), (write.OutputIntoClause, write.OutputIntoClause?.SelectColumns) })

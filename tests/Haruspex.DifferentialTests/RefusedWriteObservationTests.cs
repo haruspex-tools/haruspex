@@ -75,7 +75,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
     private static readonly string[] Values = [Date, "1"];
 
     /// <summary>Errors of a write that haruspex doesn't look for: of two tables, an expression's column, a view an OUTPUT writes, an identity or computed column, and a number of values.</summary>
-    private static readonly string[] Unchecked = ["4405", "4418", "4421", "330", "8101", "8102", "271", "273", "213"];
+    private static readonly string[] Unchecked = ["4405", "4418", "4420", "4421", "270", "330", "8101", "8102", "271", "273", "213"];
 
     [Fact]
     public async Task A_value_written_through_another_source_is_checked_against_the_table_s_column() =>
@@ -137,6 +137,37 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
 
             Assert.Equal((level, derived), (level, await RefusedModules.FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.q AS UPDATE q SET {set} FROM ({query}) AS q", token)));
         }
+    }
+
+    [Fact]
+    public async Task What_an_update_sets_and_a_write_s_output_are_read_only_where_the_write_can_be_made_through_its_target()
+    {
+        // The rest of the statement is read whatever the target is, and so is what a MERGE's UPDATE sets.
+        const string Bad = "CAST(1 AS date)";
+        string[] forms =
+        [
+            $"UPDATE q SET a = {Bad}", $"UPDATE q SET @i = {Bad}", "UPDATE q SET a = 1, a = 2", "UPDATE q SET @i = (SELECT k2.id, k2.id FROM dbo.k2 FOR XML RAW)", $"UPDATE q SET a = 1 OUTPUT {Bad}", $"UPDATE q SET a = 1 OUTPUT {Date} INTO @t (a)",
+            $"INSERT q (a) OUTPUT {Bad} VALUES (1)", "INSERT q (a) OUTPUT 1, 2 INTO @t (a, a) VALUES (1)", $"DELETE q OUTPUT {Bad}", $"DELETE q OUTPUT {Date} INTO @t (a)", "DELETE q OUTPUT 1, 2 INTO @t (a, a)",
+            $"MERGE q USING dbo.k2 AS s ON s.id = 1 WHEN MATCHED THEN DELETE OUTPUT {Bad};", $"MERGE q USING dbo.k2 AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET a = 1 OUTPUT {Bad};", $"MERGE q USING dbo.k2 AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET a = {Bad};",
+            $"UPDATE q SET a = 1 WHERE a = {Bad}", $"UPDATE TOP ({Bad}) q SET a = 1", $"INSERT q (a) VALUES ({Bad})", $"INSERT q (a) SELECT {Bad}", $"DELETE q WHERE a = {Bad}", $"MERGE q USING dbo.k2 AS s ON s.id = {Bad} WHEN MATCHED THEN DELETE;", "UPDATE q SET a = 1", "DELETE q OUTPUT 1 INTO @t (a)",
+        ];
+        string[] queries =
+        [
+            "SELECT k.a, k.bb FROM dbo.k AS k", "SELECT DISTINCT k.a FROM dbo.k AS k", "SELECT k.a FROM dbo.k AS k GROUP BY k.a", "SELECT k.a FROM dbo.k AS k GROUP BY k.a HAVING k.a > 1", "SELECT MAX(k.a) AS a FROM dbo.k AS k", "SELECT k.a FROM dbo.k AS k UNION ALL SELECT k2.z FROM dbo.k2 AS k2",
+            "SELECT k.a + 0 AS a, k.bb FROM dbo.k AS k", "SELECT k.a, k2.z FROM dbo.k AS k JOIN dbo.k2 AS k2 ON k2.id = k.id", "SELECT i.a FROM (SELECT DISTINCT k.a FROM dbo.k AS k) AS i", "SELECT k.a, i.z FROM dbo.k AS k JOIN (SELECT DISTINCT k2.z FROM dbo.k2 AS k2) AS i ON i.z = k.id",
+        ];
+        string[] sources = ["dbo.part", "dbo.once", "dbo.grouped", "dbo.united", "dbo.computed", "dbo.joined", "dbo.of_n(1)"];
+        const string Declared = "DECLARE @i int; DECLARE @t TABLE (a int);";
+        await Compared(
+            [
+                .. queries.SelectMany(q => forms.Select(f => $"{Declared} WITH q AS ({q}) {f}")),
+                // An UPDATE of a function that sets a column twice is refused (264), and not looked for (docs/decisions/0234).
+                .. sources.SelectMany(t => forms.Where(f => t != "dbo.of_n(1)" || f != "UPDATE q SET a = 1, a = 2").Select(f => $"{Declared} {AimedAt(f, t)}")),
+            ],
+            least: 150);
+
+        static string AimedAt(string form, string target) =>
+            form.StartsWith("MERGE q ", StringComparison.Ordinal) ? form.Replace("MERGE q ", $"MERGE {target} AS q ", StringComparison.Ordinal) : form.Replace(" q ", $" {target} ", StringComparison.Ordinal);
     }
 
     [Fact]

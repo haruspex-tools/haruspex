@@ -139,6 +139,13 @@ It refuses one that names columns of two tables too (4405, or 4420 through a der
 a synonym for a table alone (330). A synonym counts as an object that may not be there ([decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md)), so a write
 through one is left unknown without a warning.
 
+Through a view, an inline function or a CTE that can't take the write, the server doesn't read what an `UPDATE` sets, its variables' values and its subqueries included, or the `OUTPUT` of any write: a value it
+would refuse there refuses nothing, and neither does a column named twice. It still reads the rest of the statement, and all that a `MERGE`'s `UPDATE` sets
+(observed at 100, 160 and 170: `What_an_update_sets_and_a_write_s_output_are_read_only_where_the_write_can_be_made_through_its_target`). So those two parts are checked only where the write surely can be made
+(`WrittenColumns.Reads`). Where it names columns, that takes plain columns of one table. A `DELETE` takes a query of one table, whose expressions' columns are no obstacle. An `UPDATE` that sets
+variables alone and a `MERGE` that only deletes take any query with a plain column in it, joined or not. Nothing is said of the two parts otherwise, or through a derived table that can't take the
+write or a multi-statement function (270), which are refused for that.
+
 A write to a temporary table that names one of its columns twice (264) is created, and each call that reaches it fails there, without reaching a `CATCH` of its own procedure. The call sends
 the results before it and then the error; one that misses the write, in a branch or a loop not taken or after a `RETURN`, ends well with all its results
 (`A_call_that_misses_a_write_naming_a_temporary_table_s_column_twice_ends_well_and_one_that_reaches_it_sends_what_came_before_it`). So the walk's path ends at the write: a procedure whose
@@ -236,7 +243,8 @@ another error first (observed at 100, 160 and 170):
 - a computed column or rowversion named before the second mention in an `INSERT` or `OUTPUT INTO` (271, 273); named after it, 264 comes first;
 - a table variable's identity column anywhere in the list (1077);
 - what wasn't observed: an identity column in an `OUTPUT INTO` or a `MERGE`, and a computed column or rowversion in a `MERGE`;
-- a table that isn't the project's or a table variable: a temporary table, whose names are read when the statement runs, a view, a synonym or a CTE.
+- a table that isn't the project's or a table variable: a temporary table, whose names are read when the statement runs, a view, a synonym or a CTE;
+- an `UPDATE` of an inline function, `UPDATE dbo.f() SET a = 1, a = 2`, though it is a `SET` and refused with 264.
 
 Where the collation may or may not take two names for one, the module is unknown without a warning.
 
@@ -270,6 +278,9 @@ Where one of these stands beside a refusal that is checked, the warning names th
 - 140 for an `UPDATE()` outside a trigger, and 4109 for a window function inside a window, before a column beside its group;
 - 4195 before what an `NTILE`'s subquery reads outside its groups;
 - 13636 for a `NULLIF` of two values of the type `json`, before a column beside its group;
+- 414 for an `UPDATE` with a join in its `FROM`, of a view with an `INSTEAD OF` trigger, before a value it can't store;
+- 345 for an `OUTPUT` that calls a scalar function of the project, before what is refused in that function's arguments;
+- 8102 for an `UPDATE` that sets an identity column, before what is refused in its `OUTPUT`;
 - 10753 for a `PERCENTILE_CONT` or a `PERCENTILE_DISC` without an `OVER`, before a column beside its group;
 - 130 for an `APPROX_PERCENTILE_CONT` or an `APPROX_PERCENTILE_DISC` whose percentile is an aggregate or a subquery, before that percentile's type or a constant it sorts by;
 - 243 or 8117 for a `PERCENTILE_DISC` whose percentile is of a type the server doesn't know or of a CLR type, before the `xml` it sorts by (305).

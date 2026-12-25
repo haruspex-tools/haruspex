@@ -20,6 +20,9 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     private readonly DatabaseModel model = summaries.Model;
     private readonly Dictionary<SchemaObject, IReadOnlyList<Plain?>?> columnsOf = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>The views and inline functions whose rows are those of one table.</summary>
+    private readonly HashSet<SchemaObject> oneTable = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>The columns a write names, or those it writes where it names none; null where one isn't there, or which they are isn't known.</summary>
     /// <param name="target">What it writes.</param>
     /// <param name="from">Its <c>FROM</c>, whose alias the target may be.</param>
@@ -42,6 +45,101 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         ArgumentNullException.ThrowIfNull(binder);
         return binder.WrittenTable(into.IntoTable, null, names) is { } table ? OfTable(table, into.IntoTableColumns) : null;
     }
+
+    /// <summary>
+    /// Whether the server surely reads what an <c>UPDATE</c> sets and the <c>OUTPUT</c> of any write as it creates the module. Through a view, an inline function or a CTE that
+    /// can't take the write it creates the module and reads neither, a variable's value and a subquery there included; it still reads the rest of the statement, with
+    /// all that a <c>MERGE</c>'s <c>UPDATE</c> sets (observed: <c>RefusedWriteObservationTests</c>). A derived table that can't take it (4418, 4421) and the table of a
+    /// multi-statement function (270) are refused for that.
+    /// </summary>
+    /// <param name="write">The write.</param>
+    /// <param name="from">An <c>UPDATE</c>'s or <c>DELETE</c>'s <c>FROM</c>, or null.</param>
+    /// <param name="names">The names in force, its CTEs included.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public bool Reads(DataModificationSpecification write, FromClause? from, NameEnvironment names, Binder binder)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        ArgumentNullException.ThrowIfNull(binder);
+        if (binder.WrittenTable(write.Target, from, names) is not null)
+            return true;
+        if (DmlTarget.Source(write.Target, from, model.Names) is not { } target)
+            return false;
+
+        // A name of no object known leaves the statement to when it runs, which is the reader's question.
+        if (Source(target, names, binder) is not { Sources: [{ Target: RelationTarget } source] })
+            return true;
+        return write switch
+        {
+            UpdateSpecification { SetClauses: var clauses } => ConversionRefusals.Setting(clauses).Select(c => c.Column).ToList() is { Count: > 0 } set
+                ? Through(write.Target, from, set, names, binder) is not null
+                : AnyPlain(target, names, binder),
+            InsertSpecification insert => Through(write.Target, from, insert.Columns, names, binder) is not null,
+            MergeSpecification merge => OfMerge(merge, names, binder) is not null && AnyPlain(target, names, binder),
+            _ => OneTable(source, binder),
+        };
+    }
+
+    /// <summary>
+    /// The columns each action of a <c>MERGE</c> through another source stores its values in, or null where they aren't all plain columns of one table, or where one of the
+    /// table's columns is named twice, in one action or by two names, for which the server refuses the module before it looks at a value (4405, 264).
+    /// </summary>
+    /// <param name="merge">The write.</param>
+    /// <param name="names">The names in force, its CTEs included.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public IReadOnlyList<StoredColumn>? OfMerge(MergeSpecification merge, NameEnvironment names, Binder binder)
+    {
+        ArgumentNullException.ThrowIfNull(merge);
+        ArgumentNullException.ThrowIfNull(binder);
+        var named = new List<ColumnReferenceExpression>();
+        foreach (var action in merge.ActionClauses.Select(c => c.Action))
+        {
+            var columns = Named(action);
+            if (columns is null || (columns.Count == 0 && action is UpdateMergeAction))
+                continue;
+            if (Through(merge.Target, null, columns, names, binder) is not { } stored || stored.Select(c => c.Column).Distinct(ReferenceEqualityComparer.Instance).Count() != stored.Count)
+                return null;
+            named.AddRange(columns);
+        }
+
+        if (named.Count == 0)
+            return [];
+
+        // Two actions may store one column by one name, and not by two names a view gives it.
+        return Through(merge.Target, null, named, names, binder) is { } all && all.GroupBy(c => c.Column, ReferenceEqualityComparer.Instance).All(g => g.Select(c => c.Name).Distinct(StringComparer.Ordinal).Count() == 1)
+            ? all
+            : null;
+
+        static IList<ColumnReferenceExpression>? Named(MergeAction action) => action switch
+        {
+            UpdateMergeAction update => [.. ConversionRefusals.Setting(update.SetClauses).Select(c => c.Column)],
+            InsertMergeAction insert => insert.Columns,
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// Whether a source has a plain column of a table, so that it is a query of a form the server writes through. That is enough where no column is named: an <c>UPDATE</c> that
+    /// sets variables alone, and a <c>MERGE</c> that only deletes, which the server refuses for a join (4405) after it has read the <c>OUTPUT</c>.
+    /// </summary>
+    private bool AnyPlain(TableReference target, NameEnvironment names, Binder binder) =>
+        Source(target, names, binder) is { } read && binder.Star(new SelectStarExpression(), read) is ExpandedStar { Columns: var all } && all.Any(c => Follow(c.Column, binder) is not null);
+
+    /// <summary>
+    /// Whether a source reads one table and no other, so that its rows can be deleted: a column that is an expression's is no obstacle, and a join is one. A
+    /// query that selects no plain column may be of an aggregate, so it counts as one that can't.
+    /// </summary>
+    private bool OneTable(BoundSource source, Binder binder) => source switch
+    {
+        { Target: TableTarget, Syntax: not NamedTableReference { TemporalClause: not null } } or { Target: RelationTarget { Relation: TableVariable } } => true,
+        { Target: RelationTarget { Relation: DerivedTable derived } } => OneTable(derived.Query, binder),
+        { Target: RelationTarget { Relation: CommonTable { IsRecursive: false } common } } => types.QueryOf(common) is { } query && OneTable(query, binder),
+        { Target: RelationTarget { Relation: ViewRelation { View: var view } } } => ColumnsOf(view) is not null && oneTable.Contains(view),
+        { Target: RelationTarget { Relation: TableFunctionCall { Callee: KnownCallee { Function: InlineFunction function } } } } => ColumnsOf(function) is not null && oneTable.Contains(function),
+        _ => false,
+    };
+
+    private bool OneTable(BoundQuery query, Binder binder) =>
+        Written(query) is { Scope.Sources: [var only] } && Selected(query, binder) is { } columns && columns.Any(c => c is not null) && OneTable(only, binder);
 
     private static List<StoredColumn>? OfTable(ITable table, IList<ColumnReferenceExpression> columns)
     {
@@ -116,13 +214,8 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     /// <summary>The columns a query selects, null for one that isn't a table's own; null altogether where the server writes through no such query, or a star in it can't be expanded.</summary>
     private List<Plain?>? Selected(BoundQuery query, Binder binder)
     {
-        while (query is BoundParenthesis { Inner: var inner })
-            query = inner;
-        if (query is not BoundSpecification { Scope: var scope, Query: { GroupByClause: null, HavingClause: null, ForClause: null, UniqueRowFilter: not UniqueRowFilter.Distinct } written }
-            || scope.Sources.Any(s => s.Target is RelationTarget { Relation: PivotTable or UnpivotTable }))
-        {
+        if (Written(query) is not { Scope: var scope, Query: var written })
             return null;
-        }
 
         var columns = new List<Plain?>();
         foreach (var element in written.SelectElements)
@@ -141,6 +234,17 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         }
 
         return columns;
+    }
+
+    /// <summary>The query itself, where the server may write through one of its form.</summary>
+    private static BoundSpecification? Written(BoundQuery query)
+    {
+        while (query is BoundParenthesis { Inner: var inner })
+            query = inner;
+        return query is BoundSpecification { Query: { GroupByClause: null, HavingClause: null, ForClause: null, UniqueRowFilter: not UniqueRowFilter.Distinct } } written
+            && !written.Scope.Sources.Any(s => s.Target is RelationTarget { Relation: PivotTable or UnpivotTable })
+            ? written
+            : null;
     }
 
     private static ScalarExpression Unwrapped(ScalarExpression expression)
@@ -162,6 +266,8 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
             InlineFunction { Redefinition: null } inline => Bound(inline.Query, NameEnvironment.Empty.WithDeclarations(binder.Declarations(inline.Parameters))),
             _ => null,
         };
+        if (query is not null && OneTable(query, binder))
+            oneTable.Add(module);
         return columnsOf[module] = query is null ? null : Selected(query, binder);
 
         BoundQuery? Bound(SelectStatement select, NameEnvironment names) =>

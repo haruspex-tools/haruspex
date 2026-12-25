@@ -17,6 +17,8 @@ public partial class RefusedObjectTests
         GO
         CREATE VIEW dbo.kd AS SELECT DISTINCT k.a FROM dbo.k AS k;
         GO
+        CREATE VIEW dbo.k2n AS SELECT k.a AS p, k.a AS q FROM dbo.k AS k;
+        GO
         CREATE SYNONYM dbo.ks FOR dbo.k;
         GO
         CREATE TABLE dbo.kt (id int NOT NULL PRIMARY KEY, a int NULL, s varchar(9) NULL, f datetime2 GENERATED ALWAYS AS ROW START NOT NULL, u datetime2 GENERATED ALWAYS AS ROW END NOT NULL, PERIOD FOR SYSTEM_TIME (f, u)) WITH (SYSTEM_VERSIONING = ON);
@@ -62,6 +64,9 @@ public partial class RefusedObjectTests
     [InlineData($"DELETE dbo.o OUTPUT {Date} INTO dbo.kv (amount)")]
     [InlineData($"UPDATE dbo.kv SET a = {Date}")]
     [InlineData($"MERGE dbo.kv AS w USING dbo.o AS s ON s.id = w.key_id WHEN MATCHED THEN UPDATE SET amount = {Date} WHEN NOT MATCHED THEN INSERT (amount, amount) VALUES (1, 2);")]
+    // Refused for a column of the table that a view gives under two names (264), and for a MERGE that writes two tables (4405).
+    [InlineData($"MERGE dbo.k2n AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET q = 1 WHEN NOT MATCHED THEN INSERT (p) VALUES ({Date});")]
+    [InlineData($"MERGE dbo.kj AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET z = 1 WHEN NOT MATCHED THEN INSERT (a) VALUES ({Date});")]
     // What a synonym stands for can change on its own, so it counts as an object that may not be there.
     [InlineData($"INSERT dbo.ks (id, a) SELECT 1, {Date}")]
     [InlineData($"DELETE dbo.o OUTPUT 1, {Date} INTO dbo.ks (id, a)")]
@@ -69,6 +74,20 @@ public partial class RefusedObjectTests
     [InlineData($"CREATE TABLE #t (a int); WITH q AS (SELECT a FROM #t) UPDATE q SET a = {Date}")]
     [InlineData($"WITH q AS (SELECT a FROM dbo.nowhere) UPDATE q SET a = {Date}")]
     [InlineData("INSERT dbo.o (z, z) DEFAULT VALUES")]
+    // It is created, and what the UPDATE sets and any write's OUTPUT aren't read (they fail with 4403, 4406 and 4405 when they run).
+    [InlineData("UPDATE dbo.kd SET a = CAST(1 AS date)")]
+    [InlineData("DECLARE @i int; UPDATE dbo.kd SET @i = CAST(1 AS date)")]
+    [InlineData("DECLARE @x xml; UPDATE dbo.kd SET @x = (SELECT o.id, o.id FROM dbo.o AS o FOR XML RAW)")]
+    [InlineData("UPDATE dbo.kd SET a = 1, a = 2")]
+    [InlineData("UPDATE dbo.kv SET half = CAST(1 AS date)")]
+    [InlineData("UPDATE dbo.kv SET half = 1 OUTPUT CAST(1 AS date)")]
+    [InlineData("INSERT dbo.kd (a) OUTPUT CAST(1 AS date) VALUES (1)")]
+    [InlineData("DECLARE @t TABLE (a int); INSERT dbo.kd (a) OUTPUT 1, 2 INTO @t (a, a) VALUES (1)")]
+    [InlineData("DELETE dbo.kd OUTPUT CAST(1 AS date)")]
+    [InlineData("DELETE dbo.kj OUTPUT CAST(1 AS date)")]
+    [InlineData("WITH q AS (SELECT MAX(k.a) AS a FROM dbo.k AS k) DELETE q OUTPUT CAST(1 AS date)")]
+    [InlineData("MERGE dbo.kd AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN DELETE OUTPUT CAST(1 AS date);")]
+    [InlineData("MERGE dbo.kd AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET a = 1 OUTPUT CAST(1 AS date);")]
     public void A_write_through_another_source_the_server_creates_or_refuses_for_something_else_refuses_nothing(string body) =>
         Assert.Empty(Refusals(InKind("procedure", "", $"{body}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome));
 
@@ -90,6 +109,23 @@ public partial class RefusedObjectTests
         Assert.Empty(Refusals(outcome));
         Assert.Equal(sets, outcome.Expected().Objects[0].Results?.Count);
     }
+
+    [Theory]
+    [InlineData("UPDATE dbo.kv SET amount = CAST(1 AS date)", 529)]
+    [InlineData("DECLARE @i int; UPDATE dbo.kj SET @i = CAST(1 AS date)", 529)]
+    [InlineData("UPDATE dbo.kv SET amount = 1, amount = 2", 264)]
+    [InlineData("UPDATE dbo.kj SET a = 1 OUTPUT CAST(1 AS date)", 529)]
+    [InlineData("INSERT dbo.kv (key_id) OUTPUT CAST(1 AS date) VALUES (1)", 529)]
+    [InlineData("DECLARE @t TABLE (a int); DELETE dbo.kv OUTPUT 1, 2 INTO @t (a, a)", 264)]
+    [InlineData("DELETE dbo.kf(1) OUTPUT CAST(1 AS date)", 529)]
+    [InlineData("WITH q AS (SELECT i.a FROM (SELECT k.a FROM dbo.k AS k) AS i) DELETE q OUTPUT CAST(1 AS date)", 529)]
+    [InlineData("MERGE dbo.kj AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN DELETE OUTPUT CAST(1 AS date);", 529)]
+    // The rest of the statement is read whatever the write is through.
+    [InlineData("UPDATE dbo.kd SET a = 1 WHERE a = CAST(1 AS date)", 529)]
+    [InlineData("INSERT dbo.kd (a) VALUES (CAST(1 AS date))", 529)]
+    [InlineData("MERGE dbo.kd AS w USING dbo.o AS s ON s.id = 1 WHEN MATCHED THEN UPDATE SET a = CAST(1 AS date);", 529)]
+    public void What_the_server_reads_of_a_write_through_another_source_refuses_the_module(string body, int error) =>
+        Assert.Contains($"(error {error})", Assert.Single(Refusals(InKind("procedure", "", $"{body}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome)).Message, StringComparison.Ordinal);
 
     public static TheoryData<string> TwiceNamed { get; } =
     [
