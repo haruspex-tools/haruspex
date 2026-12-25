@@ -9,7 +9,7 @@ character the database's code page isn't known to hold: SQL Server converts it f
 
 ## What to do
 
-To change it, override its type under `"paths"` in the config file, with `"type"` and `"import"`. For a path or key without `N`, write `N'…'`.
+To change it, override its type under `"paths"` in the config file, with `"type"` and `"import"`; for all that a procedure returns, declare the results in the config file's `"results"`. For a path or key without `N`, write `N'…'`.
 
 ## What it rests on
 

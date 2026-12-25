@@ -64,7 +64,7 @@ the server compares values (observed: `ComparedTypeObservationTests`, each type 
 | `ORDER BY`, `GROUP BY` | 305 (`xml`), 306 (`text`, `ntext`, `image`), 13636 (`json`), 42213 (`vector`) | at each item, left to right |
 | the `PARTITION BY` and `ORDER BY` of a window, and `WITHIN GROUP` | the same | after the function's arguments and their types |
 | `DISTINCT` | 421 | after the rest of its query, its `ORDER BY` included |
-| `UNION`, `INTERSECT`, `EXCEPT` | 5335 | after both queries, and before the columns of the whole chain are converted to one type |
+| `UNION`, `INTERSECT`, `EXCEPT` | 5335 | after both queries; a `UNION`'s before the columns of the whole chain are converted to one type (206), and an `INTERSECT`'s or an `EXCEPT`'s after, so that one with a column of a type haruspex doesn't know is said to have either |
 
 - `UNION ALL` compares nothing, and neither does a `COUNT` or an `IS NULL`. A named window is compared only where a function uses it, though what is
   written in it is bound either way, before the select list.
@@ -89,22 +89,18 @@ the server compares values (observed: `ComparedTypeObservationTests`, each type 
 - arguments a function takes one by one and refuses together: a `rowversion` beside an `nvarchar` in `CONCAT`, `REPLACE` and others, or a binary
   value beside a `float` in `GREATEST`;
 - a call with more than 12 arguments of a function that takes any number, and one with a clause that wasn't observed, such as `RETURNING`;
-- what a function refuses for something other than one argument's type: the separator of `STRING_AGG`, the precision of
-  `DATETIME2FROMPARTS`, or a constant a percentile sorts by (8733, 10760, 5309 and others);
-- the arguments of `GROUPING`, `GROUPING_ID`, `NTILE`, `$PARTITION` and `IDENTITY`;
-- a constant the server works out when it creates the module and can't convert: `CAST('a' AS int)` (245), `ABS('a')` (8114),
-  `CAST('' AS uniqueidentifier)` (8169) or `LOG('')` (3623);
+- what a function refuses for something other than one argument's type: the precision of `DATETIME2FROMPARTS`, or a string a
+  percentile sorts by (10760, 402 and others);
+- the arguments of `GROUPING`, `GROUPING_ID`, `$PARTITION` and `IDENTITY`;
 - a derived table's column of nothing but `NULL`, which the server takes as the literal and haruspex has no type for: `SUM` of one is refused (8117);
-- a name in an `ORDER BY` that two columns of the select list have (209), and a set operation whose queries have different numbers of columns (205).
+- a name in an `ORDER BY` that two columns of the select list have (209).
 
 **Named with another error.** In these the server refuses the module for something that isn't checked, and the warning names the type's error. The module is
 refused either way (observed: `A_module_refused_for_more_than_a_type_is_warned_of_with_the_type_s_error`):
 
-- a query whose `GROUP BY` lacks a column it sorts by (8127);
-- a set operation of a type that can't be compared and one that doesn't convert to it or from it (206): always for `EXCEPT` and `INTERSECT`, and for `UNION` with some
+- a set operation of a type that can't be compared and one that doesn't convert to it or from it (206): for `UNION` with some
   pairs, such as a `vector` and an `int`, but not an `xml` and an `int`;
-- an aggregate over a subquery or another aggregate (130) or over a window function (4109), and a window function outside a select list and an `ORDER BY` (4108);
-- an `ORDER BY` of a constant (408) or a variable (1008), a `GROUP BY` of either (164), and a window or `WITHIN GROUP` sorted by a constant (5309).
+- an aggregate over a subquery or another aggregate (130) or over a window function (4109), and a window function outside a select list and an `ORDER BY` (4108).
 
 **Alternatives.**
 

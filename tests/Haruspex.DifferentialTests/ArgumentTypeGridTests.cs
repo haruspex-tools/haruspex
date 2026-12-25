@@ -53,8 +53,6 @@ public class ArgumentTypeGridTests(SqlServerFixture server)
     /// </summary>
     private static readonly string[] Unsaid =
     [
-        "aggregate.approx_percentile_cont of 2, argument 2: NULL",
-        "aggregate.approx_percentile_disc of 2, argument 2: NULL",
         "scalar.charindex of 2, argument 1: binary(4), varbinary(10), varbinary(max)",
         "scalar.charindex of 3, argument 1: binary(4), varbinary(10), varbinary(max)",
         "scalar.date_bucket of 4, argument 2: time(3), datetime, smalldatetime, datetime2(3), datetimeoffset(3)",
@@ -78,8 +76,6 @@ public class ArgumentTypeGridTests(SqlServerFixture server)
         "window.lead of 3, argument 1: date, time(3), datetime2(3), datetimeoffset(3), uniqueidentifier, xml, json, text, ntext, image",
         "window.lead of 3, argument 3: date, time(3), datetime, smalldatetime, datetime2(3), datetimeoffset(3), uniqueidentifier, xml, sql_variant, json, text, ntext, image",
         "window.percentile_cont of 2, argument 1: date, time(3), datetime, smalldatetime, datetime2(3), datetimeoffset(3), uniqueidentifier, binary(4), varbinary(10), varbinary(max), xml, sql_variant, json, vector(3), text, ntext, image, rowversion",
-        "window.percentile_cont of 2, argument 2: NULL",
-        "window.percentile_disc of 2, argument 2: NULL",
     ];
 
     [Theory]

@@ -50,7 +50,7 @@ internal static class OpaqueSweep
     public static readonly string[] Operands =
     [
         "j", "CAST(j AS nvarchar(max))", "CAST(CAST(j AS nvarchar(max)) AS nvarchar(400))", "CAST(j AS varchar(5))",
-        "JSON_MODIFY(c, '$.b', 1)", "jn", "JSON_MODIFY(cn, '$.b', N'')", "CAST(jn AS nvarchar(max))", "JSON_OBJECT('k': 1)", "CAST(JSON_OBJECT('k': 1) AS nvarchar(max))",
+        "JSON_MODIFY(JSON_QUERY(c), '$.b', 1)", "jn", "JSON_MODIFY(JSON_QUERY(cn), '$.b', N'')", "CAST(jn AS nvarchar(max))", "JSON_OBJECT('k': 1)", "CAST(JSON_OBJECT('k': 1) AS nvarchar(max))",
         "tx", "ntx", "img", "h", "sv", "g", "gm", "CAST(sv AS nvarchar(400))",
     ];
 
@@ -147,6 +147,10 @@ internal static class OpaqueSweep
         "DECLARE @t TABLE (e nvarchar(max) NOT NULL); INSERT @t SELECT {0} FROM dbo.g; SELECT e FROM @t",
         "DECLARE @v nvarchar(max) = (SELECT TOP (1) {0} FROM dbo.g ORDER BY id); SELECT @v AS e",
         "SELECT {0} AS e FROM dbo.g GROUP BY {0}",
+        "FIRST_VALUE({0}) OVER (ORDER BY id)",
+        "LAST_VALUE({0}) OVER (ORDER BY id)",
+        "LAG({0}) OVER (ORDER BY id)",
+        "LEAD({0}, 1, {0}) OVER (ORDER BY id)",
 
         // Converted to json.
         "CAST({0} AS json)",

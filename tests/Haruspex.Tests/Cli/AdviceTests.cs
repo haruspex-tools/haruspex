@@ -54,24 +54,27 @@ public partial class AdviceTests
         public Value? Followed => Changed is null && SourceChanged is null ? null : new Value(Changed ?? Sql, null, SourceChanged ?? Source);
     }
 
-    /// <summary>Each unknown reason a value inside a row can have.</summary>
+    /// <summary>
+    /// Each unknown reason a value inside a row can have. None may be text written raw into JSON, which would make the document that holds
+    /// it unknown and not the value (decision 0249): <c>+ 0</c> makes a number of one that may.
+    /// </summary>
     private static readonly Dictionary<IrUnknownReason, Value> Unknowns = new()
     {
         [IrUnknownReason.UnsupportedExpression] = new("CAST(p.id AS sql_variant)", "p.id"),
-        [IrUnknownReason.UnsupportedSource] = new("(SELECT MAX(a.event_time) FROM sys.fn_get_audit_file(N'x', NULL, NULL) AS a)", "p.id"),
-        [IrUnknownReason.UnsupportedQuery] = new("(SELECT MAX(w.id) FROM kit.star AS w)", null,
+        [IrUnknownReason.UnsupportedSource] = new("(SELECT MAX(a.event_time) FROM sys.fn_get_audit_file(N'x', NULL, NULL) AS a) + 0", "p.id"),
+        [IrUnknownReason.UnsupportedQuery] = new("(SELECT MAX(w.id) FROM kit.star AS w) + 0", null,
             "CREATE TABLE kit.node (id int NOT NULL) AS NODE;\nGO\nCREATE VIEW kit.star AS SELECT * FROM kit.node AS n;\nGO\n",
             "CREATE TABLE kit.node (id int NOT NULL) AS NODE;\nGO\nCREATE VIEW kit.star AS SELECT n.id FROM kit.node AS n;\nGO\n"),
         [IrUnknownReason.UnsupportedSqlType] = new("(SELECT TOP (1) o.x FROM kit.odd AS o)", null, "CREATE TABLE kit.odd (x sql_variant NOT NULL);\nGO\n", "CREATE TABLE kit.odd (x int NOT NULL);\nGO\n"),
-        [IrUnknownReason.UnresolvedTable] = new("(SELECT MAX(g.id) FROM kit.gone AS g)", null, "", "CREATE TABLE kit.gone (id int NOT NULL);\nGO\n"),
-        [IrUnknownReason.UnresolvedColumn] = new("p.name", "p.label"),
-        [IrUnknownReason.Redefined] = new("(SELECT MAX(c.id) FROM kit.changed AS c)", null,
+        [IrUnknownReason.UnresolvedTable] = new("(SELECT MAX(g.id) FROM kit.gone AS g) + 0", null, "", "CREATE TABLE kit.gone (id int NOT NULL);\nGO\n"),
+        [IrUnknownReason.UnresolvedColumn] = new("p.name + 0", "p.id + 0"),
+        [IrUnknownReason.Redefined] = new("(SELECT MAX(c.id) FROM kit.changed AS c) + 0", null,
             "CREATE TABLE kit.changed (id int NOT NULL);\nGO\nALTER TABLE kit.changed ALTER COLUMN id bigint NOT NULL;\nGO\n",
             "CREATE TABLE kit.changed (id bigint NOT NULL);\nGO\n"),
         [IrUnknownReason.JsonShapeUnknown] = new("JSON_QUERY(p.spec)"),
         [IrUnknownReason.SqlcmdVariable] = new("N'$(label)'", "N'left'"),
-        [IrUnknownReason.CallerTempTable] = new("(SELECT MAX(t.id) FROM #given AS t)"),
-        [IrUnknownReason.Refused] = new("(SELECT MAX(w.id) FROM kit.pair AS w)", null,
+        [IrUnknownReason.CallerTempTable] = new("(SELECT MAX(t.id) FROM #given AS t) + 0"),
+        [IrUnknownReason.Refused] = new("(SELECT MAX(w.id) FROM kit.pair AS w) + 0", null,
             "CREATE VIEW kit.pair AS SELECT q.id AS id, q.id AS id FROM kit.part AS q;\nGO\n",
             "CREATE VIEW kit.pair AS SELECT q.id AS id, q.id AS other FROM kit.part AS q;\nGO\n"),
     };
@@ -159,6 +162,7 @@ public partial class AdviceTests
         using var folder = new TempDirectory();
         Write(folder, place, value);
         var target = Generated(folder, f => f.Type is IrUnknownType u && u.Reason == reason);
+        Assert.Equal(At(place), target.Path);
         var ways = Printed(folder, target);
 
         // The change to the SQL is advised wherever there is one, and an entry wherever the config file can name the value or what holds it.
@@ -191,6 +195,7 @@ public partial class AdviceTests
         Write(folder, place, value);
         bool Has(IrField field) => field.Name == "v" && field.NullableBecause.Any(r => r.Rule == rule);
         var target = Generated(folder, Has);
+        Assert.Equal(At(place), target.Path);
 
         var ways = Printed(folder, target);
 
@@ -250,6 +255,12 @@ public partial class AdviceTests
 
     private const string Log = "CREATE TABLE kit.log (id int NOT NULL);\nGO\n";
 
+    private static string Returning(string value) => $"SELECT {value} AS v FROM kit.part AS p FOR JSON PATH;";
+
+    /// <summary>A procedure that returns JSON of one value, and what the change its advice asks for makes of it.</summary>
+    private static Results InJson(string value, string? changed, Value? source = null) =>
+        new(Returning(value), changed is null ? null : Returning(changed), source?.Source ?? "", source?.SourceChanged);
+
     private static readonly Dictionary<IrUnknownReason, Results> Procedures = new()
     {
         [IrUnknownReason.UnsupportedStatement] = new("CREATE SEQUENCE kit.numbers; SELECT p.id FROM kit.part AS p;", "SELECT p.id FROM kit.part AS p;"),
@@ -270,23 +281,26 @@ public partial class AdviceTests
             "CREATE PROCEDURE kit.other AS SELECT 1 AS n;\nGO\n"),
         [IrUnknownReason.UnresolvedRecursion] = new("IF @@NESTLEVEL < 3 EXEC kit.probe; SELECT 1 AS n;", "SELECT 1 AS n;"),
         [IrUnknownReason.Refused] = new("SELECT (SELECT p.id + 0 FROM kit.part AS p FOR JSON PATH) AS j;", "SELECT (SELECT p.id + 0 AS n FROM kit.part AS p FOR JSON PATH) AS j;"),
+
+        // One value that may be text written raw into the JSON a statement returns makes the whole result set unknown (decision 0249).
+        [IrUnknownReason.UnsupportedExpression] = InJson("CAST(JSON_QUERY(p.spec) AS sql_variant)", "JSON_QUERY(p.spec)"),
+        [IrUnknownReason.UnsupportedSource] = InJson("(SELECT MAX(a.event_time) FROM sys.fn_get_audit_file(N'x', NULL, NULL) AS a)", "p.id"),
+        [IrUnknownReason.UnsupportedQuery] = InJson("(SELECT MAX(w.id) FROM kit.star AS w)", null, Unknowns[IrUnknownReason.UnsupportedQuery]),
+        [IrUnknownReason.UnsupportedSqlType] = InJson("(SELECT TOP (1) CASE WHEN p.id = 1 THEN o.x ELSE JSON_QUERY(p.spec) END FROM kit.odd AS o)", null,
+            new("", null, "CREATE TABLE kit.odd (x sql_variant NOT NULL);\nGO\n", "CREATE TABLE kit.odd (x json NOT NULL);\nGO\n")),
+        [IrUnknownReason.UnresolvedTable] = InJson("(SELECT MAX(g.id) FROM kit.gone AS g)", null, Unknowns[IrUnknownReason.UnresolvedTable]),
+        [IrUnknownReason.UnresolvedColumn] = InJson("p.name", "p.label"),
+        [IrUnknownReason.DuplicateColumn] = InJson("ISNULL(JSON_OBJECT('a': 1, 'a': 2), 'abc')", "ISNULL(JSON_OBJECT('a': 1, 'b': 2), 'abc')"),
+        [IrUnknownReason.JsonShapeUnknown] = InJson("ISNULL(JSON_QUERY(p.spec), 'abc')", null),
+        [IrUnknownReason.CallerTempTable] = new(Returning("(SELECT MAX(t.id) FROM #given AS t)"), "CREATE TABLE #given (id int NOT NULL); " + Returning("(SELECT MAX(t.id) FROM #given AS t)")),
+        [IrUnknownReason.SqlcmdVariable] = InJson("ISNULL(JSON_OBJECT('$(k)': 1), 'abc')", "ISNULL(JSON_OBJECT('k': 1), 'abc')"),
     };
 
     private static readonly Dictionary<IrUnknownReason, string> NoResults = new()
     {
-        [IrUnknownReason.UnsupportedQuery] = "It is of a value or a result, not of the list of them.",
-        [IrUnknownReason.UnsupportedExpression] = "It is of a value.",
-        [IrUnknownReason.UnsupportedSource] = "It is of a value.",
-        [IrUnknownReason.UnsupportedSqlType] = "It is of a value.",
-        [IrUnknownReason.UnresolvedTable] = "It is of a value.",
-        [IrUnknownReason.UnresolvedColumn] = "It is of a value.",
         [IrUnknownReason.UnnamedColumn] = "It is of a value.",
-        [IrUnknownReason.DuplicateColumn] = "It is of a value or a result.",
-        [IrUnknownReason.JsonShapeUnknown] = "It is of a value, or of JSON a masked column makes, which takes the same declaration.",
-        [IrUnknownReason.CallerTempTable] = "It is of a value.",
         [IrUnknownReason.AmbiguousProcedure] = "A procedure's unqualified call is its own schema's or dbo's; a query file's, which takes no declaration, may be any's.",
         [IrUnknownReason.EncryptedDefinition] = "Only a package shows it, which no script here is; it takes the declaration each other takes.",
-        [IrUnknownReason.SqlcmdVariable] = "It is of a value.",
         [IrUnknownReason.UndecidedParameter] = "It is of a query file's parameter.",
     };
 
@@ -402,7 +416,7 @@ public partial class AdviceTests
     public void A_value_a_call_leaves_unknown_inside_one_of_several_types_is_typed_by_the_whole_value_the_warning_names()
     {
         using var folder = new TempDirectory();
-        var body = InsideOneOfSeveralTypes.Replace("{0}", "t.label FROM #t AS t", StringComparison.Ordinal);
+        var body = InsideOneOfSeveralTypes.Replace("{0}", "t.label + N'' AS label FROM #t AS t", StringComparison.Ordinal);
         WriteProcedure(folder, body, "");
         var (_, _, warning) = Run(folder, "generate");
         const string Said = "No path reaches inside a value of several types: to type it, override the whole value, \"[].u<json>\", under \"paths\" with \"type\" and \"import\".";
@@ -465,6 +479,9 @@ public partial class AdviceTests
             Assert.Contains("To change it, " + change, File.ReadAllText(Page(IrWireNames.Of(reason))).Replace("`", "", StringComparison.Ordinal), StringComparison.Ordinal);
         }
 
+        foreach (var reason in Procedures.Keys.Where(r => !IrWaysOut.NotDeclared(r)))
+            Assert.Contains("declare the results", File.ReadAllText(Page(IrWireNames.Of(reason))), StringComparison.Ordinal);
+
         foreach (var reason in Enum.GetValues<IrUnknownReason>().Where(IrWaysOut.NotDeclared))
             Assert.DoesNotContain("declare the results", File.ReadAllText(Page(IrWireNames.Of(reason))), StringComparison.Ordinal);
     }
@@ -475,6 +492,15 @@ public partial class AdviceTests
 
     /// <summary>One way out as it was printed: its words, and the config file's entry under it.</summary>
     private sealed record Way(string Text, string? Entry);
+
+    /// <summary>What <c>explain</c> calls the value in each place, which shows that the place is the one meant.</summary>
+    private static string At(Place place) => place switch
+    {
+        Place.Nested => "j<json>[].v",
+        Place.SecondSet => "#2.v",
+        Place.OneOfSeveralTypes => "u<json>[].v",
+        _ => "v",
+    };
 
     /// <summary>The project with the value in the place, and what else the config file says.</summary>
     private static void Write(TempDirectory folder, Place place, Value value, string settings = "", string before = "")

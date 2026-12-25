@@ -77,11 +77,12 @@ public partial class ForJsonAutoTests
                             ? from.Replace("SELECT t.id FROM", $"SELECT {select}, {z} AS z FROM", StringComparison.Ordinal)
                             : $"SELECT {select}, {z} AS z {from}";
                         var doc = Over($"{query} FOR JSON AUTO{option};");
-                        if (Results(doc)[0].Type is not IrUnknownType && Keys(doc) != keys)
+                        var unknown = doc.Unknowns.Any(u => u.Path == "results") || Results(doc)[0].Type is IrUnknownType;
+                        if (!unknown && Keys(doc) != keys)
                             problems.Add($"{name}: {z}: {Keys(doc)}");
                         // A derived table's or an APPLY's column is no stored table's, so COALESCE with one first is unknown there too,
                         // which claims less than the server does.
-                        if (Results(doc)[0].Type is IrUnknownType && !constant && !(name is "derived" or "apply" && Regex.IsMatch(expression, @"^COALESCE\([(+]*[AB]\.")))
+                        if (unknown && !constant && !(name is "derived" or "apply" && Regex.IsMatch(expression, @"^COALESCE\([(+]*[AB]\.")))
                             problems.Add($"{name}: {z}: unknown");
                     }
                 }

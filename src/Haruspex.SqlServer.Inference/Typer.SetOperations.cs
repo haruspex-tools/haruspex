@@ -224,7 +224,7 @@ internal sealed partial class Typer
     /// </remarks>
     private Value SetColumn(List<RowColumn> columns, SetNode node, SourceLocation at, bool atOnce = true, string column = "This set operation's column")
     {
-        var value = SetColumnUnmasked(columns, node, at, atOnce, column);
+        var value = SetColumnUnmasked(columns, node, at, atOnce, column).MarkedAsEach([.. columns.Where(c => c.Expression is not { } e || Strip(e) is not NullLiteral).Select(c => c.Value)]);
         return columns.Select(c => c.Value.MaskedBy).FirstOrDefault(by => by is not null) is { } masked ? value.Masked(masked, at) : value;
     }
 
@@ -256,6 +256,21 @@ internal sealed partial class Typer
         var live = given.Any(c => c.Value.IsLiveJson);
         if (live && !OnlyUnions(node))
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "Over JSON, INTERSECT and EXCEPT come out in the form of the first query's value (observed), which is not modelled.", at));
+        // But where one query's is of the type json, so is the column, which is then JSON in every row (observed:
+        // One_json_value_makes_a_case_a_coalesce_and_a_union_all_json_and_datalength_of_it_an_int).
+        var ofJson = live ? Together(given.Select(c => OfTypeJson(c.Value))) : false;
+        if (ofJson is true && JsonContent(given.Select(c => (c.Expression ?? new NullLiteral(), c.Value))) is (true, var held))
+        {
+            var nulls = SetNulls(node, [.. columns.Select(c => IsNull(c) ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
+            return new Value(held ?? Unsupported(IrUnknownReason.JsonShapeUnknown, $"{column} is of the type json, and what one query gives is not known.", at), nulls, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
+        }
+
+        if (ofJson is not false)
+        {
+            return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "One query's JSON is, or may be, of the type json, which makes the whole column "
+                + "json, and another's may not be JSON, which that conversion refuses (13609, observed), so what it holds is not modelled.", at));
+        }
+
         if (live && !given.Any(c => c.JsonNeverFolded))
         {
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "A UNION over JSON is JSON in every row when every query's JSON is "
@@ -421,7 +436,7 @@ internal sealed partial class Typer
                     Unsupported(IrUnknownReason.JsonShapeUnknown, $"{name}.{column.ColumnIdentifier.Value} is JSON read from a document: its shape is in the data.", where),
                     [JsonValue(where)],
                     IsLiveJson: true)
-                { IsLongJson = true });
+                { IsLongJson = true, IsTypeJson = IsJson(column.DataType) });
                 continue;
             }
 

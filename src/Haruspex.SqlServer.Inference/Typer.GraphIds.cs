@@ -53,7 +53,7 @@ internal sealed partial class Typer
         if (Unmatched(source, scope) is { } unmatched)
             because.Add(unmatched);
         var kind = column is GraphPseudoColumn.NodeId or GraphPseudoColumn.FromId or GraphPseudoColumn.ToId ? "node" : "edge";
-        return new Value(GraphIdShape(kind, at), [.. because], IsLiveJson: true) { IsGraphId = true };
+        return new Value(GraphIdShape(kind, at), [.. because], IsLiveJson: true) { IsGraphId = true, IsTypeJson = false };
     }
 
     /// <summary>
@@ -190,6 +190,6 @@ internal sealed partial class Typer
             because = NullReasons.Join(because, value.NullableBecause);
         }
 
-        return new Value(GraphIdShape(kind, At(call)), NullReasons.Join(because, [OutOfRangeAt(call)]), IsLiveJson: true) { IsGraphId = true };
+        return new Value(GraphIdShape(kind, At(call)), NullReasons.Join(because, [OutOfRangeAt(call)]), IsLiveJson: true) { IsGraphId = true, IsTypeJson = false };
     }
 }
