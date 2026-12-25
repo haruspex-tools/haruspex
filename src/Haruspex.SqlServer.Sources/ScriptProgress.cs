@@ -12,7 +12,8 @@ namespace Haruspex.SqlServer.Sources;
 /// <param name="batches">Where each batch starts, in order; none for a text of one.</param>
 /// <param name="own">The batches' own statements, which certainly run unless something stops them.</param>
 /// <param name="outside">Every statement that isn't in a module's body, in the order written.</param>
-internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int> batches, IReadOnlySet<object> own, IReadOnlyList<TSqlStatement> outside)
+/// <param name="caller">The script whose own statement runs this one as a string, in the same session; null for a script itself.</param>
+internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int> batches, IReadOnlySet<object> own, IReadOnlyList<TSqlStatement> outside, ScriptProgress? caller)
 {
     /// <summary>The options that change neither whether a later statement runs nor when it is committed. Any other counts as one that does.</summary>
     private const SetOptions Harmless = SetOptions.QuotedIdentifier | SetOptions.ConcatNullYieldsNull | SetOptions.CursorCloseOnCommit | SetOptions.ArithAbort | SetOptions.ArithIgnore
@@ -24,9 +25,13 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
     // Where each part of the script that may run more than once starts and ends.
     private readonly IReadOnlyList<(int Start, int End)> repeated = Repeated(outside);
 
+    // Whether a pass may turn implicit transactions on for the next, whose validations then begin one, though they are written before the SET.
+    private readonly bool repeatsImplicit = outside.Any(s => BeginsImplicitly(s) && IsRepeated(s, Repeated(outside)));
+
     // What is validated in a transaction still open: its order, and the order it would run since were the transaction committed.
     private readonly List<(int Order, int Since)> uncommitted = [];
     private int batch;
+    private bool isRepeated;
     private int sinceExit;
     private int sinceStop;
     private int sinceTransaction;
@@ -50,8 +55,8 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
             (batch, sinceExit, mayHaveLeftOpen) = (batch + 1, 0, false);
 
         // A USE or a SET that is repeated may run after everything written after it too. An exit needs no such rule: what jumps back past a NOCHECK is one itself.
-        var repeats = repeated.Any(r => r.Start <= statement.StartOffset && statement.StartOffset < r.End);
-        var after = repeats ? int.MaxValue : Now;
+        isRepeated = IsRepeated(statement, repeated);
+        var after = isRepeated ? int.MaxValue : Now;
         switch (statement)
         {
             case ReturnStatement or GoToStatement or ThrowStatement:
@@ -62,13 +67,12 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
                 sinceStop = after;
                 break;
             case PredicateSetStatement set when (set.Options & ~Harmless) != 0:
-                // Under implicit transactions, each statement after a commit begins one again (ANSI_DEFAULTS turns them on too).
                 sinceStop = after;
-                mayStayOpen |= set.IsOn && (set.Options & (SetOptions.ImplicitTransactions | SetOptions.AnsiDefaults)) != 0;
+                mayStayOpen |= BeginsImplicitly(set);
                 break;
             case BeginTransactionStatement:
                 (open, sinceTransaction) = (open + 1, Now);
-                mayStayOpen |= repeats;
+                mayStayOpen |= isRepeated;
                 break;
             case CommitTransactionStatement:
                 if (own.Contains(statement) && !mayHaveLeftOpen && open > 0 && --open == 0)
@@ -80,6 +84,16 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
         }
     }
 
+    /// <summary>Tells the script that runs this one, once every statement has been passed, of a transaction that may be left open.</summary>
+    public void End() => caller?.mayStayOpen |= mayStayOpen || open > 0;
+
+    /// <summary>Whether it turns implicit transactions on: each statement after a commit then begins one again (<c>ANSI_DEFAULTS</c> turns them on too).</summary>
+    private static bool BeginsImplicitly(TSqlStatement statement) =>
+        statement is PredicateSetStatement { IsOn: true } set && (set.Options & (SetOptions.ImplicitTransactions | SetOptions.AnsiDefaults)) != 0;
+
+    private static bool IsRepeated(TSqlStatement statement, IReadOnlyList<(int Start, int End)> parts) =>
+        parts.Any(p => p.Start <= statement.StartOffset && statement.StartOffset < p.End);
+
     /// <summary>The parts of a script that may run more than once: each <c>WHILE</c>, and what is between a label and a <c>GOTO</c> back to it.</summary>
     private static List<(int Start, int End)> Repeated(IReadOnlyList<TSqlStatement> statements)
     {
@@ -87,8 +101,9 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
         var labels = statements.OfType<LabelStatement>().ToList();
         foreach (var jump in statements.OfType<GoToStatement>())
         {
+            // A label after the jump gives a part with nothing in it.
             parts.AddRange(labels
-                .Where(l => l.StartOffset < jump.StartOffset && NameComparison.Folds(l.Value.TrimEnd(':'), jump.LabelName.Value))
+                .Where(l => NameComparison.Folds(l.Value.TrimEnd(':'), jump.LabelName.Value))
                 .Select(l => (l.StartOffset, jump.StartOffset)));
         }
 
@@ -99,9 +114,10 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
     /// <param name="validation">The enforcement.</param>
     public void Validate(Enforcement validation)
     {
-        if (open > 0)
+        var mayBegin = mayStayOpen || (isRepeated && repeatsImplicit);
+        if (open > 0 && !mayBegin)
             uncommitted.Add((Now, Since));
-        into.Enforcement.Add(validation with { CertainSince = mayStayOpen ? int.MaxValue : open > 0 ? Math.Max(Since, sinceTransaction) : Since });
+        into.Enforcement.Add(validation with { CertainSince = mayBegin ? int.MaxValue : open > 0 ? Math.Max(Since, sinceTransaction) : Since });
     }
 
     /// <summary>What was validated in the transaction stands, where nothing after it may have kept the commit from running.</summary>
@@ -112,9 +128,10 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
         uncommitted.Clear();
     }
 
-    /// <summary>What the script validated before a <c>ROLLBACK</c>, which may undo it, restores nothing.</summary>
+    /// <summary>What the script, and any that runs it, validated before a <c>ROLLBACK</c>, which may undo it, restores nothing.</summary>
     private void RollBack()
     {
+        caller?.RollBack();
         for (var i = first; i < into.Enforcement.Count; i++)
         {
             if (into.Enforcement[i].Validates)

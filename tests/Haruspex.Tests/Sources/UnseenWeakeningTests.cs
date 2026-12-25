@@ -51,6 +51,7 @@ public class UnseenWeakeningTests
     // Nothing that weakens a table.
     [InlineData("EXEC ('UPDATE STATISTICS dbo.bin');", true, true, true)]
     [InlineData("EXEC ('ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL') AT far;", true, true, true)]
+    [InlineData("CREATE TABLE #t (n int); INSERT #t EXEC ('ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL; SELECT 1') AT far;", true, true, true)]
     [InlineData("EXEC ('ALTER TABLE dbo.other NOCHECK CONSTRAINT ALL');", true, true, true)]
     public void Dynamic_sql_a_script_s_own_batch_runs_weakens_what_the_same_statement_does(string script, bool check, bool key, bool definition) =>
         Assert.Equal((check, key, definition), Trusted(Read(("bin.sql", Bin + script))));
@@ -123,7 +124,6 @@ public class UnseenWeakeningTests
     [InlineData($"BEGIN TRAN; {NoCheck}; ROLLBACK; {Check};", true)]
     [InlineData($"BEGIN TRAN; {NoCheck}; IF 1 = 1 COMMIT; {Check};", true)]
     [InlineData($"SET IMPLICIT_TRANSACTIONS OFF; {NoCheck}; {Check};", true)]
-    [InlineData($"CREATE TABLE #t (n int); INSERT #t EXEC ('{NoCheck}; SELECT 1') AT far; {Check};", true)]
     [InlineData($"{NoCheck};\nGO\n{Check};\nGO\nCREATE PROCEDURE dbo.undo AS ROLLBACK;", true)]
 
     // What is repeated runs after what is written after it too.
@@ -138,6 +138,29 @@ public class UnseenWeakeningTests
     [InlineData($"DECLARE @i int = 0; WHILE @i < 2 BEGIN IF @i = 1 RETURN; SET @i += 1; END; {NoCheck}; {Check};", true)]
     [InlineData($"{NoCheck};\nGO\nDECLARE @i int = 0; WHILE @i < 2 BEGIN IF @@TRANCOUNT > 0 ROLLBACK; SET @i += 1; END; {Check};", true)]
     [InlineData($"IF 1 = 2 GOTO done; USE stock; done:\nGO\n{NoCheck}; {Check};", true)]
+
+    // So does a SET that makes the next pass's validation the start of a transaction, written after it.
+    [InlineData($"DECLARE @i int = 0; again: {NoCheck}; IF @@TRANCOUNT > 0 COMMIT; {Check}; SET IMPLICIT_TRANSACTIONS ON; SET @i += 1; IF @i < 2 GOTO again;", false)]
+    [InlineData($"DECLARE @i int = 0; again: {NoCheck}; IF @@TRANCOUNT > 0 COMMIT; {Check}; SET ANSI_DEFAULTS ON; SET @i += 1; IF @i < 2 GOTO again;", false)]
+    [InlineData($"DECLARE @i int = 0; again: IF @i = 1 SET NOEXEC ON; {NoCheck}; SET @i += 1; IF @i < 2 GOTO again;\nGO\n{Check};", false)]
+    [InlineData($"DECLARE @i int = 0; again: {NoCheck}; {Check}; SET @i += 1; IF @i < 2 GOTO again;", true)]
+    [InlineData($"DECLARE @i int = 0; again: {NoCheck}; {Check}; SET IMPLICIT_TRANSACTIONS OFF; SET @i += 1; IF @i < 2 GOTO again;", true)]
+    [InlineData($"{NoCheck}; {Check}; SET IMPLICIT_TRANSACTIONS ON;", true)]
+
+    // Only what is between a label and a jump back to that label is repeated, and a body's labels are its own.
+    [InlineData($"DECLARE @i int = 0; first: USE stock; again: SET @i += 1; IF @i < 2 GOTO again;\nGO\n{NoCheck}; {Check};", true)]
+    [InlineData($"IF 1 = 2 GOTO done; done: USE stock;\nGO\nCREATE PROCEDURE dbo.load AS IF 1 = 2 GOTO done; done: RETURN;\nGO\n{NoCheck}; {Check};", true)]
+
+    // A transaction that a string leaves open, or rolls back, is the script's own.
+    [InlineData($"{NoCheck}; EXEC ('BEGIN TRAN'); {Check};", false)]
+    [InlineData($"{NoCheck}; BEGIN TRAN; {Check}; EXEC ('ROLLBACK; BEGIN TRAN'); COMMIT;", false)]
+    [InlineData($"{NoCheck}; EXEC ('EXEC (''BEGIN TRAN'')'); {Check};", false)]
+    [InlineData($"{NoCheck}; EXEC ('SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.bin'); {Check};", false)]
+    [InlineData($"{NoCheck}; BEGIN TRAN; {Check}; EXEC ('ROLLBACK'); COMMIT;", false)]
+    [InlineData($"{NoCheck}; BEGIN TRAN; {Check}; EXEC ('EXEC (''ROLLBACK'')'); COMMIT;", false)]
+    [InlineData($"{NoCheck}; EXEC ('BEGIN TRAN; INSERT dbo.bin VALUES (1, 1); COMMIT'); {Check};", true)]
+    [InlineData($"{NoCheck};\nGO\nCREATE PROCEDURE dbo.load AS EXEC ('BEGIN TRAN');\nGO\n{Check};", true)]
+    [InlineData($"{NoCheck}; {Check};\nGO\nCREATE PROCEDURE dbo.load AS EXEC ('ROLLBACK');", true)]
 
     // What stops both or neither, or another batch than its own.
     [InlineData($"{NoCheck};\nGO\n{Check};", true)]

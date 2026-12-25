@@ -246,6 +246,12 @@ public class GuaranteeObservationTests(SqlServerFixture server)
     [InlineData("DECLARE @i int = 0; WHILE @i < 2 BEGIN IF @i = 1 RETURN; ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; SET @i += 1; END; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
     [InlineData("SET IMPLICIT_TRANSACTIONS ON; ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; COMMIT; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; COMMIT;", "True")]
     [InlineData("BEGIN TRAN; ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; INSERT dbo.crate VALUES (3); ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; COMMIT;", "False")]
+    [InlineData("DECLARE @i int = 0; again: ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; IF @@TRANCOUNT > 0 COMMIT; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; SET IMPLICIT_TRANSACTIONS ON; SET @i += 1; IF @i < 2 GOTO again;", "True")]
+    [InlineData("DECLARE @i int = 0; again: ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; IF @@TRANCOUNT > 0 COMMIT; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; SET ANSI_DEFAULTS ON; SET @i += 1; IF @i < 2 GOTO again;", "True")]
+    [InlineData("DECLARE @i int = 0; again: ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; IF @@TRANCOUNT > 0 COMMIT; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; SET @i += 1; IF @i < 2 GOTO again;", "False")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC ('SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.crate'); ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; EXEC ('ROLLBACK; BEGIN TRAN'); COMMIT;", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC ('BEGIN TRAN; INSERT dbo.crate VALUES (3); COMMIT'); ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False")]
     [InlineData("EXEC sp_executesql \"ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL\";", "True")]
     [InlineData("CREATE TABLE #t (n int); INSERT #t EXEC ('ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; SELECT 1');", "True")]
     public async Task Dynamic_sql_disables_and_validates_a_check_as_the_same_statement_does(string script, string untrusted)
