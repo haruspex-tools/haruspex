@@ -25,7 +25,7 @@ internal sealed partial class Typer
         foreach (var source in scope.Bound.Sources)
         {
             if (source.Target is RelationTarget { Relation: var relation })
-                scope = scope.Attached(source, Holding(relation, source.Uncommitted || Cardinality.IsScanned(source, scope), scope));
+                scope = scope.Attached(source, Holding(relation, new RowsRead(source.Uncommitted, Cardinality.IsScanned(source, scope), source.History, source.HasVersions), scope));
         }
 
         return scope;
@@ -44,16 +44,16 @@ internal sealed partial class Typer
 
     /// <summary>What a relation holds where it is read in <paramref name="scope"/>.</summary>
     /// <param name="relation">The relation.</param>
-    /// <param name="hinted">Whether it is read with a NOLOCK or READUNCOMMITTED hint, or by a scan a hint asks for, which reaches every table under a view or a function.</param>
+    /// <param name="hinted">How its hints and its <c>FOR SYSTEM_TIME</c> have it read, which reaches every table under a view or an inline function.</param>
     /// <param name="scope">The scope it is read in.</param>
-    internal LocalRelationValues Holding(RelationSymbol relation, bool hinted, ReadScope scope) => relation switch
+    internal LocalRelationValues Holding(RelationSymbol relation, RowsRead hinted, ReadScope scope) => relation switch
     {
         CommonTable or PseudoTable => scope.Named.TryGetValue(relation, out var named)
             ? named
             : throw new InvalidOperationException($"{relation.Name} is bound, but nothing it holds was attached."),
         DerivedTable derived => Derived(derived, scope),
         ValuesTable values => ValuesList(values, scope.In(values.Rows)),
-        ViewRelation { View: var view } => summaries.View(view, hinted || ReadUncommitted(scope), source),
+        ViewRelation { View: var view } => summaries.View(view, ReadAs(scope).With(hinted), source),
         TableFunctionCall { Callee: KnownCallee { Function: InlineFunction } } call => TableFunction(call, scope.In(call.Arguments), hinted),
         TableFunctionCall call => MaskedByArguments(call.Syntax.Parameters, scope.In(call.Arguments), TableFunction(call, scope.In(call.Arguments), hinted), call.Syntax),
         OpenJsonCall openJson => MaskedByArguments([openJson.Syntax.Variable, openJson.Syntax.RowPattern], scope.In(openJson.Arguments), OpenJsonRelation(openJson, scope.In(openJson.Arguments)), openJson.Syntax),
@@ -308,6 +308,7 @@ internal sealed partial class Typer
                         AtLeastOne = r.AtLeastOne,
                         Keys = Keys(query, r, scope, ReferenceEquals(r, row) ? CountedAs.Claimed : CountedAs.Plain),
                         SoughtKeys = Keys(query, r, scope, CountedAs.Sought),
+                        CommittedKeys = Keys(query, r, scope, CountedAs.Committed),
 
                         // The view's own description of a column replaces the one it keeps from the table underneath.
                         Descriptions = relation.Names is { } names
@@ -361,15 +362,21 @@ internal sealed partial class Typer
     /// <param name="query">The view's query.</param>
     /// <param name="row">Its row.</param>
     /// <param name="scope">Its scope.</param>
-    /// <param name="counted">What to take the server to do with a key: for <see cref="CountedAs.Sought"/>, the keys it would have if no scan repeated a row.</param>
+    /// <param name="counted">
+    /// What to take the server to do with a key: for <see cref="CountedAs.Sought"/>, the keys it would have if no scan repeated a row; for <see cref="CountedAs.Committed"/>,
+    /// if every row were read committed too, and once <c>AS OF</c> a time.
+    /// </param>
     private List<RelationKey> ViewKeys(QuerySpecification query, Row row, ReadScope scope, CountedAs counted)
     {
-        var sought = counted == CountedAs.Sought;
+        var committed = counted == CountedAs.Committed;
+        var sought = committed || counted == CountedAs.Sought;
 
         // A view under a hint that scans is read as one read uncommitted is; what reads a view uncommitted takes no key from it, sought or not.
         if (query.GroupByClause is not null
-            || (!sought && (ReadUncommitted(scope) || row.Repeated))
-            || row.Sources is not [{ Target: TableTarget { Table: var table }, Optional: null, History: false, Uncommitted: false } source]
+            || (committed ? BodyRead.Versions : BodyRead.History)
+            || (!sought && (MayRepeat(scope) || row.Repeated))
+            || row.Sources is not [{ Target: TableTarget { Table: var table }, Optional: null } source]
+            || (committed ? source.HasVersions : source.History || source.Uncommitted)
             || (!sought && (Cardinality.IsScanned(source, scope) || (ReadInItsOwnOrder(query) && Cardinality.RowsMayMove(source, scope.State)))))
         {
             return [];

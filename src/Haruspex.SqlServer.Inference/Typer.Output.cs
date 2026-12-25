@@ -50,7 +50,7 @@ internal sealed partial class Typer
         LocalRelationValues values;
         if (target.Direct is { } direct)
         {
-            values = statement.Names.Find(direct.Text, model.Names) is { } relation ? Holding(relation, hinted: false, statement) : LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnresolvedTable, $"{direct} is not declared.", at));
+            values = statement.Names.Find(direct.Text, model.Names) is { } relation ? Holding(relation, default, statement) : LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnresolvedTable, $"{direct} is not declared.", at));
         }
         else if (Written(target, statement) is Table table)
         {

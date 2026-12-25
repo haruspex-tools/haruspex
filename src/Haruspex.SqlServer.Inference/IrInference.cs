@@ -156,7 +156,7 @@ public static class IrInference
         ArgumentNullException.ThrowIfNull(column);
         if (model.FindReadable(view) is not View found)
             return [];
-        var read = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], [], [], []).View(found, uncommitted: false, found.Span);
+        var read = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], [], [], []).View(found, default, found.Span);
         var index = read.Names?.ToList().FindIndex(n => n.Equals(column, StringComparison.OrdinalIgnoreCase)) ?? -1;
         return index >= 0 && read.From is { } from && index < from.Count ? [.. from[index].Select(c => c.Column).Distinct(StringComparer.Ordinal)] : [];
     }

@@ -770,7 +770,7 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `WHERE` | `WhereClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#refinement) | Filters rows, and what it proves about a column (such as IS NOT NULL) holds after it. |
 | `GROUP BY` | `GroupByClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#aggregates-and-scalar-subqueries) in part; otherwise unknown, [`unsupported-query`](diagnostics/HAR2004.md) | One row per group; GROUP BY ALL, whose groups include rows WHERE rejects with NULL aggregates, isn't modelled. |
 | `HAVING` | `HavingClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#refinement) | Filters groups. |
-| `FOR SYSTEM_TIME` | `TemporalClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#how-many-rows-cardinalitycs) | The table's columns, its hidden period columns left out of *; read at other than AS OF, its rows may repeat a key, so key claims are dropped. No read of it finds a row because another read of the table did. |
+| `FOR SYSTEM_TIME` | `TemporalClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#how-many-rows-cardinalitycs) | The table's columns, its hidden period columns left out of *; its rows may be older than the table's constraints, so what a CHECK proves, every key and a computed column's expression are dropped; AS OF can meet a row twice. No read of it finds a row because another read of the table did. |
 | `x ASC, x DESC` | `ExpressionWithSortOrder` | part of `OrderByClause` |  |
 | `UNBOUNDED PRECEDING, n PRECEDING, …` | `WindowDelimiter` | part of `WindowFrameClause` |  |
 | `ORDER BY` | `OrderByClause` | read, changing no result | Orders rows, which changes no column. |

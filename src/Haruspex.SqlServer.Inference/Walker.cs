@@ -46,9 +46,7 @@ internal sealed partial class Walker
     /// follows no call of a procedure and fires no trigger.
     /// </param>
     /// <param name="ansiNullsOff">Whether the body was created with ANSI_NULLS off.</param>
-    /// <param name="uncommittedReads">
-    /// Whether the body (a function's) is read uncommitted where it is used, so that no key of what it reads holds.
-    /// </param>
+    /// <param name="read">How the body (a function's) reads its tables where it is used.</param>
     /// <param name="uses">
     /// Where a query file's walk with its parameters undeclared keeps what their uses say of their types: each statement and each
     /// query read is handed to it, in its scope. Null for every other walk.
@@ -65,7 +63,7 @@ internal sealed partial class Walker
         EquatableMap<LocalName, Value>? parameters = null,
         CallContext? context = null,
         bool ansiNullsOff = false,
-        bool uncommittedReads = false,
+        RowsRead read = default,
         ParameterUses? uses = null,
         bool keepsText = false)
     {
@@ -75,7 +73,7 @@ internal sealed partial class Walker
         binder = summaries.Bindings.For(source, search);
         this.source = source;
         this.uses = uses;
-        typer = new Typer(model, source, search, summaries, parameters, ansiNullsOff, uncommittedReads, uses);
+        typer = new Typer(model, source, search, summaries, parameters, ansiNullsOff, read, uses);
         this.summaries = summaries;
         followsCalls = context is not null;
         ofProject = search.Own is not null;

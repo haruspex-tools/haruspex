@@ -345,6 +345,8 @@ rules, each observed, are in the inference reference ("Expressions", "Table-valu
   reads, so a result once `at-most-one` by a key is `many`. So does a hint that has a table scanned, such as `INDEX(…)` or `HASH JOIN`, and a join, an `APPLY`, a subquery or a scalar function
   that looks a row up by a key it compares with a column, itself or in a view or a function it reads (HAR2112 says where). A `FOR JSON` subquery that does has no `maxItems` instead. An isolation level the outermost caller sets is not seen: the
   IR assumes it does not read uncommitted.
+- `FOR SYSTEM_TIME`, in any form, `AS OF` included, removes the keys of what it reads, and leaves its columns their type, length and `NOT NULL` alone: a history
+  row may be older than a `CHECK`, a key or a computed column's expression. Put `TOP (1)` in a lookup `AS OF` for `at-most-one`.
 
 ## CASE, IIF, CHOOSE, NULLIF and COALESCE over JSON
 

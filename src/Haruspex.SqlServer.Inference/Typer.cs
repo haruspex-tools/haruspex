@@ -28,9 +28,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="summaries">What each function the body calls returns and what each view it reads holds.</param>
 /// <param name="parameters">Inside a function, its parameters' values.</param>
 /// <param name="ansiNullsOff">Whether the body was created with ANSI_NULLS off.</param>
-/// <param name="uncommittedReads">
-/// Whether the body (a view's, a function's) is read uncommitted where it is used, so that no key of what it reads holds.
-/// </param>
+/// <param name="read">How the body (a view's, a function's) reads its tables where it is used.</param>
 /// <param name="inComputedColumn">Whether it reads a computed column's expression, which may read no other computed column.</param>
 /// <param name="uses">
 /// Where a query file's walk with its parameters undeclared keeps what their uses say of their types (<see cref="ParameterUses"/>):
@@ -43,7 +41,7 @@ internal sealed partial class Typer(
     Summaries summaries,
     EquatableMap<LocalName, Value>? parameters = null,
     bool ansiNullsOff = false,
-    bool uncommittedReads = false,
+    RowsRead read = default,
     ParameterUses? uses = null,
     bool inComputedColumn = false)
 {
@@ -63,7 +61,7 @@ internal sealed partial class Typer(
     private readonly Binder binder = summaries.Bindings.For(source, search);
 
     /// <summary>How many rows a query returns (<see cref="Cardinality"/>), asked with the scope it is read in.</summary>
-    private readonly Cardinality cardinality = new(model, summaries.Bindings.For(source, search), summaries, source, uncommittedReads);
+    private readonly Cardinality cardinality = new(model, summaries.Bindings.For(source, search), summaries, source, read);
     private readonly SourceSpan source = source;
 
     /// <summary>What each scalar function returns, and what each view and table-valued function holds (<c>Typer.Views.cs</c>).</summary>
@@ -75,14 +73,17 @@ internal sealed partial class Typer(
     /// <summary>Whether the body was created with ANSI_NULLS off, under which <c>c = @x</c> is TRUE when both are null.</summary>
     private readonly bool ansiNullsOff = ansiNullsOff;
 
-    /// <summary>Whether the whole body is read uncommitted where it is used (see <see cref="ReadUncommitted"/>).</summary>
-    private bool BodyReadUncommitted { get; } = uncommittedReads;
+    /// <summary>How the whole body reads its tables where it is used (see <see cref="ReadAs"/>).</summary>
+    private RowsRead BodyRead { get; } = read;
 
     /// <summary>
-    /// Whether the statement being read may read uncommitted rows: the whole body is read so where it is used, or the
-    /// isolation level was set to READ UNCOMMITTED on the path to it.
+    /// How the statement being read reads its tables: as the whole body is read where it is used, and uncommitted where the
+    /// isolation level was set to READ UNCOMMITTED on a path to it.
     /// </summary>
-    private bool ReadUncommitted(ReadScope scope) => BodyReadUncommitted || scope.State.ReadUncommitted;
+    private RowsRead ReadAs(ReadScope scope) => BodyRead.With(new RowsRead(Uncommitted: scope.State.ReadUncommitted));
+
+    /// <summary>Whether every scan of the statement being read may meet a row twice (<see cref="RowsRead.MayRepeat"/>).</summary>
+    private bool MayRepeat(ReadScope scope) => ReadAs(scope).MayRepeat;
 
     /// <summary>
     /// The value a function's <c>RETURN</c> expression gives, read with no FROM in scope; its subqueries may read views and
@@ -224,18 +225,18 @@ internal sealed partial class Typer(
 
         Row Counted(CountedAs counted)
         {
-            var rows = cardinality.Of(query, scope, ReadUncommitted(scope), counted);
+            var rows = cardinality.Of(query, scope, MayRepeat(scope), counted);
             var committed = rows == IrCardinality.Many ? cardinality.Of(query, scope, readUncommitted: false, CountedAs.Committed) : rows;
-            var sought = committed != rows ? cardinality.Of(query, scope, ReadUncommitted(scope), CountedAs.Sought) : rows;
+            var sought = committed != rows ? cardinality.Of(query, scope, MayRepeat(scope), CountedAs.Sought) : rows;
             var isPlain = counted == CountedAs.Plain;
             return new Row([.. columns], unlisted, rows, [.. scope.Bound.Sources])
             {
                 Raced = rows != IrCardinality.One && cardinality.Guard(query, scope) is { Held: false, Found.At: var guard } ? guard : null,
                 CommittedRows = committed,
                 SoughtRows = sought,
-                RepeatedBy = sought != rows ? RepeatedRows.Note(cardinality.RepeatedBy(query, scope, ReadUncommitted(scope), counted), At) : null,
+                RepeatedBy = sought != rows ? RepeatedRows.Note(cardinality.RepeatedBy(query, scope, MayRepeat(scope), counted), At) : null,
                 Repeated = cardinality.RepeatedBySubquery(query, scope) is not null,
-                AtLeastOne = cardinality.Of(query, scope, ReadUncommitted(scope), counted, whateverRepeats: true) == IrCardinality.One,
+                AtLeastOne = cardinality.Of(query, scope, MayRepeat(scope), counted, whateverRepeats: true) == IrCardinality.One,
                 LookedUp = cardinality.LookedUp(bound, scope, isRelation: true, isPlain: isPlain),
                 LookedUpInTest = cardinality.LookedUp(bound, scope, isTest: true, isRelation: true, isPlain: isPlain),
                 Several = committed == IrCardinality.Many && SeveralObjects.Clause(query) is { } clause && !IsOneObject(query, clause, columns, scope),
@@ -262,7 +263,7 @@ internal sealed partial class Typer(
     /// <param name="entered">Its scope.</param>
     /// <param name="inFunction">Whether the statement is in a function's body, whose lookup is never a plain one, since the server may read the body as a part of the query that calls it.</param>
     internal IrCardinality Rows(QuerySpecification query, ReadScope entered, bool inFunction) =>
-        cardinality.Of(query, entered, ReadUncommitted(entered), !inFunction && Cardinality.IsPlainLookup(query, entered) ? CountedAs.Plain : CountedAs.Claimed);
+        cardinality.Of(query, entered, MayRepeat(entered), !inFunction && Cardinality.IsPlainLookup(query, entered) ? CountedAs.Plain : CountedAs.Claimed);
 
     /// <summary>The table column a select-list expression is, unchanged: a bare column reference without COLLATE.</summary>
     private TableColumn? Origin(ScalarExpression expression, ReadScope scope) =>
@@ -677,9 +678,13 @@ internal sealed partial class Typer(
         var again = column.ComputedExpression is { } computedBy ? ComputedAgainOf(table, computedBy) : null;
         var proof = scope.Facts.Proved(source, ColumnKey.Of(bound));
         var because = new List<IrNullReason>();
+        var isHistory = cardinality.MayBeHistory(source);
+        var isJudged = cardinality.IsJudged(source);
         if (!SchemaRules.IsNeverNull(model, table, column))
         {
-            var own = computed?.NullableBecause ?? [new IrNullReason(IrNullRule.NullableColumn, $"{table.Name}.{column.Name}")];
+            // A history row's computed column is what was stored, by the definition of its time, so it may be null whatever the expression is now.
+            var own = isHistory ? null : computed?.NullableBecause;
+            own ??= [new IrNullReason(IrNullRule.NullableColumn, $"{table.Name}.{column.Name}")];
             because.AddRange(proof == Facts.Proof.None ? own : Proved(own, again));
         }
 
@@ -719,7 +724,7 @@ internal sealed partial class Typer(
         {
             return json
                 ? new Value(content, [.. because], IsLiveJson: true) { IsLongJson = true }
-                : Value.Computed(new JsonTextShape(content) { Text = ColumnShape(table, table.Name.ToString(), column) as ScalarShape }, [.. because]);
+                : Value.Computed(new JsonTextShape(content) { Text = Stored() as ScalarShape }, [.. because]);
         }
 
         // A json column nests as JSON inside FOR JSON and the constructors (observed), but what it holds is data.
@@ -736,14 +741,18 @@ internal sealed partial class Typer(
         // What the filters prove of its values (Typer.Refinement.cs), unless the server may compute it again after them.
         var shape = (computed, proposed) switch
         {
-            ({ } stored, null) => stored.Shape,
+            ({ } stored, null) when !isHistory => stored.Shape,
             ({ } held, _) => OfTypeAlone(held.Shape, column.At)
-                ?? Unsupported(IrUnknownReason.UnsupportedExpression, $"{table.Name}.{column.Name} is a computed column of a row an INSTEAD OF trigger took, which is not modelled for what it holds.", column.At),
-            (_, null) => ColumnShape(table, table.Name.ToString(), column),
-            _ => SqlTypes.ToShape(SchemaRules.ProposedFacts(model, table, column), column.Type, column.At),
+                ?? Unsupported(IrUnknownReason.UnsupportedExpression, $"{table.Name}.{column.Name} is a computed column of a row {(proposed is null ? "of the table's history" : "an INSTEAD OF trigger took")}, which is not modelled for what it holds.", column.At),
+            _ => Stored(),
         };
         var value = Value.Computed(shape, [.. because]) with { MaskedBy = computed?.MaskedBy, ComputedAgain = again, Digits = IntDigits.OfType };
         return Filtered(value, source, ColumnKey.Of(bound), scope);
+
+        // What the column's type says, and what the table's CHECK constraints prove where they have judged the row.
+        Shape Stored() => proposed is null && isJudged
+            ? ColumnShape(table, table.Name.ToString(), column)
+            : SqlTypes.ToShape(SchemaRules.ProposedFacts(model, table, column), column.Type, column.At);
     }
 
     /// <summary>
@@ -1001,8 +1010,9 @@ internal sealed partial class Typer(
         if (CallClauses.Of(call) != Clause.None)
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"This form of call is not modelled: {Text(call)}", at));
 
-        // A function's body read in a statement that reads uncommitted reads its tables so too.
-        var (result, why) = summaries.Function(callee, at, ReadUncommitted(scope), source);
+        // A function's body read in a statement that reads uncommitted reads its tables so too. FOR SYSTEM_TIME doesn't reach it (observed:
+        // For_system_time_reaches_every_table_under_a_view_and_not_a_scalar_functions).
+        var (result, why) = summaries.Function(callee, at, ReadAs(scope) with { History = false, Versions = false }, source);
         if (result is null)
             return Value.Unknown(why!); // Never null: Find gives a return or why there is none.
 

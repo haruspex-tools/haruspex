@@ -65,18 +65,18 @@ internal sealed class FunctionSummaries
     /// <summary>The results assumed for the component being solved, at the current step.</summary>
     private Dictionary<ObjectName, FunctionReturn>? assumed;
 
-    /// <summary>Whether every body is read uncommitted, so that no key of what it reads holds.</summary>
-    private readonly bool uncommitted;
+    /// <summary>How every body reads its tables.</summary>
+    private readonly RowsRead read;
 
     /// <param name="model">The model whose functions these are.</param>
-    /// <param name="uncommitted">
-    /// Whether every body is read uncommitted, for calls in a statement that reads uncommitted, so that a key inside one no
+    /// <param name="read">
+    /// How every body reads its tables, for calls in a statement that reads uncommitted or by a scan, so that a key inside one no
     /// longer holds. A recursive function is not read so: it gives its declared type only, so that its named node
     /// (<see cref="Nodes"/>, which the IR's type table holds once) comes from the committed reading alone. That only claims less.
     /// </param>
-    public FunctionSummaries(DatabaseModel model, bool uncommitted)
+    public FunctionSummaries(DatabaseModel model, RowsRead read)
     {
-        this.uncommitted = uncommitted;
+        this.read = read;
         this.model = model;
         FindComponents();
     }
@@ -137,7 +137,7 @@ internal sealed class FunctionSummaries
             return;
         }
 
-        if (uncommitted)
+        if (read != default)
         {
             foreach (var member in members.Select(Scalar))
                 done[member.Name] = Read(member, summaries, header: true) with { Content = null, NullableBecause = [new IrNullReason(IrNullRule.FunctionResult, member.Span.ToString())] };
@@ -310,7 +310,7 @@ internal sealed class FunctionSummaries
             return HoldsAnyJson(resolved) ? declaredOnly with { Content = new NeverShape(at) } : declaredOnly;
 
         var parameters = function.Parameters.ToEquatableMap(p => new LocalName(p.Name), p => Parameter(p, nullOnNull, summaries.DeclaredParameters.Content(p, function.Span)));
-        var value = new Typer(model, function.Span, SchemaSearch.Within(function), summaries, parameters, function.AnsiNullsOff, uncommitted).Return(expression, function.Parameters);
+        var value = new Typer(model, function.Span, SchemaSearch.Within(function), summaries, parameters, function.AnsiNullsOff, read).Return(expression, function.Parameters);
 
         var content = !HoldsAnyJson(resolved) ? null : value switch
         {

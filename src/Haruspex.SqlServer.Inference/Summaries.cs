@@ -73,8 +73,10 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// <summary>The level each query is optimised at, which its hints may set apart from the database's.</summary>
     public QueryLevels Levels { get; } = new(model, queries);
 
-    private readonly FunctionSummaries functions = new(model, uncommitted: false);
-    private readonly FunctionSummaries uncommittedFunctions = new(model, uncommitted: true);
+    private readonly FunctionSummaries functions = new(model, default);
+
+    /// <summary>The scalar functions read in any other way than committed, by the way.</summary>
+    private readonly Dictionary<RowsRead, FunctionSummaries> otherwiseRead = [];
     private readonly ViewSummaries views = new(model);
     private readonly ProcedureCalls procedures = new(model, declarations);
 
@@ -160,15 +162,20 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public IReadOnlyDictionary<ObjectName, ObjectShape> Nodes => functions.Nodes;
 
     /// <summary>
-    /// What a call of the scalar function <paramref name="name"/> returns, or why it is not known; read uncommitted, the
-    /// keys of what its body reads don't hold, and a recursive one gives its declared type only.
+    /// What a call of the scalar function <paramref name="name"/> returns, or why it is not known; read uncommitted or by
+    /// a scan, the keys of what its body reads don't hold, and a recursive one gives its declared type only.
     /// </summary>
+    /// <param name="read">How its body reads its tables where it is called.</param>
     /// <param name="reader">The body that calls it, which reaches the function's.</param>
-    public FunctionSummaries.OneOf Function(ObjectName name, SourceLocation at, bool uncommitted, SourceSpan reader)
+    public FunctionSummaries.OneOf Function(ObjectName name, SourceLocation at, RowsRead read, SourceSpan reader)
     {
         if (model.FindFunction(name) is { } function)
             Reads.Reached(reader, function.Span);
-        return (uncommitted ? uncommittedFunctions : functions).Find(name, at, this);
+        if (read == default)
+            return functions.Find(name, at, this);
+        if (!otherwiseRead.TryGetValue(read, out var found))
+            otherwiseRead[read] = found = new FunctionSummaries(model, read);
+        return found.Find(name, at, this);
     }
 
     private readonly Dictionary<(ObjectName Name, bool Uncommitted), KeyedBy> lookedUp = [];
@@ -184,19 +191,21 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     }
 
     /// <summary>What a view holds, read once per way of reading it.</summary>
+    /// <param name="read">How it is read.</param>
     /// <param name="reader">The body that reads it, which reaches the view's.</param>
-    public LocalRelationValues View(View view, bool uncommitted, SourceSpan reader)
+    public LocalRelationValues View(View view, RowsRead read, SourceSpan reader)
     {
         Reads.Reached(reader, view.Span);
-        return views.Read(view, uncommitted, this);
+        return views.Read(view, read, this);
     }
 
     /// <summary>What a call of a table-valued function holds, with its parameters holding <paramref name="arguments"/>.</summary>
+    /// <param name="read">How it is read.</param>
     /// <param name="reader">The body that calls it, which reaches the function's.</param>
-    public LocalRelationValues TableFunction(Function function, EquatableMap<LocalName, Value> arguments, bool uncommitted, SourceSpan reader)
+    public LocalRelationValues TableFunction(Function function, EquatableMap<LocalName, Value> arguments, RowsRead read, SourceSpan reader)
     {
         Reads.Reached(reader, function.Span);
-        return views.Function(function, arguments, uncommitted, this);
+        return views.Function(function, arguments, read, this);
     }
 
     /// <summary>One procedure's results, as the outermost call.</summary>

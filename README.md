@@ -563,9 +563,6 @@ to check it where a query can.
   the server sends `{…},{…}`, which isn't JSON, so the generated function throws. `json_query` and `OPENJSON` in the SQL itself read the
   first object and drop the rest without an error. Each such query gets a warning ([HAR2111](docs/diagnostics/HAR2111.md)), except where its text is
   put in an array, or may be, or is only tested. A query by a whole key gets none, and a scan that meets its row twice makes two of it all the same.
-- **A read `FOR SYSTEM_TIME`** is claimed to satisfy the table's `CHECK` constraints, and `AS OF` its keys too. A history row may be
-  older than either, though SQL Server trusts the constraint, so it can hold a value outside the claimed set or range, and two rows
-  can share a key.
 - **A read of uncommitted data**, under `NOLOCK` or `READ UNCOMMITTED`, keeps what the table's `CHECK` constraints prove, though it
   can return a row that a `CHECK` is about to refuse.
 - **A columnstore index, an indexed view or a security policy that the source doesn't show**, because it was added on the server or by another project's scripts. Over a table with either of the

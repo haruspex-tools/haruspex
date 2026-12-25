@@ -10,11 +10,14 @@ namespace Haruspex.SqlServer.Semantics;
 public sealed record BoundSource(string? Alias, SourceTarget Target, OptionalSide? Optional, TableReference Syntax)
 {
     /// <summary>
-    /// Whether it is read <c>FOR SYSTEM_TIME</c> <c>ALL</c>, <c>BETWEEN</c>, <c>FROM … TO</c> or <c>CONTAINED IN</c>, which returns
-    /// a system-versioned table's history rows too, one per version of a key; so no key of it holds. <c>AS OF</c> returns one
-    /// version, and is not history.
+    /// Whether it is read <c>FOR SYSTEM_TIME</c>, in any form, which returns a system-versioned table's history rows too. On a view it
+    /// applies to every table under it. No constraint of the table judged such a row, so none proves anything of it, and no key holds:
+    /// <c>ALL</c> and its kind return one row per version of a key, and <c>AS OF</c> can meet a row in both the table and its history.
     /// </summary>
     public bool History { get; init; }
+
+    /// <summary>Whether that is in a form other than <c>AS OF</c>, which returns a row for each version of a key, so that a lookup by a whole key is a list.</summary>
+    public bool HasVersions { get; init; }
 
     /// <summary>
     /// Whether it is read with a <c>NOLOCK</c> or <c>READUNCOMMITTED</c> hint, which on a view applies to every table under it. A

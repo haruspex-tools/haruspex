@@ -40,6 +40,13 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
         init;
     } = [];
 
+    /// <summary>The keys it would have were every row read committed too, for the warning HAR2111 alone: those that <c>NOLOCK</c> or <c>AS OF</c> in its own query takes away, and <see cref="SoughtKeys"/>.</summary>
+    public EquatableArray<RelationKey> CommittedKeys
+    {
+        get => field.Count == 0 ? SoughtKeys : field;
+        init;
+    } = [];
+
     /// <summary>What it is where a plain lookup that is a statement's own query reads it (<see cref="Row.AsPlain"/>); null where its own query isn't one, or is the same either way.</summary>
     public LocalRelationValues? AsPlain { get; init; }
 

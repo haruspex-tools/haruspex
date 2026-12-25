@@ -14,7 +14,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="model">The model whose views and functions these are.</param>
 internal sealed class ViewSummaries(DatabaseModel model)
 {
-    private readonly Dictionary<(ObjectName, bool), LocalRelationValues> done = [];
+    private readonly Dictionary<(ObjectName, RowsRead), LocalRelationValues> done = [];
     private readonly HashSet<ObjectName> reading = [];
     private readonly Dictionary<Reading, LocalRelationValues> calls = [];
 
@@ -23,11 +23,11 @@ internal sealed class ViewSummaries(DatabaseModel model)
     /// function's query read with them (<see cref="Typer.ReadInline"/>), a multi-statement one's declared return
     /// table (<see cref="Walker.ReadReturnTable"/>), a CLR one's declared columns (<see cref="Typer.ReadClrTable"/>).
     /// </summary>
-    /// <param name="uncommitted">Whether it is read uncommitted (Cardinality.cs), so that no key of what it reads holds.</param>
+    /// <param name="read">How it reads its tables here.</param>
     /// <param name="summaries">What the function's body may ask of the document's other objects.</param>
-    public LocalRelationValues Function(Function function, EquatableMap<LocalName, Value> arguments, bool uncommitted, Summaries summaries)
+    public LocalRelationValues Function(Function function, EquatableMap<LocalName, Value> arguments, RowsRead read, Summaries summaries)
     {
-        var key = new Reading(function.Name, uncommitted, arguments);
+        var key = new Reading(function.Name, read, arguments);
         if (calls.TryGetValue(key, out var found))
             return found;
         if (!reading.Add(function.Name))
@@ -37,9 +37,9 @@ internal sealed class ViewSummaries(DatabaseModel model)
         {
             found = function switch
             {
-                InlineFunction inline => new Typer(model, function.Span, SchemaSearch.Within(function), summaries, arguments, function.AnsiNullsOff, uncommitted).ReadInline(inline),
-                TableFunction { Body: ClrBody } external => new Typer(model, function.Span, SchemaSearch.Within(function), summaries, arguments, function.AnsiNullsOff, uncommitted).ReadClrTable(external),
-                TableFunction declared => new Walker(model, function.Span, SchemaSearch.Within(function), summaries, arguments, ansiNullsOff: function.AnsiNullsOff, uncommittedReads: uncommitted).ReadReturnTable(declared),
+                InlineFunction inline => new Typer(model, function.Span, SchemaSearch.Within(function), summaries, arguments, function.AnsiNullsOff, read).ReadInline(inline),
+                TableFunction { Body: ClrBody } external => new Typer(model, function.Span, SchemaSearch.Within(function), summaries, arguments, function.AnsiNullsOff, read).ReadClrTable(external),
+                TableFunction declared => new Walker(model, function.Span, SchemaSearch.Within(function), summaries, arguments, ansiNullsOff: function.AnsiNullsOff, read: read).ReadReturnTable(declared),
                 _ => throw new ArgumentException("Not a table-valued function.", nameof(function)),
             };
         }
@@ -55,15 +55,14 @@ internal sealed class ViewSummaries(DatabaseModel model)
     /// <summary>A placeholder location for an unknown about the view as a whole; each read reports its own location instead.</summary>
     private static readonly Diagnostics.SourceLocation Nowhere = new("", 0, 0);
 
-    /// <summary>A view's rows, read once per document and per way of reading it: committed, or uncommitted inside too.</summary>
-    /// <param name="uncommitted">
-    /// Whether it is read uncommitted: under a NOLOCK or READUNCOMMITTED hint on it, which applies to every table under it, or
-    /// in a statement that reads uncommitted. Then no key of the tables inside holds.
+    /// <summary>A view's rows, read once per document and per way of reading it.</summary>
+    /// <param name="read">
+    /// How it is read: a hint or a <c>FOR SYSTEM_TIME</c> on it applies to every table under it, as the level of the statement that reads it does.
     /// </param>
     /// <param name="summaries">What the view's body may ask of the document's other objects.</param>
-    public LocalRelationValues Read(View view, bool uncommitted, Summaries summaries)
+    public LocalRelationValues Read(View view, RowsRead read, Summaries summaries)
     {
-        if (done.TryGetValue((view.Name, uncommitted), out var found))
+        if (done.TryGetValue((view.Name, read), out var found))
             return found;
 
         // A view created and altered, or defined twice, depends on the order the scripts run (Sources).
@@ -74,20 +73,20 @@ internal sealed class ViewSummaries(DatabaseModel model)
 
         try
         {
-            found = new Typer(model, view.Span, SchemaSearch.Within(view), summaries, ansiNullsOff: view.AnsiNullsOff, uncommittedReads: uncommitted).ReadView(view);
+            found = new Typer(model, view.Span, SchemaSearch.Within(view), summaries, ansiNullsOff: view.AnsiNullsOff, read: read).ReadView(view);
         }
         finally
         {
             reading.Remove(view.Name);
         }
 
-        done[(view.Name, uncommitted)] = found;
+        done[(view.Name, read)] = found;
         return found;
     }
 
     /// <summary>
-    /// One reading of a table-valued function: the function, whether it is read uncommitted, and each argument's value by its
+    /// One reading of a table-valued function: the function, how it reads its tables, and each argument's value by its
     /// parameter. Two calls with equal arguments, compared by value, read the same rows.
     /// </summary>
-    private sealed record Reading(ObjectName Function, bool Uncommitted, EquatableMap<LocalName, Value> Arguments);
+    private sealed record Reading(ObjectName Function, RowsRead Read, EquatableMap<LocalName, Value> Arguments);
 }
