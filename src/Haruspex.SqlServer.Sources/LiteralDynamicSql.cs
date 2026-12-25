@@ -60,6 +60,11 @@ internal static partial class LiteralDynamicSql
         _ => null,
     };
 
+    /// <summary>Whether <paramref name="statement"/> runs a procedure named with a database (<c>stock.sys.sp_executesql</c>), whose text then runs in that one.</summary>
+    /// <param name="statement">The statement.</param>
+    public static bool RunsElsewhere(TSqlStatement statement) =>
+        Run(statement) is ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name.DatabaseIdentifier: not null };
+
     /// <summary>
     /// The text an argument of a procedure is written as; null when it isn't literal. In quotation marks or brackets it is a name to the parser,
     /// which the server passes as text.

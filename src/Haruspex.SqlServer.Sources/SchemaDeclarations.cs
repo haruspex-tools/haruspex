@@ -504,7 +504,7 @@ internal sealed class SchemaDeclarations
             foreach (var table in Tables.Values.Where(t => change.Schema is null || t.Name.Schema.Equals(change.Schema, StringComparison.OrdinalIgnoreCase)))
             {
                 foreach (var check in table.Checks.Select(c => c.Name).OfType<string>().Where(n => change.Name.Equals(n, StringComparison.OrdinalIgnoreCase)))
-                    enforcement.Add(new Enforcement(table.Name, true, false, [check], change.At, enforcement.Count, false));
+                    enforcement.Add(new Enforcement(table.Name, true, false, [check], change.At, enforcement.Count, false, null));
                 foreach (var key in table.UniqueKeys.Where(k => change.Name.Equals(k.Name, StringComparison.OrdinalIgnoreCase)))
                     disables.Add(new KeyDisable(table.Name, true, key.Name, change.At));
             }

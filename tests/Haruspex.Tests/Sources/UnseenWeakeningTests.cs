@@ -75,6 +75,59 @@ public class UnseenWeakeningTests
         Assert.Equal(trusted, Trusted(Read(("bin.sql", $"{Bin}EXEC sp_MSforeachtable 'ALTER TABLE ? NOCHECK CONSTRAINT ALL';\nGO\n{script}"))).Check);
     }
 
+    private const string Check = "ALTER TABLE dbo.bin WITH CHECK CHECK CONSTRAINT ALL";
+
+    [Theory]
+
+    // What may stop it, or have it run in another database.
+    [InlineData($"{NoCheck};\nGO\nIF 1 = 1 RETURN; {Check};", false)]
+    [InlineData($"{NoCheck}; IF 1 = 1 RETURN; {Check};", false)]
+    [InlineData($"{NoCheck};\nGO\nIF 1 = 1 GOTO past; {Check}; past: PRINT 1;", false)]
+    [InlineData($"{NoCheck};\nGO\nIF 1 = 1 THROW 50000, 'no', 1; {Check};", false)]
+    [InlineData($"{NoCheck};\nGO\nUSE stock;\nGO\n{Check};", false)]
+    [InlineData($"{NoCheck};\nGO\nIF @@ERROR <> 0 SET NOEXEC ON;\nGO\n{Check};", false)]
+    [InlineData($"{NoCheck};\nGO\nALTER TABLE stock.dbo.bin WITH CHECK CHECK CONSTRAINT ALL;", false)]
+    [InlineData($"{NoCheck};\nGO\nBEGIN TRAN; {Check}; ROLLBACK;", false)]
+    [InlineData("EXEC ('USE stock; ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL');\nGO\nALTER TABLE dbo.bin WITH CHECK CHECK CONSTRAINT ALL;", false)]
+    [InlineData($"{NoCheck};\nGO\nSET FMTONLY ON;\nGO\n{Check};", false)]
+    [InlineData($"{NoCheck};\nGO\nSET SHOWPLAN_ALL ON;\nGO\n{Check};", false)]
+    [InlineData($"{NoCheck};\nGO\nSET SHOWPLAN_TEXT ON;\nGO\n{Check};", false)]
+    [InlineData($"{NoCheck};\nGO\nSET SHOWPLAN_XML ON;\nGO\n{Check};", false)]
+    [InlineData($"{NoCheck};\nGO\nSET NOCOUNT, NOEXEC ON;\nGO\n{Check};", false)]
+    [InlineData($"EXEC stock.sys.sp_executesql N'{NoCheck}';\nGO\n{Check};", false)]
+    [InlineData($"EXEC stock.sys.sp_MSforeachtable 'ALTER TABLE ? NOCHECK CONSTRAINT ALL';\nGO\n{Check};", false)]
+
+    // A transaction that began after the NOCHECK and that nothing certainly commits: closing the connection undoes it.
+    [InlineData($"{NoCheck};\nGO\nBEGIN TRAN; {Check};", false)]
+    [InlineData($"{NoCheck};\nGO\nBEGIN TRAN; {Check}; IF @@ERROR = 0 COMMIT;", false)]
+    [InlineData($"{NoCheck};\nGO\nBEGIN TRAN; {Check}; IF 1 = 1 RETURN; COMMIT;", false)]
+    [InlineData($"{NoCheck};\nGO\nBEGIN TRAN; BEGIN TRAN; {Check}; COMMIT;", false)]
+    [InlineData($"{NoCheck};\nGO\nBEGIN TRAN; BEGIN TRAN; {Check}; IF 1 = 1 RETURN; COMMIT;\nGO\nCOMMIT;", false)]
+    [InlineData($"BEGIN TRAN; {NoCheck}; COMMIT; BEGIN TRAN; {Check};", false)]
+    [InlineData($"BEGIN TRAN; {NoCheck}; IF 1 = 1 COMMIT; BEGIN TRAN; {Check};", false)]
+    [InlineData($"SET IMPLICIT_TRANSACTIONS ON; {NoCheck}; COMMIT; SELECT 1 FROM dbo.bin; {Check};", false)]
+    [InlineData($"SET ANSI_DEFAULTS ON; {NoCheck}; COMMIT; SELECT 1 FROM dbo.bin; {Check};", false)]
+    [InlineData($"BEGIN TRAN; {NoCheck}; INSERT dbo.bin VALUES (1, 1); {Check}; COMMIT;", true)]
+    [InlineData($"BEGIN TRAN; {NoCheck}; INSERT dbo.bin VALUES (1, 1); {Check};", true)]
+    [InlineData($"{NoCheck};\nGO\nBEGIN TRAN; {Check};\nGO\nCOMMIT;", true)]
+    [InlineData($"{NoCheck};\nGO\nBEGIN TRAN; BEGIN TRAN; {Check}; COMMIT; COMMIT;", true)]
+    [InlineData($"BEGIN TRAN; {NoCheck}; COMMIT; {Check};", true)]
+    [InlineData($"{NoCheck};\nGO\nBEGIN TRAN; {Check}; IF 1 = 1 RETURN;\nGO\nCOMMIT;", true)]
+    [InlineData($"IF 1 = 2 RETURN; {NoCheck}; BEGIN TRAN; {Check}; COMMIT;", true)]
+    [InlineData($"{NoCheck};\nGO\nSET NOCOUNT, XACT_ABORT ON; SET ANSI_NULLS ON;\nGO\n{Check};", true)]
+    [InlineData($"EXEC sys.sp_executesql N'{NoCheck}';\nGO\n{Check};", true)]
+
+    // What stops both or neither, or another batch than its own.
+    [InlineData($"{NoCheck};\nGO\n{Check};", true)]
+    [InlineData($"USE stock;\nGO\n{NoCheck};\nGO\n{Check};", true)]
+    [InlineData($"IF 1 = 1 RETURN; {NoCheck}; {Check};", true)]
+    [InlineData($"{NoCheck}; IF 1 = 1 RETURN;\nGO\n{Check};", true)]
+    [InlineData($"{NoCheck};\nGO\nCREATE PROCEDURE dbo.load AS RETURN;\nGO\n{Check};", true)]
+    [InlineData($"{NoCheck}; {Check}; IF 1 = 1 RETURN; PRINT 1;", true)]
+    [InlineData("ALTER TABLE stock.dbo.bin NOCHECK CONSTRAINT ALL; ALTER TABLE stock.dbo.bin WITH CHECK CHECK CONSTRAINT ALL;", true)]
+    public void A_script_s_own_statement_validates_a_check_only_where_it_certainly_runs_on_that_table(string script, bool trusted) =>
+        Assert.Equal(trusted, Trusted(Read(("bin.sql", Bin + script))).Check);
+
     [Fact]
     public void A_body_or_a_deployment_script_restores_no_check_by_dynamic_sql()
     {
@@ -139,6 +192,10 @@ public class UnseenWeakeningTests
         Assert.True(Trusted(Read(("bin.sql", "IF OBJECT_ID('dbo.bin') IS NOT NULL EXEC ('DROP TABLE dbo.bin');\nGO\n" + Bin))).Definition);
         Assert.False(Trusted(Read(("bin.sql", Bin), ("drop.sql", drop))).Definition);
         Assert.False(Trusted(Read(("bin.sql", "CREATE PROCEDURE dbo.clear AS EXEC ('DROP TABLE dbo.bin');\nGO\n" + Bin))).Definition);
+
+        // Through a variable too, but a body may run after the table is made.
+        Assert.True(Trusted(Read(("bin.sql", "DROP TABLE dbo.[$(Table)];\nGO\n" + Bin))).Definition);
+        Assert.False(Trusted(Read(("bin.sql", "CREATE PROCEDURE dbo.clear AS DROP TABLE dbo.[$(Table)];\nGO\n" + Bin))).Definition);
     }
 
     [Fact]
@@ -212,6 +269,10 @@ public class UnseenWeakeningTests
 
         Assert.NotNull(Defined(NoCheck, out _).Checks[0].DisabledAt);
         Assert.Null(Defined("ALTER TABLE dbo.other NOCHECK CONSTRAINT ALL", out _).Checks[0].DisabledAt);
+
+        // Both through a variable, whose values the deployment may make the same.
+        Assert.NotNull(Defined("ALTER TABLE [$(Owner)].bin NOCHECK CONSTRAINT ALL", out _).Checks[0].DisabledAt);
+        Assert.Null(Defined("ALTER TABLE [$(Owner)].other NOCHECK CONSTRAINT ALL", out _).Checks[0].DisabledAt);
         Defined("ALTER TABLE dbo.bin ALTER COLUMN qty int NULL", out var altered);
         Defined("ALTER TABLE dbo.other ALTER COLUMN qty int NULL", out var other);
         Assert.NotNull(altered);

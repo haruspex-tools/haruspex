@@ -102,11 +102,11 @@ internal static class WeakeningStatements
         var batches = written.ToHashSet<object>(ReferenceEqualityComparer.Instance);
 
         // The statements that define what they create, and those that certainly run, in the order written. Dynamic SQL defines nothing, and runs for certain only
-        // where the statement that runs it does.
+        // where the statement that runs it does, in the script's database where it names no other.
         var topLevel = run is null ? batches : [];
         var found = new Found();
         root.Accept(found);
-        var certain = run is null or { IsCertain: true } ? batches : [];
+        var certain = run is null || (run.IsCertain && !found.Statements.OfType<UseStatement>().Any()) ? batches : [];
         SourceLocation At(TSqlFragment fragment) => run?.At ?? SyntaxReader.Span(file, fragment).Start;
 
         // The tables this script defines, each with where its CREATE TABLE ends; and the module bodies, which may run at any time.
@@ -115,13 +115,17 @@ internal static class WeakeningStatements
             .ToEquatableMap(g => g.Key, g => g.Max(c => c.StartOffset));
         var bodies = new ModuleBodies([.. written.Where(s => s is ProcedureStatementBody or FunctionStatementBody or TriggerStatementBody)]);
 
+        var progress = new ScriptProgress(into, root is TSqlScript { Batches: var all } ? [.. all.Select(b => b.StartOffset)] : [], batches);
         foreach (var statement in found.Statements)
         {
+            if (!bodies.Holds(statement))
+                progress.Pass(statement);
+
             switch (statement)
             {
                 case AlterTableConstraintModificationStatement change:
                     if (run is null || change.ConstraintEnforcement == ConstraintEnforcement.NoCheck)
-                        ReadEnforcement(change, At(change), certain.Contains(change), into);
+                        ReadEnforcement(change, At(change), certain.Contains(change), progress, into);
                     break;
                 case BulkInsertBase bulk when !bulk.Options.Any(o => o.OptionKind == BulkInsertOptionKind.CheckConstraints):
                     Unchecked(bulk.To, At(bulk), certain.Contains(bulk), into);
@@ -165,7 +169,7 @@ internal static class WeakeningStatements
                 ReadDeployedModule(statement, file, At(statement), caller && !inBody, into);
 
             // Dynamic SQL written as literals: a batch of its own. In a body or a deployment script it runs at any time, and its names are the caller's.
-            var isCertain = certain.Contains(statement);
+            var isCertain = certain.Contains(statement) && !LiteralDynamicSql.RunsElsewhere(statement);
             var after = inBody ? [] : defined;
             void ReadDynamic(TSqlScript dynamic, DynamicRun how) =>
                 Read(dynamic, dynamic.Batches.SelectMany(b => b.Statements), file, into, inBody || deployment, inBody || caller, how);
@@ -292,24 +296,29 @@ internal static class WeakeningStatements
     /// A NOCHECK CONSTRAINT or WITH CHECK CHECK CONSTRAINT. A plain CHECK CONSTRAINT enables without validating, leaving the rows
     /// written meanwhile (the constraint stays not trusted), so it restores nothing and isn't recorded.
     /// </summary>
-    private static void ReadEnforcement(AlterTableConstraintModificationStatement change, SourceLocation at, bool topLevel, SchemaDeclarations into)
+    private static void ReadEnforcement(AlterTableConstraintModificationStatement change, SourceLocation at, bool topLevel, ScriptProgress progress, SchemaDeclarations into)
     {
         var validates = change.ConstraintEnforcement == ConstraintEnforcement.Check && change.ExistingRowsCheckEnforcement == ConstraintEnforcement.Check;
         if (change.ConstraintEnforcement != ConstraintEnforcement.NoCheck && !validates)
             return;
-        into.Enforcement.Add(new Enforcement(
+        var enforcement = new Enforcement(
             NameOf(change.SchemaObjectName),
             HasSchema(change.SchemaObjectName),
             validates,
             change.All ? null : [.. change.ConstraintNames.Select(n => n.Value)],
             at,
             into.Enforcement.Count,
-            topLevel));
+            topLevel,
+            change.SchemaObjectName.DatabaseIdentifier?.Value);
+        if (validates)
+            progress.Validate(enforcement);
+        else
+            into.Enforcement.Add(enforcement);
     }
 
     /// <summary>A load that writes rows without checking them, which leaves every check of its table as NOCHECK CONSTRAINT ALL does.</summary>
     private static void Unchecked(SchemaObjectName table, SourceLocation at, bool topLevel, SchemaDeclarations into) =>
-        into.Enforcement.Add(new Enforcement(NameOf(table), HasSchema(table), false, null, at, into.Enforcement.Count, topLevel));
+        into.Enforcement.Add(new Enforcement(NameOf(table), HasSchema(table), false, null, at, into.Enforcement.Count, topLevel, table.DatabaseIdentifier?.Value));
 
     /// <summary>
     /// A statement that may stop a key being enforced (<see cref="KeyDisable"/>): <c>ALTER INDEX … DISABLE</c>, <c>ALTER TABLE …

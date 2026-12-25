@@ -12,8 +12,15 @@ namespace Haruspex.SqlServer.Sources;
 /// <param name="At">Where it is.</param>
 /// <param name="Order">Its position among all such statements, in reading order.</param>
 /// <param name="TopLevel">Whether it is a statement of a batch, rather than inside IF, a block, or a body.</param>
-internal sealed record Enforcement(ObjectName Table, bool Qualified, bool Validates, EquatableArray<string>? Constraints, SourceLocation At, int Order, bool TopLevel)
+/// <param name="Database">The database its table is named in; null when it names none.</param>
+internal sealed record Enforcement(ObjectName Table, bool Qualified, bool Validates, EquatableArray<string>? Constraints, SourceLocation At, int Order, bool TopLevel, string? Database)
 {
+    /// <summary>
+    /// For one that validates, the order from which it runs, and stands, whenever the statement of that order did, and in the same database: that of the first
+    /// after the last thing before it that may stop it, undo it or change the database (<see cref="ScriptProgress"/>).
+    /// </summary>
+    public int CertainSince { get; init; }
+
     /// <summary>
     /// Whether it may be about this table: the one it names, or, when its name has no schema, any table of that
     /// name, since SQL Server looks in the caller's default schema first and the source does not say whose.
