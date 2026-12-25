@@ -828,7 +828,7 @@ internal static partial class ParameterReads
     /// <summary>The parameter's whole value: an object or array, never a scalar or null (observed: 13609 at the root).</summary>
     private static Shape? Root(Node root)
     {
-        var variants = Variants(root, root: true);
+        var variants = Variants(root, root: true, kept: false);
         return variants.Count switch
         {
             0 => null,
@@ -841,26 +841,36 @@ internal static partial class ParameterReads
     /// The shapes a node allows, but null, which its field says: what it keeps less what fails. Where that leaves nothing, every
     /// kind kept is allowed: a contradiction claims nothing, and allowing more only moves a failure to the server.
     /// </summary>
-    private static List<Shape> Variants(Node node, bool root)
+    /// <param name="node">The place, whose own <see cref="Node.Keeps"/> says only what the reads of it keep, as the warnings need it.</param>
+    /// <param name="root">Whether it is the parameter's whole value.</param>
+    /// <param name="kept">
+    /// Whether it is under an object a read keeps whole, which so keeps every value here, however this place's own reads cut it or lose it
+    /// (observed in <c>A_key_of_an_object_kept_whole_keeps_any_value</c>): any JSON, less what fails.
+    /// </param>
+    private static List<Shape> Variants(Node node, bool root, bool kept)
     {
-        var allowed = node.Keeps & ~node.Fails & ~Kinds.Null;
+        if (kept && !FailsAnywhere(node))
+            return [new AnyJsonShape()];
+        var keeps = kept ? Kinds.Scalars | Kinds.Object | Kinds.Array : node.Keeps & ~Kinds.Null;
+        var allowed = keeps & ~node.Fails;
         if (root)
             allowed &= Kinds.Object | Kinds.Array;
         if (allowed == Kinds.None)
-            allowed = node.Keeps & ~Kinds.Null & (root ? Kinds.Object | Kinds.Array : ~Kinds.None);
+            allowed = root ? keeps & (Kinds.Object | Kinds.Array) : keeps;
 
         var variants = new List<Shape>();
         if ((allowed & Kinds.String) != 0)
-            variants.Add(new ScalarShape(Join(node.Strings, AnyString), null));
+            variants.Add(new ScalarShape(kept ? AnyString : Join(node.Strings, AnyString), null));
         if ((allowed & Kinds.Number) != 0)
-            variants.Add(new ScalarShape(Join(node.Numbers, AnyNumber), null));
+            variants.Add(new ScalarShape(kept ? AnyNumber : Join(node.Numbers, AnyNumber), null));
         if ((allowed & Kinds.Boolean) != 0)
             variants.Add(new ScalarShape(new IrScalar(IrScalarKind.Boolean, null, null), null));
 
         // Where the elements are read themselves and nothing reads a key here, the place is any object or array, as OPENJSON without WITH
         // leaves it.
-        var whole = (node.Whole || node.Row is not null) && node.Fields.Count == 0 && node.Row is not { Fields.Count: > 0 };
-        if (whole && (allowed & (Kinds.Object | Kinds.Array)) == (Kinds.Object | Kinds.Array))
+        var whole = kept || node.Whole;
+        var bare = node.Fields.Count == 0 && node.Row is not { Fields.Count: > 0 };
+        if (bare && (whole || node.Row is not null) && (allowed & (Kinds.Object | Kinds.Array)) == (Kinds.Object | Kinds.Array))
         {
             variants.Add(new AnyJsonShape(ObjectOrArray: true));
             return variants;
@@ -870,7 +880,7 @@ internal static partial class ParameterReads
         {
             // A column that fails on an object fails on one in the array's place too, whatever its keys, but the empty one.
             var refused = node.Row is { } r && (r.Fails & Kinds.Object) != 0;
-            var described = refused ? null : Object(Node.Merge(node, node.Row), open: node.Whole || node.WholeObject);
+            var described = refused ? null : Object(Node.Merge(node, node.Row), open: whole || node.WholeObject);
             if (described is not null)
                 variants.Add(described);
 
@@ -885,7 +895,7 @@ internal static partial class ParameterReads
         }
         if ((allowed & Kinds.Array) != 0)
         {
-            if (node.Whole)
+            if (whole)
             {
                 variants.Add(new ArrayShape(new AnyJsonShape(), node.NullBecause is { } because ? [because] : []));
             }
@@ -903,24 +913,32 @@ internal static partial class ParameterReads
     /// <summary>
     /// What an array's element may be, but null: what the columns keep of it, which is the object the keys describe and a plain value where a
     /// column reads the element itself. Where one returns it as JSON, that is any object or array, but no plain value, which it gives NULL for
-    /// (observed in <c>An_element_read_itself_and_by_a_key_is_a_plain_value_or_the_object</c>), less what a strict column fails on: both, where it
-    /// reads the element itself, and an array or an object without the key, where it reads a key.
+    /// (observed in <c>An_element_read_itself_and_by_a_key_is_a_plain_value_or_the_object</c>), less what a column certain to run fails on: both,
+    /// where a strict one reads the element itself, an array or an object without the key, where a strict one reads a key, and any value of a key its
+    /// column can't convert.
     /// </summary>
     private static List<Shape> Items(Node row)
     {
-        var items = Variants(row, root: false);
+        var items = Variants(row, root: false, kept: false);
         if (!row.Whole)
             return items;
-        Shape? returned = (row.Fails & (Kinds.Object | Kinds.Array)) == 0 ? new AnyJsonShape(ObjectOrArray: true)
-            : (row.Fails & Kinds.Object) == 0 && Object(row, open: true) is { } keyed ? new ObjectShape([.. keyed.Fields.Where(f => f.Presence == IrPresence.Always).Select(f => f with { Type = new AnyJsonShape() })]) { Open = true }
-            : null;
-        return [.. items.OfType<ScalarShape>(), .. returned is null ? Array.Empty<Shape>() : [returned]];
+        var fails = (row.Fails & (Kinds.Object | Kinds.Array)) != 0 || row.Fields.Values.Any(FailsAnywhere);
+        var returned = fails ? Variants(row, root: false, kept: true).FindAll(v => v is not ScalarShape) : [new AnyJsonShape(ObjectOrArray: true)];
+        return [.. items.OfType<ScalarShape>(), .. returned];
     }
 
     /// <summary>
+    /// Whether a read certain to run fails on a value of <paramref name="node"/>, or of a key below it, in the object itself or as a row, or on every
+    /// object read as a row beside its keys. What else fails on a whole row fails on a kind of element, which an array under an object kept whole
+    /// doesn't say.
+    /// </summary>
+    private static bool FailsAnywhere(Node node) =>
+        node.Fails != Kinds.None || node.Fields.Values.Any(FailsAnywhere) || (node.Row is { Fields.Count: > 0 } row && ((row.Fails & Kinds.Object) != 0 || row.Fields.Values.Any(FailsAnywhere)));
+
+    /// <summary>
     /// The object a node is read as: each key a read names, required where a strict read certain to run is, and nullable where its
-    /// value may be JSON null. Closed unless a read keeps it whole (decision 0009: a key no read names is lost). Null when a key it
-    /// requires allows nothing, so no object is.
+    /// value may be JSON null. Closed unless a read keeps it whole (decision 0009: a key no read names is lost), which keeps what each key
+    /// holds as well. Null when a key it requires allows nothing, so no object is.
     /// </summary>
     private static ObjectShape? Object(Node node, bool open)
     {
@@ -931,7 +949,7 @@ internal static partial class ParameterReads
             var mayBeRequired = !required && (child.MayFail & Kinds.Missing) != 0;
             var because = (child.Keeps & Kinds.Null) != 0 && (child.Fails & Kinds.Null) == 0 ? child.NullBecause : null;
             var nullable = because is not null;
-            var variants = Variants(child, root: false);
+            var variants = Variants(child, root: false, kept: open);
             if (variants.Count == 0 && !nullable)
             {
                 if (required)

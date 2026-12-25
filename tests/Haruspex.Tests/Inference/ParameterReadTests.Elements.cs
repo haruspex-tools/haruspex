@@ -140,7 +140,7 @@ public partial class ParameterReadTests
 
     /// <summary>
     /// What a strict column fails on is no item, though <c>AS JSON</c> would return it: no object or array where it reads the element itself, and no
-    /// array, or object without the key, where it reads a key. The key's value is any the object returned whole may hold.
+    /// array, or object without the key, where it reads a key. The key's value is any plain one, however its own column cuts it.
     /// </summary>
     [Theory]
     [InlineData("nvarchar(max)")]
@@ -158,7 +158,7 @@ public partial class ParameterReadTests
         Assert.True(item.Open);
         var key = Assert.Single(item.Fields, f => f.Presence == IrPresence.Always);
         Assert.Equal("n", key.Name);
-        Assert.Equal(new IrAnyJson(), key.Type);
+        Assert.Equal([new(IrScalarKind.String, null, null), new(IrScalarKind.Number, null, null), new(IrScalarKind.Boolean, null, null)], Assert.IsType<IrUnion>(key.Type).Variants.Cast<IrScalar>());
         Assert.True(key.Nullable);
 
         // Not certain to run, it fails no call for certain, so every object and array is an item.
@@ -175,7 +175,7 @@ public partial class ParameterReadTests
     {
         Assert.Equal([IrScalarKind.String], Elements("id json '$', n int '$.n'").Plain);
         Assert.Equal([IrScalarKind.String], Elements("id json '$', n int '$.n'", "json").Plain);
-        var bytes = Assert.IsType<IrUnion>(Elements("id varbinary(9) 'strict $', n int '$.n'", "json").Array.Items);
+        var bytes = Assert.IsType<IrUnion>(Elements("id varbinary(9) 'strict $', n varchar(3) '$.n'", "json").Array.Items);
         Assert.Equal([IrScalarKind.String, IrScalarKind.Number, IrScalarKind.Boolean], bytes.Variants.OfType<IrScalar>().Select(s => s.Kind));
         Assert.Equal(ObjectOrArray, bytes.Variants[^1]);
         Assert.Empty(Assert.IsType<IrUnion>(Elements("id varbinary(9) '$', n int '$.n'").Array.Items).Variants.OfType<IrAnyJson>());

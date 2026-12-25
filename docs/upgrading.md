@@ -275,6 +275,11 @@ examples of what 0.1.0 does, not all of it:
   describe, which still refuses any other key. A list alone has no type for its elements, because haruspex doesn't describe what such a column reads: to give them one, declare the parameter's
   JSON under [`parameters`](configuration.md#json-a-parameter-takes-parameters). The generated comment on any JSON inferred for a parameter
   now says so ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A key read by itself in a parameter's JSON that the procedure also reads whole**, as `JSON_VALUE(@event, '$.kind')` beside `JSON_QUERY(@event)` or
+  `OPENJSON(@event)`, was held to its own read, so a longer string or an object there was refused although the procedure returns or stores it. It is any JSON
+  now, less what a read certain to run fails on, so its type is wider: code that takes the parameter's type may have to narrow it. To hold
+  the key to a type of your own, declare the parameter's JSON under [`parameters`](configuration.md#json-a-parameter-takes-parameters)
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 - **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
   refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there
   too, so a value of neither, with one's nested key and a value the key can't hold, was accepted before and is refused.

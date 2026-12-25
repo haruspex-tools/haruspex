@@ -96,6 +96,11 @@ The IR value `callee` of `IrNotInferredBecause` joins 0.49, which is still provi
     `int '$'`, is warned of as a key's value is, and so is a number the column changes, such as `1.005` at `decimal(5,2) '$'` (HAR2108). From a `json` parameter a few aren't failures: `int`, `smallint` and `tinyint` give NULL for a
     boolean or a fraction, and `bit` for a fraction, so HAR2107 says nothing of them. A binary column gives bytes there for any element, so an
     item is any JSON (observed, `A_column_at_the_element_itself_of_a_json_parameter_loses_what_one_at_a_key_fails_on`).
+11. **A key of an object kept whole** is kept with it, whatever it holds and at every depth, though the key's own read cuts it or gives NULL
+    for it: `JSON_QUERY(@p)` returns `{"code":"abcdef"}` where `varchar(3)` reads `abc` of `$.code` (observed,
+    `A_key_of_an_object_kept_whole_keeps_any_value`). So the key takes any JSON, less what a read certain to run fails on: a boolean beside a
+    certain `int '$.code'`, and an object without `n` beside a certain `'strict $.code.n'`. An
+    element that `AS JSON` returns (rule 10) is such an object too. `JSON_QUERY` of the key itself keeps no more than an object or an array. The warnings on a declared parameter don't change, since they rest on what the reads fail on.
 
 **The IR, 0.49, provisional.** `IrParameter.InferredContent` (`inferredContent`) holds the content, with its object types in
 `types`; `IrParameter.ContentNotInferred` (`contentNotInferred`) says why a parameter the body reads as JSON stays a string.

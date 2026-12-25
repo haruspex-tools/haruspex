@@ -612,6 +612,31 @@ public class ParameterReadObservationTests(SqlServerFixture server)
         Assert.Equal(outcome, await Run($"DECLARE @p {type} = N'[null]'; SELECT a FROM OPENJSON(@p) WITH (a {column});"));
 
     /// <summary>
+    /// What a key holds is kept where the object it is in is kept whole, though the key's own read cuts it, loses it or gives NULL for it:
+    /// one level down and two, and where the key is read as rows. A read certain to run still fails on what it can't convert, and a strict
+    /// one on what isn't there.
+    /// </summary>
+    [Theory]
+    [InlineData("c varchar(3) '$.code'", "{\"code\":\"abcdef\"}", "abc")]
+    [InlineData("c varchar(3) '$.code'", "{\"code\":123456}", "123")]
+    [InlineData("c varchar(3) '$.code'", "{\"code\":{\"x\":1}}", "null")]
+    [InlineData("c varchar(3) '$.code.n'", "{\"code\":5}", "null")]
+    [InlineData("c int '$.code'", "{\"code\":[1]}", "null")]
+    [InlineData("c int '$.code'", "{\"code\":true}", null)]
+    [InlineData("c varchar(3) 'strict $.code.n'", "{\"code\":5}", null)]
+    [InlineData("c varchar(3) 'strict $.code.n'", "{\"code\":{\"n\":\"abcdef\",\"m\":1}}", "abc")]
+    [InlineData("c varchar(3) '$.n'", "{\"code\":5}", "", ", '$.code'")]
+    [InlineData("c varchar(3) '$.n'", "{\"code\":[5,{\"n\":\"abcdef\"},[1]]}", "null;abc;null", ", '$.code'")]
+    public async Task A_key_of_an_object_kept_whole_keeps_any_value(string column, string json, string? key, string path = "")
+    {
+        var declared = $"DECLARE @p nvarchar(max) = N'{json}'; DECLARE @t TABLE (c nvarchar(100) NULL); INSERT @t SELECT c FROM OPENJSON(@p{path}) WITH ({column});";
+
+        Assert.Equal(key is null ? "failed" : "c: " + key, await Run($"{declared} SELECT c FROM @t;") is var read && read.Contains('!', StringComparison.Ordinal) ? "failed" : read);
+        if (key is not null)
+            Assert.Equal("whole: " + json, await Run($"{declared} SELECT JSON_QUERY(@p) AS whole;"));
+    }
+
+    /// <summary>
     /// A key is found only as it is cased, and of two keys alike the first is read, by every read and under strict without an
     /// error. A <c>WITH</c> column with no path reads the key spelled as the column is named.
     /// </summary>

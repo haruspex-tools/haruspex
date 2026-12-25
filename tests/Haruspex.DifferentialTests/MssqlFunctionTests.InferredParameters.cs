@@ -121,6 +121,25 @@ public partial class MssqlFunctionTests
     }
 
     [Fact]
+    public async Task A_key_of_an_object_kept_whole_is_taken_as_any_json_and_kept_as_it_was_sent()
+    {
+        const string Log = """
+            CREATE PROCEDURE outlet.log_event @event nvarchar(max) AS
+            SELECT kind, qty, JSON_QUERY(@event) AS whole FROM OPENJSON(@event) WITH (kind varchar(3) '$.kind', qty int '$.qty');
+            """;
+
+        var responses = await Run(Module(Log), [Log],
+            new GeneratedFunctions.Call("a longer string", "logEvent", Params(("event", Params(("kind", "received"))))),
+            new GeneratedFunctions.Call("an object", "logEvent", Params(("event", Params(("kind", Params(("name", "received"))), ("qty", Enumerable.Range(1, 1)))))),
+            new GeneratedFunctions.Call("a boolean the int column fails on", "logEvent", Params(("event", Params(("qty", true)))), Db: "untouchable"));
+
+        Assert.All(responses.Take(2), r => Assert.Null(r.Error));
+        Assert.Contains("received", responses[0].Value!.Value.GetRawText(), StringComparison.Ordinal);
+        Assert.Contains("received", responses[1].Value!.Value.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal("HaruspexParameterError", responses[2].Error?.Name);
+    }
+
+    [Fact]
     public async Task A_strict_read_under_top_requires_nothing_and_the_server_agrees()
     {
         const string FirstSku = """
