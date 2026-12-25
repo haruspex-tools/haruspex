@@ -116,6 +116,28 @@ public class UnseenWeakeningTests
     [InlineData($"IF 1 = 2 RETURN; {NoCheck}; BEGIN TRAN; {Check}; COMMIT;", true)]
     [InlineData($"{NoCheck};\nGO\nSET NOCOUNT, XACT_ABORT ON; SET ANSI_NULLS ON;\nGO\n{Check};", true)]
     [InlineData($"EXEC sys.sp_executesql N'{NoCheck}';\nGO\n{Check};", true)]
+    [InlineData($"SET IMPLICIT_TRANSACTIONS ON; {NoCheck}; COMMIT; BEGIN TRAN; {Check}; COMMIT;", false)]
+    [InlineData($"{NoCheck};\nGO\nBEGIN TRAN; {Check};\nGO\nSET NOEXEC ON;\nGO\nCOMMIT;", false)]
+    [InlineData($"{NoCheck}; IF 1 = 1 RETURN; BEGIN TRAN; {Check}; COMMIT;", false)]
+    [InlineData($"BULK INSERT stock.dbo.bin FROM '/data/bin.csv';\nGO\n{Check};", false)]
+    [InlineData($"BEGIN TRAN; {NoCheck}; ROLLBACK; {Check};", true)]
+    [InlineData($"BEGIN TRAN; {NoCheck}; IF 1 = 1 COMMIT; {Check};", true)]
+    [InlineData($"SET IMPLICIT_TRANSACTIONS OFF; {NoCheck}; {Check};", true)]
+    [InlineData($"CREATE TABLE #t (n int); INSERT #t EXEC ('{NoCheck}; SELECT 1') AT far; {Check};", true)]
+    [InlineData($"{NoCheck};\nGO\n{Check};\nGO\nCREATE PROCEDURE dbo.undo AS ROLLBACK;", true)]
+
+    // What is repeated runs after what is written after it too.
+    [InlineData($"{NoCheck};\nGO\nDECLARE @i int = 0; WHILE @i < 2 BEGIN BEGIN TRAN; SET @i += 1; END; {Check}; COMMIT;", false)]
+    [InlineData($"DECLARE @i int = 0; WHILE @i < 2 BEGIN IF @i = 1 BEGIN TRAN; IF @i = 0 {NoCheck}; SET @i += 1; END; {Check};", false)]
+    [InlineData($"DECLARE @i int = 0; WHILE @i < 2 BEGIN IF @i = 1 RETURN; {NoCheck}; SET @i += 1; END; {Check};", false)]
+    [InlineData($"DECLARE @i int = 0; WHILE @i < 2 BEGIN IF @i = 1 USE stock; IF @i = 0 {NoCheck}; SET @i += 1; END;\nGO\n{Check};", false)]
+    [InlineData($"DECLARE @i int = 0; again: IF @i = 1 BEGIN USE stock; GOTO done; END; {NoCheck}; SET @i = 1; GOTO Again; done:\nGO\n{Check};", false)]
+    [InlineData($"DECLARE @i int = 0; again: BEGIN TRAN; SET @i += 1; IF @i < 2 GOTO again;\nGO\n{NoCheck};\nGO\nBEGIN TRAN; {Check}; COMMIT;", false)]
+    [InlineData($"DECLARE @i int = 0; {NoCheck}; WHILE @i < 2 BEGIN INSERT dbo.bin VALUES (1, 1); SET @i += 1; IF @i = 9 BREAK; END; {Check};", true)]
+    [InlineData($"DECLARE @i int = 0; WHILE @i < 2 BEGIN IF @i = 1 RETURN; SET @i += 1; END;\nGO\n{NoCheck}; {Check};", true)]
+    [InlineData($"DECLARE @i int = 0; WHILE @i < 2 BEGIN IF @i = 1 RETURN; SET @i += 1; END; {NoCheck}; {Check};", true)]
+    [InlineData($"{NoCheck};\nGO\nDECLARE @i int = 0; WHILE @i < 2 BEGIN IF @@TRANCOUNT > 0 ROLLBACK; SET @i += 1; END; {Check};", true)]
+    [InlineData($"IF 1 = 2 GOTO done; USE stock; done:\nGO\n{NoCheck}; {Check};", true)]
 
     // What stops both or neither, or another batch than its own.
     [InlineData($"{NoCheck};\nGO\n{Check};", true)]
@@ -127,6 +149,10 @@ public class UnseenWeakeningTests
     [InlineData("ALTER TABLE stock.dbo.bin NOCHECK CONSTRAINT ALL; ALTER TABLE stock.dbo.bin WITH CHECK CHECK CONSTRAINT ALL;", true)]
     public void A_script_s_own_statement_validates_a_check_only_where_it_certainly_runs_on_that_table(string script, bool trusted) =>
         Assert.Equal(trusted, Trusted(Read(("bin.sql", Bin + script))).Check);
+
+    [Fact]
+    public void A_rollback_in_one_script_undoes_nothing_another_validated() =>
+        Assert.True(Trusted(Read(("bin.sql", $"{Bin}{NoCheck};\nGO\n{Check};"), ("later.sql", "BEGIN TRAN; ROLLBACK;"))).Check);
 
     [Fact]
     public void A_body_or_a_deployment_script_restores_no_check_by_dynamic_sql()

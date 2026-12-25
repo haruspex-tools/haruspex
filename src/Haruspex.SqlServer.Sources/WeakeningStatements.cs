@@ -115,7 +115,7 @@ internal static class WeakeningStatements
             .ToEquatableMap(g => g.Key, g => g.Max(c => c.StartOffset));
         var bodies = new ModuleBodies([.. written.Where(s => s is ProcedureStatementBody or FunctionStatementBody or TriggerStatementBody)]);
 
-        var progress = new ScriptProgress(into, root is TSqlScript { Batches: var all } ? [.. all.Select(b => b.StartOffset)] : [], batches);
+        var progress = new ScriptProgress(into, root is TSqlScript { Batches: var all } ? [.. all.Select(b => b.StartOffset)] : [], batches, [.. found.Statements.Where(s => !bodies.Holds(s))]);
         foreach (var statement in found.Statements)
         {
             if (!bodies.Holds(statement))
