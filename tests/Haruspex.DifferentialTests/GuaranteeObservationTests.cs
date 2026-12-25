@@ -1,0 +1,398 @@
+using System.Data.Common;
+using Haruspex.DifferentialTests.Server;
+using Microsoft.Data.SqlClient;
+
+namespace Haruspex.DifferentialTests;
+
+/// <summary>
+/// What the README's "What it assumes" and "Known gaps" say SQL Server does: for each thing haruspex assumes, or doesn't yet
+/// take into account, the value or the rows a claim would refuse. Nothing here is a claim of haruspex's; each case shows why one can be wrong.
+/// Observed on SQL Server 2025 RTM-CU10. An option a definition keeps from its creation is in <c>ExecObservationTests.Definitions.cs</c>, and
+/// a constraint left untrusted in <c>CheckConstraintObservationTests</c>.
+/// </summary>
+public class GuaranteeObservationTests(SqlServerFixture server)
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    /// <summary>Runs <paramref name="batch"/> on a session, and gives what it returned, as <see cref="ObservedCall"/> writes it.</summary>
+    private static async Task<string> Read(DbConnection connection, string batch)
+    {
+#pragma warning disable CA2100 // Observation tests' own batches.
+        await using var command = (SqlCommand)connection.CreateCommand();
+        command.CommandText = batch;
+#pragma warning restore CA2100
+        return (await ObservedCall.Read(command, errorsAsMessages: false, Token)).ToString();
+    }
+
+    /// <summary>
+    /// Starts <paramref name="batch"/> in a session of its own, which is closed when the batch ends, and gives the session and what the batch will return.
+    /// </summary>
+    private static async Task<(short Session, Task<string> Returned)> Start(ScratchDatabase scratch, string batch)
+    {
+        var connection = await scratch.OpenAsync(Token);
+        return (await ScratchDatabase.SessionOfAsync(connection, Token), Finish());
+
+        async Task<string> Finish()
+        {
+            await using (connection)
+                return await Read(connection, batch);
+        }
+    }
+
+    private async Task<string> Run(string[] setup, string call) => (await ObservedCall.Run(server, setup, call)).ToString();
+
+    // ---- how the definitions were created, and the database's settings -----------------------------------------------
+
+    [Fact]
+    public async Task A_table_created_without_its_schema_is_in_the_default_schema_of_who_creates_it()
+    {
+        string[] setup =
+        [
+            "CREATE SCHEMA obs_yard;",
+            "CREATE USER obs_mason WITHOUT LOGIN WITH DEFAULT_SCHEMA = obs_yard; GRANT CREATE TABLE TO obs_mason; GRANT ALTER ON SCHEMA::obs_yard TO obs_mason;",
+            "EXECUTE AS USER = 'obs_mason'; CREATE TABLE obs_brick (id int NOT NULL); REVERT; CREATE TABLE obs_tile (id int NOT NULL);",
+        ];
+
+        Assert.Equal(
+            "name,schema_name: obs_brick,obs_yard;obs_tile,dbo",
+            await Run(setup, "SELECT name, SCHEMA_NAME(schema_id) AS schema_name FROM sys.tables WHERE name IN ('obs_brick', 'obs_tile') ORDER BY name;"));
+    }
+
+    [Theory]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", "547")]
+    [InlineData("Latin1_General_100_CI_AI", "grade: lów")]
+    public async Task A_column_without_a_collation_has_its_check_judged_by_the_database_s(string collation, string stored)
+    {
+        await using var scratch = await server.ScratchAsync(collation);
+        await scratch.ExecuteAsync("CREATE TABLE dbo.weight (grade varchar(10) NOT NULL CHECK (grade IN ('low', 'high')));", Token);
+        await using var session = await scratch.OpenAsync(Token);
+
+        Assert.Contains(stored, await Read(session, "INSERT dbo.weight VALUES ('lów'); SELECT grade FROM dbo.weight;"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Names_compare_by_the_catalog_collation_where_the_database_was_created_with_one()
+    {
+        // The data's collation tells Code from code, and the catalog's doesn't: the subquery's Code is the column of its own table.
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CS_AS", "SQL_Latin1_General_CP1_CI_AS");
+        await scratch.ExecuteAsync("CREATE TABLE dbo.bin (code int NOT NULL); CREATE TABLE dbo.shelf (Code varchar(20) NOT NULL); INSERT dbo.bin VALUES (7); INSERT dbo.shelf VALUES ('x');", Token);
+        await using var session = await scratch.OpenAsync(Token);
+
+        Assert.Equal("found: 7", await Read(session, "SELECT (SELECT TOP (1) Code FROM dbo.bin) AS found FROM dbo.shelf;"));
+        Assert.Equal(
+            "collation_name,catalog_collation_type_desc: Latin1_General_100_CS_AS,SQL_Latin1_General_CP1_CI_AS",
+            await Read(session, "SELECT collation_name, catalog_collation_type_desc FROM sys.databases WHERE name = DB_NAME();"));
+    }
+
+    // ---- the caller's session ----------------------------------------------------------------------------------------
+
+    // TEXTSIZE counts bytes, so nvarchar text is cut after half as many characters.
+    [Theory]
+    [InlineData("SET TEXTSIZE 10;", "SET TEXTSIZE -1;", "note,doc: a long not,[{\"n\" | n: 1")]
+    [InlineData("SET FMTONLY ON;", "SET FMTONLY OFF;", "note,doc:  | n: ")]
+    [InlineData("SET NOEXEC ON;", "SET NOEXEC OFF;", "")]
+    [InlineData("", "", "note,doc: a long note,[{\"n\":1,\"text\":\"longer than ten\"}] | n: 1")]
+    public async Task A_caller_s_option_cuts_long_values_or_leaves_out_every_row(string before, string after, string returned)
+    {
+        string[] setup =
+        [
+            """
+            CREATE PROCEDURE dbo.obs_note AS SET NOCOUNT ON;
+            SELECT CAST('a long note' AS varchar(max)) AS note, (SELECT 1 AS n, 'longer than ten' AS text FOR JSON PATH) AS doc;
+            SELECT 1 AS n;
+            """,
+        ];
+
+        Assert.Equal(returned, await Run(setup, $"{before} EXEC dbo.obs_note; {after}"));
+    }
+
+    [Fact]
+    public async Task A_caller_that_asks_for_each_statement_s_plan_is_sent_it_as_another_result_set()
+    {
+        var outcome = await ObservedCall.Run(server, ["CREATE PROCEDURE dbo.obs_two AS SET NOCOUNT ON; SELECT v.n FROM (VALUES (1), (2)) AS v (n);", "SET STATISTICS XML ON;"], "EXEC dbo.obs_two; SET STATISTICS XML OFF;");
+
+        Assert.Null(outcome.Error);
+        Assert.Equal("n: 1;2", outcome.Sets[0]);
+        Assert.Contains("ShowPlanXML", outcome.Sets[1], StringComparison.Ordinal);
+    }
+
+    // ---- JSON that doesn't parse -------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task For_json_without_its_array_wrapper_over_two_rows_is_two_objects_and_a_comma()
+    {
+        var outcome = await ObservedCall.Run(server, ["CREATE PROCEDURE dbo.obs_two AS SET NOCOUNT ON; SELECT v.n FROM (VALUES (1), (2)) AS v (n) FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;"], "EXEC dbo.obs_two;");
+
+        Assert.EndsWith("""{"n":1},{"n":2}""", Assert.Single(outcome.Sets), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task For_json_cut_short_by_an_error_in_try_arrives_as_the_text_written_before_it_and_the_call_succeeds()
+    {
+        const string table = "CREATE TABLE dbo.obs_share (id int NOT NULL PRIMARY KEY, divisor int NOT NULL, name char(60) NOT NULL); INSERT dbo.obs_share SELECT value, IIF(value = 60, 0, 1), REPLICATE('n', 60) FROM GENERATE_SERIES(1, 80);";
+        static string Procedure(string caught) => $"CREATE PROCEDURE dbo.obs_shares AS SET NOCOUNT ON; BEGIN TRY SELECT s.id, s.name, 100 / s.divisor AS share FROM dbo.obs_share AS s ORDER BY s.id FOR JSON PATH; END TRY BEGIN CATCH {caught} END CATCH";
+
+        var swallowed = await ObservedCall.Run(server, [table, Procedure("PRINT 'failed';")], "EXEC dbo.obs_shares;");
+        Assert.Null(swallowed.Error);
+        var set = Assert.Single(swallowed.Sets);
+        Assert.Contains("""[{"id":1,""", set, StringComparison.Ordinal);
+        Assert.False(set.EndsWith(']'), set[^80..]);
+
+        // Thrown again, the error reaches the caller.
+        Assert.Equal(8134, (await ObservedCall.Run(server, [table, Procedure("THROW;")], "EXEC dbo.obs_shares;")).Error);
+    }
+
+    // ---- rows a constraint didn't judge ------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_history_row_may_break_a_trusted_check_and_share_a_unique_key()
+    {
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("""
+            CREATE TABLE dbo.account (id int NOT NULL PRIMARY KEY, state varchar(10) NOT NULL, qty int NOT NULL, code varchar(5) NOT NULL,
+                since datetime2 GENERATED ALWAYS AS ROW START NOT NULL, until datetime2 GENERATED ALWAYS AS ROW END NOT NULL, PERIOD FOR SYSTEM_TIME (since, until))
+                WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.account_was));
+            """, Token);
+        await scratch.ExecuteAsync("INSERT dbo.account (id, state, qty, code) VALUES (1, 'legacy', 99, 'a'), (2, 'open', 1, 'a');", Token);
+        await scratch.ExecuteAsync("WAITFOR DELAY '00:00:00.1'; UPDATE dbo.account SET state = 'shut', qty = 3, code = 'b' WHERE id = 1;", Token);
+        await scratch.ExecuteAsync("ALTER TABLE dbo.account WITH CHECK ADD CHECK (state IN ('open', 'shut')), CHECK (qty BETWEEN 1 AND 5), UNIQUE (code);", Token);
+        await using var session = await scratch.OpenAsync(Token);
+
+        Assert.Equal("untrusted: 0", await Read(session, "SELECT COUNT(*) AS untrusted FROM sys.check_constraints WHERE is_not_trusted = 1;"));
+        const string asOf = "DECLARE @then datetime2 = (SELECT MIN(since) FROM dbo.account_was); SELECT id, state, qty FROM dbo.account FOR SYSTEM_TIME AS OF @then WHERE code = 'a' ORDER BY id;";
+        Assert.Equal("id,state,qty: 1,legacy,99;2,open,1", await Read(session, asOf));
+    }
+
+    [Theory]
+    [InlineData("WITH (NOLOCK)", "", "id,qty: 2,77")]
+    [InlineData("", "SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;", "id,qty: 2,77")]
+    [InlineData("WITH (READPAST)", "", "id,qty: ")]
+    public async Task A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse(string hint, string level, string read)
+    {
+        // The table's first CHECK calls a function that waits on another session's lock, which holds the INSERT between writing the row and judging it.
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE TABLE dbo.gate (id int NOT NULL PRIMARY KEY); INSERT dbo.gate VALUES (1);", Token);
+        await scratch.ExecuteAsync("CREATE FUNCTION dbo.passes(@id int) RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM dbo.gate WITH (READCOMMITTEDLOCK) WHERE id = 1); END", Token);
+        await scratch.ExecuteAsync("CREATE TABLE dbo.crate (id int NOT NULL PRIMARY KEY, qty int NOT NULL, CONSTRAINT ck_a CHECK (dbo.passes(id) = 1)); ALTER TABLE dbo.crate ADD CONSTRAINT ck_b CHECK (qty BETWEEN 1 AND 5);", Token);
+        await using var holder = await scratch.OpenAsync(Token);
+        await using var reader = await scratch.OpenAsync(Token);
+        await Read(holder, "BEGIN TRAN; UPDATE dbo.gate SET id = 1 WHERE id = 1;");
+
+        var (writing, insert) = await Start(scratch, "INSERT dbo.crate VALUES (2, 77);");
+        await ScratchDatabase.BlockedByAsync(reader, writing, await ScratchDatabase.SessionOfAsync(holder, Token), insert, Token);
+        Assert.Equal(read, await Read(reader, $"{level} SELECT c.id, c.qty FROM dbo.crate AS c {hint} WHERE c.id = 2;"));
+
+        await Read(holder, "ROLLBACK;");
+        Assert.Contains("547", await insert, StringComparison.Ordinal);
+        Assert.Equal("id,qty: ", await Read(reader, "SELECT c.id, c.qty FROM dbo.crate AS c;"));
+    }
+
+    [Fact]
+    public async Task Sp_msforeachtable_disables_the_checks_of_every_table_and_a_re_enable_leaves_them_untrusted()
+    {
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE TABLE dbo.crate (qty int NOT NULL CONSTRAINT ck_crate CHECK (qty BETWEEN 1 AND 5));", Token);
+        await scratch.ExecuteAsync("EXEC sp_msforeachtable 'ALTER TABLE ? NOCHECK CONSTRAINT ALL'; INSERT dbo.crate VALUES (99); EXEC sp_msforeachtable 'ALTER TABLE ? CHECK CONSTRAINT ALL';", Token);
+        await using var session = await scratch.OpenAsync(Token);
+
+        Assert.Equal(
+            "qty,is_disabled,is_not_trusted: 99,False,True",
+            await Read(session, "SELECT c.qty, k.is_disabled, k.is_not_trusted FROM dbo.crate AS c CROSS JOIN sys.check_constraints AS k WHERE k.name = 'ck_crate';"));
+    }
+
+    [Fact]
+    public async Task A_security_policy_hides_a_row_a_guard_holds_once_another_session_takes_the_grant_away()
+    {
+        // The procedure waits between its guard and its reads for the session that holds dbo.gate, which then removes the grant the policy reads.
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("""
+            CREATE TABLE dbo.gate (id int NOT NULL PRIMARY KEY); INSERT dbo.gate VALUES (1);
+            CREATE TABLE dbo.doc (id int NOT NULL PRIMARY KEY, qty int NOT NULL); INSERT dbo.doc VALUES (1, 5);
+            CREATE TABLE dbo.may_read (doc_id int NOT NULL PRIMARY KEY); INSERT dbo.may_read VALUES (1);
+            """, Token);
+        await scratch.ExecuteAsync("CREATE FUNCTION dbo.sees(@id int) RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 AS ok FROM dbo.may_read AS r WHERE r.doc_id = @id;", Token);
+        await scratch.ExecuteAsync("CREATE SECURITY POLICY dbo.docs ADD FILTER PREDICATE dbo.sees(id) ON dbo.doc WITH (STATE = ON);", Token);
+        await scratch.ExecuteAsync("""
+            CREATE PROCEDURE dbo.look @key int AS SET NOCOUNT ON; SET XACT_ABORT ON; SET TRANSACTION ISOLATION LEVEL READ COMMITTED; BEGIN TRAN;
+            IF NOT EXISTS (SELECT 1 FROM dbo.doc WITH (HOLDLOCK) WHERE id = @key) THROW 50000, 'none', 1;
+            DECLARE @passed int = (SELECT COUNT(*) FROM dbo.gate WITH (READCOMMITTEDLOCK));
+            SELECT (SELECT d.qty FROM dbo.doc AS d WHERE d.id = @key) AS qty;
+            SELECT d.id FROM dbo.doc AS d WHERE d.id = @key;
+            COMMIT;
+            """, Token);
+        await using var watcher = await scratch.OpenAsync(Token);
+        Assert.Equal("qty: 5 | id: 1", await Read(watcher, "EXEC dbo.look 1;"));
+
+        await using var holder = await scratch.OpenAsync(Token);
+        await Read(holder, "BEGIN TRAN; UPDATE dbo.gate SET id = 1 WHERE id = 1;");
+        var (reading, look) = await Start(scratch, "EXEC dbo.look 1;");
+        await ScratchDatabase.BlockedByAsync(watcher, reading, await ScratchDatabase.SessionOfAsync(holder, Token), look, Token);
+        await Read(holder, "DELETE dbo.may_read; COMMIT;");
+
+        Assert.Equal("qty: null | id: ", await look);
+    }
+
+    [Fact]
+    public async Task A_security_policy_hides_a_row_a_guard_holds_once_the_procedure_runs_as_another_user()
+    {
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE TABLE dbo.doc (id int NOT NULL PRIMARY KEY, qty int NOT NULL); INSERT dbo.doc VALUES (1, 5); CREATE USER obs_clerk WITHOUT LOGIN; GRANT SELECT ON dbo.doc TO obs_clerk;", Token);
+        await scratch.ExecuteAsync("CREATE FUNCTION dbo.sees(@id int) RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 AS ok WHERE USER_NAME() = 'dbo';", Token);
+        await scratch.ExecuteAsync("CREATE SECURITY POLICY dbo.docs ADD FILTER PREDICATE dbo.sees(id) ON dbo.doc WITH (STATE = ON);", Token);
+        await scratch.ExecuteAsync("""
+            CREATE PROCEDURE dbo.look @key int AS SET NOCOUNT ON; SET XACT_ABORT ON; SET TRANSACTION ISOLATION LEVEL READ COMMITTED; BEGIN TRAN;
+            IF NOT EXISTS (SELECT 1 FROM dbo.doc WITH (HOLDLOCK) WHERE id = @key) THROW 50000, 'none', 1;
+            EXECUTE AS USER = 'obs_clerk';
+            SELECT (SELECT d.qty FROM dbo.doc AS d WHERE d.id = @key) AS qty;
+            SELECT d.id FROM dbo.doc AS d WHERE d.id = @key;
+            REVERT; COMMIT;
+            """, Token);
+        await using var session = await scratch.OpenAsync(Token);
+
+        Assert.Equal("qty: null | id: ", await Read(session, "EXEC dbo.look 1;"));
+    }
+
+    // ---- an encrypted column -----------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_column_encrypted_with_always_encrypted_is_varbinary_to_a_connection_without_column_encryption()
+    {
+        // The keys are made up, so nothing can be written; the type sent doesn't depend on a row.
+        string[] setup =
+        [
+            "CREATE COLUMN MASTER KEY obs_master WITH (KEY_STORE_PROVIDER_NAME = 'MSSQL_CERTIFICATE_STORE', KEY_PATH = 'CurrentUser/My/0000000000000000000000000000000000000000');",
+            "CREATE COLUMN ENCRYPTION KEY obs_key WITH VALUES (COLUMN_MASTER_KEY = obs_master, ALGORITHM = 'RSA_OAEP', ENCRYPTED_VALUE = 0x01);",
+            "CREATE TABLE dbo.obs_member (id int NOT NULL, badge char(11) COLLATE Latin1_General_BIN2 ENCRYPTED WITH (COLUMN_ENCRYPTION_KEY = obs_key, ENCRYPTION_TYPE = DETERMINISTIC, ALGORITHM = 'AEAD_AES_256_CBC_HMAC_SHA_256') NULL);",
+            "CREATE PROCEDURE dbo.obs_members AS SELECT m.id, m.badge FROM dbo.obs_member AS m;",
+        ];
+
+        Assert.Equal(
+            "name,system_type_name: id,int;badge,varbinary(65)",
+            await Run(setup, "SELECT name, system_type_name FROM sys.dm_exec_describe_first_result_set(N'EXEC dbo.obs_members', NULL, 0) ORDER BY column_ordinal;"));
+    }
+
+    // ---- a row a scan reads twice ------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A read of one row by a whole unique key, which no other session changes, each as the body of a procedure. The LEFT JOIN has no hint: the
+    /// optimiser scans <c>ix_qty</c> by its own choice, since the index holds all the query reads and the table is small.
+    /// </summary>
+    public static TheoryData<string, bool, bool, string> Reads { get; } = new()
+    {
+        { "SELECT s.id, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.id = 1", false, true, "id,qty: 1,10;1,99999" },
+        { "SELECT s.id, s.qty FROM dbo.pick AS p JOIN dbo.stock AS s ON s.id = p.stock_id WHERE p.id = 1 OPTION (HASH JOIN, TABLE HINT(s, INDEX(ix_qty)))", false, true, "id,qty: 1,10;1,99999" },
+        { "SELECT p.id, s.qty FROM dbo.pick AS p LEFT JOIN dbo.stock AS s ON s.code = p.code WHERE p.id = 1", false, true, "id,qty: 1,10;1,99999" },
+        { "SELECT s.id, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.id = 1", true, false, "id,qty: 1,10" },
+        { "SELECT p.id, s.qty FROM dbo.pick AS p LEFT JOIN dbo.stock AS s ON s.code = p.code WHERE p.id = 1", true, false, "id,qty: 1,10" },
+        { "SELECT s.id, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty), READCOMMITTEDLOCK) WHERE s.id = 1", true, true, "id,qty: 1,10;1,99999" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Reads))]
+    public async Task A_scan_returns_a_row_twice_that_another_session_moves_along_its_index(string query, bool versions, bool waits, string rows)
+    {
+        await using var scratch = await Stock(versions);
+        await scratch.ExecuteAsync($"CREATE PROCEDURE dbo.look AS SET NOCOUNT ON; {query};", Token);
+
+        Assert.Equal(rows, await MovedDuring(scratch, waits));
+    }
+
+    [Theory]
+    [InlineData(false, "READ COMMITTED", "", true)]
+    [InlineData(true, "READ COMMITTED", "", false)]
+    [InlineData(true, "READ COMMITTED", ", READCOMMITTEDLOCK", true)]
+    [InlineData(true, "READ COMMITTED", ", UPDLOCK", true)]
+    [InlineData(true, "REPEATABLE READ", "", true)]
+    public async Task A_scan_that_takes_locks_misses_a_row_that_a_guard_holds_and_another_session_moves_behind_it(bool versions, string level, string hint, bool missed)
+    {
+        // The guard's lock is on the key it reads, in the index on code, and the UPDATE of qty changes nothing there.
+        await using var scratch = await Stock(versions);
+        await scratch.ExecuteAsync($"""
+            CREATE PROCEDURE dbo.look @key int AS SET NOCOUNT ON; SET XACT_ABORT ON; SET TRANSACTION ISOLATION LEVEL {level}; BEGIN TRAN;
+            IF NOT EXISTS (SELECT 1 FROM dbo.stock WITH (HOLDLOCK) WHERE code = @key) THROW 50000, 'none', 1;
+            SELECT s.id, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty){hint}) WHERE s.code = @key;
+            COMMIT;
+            """, Token);
+
+        Assert.Equal(missed ? "id,qty: " : "id,qty: 3,30", await MovedDuring(scratch, waits: missed, call: "EXEC dbo.look 3;", move: "SET qty = 1 WHERE id = 3"));
+    }
+
+    [Theory]
+    [InlineData("SELECT (SELECT s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = @key) AS qty;")]
+    [InlineData("DECLARE @qty int; SELECT @qty = s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = @key; SELECT @qty AS qty;")]
+    public async Task A_value_read_by_a_scan_that_misses_the_row_a_guard_holds_is_null(string read)
+    {
+        await using var scratch = await Stock(versions: false);
+        await scratch.ExecuteAsync($$"""
+            CREATE PROCEDURE dbo.look @key int AS SET NOCOUNT ON; SET XACT_ABORT ON; SET TRANSACTION ISOLATION LEVEL READ COMMITTED; BEGIN TRAN;
+            IF NOT EXISTS (SELECT 1 FROM dbo.stock WITH (HOLDLOCK) WHERE code = @key) THROW 50000, 'none', 1;
+            {{read}}
+            COMMIT;
+            """, Token);
+
+        Assert.Equal("qty: null", await MovedDuring(scratch, call: "EXEC dbo.look 3;", move: "SET qty = 1 WHERE id = 3"));
+    }
+
+    [Fact]
+    public async Task A_row_read_twice_makes_for_json_without_its_array_wrapper_two_objects()
+    {
+        await using var scratch = await Stock(versions: false);
+        await scratch.ExecuteAsync("CREATE PROCEDURE dbo.look AS SET NOCOUNT ON; SELECT s.id, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.id = 1 FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", Token);
+
+        Assert.EndsWith("""{"id":1,"qty":10},{"id":1,"qty":99999}""", await MovedDuring(scratch), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_plan_guide_makes_a_query_without_a_hint_scan_and_return_a_row_twice()
+    {
+        const string query = "SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.id = 1";
+        await using var scratch = await Stock(versions: false);
+        await scratch.ExecuteAsync($"CREATE PROCEDURE dbo.look AS SET NOCOUNT ON; {query};", Token);
+
+        Assert.Equal("id,qty: 1,10", await MovedDuring(scratch, waits: false));
+
+        await scratch.ExecuteAsync($"UPDATE dbo.stock SET qty = id * 10 WHERE id <= 2; EXEC sp_create_plan_guide N'obs_guide', N'{query}', N'OBJECT', N'dbo.look', NULL, N'OPTION (TABLE HINT(s, INDEX(ix_qty)))';", Token);
+        Assert.Equal("id,qty: 1,10;1,99999", await MovedDuring(scratch));
+    }
+
+    /// <summary>A table of rows 1 to 400 whose <c>qty</c>, ten times the id, an index is ordered by, with row versioning on or off for reads at READ COMMITTED.</summary>
+    private async Task<ScratchDatabase> Stock(bool versions)
+    {
+        var scratch = await server.ScratchAsync();
+        try
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT {(versions ? "ON" : "OFF")} WITH ROLLBACK IMMEDIATE;", Token);
+            await scratch.ExecuteAsync("""
+                CREATE TABLE dbo.stock (id int NOT NULL PRIMARY KEY, qty int NOT NULL, code int NOT NULL UNIQUE, INDEX ix_qty (qty) INCLUDE (code));
+                INSERT dbo.stock (id, qty, code) SELECT value, value * 10, value FROM GENERATE_SERIES(1, 400);
+                CREATE TABLE dbo.pick (id int NOT NULL PRIMARY KEY, stock_id int NOT NULL, code int NOT NULL);
+                INSERT dbo.pick VALUES (1, 1, 1);
+                """, Token);
+            return scratch;
+        }
+        catch
+        {
+            await scratch.DisposeAsync();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// What <paramref name="call"/> returns when another session holds row 2 of <c>dbo.stock</c> until the read waits for it, having passed row 1, and then
+    /// moves a row along the index, row 1 to its end unless <paramref name="move"/> says otherwise, and commits. A read that waits for no lock, <paramref name="waits"/> false, ends before the move.
+    /// </summary>
+    private static async Task<string> MovedDuring(ScratchDatabase scratch, bool waits = true, string call = "EXEC dbo.look;", string move = "SET qty = 99999 WHERE id = 1")
+    {
+        await using var writer = await scratch.OpenAsync(Token);
+        await using var watcher = await scratch.OpenAsync(Token);
+        await Read(writer, "BEGIN TRAN; UPDATE dbo.stock WITH (ROWLOCK) SET qty = 21 WHERE id = 2;");
+
+        var (reading, look) = await Start(scratch, call);
+        if (waits)
+            await ScratchDatabase.BlockedByAsync(watcher, reading, await ScratchDatabase.SessionOfAsync(writer, Token), look, Token);
+        else
+            await look;
+        await Read(writer, $"UPDATE dbo.stock WITH (ROWLOCK) {move}; COMMIT;");
+        return await look;
+    }
+}

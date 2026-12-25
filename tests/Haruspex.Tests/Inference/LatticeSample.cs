@@ -17,6 +17,9 @@ internal sealed class LatticeSample(int seed)
 {
     private readonly Random random = new(seed);
 
+    /// <summary>What says whether a value is of the type json, apart from <see cref="random"/> so that every other fact is drawn as it would be without it.</summary>
+    private readonly Random types = new(seed);
+
     public static readonly SourceLocation[] Places = [new("p.sql", 1, 1), new("p.sql", 2, 5)];
 
     private static readonly IrNullReason[] AllReasons =
@@ -136,6 +139,7 @@ internal sealed class LatticeSample(int seed)
     public Value Value()
     {
         var value = Unmasked();
+        value = value with { IsTypeJson = types.Next(3) switch { 0 => true, 1 => false, _ => null }, Digits = value.Digits, Pieces = value.Pieces };
         return random.Next(6) == 0 ? value.Masked("t.masked", new SourceLocation("t.sql", 1, 1)) : value;
     }
 
@@ -153,9 +157,11 @@ internal sealed class LatticeSample(int seed)
                 return new Value(new JsonTextShape(random.Next(3) == 0 ? null : Content(2)), Reasons()) { Digits = digits };
             case 3:
             case 4:
-                return new Value(Content(2), Reasons(), IsLiveJson: true) { Digits = digits };
+                return new Value(Content(2), Reasons(), IsLiveJson: true) { Digits = digits, IsLongJson = random.Next(2) == 0 };
             default:
-                var unknown = Unknown();
+                // Marked as surely no JSON, as surely JSON, or as neither.
+                var mark = random.Next(3);
+                var unknown = Unknown() with { IsNeverRaw = mark == 1, IsSurelyJson = mark == 2 };
                 return new Value(unknown, NullReasons.Join(Reasons(), [new IrNullReason(IrNullRule.Unknown, unknown.At.ToString())])) { Digits = digits };
         }
     }

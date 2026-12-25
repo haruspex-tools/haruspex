@@ -62,6 +62,7 @@ Why a value may be null, or a result absent or missing: the IR's `nullableBecaus
 | [`failed-conversion`](failed-conversion.md) | `TRY_CAST`, `TRY_CONVERT` and `TRY_PARSE` give null for a value that doesn't convert |
 | [`subtotal-row`](subtotal-row.md) | `ROLLUP`, `CUBE` or `GROUPING SETS` add subtotal rows, which hold null in it |
 | [`missing-for-action`](missing-for-action.md) | a `MERGE`'s `OUTPUT` has no value for it for some of its actions |
+| [`proposed-row`](proposed-row.md) | an `INSTEAD OF` trigger runs in place of the write, so `OUTPUT` gives the row proposed, which the table never checked |
 | [`no-branch-matched`](no-branch-matched.md) | a `CASE` without `ELSE` is null when no condition holds |
 | [`null-literal`](null-literal.md) | it is, or may be, the `NULL` literal |
 | [`out-of-range`](out-of-range.md) | a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null |

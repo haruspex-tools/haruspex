@@ -115,7 +115,7 @@ internal static class CliCodes
 
     /// <summary>
     /// The config file's <c>compatibilityLevel</c> beside a DACPAC or a project file that gives another: the package's or the
-    /// project's is the database's, so it is the one used.
+    /// project's is the one used.
     /// </summary>
     public static DiagnosticCode CompatibilityLevelOverruled { get; } = new(6050, DiagnosticSeverity.Warning, "A compatibility level the package records otherwise");
 

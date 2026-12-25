@@ -21,10 +21,11 @@ export type IrDocument = {
   /**
    * The IR's version, which a reader checks before anything else, the oldest that says all the document says: 0.49
    * for a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a
-   * step, a table type's column is JSON text, a value may be null for a key it can't use (key-unusable), a value or
-   * a result is unknown because the database refuses its SQL (refused), or a source's compatibility level is
-   * declared, else 0.48 for one holding the definition of an xml schema collection, a CLR type or an assembly, else
-   * 0.47 for one in which a field's side says optional, else 0.46.
+   * step, a table type's column is JSON text, a value may be null for a key it can't use (key-unusable) or in a row
+   * its table never checked (proposed-row), a value or a result is unknown because the database refuses its SQL
+   * (refused), or a source's compatibility level is declared, else 0.48 for one holding the definition of an xml
+   * schema collection, a CLR type or an assembly, else 0.47 for one in which a field's side says optional, else
+   * 0.46.
    */
   readonly "irVersion": "0.46" | "0.47" | "0.48" | "0.49";
   /**
@@ -788,7 +789,7 @@ export type IrAcceptedNull = {
 
 /** One reason a value can be null. A parameter's reason null-accepted is an acceptedNull, and no other value's. */
 export type IrReason = {
-  readonly "rule": "nullable-column" | "unmatched-row" | "unmatched-lateral-row" | "empty-subquery" | "all-fields-null" | "empty-aggregate" | "function-result" | "parameter" | "null-input" | "no-rows" | "not-run" | "variable" | "count-overflow" | "arithmetic-overflow" | "precision-loss" | "failed-conversion" | "subtotal-row" | "missing-for-action" | "no-branch-matched" | "null-literal" | "out-of-range" | "read-twice" | "null-when-equal" | "json-null-or-absent" | "empty-frame" | "window-edge" | "domain-error" | "too-few-values" | "unknown" | "declared" | "not-in-both" | "xml-value" | "session-state" | "computed-again" | "key-unusable";
+  readonly "rule": "nullable-column" | "unmatched-row" | "unmatched-lateral-row" | "empty-subquery" | "all-fields-null" | "empty-aggregate" | "function-result" | "parameter" | "null-input" | "no-rows" | "not-run" | "variable" | "count-overflow" | "arithmetic-overflow" | "precision-loss" | "failed-conversion" | "subtotal-row" | "missing-for-action" | "proposed-row" | "no-branch-matched" | "null-literal" | "out-of-range" | "read-twice" | "null-when-equal" | "json-null-or-absent" | "empty-frame" | "window-edge" | "domain-error" | "too-few-values" | "unknown" | "declared" | "not-in-both" | "xml-value" | "session-state" | "computed-again" | "key-unusable";
   /** What the rule applies to: a column or a source location. */
   readonly "at": string;
   /**

@@ -181,7 +181,7 @@ internal sealed partial class Walker
 
     /// <param name="expression">
     /// The expression stored, when <c>SELECT … INTO</c> makes the column from it: a FOR JSON subquery or a constructor not
-    /// <c>RETURNING json</c> makes an <c>nvarchar(max)</c> column, holding the JSON as text (observed:
+    /// of the type <c>json</c> makes an <c>nvarchar(max)</c> column, holding the JSON as text (observed:
     /// Select_into_makes_nvarchar_max_of_built_json_and_json_of_returning_json).
     /// </param>
     /// <remarks>
@@ -193,7 +193,7 @@ internal sealed partial class Walker
     /// (<see cref="WithAndWithoutTrailingSpaces"/>).
     /// </remarks>
     private static Value Stored(Value value, string column, SourceLocation at, ScalarExpression? expression = null) => value.IsLiveJson
-        ? expression is not null && BuiltAsText(expression) && value.Why is null
+        ? expression is not null && BuiltAsText(value, expression) && value.Why is null
             ? new Value(new JsonTextShape(value.Shape), value.NullableBecause)
             : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"JSON stored in {column} is text unless its SQL type is json, which is not tracked yet.", at))
         : SpacesCut(Unfixed(value));
@@ -215,17 +215,21 @@ internal sealed partial class Walker
     /// <summary>
     /// What an INSERT does to the temporary table it writes directly: a declared column is unchanged by it, and a column
     /// SELECT … INTO made takes each value converted to its type, and null when the insert leaves it out. A table variable
-    /// is its declaration, and any other target holds no state here.
+    /// is its declaration, and any other target holds no state here: what is written there is read only for the warning of JSON that may be
+    /// several objects (<see cref="SeveralObjects"/>).
     /// </summary>
     private FlowState Insert(InsertStatement insert, DmlTarget target, FlowState state)
     {
         var spec = insert.InsertSpecification;
         if (target.Direct is { IsVariable: true } variable)
             return TableVariableInsert(insert, variable, state);
-        if (target.Direct is not { IsTemporary: true } name || state.Temp(name) is not KnownTable table)
-            return state;
-
         var at = At(insert);
+        if (target.Direct is not { IsTemporary: true } name || state.Temp(name) is not KnownTable table)
+        {
+            if (SeveralObjects.IsIn(spec.InsertSource))
+                _ = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, spec.Columns.Count, at, scope), _ => null);
+            return state;
+        }
 
         if (InsertTargets(table, spec.Columns, spec.InsertSource) is not { } targets)
             return state.WithTemp(name, MayBeIdentity(table, name, at));
@@ -236,7 +240,7 @@ internal sealed partial class Walker
         if (rows is null)
             return state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement, "The insert's values do not match its columns one to one.", at)));
 
-        return state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(spec.InsertSource, rows.Count)));
+        return state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(spec.InsertSource, rows)));
     }
 
     /// <summary>
@@ -348,13 +352,14 @@ internal sealed partial class Walker
 
     /// <summary>
     /// The expressions each row of an insert writes, by position, where the source has them as written: a VALUES list's, or a
-    /// query's select list (a set operation's are not read). Null otherwise; a value is then read as JSON by its shape alone.
+    /// query's select list (a set operation's are not read). Null otherwise; a value is then read as JSON by its shape alone. So is a
+    /// row's value that may be cut before it is stored (<see cref="CutsBesideNational"/>), as what is stored isn't what is written.
     /// </summary>
-    private static IReadOnlyList<IReadOnlyList<ScalarExpression?>>? InsertedExpressions(InsertSource source, int rows) => source switch
+    private static IReadOnlyList<IReadOnlyList<ScalarExpression?>>? InsertedExpressions(InsertSource source, List<IReadOnlyList<Value>> rows) => source switch
     {
-        ValuesInsertSource { IsDefaultValues: false } values when values.RowValues.Count == rows =>
-            [.. values.RowValues.Select(r => (IReadOnlyList<ScalarExpression?>)[.. r.ColumnValues])],
-        SelectInsertSource { Select: QuerySpecification query } when rows == 1 && query.SelectElements.All(e => e is SelectScalarExpression) =>
+        ValuesInsertSource { IsDefaultValues: false } values when values.RowValues.Count == rows.Count =>
+            [.. values.RowValues.Select((r, n) => (IReadOnlyList<ScalarExpression?>)[.. r.ColumnValues.Select((v, i) => CutsBesideNational(rows, n, i) ? null : v)])],
+        SelectInsertSource { Select: QuerySpecification query } when rows.Count == 1 && query.SelectElements.All(e => e is SelectScalarExpression) =>
             [[.. query.SelectElements.Cast<SelectScalarExpression>().Select(e => (ScalarExpression?)e.Expression)]],
         _ => null,
     };
@@ -372,7 +377,7 @@ internal sealed partial class Walker
                 return [];
             case ValuesInsertSource values:
                 var rows = values.RowValues.Select(r => (IReadOnlyList<Value>)[.. r.ColumnValues.Select(v => typer.Expression(v, scope))]).ToList();
-                return rows.All(r => r.Count == count) ? rows : null;
+                return rows.All(r => r.Count == count) ? CutBesideNational(rows) : null;
             case SelectInsertSource { Select: { } query }:
                 var row = typer.Outermost(query, scope);
                 if (row.Unlisted is { } unlisted)
@@ -496,14 +501,9 @@ internal sealed partial class Walker
     /// (258), and null exactly where it was, since a NULL is an error (5302); but its content is any string of the type, so
     /// only the type's facets hold, and text that held JSON built here is a string that may not.
     /// </summary>
-    private static Value Rewritten(Value column, string where, SourceLocation at) => column.Shape switch
-    {
-        ScalarShape scalar => column with { Shape = scalar.WithFacets(ScalarFacets.TypeOnly(scalar.Type.Facets)) },
-        JsonTextShape { Text: { } text } => column with { Shape = text.WithFacets(ScalarFacets.TypeOnly(text.Type.Facets)) },
-        JsonTextShape => column with { Shape = SqlTypes.ToConvertedShape(new ScalarType(BuiltInType.NVarChar, -1), at) },
-        UnknownShape or OpaqueShape => column,
-        _ => Value.Unknown(Unsupported(IrUnknownReason.UnsupportedStatement, $"{where} is changed in place by .WRITE, which is not modelled for what it holds.", at)),
-    };
+    private static Value Rewritten(Value column, string where, SourceLocation at) => OfTypeAlone(column.Shape, at) is { } shape
+        ? column with { Shape = shape }
+        : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedStatement, $"{where} is changed in place by .WRITE, which is not modelled for what it holds.", at));
 
     /// <summary>What a place that held JSON built here holds after <c>SET c.WRITE(…)</c>: text that may not be JSON.</summary>
     private JsonSlot Rewritten(FunctionCallSetClause mutation, string where) =>
@@ -548,11 +548,15 @@ internal sealed partial class Walker
         {
             var into = insert.Source is { IsDefaultValues: true } ? [] : TableVariableTargets(variable, insert.Columns);
             var values = into is null ? null : InsertedRows(insert.Source, into.Count, at, scope);
-            return TableVariableWritten(state, variable, into, values, values is null ? null : InsertedExpressions(insert.Source, values.Count), at);
+            return TableVariableWritten(state, variable, into, values, values is null ? null : InsertedExpressions(insert.Source, values), at);
         }
 
         if (written.Direct is not { IsTemporary: true } name || state.Temp(name) is not KnownTable table)
+        {
+            if (SeveralObjects.IsIn(insert.Source))
+                _ = InsertedRows(insert.Source, insert.Columns.Count, at, scope);
             return state;
+        }
         if (InsertTargets(table, insert.Columns, insert.Source) is not { } targets)
             return state.WithTemp(name, MayBeIdentity(table, name, at));
         if (targets.Any(i => i < 0))
@@ -560,7 +564,7 @@ internal sealed partial class Walker
         var rows = InsertedRows(insert.Source, targets.Count, at, scope);
         return rows is null
             ? state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement, "The merge's insert values do not match its columns one to one.", at)))
-            : state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(insert.Source, rows.Count)));
+            : state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(insert.Source, rows)));
     }
 
     /// <summary>

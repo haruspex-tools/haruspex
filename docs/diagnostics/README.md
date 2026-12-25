@@ -103,6 +103,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR2108](HAR2108.md) | warning | A declared JSON parameter the procedure changes |
 | [HAR2109](HAR2109.md) | warning | An object SQL Server refuses to create |
 | [HAR2110](HAR2110.md) | warning | A column SQL Server can't find that no unknown reports |
+| [HAR2111](HAR2111.md) | warning | JSON without its array wrapper that may be several objects |
 
 ## Reading the config file
 

@@ -10,7 +10,8 @@ public static partial class IrCombination
         /// The widest scalar both results allow, facet by facet: a length, a range, digits and a value set the larger, and a fact
         /// only one has dropped. Null when the two are values of another form, which then stand side by side in a union: another
         /// kind, or another format but integers both checked as numbers (a <c>bigint</c> in a row arrives as a string, so it is
-        /// not one of them).
+        /// not one of them), or, in JSON, a date or time written with another fraction
+        /// (docs/decisions/0241-a-type-fits-only-where-the-server-keeps-every-value.md).
         /// </summary>
         /// <remarks>
         /// Inference joins facets too (<c>ScalarFacets</c> in the SQL Server front end), over its own exact decimals; this join
@@ -22,6 +23,10 @@ public static partial class IrCombination
                 return null;
             if (was == now)
                 return now;
+
+            // A date in JSON is text in its own type's form, so the wider is the one whose schema takes the other's.
+            if (inJson && was.Format == now.Format && was.Kind is IrScalarKind.Date or IrScalarKind.Time or IrScalarKind.Datetime)
+                return IrDateTimes.TakesWritten(now.Sql, was.Sql) ? now : IrDateTimes.TakesWritten(was.Sql, now.Sql) ? was : null;
 
             var wider = now;
             if (was.Format != now.Format)
@@ -170,6 +175,12 @@ public static partial class IrCombination
             if (old.Length is { } a && facets.Length is { } b && (a.Unit, a.Encoding) != (b.Unit, b.Encoding))
                 return (null, "whose lengths are counted in another unit, so what one takes can't be shown to be taken by the other (a character outside a code page is changed without an error)");
 
+            // Where only the names tell two types apart (IrSqlTypes), the narrower is the one whose every value the other keeps, and a string's must
+            // also be the one whose length is limited.
+            var (wasFits, nowFits) = (IrSqlTypes.Loss(now, was) is null, IrSqlTypes.Loss(was, now) is null);
+            if (was.Kind == IrScalarKind.String && !(wasFits && (nowFits || facets.Length is null || old.Length is not null)) && !(nowFits && (old.Length is null || facets.Length is not null)))
+                return (null, "the longer of which holds fewer characters, so no one type of the two sends only what both take (a character outside a code page is changed without an error)");
+
             var length = (old.Length, facets.Length) switch
             {
                 ({ } x, { } y) => x.Value < y.Value ? x : y,
@@ -207,7 +218,7 @@ public static partial class IrCombination
             var narrowed = new IrFacets(length, Longest(old.MinLength, facets.MinLength), digits, min, max, values, facets.Whole ?? old.Whole, step);
 
             // The SQL type the function declares is the one whose length or digits were kept: a query file sends it to sp_executesql.
-            sql ??= length is not null && length == old.Length && length != facets.Length ? was.Sql : now.Sql;
+            sql ??= (length is not null && length == old.Length && length != facets.Length) || (wasFits && !nowFits) ? was.Sql : now.Sql;
             return (now with { Sql = sql, Facets = narrowed.IsEmpty ? null : narrowed }, null);
 
             // Both hold, so either may be kept: the one that implies the other, or the first.

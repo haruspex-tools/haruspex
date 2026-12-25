@@ -80,7 +80,7 @@ public static partial class IrValidator
                 Violation(path, claim, value.Describe());
         }
 
-        public void Violation(string path, string claim, string value) => violations.Add(new Violation(procedure, path, claim, value));
+        public void Violation(string path, string claim, string value, string? text = null) => violations.Add(new Violation(procedure, path, claim, value) { Text = text });
 
         /// <summary>A result set that did not arrive, which only a result that may not run may do: absent, for the coverage.</summary>
         public void Missing(string path) => seen.Add((path, Seen.Absent));
@@ -171,7 +171,7 @@ public static partial class IrValidator
                     return;
                 case IrJsonText text:
                     if (value.ValueKind != JsonValueKind.String || !ParsesAsJson(value.GetString()!))
-                        Violation(path, "a string holding JSON", Shorten(value.GetRawText()));
+                        Violation(path, HoldingJson, Shorten(value.GetRawText()), value.ValueKind is JsonValueKind.String ? value.GetString() : null);
                     else if (text.Content is { } content)
                         Content(content, value.GetString()!, path, general);
                     return;
@@ -437,29 +437,30 @@ public static partial class IrValidator
 
         private void Rows(EquatableArray<IrField> fields, ObservedResultSet set, string path)
         {
+            // Once for the set, whose columns are known without a row.
+            // A column without a name arrives named "" (UnnamedColumnObservationTests) and is matched by its place.
+            for (var c = 0; c < set.Columns.Count; c++)
+            {
+                var unnamed = set.Columns[c].Length == 0 && c < fields.Count && fields[c].Unnamed;
+                if (!unnamed && !fields.Any(f => set.Columns[c].Equals(f.Name, StringComparison.Ordinal)))
+                    Violation($"{path}[].{set.Columns[c]}", $"no column {set.Columns[c]}: the columns are {string.Join(", ", fields.Select((f, i) => IrPath.Render([IrPath.Field(f, i)])))}", set.Rows.Count > 0 ? Describe(set.Rows[0][c]) : "(no rows)");
+            }
+
+            foreach (var (field, i) in fields.Select((f, i) => (f, i)))
+            {
+                if (Place(field, i, set) < 0)
+                    Violation($"{path}[].{KeyOf(field, i)}", "a column that is always present", "(absent)");
+            }
+
             for (var r = 0; r < set.Rows.Count; r++)
             {
                 var rowPath = $"{path}[{r}]";
-                // A column without a name arrives named "" (UnnamedColumnObservationTests) and is matched by its place.
-                for (var c = 0; c < set.Columns.Count; c++)
-                {
-                    var unnamed = set.Columns[c].Length == 0 && c < fields.Count && fields[c].Unnamed;
-                    if (!unnamed && !fields.Any(f => set.Columns[c].Equals(f.Name, StringComparison.Ordinal)))
-                        Violation($"{rowPath}.{set.Columns[c]}", $"no column {set.Columns[c]}: the columns are {string.Join(", ", fields.Select((f, i) => IrPath.Render([IrPath.Field(f, i)])))}", Describe(set.Rows[r][c]));
-                }
-
                 foreach (var (field, i) in fields.Select((f, i) => (f, i)))
                 {
                     var name = KeyOf(field, i);
                     var fieldPath = $"{rowPath}.{name}";
-                    var c = field.Name is { } named ? IndexOf(set.Columns, named) : i < set.Columns.Count && set.Columns[i].Length == 0 ? i : -1;
-                    if (c < 0)
-                    {
-                        Violation(fieldPath, "a column that is always present", "(absent)");
-                        continue;
-                    }
-
-                    if (field.Type is IrUnknownType)
+                    var c = Place(field, i, set);
+                    if (c < 0 || field.Type is IrUnknownType)
                         continue;
 
                     var value = set.Rows[r][c];
@@ -474,7 +475,7 @@ public static partial class IrValidator
 
                     seen.Add(($"{path}[].{name}", Seen.Value));
                     if (RowsetValueProblem(field.Type, value) is { } claim)
-                        Violation(fieldPath, claim, Describe(value));
+                        Violation(fieldPath, claim, Describe(value), claim == HoldingJson ? value as string : null);
                     else if (field.Type is IrJsonText { Content: { } content })
                         Content(content, (string)value, fieldPath, $"{path}[].{name}");
                     else if (field.Type is IrScalar scalar && ScalarValue.FromRowset(value) is { } facetValue)
@@ -482,6 +483,10 @@ public static partial class IrValidator
                 }
             }
         }
+
+        // Where a set has a field's column, or -1.
+        private static int Place(IrField field, int i, ObservedResultSet set) =>
+            field.Name is { } named ? IndexOf(set.Columns, named) : i < set.Columns.Count && set.Columns[i].Length == 0 ? i : -1;
 
         private static int IndexOf(IReadOnlyList<string> columns, string name)
         {
@@ -615,7 +620,8 @@ public static partial class IrValidator
 
     /// <summary>
     /// Whether two strings may compare equal under some collation, as a set under one is checked here: without NUL and trailing
-    /// spaces, and ignoring case, accents and width, each of which a collation may ignore (observed: FilterValueObservationTests).
+    /// spaces, ignoring case, accents and width, and without characters beyond the Basic Multilingual Plane, to which many collations
+    /// give no weight: each of these a collation may ignore (observed: FilterValueObservationTests).
     /// The server's own comparison isn't computed, so this is looser than any collation, but still refuses a value that differs in
     /// a letter.
     /// </summary>
@@ -625,7 +631,8 @@ public static partial class IrValidator
             Bare(b),
             CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreWidth | CompareOptions.IgnoreKanaType) == 0;
 
-    private static string Bare(string text) => text.Replace("\0", "", StringComparison.Ordinal).TrimEnd(' ');
+    private static string Bare(string text) =>
+        string.Concat(text.Where(c => c != '\0' && !char.IsSurrogate(c))).TrimEnd(' ');
 
     /// <summary>
     /// A string's canonical form under the set's <paramref name="fold"/>, as the IR README defines it: drop the ignored code units, put
@@ -681,7 +688,7 @@ public static partial class IrValidator
         && n >= range.Min && n <= range.Max;
 
     /// <summary>
-    /// The string forms the IR's kinds claim in JSON (src/Haruspex.SqlServer.Inference/README.md, "Scalars in JSON"). Any number of
+    /// The string forms the IR's kinds claim in JSON (docs/ir-by-construct.md, "Scalars in JSON"). Any number of
     /// fractional digits is accepted, because the IR does not claim a precision; the exact strings SQL Server writes
     /// are pinned by ForJsonObservationTests.
     /// </summary>
@@ -768,7 +775,7 @@ public static partial class IrValidator
         switch (type)
         {
             case IrJsonText:
-                return value is string s && ParsesAsJson(s) ? null : "a string holding JSON";
+                return value is string s && ParsesAsJson(s) ? null : HoldingJson;
             case IrScalar scalar:
                 var ok = scalar.Kind switch
                 {
@@ -824,6 +831,8 @@ public static partial class IrValidator
         IFormattable f => $"{f.ToString(null, CultureInfo.InvariantCulture)} ({value.GetType().Name})",
         _ => $"{value} ({value.GetType().Name})",
     };
+
+    private const string HoldingJson = "a string holding JSON";
 
     private static string Shorten(string text) => text.Length <= 200 ? text : text[..197] + "...";
 }

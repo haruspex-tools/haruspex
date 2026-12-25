@@ -7,5 +7,8 @@ namespace Haruspex.DifferentialTests.Validation;
 /// <param name="Value">The value that broke it, as JSON, or <c>(absent)</c>.</param>
 public sealed record Violation(string Procedure, string Path, string Claim, string Value)
 {
+    /// <summary>The whole text that broke a claim of JSON text, which <see cref="Value"/> cuts short; null for any other claim.</summary>
+    public string? Text { get; init; }
+
     public override string ToString() => $"{Procedure} {Path}: the IR claims {Claim}, but the value was {Value}";
 }

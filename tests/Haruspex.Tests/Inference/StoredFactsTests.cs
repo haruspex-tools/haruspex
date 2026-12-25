@@ -252,6 +252,28 @@ public class StoredFactsTests
         Holds(doc, "c", IrValueMatch.Exact, "1", "3");
     }
 
+    // The lowest and the highest are numbers of the type too: dropped, the column would claim only the other one.
+    [Theory]
+    [InlineData("tinyint", "0", "255")]
+    [InlineData("smallint", "-32768", "32767")]
+    [InlineData("int", "-2147483648", "2147483647")]
+    [InlineData("bigint", "-9223372036854775808", "9223372036854775807")]
+    [InlineData("decimal(5,2)", "-999.99", "999.99")]
+    [InlineData("numeric(3,0)", "-999", "999")]
+    public void The_lowest_and_the_highest_number_of_a_type_are_ones_a_column_with_a_check_holds(string type, string lowest, string highest)
+    {
+        // Written as decimals: the integer -2147483648 is an int of no set of its own.
+        static string Written(string number) => number.Contains('.', StringComparison.Ordinal) ? number : number + ".0";
+        var doc = Procedure($"""
+            CREATE TABLE #t (c {type} NOT NULL CHECK (c BETWEEN {lowest} AND {highest}));
+            INSERT #t VALUES ({Written(lowest)});
+            INSERT #t VALUES ({Written(highest)});
+            SELECT t.c FROM #t AS t;
+            """);
+
+        Holds(doc, "c", IrValueMatch.Exact, lowest, highest);
+    }
+
     [Fact]
     public void A_number_written_once_the_check_is_off_joins_those_written_before()
     {

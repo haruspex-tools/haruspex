@@ -256,7 +256,8 @@ internal static class ModuleRun
     /// The project, read from the source folder, project file or DACPAC; its diagnostics, with their files under the folder each was
     /// read from. The config file's <c>references</c> beside a folder of scripts is said, not ignored: a folder has no references to
     /// find. The query files are read first and with it, since what one may change (a <c>NOCHECK</c>, a name made or taken away)
-    /// is settled with the project's own scripts; their problems are reported with the procedures' (<see cref="Select"/>).
+    /// is settled with the project's own scripts; their problems are reported with the procedures' (<see cref="Select"/>),
+    /// or with the project's own errors when it has any, so that one run says everything that must be mended.
     /// </summary>
     private static Outcome<Loaded> ReadProject(Plan plan)
     {
@@ -278,11 +279,12 @@ internal static class ModuleRun
                 : $"\"references\" is read only when the source is a .dacpac or a .sqlproj, and {plan.Source} is a folder of scripts.")];
         IEnumerable<Diagnostic> overruled = collation is null || string.Equals(project.DefaultCollation, collation, StringComparison.OrdinalIgnoreCase)
             ? []
-            : [CliCodes.CollationOverruled.At(plan.Config.Location, $"\"collation\" is {collation}, but {Path.GetFileName(plan.Source)} records {project.DefaultCollation}, the database's own, which is the one used.")];
+            : [CliCodes.CollationOverruled.At(plan.Config.Location, $"\"collation\" is {collation}, but {Path.GetFileName(plan.Source)} records {project.DefaultCollation}, which is the one used.")];
         IEnumerable<Diagnostic> overruledLevel = level is null || project.CompatibilityLevel == level
             ? []
-            : [CliCodes.CompatibilityLevelOverruled.At(plan.Config.Location, $"\"compatibilityLevel\" is {level}, but {Path.GetFileName(plan.Source)} records {project.CompatibilityLevel}, the database's own, which is the one used.")];
-        return Outcome.Of(new Loaded(plan, project, queries), [.. unused, .. overruled, .. overruledLevel, .. project.Diagnostics.Select(d => Rooted(d, project))]);
+            : [CliCodes.CompatibilityLevelOverruled.At(plan.Config.Location, $"\"compatibilityLevel\" is {level}, but {Path.GetFileName(plan.Source)} records {project.CompatibilityLevel}, which is the one used.")];
+        IEnumerable<Diagnostic> beside = queries is Failed<IReadOnlyList<QueryFile>> failed && project.Diagnostics.Any(d => d.IsError) ? failed.Diagnostics : [];
+        return Outcome.Of(new Loaded(plan, project, queries), [.. unused, .. overruled, .. overruledLevel, .. project.Diagnostics.Select(d => Rooted(d, project)), .. beside]);
     }
 
     /// <summary>

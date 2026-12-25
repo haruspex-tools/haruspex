@@ -124,11 +124,11 @@ public sealed record IrDocument(
         if (document.Source.Baseline?.CompatibilityLevel is not null)
             return "$.source.baseline.compatibilityLevel";
 
-        // A reason a key may not be usable (0.49). Why:
-        // docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md.
+        // A null rule 0.49 added. Why: docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md and
+        // docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md.
         // An unknown whose SQL the database refuses (0.49). Why:
         // docs/decisions/0247-a-refusal-is-an-unknown-reason-of-its-own.md.
-        return FirstKeyUnusable(document) ?? FirstRefused(document);
+        return FirstNewNullRule(document)?.Path ?? FirstRefused(document);
     }
 
     /// <summary>The path of the first table type's column whose type is JSON text (0.49), to its <c>type</c>; null when none is.</summary>
@@ -146,9 +146,12 @@ public sealed record IrDocument(
         return null;
     }
 
-    /// <summary>The path of the first reason of the rule <see cref="IrNullRule.KeyUnusable"/> (0.49), to its <c>rule</c>; null when none is.</summary>
-    internal static string? FirstKeyUnusable(IrDocument document) =>
-        IrDocumentReasons.Of(document).FirstOrDefault(r => r.Reason.Rule == IrNullRule.KeyUnusable) is { Path: { } path } ? path + ".rule" : null;
+    /// <summary>The null rules 0.49 added: a document in which a reason has one is labelled 0.49.</summary>
+    internal static IReadOnlyList<IrNullRule> NewNullRules { get; } = [IrNullRule.ProposedRow, IrNullRule.KeyUnusable];
+
+    /// <summary>The first reason of a rule 0.49 added (<see cref="NewNullRules"/>), and the path of its <c>rule</c>; null when none is.</summary>
+    internal static (string Path, IrNullRule Rule)? FirstNewNullRule(IrDocument document) =>
+        IrDocumentReasons.Of(document).FirstOrDefault(r => NewNullRules.Contains(r.Reason.Rule)) is { Path: { } path, Reason.Rule: var rule } ? (path + ".rule", rule) : null;
 
     /// <summary>The path of the first unknown whose reason is <see cref="IrUnknownReason.Refused"/> (0.49), a type's or a listed one's, to its <c>reason</c>; null when none is.</summary>
     internal static string? FirstRefused(IrDocument document)

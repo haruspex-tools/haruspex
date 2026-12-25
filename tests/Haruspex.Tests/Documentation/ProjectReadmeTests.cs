@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Haruspex.Tests.Documentation;
 
 /// <summary>
@@ -37,6 +39,24 @@ public class ProjectReadmeTests
         }
 
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    /// <summary>
+    /// GitHub shows a folder's README under its list of files, and cuts it off there, without a word, at 512,000 bytes. A README that
+    /// nears that moves a section to a page of its own in <c>docs/</c>, which is shown whole.
+    /// </summary>
+    [Fact]
+    public void Every_project_readme_is_short_enough_for_github_to_show_whole()
+    {
+        const long Most = 512_000;
+        var tooLong = Directory.EnumerateFiles(Path.Combine(RepositoryPaths.Root, "src"), "README.md", SearchOption.AllDirectories)
+            .Select(f => (Name: MarkdownText.Relative(f), Bytes: new FileInfo(f).Length))
+            .Where(f => f.Bytes > Most)
+            .Order()
+            .Select(f => string.Create(CultureInfo.InvariantCulture, $"{f.Name} is {f.Bytes} bytes, more than {Most}: move a section to a page in docs/."))
+            .ToList();
+
+        Assert.True(tooLong.Count == 0, string.Join(Environment.NewLine, tooLong));
     }
 
     /// <summary>The sections of a layer's chapter in brief, in the order a reader meets them.</summary>

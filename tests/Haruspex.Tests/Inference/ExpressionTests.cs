@@ -90,6 +90,88 @@ public partial class ExpressionTests
         Assert.Equal("int", Typed(doc, "i"));
     }
 
+    /// <summary>The lengths of a field's set of values, in ordinal order of the values; null when it has none.</summary>
+    private static string? SetLengths(IrDocument doc, string name) =>
+        Field(doc, name).Type is IrScalar { Facets.Values: { } set } ? string.Join(",", set.Items.Select(i => i.Text.Length)) : null;
+
+    /// <summary>
+    /// A string literal of <paramref name="most"/> characters keeps its length, and one more makes it max, as the server types it
+    /// (A_string_literal_past_8000_bytes_is_of_max). What is built from it is then max too, and is never said to be cut.
+    /// </summary>
+    [Theory]
+    [InlineData("'", "varchar", 8000)]
+    [InlineData("N'", "nvarchar", 4000)]
+    public void A_string_literal_past_8000_bytes_is_of_max_and_so_is_what_is_built_from_it(string open, string type, int most)
+    {
+        string Literal(int length) => open + new string('x', length) + "'";
+        var longer = Literal(most + 1);
+        var doc = Procedure($"""
+            SELECT {Literal(most)} AS most, {longer} AS past, '{new string('x', 4000)}' + {Literal(most / 2)} + 'a' AS cut, short + {longer} AS plus,
+                CONCAT({longer}, 'b') AS joined, UPPER({longer}) AS upper, REPLICATE({longer}, 2) AS twice, LEFT({longer}, 5) AS start,
+                COALESCE(short, {longer}) AS filled, IIF(id = 1, 'a', {longer}) AS either, NULLIF({longer}, 'a') AS unless, LEN({longer}) AS len,
+                ISNULL(short, {longer}) AS first, CAST({longer} AS varchar(10)) AS cast_short
+            FROM dbo.t;
+            """);
+
+        Assert.Equal($"{type}({most})", Typed(doc, "most"));
+        Assert.Equal($"{type}({most})", Typed(doc, "cut"));
+        foreach (var name in (string[])["past", "plus", "joined", "upper", "twice", "start", "filled", "either", "unless"])
+        {
+            Assert.Equal($"{type}(max)", Sql(doc, name));
+            Assert.Null(Assert.IsType<IrScalar>(Field(doc, name).Type).Facets?.Length);
+        }
+
+        Assert.Equal("bigint", Typed(doc, "len"));
+        Assert.Equal("varchar(5)", Typed(doc, "first"));
+        Assert.Equal("varchar(10)", Typed(doc, "cast_short"));
+        Assert.Equal($"{most + 1}", SetLengths(doc, "past"));
+        Assert.Equal($"1,{most + 1}", SetLengths(doc, "either"));
+    }
+
+    [Theory]
+    [InlineData("'", 8001, "'b'", "varchar(max)", "1,8001")]
+    [InlineData("N'", 4001, "'b'", "nvarchar(max)", "1,4001")]
+    [InlineData("'", 8001, "N'b'", "nvarchar(max)", "1,8001")]
+    [InlineData("'", 5000, "N'b'", "nvarchar(4000)", "1,4000")]
+    [InlineData("'", 5000, "'b'", "varchar(5000)", "1,5000")]
+    public void A_values_column_of_long_string_literals_is_max_or_cut_as_the_server_converts_them(string open, int length, string other, string type, string set)
+    {
+        // A_values_column_of_long_string_literals_is_max_when_any_is_and_else_cut_beside_a_national_one.
+        var doc = Procedure($"SELECT v.a FROM (VALUES ({open}{new string('x', length)}'), ({other})) AS v (a);");
+
+        Assert.Equal(type, Typed(doc, "a"));
+        Assert.Equal(set, SetLengths(doc, "a"));
+    }
+
+    [Theory]
+    [InlineData("INSERT @t VALUES ({0}), (N'b');", "1,4000")]
+    [InlineData("INSERT @t VALUES ({0}), ('b');", "1,5000")]
+    [InlineData("INSERT @t VALUES ({0}), (N'b'), ({1});", "1,5000,8001")]
+    [InlineData("INSERT @t VALUES ({0}); INSERT @t VALUES (N'b');", "1,5000")]
+    [InlineData("INSERT @t SELECT {0} UNION ALL SELECT N'b';", "1,4000")]
+    public void A_long_varchar_inserted_beside_a_national_string_is_held_cut(string inserts, string set)
+    {
+        // The rows of one VALUES are combined before they are stored: the differential tests' long_insert_cut and the forms after it.
+        var doc = Procedure($"DECLARE @t TABLE (a nvarchar(max)); {inserts.Replace("{0}", $"'{new string('x', 5000)}'", StringComparison.Ordinal).Replace("{1}", $"'{new string('x', 8001)}'", StringComparison.Ordinal)} SELECT a FROM @t;");
+
+        Assert.Equal(set, string.Join(",", SetLengths(doc, "a")!.Split(',').Order(StringComparer.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData("SELECT {0} AS a UNION ALL SELECT N'b' UNION ALL SELECT {1}", "5000,8001,1")]
+    [InlineData("SELECT {0} AS a UNION SELECT N'b' UNION ALL SELECT {1}", null)]
+    [InlineData("(SELECT {0} AS a UNION ALL SELECT N'b') UNION ALL SELECT {1}", null)]
+    [InlineData("SELECT {1} AS a UNION ALL (SELECT {0} UNION ALL SELECT N'b')", null)]
+    [InlineData("SELECT {0} AS a EXCEPT SELECT N'b' EXCEPT SELECT {1}", null)]
+    [InlineData("(SELECT 'xx' AS a UNION SELECT N'b') UNION ALL SELECT 'xxx'", "1,2,3")]
+    public void A_set_operation_whose_steps_may_cut_a_string_claims_no_set_of_it(string query, string? set)
+    {
+        // Which queries are combined first decides what is cut: the differential tests' long_union_step and the forms after it.
+        var doc = Procedure(query.Replace("{0}", $"'{new string('a', 5000)}'", StringComparison.Ordinal).Replace("{1}", $"'{new string('a', 8001)}'", StringComparison.Ordinal) + ";");
+
+        Assert.Equal(set, SetLengths(doc, "a"));
+    }
+
     [Fact]
     public void A_varchar_literal_beyond_ascii_is_not_typed()
     {

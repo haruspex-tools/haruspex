@@ -53,6 +53,35 @@ public static partial class IrDateTimes
             },
         };
 
+    /// <summary>
+    /// Whether a value of the type <paramref name="given"/> comes back unchanged into a variable of the type <paramref name="accepting"/>, as an
+    /// <c>OUTPUT</c> parameter's does: as <see cref="Takes"/>, but for a <c>datetime</c>. The server converts one to a finer <c>datetime2</c> with
+    /// the third of a millisecond it holds (.997 is .9966667), which is another value to a reader of milliseconds (observed). Sent as text it is
+    /// .997 to either.
+    /// </summary>
+    public static bool TakesBack(string? accepting, string? given) =>
+        Takes(accepting, given) && !(Spelt(given).Name == "datetime" && Spelt(accepting) is ("datetime2", > 3));
+
+    /// <summary>
+    /// Whether a schema written for the type <paramref name="accepting"/> takes every value of the type <paramref name="given"/> as the server
+    /// writes it in JSON. It writes a fraction with as many digits as the type has places, and none for a whole second, and the schemas ask for
+    /// that; a <c>datetime</c>'s third digit is 0, 3 or 7, and a <c>smalldatetime</c>'s seconds are 00. The range isn't asked, as no
+    /// schema of a value read from JSON checks it. A type accepted whose name isn't known is a schema of any date or time of the kind.
+    /// Why: docs/decisions/0241-a-type-fits-only-where-the-server-keeps-every-value.md.
+    /// </summary>
+    public static bool TakesWritten(string? accepting, string? given)
+    {
+        var (schema, written) = (Spelt(accepting), Spelt(given));
+        return schema.Name is null || schema == written || (schema.Name, written) switch
+        {
+            (_, (null, _)) or ("smalldatetime", _) => false,
+            (_, ("date" or "smalldatetime", _) or (_, 0)) => true,
+            ("datetime", _) => false,
+            (_, ("datetime", _)) => schema.Scale == 3,
+            _ => schema.Scale == written.Scale,
+        };
+    }
+
     /// <summary>A date and time type's range, as ISO text, which orders as time does; and its fraction of a second.</summary>
     private static (string Earliest, string Latest, Fraction Fraction, int Digits)? Type(string? sql) => Spelt(sql) switch
     {

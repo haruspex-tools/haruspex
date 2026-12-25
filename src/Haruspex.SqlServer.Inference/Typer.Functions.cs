@@ -65,8 +65,8 @@ internal sealed partial class Typer
     /// <summary>
     /// <c>LEFT</c>, <c>RIGHT</c> and <c>SUBSTRING</c>: the string's type made varying, as long as an integer literal length when
     /// that is shorter (at least 1), max staying max; NULL when an argument is; past the end it is <c>''</c> (observed:
-    /// Left_right_and_substring_are_as_long_as_a_literal_length_allows). A length the server folds (<c>1 + 1</c>) is not
-    /// modelled, one reading a column or variable is the string's length. A start or a length wider than int may overflow. Of a
+    /// Left_right_and_substring_are_as_long_as_a_literal_length_allows). A length the server never folds gives the string's
+    /// length, and one it may fold is not modelled (<see cref="MayBeFolded"/>). A start or a length wider than int may overflow. Of a
     /// binary value, by the same rule, <c>SUBSTRING</c> is varbinary, and <c>LEFT</c> and <c>RIGHT</c>, which convert it to
     /// varchar first, are varchar (observed:
     /// Substring_of_a_binary_value_is_varbinary_and_left_and_right_varchar_as_long_as_a_literal_length_allows).
@@ -98,9 +98,9 @@ internal sealed partial class Typer
                     return NotModelled(call, "a negative length is an error.");
                 n = (int)Math.Clamp(given, 1, type.Length);
             }
-            else if (!ReadsData(length))
+            else if (MayBeFolded(call, length) is { } folded)
             {
-                return NotModelled(call, "a length the server folds from constants is not modelled.");
+                return folded;
             }
         }
 
@@ -110,38 +110,85 @@ internal sealed partial class Typer
         return Typed(part, overflows ? NullReasons.Join(Reasons(values), Overflow(call)) : Reasons(values), call);
     }
 
-    /// <summary>Whether an expression reads a column, a variable or a subquery, so that the server cannot fold it.</summary>
-    private static bool ReadsData(ScalarExpression expression)
+    /// <summary>
+    /// The unknown a function gives when the server may fold one of the lengths its type is made from, which then sets the type as
+    /// a literal does; null when each is an integer literal or never folded (<see cref="NeverFolded(ScalarExpression)"/>), which gives the widest
+    /// type. Which constants fold follows no simple rule, a column named proves nothing (<c>IIF(1 = 1, 2, id)</c> folds), and the widest type
+    /// is no safe answer: ISNULL cuts its second argument to the server's (observed:
+    /// A_length_that_reads_a_column_a_variable_or_a_subquery_is_never_folded_unless_a_constant_decides_past_it,
+    /// A_length_a_constant_decides_may_be_folded_though_it_reads_a_column_and_which_constants_fold_follows_no_simple_rule,
+    /// Isnull_cuts_to_the_length_a_folded_sum_gives_and_a_number_too_long_for_it_is_an_error_or_null). A max string stays max
+    /// whatever its length (observed: A_max_string_stays_max_whatever_its_length_folds_to), so its rule needn't ask.
+    /// </summary>
+    private Value? MayBeFolded(TSqlFragment call, params ReadOnlySpan<ScalarExpression> lengths)
     {
-        var finder = new DataFinder();
-        expression.Accept(finder);
-        return finder.Found;
-    }
+        foreach (var length in lengths)
+        {
+            if (LiteralOf(length) is not (IntegerLiteral, _) && !NeverFolded(length))
+                return NotModelled(call, "a length the server may fold from constants is not modelled; write it as an integer literal.");
+        }
 
-    private sealed class DataFinder : TSqlFragmentVisitor
-    {
-        public bool Found { get; private set; }
-
-        public override void Visit(ColumnReferenceExpression node) => Found = true;
-
-        public override void Visit(VariableReference node) => Found = true;
-
-        public override void Visit(ScalarSubquery node) => Found = true;
+        return null;
     }
 
     /// <summary>
     /// <c>LEN</c> of a string and <c>DATALENGTH</c> of any scalar: int, bigint over max (observed:
     /// Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces). NULL when its argument is.
     /// </summary>
+    /// <remarks>
+    /// <c>DATALENGTH</c> takes a type haruspex has no scalar model of as well: int, NULL only when its argument is, whatever that
+    /// holds, and with no range, since it counts the form the server stores (observed:
+    /// Datalength_is_an_int_over_every_type_without_a_scalar_model_and_null_only_when_its_argument_is). Its type is asked of
+    /// <see cref="OperandTypes"/>, since JSON of the type json gives an int and JSON held as nvarchar(max) a bigint.
+    /// </remarks>
     private Value Length(FunctionCall call, ScalarExpression argument, ReadScope scope, bool bytes)
     {
-        var value = Expression(argument, scope);
+        var given = Selected(argument, scope);
+        if (bytes && Opaque(argument, given, scope) is not null)
+            return Typed(ScalarType.Of(BuiltInType.Int), given.NullableBecause, call);
+        var value = given.AsOperand();
         if (value.Shape is UnknownShape)
             return value;
         var type = value.IsLiveJson ? null : TypeOf(value);
         if (type is null || (!bytes && !type.IsString))
             return NotModelled(call, "a length of a value of this type is not modelled.");
         return Typed(ScalarType.Of(type.IsMax ? BuiltInType.BigInt : BuiltInType.Int), value.NullableBecause, call);
+    }
+
+    /// <summary>
+    /// The type of an argument haruspex has no scalar model of, where the server's own type of it is known exactly and so is when it may be
+    /// NULL; null for any other argument. A function whose result doesn't rest on what such a value holds is typed from it.
+    /// </summary>
+    private BuiltInType? Opaque(ScalarExpression argument, Value given, ReadScope scope) =>
+        (given.IsLiveJson || given.Shape is OpaqueShape)
+            && (summaries.OperandTypes.Of(argument, scope.Bound, binder)?.Type?.Type ?? DeclaredSystemType(argument, scope)) is { } type
+            && type.IsAnyOf(BuiltInType.Json, BuiltInType.Text, BuiltInType.NText, BuiltInType.HierarchyId, BuiltInType.SqlVariant, BuiltInType.Geography, BuiltInType.Geometry, BuiltInType.Vector)
+            ? type : null;
+
+    /// <summary>
+    /// The type a column of a table or a variable, read as it is, is declared with, where it is built in. <see cref="OperandTypes"/> knows no
+    /// type declared by a name that isn't a keyword, so none of <c>hierarchyid</c>, <c>geography</c> and <c>geometry</c>. No type of the
+    /// project's can have one of those names (219).
+    /// </summary>
+    private BuiltInType? DeclaredSystemType(ScalarExpression argument, ReadScope scope)
+    {
+        var declared = Strip(argument) switch
+        {
+            VariableReference variable => Binder.Resolve(variable, scope.Names) switch
+            {
+                LocalVariable local => local.Type,
+                ParameterVariable parameter => parameter.Parameter.Type,
+                _ => null,
+            },
+            ColumnReferenceExpression column => binder.Resolve(column, scope.Bound) switch
+            {
+                TableColumn { Column: var read } => read.Type,
+                RelationColumn { Relation: TableVariable variable, Ordinal: >= 0 and var ordinal } => variable.Declaration.Columns.ElementAtOrDefault(ordinal)?.Type,
+                _ => null,
+            },
+            _ => null,
+        };
+        return declared is null ? null : BuiltInType.Of(declared);
     }
 
     /// <summary>

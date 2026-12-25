@@ -29,7 +29,7 @@ public class EscapedKeyTests
     /// <summary>The readers of declared JSON: <c>JSON_VALUE</c> and <c>OPENJSON … WITH</c>, of a column, a parameter and a REST response.</summary>
     public static TheoryData<string> Readers => ["column", "parameter", "openjson-column", "openjson-parameter", "rest"];
 
-    private static string JsonValues(string json) => string.Join(", ", Keys.Select(k => $"JSON_VALUE({json}, '{k.Path}') AS {k.Column}"));
+    private static string JsonValues(string json) => string.Join(", ", Keys.Select(k => $"JSON_VALUE({json}, N'{k.Path}') AS {k.Column}"));
 
     private static string WithColumns => string.Join(", ", Keys.Select(k => $"{k.Column} nvarchar(20) '{k.Path}'"));
 
@@ -122,7 +122,7 @@ public class EscapedKeyTests
     [Fact]
     public void Under_a_strict_path_a_key_a_writer_may_escape_is_an_error_where_missing_never_null()
     {
-        var doc = Infer("""CREATE PROCEDURE shop.p AS SELECT JSON_VALUE(o.extra, 'strict $."café"') AS cafe FROM shop.orders AS o;""", Column);
+        var doc = Infer("""CREATE PROCEDURE shop.p AS SELECT JSON_VALUE(o.extra, N'strict $."café"') AS cafe FROM shop.orders AS o;""", Column);
 
         Assert.False(Field(doc, "cafe").Nullable);
     }
@@ -147,7 +147,7 @@ public class EscapedKeyTests
             DECLARE @j nvarchar(max) = (SELECT TOP (1) o.id AS [café], o.id AS [a+b] FROM shop.orders AS o FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
             DECLARE @o nvarchar(max) = JSON_OBJECT(N'café': 1, N'a+b': 2);
             IF @j IS NULL RETURN;
-            SELECT JSON_VALUE(@j, '$."café"') AS cafe, JSON_VALUE(@j, '$."a+b"') AS plus, JSON_VALUE(@o, '$."café"') AS object_cafe, JSON_VALUE(@o, '$."a+b"') AS object_plus;
+            SELECT JSON_VALUE(@j, N'$."café"') AS cafe, JSON_VALUE(@j, '$."a+b"') AS plus, JSON_VALUE(@o, N'$."café"') AS object_cafe, JSON_VALUE(@o, '$."a+b"') AS object_plus;
             """);
 
         Assert.All(["cafe", "plus", "object_cafe", "object_plus"], c => Assert.False(Field(doc, c).Nullable));
@@ -189,8 +189,8 @@ public class EscapedKeyTests
             CREATE PROCEDURE shop.p @id int AS
             IF @id IS NULL RETURN;
             DECLARE @assembled nvarchar(max) = N'{"a/b":' + CAST(@id AS nvarchar(11)) + N',"café":' + CAST(@id AS nvarchar(11)) + N'}';
-            SELECT JSON_VALUE(N'{"a/b":1,"café":2}', '$."a/b"') AS literal_slash, JSON_VALUE(N'{"a/b":1,"café":2}', '$."café"') AS literal_cafe,
-                JSON_VALUE(@assembled, '$."a/b"') AS assembled_slash, JSON_VALUE(@assembled, '$."café"') AS assembled_cafe;
+            SELECT JSON_VALUE(N'{"a/b":1,"café":2}', '$."a/b"') AS literal_slash, JSON_VALUE(N'{"a/b":1,"café":2}', N'$."café"') AS literal_cafe,
+                JSON_VALUE(@assembled, '$."a/b"') AS assembled_slash, JSON_VALUE(@assembled, N'$."café"') AS assembled_cafe;
             """);
 
         Assert.All(["literal_slash", "literal_cafe", "assembled_slash", "assembled_cafe"], c => Assert.False(Field(doc, c).Nullable));

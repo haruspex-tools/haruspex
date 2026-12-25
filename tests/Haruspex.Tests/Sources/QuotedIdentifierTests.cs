@@ -98,6 +98,9 @@ public class QuotedIdentifierTests
     [InlineData("ALTER DATABASE CURRENT SET QUOTED_IDENTIFIER OFF;")]
     [InlineData("ALTER DATABASE [pottery] SET QUOTED_IDENTIFIER OFF WITH NO_WAIT;")]
     [InlineData("ALTER DATABASE pottery SET QUOTED_IDENTIFIER OFF, ANSI_NULLS ON;")]
+    // A comment between its words is no word.
+    [InlineData("ALTER /* the kiln's */ DATABASE pottery SET QUOTED_IDENTIFIER OFF;")]
+    [InlineData("ALTER DATABASE -- the kiln's\n pottery /* its default */ SET QUOTED_IDENTIFIER OFF;")]
     public void Altering_the_database_s_default_changes_nothing_a_connection_has_set(string set)
     {
         // Observed with sqlcmd, which sets the option when it connects: ALTER DATABASE can't run in the differential tests'

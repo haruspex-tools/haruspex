@@ -214,8 +214,8 @@ public partial class ForJsonAutoTests
     public void A_function_call_binding_cannot_resolve_makes_the_result_unknown() =>
         AssertUnknown(
             Procedure("SELECT o.id, f.sku FROM dbo.orders AS o CROSS APPLY dbo.lines_of_synonym(o.id) AS f FOR JSON AUTO;"),
-            "results[0]",
-            IrUnknownReason.UnsupportedQuery);
+            "results",
+            IrUnknownReason.UnresolvedTable);
 
     [Fact]
     public void A_synonym_with_an_alias_is_keyed_by_its_alias() =>

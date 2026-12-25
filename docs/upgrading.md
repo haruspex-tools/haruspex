@@ -181,18 +181,73 @@ examples of what 0.1.0 does, not all of it:
   relied on the claim may no longer compile.
   - **An expression over a `json` column, or over a column of a type haruspex doesn't model** (`text`, `ntext`, `image`, `sql_variant`, `hierarchyid`,
     `geography`, `geometry` or a CLR type), took on what is known of the column: that it is JSON, or is never null. `DATALENGTH(doc)` was JSON text, and a
-    `CASE` without an `ELSE` was never null. A function that reads such a column is unknown now and may be null, and so is `LAG` or
-    `FIRST_VALUE` over one. A project that fails on unknowns can now fail where the claim was wrong and nothing said so. Give the
+    `CASE` without an `ELSE` was never null. Now a function that reads such a column is unknown and may be null, but for the few whose
+    result doesn't rest on what it holds: `DATALENGTH` is an `int`, and so is a checksum the server takes of one. `LAG`, `LEAD`, `FIRST_VALUE` and
+    `LAST_VALUE` of a `json` column are JSON, and of the other types unknown. A project that fails on unknowns can now fail where the claim was wrong and nothing said so. Give the
     result's type in the config file, or, for a `json` column, read it through `CAST(doc AS nvarchar(max))`, which is a string to such a function.
   - **A function over JSON text that isn't a column**, such as `LOWER(JSON_MODIFY(doc, '$.a', 1))`, is unknown now where it was JSON text, since most
     functions may leave text that isn't JSON. A `CASE` that gives the text or NULL still gives JSON text.
   - **JSON cast to any string type but `nvarchar(max)`** is that string, not JSON text. A shorter one may be cut short, and a `varchar`, even
     `varchar(max)`, may change a character: U+FF02 can become a plain quote, which ends a string early. `TRY_CAST` of a `json` value to
     one may be null.
+  - **A `CASE`, `IIF`, `COALESCE` or `UNION ALL` over JSON of the type `json`,** put inside other JSON, was a string where the server writes an
+    object or an array: `JSON_OBJECT('x': CASE WHEN … THEN JSON_OBJECT('a': t.doc) END)`, where `doc` is a `json` column. A constructor given a
+    `json` value is of that type too. The key is now what the results hold, so code that parsed the string reads the object instead.
+    Beside text that may not be JSON it is unknown, and so is `COALESCE(JSON_ARRAY(t.doc), N'none')` returned as a column. So is
+    `DATALENGTH` of such a choice, which was a `bigint` and is an `int`.
+  - **A column declared `json` in `OPENJSON … WITH`, without `AS JSON`,** put inside other JSON, was a string where the server parses the string and
+    writes the object or the array it holds. The key is unknown now, and so is `DATALENGTH` of the column.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.
   - **A column compared in the `ON` of a join inside an `OUTER APPLY`, or on an outer join's optional side,** where the column's own table is outside that side, may be null.
   - **A row an existence guard found, read again** `FOR SYSTEM_TIME AS OF`, with `TABLESAMPLE` or with `READPAST`, may not be there.
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
+  - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
+    refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and
+    `PATINDEX` of one are `bigint`. A `varchar` literal over 4,000 characters in a `VALUES` list beside an `N'…'`, in `FROM` or in an
+    `INSERT`, is cut to 4,000, and its set of values holds it cut; cut in an `INSERT`, it is no longer read as JSON. A set operation that
+    mixes operators or nests others in parentheses claims no set of values that holds a string of 4,000 characters or more.
+  - **JSON text that SQL Server may cut** was still read as JSON. It is now a string of the expression's own type, so generated code that
+    parsed it returns the text. It happens to a `varchar` over 4,000 characters, a literal or a column declared to hold JSON, beside an `N'…'`
+    or an `nvarchar` column in a `CASE`, `COALESCE`, set operation or `VALUES`. Where the national string is a literal in ASCII, leave out its `N` to
+    keep the JSON: `IIF(…, d.details, '{}')`. A cast of the column to `nvarchar(max)` keeps the document whole, but its type is then a plain
+    string, as any cast column's is. It also happens to the second argument of an `ISNULL` whose first is of a shorter type, or is a `varchar`
+    when the second is national. Beside `JSON_QUERY` of a string that isn't `max`, which is `nvarchar(4000)`, such a `varchar` is now unknown.
+  - **A document that may hold text SQL Server writes as it is** was still read as JSON, and is now unknown. It happens where a value is JSON in some
+    rows and other text in others, as in `JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), 'abc'))`, which gives `{"a":abc}`: generated code failed on it. To write
+    a string, cast the JSON to `nvarchar(max)` and add `+ ''`; to write JSON, make every value JSON, such as `'[]'`, and put
+    `JSON_QUERY` around the whole. The cast alone isn't enough for JSON held as text, and `+ ''` alone is refused for the type
+    `json`, beside which SQL Server converts the other text to `json`, or fails. `JSON_MODIFY` of a column or parameter that
+    isn't known to hold JSON is unknown too, since it gives back the text `[1]x` as it is: write `JSON_QUERY` around the
+    document. Where the document is the statement's own `FOR JSON`, the procedure's results are no longer listed
+    ([decision 0249](decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md)).
+  - **JSON text that may take another collation** was still read as JSON, and is now a string too. A parameter, a variable or an expression
+    combined with a `varchar` column takes the column's collation, whose code page may turn a character into a quotation mark. It happens
+    unless both are known to be of the database's collation, which a column read through a view, a derived table or a subquery isn't. Declare
+    the parameter `nvarchar` to keep its characters and the JSON. For the same reason a CASE, IIF or COALESCE that the server folds to one
+    string is of an unknown type where another result is a subquery and their lengths differ.
+  - **A string without `N` in a `CHECK`, a filter or a `CASE`** was read as written, though SQL Server first converts it to the database's
+    code page. `CHECK (mark IN ('Ω', 'ok'))` in a database of code page 1252 lets in `O` and refuses `Ω`, but the generated comment, and
+    the union under `"values": "exact"`, named `Ω`; and a `CASE` over such a filter could be typed never null and be null. Now no set is
+    claimed where the text may change. Text outside ASCII keeps its set only where the database's `collation` is known, its code page holds the
+    text, and the column is `nvarchar` or of the same code page. Write `N'Ω'` to compare with the character itself.
+  - **A JSON path or key without `N`** was read as written, though SQL Server converts it to the database's code page too: `'$."Ω"'` finds `O`
+    under code page 1252, and `JSON_OBJECT('Ω': 1)` writes it. One with text outside ASCII now gives an unknown, or for `JSON_VALUE` and `OPENJSON`
+    a plain type, and a parameter's JSON isn't inferred from it, unless the database's `collation` is known and its code page holds the text.
+    Write `N'$."Ω"'`. A path in `OPENJSON … WITH` isn't converted, and is read as before.
+  - **An XML method's path without `N`** was followed in the schema collection as written, though SQL Server converts it as it does a JSON path:
+    `'(/r/Ω)[1]'` was typed never null where the collection requires `Ω`, and SQL Server read `O`. Where the code page isn't known to hold the
+    text, nothing is taken from the collection now. Write `N'(/r/Ω)[1]'`.
+  - **An XML schema collection written without `N`**, by `CREATE` or `ALTER … ADD`, was read as written, though SQL Server converts it too: an
+    enumeration of `Ω` gave `z.enum(["Ω", "ok"])` where SQL Server stores and returns `O`. Where the code page isn't known to hold the text, or
+    its XML declaration names an encoding that may change the text, nothing is taken from it now, and a parameter typed by it doesn't
+    fit a baseline, since its definition isn't known. Write `AS N'…'`.
+  - **A literal continued on the next line**, with a backslash before the line break, held both. The server removes them, so its length, its set
+    of values, and a description or a column's name written so, no longer have them.
+- **`OUTPUT inserted.… INTO` on a table with an `INSTEAD OF` trigger** was typed as the stored row, though SQL Server gives the row the statement
+  proposed: a `NOT NULL` column may be null, and a value may break its `CHECK`. Every column of `inserted` is now nullable there and keeps only its
+  type, or for an `UPDATE` the columns it sets and those computed. `ISNULL` over one is nullable too, as SQL Server drops it; `COALESCE` of the column itself isn't. An identity read this way is 0, not the new row's number. Read the row
+  from the table after the write to have its stored values
+  ([decision 0246](decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md)).
 - **A procedure is executed by its name with every part bracketed**, `request.execute('[sales].[get_order]')`, so a procedure whose name
   holds a space, a quote, a hyphen or a semicolon can be called, where the driver refused every call. A test double that matches the name
   it is given sees the brackets ([decision 0222](decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md)).
@@ -228,6 +283,11 @@ examples of what 0.1.0 does, not all of it:
 - **An imported schema named as a recursive type with "Fields" after it**, such as `import { ComponentsNodeFields }` beside a type `ComponentsNode` that
   holds itself, is refused where the Valibot module is emitted, and nothing is written. That module did not compile before (TS2440). Import it under another
   name ([HAR5004](diagnostics/HAR5004.md)).
+- **A file of SQL that isn't UTF-8**, or UTF-16 or UTF-32 with its byte order mark, is an error naming the file, the line and the column. Before, each character that didn't decode was
+  read as U+FFFD without a word, so a column's name, a `CHECK`'s value or a query file's text could be wrong in the generated code. An
+  accented letter in a comment is enough. One run names every such file, and the error's page says how to convert many at once
+  ([HAR1020](diagnostics/HAR1020.md), [decision 0244](decisions/0244-a-file-of-sql-is-decoded-strictly.md)). A file that holds a NUL character is refused
+  too, and so is a DACPAC whose deployment script is in another encoding ([HAR1005](diagnostics/HAR1005.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

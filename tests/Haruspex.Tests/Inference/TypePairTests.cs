@@ -1,5 +1,6 @@
 using System.Globalization;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Inference;
 using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.Tests.Inference;
@@ -96,6 +97,34 @@ public class TypePairTests
             """));
         Assert.Empty(document.Unknowns);
         Assert.IsType<IrScalar>(IrNavigation.Field(document, "c1").Type);
+    }
+
+    /// <summary>
+    /// Every type that ranks nowhere beside one SQL Server combines it with, and what may then be asked of the two outside their derived
+    /// table. Each is created at 170 (observed: <c>BuiltInTypeObservationTests.A_type_of_no_precedence_beside_one_it_converts_to_is_accepted</c>).
+    /// Which of the two types the value has isn't known here, so no operator over it can be said to be refused.
+    /// </summary>
+    [Theory]
+    [InlineData("vector(3)", "varchar(20) nvarchar(20) char(8) varchar(max) nvarchar(max)", "d.e = 'x'|d.e = d.e|d.e = 1|d.e LIKE 'x'")]
+    [InlineData("hierarchyid", "varchar(20) nvarchar(20) char(8) varchar(max) nvarchar(max) varbinary(20) varbinary(max)", "d.e = 'x'|d.e = d.e")]
+    public void A_type_of_no_precedence_beside_one_it_converts_to_refuses_no_operator(string unranked, string others, string conditions)
+    {
+        foreach (var other in others.Split(' '))
+        {
+            foreach (var (first, second) in new[] { (unranked, other), (other, unranked) })
+            {
+                foreach (var condition in conditions.Split('|'))
+                {
+                    var outcome = InferProcedure.InferredAtLevel(170, ("g.sql", $"CREATE TABLE dbo.g (id int NOT NULL, a {first} NULL, b {second} NULL);"), ("p.sql", $"""
+                        CREATE PROCEDURE dbo.p AS SET NOCOUNT ON;
+                        SELECT 1 AS z FROM (SELECT CASE g.id WHEN 1 THEN g.a ELSE g.b END AS e FROM dbo.g AS g) AS d WHERE {condition};
+                        """));
+
+                    Assert.True(outcome.Diagnostics.All(d => d.Code != InferenceCodes.RefusedObject), $"{first}, {second}, {condition}: {string.Join("; ", outcome.Diagnostics.Select(d => d.Message))}");
+                    Assert.IsType<IrScalar>(IrNavigation.Field(outcome.Expected(), "z").Type);
+                }
+            }
+        }
     }
 
     private static string Number(int n) => n.ToString(CultureInfo.InvariantCulture);

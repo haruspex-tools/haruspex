@@ -54,7 +54,6 @@ public partial class CitedSectionTests
         [("docs/configuration.md", "What is written")] = 2,
         [(Inference, "Binary values")] = 5,
         [(Inference, "Conversions")] = 1,
-        [(Inference, "JSON built here, traced")] = 9,
         [(Inference, "Literals")] = 1,
         [(Inference, "Names")] = 2,
         [(Inference, "OPENJSON")] = 2,

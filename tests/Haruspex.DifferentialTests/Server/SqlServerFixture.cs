@@ -389,14 +389,15 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// a day as that one is (<see cref="DropLeftoversAsync"/>); nothing else reads it.
     /// </summary>
     /// <param name="collation">The database's collation, such as <c>Latin1_General_100_CS_AS</c>; null for the server's.</param>
-    public async Task<ScratchDatabase> ScratchAsync(string? collation = null)
+    /// <param name="catalogCollation">The collation its names compare by, <c>DATABASE_DEFAULT</c> or <c>SQL_Latin1_General_CP1_CI_AS</c>; null for its own.</param>
+    public async Task<ScratchDatabase> ScratchAsync(string? collation = null, string? catalogCollation = null)
     {
         await RequireAsync().ConfigureAwait(false);
         var name = DatabasePrefix + Guid.NewGuid().ToString("N");
         if (collation is not null && !CollationCatalogue.IsKnown(collation))
             throw new ArgumentException($"{collation} is no collation SQL Server has.", nameof(collation));
         // Named among the run's databases too, so a run stopped by SIGTERM, which never reaches the test's own drop, drops it.
-        await CreateAsync(name, collation).ConfigureAwait(false);
+        await CreateAsync(name, collation, catalogCollation).ConfigureAwait(false);
         var connection = new SqlConnectionStringBuilder(server) { InitialCatalog = name, Pooling = false, ApplicationName = "haruspex-tests-scratch" };
         return new ScratchDatabase(connection.ConnectionString, () => DropAsync(name));
     }
@@ -608,7 +609,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// taken its list none is created: the check and the naming are one step, so no CREATE can slip in between the drop's
     /// list and its end (seen on 25 Nov 2026: rooms a SIGTERM caught while being made were left behind).
     /// </summary>
-    internal async Task CreateAsync(string name, string? collation = null)
+    internal async Task CreateAsync(string name, string? collation = null, string? catalogCollation = null)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (creating)
@@ -629,7 +630,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
                         throw new InvalidOperationException("The test run is stopping, so no database is made.");
                 }
 
-                await ExecuteOnMasterAsync($"CREATE DATABASE {Quote(name)}{(collation is null ? "" : " COLLATE " + collation)};").ConfigureAwait(false);
+                await ExecuteOnMasterAsync($"CREATE DATABASE {Quote(name)}{(collation is null ? "" : " COLLATE " + collation)}{(catalogCollation is null ? "" : " WITH CATALOG_COLLATION = " + catalogCollation)};").ConfigureAwait(false);
             }
             finally
             {

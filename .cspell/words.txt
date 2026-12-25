@@ -259,6 +259,7 @@ graphile
 hasura
 kysely
 msdb
+msforeachtable
 mscorlib
 netsdk
 gson

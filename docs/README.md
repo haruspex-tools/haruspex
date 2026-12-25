@@ -136,6 +136,7 @@ A few words have a fixed meaning everywhere in the documentation.
 | [Configuration](configuration.md) | Every setting of `haruspex.json`, the essentials first and then the advanced settings, held to its [JSON Schema](../schemas/haruspex.schema.json) by a test. |
 | [Diagnostics](diagnostics/README.md) | Every code haruspex reports, with a page each: what it means, why, and what to do. |
 | [Why a type is what it is](reasons/README.md) | Every reason the IR gives for a type, a null rule, an unknown reason or a cardinality, with a page each: what it means, and the test it rests on. |
+| [What each construct gives in the IR](ir-by-construct.md) | For each T-SQL construct, the null reasons, facets, unknown reasons and nodes it writes in the IR. |
 | [What haruspex models](coverage.md) | Every T-SQL construct and built-in function, and what haruspex does with each; written by a test. |
 | [Corpus figures](corpus-figures.md) | How much of Microsoft's two vendored samples haruspex types; written by a test. |
 | [The harvest](corpus-harvest.md) | The same figures for more public corpora, and what they show haruspex missing, ranked; written by a test. |

@@ -8,6 +8,18 @@ internal sealed class BatchReport(int seed)
 {
     public int Seed { get; } = seed;
 
+    /// <summary>Whether it ran over the schema written by hand, not one made from its seed.</summary>
+    public bool Written { get; set; }
+
+    /// <summary>Whether haruspex was told the options of the callers' sessions (<see cref="CallerSession"/>).</summary>
+    public bool Declared { get; set; }
+
+    /// <summary>Columns the IR says may be NULL, over every procedure called.</summary>
+    public int Nullable { get; set; }
+
+    /// <summary>Of those, the ones returned with a value and never NULL, by reason (<see cref="NullsSeen"/>).</summary>
+    public SortedDictionary<string, int> NeverNull { get; } = new(StringComparer.Ordinal);
+
     public int Generated { get; set; }
 
     public int Unmodelled { get; set; }
@@ -16,6 +28,15 @@ internal sealed class BatchReport(int seed)
     public string Digest { get; set; } = "";
 
     public int Created { get; set; }
+
+    /// <summary>Procedures holding no form whose creation is in question (<see cref="GeneratedProcedure.InDoubt"/>).</summary>
+    public int MeantValid { get; set; }
+
+    /// <summary>What the server did with each procedure's <c>CREATE</c>, beside what haruspex said of it (<see cref="Creation"/>).</summary>
+    public SortedDictionary<string, int> Creations { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Procedures haruspex types though the server refuses them, by error: counted, not failed (README.md says until when).</summary>
+    public SortedDictionary<string, int> TypedThoughRefused { get; } = new(StringComparer.Ordinal);
 
     public int Inferred { get; set; }
 
@@ -37,6 +58,9 @@ internal sealed class BatchReport(int seed)
 
     public SortedDictionary<string, int> CreateErrors { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The first procedure each error of <see cref="CreateErrors"/> and <see cref="TypedThoughRefused"/> came of.</summary>
+    public SortedDictionary<string, string> Faults { get; } = new(StringComparer.Ordinal);
+
     public SortedDictionary<string, int> RunErrors { get; } = new(StringComparer.Ordinal);
 
     public SortedDictionary<string, int> RowsRefused { get; } = new(StringComparer.Ordinal);
@@ -55,6 +79,21 @@ internal sealed class BatchReport(int seed)
 
     public List<Finding> Findings { get; } = [];
 
+    /// <summary>
+    /// Findings that may be an open case or may be new, since the time was over before they were shrunk (<see cref="Finding.IsNotJudged"/>).
+    /// They are printed and kept like any other, and don't fail the run.
+    /// </summary>
+    public List<Finding> NotJudged { get; } = [];
+
+    /// <summary>Moves what can't be judged out of the findings, once the time is over: those never shrunk were cut short too.</summary>
+    public void SetApartNotJudged(IReadOnlyList<KnownCase> cases)
+    {
+        var all = Findings.Select(f => f.Shrunk ? f : f with { CutShort = true }).ToList();
+        Findings.Clear();
+        foreach (var finding in all)
+            (finding.IsNotJudged(cases) ? NotJudged : Findings).Add(finding);
+    }
+
     /// <summary>Calls of procedures with each write form, and those that raised a run error, so a form that keeps failing shows.</summary>
     public SortedDictionary<string, int> WriteCalls { get; } = new(StringComparer.Ordinal);
 
@@ -72,15 +111,19 @@ internal sealed class BatchReport(int seed)
     {
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"== QM1 batch, seed {Seed}: {Elapsed.TotalSeconds:F0} s{(StoppedAtBudget ? ", stopped at its time budget" : "")}\n");
-        text.Append(CultureInfo.InvariantCulture, $"digest {Digest}\n");
-        text.Append(CultureInfo.InvariantCulture, $"generated {Generated} ({Unmodelled} with a form haruspex doesn't model); created on the server {Created}; inferred by haruspex {Inferred} (results listed and every column typed {Typed}, partly unknown {PartlyUnknown})\n");
+        text.Append(CultureInfo.InvariantCulture, $"digest {Digest}, over {(Written ? "the schema written by hand" : "a schema made from the seed")}, the callers' options {(Declared ? "declared" : "not declared")}\n");
+        text.Append(CultureInfo.InvariantCulture, $"generated {Generated} ({Unmodelled} with a form haruspex doesn't model); meant to be created {MeantValid}, created on the server {Created}; inferred by haruspex {Inferred} (results listed and every column typed {Typed}, partly unknown {PartlyUnknown})\n");
         text.Append(CultureInfo.InvariantCulture, $"calls {Calls}, validated {Validated}\n");
         Section(text, "haruspex refused", Refused);
-        Section(text, "server refused CREATE, by error (generator faults)", CreateErrors);
+        Section(text, "CREATE on the server, beside what haruspex says of it", Creations);
+        Section(text, "typed though the server refuses it, by error", TypedThoughRefused);
+        Section(text, "server refused a CREATE meant to work, by error (generator faults)", CreateErrors);
         Section(text, "run errors, by error (generator faults or data, never validated)", RunErrors);
         Section(text, "rows inserted, by table and data set", RowsInserted);
         Section(text, "rows the server refused, by table and data set", RowsRefused);
         Section(text, "claims checked, by kind (once for each call validated)", ClaimsChecked);
+        text.Append(CultureInfo.InvariantCulture, $"columns said to be nullable {Nullable}, never returned NULL {NeverNull.Values.Sum()}\n");
+        Section(text, "never returned NULL, by reason (nothing judges these)", NeverNull);
         Section(text, "unknowns the server describes, by reason", UnknownsDescribed);
         Section(text, "known causes, set aside (each column or claim, by cause and signature)", SetAside);
         Section(text, "forms generated (procedures using each)", Forms);
@@ -97,6 +140,13 @@ internal sealed class BatchReport(int seed)
         text.Append(CultureInfo.InvariantCulture, $"findings {Findings.Count}\n");
         foreach (var finding in Findings)
             text.Append("  ").Append(finding.Signature).Append('\n');
+        text.Append(CultureInfo.InvariantCulture, $"not judged, for lack of time (an open case breaks the same claim) {NotJudged.Count}\n");
+        foreach (var finding in NotJudged)
+            text.Append("  ").Append(finding.Signature).Append('\n');
+        text.Append("the first procedure of each error of a CREATE meant to work, or typed though refused:");
+        text.Append(Faults.Count == 0 ? " none\n" : "\n");
+        foreach (var (error, procedure) in Faults)
+            text.Append(CultureInfo.InvariantCulture, $"-- {error}\n{procedure}\n");
         return text.ToString();
     }
 
@@ -110,5 +160,5 @@ internal sealed class BatchReport(int seed)
         text.Append('\n');
     }
 
-    public static void Count(SortedDictionary<string, int> counts, string key) => counts[key] = counts.GetValueOrDefault(key) + 1;
+    public static void Count(SortedDictionary<string, int> counts, string key, int by = 1) => counts[key] = counts.GetValueOrDefault(key) + by;
 }

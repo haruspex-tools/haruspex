@@ -86,7 +86,7 @@ public static class DescriptionFinder
                 continue;
 
             // Half of a surrogate pair alone is no text: no output can hold it (UTF-8 can't encode it, and the IR's reader refuses
-            // it), so it is passed over, as a value that isn't text is. A script is decoded with replacement and a package is XML,
+            // it), so it is passed over, as a value that isn't text is. A script that holds one is refused (SourceText) and a package is XML,
             // so neither gives one today; this keeps it so whatever a source becomes.
             if (!IsText(text))
             {

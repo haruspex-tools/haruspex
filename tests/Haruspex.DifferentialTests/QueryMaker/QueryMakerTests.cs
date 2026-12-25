@@ -51,6 +51,65 @@ public class QueryMakerTests
         Assert.InRange(share, Generator.UnmodelledShare - 0.05, Generator.UnmodelledShare + 0.05);
     }
 
+    [Theory]
+    // A form counted is not a form written: the aggregates once sat behind a condition that was never true, while the batches
+    // counted a "group:aggregate" for every query meant to hold one.
+    [InlineData(@"\bCOUNT\(\*\)(?! OVER)")]
+    [InlineData(@"\bCOUNT\(\*\) OVER")]
+    [InlineData(@"\bCOUNT_BIG\(\*\)")]
+    [InlineData(@"\bSUM\(")]
+    [InlineData(@"\bAVG\(")]
+    [InlineData(@"\bMIN\(")]
+    [InlineData(@"\bMAX\(")]
+    [InlineData(@"\b(STDEV|VAR)P?\(")]
+    [InlineData(@"\bPRODUCT\(")]
+    [InlineData(@"\bGROUP BY CUBE\b")]
+    [InlineData(@"\bGROUP BY GROUPING SETS\b")]
+    [InlineData(@"\bROWS (BETWEEN|UNBOUNDED)\b")]
+    [InlineData(@"\bWITH TIES\b")]
+    [InlineData(@"\bFROM q\d+ AS r WHERE\b")]
+    [InlineData(@"\b(ANY|ALL) \(")]
+    [InlineData(@"\bIS (NOT )?DISTINCT FROM\b")]
+    [InlineData(@"\bTRY_CAST\(")]
+    [InlineData(@"\bTRY_CONVERT\(")]
+    [InlineData(@"\b(STRING_SPLIT|GENERATE_SERIES|REGEXP_SPLIT_TO_TABLE|REGEXP_MATCHES)\(")]
+    [InlineData(@"\bPIVOT \(")]
+    [InlineData(@"\bUNPIVOT \(")]
+    [InlineData(@"\bLAST_VALUE\(")]
+    [InlineData(@"\bPERCENTILE_(CONT|DISC)\(")]
+    [InlineData(@"OUTER APPLY \(qm\.\w+ AS t\d+\n")]
+    [InlineData(@"(LEFT|RIGHT|FULL) JOIN \(qm\.\w+ AS t\d+\n")]
+    [InlineData(@"\bSTRING_AGG\(")]
+    [InlineData(@"\bJSON_ARRAYAGG\(")]
+    [InlineData(@"\bJSON_OBJECTAGG\(")]
+    [InlineData(@"\b(ROW_NUMBER|RANK|DENSE_RANK|NTILE)\(")]
+    [InlineData(@"\b(LAG|LEAD|FIRST_VALUE)\(")]
+    [InlineData(@"\bHAVING t\d+\.\w+ IS NOT NULL")]
+    [InlineData(@"\bAPPROX_PERCENTILE_(CONT|DISC)\(")]
+    [InlineData(@"\bROWS BETWEEN (2 PRECEDING AND 1 PRECEDING|1 FOLLOWING AND 2 FOLLOWING)")]
+    public void Every_aggregate_and_window_function_is_written_often_enough_for_a_batch_to_meet_it(string form)
+    {
+        var written = Enumerable.Range(1, 1000).Select(new Generator(31).Procedure).Count(p => System.Text.RegularExpressions.Regex.IsMatch(p.Text, form));
+
+        Assert.True(written >= 5, $"{form} is in {written} of 1,000 procedures.");
+    }
+
+    [Fact]
+    public void Some_comparisons_have_sides_of_two_types_the_server_converts()
+    {
+        var written = Enumerable.Range(1, 1000).Select(new Generator(31).Procedure).Count(p => p.Forms.Contains("compare:two-families"));
+
+        Assert.InRange(written, 50, 500);
+    }
+
+    [Fact]
+    public void Most_queries_that_make_one_group_of_every_row_hold_an_aggregate()
+    {
+        var one = Enumerable.Range(1, 1000).Select(new Generator(31).Procedure).Where(p => p.Forms.Contains("group:aggregate")).ToList();
+
+        Assert.InRange(one.Count(p => p.Forms.Contains("aggregate")) / (double)one.Count, 0.7, 1);
+    }
+
     [Fact]
     public void The_schema_the_generator_knows_is_the_one_the_script_creates()
     {
@@ -105,7 +164,7 @@ public class QueryMakerTests
     public async Task The_shrinker_keeps_only_what_the_failure_needs()
     {
         // A planted failure: any body that still calls LEN fails, whatever the data.
-        var procedure = Enumerable.Range(1, 200).Select(new Generator(21).Procedure).First(p => p.Text.Contains("LEN(", StringComparison.Ordinal) && p.Text.Length > 400);
+        var procedure = Enumerable.Range(1, 2000).Select(new Generator(21).Procedure).First(p => p.Text.Contains("LEN(", StringComparison.Ordinal) && p.Text.Length > 400);
         var data = DataMaker.Sets(21)[1];
         static Task<bool> Fails(Node body, DataSet _) => Task.FromResult(body.ToString().Contains("LEN(", StringComparison.Ordinal));
 
@@ -116,26 +175,23 @@ public class QueryMakerTests
         Assert.Empty(shrunk.Rows);
     }
 
-    [Theory]
-    // The shapes the server's folding gave in the first batches (row QM1-a): narrower, or numeric spelled decimal.
-    [InlineData("nvarchar(11)", "nvarchar(1)", true)]
-    [InlineData("varbinary(16)", "varbinary(1)", true)]
-    [InlineData("nvarchar(4000)", "nvarchar(40)", true)]
-    [InlineData("nvarchar(max)", "nvarchar(40)", true)]
-    [InlineData("numeric(19,4)", "decimal(19,4)", true)]
-    [InlineData("numeric(20,4)", "decimal(19,4)", true)]
-    [InlineData("varchar(12)", "char(4)", true)]
-    // Anything else is still a finding: the server's type wider, another type, or more whole digits.
-    [InlineData("nvarchar(1)", "nvarchar(11)", false)]
-    [InlineData("nvarchar(40)", "nvarchar(max)", false)]
-    [InlineData("varchar(20)", "nvarchar(20)", false)]
-    [InlineData("decimal(38,10)", "numeric(38,10)", true)]
-    [InlineData("char(4)", "varchar(4)", false)]
-    [InlineData("int", "bigint", false)]
-    [InlineData("decimal(10,4)", "decimal(10,0)", false)]
-    [InlineData("decimal(10,4)", "decimal(10,6)", false)]
-    public void Only_a_difference_of_the_folding_s_shape_is_set_aside(string ours, string theirs, bool setAside) =>
-        Assert.Equal(setAside, KnownDifferences.Of(ours, theirs) is not null);
+    [Fact]
+    public async Task The_shrinker_stops_when_its_time_is_over_and_keeps_what_it_reached()
+    {
+        var procedure = new Generator(21).Procedure(1);
+        var tries = 0;
+        Task<bool> Fails(Node body, DataSet _)
+        {
+            tries++;
+            return Task.FromResult(true);
+        }
+
+        var (body, _, counted) = await Shrinker.ShrinkAsync(procedure.Body, DataMaker.Sets(21)[1], Fails, budget: 5000, outOfTime: () => tries >= 3);
+
+        Assert.Equal(3, tries);
+        Assert.Equal(3, counted);
+        Assert.True(body.ToString().Length < procedure.Body.ToString().Length);
+    }
 
     [Fact]
     public void Every_CTE_a_generated_procedure_defines_is_read()
@@ -155,7 +211,7 @@ public class QueryMakerTests
         // The unmodelled form goes on the last statement when no place came up for it; it is optional, so a failure elsewhere
         // shrinks without it.
         var procedure = Enumerable.Range(1, 400).Select(new Generator(23).Procedure)
-            .First(p => p.Text.Contains("SQL_VARIANT_PROPERTY(s.station_id", StringComparison.Ordinal) && p.Text.Contains("SELECT ", StringComparison.Ordinal));
+            .First(p => p.Text.Contains("SQL_VARIANT_PROPERTY(", StringComparison.Ordinal) && p.Text.Contains("SELECT ", StringComparison.Ordinal));
         static Task<bool> Fails(Node body, DataSet _) => Task.FromResult(body.ToString().Contains("SELECT", StringComparison.Ordinal));
 
         var (body, _, _) = await Shrinker.ShrinkAsync(procedure.Body, DataMaker.Sets(23)[0], Fails, budget: 5000);
@@ -224,5 +280,19 @@ public class QueryMakerTests
         var violation = new Validation.Violation("qm.p", "results[0][0].c1", "a string holding JSON", value);
 
         Assert.Equal(setAside, KnownDifferences.Of(violation, target) is not null);
+    }
+
+    [Fact]
+    public void A_long_text_of_several_objects_is_set_aside_though_the_report_cuts_it_short()
+    {
+        var inferred = Inference.Infer(
+            "CREATE PROCEDURE qm.p AS SELECT (SELECT s.active AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS c1;",
+            Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N")));
+        var text = string.Join(",", Enumerable.Repeat("{\"c1\":false}", 40));
+
+        var violation = Assert.Single(Validation.IrValidator.Validate(inferred.Ir!, "qm.p", [new(["c1"], [[text]])]).Violations);
+
+        Assert.EndsWith("...\"", violation.Value, StringComparison.Ordinal);
+        Assert.Equal(KnownDifferences.WithoutArrayWrapperColumn, KnownDifferences.Of(violation, inferred.Object!));
     }
 }

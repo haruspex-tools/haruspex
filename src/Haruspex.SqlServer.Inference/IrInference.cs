@@ -69,7 +69,7 @@ public static class IrInference
         parameters ??= [];
         functions ??= [];
         var warnings = new List<Diagnostic>();
-        var summaries = new Summaries(model, declarations, warnings, session, columns, endpoints, parameters, functions);
+        var summaries = new Summaries(model, declarations, warnings, session, columns, endpoints, parameters, functions, queries);
 
         // UNMASK declared, but a module runs as another user, whose permissions decide what it reads: every mask is kept.
         if (session.MasksAreLifted && summaries.RunsAsAnother is { } another)
@@ -108,6 +108,9 @@ public static class IrInference
         // JSON built as text, wherever the project writes it, whether or not anything reads it as JSON
         // (docs/decisions/0085-json-built-as-text-is-a-note-wherever-it-is-written.md).
         warnings.AddRange(JsonTextNotes.In(model, queries, summaries.JsonText));
+
+        // A query of more than one row, perhaps, whose JSON is claimed as one object (docs/decisions/0240-json-without-its-array-wrapper-is-claimed-as-one-object.md).
+        warnings.AddRange(SeveralObjects.In(model, queries, summaries.Several));
 
         // A result set returned as FOR XML, which FOR JSON would build typed (docs/decisions/0133-an-xml-value-is-a-kind-of-its-own-a-branded-string.md).
         warnings.AddRange(XmlResultNotes.In(model, queries));
@@ -153,7 +156,7 @@ public static class IrInference
         ArgumentNullException.ThrowIfNull(column);
         if (model.FindReadable(view) is not View found)
             return [];
-        var read = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], [], []).View(found, uncommitted: false, found.Span);
+        var read = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], [], [], []).View(found, uncommitted: false, found.Span);
         var index = read.Names?.ToList().FindIndex(n => n.Equals(column, StringComparison.OrdinalIgnoreCase)) ?? -1;
         return index >= 0 && read.From is { } from && index < from.Count ? [.. from[index].Select(c => c.Column).Distinct(StringComparer.Ordinal)] : [];
     }
