@@ -113,7 +113,7 @@ internal static class CombinedTypes
         var owned = own.Unknowns.Select(u => (u.Object, u.Path)).ToHashSet();
         var overridden = own.Overrides.Where(o => o.Via is null).Select(o => (o.Object, o.Path)).ToHashSet();
         var theirs = combined.Unknowns
-            .Where(u => u.Path != "results" && u.Path.StartsWith("results", StringComparison.Ordinal) && ConfigApplication.Declarable.Contains(u.Reason)
+            .Where(u => u.Path != "results" && IrUnknownPlaces.InResults(u) && ConfigApplication.Declarable.Contains(u.Reason)
                 && !owned.Contains((u.Object, u.Path)) && !overridden.Contains((u.Object, u.Path)))
             .GroupBy(u => (u.Object, u.Reason, u.Detail, Known: IrUnknownPlaces.TypeIsKnown(combined, u)));
         foreach (var values in theirs)

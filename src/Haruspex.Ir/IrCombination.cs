@@ -143,12 +143,12 @@ public static partial class IrCombination
                 candidate.Source with { Baseline = baseline.Source },
                 [.. objects],
                 types,
-                Unknowns(objects))
+                Unknowns(objects, types))
             {
                 // A claim on results the combined object can't list claims nothing, as in a document of one database, which never
                 // has one: a declaration lists the results it claims, inference claims nothing on results it can't list, and a
                 // path into them is refused (HAR4104). Nor is a claim kept that the combined value no longer rests on (ClaimsWidenedAway).
-                Overrides = [.. candidate.Overrides.Where(o => kept.TryGetValue(o.Object, out var obj) && (obj.Results is not null || !InResults(o.Path)) && !widenedAway.Contains(o))],
+                Overrides = [.. candidate.Overrides.Where(o => kept.TryGetValue(o.Object, out var obj) && (obj.Results is not null || !IrUnknownPlaces.InResults(o.Path)) && !widenedAway.Contains(o))],
                 TableTypes = TableTypes(objects),
 
                 // Both documents are read with one config file, so the candidate's declarations are the application's.
@@ -170,7 +170,7 @@ public static partial class IrCombination
         private void OutOfEffect(IrObject was, IrObject now)
         {
             var claims = candidate.Overrides
-                .Where(o => o.Object == now.Id && o.Via is null && InResults(o.Path) && o.Setting is IrOverrideSetting.Results or IrOverrideSetting.NotNull or IrOverrideSetting.Type or IrOverrideSetting.ExactValues)
+                .Where(o => o.Object == now.Id && o.Via is null && IrUnknownPlaces.InResults(o.Path) && o.Setting is IrOverrideSetting.Results or IrOverrideSetting.NotNull or IrOverrideSetting.Type or IrOverrideSetting.ExactValues)
                 .Select(o => o.Setting switch
                 {
                     IrOverrideSetting.Results => "its declared results",
@@ -428,18 +428,74 @@ public static partial class IrCombination
         /// The baseline's in a set cut off (one only it returns, which the config file's names leave no name for) are left out with
         /// the set: a value the combined object doesn't return needs no reason (decision 0002).
         /// </summary>
-        private EquatableArray<IrUnknown> Unknowns(List<IrObject> objects)
+        private EquatableArray<IrUnknown> Unknowns(List<IrObject> objects, Dictionary<string, IrObjectType> types)
         {
             var kept = objects.ToDictionary(o => o.Id, StringComparer.Ordinal);
             // Results that can't be listed are unknown as a whole, and an unknown always says why (decision 0002): where only the
             // baseline's can't be listed, the combined object's can't either, and only the baseline's unknown says why. Either's
             // unknowns inside a result have no result to sit in then, so only the whole one is kept.
-            var own = candidate.Unknowns.Where(u => kept.TryGetValue(u.Object, out var obj) && (obj.Results is not null || u.Path == "results" || !InResults(u.Path))).ToList();
+            var own = candidate.Unknowns.Where(u => kept.TryGetValue(u.Object, out var obj) && (obj.Results is not null || u.Path == "results" || !IrUnknownPlaces.InResults(u.Path))).ToList();
             var at = own.Select(u => (u.Object, u.Path)).ToHashSet();
-            var theirs = baseline.Unknowns.Where(u => kept.TryGetValue(u.Object, out var obj)
-                && (obj.Results is { } results ? u.Path.StartsWith("results", StringComparison.Ordinal) && !Past(results, u.Path) : u.Path == "results")
-                && !at.Contains((u.Object, u.Path)));
+            var holders = baseline.Types
+                .Where(t => t.Value.Identity is not null)
+                .ToLookup(t => t.Value.Identity?.Path ?? "", StringComparer.Ordinal);
+            var theirs = baseline.Unknowns
+                .SelectMany(u => kept.TryGetValue(u.Object, out var obj) ? Placed(u, obj) : [])
+                .Where(u => !at.Contains((u.Object, u.Path)));
             return [.. own, .. theirs];
+
+            IEnumerable<IrUnknown> Placed(IrUnknown unknown, IrObject obj)
+            {
+                if (obj.Results is not { } results)
+                    return unknown.Path == "results" ? [unknown] : [];
+                if (!IrUnknownPlaces.InResults(unknown.Path) || Past(results, unknown.Path))
+                    return [];
+                var shared = IrUnknownPlaces.IsShared(unknown.Path);
+                if (!IrPath.TryParse(unknown.Path, out var path, out _))
+                    return shared ? [] : [unknown];
+
+                // The baseline's object type that holds the place: the one whose own path is the longest start of it. A union's
+                // variants share a path, so it may be several.
+                var length = path.Count;
+                while (length > 0 && !Holding(path, length).Any())
+                    length--;
+                var holding = Holding(path, length).ToHashSet(StringComparer.Ordinal);
+                IrPathSegment[] rest = [.. path.Skip(length)];
+
+                // A recursive function's type is named by the function, wherever it is met, so its place in the combined document is in
+                // the type that takes the baseline's: another function's where the release renames it, and the results' own where it
+                // no longer calls itself. The other way round, a type of the results' own may be a recursive function's there.
+                var moved = Reached(results, types)
+                    .Where(name => shared || types[name].Identity is { Owner: IrTypeOwner.Function })
+                    .Where(name => (adopted.Contains(name) && holding.Contains(name)) || (partners.TryGetValue(name, out var met) && met.Any(holding.Contains)))
+                    .Where(name => IrUnknownPlaces.At(types, new IrRef(name), rest).Count > 0)
+                    .Select(name => types[name].Identity?.Path)
+                    .OfType<string>()
+                    .Distinct(StringComparer.Ordinal)
+                    .Select(start => unknown with { Path = IrPath.TryParse(start, out var before, out _) ? IrPath.Render([.. before, .. rest]) : start })
+                    .ToList();
+                return shared || moved.Count > 0 ? moved : [unknown];
+
+                IEnumerable<string> Holding(IReadOnlyList<IrPathSegment> of, int first) =>
+                    holders[IrPath.Render([.. of.Take(first)])].Where(t => t.Value.Identity is { } own && (own.Owner == IrTypeOwner.Function || own.Object == unknown.Object)).Select(t => t.Key);
+            }
+        }
+
+        /// <summary>The names of the combined object types <paramref name="results"/> reach, at any depth.</summary>
+        private static HashSet<string> Reached(EquatableArray<IrResult> results, Dictionary<string, IrObjectType> types)
+        {
+            var reached = new HashSet<string>(StringComparer.Ordinal);
+            var pending = new Stack<string>(results.SelectMany(r => IrTypeTree.References(r.Type)));
+            while (pending.TryPop(out var name))
+            {
+                if (reached.Add(name))
+                {
+                    foreach (var next in types[name].Fields.SelectMany(f => IrTypeTree.References(f.Type)))
+                        pending.Push(next);
+                }
+            }
+
+            return reached;
         }
 
         /// <summary>
@@ -448,8 +504,5 @@ public static partial class IrCombination
         /// </summary>
         private static bool Past(EquatableArray<IrResult> results, string path) =>
             IrPath.TryParse(path, out var segments, out _) && segments is [IrPathKey { Key: "results" }, IrPathIndex { Index: var index }, ..] && index >= results.Count;
-
-        /// <summary>Whether a path is an object's results or a place in them, as an unknown's or a claim's path writes it.</summary>
-        private static bool InResults(string path) => path == "results" || path.StartsWith("results[", StringComparison.Ordinal);
     }
 }

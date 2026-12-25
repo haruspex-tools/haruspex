@@ -220,6 +220,9 @@ examples of what 0.1.0 does, not all of it:
     isn't known to hold JSON is unknown too, since it gives back the text `[1]x` as it is: write `JSON_QUERY` around the
     document. Where the document is the statement's own `FOR JSON`, the procedure's results are no longer listed
     ([decision 0249](decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md)).
+  - **With a baseline, a value only the baseline leaves unknown inside a recursive function's type** was `unknown` in the generated code but
+    not counted. It is counted now, so a project that fails on unknowns can now fail on it. It is known again once the baseline moves on to a
+    release that types it.
   - **JSON text that may take another collation** was still read as JSON, and is now a string too. A parameter, a variable or an expression
     combined with a `varchar` column takes the column's collation, whose code page may turn a character into a quotation mark. It happens
     unless both are known to be of the database's collation, which a column read through a view, a derived table or a subquery isn't. Declare
