@@ -49,8 +49,10 @@ A source seldom says which it is (observed with `Microsoft.Build.Sql` 1.0.0 and 
   both (`SharedSpelling`). It is read where it declares or creates both, since the server refuses a second of one name.
 - Every place in `src/` that ignores case by itself is counted by a test, with what it compares (`NameComparisonTests`), so a new
   comparison of names outside `NameComparison` fails the build.
-- A window, and each name in a `PIVOT` or `UNPIVOT`, is refused only where the names surely are, or aren't, one. Where that isn't settled the
-  reason says so, and names the collation.
+- A window, each name in a `PIVOT` or `UNPIVOT`, and the columns of a `VALUES` list, `OPENXML` or `SELECT … INTO`, are
+  refused only where the names surely are, or aren't, one. Where that isn't settled the reason says so, and names the collation.
+- `OPENJSON` accepts two columns of one name, and a name reads the first the collation takes for it. A read is unknown where an
+  earlier column only may be the one named.
 
 **Alternatives.**
 

@@ -123,37 +123,15 @@ public sealed partial class Binder
         return columns.FirstOrDefault(c => c.Column == resolved);
     }
 
-    /// <summary>A name given twice, or two that may be one; null when every name is surely distinct. A pair surely one is given first.</summary>
-    private NamePair? Repeated(IEnumerable<string> names)
-    {
-        List<string> listed = [.. names];
-        return Pair(listed.SelectMany((second, i) => listed.Take(i).Select(first => (first, second))));
-    }
+    /// <summary>A name given twice, or two that may be one (<see cref="NamePair.In"/>).</summary>
+    private NamePair? Repeated(IEnumerable<string> names) => NamePair.In([.. names], Model.Names);
 
     /// <summary>A name of one list that is one of the other's, or may be; null when none may. A pair surely one is given first.</summary>
     private NamePair? Shared(IEnumerable<string> ones, IReadOnlyList<string> others) =>
-        Pair(others.SelectMany(second => ones.Select(first => (first, second))));
-
-    /// <summary>The first two that SQL Server takes for one under the catalog's collation, else the first two that it may.</summary>
-    private NamePair? Pair(IEnumerable<(string First, string Second)> names)
-    {
-        NamePair? mayBe = null;
-        foreach (var (first, second) in names)
-        {
-            if (Model.Names.Is(first, second))
-                return new NamePair(first, second, IsOne: true);
-            if (mayBe is null && Model.Names.May(first, second))
-                mayBe = new NamePair(first, second, IsOne: false);
-        }
-
-        return mayBe;
-    }
+        NamePair.Of(others.SelectMany(second => ones.Select(first => (first, second))), Model.Names);
 
     private static string SqlServerRefuses(string operation, Identifier? alias, string why) => $"SQL Server refuses the {operation} {alias?.Value}: {why}";
 
     private string MayRefuse(string operation, Identifier? alias, string what, NamePair pair) =>
         $"The {operation} {alias?.Value} gives {what} the names {pair.First} and {pair.Second}, which SQL Server refuses if it takes them for one: which depends on how {Model.Names.Describe} compares names, which haruspex doesn't model.";
-
-    /// <summary>Two names that are one, or that may be.</summary>
-    private readonly record struct NamePair(string First, string Second, bool IsOne);
 }

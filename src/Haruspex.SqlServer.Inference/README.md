@@ -2624,7 +2624,11 @@ star) and everything the query proves of it: a `WHERE`, an outer join's optional
   them under one key by the rule it keys columns without a name by (`MssqlDriverObservationTests.UnnamedColumns.cs`): an array of
   both, unless the first is NULL, which the second then overwrites; names that differ in case stay two keys. So a rowset with a repeated name is `duplicate-column`, naming it.
   `FOR JSON` refuses them when the procedure runs (13601, `For_json_refuses_two_columns_of_one_name`), and a derived table, a
-  CTE (8156) and `SELECT … INTO` (2705) refuse them too, so each of those is unknown.
+  CTE, a `VALUES` list (8156), `OPENXML` (492) and `SELECT … INTO` (2705) refuse them too, so each of those is unknown.
+  Whether `a` and `A` are one name is the database's collation's to say, and for a temporary table the server's
+  (`NameCollationObservationTests`): where they surely are two, both are given; where it isn't known, the relation is unknown and
+  the reason says so (`Typer.NotDistinct`). `OPENJSON … WITH` alone accepts two columns of one name: it gives both, and a name reads
+  the first (`Openjson_gives_two_columns_of_one_name_and_a_name_reads_the_first`).
 - **When a star is bound.** A procedure, a scalar function and a multi-statement function bind it when they run
   (`A_procedures_star_is_bound_when_it_runs`, `A_scalar_functions_star_is_bound_when_it_runs`,
   `A_multi_statement_functions_star_is_bound_when_it_runs`); a view and an inline function bind their own select list's when they are created

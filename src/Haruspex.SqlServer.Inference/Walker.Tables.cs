@@ -46,8 +46,12 @@ internal sealed partial class Walker
             var row = typer.Outermost(select.QueryExpression, scope);
             if (row.Unlisted is { } unlisted)
                 return Unknown(name, unlisted);
-            if (row.Columns.Any(c => string.IsNullOrEmpty(c.Name)) || row.Columns.GroupBy(c => c.Name, NameComparison.Folded).Any(g => g.Count() > 1))
-                return Unknown(name, Unsupported(IrUnknownReason.UnnamedColumn, $"{how} {name} has a column without a name, or two of one name, which SQL Server refuses.", at));
+            if (row.Columns.Any(c => string.IsNullOrEmpty(c.Name)))
+                return Unknown(name, Unsupported(IrUnknownReason.UnnamedColumn, $"{how} {name} has a column without a name, which SQL Server refuses.", at));
+            // By the server's collation, as a temporary table's columns are compared.
+            if (NotDistinct($"{how} {name}", [.. row.Columns.Select(c => c.Name ?? "")], NameComparison.Server, 2705, at) is { } shared)
+                return Unknown(name, shared);
+
             // Through a set operation SQL Server does not copy IDENTITY (observed: Select_into_from_a_union_does_not_copy_an_identity).
             var identity = select.QueryExpression is QuerySpecification query ? Identities(query, scope) : new bool?[row.Columns.Count];
 

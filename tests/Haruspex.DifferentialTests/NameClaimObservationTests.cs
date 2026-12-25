@@ -28,6 +28,14 @@ public class NameClaimObservationTests(SqlServerFixture server)
             "CREATE TABLE dbo.a (café int NULL);", "CREATE TABLE dbo.b (cafe int NOT NULL);", "INSERT dbo.a VALUES (NULL); INSERT dbo.b VALUES (1);",
             "CREATE PROCEDURE dbo.p AS SELECT x.r FROM dbo.a CROSS APPLY (SELECT café AS r FROM dbo.b) AS x;"),
 
+        // OPENJSON accepts two columns of one name, and gives the first.
+        ["a column of OPENJSON after one of its name with an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "xy",
+            "CREATE PROCEDURE dbo.p AS SELECT r.[café] AS v FROM OPENJSON(N'{\"a\":\"xy\",\"b\":1}') WITH (cafe varchar(5) '$.a', [café] int '$.b') AS r;"),
+        ["a column of OPENJSON after one of its name in another case"] = new(
+            "Latin1_General_100_CS_AS", Catalog, "xy",
+            "CREATE PROCEDURE dbo.p AS SELECT r.A AS v FROM OPENJSON(N'{\"a\":\"xy\",\"b\":1}') WITH (a varchar(5) '$.a', A int '$.b') AS r;"),
+
         ["a check disabled by its name and a space"] = new(
             "Latin1_General_100_CI_AS", null, "zz",
             Checked("t", "ck"), "ALTER TABLE dbo.t NOCHECK CONSTRAINT [ck ];", "INSERT dbo.t VALUES (1, 'zz');", ReadsK("t")),

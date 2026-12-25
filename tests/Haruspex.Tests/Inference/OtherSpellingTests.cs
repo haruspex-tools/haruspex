@@ -19,6 +19,7 @@ public class OtherSpellingTests
     private const string Unique = "CREATE TABLE dbo.t (id int NOT NULL CONSTRAINT uq UNIQUE, k int NOT NULL);";
     private const string ReadsT = "CREATE PROCEDURE dbo.p AS SELECT k FROM dbo.t;";
     private const string ReadsCafe = "CREATE PROCEDURE dbo.p AS SELECT k FROM dbo.cafe;";
+    private const string SurelyOne = "surely one name";
     private const string ReadsOne = "CREATE PROCEDURE dbo.p AS SELECT k FROM dbo.t WHERE id = 1;";
 
     [Theory]
@@ -100,6 +101,107 @@ public class OtherSpellingTests
     [InlineData(null, "V FOR B", "a column it keeps and its value or name column the names b and B")]
     public void An_unpivot_is_refused_only_where_two_of_its_names_surely_are_one(string? collation, string columns, string? why) =>
         Explained(collation, why, $"SELECT u.V FROM (SELECT 1 AS a, 2 AS b) AS x UNPIVOT ({columns} IN (a)) AS u");
+
+    /// <summary>Observed: NameCollationObservationTests, two VALUES columns and two OPENXML columns.</summary>
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", CatalogCollations.DatabaseDefault, "[a]", "[A]", null)]
+    [InlineData("Latin1_General_100_BIN2", CatalogCollations.DatabaseDefault, "[a]", "[A]", null)]
+    [InlineData("Latin1_General_100_CI_AS", CatalogCollations.DatabaseDefault, "[a]", "[b]", null)]
+    [InlineData("Latin1_General_100_CI_AS", CatalogCollations.DatabaseDefault, "[a]", "[A]", SurelyOne)]
+    [InlineData("Latin1_General_100_CS_AS", CatalogCollations.DatabaseDefault, "[a]", "[a ]", SurelyOne)]
+    [InlineData("Latin1_General_100_CI_AI", CatalogCollations.DatabaseDefault, "[cafe]", "[café]", SurelyOne)]
+    [InlineData("Latin1_General_100_CS_AS", CatalogCollations.Latin1, "[a]", "[A]", SurelyOne)]
+    [InlineData(null, CatalogCollations.DatabaseDefault, "[a]", "[A]", "has columns named a and A, which SQL Server refuses if it takes the names for one: which depends on how ")]
+    [InlineData(null, CatalogCollations.DatabaseDefault, "[a]", "[a]", SurelyOne)]
+    [InlineData("Latin1_General_100_CS_AS", null, "[a]", "[A]", "has columns named a and A, which SQL Server refuses if it takes the names for one: which depends on how ")]
+    [InlineData("Latin1_General_100_CS_AS", CatalogCollations.DatabaseDefault, "[a]", "[a]", SurelyOne)]
+    public void Columns_are_refused_only_where_two_of_their_names_surely_are_one(string? collation, string? catalog, string first, string second, string? why)
+    {
+        string[] relations =
+        [
+            $"(VALUES (1, CAST(NULL AS date))) AS r ({first}, {second})",
+            $"OPENXML(@h, N'/r') WITH ({first} int '@x', {second} date '@y') AS r",
+        ];
+        foreach (var relation in relations)
+        {
+            var document = InferProcedure.InferUnder(collation, catalog, "dbo.p", ("p.sql", $"CREATE PROCEDURE dbo.p @h int AS SELECT r.{first} AS one, r.{second} AS two FROM {relation};"));
+            if (why is null)
+            {
+                Assert.Empty(document.Unknowns);
+                Assert.Equal(["int", "date"], Fields(document).Select(f => Assert.IsType<IrScalar>(f.Type).Sql));
+                if (relation.StartsWith("(VALUES", StringComparison.Ordinal))
+                    Assert.Equal([false, true], Fields(document).Select(f => f.Nullable));
+            }
+            else
+            {
+                Assert.NotEmpty(document.Unknowns);
+                Assert.All(document.Unknowns, u => Assert.Equal(IrUnknownReason.Refused, u.Reason));
+
+                // Under a collation that surely takes the names for one, the error that says so; else why it isn't known.
+                var said = why != SurelyOne ? $"r {why}" : relation.StartsWith("OPENXML", StringComparison.Ordinal) ? "(492)" : "(error 8156)";
+                Assert.All(document.Unknowns, u => Assert.Contains(said, u.Detail, StringComparison.Ordinal));
+            }
+        }
+    }
+
+    /// <summary>Observed: Openjson_gives_two_columns_of_one_name_and_a_name_reads_the_first.</summary>
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", CatalogCollations.DatabaseDefault, "[a]", "[A]", "int", "date")]
+    [InlineData("Latin1_General_100_BIN2", CatalogCollations.DatabaseDefault, "[a]", "[A]", "int", "date")]
+    [InlineData("Latin1_General_100_CI_AS", CatalogCollations.DatabaseDefault, "[a]", "[A]", "int", "int")]
+    // The server reads the second here; which one it is under a collation that heeds accents isn't modelled.
+    [InlineData("Latin1_General_100_CI_AS", CatalogCollations.DatabaseDefault, "[cafe]", "[café]", "int", null)]
+    [InlineData("Latin1_General_100_CI_AI", CatalogCollations.DatabaseDefault, "[cafe]", "[café]", "int", "int")]
+    [InlineData("Latin1_General_100_CS_AS", CatalogCollations.Latin1, "[a]", "[A]", "int", "int")]
+    [InlineData("Latin1_General_100_CS_AS", CatalogCollations.DatabaseDefault, "[a]", "[a ]", "int", "int")]
+    [InlineData("Latin1_General_100_CS_AS", null, "[a]", "[A]", "int", null)]
+    [InlineData("Latin1_General_100_CI_AI", null, "[cafe]", "[café]", "int", null)]
+    [InlineData("Latin1_General_100_CS_AS", CatalogCollations.DatabaseDefault, "[A]", "[a]", "int", "date")]
+    [InlineData(null, CatalogCollations.DatabaseDefault, "[a]", "[A]", "int", null)]
+    [InlineData(null, CatalogCollations.DatabaseDefault, "[a]", "[b]", "int", "date")]
+    public void Openjson_gives_every_column_and_a_name_reads_the_first_it_surely_is(string? collation, string? catalog, string first, string second, string one, string? two)
+    {
+        string[] relations =
+        [
+            $"OPENJSON(@doc) WITH ({first} int '$.x', {second} date '$.y') AS r",
+            $"(SELECT (SELECT 1 AS x, '2020-01-01' AS y FOR JSON PATH) AS doc) AS d CROSS APPLY OPENJSON(d.doc) WITH ({first} int '$.x', {second} date '$.y') AS r",
+        ];
+        foreach (var relation in relations)
+        {
+            Assert.Equal([one, two], Read($"r.{first} AS one, r.{second} AS two", relation));
+            if (first != "[a]" || second != "[a ]")
+                Assert.Equal(["int", "date"], Read("r.*", relation));
+        }
+
+        List<string?> Read(string columns, string relation) => [.. Fields(InferProcedure.InferUnder(collation, catalog, "dbo.p", ("p.sql", $"CREATE PROCEDURE dbo.p @doc nvarchar(max) AS SELECT {columns} FROM {relation};"))).Select(f => (f.Type as IrScalar)?.Sql)];
+    }
+
+    [Fact]
+    public void A_derived_table_over_two_openjson_columns_of_one_name_is_unknown() =>
+        Explained("Latin1_General_100_CI_AS", "SQL Server refuses", "SELECT 1 AS v FROM (SELECT * FROM OPENJSON(N'{}') WITH (a int, A date)) AS d");
+
+    [Theory]
+    [InlineData(null, "[A]", true)]
+    [InlineData("Latin1_General_100_CS_AS", "[A]", true)]
+    [InlineData(null, "[á]", false)]
+    public void Names_only_a_declared_collation_would_settle_say_so(string? collation, string second, bool settles) =>
+        Assert.Equal(settles, Assert.Single(InferProcedure.InferUnder(collation, null, "dbo.p", ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT r.a AS one FROM (VALUES (1, 2)) AS r (a, {second});")).Unknowns)
+            .Detail.EndsWith("The config file's collation and catalogCollation can settle it.", StringComparison.Ordinal));
+
+    /// <summary>A temporary table's columns are compared by the server's collation (observed: NameCollationObservationTests), which no source records.</summary>
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", "[A]", "has columns named a and A, which SQL Server refuses if it takes the names for one")]
+    [InlineData("Latin1_General_100_CI_AS", "[A]", "has columns named a and A, which SQL Server refuses if it takes the names for one")]
+    [InlineData("Latin1_General_100_CS_AS", "[á]", "has columns named a and á, which SQL Server refuses if it takes the names for one")]
+    [InlineData("Latin1_General_100_CS_AS", "[a]", "has two columns named a, which SQL Server refuses (2705)")]
+    public void Select_into_a_temporary_table_is_refused_only_where_two_names_surely_are_one(string collation, string second, string why)
+    {
+        var document = InferProcedure.InferUnder(collation, "dbo.p", ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT 1 AS a, 2 AS {second} INTO #t; SELECT a FROM #t;"));
+
+        var unknown = Assert.Single(document.Unknowns);
+        Assert.Equal(IrUnknownReason.Refused, unknown.Reason);
+        Assert.Contains(why, unknown.Detail, StringComparison.Ordinal);
+    }
 
     [Theory]
     [InlineData("DECLARE @strasse int = 1; SET @straße = NULL; SELECT @strasse AS v;", "names @strasse and @straße")]

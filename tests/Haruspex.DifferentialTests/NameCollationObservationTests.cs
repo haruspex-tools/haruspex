@@ -99,6 +99,9 @@ public class NameCollationObservationTests(SqlServerFixture server)
         ["indexes"] = ([1913], ["CREATE TABLE dbo.t (i int);", "CREATE INDEX {a} ON dbo.t (i);", "CREATE INDEX {b} ON dbo.t (i);"], false),
         ["windows"] = ([16211], ["SELECT SUM(x.i) OVER {a} FROM (SELECT 1 AS i) AS x WINDOW {a} AS (ORDER BY x.i), {b} AS (ORDER BY x.i ROWS 1 PRECEDING);"], false),
         ["derived columns"] = ([8156], ["SELECT 1 AS v FROM (SELECT 1 AS {a}, 2 AS {b}) AS x;"], false),
+        ["VALUES columns"] = ([8156], ["SELECT 1 AS v FROM (VALUES (1, 2)) AS x ({a}, {b});"], false),
+        ["OPENXML columns"] = ([492], ["DECLARE @h int; SELECT 1 AS v FROM OPENXML(@h, N'/r') WITH ({a} int '@x', {b} int '@y') AS x;"], false),
+        ["columns SELECT INTO makes in a temporary table"] = ([2705], ["SELECT 1 AS {a}, 2 AS {b} INTO #t;"], true),
         ["variables"] = ([134], ["DECLARE @a int, @b int;"], true),
         ["temporary tables"] = ([2714], ["CREATE TABLE {#a} (i int);", "CREATE TABLE {#b} (i int);"], true),
         ["cursors"] = ([16915], ["DECLARE {a} CURSOR LOCAL FOR SELECT 1; DECLARE {b} CURSOR LOCAL FOR SELECT 2;"], true),
@@ -177,6 +180,32 @@ public class NameCollationObservationTests(SqlServerFixture server)
         await using var connection = await scratch.OpenAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(oneName, await AnswersAsync(connection, Window, error => error is null, []));
+    }
+
+    /// <summary>
+    /// <c>OPENJSON</c> is the one relation that gives two columns of one name. Read by the second's name, it gives the first's value, an
+    /// <c>int</c>, where the catalog's collation takes the two for one, and the second's elsewhere.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Databases))]
+    public async Task Openjson_gives_two_columns_of_one_name_and_a_name_reads_the_first(string collation, string? catalogCollation, string oneName)
+    {
+        await using var scratch = await server.ScratchAsync(collation, catalogCollation);
+        await using var connection = await scratch.OpenAsync(TestContext.Current.CancellationToken);
+        var one = new List<string>();
+        foreach (var (i, name) in Differences.Index())
+        {
+            var (first, second) = Spellings[i];
+            var from = $"FROM OPENJSON(N'{{\"x\":1,\"y\":\"text\"}}') WITH ([{first}] int '$.x', [{second}] nvarchar(9) '$.y') AS r";
+
+            // Both are given, whatever their names: in the types they declare.
+            Assert.Equal("int,nvarchar(9)", await ScalarAsync(connection, $"SELECT STRING_AGG(system_type_name, ',') WITHIN GROUP (ORDER BY column_ordinal) FROM sys.dm_exec_describe_first_result_set(N'{$"SELECT * {from}".Replace("'", "''", StringComparison.Ordinal)}', NULL, 0);"));
+            Assert.Equal("int", await ScalarAsync(connection, $"SELECT CONVERT(nvarchar(128), SQL_VARIANT_PROPERTY(CONVERT(sql_variant, r.[{first}]), 'BaseType')) {from};"));
+            if (await ScalarAsync(connection, $"SELECT CONVERT(nvarchar(128), SQL_VARIANT_PROPERTY(CONVERT(sql_variant, r.[{second}]), 'BaseType')) {from};") == "int")
+                one.Add(name);
+        }
+
+        Assert.Equal(oneName, string.Join(", ", one));
     }
 
     /// <summary>The pairs of <see cref="Spellings"/> a server that ignores case and heeds accents takes for one name; any other is passed over.</summary>
