@@ -279,6 +279,18 @@ public class UnseenWeakeningTests
         Assert.Null(other);
     }
 
+    [Theory]
+    [InlineData("dbo.bin", true)]
+    [InlineData("dbo.[$(Table)]", true)]
+    [InlineData("[$(Schema)].bin", true)]
+    [InlineData("[$(Schema)].other", false)]
+    public void A_period_dropped_through_a_variable_may_show_a_hidden_column(string table, bool changed)
+    {
+        const string versioned = "CREATE TABLE dbo.bin (id int NOT NULL PRIMARY KEY, since datetime2 GENERATED ALWAYS AS ROW START HIDDEN NOT NULL, until datetime2 GENERATED ALWAYS AS ROW END HIDDEN NOT NULL, PERIOD FOR SYSTEM_TIME (since, until));\nGO\n";
+
+        Assert.Equal(changed, Read(("bin.sql", versioned), ("drop.sql", $"ALTER TABLE {table} DROP PERIOD FOR SYSTEM_TIME;")).FindTableRedefinition(Name) is not null);
+    }
+
     [Fact]
     public void A_mask_added_through_a_variable_masks_and_one_dropped_through_one_stays()
     {
