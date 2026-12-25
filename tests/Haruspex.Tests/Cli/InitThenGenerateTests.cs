@@ -191,7 +191,7 @@ public class InitThenGenerateTests
         Assert.Contains(Said, Run(folder, "generate", "db/a.sql", "--include", "*.*", "--out", "out").Error, StringComparison.Ordinal);
         var (baseline, _, refused) = Run(folder, "generate", "db", "--include", "*.*", "--out", "out", "--baseline", "db/a.sql");
         Assert.Equal(2, baseline);
-        Assert.Contains("db/a.sql is a file.", refused, StringComparison.Ordinal);
+        Assert.Contains($"{Path.Combine("db", "a.sql")} is a file.", refused, StringComparison.Ordinal);
     }
 
     [Theory]
