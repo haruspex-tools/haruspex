@@ -254,7 +254,8 @@ the differential tests hold every fixture's IR to the masks (`tests/fixtures/fit
   every expression beneath it for operands.
 - **What isn't found is taken to be masked** where the source has any masked column (`Typer.TakenAsMasked`): a column that can't be resolved, one of a relation whose columns
   aren't known, a function that isn't there, a view or function whose body names a missing table or function, a subquery that isn't modelled, and a column that an
-  XQuery path names in any way but the plain one (`What_is_not_read_may_be_masked`). A temporary table, a table variable and the system's views are left out. Where the source
+  XQuery path names in any way but the plain one (`What_is_not_read_may_be_masked`). A temporary table, a table variable and the system's views are left out. What a definition reads is
+  proven to hold no mask, or taken to be masked (`DefinitionReads`, in Semantics). Where the source
   has no masked column, it is taken to be missing none (decision 0118). Each is read for its mask alone, by a typer that records nothing and
   enters no body (`Typer.UnreadMask`), so no warning, unknown or dependency comes of it. What only chooses, compares, orders or
   partitions doesn't mask (`What_only_chooses_or_orders_does_not_mask_the_result`). A user's function the server inlines, from level 150, is masked only where its result comes

@@ -65,7 +65,32 @@ internal sealed partial class Typer
             .Where(o => !read.Any(r => ReferenceEquals(Strip(r), Strip(o))))
             .Select(o => MaskAlone(o, scope))
             .FirstOrDefault(by => by is not null)
+            ?? HiddenFunction(expression, scope)
             ?? (PathOf(expression) is { } path && UnreadPath(path) ? Taken("a column that an XQuery path names in a way that isn't read") : null);
+
+    /// <summary>
+    /// What a call may read that names a function where a column in scope has the schema's name (or, in a name of three parts, a source the database's and its
+    /// column the schema's), whichever rule typed it: SQL Server calls the function where the column's type has no methods (observed:
+    /// <c>A_column_whose_type_has_no_methods_does_not_hide_a_function</c>). Null for a method, and for a function that reads no mask.
+    /// </summary>
+    private string? HiddenFunction(ScalarExpression expression, ReadScope scope)
+    {
+        if (expression is not FunctionCall { CallTarget: MultiPartIdentifierCallTarget { MultiPartIdentifier: { Count: 1 or 2 } parts } } call || AsColumn(parts) is not { } column)
+            return null;
+        var hides = binder.Resolve(column, scope.Bound) switch
+        {
+            Unresolved or RelationColumn { Relation: XmlNodesCall } => false,
+            TableColumn { Column.Type: { } type } => !DefinitionReads.HasMethods(type, model),
+
+            // Its type isn't known here, so with one part the call may be a function's. With two, a database would have to have the source's name too.
+            _ => parts.Count == 1,
+        };
+        if (!hides)
+            return null;
+        return FunctionSummaries.Callee(call) is { } callee && model.FindFunction(callee) is { } function
+            ? summaries.ReadsMasked(function)
+            : Taken($"{Text(call)}, a call of a function that isn't found,");
+    }
 
     /// <summary>The masked column <paramref name="operand"/> comes from, read for that alone (<see cref="UnreadMask"/>); null when none.</summary>
     private string? MaskAlone(ScalarExpression operand, ReadScope scope)
@@ -244,11 +269,13 @@ internal sealed partial class Typer
 
     /// <summary>
     /// Whether a call written as one of a schema's function, which the project doesn't have, calls a method of a column in scope: <c>place.STAsText()</c>.
-    /// The column is read for its mask as an operand is (<see cref="MaskingOperands"/>).
+    /// The column is read for its mask as an operand is (<see cref="MaskingOperands"/>). Where its type has no methods, the call is
+    /// the function's, whose mask <see cref="HiddenFunction"/> counts.
     /// </summary>
     private bool IsColumnsMethod(FunctionCall call, ReadScope scope) =>
         FunctionSummaries.Callee(call) is { } callee && model.FindFunction(callee) is null
-        && call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier: var parts } && AsColumn(parts) is { } column && binder.Resolve(column, scope.Bound) is not Unresolved;
+        && call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier: var parts } && AsColumn(parts) is { } column
+        && binder.Resolve(column, scope.Bound) is not Unresolved;
 
     private const string UnreadSubquery = "a subquery that isn't modelled";
 

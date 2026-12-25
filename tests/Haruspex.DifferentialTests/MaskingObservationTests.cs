@@ -302,6 +302,107 @@ public class MaskingObservationTests(SqlServerFixture server)
         Assert.Equal(unread, await MaskedInJson(unread, setup));
     }
 
+    /// <summary>
+    /// The ways a definition may read a masked column that a list of the names it writes could miss: a table a CTE's name hides elsewhere in the body, a function
+    /// called as an XML method is, and a computed column whose expression calls a function that reads one (<c>DefinitionReads</c>). A body that reads only what
+    /// holds no mask isn't masked.
+    /// </summary>
+    [Fact]
+    public async Task What_a_definition_reads_in_any_way_masks_what_it_returns()
+    {
+        string[] setup =
+        [
+            .. Rack,
+            "CREATE SCHEMA mis",
+            "CREATE FUNCTION mis.value (@x int) RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM dbo.obs_rack); END",
+            "CREATE FUNCTION dbo.obs_after () RETURNS int AS BEGIN DECLARE @a int; WITH obs_rack AS (SELECT 1 AS v) SELECT @a = v FROM obs_rack; RETURN (SELECT MAX(m) FROM obs_rack); END",
+            "CREATE FUNCTION dbo.obs_before () RETURNS int AS BEGIN DECLARE @a int; WITH q AS (SELECT MAX(m) AS v FROM obs_rack), obs_rack AS (SELECT 1 AS w) SELECT @a = q.v FROM q CROSS JOIN obs_rack; RETURN @a; END",
+            "CREATE FUNCTION dbo.obs_method () RETURNS int AS BEGIN RETURN mis.value(1); END",
+            "CREATE FUNCTION dbo.obs_reads (@i int) RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM dbo.obs_rack WHERE id = @i); END",
+            "CREATE TABLE dbo.obs_ledger (id int NOT NULL PRIMARY KEY, counted AS (dbo.obs_reads(id)), twice AS (id * 2)); INSERT dbo.obs_ledger (id) VALUES (1)",
+            "CREATE FUNCTION dbo.obs_computed () RETURNS int AS BEGIN RETURN (SELECT MAX(counted) FROM dbo.obs_ledger); END",
+            "CREATE FUNCTION dbo.obs_open () RETURNS int AS BEGIN RETURN (SELECT MAX(twice) FROM dbo.obs_ledger); END",
+        ];
+        string[] read = ["LEN(CONCAT('a', dbo.obs_after()))", "LEN(CONCAT('a', dbo.obs_before()))", "LEN(CONCAT('a', dbo.obs_method()))", "LEN(CONCAT('a', dbo.obs_computed()))"];
+
+        Assert.Equal(read, await MaskedInJson(read, setup));
+        Assert.Equal(["not masked: r: [{\"x\":2}]"], await MaskedInJson(["LEN(CONCAT('a', dbo.obs_open()))"], setup));
+    }
+
+    /// <summary>
+    /// A call written as a method of a column calls the function where the column's type has no methods; where it has them and the function exists too, the
+    /// server refuses the call as ambiguous (327).
+    /// </summary>
+    [Fact]
+    public async Task A_column_whose_type_has_no_methods_does_not_hide_a_function()
+    {
+        string[] setup =
+        [
+            .. Rack,
+            "CREATE SCHEMA mis",
+            "CREATE FUNCTION mis.value (@x varchar(20), @y varchar(20)) RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM dbo.obs_rack); END",
+        ];
+        static string Called(string column) => $"SELECT JSON_OBJECT('x': LEN(CONCAT('a', mis.value('(/a)[1]', 'int')))) AS r FROM (SELECT {column} AS mis) AS t";
+
+        Assert.Equal("r: [xxxx]", await AsReader(setup, Called("1")));
+        Assert.Equal("! 327", await AsReader(setup, Called("CAST(N'<a>3</a>' AS xml)")));
+    }
+
+    /// <summary>
+    /// A body gives the mask of what it reads in another database through a view, a function, a function's rows, a synonym there, or a synonym here for a view there.
+    /// A call through a synonym here for a scalar function there is the exception: it isn't masked.
+    /// </summary>
+    [Fact]
+    public async Task What_a_body_reads_in_another_database_masks_what_it_returns()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var here = await server.ScratchAsync();
+        await using var held = await server.ScratchAsync();
+        await using var connected = await held.OpenAsync(cancel);
+        var there = $"[{connected.Database}]";
+        var login = $"obs_mask_{Guid.NewGuid():N}";
+        var password = $"Aa1-{Guid.NewGuid():N}";
+        (string Name, string Query)[] bodies =
+        [
+            ("obs_view", $"SELECT MAX(v) FROM {there}.dbo.v"), ("obs_scalar", $"SELECT {there}.dbo.f(1)"), ("obs_rows", $"SELECT MAX(v) FROM {there}.dbo.r(1)"),
+            ("obs_synonym", $"SELECT MAX(m) FROM {there}.dbo.s"), ("obs_through", "SELECT MAX(v) FROM dbo.yv"), ("obs_called", "SELECT dbo.yf(1)"),
+        ];
+        try
+        {
+            foreach (var batch in (string[])
+                [
+                    "CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, m int MASKED WITH (FUNCTION = 'default()') NOT NULL); INSERT dbo.t VALUES (1, 1);",
+                    "CREATE VIEW dbo.v AS SELECT m AS v FROM dbo.t", "CREATE FUNCTION dbo.f (@x int) RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM dbo.t); END",
+                    "CREATE FUNCTION dbo.r (@x int) RETURNS TABLE AS RETURN (SELECT m AS v FROM dbo.t)", "CREATE SYNONYM dbo.s FOR dbo.t",
+                    $"CREATE LOGIN {login} WITH PASSWORD = N'{password}', CHECK_POLICY = OFF; CREATE USER {login} FOR LOGIN {login}; GRANT SELECT, EXECUTE TO {login};",
+                ])
+            {
+                await held.ExecuteAsync(batch, cancel);
+            }
+
+            foreach (var batch in (string[])
+                [
+                    $"CREATE SYNONYM dbo.yv FOR {there}.dbo.v; CREATE SYNONYM dbo.yf FOR {there}.dbo.f;",
+                    .. bodies.Select(b => $"CREATE FUNCTION dbo.{b.Name} () RETURNS int AS BEGIN RETURN ({b.Query}); END"),
+                    $"CREATE USER {login} FOR LOGIN {login}; GRANT SELECT, EXECUTE TO {login};",
+                ])
+            {
+                await here.ExecuteAsync(batch, cancel);
+            }
+
+            await using var connection = await here.OpenAsync(cancel);
+            await using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // Every query is this class's own.
+            command.CommandText = $"EXECUTE AS LOGIN = N'{login}'; {string.Join("; ", bodies.Select(b => $"SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.{b.Name}()))) AS {b.Name}"))}; REVERT;";
+#pragma warning restore CA2100
+            Assert.Equal("obs_view: [xxxx] | obs_scalar: [xxxx] | obs_rows: [xxxx] | obs_synonym: [xxxx] | obs_through: [xxxx] | obs_called: [{\"x\":2}]", await Sets(command, cancel));
+        }
+        finally
+        {
+            await here.ExecuteAsync($"IF SUSER_ID(N'{login}') IS NOT NULL DROP LOGIN {login};", CancellationToken.None);
+        }
+    }
+
     [Fact]
     public async Task Collate_keeps_the_mask()
     {

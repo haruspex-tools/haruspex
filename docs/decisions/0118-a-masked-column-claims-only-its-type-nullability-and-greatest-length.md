@@ -88,6 +88,13 @@ behind a star over a missing table, a missing function, and a view or function w
 another prefix for the function's namespace, so a path that says `column` in any other way is taken to name a masked one, and so is one that holds a SQLCMD
 variable. The system's own views, temporary tables and table variables aren't: none of their columns is declared masked.
 
+**What a definition reads is proven, not presumed.** A function whose body isn't typed for its value, a view read for its mask and a table with a computed column hold no
+mask only where everything they read is proven to: an object of this database, found for certain; a table of another database the source holds, with no masked column; the
+system's own; a CTE where its name is in scope; or a method of a column whose type has methods. Anything else may read a masked column: a view, function or synonym of
+another database, a name that two objects may have, a definition the source lacks or holds twice, and any kind of source not listed (`DefinitionReads`,
+`What_a_definition_reads_in_any_way_masks_what_it_returns`, `What_a_body_reads_in_another_database_masks_what_it_returns`). An earlier form listed what was missing instead,
+and each way of naming a thing that the list left out lost a mask.
+
 **The assumption.** Where the source has no masked column at all, it is taken to be missing none. A project that leaves out a table with a masked column, and declares no
 masked column anywhere, may be told that JSON computed from it is JSON. The alternative takes those claims away from every project that reads a table it doesn't hold,
 most of which have no mask.

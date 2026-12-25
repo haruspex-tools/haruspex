@@ -14,9 +14,9 @@ namespace Haruspex.SqlServer.Inference;
 /// It is an over-approximation, by name: a body may read a masked column when it names, anywhere and in any part of a name, a
 /// table with a masked column (of this database or another the source holds) or a view, function or synonym that may read one,
 /// found until nothing more is added. Binding each body to say exactly which columns it reads would be more precise, but a name
-/// that matches when the object is another only masks a result that wasn't, which claims less. A body the source doesn't hold (an
-/// encrypted function's) may read any table, so it may read a masked one when the model has any, and so may one that names a table or a
-/// function the source doesn't have. A CLR function reads through a
+/// that matches when the object is another only masks a result that wasn't, which claims less. A body reads no mask only where every object it
+/// reads is proven to be here, or in another database a table with no masked column (<see cref="DefinitionReads"/>); one the source doesn't hold
+/// (an encrypted module's) may read any table. A table with a column computed by a reader is one too. A CLR function reads through a
 /// connection of its own, and returns a value its code computes, which is never masked as a whole.
 /// </para>
 /// <para>
@@ -61,11 +61,15 @@ internal sealed class MaskedReaders(DatabaseModel model)
         if (named.Count == 0)
             return readers;
         var anyMask = named.Values.First();
-        foreach (var synonym in model.Synonyms.Where(s => IsMissing(s, model)))
+        foreach (var synonym in model.Synonyms.Where(s => DefinitionReads.Unproven(s, model)))
             named.TryAdd(synonym.Name.Name, Typer.Taken($"{synonym.For}, which isn't found"));
 
-        var bodies = model.Functions.Select(f => (Module)f).Concat(model.Views)
-            .Select(m => (Module: m, Names: m is Function { } f && IsEncrypted(f) ? null : NamesIn(m), Missing: MissingIn(m, model)))
+        // A table reads what its computed columns' expressions do: the server masks a column computed by a function that reads a masked one.
+        var bodies = model.Functions.Select(f => (Named: (SchemaObject)f, Definition: DefinitionOf(f)))
+            .Concat(model.Views.Select(v => (Named: (SchemaObject)v, Definition: DefinitionOf(v))))
+            .Concat(model.Tables.Select(t => (Named: (SchemaObject)t, Definition: (IReadOnlyList<TSqlFragment>?)[.. t.Columns.Select(c => c.ComputedExpression).OfType<ScalarExpression>()])))
+            .Where(b => b.Definition is not { Count: 0 })
+            .Select(b => (b.Named, Reads: Reads(b.Named, b.Definition, model)))
             .ToList();
         var synonyms = model.Synonyms.Select(s => (s.Name, Target: s.For.Name)).ToList();
 
@@ -73,10 +77,10 @@ internal sealed class MaskedReaders(DatabaseModel model)
         do
         {
             changed = false;
-            foreach (var (module, names, missing) in bodies.Where(b => !readers.ContainsKey(b.Module.Name)))
+            foreach (var (module, reads) in bodies.Where(b => !readers.ContainsKey(b.Named.Name)))
             {
-                var by = names is null ? anyMask : names.Select(n => named.GetValueOrDefault(n)).FirstOrDefault(c => c is not null)
-                    ?? (missing is null ? null : Typer.Taken($"{missing}, which isn't found"));
+                var by = reads is not var (names, unproven) ? anyMask : names.Select(n => named.GetValueOrDefault(n)).FirstOrDefault(c => c is not null)
+                    ?? (unproven is null ? null : Typer.Taken($"{unproven}, which isn't found"));
                 if (by is null)
                     continue;
                 readers[module.Name] = by;
@@ -98,58 +102,39 @@ internal sealed class MaskedReaders(DatabaseModel model)
         return readers;
     }
 
-    /// <summary>The first table or function a module's definition names that the source doesn't have, but for the system's own views; null when there is none.</summary>
-    private static string? MissingIn(Module module, DatabaseModel model) =>
-        DefinitionOf(module) is not { } definition ? null
-        : StatementNames.InBindingOrder(definition, model, module.Name.Schema).FirstOrDefault(n => n.Kind switch
-        {
-            // A method of a column is written as a function of a schema is: spec.value(…).
-            WrittenObjectKind.Missing => !(n.Written.Split('.') is [var schema, var name] && (SystemViews.IsSystemSchema(schema) || (XmlMethods.Named(name) is not null && !HasSchema(model, schema)))),
-            WrittenObjectKind.Elsewhere => !model.Databases.ContainsKey(n.Written.Split('.')[0]),
-            _ => false,
-        })?.Written;
-
-    /// <summary>Whether a synonym stands for something the source doesn't have, of this database or another.</summary>
-    private static bool IsMissing(Synonym synonym, DatabaseModel model)
+    /// <summary>
+    /// The names a definition may read, every identifier in it and every object they surely mean, and the first thing it reads that isn't proven to be here
+    /// (<see cref="DefinitionReads"/>); null where the definition isn't known.
+    /// </summary>
+    private static (HashSet<string> Names, string? Unproven)? Reads(SchemaObject named, IReadOnlyList<TSqlFragment>? definition, DatabaseModel model)
     {
-        var target = synonym.For;
-        if (target.Server is not null)
-            return true;
-        if (target.Database is { } database)
+        if (definition is null)
+            return null;
+        var identifiers = new Identifiers();
+        string? unproven = null;
+        foreach (var fragment in definition)
         {
-            if (!model.Databases.TryGetValue(database, out var other))
-                return true;
-            model = other;
+            fragment.Accept(identifiers);
+            var (found, unread) = DefinitionReads.Of(fragment, model, named.Name.Schema);
+            identifiers.Found.UnionWith(found.Select(n => n.Name));
+            unproven ??= unread;
         }
 
-        return !(target.Schema is { } schema ? [schema] : new[] { synonym.Name.Schema, "dbo" })
-            .Select(s => new ObjectName(s, target.Name))
-            .Any(n => model.FindTable(n) is not null || model.FindReadable(n) is not null || model.FindFunction(n) is not null || model.FindProcedure(n) is not null);
+        return (identifiers.Found, unproven);
     }
 
-    private static bool HasSchema(DatabaseModel model, string schema) =>
-        model.Functions.Any(f => f.Name.Schema.Equals(schema, StringComparison.OrdinalIgnoreCase)) || model.Tables.Any(t => t.Name.Schema.Equals(schema, StringComparison.OrdinalIgnoreCase));
-
-    private static bool IsEncrypted(Function function) => function switch
+    /// <summary>
+    /// What a module runs; null where the source doesn't say, which may read anything: an encrypted one, a view without its query, or one with a second
+    /// definition. None for a CLR body, whose value is never masked as a whole, or for one that runs nothing.
+    /// </summary>
+    private static IReadOnlyList<TSqlFragment>? DefinitionOf(Module module) => module switch
     {
-        ScalarFunction { Body: EncryptedBody } or TableFunction { Body: EncryptedBody } => true,
-        _ => false,
-    };
-
-    /// <summary>Every identifier in a module's definition: the names it may read; none for a CLR body or a view without its query.</summary>
-    private static HashSet<string> NamesIn(Module module)
-    {
-        var identifiers = new Identifiers();
-        DefinitionOf(module)?.Accept(identifiers);
-        return identifiers.Found;
-    }
-
-    private static TSqlFragment? DefinitionOf(Module module) => module switch
-    {
-        ScalarFunction { Body: SqlBody body } => body.Statements,
-        TableFunction { Body: SqlBody body } => body.Statements,
-        InlineFunction inline => inline.Query,
-        View view => view.Query,
+        Function { Redefinition: not null } or View { Redefinition: not null } or View { Query: null } => null,
+        ScalarFunction { Body: SqlBody body } => [body.Statements],
+        TableFunction { Body: SqlBody body } => [body.Statements],
+        ScalarFunction { Body: ClrBody or NoBody } or TableFunction { Body: ClrBody or NoBody } => [],
+        InlineFunction inline => [inline.Query],
+        View { Query: { } query } => [query],
         _ => null,
     };
 
