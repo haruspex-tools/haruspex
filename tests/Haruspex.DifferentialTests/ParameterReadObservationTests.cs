@@ -585,6 +585,18 @@ public class ParameterReadObservationTests(SqlServerFixture server)
         }
     }
 
+    /// <summary>
+    /// A <c>varchar</c> column keeps the characters its collation's code page has, the database's where it writes none, and another arrives as its
+    /// nearest or as <c>?</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("nvarchar(max)")]
+    [InlineData("json")]
+    public async Task A_with_column_s_own_collation_decides_which_characters_it_keeps(string type) =>
+        Assert.Equal(
+            "a,b,c: \u65E5e,?\u00E9,\u65E5\u00E9",
+            await Run($"DECLARE @p {type} = N'{{\"k\":\"\u65E5\u00E9\"}}'; SELECT CAST(a AS nvarchar(9)) AS a, CAST(b AS nvarchar(9)) AS b, CAST(c AS nvarchar(9)) AS c FROM OPENJSON(@p) WITH (a varchar(10) COLLATE Japanese_CI_AS '$.k', b varchar(10) COLLATE Latin1_General_CI_AS '$.k', c varchar(10) COLLATE Latin1_General_100_CI_AS_SC_UTF8 '$.k');"));
+
     private async Task<string> ReadBeside(string type, string json, string column, string key) =>
         await Run($"DECLARE @p {type} = N'{json}'; SELECT a, n FROM OPENJSON(@p) WITH (a {column}, n varchar(3) {key});");
 

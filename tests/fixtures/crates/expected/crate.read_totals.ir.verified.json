@@ -107,6 +107,31 @@
               "at": "procedures/read_totals.sql:5:6",
               "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "number",
+                "format": "int64",
+                "sql": "bigint",
+                "min": {
+                  "value": -9223372036854775808,
+                  "inclusive": true,
+                  "from": {
+                    "type": "bigint"
+                  }
+                },
+                "max": {
+                  "value": 9223372036854775807,
+                  "inclusive": true,
+                  "from": {
+                    "type": "bigint"
+                  }
+                }
+              },
+              "certain": true
+            }
           ]
         },
         {
@@ -153,6 +178,38 @@
               "at": "procedures/read_totals.sql:5:6",
               "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "number",
+                "format": "decimal",
+                "sql": "decimal(9,2)",
+                "digits": {
+                  "precision": 9,
+                  "scale": 2,
+                  "from": {
+                    "type": "decimal(9,2)"
+                  }
+                },
+                "min": {
+                  "value": -9999999.99,
+                  "inclusive": true,
+                  "from": {
+                    "type": "decimal(9,2)"
+                  }
+                },
+                "max": {
+                  "value": 9999999.99,
+                  "inclusive": true,
+                  "from": {
+                    "type": "decimal(9,2)"
+                  }
+                }
+              },
+              "certain": true
+            }
           ]
         },
         {
@@ -179,6 +236,16 @@
               "at": "procedures/read_totals.sql:5:6",
               "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "boolean",
+                "sql": "bit"
+              },
+              "certain": true
+            }
           ]
         },
         {
@@ -202,6 +269,16 @@
               "at": "procedures/read_totals.sql:5:6",
               "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "date",
+                "sql": "date"
+              },
+              "certain": true
+            }
           ]
         },
         {
@@ -216,6 +293,16 @@
               "rule": "parameter",
               "at": "procedures/read_totals.sql:5:6",
               "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "uuid",
+                "sql": "uniqueidentifier"
+              },
+              "certain": true
             }
           ]
         }
@@ -265,6 +352,31 @@
               "at": "procedures/read_totals.sql:5:6",
               "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "number",
+                "format": "int64",
+                "sql": "bigint",
+                "min": {
+                  "value": -9223372036854775808,
+                  "inclusive": true,
+                  "from": {
+                    "type": "bigint"
+                  }
+                },
+                "max": {
+                  "value": 9223372036854775807,
+                  "inclusive": true,
+                  "from": {
+                    "type": "bigint"
+                  }
+                }
+              },
+              "certain": true
+            }
           ]
         },
         {
@@ -311,6 +423,38 @@
               "at": "procedures/read_totals.sql:5:6",
               "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "number",
+                "format": "decimal",
+                "sql": "decimal(9,2)",
+                "digits": {
+                  "precision": 9,
+                  "scale": 2,
+                  "from": {
+                    "type": "decimal(9,2)"
+                  }
+                },
+                "min": {
+                  "value": -9999999.99,
+                  "inclusive": true,
+                  "from": {
+                    "type": "decimal(9,2)"
+                  }
+                },
+                "max": {
+                  "value": 9999999.99,
+                  "inclusive": true,
+                  "from": {
+                    "type": "decimal(9,2)"
+                  }
+                }
+              },
+              "certain": true
+            }
           ]
         },
         {
@@ -337,6 +481,16 @@
               "at": "procedures/read_totals.sql:5:6",
               "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "boolean",
+                "sql": "bit"
+              },
+              "certain": true
+            }
           ]
         },
         {
@@ -360,6 +514,16 @@
               "at": "procedures/read_totals.sql:5:6",
               "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "date",
+                "sql": "date"
+              },
+              "certain": true
+            }
           ]
         },
         {
@@ -374,6 +538,16 @@
               "rule": "parameter",
               "at": "procedures/read_totals.sql:5:6",
               "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "uuid",
+                "sql": "uniqueidentifier"
+              },
+              "certain": true
             }
           ]
         }

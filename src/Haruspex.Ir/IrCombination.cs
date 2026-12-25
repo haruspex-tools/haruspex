@@ -248,11 +248,15 @@ public static partial class IrCombination
         /// documents. Only then is it kept. Inferred, it refuses only values that procedure is certain to fail on or to lose, and the
         /// combined function talks to either, so a value only one of them refuses may be one the other handles; without it, the
         /// parameter is the string it was before 0.49, which refuses nothing more. Why:
-        /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md.
+        /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md. Where only the reads of a key differ, the
+        /// content is kept and the key's reads aren't said (<see cref="IrField.Reads"/>).
         /// </summary>
         private bool SameInferred(IrParameter was, IrParameter now) =>
             now.InferredContent is { } content && content == was.InferredContent
-            && IrTypeGraph.Of(candidate).ReachableFrom([content]).All(name => baseline.Types.TryGetValue(name, out var type) && type == candidate.Types[name]);
+            && IrTypeGraph.Of(candidate).ReachableFrom([content]).All(name => baseline.Types.TryGetValue(name, out var type) && Unread(type) == Unread(candidate.Types[name]));
+
+        /// <summary>A type of inferred content without how its keys are read.</summary>
+        private static IrObjectType Unread(IrObjectType type) => type with { Fields = [.. type.Fields.Select(f => f with { Reads = [] })] };
 
         /// <summary>
         /// The parameters the combined function sends: those both procedures have, each of the narrower type and with a default

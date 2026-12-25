@@ -384,12 +384,19 @@ public static partial class IrCombination
                 var mine = candidate.Types.TryGetValue(name, out var found);
                 var own = found ?? Adopted(name);
                 if (partnered.Count == 0)
-                    return own;
+                    return mine && baseline.Types.TryGetValue(name, out var theirs) ? SaidByBoth(own, theirs) : own;
 
                 // Open in either, open combined: it must accept the keys either's values may hold.
                 return own with { Fields = [.. Fields(name, own, mine, partnered)], Open = own.Open || partnered.Any(was => baseline.Types[was].Open) };
             }
         }
+
+        /// <summary>
+        /// A type of a parameter's inferred content, which is kept only where both databases have it (<c>SameInferred</c>) and so is never
+        /// widened, without the reads of a key that the two read differently.
+        /// </summary>
+        private static IrObjectType SaidByBoth(IrObjectType own, IrObjectType theirs) =>
+            own with { Fields = [.. own.Fields.Select(f => theirs.Fields.Any(t => t.Name == f.Name && t.Reads == f.Reads) ? f : f with { Reads = [] })] };
 
         private List<string> Partners(string name) => partners.TryGetValue(name, out var found) ? found : [];
 

@@ -29,6 +29,13 @@ public class IrDocumentFoldsTests
         "parameter" => Empty with { Objects = [Procedure([new IrParameter("@states", new IrArray(State), HasDefault: false, Passing: new IrPassedIn())], [])] },
         "result" => Empty with { Objects = [Procedure([], [new IrResult(IrEncoding.Json, new IrArray(State), [])])] },
         "named type's field" => Empty with { Types = new Dictionary<string, IrObjectType> { ["Row"] = new([new IrField("state", State, IrPresence.Always, [])]) } },
+        "named type's field's read" => Empty with
+        {
+            Types = new Dictionary<string, IrObjectType>
+            {
+                ["Row"] = new([new IrField("state", new IrScalar(IrScalarKind.String, null, null), IrPresence.Always, []) { Reads = [new IrKeyRead(IrKeyReadBy.WithColumn, State)] }]),
+            },
+        },
         "table type's column" => Empty with
         {
             // A type with an identity column has no row type, so the parameter that takes it is unknown.
@@ -53,6 +60,7 @@ public class IrDocumentFoldsTests
     [InlineData("parameter")]
     [InlineData("result")]
     [InlineData("named type's field")]
+    [InlineData("named type's field's read")]
     [InlineData("table type's column")]
     public void A_canonical_set_s_fold_is_gathered_wherever_its_type_stands(string place)
     {

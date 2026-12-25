@@ -36,6 +36,14 @@ public static class IrWireNames
         IrNotInferredBecause.Callee => "callee",
     };
 
+    /// <summary>How a key of a parameter's inferred JSON is read (<c>reads[].by</c>, 0.49).</summary>
+    public static string Of(IrKeyReadBy value) => value switch
+    {
+        IrKeyReadBy.WithColumn => "with-column",
+        IrKeyReadBy.JsonValue => "json-value",
+        IrKeyReadBy.Object => "object",
+    };
+
     /// <summary>A scalar's format (<c>format</c>).</summary>
     public static string Of(IrFormat value) => value switch
     {
@@ -250,6 +258,9 @@ public static class IrWireNames
     /// <summary>The member of why a parameter's JSON isn't inferred that <paramref name="name"/> names, or false when it names none.</summary>
     public static bool TryParse(string name, out IrNotInferredBecause value) => NotInferredReasons.TryGetValue(name, out value);
 
+    /// <summary>The member of how a key of a parameter's JSON is read that <paramref name="name"/> names, or false when it names none.</summary>
+    public static bool TryParse(string name, out IrKeyReadBy value) => KeyReads.TryGetValue(name, out value);
+
     /// <summary>The member of whether a field is always there that <paramref name="name"/> names, or false when it names none.</summary>
     public static bool TryParse(string name, out IrPresence value) => Presences.TryGetValue(name, out value);
 
@@ -307,6 +318,8 @@ public static class IrWireNames
     private static readonly FrozenDictionary<string, IrPresence> Presences = Inverse<IrPresence>(Of);
 
     private static readonly FrozenDictionary<string, IrNotInferredBecause> NotInferredReasons = Inverse<IrNotInferredBecause>(Of);
+
+    private static readonly FrozenDictionary<string, IrKeyReadBy> KeyReads = Inverse<IrKeyReadBy>(Of);
 
     private static readonly FrozenDictionary<string, IrNullRule> NullRules = Inverse<IrNullRule>(Of);
 

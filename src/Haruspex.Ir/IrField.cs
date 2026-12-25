@@ -35,6 +35,14 @@ public sealed record IrField(string? Name, IrType Type, IrPresence Presence, Equ
     public bool MayBeRequired { get; init; }
 
     /// <summary>
+    /// For a key of a parameter's inferred JSON (0.49): each way the procedure reads its value as a scalar, no two alike, sorted by how and
+    /// then by SQL type. Empty for every other field, and for a key read only as an object or an array; on a key that takes a scalar, empty
+    /// says that the reads aren't given, never that there are none. Why:
+    /// docs/decisions/0253-each-key-of-a-parameter-s-json-lists-its-reads.md.
+    /// </summary>
+    public EquatableArray<IrKeyRead> Reads { get; init; } = [];
+
+    /// <summary>
     /// The table columns the value is read from, in the order the SQL first reads them (0.25): the start of its derivation, which
     /// <see cref="NullableBecause"/> continues. Empty when it reads none directly: a literal, a parameter, a count of rows, or a
     /// column of a view, a derived table or a CTE, which is not traced through. Where a claim came from, not a claim, so

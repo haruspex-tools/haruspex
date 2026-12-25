@@ -725,11 +725,20 @@ internal static class IrSamples
         {
             ["GetOrderItemsJson"] = new IrObjectType(
             [
-                new IrField("sku", new IrScalar(IrScalarKind.String, null, "varchar(20)", new IrFacets(Length: new IrLength(20, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Type, "varchar(20)")))), IrPresence.Always, []),
+                new IrField("sku", new IrScalar(IrScalarKind.String, null, "varchar(20)", new IrFacets(Length: new IrLength(20, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Type, "varchar(20)")))), IrPresence.Always, [])
+                {
+                    Reads =
+                    [
+                        new IrKeyRead(IrKeyReadBy.WithColumn, new IrScalar(IrScalarKind.String, null, "varchar(20)", new IrFacets(Length: new IrLength(20, IsFixed: false, IrLengthUnit.Bytes, IrByteEncoding.Utf8, new IrFactSource(IrFactSourceKind.Type, "varchar(20)"))))) { Certain = true },
+                        new IrKeyRead(IrKeyReadBy.JsonValue, new IrScalar(IrScalarKind.String, null, "nvarchar(4000)", new IrFacets(Length: new IrLength(4000, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Engine, "JSON_VALUE"))))),
+                        new IrKeyRead(IrKeyReadBy.Object, null),
+                    ],
+                },
                 new IrField("qty", new IrUnion([new IrScalar(IrScalarKind.Number, IrFormat.Int16, "smallint"), new IrScalar(IrScalarKind.String, null, null)]), IrPresence.Optional,
                     [new IrNullReason(IrNullRule.Parameter, "procedures/get_order.sql:10:5") { Detail = "OPENJSON(@items) WITH (qty smallint '$.qty') reads JSON null as NULL." }])
                 {
                     MayBeRequired = true,
+                    Reads = [new IrKeyRead(IrKeyReadBy.WithColumn, new IrScalar(IrScalarKind.Number, IrFormat.Int16, "smallint")) { Collation = "Latin1_General_CI_AS" }],
                 },
             ]),
         },

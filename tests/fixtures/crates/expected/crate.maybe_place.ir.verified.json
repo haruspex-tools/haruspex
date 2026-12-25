@@ -133,6 +133,22 @@
               "at": "procedures/place_lines.sql:9:6",
               "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty', ... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(20)",
+                "maxLength": {
+                  "value": 20,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(20)"
+                  }
+                }
+              }
+            }
           ]
         },
         {
@@ -171,6 +187,30 @@
               "rule": "parameter",
               "at": "procedures/place_lines.sql:9:6",
               "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty', ... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "number",
+                "format": "int16",
+                "sql": "smallint",
+                "min": {
+                  "value": -32768,
+                  "inclusive": true,
+                  "from": {
+                    "type": "smallint"
+                  }
+                },
+                "max": {
+                  "value": 32767,
+                  "inclusive": true,
+                  "from": {
+                    "type": "smallint"
+                  }
+                }
+              }
             }
           ]
         },
@@ -232,6 +272,22 @@
               "at": "procedures/place_lines.sql:9:6",
               "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty', ... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(20)",
+                "maxLength": {
+                  "value": 20,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(20)"
+                  }
+                }
+              }
+            }
           ]
         },
         {
@@ -270,6 +326,30 @@
               "rule": "parameter",
               "at": "procedures/place_lines.sql:9:6",
               "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty', ... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "number",
+                "format": "int16",
+                "sql": "smallint",
+                "min": {
+                  "value": -32768,
+                  "inclusive": true,
+                  "from": {
+                    "type": "smallint"
+                  }
+                },
+                "max": {
+                  "value": 32767,
+                  "inclusive": true,
+                  "from": {
+                    "type": "smallint"
+                  }
+                }
+              }
             }
           ]
         },

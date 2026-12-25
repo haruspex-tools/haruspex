@@ -1075,12 +1075,50 @@ public static class IrJsonReader
             Reasons(json, "nullable", "nullableBecause"))
         {
             MayBeRequired = mayBeRequired == true,
+            Reads = Reads(json, folds),
             From = From(json),
             Sides = json.OptionalObject("sides") is { } sides ? Sides(sides) : null,
             Description = Description(json),
         };
         json.End();
         return field;
+    }
+
+    /// <summary>How a key of a parameter's inferred JSON is read (0.49); none when the list is left out, and a list given is never empty.</summary>
+    private static EquatableArray<IrKeyRead> Reads(IrJsonObject json, EquatableMap<string, IrFold> folds)
+    {
+        if (!json.Has("reads"))
+            return [];
+        var reads = new List<IrKeyRead>();
+        foreach (var (item, path) in json.Array("reads").Select(r => (r.Item, r.Path)))
+        {
+            var read = KeyRead(IrJsonObject.At(item, path), folds);
+            if (reads.Any(read.Alike))
+                throw new IrFormatException(path, "is a read the list already gives: two alike but for \"certain\" are one, certain if either is.");
+            reads.Add(read);
+        }
+
+        return reads.Count > 0 ? [.. reads] : throw new IrFormatException(json.PathOf("reads"), "is empty: a key whose reads aren't given leaves it out.");
+    }
+
+    private static IrKeyRead KeyRead(IrJsonObject json, EquatableMap<string, IrFold> folds)
+    {
+        var by = json.Name<IrKeyReadBy>("by", IrWireNames.TryParse, "a way a key is read");
+        var type = json.OptionalObject("type") is { } node
+            ? Type(node, folds) as IrScalar ?? throw new IrFormatException(json.PathOf("type"), "is no scalar: a read converts a key's value to a scalar, or has no type.")
+            : null;
+        if (by == IrKeyReadBy.Object && type is not null)
+            throw new IrFormatException(json.PathOf("type"), "is given on a read that keeps the object around the key, which converts its value to no type.");
+        if (by == IrKeyReadBy.JsonValue && type is null)
+            throw new IrFormatException(json.PathOf("type"), "is missing: JSON_VALUE's type is always known.");
+        var collation = json.OptionalString("collation");
+        if (collation is not null && by != IrKeyReadBy.WithColumn)
+            throw new IrFormatException(json.PathOf("collation"), "is given on a read that is no WITH column, which is all that writes one.");
+        var certain = json.OptionalBoolean("certain");
+        if (certain == false)
+            throw new IrFormatException(json.PathOf("certain"), "is false: a read not certain to run leaves it out.");
+        json.End();
+        return new IrKeyRead(by, type) { Collation = collation, Certain = certain == true };
     }
 
     /// <summary>A field's source columns (0.25); none when the list is left out, and a list given is never empty.</summary>

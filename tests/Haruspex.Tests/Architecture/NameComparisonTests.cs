@@ -84,6 +84,7 @@ public class NameComparisonTests
         ["Haruspex.SqlServer.Inference/KnownTable.cs"] = (4, Guarded),
         ["Haruspex.SqlServer.Inference/NotFoundColumns.cs"] = (2, Guarded),
         ["Haruspex.SqlServer.Inference/OperandTypes.cs"] = (1, System),
+        ["Haruspex.SqlServer.Inference/ParameterReads.cs"] = (2, Collation),
         ["Haruspex.SqlServer.Inference/QueryLevels.cs"] = (1, BesideMay),
         ["Haruspex.SqlServer.Inference/ReceivingVariable.cs"] = (1, Collation),
         ["Haruspex.SqlServer.Inference/RestCalls.cs"] = (1, Http),
