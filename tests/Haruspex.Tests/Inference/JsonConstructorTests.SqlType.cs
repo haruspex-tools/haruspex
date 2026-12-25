@@ -367,6 +367,47 @@ public partial class JsonConstructorTests
 
     private static IrField Key(string built, bool overflowIsAnError) => SubField(RangedDocument($"SELECT {built} AS r FROM dbo.w AS w;", overflowIsAnError), "k");
 
+    // Observed in A_path_to_an_item_that_closes_up_over_a_null_finds_the_one_after_it: the first item may be left out, and what is then
+    // first is not known.
+    [Theory]
+    [InlineData("json_query(json_array({0}, j.body), '$[0]')", "")]
+    [InlineData("json_query(json_array({0}, json_query(j.note)), '$[0]')", "")]
+    [InlineData("json_query(json_array({0}, json_query(j.note)), 'strict $[0]')", "")]
+    [InlineData("q.v", "CROSS APPLY OPENJSON(json_array({0}, j.body)) WITH (v nvarchar(max) '$' AS JSON) AS q")]
+    [InlineData("q.z", "CROSS APPLY OPENJSON(json_array({0}, j.body), '$[0]') WITH (z nvarchar(max) '$.z' AS JSON) AS q")]
+    public void A_path_that_may_find_an_item_not_known_is_not_claimed_to_find_the_one_that_is(string read, string from)
+    {
+        const string Item = "json_query(CASE WHEN j.id = 1 THEN json_object('z': json_object('y': 1)) END)";
+        const string J = "CREATE TABLE dbo.j (id int NOT NULL PRIMARY KEY, body json NOT NULL, note nvarchar(max) NOT NULL);";
+        var known = Read("json_object('z': json_object('y': 2))");
+        Assert.True(known.Type is IrJsonText { Content: not null }, $"{known.Type}");
+        var field = Read(null);
+        Assert.True(field.Type is IrUnknownType or IrJsonText { Content: null } or IrScalar, $"{field.Type}");
+
+        IrField Read(string? second)
+        {
+            string Of(string text) => (second is null ? text : text.Replace("json_query(j.note)", second, StringComparison.Ordinal).Replace("j.body", second, StringComparison.Ordinal)).Replace("{0}", Item, StringComparison.Ordinal);
+            return Field(InferProcedure.Infer("dbo.p", ("j.sql", J), ("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT {Of(read)} AS r FROM dbo.j AS j {Of(from)};")), "r");
+        }
+    }
+
+    [Fact]
+    public void A_path_that_may_find_a_recursive_functions_json_is_claimed_to_find_that_too()
+    {
+        const string Tree = """
+            CREATE FUNCTION dbo.tree (@id int) RETURNS nvarchar(max) AS
+            BEGIN
+                RETURN (SELECT t.id, json_query(dbo.tree(t.id)) AS below FROM dbo.t AS t WHERE t.parent = @id FOR JSON PATH);
+            END
+            """;
+        var doc = InferProcedure.Infer("dbo.p", ("t.sql", "CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, parent int NULL);"), ("tree.sql", Tree), ("p.sql", """
+            CREATE PROCEDURE dbo.p AS
+            SELECT json_query(json_array(json_query(CASE WHEN t.id = 1 THEN json_object('z': 1) END), json_query(dbo.tree(t.id))), '$[0]') AS r FROM dbo.t AS t;
+            """));
+        var union = Assert.IsType<IrUnion>(Assert.IsType<IrJsonText>(Field(doc, "r").Type).Content);
+        Assert.Equal(2, union.Variants.Count);
+    }
+
     // Observed in Json_modify_of_the_type_json_does_not_write_a_number_past_its_range.
     [Theory]
     [InlineData("json_modify(json_object('b': w.j), '$.x', w.f)")]

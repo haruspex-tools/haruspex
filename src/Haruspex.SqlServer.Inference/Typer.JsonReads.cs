@@ -325,7 +325,7 @@ internal sealed partial class Typer
         if (item.AsJson)
         {
             // Only an object or an array is given; under a strict path anything else is an error.
-            if (path is null || found?.Shape is not { } some || ObjectsAndArrays(some) is not { } opened)
+            if (path is null || found?.Shape is not { } some || ObjectsAndArrays(some) is not { } opened || opened is UnknownShape)
                 return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{column.ColumnIdentifier.Value} is JSON read from a document whose shape there is not known.", where), [Because()], IsLiveJson: true) { IsLongJson = true, IsTypeJson = IsJson(column.DataType) };
             var given = !found.MayBeNull && (path.Strict || (!found.MayBeMissing && found.Variants.All(IsObjectOrArray)));
             return new Value(opened, given ? [] : [Because()], IsLiveJson: true) { IsLongJson = true, IsTypeJson = IsJson(column.DataType) };
@@ -377,11 +377,13 @@ internal sealed partial class Typer
 
     /// <summary>
     /// The objects and arrays among what <paramref name="shape"/> may be, which are what <c>json_query</c>, a row path and an
-    /// AS JSON column give: any JSON narrowed to them; null when it is never one.
+    /// AS JSON column give: any JSON narrowed to them; null when it is never one. What isn't known may be one, so a union holding it is
+    /// not known (<see cref="JsonShapes.Join"/>), rather than what is left of it (observed:
+    /// A_path_to_an_item_that_closes_up_over_a_null_finds_the_one_after_it). A recursive function's JSON may be one, and is kept.
     /// </summary>
     private static Shape? ObjectsAndArrays(Shape shape) => shape switch
     {
-        ObjectShape or RecordShape or TupleShape or ArrayShape => shape,
+        ObjectShape or RecordShape or TupleShape or ArrayShape or RecursiveShape or UnknownShape => shape,
         AnyJsonShape => new AnyJsonShape(ObjectOrArray: true),
         UnionShape union when union.Variants.Select(ObjectsAndArrays).OfType<Shape>().ToList() is { Count: > 0 } kept =>
             kept.Count == 1 ? kept[0] : kept.Aggregate(JsonShapes.Join),
@@ -559,6 +561,9 @@ internal sealed partial class Typer
                 ? $"{Text(call)} never finds an object or array, so under its strict path every call is an error."
                 : $"{Text(call)} never finds an object or array, so it is always NULL.", at));
         }
+
+        if (given is UnknownShape among)
+            return Value.Unknown(among);
 
         var always = !found.MayBeNull && (path.Strict || (!found.MayBeMissing && found.Variants.All(IsObjectOrArray)));
         var noted = found.Variants.All(IsObjectOrArray) ? found : found with { Notes = [.. found.Notes, "json_query gives NULL for a scalar there under a lax path"] };

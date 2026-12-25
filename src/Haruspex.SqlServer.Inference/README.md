@@ -3519,7 +3519,9 @@ A recursive node or an unknown is not walked, and the function falls back to its
 - **`json_query` with a path** gives the object or array there, of the schema's type, live; a union keeps its objects and arrays
   (`Json_query_with_a_path_gives_the_object_or_array_there_and_null_under_lax_for_anything_else`). A path that never finds one is
   unknown, saying so (every call is NULL, or under strict an error); so is a path that isn't a literal or isn't read, and JSON
-  whose shape isn't known.
+  whose shape isn't known. A union that holds a variant not known is not known either: the first item of
+  `json_array(json_query(CASE … END), t.doc)` is `doc` where the `CASE` is NULL and left out
+  (`A_path_to_an_item_that_closes_up_over_a_null_finds_the_one_after_it`).
 - **`OPENJSON` at a row path** opens only an object or array there (`Openjson_opens_only_an_object_or_array_at_its_path`); an
   object of no keys has no rows, and under strict is refused as a scalar is.
 - **A `WITH` column is typed by its declared SQL type, never by the schema**

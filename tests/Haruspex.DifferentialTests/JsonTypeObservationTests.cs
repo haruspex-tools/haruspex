@@ -183,6 +183,27 @@ public class JsonTypeObservationTests(SqlServerFixture server)
         }
     }
 
+    [Fact]
+    public async Task A_path_to_an_item_that_closes_up_over_a_null_finds_the_one_after_it()
+    {
+        var (database, session) = await OpenAsync();
+        await using var both = database;
+        await using var open = session;
+
+        // The first item is NULL and left out, so the path finds the one after it, whatever that holds.
+        const string None = "json_query(CASE WHEN t.id = 9 THEN json_object('z': 1) END)";
+        foreach (var (read, found) in new[]
+        {
+            ($"json_query(json_array({None}, t.j), '$[0]')", """{"a":{"b":1}}"""),
+            ($"json_query(json_array({None}, json_query(t.c)), '$[0]')", """{"a":{"b":1}}"""),
+            ($"(SELECT o.v FROM OPENJSON(json_array({None}, t.j)) WITH (v nvarchar(max) '$' AS JSON) AS o)", """{"a":{"b":1}}"""),
+            ($"(SELECT o.[key] FROM OPENJSON(json_array({None}, t.j), '$[0]') AS o)", "a"),
+        })
+        {
+            Assert.Equal((read, found), (read, await AtEveryLevel(session, $"SELECT CAST({read} AS nvarchar(max)) FROM dbo.t AS t WHERE t.id = 1;")));
+        }
+    }
+
     private const string OutOfRange = """
         CREATE TABLE dbo.w (id int NOT NULL PRIMARY KEY, j json NOT NULL, jn json NULL, v vector(2) NOT NULL, f float NOT NULL, r real NOT NULL, x sql_variant NOT NULL);
         INSERT dbo.w VALUES (1, N'{"a":1}', NULL, '[1e35,2]', 1e35, 1e35, CAST(1e35 AS float));

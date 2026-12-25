@@ -944,6 +944,9 @@ internal sealed partial class Typer(
     private Shape ObjectOrArray(Shape shape, FunctionCall call) => shape switch
     {
         AnyJsonShape => new AnyJsonShape(ObjectOrArray: true),
+
+        // A variant not known may be an object or an array, so what the rest are doesn't say what it gives.
+        UnionShape union when union.Variants.FirstOrDefault(v => v is UnknownShape) is { } unknown => unknown,
         UnionShape union when union.Variants.Where(v => ObjectOrArray(v, call) is not UnknownShape).ToList() is { Count: > 0 } kept =>
             kept.Count == 1 ? ObjectOrArray(kept[0], call) : new UnionShape([.. kept.Select(v => ObjectOrArray(v, call))]),
         ScalarShape or UnionShape => Failing(call),
