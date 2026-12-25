@@ -37,6 +37,17 @@ public partial class FoldingTests
     }
 
     /// <summary>
+    /// A CASE nested in the result that constants pick is a NULL constant where the innermost is, which each level asks of the result it
+    /// picks, and again as it asks whether every result is NULL or a literal.
+    /// </summary>
+    [Fact]
+    public void A_picked_result_nested_many_times_over_is_known_to_be_null()
+    {
+        var picked = Nested("CASE WHEN 1 = 1 THEN {0} ELSE NULL END", "CAST(NULL AS int)");
+        Assert.Equal("varchar(3)", KindType($"CASE WHEN {picked} IS NULL THEN CAST('a' AS varchar(3)) ELSE k.kind_name END"));
+    }
+
+    /// <summary>
     /// What is worked out of a function's body is for one call's arguments: the server folds the first call's CASE where a NULL is given,
     /// never the second's.
     /// </summary>
