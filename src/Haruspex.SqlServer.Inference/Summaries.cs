@@ -112,10 +112,20 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public Dictionary<object, FoundRefusal?> Refusals { get; } = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
-    /// What each parameter is of the scalar function whose body the typer is reading as the server inlines it, by name
-    /// (<c>Typer.InlinedFunctions.cs</c>); null while it reads none.
+    /// The scalar function's body the typer is reading as the server inlines it (<c>Typer.InlinedFunctions.cs</c>); null while it reads
+    /// none.
     /// </summary>
-    public IReadOnlyDictionary<LocalName, InlinedVariable>? Inlined { get; set; }
+    public InlinedBody? Inlined { get; set; }
+
+    private readonly FoldingAnswers folding = new();
+    private readonly FoldingAnswers foldingAnsiNullsOff = new();
+
+    /// <summary>
+    /// What is worked out of the folding of the expressions being read: the inlined body's own while one is read, and otherwise the
+    /// document's, apart for bodies created with <c>ANSI_NULLS</c> off, under which a constant decides less.
+    /// </summary>
+    /// <param name="ansiNullsOff">Whether the body read was created with <c>ANSI_NULLS</c> off.</param>
+    public FoldingAnswers Folding(bool ansiNullsOff) => Inlined?.Folding ?? (ansiNullsOff ? foldingAnsiNullsOff : folding);
 
     /// <summary>Which views and functions SQL Server surely creates, which a refusal of what reads them waits on.</summary>
     public CreatedModules Created => field ??= new(this);
