@@ -147,6 +147,10 @@ internal static class OpaqueSweep
         "DECLARE @t TABLE (e nvarchar(max) NOT NULL); INSERT @t SELECT {0} FROM dbo.g; SELECT e FROM @t",
         "DECLARE @v nvarchar(max) = (SELECT TOP (1) {0} FROM dbo.g ORDER BY id); SELECT @v AS e",
         "SELECT {0} AS e FROM dbo.g GROUP BY {0}",
+        "FIRST_VALUE({0}) OVER (ORDER BY id)",
+        "LAST_VALUE({0}) OVER (ORDER BY id)",
+        "LAG({0}) OVER (ORDER BY id)",
+        "LEAD({0}, 1, {0}) OVER (ORDER BY id)",
 
         // Converted to json.
         "CAST({0} AS json)",

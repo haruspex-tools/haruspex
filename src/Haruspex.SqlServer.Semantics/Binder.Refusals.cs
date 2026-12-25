@@ -50,7 +50,7 @@ public sealed partial class Binder
         if (procedure is not { Redefinition: null, Body: SqlBody { Statements: var body } })
             return null;
         var own = Own(procedure);
-        return own.Found(own.FirstRefusal(body, own.Declarations(procedure.Parameters, body), more), body, null, created, of: procedure);
+        return own.Found(own.FirstRefusal(body, own.Declarations(procedure.Parameters, body), more), body, null, created, of: procedure, more: more);
     }
 
     /// <summary>
@@ -66,7 +66,7 @@ public sealed partial class Binder
         if (trigger.Body is not SqlBody { Statements: var body })
             return null;
         var own = Own(trigger);
-        return own.Found(own.FirstRefusal(body, own.Declarations([], body), more), body, trigger, created);
+        return own.Found(own.FirstRefusal(body, own.Declarations([], body), more), body, trigger, created, more: more);
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public sealed partial class Binder
     public FoundRefusal? Refused(QueryFile file, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null)
     {
         ArgumentNullException.ThrowIfNull(file);
-        return Found(FirstRefusal(file.Statements, Declarations([], file.Statements), more), file.Statements, null, created);
+        return Found(FirstRefusal(file.Statements, Declarations([], file.Statements), more), file.Statements, null, created, more: more);
     }
 
     /// <summary>
@@ -160,9 +160,9 @@ public sealed partial class Binder
             return function switch
             {
                 TableFunction { Body: SqlBody { Statements: var table }, Returns: var returns } =>
-                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns), more), table, null, created, given: [.. returns.Columns.Select(c => c.Name)], of: function),
+                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns), more), table, null, created, given: [.. returns.Columns.Select(c => c.Name)], of: function, more: more),
                 ScalarFunction { Body: SqlBody { Statements: var scalar } } =>
-                    Found(FirstRefusal(scalar, Declarations(function.Parameters, scalar), more), scalar, null, created, of: function),
+                    Found(FirstRefusal(scalar, Declarations(function.Parameters, scalar), more), scalar, null, created, of: function, more: more),
                 _ => null,
             };
         }
@@ -182,9 +182,28 @@ public sealed partial class Binder
     /// the order, which the caller gives with the definition's other refusals, so any other is read with its own columns.
     /// Elsewhere such a function defers its statement, so one counts as a name that may be missing.
     /// </summary>
-    /// <remarks>A multi-statement function's RETURNS table is declared outside its body, so its columns are <paramref name="given"/>.</remarks>
-    private FoundRefusal? Found(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, Func<SchemaObject, bool> created, bool rowsetsFound = false, IReadOnlyList<string>? given = null, SchemaObject? of = null) =>
-        refused is null ? null : new FoundRefusal(refused, (of is null || TypesCreated(TypesOf(of), created)) && NamesOnlyTheProject(definition, trigger, created, rowsetsFound, given));
+    /// <remarks>
+    /// A multi-statement function's RETURNS table is declared outside its body, so its columns are <paramref name="given"/>. Where a name may be missing, one of
+    /// <paramref name="more"/> that the server gives whatever is there (<see cref="ModuleRefusal.OverMissingNames"/>) is sure all the same, unless a type is
+    /// missing, which it looks for first (2715).
+    /// </remarks>
+    private FoundRefusal? Found(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, Func<SchemaObject, bool> created, bool rowsetsFound = false, IReadOnlyList<string>? given = null, SchemaObject? of = null, IReadOnlyList<PlacedRefusal>? more = null)
+    {
+        if (refused is null)
+            return null;
+        var types = of is null || TypesCreated(TypesOf(of), created);
+        if (types && NamesOnlyTheProject(definition, trigger, created, rowsetsFound, given))
+            return new FoundRefusal(refused, true);
+        if (types && more?.FirstOrDefault(p => p.Why.OverMissingNames) is { Why: var always })
+        {
+            var named = new NamesWritten();
+            definition.Accept(named);
+            if (named.Types.All(t => Model.FindUserType(t) is { } type && created(type)))
+                return new FoundRefusal(always, true);
+        }
+
+        return new FoundRefusal(refused, false);
+    }
 
     /// <summary>
     /// <paramref name="refused"/>, when the error it names is the one SQL Server surely gives: only when everything the definition

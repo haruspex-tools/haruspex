@@ -54,6 +54,18 @@ public class RawJsonTests
         }
     }
 
+    /// <summary>The mixed forms whose document isn't known: all but those of a value of the type <c>json</c> already cast to text.</summary>
+    public static TheoryData<string, string> MixedUnknown
+    {
+        get
+        {
+            var data = new TheoryData<string, string>();
+            foreach (var (kind, choice) in RawJson.MixedKinds.Where(m => m.Kind != "cast"))
+                data.Add(kind, choice);
+            return data;
+        }
+    }
+
     private static IrDocument Advised(string value) => RawJson.InferProcedure("advised", $"CREATE PROCEDURE dbo.advised AS {RawJson.Written(value)}");
 
     private const string Cause = " may give text that isn't JSON, which SQL Server may write into the document as it is where the JSON beside it is held as text. ";
@@ -63,7 +75,7 @@ public class RawJsonTests
         + "To write a string, make a string of the JSON inside it: CAST(... AS nvarchar(max)) + ''. Its own shape isn't known: ";
 
     [Theory]
-    [MemberData(nameof(Mixed))]
+    [MemberData(nameof(MixedUnknown))]
     public void The_unknown_names_the_value_and_says_only_what_holds_for_json_as_text_and_for_the_type_json(string kind, string choice)
     {
         // The_advice_for_a_document_holds_for_json_held_as_text_and_for_the_type_json observes each statement of it.
@@ -74,6 +86,20 @@ public class RawJsonTests
         Assert.StartsWith(value[..Math.Min(40, value.Length)], unknown.Detail, StringComparison.Ordinal);
         Assert.Contains(Reason, unknown.Detail, StringComparison.Ordinal);
         Assert.DoesNotContain("into the JSON as it is", unknown.Detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("case")]
+    [InlineData("iif")]
+    [InlineData("choose")]
+    public void A_value_of_the_type_json_cast_to_nvarchar_max_is_a_string_beside_other_text(string choice)
+    {
+        // The server writes a string in every row (observed with the advice).
+        var doc = Advised(RawJson.Beside("cast", choice, "none"));
+        var content = Assert.IsType<IrRef>(Assert.IsType<IrJsonText>(Field(doc, "v").Type).Content);
+
+        Assert.Empty(doc.Unknowns);
+        Assert.Equal(IrScalarKind.String, Assert.IsType<IrScalar>(Assert.Single(doc.Types[content.Name].Fields).Type).Kind);
     }
 
     [Fact]

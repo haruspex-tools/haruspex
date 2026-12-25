@@ -190,12 +190,12 @@ internal sealed partial class Walker
             if (undecided?.ContainsKey(name) != true && summaries.DeclaredParameters.Content(parameter, source) is { } content)
             {
                 start.Add(new(name, WithDefault(parameter, live
-                    ? new Value(content, [.. because], IsLiveJson: true) { IsLongJson = true }
+                    ? new Value(content, [.. because], IsLiveJson: true) { IsLongJson = true, IsTypeJson = true }
                     : Value.Computed(new JsonTextShape(content) { Text = variableShapes[name] as ScalarShape }, because))));
                 continue;
             }
 
-            start.Add(new(name, Value.Computed(variableShapes[name], because, live) with { Pieces = passed?.Pieces, IsLongJson = live && variableShapes[name] is UnknownShape }));
+            start.Add(new(name, Value.Computed(variableShapes[name], because, live) with { Pieces = passed?.Pieces, IsLongJson = live && variableShapes[name] is UnknownShape, IsTypeJson = live ? variableShapes[name] is UnknownShape : null }));
         }
 
         body = statements;
@@ -206,7 +206,7 @@ internal sealed partial class Walker
             variableShapes[name] = typer.DeclaredShape(variable.Type, variable.At, name, out var live);
 
             // A variable holds NULL until it is assigned.
-            start.Add(new(name, Value.Computed(variableShapes[name], Because(IrNullRule.Variable, name, variableShapes[name]), live) with { IsLongJson = live && variableShapes[name] is UnknownShape }));
+            start.Add(new(name, Value.Computed(variableShapes[name], Because(IrNullRule.Variable, name, variableShapes[name]), live) with { IsLongJson = live && variableShapes[name] is UnknownShape, IsTypeJson = live ? variableShapes[name] is UnknownShape : null }));
         }
 
         var tableVariables = declarations.TableVariables.ToDictionary(t => new LocalName(t.Name), typer.TableVariableValues);
@@ -235,6 +235,11 @@ internal sealed partial class Walker
         // A variable set beside a column it can't hold, in a table resolved when the body is compiled, refuses the whole body; the
         // caller says so after the walk, as for a repeated CTE name (Walked.NotCreated).
         var refused = NotCreated(statements);
+
+        // A caller's temporary table, or in a query file any name, spelt another way that may be it.
+        if (SharedSpelling.In(parameters, statements, context.Temps.Select(t => t.Key)) is { } shared)
+            return new Walked(null, [], new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{shared.Why}, and {ResultSets} cannot be listed.", At(shared.At)), declaredUsed) { NotCreated = refused };
+
         var walked = Walk(statements.Statements, initial);
         if (blocker is not null)
             return new Walked(null, [], blocker, declaredUsed) { NotCreated = refused };

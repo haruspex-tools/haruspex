@@ -94,7 +94,7 @@ internal sealed partial class Typer
         if (VectorShape(target, At(call)) is not { } shape)
             return NotModelled(call, $"a conversion to {target.Text} is not modelled.");
         if (Strip(operand) is NullLiteral)
-            return new Value(shape, [new IrNullReason(IrNullRule.NullLiteral, At(operand).ToString())], IsLiveJson: true);
+            return new Value(shape, [new IrNullReason(IrNullRule.NullLiteral, At(operand).ToString())], IsLiveJson: true) { IsTypeJson = false };
 
         var value = Expression(operand, scope);
         if (value.Shape is UnknownShape)
@@ -102,14 +102,14 @@ internal sealed partial class Typer
         if (DimensionsOf(value) is { } n)
         {
             return n == target.Precision
-                ? new Value(shape, value.NullableBecause, IsLiveJson: true)
+                ? new Value(shape, value.NullableBecause, IsLiveJson: true) { IsTypeJson = false }
                 : NotModelled(call, $"SQL Server refuses to convert a vector of {n} dimensions to {target.Text} (42204).");
         }
 
         if (!value.IsLiveJson && TypeOf(value) is not { IsString: true })
             return NotModelled(call, $"SQL Server converts only text, json and a vector to {target.Text}.");
         var because = attempt ? NullReasons.Join(value.NullableBecause, [new IrNullReason(IrNullRule.FailedConversion, At(call).ToString())]) : value.NullableBecause;
-        return new Value(shape, because, IsLiveJson: true);
+        return new Value(shape, because, IsLiveJson: true) { IsTypeJson = false };
     }
 
     /// <summary>
@@ -129,15 +129,49 @@ internal sealed partial class Typer
     /// A vector converted to <c>json</c>: its items written as decimals, each as <c>numeric</c> with 10 places, so an item past that
     /// range overflows. By default that is an error (8115), under <c>TRY_CAST</c> too, and the array keeps its n items; with the
     /// caller's <c>ANSI_WARNINGS</c> and <c>ARITHABORT</c> off the item is left out, so the array holds at most n (observed:
-    /// A_vector_converts_to_text_or_json_and_to_nothing_else). <c>FOR JSON</c> and the constructors write a vector's own text, and
-    /// lose nothing.
+    /// A_vector_converts_to_text_or_json_and_to_nothing_else). <c>FOR JSON</c> and a constructor of <c>nvarchar(max)</c> write a vector's
+    /// own text, and lose nothing.
     /// </summary>
     private Value VectorToJson(Value vector)
     {
         if (summaries.Session.OverflowIsAnError || vector.Shape is not ArrayShape array)
-            return vector;
-        return new Value(array with { MinItems = null }, vector.NullableBecause, IsLiveJson: true);
+            return vector with { IsTypeJson = true, Digits = vector.Digits, Pieces = vector.Pieces };
+        return new Value(array with { MinItems = null }, vector.NullableBecause, IsLiveJson: true) { IsTypeJson = true };
     }
+
+    /// <summary>
+    /// <paramref name="value"/> as something of the type <c>json</c> holds it: a vector is converted to <c>json</c> there as
+    /// <c>CAST</c> converts it (<see cref="VectorToJson"/>), whether a <c>json</c> value beside it, a constructor or a function's return type
+    /// makes it so (observed: A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json). Any other value is as it was.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="ofJson">Whether what holds it is of the type <c>json</c>; null where that isn't known, when it may be.</param>
+    internal Value HeldInJson(Value value, bool? ofJson) =>
+        ofJson is not false && DimensionsOf(value) is not null ? VectorToJson(value) with { IsTypeJson = value.IsTypeJson } : value;
+
+    /// <summary>
+    /// Whether something of the type <c>json</c> may leave out <paramref name="value"/>, or not write it: a <c>float</c> or a <c>real</c>,
+    /// which <c>json</c> writes as a decimal of 10 places, past that range, where the overflow isn't an error. A constructor leaves it out,
+    /// with its key in an object, under NULL ON NULL too; <c>JSON_MODIFY</c> writes <c>null</c> for it at a new key, and
+    /// changes nothing where the path finds a value. A <c>sql_variant</c> may hold one, and so may a value whose type isn't known (observed:
+    /// A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json,
+    /// Json_modify_of_the_type_json_does_not_write_a_number_past_its_range).
+    /// </summary>
+    private bool MayBeLeftOutOfJson(ScalarExpression expression, Value value, ReadScope scope)
+    {
+        if (summaries.Session.OverflowIsAnError || value.IsLiveJson || value.Shape is JsonTextShape || Strip(expression) is NullLiteral)
+            return false;
+        var type = TypeOf(value) ?? (value.Shape is UnknownShape ? summaries.OperandTypes.Of(expression, scope.Bound, binder)?.Type : null);
+        return type is null || type.IsApproximate || type.Type == BuiltInType.SqlVariant;
+    }
+
+    /// <summary>
+    /// Whether the constructor <paramref name="call"/> may leave out its value at <paramref name="i"/> (<see cref="MayBeLeftOutOfJson"/>). Such a
+    /// value isn't of the type <c>json</c> itself, so only RETURNING json or another of the values, of these <paramref name="types"/>,
+    /// makes the constructor of that type.
+    /// </summary>
+    private bool LeftOutOfJson(FunctionCall call, ScalarExpression expression, Value value, int i, List<bool?> types, ReadScope scope) =>
+        MayBeLeftOutOfJson(expression, value, scope) && BuiltOfTypeJson(call, types.Where((_, other) => other != i)) is not false;
 
     /// <summary>
     /// <c>VECTOR_DISTANCE(metric, a, b)</c>, <c>VECTOR_NORM(v, norm)</c> and <c>VECTOR_NORMALIZE(v, norm)</c>: a float, or for
@@ -198,7 +232,7 @@ internal sealed partial class Typer
         if (literal is not ("cosine" or "norminf"))
             because = NullReasons.Join(because, Overflow(call));
         if (function == ScalarFunctions.VectorNormalize)
-            return new Value(values[0].Shape, because, IsLiveJson: true);
+            return new Value(values[0].Shape, because, IsLiveJson: true) { IsTypeJson = false };
         return Typed(ScalarType.Of(BuiltInType.Float), because, call);
     }
 }

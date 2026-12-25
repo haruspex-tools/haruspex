@@ -24,8 +24,12 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="binder">The binder of the module.</param>
 /// <param name="conversions">The check that is also given what each write pairs with a column, and what rows and queries combine.</param>
 /// <param name="compared">The check that is also given each query and set operation, for what it compares.</param>
+/// <param name="clauses">The check that is given each clause of a statement as a whole.</param>
+/// <param name="groups">The check that is given each query and set operation, for which columns it reads.</param>
+/// <param name="reads">What notes the columns read, for the checks of a whole clause.</param>
+/// <param name="collation">How the database compares names.</param>
 /// <param name="checks">The other checks.</param>
-internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, ConversionRefusals conversions, ComparedRefusals compared, IReadOnlyList<ICreateCheck> checks)
+internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, ColumnReads reads, NameComparison collation, IReadOnlyList<ICreateCheck> checks)
 {
     private readonly List<PlacedRefusal> found = [];
 
@@ -36,6 +40,16 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
     {
         Statement(select, names);
         return Ordered();
+    }
+
+    /// <summary>What the checks find in the table a function returns, which the server makes after it has looked at the parameters' defaults.</summary>
+    /// <param name="returned">The table.</param>
+    /// <param name="parameters">The function's parameters.</param>
+    public IReadOnlyList<PlacedRefusal> Of(DeclaredTable returned, IReadOnlyList<Parameter> parameters)
+    {
+        var after = parameters.Select(p => p.Default is { } value ? value.StartOffset + value.FragmentLength : 0).DefaultIfEmpty(0).Max();
+        clauses.Declared($"the table {returned.Name} it returns", [.. returned.Columns.Select(c => c.Name)], collation, new StatementList(), after, found);
+        return Of(returned);
     }
 
     /// <summary>What the checks find in a table's computed columns, <c>CHECK</c>s and <c>DEFAULT</c>s.</summary>
@@ -106,6 +120,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
                 Statement(select, names);
                 break;
             case DeclareTableVariableStatement declare:
+                if (StatementNames.TableVariable(declare) is var (variable, columns))
+                    clauses.Declared($"the table variable {variable}", columns, NameComparison.Server, declare, declare.StartOffset, found);
                 if (Binder.DeclaredBy(declare, names) is { } declared)
                     Definition(declared);
                 break;
@@ -113,7 +129,9 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
                 Expressions(names, statement);
                 break;
             case SelectStatement { QueryExpression: { } query } select:
-                Query(binder.Bind(query, null, With(select.WithCtesAndXmlNamespaces, names)));
+                var whole = binder.Bind(query, null, With(select.WithCtesAndXmlNamespaces, names));
+                Query(whole, own: true);
+                clauses.Into(select, whole, found);
                 break;
             case InsertStatement { InsertSpecification: var insert } inserting:
                 Insert(insert, With(inserting.WithCtesAndXmlNamespaces, names));
@@ -187,13 +205,13 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
 
     private void Insert(InsertSpecification insert, NameEnvironment names)
     {
-        Expressions(names, insert.TopRowFilter);
+        Top(insert.TopRowFilter, QueryScope.Empty(null, names), null);
         var written = binder.WrittenTable(insert.Target, null, names);
         switch (insert.InsertSource)
         {
             case SelectInsertSource { Select: { } query } source:
                 var bound = binder.Bind(query, null, names);
-                Query(bound);
+                Query(bound, own: true);
                 conversions.Stored(source, types.Given(bound, binder), written, insert.Columns, "the INSERT's value", insert, found);
                 break;
             case ValuesInsertSource { RowValues: { Count: > 0 } rows } source:
@@ -209,7 +227,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
     {
         var bound = binder.BindUpdate(update, names).Scope;
         From(update.FromClause, bound);
-        Expressions(bound, update.WhereClause, update.TopRowFilter);
+        Expressions(bound, update.WhereClause);
+        Top(update.TopRowFilter, QueryScope.Empty(null, names), null);
         Assignments(update.SetClauses, bound, binder.WrittenTable(update.Target, update.FromClause, names), update);
         Output(update, update.FromClause, update.WhereClause?.SearchCondition, names);
     }
@@ -220,8 +239,10 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
         if (binder.Bind(new QuerySpecification { FromClause = from }, null, names) is BoundSpecification { Scope: var bound })
         {
             From(from, bound);
-            Expressions(bound, delete.WhereClause, delete.TopRowFilter);
+            Expressions(bound, delete.WhereClause);
         }
+
+        Top(delete.TopRowFilter, QueryScope.Empty(null, names), null);
 
         Output(delete, delete.FromClause, delete.WhereClause?.SearchCondition, names);
     }
@@ -231,7 +252,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
         var bound = binder.BindMerge(merge, names).Scope;
         Sources(bound);
         Joins(merge.TableReference, bound);
-        Expressions(bound, [merge.SearchCondition, merge.TopRowFilter]);
+        Expressions(bound, merge.SearchCondition);
+        Top(merge.TopRowFilter, QueryScope.Empty(null, names), null);
         var written = binder.WrittenTable(merge.Target, null, names);
         foreach (var clause in merge.ActionClauses)
         {
@@ -303,42 +325,105 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
     /// <param name="chain">The outermost operation of the chain of queries, combined at once, that it is part of; null where it isn't in one (<see cref="QueryChain"/>).</param>
     /// <param name="uncombined">Whether nothing is said of what is combined: in a recursive CTE, whose queries must be of one type already (240), and where the server groups the operations otherwise (<see cref="QueryChain.Regrouped"/>).</param>
     /// <param name="exists">Whether it is all an <c>EXISTS</c> has.</param>
-    private void Query(BoundQuery query, BoundSetOperation? chain = null, bool uncombined = false, bool exists = false)
+    /// <param name="own">Whether it is a statement's own query, whose set operation may be sorted only by a column, and whose <c>FOR</c> clause is the whole's.</param>
+    /// <param name="compares">The set operations whose values are compared with those of the one around the query; null where that is none.</param>
+    private void Query(BoundQuery query, BoundSetOperation? chain = null, bool uncombined = false, bool exists = false, bool own = false, List<(BoundSetOperation Set, BoundSetOperation Chain)>? compares = null)
     {
+        var together = compares ?? [];
         switch (query)
         {
             case BoundSetOperation set:
                 uncombined |= QueryChain.Regrouped(set);
-                Query(set.First, QueryChain.Continues(set, set.First) is null ? null : chain ?? set, uncombined);
-                Query(set.Second, QueryChain.Continues(set, set.Second) is null ? null : chain ?? set, uncombined);
-                if (!uncombined)
-                    compared.Operation(set, chain ?? set, found);
+                foreach (var one in new[] { set.First, set.Second })
+                    Query(one, QueryChain.Continues(set, one) is null ? null : chain ?? set, uncombined, compares: QueryChain.ComparedTogether(set, one) ? together : null);
+                together.Add((set, chain ?? set));
+                if (chain is null)
+                    groups.Widths(set, own, found);
+
+                // A UNION compares before it finds a type for each column, and an INTERSECT and an EXCEPT after (observed: RefusedClauseObservationTests).
+                var union = set.Operation.BinaryQueryExpressionType == BinaryQueryExpressionType.Union;
+                if (union)
+                    Compare();
                 if (chain is null && !uncombined)
                 {
                     var name = set.Operation.BinaryQueryExpressionType.ToString().ToUpperInvariant() + (set.Operation.All ? " ALL" : "");
-                    conversions.Meeting(set.Operation, set.Operation.StartOffset + set.Operation.FragmentLength, types.Given(QueryChain.Of(set), binder), name, found);
+                    conversions.Meeting(set.Operation, ClauseRefusals.Combined(set), types.Given(QueryChain.Of(set), binder), name, found);
                 }
 
-                if (!uncombined)
-                    compared.Sorted(set, found);
+                if (!union)
+                    Compare();
+                Sorted(set, uncombined, own);
                 break;
             case BoundParenthesis parenthesis:
-                Query(parenthesis.Inner, chain, uncombined, exists);
+                Query(parenthesis.Inner, chain, uncombined, exists, own, compares);
                 break;
             case BoundSpecification { Query: var specification, Scope: var bound } whole:
+                foreach (var item in specification.OrderByClause?.OrderByElements ?? [])
+                    clauses.Sorted(item, whole, combined: false, found);
                 compared.Query(whole, exists, found);
                 From(specification.FromClause, bound);
                 Expressions(
                     bound,
                     [
-                        specification.WhereClause, specification.GroupByClause, specification.HavingClause, specification.TopRowFilter, specification.WindowClause, specification.OffsetClause,
+                        specification.WhereClause, specification.GroupByClause, specification.HavingClause, specification.WindowClause,
                         .. specification.SelectElements,
 
                         // A name of the select list is that column, before any source's.
-                        .. (specification.OrderByClause?.OrderByElements ?? []).Where(e => !StatementNames.NamesSelectListColumn(specification, e.Expression)),
+                        .. (specification.OrderByClause?.OrderByElements ?? []).Where(e => !StatementNames.NamesSelectListColumn(specification, e.Expression, collation)),
                     ]);
+                groups.Query(whole, exists, found);
+                var around = QueryScope.Empty(bound.Parent, bound.Names);
+                Top(specification.TopRowFilter, around, bound);
+                Offset(specification.OffsetClause, around, bound);
                 break;
         }
+
+        void Compare()
+        {
+            if (compares is not null || uncombined || query is not BoundSetOperation outermost)
+                return;
+            foreach (var (set, whole) in together)
+                compared.Operation(set, whole, outermost, found);
+        }
+    }
+
+    /// <summary>What a set operation's own <c>ORDER BY</c> and <c>OFFSET</c> hold, once its columns are combined.</summary>
+    private void Sorted(BoundSetOperation set, bool uncombined, bool own)
+    {
+        if (BoundQueries.Of(set).First() is not BoundSpecification first)
+            return;
+        foreach (var item in set.Operation.OrderByClause?.OrderByElements ?? [])
+        {
+            clauses.Sorted(item, first, combined: true, found);
+            if (own && !StatementNames.NamesSelectListColumn(first.Query, item.Expression, collation))
+            {
+                Expressions(first.Scope, item);
+                groups.Sorted(item, set, found);
+            }
+        }
+
+        if (!uncombined)
+            compared.Sorted(set, found);
+        Offset(set.Operation.OffsetClause, QueryScope.Empty(first.Scope.Parent, first.Scope.Names), null);
+    }
+
+    /// <summary>A <c>TOP</c>, which is read outside its query: a name in it is one of the query around it, if any (observed: <c>RefusedClauseObservationTests</c>).</summary>
+    private void Top(TopRowFilter? top, QueryScope around, QueryScope? own)
+    {
+        if (top is null)
+            return;
+        Expressions(around, top.Expression);
+        if (clauses.Top(top, around, own, found))
+            conversions.Percentage(top, types.Of(top.Expression, around, binder), found);
+    }
+
+    /// <summary>An <c>OFFSET</c> and its <c>FETCH</c>, read as a <c>TOP</c> is.</summary>
+    private void Offset(OffsetClause? offset, QueryScope around, QueryScope? own)
+    {
+        if (offset is null)
+            return;
+        Expressions(around, offset.OffsetExpression, offset.FetchExpression);
+        clauses.Offset(offset, around, own, found);
     }
 
     private void From(FromClause? from, QueryScope bound)
@@ -407,6 +492,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
 
     private void Check(TSqlFragment node, CreateScope scope)
     {
+        reads.Check(node, scope, found);
+
         // The checks of a node's own types first: CHOOSE's index is refused before its values are (observed: RefusedExpressionObservationTests).
         foreach (var check in checks)
             check.Check(node, scope, found);

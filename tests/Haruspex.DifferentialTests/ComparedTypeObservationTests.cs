@@ -69,8 +69,8 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
         "INSERT dbo.one (x) SELECT DISTINCT g.x FROM f", "DECLARE @x xml; SELECT @x = g.x FROM f ORDER BY g.x", "DECLARE c CURSOR FOR SELECT g.i FROM f ORDER BY g.x",
     ];
 
-    /// <summary>Errors haruspex doesn't look for, so that it says nothing: a number of columns (205), and an ambiguous name (209).</summary>
-    private static readonly string[] Unchecked = ["205", "209"];
+    /// <summary>An error haruspex doesn't look for, so that it says nothing: an ambiguous name (209).</summary>
+    private static readonly string[] Unchecked = ["209"];
 
     [Theory]
     [InlineData(100)]
@@ -174,18 +174,12 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
 
     /// <summary>What the server refuses for something haruspex doesn't check, so that the warning names another error; the module is refused either way.</summary>
     [Theory]
-    [InlineData("SELECT 5 AS z FROM dbo.g AS g GROUP BY g.i ORDER BY g.x", "8127", "305")]
     [InlineData("SELECT CAST(NULL AS vector(3)) AS z FROM dbo.g AS g UNION SELECT g.i FROM dbo.g AS g", "206", "5335")]
-    [InlineData("SELECT g.x FROM dbo.g AS g EXCEPT SELECT g.i FROM dbo.g AS g", "206", "5335")]
     [InlineData("SELECT g.x FROM dbo.g AS g UNION SELECT g.i FROM dbo.g AS g", "5335", "5335")]
     [InlineData("SELECT SUM((SELECT g.d)) AS z FROM dbo.g AS g", "130", "8117")]
     [InlineData("SELECT SUM(MAX(g.d)) AS z FROM dbo.g AS g", "130", "8117")]
     [InlineData("SELECT SUM(MAX(g.d) OVER ()) AS z FROM dbo.g AS g", "4109", "8117")]
     [InlineData("SELECT 5 AS z FROM dbo.g AS g WHERE SUM(g.d) OVER () = 1", "4108", "8117")]
-    [InlineData("SELECT 5 AS z FROM dbo.g AS g ORDER BY CAST(NULL AS xml)", "408", "305")]
-    [InlineData("DECLARE @x xml; SELECT 5 AS z FROM dbo.g AS g ORDER BY @x", "1008", "305")]
-    [InlineData("DECLARE @x xml; SELECT 5 AS z FROM dbo.g AS g GROUP BY @x", "164", "305")]
-    [InlineData("SELECT SUM(g.i) OVER (ORDER BY CAST(NULL AS xml)) AS z FROM dbo.g AS g", "5309", "305")]
     public async Task A_module_refused_for_more_than_a_type_is_warned_of_with_the_type_s_error(string statement, string error, string warned)
     {
         var token = TestContext.Current.CancellationToken;
@@ -197,24 +191,6 @@ public class ComparedTypeObservationTests(SqlServerFixture server)
         Assert.Equal(warned, RefusedModules.Warned(Schema, [$"CREATE PROCEDURE dbo.p AS {statement};"], 170).GetValueOrDefault("dbo.p"));
     }
 
-    /// <summary>Asserts that the server's first error for each statement is what haruspex warns of, and gives them.</summary>
-    private async Task<IReadOnlyList<string?>> Compared(string schema, List<string> statements, int level, int least)
-    {
-        var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync(Collation);
-        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
-        await scratch.ExecuteAsync(schema, token);
-        await using var session = await scratch.SessionAsync(token);
-
-        var warned = RefusedModules.Warned(schema, statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")), level);
-        var errors = new List<string?>();
-        foreach (var statement in statements)
-            errors.Add(await RefusedModules.FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.many AS {statement}", token));
-        var differences = statements.Select((s, i) => (Statement: s, Said: warned.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")), Error: errors[i]))
-            .Where(c => c.Said != (Unchecked.Contains(c.Error) ? null : c.Error))
-            .Select(c => $"{c.Statement} haruspex {c.Said ?? "says nothing"}, SQL Server {c.Error ?? "takes it"}").ToList();
-        Assert.True(differences.Count == 0, $"{differences.Count} of {statements.Count} differ at {level}:\n" + string.Join("\n", differences));
-        Assert.True(errors.Count(e => e is null) >= least, "The server refused every statement.");
-        return errors;
-    }
+    private Task<IReadOnlyList<string?>> Compared(string schema, List<string> statements, int level, int least) =>
+        RefusedModules.Compared(server, schema, statements, level, least, Unchecked);
 }

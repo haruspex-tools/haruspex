@@ -53,8 +53,28 @@ internal static partial class ProjectSettings
             Flag(ProjectXml.ArithAbort, absent: true),
             Flag(ProjectXml.ConcatNullYieldsNull, absent: true),
             Flag(ProjectXml.NumericRoundAbort, absent: false),
-            Flag(ProjectXml.QuotedIdentifier, absent: true));
+            Flag(ProjectXml.QuotedIdentifier, absent: true))
+        {
+            CatalogCollation = CatalogCollationOf(project, diagnostics),
+        };
         return read && collation is not null ? settings : null;
+    }
+
+    /// <summary>
+    /// The collation the database's names compare by, as the package a build makes of the project records it: a contained
+    /// database's where <c>Containment</c> is <c>Partial</c>, else the <c>CatalogCollation</c> of a project for Azure SQL Database. A
+    /// build for a version of SQL Server drops that property, and the database published from it has its own collation whatever the
+    /// property says (observed with Microsoft.Build.Sql 1.0.0 and 2.3.0, 24 Dec 2026), so there it says nothing.
+    /// </summary>
+    private static string? CatalogCollationOf(EvaluatedProject project, ICollection<Diagnostic> diagnostics)
+    {
+        if (Text(project, ProjectXml.Containment, diagnostics) is not { } containment)
+            return null;
+        if (string.Equals(containment, "Partial", StringComparison.OrdinalIgnoreCase))
+            return CatalogCollations.Contained;
+        return Text(project, ProjectXml.CatalogCollation, diagnostics) is { Length: > 0 } named && project.Properties[ProjectXml.DSP] is { IsSure: true } dsp && TargetPlatform.IsAzure(dsp.Text.Trim())
+            ? CatalogCollations.Values.FirstOrDefault(v => string.Equals(v, named, StringComparison.OrdinalIgnoreCase))
+            : null;
     }
 
     /// <summary>

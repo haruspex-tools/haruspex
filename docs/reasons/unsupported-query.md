@@ -8,7 +8,7 @@ A query form that is not modelled yet, such as `GROUP BY ALL` or `WITH XMLNAMESP
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, write it with what haruspex models, where that is as clear. Or, for one value, override its type under `"paths"` in the config file, with `"type"` and `"import"`; for all that a procedure returns, declare the results in the config file's `"results"`.
 
 ## What it rests on
 

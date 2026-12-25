@@ -41,14 +41,37 @@ public class NameComparisonTests
     [InlineData("Czech_100_CI_AS", "cH", "ch")]
     [InlineData("Finnish_Swedish_100_CI_AS", "v", "w")]
     [InlineData("Hungarian_100_CS_AS", "ccs", "cscs")]
-    [InlineData("Welsh_100_CS_AS", "f", "g")]
-    public void Under_a_collation_that_compares_ascii_by_more_than_case_every_other_spelling_is_unsure(string collation, string a, string b)
+    [InlineData("Hungarian_100_CI_AS", "ddzs", "dzsdzs")]
+    [InlineData("Hungarian_100_CI_AS", "SZS", "sszs")]
+    [InlineData("SQL_Hungarian_CP1250_CS_AS", "ccs", "cscs")]
+    [InlineData("Welsh_100_CS_AS", "FF", "ff")]
+    [InlineData("Frisian_100_CI_AI", "ij", "Yj")]
+    [InlineData("Maori_100_CI_AS", "a-b", "ab")]
+    [InlineData("Mohawk_100_CI_AS", "a:b", "ab")]
+    [InlineData("Welsh_100_CS_AS", "fan", "gan")]
+    [InlineData("Danish_Norwegian_CI_AS", "Køb", "Kåb")]
+    public void Under_a_collation_that_compares_ascii_by_more_than_case_a_spelling_it_may_take_for_another_is_unsure(string collation, string a, string b)
     {
         var names = NameComparison.For(collation);
 
         Assert.False(names.SettlesAsciiNames);
         Assert.Equal(NameMatch.Unsure, names.Compare(a, b));
         Assert.Equal(NameMatch.Same, names.Compare(a, a + " "));
+    }
+
+    [Theory]
+    [InlineData("Turkish_100_CI_AS", "a", "b")]
+    [InlineData("Danish_Norwegian_CI_AS", "item", "order")]
+    [InlineData("Finnish_Swedish_100_CI_AS", "wave", "ward")]
+    [InlineData("Hungarian_100_CI_AS", "cash", "cast")]
+    [InlineData("Danish_Norwegian_CI_AS", "Køb", "order")]
+    [InlineData("Danish_Norwegian_CI_AS", "vest", "west")]
+    [InlineData("Maori_100_CI_AS", "a:b", "ab")]
+    public void Under_a_collation_that_compares_ascii_by_more_than_case_other_names_are_different(string collation, string a, string b)
+    {
+        // Observed: No_collation_takes_two_ascii_names_for_one_that_NameComparison_tells_apart.
+        Assert.Equal(NameMatch.Different, NameComparison.For(collation).Compare(a, b));
+        Assert.Equal(NameMatch.Different, NameComparison.Of(collation, null).Compare(a, b));
     }
 
     [Theory]
@@ -154,6 +177,45 @@ public class NameComparisonTests
             Assert.Equal(NameMatch.Same, names.Compare("code", "code "));
             Assert.Equal(NameMatch.Different, names.Compare("code", "id"));
         }
+    }
+
+    [Theory]
+    // The catalog's collation decides, whatever the database's own.
+    [InlineData("Latin1_General_100_CS_AS", "DATABASE_DEFAULT", "Code", "code", NameMatch.Different)]
+    [InlineData("Latin1_General_100_CS_AS", "SQL_Latin1_General_CP1_CI_AS", "Code", "code", NameMatch.Same)]
+    [InlineData("Latin1_General_100_CS_AS", "Latin1_General_100_CI_AS_KS_WS_SC", "Code", "code", NameMatch.Same)]
+    [InlineData("Latin1_General_100_CI_AI", "DATABASE_DEFAULT", "café", "cafe", NameMatch.Same)]
+    [InlineData("Latin1_General_100_CI_AI", "SQL_Latin1_General_CP1_CI_AS", "café", "cafe", NameMatch.Unsure)]
+    // Where nothing says, only what both say is settled.
+    [InlineData("Latin1_General_100_CS_AS", null, "Code", "code", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_BIN2", null, "Code", "code", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CS_AS", null, "code", "code ", NameMatch.Same)]
+    [InlineData("Latin1_General_100_CS_AS", null, "code", "id", NameMatch.Different)]
+    [InlineData("Latin1_General_100_CI_AS", null, "Code", "code", NameMatch.Same)]
+    [InlineData("Latin1_General_100_CI_AI", null, "Code", "code", NameMatch.Same)]
+    [InlineData("Latin1_General_100_CI_AI", null, "café", "cafe", NameMatch.Unsure)]
+    [InlineData("Turkish_100_CI_AS", null, "ID", "id", NameMatch.Unsure)]
+    [InlineData(null, null, "Code", "code", NameMatch.Unsure)]
+    [InlineData(null, "SQL_Latin1_General_CP1_CI_AS", "Code", "code", NameMatch.Same)]
+    public void A_database_s_names_compare_by_its_catalog_s_collation_or_by_what_each_it_may_be_says(string? collation, string? catalog, string a, string b, NameMatch match)
+    {
+        var names = NameComparison.Of(collation, catalog);
+
+        Assert.Equal(match, names.Compare(a, b));
+        Assert.Equal(match, names.Compare(b, a));
+        Assert.Equal(match == NameMatch.Same, names.Is(a, b));
+        Assert.Equal(match != NameMatch.Different, names.May(a, b));
+    }
+
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", true)]
+    [InlineData("Latin1_General_100_BIN2", true)]
+    [InlineData("Turkish_100_CS_AS", false)]
+    public void Two_names_that_differ_only_in_case_are_all_alike_unsettled_by_the_catalog_where_both_collations_go_by_case_alone(string collation, bool alike)
+    {
+        Assert.Equal(alike, NameComparison.Of(collation, null).DiffersOnlyInCase("Code", "code"));
+        Assert.False(NameComparison.Of(collation, null).DiffersOnlyInCase("code", "code"));
+        Assert.False(NameComparison.Of(collation, "DATABASE_DEFAULT").DiffersOnlyInCase("Code", "code"));
     }
 
     [Fact]

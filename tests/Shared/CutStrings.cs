@@ -89,6 +89,9 @@ internal static class CutStrings
         ["case_when"] = Of("LEFT(CASE WHEN c.i = 7 THEN c.v ELSE 'q' END, 3)"),
         ["month_name"] = Of("LEFT(DATENAME(month, c.d), 3)"),
         ["database_name"] = Of("LEFT(DB_NAME(), 3)"),
+        ["lag"] = Of("LEFT(LAG(c.v) OVER (ORDER BY c.i), 3)"),
+        ["lead_own_collation"] = Of("LEFT(LEAD(c.c1, 1, 'q') OVER (ORDER BY c.i), 3)"),
+        ["lag_of_cut"] = Of("LAG(LEFT(c.v, 3), 1, 'q') OVER (ORDER BY c.i)"),
         ["called"] = Of("LEFT(dbo.crate_text(c.v), 3)"),
         ["parenthesised"] = Of("(LEFT((c.v), 3))"),
         ["counted"] = new("", "LEFT(CAST(COUNT(*) AS varchar(10)), 3)", From),
@@ -244,10 +247,11 @@ internal static class CutStrings
     public static readonly IReadOnlySet<string> SometimesFollowed = new HashSet<string>
     {
         "national_collated", "national_collated_twice", "bytes_collated", "json_document_collated", "json_document_collated_utf8", "json_national_collate",
+        "lead_own_collation",
     };
 
-    /// <summary>The forms that are unknown where the collation is, since they cut a string whose own length it decides.</summary>
-    public static readonly IReadOnlySet<string> CutTwice = new HashSet<string> { "nested" };
+    /// <summary>The forms that are unknown where the collation is, since they read a string whose own length it decides.</summary>
+    public static readonly IReadOnlySet<string> CutTwice = new HashSet<string> { "nested", "lag_of_cut" };
 
     /// <summary>What haruspex claims of a procedure of <paramref name="body"/> in a database of <paramref name="collation"/>,
     /// or of one not known.</summary>

@@ -2,6 +2,7 @@ using Haruspex.Cli;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Sources;
 using Haruspex.SqlServer.Sources.Projects;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -140,8 +141,23 @@ public partial class SqlProjectReaderTests
         Assert.Empty(read.Diagnostics);
         Assert.Equal(new SourceLocation("deploy/post.sql", 1, 1), Assert.Single(read.Model.FindTable(new ObjectName("dbo", "ingot"))!.Checks).DisabledAt);
         Assert.Equal(
-            new Redefinition(new ObjectName("dbo", "list"), RedefiningStatement.AlterProcedure, new SourceLocation("deploy/seed.sql", 3, 1)),
+            new Redefinition(new ObjectName("dbo", "list"), RedefiningStatement.AlterProcedure, new SourceLocation("deploy/seed.sql", 3, 1)) { Timing = RedefinitionTiming.Deployment },
             read.Model.FindProcedure(new ObjectName("dbo", "list"))!.Redefinition);
+    }
+
+    [Fact]
+    public void A_table_a_deployment_script_alters_is_changed_at_each_deployment()
+    {
+        using var folder = new TempDirectory();
+        var read = Read(
+            folder,
+            Sdk("<ItemGroup><PostDeploy Include=\"deploy\\post.sql\" /></ItemGroup>"),
+            ("p/ingot.sql", Ingot),
+            ("p/deploy/post.sql", "ALTER TABLE dbo.ingot ALTER COLUMN grade int NULL;\n"));
+
+        Assert.Equal(
+            "dbo.ingot is changed by ALTER TABLE at deploy/post.sql:1:1, in a script every deployment runs, and haruspex doesn't apply that change.",
+            Redefinitions.Why(read.Model.FindTableRedefinition(new ObjectName("dbo", "ingot"))!));
     }
 
     [Fact]
@@ -477,6 +493,38 @@ public partial class SqlProjectReaderTests
             """));
 
         Assert.Equal(new DatabaseSettings("Latin1_General_100_CS_AS", 130, false, false, false, false, false, false, true, false), read.Model.Settings);
+    }
+
+    private const string AzureDsp = "<DSP>Microsoft.Data.Tools.Schema.Sql.SqlAzureV12DatabaseSchemaProvider</DSP>";
+
+    [Theory]
+    [InlineData(AzureDsp, null)]
+    [InlineData(AzureDsp + "<CatalogCollation>DATABASE_DEFAULT</CatalogCollation>", "DATABASE_DEFAULT")]
+    [InlineData(AzureDsp + "<CatalogCollation>sql_latin1_general_cp1_ci_as</CatalogCollation>", "SQL_Latin1_General_CP1_CI_AS")]
+    [InlineData(AzureDsp + "<CatalogCollation>Latin1_General_100_CS_AS</CatalogCollation>", null)]
+    [InlineData(AzureDsp + "<Containment>Partial</Containment>", "Latin1_General_100_CI_AS_KS_WS_SC")]
+    // A build for a version of SQL Server drops the property.
+    [InlineData(Dsp + "<CatalogCollation>SQL_Latin1_General_CP1_CI_AS</CatalogCollation>", null)]
+    [InlineData(Dsp + "<CatalogCollation>DATABASE_DEFAULT</CatalogCollation>", null)]
+    [InlineData(Dsp + "<Containment>partial</Containment>", "Latin1_General_100_CI_AS_KS_WS_SC")]
+    [InlineData(Dsp + "<Containment>None</Containment>", null)]
+    public void A_project_s_catalog_collation_is_the_one_its_package_would_record(string properties, string? catalog)
+    {
+        using var folder = new TempDirectory();
+        var read = Read(folder, Sdk(properties: properties), ("p/a.sql", Proc("a")));
+
+        Assert.Equal(catalog, read.Model.CatalogCollation);
+        Assert.Empty(read.Diagnostics);
+    }
+
+    [Fact]
+    public void A_project_whose_containment_is_not_evaluated_has_no_catalog_collation()
+    {
+        using var folder = new TempDirectory();
+        var read = Read(folder, Sdk(properties: AzureDsp + "<Containment>$(FromTheBuildServer)</Containment><CatalogCollation>DATABASE_DEFAULT</CatalogCollation>"), ("p/a.sql", Proc("a")));
+
+        Assert.Null(read.Model.CatalogCollation);
+        Assert.Contains(read.Diagnostics, d => d.Message.Contains("Containment", StringComparison.Ordinal));
     }
 
     [Fact]

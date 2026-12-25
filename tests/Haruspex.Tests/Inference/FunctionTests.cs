@@ -65,11 +65,9 @@ public partial class FunctionTests
     {
         // Json_value_eomonth_string_agg_and_percentiles_refuse_arguments_they_cannot_read.
         var doc = Procedure("""
-            SELECT JSON_VALUE('not json', '$.a') AS b,
-                   PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 1) OVER () AS d, JSON_VALUE(s, '$.a') AS e, EOMONTH(da, n) AS f
+            SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 1) OVER () AS d, JSON_VALUE(s, '$.a') AS e, EOMONTH(da, n) AS f
             FROM dbo.t;
             """);
-        Unknown(doc, "b");
         Unknown(doc, "d");
         Assert.StartsWith("nvarchar(4000)", Typed(doc, "e"), StringComparison.Ordinal);
         Assert.StartsWith("date", Typed(doc, "f"), StringComparison.Ordinal);

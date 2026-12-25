@@ -125,7 +125,8 @@
           "not": { "properties": { "baseline": { "type": "null" }, "candidate": { "type": "null" } } }
         },
         "sameInBoth": { "description": "In a document combining two databases, true where both give the field exactly as it is.", "const": true },
-        "waysOut": { "description": "What would change the field, each once.", "type": "array", "items": { "type": "string", "minLength": 1 } }
+        "waysOut": { "$ref": "#/$defs/waysOut" },
+        "configPath": { "$ref": "#/$defs/configPath" }
       },
       "not": { "properties": { "sides": true, "sameInBoth": true }, "required": ["sides", "sameInBoth"] },
       "unevaluatedProperties": false
@@ -210,10 +211,14 @@
         "path": { "description": "Where in the object, in the IR's path syntax.", "type": "string" },
         "reason": { "$ref": "#/$defs/code" },
         "detail": { "description": "What was found there; null where the IR says nothing more.", "type": ["string", "null"] },
-        "at": { "description": "Where in the SQL.", "type": "string" }
+        "at": { "description": "Where in the SQL.", "type": "string" },
+        "waysOut": { "$ref": "#/$defs/waysOut" },
+        "configPath": { "$ref": "#/$defs/configPath" }
       },
       "additionalProperties": false
     },
+    "waysOut": { "description": "What would change it, each once: a change to the SQL, or an entry in the config file.", "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "configPath": { "description": "The place in the config file of the entry a way out names, as procedures[\"lib.p\"].paths[\"[].title\"] or procedures[\"lib.p\"].results; left out where none names one.", "type": "string", "minLength": 1 },
     "parameter": {
       "type": "object",
       "required": ["name", "value", "hasDefault", "output", "refusesNull"],

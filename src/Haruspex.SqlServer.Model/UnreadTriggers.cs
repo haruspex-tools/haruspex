@@ -16,5 +16,10 @@ public sealed record UnreadTriggers(EquatableArray<string>? Names, SourceLocatio
 {
     /// <summary>Whether a DML trigger it creates may be on <paramref name="table"/>: whether it holds the table's name, without its schema.</summary>
     /// <param name="table">The table.</param>
-    public bool MayBeOn(ObjectName table) => Names is not { } names || names.Contains(table.Name, StringComparer.OrdinalIgnoreCase);
+    /// <param name="comparison">How the database compares names: a name of the script's that may be the table's counts.</param>
+    public bool MayBeOn(ObjectName table, NameComparison comparison)
+    {
+        ArgumentNullException.ThrowIfNull(comparison);
+        return Names is not { } names || names.Any(n => comparison.May(n, table.Name));
+    }
 }

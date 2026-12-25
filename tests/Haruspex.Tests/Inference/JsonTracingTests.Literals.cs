@@ -37,10 +37,6 @@ public partial class JsonTracingTests
     }
 
     [Theory]
-    [InlineData("'1'", "bare JSON scalar")]
-    [InlineData("'null'", "bare JSON scalar")]
-    [InlineData("''", "not valid JSON")]
-    [InlineData("N''", "not valid JSON")]
     [InlineData("'[1]x'", "not valid JSON")]
     [InlineData("'{\"a\":1,\"a\":2}'", "key written twice")]
     [InlineData("'[\"ā\"]'", "not an N'' literal")]

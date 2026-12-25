@@ -58,12 +58,11 @@ public partial class FunctionTests
     {
         // String_agg_within_group_keeps_its_type_and_when_it_is_null.
         var doc = Procedure("""
-            SELECT STRING_AGG(s, ',') WITHIN GROUP (ORDER BY id DESC) AS a, STRING_AGG(s, ',') AS b,
-                   PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY n) OVER () AS c, MAX(s) WITHIN GROUP (ORDER BY id) AS d
+            SELECT STRING_AGG(s, ',') WITHIN GROUP (ORDER BY id DESC) AS a, STRING_AGG(s, ',') AS b, MAX(s) WITHIN GROUP (ORDER BY id) AS d
             FROM dbo.t;
             """);
         Assert.Equal(Typed(doc, "b"), Typed(doc, "a"));
-        Assert.Equal("int", Typed(doc, "c"));
+        Assert.Equal("int", Typed(Procedure("SELECT PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY n) OVER () AS c FROM dbo.t;"), "c"));
         Assert.Contains("WITHIN GROUP", Why(doc, "d"), StringComparison.Ordinal);
     }
 
@@ -136,8 +135,8 @@ public partial class FunctionTests
         // A_json_constructor_returning_json_is_the_constructor; json_query's array wrapper is not read. (ScriptDom refuses
         // json_objectagg's ORDER BY, which the server refuses too, and RETURNING anything but json.)
         var doc = Procedure("""
-            SELECT (SELECT json_array(n RETURNING json) AS a, json_arrayagg(n ORDER BY id RETURNING json) AS b,
-                           json_query(doc WITH ARRAY WRAPPER) AS d
+            SELECT (SELECT json_array(MAX(n) RETURNING json) AS a, json_arrayagg(n ORDER BY id RETURNING json) AS b,
+                           json_query(MAX(doc) WITH ARRAY WRAPPER) AS d
                     FROM dbo.t FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS j;
             """);
         var why = string.Join("\n", doc.Unknowns.Select(u => u.Detail));
@@ -156,10 +155,11 @@ public partial class FunctionTests
                    n COLLATE Latin1_General_BIN AS e, (N'x') COLLATE Greek_CI_AS AS f
             FROM dbo.t;
             """);
-        var aggregated = Procedure("SELECT MAX(status) AS a, MAX(status) COLLATE Latin1_General_100_CI_AS_SC_UTF8 AS b, ISNULL(status, 'open') COLLATE Greek_CI_AS AS c FROM dbo.t;");
+        var aggregated = Procedure("SELECT MAX(status) AS a, MAX(status) COLLATE Latin1_General_100_CI_AS_SC_UTF8 AS b FROM dbo.t;");
+        var replaced = Procedure("SELECT ISNULL(status, 'open') COLLATE Greek_CI_AS AS c FROM dbo.t;");
         Assert.NotNull(Values(aggregated, "a"));
         Assert.Null(Values(aggregated, "b"));
-        Assert.Null(Values(aggregated, "c"));
+        Assert.Null(Values(replaced, "c"));
         Assert.Equal("nvarchar(20) nullable-column", Typed(doc, "a"));
         Assert.Equal("varchar(10)", Typed(doc, "b"));
 

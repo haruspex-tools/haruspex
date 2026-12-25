@@ -191,9 +191,9 @@ internal sealed partial class Typer
         }
 
         if (!column.IsComputed && SchemaRules.ResolveType(model, column.Type)?.Type == BuiltInType.Json)
-            return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{where} is a json column: its shape is in the data.", column.At), because, IsLiveJson: true) { IsLongJson = true };
+            return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{where} is a json column: its shape is in the data.", column.At), because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
         if (!column.IsComputed && VectorShape(SchemaRules.ResolveType(model, column.Type)?.Scalar, column.At) is { } vector)
-            return new Value(vector, because, IsLiveJson: true);
+            return new Value(vector, because, IsLiveJson: true) { IsTypeJson = false };
 
         var shape = ColumnShape(table, table.Name, column);
         return shape is UnknownShape unknown ? Value.Unknown(unknown) : Value.Computed(shape, because);

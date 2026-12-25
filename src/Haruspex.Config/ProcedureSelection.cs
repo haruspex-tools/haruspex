@@ -22,9 +22,12 @@ public static class ProcedureSelection
 {
     /// <summary>Selects by the config file's schema blocks.</summary>
     /// <returns>The selected procedures, in the order given; or, when a pattern or a schema matches nothing, every such problem.</returns>
-    public static Outcome<EquatableArray<ObjectName>> Select(IReadOnlyList<ObjectName> procedures, HaruspexConfig config)
+    /// <param name="procedures">The project's procedures.</param>
+    /// <param name="config">The config file.</param>
+    /// <param name="none">Why the project has no procedure at all, for the message; null when it has some.</param>
+    public static Outcome<EquatableArray<ObjectName>> Select(IReadOnlyList<ObjectName> procedures, HaruspexConfig config, string? none = null)
     {
-        var (selected, problems) = Selected(procedures, config);
+        var (selected, problems) = Selected(procedures, config, none);
         return Outcome.Of(selected, Raised(problems, config));
     }
 
@@ -44,7 +47,7 @@ public static class ProcedureSelection
     public static EquatableArray<ObjectName> SelectedByFile(IReadOnlyList<ObjectName> procedures, HaruspexConfig config) =>
         Selected(procedures, config).Procedures;
 
-    private static (EquatableArray<ObjectName> Procedures, List<Diagnostic> Problems) Selected(IReadOnlyList<ObjectName> procedures, HaruspexConfig config)
+    private static (EquatableArray<ObjectName> Procedures, List<Diagnostic> Problems) Selected(IReadOnlyList<ObjectName> procedures, HaruspexConfig config, string? none = null)
     {
         ArgumentNullException.ThrowIfNull(procedures);
         ArgumentNullException.ThrowIfNull(config);
@@ -57,7 +60,9 @@ public static class ProcedureSelection
             if (own.Count == 0)
             {
                 problems.Add(ConfigCodes.NoSuchSchema.At(schema.At,
-                    $"the project has no procedure in a schema named \"{schema.Name}\". A schema key is the schema's name as it is, without brackets."));
+                    none is not null
+                    ? $"nothing in the schema \"{schema.Name}\" can be selected: {none}. Correct \"source\", or the source."
+                    : $"the project has no procedure in a schema named \"{schema.Name}\". A schema key is the schema's name as it is, without brackets."));
                 continue;
             }
 
@@ -96,7 +101,7 @@ public static class ProcedureSelection
     /// </summary>
     /// <returns>The selected procedures, in the order given; or every pattern that selects nothing.</returns>
     public static Outcome<EquatableArray<ObjectName>> Select(
-        IReadOnlyList<ObjectName> procedures, IReadOnlyList<ObjectPattern> include, HaruspexConfig config)
+        IReadOnlyList<ObjectName> procedures, IReadOnlyList<ObjectPattern> include, HaruspexConfig config, string? none = null)
     {
         ArgumentNullException.ThrowIfNull(procedures);
         ArgumentNullException.ThrowIfNull(include);
@@ -109,7 +114,9 @@ public static class ProcedureSelection
             var matches = procedures.Where(pattern.Matches).ToList();
             if (matches.Count == 0)
             {
-                problems.Add(ConfigCodes.CommandLineIncludeMatchesNothing.At(null, $"--include '{pattern.Text}' matches no procedure. Correct it, or remove it."));
+                problems.Add(ConfigCodes.CommandLineIncludeMatchesNothing.At(null, none is not null
+                    ? $"--include '{pattern.Text}' matches no procedure: {none}. Correct the source."
+                    : $"--include '{pattern.Text}' matches no procedure. Correct it, or remove it."));
             }
             else if (matches.All(Excluded))
             {

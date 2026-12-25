@@ -96,8 +96,8 @@ the `Build` items it lists. A script starts with its item's `AnsiNulls` and `Quo
 
 The pre- and post-deployment scripts define nothing, but a deployment runs them every time, so they are read for what they
 change, with each file they include by `:r`, as a DACPAC's `predeploy.sql` and `postdeploy.sql` are: a check one turns off is
-claimed no longer, a table one alters, drops or creates is unknown ([HAR2006](diagnostics/HAR2006.md)), and a procedure,
-function or view one creates, alters or drops is `redefined` ([HAR2003](diagnostics/HAR2003.md)). One that can't be read in
+claimed no longer, and a table, procedure, function or view one creates, alters or drops is `redefined`
+([HAR2003](diagnostics/HAR2003.md)). One that can't be read in
 full, such as a script with another sqlcmd command or an include through a variable, is a warning
 ([HAR1021](diagnostics/HAR1021.md)), and every object whose name it holds is unknown.
 
@@ -419,7 +419,7 @@ don't have. `generate` and `check` report each with its line.
 
 ## The settings you probably want
 
-`haruspex init` writes `source`, `out` and `schemas`, and with those alone haruspex claims only what holds whatever the
+`haruspex init` writes `source`, `out`, `emit` (with its default) and `schemas`, and with those alone haruspex claims only what holds whatever the
 callers and the build are. It writes the `mssql` package's `session` too, commented out, for you to uncomment if every caller
 connects through that driver. Most projects meet one or more of these situations, where a setting lets it claim more, or read what
 it otherwise can't. Each is a statement about your project that haruspex can't see for itself, so it is yours to make.
@@ -465,6 +465,7 @@ can tell from its first lines whether it applies. A file that uses every setting
   "baseline": "release/database",           // the database before the change being made; see "The baseline"
   "references": ["../shared/bin/Release"],  // more folders to find the DACPACs a .dacpac or .sqlproj refers to in
   "collation": "Latin1_General_100_CI_AS",  // the database's default, for a folder of .sql files; see "The database's collation"
+  "catalogCollation": "DATABASE_DEFAULT",   // what the database compares its names by; see "The collation of the database's names"
   "compatibilityLevel": 160,                // the database's, for a folder of .sql files; see "The database's compatibility level"
   "descriptions": ["MS_Description"],       // the extended properties that describe; see "Descriptions"
   "queries": "sql",                         // the application's query files: a folder, files or patterns; see "Query files"
@@ -593,6 +594,27 @@ procedure's own `SELECT` is claimed as long as the widest character makes it, an
 `ISNULL(LEFT(name, 3), 'none')`, a derived table or a view, the value is unknown, since the length then decides what is
 kept. A number or a date made from it, as in `TRY_CONVERT(int, RIGHT(code, 2))` or `LEN(UPPER(name))`, is typed without it
 ([decision 0243](decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md)).
+
+## The collation of the database's names: `catalogCollation`
+
+**For a database whose collation tells case apart or ignores accents**, where a reason says a name may be one of two.
+
+SQL Server compares the names of tables, columns and aliases by the collation of the database's catalog. That is the database's
+own, unless the database was created with a `CATALOG_COLLATION` or is contained. Few sources record it: a folder of scripts doesn't,
+and neither does a package for a version of SQL Server, whatever its project says. With none known, haruspex takes one name for
+another only where the database's collation and `SQL_Latin1_General_CP1_CI_AS` both do. A name written as it is declared is settled
+either way.
+
+Ask the database for it:
+
+```sql
+SELECT catalog_collation_type_desc FROM sys.databases WHERE name = DB_NAME();
+```
+
+It is one of `DATABASE_DEFAULT`, `SQL_Latin1_General_CP1_CI_AS` and `Latin1_General_100_CI_AS_KS_WS_SC`, the last for a contained
+database. Any other value is an error at the setting ([HAR3005](diagnostics/HAR3005.md)). A source that records its own wins, and
+one that disagrees with `catalogCollation` is a warning ([HAR6010](diagnostics/HAR6010.md)).
+[Decision 0248](decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md) gives the reasons.
 
 ## The database's compatibility level: `compatibilityLevel`
 

@@ -3,7 +3,6 @@ using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Inference.Typing;
-using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -257,6 +256,21 @@ internal sealed partial class Typer
         var live = given.Any(c => c.Value.IsLiveJson);
         if (live && !OnlyUnions(node))
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "Over JSON, INTERSECT and EXCEPT come out in the form of the first query's value (observed), which is not modelled.", at));
+        // But where one query's is of the type json, so is the column, which is then JSON in every row (observed:
+        // One_json_value_makes_a_case_a_coalesce_and_a_union_all_json_and_datalength_of_it_an_int).
+        var ofJson = live ? Together(given.Select(c => OfTypeJson(c.Value))) : false;
+        if (ofJson is true && JsonContent(given.Select(c => (c.Expression ?? new NullLiteral(), HeldInJson(c.Value, ofJson)))) is (true, var held))
+        {
+            var nulls = SetNulls(node, [.. columns.Select(c => IsNull(c) ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
+            return new Value(held ?? Unsupported(IrUnknownReason.JsonShapeUnknown, $"{column} is of the type json, and what one query gives is not known.", at), nulls, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
+        }
+
+        if (ofJson is not false)
+        {
+            return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "One query's JSON is, or may be, of the type json, which makes the whole column "
+                + "json, and another's may not be JSON, which that conversion refuses (13609, observed), so what it holds is not modelled.", at));
+        }
+
         if (live && !given.Any(c => c.JsonNeverFolded))
         {
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "A UNION over JSON is JSON in every row when every query's JSON is "
@@ -387,9 +401,7 @@ internal sealed partial class Typer
         if (TracedOpenJson(reference, scope, at) is { } traced)
         {
             List<string> columns = reference.SchemaDeclarationItems.Count == 0 ? ["key", "value", "type"] : [.. reference.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
-            return columns.Distinct(NameComparison.Folded).Count() != columns.Count
-                ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}: its column names are not distinct.", at))
-                : new LocalRelationValues([.. columns], [.. traced], null) { Widths = OpenJsonWidths(reference, scope) };
+            return new LocalRelationValues([.. columns], [.. traced], null) { Widths = OpenJsonWidths(reference, scope) };
         }
 
         if (reference.SchemaDeclarationItems.Count == 0)
@@ -423,15 +435,13 @@ internal sealed partial class Typer
                     Unsupported(IrUnknownReason.JsonShapeUnknown, $"{name}.{column.ColumnIdentifier.Value} is JSON read from a document: its shape is in the data.", where),
                     [JsonValue(where)],
                     IsLiveJson: true)
-                { IsLongJson = true });
+                { IsLongJson = true, IsTypeJson = IsJson(column.DataType) });
                 continue;
             }
 
             values.Add(OpenJsonColumn(SyntaxReader.Type(column.DataType, search.Own), where));
         }
 
-        if (names.Distinct(NameComparison.Folded).Count() != names.Count)
-            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}: its column names are not distinct.", at));
         return new LocalRelationValues([.. names], [.. values], null) { Widths = OpenJsonWidths(reference, scope) };
     }
 }

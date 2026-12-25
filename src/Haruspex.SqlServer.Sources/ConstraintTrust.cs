@@ -20,42 +20,43 @@ namespace Haruspex.SqlServer.Sources;
 internal static class ConstraintTrust
 {
     /// <summary>The table with each check a NOCHECK may have left untrusted, and each key a disable or a drop may leave unenforced, marked so.</summary>
-    public static Table Trusted(Table table, IEnumerable<Enforcement> changes, IEnumerable<KeyDisable> disables)
+    public static Table Trusted(Table table, IEnumerable<Enforcement> changes, IEnumerable<KeyDisable> disables, ObjectsMeant objects)
     {
-        var keys = Keys(table, disables);
-        var relevant = changes.Where(c => c.May(table)).ToList();
+        var keys = Keys(table, disables, objects);
+        var relevant = changes.Where(c => c.May(table, objects)).ToList();
         if (relevant.Count == 0)
             return keys == table.UniqueKeys ? table : table with { UniqueKeys = keys };
 
         var checks = table.Checks.Select(check =>
         {
-            var disabled = relevant.FirstOrDefault(d => !d.Validates && d.MayName(check, table) && !ValidatedLater(d, check, relevant));
+            var disabled = relevant.FirstOrDefault(d => !d.Validates && d.MayName(check, table, objects.Names) && !ValidatedLater(d, check, table, relevant, objects.Names));
             return disabled is null ? check : check with { DisabledAt = disabled.At };
         });
         return table with { Checks = [.. checks], UniqueKeys = keys };
     }
 
     /// <summary>Whether a <c>WITH CHECK CHECK CONSTRAINT</c> certainly runs after <paramref name="disable"/> on the check (see the remarks).</summary>
-    private static bool ValidatedLater(Enforcement disable, CheckConstraint check, List<Enforcement> relevant) =>
-        disable.TopLevel && relevant.Any(v => v.Validates && v.TopLevel && v.Qualified && v.Names(check)
+    private static bool ValidatedLater(Enforcement disable, CheckConstraint check, Table table, List<Enforcement> relevant, NameComparison names) =>
+        disable.TopLevel && relevant.Any(v => v.Validates && v.TopLevel && v.Qualified && v.Table == table.Name && v.SurelyNames(check, names)
             && v.At.File == disable.At.File && v.Order > disable.Order);
 
     /// <summary>
-    /// The table's keys, each one a disable or a drop may name marked as possibly not enforced: ALL, its name (a key's index has
+    /// The table's keys, each one a disable or a drop may name marked as possibly not enforced: ALL, a name that may be its own (a key's index has
     /// the constraint's name, so DROP INDEX and DROP CONSTRAINT name it alike), or, for a key declared without a name, any name
     /// the table doesn't declare, since SQL Server generates one. Re-enabling (a rebuild) or adding it again is not followed,
     /// which only claims less.
     /// </summary>
-    private static EquatableArray<UniqueKey> Keys(Table table, IEnumerable<KeyDisable> disables)
+    private static EquatableArray<UniqueKey> Keys(Table table, IEnumerable<KeyDisable> disables, ObjectsMeant objects)
     {
-        var relevant = disables.Where(d => d.May(table)).ToList();
+        var relevant = disables.Where(d => d.May(table, objects)).ToList();
         if (relevant.Count == 0)
             return table.UniqueKeys;
 
         bool Names(KeyDisable d, UniqueKey key) =>
             d.Key is null
-            || (key.Name is not null && key.Name.Equals(d.Key, StringComparison.OrdinalIgnoreCase))
-            || (key.Name is null && !table.UniqueKeys.Any(k => d.Key.Equals(k.Name, StringComparison.OrdinalIgnoreCase)));
+            || (key.Name is { } name
+                ? objects.Names.May(d.Key, name)
+                : !table.UniqueKeys.Any(k => k.Name is { } declared && objects.Names.Is(d.Key, declared)));
 
         return [.. table.UniqueKeys.Select(key => relevant.FirstOrDefault(d => Names(d, key)) is { } disable ? key with { DisabledAt = disable.At } : key)];
     }

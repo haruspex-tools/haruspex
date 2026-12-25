@@ -89,22 +89,25 @@ internal sealed partial class Typer
     /// </summary>
     private static string? Detail(JsonPathWalk.Found found) => found.Notes.Count == 0 ? null : string.Join("; ", found.Notes);
 
+    /// <summary>A row of the document OPENJSON opens: its shape, whether it may be JSON null, and whether it is the document itself, an object.</summary>
+    private readonly record struct DocumentRow(Shape Shape, bool MayBeNull, bool Whole);
+
     /// <summary>
     /// The values a document's rows are, for OPENJSON: an array's items (each may be JSON null when its items may be), an
     /// object itself. Null when not known.
     /// </summary>
-    private static List<(Shape Shape, bool MayBeNull)>? Rows(Shape document)
+    private static List<DocumentRow>? Rows(Shape document)
     {
         switch (document)
         {
             case ObjectShape or RecordShape:
-                return [(document, false)];
+                return [new(document, false, Whole: true)];
             case TupleShape tuple:
-                return [.. tuple.Items.Select(i => (i.Type, i.NullableBecause.Count > 0))];
+                return [.. tuple.Items.Select(i => new DocumentRow(i.Type, i.NullableBecause.Count > 0, Whole: false))];
             case ArrayShape array:
-                return [(array.Items, array.ItemsNullableBecause is { Count: > 0 })];
+                return [new(array.Items, array.ItemsNullableBecause is { Count: > 0 }, Whole: false)];
             case UnionShape union:
-                var all = new List<(Shape, bool)>();
+                var all = new List<DocumentRow>();
                 foreach (var variant in union.Variants)
                 {
                     if (Rows(variant) is not { } rows)
@@ -225,7 +228,10 @@ internal sealed partial class Typer
     /// NULL for a JSON null or nothing there (<c>json-null-or-absent</c>), and into a decimal NULL too for a number or string of
     /// more places than the type keeps, which WITH rounds as CAST does (observed:
     /// A_loss_of_precision_is_null_when_numeric_roundabort_is_on_and_ansi_warnings_and_arithabort_are_off, "a JSON number read
-    /// by OPENJSON into a decimal"): a document's numbers may have any number of places. Into money it rounds unseen.
+    /// by OPENJSON into a decimal"): a document's numbers may have any number of places. Into money it rounds unseen. One declared
+    /// <c>json</c> parses the string it finds, so it is JSON and not text, though the column isn't <c>AS JSON</c>; a string that isn't a
+    /// document is an error (13609; observed:
+    /// Openjson_parses_a_string_into_a_json_column_and_gives_null_for_null_an_object_or_an_array).
     /// </summary>
     private Value OpenJsonColumn(SqlType? declared, SourceLocation where, IrNullReason? why = null)
     {
@@ -235,6 +241,12 @@ internal sealed partial class Typer
             why ?? new IrNullReason(IrNullRule.JsonNullOrAbsent, where.ToString()),
             .. shape is ScalarShape { BuiltIn.IsDecimal: true } ? PrecisionLoss(summaries.Session, where) : [],
         ];
+        if (SchemaRules.ResolveType(model, declared)?.Type == BuiltInType.Json)
+        {
+            var parsed = Unsupported(IrUnknownReason.JsonShapeUnknown, "This json column of OPENJSON is parsed from a string in the document: its shape is in the data.", where);
+            return new Value(parsed, because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
+        }
+
         return Value.Computed(shape, because);
     }
 
@@ -249,7 +261,9 @@ internal sealed partial class Typer
     /// </summary>
     private List<Value>? TracedOpenJson(OpenJsonTableReference reference, ReadScope scope, SourceLocation at)
     {
-        if (DocumentOf(reference.Variable, scope, out _) is not ({ } document, _))
+        // A literal is text, and is not read as a value.
+        bool? ofJson = false;
+        if (DocumentOf(reference.Variable, Read, out _) is not ({ } document, _))
             return null;
         if (reference.RowPattern is { } pattern)
         {
@@ -277,7 +291,14 @@ internal sealed partial class Typer
             ];
         }
 
-        return [.. reference.SchemaDeclarationItems.Select(item => WithColumn(item, rows))];
+        return [.. reference.SchemaDeclarationItems.Select(item => WithColumn(item, rows, ofJson))];
+
+        Value Read()
+        {
+            var value = Expression(reference.Variable, scope);
+            ofJson = OfTypeJson(reference.Variable, value, scope);
+            return value;
+        }
     }
 
     /// <summary>
@@ -285,16 +306,18 @@ internal sealed partial class Typer
     /// (<see cref="JsonPathWalk.Found"/>), then converted to its declared type. JSON <c>null</c> there is NULL under either mode;
     /// nothing there, or a value of the wrong kind, is NULL under a lax path and an error under a strict one (observed:
     /// Openjson_with_under_a_strict_path_errs_where_nothing_is_there_but_gives_null_for_null). A scalar column is typed by its
-    /// declared SQL type, never by the JSON's: see <see cref="ScalarColumn"/>.
+    /// declared SQL type, never by the JSON's: see <see cref="ScalarColumn"/>. <c>$ AS JSON</c> of an object that is the document's one
+    /// row finds the object only in JSON of the type <c>json</c>, which <paramref name="ofJson"/> says, or null when not known; held as
+    /// text, nothing is there (observed: Openjson_gives_the_object_it_opens_as_json_only_from_the_type_json).
     /// </summary>
-    private Value WithColumn(SchemaDeclarationItemOpenjson item, List<(Shape Shape, bool MayBeNull)> rows)
+    private Value WithColumn(SchemaDeclarationItemOpenjson item, List<DocumentRow> rows, bool? ofJson)
     {
         var column = item.ColumnDefinition;
         var where = At(column);
         var text = item.Mapping is StringLiteral mapping ? mapping.Value : $"$.\"{column.ColumnIdentifier.Value.Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
         var path = JsonPath.Parse(text, out _);
         JsonPathWalk.Found? found = null;
-        foreach (var (row, rowNull) in rows)
+        foreach (var (row, rowNull, whole) in rows)
         {
             // A row that may be JSON null: at $ itself the column is NULL there (observed: Openjson_with_at_strict_dollar_gives_a_null_row_as_null),
             // and below it there is nothing (13608 under strict).
@@ -303,6 +326,12 @@ internal sealed partial class Typer
                 : JsonPathWalk.Either(walked, path.Steps.Count == 0
                     ? new JsonPathWalk.Found(null, false, true, ["a row may be JSON null"])
                     : new JsonPathWalk.Found(null, true, false, ["a row may be JSON null, which has nothing below it"]));
+            if (one is not null && whole && item.AsJson && path is { Steps.Count: 0 } && ofJson != true)
+            {
+                var nothing = new JsonPathWalk.Found(null, true, false, ["the row is an object, which OPENJSON gives as JSON only from the type json"]);
+                one = ofJson == false ? nothing : JsonPathWalk.Either(one, nothing);
+            }
+
             if (one is null)
             {
                 found = null;
@@ -315,11 +344,19 @@ internal sealed partial class Typer
         IrNullReason Because() => path is not null && found is not null ? PathNull(where, found) : new IrNullReason(IrNullRule.JsonNullOrAbsent, where.ToString());
         if (item.AsJson)
         {
+            if (path is not null && found is { Shape: null, MayBeNull: false } && rows.Count > 0 && rows.All(r => r.Whole) && path.Steps.Count == 0)
+            {
+                return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, path.Strict
+                    ? $"{column.ColumnIdentifier.Value} is the object OPENJSON opens, held as text, so under its strict path every call is an error."
+                    : $"{column.ColumnIdentifier.Value} is the object OPENJSON opens, held as text, so it is always NULL.", where), [Because()], IsLiveJson: true)
+                { IsLongJson = true, IsTypeJson = IsJson(column.DataType) };
+            }
+
             // Only an object or an array is given; under a strict path anything else is an error.
-            if (path is null || found?.Shape is not { } some || ObjectsAndArrays(some) is not { } opened)
-                return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{column.ColumnIdentifier.Value} is JSON read from a document whose shape there is not known.", where), [Because()], IsLiveJson: true) { IsLongJson = true };
+            if (path is null || found?.Shape is not { } some || ObjectsAndArrays(some) is not { } opened || opened is UnknownShape)
+                return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{column.ColumnIdentifier.Value} is JSON read from a document whose shape there is not known.", where), [Because()], IsLiveJson: true) { IsLongJson = true, IsTypeJson = IsJson(column.DataType) };
             var given = !found.MayBeNull && (path.Strict || (!found.MayBeMissing && found.Variants.All(IsObjectOrArray)));
-            return new Value(opened, given ? [] : [Because()], IsLiveJson: true) { IsLongJson = true };
+            return new Value(opened, given ? [] : [Because()], IsLiveJson: true) { IsLongJson = true, IsTypeJson = IsJson(column.DataType) };
         }
 
         return ScalarColumn(SyntaxReader.Type(column.DataType, search.Own), found, path, where, Because);
@@ -368,11 +405,13 @@ internal sealed partial class Typer
 
     /// <summary>
     /// The objects and arrays among what <paramref name="shape"/> may be, which are what <c>json_query</c>, a row path and an
-    /// AS JSON column give: any JSON narrowed to them; null when it is never one.
+    /// AS JSON column give: any JSON narrowed to them; null when it is never one. What isn't known may be one, so a union holding it is
+    /// not known (<see cref="JsonShapes.Join"/>), rather than what is left of it (observed:
+    /// A_path_to_an_item_that_closes_up_over_a_null_finds_the_one_after_it). A recursive function's JSON may be one, and is kept.
     /// </summary>
     private static Shape? ObjectsAndArrays(Shape shape) => shape switch
     {
-        ObjectShape or RecordShape or TupleShape or ArrayShape => shape,
+        ObjectShape or RecordShape or TupleShape or ArrayShape or RecursiveShape or UnknownShape => shape,
         AnyJsonShape => new AnyJsonShape(ObjectOrArray: true),
         UnionShape union when union.Variants.Select(ObjectsAndArrays).OfType<Shape>().ToList() is { Count: > 0 } kept =>
             kept.Count == 1 ? kept[0] : kept.Aggregate(JsonShapes.Join),
@@ -551,12 +590,16 @@ internal sealed partial class Typer
                 : $"{Text(call)} never finds an object or array, so it is always NULL.", at));
         }
 
+        if (given is UnknownShape among)
+            return Value.Unknown(among);
+
         var always = !found.MayBeNull && (path.Strict || (!found.MayBeMissing && found.Variants.All(IsObjectOrArray)));
         var noted = found.Variants.All(IsObjectOrArray) ? found : found with { Notes = [.. found.Notes, "json_query gives NULL for a scalar there under a lax path"] };
         var read = JsonQueryArgument(call.Parameters[0], scope);
         return new Value(given, always ? documentNull : NullReasons.Join(documentNull, [PathNull(at, noted)]), IsLiveJson: true)
         {
             IsLongJson = read.IsLiveJson ? read.IsLongJson : LiteralOf(call.Parameters[0]) is not (StringLiteral, _) && TypeOf(read) is { IsMax: true },
+            IsTypeJson = DocumentOfTypeJson(call, read, scope),
         };
     }
 }

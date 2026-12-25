@@ -176,7 +176,6 @@ export const SubcategoriesNodeSchema = z.object({
   /**
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain SubcategoriesNode children
    */
   get children() { return z.array(SubcategoriesNodeSchema).min(1).optional() },

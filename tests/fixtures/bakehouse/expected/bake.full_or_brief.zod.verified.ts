@@ -15,7 +15,6 @@ export const FullOrBriefRowSchema = z.object({
   /**
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain bake.full_or_brief '[].sales'
    */
   sales: z.array(FullOrBriefSaleSchema).min(1).optional(),
@@ -32,7 +31,6 @@ export const FullOrBriefRow2Schema = z.object({
   /**
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain bake.full_or_brief '[].sales'
    */
   sales: z.array(FullOrBriefSale2Schema).min(1).optional(),

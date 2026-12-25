@@ -151,6 +151,15 @@ public partial class BindingObservationTests
     [InlineData("SELECT h.doc FROM (SELECT 1 AS a UNION SELECT 2 FOR XML RAW) AS h (doc); WITH c AS (SELECT 1 AS x) SELECT 5 AS z", 1086)]
     [InlineData("WITH c AS (SELECT 1 AS x) SELECT 5 AS z; SELECT h.doc FROM (SELECT 1 AS a UNION SELECT 2 FOR XML RAW) AS h (doc)", 422)]
     [InlineData("WITH c AS (SELECT 1 AS x) SELECT 5 AS z; DECLARE @v int; MERGE dbo.item AS t USING (SELECT 1 AS k) AS s ON t.id = s.k WHEN MATCHED THEN UPDATE SET @v = qty = 1", 422)]
+    [InlineData("PRINT (SELECT -'a')", 1046)]
+    [InlineData("PRINT -'a' + (SELECT 1)", 403)]
+    [InlineData("PRINT (SELECT 1 AS z FOR BROWSE)", 1046)]
+    [InlineData("SELECT COALESCE(NULL, NULL) AS z; PRINT (SELECT 1)", 1046)]
+    [InlineData("PRINT (SELECT 1); DELETE dbo.item OUTPUT (SELECT 1) AS z", 1046)]
+    [InlineData("DELETE dbo.item OUTPUT (SELECT 1) AS z; PRINT (SELECT 1)", 10705)]
+    [InlineData("DELETE dbo.item OUTPUT -'a' AS y, (SELECT 1) AS z", 403)]
+    [InlineData("DELETE dbo.item OUTPUT (SELECT 1) AS z WHERE id = -'a'", 10705)]
+    [InlineData("WITH c AS (SELECT 1 AS x) SELECT 5 AS z; PRINT (SELECT 1)", 422)]
     public async Task An_unread_cte_or_for_browse_is_reported_in_the_text_s_order(string body, int error) =>
         Assert.Equal([$"{body}: ! {error}"], await BodiesCreated(160, "procedure", [(body, body)]));
 
@@ -252,6 +261,13 @@ public partial class BindingObservationTests
             ("DECLARE @n int; SELECT @n = id FROM dbo.item FOR BROWSE", "! 114"),
             ("SELECT id FROM dbo.nowhere WHERE id = -'a'", "! 403"),
             ("WITH c AS (SELECT 1 AS x) SELECT -0x01 AS z", "! 403"),
+            ("PRINT (SELECT 1)", "! 1046"),
+            ("PRINT CASE WHEN EXISTS (SELECT 1 FROM dbo.nowhere) THEN 1 END", "! 1046"),
+            ("DECLARE @n int = (SELECT 1); PRINT @n", ""),
+            ("DELETE dbo.nowhere OUTPUT (SELECT 1) AS z", "! 10705"),
+            ("DECLARE @t TABLE (z int); DELETE dbo.item OUTPUT (SELECT 1) INTO @t", "! 10705"),
+            ("MERGE dbo.item AS t USING (SELECT 1 AS k) AS s ON t.id = s.k WHEN MATCHED THEN DELETE OUTPUT 1 + (SELECT 1) AS z", "! 10705"),
+            ("UPDATE dbo.item SET qty = (SELECT 1) OUTPUT inserted.id", ""),
         ];
         foreach (var level in EveryLevel)
             Assert.Equal(bodies.Select(b => $"{b.Body}: {b.Outcome}"), await BodiesCreated(level, "procedure", bodies.Select(b => (b.Body, b.Body)), run: false));

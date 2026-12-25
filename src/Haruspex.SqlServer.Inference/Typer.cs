@@ -686,11 +686,11 @@ internal sealed partial class Typer(
 
         // A vector column is live JSON of its declared dimensions (Typer.Vectors.cs).
         if (!column.IsComputed && VectorShape(SchemaRules.ResolveType(model, column.Type)?.Scalar, column.At) is { } vector)
-            return new Value(vector, [.. because], IsLiveJson: true);
+            return new Value(vector, [.. because], IsLiveJson: true) { IsTypeJson = false };
         if (computed is null && proposed is null && summaries.DeclaredColumns.Content(column, this.source) is { } content)
         {
             return json
-                ? new Value(content, [.. because], IsLiveJson: true) { IsLongJson = true }
+                ? new Value(content, [.. because], IsLiveJson: true) { IsLongJson = true, IsTypeJson = true }
                 : Value.Computed(new JsonTextShape(content) { Text = ColumnShape(table, table.Name.ToString(), column) as ScalarShape }, [.. because]);
         }
 
@@ -702,7 +702,7 @@ internal sealed partial class Typer(
                 Unsupported(IrUnknownReason.JsonShapeUnknown, $"{table.Name}.{column.Name} is a json column: its shape is in the data, not the schema.", column.At),
                 [.. because],
                 IsLiveJson: true)
-            { IsLongJson = true };
+            { IsLongJson = true, IsTypeJson = true };
         }
 
         // What the filters prove of its values (Typer.Refinement.cs), unless the server may compute it again after them.
@@ -766,14 +766,13 @@ internal sealed partial class Typer(
         : SqlTypes.ToShape(SchemaRules.ColumnFacts(model, table, column), column.Type, column.At);
 
     /// <summary>
-    /// The IR's reason for a binding problem. A table changed after its definition was reported as an unsupported
-    /// source before binding had a layer of its own, and still is; a reference form the binder does not model is
-    /// an unsupported expression.
+    /// The IR's reason for a binding problem. A reference form the binder does not model is an unsupported expression.
     /// </summary>
     private static UnknownShape Unknown(BindingProblem problem) => new(
         problem.Kind switch
         {
-            BindingProblemKind.UnsupportedSource or BindingProblemKind.TableRedefined => IrUnknownReason.UnsupportedSource,
+            BindingProblemKind.UnsupportedSource => IrUnknownReason.UnsupportedSource,
+            BindingProblemKind.TableRedefined => IrUnknownReason.Redefined,
             BindingProblemKind.UnresolvedTable => IrUnknownReason.UnresolvedTable,
             BindingProblemKind.UnresolvedColumn => IrUnknownReason.UnresolvedColumn,
             BindingProblemKind.UnsupportedReference => IrUnknownReason.UnsupportedExpression,
@@ -832,7 +831,7 @@ internal sealed partial class Typer(
         // only text of one row at most is one JSON value as text.
         return SeveralObjects.Clause(query) is not null
             ? new Value(new JsonTextShape(shape), empty) { Pieces = forJson.Rows is IrCardinality.One or IrCardinality.AtMostOne ? [new JsonPiece(shape)] : null }
-            : new Value(shape, empty, IsLiveJson: true) { IsLongJson = true };
+            : new Value(shape, empty, IsLiveJson: true) { IsLongJson = true, IsTypeJson = false };
     }
 
     /// <summary>
@@ -926,10 +925,10 @@ internal sealed partial class Typer(
         if (argument.Shape is JsonTextShape { Content: { } shape })
         {
             var queried = ObjectOrArray(shape, call);
-            return queried is UnknownShape unknown ? Value.Unknown(unknown) : new Value(queried, argument.NullableBecause, IsLiveJson: true) { IsLongJson = isLong };
+            return queried is UnknownShape unknown ? Value.Unknown(unknown) : new Value(queried, argument.NullableBecause, IsLiveJson: true) { IsLongJson = isLong, IsTypeJson = DocumentOfTypeJson(call, argument, scope) };
         }
         if (Assembled(argument, call.Parameters[0]) is { } assembled)
-            return assembled is UnknownShape notKnown ? Value.Unknown(notKnown) : new Value(assembled, argument.NullableBecause, IsLiveJson: true) { IsLongJson = isLong };
+            return assembled is UnknownShape notKnown ? Value.Unknown(notKnown) : new Value(assembled, argument.NullableBecause, IsLiveJson: true) { IsLongJson = isLong, IsTypeJson = DocumentOfTypeJson(call, argument, scope) };
         if (argument.JsonWhy is { } why)
             return Value.Unknown(why);
 
@@ -947,6 +946,9 @@ internal sealed partial class Typer(
     private Shape ObjectOrArray(Shape shape, FunctionCall call) => shape switch
     {
         AnyJsonShape => new AnyJsonShape(ObjectOrArray: true),
+
+        // A variant not known may be an object or an array, so what the rest are doesn't say what it gives.
+        UnionShape union when union.Variants.FirstOrDefault(v => v is UnknownShape) is { } unknown => unknown,
         UnionShape union when union.Variants.Where(v => ObjectOrArray(v, call) is not UnknownShape).ToList() is { Count: > 0 } kept =>
             kept.Count == 1 ? ObjectOrArray(kept[0], call) : new UnionShape([.. kept.Select(v => ObjectOrArray(v, call))]),
         ScalarShape or UnionShape => Failing(call),
@@ -995,9 +997,9 @@ internal sealed partial class Typer(
         var value = result switch
         {
             { AsText: true, Content: { } assembled } => new Value(result.Declared, [.. because]) { Digits = IntDigits.OfType, Pieces = [new JsonPiece(assembled)] },
-            { Content: null, ReturnsJson: true } => new Value(result.Declared, [.. because], IsLiveJson: true) { IsLongJson = true },
+            { Content: null, ReturnsJson: true } => new Value(result.Declared, [.. because], IsLiveJson: true) { IsLongJson = true, IsTypeJson = true },
             { Content: null } => Value.Computed(result.Declared, [.. because]),
-            { ReturnsJson: true } => result.Content is UnknownShape unknown ? Value.Unknown(unknown) : new Value(result.Content, [.. because], IsLiveJson: true) { IsLongJson = true },
+            { ReturnsJson: true } => result.Content is UnknownShape unknown ? Value.Unknown(unknown) : new Value(result.Content, [.. because], IsLiveJson: true) { IsLongJson = true, IsTypeJson = true },
             _ => new Value(new JsonTextShape(result.Content), [.. because]),
         };
         return model.FindFunction(callee) is { } function ? MaskedCall(value, function, call) : value;
@@ -1073,17 +1075,25 @@ internal sealed partial class Typer(
         return ObjectAggregate(call, scope, nullOnNull ?? true);
     }
 
-    /// <summary><c>json_object('k': v, …)</c>: an object of literal keys, never null.</summary>
+    /// <summary>
+    /// <c>json_object('k': v, …)</c>: an object of literal keys, never null. One of the type <c>json</c> may leave out the key of a number past
+    /// its range (<see cref="MayBeLeftOutOfJson"/>), under NULL ON NULL too, where a NULL still writes <c>null</c>. The keys after it are
+    /// then not found either, so each may be left out as well.
+    /// </summary>
     private Value JsonObjectConstructor(FunctionCall call, ReadScope scope, bool nullOnNull)
     {
         // The values first: one that may be written raw leaves nothing known, and without one the object is JSON whatever its keys are.
         var values = call.JsonParameters.Select(p => Selected(p.JsonValue, scope.WritingAsJson(Strip(p.JsonValue)))).ToList();
+        var types = call.JsonParameters.Zip(values, (p, v) => OfTypeJson(p.JsonValue, v, scope)).ToList();
+        var json = BuiltOfTypeJson(call, types);
+        values = [.. values.Select(v => HeldInJson(v, json))];
         if (WrittenRaw([.. call.JsonParameters.Select(p => p.JsonValue)], values) is { } raw)
             return Value.Unknown(raw);
 
         var fields = new List<FieldShape>();
         var keys = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (pair, value) in call.JsonParameters.Zip(values))
+        EquatableArray<IrNullReason> lost = [];
+        foreach (var ((pair, value), i) in call.JsonParameters.Zip(values).Select((p, i) => (p, i)))
         {
             // Keys are compared by case, as JSON compares them: 'a' and 'A' are two keys (observed).
             if (pair.JsonKeyName is not StringLiteral key)
@@ -1095,33 +1105,49 @@ internal sealed partial class Typer(
             if (!keys.Add(key.Value))
                 return Value.Unknown(Unsupported(IrUnknownReason.DuplicateColumn, $"The key '{key.Value}' is used more than once in json_object, which writes it twice.", At(pair.JsonKeyName))).Marked(neverRaw: false, surelyJson: true);
 
-            var presence = value.NullableBecause.Count > 0 && !nullOnNull ? IrPresence.OmittedWhenNull : IrPresence.Always;
-            fields.Add(new FieldShape(key.Value, value.Shape, presence, value.NullableBecause));
+            var nullable = value.NullableBecause.Count > 0;
+            if (lost.Count == 0 && LeftOutOfJson(call, pair.JsonValue, value, i, types, scope))
+                lost = Overflow(pair.JsonValue);
+            if (lost.Count > 0)
+            {
+                // The number is left out by an overflow, and a NULL by ABSENT ON NULL alone, so only NULL ON NULL gives both a key left out and a null.
+                fields.Add(new FieldShape(key.Value, value.Shape, nullable && nullOnNull ? IrPresence.Optional : IrPresence.OmittedWhenNull, NullReasons.Join(value.NullableBecause, lost))
+                { LeftOutBecause = IrFieldText.JsonLeavesOutANumber });
+                continue;
+            }
+
+            fields.Add(new FieldShape(key.Value, value.Shape, nullable && !nullOnNull ? IrPresence.OmittedWhenNull : IrPresence.Always, value.NullableBecause));
         }
 
-        return new Value(new ObjectShape([.. fields]) { Writers = KeyWriters.SqlServer }, [], IsLiveJson: true) { IsLongJson = true };
+        return new Value(new ObjectShape([.. fields]) { Writers = KeyWriters.SqlServer }, [], IsLiveJson: true) { IsLongJson = true, IsTypeJson = json };
     }
 
     /// <summary>
     /// <c>json_array(v, …)</c>, never null. Under NULL ON NULL every position stays, so it is a tuple. Under ABSENT ON
     /// NULL a null is dropped and the rest close up: a tuple only when no element can be null, otherwise an array of the
-    /// elements' types, with as many items as the elements never null and at most one per element.
+    /// elements' types, with as many items as the elements never null and at most one per element. One of the type <c>json</c> may
+    /// leave out a number past its range as well, under either (<see cref="MayBeLeftOutOfJson"/>).
     /// </summary>
     private Value JsonArrayConstructor(FunctionCall call, ReadScope scope, bool nullOnNull)
     {
         var elements = call.Parameters.Select(p => Selected(p, scope.WritingAsJson(Strip(p)))).ToList();
         if (WrittenRaw([.. call.Parameters], elements) is { } raw)
             return Value.Unknown(raw);
-        if (nullOnNull || elements.All(e => e.NullableBecause.Count == 0))
-            return new Value(new TupleShape([.. elements.Select(e => new ElementShape(e.Shape, e.NullableBecause))]), [], IsLiveJson: true) { IsLongJson = true };
+        var types = call.Parameters.Zip(elements, (p, e) => OfTypeJson(p, e, scope)).ToList();
+        var json = BuiltOfTypeJson(call, types);
+        elements = [.. elements.Select(e => HeldInJson(e, json))];
+        var stays = elements.Select((e, i) => (nullOnNull || e.NullableBecause.Count == 0) && !LeftOutOfJson(call, call.Parameters[i], e, i, types, scope)).ToList();
+        if (stays.All(s => s))
+            return new Value(new TupleShape([.. elements.Select(e => new ElementShape(e.Shape, e.NullableBecause))]), [], IsLiveJson: true) { IsLongJson = true, IsTypeJson = json };
 
         var variants = Distinct(elements.Select(e => e.Shape.Stated()));
-        var present = elements.Count(e => e.NullableBecause.Count == 0);
+        var present = stays.Count(s => s);
+        var nulls = nullOnNull ? elements.Select(e => e.NullableBecause).Aggregate((EquatableArray<IrNullReason>)[], NullReasons.Join) : [];
         return new Value(
-            new ArrayShape(variants.Count == 1 ? variants[0] : new UnionShape([.. variants]), [], MinItems: present > 0 ? present : null, MaxItems: elements.Count),
+            new ArrayShape(variants.Count == 1 ? variants[0] : new UnionShape([.. variants]), nulls, MinItems: present > 0 ? present : null, MaxItems: elements.Count),
             [],
             IsLiveJson: true)
-        { IsLongJson = true };
+        { IsLongJson = true, IsTypeJson = json };
     }
 
     /// <summary>
@@ -1160,7 +1186,7 @@ internal sealed partial class Typer(
             new ArrayShape(value.Shape, nullOnNull ? value.NullableBecause : [], MinItems: neverEmpty ? 1 : null),
             Aggregate(call, scope),
             IsLiveJson: true)
-        { IsLongJson = true };
+        { IsLongJson = true, IsTypeJson = BuiltOfTypeJson(call, [OfTypeJson(call.Parameters[0], value, scope)]) };
     }
 
     /// <summary>
@@ -1175,7 +1201,7 @@ internal sealed partial class Typer(
         var value = Selected(pair.JsonValue, scope.InAggregate());
         if (WrittenRaw(value, Text(pair.JsonValue), At(pair.JsonValue)) is { } raw)
             return Value.Unknown(raw);
-        return new Value(new RecordShape(value.Shape, nullOnNull ? value.NullableBecause : []), Aggregate(call, scope), IsLiveJson: true) { IsLongJson = true };
+        return new Value(new RecordShape(value.Shape, nullOnNull ? value.NullableBecause : []), Aggregate(call, scope), IsLiveJson: true) { IsLongJson = true, IsTypeJson = BuiltOfTypeJson(call, [OfTypeJson(pair.JsonValue, value, scope)]) };
     }
 
     /// <summary>

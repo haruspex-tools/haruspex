@@ -56,4 +56,10 @@ public enum RedefiningStatement
 
     /// <summary><c>DROP SYNONYM</c>: within its script, where a <c>CREATE SYNONYM</c> after it makes the synonym again.</summary>
     DropSynonym,
+
+    /// <summary>
+    /// A statement that makes an object whose name may be this one's, by another spelling, where another may have taken this one away:
+    /// <c>DROP PROCEDURE dbo.[café]</c> and then <c>CREATE PROCEDURE dbo.[café]</c>, for <c>dbo.cafe</c>.
+    /// </summary>
+    OtherSpelling,
 }

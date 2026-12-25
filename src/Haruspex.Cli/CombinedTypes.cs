@@ -124,12 +124,16 @@ internal static class CombinedTypes
             var obj = combined.Objects.FirstOrDefault(o => o.Id == values.Key.Object);
             var at = obj is not null && SourceLocation.TryParse(obj.At, out var place) ? place : null;
 
+            // A path can't name a value inside one of several types, or in a type several procedures share.
+            var reached = values.All(u => IrWaysOut.Reaches(combined, u));
+            var beyond = $"No path in the config file reaches {them}.";
+
             // A value of known type that may be null for the baseline's unknown (decision 0223): declared never null, it is claimed so in both.
             if (values.Key.Known)
             {
                 var never = obj?.Kind == IrObjectKind.Query
                     ? "A query file's paths can't be overridden yet."
-                    : fromIr
+                    : !reached ? beyond : fromIr
                         ? $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source, it is read with the config file, where overriding {their} under \"paths\" with \"nullable\": false, if the data rules out null, claims {them} never null in both databases."
                         : $"If the data rules out null, override {their} under \"paths\" with \"nullable\": false: the {(one ? "override claims" : "overrides claim")} {them} never null in both databases, the baseline {shown} being read with the config file.";
                 var nullable = $"{values.Key.Object} {string.Join(", ", paths)}: the combined {(one ? "value" : "values")} may be null, since the baseline's {(one ? "rests" : "rest")} on an unknown ({IrWireNames.Of(values.Key.Reason)}: {values.Key.Detail.TrimEnd('.')}). {never} Otherwise {(one ? "it is" : "they are")} settled once the baseline moves on to a release that types {them}.";
@@ -139,7 +143,7 @@ internal static class CombinedTypes
 
             var remedy = obj?.Kind == IrObjectKind.Query
                 ? "A query file's paths can't be overridden yet."
-                : fromIr
+                : !reached ? beyond : fromIr
                     ? $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the config file, where overriding {their} under \"paths\" with \"type\" and \"import\" types {them}, in the release too, in place of what it infers."
                     : $"To type {them}, override {their} under \"paths\" with \"type\" and \"import\": the {(one ? "override types" : "overrides type")} {them} in both databases, in the release in place of what it infers, and in the baseline {shown}, which is read with the config file.";
             var message = $"{values.Key.Object} {string.Join(", ", paths)}: the combined {(one ? "value is unknown, since the baseline's is" : "values are unknown, since the baseline's are")} ({IrWireNames.Of(values.Key.Reason)}: {values.Key.Detail.TrimEnd('.')}). {remedy} Otherwise {(one ? "it is" : "they are")} known once the baseline moves on to a release that types {them}.";

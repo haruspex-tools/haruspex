@@ -711,7 +711,7 @@ in a `WHERE`, has no entry.
 |---|---|
 | `unsupported-statement` | a statement not modelled yet, which may return results of its own |
 | `external-code` | results produced by code outside the project |
-| `redefined` | an object defined more than once by statements whose order decides which applies |
+| `redefined` | an object defined more than once, or one that another statement changes, or whose name another statement may give to something else |
 | `unsupported-query` | a query form not modelled yet |
 | `unsupported-expression` | an expression or function not modelled yet |
 | `unsupported-source` | a table source or join not modelled yet |

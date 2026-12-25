@@ -42,7 +42,6 @@ export type GetKitEither2Part = shapec707a3
 
 /**
  * parts: May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
- * parts: To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
  * parts: Why: haruspex explain kit.get_kit either.parts
  */
 export type GetKitEither2 = shape575a6e

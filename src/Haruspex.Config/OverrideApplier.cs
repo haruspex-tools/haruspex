@@ -244,7 +244,7 @@ internal sealed class OverrideApplier(
             case (_, IrUnion):
                 return Refused<Slot>(ConfigCodes.PathThroughUnion, entry, $"the path {whole} passes through a value of several types at {here}, and a path can't choose between them.");
             default:
-                return Refused<Slot>(ConfigCodes.NoSuchPath, entry, $"the path {whole} does not exist: the value at {here} is {Describe(slot.Type)}, so it has no {Describe(segment)}.");
+                return Refused<Slot>(ConfigCodes.NoSuchPath, entry, $"the path {whole} does not exist: the value at {here} is {Describe(slot.Type)}, so it has no {Describe(segment)}.{ItemsHint(slot.Type, path, i, entry)}");
         }
     }
 
@@ -252,11 +252,26 @@ internal sealed class OverrideApplier(
     private static Failed<T> Refused<T>(DiagnosticCode code, PathOverride entry, string message, IEnumerable<Diagnostic>? found = null) =>
         new([.. found ?? [], code.At(entry.At, message)]);
 
+    /// <summary>The path that was meant, where a key is asked of an array whose items have it: the one written, with <c>[]</c> before the key.</summary>
+    private string ItemsHint(IrType type, IReadOnlyList<IrPathSegment> path, int i, PathOverride entry)
+    {
+        if (type is not IrArray { Items: IrRef items } || path[i] is not IrPathKey { Key: var key } || types[items.Name].Fields.All(f => f.Name != key)
+            || !IrPath.TryParse(entry.Path, out var written, out _))
+        {
+            return "";
+        }
+
+        var before = written.Count - (path.Count - i);
+        return $" Its items have it: use the path \"{IrPath.Render([.. written.Take(before), new IrPathItems(), .. written.Skip(before)])}\".";
+    }
+
     private static string Here(string whole, IReadOnlyList<IrPathSegment> path, int i)
     {
         // The canonical path is results[n] followed by the segments; the part before segment i is where the walk has reached.
         var rendered = IrPath.Render(path.Take(i));
         var prefix = whole[..(whole.Length - IrPath.Render(path).Length)];
+        // Rendered alone, the first key has no dot; the prefix holds it where the whole path does.
+        prefix = prefix.TrimEnd('.');
         return prefix + (rendered.Length > 0 && rendered[0] is not ('[' or '<' or '{') ? "." : "") + rendered;
     }
 

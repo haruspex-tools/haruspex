@@ -8,7 +8,7 @@ A result set carries a column the server marks hidden, which some drivers list a
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, fetch `INTO` variables, and select those. Or, for one value, override its type under `"paths"` in the config file, with `"type"` and `"import"`; for all that a procedure returns, declare the results in the config file's `"results"`.
 
 ## What it rests on
 

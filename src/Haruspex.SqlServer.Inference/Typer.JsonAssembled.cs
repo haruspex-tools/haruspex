@@ -146,7 +146,7 @@ internal sealed partial class Typer
     /// else, such as a <c>json</c> value, which SQL Server refuses to concatenate (257).
     /// </summary>
     private ScalarType? LiveText(Value value, ScalarExpression expression) =>
-        value is { IsLiveJson: true, Why: null } && LiveJsonType(expression) is { IsMax: true } type && type.Type == BuiltInType.NVarChar ? type : null;
+        value is { IsLiveJson: true, Why: null } && LiveJsonType(value, expression) is { IsMax: true } type && type.Type == BuiltInType.NVarChar ? type : null;
 
     /// <summary>
     /// The pieces of <c>concat(a, b, …)</c>, a NULL argument counting as empty, or of <c>concat_ws(separator, a, b, …)</c>, a NULL
