@@ -88,7 +88,7 @@ internal sealed partial class Typer
     private static SentType? Sent(RowColumn column)
     {
         var value = column.Value;
-        var constant = value.NullableBecause.Count > 0 && MayBeConstantNull(column.Expression);
+        var constant = column.MayBeConstantNull;
         if (OfTypeJson(value) is true)
             return new SentType(ScalarType.Of(BuiltInType.Json), constant);
         if (DimensionsOf(value) is { } dimensions)
@@ -107,36 +107,9 @@ internal sealed partial class Typer
                 : new SentType(type, constant);
         }
 
-        // Of a type inference gives no scalar of, such as sql_variant, only whether it converts is asked. An unknown value gives
-        // no reason to be NULL, so its expression alone says whether it may be a constant one.
-        return column.Operand is { Type: { } own } && !SqlTypes.IsModelled(own.Type) ? new SentType(own, MayBeConstantNull(column.Expression)) : null;
+        // Of a type inference gives no scalar of, such as sql_variant, only whether it converts is asked.
+        return column.Operand is { Type: { } own } && !SqlTypes.IsModelled(own.Type) ? new SentType(own, constant) : null;
     }
-
-    /// <summary>
-    /// Whether SQL Server may fold a nullable column's expression to a constant NULL. A column, a variable, a star's column and a set
-    /// operation's never are, nor is a conversion of one, or a <c>json_query</c> or <c>json_modify</c> of one with literals. A CASE or an
-    /// IIF may be where a result may, and COALESCE or ISNULL where every argument may. Anything else may be, for all this says.
-    /// </summary>
-    private static bool MayBeConstantNull(ScalarExpression? expression) => expression is not null && Strip(expression) switch
-    {
-        ColumnReferenceExpression or VariableReference => false,
-        Literal literal => literal is NullLiteral,
-        SearchedCaseExpression searched => searched.ElseExpression is not { } other || MayBeConstantNull(other) || searched.WhenClauses.Any(w => MayBeConstantNull(w.ThenExpression)),
-        SimpleCaseExpression simple => simple.ElseExpression is not { } other || MayBeConstantNull(other) || simple.WhenClauses.Any(w => MayBeConstantNull(w.ThenExpression)),
-        IIfCall iif => MayBeConstantNull(iif.ThenExpression) || MayBeConstantNull(iif.ElseExpression),
-        CoalesceExpression coalesce => coalesce.Expressions.All(MayBeConstantNull),
-        CastCall cast => MayBeConstantNull(cast.Parameter),
-        ConvertCall convert => MayBeConstantNull(convert.Parameter),
-        TryCastCall cast => MayBeConstantNull(cast.Parameter),
-        TryConvertCall convert => MayBeConstantNull(convert.Parameter),
-        FunctionCall { CallTarget: null, Parameters: [var document, ..] } call
-            when BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) is { } function
-            && (function == ScalarFunctions.JsonQuery || function == ScalarFunctions.JsonModify || function == ScalarFunctions.IsNull) =>
-            function == ScalarFunctions.IsNull
-                ? call.Parameters.All(MayBeConstantNull)
-                : MayBeConstantNull(document) || call.Parameters.Skip(1).Any(o => Strip(o) is not Literal or NullLiteral),
-        _ => true,
-    };
 
     /// <summary>A value converted to <paramref name="type"/>, as a declared column holds it.</summary>
     private Value DeclaredValue(SqlType? type, bool notNull, string column, int position, SourceLocation at)

@@ -222,6 +222,7 @@ internal sealed partial class Typer
             Rows = rows.Count == 1 ? IrCardinality.One : IrCardinality.Many,
             AtLeastOne = true,
             Widths = [.. names.Select((_, i) => table.RowValues.Select(r => WidthsOf(r.ColumnValues[i], scope)).Aggregate((all, one) => all.Meet(one)))],
+            Untyped = [.. names.Select((_, i) => table.RowValues.All(r => IsUntyped(r.ColumnValues[i], scope)))],
         };
     }
 

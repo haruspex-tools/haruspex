@@ -23,11 +23,15 @@ public partial class ResultSetGridTests(SqlServerFixture server)
     private static readonly (string Type, string[] Values)[] Sent =
     [
         ("bit", ["1"]), ("tinyint", ["255"]), ("smallint", ["-32768"]), ("int", ["-2147483648"]), ("bigint", ["-9223372036854775808"]),
-        ("decimal(9,2)", ["-9999999.99"]), ("numeric(9,2)", ["-9999999.99"]), ("money", ["-922337203685477.5808"]), ("smallmoney", ["-214748.3648"]),
+        ("decimal(9,2)", ["-9999999.99"]), ("numeric(9,2)", ["-9999999.99"]),
+        ("decimal(1,0)", ["-9", "9"]), ("decimal(3,0)", ["-999", "999"]), ("decimal(4,0)", ["-9999", "9999"]), ("decimal(5,0)", ["-99999", "99999"]), ("decimal(7,3)", ["-9999.999", "9999.999"]), ("numeric(5,5)", ["-0.99999", "0.99999"]),
+        ("decimal(10,0)", ["-9999999999", "9999999999"]), ("decimal(38,0)", ["-99999999999999999999999999999999999999"]), ("decimal(38,38)", ["-0.99999999999999999999999999999999999999", "0.99999999999999999999999999999999999999"]),
+        ("money", ["-922337203685477.5808"]), ("smallmoney", ["-214748.3648"]),
         ("float", ["-1.7976931348623157E308", "-0.000123456"]), ("real", ["-3.4028234E38", "-0.000123456"]),
         ("char(5)", ["'<abcd'", "'99999'"]), ("varchar(20)", ["'<abcdefghijklmnopqrs'", "'99999999999999999999'"]), ("varchar(max)", ["'<'", "'99999999999999999999'", "REPLICATE(CAST('<' AS varchar(max)), 9000)"]),
         ("nchar(5)", ["N'<abcd'", "N'99999'"]), ("nvarchar(20)", ["N'<abcdefghijklmnopqrs'", "N'99999999999999999999'"]), ("nvarchar(max)", ["N'<'", "N'99999999999999999999'", "REPLICATE(CAST(N'<' AS nvarchar(max)), 9000)"]),
-        ("binary(8)", ["0x4142434445464748", "0xFFFFFFFFFFFFFFFF"]), ("varbinary(9)", ["0x414243444546474849", "0xFFFFFFFFFFFFFFFFFF"]),
+        ("binary(8)", ["0x4142434445464748", "0xFFFFFFFFFFFFFFFF"]), ("binary(1)", ["0x41", "0xFF"]), ("varbinary(1)", ["0x41", "0xFF"]), ("varbinary(2)", ["0x4142", "0xFFFF"]), ("varbinary(3)", ["0x414243", "0xFFFFFF"]), ("varbinary(4)", ["0x41424344", "0xFFFFFFFF"]),
+        ("varbinary(9)", ["0x414243444546474849", "0xFFFFFFFFFFFFFFFFFF"]),
         ("varbinary(max)", ["0xFFFFFFFFFFFFFFFF", "CAST(REPLICATE(CAST('x' AS varchar(max)), 9000) AS varbinary(max))"]), ("image", ["0x4142434445464748494A4B4C4D4E4F50515253545556"]),
         ("date", ["'0001-01-01'", "'9999-12-31'"]), ("time(3)", ["'23:59:59.999'"]), ("datetime", ["'1753-01-01'", "'9999-12-31T23:59:59.997'"]), ("smalldatetime", ["'1900-01-01'", "'2079-06-06'"]),
         ("datetime2(3)", ["'0001-01-01'", "'9999-12-31T23:59:59.999'"]), ("datetimeoffset(3)", ["'0001-01-01T14:00:00+14:00'", "'9999-12-31T09:59:59.999-14:00'"]),
@@ -37,7 +41,7 @@ public partial class ResultSetGridTests(SqlServerFixture server)
     /// <summary>Each type a column is declared of: those a declared column is typed as, at the lengths either side of the edges above.</summary>
     private static readonly string[] Declared =
     [
-        "bit", "tinyint", "smallint", "int", "bigint", "decimal(9,2)", "decimal(5,1)", "numeric(38,0)", "money", "smallmoney", "float", "real",
+        "bit", "tinyint", "smallint", "int", "bigint", "decimal(3,0)", "decimal(5,1)", "decimal(5,5)", "decimal(9,2)", "numeric(38,0)", "decimal(38,38)", "money", "smallmoney", "float", "real",
         "char(4)", "varchar(5)", "varchar(8)", "varchar(9)", "varchar(10)", "varchar(12)", "varchar(13)", "varchar(18)", "varchar(19)", "varchar(20)", "varchar(40)", "varchar(max)",
         "nchar(4)", "nvarchar(4)", "nvarchar(5)", "nvarchar(9)", "nvarchar(10)", "nvarchar(12)", "nvarchar(13)", "nvarchar(18)", "nvarchar(19)", "nvarchar(20)", "nvarchar(40)", "nvarchar(max)",
         "binary(7)", "binary(8)", "varbinary(8)", "varbinary(9)", "varbinary(20)", "varbinary(21)", "varbinary(max)", "image",
@@ -173,6 +177,43 @@ public partial class ResultSetGridTests(SqlServerFixture server)
     [InlineData("SELECT d.x FROM (SELECT CAST(NULL AS int) AS x) AS d", false)]
     [InlineData("SELECT d.* FROM (SELECT CAST(NULL AS int) AS x) AS d", false)]
     [InlineData("SELECT CAST(NULL AS int) AS x UNION ALL SELECT CAST(NULL AS int)", false)]
+    [InlineData("SELECT NULL AS x EXCEPT SELECT 5", true)]
+    [InlineData("SELECT CAST(NULL AS int) AS x EXCEPT SELECT 5", true)]
+    [InlineData("SELECT CAST(NULL AS int) AS x INTERSECT SELECT g.id FROM dbo.g AS g", true)]
+    [InlineData("SELECT CAST(NULL AS int) AS x INTERSECT SELECT COUNT(*) FROM dbo.g AS g", true)]
+    [InlineData("SELECT CAST(NULL AS int) AS x INTERSECT SELECT g.id FROM dbo.g AS g WHERE g.id IS NOT NULL", true)]
+    [InlineData("SELECT CAST(NULL AS int) AS x INTERSECT SELECT 5", false)]
+    [InlineData("SELECT g.id AS x FROM dbo.g AS g INTERSECT SELECT NULL", false)]
+    [InlineData("(SELECT CAST(NULL AS int) AS x UNION ALL SELECT 5) EXCEPT SELECT 5", false)]
+    [InlineData("SELECT NULL AS x UNION SELECT NULL", false)]
+    [InlineData("SELECT d.x FROM (SELECT NULL AS x) AS d", true)]
+    [InlineData("SELECT d.* FROM (SELECT NULL AS x) AS d", true)]
+    [InlineData("SELECT CAST(d.x AS bigint) AS x FROM (SELECT NULL AS x) AS d", true)]
+    [InlineData("SELECT d.x FROM (SELECT e.* FROM (SELECT ISNULL(NULL, -NULL) AS x) AS e) AS d", true)]
+    [InlineData("SELECT d.x FROM (SELECT IIF(e.x = 1, e.x, e.x) AS x FROM (SELECT NULL AS x) AS e) AS d", true)]
+    [InlineData("SELECT d.x FROM (SELECT COALESCE(e.x, NULL) AS x FROM (SELECT NULL AS x) AS e) AS d", true)]
+    [InlineData("SELECT d.x FROM (SELECT NULLIF(e.x, 1) AS x FROM (SELECT NULL AS x) AS e) AS d", true)]
+    [InlineData("SELECT d.x FROM (SELECT NULL + NULL AS x) AS d", true)]
+    [InlineData("SELECT d.x FROM (SELECT CHOOSE(1, NULL, NULL) AS x) AS d", true)]
+    [InlineData("SELECT d.x FROM (SELECT NULL + 1 AS x) AS d", false)]
+    [InlineData("SELECT d.x FROM (SELECT (SELECT NULL) AS x) AS d", false)]
+    [InlineData("SELECT d.x FROM (SELECT IIF(1 = 1, NULL, 5) AS x) AS d", false)]
+    [InlineData("SELECT ISNULL(d.x, g.id) AS x FROM dbo.g AS g CROSS JOIN (SELECT NULL AS x) AS d", false)]
+    [InlineData("SELECT d.x FROM (SELECT NULL AS x UNION ALL SELECT NULL) AS d", true)]
+    [InlineData("SELECT d.x FROM (SELECT g.id AS x FROM dbo.g AS g UNION ALL SELECT NULL) AS d", false)]
+    [InlineData("SELECT d.x FROM (SELECT NULL AS x EXCEPT SELECT 5) AS d", false)]
+    [InlineData("SELECT d.x FROM (VALUES (NULL), (NULL)) AS d(x)", true)]
+    [InlineData("SELECT d.x FROM (VALUES (NULL), (CAST(NULL AS int))) AS d(x)", false)]
+    [InlineData("WITH c AS (SELECT NULL AS x) SELECT c.x FROM c", true)]
+    [InlineData("WITH c AS (SELECT CAST(NULL AS int) AS x) SELECT c.x FROM c", false)]
+    [InlineData("SELECT p.x FROM (SELECT NULL AS x, 1 AS k, 2 AS n) AS d PIVOT (MAX(n) FOR k IN ([1])) AS p", true)]
+    [InlineData("DECLARE @t TABLE (i int, x AS CAST(NULL AS int)); INSERT INTO @t VALUES (1); SELECT t.x FROM @t AS t", false)]
+    [InlineData("INSERT INTO dbo.g (id) OUTPUT inserted.id AS x VALUES (NULL)", false)]
+    [InlineData("SELECT v.x FROM dbo.v AS v", false)]
+    [InlineData("SELECT MAX(CAST(NULL AS int)) AS x FROM dbo.g AS g", false)]
+    [InlineData("SELECT SUM(g.id) AS x FROM dbo.g AS g WHERE 1 = 0", false)]
+    [InlineData("SELECT LAG(CAST(NULL AS int)) OVER (ORDER BY g.id) AS x FROM dbo.g AS g", false)]
+    [InlineData("SELECT f.x FROM dbo.f(NULL) AS f", false)]
     [InlineData("DECLARE @j json = '{}'; SELECT @j AS x", false)]
     [InlineData("DECLARE @j json = '{}'; SELECT ISNULL(@j, '{}') AS x", false)]
     [InlineData("SELECT IIF(g.id = 1, g.doc, '{}') AS x FROM dbo.g AS g", false)]
@@ -185,7 +226,10 @@ public partial class ResultSetGridTests(SqlServerFixture server)
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync(Collation);
         await using var session = await scratch.SessionAsync(token);
-        await Execute(session, "CREATE TABLE dbo.g (id int NULL, doc json NULL); INSERT INTO dbo.g VALUES (NULL, NULL);", token);
+        string[] objects = ["CREATE TABLE dbo.g (id int NULL, doc json NULL);", "CREATE VIEW dbo.v AS SELECT NULL AS x;", "CREATE FUNCTION dbo.f (@p int) RETURNS TABLE AS RETURN SELECT @p AS x;"];
+        foreach (var made in objects)
+            await Execute(session, made, token);
+        await Execute(session, "INSERT INTO dbo.g VALUES (NULL, NULL);", token);
         foreach (var level in (string[])["100", "170"])
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
@@ -195,6 +239,69 @@ public partial class ResultSetGridTests(SqlServerFixture server)
 
             Assert.True(value is null || query.StartsWith("IF ", StringComparison.Ordinal));
             Assert.Equal(converts ? null : Refused, error);
+            Assert.Equal((!converts && !Unsaid.Contains(query)) || query.StartsWith("IF ", StringComparison.Ordinal), IsSaidToFail(objects, query, "date", level));
+        }
+    }
+
+    /// <summary>What fails, though haruspex says nothing of it: it takes the first for the forms above it, and gives the others' columns no type.</summary>
+    private static readonly string[] Unsaid =
+    [
+        "SELECT CAST(NULL AS int) AS x INTERSECT SELECT 5",
+        "SELECT NULL AS x UNION SELECT NULL", "SELECT d.x FROM (SELECT NULL + 1 AS x) AS d", "SELECT JSON_QUERY(g.doc, '$.k') AS x FROM dbo.g AS g", "JSON_QUERY(g.name, '$.a')",
+        "DECLARE @t TABLE (i int, x AS CAST(NULL AS int)); INSERT INTO @t VALUES (1); SELECT t.x FROM @t AS t",
+    ];
+
+    /// <summary>Whether haruspex says that sending what <paramref name="query"/> returns through the type declared fails the call for its type.</summary>
+    private static bool IsSaidToFail(IEnumerable<string> objects, string query, string declared, string level)
+    {
+        var dir = Directory.CreateTempSubdirectory("haruspex-sent-");
+        try
+        {
+            string[] batches = [.. objects, $"CREATE PROCEDURE dbo.sent AS {query};", $"CREATE PROCEDURE dbo.call AS EXEC dbo.sent WITH RESULT SETS ((x {declared}));"];
+            File.WriteAllText(Path.Join(dir.FullName, "sent.sql"), string.Join("\nGO\n", batches));
+            var project = SqlProject.Load(dir.FullName, Collation, compatibilityLevel: int.Parse(level, CultureInfo.InvariantCulture));
+            return project.Infer(project.Procedures).Diagnostics.Any(d => d.Code == InferenceCodes.NarrowerDeclaredColumn && d.Message.Contains("(11538)", StringComparison.Ordinal));
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("TRY_CAST('q' AS int)", "date", true)]
+    [InlineData("TRY_CONVERT(int, 'q')", "date", true)]
+    [InlineData("TRY_CAST(300 AS tinyint)", "date", true)]
+    [InlineData("CAST(TRY_CAST('q' AS int) AS bigint)", "date", true)]
+    [InlineData("TRY_CAST(COALESCE('q', g.name) AS int)", "date", true)]
+    [InlineData("TRY_CAST(CASE WHEN 1 = 1 THEN 'q' ELSE g.name END AS int)", "date", true)]
+    [InlineData("TRY_CAST(g.name AS int)", "date", false)]
+    [InlineData("TRY_CAST(CASE WHEN g.name = 'q' THEN g.name ELSE CAST(g.name AS varchar(5)) END AS int)", "date", false)]
+    [InlineData("TRY_CAST(d.q AS int)", "date", false)]
+    [InlineData("CONVERT(varchar(9), g.name, NULL)", "varbinary(50)", false)]
+    [InlineData("CONVERT(varchar(9), g.name, CAST(NULL AS int))", "varbinary(50)", false)]
+    [InlineData("TRY_CONVERT(varchar(9), g.name, NULL)", "varbinary(50)", false)]
+    [InlineData("JSON_QUERY('{}', '$.a')", "varbinary(50)", true)]
+    [InlineData("JSON_QUERY(g.name, '$.a')", "varbinary(50)", false)]
+    public async Task A_constant_that_fails_to_convert_is_a_constant_null_and_a_column_that_fails_to_is_not(string expression, string declared, bool converts)
+    {
+        // At the lowest level that has TRY_CONVERT, and the highest.
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(Collation);
+        await using var session = await scratch.SessionAsync(token);
+        const string table = "CREATE TABLE dbo.g (name varchar(9) NULL);";
+        var query = $"SELECT {expression} AS x FROM dbo.g AS g CROSS JOIN (SELECT 'q' AS q) AS d";
+        await Execute(session, table + " INSERT INTO dbo.g VALUES (NULL);", token);
+        foreach (var level in (string[])["110", "170"])
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
+            await Execute(session, $"CREATE OR ALTER PROCEDURE dbo.sent AS {query};", token);
+
+            var (error, value) = await Read(session, $"EXEC dbo.sent WITH RESULT SETS ((x {declared}));", token);
+
+            Assert.Null(value);
+            Assert.Equal(converts ? null : Refused, error);
+            Assert.Equal(!converts && !Unsaid.Contains(expression), IsSaidToFail([table], query, declared, level));
         }
     }
 
@@ -260,7 +367,11 @@ public partial class ResultSetGridTests(SqlServerFixture server)
         try
         {
             await using var reader = await command.ExecuteReaderAsync(token);
-            return (null, await reader.ReadAsync(token) && !await reader.IsDBNullAsync(0, token) ? reader.GetValue(0) : null);
+            if (!await reader.ReadAsync(token) || await reader.IsDBNullAsync(0, token))
+                return (null, null);
+
+            // A decimal of 38 digits is past .NET's own.
+            return (null, reader.GetDataTypeName(0) is "decimal" or "numeric" ? reader.GetSqlDecimal(0) : reader.GetValue(0));
         }
         catch (SqlException e)
         {

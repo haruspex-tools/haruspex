@@ -208,6 +208,8 @@ internal sealed partial class Typer(
                         Bare = Bare(scalar.Expression, scope),
                         HasPlainCollation = PlainCollation(scalar.Expression, row),
                         Operand = ReferenceEquals(scope.Sent, query) && value.Shape is not ScalarShape ? summaries.OperandTypes.Of(scalar.Expression, row.Bound, binder) : null,
+                        MayBeConstantNull = (value.NullableBecause.Count > 0 || value.Why is not null) && MayBeConstantNull(scalar.Expression, row),
+                        IsUntyped = IsUntyped(scalar.Expression, row),
                         Widths = StringOf(value) is null ? CharacterWidths.Unknown : WidthsOf(scalar.Expression, row),
                         StaysAnExpression = NeverBecomesAColumn(scalar.Expression, c => Stored(binder.Resolve(c, row.Bound))),
                     });

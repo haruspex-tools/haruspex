@@ -1003,7 +1003,10 @@ What becomes of each type sent through each declared one is `SentConversion`'s, 
 (`ResultSetGridTests`). The type sent is `FieldShape.Sent`, since a shape doesn't say it of JSON: a column's text is of the column's own type,
 `json_query` over a string not of `max` gives `nvarchar(4000)`, other JSON built here is `nvarchar(max)`, and a `json` value is of the type `json`
 (`Json_is_sent_as_the_type_its_expression_has`). A type that isn't known is warned of nothing, and neither is a column the
-server may fold to a constant NULL, which converts to any type (`A_constant_null_and_a_path_not_taken_fail_no_call_and_any_other_null_does`). Lengths are compared as declared, so text
+server may fold to a constant NULL, which converts to any type (`Typer.ConstantNulls.cs`;
+`A_constant_null_and_a_path_not_taken_fail_no_call_and_any_other_null_does`). Such are a NULL written in the column, a `TRY_CAST` of a constant that
+doesn't convert, a column of a derived table, CTE or `VALUES` list that nothing gives a type, and the left query's column of an `EXCEPT` or `INTERSECT`.
+A table's column, a variable, an aggregate and a window function never are, whatever they hold. A nullable expression no rule there names is warned of nothing either. Lengths are compared as declared, so text
 cut only because its characters take more bytes in the declared column's code page isn't reported
 (`Text_through_a_type_as_long_as_its_own_is_cut_only_where_its_characters_take_more_bytes_in_the_declared_code_page`).
 

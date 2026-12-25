@@ -49,6 +49,12 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     public EquatableArray<CharacterWidths>? Widths { get; init; }
 
     /// <summary>
+    /// For each column, whether nothing gives it a type (<see cref="RowColumn.IsUntyped"/>), which only a derived table's, a CTE's and a
+    /// VALUES list's is asked of; null where the relation doesn't say.
+    /// </summary>
+    public EquatableArray<bool>? Untyped { get; init; }
+
+    /// <summary>
     /// Its unique keys, which only a view (see <see cref="Typer"/>'s <c>ViewKeys</c>), a table variable (its <c>TableVariableValues</c>),
     /// a temporary table (<c>TemporaryKeys</c>) and a multi-statement function's return table have here.
     /// </summary>

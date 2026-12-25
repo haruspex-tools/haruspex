@@ -40,6 +40,12 @@ internal sealed record RowColumn(string? Name, Value Value, SourceLocation At, T
     /// </summary>
     public OperandType? Operand { get; init; }
 
+    /// <summary>Whether SQL Server may fold it to a constant NULL (<c>Typer.ConstantNulls.cs</c>); true where nothing asked.</summary>
+    public bool MayBeConstantNull { get; init; } = true;
+
+    /// <summary>Whether nothing gives it a type, so that a query over it reads a NULL of its own; true where nothing asked.</summary>
+    public bool IsUntyped { get; init; } = true;
+
     /// <summary>The width of a character of its string, by its collation (<c>Typer.CharacterWidths.cs</c>).</summary>
     public CharacterWidths Widths { get; init; } = CharacterWidths.Unknown;
 

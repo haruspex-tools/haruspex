@@ -72,5 +72,9 @@ internal static class SentConversion
         || (to == BuiltInType.DateTime2 && from.Type == BuiltInType.DateTimeOffset)
         || (from.Type.Family == TypeFamily.Approximate && (to == BuiltInType.Bit || to.Family == TypeFamily.Binary))
         || (from.IsMoney && to == BuiltInType.BigInt)
-        || (from.Type == BuiltInType.SmallMoney && to == BuiltInType.Int);
+        || (from.Type == BuiltInType.SmallMoney && to == BuiltInType.Int)
+        // A number of days either side of 1900, or bytes read as one of ticks: too few to leave the type's range.
+        || (to == BuiltInType.DateTime && ((from.IsDecimal && from.Precision - from.Scale <= 4) || (from.IsBinary && !from.IsMax && from.Length <= 3)))
+        || (to == BuiltInType.SmallDateTime && from.IsBinary && !from.IsMax && from.Length == 1)
+        || (to == BuiltInType.TinyInt && from.IsDecimal && from.Precision == from.Scale);
 }
