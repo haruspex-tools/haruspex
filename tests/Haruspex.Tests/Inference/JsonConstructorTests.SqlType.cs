@@ -428,6 +428,53 @@ public partial class JsonConstructorTests
         Assert.Equal(2, union.Variants.Count);
     }
 
+    [Fact]
+    public void A_path_that_may_find_a_recursive_functions_object_is_claimed_to_find_that_too()
+    {
+        // Without its array the function's own object is what the path finds, not a list of them. Observed: the second row gives {"id":3}.
+        const string Tree = """
+            CREATE FUNCTION dbo.tree (@id int) RETURNS nvarchar(max) AS
+            BEGIN
+                RETURN (SELECT TOP (1) t.id, json_query(dbo.tree(t.id)) AS below FROM dbo.w AS t WHERE t.parent = @id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
+            END
+            """;
+        var doc = InferProcedure.Infer("dbo.p", ("w.sql", "CREATE TABLE dbo.w (id int NOT NULL PRIMARY KEY, parent int NULL);"), ("tree.sql", Tree), ("p.sql", """
+            CREATE PROCEDURE dbo.p AS
+            SELECT json_query(json_array(json_query(CASE WHEN w.id = 1 THEN json_object('z': 1) END), json_query(dbo.tree(w.id))), '$[0]') AS r FROM dbo.w AS w;
+            """));
+        var union = Assert.IsType<IrUnion>(Assert.IsType<IrJsonText>(Field(doc, "r").Type).Content);
+        Assert.Equal(2, union.Variants.Count);
+        Assert.Contains(new IrRef("TreeNode"), union.Variants);
+    }
+
+    [Fact]
+    public void A_number_past_the_range_of_json_may_be_left_out_of_a_constructor_whose_type_is_not_known()
+    {
+        // The column is of a database the source doesn't hold, so it may be of the type json, which makes the constructor json too. Observed with
+        // one that is and both options off: json_value of $.k is NULL and json_path_exists 0.
+        const string Built = "json_object('a': json_query(m.c), 'k': w.f)";
+        var doc = InferProcedure.Infer("dbo.p", ("w.sql", "CREATE TABLE dbo.w (id int NOT NULL PRIMARY KEY, f float NOT NULL);"), ("p.sql", $"""
+            CREATE PROCEDURE dbo.p AS
+            SELECT {Built} AS r, json_value({Built}, '$.k') AS k FROM dbo.w AS w CROSS JOIN other.dbo.m AS m;
+            """));
+
+        Assert.Equal(IrPresence.OmittedWhenNull, SubField(doc, "k").Presence);
+        Assert.NotEmpty(Field(doc, "k").NullableBecause);
+    }
+
+    [Fact]
+    public void The_object_openjson_opens_may_not_be_given_as_json_where_its_type_is_not_known()
+    {
+        // Observed: NULL in every row, as over any object held as text.
+        var field = Field(InferProcedure.Infer("dbo.p", ("w.sql", "CREATE TABLE dbo.w (id int NOT NULL PRIMARY KEY);"), ("p.sql", """
+            CREATE PROCEDURE dbo.p AS
+            SELECT q.v AS r FROM dbo.w AS w
+            CROSS APPLY OPENJSON(json_query(ISNULL(CASE WHEN w.id = 1 THEN json_object('z': w.id) END, json_object('z': w.id)))) WITH (v nvarchar(max) '$' AS JSON) AS q;
+            """)), "r");
+
+        Assert.NotEmpty(field.NullableBecause);
+    }
+
     // Observed in Json_modify_of_the_type_json_does_not_write_a_number_past_its_range.
     [Theory]
     [InlineData("json_modify(json_object('b': w.j), '$.x', w.f)")]
