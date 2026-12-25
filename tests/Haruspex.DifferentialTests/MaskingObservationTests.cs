@@ -212,9 +212,9 @@ public class MaskingObservationTests(SqlServerFixture server)
     ];
 
     /// <summary>Whether each expression, as the one key of an object, is given to the reader as its mask: <c>xxxx</c> in place of the object.</summary>
-    private async Task<string[]> MaskedInJson(string[] expressions)
+    private async Task<string[]> MaskedInJson(string[] expressions, string[]? setup = null)
     {
-        var observed = await AsReader(Rack, string.Join(";\n", expressions.Select(e => $"SELECT JSON_OBJECT('x': {e}) AS r FROM dbo.obs_rack")));
+        var observed = await AsReader(setup ?? Rack, string.Join(";\n", expressions.Select(e => $"SELECT JSON_OBJECT('x': {e}) AS r FROM dbo.obs_rack")));
         return [.. observed.Split(" | ").Zip(expressions, (set, e) => set == "r: [xxxx]" ? e : $"not masked: {set}")];
     }
 
@@ -233,6 +233,47 @@ public class MaskingObservationTests(SqlServerFixture server)
 
         // SESSION_CONTEXT of a key nobody set and SERVERPROPERTY of no property are NULL, whose key is null, so each stays an object without a mask.
         Assert.Equal(calls, await MaskedInJson(calls));
+    }
+
+    /// <summary>Masked values that methods and properties read, and XML that isn't masked, whose methods may name a column.</summary>
+    private static readonly string[] Shapes =
+    [
+        """
+        CREATE TABLE dbo.obs_rack (id int NOT NULL PRIMARY KEY, a int NOT NULL, x xml NOT NULL, m int MASKED WITH (FUNCTION = 'default()') NOT NULL, d datetime2 MASKED WITH (FUNCTION = 'default()') NOT NULL,
+            g geography MASKED WITH (FUNCTION = 'default()') NOT NULL, h hierarchyid MASKED WITH (FUNCTION = 'default()') NOT NULL);
+        INSERT dbo.obs_rack VALUES (1, 5, '<a>1</a>', 1, '2020-01-02', geography::Point(1, 2, 4326), '/1/');
+        """,
+    ];
+
+    [Fact]
+    public async Task A_method_or_property_is_masked_by_the_value_it_is_read_from_and_by_its_arguments()
+    {
+        string[] read =
+        [
+            "g.STAsText()", "obs_rack.g.STAsText()", "(g).STAsText()", "g.Lat", "obs_rack.g.Lat", "(g).Lat", "h.GetLevel()", "h.GetAncestor(1).ToString()",
+            "CAST('/1/' AS hierarchyid).GetAncestor(m).ToString()", "geography::Point(1, 2, 4326).STBuffer(m).STArea()", "geography::Point(m, 2, 4326).Lat", "{fn EXTRACT(YEAR FROM d)}",
+        ];
+
+        Assert.Equal(read, await MaskedInJson(read, Shapes));
+    }
+
+    [Fact]
+    public async Task A_column_an_xml_method_s_path_names_masks_what_it_gives()
+    {
+        string[] named =
+        [
+            "x.value('sql:column(\"m\")', 'int')", "x.value('sql:column(\"obs_rack.m\")', 'int')", "x.value('sql:column(\"[obs_rack].[m]\")', 'int')", "x.value('sql:column(''m'')', 'int')",
+            "x.value('sql:column((: a note :) \"m\" )', 'int')", "x.value('sql:column(\"&#109;\")', 'int')", "x.value('1 + sql:column(\"a\") + sql:column(\"m\")', 'int')",
+            "x.query('sql:column(\"m\")').value('.', 'int')", "CAST(x.query('sql:column(\"m\")') AS nvarchar(50))",
+        ];
+        string[] chosen =
+        [
+            "x.value('sql:column(\"a\")', 'int')", "x.exist('/a[. = sql:column(\"m\")]')", "x.value('(/a[. = sql:column(\"m\")])[1]', 'int')",
+            "(SELECT TOP (1) n.c.value('.', 'int') FROM obs_rack.x.nodes('/a[. = sql:column(\"m\")]') AS n (c))",
+        ];
+
+        Assert.Equal(named, await MaskedInJson(named, Shapes));
+        Assert.Equal(["not masked: r: [{\"x\":5}]", "not masked: r: [{\"x\":true}]", "not masked: r: [{\"x\":1}]", "not masked: r: [{\"x\":1}]"], await MaskedInJson(chosen, Shapes));
     }
 
     [Fact]

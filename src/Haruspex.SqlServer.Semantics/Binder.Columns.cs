@@ -415,4 +415,28 @@ public sealed partial class Binder
             ScriptTokenStream = column.ScriptTokenStream,
         };
     }
+
+    /// <summary>
+    /// The column a reference that is no column may be a property of, placed where it is written: <c>t.place</c> of <c>t.place.Lat</c>, which
+    /// the parser gives as a column with a part too many. Null when <paramref name="reference"/> is a column of <paramref name="scope"/>, or has one part.
+    /// </summary>
+    /// <param name="reference">The reference as written.</param>
+    /// <param name="scope">The scope of the query it is read in.</param>
+    public ColumnReferenceExpression? ColumnOfProperty(ColumnReferenceExpression reference, QueryScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        if (reference.MultiPartIdentifier is not { Identifiers.Count: > 1 } written || Resolve(reference, scope) is not Unresolved)
+            return null;
+        var parts = new MultiPartIdentifier();
+        foreach (var part in written.Identifiers.SkipLast(1))
+            parts.Identifiers.Add(part);
+        return new ColumnReferenceExpression
+        {
+            ColumnType = ColumnType.Regular,
+            MultiPartIdentifier = parts,
+            FirstTokenIndex = reference.FirstTokenIndex,
+            LastTokenIndex = reference.LastTokenIndex,
+            ScriptTokenStream = reference.ScriptTokenStream,
+        };
+    }
 }

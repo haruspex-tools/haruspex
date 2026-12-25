@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.RegularExpressions;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
@@ -59,7 +61,7 @@ internal sealed partial class Typer
     /// <param name="scope">The scope it is read in.</param>
     private string? UnreadMask(ScalarExpression expression, IReadOnlyList<ScalarExpression> read, ReadScope scope) =>
         !summaries.AnyMask ? null
-        : MaskingOperands(expression)
+        : MaskingOperands(expression, scope)
             .Where(o => !read.Any(r => ReferenceEquals(Strip(r), Strip(o))))
             .Select(o => MaskAlone(o, scope))
             .FirstOrDefault(by => by is not null);
@@ -80,8 +82,14 @@ internal sealed partial class Typer
     /// the result doesn't take: a <c>CASE</c>'s, <c>IIF</c>'s or <c>NULLIF</c>'s, <c>CHOOSE</c>'s index, what <c>OVER</c> and <c>WITHIN GROUP</c> order and
     /// partition by, and <c>GROUPING</c>'s column (observed: <c>What_only_chooses_or_orders_does_not_mask_the_result</c>). <c>CHOOSE</c>'s
     /// own rule types its index, so its mask counts all the same, which only claims less.
+    /// <para>
+    /// A method or a property is read from a value, which is an operand too, and so is a column an XML method's path names (observed:
+    /// <c>A_method_or_property_is_masked_by_the_value_it_is_read_from_and_by_its_arguments</c>,
+    /// <c>A_column_an_xml_method_s_path_names_masks_what_it_gives</c>). Any kind of expression not named here has every expression beneath
+    /// it for operands, so one this doesn't know may be taken to be masked where it isn't, never the reverse.
+    /// </para>
     /// </summary>
-    private static IEnumerable<ScalarExpression> MaskingOperands(ScalarExpression expression)
+    private IEnumerable<ScalarExpression> MaskingOperands(ScalarExpression expression, ReadScope scope)
     {
         // COUNT(*)'s star is parsed as a column, and reads none.
         return Operands().OfType<ScalarExpression>().Where(o => o is not ColumnReferenceExpression { ColumnType: ColumnType.Wildcard });
@@ -94,7 +102,11 @@ internal sealed partial class Typer
                 "CHOOSE" => call.Parameters.Skip(1),
                 _ => Arguments(call, BuiltInFunctions.Named(name)?.KeywordArgument),
             },
-            FunctionCall call => Arguments(call, null),
+            FunctionCall call => [Target(call.CallTarget), .. Arguments(call, null), .. InPath(call)],
+            UserDefinedTypePropertyAccess property => [Target(property.CallTarget)],
+
+            // A column's property is parsed as a column with a part too many: r.place.Lat.
+            ColumnReferenceExpression column => [binder.ColumnOfProperty(column, scope.Bound)],
             LeftFunctionCall left => left.Parameters,
             RightFunctionCall right => right.Parameters,
             PartitionFunctionCall partition => partition.Parameters,
@@ -111,13 +123,84 @@ internal sealed partial class Typer
             BinaryExpression binary => [binary.FirstExpression, binary.SecondExpression],
             UnaryExpression unary => [unary.Expression],
             ParenthesisExpression parenthesis => [parenthesis.Expression],
-            _ => [],
+
+            // What only chooses, compares or orders; a CASE's and an IIF's results are read by their own rules, but for one the server never reaches.
+            CaseExpression or IIfCall or NullIfExpression or NextValueForExpression => [],
+
+            // Its query's column carries its mask.
+            ScalarSubquery => [],
+            _ => ScalarsBeneath.Of(expression),
         };
+
+        // A user's function has its schema there, which is no column.
+        static ScalarExpression? Target(TSqlFragment? target) => target switch
+        {
+            ExpressionCallTarget on => on.Expression,
+            MultiPartIdentifierCallTarget { MultiPartIdentifier: var parts } => AsColumn(parts),
+            _ => null,
+        };
+
+        // Not exist()'s path: what it finds is compared, not given.
+        static IEnumerable<ScalarExpression?> InPath(FunctionCall call) =>
+            call is { CallTarget: not null, Parameters: [StringLiteral path, ..] } && XmlMethods.Named(call.FunctionName.Value) is XmlMethod.Value or XmlMethod.Query
+                ? ColumnsInPath(path)
+                : [];
 
         static string? Named(FunctionCall call) => call.FunctionName?.Value;
 
         static IEnumerable<ScalarExpression?> Arguments(FunctionCall call, int? keyword) =>
             call.Parameters.Where((_, i) => i != keyword).Concat(call.JsonParameters.SelectMany(p => (ScalarExpression?[])[p.JsonKeyName, p.JsonValue]));
+    }
+
+    /// <summary>
+    /// The columns an XML method's path names by <c>sql:column("r.price")</c>, wherever they stand in it. One in a predicate only
+    /// chooses a node, and the server masks nothing for it (observed: <c>A_column_an_xml_method_s_path_names_masks_what_it_gives</c>), so
+    /// counting it claims less. A variable's value (<c>sql:variable</c>) is never masked.
+    /// </summary>
+    private static IEnumerable<ColumnReferenceExpression?> ColumnsInPath(StringLiteral path) =>
+        SqlColumn().Matches(path.Value).Select(m => Placed(
+            [.. NamePart().Matches(WebUtility.HtmlDecode(m.Groups["name"].Value)).Select(p => new Identifier { Value = p.Value.StartsWith('[') ? p.Value[1..^1].Replace("]]", "]", StringComparison.Ordinal) : p.Value.Trim() })],
+            path));
+
+    /// <summary>A column of the name <paramref name="identifiers"/> spell, placed at <paramref name="at"/>; null for a name no column has.</summary>
+    private static ColumnReferenceExpression? Placed(IReadOnlyList<Identifier> identifiers, TSqlFragment at)
+    {
+        var parts = new MultiPartIdentifier { FirstTokenIndex = at.FirstTokenIndex, LastTokenIndex = at.LastTokenIndex, ScriptTokenStream = at.ScriptTokenStream };
+        foreach (var identifier in identifiers)
+            parts.Identifiers.Add(identifier);
+        return AsColumn(parts);
+    }
+
+    [GeneratedRegex("""sql:column\s*\((?:\s|\(:.*?:\))*(?:"(?<name>[^"]*)"|'(?<name>[^']*)')""", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    private static partial Regex SqlColumn();
+
+    [GeneratedRegex(@"\[(?:[^\]]|\]\])+\]|[^.\[\]]+", RegexOptions.CultureInvariant)]
+    private static partial Regex NamePart();
+
+    /// <summary>The outermost scalar expressions beneath one, in order: its operands, whatever kind of node each hangs from.</summary>
+    private sealed class ScalarsBeneath : TSqlFragmentVisitor
+    {
+        private readonly TSqlFragment root;
+        private readonly List<ScalarExpression> found = [];
+
+        private ScalarsBeneath(TSqlFragment root)
+        {
+            this.root = root;
+        }
+
+        public static List<ScalarExpression> Of(ScalarExpression expression)
+        {
+            var beneath = new ScalarsBeneath(expression);
+            expression.Accept(beneath);
+            return beneath.found;
+        }
+
+        // A node is met before what is beneath it, so one that ends inside the last found is part of it.
+        public override void Visit(TSqlFragment node)
+        {
+            if (node is ScalarExpression scalar && !ReferenceEquals(node, root) && !(found is [.., var last] && scalar.LastTokenIndex <= last.LastTokenIndex))
+                found.Add(scalar);
+        }
     }
 
     /// <summary>What a scalar function gives where only masks are read: nothing known, counting a mask when its body may read one by name.</summary>

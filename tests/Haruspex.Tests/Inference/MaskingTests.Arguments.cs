@@ -19,7 +19,14 @@ public partial class MaskingTests
             n int NOT NULL,
             ms varchar(20) MASKED WITH (FUNCTION = 'default()') NOT NULL,
             ns varchar(20) NOT NULL,
-            day int MASKED WITH (FUNCTION = 'default()') NOT NULL);
+            day int MASKED WITH (FUNCTION = 'default()') NOT NULL,
+            mg geography MASKED WITH (FUNCTION = 'default()') NOT NULL,
+            ng geography NOT NULL,
+            mh hierarchyid MASKED WITH (FUNCTION = 'default()') NOT NULL,
+            nh hierarchyid NOT NULL,
+            md datetime2 MASKED WITH (FUNCTION = 'default()') NOT NULL,
+            nd datetime2 NOT NULL,
+            x xml NOT NULL);
         GO
         CREATE FUNCTION clinic.seven (@x int) RETURNS int AS BEGIN RETURN 7; END
         GO
@@ -61,6 +68,42 @@ public partial class MaskingTests
     [InlineData("JSON_VALUE(JSON_OBJECT('a': 1), {0})")]
     [InlineData("JSON_QUERY(N'{{\"a\":[1]}}', {0})")]
     public void A_string_that_names_or_is_collated_masks_the_result(string expression) => Masks(expression, "r.ms", "r.ns");
+
+    // The value a method or a property is read from, and what stands inside a kind of expression no rule reads (Typer.UnreadMask). None of
+    // these is modelled, so each stands as an argument of a call that is: an int, whatever it is given. Observed in
+    // A_method_or_property_is_masked_by_the_value_it_is_read_from_and_by_its_arguments.
+    [Theory]
+    [InlineData("{0}.STAsText()", "r.mg", "r.ng")]
+    [InlineData("({0}).STAsText()", "r.mg", "r.ng")]
+    [InlineData("{0}.STAsText()", "mg", "ng")]
+    [InlineData("{0}.Lat", "r.mg", "r.ng")]
+    [InlineData("{0}.Lat", "mg", "ng")]
+    [InlineData("({0}).Lat", "r.mg", "r.ng")]
+    [InlineData("{0}.GetAncestor(1).ToString()", "r.mh", "r.nh")]
+    [InlineData("CAST('/1/' AS hierarchyid).GetAncestor({0}).ToString()", "r.m", "r.n")]
+    [InlineData("geography::Point(1, 2, 4326).STBuffer({0}).STArea()", "r.m", "r.n")]
+    [InlineData("geography::Point({0}, 2, 4326).Lat", "r.m", "r.n")]
+    [InlineData("{{fn EXTRACT(YEAR FROM {0})}}", "r.md", "r.nd")]
+    public void A_call_is_masked_by_a_masked_value_anywhere_beneath_its_argument(string argument, string masked, string plain) =>
+        Masks($"clinic.seven({argument})", masked, plain);
+
+    // Observed in A_column_an_xml_method_s_path_names_masks_what_it_gives.
+    [Theory]
+    [InlineData("r.x.value('sql:column(\"{0}\")', 'int')", true)]
+    [InlineData("r.x.value('sql:column(\"r.{0}\")', 'int')", true)]
+    [InlineData("r.x.value('sql:column(\"[r].[{0}]\")', 'int')", true)]
+    [InlineData("r.x.value('sql:column(''{0}'')', 'int')", true)]
+    [InlineData("r.x.value('sql:column((: a note :) \"{0}\" )', 'int')", true)]
+    [InlineData("r.x.value('1 + sql:column(\"n\") + sql:column(\"{0}\")', 'int')", true)]
+    [InlineData("clinic.seven(r.x.query('sql:column(\"{0}\")').value('.', 'int'))", true)]
+    [InlineData("r.x.exist('/a[. = sql:column(\"{0}\")]')", false)]
+    public void A_column_an_xml_methods_path_names_masks_what_it_gives(string expression, bool masks)
+    {
+        if (masks)
+            Masks(expression, "m", "n");
+        else
+            Assert.NotNull(Within(string.Format(CultureInfo.InvariantCulture, expression, "m"), SessionOptions.NotKnown));
+    }
 
     [Theory]
     [InlineData("clinic.seven((SELECT MAX(s.v) FROM clinic.shown AS s))", true)]

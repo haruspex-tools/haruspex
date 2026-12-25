@@ -77,6 +77,11 @@ nothing and hands back only the masked column's name, so that nothing else can c
 of its own, but asks by name whether one may read a masked column. What only chooses, compares, orders or partitions still doesn't mask
 (`What_only_chooses_or_orders_does_not_mask_the_result`).
 
+An operand isn't always an argument. The value a method or a property is read from is one (`t.place.STAsText()`, `t.place.Lat`), and so is a column an XML method's path
+names by `sql:column` (`A_method_or_property_is_masked_by_the_value_it_is_read_from_and_by_its_arguments`,
+`A_column_an_xml_method_s_path_names_masks_what_it_gives`). A list of operands by kind of expression could miss a kind, so any kind the rule doesn't name has every expression
+beneath it for operands: what isn't known is taken to pass a mask on.
+
 It may claim less than the server gives. From level 150 the server inlines a user's function, and masks its result only where that comes from the
 argument, so `dbo.seven(m)`, whose body is `RETURN 7`, isn't masked there and is at 140
 (`A_users_function_is_masked_by_its_argument_as_the_level_inlines_it`). The level may not be known, and whether a call is inlined depends on more

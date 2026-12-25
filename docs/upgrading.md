@@ -214,6 +214,8 @@ examples of what 0.1.0 does, not all of it:
     caller without `UNMASK`. So is JSON that holds a user's function given one, `t.secret COLLATE …`, `FORMATMESSAGE` or a masked key of
     `JSON_OBJECT` or `JSON_OBJECTAGG`. All were claimed to be JSON and are unknown now, with the same exception. A user's function given a masked column also
     keeps only its type, whether it may be null and its greatest length.
+  - **JSON that holds what a method reads from a masked column.** `t.place.STAsText()`, `t.place.Lat` and `t.node.ToString()` as an argument of a call are masked now, and so are
+    `{fn EXTRACT(YEAR FROM t.born)}` and `t.doc.value('sql:column("secret")', 'int')`, with the same exception.
   - **An inline function's parameter given a masked column of another type,** and what the function computes from it, claimed what the column
     can't promise a caller without `UNMASK`: a `char(20)` parameter's fixed length, or JSON that holds it. They claim no more than the mask now, with the same
     exception, and so does the name column of an `UNPIVOT` that lists a masked column, which was one of the listed names.
