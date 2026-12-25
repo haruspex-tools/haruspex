@@ -465,6 +465,7 @@ can tell from its first lines whether it applies. A file that uses every setting
   "baseline": "release/database",           // the database before the change being made; see "The baseline"
   "references": ["../shared/bin/Release"],  // more folders to find the DACPACs a .dacpac or .sqlproj refers to in
   "collation": "Latin1_General_100_CI_AS",  // the database's default, for a folder of .sql files; see "The database's collation"
+  "catalogCollation": "DATABASE_DEFAULT",   // what the database compares its names by; see "The collation of the database's names"
   "compatibilityLevel": 160,                // the database's, for a folder of .sql files; see "The database's compatibility level"
   "descriptions": ["MS_Description"],       // the extended properties that describe; see "Descriptions"
   "queries": "sql",                         // the application's query files: a folder, files or patterns; see "Query files"
@@ -565,7 +566,8 @@ their key constraints are then claimed, on your word that every one is enforced.
 
 ## The database's collation: `collation`
 
-**For a folder of `.sql` files** whose tables have a `CHECK` constraint that lists their values.
+**For a folder of `.sql` files** whose tables have a `CHECK` constraint that lists their values, or whose procedures cut strings
+or change their case.
 
 A column without `COLLATE` takes the database's default collation. A `.dacpac` records it, and a `.sqlproj` gives it; a folder
 of scripts doesn't, so `collation` declares it. A package's or a project's own wins, and one that disagrees with `collation` is
@@ -584,6 +586,35 @@ haruspex has proven (`SQL_Latin1_General_CP1_CI_AS`, `Latin1_General_CI_AS`, `La
 every set of an `nchar` or `nvarchar` column, is a comment saying the values match as the database compares strings; an
 override can still declare it exact (`"values": "exact"`). A string outside ASCII written without `N` gives no set where the
 collation isn't known, or where SQL Server may change it before it compares: write `N'é'` instead.
+
+The collation also decides how long a string is that `LEFT`, `RIGHT`, `SUBSTRING`, `STUFF`, `UPPER` or `LOWER` makes.
+`LEFT(name, 3)` is three characters, which may take 3 bytes, or 6 under a Japanese collation, or 24 under a `_UTF8` one, and
+that is the length SQL Server gives it. With `collation` known, haruspex claims the same length. Without it, a column of the
+procedure's own `SELECT` is claimed as long as the widest character makes it, and anywhere else, such as in
+`ISNULL(LEFT(name, 3), 'none')`, a derived table or a view, the value is unknown, since the length then decides what is
+kept. A number or a date made from it, as in `TRY_CONVERT(int, RIGHT(code, 2))` or `LEN(UPPER(name))`, is typed without it
+([decision 0243](decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md)).
+
+## The collation of the database's names: `catalogCollation`
+
+**For a database whose collation tells case apart or ignores accents**, where a reason says a name may be one of two.
+
+SQL Server compares the names of tables, columns and aliases by the collation of the database's catalog. That is the database's
+own, unless the database was created with a `CATALOG_COLLATION` or is contained. Few sources record it: a folder of scripts doesn't,
+and neither does a package for a version of SQL Server, whatever its project says. With none known, haruspex takes one name for
+another only where the database's collation and `SQL_Latin1_General_CP1_CI_AS` both do. A name written as it is declared is settled
+either way.
+
+Ask the database for it:
+
+```sql
+SELECT catalog_collation_type_desc FROM sys.databases WHERE name = DB_NAME();
+```
+
+It is one of `DATABASE_DEFAULT`, `SQL_Latin1_General_CP1_CI_AS` and `Latin1_General_100_CI_AS_KS_WS_SC`, the last for a contained
+database. Any other value is an error at the setting ([HAR3005](diagnostics/HAR3005.md)). A source that records its own wins, and
+one that disagrees with `catalogCollation` is a warning ([HAR6010](diagnostics/HAR6010.md)).
+[Decision 0248](decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md) gives the reasons.
 
 ## The database's compatibility level: `compatibilityLevel`
 
@@ -1527,7 +1558,7 @@ so a setting and what it leaves in the document don't always share a name. Setti
 | `baseline` | `source.baseline`, in the document `generate` writes with a baseline, from this setting or `--baseline` |
 | `references` | `source.references`, each package read with its `sha256` |
 | `builds` | `source.builds` |
-| `collation` | no field of its own, but what it decides: a string value set's `match` (`canonical`, with its `fold` in `folds`, or `collation`), a table type's string column's `collation`, and the lengths of `char` and `varchar` |
+| `collation` | no field of its own, but what it decides: a string value set's `match` (`canonical`, with its `fold` in `folds`, or `collation`), a table type's string column's `collation`, the lengths of `char` and `varchar`, and the length of a string that `LEFT`, `UPPER` or the like makes |
 | `compatibilityLevel` | `source.compatibilityLevel`, where the source records no level and so the declared one was used |
 | `descriptions` | `description` on objects, parameters and fields |
 | `queries` | objects of kind `query`, with their `text` |

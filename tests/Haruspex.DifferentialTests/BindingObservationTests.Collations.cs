@@ -204,10 +204,130 @@ public partial class BindingObservationTests
     }
 
     [Fact]
-    public async Task The_characters_outside_ascii_that_may_stand_for_ascii_are_exactly_these()
+    public async Task No_collation_ignores_a_digit_or_a_mark_in_a_name_that_NameComparison_counts()
+    {
+        // Each printable ASCII character but the letters: alone, between any two letters or none, beside a digit, and beside each other one.
+        // Under each designator's collations of case and accents, of every version, which of these names are one, or are one with the letters
+        // alone. One that tells width, kana type or a variation selector apart takes no more names for one than its coarser one here.
+        await server.RequireAsync();
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await using var connection = await scratch.OpenAsync(token);
+        var collations = new List<string>();
+        await using (var names = new SqlCommand("SELECT name FROM sys.fn_helpcollations() WHERE name LIKE '%[_]CI[_]AS' OR name LIKE '%[_]CS[_]AS' OR name LIKE '%[_]CI[_]AI' ORDER BY name;", connection))
+        await using (var reader = await names.ExecuteReaderAsync(token))
+        {
+            while (await reader.ReadAsync(token))
+                collations.Add(reader.GetString(0));
+        }
+
+        await using (var fill = new SqlCommand("""
+            CREATE TABLE #l (l nvarchar(1) COLLATE Latin1_General_100_BIN2 PRIMARY KEY);
+            INSERT INTO #l SELECT NCHAR(96 + value) FROM GENERATE_SERIES(1, 26);
+            INSERT INTO #l VALUES (N'');
+            CREATE TABLE #p (p nvarchar(1) COLLATE Latin1_General_100_BIN2 PRIMARY KEY);
+            INSERT INTO #p SELECT NCHAR(value) FROM GENERATE_SERIES(33, 126) WHERE NCHAR(value) COLLATE Latin1_General_100_BIN2 NOT LIKE N'[A-Za-z]';
+            CREATE TABLE #s (v nvarchar(8) COLLATE Latin1_General_100_BIN2 PRIMARY KEY WITH (IGNORE_DUP_KEY = ON));
+            INSERT INTO #s SELECT a.l + b.l FROM #l AS a CROSS JOIN #l AS b WHERE a.l + b.l <> N'';
+            INSERT INTO #s SELECT a.l + p.p + b.l FROM #l AS a CROSS JOIN #p AS p CROSS JOIN #l AS b;
+            INSERT INTO #s SELECT p.p + q.p FROM #p AS p CROSS JOIN #p AS q;
+            INSERT INTO #s SELECT N'a' + p.p + q.p + N'b' FROM #p AS p CROSS JOIN #p AS q;
+            """, connection) { CommandTimeout = 600 })
+        {
+            await fill.ExecuteNonQueryAsync(token);
+        }
+
+        var wrong = new List<string>();
+        var together = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var collation in collations)
+        {
+            var names = NameComparison.For(collation);
+#pragma warning disable CA2100 // The test's own query.
+            await using var one = new SqlCommand($"SELECT STRING_AGG(CAST(v AS nvarchar(max)), N' ') FROM #s GROUP BY v COLLATE {collation} HAVING COUNT(*) > 1;", connection) { CommandTimeout = 600 };
+#pragma warning restore CA2100
+            await using var reader = await one.ExecuteReaderAsync(token);
+            while (await reader.ReadAsync(token))
+            {
+                var group = reader.GetString(0).Split(' ');
+                together.Add(BareDesignator(collation));
+                wrong.AddRange(group.Skip(1).Where(other => names.Compare(group[0], other) == NameMatch.Different).Select(other => $"{collation}: {group[0]} is {other}"));
+            }
+        }
+
+        Assert.Contains("Mohawk_100", together);
+        Assert.True(wrong.Count == 0, $"{wrong.Count} under {collations.Count} collations: {string.Join("; ", wrong.Take(20))}");
+    }
+
+    [Fact]
+    public async Task No_collation_takes_two_ascii_names_for_one_that_NameComparison_tells_apart()
+    {
+        // Every string of one to four lower-case letters, each of three written twice, every string of Hungarian's longer letters'
+        // characters up to seven, and each other printable character beside and between letters: under each collation of case and
+        // accents whose names compare by more than case, which of them are one.
+        await server.RequireAsync();
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await using var connection = await scratch.OpenAsync(token);
+        var collations = new List<string>();
+        await using (var names = new SqlCommand("SELECT name FROM sys.fn_helpcollations() WHERE name LIKE '%[_]CI[_]AS' OR name LIKE '%[_]CS[_]AS' OR name LIKE '%[_]CI[_]AI' ORDER BY name;", connection))
+        await using (var reader = await names.ExecuteReaderAsync(token))
+        {
+            while (await reader.ReadAsync(token))
+                collations.Add(reader.GetString(0));
+        }
+
+        await using (var fill = new SqlCommand("""
+            CREATE TABLE #l (l nchar(1) COLLATE Latin1_General_100_BIN2 PRIMARY KEY);
+            INSERT INTO #l SELECT NCHAR(96 + value) FROM GENERATE_SERIES(1, 26);
+            CREATE TABLE #s (v nvarchar(8) COLLATE Latin1_General_100_BIN2 PRIMARY KEY WITH (IGNORE_DUP_KEY = ON));
+            INSERT INTO #s SELECT l FROM #l;
+            INSERT INTO #s SELECT a.l + b.l FROM #l AS a CROSS JOIN #l AS b;
+            INSERT INTO #s SELECT a.l + b.l + c.l FROM #l AS a CROSS JOIN #l AS b CROSS JOIN #l AS c;
+            INSERT INTO #s SELECT s.v + c.l FROM #s AS s CROSS JOIN #l AS c WHERE LEN(s.v) = 3;
+            INSERT INTO #s SELECT s.v + s.v FROM #s AS s WHERE LEN(s.v) = 3;
+            DECLARE @length int = 4;
+            WHILE @length < 7
+            BEGIN
+                INSERT INTO #s SELECT s.v + c.l FROM #s AS s CROSS JOIN #l AS c
+                WHERE LEN(s.v) = @length AND ((s.v NOT LIKE N'%[^dszc]%' AND c.l IN (N'd', N's', N'z', N'c')) OR (s.v NOT LIKE N'%[^glnty]%' AND c.l IN (N'g', N'l', N'n', N't', N'y')));
+                SET @length += 1;
+            END;
+            INSERT INTO #s SELECT v FROM (SELECT NCHAR(value) COLLATE Latin1_General_100_BIN2 AS p FROM GENERATE_SERIES(33, 126)) AS c
+            CROSS APPLY (VALUES (c.p), (N'a' + c.p), (c.p + N'a'), (N'a' + c.p + N'b'), (N'a' + c.p + c.p + N'b')) AS each (v)
+            WHERE c.p NOT LIKE N'[A-Za-z]';
+            """, connection) { CommandTimeout = 600 })
+        {
+            await fill.ExecuteNonQueryAsync(token);
+        }
+
+        var wrong = new List<string>();
+        var together = 0;
+        foreach (var collation in collations.Where(c => !NameComparison.For(c).SettlesAsciiNames))
+        {
+            var names = NameComparison.For(collation);
+#pragma warning disable CA2100 // The test's own query.
+            await using var one = new SqlCommand($"SELECT STRING_AGG(CAST(v AS nvarchar(max)), N' ') FROM #s GROUP BY v COLLATE {collation} HAVING COUNT(*) > 1;", connection) { CommandTimeout = 600 };
+#pragma warning restore CA2100
+            await using var reader = await one.ExecuteReaderAsync(token);
+            while (await reader.ReadAsync(token))
+            {
+                var group = reader.GetString(0).Split(' ');
+                together++;
+                wrong.AddRange(group.Skip(1).Where(other => names.Compare(group[0], other) == NameMatch.Different).Select(other => $"{collation}: {group[0]} is {other}"));
+            }
+        }
+
+        Assert.NotEqual(0, together);
+        Assert.True(wrong.Count == 0, $"{wrong.Count} of {together}: {string.Join("; ", wrong.Take(20))}");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_characters_outside_ascii_that_may_stand_for_ascii_are_exactly_these(bool plain)
     {
         // Every character of the Basic Multilingual Plane outside printable ASCII (surrogates and NUL aside), under the coarsest collation of each
-        // designator outside NotPlain: which it takes for the empty string, for one or two printable ASCII
+        // designator, those outside NotPlain apart from those in it: which it takes for the empty string, for one or two printable ASCII
         // characters or for three letters, and which sort among the strings that begin with an ASCII letter or digit, as one that
         // stood for such a string would. NameComparison lets only these stand for ASCII; every other character outside ASCII may
         // stand only for characters outside ASCII (Cyrillic н is never i, under any collation).
@@ -216,7 +336,7 @@ public partial class BindingObservationTests
         await using var scratch = await server.ScratchAsync();
         await using var connection = await scratch.OpenAsync(token);
         await using var names = new SqlCommand(CollationNames, connection);
-        var coarsest = await CoarsestPlainCollationsAsync(names, token);
+        var coarsest = await CoarsestCollationsAsync(names, plain, token);
         var batch = new StringBuilder("""
             SET NOCOUNT ON;
             CREATE TABLE #c (cp int PRIMARY KEY, ch nchar(1) NOT NULL);
@@ -270,16 +390,20 @@ public partial class BindingObservationTests
                 observed.Add(reader.GetInt32(0));
         }
 
-        var modelled = Enumerable.Range(1, 65535).Where(cp => cp is < 32 or > 126 && !char.IsSurrogate((char)cp) && NameComparison.MayStandForAscii((char)cp)).ToList();
+        var modelled = Enumerable.Range(1, 65535).Where(cp => cp is < 32 or > 126 && !char.IsSurrogate((char)cp) && (plain ? NameComparison.MayStandForAscii((char)cp) : NameComparison.MayStandForAsciiThere((char)cp))).ToList();
         Assert.NotEmpty(observed);
+        if (!plain)
+            observed.RemoveAll(cp => NameComparison.MayStandForAscii((char)cp));
         Assert.True(observed.SequenceEqual(modelled), $"observed, as ranges: {Ranges(observed)}");
     }
 
-    [Fact]
-    public async Task The_characters_outside_ascii_that_may_combine_with_an_ascii_one_are_exactly_these()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_characters_outside_ascii_that_may_combine_with_an_ascii_one_are_exactly_these(bool plain)
     {
         // Every character of the Basic Multilingual Plane outside printable ASCII (surrogates and NUL aside), after and before each printable ASCII character, under the
-        // coarsest collation of each designator outside NotPlain: the pairs it takes for something other than the two characters one
+        // coarsest collation of each designator, those outside NotPlain apart from those in it: the pairs it takes for something other than the two characters one
         // after the other, which a combining grapheme joiner between them gives. The joiner counts for nothing under each of them
         // (checked below; a soft hyphen counts under the version 80 and 90 collations), and no contraction spans it (checked with
         // Czech ch, Hungarian cs, Spanish ll and Tamazight k°, as Unicode means it to). A contraction a finer collation makes, the coarsest
@@ -308,7 +432,7 @@ public partial class BindingObservationTests
 
             """);
         await using var names = new SqlCommand(CollationNames, connection);
-        foreach (var chunk in (await CoarsestPlainCollationsAsync(names, token)).Chunk(500))
+        foreach (var chunk in (await CoarsestCollationsAsync(names, plain, token)).Chunk(500))
             batch.Append("INSERT INTO #chosen VALUES ").AppendJoin(",", chunk.Select(name => $"(N'{name}')")).Append(';');
         var others = Enumerable.Range(1, 65535).Where(cp => cp is < 32 or > 126 && !char.IsSurrogate((char)cp) && !NameComparison.MayStandForAscii((char)cp));
         foreach (var chunk in others.Chunk(900))
@@ -365,19 +489,21 @@ public partial class BindingObservationTests
 
         Assert.Empty(counted);
         Assert.Equal("", spanned);
-        var modelled = Enumerable.Range(1, 65535).Where(cp => cp is < 32 or > 126 && !char.IsSurrogate((char)cp) && NameComparison.MayCombineWithAscii((char)cp)).ToList();
+        var modelled = Enumerable.Range(1, 65535).Where(cp => cp is < 32 or > 126 && !char.IsSurrogate((char)cp) && (plain ? NameComparison.MayCombineWithAscii((char)cp) : NameComparison.MayCombineWithAsciiThere((char)cp))).ToList();
         Assert.NotEmpty(observed);
+        if (!plain)
+            observed.RemoveAll(cp => NameComparison.MayCombineWithAscii((char)cp));
         Assert.True(observed.SequenceEqual(modelled), $"observed, as ranges: {Ranges(observed)}");
     }
 
-    /// <summary>The collations that aren't binary, for <see cref="CoarsestPlainCollationsAsync"/>.</summary>
+    /// <summary>The collations that aren't binary, for <see cref="CoarsestCollationsAsync"/>.</summary>
     private const string CollationNames = "SELECT name FROM sys.fn_helpcollations() WHERE name NOT LIKE '%[_]BIN%';";
 
     /// <summary>
-    /// The coarsest collation of each designator outside NotPlain, from <paramref name="names"/>, which runs <see cref="CollationNames"/>: ignoring case, accents, kana type and width wherever it has such a
+    /// The coarsest collation of each designator outside NotPlain, or of each in it, from <paramref name="names"/>, which runs <see cref="CollationNames"/>: ignoring case, accents, kana type and width wherever it has such a
     /// collation, since what a finer one takes for one so does the coarser.
     /// </summary>
-    private static async Task<List<string>> CoarsestPlainCollationsAsync(SqlCommand names, CancellationToken token)
+    private static async Task<List<string>> CoarsestCollationsAsync(SqlCommand names, bool plain, CancellationToken token)
     {
         var collations = new List<string>();
         await using (var reader = await names.ExecuteReaderAsync(token))
@@ -387,7 +513,7 @@ public partial class BindingObservationTests
         }
 
         var coarsest = collations
-            .Where(name => NameComparison.For(name).SettlesAsciiNames)
+            .Where(name => NameComparison.For(name).SettlesAsciiNames == plain)
             .GroupBy(BareDesignator, StringComparer.Ordinal)
             .Select(each => each.OrderBy(Sensitivities).ThenBy(name => name.Length).ThenBy(name => name, StringComparer.Ordinal).First())
             .ToList();
@@ -443,7 +569,12 @@ public partial class BindingObservationTests
         const string contracting = "aAcChHsSzZdDlLyYnNgGjJoOeEtTiI";
         var names = new HashSet<string>(StringComparer.Ordinal);
         for (var c = '!'; c <= '~'; c++)
+        {
             names.Add(c.ToString());
+            if (!char.IsAsciiLetterOrDigit(c))
+                names.UnionWith([$"a{c}", $"{c}a", $"a{c}b", $"a{c}{c}b"]);
+        }
+
         foreach (var a in identifier)
         {
             foreach (var b in identifier)

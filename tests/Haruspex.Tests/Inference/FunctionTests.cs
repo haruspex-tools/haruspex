@@ -26,6 +26,11 @@ public partial class FunctionTests
     private static IrDocument Procedure(string body) =>
         InferProcedure.Infer("dbo.p", ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{body}"));
 
+    /// <summary>In a database whose collation's characters are a byte or a unit wide, so that a string cut by characters is as long as
+    /// they are many (<see cref="CharacterWidthTests"/> has the others).</summary>
+    private static IrDocument NarrowProcedure(string body) =>
+        InferProcedure.InferUnder("Latin1_General_100_CI_AS", "dbo.p", ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{body}"));
+
     // Stricter than IrNavigation.Fields: asserts one result, an array of rows.
     private static EquatableArray<IrField> Fields(IrDocument doc)
     {

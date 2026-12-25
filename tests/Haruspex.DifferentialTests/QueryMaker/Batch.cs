@@ -102,7 +102,7 @@ internal static partial class Batch
                 {
                     foreach (var reason in unknowns)
                         BatchReport.Count(report.UnknownsDescribed, reason.ToString());
-                    foreach (var (signature, message) in TypeDifferences(ir, target, described))
+                    foreach (var (signature, message) in TypeDifferences(ir, target, described, declared))
                         Note(report, new Finding(signature, message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)) { Declared = declared });
                 }
             }
@@ -170,7 +170,7 @@ internal static partial class Batch
 
                     if (ReturnedTypes.Columns(ir, target, results!).Any())
                         BatchReport.Count(report.ClaimsChecked, "type of a returned column");
-                    foreach (var (signature, message) in ReturnedTypes.Differences(ir, target, results!))
+                    foreach (var (signature, message) in ReturnedTypes.Differences(ir, target, results!, declared))
                         Note(report, new Finding(signature, message, procedure, procedure.Body, set, arguments) { Declared = declared });
                 }
 
@@ -504,15 +504,18 @@ internal static partial class Batch
         return described;
     }
 
-    /// <summary>Each column of the first rowset whose SQL type the IR gives differently from the server, as <c>DescribedTypeTests</c> checks the fixtures.</summary>
-    public static IEnumerable<(string Signature, string Message)> TypeDifferences(IrDocument ir, IrObject target, Dictionary<string, string> described)
+    /// <summary>Each column of the first rowset whose SQL type the IR gives differently from the server, as
+    /// <c>DescribedTypeTests</c> checks the fixtures, but for a string's length where the collation isn't declared
+    /// (<see cref="ReturnedTypes.IsWidest"/>).</summary>
+    public static IEnumerable<(string Signature, string Message)> TypeDifferences(IrDocument ir, IrObject target, Dictionary<string, string> described, bool declared)
     {
         if (target.Results is not [{ Encoding: IrEncoding.Rowset, Type: IrArray { Items: IrRef row } }, ..] || !ir.Types.TryGetValue(row.Name, out var type))
             yield break;
         foreach (var (field, i) in type.Fields.Select((f, i) => (f, i)))
         {
             var key = IrValidator.KeyOf(field, i);
-            if (field.Type is IrScalar { Sql: { } sql } && described.TryGetValue(key, out var server) && !string.Equals(sql, server, StringComparison.OrdinalIgnoreCase))
+            if (field.Type is IrScalar { Sql: { } sql } && described.TryGetValue(key, out var server) && !string.Equals(sql, server, StringComparison.OrdinalIgnoreCase)
+                && (declared || !ReturnedTypes.IsWidest(sql, server)))
             {
                 // Told apart by the two types' names, not their lengths or digits: decimal(20,4) for numeric(20,4) is one difference.
                 var (ours, theirs) = (sql.Split('(')[0], server.Split('(')[0]);
@@ -604,7 +607,7 @@ internal static partial class Batch
             if (finding.Signature.StartsWith("type", StringComparison.Ordinal))
             {
                 var described = await DescribeAsync(session, finding.Procedure.Name, CancellationToken.None).ConfigureAwait(false);
-                var difference = TypeDifferences(ir, target, described).FirstOrDefault(d => d.Signature == finding.Signature);
+                var difference = TypeDifferences(ir, target, described, finding.Declared).FirstOrDefault(d => d.Signature == finding.Signature);
                 Message = difference.Signature is null ? Message : difference.Message;
                 return difference.Signature is not null;
             }
@@ -625,7 +628,7 @@ internal static partial class Batch
                 return false;
             if (finding.Signature.StartsWith("returned type", StringComparison.Ordinal))
             {
-                var difference = ReturnedTypes.Differences(ir, target, results!).FirstOrDefault(d => d.Signature == finding.Signature);
+                var difference = ReturnedTypes.Differences(ir, target, results!, finding.Declared).FirstOrDefault(d => d.Signature == finding.Signature);
                 Message = difference.Signature is null ? Message : difference.Message;
                 return difference.Signature is not null;
             }

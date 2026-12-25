@@ -137,22 +137,24 @@ public static class StatementNames
     }
 
     /// <summary>
-    /// Whether an <c>ORDER BY</c> expression of a query is a column of its select list rather than of a source: a one-part name
-    /// the select list gives a column, or any one-part name where the select list has a star (SQL Server's rule).
+    /// Whether an <c>ORDER BY</c> expression of a query is a column of its select list rather than of a source, or may be: a one-part
+    /// name the select list may give a column, or any one-part name where the select list has a star (SQL Server's rule).
     /// </summary>
     /// <param name="query">The query.</param>
     /// <param name="expression">The ORDER BY expression.</param>
-    public static bool NamesSelectListColumn(QuerySpecification query, ScalarExpression expression)
+    /// <param name="names">How the database compares names.</param>
+    public static bool NamesSelectListColumn(QuerySpecification query, ScalarExpression expression, NameComparison names)
     {
         ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(names);
         if (expression is not ColumnReferenceExpression { MultiPartIdentifier.Identifiers: [var one] })
             return false;
         return query.SelectElements.Any(e => e is SelectStarExpression)
-            || query.SelectElements.Select(Listed).OfType<string>().Any(n => NameComparison.Folded.Equals(n, one.Value));
+            || query.SelectElements.Select(Listed).OfType<string>().Any(n => names.May(n, one.Value));
     }
 
     /// <summary>
-    /// Whether an <c>ORDER BY</c> expression, out of its parentheses, is a one-part name the select list gives a column, and which, null where that isn't
+    /// Whether an <c>ORDER BY</c> expression, out of its parentheses, is a one-part name the select list gives a column, or may, and which, null where that isn't
     /// sure: two columns have the name, a star may give another, or the database may tell the two names apart.
     /// </summary>
     /// <param name="query">The query, a set operation's first.</param>
@@ -164,8 +166,8 @@ public static class StatementNames
         ArgumentNullException.ThrowIfNull(names);
         if (expression is not ColumnReferenceExpression { MultiPartIdentifier.Identifiers: [var one] })
             return (false, null);
-        List<SelectScalarExpression> listed = [.. query.SelectElements.OfType<SelectScalarExpression>().Where(e => Listed(e) is { } name && NameComparison.Folded.Equals(name, one.Value))];
-        return (listed.Count > 0, listed is [var only] && names.Compare(Listed(only) ?? "", one.Value) == NameMatch.Same && !query.SelectElements.Any(e => e is SelectStarExpression) ? only : null);
+        List<SelectScalarExpression> listed = [.. query.SelectElements.OfType<SelectScalarExpression>().Where(e => Listed(e) is { } name && names.May(name, one.Value))];
+        return (listed.Count > 0, listed is [var only] && names.Is(Listed(only) ?? "", one.Value) && !query.SelectElements.Any(e => e is SelectStarExpression) ? only : null);
     }
 
     private static string? Listed(SelectElement element) => element switch

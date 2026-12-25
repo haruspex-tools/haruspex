@@ -240,6 +240,7 @@ internal sealed partial class Typer
         // below are for JSON held as text, so they are asked only where every result is surely that. CHOOSE is typed only where
         // folding is moot.
         var ofJson = Together(given.Select(r => OfTypeJson(r.Expression, r.Value, scope)));
+        given = [.. given.Select(r => (r.Expression, HeldInJson(r.Value, ofJson)))];
         var foldingMoot = ReferenceEquals(at, scope.FoldingMoot) || ReturnedAsRows(at, scope);
         if (ofJson is not false && at is not FunctionCall && !foldingMoot && given.Any(r => r.Value.IsLiveJson))
             return ofJson is true ? OfOneTypeJson(at, given, JsonNulls()) : NotModelled(at, MaybeOfTypeJson);
@@ -359,7 +360,7 @@ internal sealed partial class Typer
     {
         if (Strip(nullIf.FirstExpression) is NullLiteral)
             return NotModelled(nullIf, "NULLIF of the NULL literal is an error.");
-        var value = Expression(nullIf.FirstExpression, scope);
+        var value = Expression(nullIf.FirstExpression, Through(nullIf, nullIf.FirstExpression, scope));
         if (Strip(nullIf.SecondExpression) is NullLiteral || value.Shape is UnknownShape)
             return value;
         if (value.IsLiveJson)
@@ -476,6 +477,7 @@ internal sealed partial class Typer
         // Coalesce_over_json_built_from_rows_is_text_wherever_it_nests_at_every_level), as a CASE is (MayNestAsJson).
         var live = values.Any(v => v.IsLiveJson);
         var ofJson = Together(arguments.Zip(values, (a, v) => OfTypeJson(a, v, scope)));
+        values = [.. values.Select(v => HeldInJson(v, ofJson))];
         if (live && ofJson is not false && !ReferenceEquals(coalesce, scope.FoldingMoot))
             return ofJson is true ? OfOneTypeJson(coalesce, arguments.Zip(values), because) : NotModelled(coalesce, MaybeOfTypeJson);
         if (live && !ReferenceEquals(coalesce, scope.FoldingMoot) && !LastResultConstant(arguments[^1]))
@@ -518,6 +520,7 @@ internal sealed partial class Typer
     {
         if (second.Shape is UnknownShape)
             return second;
+        second = HeldInJson(second, OfTypeJson(a, first, scope));
         var (json, content) = JsonContent([(a, first), (b, second)]);
 
         // b is converted to a's type, whatever that is: cut to its length, and changed to its code page (MayChange).

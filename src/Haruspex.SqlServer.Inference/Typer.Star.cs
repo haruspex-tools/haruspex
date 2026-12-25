@@ -47,12 +47,13 @@ internal sealed partial class Typer
     /// <param name="at">Where it is read.</param>
     private RowColumn Read(StarColumn c, ReadScope scope, SourceLocation at) => c.Column switch
     {
-        TableColumn table => new RowColumn(c.Name, FromColumn(table, scope), at, table) { From = [SourceColumn(table)], Description = Described(table), HasPlainCollation = IsPlain(table) },
+        TableColumn table => new RowColumn(c.Name, FromColumn(table, scope), at, table) { From = [SourceColumn(table)], Description = Described(table), HasPlainCollation = IsPlain(table), Widths = WidthsOf(table, scope) },
         RelationColumn { Relation: XmlNodesCall } => new RowColumn(c.Name, NodeColumn(c.Name, at), at),
         RelationColumn relation => new RowColumn(c.Name, FromLocal(relation.Source, relation.Ordinal, scope, at), at)
         {
             From = scope.Of(relation.Source).From is { } traced && relation.Ordinal < traced.Count ? traced[relation.Ordinal] : [],
             Description = Described(relation, scope),
+            Widths = WidthsOf(relation, scope),
         },
         UnlistedColumn unlisted => new RowColumn(c.Name, FromLocal(unlisted.Source, -1, scope, at), at),
 

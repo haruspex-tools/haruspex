@@ -208,8 +208,12 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   its definition in another script (`ALTER PROCEDURE`, `DROP PROCEDURE`), or that changes a table anywhere (`ALTER TABLE …
   ALTER COLUMN`, `DROP TABLE`, a nested `CREATE TABLE`, a `SELECT … INTO`), is recorded as a `Redefinition`, not applied. Only a script's own procedures, functions and
   views are played in its order; an `ALTER PROCEDURE` or `ALTER VIEW` that no other script names stands
-  ([decision 0080](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0080-the-last-definition-in-a-script-stands.md)). Changes made only through code that would have to run, such as `EXEC sp_rename` or dynamic
-  SQL, are not seen.
+  ([decision 0080](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0080-the-last-definition-in-a-script-stands.md)).
+  What a script's own `EXEC sp_rename`, `ALTER SCHEMA … TRANSFER` or dynamic SQL does to a definition is not followed, so a claim
+  that rests on that definition may be wrong. It does count where it may make an object again by another spelling of its name
+  ([decision 0248](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)).
+  In a module's body, a query file or a deployment script such statements do count, dynamic SQL where its text is all literals
+  ([decision 0217](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
 - **No name resolution or typing.** What a reference in a body points to, and what type an expression has, are questions
   for a semantic layer over the model.
 

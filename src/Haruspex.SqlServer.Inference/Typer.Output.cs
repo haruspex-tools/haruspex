@@ -44,7 +44,10 @@ internal sealed partial class Typer
                 [.. named.Select(c => c.Column is { } column
                     ? FromColumn(new TableColumn(source, table, column), statement, proposed?.Invoke(column) == true ? because : null)
                     : Value.Unknown(NotWritten(pseudo, c.Name, table, at)))],
-                null);
+                null)
+            {
+                Widths = [.. named.Select(c => c.Column is { } column ? DeclaredWidths(column, DatabaseWidths) : CharacterWidths.Unknown)],
+            };
         }
 
         LocalRelationValues values;

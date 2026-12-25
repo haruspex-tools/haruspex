@@ -132,6 +132,10 @@ internal sealed partial class Walker
             _ => null,
         };
 
+        // Of a length the collation decides, only what the shortest it may be doesn't fit is surely cut.
+        if (from is not null && returned.ShortestLength is { } shortest)
+            from = ScalarType.CharacterString(from.IsNational, varying: true, shortest);
+
         string? why = null;
         if (to is not null && from is not null)
         {

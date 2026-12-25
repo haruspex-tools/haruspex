@@ -199,7 +199,7 @@ public partial class RefusedConversionObservationTests
         // A column named twice in a list (264), in its place among them.
         "INSERT INTO @t (i, i) SELECT 1, @g",
         "INSERT INTO @t (i, i) SELECT @g, 1",
-        "INSERT INTO @t (i, [I ]) VALUES (1, 2)",
+        "INSERT INTO @t (i, [i ]) VALUES (1, 2)",
         "INSERT INTO @t (i, j, i) VALUES (1, @g, 2)",
         "INSERT INTO @t (i, i, j) VALUES (1, 2, @g)",
         "INSERT INTO @t (i, i) VALUES (1, 2), (@g, 3)",
@@ -342,9 +342,12 @@ public partial class RefusedConversionObservationTests
     /// <summary>
     /// Statements and definitions the server refuses and haruspex says nothing of (docs/decisions/0234, "Left out"): an error it doesn't check, which
     /// comes before the conversion's or in its place; a type or a table it doesn't know; and a name that isn't there, beside which no refusal is sure.
+    /// A column of a table variable named in two cases is refused by a server whose collation ignores case, and no source says it does
+    /// (docs/decisions/0248).
     /// </summary>
     private static readonly string[] Unsaid =
     [
+        "INSERT INTO @t (i, [I ]) VALUES (1, 2)",
         "INSERT INTO dbo.vw (id, id) VALUES (1, 2)",
         "INSERT INTO dbo.syn (id, id) VALUES (1, 2)",
         "WITH q AS (SELECT i FROM @t) INSERT INTO q (i, i) VALUES (1, 2)",

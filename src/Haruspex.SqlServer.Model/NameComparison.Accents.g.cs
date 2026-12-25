@@ -516,7 +516,6 @@ public sealed partial class NameComparison
         ["Maltese_100"] = 27,
         ["Modern_Spanish"] = 28,
         ["Modern_Spanish_100"] = 29,
-        ["Mohawk_100"] = 1,
         ["Nepali_100"] = 1,
         ["Norwegian_100"] = 30,
         ["Pashto_100"] = 1,

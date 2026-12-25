@@ -290,10 +290,11 @@ internal static class ModuleRun
         var collation = plan.Config.Collation;
         var descriptions = plan.Config.Descriptions;
         var level = plan.Config.CompatibilityLevel;
-        var project = plan.Folders ? SqlProject.LoadFolders(plan.Config.Directory, plan.Shown, collation, plan.Named.Count == plan.Sources.Count ? plan.Named : null, descriptions, level, read)
-            : package ? SqlProject.LoadPackage(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level, read)
-            : projectFile ? SqlProject.LoadProject(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level, read)
-            : SqlProject.Load(plan.Source, collation, descriptions, level, read);
+        var catalog = plan.Config.CatalogCollation;
+        var project = plan.Folders ? SqlProject.LoadFolders(plan.Config.Directory, plan.Shown, collation, plan.Named.Count == plan.Sources.Count ? plan.Named : null, descriptions, level, read, catalog)
+            : package ? SqlProject.LoadPackage(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level, read, catalog)
+            : projectFile ? SqlProject.LoadProject(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level, read, catalog)
+            : SqlProject.Load(plan.Source, collation, descriptions, level, read, catalog);
         IEnumerable<Diagnostic> unused = package || projectFile || plan.Config.References.Count == 0
             ? []
             : [CliCodes.ReferencesUnused.At(plan.Config.Location, plan.Folders
@@ -302,11 +303,14 @@ internal static class ModuleRun
         IEnumerable<Diagnostic> overruled = collation is null || string.Equals(project.DefaultCollation, collation, StringComparison.OrdinalIgnoreCase)
             ? []
             : [CliCodes.CollationOverruled.At(plan.Config.Location, $"\"collation\" is {collation}, but {Path.GetFileName(plan.Source)} records {project.DefaultCollation}, which is the one used.")];
+        IEnumerable<Diagnostic> overruledCatalog = catalog is null || project.CatalogCollation == catalog
+            ? []
+            : [CliCodes.CollationOverruled.At(plan.Config.Location, $"\"catalogCollation\" is {catalog}, but {Path.GetFileName(plan.Source)} records {project.CatalogCollation}, which is the one used.")];
         IEnumerable<Diagnostic> overruledLevel = level is null || project.CompatibilityLevel == level
             ? []
             : [CliCodes.CompatibilityLevelOverruled.At(plan.Config.Location, $"\"compatibilityLevel\" is {level}, but {Path.GetFileName(plan.Source)} records {project.CompatibilityLevel}, which is the one used.")];
         IEnumerable<Diagnostic> beside = queries is Failed<IReadOnlyList<QueryFile>> failed && project.Diagnostics.Any(d => d.IsError) ? failed.Diagnostics : [];
-        return Outcome.Of(new Loaded(plan, project, queries), [.. unused, .. overruled, .. overruledLevel, .. project.Diagnostics.Select(d => Rooted(d, project)), .. beside]);
+        return Outcome.Of(new Loaded(plan, project, queries), [.. unused, .. overruled, .. overruledCatalog, .. overruledLevel, .. project.Diagnostics.Select(d => Rooted(d, project)), .. beside]);
     }
 
     /// <summary>

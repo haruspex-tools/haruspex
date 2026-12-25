@@ -47,13 +47,13 @@ internal sealed partial class Typer
         TypeOf(value) is { IsString: true } type ? type : null;
 
     /// <summary>
-    /// <c>LTRIM</c>, <c>RTRIM</c>, <c>TRIM</c>, <c>UPPER</c> and <c>LOWER</c>: the string's length, varying (char becomes
+    /// <c>LTRIM</c>, <c>RTRIM</c> and <c>TRIM</c>: the string's length, varying (char becomes
     /// varchar), max staying max; with characters to trim, nvarchar if either is. NULL when an argument is (observed:
     /// Trimming_and_case_keep_the_strings_length_and_make_a_fixed_length_string_varying). The values change, so no CHECK set holds.
     /// </summary>
     private Value Trim(FunctionCall call, ScalarExpression text, ScalarExpression? characters, ReadScope scope)
     {
-        var (values, unknown) = Arguments(characters is null ? [text] : [text, characters], scope);
+        var (values, unknown) = Arguments(characters is null ? [text] : [text, characters], Through(call, text, scope));
         if (unknown is not null)
             return unknown;
         if (StringOf(values[0]) is not { } type || (characters is not null && StringOf(values[1]) is null))
@@ -63,17 +63,37 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// <c>LEFT</c>, <c>RIGHT</c> and <c>SUBSTRING</c>: the string's type made varying, as long as an integer literal length when
-    /// that is shorter (at least 1), max staying max; NULL when an argument is; past the end it is <c>''</c> (observed:
+    /// <c>UPPER</c> and <c>LOWER</c>: the string made varying, NULL when it is. An <c>nvarchar</c> keeps its length; a
+    /// <c>varchar</c> is as long as that many of its collation's widest characters, up to 8000 bytes, since a letter may take
+    /// more bytes in its other case (observed: A_string_cut_by_characters_is_as_long_as_its_collation_s_widest_allow). The
+    /// values change, so no CHECK set holds.
+    /// </summary>
+    private Value Cased(FunctionCall call, ReadScope scope)
+    {
+        var text = call.Parameters[0];
+        var value = Expression(text, Through(call, text, scope));
+        if (value.Shape is UnknownShape)
+            return value;
+        if (StringOf(value) is not { } type)
+            return NotModelled(call, "an argument that is not a string is not modelled.");
+        return type.IsMax || type.IsNational
+            ? Typed(ScalarType.CharacterString(type.IsNational, varying: true, type.Length), value.NullableBecause, call)
+            : ByCharacters(call, text, WidthsOf(text, scope), national: false, w => Math.Min(type.Length * w, BuiltInType.MostBytes), value.NullableBecause, scope);
+    }
+
+    /// <summary>
+    /// <c>LEFT</c>, <c>RIGHT</c> and <c>SUBSTRING</c>: the string's type made varying, as long as an integer literal length,
+    /// counted in its collation's widest characters (<see cref="ByCharacters"/>), when that is shorter (at least 1), max
+    /// staying max; NULL when an argument is; past the end it is <c>''</c> (observed:
     /// Left_right_and_substring_are_as_long_as_a_literal_length_allows). A length the server never folds gives the string's
-    /// length, and one it may fold is not modelled (<see cref="MayBeFolded"/>). A start or a length wider than int may overflow. Of a
-    /// binary value, by the same rule, <c>SUBSTRING</c> is varbinary, and <c>LEFT</c> and <c>RIGHT</c>, which convert it to
-    /// varchar first, are varchar (observed:
+    /// length, and one it may fold is not modelled (<see cref="MayBeFolded"/>). A start or a length wider than int may
+    /// overflow. Of a binary value, by the same rule, <c>SUBSTRING</c> is varbinary, and <c>LEFT</c> and <c>RIGHT</c>, which
+    /// convert it to varchar first, are varchar (observed:
     /// Substring_of_a_binary_value_is_varbinary_and_left_and_right_varchar_as_long_as_a_literal_length_allows).
     /// </summary>
     private Value Part(TSqlFragment call, ScalarExpression text, IReadOnlyList<ScalarExpression> others, ScalarExpression length, ReadScope scope)
     {
-        var (values, unknown) = Arguments([text, .. others], scope);
+        var (values, unknown) = Arguments([text, .. others], Through(call, text, scope));
         if (unknown is not null)
             return unknown;
         if ((StringOf(values[0]) ?? (TypeOf(values[0]) is { IsBinary: true } bytes ? bytes : null)) is not { } type)
@@ -88,7 +108,7 @@ internal sealed partial class Typer
         if (others.Select((e, i) => Strip(e) is NullLiteral || Read(TypeOf(values[i + 1]))).Any(ok => !ok))
             return NotModelled(call, "SQL Server refuses a start or a length of this type.");
 
-        var n = type.Length;
+        long? literalLength = null;
         if (!type.IsMax)
         {
             if (LiteralOf(length) is ({ } literal and IntegerLiteral, var negative))
@@ -96,7 +116,7 @@ internal sealed partial class Typer
                 // A negative length is an error (536); 0 gives '' of length 1.
                 if (negative || !long.TryParse(literal.Value, out var given))
                     return NotModelled(call, "a negative length is an error.");
-                n = (int)Math.Clamp(given, 1, type.Length);
+                literalLength = given;
             }
             else if (MayBeFolded(call, length) is { } folded)
             {
@@ -106,8 +126,11 @@ internal sealed partial class Typer
 
         // A start or a length wider than int may overflow it (FitsInt).
         var overflows = others.Select((e, i) => !FitsInt(values[i + 1], e)).Any(o => o);
-        var part = type.IsBinary && call is FunctionCall ? ScalarType.ByteString(varying: true, n) : ScalarType.CharacterString(type.IsNational, varying: true, n);
-        return Typed(part, overflows ? NullReasons.Join(Reasons(values), Overflow(call)) : Reasons(values), call);
+        var because = overflows ? NullReasons.Join(Reasons(values), Overflow(call)) : Reasons(values);
+        int Of(int width) => literalLength is { } n ? (int)Math.Clamp(Math.Min(n, type.Length) * width, 1, type.Length) : type.Length;
+        return type.IsBinary && call is FunctionCall
+            ? Typed(ScalarType.ByteString(varying: true, Of(1)), because, call)
+            : ByCharacters(call, text, WidthsOf(text, scope), type.IsNational, Of, because, scope);
     }
 
     /// <summary>
@@ -140,10 +163,11 @@ internal sealed partial class Typer
     /// holds, and with no range, since it counts the form the server stores (observed:
     /// Datalength_is_an_int_over_every_type_without_a_scalar_model_and_null_only_when_its_argument_is). Its type is asked of
     /// <see cref="OperandTypes"/>, since JSON of the type json gives an int and JSON held as nvarchar(max) a bigint.
+    /// Both read a string of any length (<see cref="AnyLength"/>).
     /// </remarks>
     private Value Length(FunctionCall call, ScalarExpression argument, ReadScope scope, bool bytes)
     {
-        var given = Selected(argument, scope);
+        var given = Selected(argument, scope.LengthMootAt(Strip(argument)));
         if (bytes && Opaque(argument, given, scope) is not null)
             return Typed(ScalarType.Of(BuiltInType.Int), given.NullableBecause, call);
         var value = given.AsOperand();
@@ -351,8 +375,9 @@ internal sealed partial class Typer
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: STRING_SPLIT of a value that is not a string is not modelled.", at));
 
         var value = Typed(ScalarType.CharacterString(text.IsNational || separator.IsNational, varying: true, text.IsMax ? -1 : text.Length), [], reference);
+        var widths = WidthsOf(reference.Parameters[0], scope).Meet(WidthsOf(reference.Parameters[1], scope));
         return columns.Count == 1
-            ? new LocalRelationValues(columns, [value], null)
-            : new LocalRelationValues(columns, [value, Within(Typed(ScalarType.Of(BuiltInType.BigInt), [], reference), 1, long.MaxValue, "STRING_SPLIT")], null);
+            ? new LocalRelationValues(columns, [value], null) { Widths = [widths] }
+            : new LocalRelationValues(columns, [value, Within(Typed(ScalarType.Of(BuiltInType.BigInt), [], reference), 1, long.MaxValue, "STRING_SPLIT")], null) { Widths = [widths, CharacterWidths.Unknown] };
     }
 }

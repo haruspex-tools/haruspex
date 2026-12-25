@@ -8,7 +8,11 @@
 // - Several result sets are a tuple in their order, or an object of them by name, where the driver gives recordsets.
 
 export interface SaleLettersRow {
-  letters: string
+  /**
+   * May be null: it rests on a value whose type is unknown, so nothing is proved of it (unknown).
+   * Why: haruspex explain flow.sale_letters letters
+   */
+  letters: string | null
   notes: string | null
   /**
    * May be null: it is, or may be, the NULL literal (null-literal).

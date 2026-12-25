@@ -245,6 +245,249 @@ public partial class JsonConstructorTests
             ("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT {select} AS r FROM dbo.e AS e;"));
     }
 
+    /// <summary>What <paramref name="select"/> holds as JSON, with the caller's options declared on or not declared.</summary>
+    private static IrType? Ranged(string select, bool overflowIsAnError) =>
+        Assert.IsType<IrJsonText>(Field(RangedDocument(select, overflowIsAnError), "r").Type).Content;
+
+    private static IrDocument RangedDocument(string select, bool overflowIsAnError)
+    {
+        const string W = "CREATE TABLE dbo.w (id int NOT NULL PRIMARY KEY, j json NOT NULL, jn json NULL, v vector(2) NOT NULL, f float NOT NULL, r real NOT NULL, x sql_variant NOT NULL, n int NULL);";
+        const string Held = "CREATE FUNCTION dbo.held (@i int) RETURNS json AS BEGIN RETURN (SELECT CAST(N'[1,2]' AS vector(2))); END";
+        return InferProcedure.Infer("dbo.p", overflowIsAnError ? new SessionOptions(AnsiWarnings: true) : new SessionOptions(), ("w.sql", W), ("held.sql", Held), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{select}"));
+    }
+
+    // Observed in A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json: json leaves out an item of a vector past its
+    // range with the caller's options off, wherever the server converts the vector.
+    [Theory]
+    [InlineData("SELECT CASE WHEN w.id = 1 THEN json_object('b': w.j) ELSE w.v END AS r FROM dbo.w AS w;")]
+    [InlineData("SELECT iif(w.id = 1, w.v, json_object('b': w.j)) AS r FROM dbo.w AS w;")]
+    [InlineData("SELECT coalesce(iif(w.id = 1, json_object('b': w.j), NULL), w.v) AS r FROM dbo.w AS w;")]
+    [InlineData("SELECT isnull(iif(w.id = 1, json_object('b': w.j), NULL), w.v) AS r FROM dbo.w AS w;")]
+    [InlineData("SELECT json_query(CASE WHEN w.id = 1 THEN json_object('b': w.j) ELSE w.v END) AS r FROM dbo.w AS w;")]
+    [InlineData("SELECT json_query(choose(w.id, json_object('b': w.j), w.v)) AS r FROM dbo.w AS w;")]
+    [InlineData("SELECT json_query(coalesce(w.v, json_object('b': w.j))) AS r FROM dbo.w AS w;")]
+    [InlineData("SELECT json_object('b': w.j) AS r FROM dbo.w AS w UNION ALL SELECT w.v FROM dbo.w AS w;")]
+    [InlineData("SELECT json_array(w.v, w.j) AS r FROM dbo.w AS w;")]
+    [InlineData("SELECT json_array(w.v RETURNING json) AS r FROM dbo.w AS w;")]
+    [InlineData("SELECT dbo.held(w.id) AS r FROM dbo.w AS w;")]
+    public void A_vector_the_server_converts_to_json_may_lose_items_unless_an_overflow_is_an_error(string select)
+    {
+        Assert.Equal((2, 2), Vector(Ranged(select, overflowIsAnError: true)));
+        Assert.Equal((null, 2), Vector(Ranged(select, overflowIsAnError: false)));
+
+        static (int?, int?) Vector(IrType? type) => type switch
+        {
+            IrUnion union => Vector(Assert.Single(union.Variants, v => v is IrArray)),
+            IrTuple tuple => Vector(tuple.Items[0].Type),
+            _ => Assert.IsType<IrArray>(type) is var array ? (array.MinItems, array.MaxItems) : default,
+        };
+    }
+
+    [Theory]
+    [InlineData("SELECT CASE WHEN w.id = 1 THEN json_object('b': w.id) ELSE w.v END AS r FROM dbo.w AS w;")]
+    [InlineData("SELECT json_array(w.v) AS r FROM dbo.w AS w;")]
+    public void A_vector_beside_or_in_json_held_as_text_keeps_its_items(string select)
+    {
+        var held = Ranged(select, overflowIsAnError: false);
+        var array = Assert.IsType<IrArray>(held is IrTuple tuple ? tuple.Items[0].Type : Assert.Single(Assert.IsType<IrUnion>(held).Variants, v => v is IrArray));
+        Assert.Equal((2, 2), (array.MinItems, array.MaxItems));
+    }
+
+    // The same test: a float, a real and a sql_variant holding one are left out of a json_array of the type json, under NULL ON NULL too.
+    [Theory]
+    [InlineData("json_array(w.f, 1, w.j)", 2, 3, false)]
+    [InlineData("json_array(w.r, 1 RETURNING json)", 1, 2, false)]
+    [InlineData("json_array(w.x, 1, w.j)", 2, 3, false)]
+    [InlineData("json_array(w.f RETURNING json)", null, 1, false)]
+    [InlineData("json_array(w.f, w.n, w.j)", 1, 3, false)]
+    [InlineData("json_array(w.f, w.n, w.j NULL ON NULL)", 2, 3, true)]
+    public void A_number_json_may_leave_out_makes_json_array_an_array_unless_an_overflow_is_an_error(string built, int? fewest, int most, bool nulls)
+    {
+        var array = Assert.IsType<IrArray>(Ranged($"SELECT {built} AS r FROM dbo.w AS w;", overflowIsAnError: false));
+        Assert.Equal((fewest, most, nulls), (array.MinItems, array.MaxItems, array.ItemsNullableBecause.Count > 0));
+        if (!built.Contains("w.n,", StringComparison.Ordinal) || nulls)
+            Assert.IsType<IrTuple>(Ranged($"SELECT {built} AS r FROM dbo.w AS w;", overflowIsAnError: true));
+    }
+
+    [Theory]
+    [InlineData("json_array(w.f, 1)")]
+    [InlineData("json_array(w.id, CAST(w.f AS decimal(38,4)), w.j)")]
+    public void A_json_array_that_leaves_out_no_number_is_still_a_tuple(string built) =>
+        Assert.IsType<IrTuple>(Ranged($"SELECT {built} AS r FROM dbo.w AS w;", overflowIsAnError: built.Contains("decimal", StringComparison.Ordinal)));
+
+    // Observed in Json_object_of_the_type_json_leaves_out_the_key_of_a_number_past_its_range.
+    [Theory]
+    [InlineData("json_object('j': w.j, 'k': w.f)", IrPresence.OmittedWhenNull)]
+    [InlineData("json_object('j': w.j, 'k': w.f ABSENT ON NULL)", IrPresence.OmittedWhenNull)]
+    [InlineData("json_object('a': 1, 'k': w.r RETURNING json)", IrPresence.OmittedWhenNull)]
+    [InlineData("json_object('j': w.j, 'k': w.x)", IrPresence.OmittedWhenNull)]
+    [InlineData("json_object('j': w.j, 'k': nullif(w.f, 2))", IrPresence.Optional)]
+    [InlineData("json_object('j': w.j, 'k': nullif(w.f, 2) ABSENT ON NULL)", IrPresence.OmittedWhenNull)]
+    public void A_key_json_object_may_leave_out_with_its_number_says_so_unless_an_overflow_is_an_error(string built, IrPresence presence)
+    {
+        var key = Key(built, overflowIsAnError: false);
+        Assert.Equal(presence, key.Presence);
+        Assert.Contains(IrNullRule.ArithmeticOverflow, Rules(key.NullableBecause));
+        Assert.DoesNotContain(IrNullRule.ArithmeticOverflow, Rules(Key(built, overflowIsAnError: true).NullableBecause));
+    }
+
+    [Theory]
+    [InlineData("json_object('a': 1, 'k': w.f)")]
+    [InlineData("json_object('j': w.j, 'k': CAST(w.id AS decimal(38,4)))")]
+    [InlineData("json_object('j': w.j, 'k': w.v)")]
+    public void A_key_json_object_always_writes_is_always_there(string built) =>
+        Assert.Equal((IrPresence.Always, false), (Key(built, overflowIsAnError: built.Contains("decimal", StringComparison.Ordinal)).Presence, Key(built, overflowIsAnError: built.Contains("decimal", StringComparison.Ordinal)).Nullable));
+
+    // Observed by hand only, as the server may end the connection: once a number is left out, no key after it is found.
+    [Theory]
+    [InlineData("json_object('j': w.j, 'f': w.f, 'k': w.id)", IrPresence.OmittedWhenNull)]
+    [InlineData("json_object('j': w.j, 'f': w.f, 'm': 1, 'k': w.n)", IrPresence.Optional)]
+    [InlineData("json_object('j': w.j, 'f': w.f, 'm': 1, 'k': w.n ABSENT ON NULL)", IrPresence.OmittedWhenNull)]
+    public void A_key_after_a_number_json_object_may_leave_out_may_be_left_out_too(string built, IrPresence presence)
+    {
+        Assert.Equal(presence, Key(built, overflowIsAnError: false).Presence);
+        Assert.DoesNotContain(IrNullRule.ArithmeticOverflow, Rules(Key(built, overflowIsAnError: true).NullableBecause));
+        Assert.Equal(IrPresence.Always, SubField(RangedDocument($"SELECT {built} AS r FROM dbo.w AS w;", overflowIsAnError: false), "j").Presence);
+        Assert.NotEmpty(Field(RangedDocument($"SELECT json_value({built}, '$.k') AS r FROM dbo.w AS w;", overflowIsAnError: false), "r").NullableBecause);
+    }
+
+    [Fact]
+    public void Json_value_of_a_key_json_object_may_leave_out_may_be_null()
+    {
+        Assert.Equal([IrNullRule.JsonNullOrAbsent], Rules(Field(RangedDocument("SELECT json_value(json_object('j': w.j, 'k': w.f), '$.k') AS r FROM dbo.w AS w;", overflowIsAnError: false), "r").NullableBecause));
+        Assert.Empty(Field(RangedDocument("SELECT json_value(json_object('j': w.j, 'k': w.f), '$.k') AS r FROM dbo.w AS w;", overflowIsAnError: true), "r").NullableBecause);
+    }
+
+    [Fact]
+    public void A_key_json_object_may_leave_out_or_write_as_null_is_explained_by_the_range_of_json()
+    {
+        var doc = RangedDocument("SELECT json_object('j': w.j, 'k': nullif(w.f, 2)) AS r FROM dbo.w AS w;", overflowIsAnError: false);
+        Assert.Equal(IrFieldText.JsonLeavesOutANumber, IrFieldText.LeftOutWhateverItsValue(doc, SubField(doc, "k")));
+    }
+
+    private static IrField Key(string built, bool overflowIsAnError) => SubField(RangedDocument($"SELECT {built} AS r FROM dbo.w AS w;", overflowIsAnError), "k");
+
+    // Observed in A_path_to_an_item_that_closes_up_over_a_null_finds_the_one_after_it: the first item may be left out, and what is then
+    // first is not known.
+    [Theory]
+    [InlineData("json_query(json_array({0}, j.body), '$[0]')", "")]
+    [InlineData("json_query(json_array({0}, json_query(j.note)), '$[0]')", "")]
+    [InlineData("json_query(json_array({0}, json_query(j.note)), 'strict $[0]')", "")]
+    [InlineData("q.v", "CROSS APPLY OPENJSON(json_array({0}, j.body)) WITH (v nvarchar(max) '$' AS JSON) AS q")]
+    [InlineData("q.z", "CROSS APPLY OPENJSON(json_array({0}, j.body), '$[0]') WITH (z nvarchar(max) '$.z' AS JSON) AS q")]
+    public void A_path_that_may_find_an_item_not_known_is_not_claimed_to_find_the_one_that_is(string read, string from)
+    {
+        const string Item = "json_query(CASE WHEN j.id = 1 THEN json_object('z': json_object('y': 1)) END)";
+        const string J = "CREATE TABLE dbo.j (id int NOT NULL PRIMARY KEY, body json NOT NULL, note nvarchar(max) NOT NULL);";
+        var known = Read("json_object('z': json_object('y': 2))");
+        Assert.True(known.Type is IrJsonText { Content: not null }, $"{known.Type}");
+        var field = Read(null);
+        Assert.True(field.Type is IrUnknownType or IrJsonText { Content: null } or IrScalar, $"{field.Type}");
+
+        IrField Read(string? second)
+        {
+            string Of(string text) => (second is null ? text : text.Replace("json_query(j.note)", second, StringComparison.Ordinal).Replace("j.body", second, StringComparison.Ordinal)).Replace("{0}", Item, StringComparison.Ordinal);
+            return Field(InferProcedure.Infer("dbo.p", ("j.sql", J), ("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT {Of(read)} AS r FROM dbo.j AS j {Of(from)};")), "r");
+        }
+    }
+
+    // Observed in Openjson_gives_the_object_it_opens_as_json_only_from_the_type_json.
+    [Theory]
+    [InlineData("json_object('z': j.id)", "$", null)]
+    [InlineData("json_object('z': j.id)", "strict $", null)]
+    [InlineData("json_object('k': json_object('z': j.id)), '$.k'", "$", null)]
+    [InlineData("json_object('z': j.id RETURNING json)", "$", false)]
+    [InlineData("json_object('k': json_object('z': j.id), 'b': j.body), '$.k'", "strict $", false)]
+    [InlineData("json_array(json_object('z': j.id))", "$", false)]
+    [InlineData("json_query(CASE WHEN j.id = 1 THEN json_object('z': j.id) ELSE json_array(json_object('z': j.id)) END)", "$", true)]
+    [InlineData("json_query(CASE WHEN j.id = 1 THEN json_object('z': j.id) ELSE json_array(json_object('z': j.id)) END)", "strict $", false)]
+    public void The_object_openjson_opens_is_given_as_json_only_from_the_type_json(string document, string path, bool? mayBeNull)
+    {
+        var field = Field(InferProcedure.Infer("dbo.p", ("j.sql", "CREATE TABLE dbo.j (id int NOT NULL PRIMARY KEY, body json NOT NULL);"), ("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT q.v AS r FROM dbo.j AS j CROSS APPLY OPENJSON({document}) WITH (v nvarchar(max) '{path}' AS JSON) AS q;")), "r");
+        if (mayBeNull is null)
+            Assert.True(field.Type is IrJsonText { Content: null } or IrUnknownType, $"{field.Type}");
+        else
+            Assert.NotNull(Assert.IsType<IrJsonText>(field.Type).Content);
+        Assert.Equal(mayBeNull ?? true, field.NullableBecause.Count > 0);
+    }
+
+    [Fact]
+    public void A_path_that_may_find_a_recursive_functions_json_is_claimed_to_find_that_too()
+    {
+        const string Tree = """
+            CREATE FUNCTION dbo.tree (@id int) RETURNS nvarchar(max) AS
+            BEGIN
+                RETURN (SELECT t.id, json_query(dbo.tree(t.id)) AS below FROM dbo.t AS t WHERE t.parent = @id FOR JSON PATH);
+            END
+            """;
+        var doc = InferProcedure.Infer("dbo.p", ("t.sql", "CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, parent int NULL);"), ("tree.sql", Tree), ("p.sql", """
+            CREATE PROCEDURE dbo.p AS
+            SELECT json_query(json_array(json_query(CASE WHEN t.id = 1 THEN json_object('z': 1) END), json_query(dbo.tree(t.id))), '$[0]') AS r FROM dbo.t AS t;
+            """));
+        var union = Assert.IsType<IrUnion>(Assert.IsType<IrJsonText>(Field(doc, "r").Type).Content);
+        Assert.Equal(2, union.Variants.Count);
+    }
+
+    [Fact]
+    public void A_path_that_may_find_a_recursive_functions_object_is_claimed_to_find_that_too()
+    {
+        // Without its array the function's own object is what the path finds, not a list of them. Observed: the second row gives {"id":3}.
+        const string Tree = """
+            CREATE FUNCTION dbo.tree (@id int) RETURNS nvarchar(max) AS
+            BEGIN
+                RETURN (SELECT TOP (1) t.id, json_query(dbo.tree(t.id)) AS below FROM dbo.w AS t WHERE t.parent = @id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
+            END
+            """;
+        var doc = InferProcedure.Infer("dbo.p", ("w.sql", "CREATE TABLE dbo.w (id int NOT NULL PRIMARY KEY, parent int NULL);"), ("tree.sql", Tree), ("p.sql", """
+            CREATE PROCEDURE dbo.p AS
+            SELECT json_query(json_array(json_query(CASE WHEN w.id = 1 THEN json_object('z': 1) END), json_query(dbo.tree(w.id))), '$[0]') AS r FROM dbo.w AS w;
+            """));
+        var union = Assert.IsType<IrUnion>(Assert.IsType<IrJsonText>(Field(doc, "r").Type).Content);
+        Assert.Equal(2, union.Variants.Count);
+        Assert.Contains(new IrRef("TreeNode"), union.Variants);
+    }
+
+    [Fact]
+    public void A_number_past_the_range_of_json_may_be_left_out_of_a_constructor_whose_type_is_not_known()
+    {
+        // The column is of a database the source doesn't hold, so it may be of the type json, which makes the constructor json too. Observed with
+        // one that is and both options off: json_value of $.k is NULL and json_path_exists 0.
+        const string Built = "json_object('a': json_query(m.c), 'k': w.f)";
+        var doc = InferProcedure.Infer("dbo.p", ("w.sql", "CREATE TABLE dbo.w (id int NOT NULL PRIMARY KEY, f float NOT NULL);"), ("p.sql", $"""
+            CREATE PROCEDURE dbo.p AS
+            SELECT {Built} AS r, json_value({Built}, '$.k') AS k FROM dbo.w AS w CROSS JOIN other.dbo.m AS m;
+            """));
+
+        Assert.Equal(IrPresence.OmittedWhenNull, SubField(doc, "k").Presence);
+        Assert.NotEmpty(Field(doc, "k").NullableBecause);
+    }
+
+    [Fact]
+    public void The_object_openjson_opens_may_not_be_given_as_json_where_its_type_is_not_known()
+    {
+        // Observed: NULL in every row, as over any object held as text.
+        var field = Field(InferProcedure.Infer("dbo.p", ("w.sql", "CREATE TABLE dbo.w (id int NOT NULL PRIMARY KEY);"), ("p.sql", """
+            CREATE PROCEDURE dbo.p AS
+            SELECT q.v AS r FROM dbo.w AS w
+            CROSS APPLY OPENJSON(json_query(ISNULL(CASE WHEN w.id = 1 THEN json_object('z': w.id) END, json_object('z': w.id)))) WITH (v nvarchar(max) '$' AS JSON) AS q;
+            """)), "r");
+
+        Assert.NotEmpty(field.NullableBecause);
+    }
+
+    // Observed in Json_modify_of_the_type_json_does_not_write_a_number_past_its_range.
+    [Theory]
+    [InlineData("json_modify(json_object('b': w.j), '$.x', w.f)")]
+    [InlineData("json_modify(json_object('b': w.j), '$.b', w.r)")]
+    [InlineData("json_modify(json_array(w.j, 1), '$[1]', w.x)")]
+    public void A_number_json_modify_may_not_write_into_the_type_json_leaves_its_shape_unknown_unless_an_overflow_is_an_error(string built)
+    {
+        Assert.Null(Ranged($"SELECT {built} AS r FROM dbo.w AS w;", overflowIsAnError: false));
+        if (!built.Contains("w.x", StringComparison.Ordinal))
+            Assert.NotNull(Ranged($"SELECT {built} AS r FROM dbo.w AS w;", overflowIsAnError: true));
+        Assert.IsType<IrRef>(Ranged("SELECT json_modify(json_object('b': w.id), '$.x', w.f) AS r FROM dbo.w AS w;", overflowIsAnError: false));
+    }
+
     /// <summary>Asserts that the key <paramref name="name"/> isn't claimed to hold a string.</summary>
     private static void NeverText(IrDocument doc, string name)
     {

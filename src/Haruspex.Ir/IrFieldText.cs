@@ -17,6 +17,12 @@ public static class IrFieldText
     public const string KeyLeftOutWhenNull = "FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null";
 
     /// <summary>
+    /// Why a key of a number, or a key after it, is left out of JSON of SQL Server's type <c>json</c>, which writes a <c>float</c> as a decimal: the key then has the
+    /// reason <c>arithmetic-overflow</c>, and may be null as well where a NULL is written.
+    /// </summary>
+    public const string JsonLeavesOutANumber = "SQL Server's type json leaves out a number past its range, and the keys after it, where the caller's ANSI_WARNINGS and ARITHABORT are off";
+
+    /// <summary>
     /// Why <paramref name="field"/>, a key that may be left out whatever its value (<see cref="IrPresence.Optional"/>), may be, in
     /// the words every emitter and <c>haruspex explain</c> use. In a document of one database, or for a combined field both
     /// databases give exactly as it is, it is a cause of that database's own: (0.28) the schema a column is declared with doesn't
@@ -32,7 +38,11 @@ public static class IrFieldText
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(field);
-        return document.Source.Baseline is not null && field.Sides is { } sides ? Combined(document, sides) : string.Join("; or ", Declared(document, fallback: true));
+        return document.Source.Baseline is not null && field.Sides is { } sides ? Combined(document, sides) : string.Join("; or ", Causes());
+
+        // The IR doesn't say which cause a key has, so each that the document allows is given; an overflow is the field's own reason.
+        IEnumerable<string> Causes() =>
+            field.NullableBecause.Any(r => r.Rule == IrNullRule.ArithmeticOverflow) ? [JsonLeavesOutANumber, .. Declared(document, fallback: false)] : Declared(document, fallback: true);
     }
 
     /// <summary>

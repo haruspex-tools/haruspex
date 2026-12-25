@@ -225,7 +225,7 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
         // a column of the select list is not bound against the sources.
         foreach (var element in query.OrderByClause?.OrderByElements ?? [])
         {
-            if (!StatementNames.NamesSelectListColumn(query, element.Expression))
+            if (!StatementNames.NamesSelectListColumn(query, element.Expression, model.Names))
                 element.Accept(checker);
         }
     }

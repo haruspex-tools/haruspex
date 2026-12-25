@@ -17,7 +17,7 @@ public partial class DmlTests
     private const string WithA = "WITH a AS (SELECT id FROM dbo.item), a AS (SELECT qty FROM dbo.item) SELECT * FROM a";
     private const string WithCaseA = "WITH a AS (SELECT id FROM dbo.item), A AS (SELECT qty FROM dbo.item) SELECT * FROM a";
     private const string WithSpacedA = "WITH a AS (SELECT id FROM dbo.item), [a ] AS (SELECT qty FROM dbo.item) SELECT * FROM a";
-    private const string WithAb = "WITH a AS (SELECT id FROM dbo.item), b AS (SELECT qty FROM dbo.item) SELECT * FROM a";
+    private const string WithVw = "WITH v AS (SELECT id FROM dbo.item), w AS (SELECT qty FROM dbo.item) SELECT * FROM v";
 
     [Theory]
     [InlineData("view", WithA, "Latin1_General_100_CI_AS", "a")]
@@ -59,8 +59,8 @@ public partial class DmlTests
     [Theory]
     [InlineData("view", WithCaseA, null, "a and A", "a database collation that neither the project nor the config file names", true)]
     [InlineData("function", WithCaseA, null, "a and A", "a database collation that neither the project nor the config file names", true)]
-    [InlineData("view", WithAb, "Turkish_100_CI_AS", "a and b", "the collation Turkish_100_CI_AS", false)]
-    [InlineData("function", WithAb, "Turkish_100_CI_AS", "a and b", "the collation Turkish_100_CI_AS", false)]
+    [InlineData("view", WithVw, "Finnish_Swedish_100_CI_AS", "v and w", "the collation Finnish_Swedish_100_CI_AS", false)]
+    [InlineData("function", WithVw, "Finnish_Swedish_100_CI_AS", "v and w", "the collation Finnish_Swedish_100_CI_AS", false)]
     public void What_reads_a_view_or_inline_function_whose_ctes_may_be_one_name_is_unknown_without_saying_it_is_refused(string kind, string with, string? collation, string pair, string under, bool renamed)
     {
         // Whether the server creates it depends on whether the collation takes the two for one name, which isn't known. Names of ASCII
@@ -113,9 +113,9 @@ public partial class DmlTests
 
     [Theory]
     [InlineData("multi", "A", null, "a and A", "a database collation that neither the project nor the config file names", true)]
-    [InlineData("multi", "b", "Turkish_100_CI_AS", "a and b", "the collation Turkish_100_CI_AS", false)]
+    [InlineData("multi", "A", "Turkish_100_CI_AS", "a and A", "the collation Turkish_100_CI_AS", false)]
     [InlineData("scalar", "A", null, "a and A", "a database collation that neither the project nor the config file names", true)]
-    [InlineData("scalar", "b", "Turkish_100_CI_AS", "a and b", "the collation Turkish_100_CI_AS", false)]
+    [InlineData("scalar", "A", "Turkish_100_CI_AS", "a and A", "the collation Turkish_100_CI_AS", false)]
     public void What_reads_a_function_whose_body_names_ctes_that_may_be_one_name_is_unknown_without_saying_it_is_refused(string kind, string second, string? collation, string pair, string under, bool renamed)
     {
         var (name, read) = Body(kind, second, afterReturn: false);
@@ -145,7 +145,7 @@ public partial class DmlTests
     [InlineData("A", "Latin1_General_100_CI_AS", "dbo.p: its WITH names the CTE A twice, which SQL Server refuses (error 239), so the procedure cannot be created; rename one of the two.")]
     [InlineData("[a ]", "Latin1_General_100_CS_AS", "dbo.p: its WITH names the CTE a twice, which SQL Server refuses (error 239), so the procedure cannot be created; rename one of the two.")]
     [InlineData("A", null, "dbo.p: its WITH names the CTEs a and A, which may be one name under a database collation that neither the project nor the config file names, which SQL Server refuses (error 239), or two, which is not modelled; rename one so that the two are names of ASCII characters that differ in more than case and trailing spaces.")]
-    [InlineData("b", "Turkish_100_CI_AS", "dbo.p: its WITH names the CTEs a and b, which may be one name under the collation Turkish_100_CI_AS, which SQL Server refuses (error 239), or two, which is not modelled.")]
+    [InlineData("A", "Turkish_100_CI_AS", "dbo.p: its WITH names the CTEs a and A, which may be one name under the collation Turkish_100_CI_AS, which SQL Server refuses (error 239), or two, which is not modelled.")]
     public void A_procedure_whose_with_names_a_cte_twice_where_the_walk_never_reaches_it_is_unknown_with_why(string second, string? collation, string why)
     {
         // SQL Server compiles the whole body at CREATE, so a WITH after the RETURN refuses the procedure too (observed:
@@ -317,10 +317,10 @@ public partial class DmlTests
     public void No_remedy_is_given_under_a_collation_where_no_rename_settles_whether_two_names_are_one(string collation)
     {
         var names = NameComparison.For(collation);
-        var detail = new RepeatedCte(new CommonTableExpression(), "its WITH names the CTEs a and b, which may be one", Refused: false).Detail("dbo.v", "the view cannot be created", names);
+        var detail = new RepeatedCte(new CommonTableExpression(), "its WITH names the CTEs v and w, which may be one", Refused: false).Detail("dbo.v", "the view cannot be created", names);
 
-        Assert.Equal(NameMatch.Unsure, names.Compare("a", "b"));
-        Assert.Equal("dbo.v: its WITH names the CTEs a and b, which may be one.", detail);
+        Assert.False(names.TellsAsciiNamesApart);
+        Assert.Equal("dbo.v: its WITH names the CTEs v and w, which may be one.", detail);
     }
 
     private static (string Name, string Source) Refused(string kind) => kind == "view" ? ("dbo.dup_view", "dbo.dup_view") : ("dbo.dup_fn", "dbo.dup_fn()");
@@ -347,7 +347,8 @@ public partial class DmlTests
 
     /// <summary>
     /// The document of <c>dbo.p1</c>, <c>dbo.p2</c> and so on, one for each of <paramref name="reads"/>, over the standard tables and
-    /// <paramref name="definitions"/>, and of any procedure of <c>dbo</c> those define, under <paramref name="collation"/>.
+    /// <paramref name="definitions"/>, and of any procedure of <c>dbo</c> those define, under <paramref name="collation"/>, which
+    /// the database compares its names by too.
     /// </summary>
     private static IrDocument Reading(string? collation, string definitions, params string[] reads)
     {
@@ -356,7 +357,7 @@ public partial class DmlTests
         dir.File("defined.sql", definitions);
         for (var i = 0; i < reads.Length; i++)
             dir.File($"p{i + 1}.sql", $"CREATE PROCEDURE dbo.p{i + 1} AS {reads[i]}");
-        var project = SqlProject.Load(dir.Path, collation);
+        var project = SqlProject.Load(dir.Path, collation, catalogCollation: CatalogCollations.DatabaseDefault);
         Assert.Empty(project.Diagnostics);
         return project.Infer(project.Select([ObjectPattern.Parse("dbo.p*")]).Procedures, HaruspexConfig.None(".")).Expected();
     }

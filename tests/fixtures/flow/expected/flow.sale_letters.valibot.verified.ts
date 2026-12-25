@@ -7,8 +7,12 @@
 import * as v from 'valibot'
 
 export const SaleLettersRowSchema = v.object({
-  /** varchar(12) counts bytes and its collation isn't declared, so the length is at most 12 UTF-16 code units. */
-  letters: v.pipe(v.string(), v.maxLength(12)),
+  /**
+   * varchar(12) counts bytes and its collation isn't declared, so the length is at most 12 UTF-16 code units.
+   * May be null: it rests on a value whose type is unknown, so nothing is proved of it (unknown).
+   * Why: haruspex explain flow.sale_letters letters
+   */
+  letters: v.nullable(v.pipe(v.string(), v.maxLength(12))),
   notes: v.nullable(v.string()),
   /**
    * May be null: it is, or may be, the NULL literal (null-literal).

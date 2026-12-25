@@ -38,4 +38,15 @@ public class CollationCatalogueTests
         Assert.False(CollationCatalogue.IsKnown(name));
         Assert.Null(CollationCatalogue.CodePage(name));
     }
+
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AS_SC", true)]
+    [InlineData("Latin1_General_100_CI_AS_SC_UTF8", true)]
+    [InlineData("japanese_xjis_140_ci_as_utf8", true)]
+    [InlineData("Latin1_General_100_BIN2", true)]
+    [InlineData("Latin1_General_100_CI_AS", false)]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", false)]
+    [InlineData("No_Such_Collation_UTF8", false)]
+    public void A_collation_has_a_utf8_counterpart_where_only_that_part_of_the_name_differs(string name, bool has) =>
+        Assert.Equal(has, CollationCatalogue.HasUtf8Counterpart(name));
 }

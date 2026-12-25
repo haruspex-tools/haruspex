@@ -524,14 +524,30 @@ internal sealed partial class Typer
     {
         public List<ColumnReferenceExpression> Columns { get; } = [];
 
-        public bool Collated { get; private set; }
+        /// <summary>Every collation a <c>COLLATE</c> names.</summary>
+        public List<string> Collations { get; } = [];
+
+        public bool Collated => Collations.Count > 0;
 
         public bool HoldsQuery { get; private set; }
+
+        /// <summary>The parts of a date among <see cref="Columns"/> (<c>month</c>), which are written as a column is.</summary>
+        public List<ColumnReferenceExpression> DateParts { get; } = [];
+
+        public override void Visit(FunctionCall node)
+        {
+            if (node.Parameters is [ColumnReferenceExpression part, ..] && BuiltInFunctions.Named(node.FunctionName.Value, FunctionForm.Scalar) is { } function && TakePart.Contains(function))
+                DateParts.Add(part);
+        }
 
         public override void Visit(ColumnReferenceExpression node) => Columns.Add(node);
 
         public override void Visit(QueryExpression node) => HoldsQuery = true;
 
-        public override void Visit(PrimaryExpression node) => Collated |= node.Collation is not null;
+        public override void Visit(PrimaryExpression node)
+        {
+            if (node.Collation is { } collation)
+                Collations.Add(collation.Value);
+        }
     }
 }

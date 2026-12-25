@@ -1,6 +1,10 @@
 // The runs of the flow fixture against SQL Server, found by the differential tests. tests/fixtures/README.md says
 // what each key means.
 {
+  "casesNotReached": {
+    "flow.sale_letters results[0][].letters: null": "No collation is declared, so how long LEFT(s.channel, 1) may be isn't known, and nothing is proved of what it is added to. The channel is never null, so neither is the variable: declaring the collation says so."
+  },
+
   "setups": {
     "no sales": "DELETE FROM flow.sale;",
     "no employees": "DELETE FROM flow.employee;",

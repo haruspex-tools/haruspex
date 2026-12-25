@@ -671,7 +671,7 @@ The statements that return nothing but change which statements run, or how the o
 
 - **`GOTO` and labels.** A `GOTO` ends its path, and the state it jumps with joins the paths at its label: a label holds what
   reaches it from the statement before, if anything does, joined with what each `GOTO` to it jumped with (`Walker.Landed`).
-  The server matches a label ignoring case, and refuses a `GOTO` to a label the body lacks, or a second label of one name,
+  The server matches a label by its own collation, so a `GOTO` that may name either of two isn't followed. It refuses a `GOTO` to a label the body lacks, or a second label of one name,
   when the procedure is created (`A_goto_jumps_forward_or_back_out_of_blocks_and_into_them_but_not_into_try`). Only a jump
   forward to a label in the `GOTO`'s own statement list, or in one around it, is followed (`BodyLabels`): the walk reaches
   such a label after the `GOTO` on every path and on every pass of a loop, so the jumps of every pass are joined there. That
@@ -2514,13 +2514,13 @@ as a star over the input would, so each keeps its type, its facts and where it c
   `IN` columns unknown.
 - **Refused** (each unknown, `unsupported-source`, its detail giving the server's error): two input columns of one name or two
   `IN` names SQL Server compares as one (8156: `[a]` and `[A]` under a case-insensitive catalogue, `[a]` and `[a ]` under any),
-  an `IN` name equal to any input column's in any case, the aggregated and the `FOR` column's included, which is refused
+  an `IN` name that is any input column's, the aggregated and the `FOR` column's included, which is refused
   before its conversion (265; `Pivot_refuses_a_name_given_twice`); `CHECKSUM_AGG`, which is
   not invariant to NULLs (406; `Pivot_refuses_an_aggregate_that_is_not_invariant_to_nulls`); an `IN` name that is no integer
   against an integer `FOR` column (8114 and 473: `[x]`, `[2025.0]`, `[0x10]`, `[null]`;
   `Pivot_refuses_an_in_name_that_does_not_convert_to_the_for_columns_type`). `COUNT(*)`, `DISTINCT` and an expression in the
-  aggregate or in `FOR` are not in the grammar (102, 156). Names are compared ignoring case, which under a case-sensitive
-  catalogue refuses more than the server does. Only an integer's conversion is checked: a query refused for another returns
+  aggregate or in `FOR` are not in the grammar (102, 156). Two names the catalog's collation only may take for one leave the operator
+  unknown too, its detail naming both and the collation. Only an integer's conversion is checked: a query refused for another returns
   no row, so nothing typed of its rows is false. Against a string `FOR` column, `[NULL]` is the string `'NULL'`.
 
 **`UNPIVOT`.** `input UNPIVOT (value FOR name IN (a, b)) AS u`:
@@ -2631,7 +2631,11 @@ star) and everything the query proves of it: a `WHERE`, an outer join's optional
   them under one key by the rule it keys columns without a name by (`MssqlDriverObservationTests.UnnamedColumns.cs`): an array of
   both, unless the first is NULL, which the second then overwrites; names that differ in case stay two keys. So a rowset with a repeated name is `duplicate-column`, naming it.
   `FOR JSON` refuses them when the procedure runs (13601, `For_json_refuses_two_columns_of_one_name`), and a derived table, a
-  CTE (8156) and `SELECT … INTO` (2705) refuse them too, so each of those is unknown.
+  CTE, a `VALUES` list (8156), `OPENXML` (492) and `SELECT … INTO` (2705) refuse them too, so each of those is unknown.
+  Whether `a` and `A` are one name is the database's collation's to say, and for a temporary table the server's
+  (`NameCollationObservationTests`): where they surely are two, both are given; where it isn't known, the relation is unknown and
+  the reason says so (`Typer.NotDistinct`). `OPENJSON … WITH` alone accepts two columns of one name: it gives both, and a name reads
+  the first (`Openjson_gives_two_columns_of_one_name_and_a_name_reads_the_first`).
 - **When a star is bound.** A procedure, a scalar function and a multi-statement function bind it when they run
   (`A_procedures_star_is_bound_when_it_runs`, `A_scalar_functions_star_is_bound_when_it_runs`,
   `A_multi_statement_functions_star_is_bound_when_it_runs`); a view and an inline function bind their own select list's when they are created
@@ -2771,8 +2775,8 @@ gives the reasons.
 - **`KEY`** is of the type of the table's full-text key column, in its collation, an alias type's base type for one of an alias
   type, and never null (`A_full_text_search_declares_key_as_its_key_column_never_null_and_rank_an_int_it_may_make_null`). The
   key column is found from the project: `CREATE FULLTEXT INDEX … KEY INDEX ix` in a folder, or the package's `SqlFullTextIndex`
-  and its `KeyName`, read onto the table (`Table.FullTextKeys`), names a unique index, unique constraint or primary key, compared
-  ignoring case, which is followed to its one column. SQL Server takes only a unique index of one column never null, without a
+  and its `KeyName`, read onto the table (`Table.FullTextKeys`), names a unique index, unique constraint or primary key, the
+  only one whose name may be it, which is followed to its one column. SQL Server takes only a unique index of one column never null, without a
   filter, unmasked, and refuses its drop while the full-text index stands
   (`A_full_text_key_is_a_unique_index_of_one_column_never_null_unfiltered_and_never_masked`). Only the type's own facts are
   claimed: a key comes from the full-text index, which still holds a row deleted and not committed
@@ -3073,6 +3077,16 @@ rule does, which claims neither. No level from 130 to 170 differs, and SQL Serve
 | `ISNULL` | as its first argument is, or as its second where the first is the NULL literal |
 | `LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE` | as their first argument is |
 | a vector, a graph table's id | no |
+
+`json_array` of the type `json` leaves out a `float`, a `real` or a `sql_variant` holding one past the range `json` writes, under
+`NULL ON NULL` too, with the caller's `ANSI_WARNINGS` and `ARITHABORT` off
+(`A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json`). So unless one of the two is declared on, an array given such a
+value, or one whose type isn't known, is an array of the values' types and not a tuple. `json_object` leaves out the number's key
+(`Json_object_of_the_type_json_leaves_out_the_key_of_a_number_past_its_range`), so the key is left out for the reason `arithmetic-overflow`; under
+`NULL ON NULL` a number that may be NULL gives a key that may be left out or null. Where a key that is written comes after the number, the server makes a
+document it can't write out (13643, which may end the connection), and `json_value`, `json_query` and `json_path_exists` find no key after the number.
+`json_modify` that takes the number's key out gives the document without them. So each key after such a number may be left out too. That was observed
+by hand at levels 130 to 170 on a server used for nothing else, and no test runs it, since a test may share its server.
 
 So a CASE, an IIF, a COALESCE and a `UNION ALL` with a result of the type `json` are live JSON of what all their results hold, joined, where each result is
 JSON or NULL (`Typer.OfOneTypeJson`). Text beside it that may not be JSON is converted to `json` or fails (13609), which is not modelled yet, and nor is
@@ -3516,9 +3530,13 @@ A recursive node or an unknown is not walked, and the function falls back to its
 - **`json_query` with a path** gives the object or array there, of the schema's type, live; a union keeps its objects and arrays
   (`Json_query_with_a_path_gives_the_object_or_array_there_and_null_under_lax_for_anything_else`). A path that never finds one is
   unknown, saying so (every call is NULL, or under strict an error); so is a path that isn't a literal or isn't read, and JSON
-  whose shape isn't known.
+  whose shape isn't known. A union that holds a variant not known is not known either: the first item of
+  `json_array(json_query(CASE … END), t.doc)` is `doc` where the `CASE` is NULL and left out
+  (`A_path_to_an_item_that_closes_up_over_a_null_finds_the_one_after_it`).
 - **`OPENJSON` at a row path** opens only an object or array there (`Openjson_opens_only_an_object_or_array_at_its_path`); an
-  object of no keys has no rows, and under strict is refused as a scalar is.
+  object of no keys has no rows, and under strict is refused as a scalar is. The object it opens is its one row, and a `WITH` column
+  `'$' AS JSON` gives that object only from the type `json`: held as text it is NULL, or an error under strict
+  (`Openjson_gives_the_object_it_opens_as_json_only_from_the_type_json`), and so NULL or the object where the type isn't known.
 - **A `WITH` column is typed by its declared SQL type, never by the schema**
   (`Openjson_with_under_a_strict_path_errs_where_nothing_is_there_but_gives_null_for_null`). Where every row has a scalar there
   that is never `null` (or the path is strict), it is never NULL when its conversion keeps the value (into its own type, or a
@@ -3845,7 +3863,9 @@ is an error; the `TRY_` forms add `failed-conversion`. A vector of n converts to
 error. A vector converted to text is that text, a `TRY_` form adding `failed-conversion` for text too long for the string,
 and to `json` the array. `json` writes each item as a decimal of 10 places, so an item past that range is an error by
 default, under `TRY_CAST` too, and is left out of the array with the caller's `ANSI_WARNINGS` and `ARITHABORT` off: there
-the array holds at most n items. Any other conversion to or from a vector is refused, and stays unknown
+the array holds at most n items. The same holds wherever SQL Server converts a vector to `json` itself: beside a `json` value in a
+`CASE`, `IIF`, `CHOOSE`, `COALESCE`, `ISNULL` or `UNION ALL`, in a constructor of the type `json`, and as the value of a function that
+returns `json` (`Typer.HeldInJson`, `A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json`). Any other conversion to or from a vector is refused, and stays unknown
 (`A_conversion_to_a_vector_is_an_error_for_text_that_is_not_one_and_null_under_try_cast`,
 `A_vector_converts_to_text_or_json_and_to_nothing_else`).
 
@@ -4071,18 +4091,39 @@ and a `WINDOW` clause no `OVER` names among them, refuses the module for itself,
 
 ### Strings
 
-- **`LTRIM`**, **`RTRIM`**, **`TRIM`**, **`UPPER`**, **`LOWER`**: the string's length, made varying (`char(5)` gives
-  `varchar(5)`), max staying max; with characters to trim (`TRIM(c FROM s)`, `LTRIM(s, c)`), `nvarchar` if either is
+- **`LTRIM`**, **`RTRIM`**, **`TRIM`**: the string's length, made varying (`char(5)` gives `varchar(5)`), max staying max; with
+  characters to trim (`TRIM(c FROM s)`, `LTRIM(s, c)`), `nvarchar` if either is
   (`Trimming_and_case_keep_the_strings_length_and_make_a_fixed_length_string_varying`).
-- **`LEFT`**, **`RIGHT`**, **`SUBSTRING`**: the string's type made varying, as long as an integer literal length when that is
-  shorter (at least 1; the start does not count), max staying max. The server folds a constant length (`LEFT(s, 1 + 1)` is
-  `varchar(2)`) but not a decimal literal (`LEFT(s, 2.7)` is `s`'s length); neither is modelled. A length never folded
-  gives the string's length ("A string's length", under "What the server folds"). Past the end is `''`, never NULL; a negative length is an error (536)
-  (`Left_right_and_substring_are_as_long_as_a_literal_length_allows`).
-  `SUBSTRING`'s start and length must be an integer or a decimal, `LEFT`'s and `RIGHT`'s length anything that converts to
-  `int` implicitly; any other is refused when the procedure is created (8116, 206), so not modelled. Each is converted to
-  `int`, so one wider than `int` (a `bigint`, a decimal, `money`, a string) may overflow: an error by default, NULL under the
-  caller's options (`arithmetic-overflow`), as for `CHARINDEX`'s start
+- **Lengths counted in characters.** `LEFT`, `RIGHT`, `SUBSTRING`, `STUFF`, `UPPER` and `LOWER` work on characters, while a
+  string's length is bytes (`varchar`) or UTF-16 units (`nvarchar`), so SQL Server allows for the widest character of the
+  string's collation (`A_string_cut_by_characters_is_as_long_as_its_collation_s_widest_allow`). In a `varchar` that is 1 byte, 2
+  under a double-byte code page and 8 under `_UTF8`; in an `nvarchar` 1 unit, 2 under `_SC` and 4 under a collation of version
+  140 that isn't binary (`Every_collation_s_widest_character_is_as_the_catalogue_says`). With `w` that width, `L` the string's
+  length and `n` a literal length: `LEFT`, `RIGHT` and `SUBSTRING` give the least of `n × w` and `L`; `UPPER` and `LOWER` of a
+  `varchar` the least of `L × w` and 8000, and of an `nvarchar` `L`; and `STUFF` the least of `L` and the greater of `L` less
+  the count and `start × w - 1`, and then the replacement's length.
+  - The collation is a column's own, a `COLLATE`'s, or that of any string the expression reads; other text has the database's.
+    It is followed through derived tables, CTEs, views, functions, table variables and `SELECT … INTO`. A temporary table's
+    column declared without `COLLATE` has tempdb's, which no source records.
+  - Where the collation isn't known and the width changes the length, the value is unknown. A column the statement itself sends
+    is the exception: it is claimed as long as the widest character makes it
+    ([decision 0243](../../docs/decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md)).
+  - What reads such a string for a number, a date or the like is typed all the same, since its type and whether it may be NULL
+    are the same whatever the length (`What_reads_a_cut_string_for_a_number_or_a_date_is_of_one_type_under_every_collation`,
+    `What_reads_a_cut_string_is_null_only_where_it_is_claimed_to_be_without_a_collation`). They are `LEN`, `DATALENGTH`,
+    `CHARINDEX`, `PATINDEX`, `ASCII`, `UNICODE`, `ISDATE`, `ISNUMERIC`, `PARSE`, `TRY_PARSE`, and a conversion to a number, a
+    bit, a date or time or a `uniqueidentifier` (`Typer.AnyLength`). They read it directly, or through `NULLIF`, `+`, `TRIM`,
+    `LTRIM`, `RTRIM` or another cut (`Typer.Through`). Anything else that reads it is unknown. A predicate needs no such rule,
+    since it reads no length.
+- **`LEFT`**, **`RIGHT`**, **`SUBSTRING`**: the string's type made varying, as long as an integer literal length, counted in
+  characters as above, when that is shorter (at least 1; the start does not count), max staying max. The server folds a constant
+  length (`LEFT(s, 1 + 1)` is `varchar(2)`) but not a decimal literal (`LEFT(s, 2.7)` is `s`'s length); neither is modelled. A
+  length never folded gives the string's length ("A string's length", under "What the server folds"). Past the end is `''`,
+  never NULL; a negative length is an error (536) (`Left_right_and_substring_are_as_long_as_a_literal_length_allows`).
+  `SUBSTRING`'s start and length must be an integer or a decimal, `LEFT`'s and `RIGHT`'s length anything that converts to `int`
+  implicitly; any other is refused when the procedure is created (8116, 206), so not modelled. Each is converted to `int`, so
+  one wider than `int` (a `bigint`, a decimal, `money`, a string) may overflow: an error by default, NULL under the caller's
+  options (`arithmetic-overflow`), as for `CHARINDEX`'s start
   (`A_start_or_length_past_int_overflows_in_charindex_substring_left_and_right_and_one_not_a_number_is_refused`).
 - **`LEN`** (of a string) and **`DATALENGTH`** (of any scalar): `int`, `bigint` over max. `LEN` ignores trailing spaces
   (`Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces`). `DATALENGTH` of a `json`, `text`, `ntext`,
@@ -4629,6 +4670,11 @@ the server refuses (8116), and those are not modelled; so is a literal path it c
   | with `append`, a missing key whose object is there | an array of the value | an error |
   | with `append`, anything else | nothing changes | an error (13621) |
 
+  A document of the type `json` doesn't write a `float` or a `real` past the range of its decimals of 10 places. By default that is an
+  error, and with the caller's `ANSI_WARNINGS` and `ARITHABORT` off a new key holds `null` and anything else stays as it was
+  (`Json_modify_of_the_type_json_does_not_write_a_number_past_its_range`). So unless one of the two is declared on, a write of such
+  a number, of a `sql_variant` or of a value whose type isn't known gives JSON whose shape is unknown.
+
   The value is written as `FOR JSON` writes it (`Json_modify_writes_a_value_as_for_json_does_a_string_escaped_and_json_nested`): a
   string escaped, JSON nested, `bit` as `true` or `false`. A value that may be written raw (a `CASE` of a string and
   `JSON_QUERY`, which is written unquoted where it gives the string:
@@ -4898,8 +4944,8 @@ holds the current row. Observed in `FunctionObservationTests`.
   empty where the `OVER` clause shows no frame (`A_window_named_in_a_window_clause_brings_its_frame_to_every_function_over_it`).
   A window may be defined on another (`w2 AS (w1 ROWS …)`, written before or after it) and `OVER (w …)` may add to the one it
   names; each element (partition, order, frame) comes from the one place along the chain that gives it
-  (`A_window_defined_on_another_named_window_takes_the_elements_of_both`). Semantics' `NamedWindows` follows the names, ignoring
-  case as for other identifiers. The server refuses a name not defined (5362), a cycle (5365) and an element given twice
+  (`A_window_defined_on_another_named_window_takes_the_elements_of_both`). Semantics' `NamedWindows` follows the names, as
+  the catalog's collation compares them: one that may be either of two leaves the window unknown. The server refuses a name not defined (5362), a cycle (5365) and an element given twice
   (4123) when the procedure is created, so each is unknown.
 - A window function inside `COALESCE` still counts as a call read twice (`read-twice`): that it is computed once per row, as
   an aggregate is, is likely but not observed.

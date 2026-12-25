@@ -23,7 +23,7 @@ public class OtherDatabasesTests
     private static IrDocument Read(string body, string otherElements, string database = "$(Other)", string? collation = "Latin1_General_100_CS_AS", string? more = null, string here = "")
     {
         using var dir = new TempDirectory();
-        TestPackage.Write(Path.Combine(dir.Path, "other.dacpac"), otherElements, collation, more is null ? [] : [new TestPackage.Reference("more.dacpac")]);
+        TestPackage.Write(Path.Combine(dir.Path, "other.dacpac"), otherElements, collation, references: more is null ? [] : [new TestPackage.Reference("more.dacpac")]);
         if (more is not null)
             TestPackage.Write(Path.Combine(dir.Path, "more.dacpac"), more);
         TestPackage.Write(Path.Combine(dir.Path, "app.dacpac"), here + TestPackage.Procedure("dbo", "p", body), references: new TestPackage.Reference("other.dacpac", database));

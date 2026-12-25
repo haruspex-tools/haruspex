@@ -268,6 +268,7 @@ split into parts along the constructs it covers. The families today:
 | CASE and its kin | `CaseTests` | `CaseObservationTests` | `tests/fixtures/cases` | "CASE, IIF, CHOOSE and NULLIF", "COALESCE and ISNULL over JSON" |
 | What the server folds | `FoldingTests`, `QueryLevelTests` | `FoldingObservationTests` | `tests/fixtures/folds` | "What the server folds" |
 | Built-in functions | `FunctionTests` | `FunctionObservationTests` | `tests/fixtures/funcs` | "Built-in functions", "Window functions" |
+| How long a string cut by characters is | `CharacterWidthTests` | `CutStringObservationTests` | `tests/fixtures/funcs` | "Lengths counted in characters", [decision 0243](docs/decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md) |
 | A call's clauses, and `COLLATE` | `FunctionTests` (`FunctionTests.Clauses.cs`), `ClauseTableTests` | `ClauseObservationTests` | `tests/fixtures/funcs` | "Clauses" |
 | Functions of a type haruspex has no scalar model of | `OpaqueFunctionTests` | `OpaqueFunctionObservationTests` | none | "Built-in functions", "Window functions" |
 | Table-valued functions | `TableFunctionTests` | `TableFunctionObservationTests` | `tests/fixtures/tabs` | "Table-valued functions" |
@@ -321,6 +322,7 @@ split into parts along the constructs it covers. The families today:
 | Parameters | `ParameterTests` | `ParameterObservationTests` | `tests/fixtures/till` | "Parameters" |
 | Descriptions | `DescriptionTests`, with `DescriptionFinderTests` and `ExtendedPropertyCallsTests` in `tests/Haruspex.Tests/Sources` | `DescriptionObservationTests` | `tests/fixtures/lectern` | "Descriptions", [decision 0128](docs/decisions/0128-a-column-s-description-reaches-the-fields-that-are-that-column.md) |
 | Binding | `BinderTests`, in `tests/Haruspex.Tests/Semantics` | `BindingObservationTests` | `tests/fixtures/scopes` | the Semantics README's "How data flows through it" |
+| The collation names are compared by | `NameComparisonTests`, `NameMapTests`, `OtherSpellingTests`, `ConstructTests` (`ConstructTests.Collations.cs`) | `NameCollationObservationTests`, `NameClaimObservationTests`, `RefusedNameObservationTests` | none | [decision 0220](docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md), [decision 0248](docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md) |
 | Names a body may change | `NameChangeTests`, `QueryFileChangeTests` | `BindingObservationTests` (`BindingObservationTests.NameChanges.cs`) | none | "Flow statements", [binding](docs/internals/03-binding.md) |
 | Query files | `QueryFileTests` | `QueryParameterObservationTests`, `QueryTextObservationTests` | the invented shop in `InferQuery.Shop` (`tests/Shared`) | "Query files", [decision 0059](docs/decisions/0059-a-query-file-s-parameters-are-typed-from-their-uses.md) |
 

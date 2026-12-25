@@ -103,6 +103,8 @@ internal static class ModelXml
     public const string IsNode = nameof(IsNode);
     public const string IsEdge = nameof(IsEdge);
     public const string Collation = nameof(Collation);
+    public const string CatalogCollation = nameof(CatalogCollation);
+    public const string Containment = nameof(Containment);
     public const string Length = nameof(Length);
     public const string Precision = nameof(Precision);
     public const string Scale = nameof(Scale);

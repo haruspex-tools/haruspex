@@ -33,6 +33,13 @@ internal sealed record FieldShape(string? Name, Shape Type, IrPresence Presence,
     /// </summary>
     public string? LeftOutBecause { get; init; }
 
+    /// <summary>
+    /// For a string claimed as long as the widest character of a collation that isn't known makes it, the least length it may
+    /// have (<see cref="Value.ShortestLength"/>), so that no warning says a shorter type cuts it. No claim, so left out of
+    /// equality.
+    /// </summary>
+    public int? ShortestLength { get; init; }
+
     /// <summary>Whether a strict read not certain to run would require the key (<see cref="IrField.MayBeRequired"/>): a claim, so in equality.</summary>
     public bool MayBeRequired { get; init; }
 

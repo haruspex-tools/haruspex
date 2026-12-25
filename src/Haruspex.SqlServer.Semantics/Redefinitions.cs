@@ -55,5 +55,6 @@ public static class Redefinitions
         RedefiningStatement.CreateOrAlterFunction => "CREATE OR ALTER FUNCTION",
         RedefiningStatement.UnreadScript => "a deployment script that can't be read",
         RedefiningStatement.DropSynonym => "DROP SYNONYM",
+        RedefiningStatement.OtherSpelling => "a statement that may make it again by another spelling of its name",
     };
 }

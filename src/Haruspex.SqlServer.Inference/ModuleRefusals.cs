@@ -169,6 +169,7 @@ internal static class ModuleRefusals
             new ClauseRefusals(summaries.OperandTypes, binder, reads, summaries.Model, inFunction),
             new GroupRefusals(reads, binder, summaries.Model),
             reads,
+            summaries.Model.Names,
             [new OperatorRefusals(summaries.Model.CompatibilityLevel), new CastRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new ArgumentRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new CallRefusals(binder, summaries.Model.CompatibilityLevel)]);
     }
 

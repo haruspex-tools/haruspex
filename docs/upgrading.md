@@ -195,6 +195,16 @@ examples of what 0.1.0 does, not all of it:
     `json` value is of that type too. The key is now what the results hold, so code that parsed the string reads the object instead.
     Beside text that may not be JSON it is unknown, and so is `COALESCE(JSON_ARRAY(t.doc), N'none')` returned as a column. So is
     `DATALENGTH` of such a choice, which was a `bigint` and is an `int`.
+  - **A number that a value of the type `json` can't hold.** SQL Server leaves out a `float`, a `real` or an item of a vector past the range
+    of a decimal of 10 places where the caller's `ANSI_WARNINGS` and `ARITHABORT` are off, so `JSON_ARRAY(t.score, t.doc)`, where `score` is a `float`
+    and `doc` a `json` column, may hold one item. It is now an array of one or two items, not a pair; the key of such a
+    number in `JSON_OBJECT`, and each key after it, may be left out; a vector converted to `json` may hold
+    fewer items than it has dimensions; and `JSON_MODIFY` of a value of the type `json` that writes such a number gives JSON whose shape
+    isn't known. Declare either option on in the config file, or convert the number to a decimal, to keep the claims.
+  - **`JSON_QUERY` of an item of a `JSON_ARRAY` whose earlier items may be NULL,** and `OPENJSON … WITH … AS JSON` over one, claimed only the items whose
+    shape is known: `JSON_QUERY(JSON_ARRAY(JSON_QUERY(CASE … END), t.doc), '$[0]')` finds `doc` where the first is NULL and left out. It is unknown now.
+  - **`'$' AS JSON` in `OPENJSON … WITH` over an object held as text** was claimed to be the object, and SQL Server gives NULL. It is unknown now, saying so.
+    Over an array, or an object of the type `json`, the claim was right and stays.
   - **A column declared `json` in `OPENJSON … WITH`, without `AS JSON`,** put inside other JSON, was a string where the server parses the string and
     writes the object or the array it holds. The key is unknown now, and so is `DATALENGTH` of the column.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.
@@ -223,6 +233,16 @@ examples of what 0.1.0 does, not all of it:
   - **With a baseline, an unknown inside a recursive function's type** could be `unknown` in the generated code but not counted: one only the
     baseline has, or one in a procedure whose own release doesn't call the function. It is counted now for each procedure that returns it, so a
     project that fails on unknowns can now fail on it. One only the baseline has is known again once the baseline moves on to a release that types it.
+  - **A string cut by characters, or changed in case**, was claimed too short under some collations, so generated code refused
+    rows it should take. `LEFT(name, 3)` may be 24 bytes in a UTF-8 database, not 3. Its length is now SQL Server's, wherever
+    the string's collation is known: a project or a package records the database's, and a folder of scripts doesn't. There
+    `LEFT`, `RIGHT`, `SUBSTRING`, `STUFF`, `UPPER` and `LOWER` are now claimed longer in a procedure's own columns, and are
+    unknown inside another expression, a derived table or a view, so a value made from one may be unknown too, or no longer
+    surely non-null. A number or a date made directly from one, as in `TRY_CONVERT(int, RIGHT(code, 2))`, keeps its type.
+    **Declaring the database's collation brings those claims back**: set `"collation"` in the config file, to what
+    `SELECT DATABASEPROPERTYEX(DB_NAME(), 'Collation')` gives. Only a collation whose characters are wider keeps a length
+    longer than before, since SQL Server's is
+    ([decision 0243](decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md)).
   - **JSON text that may take another collation** was still read as JSON, and is now a string too. A parameter, a variable or an expression
     combined with a `varchar` column takes the column's collation, whose code page may turn a character into a quotation mark. It happens
     unless both are known to be of the database's collation, which a column read through a view, a derived table or a subquery isn't. Declare
@@ -272,6 +292,13 @@ examples of what 0.1.0 does, not all of it:
   So too for objects inside tuples and the values of maps, which refuse the keys only their siblings list. If you add a key to such an object in the
   database, an application generated before the change refuses it: regenerate and deploy the application before the database change, or together with it
   ([decision 0239](decisions/0239-an-object-beside-one-of-any-keys-is-closed-there.md)).
+- **A name written in another case than it is declared**, under a collation that tells case apart, or without its accent, under one that
+  ignores accents, may be unknown now. The database may compare its names by another collation than its own, and most sources don't
+  say. Give it as [`catalogCollation`](configuration.md#the-collation-of-the-databases-names-catalogcollation), or write the name
+  as it is declared ([decision 0248](decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)).
+- **A constraint, key, column, table or module that a script disables, masks, changes or drops by another spelling** (a space at the
+  end, or an accent or a case the database's collation may ignore) loses the claim that rested on it. The script was taken for one
+  about nothing.
 - **A key named `constructor` or `prototype`** in a map, any JSON or an object declared to allow other keys is kept and checked by the Valibot
   module, as the Zod module does. Before, it was dropped without a check, so a map of numbers was accepted with text at such a key, and is refused now.
 - **A key of JSON that may be absent, named as a member every object inherits**, such as `constructor` or `valueOf`, stops the run, and nothing is

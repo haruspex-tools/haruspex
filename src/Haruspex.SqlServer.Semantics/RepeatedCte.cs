@@ -48,9 +48,10 @@ public sealed record RepeatedCte(CommonTableExpression At, string Why, bool Refu
     /// <summary>
     /// The reason what reads the object isn't typed, naming it, since each read reports it where it reads, and saying what to do. A
     /// pair the collation surely takes for one is refused, and renaming one of the two is the remedy. A pair it may take for one is
-    /// not said to be refused: names of ASCII characters that differ in more than case and trailing spaces are two under every
-    /// collation the comparison models, so renaming settles it there (trailing spaces are ignored under every collation: <c>a</c>
-    /// and <c>[a ]</c> are one); under one it doesn't model, no names are settled, and no remedy is given.
+    /// not said to be refused: names of ASCII characters that differ in more than case and trailing spaces are two under most
+    /// collations, so renaming settles it there (trailing spaces are ignored under every collation: <c>a</c> and <c>[a ]</c> are one);
+    /// under one that takes <c>v</c> for <c>w</c>, say, or one haruspex doesn't know, such names may still be one, and no remedy is
+    /// given (<see cref="NameComparison.TellsAsciiNamesApart"/>).
     /// </summary>
     /// <param name="name">The object's name, or a query file's path.</param>
     /// <param name="refusal">What the refusal means for it, such as <c>the view cannot be created</c>.</param>
@@ -61,8 +62,7 @@ public sealed record RepeatedCte(CommonTableExpression At, string Why, bool Refu
         if (Refused)
             return $"{name}: {Why}, so {refusal}; rename one of the two.";
 
-        // Two plain ASCII names unsettled: a collation the comparison doesn't model, where renaming settles nothing.
-        return names.Compare("a", "b") == NameMatch.Unsure
+        return !names.TellsAsciiNamesApart
             ? $"{name}: {Why}."
             : $"{name}: {Why}; rename one so that the two are names of ASCII characters that differ in more than case and trailing spaces.";
     }

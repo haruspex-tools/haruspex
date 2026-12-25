@@ -56,7 +56,7 @@ HAR1021
 db/p2.sql:1:1: warning HAR1021: A deployment script can't be read: p2.sql doesn't parse (Incorrect syntax near ':'.). What it does isn't known, so every table, procedure, function and view it names is doubted.
 
 HAR1022
-db/p1.sql:1:46: error HAR1022: lib.p declares the variables @Total (p1.sql:1:24) and @total (p1.sql:1:46), whose names differ only in case: haruspex matches names without case, so it can't tell them apart.
+db/p1.sql:1:46: error HAR1022: lib.p declares the variables @Total (p1.sql:1:24) and @total (p1.sql:1:46), whose names differ only in case: haruspex looks up a name of this kind ignoring case, so it can't tell them apart.
 
 HAR1023
 haruspex: error HAR1023: db/inner is inside db, so its scripts would be read twice. List db alone, or list its folders but not it.
@@ -179,7 +179,7 @@ HAR3003
 haruspex.json:1:97: error HAR3003: objects: The key "objects" is written twice in one object.
 
 HAR3004
-haruspex.json:1:77: error HAR3004: colour: unknown setting "colour". The settings here are $schema, source, baseline, references, builds, collation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge.
+haruspex.json:1:77: error HAR3004: colour: unknown setting "colour". The settings here are $schema, source, baseline, references, builds, collation, catalogCollation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge.
 
 HAR3005
 haruspex.json:1:88: error HAR3005: objects: must be "strip" or "strict", not "loose".

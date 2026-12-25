@@ -168,6 +168,10 @@ public static class ConfigReader
                         }
 
                         break;
+                    case "catalogCollation":
+                        if (Choice(member.Value, path, [.. CatalogCollations.Values]) is { } catalog)
+                            config = config with { CatalogCollation = catalog };
+                        break;
                     case "compatibilityLevel":
                         // Compared as a decimal, so that 120.0 is the 120 it is to the config file's schema.
                         if (member.Value is JsonOtherValue { Kind: JsonTokenType.Number } number && decimal.TryParse(number.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var level) && HaruspexConfig.CompatibilityLevels.Any(l => l == level))
@@ -244,7 +248,7 @@ public static class ConfigReader
 
                         break;
                     default:
-                        Unknown(member, path, "$schema, source, baseline, references, builds, collation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge");
+                        Unknown(member, path, "$schema, source, baseline, references, builds, collation, catalogCollation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge");
                         break;
                 }
             }

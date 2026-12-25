@@ -68,7 +68,21 @@ internal sealed partial class Typer
             { IsWrittenRaw = true });
         }
 
-        return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape.Stated(), value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true) { IsLongJson = true, IsTypeJson = OfTypeJson(call.Parameters[0], document, scope) };
+        // Of the type json it may not write a number past its range: then a new key holds null and anything else is as it was.
+        var ofJson = OfTypeJson(call.Parameters[0], document, scope);
+        if (ofJson is not false && MayBeLeftOutOfJson(call.Parameters[2], value, scope))
+        {
+            return new Value(
+                Unsupported(
+                    IrUnknownReason.JsonShapeUnknown,
+                    $"{Text(call)} is, or may be, of the type json, which doesn't write a number past its range where the caller's ANSI_WARNINGS and ARITHABORT are off, so whether the value is written is not known. Convert the value to a decimal, or declare the options.",
+                    At(call)),
+                document.NullableBecause,
+                IsLiveJson: true)
+            { IsLongJson = true, IsTypeJson = ofJson };
+        }
+
+        return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape.Stated(), value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true) { IsLongJson = true, IsTypeJson = ofJson };
     }
 
     /// <summary>

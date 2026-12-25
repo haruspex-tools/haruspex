@@ -1,9 +1,10 @@
 namespace Haruspex.DifferentialTests.QueryMaker;
 
 /// <summary>
-/// The options a call's session sets. Undeclared, haruspex takes the ones that claim least: with <c>ANSI_WARNINGS</c> and
-/// <c>ARITHABORT</c> off an overflow is NULL, so nearly every sum may be NULL for that reason, and a reason it has lost beside it
-/// shows in no value. Declared, those reasons go, and a column with no other is claimed never null.
+/// The options a call's session sets. Declared, haruspex is told of the database's collation too
+/// (<see cref="Inference.Collation"/>). Undeclared, haruspex takes the ones that claim least: with <c>ANSI_WARNINGS</c> and
+/// <c>ARITHABORT</c> off an overflow is NULL, so nearly every sum may be NULL for that reason, and a reason it has lost beside
+/// it shows in no value. Declared, those reasons go, and a column with no other is claimed never null.
 /// </summary>
 internal static class CallerSession
 {

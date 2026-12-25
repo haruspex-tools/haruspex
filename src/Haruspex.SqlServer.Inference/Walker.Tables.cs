@@ -46,8 +46,12 @@ internal sealed partial class Walker
             var row = typer.Outermost(select.QueryExpression, scope);
             if (row.Unlisted is { } unlisted)
                 return Unknown(name, unlisted);
-            if (row.Columns.Any(c => string.IsNullOrEmpty(c.Name)) || row.Columns.GroupBy(c => c.Name, NameComparison.Folded).Any(g => g.Count() > 1))
-                return Unknown(name, Unsupported(IrUnknownReason.UnnamedColumn, $"{how} {name} has a column without a name, or two of one name, which SQL Server refuses.", at));
+            if (row.Columns.Any(c => string.IsNullOrEmpty(c.Name)))
+                return Unknown(name, Unsupported(IrUnknownReason.UnnamedColumn, $"{how} {name} has a column without a name, which SQL Server refuses.", at));
+            // By the server's collation, as a temporary table's columns are compared.
+            if (NotDistinct($"{how} {name}", [.. row.Columns.Select(c => c.Name ?? "")], NameComparison.Server, 2705, at) is { } shared)
+                return Unknown(name, shared);
+
             // Through a set operation SQL Server does not copy IDENTITY (observed: Select_into_from_a_union_does_not_copy_an_identity).
             var identity = select.QueryExpression is QuerySpecification query ? Identities(query, scope) : new bool?[row.Columns.Count];
 
@@ -66,7 +70,8 @@ internal sealed partial class Walker
                 c.Name!, // Never null: a column without a name was refused above.
                 c.Expression is IdentityFunctionCall numbered ? typer.IdentityColumn(numbered) : Stored(c.Value, $"{name}.{c.Name}", c.At, c.Expression),
                 null,
-                identity[i]))]);
+                identity[i])
+            { Widths = c.Widths })]);
         }, why => Unknown(name, why));
         return state.WithTemp(name, table);
     }
@@ -469,6 +474,8 @@ internal sealed partial class Walker
                 // A column that holds a row joins what the update stores in it; one of a table variable with no row changes none.
                 if (state.Stored.TryGetValue(key, out var stored) && TableVariableColumn(tableVariable, key.Column) is { } declared)
                     state = state.WithStored(key, Value.JoinStored(stored, typer.AsStored(value, assigned, declared, cutsPadding: false, received: false, at), at, key.ToString()));
+                else if (TableVariableColumn(tableVariable, key.Column) is null)
+                    state = TableVariableWritten(state, tableVariable, null, null, null, at, $"by an update of {Text(set.Column)}, which may name it another way");
             }
 
             if (set.Column is null || table is null || columns is null)
