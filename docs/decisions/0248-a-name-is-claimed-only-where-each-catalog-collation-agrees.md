@@ -53,6 +53,12 @@ A source seldom says which it is (observed with `Microsoft.Build.Sql` 1.0.0 and 
   refused only where the names surely are, or aren't, one. Where that isn't settled the reason says so, and names the collation.
 - `OPENJSON` accepts two columns of one name, and a name reads the first the collation takes for it. A read is unknown where an
   earlier column only may be the one named.
+- A name in `ORDER BY` is the select list's before a table's. A query is refused for the table's column only where the name surely isn't
+  one the select list gives.
+- Two columns of a table variable are compared by the server's collation. Those of the table a function returns are refused where either
+  that or the catalog's takes them for one.
+- A write that names two columns of a table variable or a temporary table is refused, or taken to fail, only where the two are written
+  alike. Two that differ in case or by an accent may be one to the server, so what the module returns is unknown for a table variable's.
 
 **Alternatives.**
 

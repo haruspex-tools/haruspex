@@ -56,6 +56,9 @@ public class NameCollationObservationTests(SqlServerFixture server)
         ["a derived column"] = ["SELECT {b} FROM (SELECT 1 AS {a}) AS x;"],
         ["a listed column"] = ["SELECT {b} FROM (VALUES (1)) AS x ({a});"],
         ["an output column in ORDER BY"] = ["SELECT 1 AS {a} ORDER BY {b};"],
+        ["an output column in ORDER BY before a source's, grouped"] = ["SELECT MAX(x.j) AS {a} FROM (SELECT 1 AS j, 2 AS {b}) AS x GROUP BY x.j ORDER BY {b};"],
+        ["an output column in ORDER BY before a source's, distinct"] = ["SELECT DISTINCT x.j AS {a} FROM (SELECT 1 AS j, 2 AS {b}) AS x ORDER BY {b};"],
+        ["an output column in ORDER BY of a UNION"] = ["SELECT x.j AS {a} FROM (SELECT 1 AS j, 2 AS {b}) AS x UNION SELECT 3 ORDER BY {b};"],
         ["PIVOT's column"] = ["SELECT [1] FROM (SELECT 1 AS {a}, 5 AS n) AS x PIVOT (MAX(n) FOR {b} IN ([1])) AS p;"],
         ["a column PIVOT makes"] = ["SELECT p.{b} FROM (SELECT 'q' AS k, 5 AS n) AS x PIVOT (MAX(n) FOR k IN ({a})) AS p;"],
         ["UNPIVOT's list"] = ["SELECT v FROM (SELECT 1 AS {a}) AS x UNPIVOT (v FOR k IN ({b})) AS u;"],
@@ -102,6 +105,7 @@ public class NameCollationObservationTests(SqlServerFixture server)
         ["VALUES columns"] = ([8156], ["SELECT 1 AS v FROM (VALUES (1, 2)) AS x ({a}, {b});"], false),
         ["OPENXML columns"] = ([492], ["DECLARE @h int; SELECT 1 AS v FROM OPENXML(@h, N'/r') WITH ({a} int '@x', {b} int '@y') AS x;"], false),
         ["columns SELECT INTO makes in a temporary table"] = ([2705], ["SELECT 1 AS {a}, 2 AS {b} INTO #t;"], true),
+        ["columns of a table variable"] = ([2705], ["DECLARE @t TABLE ({a} int, {b} int);"], true),
         ["variables"] = ([134], ["DECLARE @a int, @b int;"], true),
         ["temporary tables"] = ([2714], ["CREATE TABLE {#a} (i int);", "CREATE TABLE {#b} (i int);"], true),
         ["cursors"] = ([16915], ["DECLARE {a} CURSOR LOCAL FOR SELECT 1; DECLARE {b} CURSOR LOCAL FOR SELECT 2;"], true),
@@ -165,6 +169,19 @@ public class NameCollationObservationTests(SqlServerFixture server)
             if (asked != given)
                 wrong.Add($"{kind}: one name by {given}, not by {asked}");
         }
+    }
+
+    /// <summary>The table a function returns is refused where either collation takes two of its columns for one: the catalog's, or the server's.</summary>
+    [Theory]
+    [MemberData(nameof(Databases))]
+    public async Task Two_columns_of_the_table_a_function_returns_are_one_by_either_collation(string collation, string? catalogCollation, string oneName)
+    {
+        await using var scratch = await server.ScratchAsync(collation, catalogCollation);
+        await using var connection = await scratch.OpenAsync(TestContext.Current.CancellationToken);
+        var ofTheServer = OfTheServersCollation(await ScalarAsync(connection, "SELECT CONVERT(nvarchar(128), SERVERPROPERTY('Collation'));"));
+        var either = string.Join(", ", Differences.Where(d => $"{oneName}, {ofTheServer}".Split(", ").Contains(d)));
+
+        Assert.Equal(either, await AnswersAsync(connection, ["CREATE FUNCTION dbo.f() RETURNS @r TABLE ({a} int, {b} int) AS BEGIN RETURN END;"], error => error == 2705, []));
     }
 
     [Theory]

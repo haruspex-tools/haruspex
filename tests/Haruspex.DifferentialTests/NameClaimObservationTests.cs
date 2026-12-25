@@ -28,6 +28,11 @@ public class NameClaimObservationTests(SqlServerFixture server)
             "CREATE TABLE dbo.a (café int NULL);", "CREATE TABLE dbo.b (cafe int NOT NULL);", "INSERT dbo.a VALUES (NULL); INSERT dbo.b VALUES (1);",
             "CREATE PROCEDURE dbo.p AS SELECT x.r FROM dbo.a CROSS APPLY (SELECT café AS r FROM dbo.b) AS x;"),
 
+        // The server's collation tells the two apart, so the UPDATE runs and the SELECT after it too.
+        ["two columns of a temporary table set together, by an accent"] = new(
+            "Latin1_General_100_CI_AI", null, "2",
+            "CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; CREATE TABLE #t (cafe int NULL, [café] int NULL); INSERT #t VALUES (0, 0); UPDATE #t SET cafe = 1, [café] = 2; SELECT [café] AS v FROM #t;"),
+
         // OPENJSON accepts two columns of one name, and gives the first.
         ["a column of OPENJSON after one of its name with an accent"] = new(
             "Latin1_General_100_CI_AI", null, "xy",
@@ -233,7 +238,10 @@ public class NameClaimObservationTests(SqlServerFixture server)
     /// <summary>The claim the rows break, or null when each holds: the count of rows, and the field's nullability, type where it is <c>int</c>, length and values.</summary>
     private static string? Broken(IrDocument document, List<string> rows)
     {
-        if (document.Objects.Single(o => o.ToString().Contains("dbo.p", StringComparison.Ordinal)).Results is not [var result, ..])
+        var results = document.Objects.Single(o => o.ToString().Contains("dbo.p", StringComparison.Ordinal)).Results;
+        if (results is [] && rows.Count > 0)
+            return $"no result, of {rows.Count.ToString(CultureInfo.InvariantCulture)} rows";
+        if (results is not [var result, ..])
             return null;
         if (result.Cardinality is IrCardinality.One or IrCardinality.AtMostOne && rows.Count > 1)
             return $"{result.Cardinality} row, of {rows.Count.ToString(CultureInfo.InvariantCulture)}";
