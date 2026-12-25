@@ -32,6 +32,11 @@ in an application's database: a body that builds the name of a table it then dro
   that may stop what follows (`NOEXEC`, `FMTONLY`, a `SHOWPLAN`), that comes between it and the `NOCHECK`; nor after a `RETURN`, `GOTO` or `THROW` between them in its own batch; nor before a `ROLLBACK`; nor in a
   transaction begun between them that no statement of a batch's own commits; nor after one
   begun in a loop, by a `WHILE` or a `GOTO` back, since each pass may begin another; nor in a loop that also turns `IMPLICIT_TRANSACTIONS` or `ANSI_DEFAULTS` on, wherever it does; nor after a string the script runs leaves a transaction open, or before one that rolls back; nor after such a `USE` or `SET` in a loop, though it is written before the `NOCHECK`; nor where the two name different databases, the one a procedure is called in included (`stock.sys.sp_executesql`).
+- **What a procedure or a trigger does to the script's transaction isn't followed (added 25 Dec 2026).** One that leaves `IMPLICIT_TRANSACTIONS` to begin a
+  transaction, or that rolls the script's back and begins another, undoes a validation without an error, and the check is claimed all the same (observed:
+  A_procedure_or_a_trigger_can_undo_what_a_script_validated). Its body is often in another file, and this reads one script at a time. To doubt
+  every `EXEC` between a `NOCHECK` and its validation would cost the ordinary script, which loads the rows through a procedure between the two. SQL built
+  at run time, as in `EXEC (@s)`, can do the same, and is assumed not to, as above.
 - **`sp_MSforeachtable` and `sp_MSforeachdb` (added 25 Dec 2026)** run each command written as a literal, and `?` in it, or the character
   `@replacechar` gives, may be any table. They only ever weaken: a table that `@whereand` leaves out is not checked again.
 - **A name through a SQLCMD variable that nothing sets (added 25 Dec 2026)** may be any that the rest of it allows. `ALTER TABLE

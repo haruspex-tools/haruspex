@@ -264,6 +264,23 @@ public class GuaranteeObservationTests(SqlServerFixture server)
         Assert.Equal($"is_not_trusted: {untrusted}", await Read(session, "SELECT is_not_trusted FROM sys.check_constraints;"));
     }
 
+    [Theory]
+    [InlineData("CREATE PROCEDURE dbo.load AS SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.crate;", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
+    [InlineData("CREATE PROCEDURE dbo.load AS ROLLBACK; BEGIN TRAN;", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; EXEC dbo.load; COMMIT;", "True")]
+    [InlineData("CREATE PROCEDURE dbo.load AS ROLLBACK TRAN s;", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; SAVE TRAN s; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; EXEC dbo.load; COMMIT;", "True")]
+    [InlineData("CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS ROLLBACK; BEGIN TRAN;", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; COMMIT;", "True")]
+    [InlineData("CREATE PROCEDURE dbo.load AS INSERT dbo.crate VALUES (3);", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False")]
+    public async Task A_procedure_or_a_trigger_can_undo_what_a_script_validated(string module, string script, string untrusted)
+    {
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE TABLE dbo.crate (qty int NOT NULL CONSTRAINT ck_crate CHECK (qty BETWEEN 1 AND 5)); CREATE TABLE dbo.tray (id int NOT NULL); INSERT dbo.tray VALUES (1);", Token);
+        await scratch.ExecuteAsync(module, Token);
+        await scratch.ExecuteAsync(script, Token);
+        await using var session = await scratch.OpenAsync(Token);
+
+        Assert.Equal($"is_not_trusted: {untrusted}", await Read(session, "SELECT is_not_trusted FROM sys.check_constraints;"));
+    }
+
     [Fact]
     public async Task A_security_policy_hides_a_row_a_guard_holds_once_another_session_takes_the_grant_away()
     {
