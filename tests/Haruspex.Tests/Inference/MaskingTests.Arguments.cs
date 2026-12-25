@@ -326,6 +326,20 @@ public partial class MaskingTests
             "clinic.p", session, ("rack.sql", $"CREATE SCHEMA clinic;\nGO\n{Rack}"), ("p.sql", $"CREATE PROCEDURE clinic.p AS SELECT {expression} AS v FROM clinic.rack AS r;"));
     }
 
+    /// <summary>
+    /// The name before another database's function is no column. Reading it for its mask finds none, and HAR2110 would say that the server refuses the
+    /// procedure, which it accepts.
+    /// </summary>
+    [Fact]
+    public void Reading_another_databases_function_for_its_mask_reports_no_missing_column()
+    {
+        var inferred = InferProcedure.Inferred("clinic.p", SessionOptions.NotKnown, ("rack.sql", $"CREATE SCHEMA clinic;\nGO\n{Rack}"),
+            ("p.sql", "CREATE PROCEDURE clinic.p AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', held.dbo.counts(1)))) AS v FROM clinic.rack AS r;"));
+
+        Assert.IsType<IrUnknownType>(Field(inferred.Expected(), "v").Type);
+        Assert.DoesNotContain(inferred.Diagnostics, d => d.ToString().Contains("HAR2110", StringComparison.Ordinal));
+    }
+
     private static void Masks(string expression, string masked, string plain)
     {
         Assert.Null(Within(With(masked), SessionOptions.NotKnown));

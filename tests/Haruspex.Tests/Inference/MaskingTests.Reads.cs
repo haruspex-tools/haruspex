@@ -80,6 +80,13 @@ public partial class MaskingTests
     [InlineData("SELECT MAX(v) FROM held.dbo.shown", true)]
     [InlineData("SELECT held.dbo.counts(1)", true)]
     [InlineData("SELECT MAX(v) FROM held.dbo.rowset(1)", true)]
+
+    // This database's function of the same name reads no mask.
+    [InlineData("SELECT held.dbo.both(1)", true)]
+    [InlineData("SELECT dbo.both(1)", false)]
+
+    // A computed column there may call a function that reads a mask.
+    [InlineData("SELECT MAX(counted) FROM held.dbo.ledger", true)]
     [InlineData("SELECT MAX(n) FROM held.dbo.other_name", true)]
     [InlineData("SELECT MAX(n) FROM held.dbo.lost", true)]
     [InlineData("SELECT MAX(m) FROM held.dbo.secret", true)]
@@ -108,6 +115,10 @@ public partial class MaskingTests
             CREATE FUNCTION dbo.rowset (@x int) RETURNS TABLE AS RETURN (SELECT m AS v FROM dbo.secret);
             GO
             CREATE SYNONYM dbo.other_name FOR dbo.secret;
+            GO
+            CREATE FUNCTION dbo.both (@x int) RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM dbo.secret); END
+            GO
+            CREATE TABLE dbo.ledger (id int NOT NULL PRIMARY KEY, counted AS (dbo.counts(id)));
             """);
         dir.File("here/all.sql", $"""
             CREATE SYNONYM dbo.shown_here FOR held.dbo.shown;
@@ -117,6 +128,8 @@ public partial class MaskingTests
             CREATE SYNONYM dbo.secret_here FOR held.dbo.secret;
             GO
             CREATE SYNONYM dbo.plain_here FOR held.dbo.plain;
+            GO
+            CREATE FUNCTION dbo.both (@x int) RETURNS int AS BEGIN RETURN 7; END
             GO
             CREATE FUNCTION dbo.read_all () RETURNS int AS BEGIN RETURN ({query}); END
             GO
