@@ -114,6 +114,7 @@ public class KeyScansTests
     [InlineData("PRIMARY KEY", "UNIQUE CLUSTERED", "", "code")]
     [InlineData("PRIMARY KEY NONCLUSTERED", "UNIQUE", ", INDEX cx UNIQUE CLUSTERED (qty)", "qty")]
     [InlineData("PRIMARY KEY", "UNIQUE", ", INDEX cx CLUSTERED (qty)", "")]
+    [InlineData("PRIMARY KEY", "UNIQUE", " INDEX cx CLUSTERED", "")]
     [InlineData("PRIMARY KEY NONCLUSTERED", "UNIQUE", "); CREATE UNIQUE CLUSTERED INDEX cx ON dbo.bolt (qty", "qty")]
     [InlineData("PRIMARY KEY", "UNIQUE", "); CREATE CLUSTERED INDEX cx ON dbo.bolt (qty", "")]
     [InlineData("PRIMARY KEY", "UNIQUE", "); CREATE CLUSTERED COLUMNSTORE INDEX cx ON dbo.bolt; SELECT (1", "")]
@@ -171,6 +172,21 @@ public class KeyScansTests
         Assert.Equal([null, null], Kinds(view + Index("SqlIndex", "[dbo].[bolts]", "ix", "IsClustered", "IsUnique", "IsDisabled")));
         Assert.Equal([KeyScanKind.UnreadIndexedView, KeyScanKind.UnreadIndexedView], Kinds(encrypted + Index("SqlIndex", "[dbo].[bolts]", "ix", "IsClustered", "IsUnique")));
         Assert.Equal([null, null], Kinds(encrypted));
+    }
+
+    [Theory]
+    [InlineData("SqlPrimaryKeyConstraint", null, true)]
+    [InlineData("SqlPrimaryKeyConstraint", true, true)]
+    [InlineData("SqlPrimaryKeyConstraint", false, false)]
+    [InlineData("SqlUniqueConstraint", null, false)]
+    [InlineData("SqlUniqueConstraint", true, true)]
+    [InlineData("SqlIndex", null, false)]
+    [InlineData("SqlIndex", true, true)]
+    public void A_package_s_key_is_clustered_as_it_says_and_only_a_primary_key_that_says_neither(string type, bool? says, bool isClustered)
+    {
+        var key = Assert.Single(Package(TestPackage.Key(type, "dbo", "bolt", "k", "id", says)).FindTable(new ObjectName("dbo", "bolt"))!.UniqueKeys);
+
+        Assert.Equal(isClustered, key.IsClustered);
     }
 
     [Fact]

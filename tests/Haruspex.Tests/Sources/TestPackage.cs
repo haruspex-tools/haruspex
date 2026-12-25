@@ -58,6 +58,20 @@ internal static class TestPackage
     public static string Check(string schema, string table, string expression) =>
         $"""<Element Type="SqlCheckConstraint"><Property Name="CheckExpressionScript"><Value><![CDATA[{expression}]]></Value></Property><Relationship Name="DefiningTable"><Entry><References Name="[{schema}].[{table}]" /></Entry></Relationship><Annotation Type="SqlInlineConstraintAnnotation" Disambiguator="1" /></Element>""";
 
+    /// <summary>A key's or an index's element, of one column of a table.</summary>
+    /// <param name="type"><c>SqlPrimaryKeyConstraint</c>, <c>SqlUniqueConstraint</c> or <c>SqlIndex</c>, which is written as a unique one.</param>
+    /// <param name="schema">The table's schema.</param>
+    /// <param name="table">The table.</param>
+    /// <param name="name">The key's name.</param>
+    /// <param name="column">Its column.</param>
+    /// <param name="isClustered">What its <c>IsClustered</c> says; null where it isn't written.</param>
+    public static string Key(string type, string schema, string table, string name, string column, bool? isClustered = null)
+    {
+        var isIndex = type == "SqlIndex";
+        var clustered = isClustered is { } says ? $"""<Property Name="IsClustered" Value="{says}" />""" : "";
+        return $"""<Element Type="{type}" Name="[{schema}].{(isIndex ? $"[{table}]." : "")}[{name}]">{clustered}{(isIndex ? """<Property Name="IsUnique" Value="True" />""" : "")}<Relationship Name="ColumnSpecifications"><Entry><Element Type="SqlIndexedColumnSpecification"><Relationship Name="Column"><Entry><References Name="[{schema}].[{table}].[{column}]" /></Entry></Relationship></Element></Entry></Relationship><Relationship Name="{(isIndex ? "IndexedObject" : "DefiningTable")}"><Entry><References Name="[{schema}].[{table}]" /></Entry></Relationship></Element>""";
+    }
+
     /// <summary>
     /// A column's DEFAULT's element. Written in the table when <paramref name="inline"/>, as DacFx marks one, with the table's or column's
     /// <c>AttachedAnnotation</c> of the same number; otherwise added by <c>ALTER TABLE</c>.

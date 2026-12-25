@@ -91,6 +91,7 @@ public class KeyScanTests
     [InlineData("SELECT s.id, COUNT(*) OVER () AS n FROM dbo.stock AS s WHERE s.code = @id;")]
     [InlineData("SELECT s.id, dbo.next_of(s.code) AS n FROM dbo.stock AS s WHERE s.code = @id;")]
     [InlineData("SELECT TOP (50) PERCENT s.id FROM dbo.stock AS s WHERE s.code = @id;")]
+    [InlineData("SELECT TOP (5) WITH TIES s.id FROM dbo.stock AS s WHERE s.code = @id ORDER BY s.qty;")]
     [InlineData("SELECT s.id FROM dbo.stock AS s WITH (UPDLOCK) WHERE s.code = @id;")]
 
     // The same inside a name, and a plain name in a query that isn't.
@@ -166,6 +167,11 @@ public class KeyScanTests
     [InlineData("SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id;", IrCardinality.Many)]
     [InlineData("SELECT TOP (1) s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id;", IrCardinality.AtMostOne)]
     public void After_a_guard_only_a_plain_lookup_is_exactly_one_row_since_a_scan_may_miss_it(string body, IrCardinality rows) => Are(rows, IrCardinality.One, Guarded(body));
+
+    /// <summary>The parentheses' own OFFSET skips the row, in the row a plain lookup is counted by too.</summary>
+    [Fact]
+    public void After_a_guard_a_plain_lookup_in_parentheses_that_skips_a_row_is_not_exactly_one() =>
+        Are(IrCardinality.AtMostOne, IrCardinality.AtMostOne, Guarded("(SELECT s.id FROM dbo.stock AS s WHERE s.code = @id) ORDER BY id OFFSET 1 ROWS;"));
 
     [Theory]
     [InlineData("DECLARE @q int; SELECT @q = s.qty FROM dbo.stock AS s WHERE s.code = @id; SELECT @q AS qty;", false)]
