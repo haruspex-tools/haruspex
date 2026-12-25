@@ -174,6 +174,15 @@ public sealed record ModuleRefusal(string Why, string Remedy)
             : new($"{place} has {clause} on one query of a set operation, which SQL Server refuses (error 1086)", $"select that query's document as a value instead, SELECT (SELECT … {clause} …) AS document");
     }
 
+    /// <summary>What refuses a module, as SQL Server parses it, for a document where rows are taken (6819 for XML, 13602 for JSON, <see cref="Semantics.DocumentForRows"/>).</summary>
+    /// <param name="place">What has the clause, such as <c>a cursor's query</c>.</param>
+    /// <param name="xml">Whether it is <c>FOR XML</c>.</param>
+    public static ModuleRefusal DocumentForRows(string place, bool xml)
+    {
+        var clause = xml ? "FOR XML" : "FOR JSON";
+        return new($"it has {clause} on {place}, which SQL Server refuses (error {(xml ? 6819 : 13602)})", $"remove it, or select the document as a value instead, SELECT (SELECT … {clause} …) AS document");
+    }
+
     /// <summary>What refuses a module, as SQL Server parses it, for a <c>WITH</c> on a <c>SELECT</c> of values alone (422, <see cref="ConstantSelect"/>).</summary>
     /// <param name="name">The first CTE it defines.</param>
     public static ModuleRefusal UnreadCte(string name)
@@ -275,8 +284,10 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// A name as a message shows it: without the trailing spaces SQL Server ignores in it, as <see cref="CommonTables.Repeated"/>
     /// shows a CTE's, and in brackets where what is left starts or ends with white space, which would otherwise not be seen.
     /// </summary>
-    internal static string Shown(string name)
+    /// <param name="name">The name.</param>
+    public static string Shown(string name)
     {
+        ArgumentNullException.ThrowIfNull(name);
         var trimmed = name.TrimEnd(' ');
         return trimmed.Length > 0 && !char.IsWhiteSpace(trimmed[0]) && !char.IsWhiteSpace(trimmed[^1]) ? trimmed : $"[{trimmed.Replace("]", "]]", StringComparison.Ordinal)}]";
     }

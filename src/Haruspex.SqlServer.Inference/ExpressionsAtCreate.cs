@@ -26,9 +26,10 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="compared">The check that is also given each query and set operation, for what it compares.</param>
 /// <param name="clauses">The check that is given each clause of a statement as a whole.</param>
 /// <param name="groups">The check that is given each query and set operation, for which columns it reads.</param>
+/// <param name="documents">The check that is given each query, for the document a <c>FOR XML</c> writes from it.</param>
 /// <param name="reads">What notes the columns read, for the checks of a whole clause.</param>
 /// <param name="checks">The other checks.</param>
-internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, ColumnReads reads, IReadOnlyList<ICreateCheck> checks)
+internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, ColumnReads reads, IReadOnlyList<ICreateCheck> checks)
 {
     private readonly List<PlacedRefusal> found = [];
 
@@ -37,6 +38,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
     /// <param name="names">Its parameters, or nothing.</param>
     public IReadOnlyList<PlacedRefusal> Of(SelectStatement select, NameEnvironment names)
     {
+        documents.Read(select);
         Statement(select, names);
         return Ordered();
     }
@@ -65,6 +67,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
     public IReadOnlyList<PlacedRefusal> Of(StatementList statements, NameEnvironment names)
     {
         ArgumentNullException.ThrowIfNull(statements);
+        documents.Read(statements);
         foreach (var statement in statements.Statements)
             Statement(statement, names);
         return Ordered();
@@ -376,6 +379,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
                 Offset(specification.OffsetClause, around, bound);
                 break;
         }
+
+        documents.Query(query, found);
 
         void Compare()
         {

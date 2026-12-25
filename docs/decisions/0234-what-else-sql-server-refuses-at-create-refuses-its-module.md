@@ -71,7 +71,37 @@ at `CREATE`:
 
 A statement's own document is checked only when it runs: the server creates the procedure, and it fails there
 (`A_statement_s_own_document_is_checked_when_it_runs_and_a_view_s_at_create`). So nothing is warned of, and the result is unknown as
-before. `TYPE` is the exception: `FOR XML AUTO, TYPE` over no table is refused at `CREATE`.
+before. `TYPE` is the exception: a statement's own `FOR XML` with it is checked at `CREATE`, in every mode
+(`A_statement_s_own_document_is_checked_at_create_with_type`).
+
+**What a `FOR XML` writes its document from.** Where the server checks a document at `CREATE`, it checks its columns too
+(`DocumentRefusals`; observed: `RefusedDocumentObservationTests`):
+
+| Mode | Refused | Error |
+|---|---|---|
+| `RAW`, `AUTO` | a column without a name, but for an `xml` one | 6809 |
+| the same | a name twice, compared exactly, but for `xml` columns | 6810 |
+| `RAW`, `EXPLICIT` | a `binary`, `varbinary` or `image` column without `BINARY BASE64` | 6829 |
+| `RAW('')` | any columns without `ELEMENTS`, since the rows have no element | 6864 |
+| `EXPLICIT` | fewer than three columns | 6801 |
+| `PATH` | an attribute after content of its element | 6852 |
+| the same | an attribute twice in one element | 6810 |
+| the same | an attribute of type `xml` | 6851 |
+| `PATH('')` | an attribute of the row, which has no element | 6864 |
+
+- `ELEMENTS` writes each column as an element, which may have any name or none, so 6809, 6810 and 6864 don't apply to `RAW` and `AUTO` with it.
+- The errors come after the query's own and before its relation's columns. `RAW` checks each column's name and type in the columns' order, then the row's
+  element, then the names for one given twice. `PATH` takes the columns one by one: an element stays open until a column of another one comes, and one opened again is a new one
+  (`XmlPathElements`).
+- In `AUTO` a second table's columns go to an element of their own, so a name given twice counts only over one table source or a set operation.
+  Nothing is said there of a binary column, nor of a name after one, since what the server refuses depends on the table's key.
+- Nothing is said where a column's name or type isn't known, as that of an `xml` method isn't here, or where a name isn't a plain XML name: the server has errors of its own for those.
+
+**A document where rows are taken.** `FOR XML` (6819) and `FOR JSON` (13602) on a cursor's query or a `SELECT INTO` are refused as the text is parsed, in the
+text's order with what else is, so over a missing table too (`DocumentForRows`; `A_document_for_a_cursor_or_a_select_into_is_refused`). A `SELECT` that sets
+variables is created with either, and every call of a procedure that has one fails, so the walk ends there. A scalar function with one is read as if the clause weren't
+there: it gives that value where the server writes the function into the query that calls it, and fails where it doesn't
+(`A_select_that_sets_a_variable_with_a_for_clause_fails_each_call_but_of_an_inlined_function`).
 
 `JsonPathKeys` decides the keys for the object inference types and for the refusal, so the two can't differ. `ForQueries` decides
 what is a table from the text alone. A rowset function the level lacks is a missing object, so nothing is said where the level lacks
@@ -201,9 +231,10 @@ Where the collation may or may not take two names for one, the module is unknown
 `A_module_with_a_refused_conversion_is_warned_of_with_the_server_s_first_error`), so an unknown level changes nothing but for a
 rowset function's. At a level outside those, nothing is said.
 
-**Left out.** `FOR XML` and `FOR JSON` on a cursor's query or a `SELECT INTO` (6819, 13602), `FOR XML EXPLICIT` over columns it can't
-read (6801), `FOR XML AUTO` with a column without a name (6809), `FOR XML RAW` with a name twice (6810) and an attribute after an
-element in `FOR XML PATH` (6852) are refused too, and aren't checked: a value or a view's own query with one is typed.
+**Left out.** `FOR XML EXPLICIT` with column names it can't read (6802, 6803, 6820, 6824), `FOR XML PATH` with a name that is no path (6846, 6849, 6850, 6854),
+a row's or a root's name that is no XML name (6850, 6861), a `geography` or `geometry` in either (6865), an `XMLSCHEMA` that has no place or no type for a column (6847, 6855, 6863), a binary column in `FOR XML AUTO` (6830, 6831), a name
+twice in `AUTO` over two tables whose columns stand in one element (6810), and `FOR XML AUTO` for a set operation over no table (6800) are refused too, and aren't
+checked: a value or a view's own query with one is typed.
 
 So are these, whose module is typed: a constant the server works out, as above (408, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
 10744); an aggregate or a window function in a `TOP` (162, 4108); a column twice in an `ORDER BY` (169); a separator worked out from literals alone, or by a call that isn't typed, such as `UPPER(',')` and
@@ -219,7 +250,6 @@ Where one of these stands beside a refusal that is checked, the warning names th
 - 4108 for a window function, and 147 for an aggregate, in the `WHERE` of a subquery, before a column that the subquery reads outside the groups of the query around it;
 - 140 for an `UPDATE()` outside a trigger, and 4109 for a window function inside a window, before a column beside its group;
 - 4195 before what an `NTILE`'s subquery reads outside its groups;
-- 6819 or 13602 for a cursor over a query with `FOR XML` or `FOR JSON`, before a set operation of different widths in it (205);
 - 10753 for a `PERCENTILE_CONT` or a `PERCENTILE_DISC` without an `OVER`, before a column beside its group;
 - 130 for an `APPROX_PERCENTILE_CONT` or an `APPROX_PERCENTILE_DISC` whose percentile is an aggregate or a subquery, before that percentile's type or a constant it sorts by;
 - 243 or 8117 for a `PERCENTILE_DISC` whose percentile is of a type the server doesn't know or of a CLR type, before the `xml` it sorts by (305).
