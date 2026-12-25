@@ -394,14 +394,9 @@ internal sealed partial class Typer
             return Strip(b) is NullLiteral ? NotModelled(call, "ISNULL of NULL and NULL is not typed.") : Expression(b, scope) with { Digits = IntDigits.OfType };
         var first = Expression(a, scope);
         Value? read = null;
-
-        // The server masks the call for a mask on either argument, so the second is read for its own even where no rule asks for it, as over
-        // JSON never null (observed: Isnull_is_masked_by_its_second_argument_even_where_the_first_is_json_never_null).
-        if (summaries.MasksApply && Strip(b) is not NullLiteral)
-            Second();
         return MarkedAsIsNull(IsNullUnmarked(call, first, Second, scope), call, first, Second, scope);
 
-        // Read once, and only where a mask may apply or a rule asks for it.
+        // Read once, and only where a rule asks for it.
         Value Second() => read ??= Expression(b, scope);
     }
 

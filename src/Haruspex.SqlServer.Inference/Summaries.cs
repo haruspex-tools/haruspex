@@ -67,6 +67,12 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// <summary>A masked column the scalar function <paramref name="function"/> may read (<see cref="MaskedReaders"/>); null when none.</summary>
     public string? ReadsMasked(Function function) => maskedReaders.Of(function);
 
+    /// <summary>A masked column the view <paramref name="view"/> may read (<see cref="MaskedReaders"/>); null when none.</summary>
+    public string? ReadsMasked(View view) => maskedReaders.Of(view);
+
+    /// <summary>Whether any value may be masked: masks apply (<see cref="MasksApply"/>), and a table has a masked column.</summary>
+    public bool AnyMask => MasksApply && maskedReaders.Any;
+
     /// <summary>Which functions, views, tables and synonyms may reach a CLR scalar function's call (<see cref="Inference.ClrCallers"/>).</summary>
     public ClrCallers ClrCallers { get; } = new(model);
 

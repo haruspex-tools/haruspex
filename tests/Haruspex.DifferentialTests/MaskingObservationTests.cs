@@ -200,6 +200,82 @@ public class MaskingObservationTests(SqlServerFixture server)
         Assert.Equal("made,held,text,typed,plain: [xxxx],[xxxx],[xxxx],[xxxx],[{\"z\":1}]", observed);
     }
 
+    /// <summary>What each argument is of in the observations of calls: masked numbers and strings, each beside one that isn't.</summary>
+    private static readonly string[] Rack =
+    [
+        """
+        CREATE TABLE dbo.obs_rack (id int NOT NULL PRIMARY KEY, a int NOT NULL, m int MASKED WITH (FUNCTION = 'default()') NOT NULL, s varchar(20) MASKED WITH (FUNCTION = 'default()') NOT NULL, k varchar(20) MASKED WITH (FUNCTION = 'default()') NOT NULL);
+        INSERT dbo.obs_rack VALUES (1, 5, 1, '$.a', 'json');
+        """,
+        "CREATE FUNCTION dbo.obs_seven (@x int) RETURNS int AS BEGIN RETURN 7; END",
+        "CREATE FUNCTION dbo.obs_same (@x int) RETURNS int AS BEGIN RETURN @x; END",
+    ];
+
+    /// <summary>Whether each expression, as the one key of an object, is given to the reader as its mask: <c>xxxx</c> in place of the object.</summary>
+    private async Task<string[]> MaskedInJson(string[] expressions)
+    {
+        var observed = await AsReader(Rack, string.Join(";\n", expressions.Select(e => $"SELECT JSON_OBJECT('x': {e}) AS r FROM dbo.obs_rack")));
+        return [.. observed.Split(" | ").Zip(expressions, (set, e) => set == "r: [xxxx]" ? e : $"not masked: {set}")];
+    }
+
+    [Fact]
+    public async Task A_call_is_masked_by_any_argument()
+    {
+        string[] calls =
+        [
+            "COUNT(m) OVER ()", "COUNT_BIG(m) OVER ()", "COUNT(m) OVER () + 1", "(SELECT COUNT(DISTINCT m) FROM dbo.obs_rack)",
+            "(SELECT CHECKSUM_AGG(m) FROM dbo.obs_rack)", "(SELECT APPROX_COUNT_DISTINCT(m) FROM dbo.obs_rack)", "(SELECT COUNT(m) AS n FROM dbo.obs_rack FOR JSON PATH)",
+            "FORMATMESSAGE('%d', m)", "SESSION_CONTEXT(CAST(s AS nvarchar(128)))", "SERVERPROPERTY(s)", "SQL_VARIANT_PROPERTY(m, 'BaseType')", "OBJECTPROPERTYEX(m, 'IsTable')",
+            "COLLATIONPROPERTY(s, 'CodePage')", "STRING_ESCAPE('a', k)", "JSON_VALUE(N'{\"a\":1}', s)", "JSON_QUERY(N'{\"a\":[1]}', s)", "JSON_MODIFY(N'{\"a\":1}', s, 2)",
+            "JSON_OBJECT(s: a)", "JSON_OBJECT('k': a, s: a)", "(SELECT JSON_OBJECTAGG(s: a) FROM dbo.obs_rack)", "ISNULL(a, m)", "COALESCE(a, m)", "LEFT('abc', m)", "CONVERT(varchar(30), GETDATE(), m)",
+            "dbo.obs_same(m)", "dbo.obs_same((SELECT MAX(m) FROM dbo.obs_rack))", "dbo.obs_same(COUNT(m) OVER ())",
+        ];
+
+        // SESSION_CONTEXT of a key nobody set and SERVERPROPERTY of no property are NULL, whose key is null, so each stays an object without a mask.
+        Assert.Equal(calls, await MaskedInJson(calls));
+    }
+
+    [Fact]
+    public async Task Collate_keeps_the_mask()
+    {
+        string[] collated = ["s COLLATE Latin1_General_BIN2", "(s) COLLATE Latin1_General_BIN2", "s COLLATE Latin1_General_BIN2 + 'q'", "CAST(s AS nvarchar(20)) COLLATE Latin1_General_BIN2"];
+
+        Assert.Equal(collated, await MaskedInJson(collated));
+    }
+
+    [Fact]
+    public async Task What_only_chooses_or_orders_does_not_mask_the_result()
+    {
+        var observed = await AsReader(Rack,
+            """
+            SELECT JSON_OBJECT('a': COUNT(*) OVER (PARTITION BY m), 'b': RANK() OVER (ORDER BY m), 'c': NULLIF(a, m), 'd': CHOOSE(m, a, 8), 'e': CASE WHEN COUNT(m) OVER () > 0 THEN 1 ELSE 0 END,
+                               'f': (SELECT GROUPING(m) FROM dbo.obs_rack GROUP BY m), 'g': dbo.obs_same((SELECT MAX(id) FROM dbo.obs_rack WHERE m = 1))) AS r
+            FROM dbo.obs_rack
+            """);
+
+        Assert.Equal("r: [{\"a\":1,\"b\":1,\"c\":5,\"d\":5,\"e\":1,\"f\":0,\"g\":1}]", observed);
+    }
+
+    [Theory]
+    [InlineData(140, "[xxxx],[xxxx]")]
+    [InlineData(150, "[{\"x\":7}],[xxxx]")]
+    [InlineData(170, "[{\"x\":7}],[xxxx]")]
+    public async Task A_users_function_is_masked_by_its_argument_as_the_level_inlines_it(int level, string expected)
+    {
+        // Inlined, a call is what its body computes, which the argument masks only where the result comes from it. Called, it is masked whatever the body does.
+        var cancel = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync($"DECLARE @sql nvarchar(200) = N'ALTER DATABASE ' + QUOTENAME(DB_NAME()) + N' SET COMPATIBILITY_LEVEL = {level}'; EXEC (@sql);", cancel);
+        foreach (var batch in (string[])[Reader, .. Rack])
+            await scratch.ExecuteAsync(batch, cancel);
+
+        await using var connection = await scratch.OpenAsync(cancel);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "EXECUTE AS USER = N'obs_mask_reader'; SELECT JSON_OBJECT('x': dbo.obs_seven(m)) AS a, JSON_OBJECT('x': dbo.obs_same(m)) AS b FROM dbo.obs_rack; REVERT;";
+
+        Assert.Equal($"a,b: {expected}", await Sets(command, cancel));
+    }
+
     [Fact]
     public async Task A_condition_on_a_masked_column_leaves_the_value_it_chooses_unmasked()
     {

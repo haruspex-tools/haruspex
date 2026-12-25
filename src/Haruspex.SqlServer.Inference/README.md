@@ -244,8 +244,15 @@ the differential tests hold every fixture's IR to the masks (`tests/fixtures/fit
   (`Typer.MaskedIfFrom`), whatever rule typed it: `rating + 1`, `CAST(code AS char(6))`, `COUNT(rating)`, and a `CASE` that may
   give a masked value, in every branch (`An_expression_computed_from_a_masked_column_is_masked_as_a_whole`). A condition is read
   as a proof, not typed as a value, so what it chooses is not masked
-  (`A_condition_on_a_masked_column_leaves_the_value_it_chooses_unmasked`). An `ISNULL` whose first argument is never NULL still reads
-  its second, which masks it (`Isnull_is_masked_by_its_second_argument_even_where_the_first_is_json_never_null`).
+  (`A_condition_on_a_masked_column_leaves_the_value_it_chooses_unmasked`). `COLLATE` keeps the mask
+  (`Collate_keeps_the_mask`).
+- **An argument its rule doesn't read** masks the result too, since the server masks a call for a mask on any argument: what
+  `COUNT` counts, the second argument of `ISNULL` over JSON never NULL, a key of `JSON_OBJECT` or `JSON_OBJECTAGG`, a function's argument, and any
+  argument of a call that isn't modelled (`A_call_is_masked_by_any_argument`). Each is read for its mask alone, by a typer that records nothing and
+  enters no body (`Typer.UnreadMask`), so no warning, unknown or dependency comes of it. What only chooses, compares, orders or
+  partitions doesn't mask (`What_only_chooses_or_orders_does_not_mask_the_result`). A user's function the server inlines, from level 150, is masked only where its result comes
+  from the argument, and is taken to be masked at every level, which claims less
+  (`A_users_function_is_masked_by_its_argument_as_the_level_inlines_it`).
 - **A set operation's column** is masked in every row when one query's is (`A_set_operation_s_column_is_masked_when_one_query_s_is`).
 - **A view, a derived table, a CTE and a procedure's caller** pass a mask on, since the value carries it
   (`A_view_a_procedure_and_their_callers_pass_the_mask_on`).

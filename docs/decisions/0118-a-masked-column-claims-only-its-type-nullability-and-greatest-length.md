@@ -68,3 +68,16 @@ setting that restores the claims, over listing masking as an assumption of the g
   the flow of the procedure, not of one expression.
 - *Record the setting outside `source.session`, or the masked columns in the IR.* `source.session` is already where the IR says
   what the callers are declared to have, and it is an open map; a masked column shows in the IR as what it claims.
+
+**Amended** (25 Dec 2026). Counting masked operands did forget some: a rule that never typed an argument never counted its mask. `COUNT(m)` is an `int` whatever
+`m` is, so its rule didn't read it, and JSON that holds the count was claimed to be JSON where the server gives `xxxx`. So the rule is now: **a call or
+an operator is masked when any argument is, whether or not its claim rests on that argument**, for a function haruspex doesn't
+know as for one it does (`A_call_is_masked_by_any_argument`). An argument that no rule read is read for its mask alone, by a typer that records
+nothing and hands back only the masked column's name, so that nothing else can come of it. It doesn't enter a view's or a function's body, which may hold warnings
+of its own, but asks by name whether one may read a masked column. What only chooses, compares, orders or partitions still doesn't mask
+(`What_only_chooses_or_orders_does_not_mask_the_result`).
+
+It may claim less than the server gives. From level 150 the server inlines a user's function, and masks its result only where that comes from the
+argument, so `dbo.seven(m)`, whose body is `RETURN 7`, isn't masked there and is at 140
+(`A_users_function_is_masked_by_its_argument_as_the_level_inlines_it`). The level may not be known, and whether a call is inlined depends on more
+than its level, so it is taken to be masked at every one. An argument's subquery that reads a view or a function with a masked column anywhere in it is taken to give one too.

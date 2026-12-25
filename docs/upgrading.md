@@ -210,6 +210,10 @@ examples of what 0.1.0 does, not all of it:
   - **`ISNULL` of JSON that is never NULL and a masked column.** SQL Server gives a caller without `UNMASK` the mask, so
     `ISNULL(JSON_OBJECT('id': t.id), t.secret)` isn't JSON for them, and it was claimed to be. It is unknown now, unless the config file says the
     callers hold `UNMASK`.
+  - **JSON that holds a call given a masked column whose value the claim doesn't rest on.** `(SELECT COUNT(t.secret) AS n FROM … FOR JSON PATH)` is the mask, not JSON, for a
+    caller without `UNMASK`. So is JSON that holds a user's function given one, `t.secret COLLATE …`, `FORMATMESSAGE` or a masked key of
+    `JSON_OBJECT` or `JSON_OBJECTAGG`. All were claimed to be JSON and are unknown now, with the same exception. A user's function given a masked column also
+    keeps only its type, whether it may be null and its greatest length.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.
   - **A column compared in the `ON` of a join inside an `OUTER APPLY`, or on an outer join's optional side,** where the column's own table is outside that side, may be null.
   - **A row an existence guard found, read again** `FOR SYSTEM_TIME AS OF`, with `TABLESAMPLE` or with `READPAST`, may not be there.

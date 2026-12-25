@@ -42,6 +42,114 @@ internal sealed partial class Typer
     }
 
     /// <summary>
+    /// The masked column an operand of <paramref name="expression"/> comes from that its rule didn't read, since what the expression
+    /// gives doesn't depend on it: <c>COUNT(rating)</c> is an <c>int</c> whatever it counts, and <c>ISNULL</c> of JSON never NULL is that
+    /// JSON. The server masks the result for a mask on any argument, whether or not the result depends on its value (observed:
+    /// <c>A_call_is_masked_by_any_argument</c>), so each such operand is read for its mask alone. Null when none is masked.
+    /// </summary>
+    /// <remarks>
+    /// Nothing else comes of the reading: the typer that does it is one of its own that records nothing, and only the column's name is
+    /// taken from it. It enters no view's or function's body, which may hold warnings of its own, but tells by name whether one may
+    /// read a masked column (<see cref="MaskedReaders"/>). Each operand is read once, by its rule or by this, so nesting multiplies
+    /// nothing. It may find a mask where the server gives none, as for a function inlined from level 150 whose value doesn't depend on
+    /// the argument, which only claims less.
+    /// </remarks>
+    /// <param name="expression">The expression.</param>
+    /// <param name="read">What its rule read.</param>
+    /// <param name="scope">The scope it is read in.</param>
+    private string? UnreadMask(ScalarExpression expression, IReadOnlyList<ScalarExpression> read, ReadScope scope)
+    {
+        if (!summaries.AnyMask)
+            return null;
+        foreach (var operand in MaskingOperands(expression))
+        {
+            if (Strip(operand) is Literal or DefaultLiteral || read.Any(r => ReferenceEquals(Strip(r), Strip(operand))))
+                continue;
+            var reader = new Typer(model, source, search, summaries, parameters, ansiNullsOff, BodyReadUncommitted, uses: null, inComputedColumn, masksOnly: true);
+            reader.Selected(operand, scope);
+            if (reader.masked.Last is { } by)
+                return by;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The operands whose mask the server gives the result of <paramref name="expression"/>: every argument of a call, whether or not
+    /// haruspex knows the function, and every operand of a conversion or an operator. Not one that only chooses or compares, whose mask
+    /// the result doesn't take: a <c>CASE</c>'s, <c>IIF</c>'s or <c>NULLIF</c>'s, <c>CHOOSE</c>'s index, what <c>OVER</c> and <c>WITHIN GROUP</c> order and
+    /// partition by, and <c>GROUPING</c>'s column (observed: <c>What_only_chooses_or_orders_does_not_mask_the_result</c>). <c>CHOOSE</c>'s
+    /// own rule types its index, so its mask counts all the same, which only claims less.
+    /// </summary>
+    private static IEnumerable<ScalarExpression> MaskingOperands(ScalarExpression expression)
+    {
+        // COUNT(*)'s star is parsed as a column, and reads none.
+        return Operands().OfType<ScalarExpression>().Where(o => o is not ColumnReferenceExpression { ColumnType: ColumnType.Wildcard });
+
+        IEnumerable<ScalarExpression?> Operands() => expression switch
+        {
+            FunctionCall { CallTarget: null } call when Named(call) is { } name => name.ToUpperInvariant() switch
+            {
+                "GROUPING" or "GROUPING_ID" => [],
+                "CHOOSE" => call.Parameters.Skip(1),
+                _ => Arguments(call, BuiltInFunctions.Named(name)?.KeywordArgument),
+            },
+            FunctionCall call => Arguments(call, null),
+            LeftFunctionCall left => left.Parameters,
+            RightFunctionCall right => right.Parameters,
+            PartitionFunctionCall partition => partition.Parameters,
+            OdbcFunctionCall odbc => odbc.Parameters,
+            AIGenerateEmbeddingsFunctionCall ai => [ai.Input, ai.OptionalParameters],
+            AtTimeZoneCall zone => [zone.DateValue, zone.TimeZone],
+            CastCall cast => [cast.Parameter],
+            TryCastCall cast => [cast.Parameter],
+            ConvertCall convert => [convert.Parameter, convert.Style],
+            TryConvertCall convert => [convert.Parameter, convert.Style],
+            ParseCall parse => [parse.StringValue, parse.Culture],
+            TryParseCall parse => [parse.StringValue, parse.Culture],
+            CoalesceExpression coalesce => coalesce.Expressions,
+            BinaryExpression binary => [binary.FirstExpression, binary.SecondExpression],
+            UnaryExpression unary => [unary.Expression],
+            ParenthesisExpression parenthesis => [parenthesis.Expression],
+            _ => [],
+        };
+
+        static string? Named(FunctionCall call) => call.FunctionName?.Value;
+
+        static IEnumerable<ScalarExpression?> Arguments(FunctionCall call, int? keyword) =>
+            call.Parameters.Where((_, i) => i != keyword).Concat(call.JsonParameters.SelectMany(p => (ScalarExpression?[])[p.JsonKeyName, p.JsonValue]));
+    }
+
+    /// <summary>What a scalar function gives where only masks are read: nothing known, counting a mask when its body may read one by name.</summary>
+    private Value ByNameAlone(Function? function, SourceLocation at)
+    {
+        if (function is not null && summaries.ReadsMasked(function) is { } by)
+            masked.Add(by);
+        return Value.Unknown(MaskOnly(at));
+    }
+
+    /// <summary>What a view holds where only masks are read: nothing known, counting a mask when it may read one by name.</summary>
+    private LocalRelationValues ByNameAlone(View view)
+    {
+        if (summaries.ReadsMasked(view) is { } by)
+            masked.Add(by);
+        return LocalRelationValues.Unknown(MaskOnly(view.Span.Start));
+    }
+
+    /// <summary>What a table-valued function gives where only masks are read: nothing known, counting a mask of its body's, by name, or of an argument's.</summary>
+    private LocalRelationValues ByNameAlone(TableFunctionCall call, ReadScope scope)
+    {
+        if (call.Callee is KnownCallee { Function: var function } && summaries.ReadsMasked(function) is { } by)
+            masked.Add(by);
+        foreach (var argument in call.Syntax.Parameters.Where(p => p is not DefaultLiteral))
+            Selected(argument, scope);
+        return LocalRelationValues.Unknown(MaskOnly(At(call.Syntax)));
+    }
+
+    /// <summary>The unknown a typer that reads masks alone gives for what it doesn't enter, which nothing outside it sees.</summary>
+    private static UnknownShape MaskOnly(SourceLocation at) => new(IrUnknownReason.UnsupportedExpression, "read for its mask alone.", at);
+
+    /// <summary>
     /// The masked column <paramref name="bound"/> is, as <c>schema.table.column</c>, when a caller reads its mask: a table's column
     /// declared masked, unless the callers are declared to hold <c>UNMASK</c> (<see cref="Summaries.MasksApply"/>). Only a table of
     /// the schema is bound to a <see cref="TableColumn"/>. A body's own temporary table is not masked to the session that made it,
@@ -89,7 +197,7 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// What a call of a scalar function gives, masked when the function's body reads a masked column (<see cref="Summaries.ReadsMasked"/>).
+    /// What a call of a scalar function gives, masked when the function's body reads a masked column (<see cref="Summaries.ReadsMasked(Function)"/>).
     /// The server masks such a call's result whatever the body does with the value, even through a variable and with inlining off
     /// (observed: <c>A_scalar_function_that_reads_a_masked_column_returns_its_mask</c>).
     /// </summary>

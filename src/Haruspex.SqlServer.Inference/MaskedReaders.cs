@@ -19,7 +19,8 @@ namespace Haruspex.SqlServer.Inference;
 /// </para>
 /// <para>
 /// A view and an inline function need none of this: their columns are read through their query, whose values carry their masks
-/// (<see cref="Value.MaskedBy"/>). Only a scalar function's call, whose body is not read as an expression, is masked by this.
+/// (<see cref="Value.MaskedBy"/>). Only a scalar function's call, whose body is not read as an expression, is masked by this, and
+/// any of them where an argument is read for its mask alone, which enters no body (<c>Typer.UnreadMask</c>).
 /// </para>
 /// </remarks>
 /// <param name="model">The model.</param>
@@ -33,6 +34,16 @@ internal sealed class MaskedReaders(DatabaseModel model)
         ArgumentNullException.ThrowIfNull(function);
         return readers.Value.GetValueOrDefault(function.Name);
     }
+
+    /// <summary>A masked column <paramref name="view"/> may read, as <see cref="Of(Function)"/> gives a function's.</summary>
+    public string? Of(View view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        return readers.Value.GetValueOrDefault(view.Name);
+    }
+
+    /// <summary>Whether any table the source holds, of this database or another, has a masked column.</summary>
+    public bool Any { get; } = model.Tables.Concat(model.Databases.Values.SelectMany(d => d.Tables)).Any(t => t.Columns.Any(c => c.IsMasked));
 
     private static Dictionary<ObjectName, string> Find(DatabaseModel model)
     {

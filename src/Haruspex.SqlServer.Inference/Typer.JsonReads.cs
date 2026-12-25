@@ -66,7 +66,7 @@ internal sealed partial class Typer
             return null;
         }
 
-        if (found.NeverThere)
+        if (found.NeverThere && !masksOnly)
         {
             summaries.Warn(InferenceCodes.PathFindsNothing.At(
                 At(call),
