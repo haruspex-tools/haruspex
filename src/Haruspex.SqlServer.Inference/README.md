@@ -948,8 +948,9 @@ is observed in `tests/Haruspex.DifferentialTests/ExecObservationTests.ResultSets
   (`With_result_sets_fixes_how_many_result_sets_arrive_and_any_other_number_fails_the_call`). So every declared set is
   present, though a callee's own set may not run. `NONE` is a count of 0: on a path where the callee sends a set the call
   fails, and on the others nothing arrives.
-- **So is each set's width**, and a type the callee's value can't convert to fails it too, both before any row (11537,
-  11538: `A_set_of_another_width_or_of_a_type_with_no_conversion_fails_the_call_even_with_no_rows`).
+- **So is each set's width**, and a type the callee's value doesn't convert to without a `CAST` fails it too, both before any row (11537,
+  11538: `A_set_of_another_width_or_of_a_type_with_no_conversion_fails_the_call_even_with_no_rows`, and every pair of types in
+  `ResultSetGridTests`).
 - **Each value is converted to its declared column as `CAST` converts it**: a string or binary value cut short and a `char`
   padded, a `tinyint`, `smallint` or `int` too long for a `char` or `varchar` written `*`, and anything else that doesn't fit
   an error (8114), a `bigint` or a decimal too long for a string and any number too long for an `nchar` or `nvarchar` among
@@ -994,9 +995,17 @@ is observed in `tests/Haruspex.DifferentialTests/ExecObservationTests.ResultSets
 path of the callee returns as many sets, or every set it may return at a position is of another width, fails every time: no
 path continues past it, and it is reported (`HAR2105`, a warning). A declared column narrower than the callee's is a lint
 (`HAR2104`, a warning; the declaration still types the call): a string or binary value cut short, a number that may not fit
-(written `*` where the rule above says so, otherwise an error), a type the callee's never converts to, and `NOT NULL` over a column that may be
-null. A decimal rounded to fewer places, a date or time to fewer fractional digits, and national text into a code page that
+(written `*` where the rule above says so, otherwise an error), text that may not be XML, a type the callee's doesn't convert to without a
+`CAST`, and `NOT NULL` over a column that may be null. A decimal rounded to fewer places, a date or time to fewer fractional digits, and national text into a code page that
 lacks some of its characters are not reported: each value still arrives, close to the callee's.
+
+What becomes of each type sent through each declared one is `SentConversion`'s, checked pair by pair against the server
+(`ResultSetGridTests`). The type sent is `FieldShape.Sent`, since a shape doesn't say it of JSON: a column's text is of the column's own type,
+`json_query` over a string not of `max` gives `nvarchar(4000)`, other JSON built here is `nvarchar(max)`, and a `json` value is of the type `json`
+(`Json_is_sent_as_the_type_its_expression_has`). A type that isn't known is warned of nothing, and neither is a column the
+server may fold to a constant NULL, which converts to any type (`A_constant_null_and_a_path_not_taken_fail_no_call_and_any_other_null_does`). Lengths are compared as declared, so text
+cut only because its characters take more bytes in the declared column's code page isn't reported
+(`Text_through_a_type_as_long_as_its_own_is_cut_only_where_its_characters_take_more_bytes_in_the_declared_code_page`).
 
 ### `INSERT … EXEC`
 

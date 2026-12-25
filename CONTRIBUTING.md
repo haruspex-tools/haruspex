@@ -255,7 +255,7 @@ split into parts along the constructs it covers. The families today:
 | Family | Unit tests | Observation tests | Fixture | Reference section |
 |---|---|---|---|---|
 | Statement flow | `StatementFlowTests` | `StatementFlowObservationTests` | `tests/fixtures/flow` | "The state", "Result sets are positional", "CTEs" |
-| Calls | `ExecTests` | `ExecObservationTests` | `tests/fixtures/calls` | "Calls" |
+| Calls | `ExecTests` | `ExecObservationTests`, `ResultSetGridTests` | `tests/fixtures/calls` | "Calls" |
 | Numbered procedures | `NumberedProcedureTests` | `NumberedProcedureObservationTests` | none | "Calls", [decision 0213](docs/decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md) |
 | Refinement | `RefinementTests` | `RefinementObservationTests` | `tests/fixtures/refine` | "Refinement" |
 | Writes | `DmlTests` | `DmlObservationTests`, `DdlTriggerObservationTests` | `tests/fixtures/dml` | "DML", "Triggers", "Cursors" |

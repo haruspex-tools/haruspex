@@ -34,6 +34,12 @@ internal sealed record RowColumn(string? Name, Value Value, SourceLocation At, T
     /// <summary>Whether every string it reads is known to be of the database's collation (<c>Typer.PlainCollation</c>); false where nothing asked.</summary>
     public bool HasPlainCollation { get; init; }
 
+    /// <summary>
+    /// The type SQL Server gives it, where its shape doesn't say and it is a column a statement sends
+    /// (<see cref="ReadScope.Sent"/>); null where that isn't known exactly, or nothing asked.
+    /// </summary>
+    public OperandType? Operand { get; init; }
+
     /// <summary>The width of a character of its string, by its collation (<c>Typer.CharacterWidths.cs</c>).</summary>
     public CharacterWidths Widths { get; init; } = CharacterWidths.Unknown;
 

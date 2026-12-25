@@ -207,6 +207,7 @@ internal sealed partial class Typer(
                         JsonNeverFolded = value.IsLiveJson && NeverFoldedAsJson(scalar.Expression, row),
                         Bare = Bare(scalar.Expression, scope),
                         HasPlainCollation = PlainCollation(scalar.Expression, row),
+                        Operand = ReferenceEquals(scope.Sent, query) && value.Shape is not ScalarShape ? summaries.OperandTypes.Of(scalar.Expression, row.Bound, binder) : null,
                         Widths = StringOf(value) is null ? CharacterWidths.Unknown : WidthsOf(scalar.Expression, row),
                         StaysAnExpression = NeverBecomesAColumn(scalar.Expression, c => Stored(binder.Resolve(c, row.Bound))),
                     });
@@ -342,7 +343,7 @@ internal sealed partial class Typer(
                 : c.Value.IsLiveJson ? new JsonTextShape(c.Value.Shape) : c.Value.Shape,
             IrPresence.Always,
             c.Value.NullableBecause)
-        { From = c.From, Description = c.Description, ShortestLength = c.Value.ShortestLength });
+        { From = c.From, Description = c.Description, Sent = Sent(c) });
         return new ArrayShape(new ObjectShape([.. fields]), []);
     }
 
@@ -830,7 +831,7 @@ internal sealed partial class Typer(
         // (observed: A_for_json_fragment_without_its_array_wrapper_holds_every_row_so_in_brackets_it_is_an_array_of_them), so
         // only text of one row at most is one JSON value as text.
         return SeveralObjects.Clause(query) is not null
-            ? new Value(new JsonTextShape(shape), empty) { Pieces = forJson.Rows is IrCardinality.One or IrCardinality.AtMostOne ? [new JsonPiece(shape)] : null }
+            ? new Value(new JsonTextShape(shape), empty) { IsTypeJson = false, Pieces = forJson.Rows is IrCardinality.One or IrCardinality.AtMostOne ? [new JsonPiece(shape)] : null }
             : new Value(shape, empty, IsLiveJson: true) { IsLongJson = true, IsTypeJson = false };
     }
 
