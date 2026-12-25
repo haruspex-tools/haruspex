@@ -126,7 +126,8 @@ internal sealed partial class Typer(
     /// <summary>The result set a SELECT returns, or null if it returns none.</summary>
     /// <param name="select">The statement.</param>
     /// <param name="statement">The scope of the statement: the names in force and the state it starts from.</param>
-    internal ResultShape? Result(SelectStatement select, ReadScope statement)
+    /// <param name="inserting">Whether its rows go into the table of an <c>INSERT … EXEC</c>, here or in a caller.</param>
+    internal ResultShape? Result(SelectStatement select, ReadScope statement, bool inserting)
     {
         // SELECT ... INTO writes a table and SELECT @v = ... assigns variables; neither returns a result set.
         if (select.Into is not null)
@@ -152,7 +153,8 @@ internal sealed partial class Typer(
                 // Order_by_and_offset_apply_to_the_whole_set_operation_and_top_to_its_first_query).
                 // A rowset's own columns are the text of the result taken, folded or not (ReadScope.ReturnedAsRows).
                 var query = select.QueryExpression;
-                var row = Outermost(query, ForOf(query) is null && query is QuerySpecification returned ? scope.ReturningRows(returned) : scope);
+                var own = query is QuerySpecification returned && !inserting ? scope.Sending(returned) : scope;
+                var row = Outermost(query, ForOf(query) is null && query is QuerySpecification rows ? own.ReturningRows(rows) : own);
                 return ForOf(query) switch
                 {
                     JsonForClause json => new ResultShape(IrEncoding.Json, ForJson(row, json, subquery: false), NoRows(row), row.Rows) { ResultsUnknown = MaskedJson(row, at) ?? WrittenRaw(row), Several = SeveralObjects.Clause(query) is { } clause && row.Several != false ? At(clause) : null },
@@ -205,6 +207,7 @@ internal sealed partial class Typer(
                         JsonNeverFolded = value.IsLiveJson && NeverFoldedAsJson(scalar.Expression, row),
                         Bare = Bare(scalar.Expression, scope),
                         HasPlainCollation = PlainCollation(scalar.Expression, row),
+                        Widths = StringOf(value) is null ? CharacterWidths.Unknown : WidthsOf(scalar.Expression, row),
                         StaysAnExpression = NeverBecomesAColumn(scalar.Expression, c => Stored(binder.Resolve(c, row.Bound))),
                     });
                     break;
@@ -339,7 +342,7 @@ internal sealed partial class Typer(
                 : c.Value.IsLiveJson ? new JsonTextShape(c.Value.Shape) : c.Value.Shape,
             IrPresence.Always,
             c.Value.NullableBecause)
-        { From = c.From, Description = c.Description });
+        { From = c.From, Description = c.Description, ShortestLength = c.Value.ShortestLength });
         return new ArrayShape(new ObjectShape([.. fields]), []);
     }
 

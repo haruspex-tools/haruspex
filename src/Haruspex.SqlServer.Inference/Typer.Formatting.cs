@@ -64,7 +64,7 @@ internal sealed partial class Typer
     /// </summary>
     private Value IsNumeric(FunctionCall call, ReadScope scope)
     {
-        var value = Expression(call.Parameters[0], scope);
+        var value = AnyLength(call.Parameters[0], scope);
         if (value.Shape is UnknownShape)
             return value;
         var read = Strip(call.Parameters[0]) is NullLiteral

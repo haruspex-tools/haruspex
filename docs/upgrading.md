@@ -212,6 +212,16 @@ examples of what 0.1.0 does, not all of it:
     isn't known to hold JSON is unknown too, since it gives back the text `[1]x` as it is: write `JSON_QUERY` around the
     document. Where the document is the statement's own `FOR JSON`, the procedure's results are no longer listed
     ([decision 0249](decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md)).
+  - **A string cut by characters, or changed in case**, was claimed too short under some collations, so generated code refused
+    rows it should take. `LEFT(name, 3)` may be 24 bytes in a UTF-8 database, not 3. Its length is now SQL Server's, wherever
+    the string's collation is known: a project or a package records the database's, and a folder of scripts doesn't. There
+    `LEFT`, `RIGHT`, `SUBSTRING`, `STUFF`, `UPPER` and `LOWER` are now claimed longer in a procedure's own columns, and are
+    unknown inside another expression, a derived table or a view, so a value made from one may be unknown too, or no longer
+    surely non-null. A number or a date made directly from one, as in `TRY_CONVERT(int, RIGHT(code, 2))`, keeps its type.
+    **Declaring the database's collation brings those claims back**: set `"collation"` in the config file, to what
+    `SELECT DATABASEPROPERTYEX(DB_NAME(), 'Collation')` gives. Only a collation whose characters are wider keeps a length
+    longer than before, since SQL Server's is
+    ([decision 0243](decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md)).
   - **JSON text that may take another collation** was still read as JSON, and is now a string too. A parameter, a variable or an expression
     combined with a `varchar` column takes the column's collation, whose code page may turn a character into a quotation mark. It happens
     unless both are known to be of the database's collation, which a column read through a view, a derived table or a subquery isn't. Declare

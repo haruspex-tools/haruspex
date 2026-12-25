@@ -106,9 +106,9 @@
           "contentEncoding": "base64"
         },
         "checksum_left": {
-          "description": "SQL type varchar(2). varchar(2) counts bytes and its collation isn't declared, so the length is at most 2 code points. Its type is varchar(2), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type. Why: haruspex explain gallery.image_facts checksum_left",
+          "description": "SQL type varchar(16). varchar(16) counts bytes and its collation isn't declared, so the length is at most 16 code points. Its type is varchar(16), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type. Why: haruspex explain gallery.image_facts checksum_left",
           "type": "string",
-          "maxLength": 2
+          "maxLength": 16
         },
         "sha512": {
           "description": "SQL type varbinary(8000). Facts: length from the engine (HASHBYTES with SHA2_512). Its type is varbinary(8000), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type. Why: haruspex explain gallery.image_facts sha512",

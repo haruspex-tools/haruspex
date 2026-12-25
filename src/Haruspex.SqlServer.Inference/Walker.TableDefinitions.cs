@@ -54,7 +54,7 @@ internal sealed partial class Walker
         var json = !Traced(value) || column.IsComputed ? null
             : filled is { } at ? JsonSlot.Text(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{name}.{column.Name} is given values {Text(at)} that are not read.", at))
             : JsonSlot.Empty;
-        return new TempColumn(column.Name, value, definition, identity, json);
+        return new TempColumn(column.Name, value, definition, identity, json) { Widths = typer.DeclaredWidths(column, CharacterWidths.Unknown) };
     }
 
     /// <summary>

@@ -41,7 +41,7 @@ public partial class IrCombinationTests
         // flow.notes_or_names: { id, note } or { id, name }. On main both of the baseline's joined the first, which the fit then
         // refused against both databases (HAR6033), so the procedure was left out with itself.
         var document = Fixture.Named("flow").Ir;
-        var only = document with { Objects = [document.Objects.Single(o => o.Id == "flow.notes_or_names")] };
+        var only = document with { Objects = [document.Objects.Single(o => o.Id == "flow.notes_or_names")], Unknowns = [.. document.Unknowns.Where(u => u.Object == "flow.notes_or_names")] };
         only = only with { Types = Reached(only) };
 
         var combined = Combine(only, only);

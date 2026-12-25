@@ -162,6 +162,7 @@ internal sealed partial class Typer
 
                 // So it describes a value of the set only where every query's column gives the same description.
                 Description = rows.Select(r => r.Columns[c].Description).Aggregate(CommonDescriptions.Same),
+                Widths = rows.Select(r => r.Columns[c].Widths).Aggregate((all, one) => all.Meet(one)),
 
                 // A set operation takes its first query's names, so whether it has one, and what makes it have none, too.
                 Unnamed = first.Unnamed,
@@ -388,7 +389,7 @@ internal sealed partial class Typer
             List<string> columns = reference.SchemaDeclarationItems.Count == 0 ? ["key", "value", "type"] : [.. reference.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
             return columns.Distinct(NameComparison.Folded).Count() != columns.Count
                 ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}: its column names are not distinct.", at))
-                : new LocalRelationValues([.. columns], [.. traced], null);
+                : new LocalRelationValues([.. columns], [.. traced], null) { Widths = OpenJsonWidths(reference, scope) };
         }
 
         if (reference.SchemaDeclarationItems.Count == 0)
@@ -405,7 +406,8 @@ internal sealed partial class Typer
                     Value.Computed(SqlTypes.ToConvertedShape(new ScalarType(BuiltInType.NVarChar, -1), at), [JsonValue(at)]),
                     Value.Computed(tinyint with { Type = tinyint.Type with { Facets = WithValues(tinyint.Type.Facets, type) } }, []),
                 ],
-                null);
+                null)
+            { Widths = OpenJsonWidths(reference, scope) };
         }
 
         var names = new List<string>();
@@ -430,6 +432,6 @@ internal sealed partial class Typer
 
         if (names.Distinct(NameComparison.Folded).Count() != names.Count)
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}: its column names are not distinct.", at));
-        return new LocalRelationValues([.. names], [.. values], null);
+        return new LocalRelationValues([.. names], [.. values], null) { Widths = OpenJsonWidths(reference, scope) };
     }
 }

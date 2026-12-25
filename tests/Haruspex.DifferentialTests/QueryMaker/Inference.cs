@@ -7,12 +7,16 @@ namespace Haruspex.DifferentialTests.QueryMaker;
 
 /// <summary>
 /// Infers a generated procedure as the command line would from a folder holding the schema and the procedure, with no config
-/// file. Each procedure is read on its own, so one haruspex refuses (a parse error, say) costs only itself.
+/// file, or one that declares the callers' options and the database's collation. Each procedure is read on its own, so one
+/// haruspex refuses (a parse error, say) costs only itself.
 /// </summary>
 internal static class Inference
 {
     // What CallerSession.Set sets.
     private static readonly SessionOptions Declared = new(AnsiWarnings: true, ArithAbort: true, ConcatNullYieldsNull: true, NumericRoundAbort: false);
+
+    /// <summary>The collation of every database a generated procedure runs in.</summary>
+    public const string Collation = "SQL_Latin1_General_CP1_CI_AS";
 
     public static Inferred Infer(string procedureText, string folder) => Infer(procedureText, folder, Schema.Script, declared: false);
 
@@ -20,7 +24,8 @@ internal static class Inference
     /// <param name="procedureText">The procedure.</param>
     /// <param name="folder">A folder for the files, made and deleted here.</param>
     /// <param name="schema">The schema's script.</param>
-    /// <param name="declared">Whether the callers' options are declared, as <see cref="CallerSession"/> sets them.</param>
+    /// <param name="declared">Whether the callers' options are declared, as <see cref="CallerSession"/> sets them, and with
+    /// them <see cref="Collation"/>.</param>
     public static Inferred Infer(string procedureText, string folder, string schema, bool declared)
     {
         Directory.CreateDirectory(folder);
@@ -28,7 +33,7 @@ internal static class Inference
         File.WriteAllText(Path.Combine(folder, "procedure.sql"), procedureText);
         try
         {
-            var project = SqlProject.Load(folder);
+            var project = SqlProject.Load(folder, declared ? Collation : null);
             if (project.Diagnostics.FirstOrDefault(d => d.IsError) is { } error)
                 return new Inferred(null, error.Code.ToString());
             return project.Infer(project.Procedures, new HaruspexConfig { File = "", Directory = folder, Session = declared ? Declared : SessionOptions.NotKnown }) switch

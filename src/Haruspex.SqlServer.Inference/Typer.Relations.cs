@@ -46,6 +46,7 @@ internal sealed partial class Typer
         return new([.. definition.Columns.Select(c => c.Name)], [.. definition.Columns.Select(c => DeclaredValue(definition, c, named, temporary: false))], null)
         {
             Keys = [.. TableKeys(definition)],
+            Widths = [.. definition.Columns.Select(c => DeclaredWidths(c, DatabaseWidths))],
             From = definition.Type is { } type ? [.. type.Columns.Select(c => (EquatableArray<IrSourceColumn>)[TypeColumn(type, c)])] : null,
         };
     }
@@ -269,6 +270,9 @@ internal sealed partial class Typer
 
         // A recursive member's row is a value of the CTE too, so a column keeps a description only where every member's gives the same.
         var described = current.Descriptions?.ToList() ?? [];
+
+        // The server refuses a member's string of another collation than the anchor's, as it does one of another type, so the
+        // widths are the anchor's.
         var iteration = FixedPoint.Iterate(
             anchor,
             values =>
@@ -323,6 +327,7 @@ internal sealed partial class Typer
         {
             From = [.. row.Columns.Select(c => c.From)],
             Descriptions = [.. row.Columns.Select(c => c.Description)],
+            Widths = [.. row.Columns.Select(c => c.Widths)],
         };
     }
 
