@@ -31,7 +31,7 @@ public class NameComparisonTests
     private static readonly Dictionary<string, (int Count, string What)> Allowed = new(StringComparer.Ordinal)
     {
         ["Haruspex.Cli/Acknowledgements.cs"] = (1, Asked),
-        ["Haruspex.Cli/Check.cs"] = (1, Asked),
+        ["Haruspex.Cli/Check.cs"] = (2, Asked),
         ["Haruspex.Cli/CombinedTypes.cs"] = (2, Asked),
         ["Haruspex.Cli/Explain.cs"] = (3, Asked),
         ["Haruspex.Cli/ExplainSources.cs"] = (4, Files),
@@ -40,9 +40,10 @@ public class NameComparisonTests
         ["Haruspex.Cli/Output/JsonReport.cs"] = (1, System),
         ["Haruspex.Cli/SqlProject.cs"] = (2, Asked),
         ["Haruspex.Cli/StaleFiles.cs"] = (2, Files),
+        ["Haruspex.Cli/StarterSchemas.cs"] = (2, Asked),
         ["Haruspex.Config/BaselineDeclarations.cs"] = (2, Asked),
         ["Haruspex.Config/ColumnDeclarationCheck.cs"] = (3, Asked),
-        ["Haruspex.Config/ConfigApplying.cs"] = (1, Asked),
+        ["Haruspex.Config/ConfigApplying.cs"] = (2, Asked),
         ["Haruspex.Config/ConfigReader.cs"] = (8, Asked),
         ["Haruspex.Config/HaruspexConfig.cs"] = (1, Asked),
         ["Haruspex.Config/JsonSchemaAnnotations.cs"] = (5, Asked),

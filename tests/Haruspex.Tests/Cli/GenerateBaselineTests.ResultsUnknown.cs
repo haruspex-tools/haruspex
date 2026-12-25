@@ -8,7 +8,7 @@ namespace Haruspex.Tests.Cli;
 /// </summary>
 public partial class GenerateBaselineTests
 {
-    private const string NotCombined = "db/procedures.sql:1:1: error HAR6016: shop.get_order: its result sets are unknown, since the baseline's can't be listed, and check passes a selected procedure only when they are known or declared.";
+    private const string NotCombined = "db/procedures.sql:1:1: error HAR6016: shop.get_order: its result sets are unknown, since the baseline's can't be listed. The check passes a selected procedure only when they are known or declared.";
 
     private const string Otherwise = " Or leave the procedure out of the selection; otherwise they are known once the baseline moves on to a release whose results can be listed.";
 
@@ -32,6 +32,17 @@ public partial class GenerateBaselineTests
     }
 
     [Fact]
+    public void Results_only_the_baseline_can_t_list_since_they_differ_by_the_path_are_not_to_be_declared()
+    {
+        const string Looping = "CREATE PROCEDURE shop.get_order @order_id int AS\nWHILE @order_id < 2\nBEGIN\n    SELECT @order_id AS order_id;\n    SET @order_id += 1;\nEND;";
+        using var folder = Project(Looping, GetOrder);
+
+        Assert.Equal(
+            NotCombined.Replace("known or declared", "known", StringComparison.Ordinal) + Otherwise.Replace(" Or leave", " To pass it, leave", StringComparison.Ordinal),
+            ResultsUnknownSaid(folder, "release/db"));
+    }
+
+    [Fact]
     public void Results_only_an_ir_baseline_can_t_list_are_listed_by_a_declaration_only_once_it_is_given_as_its_source()
     {
         // Case A against an IR file: the config file isn't applied to it, so a declaration does nothing there.
@@ -41,6 +52,25 @@ public partial class GenerateBaselineTests
         Assert.Equal(
             NotCombined + " The baseline release/haruspex.ir.json is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the config file, where a declaration under procedures[\"shop.get_order\"].results lists them." + Otherwise,
             ResultsUnknownSaid(folder, "release/haruspex.ir.json"));
+    }
+
+    [Fact]
+    public void Results_only_the_baseline_s_database_refuses_are_never_to_be_declared()
+    {
+        // The deployed procedure can't be created as written, so declared results would be of a call that fails.
+        const string Before = "CREATE PROCEDURE shop.get_order @order_id int AS\nDECLARE @n int;\nSET @n = GETDATE();\nSELECT @n AS n;";
+        const string After = "CREATE PROCEDURE shop.get_order @order_id int AS\nDECLARE @n int;\nSET @n = DAY(GETDATE());\nSELECT @n AS n;";
+        using var folder = Project(Before, After);
+        Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
+
+        foreach (var baseline in new[] { "release/db", "release/haruspex.ir.json" })
+        {
+            Assert.Equal(
+                "db/procedures.sql:1:1: error HAR6016: shop.get_order: its result sets are unknown, since the baseline's can't be listed: its database refuses the SQL they come from, or may, when that is created or when it runs. "
+                + "To pass the check, leave the procedure out of the selection; otherwise they are known once the baseline moves on to a release whose results can be listed. "
+                + $"In the baseline {baseline}: shop.get_order: SET @n = GETDATE() converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.",
+                ResultsUnknownSaid(folder, baseline));
+        }
     }
 
     [Fact]
@@ -75,7 +105,7 @@ public partial class GenerateBaselineTests
         // The release can't list them either: declaring them lists the release's, and a source baseline's, but not an IR file's.
         using var folder = Project(GetOrderDynamically, GetOrderDynamically);
         Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
-        const string Plain = "db/procedures.sql:1:1: error HAR6016: shop.get_order: its result sets are unknown, and check passes a selected procedure only when they are known or declared. Declare them in haruspex.json under procedures[\"shop.get_order\"].results, as \"none\" or a JSON Schema, or leave the procedure out of the selection.";
+        const string Plain = "db/procedures.sql:1:1: error HAR6016: shop.get_order: its result sets are unknown: EXEC (N'SELECT order_id, status FROM shop.orders;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (procedures.sql:2:1) The check passes a selected procedure only when they are known or declared. Declare them in haruspex.json under procedures[\"shop.get_order\"].results, as \"none\" or a JSON Schema, or leave the procedure out of the selection.";
 
         Assert.Equal(Plain, ResultsUnknownSaid(folder, "release/db"));
         Assert.Equal(

@@ -213,6 +213,7 @@ no record was deleted to make them.
 | [0247](0247-a-refusal-is-an-unknown-reason-of-its-own.md) | 23 Dec 2026 | A refusal is an unknown reason of its own |
 | [0248](0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md) | 24 Dec 2026 | A name is claimed only where each catalog collation agrees |
 | [0249](0249-a-document-is-json-only-where-no-value-may-be-written-raw.md) | 24 Dec 2026 | A document is JSON only where no value may be written raw |
+| [0250](0250-advice-is-given-for-the-place-as-well-as-the-reason.md) | 24 Dec 2026 | Advice is given for the place as well as the reason |
 
 ## Writing a record
 

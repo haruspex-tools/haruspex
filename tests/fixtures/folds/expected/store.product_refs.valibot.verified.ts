@@ -62,7 +62,7 @@ export type ProductRefsResult1Row = v.InferOutput<typeof ProductRefsResult1RowSc
 export const ProductRefsResult2SummarySchema = v.object({
   /**
    * Not known (unsupported-expression); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: write it with what haruspex models, where that is as clear. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain store.product_refs '#2.summary<json>.ref'
    */
   ref: v.unknown(),

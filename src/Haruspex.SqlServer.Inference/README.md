@@ -892,6 +892,13 @@ place, is held to the server's answer (`RefusedConversionObservationTests`).
 doesn't take (8116 and others; `ArgumentTypes`), and `ComparedRefusals` a type such as `xml` in a `DISTINCT`, `ORDER BY` or set operation (421, 305 and others). [Decision 0235](../../docs/decisions/0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md)
 lists where the table is silent and the known gaps, where a refused module is still typed: a type haruspex doesn't know, a constant that can't be converted and others.
 
+`ClauseRefusals` is given whole clauses: a `TOP`, `OFFSET` or `FETCH` of anything but a whole number, or of a column of its own query (1060, 10743, 4115), an `ORDER BY` of a
+constant, a variable or a position that isn't there (408, 1008, 108), a `SELECT … INTO` with a column without a name (1038), and a table variable or a function's table with a
+name twice (2705), which is sure over a missing table too (`ModuleRefusal.OverMissingNames`). `ComparedRefusals` finds a window sorted by a constant (5308, 5309). `SortConstant` says what counts as one, and `ColumnReads` notes what each
+column and aggregate binds to where it stands, for `GroupRefusals`: a `GROUP BY` item without a column (164, 144), a column in no group (8120, 8121, 8127), a `DISTINCT` or a set operation sorted by what it
+doesn't give (145, 104), and set operations of different widths (205). `CallRefusals` finds `NULL` literals where a type is needed (4127, 8133, 4151), what `NTILE` and `STRING_AGG`'s separator may not be (4116, 4195, 8733, 8734) a negative length (536) and
+a literal that isn't JSON (13609) ([decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md), `RefusedClauseObservationTests`).
+
 ## Calls
 
 `EXEC` of a procedure of the project is followed: `Walker.Calls.cs` does a call, `ProcedureCalls.cs`
@@ -2551,11 +2558,11 @@ derived table would be, in its own file and with its own `ANSI_NULLS` (kept from
 (`A_view_column_list_names_every_column_and_no_more`); views over views, joins, `APPLY` and CTEs inside it follow the
 rules above. `WITH SCHEMABINDING` only stops its tables changing; table hints such as `NOEXPAND` change how it is read,
 not what it returns (`Noexpand_is_refused_on_a_view_without_an_index_and_on_one_with_it_returns_the_same_rows`). A view
-outside the project stays `unresolved-table`, as does one defined more than once (created and altered: which definition
-applies depends on the order the scripts run), and one that reads itself through other views (SQL Server refuses it). A
-view whose query has `FOR XML`/`FOR JSON` is `unsupported-query`; one whose query is a set operation is read as one, and has no
-key. Views are read in procedures and in functions' bodies too (a table-valued function's, and a scalar function's
-subqueries).
+outside the project stays `unresolved-table`; one that two scripts define, or that one creates and another alters, is
+`redefined`, since which definition applies depends on the order the scripts run; and one that reads itself through
+other views (SQL Server refuses it). A view whose query has `FOR XML`/`FOR JSON` is `unsupported-query`; one whose
+query is a set operation is read as one, and has no key. Views are read in procedures and in functions' bodies too (a
+table-valued function's, and a scalar function's subqueries).
 
 **`SELECT *` in a view** is expanded as anywhere else ("`SELECT *`" below). SQL Server binds it when the view is created and
 keeps that list until the view is refreshed (`A_view_binds_select_star_when_it_is_created`: a column added later is not in it);

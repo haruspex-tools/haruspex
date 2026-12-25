@@ -18,6 +18,9 @@ internal static class ResultsComparison
         IReadOnlyDictionary<string, IrObjectType> inferredTypes,
         ResultsDeclaration declared)
     {
+        // No declaration agrees with a value the inference can't type, so that is said before anything a declaration could correct.
+        if (inferred.Select((r, i) => new Untyped(inferredTypes).In(r.Type, $"results[{i.ToString(CultureInfo.InvariantCulture)}]")).FirstOrDefault(u => u is not null) is { } untyped)
+            return untyped;
         if (inferred.Count != declared.Results.Count)
             return $"results: the inference says {Count(inferred.Count)}, the declaration {declared.Results.Count.ToString(CultureInfo.InvariantCulture)}.";
 
@@ -41,6 +44,40 @@ internal static class ResultsComparison
     private static string Encoding(IrEncoding encoding) => encoding == IrEncoding.Rowset ? "a rowset" : "JSON";
 
     /// <summary>
+    /// The first value of a type the inference can't type, with how to type it: by its own path, or, inside a recursive function's
+    /// type or one of several types, which no path reaches into, by the path of the value that holds it. The content of JSON text is
+    /// passed over, since a declaration says no more of it than that it is a string.
+    /// </summary>
+    private sealed class Untyped(IReadOnlyDictionary<string, IrObjectType> types)
+    {
+        private readonly HashSet<string> seen = new(StringComparer.Ordinal);
+
+        public string? In(IrType type, string path, string? whole = null)
+        {
+            switch (type)
+            {
+                case IrUnknownType unknown:
+                    var way = whole is null ? $"that value, remove the declaration and override {path}" : $"it, remove the declaration and override the whole value that holds it, {whole},";
+                    return $"{path}: the inference can't type it ({IrWireNames.Of(unknown.Reason)}), so no declaration agrees with it. To type {way} under \"paths\" with \"type\" and \"import\".";
+                case IrArray array:
+                    return In(array.Items, path + "[]", whole);
+                case IrRecord record:
+                    return In(record.Values, path + "{}", whole);
+                case IrTuple tuple:
+                    return tuple.Items.Select((item, i) => In(item.Type, $"{path}[{i.ToString(CultureInfo.InvariantCulture)}]", whole)).FirstOrDefault(u => u is not null);
+                case IrUnion union:
+                    return union.Variants.Select(v => In(v, path, whole ?? path)).FirstOrDefault(u => u is not null);
+                case IrRef reference when seen.Add(reference.Name):
+                    var row = types[reference.Name];
+                    var held = whole ?? (row.Identity is { Owner: IrTypeOwner.Function } ? path : null);
+                    return row.Fields.Select((f, i) => In(f.Type, path + IrPath.Key(f, i), held)).FirstOrDefault(u => u is not null);
+                default:
+                    return null;
+            }
+        }
+    }
+
+    /// <summary>
     /// Two types compared side by side, a pair of nodes at a time, which the type tree's walks (<see cref="IrTypeTree"/>) can't
     /// do for it. It follows references with no guard against a cycle because it moves through both types together, and a
     /// declaration is never recursive (the config file refuses a recursive <c>$ref</c>), so the walk ends with the
@@ -52,7 +89,6 @@ internal static class ResultsComparison
         {
             return (a, b) switch
             {
-                (IrUnknownType unknown, _) => $"{path}: the inference can't type it ({IrWireNames.Of(unknown.Reason)}), so it can't agree with a declaration. To type one value, override its path under \"paths\" with \"type\" and \"import\".",
                 (IrScalar x, IrScalar y) when Same(x, y) => null,
                 // JSON text is a string, which is all a declaration can say of it.
                 (IrJsonText, IrScalar { Kind: IrScalarKind.String, Format: null }) => null,

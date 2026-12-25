@@ -20,6 +20,8 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="returns">What a <c>RETURN</c> gives: a scalar function's type, a procedure's int; null where it gives nothing.</param>
 internal sealed class ConversionRefusals(OperandTypes types, Binder binder, int? level, OperandType? returns) : ICreateCheck
 {
+    private static readonly OperandType Percent = new(ScalarType.Of(BuiltInType.Float), true);
+
     private readonly bool observed = ModuleRefusal.ObservedAt(level);
 
     /// <inheritdoc/>
@@ -77,6 +79,17 @@ internal sealed class ConversionRefusals(OperandTypes types, Binder binder, int?
     /// <param name="at">The assignment.</param>
     public static OperandType? Assigned(AssignmentKind kind, OperandType? assigned, OperandType? value, ScalarExpression to, ScalarExpression expression, TSqlFragment at) =>
         kind == AssignmentKind.Equals ? value : Typer.Compound(kind, to, expression, at) is { } operation ? OperandTypes.Result(operation.BinaryExpressionType, assigned, value) : null;
+
+    /// <summary>Adds the refusal of a <c>TOP … PERCENT</c> whose value doesn't convert to a <c>float</c>.</summary>
+    /// <param name="top">The clause.</param>
+    /// <param name="type">Its value's type.</param>
+    /// <param name="found">What is found so far.</param>
+    public void Percentage(TopRowFilter top, OperandType? type, List<PlacedRefusal> found)
+    {
+        ArgumentNullException.ThrowIfNull(top);
+        if (top.Percent)
+            Taken(top.Expression, $"TOP {Text(top.Expression)} PERCENT", type, Percent, found, offset: ClauseRefusals.After(top.Expression));
+    }
 
     /// <summary>Adds the refusal of a call to <paramref name="function"/> for the first argument its parameter can't take; nothing for a call of another number of them (313, 8144).</summary>
     public void Arguments(TSqlFragment call, Function function, IList<ScalarExpression> arguments, CreateScope scope, List<PlacedRefusal> found)

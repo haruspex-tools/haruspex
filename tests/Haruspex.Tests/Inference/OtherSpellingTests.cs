@@ -321,6 +321,22 @@ public class OtherSpellingTests
         Assert.Contains(document.Unknowns, u => u.Detail.Contains("dbo.w may mean another object: the CREATE VIEW at 3.sql:5:1 may make dbo.ẃ", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// When the other definition is made says why neither is known: in the same script, whose order isn't followed for another spelling; in
+    /// a body, which may run at any time; or in another script.
+    /// </summary>
+    [Theory]
+    [InlineData("CREATE PROCEDURE dbo.cafe AS SELECT 1 AS v;\nGO\nDROP PROCEDURE dbo.[café];\nGO\nCREATE PROCEDURE dbo.[café] AS SELECT 2 AS v;", "SELECT 1;", "by another spelling of its name at 1.sql:5:1, in the script that defines it, and haruspex doesn't apply that change.")]
+    [InlineData("CREATE PROCEDURE dbo.cafe AS SELECT 1 AS v;\nGO\nCREATE PROCEDURE dbo.swap AS EXEC sp_rename 'dbo.[café]', 'old'; EXEC sp_rename 'dbo.fresh', 'café';", "SELECT 1;", "by another spelling of its name at 1.sql:3:66, which may run at any time, so which definition applies isn't known.")]
+    [InlineData("CREATE PROCEDURE dbo.cafe AS SELECT 1 AS v;", "ALTER PROCEDURE dbo.[café] AS SELECT 2 AS v;", "dbo.café is changed by ALTER PROCEDURE at 2.sql:1:1, and which definition applies depends on the order the scripts run.")]
+    [InlineData("CREATE PROCEDURE dbo.cafe AS SELECT 1 AS v;", "ALTER PROCEDURE dbo.[café] AS SELECT 2 AS v;", "dbo.cafe is changed by CREATE PROCEDURE at 1.sql:1:1, and which definition applies depends on the order the scripts run.")]
+    public void The_reason_says_when_the_other_definition_is_made(string first, string second, string reason)
+    {
+        var document = InferProcedure.InferUnder("Latin1_General_100_CI_AI", "dbo.*", [("1.sql", first), ("2.sql", second)]);
+
+        Assert.Contains(document.Unknowns, u => u.Detail?.EndsWith(reason, StringComparison.Ordinal) == true);
+    }
+
     private static DatabaseModel Model(params string[] scripts)
     {
         using var dir = new TempDirectory();

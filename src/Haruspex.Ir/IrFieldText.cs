@@ -137,9 +137,9 @@ public static class IrFieldText
 
         var lines = new List<string>();
         var ways = new List<string>();
-        // An unknown's code is already in the note every emitter writes on it; its way out is this comment's to give.
-        if (field.Type is IrUnknownType unknown)
-            ways.Add(IrReasons.WayOut(unknown.Reason));
+        // An unknown's code is already in the note every emitter writes on it; its ways out are this comment's to give, on one line.
+        if (IrWaysOut.OfType(document, typeName, field) is { Count: > 0 } typed)
+            ways.Add(IrWaysOut.Sentence(typed));
 
         if (IrSurprises.TypeDiffers(field) && field.Type is IrScalar { Sql: { } sql })
         {
@@ -158,8 +158,7 @@ public static class IrFieldText
             // What made it so, where a reason says (a JSON path's steps, 0.29), once each.
             var details = reasons.Where(r => r.Rule == rule && r.Detail is not null).Select(r => r.Detail).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
             lines.Add($"May be null: {IrReasons.Text(rule)} ({IrWireNames.Of(rule)}){(details.Count > 0 ? ": " + string.Join("; ", details) : "")}.");
-            if (IrReasons.WayOut(rule) is { } way)
-                ways.Add(way);
+            ways.AddRange(IrWaysOut.OfNull(document, typeName, field, rule).Select(w => IrWaysOut.Sentence([w])));
         }
 
         if (field.Presence == IrPresence.Optional)
@@ -167,7 +166,7 @@ public static class IrFieldText
         else if (IrSurprises.AbsentWhenNull(field))
             lines.Add($"Left out when null, as {KeyLeftOutWhenNull}.");
 
-        lines.AddRange(ways.Distinct(StringComparer.Ordinal).Select(w => "To change it: " + w + "."));
+        lines.AddRange(ways.Distinct(StringComparer.Ordinal).Select(w => "To change it: " + w));
         lines.Add("Why: " + IrFieldPlaces.Command(document, typeName, field));
         return lines;
     }
@@ -210,8 +209,11 @@ public static class IrFieldText
         var lines = new List<string>();
         if (obj.Results is not { } results)
         {
-            foreach (var unknown in document.Unknowns.Where(u => u.Object == obj.Id && u.Path == "results").Select(u => u.Reason).Distinct())
-                lines.Add($"Its result sets can't be listed: {IrReasons.Text(unknown)} ({IrWireNames.Of(unknown)}). To change it: {IrReasons.WayOut(unknown)}.");
+            foreach (var unknown in document.Unknowns.Where(u => u.Object == obj.Id && u.Path == "results").DistinctBy(u => u.Reason))
+            {
+                var ways = IrWaysOut.Of(document, unknown);
+                lines.Add($"Its result sets can't be listed: {IrReasons.Text(unknown.Reason)} ({IrWireNames.Of(unknown.Reason)}).{(ways.Count > 0 ? " To change it: " + IrWaysOut.Sentence(ways) : "")}");
+            }
         }
         else
         {

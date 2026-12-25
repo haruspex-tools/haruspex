@@ -12,7 +12,7 @@
             {
               "id": "HAR6004",
               "shortDescription": {
-                "text": "The source isn't there"
+                "text": "The source isn't there, or isn't a source"
               },
               "helpUri": "https://haruspex.tools/diagnostics/HAR6004",
               "defaultConfiguration": {

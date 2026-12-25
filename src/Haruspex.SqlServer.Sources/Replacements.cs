@@ -73,6 +73,6 @@ internal sealed class Replacements
         changes.Add(drop with { Schema = name.Schema, Name = name.Name });
         changes.Add(maker);
         if (space == NameSet.Objects)
-            objects.TryAdd(name, new Redefinition(name, RedefiningStatement.OtherSpelling, maker.At));
+            objects.TryAdd(name, new Redefinition(name, RedefiningStatement.OtherSpelling, maker.At) { Timing = maker.Timing });
     }
 }

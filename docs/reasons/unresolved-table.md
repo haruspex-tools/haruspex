@@ -8,7 +8,7 @@ A table that is not defined in the project.
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, add the table's definition to the source, or its package's folder to the config file's `"references"`. Or, for one value, override its type under `"paths"` in the config file, with `"type"` and `"import"`; for all that a procedure returns, declare the results in the config file's `"results"`.
 
 ## What it rests on
 

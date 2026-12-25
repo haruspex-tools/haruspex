@@ -47,7 +47,6 @@ export type GetKitEither2Part = z.infer<typeof GetKitEither2PartSchema>
 
 /**
  * parts: May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
- * parts: To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
  * parts: Why: haruspex explain kit.get_kit either.parts
  */
 export const GetKitEither2Schema = shape8a0eca

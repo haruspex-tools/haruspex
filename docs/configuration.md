@@ -96,8 +96,8 @@ the `Build` items it lists. A script starts with its item's `AnsiNulls` and `Quo
 
 The pre- and post-deployment scripts define nothing, but a deployment runs them every time, so they are read for what they
 change, with each file they include by `:r`, as a DACPAC's `predeploy.sql` and `postdeploy.sql` are: a check one turns off is
-claimed no longer, a table one alters, drops or creates is unknown ([HAR2006](diagnostics/HAR2006.md)), and a procedure,
-function or view one creates, alters or drops is `redefined` ([HAR2003](diagnostics/HAR2003.md)). One that can't be read in
+claimed no longer, and a table, procedure, function or view one creates, alters or drops is `redefined`
+([HAR2003](diagnostics/HAR2003.md)). One that can't be read in
 full, such as a script with another sqlcmd command or an include through a variable, is a warning
 ([HAR1021](diagnostics/HAR1021.md)), and every object whose name it holds is unknown.
 
@@ -419,7 +419,7 @@ don't have. `generate` and `check` report each with its line.
 
 ## The settings you probably want
 
-`haruspex init` writes `source`, `out` and `schemas`, and with those alone haruspex claims only what holds whatever the
+`haruspex init` writes `source`, `out`, `emit` (with its default) and `schemas`, and with those alone haruspex claims only what holds whatever the
 callers and the build are. It writes the `mssql` package's `session` too, commented out, for you to uncomment if every caller
 connects through that driver. Most projects meet one or more of these situations, where a setting lets it claim more, or read what
 it otherwise can't. Each is a statement about your project that haruspex can't see for itself, so it is yours to make.

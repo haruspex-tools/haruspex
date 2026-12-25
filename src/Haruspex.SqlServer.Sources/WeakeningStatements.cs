@@ -138,17 +138,18 @@ internal static class WeakeningStatements
 
             ReadKeyDisables(statement, At(statement), into);
             var inBody = bodies.Holds(statement);
+            var timing = inBody || caller ? RedefinitionTiming.AnyTime : deployment ? RedefinitionTiming.Deployment : RedefinitionTiming.AnotherScript;
             if (!DroppedBeforeItsCreate(statement, defined, bodies))
-                ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), inBody || caller, into);
+                ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), inBody || caller, timing, into);
 
-            ReadNames(statement, At, inBody || caller, isRead: inBody || deployment, into);
+            ReadNames(statement, At, inBody || caller, isRead: inBody || deployment, timing, into);
 
             // What may make a name mean another object: in a body or a query file, which run at any time, or in a deployment script,
             // which runs after the definitions. A database script's own statements are played in its order by ScriptReader.
             if (inBody || deployment)
-                NameChanges.Read(statement, At(statement), caller: inBody || caller, deployment, into);
+                NameChanges.Read(statement, At(statement), caller: inBody || caller, deployment, timing, into);
             if (deployment)
-                ReadDeployedModule(statement, file, At(statement), caller && !inBody, into);
+                ReadDeployedModule(statement, file, At(statement), caller && !inBody, timing, into);
 
             // Dynamic SQL written as literals, where the statements around it count: a batch of its own that runs at any time, whose
             // names are the caller's. A database script's own batches aren't, so neither is one they run: the stub that an install
@@ -167,10 +168,11 @@ internal static class WeakeningStatements
     /// <param name="at">Where a part of the script is.</param>
     /// <param name="caller">Whether a name without a schema is the caller's.</param>
     /// <param name="isRead">Whether the dynamic SQL it runs is read as a script of its own, which records its names.</param>
+    /// <param name="timing">When it runs, beside the definitions; what dynamic SQL it runs does, runs then too.</param>
     /// <param name="into">What the source declares, which this adds to.</param>
-    private static void ReadNames(TSqlStatement statement, Func<TSqlFragment, SourceLocation> at, bool caller, bool isRead, SchemaDeclarations into)
+    private static void ReadNames(TSqlStatement statement, Func<TSqlFragment, SourceLocation> at, bool caller, bool isRead, RedefinitionTiming timing, SchemaDeclarations into)
     {
-        into.NamesWritten.AddRange(NameChanges.Of(statement, at(statement), caller, modules: true));
+        into.NamesWritten.AddRange(NameChanges.Of(statement, at(statement), caller, modules: true, timing));
         if (statement is not ExecuteStatement execute)
             return;
         if (NameChanges.Renamed(execute) is "")
@@ -180,7 +182,7 @@ internal static class WeakeningStatements
         var found = new Found();
         dynamic.Accept(found);
         foreach (var inner in found.Statements)
-            ReadNames(inner, at, caller: true, isRead: false, into);
+            ReadNames(inner, at, caller: true, isRead: false, timing, into);
     }
 
     /// <summary>
@@ -196,8 +198,9 @@ internal static class WeakeningStatements
     /// Whether a module or a table it names without a schema may be one of that name in any schema (<see cref="ReadQuery"/>):
     /// each of the project's is then counted.
     /// </param>
+    /// <param name="timing">When it runs, beside the definitions.</param>
     /// <param name="into">What the source declares, which this adds to.</param>
-    private static void ReadDeployedModule(TSqlStatement statement, string file, SourceLocation at, bool caller, SchemaDeclarations into)
+    private static void ReadDeployedModule(TSqlStatement statement, string file, SourceLocation at, bool caller, RedefinitionTiming timing, SchemaDeclarations into)
     {
         switch (statement)
         {
@@ -256,7 +259,7 @@ internal static class WeakeningStatements
                 ? Named([.. into.Procedures.Keys, .. into.Functions.Keys, .. into.Views.Keys], name.Name, into.Names)
                 : [name];
             foreach (var each in names)
-                into.Deployed.TryAdd(each, new Redefinition(each, kind, at));
+                into.Deployed.TryAdd(each, new Redefinition(each, kind, at) { Timing = timing });
         }
     }
 
@@ -359,14 +362,15 @@ internal static class WeakeningStatements
     /// Whether it is in a body, where a table written without a schema is the executing user's default schema's, so that it may be a
     /// table of that name in any schema (<see cref="SchemaDeclarations.AnySchemaTableChanges"/>).
     /// </param>
+    /// <param name="timing">When it runs, beside the definitions.</param>
     /// <param name="into">What the source declares, which this adds to.</param>
-    private static void ReadTableChange(TSqlStatement statement, SourceLocation at, bool notADefinition, bool caller, SchemaDeclarations into)
+    private static void ReadTableChange(TSqlStatement statement, SourceLocation at, bool notADefinition, bool caller, RedefinitionTiming timing, SchemaDeclarations into)
     {
         switch (statement)
         {
             case AlterTableStatement alter when DropsPeriodOnly(alter) && !IsTemporary(alter.SchemaObjectName):
                 var period = SyntaxReader.Name(alter.SchemaObjectName);
-                into.PeriodDrops.Add(new Redefinition(period, RedefiningStatement.AlterTable, at));
+                into.PeriodDrops.Add(new Redefinition(period, RedefiningStatement.AlterTable, at) { Timing = timing });
                 break;
             case AlterTableStatement alter when !OnlyTightens(alter) && !ChangesOnlyMask(alter) && !IsTemporary(alter.SchemaObjectName):
                 Change(alter.SchemaObjectName, RedefiningStatement.AlterTable);
@@ -386,9 +390,9 @@ internal static class WeakeningStatements
         void Change(SchemaObjectName table, RedefiningStatement kind)
         {
             var name = SyntaxReader.Name(table);
-            into.TableChanges.TryAdd(name, new Redefinition(name, kind, at));
+            into.TableChanges.TryAdd(name, new Redefinition(name, kind, at) { Timing = timing });
             if (caller && table.SchemaIdentifier is null)
-                into.AnySchemaTableChanges.Add(new Redefinition(name, kind, at));
+                into.AnySchemaTableChanges.Add(new Redefinition(name, kind, at) { Timing = timing });
         }
     }
 

@@ -75,7 +75,7 @@
           "maximum": 2147483647
         },
         "contact": {
-          "description": "Not known (json-shape-unknown): JSON_QUERY(g.notes) reads JSON that is not built here, so its shape is unknown. Left out when null: unknown (procedures/contact.sql:9:18). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. To change it: type it in the config file with \"type\" and \"import\". Why: haruspex explain inn.contact '[].contact'"
+          "description": "Not known (json-shape-unknown): JSON_QUERY(g.notes) reads JSON that is not built here, so its shape is unknown. Left out when null: unknown (procedures/contact.sql:9:18). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. To change it: override the type of the whole value that holds it under \"paths\" in the config file, with \"type\" and \"import\". Why: haruspex explain inn.contact '[].contact'"
         }
       },
       "required": [

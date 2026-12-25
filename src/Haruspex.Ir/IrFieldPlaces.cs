@@ -134,7 +134,7 @@ public static partial class IrFieldPlaces
     /// Where <paramref name="field"/> is among its type's fields, from zero: that very field where it is one of them, since two
     /// columns without a name may be equal, and else the first equal to it.
     /// </summary>
-    private static int PositionOf(IrObjectType type, IrField field)
+    internal static int PositionOf(IrObjectType type, IrField field)
     {
         for (var i = 0; i < type.Fields.Count; i++)
         {

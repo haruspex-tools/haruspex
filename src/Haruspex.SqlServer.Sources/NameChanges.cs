@@ -35,12 +35,13 @@ internal static class NameChanges
     /// <param name="at">Where it is.</param>
     /// <param name="caller">Whether a name without a schema is the caller's (in a body) rather than <c>dbo</c>'s.</param>
     /// <param name="deployment">Whether it is in a deployment script, where a view, function or procedure may be created.</param>
+    /// <param name="timing">When it runs, beside the definitions.</param>
     /// <param name="into">What the source declares, which this adds to.</param>
-    public static void Read(TSqlStatement statement, SourceLocation at, bool caller, bool deployment, SchemaDeclarations into)
+    public static void Read(TSqlStatement statement, SourceLocation at, bool caller, bool deployment, RedefinitionTiming timing, SchemaDeclarations into)
     {
-        into.NameChanges.AddRange(Of(statement, at, caller, deployment));
+        into.NameChanges.AddRange(Of(statement, at, caller, deployment, timing));
         if (statement is ExecuteStatement execute && Renaming(execute) is { } renaming)
-            ReadPart(renaming, at, caller, into);
+            ReadPart(renaming, at, caller, timing, into);
     }
 
     /// <summary>What <paramref name="statement"/> may do to a name, in the order it does it: none for a statement that does nothing to one.</summary>
@@ -48,7 +49,8 @@ internal static class NameChanges
     /// <param name="at">Where it is.</param>
     /// <param name="caller">Whether a name without a schema is the caller's rather than <c>dbo</c>'s.</param>
     /// <param name="modules">Whether a view, function or procedure it creates counts.</param>
-    public static IReadOnlyList<NameChange> Of(TSqlStatement statement, SourceLocation at, bool caller, bool modules)
+    /// <param name="timing">When it runs, beside the definitions.</param>
+    public static IReadOnlyList<NameChange> Of(TSqlStatement statement, SourceLocation at, bool caller, bool modules, RedefinitionTiming timing)
     {
         var changes = new List<NameChange>();
         void Add(NameSet space, SchemaObjectName name, bool appears, string what, ObjectName? from = null)
@@ -120,7 +122,7 @@ internal static class NameChanges
                 break;
         }
 
-        return changes;
+        return [.. changes.Select(change => change with { Timing = timing })];
     }
 
     /// <summary>
@@ -150,16 +152,16 @@ internal static class NameChanges
     }
 
     /// <summary>The rename of a column or an index, which changes its table.</summary>
-    private static void ReadPart((List<string> Old, string New, string? Kind) renaming, SourceLocation at, bool caller, SchemaDeclarations into)
+    private static void ReadPart((List<string> Old, string New, string? Kind) renaming, SourceLocation at, bool caller, RedefinitionTiming timing, SchemaDeclarations into)
     {
         var parts = renaming.Old;
         switch (renaming.Kind)
         {
             case "COLUMN" when parts.Count is 2 or 3:
                 var table = new ObjectName(parts.Count == 3 ? parts[0] : "dbo", parts[^2]);
-                into.TableChanges.TryAdd(table, new Redefinition(table, RedefiningStatement.AlterTable, at));
+                into.TableChanges.TryAdd(table, new Redefinition(table, RedefiningStatement.AlterTable, at) { Timing = timing });
                 if (parts.Count == 2 && caller)
-                    into.AnySchemaTableChanges.Add(new Redefinition(table, RedefiningStatement.AlterTable, at));
+                    into.AnySchemaTableChanges.Add(new Redefinition(table, RedefiningStatement.AlterTable, at) { Timing = timing });
                 break;
             case "INDEX" when parts.Count is 2 or 3:
                 into.KeyDisables.Add(new KeyDisable(new ObjectName(parts.Count == 3 ? parts[0] : "dbo", parts[^2]), parts.Count == 3 || !caller, parts[^1], at));

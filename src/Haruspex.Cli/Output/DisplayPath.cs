@@ -19,4 +19,10 @@ internal static class DisplayPath
         var below = relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) && !Path.IsPathRooted(relative);
         return DiagnosticFormatter.PathAsShown(below ? relative : path);
     }
+
+    /// <summary>
+    /// A path as shown, for the end of a sentence or clause: in quotes where it ends with a full stop itself, since <c>.</c>, the
+    /// working directory, and the stop after it would read as <c>..</c>, the folder above.
+    /// </summary>
+    public static string AtEnd(string shown) => shown.EndsWith('.') ? $"\"{shown}\"" : shown;
 }

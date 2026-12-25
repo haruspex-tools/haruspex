@@ -66,9 +66,9 @@ step, written by hand on them, where an absent list becomes empty, a figure gets
 
 ## Quick start
 
-`haruspex init` finds the database's files and writes a starter `haruspex.json`; `haruspex generate` writes the module. Run
-again after a change to the database, it says what changed, and nothing else (an invented kennel database, after a column
-was made nullable and a procedure added):
+`haruspex init` finds the database's files and writes a starter `haruspex.json`; `haruspex generate` writes the schemas and
+types, and with `"emit": ["zod", "mssql"]` in that file the functions too. Run again after a change to the database, it says
+what changed, and nothing else (an invented kennel database, after a column was made nullable and a procedure added):
 
 ```text
 $ haruspex generate
@@ -82,8 +82,8 @@ haruspex: 3 procedures, 1 unknown. Wrote src/db/haruspex.ir.json and src/db/haru
 ```
 
 When nothing changed, that is one line: `haruspex: nothing changed since the last run: 3 procedures, 1 unknown`. In CI,
-`haruspex check` fails when the module in the output folder, the one committed, would change, with annotations in GitHub Actions; [the command
-line](docs/command-line.md) has the rest. Keep the output folder out of your formatter: in `.prettierignore`, or as an
+`haruspex check` fails when the module in the output folder, the one committed, would change, or when what a selected procedure
+returns is unknown and not declared, with annotations in GitHub Actions; [the command line](docs/command-line.md) has the rest. Keep the output folder out of your formatter: in `.prettierignore`, or as an
 exclusion in Biome's `files.includes` (`"includes": ["**", "!src/db"]` for `src/db`). Otherwise a formatter (Prettier, Biome,
 an editor's format on save) restyles the generated files, and `haruspex check` then fails, since it compares each file with
 what haruspex writes.
@@ -339,7 +339,6 @@ export const GetComponentsNodeSchema = z.object({
   /**
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain GetComponentsNode components
    */
   get components() { return z.array(GetComponentsNodeSchema).min(1).optional() },
