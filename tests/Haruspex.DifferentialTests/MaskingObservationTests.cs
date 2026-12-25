@@ -257,6 +257,56 @@ public class MaskingObservationTests(SqlServerFixture server)
     }
 
     [Theory]
+    [InlineData("bigint", "m")]
+    [InlineData("tinyint", "m")]
+    [InlineData("decimal(9,2)", "m + 1")]
+    [InlineData("varchar(3)", "m")]
+    [InlineData("char(20)", "s")]
+    [InlineData("nvarchar(max)", "s COLLATE Latin1_General_BIN2")]
+    [InlineData("varchar(20)", "(SELECT MAX(z.m) FROM dbo.obs_rack AS z)")]
+    [InlineData("sql_variant", "s")]
+    public async Task An_inline_functions_parameter_holds_its_arguments_mask_whatever_it_is_converted_to(string type, string argument)
+    {
+        var observed = await AsReader(
+            [.. Rack,
+             $"CREATE FUNCTION dbo.obs_inline (@x {type}, @y int = 3) RETURNS TABLE AS RETURN (SELECT JSON_OBJECT('q': @x) AS j, @y AS y)",
+             $"CREATE FUNCTION dbo.obs_nested (@x {type}) RETURNS TABLE AS RETURN (SELECT f.j, f.y FROM dbo.obs_inline(@x, DEFAULT) AS f)"],
+            $"SELECT f.j, f.y, n.j AS nested, n.y AS given FROM dbo.obs_rack CROSS APPLY dbo.obs_inline({argument}, DEFAULT) AS f CROSS APPLY dbo.obs_nested({argument}) AS n");
+
+        // What the function computes from the argument is masked, through another function too. A default beside it isn't.
+        Assert.Equal("j,y,nested,given: [xxxx],3,[xxxx],3", observed);
+    }
+
+    [Theory]
+    [InlineData("m, a")]
+    [InlineData("a, m")]
+    public async Task Unpivot_masks_its_value_and_its_name_when_one_listed_column_is_masked(string listed)
+    {
+        var observed = await AsReader(Rack, $"SELECT id, v, c, JSON_OBJECT('x': c) AS j FROM dbo.obs_rack UNPIVOT (v FOR c IN ({listed})) AS u");
+
+        Assert.Equal("id,v,c,j: 1,0,[xxxx],[xxxx];1,0,[xxxx],[xxxx]", observed);
+        Assert.Equal("m,v,c: 0,1,[id];0,5,[a]", await AsReader(Rack, "SELECT m, v, c FROM dbo.obs_rack UNPIVOT (v FOR c IN (id, a)) AS u ORDER BY v"));
+    }
+
+    [Fact]
+    public async Task A_char_parameter_given_a_mask_is_not_padded()
+    {
+        var observed = await AsReader(
+            [.. Rack, "CREATE FUNCTION dbo.obs_inline (@x char(20)) RETURNS TABLE AS RETURN (SELECT @x AS x)"], "SELECT f.x FROM dbo.obs_rack CROSS APPLY dbo.obs_inline(s) AS f");
+
+        Assert.Equal("x: [xxxx]", observed);
+    }
+
+    [Fact]
+    public async Task Pivot_is_masked_by_what_it_aggregates_and_not_by_what_it_spreads()
+    {
+        const string Object = "SELECT JSON_OBJECT('x': [1]) AS r FROM ";
+
+        Assert.Equal("r: [xxxx]", await AsReader(Rack, Object + "(SELECT id, m FROM dbo.obs_rack) AS s PIVOT (COUNT(m) FOR id IN ([1])) AS p"));
+        Assert.Equal("r: [{\"x\":5}]", await AsReader(Rack, Object + "(SELECT m, a FROM dbo.obs_rack) AS s PIVOT (MAX(a) FOR m IN ([1])) AS p"));
+    }
+
+    [Theory]
     [InlineData(140, "[xxxx],[xxxx]")]
     [InlineData(150, "[{\"x\":7}],[xxxx]")]
     [InlineData(170, "[{\"x\":7}],[xxxx]")]

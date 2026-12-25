@@ -57,21 +57,21 @@ internal sealed partial class Typer
     /// <param name="expression">The expression.</param>
     /// <param name="read">What its rule read.</param>
     /// <param name="scope">The scope it is read in.</param>
-    private string? UnreadMask(ScalarExpression expression, IReadOnlyList<ScalarExpression> read, ReadScope scope)
-    {
-        if (!summaries.AnyMask)
-            return null;
-        foreach (var operand in MaskingOperands(expression))
-        {
-            if (Strip(operand) is Literal or DefaultLiteral || read.Any(r => ReferenceEquals(Strip(r), Strip(operand))))
-                continue;
-            var reader = new Typer(model, source, search, summaries, parameters, ansiNullsOff, BodyReadUncommitted, uses: null, inComputedColumn, masksOnly: true);
-            reader.Selected(operand, scope);
-            if (reader.masked.Last is { } by)
-                return by;
-        }
+    private string? UnreadMask(ScalarExpression expression, IReadOnlyList<ScalarExpression> read, ReadScope scope) =>
+        !summaries.AnyMask ? null
+        : MaskingOperands(expression)
+            .Where(o => !read.Any(r => ReferenceEquals(Strip(r), Strip(o))))
+            .Select(o => MaskAlone(o, scope))
+            .FirstOrDefault(by => by is not null);
 
-        return null;
+    /// <summary>The masked column <paramref name="operand"/> comes from, read for that alone (<see cref="UnreadMask"/>); null when none.</summary>
+    private string? MaskAlone(ScalarExpression operand, ReadScope scope)
+    {
+        if (!summaries.AnyMask || Strip(operand) is Literal or DefaultLiteral)
+            return null;
+        var reader = new Typer(model, source, search, summaries, parameters, ansiNullsOff, BodyReadUncommitted, uses: null, inComputedColumn, masksOnly: true);
+        reader.Selected(operand, scope);
+        return reader.masked.Last;
     }
 
     /// <summary>

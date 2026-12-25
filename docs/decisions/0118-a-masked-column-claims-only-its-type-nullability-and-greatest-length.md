@@ -62,7 +62,7 @@ setting that restores the claims, over listing masking as an assumption of the g
   throws them away.
 - *Mask only what each rule says.* Every rule that builds a value (a `CAST`'s fixed length, a `CASE`'s literals, a set
   operation's values) would have to pass the fact on, and one that forgot would claim what the mask breaks. Counting masked
-  operands per expression can't forget one.
+  operands per expression leaves nothing to an expression's rule once the operands it doesn't read are read too (the amendment below).
 - *Mask a value kept in a variable or a temporary table only where it was kept.* It would claim more where the server computes on
   the kept mask, but every write would have to drop the fact, and a value written in one place and read in another would follow
   the flow of the procedure, not of one expression.
@@ -81,3 +81,8 @@ It may claim less than the server gives. From level 150 the server inlines a use
 argument, so `dbo.seven(m)`, whose body is `RETURN 7`, isn't masked there and is at 140
 (`A_users_function_is_masked_by_its_argument_as_the_level_inlines_it`). The level may not be known, and whether a call is inlined depends on more
 than its level, so it is taken to be masked at every one. An argument's subquery that reads a view or a function with a masked column anywhere in it is taken to give one too.
+
+Two places dropped the mark on the way, where a value is made without an expression of its own, so counting couldn't help. An inline function's parameter now
+holds its argument's mask whatever type the argument is converted to, and `UNPIVOT`'s value and name columns are masked in every row when any
+column it lists is, as the server does
+(`An_inline_functions_parameter_holds_its_arguments_mask_whatever_it_is_converted_to`, `Unpivot_masks_its_value_and_its_name_when_one_listed_column_is_masked`).

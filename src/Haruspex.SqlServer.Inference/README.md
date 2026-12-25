@@ -262,7 +262,11 @@ the differential tests hold every fixture's IR to the masks (`tests/fixtures/fit
 - **A rowset function given a masked argument**, built-in (`STRING_SPLIT`, `OPENJSON`, `GENERATE_SERIES`) or multi-statement,
   returns every column of every row as its mask, a literal of its body and `STRING_SPLIT`'s ordinal included, so each is masked
   (`Typer.MaskedByArguments`; `A_rowset_function_given_a_masked_argument_returns_every_column_as_its_mask`). An inline function
-  is inlined, so only what its query computes from the argument is masked, which the parameter's value carries.
+  is inlined, so only what its query computes from the argument is masked, which the parameter's value carries, whatever type the
+  argument is converted to (`An_inline_functions_parameter_holds_its_arguments_mask_whatever_it_is_converted_to`).
+- **`UNPIVOT`'s value and name columns** are masked in every row when any column it lists is, though the name comes from no value
+  (`Unpivot_masks_its_value_and_its_name_when_one_listed_column_is_masked`). `PIVOT` masks what its aggregate computes, as any aggregate, and
+  not by the column it spreads (`Pivot_is_masked_by_what_it_aggregates_and_not_by_what_it_spreads`).
 - **JSON computed from a masked column** is its mask, which is not JSON, so it is unknown, and a rowset's column of it claims no
   text of JSON. A top-level `FOR JSON` that nests it, or any masked value of unknown shape (`json_query` of a masked string is
   one), is written with the mask in place, unquoted, so its text is not JSON and the procedure's results can't be listed

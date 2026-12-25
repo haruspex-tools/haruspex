@@ -125,6 +125,8 @@ internal sealed partial class Typer
     /// (8167, observed: Unpivot_refuses_columns_of_different_types_even_of_one_family). The name column is
     /// <c>nvarchar(128)</c>, never null, and one of the <c>IN</c> columns' names as the input declares them, whatever their case in
     /// the <c>IN</c> list (observed: Unpivot_names_each_value_by_its_column_as_the_input_declares_it). No key is kept.
+    /// The value and the name are masked in every row when any <c>IN</c> column is, and the kept columns only by their own masks
+    /// (observed: Unpivot_masks_its_value_and_its_name_when_one_listed_column_is_masked).
     /// </summary>
     private LocalRelationValues Unpivot(UnpivotTable unpivot, ReadScope scope)
     {
@@ -145,6 +147,8 @@ internal sealed partial class Typer
 
         var value = ListedValue(unpivot, listed, at);
         var name = NameColumn(unpivot.Listed, at);
+        if (listed.Select(c => c.Value.MaskedBy).FirstOrDefault(m => m is not null) is { } by)
+            (value, name) = (value.Masked(by, at), name.Masked(by, at));
 
         return new LocalRelationValues(names, [.. kept.Select(c => c.Value), value, name], null)
         {

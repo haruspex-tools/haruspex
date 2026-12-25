@@ -77,6 +77,73 @@ public partial class MaskingTests
     public void An_argument_masks_by_its_value_and_not_by_what_only_chooses_or_orders(string expression, bool masked) =>
         Assert.Equal(masked, Within(expression, SessionOptions.NotKnown) is null);
 
+    // Observed in An_inline_functions_parameter_holds_its_arguments_mask_whatever_it_is_converted_to.
+    [Theory]
+    [InlineData("bigint", "r.{0}")]
+    [InlineData("int", "r.{0}")]
+    [InlineData("varchar(3)", "r.{0}")]
+    [InlineData("decimal(9,2)", "r.{0} + 1")]
+    [InlineData("sql_variant", "r.{0}")]
+    [InlineData("bigint", "(SELECT MAX(z.{0}) FROM clinic.rack AS z)")]
+    [InlineData("varchar(20)", "COALESCE(r.n, r.{0})")]
+    public void An_inline_functions_parameter_holds_its_arguments_mask_through_its_conversion(string type, string argument)
+    {
+        Assert.True(Known("f.j", "n"));
+        Assert.True(Known("g.j", "n"));
+        Assert.False(Known("f.j", "m"));
+        Assert.False(Known("g.j", "m"));
+        Assert.True(Known("f.c", "m"));
+
+        bool Known(string read, string column)
+        {
+            var given = string.Format(CultureInfo.InvariantCulture, argument, column);
+            var doc = Procedure(
+                $"SELECT {read} AS v FROM clinic.rack AS r CROSS APPLY clinic.held({given}, DEFAULT) AS f CROSS APPLY clinic.around({given}) AS g;",
+                more: [("rack.sql", Rack),
+                       ("held.sql", $"CREATE FUNCTION clinic.held (@x {type}, @y int = 3) RETURNS TABLE AS RETURN (SELECT JSON_OBJECT('q': @x) AS j, JSON_OBJECT('y': @y) AS c)"),
+                       ("around.sql", $"CREATE FUNCTION clinic.around (@x {type}) RETURNS TABLE AS RETURN (SELECT h.j FROM clinic.held(@x, DEFAULT) AS h)")]);
+            return Field(doc, "v").Type is IrJsonText { Content: not null };
+        }
+    }
+
+    [Fact]
+    public void A_char_parameter_given_a_masked_string_has_no_fixed_length()
+    {
+        var doc = Procedure(
+            "SELECT f.x AS masked, g.x AS plain FROM clinic.rack AS r CROSS APPLY clinic.padded(r.ms) AS f CROSS APPLY clinic.padded(r.ns) AS g;",
+            more: [("rack.sql", Rack), ("padded.sql", "CREATE FUNCTION clinic.padded (@x char(20)) RETURNS TABLE AS RETURN (SELECT @x AS x)")]);
+
+        Assert.False(Facets(doc, "masked")!.Length!.IsFixed);
+        Assert.True(Facets(doc, "plain")!.Length!.IsFixed);
+    }
+
+    // Observed in Unpivot_masks_its_value_and_its_name_when_one_listed_column_is_masked.
+    [Theory]
+    [InlineData("m, n", "c", true)]
+    [InlineData("n, m", "c", true)]
+    [InlineData("n, m", "v", true)]
+    [InlineData("n, m", "id", false)]
+    [InlineData("n, id", "c", false)]
+    [InlineData("n, id", "v", false)]
+    [InlineData("n, id", "m", true)]
+    public void Unpivot_masks_its_value_and_its_name_when_a_listed_column_is_masked(string listed, string read, bool masked)
+    {
+        var doc = Procedure($"SELECT JSON_OBJECT('x': u.{read}) AS v FROM clinic.rack UNPIVOT (v FOR c IN ({listed})) AS u;", more: ("rack.sql", Rack));
+
+        Assert.Equal(masked, Field(doc, "v").Type is not IrJsonText { Content: not null });
+    }
+
+    // Observed in Pivot_is_masked_by_what_it_aggregates_and_not_by_what_it_spreads.
+    [Theory]
+    [InlineData("id, m", "COUNT(m) FOR id", true)]
+    [InlineData("n, m", "MAX(n) FOR m", false)]
+    public void Pivot_is_masked_by_what_it_aggregates(string columns, string pivot, bool masked)
+    {
+        var doc = Procedure($"SELECT JSON_OBJECT('x': p.[1]) AS v FROM (SELECT {columns} FROM clinic.rack) AS s PIVOT ({pivot} IN ([1])) AS p;", more: ("rack.sql", Rack));
+
+        Assert.Equal(masked, Field(doc, "v").Type is not IrJsonText { Content: not null });
+    }
+
     /// <summary>
     /// Reading an argument for its mask adds nothing else. The argument here holds a path that never finds a value, which is a warning
     /// where it is read, and so does the body of the function it calls.

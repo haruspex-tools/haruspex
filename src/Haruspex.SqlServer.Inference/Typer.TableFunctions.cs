@@ -71,14 +71,15 @@ internal sealed partial class Typer
     /// An_argument_is_converted_to_its_parameters_type_as_an_assignment_is), null exactly when the argument may be or the
     /// conversion may overflow or round to fewer places (<see cref="Converting"/>). <c>DEFAULT</c> passes the parameter's default (observed: Default_passes_the_parameters_default).
     /// An argument of the parameter's own type keeps its facts. One not modelled is any value of the type, or null
-    /// (<c>parameter</c>), as a scalar function's parameter is.
+    /// (<c>parameter</c>), as a scalar function's parameter is. It holds the argument's mask whatever the conversion
+    /// (observed: An_inline_functions_parameter_holds_its_arguments_mask_whatever_it_is_converted_to).
     /// </summary>
     private Value Argument(Function function, Parameter parameter, ScalarExpression argument, ReadScope scope)
     {
         var declared = SqlTypes.ToConvertedShape(model, parameter.Type, parameter.At);
         var any = Value.Computed(declared, [new IrNullReason(IrNullRule.Parameter, parameter.Name)]);
         if (declared is UnknownShape unknown)
-            return Value.Unknown(unknown);
+            return MaskAlone(argument, scope) is { } alone ? Value.Unknown(unknown).Masked(alone, At(argument)) : Value.Unknown(unknown);
 
         // A parameter declared to hold JSON of a schema holds it, as every caller is claimed to send it, null exactly when the
         // argument may be (docs/decisions/0143-a-parameter-s-json-may-be-declared.md). The function's body takes it, so the
@@ -86,7 +87,7 @@ internal sealed partial class Typer
         if (Strip(argument) is not DefaultLiteral && summaries.DeclaredParameters.Content(parameter, function.Span) is { } content)
         {
             var passed = Expression(argument, scope);
-            return Value.Computed(new JsonTextShape(content) { Text = declared as ScalarShape }, passed.Shape is UnknownShape ? any.NullableBecause : passed.NullableBecause);
+            return Holding(passed, Value.Computed(new JsonTextShape(content) { Text = declared as ScalarShape }, passed.Shape is UnknownShape ? any.NullableBecause : passed.NullableBecause));
         }
 
         Value value;
@@ -103,14 +104,16 @@ internal sealed partial class Typer
         }
 
         if (value.Shape is UnknownShape || value.IsLiveJson)
-            return any;
+            return Holding(value, any);
         var target = (declared as ScalarShape)?.BuiltIn;
         if (TypeOf(value) is { } from && target is not null && from == target)
             return value;
         var fits = LiteralOf(argument) is ({ } literal, var negative) && target is not null
             ? Conversions.Fits(literal, target, negative)
             : null;
-        return Value.Computed(declared, Converting(value, declared, At(argument), summaries.Session, argument, fits: fits == true));
+        return Holding(value, Value.Computed(declared, Converting(value, declared, At(argument), summaries.Session, argument, fits: fits == true)));
+
+        Value Holding(Value given, Value held) => given.MaskedBy is { } by ? held.Masked(by, At(argument)) : held;
     }
 
     /// <summary>
