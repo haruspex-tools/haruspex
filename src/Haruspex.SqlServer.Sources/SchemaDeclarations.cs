@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Syntax;
 
 namespace Haruspex.SqlServer.Sources;
 
@@ -94,6 +95,12 @@ internal sealed class SchemaDeclarations
     /// </summary>
     public List<Redefinition> AnySchemaTableChanges { get; } = [];
 
+    /// <summary>
+    /// The table changes whose table is written through a SQLCMD variable nothing sets, so that each may be of any table its name allows
+    /// (<see cref="WrittenName"/>): whether the name has its schema, and the tables that stand all the same, since the script creates them after it.
+    /// </summary>
+    public List<(Redefinition Change, bool Qualified, IReadOnlySet<ObjectName> Standing)> VariableTableChanges { get; } = [];
+
     /// <summary>Every statement that may make a name appear or take one away after the definitions, in the order read (<see cref="NameChange"/>).</summary>
     public List<NameChange> NameChanges { get; } = [];
 
@@ -160,7 +167,7 @@ internal sealed class SchemaDeclarations
         && Procedures.Count == 0 && ProcedureChanges.Count == 0 && OtherNumbers.Count == 0 && Functions.Count == 0 && FunctionChanges.Count == 0
         && Views.Count == 0 && Synonyms.Count == 0 && ConditionalSynonyms.Count == 0 && Triggers.Count == 0 && DdlTriggers.Count == 0
         && CascadingKeys.Count == 0 && Enforcement.Count == 0 && MaskChanges.Count == 0 && KeyDisables.Count == 0
-        && AnySchemaTableChanges.Count == 0 && NameChanges.Count == 0
+        && AnySchemaTableChanges.Count == 0 && VariableTableChanges.Count == 0 && NameChanges.Count == 0
         && Deployed.Count == 0 && UnreadDeployments.Count == 0 && ExtendedProperties.Count == 0
         && XmlSchemaCollections.Count == 0 && XmlSchemaAdditions.Count == 0 && Sequences.Count == 0 && Schemas.Count == 0 && AddedConstraints.Count == 0
         && Assemblies.Count == 0 && AlteredAssemblies.Count == 0;
@@ -352,7 +359,13 @@ internal sealed class SchemaDeclarations
     /// </summary>
     private IEnumerable<Table> TablesInEffect()
     {
-        static ILookup<string, T> ByTable<T>(IEnumerable<T> all, Func<T, ObjectName> table) => all.ToLookup(t => table(t).Name, NameComparison.Folded);
+        // A name that holds a variable may be any, on either side, so it is asked of all.
+        static Func<string, IEnumerable<T>> ByTable<T>(IReadOnlyCollection<T> all, Func<T, ObjectName> table)
+        {
+            var named = all.Where(t => !SqlcmdVariableReference.IsIn(table(t).Name)).ToLookup(t => table(t).Name, NameComparison.Folded);
+            var variable = all.Where(t => SqlcmdVariableReference.IsIn(table(t).Name)).ToList();
+            return name => SqlcmdVariableReference.IsIn(name) ? all : variable.Count == 0 ? named[name] : [.. named[name], .. variable];
+        }
 
         var (enforcement, disables) = RenamedConstraints();
         var masks = ByTable(MaskChanges, m => m.Table);
@@ -363,8 +376,8 @@ internal sealed class SchemaDeclarations
         foreach (var table in Tables.Values)
         {
             var name = table.Name.Name;
-            var trusted = ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(table, masks[name]), added[name]), enforced[name], disabled[name]);
-            List<FullTextKey> keys = [.. fullText[name].Where(k => k.Table == table.Name).Select(k => k.Key)];
+            var trusted = ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(table, masks(name)), added(name)), enforced(name), disabled(name));
+            List<FullTextKey> keys = [.. fullText(name).Where(k => k.Table == table.Name).Select(k => k.Key)];
             yield return keys.Count == 0 ? trusted : trusted with { FullTextKeys = [.. trusted.FullTextKeys, .. keys] };
         }
     }
@@ -456,6 +469,19 @@ internal sealed class SchemaDeclarations
         {
             foreach (var table in Tables.Keys.Where(t => t.Name.Equals(change.Name.Name, StringComparison.OrdinalIgnoreCase)))
                 changed.TryAdd(table, change with { Name = table });
+        }
+
+        foreach (var (change, qualified, standing) in VariableTableChanges)
+        {
+            foreach (var table in Tables.Keys.Where(t => !standing.Contains(t) && WrittenName.MayBe(change.Name, qualified, t)))
+                changed.TryAdd(table, change with { Name = table });
+        }
+
+        // A table defined through a variable may be the one a change names.
+        foreach (var table in Tables.Keys.Where(t => WrittenName.HoldsVariable(t) && !changed.ContainsKey(t)))
+        {
+            if (TableChanges.Values.FirstOrDefault(c => !WrittenName.HoldsVariable(c.Name) && WrittenName.MayBe(c.Name, true, table)) is { } change)
+                changed[table] = change with { Name = table };
         }
 
         return changed;

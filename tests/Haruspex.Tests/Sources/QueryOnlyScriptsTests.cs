@@ -87,18 +87,19 @@ public class QueryOnlyScriptsTests
     private static readonly string[] DeploymentOnly = ["Deployed", "UnreadDeployments"];
 
     /// <summary>
-    /// The records a folder's script makes only with others, since only a module's body makes them: each script makes its record
-    /// and the procedure, and for a table written without a schema, its change under <c>dbo</c> too.
+    /// The records a folder's script makes only with others: one that only a module's body makes comes with the procedure, and a change to a
+    /// table written without a schema, or through a variable, is recorded under the name as written too.
     /// </summary>
     public static TheoryData<string, string, string[]> WithOthers => new()
     {
         { "NameChanges", "CREATE PROCEDURE garden.p AS DROP VIEW garden.v;", ["NameChanges", "Procedures"] },
         { "AnySchemaTableChanges", "CREATE PROCEDURE garden.p AS ALTER TABLE plant ADD note nvarchar(20) NULL;", ["AnySchemaTableChanges", "Procedures", "TableChanges"] },
+        { "VariableTableChanges", "ALTER TABLE [$(Schema)].plant ADD note nvarchar(20) NULL;", ["TableChanges", "VariableTableChanges"] },
     };
 
     [Theory]
     [MemberData(nameof(WithOthers))]
-    public void A_record_only_a_body_makes_comes_with_its_procedure(string record, string sql, string[] records)
+    public void A_record_made_only_with_others_comes_with_them(string record, string sql, string[] records)
     {
         using var folder = new TempDirectory();
         folder.File("s.sql", sql);
@@ -165,7 +166,7 @@ public class QueryOnlyScriptsTests
             [
                 "AddedConstraints", "AddedKeys", "AlteredAssemblies", "AnySchemaTableChanges", "Assemblies", "CascadingKeys", "ConditionalSynonyms", "DdlTriggers", "Deployed", "Diagnostics", "Enforcement", "ExtendedProperties", "FullTextKeys", "FunctionChanges", "Functions",
                 "KeyDisables", "MaskChanges", "NameChanges", "OtherNumbers", "PeriodDrops", "ProcedureChanges", "Procedures", "Schemas", "Sequences", "Synonyms", "TableChanges", "Tables", "Triggers",
-                "UnreadDeployments", "UserTypes", "Views", "XmlSchemaAdditions", "XmlSchemaCollections",
+                "UnreadDeployments", "UserTypes", "VariableTableChanges", "Views", "XmlSchemaAdditions", "XmlSchemaCollections",
             ],
             records);
     }

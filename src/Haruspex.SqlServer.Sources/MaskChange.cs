@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Syntax;
 
 namespace Haruspex.SqlServer.Sources;
 
@@ -42,7 +43,7 @@ internal sealed record MaskChange(ObjectName Table, bool Qualified, string Colum
 
         var columns = table.Columns.Select(column =>
         {
-            var named = relevant.Where(c => c.Column.Equals(column.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+            var named = relevant.Where(c => WrittenName.MayBe(c.Column, column.Name)).ToList();
             var added = named.Where(c => c.Mask is not null).ToList();
             var mask = added.Count > 0 ? added[^1].Mask : column.Mask;
             if (mask is not null && named.Any(drop => drop.Mask is null && drop.CertainlyLast(table, added)))
@@ -56,16 +57,14 @@ internal sealed record MaskChange(ObjectName Table, bool Qualified, string Colum
     /// Whether it may be about this table: the one it names, or, when its name has no schema, any table of that name, since SQL
     /// Server looks in the caller's default schema first and the source does not say whose.
     /// </summary>
-    private bool May(Table table) => Qualified
-        ? Table == table.Name
-        : Table.Name.Equals(table.Name.Name, StringComparison.OrdinalIgnoreCase);
+    private bool May(Table table) => WrittenName.MayBe(Table, Qualified, table.Name);
 
     /// <summary>
     /// Whether this drop certainly runs after the table's definition and after every <c>ADD MASKED</c> of the column (see the
     /// remarks).
     /// </summary>
     private bool CertainlyLast(Table table, List<MaskChange> added) =>
-        TopLevel && Qualified && At.File == table.Span.File && After(At, table.Span.Start)
+        TopLevel && Qualified && Table == table.Name && !SqlcmdVariableReference.IsIn(Column) && At.File == table.Span.File && After(At, table.Span.Start)
         && added.All(a => a.TopLevel && a.At.File == At.File && After(At, a.At));
 
     private static bool After(SourceLocation later, SourceLocation earlier) =>

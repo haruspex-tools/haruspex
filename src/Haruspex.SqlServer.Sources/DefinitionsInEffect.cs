@@ -74,7 +74,7 @@ internal static class DefinitionsInEffect
         {
             if (changed.ContainsKey(name))
                 continue;
-            if (table.Columns.Any(c => c.IsHidden) && periodDrops.FirstOrDefault(d => d.Name == name) is { } drop)
+            if (table.Columns.Any(c => c.IsHidden) && periodDrops.FirstOrDefault(d => WrittenName.MayBe(d.Name, true, name)) is { } drop)
                 yield return drop;
             else if (unread.FirstOrDefault(u => u.Names(name)) is { } script)
                 yield return new Redefinition(name, RedefiningStatement.UnreadScript, script.At);

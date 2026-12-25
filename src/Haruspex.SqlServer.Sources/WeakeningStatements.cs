@@ -139,7 +139,11 @@ internal static class WeakeningStatements
             ReadKeyDisables(statement, At(statement), into);
             var inBody = bodies.Holds(statement);
             if (!DroppedBeforeItsCreate(statement, defined, bodies))
-                ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), inBody || caller, into);
+            {
+                // A table this script creates after a DROP TABLE through a name that may be any stands, as one it drops by its own name does.
+                IReadOnlySet<ObjectName> standing = statement is DropTableStatement && !inBody ? defined.Where(d => d.Value > statement.StartOffset).Select(d => d.Key).ToHashSet() : [];
+                ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), inBody || caller, standing, into);
+            }
 
             // What may make a name mean another object: in a body or a query file, which run at any time, or in a deployment script,
             // which runs after the definitions. A database script's own statements are played in its order by ScriptReader.
@@ -332,8 +336,9 @@ internal static class WeakeningStatements
     /// Whether it is in a body, where a table written without a schema is the executing user's default schema's, so that it may be a
     /// table of that name in any schema (<see cref="SchemaDeclarations.AnySchemaTableChanges"/>).
     /// </param>
+    /// <param name="standing">The tables that stand whatever it does, since this script creates them after it.</param>
     /// <param name="into">What the source declares, which this adds to.</param>
-    private static void ReadTableChange(TSqlStatement statement, SourceLocation at, bool notADefinition, bool caller, SchemaDeclarations into)
+    private static void ReadTableChange(TSqlStatement statement, SourceLocation at, bool notADefinition, bool caller, IReadOnlySet<ObjectName> standing, SchemaDeclarations into)
     {
         switch (statement)
         {
@@ -362,6 +367,8 @@ internal static class WeakeningStatements
             into.TableChanges.TryAdd(name, new Redefinition(name, kind, at));
             if (caller && table.SchemaIdentifier is null)
                 into.AnySchemaTableChanges.Add(new Redefinition(name, kind, at));
+            if (WrittenName.HoldsVariable(name))
+                into.VariableTableChanges.Add((new Redefinition(name, kind, at), !caller || table.SchemaIdentifier is not null, standing));
         }
     }
 

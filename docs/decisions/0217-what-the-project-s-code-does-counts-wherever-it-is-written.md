@@ -23,6 +23,11 @@ in an application's database: a body that builds the name of a table it then dro
   rename falls back to `dbo`. So it may be in any schema, and is counted in each.
 - A database script's own top-level statements are the deployment, not something that runs later: its `DROP … ; CREATE` and its stub made by
   `EXEC` and then altered record nothing.
+- **A name through a SQLCMD variable that nothing sets (added 25 Dec 2026)** may be any that the rest of it allows. `ALTER TABLE
+  [$(Schema)].stock` counts for every table called `stock`, `dbo.[$(Prefix)_stock]` for each of `dbo`'s whose name ends in `_stock`, and
+  `[$(Schema)].[$(Table)]` for them all. The alternative was to count it for every table whatever else is written, as a deployment script's is
+  ([HAR1021](../diagnostics/HAR1021.md)). That loses the claims of tables the statement can't be about. It takes the
+  value to be part of one name, as the README's assumption about a variable's value says.
 - A deployment script that can't be read may hold any of these and any trigger; it counts as a trigger only where it may say `TRIGGER`,
   for the same reason as above: only DDL built at run time could create one without the word.
 - A test framework that fakes a table at run time, as tSQLt's FakeTable does with a renamed table and a copy with nullable columns and no
@@ -40,5 +45,5 @@ in an application's database: a body that builds the name of a table it then dro
 - *Doubt every name, with or without a schema, wherever a body builds dynamic SQL.* It would catch the faked table, and leave every claim
   that rests on a definition unknown in any project that holds a test framework or a maintenance tool.
 
-**In the code:** `WeakeningStatements`, the one walk that reads these statements; `NameChanges`; `LiteralDynamicSql`; `NameChange`;
+**In the code:** `WeakeningStatements`, the one walk that reads these statements; `NameChanges`; `LiteralDynamicSql`; `WrittenName`; `NameChange`;
 `ChangedName`; `UnreadTriggers`.

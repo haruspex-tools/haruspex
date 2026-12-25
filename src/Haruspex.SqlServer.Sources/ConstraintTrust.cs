@@ -29,15 +29,15 @@ internal static class ConstraintTrust
 
         var checks = table.Checks.Select(check =>
         {
-            var disabled = relevant.FirstOrDefault(d => !d.Validates && d.MayName(check, table) && !ValidatedLater(d, check, relevant));
+            var disabled = relevant.FirstOrDefault(d => !d.Validates && d.MayName(check, table) && !ValidatedLater(d, check, table, relevant));
             return disabled is null ? check : check with { DisabledAt = disabled.At };
         });
         return table with { Checks = [.. checks], UniqueKeys = keys };
     }
 
     /// <summary>Whether a <c>WITH CHECK CHECK CONSTRAINT</c> certainly runs after <paramref name="disable"/> on the check (see the remarks).</summary>
-    private static bool ValidatedLater(Enforcement disable, CheckConstraint check, List<Enforcement> relevant) =>
-        disable.TopLevel && relevant.Any(v => v.Validates && v.TopLevel && v.Qualified && v.Names(check)
+    private static bool ValidatedLater(Enforcement disable, CheckConstraint check, Table table, List<Enforcement> relevant) =>
+        disable.TopLevel && relevant.Any(v => v.Validates && v.TopLevel && v.Qualified && v.Table == table.Name && v.Names(check)
             && v.At.File == disable.At.File && v.Order > disable.Order);
 
     /// <summary>
@@ -54,7 +54,7 @@ internal static class ConstraintTrust
 
         bool Names(KeyDisable d, UniqueKey key) =>
             d.Key is null
-            || (key.Name is not null && key.Name.Equals(d.Key, StringComparison.OrdinalIgnoreCase))
+            || (key.Name is not null && WrittenName.MayBe(d.Key, key.Name))
             || (key.Name is null && !table.UniqueKeys.Any(k => d.Key.Equals(k.Name, StringComparison.OrdinalIgnoreCase)));
 
         return [.. table.UniqueKeys.Select(key => relevant.FirstOrDefault(d => Names(d, key)) is { } disable ? key with { DisabledAt = disable.At } : key)];

@@ -167,7 +167,8 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
 - **Every statement that weakens a claim is read, wherever it is.** A `NOCHECK`, a bulk load without `CHECK_CONSTRAINTS`, a key
   disabled or dropped, and a table altered, dropped or created again, under `IF`, in a block or in a body, in a folder's
   script, in a package's module text, and in a project's or a package's pre- and post-deployment scripts
-  (`WeakeningStatements`, `DeploymentScripts`). A package's module text is its DDL triggers' too. A procedure, function or view a deployment script creates, alters or drops is
+  (`WeakeningStatements`, `DeploymentScripts`). One whose table is named through a SQLCMD variable that
+  nothing sets counts for every table the rest of the name allows (`WrittenName`). A package's module text is its DDL triggers' too. A procedure, function or view a deployment script creates, alters or drops is
   `redefined`.
 - **A DACPAC reads as its project's folder does.** For every fixture that builds as a project (all but the three
   `DacpacEquivalenceTests` lists, each with the build error that keeps it out), and for WideWorldImporters, the

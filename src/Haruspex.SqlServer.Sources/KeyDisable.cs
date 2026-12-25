@@ -16,7 +16,5 @@ namespace Haruspex.SqlServer.Sources;
 internal sealed record KeyDisable(ObjectName Table, bool Qualified, string? Key, SourceLocation At)
 {
     /// <summary>Whether it may be about this table, by the rule <see cref="Enforcement.May"/> gives.</summary>
-    public bool May(Table table) => Qualified
-        ? Table == table.Name
-        : Table.Name.Equals(table.Name.Name, StringComparison.OrdinalIgnoreCase);
+    public bool May(Table table) => WrittenName.MayBe(Table, Qualified, table.Name);
 }

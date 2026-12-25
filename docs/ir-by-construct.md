@@ -64,6 +64,13 @@ constraint counts again only when `WITH CHECK CHECK CONSTRAINT`, which validates
 script as a statement of its own, naming the table with its schema (across scripts the order isn't known, and inside
 a body it may not run).
 
+**Why a bound or a set isn't there.** No message reports a constraint that is turned off, and none reports a SQLCMD variable that
+nothing sets in a folder's script: a facet it would have given is only absent. Look in the scripts for `NOCHECK`, `BULK INSERT` and
+`IGNORE_CONSTRAINTS`. A statement whose table is written `[$(Schema)].stock` counts for every table called `stock`; write
+the schema, or set the variable with `:setvar` in the script, and it counts for that one alone. A table altered so gives
+[HAR2006](diagnostics/HAR2006.md) or [HAR2003](diagnostics/HAR2003.md) at each read, and in a deployment script the variable is
+[HAR1021](diagnostics/HAR1021.md).
+
 **The facts are about the project, not about a live database.** They hold for a database deployed from the project
 and not changed since. A database can drift from its project, for example through a constraint disabled by hand on
 the server, a column altered outside a deployment, rows written while a constraint was off, or a NOCHECK run from

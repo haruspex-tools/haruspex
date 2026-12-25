@@ -18,9 +18,7 @@ internal sealed record Enforcement(ObjectName Table, bool Qualified, bool Valida
     /// Whether it may be about this table: the one it names, or, when its name has no schema, any table of that
     /// name, since SQL Server looks in the caller's default schema first and the source does not say whose.
     /// </summary>
-    public bool May(Table table) => Qualified
-        ? Table == table.Name
-        : Table.Name.Equals(table.Name.Name, StringComparison.OrdinalIgnoreCase);
+    public bool May(Table table) => WrittenName.MayBe(Table, Qualified, table.Name);
 
     /// <summary>
     /// Whether it may name <paramref name="check"/>: ALL, its name, or, for a check declared without a name, a
@@ -29,7 +27,7 @@ internal sealed record Enforcement(ObjectName Table, bool Qualified, bool Valida
     /// </summary>
     public bool MayName(CheckConstraint check, Table table) =>
         Constraints is null
-        || (check.Name is not null && Constraints.Contains(check.Name, StringComparer.OrdinalIgnoreCase))
+        || (check.Name is not null && Constraints.Any(n => WrittenName.MayBe(n, check.Name)))
         || (check.Name is null && Constraints.Any(n => !table.Checks.Any(c => n.Equals(c.Name, StringComparison.OrdinalIgnoreCase))));
 
     /// <summary>Whether it certainly names <paramref name="check"/>, which a re-enable must, to count.</summary>
