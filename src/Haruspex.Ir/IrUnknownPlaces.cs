@@ -46,6 +46,13 @@ public static class IrUnknownPlaces
         return InResults(unknown.Path);
     }
 
+    /// <summary>Whether an unknown is in the type of a recursive function, which every object whose results reach it shares.</summary>
+    public static bool IsShared(IrUnknown unknown)
+    {
+        ArgumentNullException.ThrowIfNull(unknown);
+        return IsShared(unknown.Path);
+    }
+
     /// <summary>
     /// Whether a path is an object's results or a place in them, as an unknown's or a claim's path writes it. A place in the type of a
     /// recursive function the results reach (<see cref="IrPathShared"/>) is one too.

@@ -40,9 +40,12 @@ public partial class IrCombinationTests
         foreach (var obj in document.Objects.Where(o => o.Results is not null))
         {
             var unknown = graph.ReachableFrom(obj.Results!.Select(r => r.Type))
-                .SelectMany(name => document.Types[name].Fields.Where(f => f.Type is IrUnknownType).Select(f => document.Types[name].Identity!.Path + "." + f.Name));
-            Assert.Equal(unknown.Order(StringComparer.Ordinal), document.Unknowns.Where(u => u.Object == obj.Id).Select(u => u.Path).Order(StringComparer.Ordinal));
+                .SelectMany(name => document.Types[name].Fields.Where(f => f.Type is IrUnknownType).Select(f => document.Types[name].Identity!.Path + "." + f.Name))
+                .Distinct(StringComparer.Ordinal);
+            Assert.Equal(unknown.Order(StringComparer.Ordinal), document.Unknowns.Where(u => u.Object == obj.Id).Select(u => u.Path).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
         }
+
+        Assert.Equal(document.Unknowns.Distinct(), document.Unknowns);
 
         return [.. document.Unknowns.Select(u => $"{u.Object} {u.Path}").Order(StringComparer.Ordinal)];
     }
@@ -66,6 +69,101 @@ public partial class IrCombinationTests
 
         // The release drops one, and the module leaves it out.
         Assert.Equal(["shop.get_tree <shop.tree>.note"], CombinedUnknowns(both, Tree(Known)));
+    }
+
+    [Fact]
+    public void The_release_s_unknown_is_that_of_each_procedure_whose_combined_type_holds_it()
+    {
+        // The release's get_tree no longer calls the function. Its combined type is still the function's, which takes the release's.
+        var now = Tree(Unshaped, procedure: "list_tree") + "\nGO\nCREATE PROCEDURE shop.get_tree @id int AS SELECT JSON_QUERY((SELECT s.id FROM shop.shelves AS s FOR JSON PATH)) AS tree;";
+
+        // The release adds list_tree, and the module leaves it out.
+        Assert.Equal(["shop.get_tree <shop.tree>.note"], CombinedUnknowns(Tree(Known), now));
+
+        // With both kept, each has it.
+        Assert.Equal(["shop.get_tree <shop.tree>.note", "shop.list_tree <shop.tree>.note"], CombinedUnknowns(Tree(Known) + "\nGO\n" + GetTree("tree", "list_tree"), now));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_baseline_s_unknown_is_that_of_each_procedure_whose_combined_type_holds_it(bool recursive)
+    {
+        // The baseline's list_tree doesn't call the function, and the release's does: it is given the type that get_tree's baseline widens.
+        var released = (recursive ? Tree(Unshaped) : Flat(Unshaped)) + "\nGO\nCREATE PROCEDURE shop.list_tree @id int AS SELECT @id AS tree;";
+
+        Assert.Equal(["shop.get_tree <shop.tree>.note", "shop.list_tree <shop.tree>.note"], CombinedUnknowns(released, Tree(Known) + "\nGO\n" + GetTree("tree", "list_tree")));
+    }
+
+    [Fact]
+    public void An_unknown_several_procedures_list_is_said_once_of_another_whose_combined_type_holds_it()
+    {
+        var others = "\nGO\n" + GetTree("tree", "list_tree") + "\nGO\n";
+        var released = Tree(Unshaped) + others + "CREATE PROCEDURE shop.find_tree @id int AS SELECT @id AS tree;";
+
+        Assert.Equal(["shop.find_tree <shop.tree>.note", "shop.get_tree <shop.tree>.note", "shop.list_tree <shop.tree>.note"],
+            CombinedUnknowns(released, Tree(Known) + others + GetTree("tree", "find_tree")));
+    }
+
+    [Fact]
+    public void The_release_s_unknown_in_a_recursive_type_no_kept_result_holds_is_left_out()
+    {
+        // The baseline's value is unknown as a whole, so the combined one is, and nothing of the function's type is left.
+        var released = Edit(Tree(Known), "SELECT JSON_QUERY(shop.tree(@id)) AS tree", "SELECT JSON_QUERY((SELECT TOP (1) s.label FROM shop.shelves AS s)) AS tree");
+
+        Assert.Equal(["shop.get_tree results[0][].tree"], CombinedUnknowns(released, Tree(Unshaped)));
+    }
+
+    [Fact]
+    public void An_unknown_in_one_of_two_types_at_a_path_is_only_in_the_combined_type_that_takes_that_one()
+    {
+        // Both of the baseline's objects are at results[0][].tree<json>[], and each meets another function's type in the release.
+        var released = """
+            CREATE PROCEDURE shop.get_tree @id int AS SELECT JSON_QUERY(CASE WHEN @id > 1
+                THEN (SELECT s.id, JSON_QUERY(s.label) AS note FROM shop.shelves AS s FOR JSON PATH)
+                ELSE (SELECT s.parent_id AS code, s.id AS twig FROM shop.shelves AS s FOR JSON PATH) END) AS tree;
+            """;
+        var now = Tree(Known, procedure: "unused") + """
+
+            GO
+            CREATE FUNCTION shop.twigs (@id int) RETURNS nvarchar(max) AS
+            BEGIN
+                RETURN (SELECT s.parent_id AS code, s.id AS twig, JSON_QUERY(shop.twigs(s.id)) AS children FROM shop.shelves AS s WHERE s.parent_id = @id FOR JSON PATH);
+            END;
+            GO
+            CREATE PROCEDURE shop.get_tree @id int AS SELECT JSON_QUERY(CASE WHEN @id > 1 THEN shop.tree(@id) ELSE shop.twigs(@id) END) AS tree;
+            """;
+
+        Assert.Equal(["shop.get_tree <shop.tree>.note"], CombinedUnknowns(released, now));
+    }
+
+    [Fact]
+    public void An_unknown_two_types_at_a_path_both_take_is_said_once()
+    {
+        // The release writes the function's query out in each of two objects, whose own types are at one path.
+        static string Rows(string first, string second) => $"""
+            CREATE PROCEDURE shop.get_tree @id int AS SELECT JSON_QUERY(CASE WHEN @id > 1
+                THEN (SELECT s.id, {first} AS tree FROM shop.shelves AS s FOR JSON PATH)
+                ELSE (SELECT s.parent_id AS code, {second} AS tree FROM shop.shelves AS s FOR JSON PATH) END) AS rows;
+            """;
+        const string Written = "JSON_QUERY((SELECT t.id, t.label AS note FROM shop.shelves AS t FOR JSON PATH))";
+        const string Other = "JSON_QUERY((SELECT t.id, t.label AS note, t.parent_id FROM shop.shelves AS t FOR JSON PATH))";
+        var released = Tree(Unshaped, procedure: "unused") + "\nGO\n" + Rows("JSON_QUERY(shop.tree(s.id))", "JSON_QUERY(shop.tree(s.id))");
+
+        Assert.Equal(["shop.get_tree <shop.tree>.note", "shop.get_tree results[0][].rows<json>[].tree[].note"], CombinedUnknowns(released, Rows(Written, Other)));
+    }
+
+    [Fact]
+    public void An_unknown_of_one_procedure_s_own_type_is_not_another_s_at_the_same_path()
+    {
+        // Both procedures' own types are at results[0][].tree<json>[], and only get_tree's note is unknown in the baseline.
+        static string Both(string note) => $"""
+            CREATE PROCEDURE shop.get_tree @id int AS SELECT JSON_QUERY((SELECT s.id, {note} FROM shop.shelves AS s FOR JSON PATH)) AS tree;
+            GO
+            CREATE PROCEDURE shop.list_tree @id int AS SELECT JSON_QUERY((SELECT s.id, s.label AS note FROM shop.shelves AS s FOR JSON PATH)) AS tree;
+            """;
+
+        Assert.Equal(["shop.get_tree results[0][].tree<json>[].note"], CombinedUnknowns(Both(Unshaped), Both(Known)));
     }
 
     [Fact]

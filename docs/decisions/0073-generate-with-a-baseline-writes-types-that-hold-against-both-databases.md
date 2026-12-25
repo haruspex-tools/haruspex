@@ -226,5 +226,5 @@ same order and collations, since the server matches columns by place; otherwise 
 unknowns, as one anywhere else in the results is. So the count includes it, `"check": { "unknowns": "fail" }` fails on it, and
 [HAR6048](../diagnostics/HAR6048.md) names it where it has no note of its own. The type belongs to the function and not to a result, so its path begins with the function's name
 (`<bom.part_tree>.note`). The combined type may be named otherwise: another function's where the release renames it, or a result's own where the
-function no longer calls itself. The unknown is listed at each place in the combined document whose type takes the baseline's, and at none where only a result set left out
-of the combined object holds it.
+function no longer calls itself. The unknown, the baseline's or the release's, is listed for every procedure whose combined result holds the type, also where its own database
+lists it only for another procedure: the types that one procedure's results widen are the ones the others return. It is listed at each place in the combined document whose type takes its own, and at none that no combined result holds.

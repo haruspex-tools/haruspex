@@ -428,56 +428,74 @@ public static partial class IrCombination
         /// The baseline's in a set cut off (one only it returns, which the config file's names leave no name for) are left out with
         /// the set: a value the combined object doesn't return needs no reason (decision 0002).
         /// </summary>
+        /// <remarks>
+        /// A recursive function's type is one that every object whose results reach it shares, and a combined object may reach one
+        /// that it doesn't in either document: the baseline's type takes in the candidate's of the same name, and the candidate's is
+        /// widened by a type another object met there. So an unknown in such a type is that of each combined object that reaches it,
+        /// whichever objects its own document lists it for.
+        /// </remarks>
         private EquatableArray<IrUnknown> Unknowns(List<IrObject> objects, Dictionary<string, IrObjectType> types)
         {
             var kept = objects.ToDictionary(o => o.Id, StringComparer.Ordinal);
+            var reached = objects.Where(o => o.Results is not null).Select(o => (o.Id, Types: Reached(o.Results ?? [], types))).ToList();
+
             // Results that can't be listed are unknown as a whole, and an unknown always says why (decision 0002): where only the
             // baseline's can't be listed, the combined object's can't either, and only the baseline's unknown says why. Either's
             // unknowns inside a result have no result to sit in then, so only the whole one is kept.
-            var own = candidate.Unknowns.Where(u => kept.TryGetValue(u.Object, out var obj) && (obj.Results is not null || u.Path == "results" || !IrUnknownPlaces.InResults(u.Path))).ToList();
-            var at = own.Select(u => (u.Object, u.Path)).ToHashSet();
-            var holders = baseline.Types
-                .Where(t => t.Value.Identity is not null)
-                .ToLookup(t => t.Value.Identity?.Path ?? "", StringComparer.Ordinal);
-            var theirs = baseline.Unknowns
-                .SelectMany(u => kept.TryGetValue(u.Object, out var obj) ? Placed(u, obj) : [])
-                .Where(u => !at.Contains((u.Object, u.Path)));
+            var own = Each(candidate, [], (name, holding) => holding.Contains(name),
+                (u, obj) => obj.Results is not null || u.Path == "results" || !IrUnknownPlaces.InResults(u.Path));
+            var theirs = Each(baseline, own, (name, holding) => (adopted.Contains(name) && holding.Contains(name)) || Partners(name).Any(holding.Contains),
+                (u, obj) => obj.Results is { } results ? IrUnknownPlaces.InResults(u.Path) && !Past(results, u.Path) : u.Path == "results");
             return [.. own, .. theirs];
 
-            IEnumerable<IrUnknown> Placed(IrUnknown unknown, IrObject obj)
+            // The unknowns of one document in the combined one, but for those at a place already said: each in the combined types that
+            // take the type it is in, for every object that reaches one, or else where it is, if its object still holds it there.
+            List<IrUnknown> Each(IrDocument of, List<IrUnknown> said, Func<string, HashSet<string>, bool> takes, Func<IrUnknown, IrObject, bool> holds)
             {
-                if (obj.Results is not { } results)
-                    return unknown.Path == "results" ? [unknown] : [];
-                if (!IrUnknownPlaces.InResults(unknown.Path) || Past(results, unknown.Path))
-                    return [];
-                var shared = IrUnknownPlaces.IsShared(unknown.Path);
-                if (!IrPath.TryParse(unknown.Path, out var path, out _))
-                    return shared ? [] : [unknown];
+                var holders = of.Types.Where(t => t.Value.Identity is not null).ToLookup(t => t.Value.Identity?.Path ?? "", StringComparer.Ordinal);
+                var placed = of.Unknowns.SelectMany(u => Placed(u).Select(p => (Unknown: p, Listed: p.Object == u.Object))).ToList();
 
-                // The baseline's object type that holds the place: the one whose own path is the longest start of it. A union's
-                // variants share a path, so it may be several.
-                var length = path.Count;
-                while (length > 0 && !Holding(path, length).Any())
-                    length--;
-                var holding = Holding(path, length).ToHashSet(StringComparer.Ordinal);
-                IrPathSegment[] rest = [.. path.Skip(length)];
+                // An object that lists the unknown itself says it in its own words, before one that another object lists.
+                var at = said.Select(u => (u.Object, u.Path)).ToHashSet();
+                var listed = placed.Where(p => p.Listed && !at.Contains((p.Unknown.Object, p.Unknown.Path))).Select(p => p.Unknown).Distinct().ToList();
+                at.UnionWith(listed.Select(u => (u.Object, u.Path)));
+                return [.. listed, .. placed.Where(p => !p.Listed && !at.Contains((p.Unknown.Object, p.Unknown.Path))).Select(p => p.Unknown).Distinct()];
 
-                // A recursive function's type is named by the function, wherever it is met, so its place in the combined document is in
-                // the type that takes the baseline's: another function's where the release renames it, and the results' own where it
-                // no longer calls itself. The other way round, a type of the results' own may be a recursive function's there.
-                var moved = Reached(results, types)
-                    .Where(name => shared || types[name].Identity is { Owner: IrTypeOwner.Function })
-                    .Where(name => (adopted.Contains(name) && holding.Contains(name)) || (partners.TryGetValue(name, out var met) && met.Any(holding.Contains)))
-                    .Where(name => IrUnknownPlaces.At(types, new IrRef(name), rest).Count > 0)
-                    .Select(name => types[name].Identity?.Path)
-                    .OfType<string>()
-                    .Distinct(StringComparer.Ordinal)
-                    .Select(start => unknown with { Path = IrPath.TryParse(start, out var before, out _) ? IrPath.Render([.. before, .. rest]) : start })
-                    .ToList();
-                return shared || moved.Count > 0 ? moved : [unknown];
+                List<IrUnknown> Placed(IrUnknown unknown)
+                {
+                    var shared = IrUnknownPlaces.IsShared(unknown.Path);
+                    var moved = IrUnknownPlaces.InResults(unknown.Path) && IrPath.TryParse(unknown.Path, out var path, out _) ? Moved(unknown, path) : [];
+                    return shared || moved.Count > 0 ? moved
+                        : kept.TryGetValue(unknown.Object, out var obj) && holds(unknown, obj) ? [unknown]
+                        : [];
+                }
 
-                IEnumerable<string> Holding(IReadOnlyList<IrPathSegment> of, int first) =>
-                    holders[IrPath.Render([.. of.Take(first)])].Where(t => t.Value.Identity is { } own && (own.Owner == IrTypeOwner.Function || own.Object == unknown.Object)).Select(t => t.Key);
+                // Where the renamed function's type, or the results' own, takes the unknown's, the place is in that type.
+                List<IrUnknown> Moved(IrUnknown unknown, IReadOnlyList<IrPathSegment> path)
+                {
+                    // The object type that holds the place: the one whose own path is the longest start of it. A union's variants
+                    // share a path, so it may be several.
+                    var length = path.Count;
+                    while (length > 0 && !Holding(length).Any())
+                        length--;
+                    var holding = Holding(length).ToHashSet(StringComparer.Ordinal);
+                    IrPathSegment[] rest = [.. path.Skip(length)];
+                    var starts = types
+                        .Where(t => takes(t.Key, holding) && IrUnknownPlaces.At(types, new IrRef(t.Key), rest).Count > 0)
+                        .Select(t => (t.Key, t.Value.Identity?.Path))
+                        .ToList();
+                    return
+                    [
+                        .. from obj in reached
+                           from start in starts
+                           where start.Path is not null && obj.Types.Contains(start.Key)
+                           select unknown with { Object = obj.Id, Path = IrPath.TryParse(start.Path, out var before, out _) ? IrPath.Render([.. before, .. rest]) : start.Path },
+                    ];
+
+                    // A recursive function's type is every object's, and another is its own object's alone.
+                    IEnumerable<string> Holding(int first) =>
+                        holders[IrPath.Render([.. path.Take(first)])].Where(t => t.Value.Identity is { } identity && (identity.Owner == IrTypeOwner.Function || identity.Object == unknown.Object)).Select(t => t.Key);
+                }
             }
         }
 

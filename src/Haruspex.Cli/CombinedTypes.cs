@@ -98,6 +98,19 @@ internal static class CombinedTypes
     }
 
     /// <summary>
+    /// Whether <paramref name="own"/>, the release's document, has an unknown of the combined one's, which is the baseline's alone
+    /// where it hasn't. A recursive function's type is every object's that reaches it, so one the release has there is the release's
+    /// whichever object it lists it for.
+    /// </summary>
+    internal static Func<IrUnknown, bool> SaidBy(IrDocument own)
+    {
+        var places = own.Unknowns.Select(Place).ToHashSet();
+        return unknown => places.Contains(Place(unknown));
+
+        static (string? Object, string Path) Place(IrUnknown unknown) => (IrUnknownPlaces.IsShared(unknown) ? null : unknown.Object, unknown.Path);
+    }
+
+    /// <summary>
     /// The baseline's values in listed results that only a path override could type, which the candidate has no unknown for: one
     /// warning for each object and reason, naming their paths. The release's own are named by HAR4205, as in a plain run, and a value
     /// the config file overrides by the claims' HAR6048, so neither is said twice.
@@ -110,11 +123,11 @@ internal static class CombinedTypes
     /// </remarks>
     private static IEnumerable<Diagnostic> ValuesUnknown(IrDocument own, IrDocument combined, SqlProject project, bool fromIr, string shown)
     {
-        var owned = own.Unknowns.Select(u => (u.Object, u.Path)).ToHashSet();
+        var said = SaidBy(own);
         var overridden = own.Overrides.Where(o => o.Via is null).Select(o => (o.Object, o.Path)).ToHashSet();
         var theirs = combined.Unknowns
             .Where(u => u.Path != "results" && IrUnknownPlaces.InResults(u) && ConfigApplication.Declarable.Contains(u.Reason)
-                && !owned.Contains((u.Object, u.Path)) && !overridden.Contains((u.Object, u.Path)))
+                && !said(u) && !overridden.Contains((u.Object, u.Path)))
             .GroupBy(u => (u.Object, u.Reason, u.Detail, Known: IrUnknownPlaces.TypeIsKnown(combined, u)));
         foreach (var values in theirs)
         {

@@ -38,6 +38,30 @@ public partial class GenerateBaselineTests
     }
 
     [Fact]
+    public void An_unknown_the_release_lists_for_a_procedure_left_out_is_counted_for_the_one_whose_combined_type_holds_it()
+    {
+        // The release's get_tree no longer calls the function, and the one that does is new. The baseline's type of the function takes the release's.
+        var release = OrderTree("JSON_QUERY(o.status)").Replace("shop.get_tree", "shop.new_tree", StringComparison.Ordinal)
+            + "\nGO\nCREATE PROCEDURE shop.get_tree @id int AS SELECT JSON_QUERY((SELECT o.order_id FROM shop.orders AS o FOR JSON PATH)) AS tree;";
+        using var folder = Project(OrderTree("o.status"), release);
+
+        var (exitCode, output, error) = Run(folder, "generate", "--baseline", "release/db");
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("note: z.unknown()", Written(folder, HaruspexCli.ZodFileName), StringComparison.Ordinal);
+        Assert.Contains("1 procedure, 1 unknown.", output, StringComparison.Ordinal);
+        Assert.Contains("HAR6035", error, StringComparison.Ordinal);
+
+        // The value is the release's own, so it isn't said to be the baseline's.
+        Assert.DoesNotContain("HAR6048", error, StringComparison.Ordinal);
+
+        folder.File("haruspex.json", Config[..^1] + """, "check": { "unknowns": "fail" } }""");
+        var (checkExit, _, checkError) = Run(folder, "check", "--baseline", "release/db");
+        Assert.Equal(1, checkExit);
+        Assert.Contains("HAR6017", checkError, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void An_unknown_in_a_recursive_function_s_type_with_no_note_of_its_own_is_named_by_the_warning()
     {
         // A view that a package holds encrypted gives such an unknown, which no script can, so the baseline's IR is given the reason.
@@ -53,5 +77,21 @@ public partial class GenerateBaselineTests
         Assert.Contains("warning HAR6048: shop.get_tree <shop.order_tree>.note: the combined value is unknown", error, StringComparison.Ordinal);
         Assert.Contains("No path in the config file reaches it.", error, StringComparison.Ordinal);
         EachCountedUnknownIsNamedOnce(folder, output, error);
+    }
+
+    [Fact]
+    public void An_unknown_the_release_has_in_a_recursive_function_s_type_is_not_the_baseline_s_alone_whichever_procedure_lists_it()
+    {
+        // In a type of a procedure's own, another procedure's unknown at the same path is another place.
+        var release = new IrDocument(new IrSource("sqlserver"), [], new Dictionary<string, IrObjectType>(),
+            [Unknown("shop.new_tree", "<shop.order_tree>.note"), Unknown("shop.new_tree", "results[0][].note")]);
+        var said = CombinedTypes.SaidBy(release);
+
+        Assert.True(said(Unknown("shop.get_tree", "<shop.order_tree>.note")));
+        Assert.True(said(Unknown("shop.new_tree", "results[0][].note")));
+        Assert.False(said(Unknown("shop.get_tree", "results[0][].note")));
+        Assert.False(said(Unknown("shop.get_tree", "<shop.order_tree>.other")));
+
+        static IrUnknown Unknown(string id, string path) => new(id, path, IrUnknownReason.EncryptedDefinition, "The definition is encrypted.", "db/shop.sql:1:1");
     }
 }
