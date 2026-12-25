@@ -195,6 +195,12 @@ examples of what 0.1.0 does, not all of it:
     `json` value is of that type too. The key is now what the results hold, so code that parsed the string reads the object instead.
     Beside text that may not be JSON it is unknown, and so is `COALESCE(JSON_ARRAY(t.doc), N'none')` returned as a column. So is
     `DATALENGTH` of such a choice, which was a `bigint` and is an `int`.
+  - **A number that a value of the type `json` can't hold.** SQL Server leaves out a `float`, a `real` or an item of a vector past the range
+    of a decimal of 10 places where the caller's `ANSI_WARNINGS` and `ARITHABORT` are off, so `JSON_ARRAY(t.score, t.doc)`, where `score` is a `float`
+    and `doc` a `json` column, may hold one item. It is now an array of one or two items, not a pair; the key of such a
+    number in `JSON_OBJECT`, and each key after it, may be left out; a vector converted to `json` may hold
+    fewer items than it has dimensions; and `JSON_MODIFY` of a value of the type `json` that writes such a number gives JSON whose shape
+    isn't known. Declare either option on in the config file, or convert the number to a decimal, to keep the claims.
   - **A column declared `json` in `OPENJSON … WITH`, without `AS JSON`,** put inside other JSON, was a string where the server parses the string and
     writes the object or the array it holds. The key is unknown now, and so is `DATALENGTH` of the column.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.

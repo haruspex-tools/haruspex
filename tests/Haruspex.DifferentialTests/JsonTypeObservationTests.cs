@@ -182,4 +182,102 @@ public class JsonTypeObservationTests(SqlServerFixture server)
             }
         }
     }
+
+    private const string OutOfRange = """
+        CREATE TABLE dbo.w (id int NOT NULL PRIMARY KEY, j json NOT NULL, jn json NULL, v vector(2) NOT NULL, f float NOT NULL, r real NOT NULL, x sql_variant NOT NULL);
+        INSERT dbo.w VALUES (1, N'{"a":1}', NULL, '[1e35,2]', 1e35, 1e35, CAST(1e35 AS float));
+        """;
+
+    private const string OptionsOff = "SET ANSI_WARNINGS OFF; SET ARITHABORT OFF;";
+
+    private static string FromW(string expression) => $"SELECT CAST({expression} AS nvarchar(max)) FROM dbo.w AS w;";
+
+    /// <summary>Asserts that each expression is an overflow by default, and gives what is beside it with the caller's options off.</summary>
+    private static async Task AssertOutOfRange(ScratchSession session, (string Expression, string Off)[] given)
+    {
+        foreach (var (expression, _) in given)
+            Assert.Equal((expression, 8115), (expression, (await Assert.ThrowsAsync<SqlException>(() => Answer(session, FromW(expression)))).Number));
+        await Answer(session, OptionsOff);
+        foreach (var level in Levels)
+        {
+            await Answer(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
+            foreach (var (expression, off) in given)
+                Assert.Equal((level, expression, off), (level, expression, await Answer(session, FromW(expression))));
+        }
+    }
+
+    // json writes a float, a real and each item of a vector as a decimal of 10 places, and one past that range is left out with the
+    // caller's ANSI_WARNINGS and ARITHABORT off.
+    [Fact]
+    public async Task A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json()
+    {
+        var (database, session) = await OpenAsync();
+        await using var both = database;
+        await using var open = session;
+        await Answer(session, OutOfRange);
+        await Answer(session, "CREATE FUNCTION dbo.held (@i int) RETURNS json AS BEGIN RETURN (SELECT v FROM dbo.w WHERE id = @i); END");
+
+        // Beside JSON held as text a vector is written as its own text, which keeps every item, and so is a float in a constructor
+        // that is nvarchar(max).
+        Assert.Equal("[1.0000000e+035,2.0000000e+000]", await AtEveryLevel(session, FromW("CASE WHEN w.id = 9 THEN json_array(1) ELSE w.v END")));
+        Assert.Equal("[[1.0000000e+035,2.0000000e+000],1.000000000000000e+035]", await AtEveryLevel(session, FromW("json_array(w.v, w.f)")));
+
+        await AssertOutOfRange(session,
+        [
+            ("CASE WHEN w.id = 9 THEN w.j ELSE w.v END", "[2.0000000000]"),
+            ("IIF(w.id = 1, w.v, w.j)", "[2.0000000000]"),
+            ("CHOOSE(1, w.v, w.j)", "[2.0000000000]"),
+            ("COALESCE(w.v, w.j)", "[2.0000000000]"),
+            ("ISNULL(w.jn, w.v)", "[2.0000000000]"),
+            ("json_query(CASE WHEN w.id = 9 THEN json_object('b': w.j) ELSE w.v END)", "[2.0000000000]"),
+            ("(SELECT TOP (1) d.v FROM (SELECT w.v AS v UNION ALL SELECT w.j WHERE 1 = 0) AS d)", "[2.0000000000]"),
+            ("dbo.held(w.id)", "[2.0000000000]"),
+            ("json_array(w.v, w.j)", """[[2.0000000000],{"a":1}]"""),
+            ("json_object('x': w.v, 'y': w.j)", """{"x":[2.0000000000],"y":{"a":1}}"""),
+            ("json_array(w.f, 1, w.j)", """[1,{"a":1}]"""),
+            ("json_array(w.r, 1 RETURNING json)", "[1]"),
+            ("json_array(w.f RETURNING json)", "[]"),
+            ("json_array(w.f, 1, NULL NULL ON NULL RETURNING json)", "[1,null]"),
+            ("json_array(w.x, 1, w.j)", """[1,{"a":1}]"""),
+        ]);
+    }
+
+    // Only a number in the last key that would be written is run here. With a key written after it the document is corrupt (13643), and
+    // reading that may end the connection, so no test that shares a server may run one. json_value of a key after the number is NULL there.
+    [Fact]
+    public async Task Json_object_of_the_type_json_leaves_out_the_key_of_a_number_past_its_range()
+    {
+        var (database, session) = await OpenAsync();
+        await using var both = database;
+        await using var open = session;
+        await Answer(session, OutOfRange);
+
+        await AssertOutOfRange(session,
+        [
+            ("json_object('k': w.f RETURNING json)", "{}"),
+            ("json_object('a': 1, 'k': w.r ABSENT ON NULL RETURNING json)", """{"a":1}"""),
+            ("json_object('j': w.j, 'k': w.f)", """{"j":{"a":1}}"""),
+            ("json_object('j': w.j, 'k': w.x)", """{"j":{"a":1}}"""),
+            ("json_array(json_object('j': w.j, 'k': w.f), 1)", """[{"j":{"a":1}},1]"""),
+            ("ISNULL(json_value(json_object('j': w.j, 'k': w.f), '$.k'), N'none')", "none"),
+        ]);
+    }
+
+    [Fact]
+    public async Task Json_modify_of_the_type_json_does_not_write_a_number_past_its_range()
+    {
+        var (database, session) = await OpenAsync();
+        await using var both = database;
+        await using var open = session;
+        await Answer(session, OutOfRange);
+        Assert.Equal("""{"b":1,"x":1.000000000000000e+035}""", await AtEveryLevel(session, FromW("json_modify(json_object('b': 1), '$.x', w.f)")));
+
+        await AssertOutOfRange(session,
+        [
+            ("json_modify(json_object('b': w.j), '$.x', w.f)", """{"b":{"a":1},"x":null}"""),
+            ("json_modify(json_object('b': w.j), '$.b', w.f)", """{"b":{"a":1}}"""),
+            ("json_modify(json_object('b': w.j), 'strict $.b', w.r)", """{"b":{"a":1}}"""),
+            ("json_modify(json_array(w.j, 1), '$[1]', w.f)", """[{"a":1},1]"""),
+        ]);
+    }
 }

@@ -3067,6 +3067,16 @@ rule does, which claims neither. No level from 130 to 170 differs, and SQL Serve
 | `LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE` | as their first argument is |
 | a vector, a graph table's id | no |
 
+`json_array` of the type `json` leaves out a `float`, a `real` or a `sql_variant` holding one past the range `json` writes, under
+`NULL ON NULL` too, with the caller's `ANSI_WARNINGS` and `ARITHABORT` off
+(`A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json`). So unless one of the two is declared on, an array given such a
+value, or one whose type isn't known, is an array of the values' types and not a tuple. `json_object` leaves out the number's key
+(`Json_object_of_the_type_json_leaves_out_the_key_of_a_number_past_its_range`), so the key is left out for the reason `arithmetic-overflow`; under
+`NULL ON NULL` a number that may be NULL gives a key that may be left out or null. Where a key that is written comes after the number, the server makes a
+document it can't write out (13643, which may end the connection), and `json_value`, `json_query` and `json_path_exists` find no key after the number.
+`json_modify` that takes the number's key out gives the document without them. So each key after such a number may be left out too. That was observed
+by hand at levels 130 to 170 on a server used for nothing else, and no test runs it, since a test may share its server.
+
 So a CASE, an IIF, a COALESCE and a `UNION ALL` with a result of the type `json` are live JSON of what all their results hold, joined, where each result is
 JSON or NULL (`Typer.OfOneTypeJson`). Text beside it that may not be JSON is converted to `json` or fails (13609), which is not modelled yet, and nor is
 `CHOOSE`.
@@ -3838,7 +3848,9 @@ is an error; the `TRY_` forms add `failed-conversion`. A vector of n converts to
 error. A vector converted to text is that text, a `TRY_` form adding `failed-conversion` for text too long for the string,
 and to `json` the array. `json` writes each item as a decimal of 10 places, so an item past that range is an error by
 default, under `TRY_CAST` too, and is left out of the array with the caller's `ANSI_WARNINGS` and `ARITHABORT` off: there
-the array holds at most n items. Any other conversion to or from a vector is refused, and stays unknown
+the array holds at most n items. The same holds wherever SQL Server converts a vector to `json` itself: beside a `json` value in a
+`CASE`, `IIF`, `CHOOSE`, `COALESCE`, `ISNULL` or `UNION ALL`, in a constructor of the type `json`, and as the value of a function that
+returns `json` (`Typer.HeldInJson`, `A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json`). Any other conversion to or from a vector is refused, and stays unknown
 (`A_conversion_to_a_vector_is_an_error_for_text_that_is_not_one_and_null_under_try_cast`,
 `A_vector_converts_to_text_or_json_and_to_nothing_else`).
 
@@ -4621,6 +4633,11 @@ the server refuses (8116), and those are not modelled; so is a literal path it c
   | with `append`, an array | the value added as its last item, `null` for NULL | the same |
   | with `append`, a missing key whose object is there | an array of the value | an error |
   | with `append`, anything else | nothing changes | an error (13621) |
+
+  A document of the type `json` doesn't write a `float` or a `real` past the range of its decimals of 10 places. By default that is an
+  error, and with the caller's `ANSI_WARNINGS` and `ARITHABORT` off a new key holds `null` and anything else stays as it was
+  (`Json_modify_of_the_type_json_does_not_write_a_number_past_its_range`). So unless one of the two is declared on, a write of such
+  a number, of a `sql_variant` or of a value whose type isn't known gives JSON whose shape is unknown.
 
   The value is written as `FOR JSON` writes it (`Json_modify_writes_a_value_as_for_json_does_a_string_escaped_and_json_nested`): a
   string escaped, JSON nested, `bit` as `true` or `false`. A value that may be written raw (a `CASE` of a string and

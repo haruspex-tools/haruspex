@@ -1070,18 +1070,25 @@ internal sealed partial class Typer(
         return ObjectAggregate(call, scope, nullOnNull ?? true);
     }
 
-    /// <summary><c>json_object('k': v, …)</c>: an object of literal keys, never null.</summary>
+    /// <summary>
+    /// <c>json_object('k': v, …)</c>: an object of literal keys, never null. One of the type <c>json</c> may leave out the key of a number past
+    /// its range (<see cref="MayBeLeftOutOfJson"/>), under NULL ON NULL too, where a NULL still writes <c>null</c>. The keys after it are
+    /// then not found either, so each may be left out as well.
+    /// </summary>
     private Value JsonObjectConstructor(FunctionCall call, ReadScope scope, bool nullOnNull)
     {
         // The values first: one that may be written raw leaves nothing known, and without one the object is JSON whatever its keys are.
         var values = call.JsonParameters.Select(p => Selected(p.JsonValue, scope.WritingAsJson(Strip(p.JsonValue)))).ToList();
+        var types = call.JsonParameters.Zip(values, (p, v) => OfTypeJson(p.JsonValue, v, scope)).ToList();
+        var json = BuiltOfTypeJson(call, types);
+        values = [.. values.Select(v => HeldInJson(v, json))];
         if (WrittenRaw([.. call.JsonParameters.Select(p => p.JsonValue)], values) is { } raw)
             return Value.Unknown(raw);
 
         var fields = new List<FieldShape>();
-        var types = new List<bool?>();
         var keys = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (pair, value) in call.JsonParameters.Zip(values))
+        EquatableArray<IrNullReason> lost = [];
+        foreach (var ((pair, value), i) in call.JsonParameters.Zip(values).Select((p, i) => (p, i)))
         {
             // Keys are compared by case, as JSON compares them: 'a' and 'A' are two keys (observed).
             if (pair.JsonKeyName is not StringLiteral key)
@@ -1093,32 +1100,46 @@ internal sealed partial class Typer(
             if (!keys.Add(key.Value))
                 return Value.Unknown(Unsupported(IrUnknownReason.DuplicateColumn, $"The key '{key.Value}' is used more than once in json_object, which writes it twice.", At(pair.JsonKeyName))).Marked(neverRaw: false, surelyJson: true);
 
-            var presence = value.NullableBecause.Count > 0 && !nullOnNull ? IrPresence.OmittedWhenNull : IrPresence.Always;
-            fields.Add(new FieldShape(key.Value, value.Shape, presence, value.NullableBecause));
-            types.Add(OfTypeJson(pair.JsonValue, value, scope));
+            var nullable = value.NullableBecause.Count > 0;
+            if (lost.Count == 0 && LeftOutOfJson(call, pair.JsonValue, value, i, types, scope))
+                lost = Overflow(pair.JsonValue);
+            if (lost.Count > 0)
+            {
+                // The number is left out by an overflow, and a NULL by ABSENT ON NULL alone, so only NULL ON NULL gives both a key left out and a null.
+                fields.Add(new FieldShape(key.Value, value.Shape, nullable && nullOnNull ? IrPresence.Optional : IrPresence.OmittedWhenNull, NullReasons.Join(value.NullableBecause, lost))
+                { LeftOutBecause = IrFieldText.JsonLeavesOutANumber });
+                continue;
+            }
+
+            fields.Add(new FieldShape(key.Value, value.Shape, nullable && !nullOnNull ? IrPresence.OmittedWhenNull : IrPresence.Always, value.NullableBecause));
         }
 
-        return new Value(new ObjectShape([.. fields]) { Writers = KeyWriters.SqlServer }, [], IsLiveJson: true) { IsLongJson = true, IsTypeJson = BuiltOfTypeJson(call, types) };
+        return new Value(new ObjectShape([.. fields]) { Writers = KeyWriters.SqlServer }, [], IsLiveJson: true) { IsLongJson = true, IsTypeJson = json };
     }
 
     /// <summary>
     /// <c>json_array(v, …)</c>, never null. Under NULL ON NULL every position stays, so it is a tuple. Under ABSENT ON
     /// NULL a null is dropped and the rest close up: a tuple only when no element can be null, otherwise an array of the
-    /// elements' types, with as many items as the elements never null and at most one per element.
+    /// elements' types, with as many items as the elements never null and at most one per element. One of the type <c>json</c> may
+    /// leave out a number past its range as well, under either (<see cref="MayBeLeftOutOfJson"/>).
     /// </summary>
     private Value JsonArrayConstructor(FunctionCall call, ReadScope scope, bool nullOnNull)
     {
         var elements = call.Parameters.Select(p => Selected(p, scope.WritingAsJson(Strip(p)))).ToList();
         if (WrittenRaw([.. call.Parameters], elements) is { } raw)
             return Value.Unknown(raw);
-        var json = BuiltOfTypeJson(call, call.Parameters.Zip(elements, (p, e) => OfTypeJson(p, e, scope)));
-        if (nullOnNull || elements.All(e => e.NullableBecause.Count == 0))
+        var types = call.Parameters.Zip(elements, (p, e) => OfTypeJson(p, e, scope)).ToList();
+        var json = BuiltOfTypeJson(call, types);
+        elements = [.. elements.Select(e => HeldInJson(e, json))];
+        var stays = elements.Select((e, i) => (nullOnNull || e.NullableBecause.Count == 0) && !LeftOutOfJson(call, call.Parameters[i], e, i, types, scope)).ToList();
+        if (stays.All(s => s))
             return new Value(new TupleShape([.. elements.Select(e => new ElementShape(e.Shape, e.NullableBecause))]), [], IsLiveJson: true) { IsLongJson = true, IsTypeJson = json };
 
         var variants = Distinct(elements.Select(e => e.Shape.Stated()));
-        var present = elements.Count(e => e.NullableBecause.Count == 0);
+        var present = stays.Count(s => s);
+        var nulls = nullOnNull ? elements.Select(e => e.NullableBecause).Aggregate((EquatableArray<IrNullReason>)[], NullReasons.Join) : [];
         return new Value(
-            new ArrayShape(variants.Count == 1 ? variants[0] : new UnionShape([.. variants]), [], MinItems: present > 0 ? present : null, MaxItems: elements.Count),
+            new ArrayShape(variants.Count == 1 ? variants[0] : new UnionShape([.. variants]), nulls, MinItems: present > 0 ? present : null, MaxItems: elements.Count),
             [],
             IsLiveJson: true)
         { IsLongJson = true, IsTypeJson = json };
