@@ -1,5 +1,6 @@
 using System.Globalization;
 using Haruspex.Collections;
+using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Inference.Typing;
@@ -237,13 +238,15 @@ internal sealed partial class Typer
         var where = At(at);
 
         // One result of the type json makes the whole CASE json, so it nests as JSON whatever the plan (OfOneTypeJson). The rules
-        // below are for JSON held as text, so they are asked only where every result is surely that. CHOOSE is typed only where
-        // folding is moot.
+        // below are for JSON held as text, so they are asked only where every result is surely that, or where only the text is read
+        // and what every result holds is known. CHOOSE over JSON held as text is typed only where folding is moot.
         var ofJson = Together(given.Select(r => OfTypeJson(r.Expression, r.Value, scope)));
         given = [.. given.Select(r => (r.Expression, HeldInJson(r.Value, ofJson)))];
         var foldingMoot = ReferenceEquals(at, scope.FoldingMoot) || ReturnedAsRows(at, scope);
-        if (ofJson is not false && at is not FunctionCall && !foldingMoot && given.Any(r => r.Value.IsLiveJson))
-            return ofJson is true ? OfOneTypeJson(at, given, JsonNulls()) : NotModelled(at, MaybeOfTypeJson);
+        if (ofJson is true && given.Any(r => r.Value.IsLiveJson) && (!foldingMoot || JsonContent(given) is not (true, not (null or UnknownShape))))
+            return OfOneTypeJson(at, given, JsonNulls());
+        if (ofJson is null && at is not FunctionCall && !foldingMoot && given.Any(r => r.Value.IsLiveJson))
+            return NotModelled(at, MaybeOfTypeJson);
 
         // Written into JSON by json_object or json_array, a CASE whose last result is JSON built here, and every
         // result JSON or NULL, is the JSON of the result taken (NestsAsJsonWhereWritten), unless it may be text (WrittenAsText)
@@ -445,17 +448,29 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// A CASE, IIF or COALESCE with a result of the type <c>json</c>, which makes the whole <c>json</c>: live JSON of what its results
-    /// hold, wherever it nests and whatever the plan folds (observed:
-    /// <c>A_choice_of_the_type_json_nests_as_json_in_a_constructor_and_in_for_json</c>). Each other result is converted to
-    /// <c>json</c>, which parses it, so it is typed only where each is JSON.
+    /// A CASE, IIF, CHOOSE, COALESCE or ISNULL with a result of the type <c>json</c>, which makes the whole <c>json</c>: live JSON of what its
+    /// results hold, wherever it nests and whatever the plan folds (observed:
+    /// <c>A_choice_of_the_type_json_nests_as_json_in_a_constructor_and_in_for_json</c>).
     /// </summary>
-    private Value OfOneTypeJson(TSqlFragment at, IEnumerable<(ScalarExpression Expression, Value Value)> results, EquatableArray<IrNullReason> because)
+    private Value OfOneTypeJson(TSqlFragment at, IReadOnlyCollection<(ScalarExpression Expression, Value Value)> results, EquatableArray<IrNullReason> because) =>
+        HeldAsTypeJson(results, Text(at), At(at)) is { } held
+            ? new Value(held, because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true }
+            : NotModelled(at, "one of its results is of the type json, and SQL Server refuses a value beside it that is neither a string, JSON nor a vector (206).");
+
+    /// <summary>
+    /// What <paramref name="what"/>, which is of the type <c>json</c> since one of its <paramref name="results"/> is, holds. SQL Server converts each
+    /// other result to <c>json</c>, so text beside it is JSON or the call fails (13609), inside TRY_CAST too, and it is never NULL and never written
+    /// as it is (observed: <c>Text_that_is_not_json_beside_json_is_an_error_whatever_reads_it_and_never_null</c>): what the whole holds is then not
+    /// known, but that it is JSON is (docs/decisions/0252-text-beside-a-value-of-the-type-json-is-json.md). Null where a result is of a type
+    /// it isn't converted from (observed: <c>Any_other_type_beside_json_is_refused_and_so_is_isnull_of_text_and_json</c>).
+    /// </summary>
+    private Shape? HeldAsTypeJson(IReadOnlyCollection<(ScalarExpression Expression, Value Value)> results, string what, SourceLocation at)
     {
-        if (JsonContent(results) is not (true, var content))
-            return NotModelled(at, "one of its results is of the type json, which makes the whole json, and another may not be JSON, which that conversion refuses (13609, observed), so what it holds is not modelled.");
-        var held = content ?? Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(at)} is of the type json, and what one of its results holds is not known.", At(at));
-        return new Value(held, because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
+        if (JsonContent(results) is (true, var content))
+            return content ?? Unsupported(IrUnknownReason.JsonShapeUnknown, $"{what} is of the type json, and what one of its results holds is not known.", at);
+        return results.All(r => IsJson(r.Value) || StringOf(r.Value) is not null)
+            ? Unsupported(IrUnknownReason.JsonShapeUnknown, $"{what} is of the type json, so SQL Server converts the text beside it to json, which fails where it isn't JSON (13609), and what that text holds is not known.", at)
+            : null;
     }
 
     /// <summary>Why a choice with a result that may be of the type <c>json</c> is not typed.</summary>
@@ -478,8 +493,10 @@ internal sealed partial class Typer
         var live = values.Any(v => v.IsLiveJson);
         var ofJson = Together(arguments.Zip(values, (a, v) => OfTypeJson(a, v, scope)));
         values = [.. values.Select(v => HeldInJson(v, ofJson))];
-        if (live && ofJson is not false && !ReferenceEquals(coalesce, scope.FoldingMoot))
-            return ofJson is true ? OfOneTypeJson(coalesce, arguments.Zip(values), because) : NotModelled(coalesce, MaybeOfTypeJson);
+        if (live && ofJson is true && (!ReferenceEquals(coalesce, scope.FoldingMoot) || JsonContent(arguments.Zip(values)) is not (true, not (null or UnknownShape))))
+            return OfOneTypeJson(coalesce, [.. arguments.Zip(values)], because);
+        if (live && ofJson is null && !ReferenceEquals(coalesce, scope.FoldingMoot))
+            return NotModelled(coalesce, MaybeOfTypeJson);
         if (live && !ReferenceEquals(coalesce, scope.FoldingMoot) && !LastResultConstant(arguments[^1]))
         {
             return NotModelled(coalesce, "over JSON, COALESCE nests as JSON in json_object where its last argument is JSON built here (observed), "
@@ -508,8 +525,8 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// <c>ISNULL(a, b)</c> with a JSON and maybe null. ISNULL takes a's JSON-ness: over live JSON it is live, and b is written
-    /// into the JSON as it is, unchecked (observed: Isnull_writes_its_fallback_into_the_json_as_it_is), so only a b that is JSON
+    /// <c>ISNULL(a, b)</c> with a JSON and maybe null. Over a of the type <c>json</c> it is of that type (<see cref="OfOneTypeJson"/>). Else ISNULL
+    /// takes a's JSON-ness: over live JSON it is live, and b is written into the JSON as it is, unchecked (observed: Isnull_writes_its_fallback_into_the_json_as_it_is), so only a b that is JSON
     /// is modelled: a literal that is a JSON document (<c>'[1]'</c> is <c>[1]</c>, observed in
     /// Under_json_query_coalesce_case_and_isnull_with_a_json_literal_give_the_json_of_the_branch_taken; <c>'[1]x'</c> is not
     /// JSON), or a live JSON value or JSON text whose content is known; <c>'null'</c> is JSON null that is not SQL NULL, so a key
@@ -521,6 +538,10 @@ internal sealed partial class Typer
         if (second.Shape is UnknownShape)
             return second;
         second = HeldInJson(second, OfTypeJson(a, first, scope));
+
+        // A value of the type json: b is converted to it, never cut and never written as it is.
+        if (first.IsLiveJson && OfTypeJson(a, first, scope) is true)
+            return OfOneTypeJson(call, [(a, first), (b, second)], second.NullableBecause);
         var (json, content) = JsonContent([(a, first), (b, second)]);
 
         // b is converted to a's type, whatever that is: cut to its length, and changed to its code page (MayChange).
@@ -530,7 +551,7 @@ internal sealed partial class Typer
         {
             return kept && content is not null
                 ? new Value(content, second.NullableBecause, IsLiveJson: true) { IsLongJson = first.IsLongJson, IsTypeJson = first.IsTypeJson }
-                : NotModelled(call, "ISNULL writes its fallback into JSON held as text as it is, and converts it beside a value of the type json; only '[]', '{}' or JSON that is surely no longer than its first argument's type is modelled.");
+                : NotModelled(call, "ISNULL writes its fallback into JSON held as text as it is; only '[]', '{}' or JSON that is surely no longer than its first argument's type is modelled.");
         }
 
         if (kept)

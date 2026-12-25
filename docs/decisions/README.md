@@ -212,6 +212,7 @@ no record was deleted to make them.
 | [0246](0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md) | 24 Dec 2026 | `inserted` under an `INSTEAD OF` trigger is the row proposed |
 | [0247](0247-a-refusal-is-an-unknown-reason-of-its-own.md) | 23 Dec 2026 | A refusal is an unknown reason of its own |
 | [0249](0249-a-document-is-json-only-where-no-value-may-be-written-raw.md) | 24 Dec 2026 | A document is JSON only where no value may be written raw |
+| [0252](0252-text-beside-a-value-of-the-type-json-is-json.md) | 25 Dec 2026 | Text beside a value of the type `json` is JSON |
 
 ## Writing a record
 

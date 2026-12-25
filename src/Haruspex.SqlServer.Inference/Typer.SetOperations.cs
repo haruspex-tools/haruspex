@@ -259,16 +259,16 @@ internal sealed partial class Typer
         // But where one query's is of the type json, so is the column, which is then JSON in every row (observed:
         // One_json_value_makes_a_case_a_coalesce_and_a_union_all_json_and_datalength_of_it_an_int).
         var ofJson = live ? Together(given.Select(c => OfTypeJson(c.Value))) : false;
-        if (ofJson is true && JsonContent(given.Select(c => (c.Expression ?? new NullLiteral(), HeldInJson(c.Value, ofJson)))) is (true, var held))
+        if (ofJson is true && HeldAsTypeJson([.. given.Select(c => (c.Expression ?? new NullLiteral(), HeldInJson(c.Value, ofJson)))], column, at) is { } held)
         {
             var nulls = SetNulls(node, [.. columns.Select(c => IsNull(c) ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
-            return new Value(held ?? Unsupported(IrUnknownReason.JsonShapeUnknown, $"{column} is of the type json, and what one query gives is not known.", at), nulls, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
+            return new Value(held, nulls, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
         }
 
         if (ofJson is not false)
         {
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "One query's JSON is, or may be, of the type json, which makes the whole column "
-                + "json, and another's may not be JSON, which that conversion refuses (13609, observed), so what it holds is not modelled.", at));
+                + "json and nest as JSON, and another's is not known to be of a type that converts to it, or its JSON to be of that type.", at));
         }
 
         if (live && !given.Any(c => c.JsonNeverFolded))

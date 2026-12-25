@@ -1915,8 +1915,8 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   (`Case_iif_choose_and_coalesce_over_json_are_text_unless_the_server_folds_them_to_one_branch`). Where it stands decides what
   folds ([decision 0179](../../docs/decisions/0179-a-case-over-json-is-typed-where-it-nests-as-one-thing-in-that-place.md);
   "What the server folds" below). That is JSON held as text: one result of the type `json` makes the whole `json` ("The type of JSON", below), so
-  a CASE or IIF with a result of that type is live JSON of what its results hold wherever it nests, where each is JSON or NULL, and unknown
-  where another may not be JSON, or where a result only may be of that type; returned as rows, or where only its text is read, it is text.
+  a CASE, IIF or CHOOSE with a result of that type is live JSON wherever it nests, of what its results hold where that is known, and a CASE or IIF is unknown
+  where a result only may be of that type; returned as rows, or where only its text is read, it is text where what it holds is known.
   Otherwise one with a result of `nvarchar(max)` JSON built here is typed in four places:
   - **Anywhere**, as JSON text of what its results hold, when every condition compares a table's stored column with a literal
     other than NULL, or tests one for NULL, and the last result is absent, NULL, a string literal or `json_query` of one.
@@ -1994,7 +1994,7 @@ JSON text keeps the type of the expression that gave it (`JsonTextShape.Text`), 
 Where one result of an expression is JSON, SQL Server may take the expression for JSON and write whatever text a row gives into a document
 as it is, with no error: `JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), 'abc'))` gives `{"a":abc}` (`RawJsonObservationTests`). The document isn't
 JSON then. That is JSON held as text; beside a value of the type `json` it converts the other text to `json`, which fails where
-it isn't JSON (13609). Whether a value of unknown type is the one or the other isn't told apart here, so the reason says what
+it isn't JSON (13609), so a value surely of that type is JSON ("The type of JSON", below). Whether any other value of unknown type is the one or the other isn't told apart here, so the reason says what
 holds for both: a string is written by a cast to `nvarchar(max)` and `+ ''` together, since the cast alone may leave JSON held
 as text as it was and `+ ''` alone is refused for `json` (402)
 (`The_advice_for_a_document_holds_for_json_held_as_text_and_for_the_type_json`). So a document is claimed as JSON only where no
@@ -2064,7 +2064,7 @@ observed in each position before it was typed (`CaseObservationTests`):
   (`Assigned_to_a_variable_coalesce_and_case_over_json_are_the_same_text_whether_or_not_the_server_folds_them`), so
   `DECLARE @ids nvarchar(max) = COALESCE((SELECT json_arrayagg(…) …), json_array())` holds the aggregate's array or the empty
   one ("JSON built here, traced" below).
-- **`ISNULL` keeps its first argument's JSON**: over live JSON it nests as JSON, and its fallback is written into the JSON as
+- **`ISNULL` keeps its first argument's JSON** where that is held as text (of the type `json`, it converts its fallback: "The type of JSON", below): over live JSON it nests as JSON, and its fallback is written into the JSON as
   it is, unchecked (`Isnull_writes_its_fallback_into_the_json_as_it_is`): `'[]'` the empty array (so the array may have no
   items), `'{}'` the empty object (a union), any other literal that is a JSON document its exact shape
   (`'[1]'` is `[1]`, observed in `Under_json_query_coalesce_case_and_isnull_with_a_json_literal_give_the_json_of_the_branch_taken`),
@@ -3079,6 +3079,14 @@ rule does, which claims neither. No level from 130 to 170 differs, and SQL Serve
 | `LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE` | as their first argument is |
 | a vector, a graph table's id | no |
 
+So each of those with a result of the type `json` is live JSON of what all its results hold, joined (`Typer.OfOneTypeJson`), and NULL only where one of them is.
+A string of any type beside it, an alias of one or a vector is converted to `json`, whichever comes first
+(`Text_of_any_type_or_a_vector_beside_json_is_converted_to_json_whichever_comes_first`), and text that isn't JSON fails the call (13609): it is never
+NULL, under `TRY_CAST` or with `ANSI_WARNINGS` off, and never written as it is
+(`Text_that_is_not_json_beside_json_is_an_error_whatever_reads_it_and_never_null`). So beside text the whole is still JSON, and only what it holds is not known
+([decision 0252](../../docs/decisions/0252-text-beside-a-value-of-the-type-json-is-json.md)). Any other type is refused (206), and so is `ISNULL` of a string and `json` (257)
+(`Any_other_type_beside_json_is_refused_and_so_is_isnull_of_text_and_json`).
+
 `json_array` of the type `json` leaves out a `float`, a `real` or a `sql_variant` holding one past the range `json` writes, under
 `NULL ON NULL` too, with the caller's `ANSI_WARNINGS` and `ARITHABORT` off
 (`A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json`). So unless one of the two is declared on, an array given such a
@@ -3088,10 +3096,6 @@ value, or one whose type isn't known, is an array of the values' types and not a
 document it can't write out (13643, which may end the connection), and `json_value`, `json_query` and `json_path_exists` find no key after the number.
 `json_modify` that takes the number's key out gives the document without them. So each key after such a number may be left out too. That was observed
 by hand at levels 130 to 170 on a server used for nothing else, and no test runs it, since a test may share its server.
-
-So a CASE, an IIF, a COALESCE and a `UNION ALL` with a result of the type `json` are live JSON of what all their results hold, joined, where each result is
-JSON or NULL (`Typer.OfOneTypeJson`). Text beside it that may not be JSON is converted to `json` or fails (13609), which is not modelled yet, and nor is
-`CHOOSE`.
 
 A value of unknown shape says nothing of its type here, since a rule may hand back its operand's; its expression's own type is asked for instead
 (`OperandTypes`), and its document's for `json_query` and `json_modify`.
