@@ -82,6 +82,21 @@ public class KeyScansTests
         Assert.Equal(KeyScanKind.IndexedView, Read(sql, "nut").KeyScan?.Kind);
     }
 
+    [Theory]
+    [InlineData("SELECT b.code FROM dbo.bolt AS b", false)]
+    [InlineData("SELECT b.code FROM dbo.bolt AS b JOIN dbo.nut AS n ON n.id = b.id", true)]
+    [InlineData("SELECT b.code FROM dbo.bolt AS b, dbo.nut AS n WHERE n.id = b.id", true)]
+    [InlineData("SELECT b.code FROM dbo.bolt AS b JOIN dbo.elsewhere AS e ON e.id = b.id", true)]
+    public void A_view_that_names_more_than_one_table_may_have_the_clustered_key_scanned_too(string query, bool joins)
+    {
+        var sql = Bolt + $"GO;CREATE VIEW dbo.bolts WITH SCHEMABINDING AS {query};GO;CREATE UNIQUE CLUSTERED INDEX ix ON dbo.bolts (code);";
+        var cause = new KeyScanCause(KeyScanKind.IndexedView, "dbo.bolts");
+        var both = Read(sql + "GO;CREATE COLUMNSTORE INDEX cs ON dbo.bolt (qty);");
+
+        Assert.Equal((cause, joins ? cause : null), (Read(sql).KeyScan, Read(sql).ClusteredKeyScan));
+        Assert.Equal((new KeyScanCause(KeyScanKind.Columnstore, "cs"), joins ? cause : null), (both.KeyScan, both.ClusteredKeyScan));
+    }
+
     [Fact]
     public void An_index_that_may_make_an_unread_view_an_indexed_one_counts_for_every_table()
     {
@@ -89,6 +104,7 @@ public class KeyScansTests
 
         Assert.Equal(new KeyScanCause(KeyScanKind.UnreadIndexedView, "dbo.unread"), Read(sql).KeyScan);
         Assert.Equal(new KeyScanCause(KeyScanKind.UnreadIndexedView, "dbo.unread"), Read(sql, "nut").KeyScan);
+        Assert.Equal(new KeyScanCause(KeyScanKind.UnreadIndexedView, "dbo.unread"), Read(sql).ClusteredKeyScan);
     }
 
     [Theory]

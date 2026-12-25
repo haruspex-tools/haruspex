@@ -225,11 +225,12 @@ internal sealed partial class Cardinality
         private bool IsHinted(BoundSource source) =>
             IsUncommitted(source) || IsScanned(source, statement) || (source.Scan?.Index is { } index && !NamesAFixedKey(source, index));
 
-        /// <summary>Whether the server may scan a table for a key it isn't clustered by (<see cref="MayBeScannedForAKey"/>), its query giving it no clustered key to seek.</summary>
+        /// <summary>Whether the server may scan a table for a key (<see cref="MayBeScannedForAKey"/>), its query giving it no clustered key that it is sure to seek, and no hint the index of a key to read it by.</summary>
         private bool MayScanForAKey(BoundSource source) =>
             source.Target is TableTarget { Table: var table }
+            && !(source.Scan?.Index is { } index && NamesAFixedKey(source, index))
             && table.UniqueKeys.Any(k => MayBeScannedForAKey(source, k, isPlain, statement.State))
-            && !SchemaRules.EnforcedKeys(table).Any(k => k.IsClustered && IsSoughtBy(source, table, k));
+            && !SchemaRules.EnforcedKeys(table).Any(k => k.IsClustered && !MayBeScannedForAKey(source, k, isPlain, statement.State) && IsSoughtBy(source, table, k));
 
         /// <summary>
         /// Whether the query's own <c>WHERE</c> compares each column of a key with a variable or a literal of the key's type. Not a list, nor the <c>ON</c> of an outer join, which may leave

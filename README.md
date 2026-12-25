@@ -515,7 +515,7 @@ to check it where a query can.
   Some of these were never seen to repeat a row, and [the claim is given up all the same](docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md): a scalar function that reads a table under an aggregate, or `WITH INLINE = OFF`; a subquery that names the key in a condition
   that doesn't fix it, such as `s.code + 0 = p.code`; one over a recursive CTE, a `DISTINCT` or a `UNION ALL` with a lookup in it; an aggregate over `OPENJSON` joined by a key; one that reads a view, a CTE, a derived table or a function beside any other source; and one over a view or a function with a hint inside it, even a `COUNT(*)`. A lookup in a subquery that reads `NOLOCK` or at `READ UNCOMMITTED`
   loses its bound too, for what a page split may do to it, which the tests don't observe.
-  It was also seen where the key is compared with a variable or a literal, over a table that has a columnstore index or that an indexed view reads, and there haruspex claims no row by a key that isn't clustered, but in a plain lookup:
+  It was also seen where the key is compared with a variable or a literal, over a table that has a columnstore index or that an indexed view reads, and there haruspex claims no row by a key that isn't clustered, nor by one that is where the view reads another table too, but in a plain lookup:
   a query of that table alone, with no subquery. In a plain lookup, and on other tables, the scan wasn't seen, and there haruspex assumes that the server
   seeks the key. A plan guide can make it scan all the same. A scan that a hint asks for is seen too, and drops the claims that rest on a
   key ([decision 0242](docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md)). `READ_COMMITTED_SNAPSHOT` helps only a read that then takes no locks:
@@ -569,7 +569,7 @@ to check it where a query can.
 - **A read of uncommitted data**, under `NOLOCK` or `READ UNCOMMITTED`, keeps what the table's `CHECK` constraints prove, though it
   can return a row that a `CHECK` is about to refuse.
 - **A columnstore index, an indexed view or a security policy that the source doesn't show**, because it was added on the server or by another project's scripts. Over a table with either of the
-  first two, SQL Server can scan for a key that isn't clustered, with no hint, where the query is more than a plain lookup of that table, such as one with a subquery over another table, or where a security policy on the
+  first two, SQL Server can scan for a key that isn't clustered, or for any key where the view reads another table too, with no hint, where the query is more than a plain lookup of that table, such as one with a subquery over another table, or where a security policy on the
   table reads another. A row that another session moves meanwhile is then returned twice, or missed, after a guard that holds it too. Where the source shows the index or the view, haruspex claims no row by such a key; where it doesn't, the claim
   stays. `TOP (1)` keeps the row from being returned twice, and `HOLDLOCK` on the table keeps it from being missed too. To list the tables the server has with one, run
   `SELECT OBJECT_NAME(object_id) FROM sys.indexes WHERE type IN (5, 6)` and

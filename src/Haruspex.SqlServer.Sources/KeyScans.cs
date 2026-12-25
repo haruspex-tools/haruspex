@@ -79,13 +79,25 @@ internal sealed class KeyScans
             DeploymentScripts.IsUnnamed(written.Name) ? names.SelectMany(n => n) : names[written.Name.Name].Where(written.MayBe);
 
         var (known, changed, defined) = (ByName(tables), ByName(otherTables), ByName(definedViews));
-        var causes = new Dictionary<ObjectName, KeyScanCause>();
+        var (causes, clusteredCauses) = (new Dictionary<ObjectName, KeyScanCause>(), new Dictionary<ObjectName, KeyScanCause>());
         KeyScanCause? everywhere = null;
         foreach (var index in indexes)
         {
             var reading = views.FindAll(v => index.On.MayBe(v.Name));
-            foreach (var table in reading.SelectMany(v => v.Tables).SelectMany(read => Named(known, read)))
-                causes.TryAdd(table, new KeyScanCause(KeyScanKind.IndexedView, reading[0].Name.Name.ToString()));
+            foreach (var view in reading)
+            {
+                var cause = new KeyScanCause(KeyScanKind.IndexedView, view.Name.Name.ToString());
+                foreach (var table in view.Tables.SelectMany(read => Named(known, read)))
+                {
+                    causes.TryAdd(table, cause);
+
+                    // The server may scan a view of a join in place of both tables, whatever key each is looked up by (observed:
+                    // An_indexed_view_of_a_join_has_both_tables_scanned_for_their_clustered_keys). It refuses an index on a view that joins a table to itself (observed: What_an_indexed_view_may_read), so two names are two tables.
+                    if (view.Tables.Count > 1)
+                        clusteredCauses.TryAdd(table, cause);
+                }
+            }
+
             if (index.IsColumnstore)
             {
                 foreach (var table in Named(known, index.On))
@@ -106,6 +118,7 @@ internal sealed class KeyScans
         return table => table with
         {
             KeyScan = causes.GetValueOrDefault(table.Name) ?? everywhere,
+            ClusteredKeyScan = clusteredCauses.GetValueOrDefault(table.Name) ?? everywhere,
             SecurityPolicy = filtered[table.Name].Select(p => (ObjectName?)p).FirstOrDefault(),
 
             // Of two clustered indexes only one can stand, and a primary key that says neither is made nonclustered beside another, so a key counts as clustered only where it is the

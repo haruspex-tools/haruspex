@@ -2494,7 +2494,7 @@ One by less than a whole key drops nothing: the server then checks for a second 
 
 **A table that may be scanned with no hint.** Over a table that has a columnstore index or that an indexed view reads (`Table.KeyScan`, read from the source by `KeyScans`), SQL Server was seen to scan for a key compared with a variable or a literal
 (`A_columnstore_index_or_an_indexed_view_has_a_key_compared_with_a_variable_scanned`). One method decides whether such a table takes a key away (`Cardinality.MayBeScannedForAKey`), and all three places that rest on a key ask it: the query's own count, the keys a view or an
-inline function passes on, and what a nested query looks up. It answers no for the table's clustered key, for a hint that names the key's own index, for rows that can't move, and in a plain lookup.
+inline function passes on, and what a nested query looks up. It answers no for the table's clustered key, unless an indexed view reads another table beside it (`Table.ClusteredKeyScan`), for a hint that names the key's own index, for rows that can't move, and in a plain lookup.
 
 A plain lookup is a statement's own query over one source, with nothing in it that `PlainLookup` doesn't list. The list names what is known, so a syntax it lacks isn't plain. A security policy on the table, or a computed column built from anything else,
 makes none of its lookups plain. Since a view or a function doesn't know which query reads it, a plain one is counted twice: as any query, and as a statement's own plain lookup (`CountedAs.Plain`, `Row.AsPlain`, `LocalRelationValues.AsPlain`). A result, and an assignment by

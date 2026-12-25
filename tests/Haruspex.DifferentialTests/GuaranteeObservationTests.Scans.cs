@@ -282,6 +282,20 @@ public partial class GuaranteeObservationTests
         "CREATE UNIQUE CLUSTERED INDEX ix_stocked ON dbo.stocked (qty, code);",
     ];
 
+    /// <summary>A second table, with a foreign key to it that the server trusts, so that a view of the join answers a query of <c>dbo.stock</c> alone too.</summary>
+    private static readonly string[] Depots =
+    [
+        "CREATE TABLE dbo.depot (id int NOT NULL PRIMARY KEY, name varchar(20) NOT NULL); INSERT dbo.depot VALUES (1, 'north'), (2, 'south');",
+        "ALTER TABLE dbo.stock ADD depot_id int NOT NULL DEFAULT 1 REFERENCES dbo.depot (id);",
+    ];
+
+    private static readonly string[] ViewedJoined =
+    [
+        .. Depots,
+        "CREATE VIEW dbo.stocked WITH SCHEMABINDING AS SELECT s.id, s.qty, s.code, s.depot_id, d.name FROM dbo.stock AS s JOIN dbo.depot AS d ON d.id = s.depot_id;",
+        "CREATE UNIQUE CLUSTERED INDEX ix_stocked ON dbo.stocked (qty, id);",
+    ];
+
     /// <summary>The same table stored as columns, whose keys are then both nonclustered.</summary>
     private static readonly string[] Stored =
     [
@@ -298,6 +312,7 @@ public partial class GuaranteeObservationTests
             "columnstore" => [Columns],
             "stored as columns" => Stored,
             "indexed view" => Viewed,
+            "indexed view of a join" => ViewedJoined,
             _ => [],
         },
         .. more,
@@ -325,6 +340,8 @@ public partial class GuaranteeObservationTests
     [InlineData("stored as columns", 170)]
     [InlineData("indexed view", 160)]
     [InlineData("indexed view", 170)]
+    [InlineData("indexed view of a join", 160)]
+    [InlineData("indexed view of a join", 170)]
     public async Task A_plain_lookup_is_sought_whatever_the_table_and_whatever_it_is_read_through(string kind, int level)
     {
         // cspell:disable
@@ -335,6 +352,7 @@ public partial class GuaranteeObservationTests
         string[] bodies =
         [
             PlainLookup,
+            "SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.id = @key",
             "SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.code = 1",
             $"{PlainLookup} AND (s.qty > 0 OR s.pad LIKE 'x%')",
             "SELECT DISTINCT s.id, ISNULL(s.qty, 0) AS qty FROM dbo.stock AS s WHERE s.code = @key ORDER BY s.id",
@@ -377,6 +395,30 @@ public partial class GuaranteeObservationTests
 
         Assert.Equal(Each(sought, Once), await Looked(sought, waits: false, setup: Kind(kind, 170)));
         Assert.Equal(Each(held, Ended), await Looked(held, waits: true, setup: Kind(kind, 170)));
+    }
+
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task An_indexed_view_of_a_join_has_both_tables_scanned_for_their_clustered_keys(int level)
+    {
+        const string both = "SELECT s.id, s.qty FROM dbo.stock AS s JOIN dbo.depot AS d ON d.id = s.depot_id WHERE s.id = @key AND d.id = 1";
+        const string function = "CREATE FUNCTION dbo.of_both (@key int) RETURNS TABLE AS RETURN SELECT s.id, s.qty FROM dbo.stock AS s JOIN dbo.depot AS d ON d.id = s.depot_id WHERE s.id = @key AND d.id = 1;";
+        string[] bodies =
+        [
+            both,
+            $"{both} AND EXISTS (SELECT 1 FROM dbo.other AS o WHERE o.id = s.id)",
+            $"SELECT x.id, x.qty FROM ({both}) AS x",
+            "SELECT f.id, f.qty FROM dbo.of_both(@key) AS f",
+        ];
+        string[] held = ["SELECT s.id, s.qty FROM dbo.stock AS s WITH (HOLDLOCK) JOIN dbo.depot AS d WITH (HOLDLOCK) ON d.id = s.depot_id WHERE s.id = @key AND d.id = 1"];
+
+        Assert.Equal(Each(bodies, Twice), await Looked(bodies, waits: true, setup: Kind("indexed view of a join", level, function)));
+        Assert.Equal(Each(bodies, None), await Looked(bodies, waits: true, behind: true, setup: Kind("indexed view of a join", level, function)));
+        Assert.Equal(Each(held, Ended), await Looked(held, waits: true, setup: Kind("indexed view of a join", level)));
+
+        // A view of the one table leaves the same queries a seek.
+        Assert.Equal(Each(bodies, Once), await Looked(bodies, waits: false, setup: Kind("indexed view", level, [.. Depots, function])));
     }
 
     [Theory]
@@ -476,6 +518,7 @@ public partial class GuaranteeObservationTests
         (string Query, int Error)[] views =
         [
             ("SELECT t.id FROM dbo.t AS t JOIN dbo.u AS u ON u.id = t.id", 0),
+            ("SELECT t.id FROM dbo.t AS t JOIN dbo.t AS o ON o.id = t.a", 1947),
             ("SELECT v.id FROM dbo.v AS v", 1937),
             ("SELECT f.id FROM dbo.f() AS f", 10129),
             ("SELECT s.id FROM dbo.t_again AS s", 2788),

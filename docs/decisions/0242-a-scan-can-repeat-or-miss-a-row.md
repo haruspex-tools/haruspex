@@ -52,14 +52,17 @@ It isn't true of every join. An inner join or a `CROSS APPLY` of three tables wa
 subquery over another table, and to return a row twice or miss it (`A_columnstore_index_or_an_indexed_view_has_a_key_compared_with_a_variable_scanned`). Under an indexed view a nested lookup gave the outer row twice as well
 (`An_indexed_view_has_a_nested_lookup_by_a_variable_give_the_outer_row_twice`). So over such a table no key bounds anything, with these exceptions:
 
-- The clustered key of a table stored as rows, whose own index is the table. It was always sought. In a nested query it counts where the query's own `WHERE` compares it with a variable or a literal of its type.
+- The clustered key of a table stored as rows, whose own index is the table, unless an indexed view reads that table and another. Apart from that it was always sought. In a nested query it counts where the query's own `WHERE` compares it with a variable or a literal of its type.
+  An indexed view of a join holds the rows of both tables in one place, so SQL Server may scan it once in place of two seeks. It did so in a join of the two, each looked up by its clustered key, and returned the row twice or missed it
+  (`An_indexed_view_of_a_join_has_both_tables_scanned_for_their_clustered_keys`). Under a view of the one table, the same queries were sought. A view whose text names more than one table counts as a join, and so does one with no text to read. Where the join is nested in a
+  query, the outer row was never seen twice, though the server scans; that is given up with the rest.
 - A table whose rows are held, or a hint that names the key's own index, as for any table; and `TOP (1)`, which gives one row at most and may still miss it.
 - **A plain lookup** that is a statement's own query, and not one in a function's body. It reads one table, or one view, inline function, CTE or derived table whose own query is plain, and has no subquery, no window function, no function of the
   project's and no table hint. The list is of what a plain query may have (`PlainLookup`), so one with anything else isn't plain.
 
 The third exception is the only claim by key that rests on what the server was seen to do and on no reason why it must. It was raced: 30 forms of a plain lookup, over a table with a nonclustered columnstore index on another column, one with it on every column, one
-stored as columns, and one an indexed view reads, with 20 to 5,000 rows, at compatibility levels 160 and 170. In each, another session held a row and moved the one looked up ahead of the read, behind it, or while it was itself held. None returned two rows or none, and none
-waited for the held row, which a scan does. `A_plain_lookup_is_sought_whatever_the_table_and_whatever_it_is_read_through` keeps 20 of the forms. For the other widths of a table, places of its key and sizes, only the plan was read, and only over
+stored as columns, and one an indexed view reads, with 20 to 5,000 rows, at compatibility levels 160 and 170. Eight more were raced under an indexed view of a join, with a foreign key that lets the server answer from it. In each, another session held a row and moved the one looked up ahead of the read, behind it, or while it was itself held. None returned two rows or none, and none
+waited for the held row, which a scan does. `A_plain_lookup_is_sought_whatever_the_table_and_whatever_it_is_read_through` keeps 21 of the forms, over each of these. For the other widths of a table, places of its key and sizes, only the plan was read, and only over
 a nonclustered columnstore index (`A_key_compared_with_a_variable_or_a_literal_is_sought_whatever_the_table`).
 
 The races found two things that make a plain lookup scan, neither of which its text shows: a security policy whose predicate reads a table (`A_security_policy_that_reads_a_table_has_a_plain_lookup_scanned`), and a condition on a computed column that calls a

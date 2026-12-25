@@ -68,6 +68,12 @@ public sealed record Table(
     public KeyScanCause? KeyScan { get; init; }
 
     /// <summary>
+    /// What may have SQL Server scan the table for its clustered key too, or null when the source shows nothing that does: an indexed view that reads another table beside
+    /// it, which the server may scan in place of both, or an indexed view whose text the source doesn't hold.
+    /// </summary>
+    public KeyScanCause? ClusteredKeyScan { get; init; }
+
+    /// <summary>
     /// A security policy that names the table, on or off, or null when the source shows none. The server adds its predicate to every query of the table, so one that reads
     /// another table makes a query of this one a query of both.
     /// </summary>

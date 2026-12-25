@@ -11,11 +11,14 @@ public class KeyScanTests
 {
     private const string Columnstore = "CREATE NONCLUSTERED COLUMNSTORE INDEX cs ON dbo.stock (id);";
     private const string IndexedView = "CREATE VIEW dbo.stocked WITH SCHEMABINDING AS SELECT s.id, s.code, s.qty FROM dbo.stock AS s;\nGO\nCREATE UNIQUE CLUSTERED INDEX ix_stocked ON dbo.stocked (qty, code);";
+    private const string Joined = "CREATE VIEW dbo.paired WITH SCHEMABINDING AS SELECT s.id, s.code, s.qty, p.name FROM dbo.stock AS s JOIN dbo.pair AS p ON p.id = s.kind;\nGO\nCREATE UNIQUE CLUSTERED INDEX ix_paired ON dbo.paired (qty, code);";
+    private const string JoinedAndColumnstore = Joined + "\nGO\n" + Columnstore;
     private const string Unread = "CREATE UNIQUE CLUSTERED INDEX ix_unread ON dbo.unread (qty, code);";
 
     private static string Tables(string index, string column = "") => $"""
         CREATE TABLE dbo.stock (id int NOT NULL PRIMARY KEY, code int NOT NULL CONSTRAINT uq_stock UNIQUE, kind int NOT NULL, qty int NOT NULL{column});
         CREATE TABLE dbo.link (id int NOT NULL PRIMARY KEY, ref int NOT NULL);
+        CREATE TABLE dbo.pair (id int NOT NULL PRIMARY KEY, name int NOT NULL);
         GO
         CREATE FUNCTION dbo.qty_of (@c int) RETURNS int AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c); END;
         GO
@@ -43,7 +46,10 @@ public class KeyScanTests
 
     private static IrCardinality Rows(string index, string body) => Last(Tables(index), body).Cardinality;
 
-    private static readonly string[] Kinds = [Columnstore, IndexedView, Unread];
+    /// <summary>The kinds that leave the clustered key a claim, and those that don't: a view that joins the table to another, or that may.</summary>
+    private static readonly string[] Alone = [Columnstore, IndexedView];
+    private static readonly string[] Paired = [Joined, JoinedAndColumnstore, Unread];
+    private static readonly string[] Kinds = [.. Alone, .. Paired];
 
     /// <summary>The body's rows over each kind of table, and over one with neither index.</summary>
     private static void Are(IrCardinality over, IrCardinality ordinary, string body)
@@ -96,34 +102,61 @@ public class KeyScanTests
     public void A_lookup_in_a_query_that_is_more_than_plain_bounds_nothing(string body) => Are(IrCardinality.Many, IrCardinality.AtMostOne, body);
 
     [Theory]
-    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id) AS qty FROM dbo.link AS l WHERE l.id = 1;")]
-    [InlineData("SELECT l.id FROM dbo.link AS l WHERE l.id = 1 AND (SELECT s.qty FROM dbo.stock AS s WHERE s.code = 7) > 0;")]
-    [InlineData("SELECT l.id, dbo.qty_of(@id) AS qty FROM dbo.link AS l WHERE l.id = 1;")]
-    [InlineData("SELECT l.id, (SELECT o.qty FROM dbo.one(@id) AS o) AS qty FROM dbo.link AS l WHERE l.id = 1;")]
-    [InlineData("SELECT l.id, (SELECT e.qty FROM dbo.every AS e WHERE e.code = @id) AS qty FROM dbo.link AS l WHERE l.id = 1;")]
-    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id AND s.id > @id) AS qty FROM dbo.link AS l WHERE l.id = 1;")]
+    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id) AS qty FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1;")]
+    [InlineData("SELECT l.id FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1 AND (SELECT s.qty FROM dbo.stock AS s WHERE s.code = 7) > 0;")]
+    [InlineData("SELECT l.id, dbo.qty_of(@id) AS qty FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1;")]
+    [InlineData("SELECT l.id, (SELECT o.qty FROM dbo.one(@id) AS o) AS qty FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1;")]
+    [InlineData("SELECT l.id, (SELECT e.qty FROM dbo.every AS e WHERE e.code = @id) AS qty FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1;")]
+    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id AND s.id > @id) AS qty FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1;")]
 
     // The clustered key named, but not sought: by a list, by a value that converts it, and in an ON that keeps the rows it doesn't match.
-    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id AND s.id IN (1, 2)) AS qty FROM dbo.link AS l WHERE l.id = 1;")]
-    [InlineData("DECLARE @f float = 1; SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id AND s.id = @f) AS qty FROM dbo.link AS l WHERE l.id = 1;")]
-    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s LEFT JOIN dbo.link AS k ON s.id = 1 AND k.id = 1 WHERE s.code = @id) AS qty FROM dbo.link AS l WHERE l.id = 1;")]
+    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id AND s.id IN (1, 2)) AS qty FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1;")]
+    [InlineData("DECLARE @f float = 1; SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id AND s.id = @f) AS qty FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1;")]
+    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s LEFT JOIN dbo.link AS k ON s.id = 1 AND k.id = 1 WHERE s.code = @id) AS qty FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1;")]
     public void A_nested_lookup_by_a_variable_bounds_nothing_of_the_outer_query(string body) => Are(IrCardinality.Many, IrCardinality.AtMostOne, body);
 
     [Theory]
-    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.id = @id) AS qty FROM dbo.link AS l WHERE l.id = 1;")]
-    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id AND 7 = s.id) AS qty FROM dbo.link AS l WHERE l.id = 1;")]
-    [InlineData("SELECT l.id, (SELECT TOP (1) s.qty FROM dbo.stock AS s WHERE s.code = @id) AS qty FROM dbo.link AS l WHERE l.id = 1;")]
-    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WITH (HOLDLOCK) WHERE s.code = @id) AS qty FROM dbo.link AS l WHERE l.id = 1;")]
-    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WITH (INDEX(uq_stock)) WHERE s.code = @id) AS qty FROM dbo.link AS l WHERE l.id = 1;")]
-    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id FOR JSON PATH) AS qty FROM dbo.link AS l WHERE l.id = 1;")]
-    [InlineData("SELECT l.id FROM dbo.link AS l WHERE l.id = 1 AND EXISTS (SELECT 1 FROM dbo.stock AS s WHERE s.code = @id);")]
-    [InlineData("SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.id = @id;")]
+    [InlineData("SELECT l.id, (SELECT TOP (1) s.qty FROM dbo.stock AS s WHERE s.code = @id) AS qty FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1;")]
+    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WITH (HOLDLOCK) WHERE s.code = @id) AS qty FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1;")]
+    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WITH (INDEX(uq_stock)) WHERE s.code = @id) AS qty FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1;")]
+    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id FOR JSON PATH) AS qty FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1;")]
+    [InlineData("SELECT l.id FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1 AND EXISTS (SELECT 1 FROM dbo.stock AS s WHERE s.code = @id);")]
     [InlineData("SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WITH (HOLDLOCK) WHERE s.code = @id;")]
     [InlineData("SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WITH (INDEX(uq_stock)) WHERE s.code = @id;")]
     [InlineData("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE; SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id;")]
     [InlineData("SELECT TOP (1) s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id;")]
     [InlineData("SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id ORDER BY s.id OFFSET 0 ROWS FETCH NEXT 1 ROW ONLY;")]
-    public void The_clustered_key_rows_that_are_held_the_key_s_own_index_and_the_first_row_alone_keep_the_bound(string body) => Are(IrCardinality.AtMostOne, IrCardinality.AtMostOne, body);
+    public void Rows_that_are_held_the_key_s_own_index_and_the_first_row_alone_keep_the_bound(string body) => Are(IrCardinality.AtMostOne, IrCardinality.AtMostOne, body);
+
+    /// <summary>The server may read an indexed view of a join in place of both tables, whatever key each is looked up by. A view of one table it never read for the clustered key.</summary>
+    [Theory]
+    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.id = @id) AS qty FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1;")]
+    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id AND 7 = s.id) AS qty FROM dbo.link AS l WITH (HOLDLOCK) WHERE l.id = 1;")]
+    [InlineData("SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.id = @id;")]
+    [InlineData("SELECT s.id, p.name FROM dbo.stock AS s JOIN dbo.pair AS p WITH (HOLDLOCK) ON p.id = s.kind WHERE s.id = @id AND p.id = 1;")]
+    [InlineData("SELECT d.id FROM (SELECT s.id, s.qty FROM dbo.stock AS s JOIN dbo.pair AS p WITH (HOLDLOCK) ON p.id = s.kind AND p.id = 1 WHERE s.id = @id) AS d;")]
+    [InlineData("SELECT s.id, p.name FROM dbo.stock AS s JOIN dbo.pair AS p WITH (HOLDLOCK) ON p.id = s.kind WHERE s.id = @id AND p.id = 1 FOR JSON PATH;")]
+    public void The_clustered_key_keeps_its_bound_unless_an_indexed_view_may_join_the_table_to_another(string body)
+    {
+        Assert.Equal(IrCardinality.AtMostOne, Rows("", body));
+        Assert.All(Alone, index => Assert.Equal(IrCardinality.AtMostOne, Rows(index, body)));
+        Assert.All(Paired, index => Assert.Equal(IrCardinality.Many, Rows(index, body)));
+    }
+
+    [Theory]
+    [InlineData("SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.id = @id;")]
+    [InlineData("SELECT s.id, p.name FROM dbo.stock AS s WITH (HOLDLOCK) JOIN dbo.pair AS p WITH (HOLDLOCK) ON p.id = s.kind WHERE s.id = @id AND p.id = 1;")]
+    [InlineData("SELECT TOP (1) s.id, p.name FROM dbo.stock AS s JOIN dbo.pair AS p ON p.id = s.kind WHERE s.id = @id AND p.id = 1;")]
+    public void A_plain_lookup_by_the_clustered_key_held_rows_and_the_first_row_alone_keep_the_bound_under_a_view_of_a_join(string body) => Are(IrCardinality.AtMostOne, IrCardinality.AtMostOne, body);
+
+    [Fact]
+    public void A_view_of_a_join_takes_the_clustered_key_of_each_table_it_joins()
+    {
+        const string body = "SELECT s.id, p.name FROM dbo.stock AS s WITH (HOLDLOCK) JOIN dbo.pair AS p ON p.id = s.kind WHERE s.id = @id AND p.id = 1;";
+
+        Assert.Equal(IrCardinality.AtMostOne, Rows(IndexedView, body));
+        Assert.Equal(IrCardinality.Many, Rows(Joined, body));
+    }
 
     private static string Guarded(string body) =>
         $"SET XACT_ABORT ON; SET TRANSACTION ISOLATION LEVEL READ COMMITTED; BEGIN TRANSACTION; IF NOT EXISTS (SELECT 1 FROM dbo.stock WITH (HOLDLOCK) WHERE code = @id) THROW 50000, 'none', 1; {body} COMMIT;";
@@ -162,6 +195,8 @@ public class KeyScanTests
     [Theory]
     [InlineData(Columnstore, "dbo.stock may be read by a scan here (it has a columnstore index, cs)")]
     [InlineData(IndexedView, "dbo.stock may be read by a scan here (an indexed view, dbo.stocked, reads it)")]
+    [InlineData(Joined, "dbo.stock may be read by a scan here (an indexed view, dbo.paired, reads it)")]
+    [InlineData(JoinedAndColumnstore, "dbo.stock may be read by a scan here (an indexed view, dbo.paired, reads it)")]
     [InlineData(Unread, "dbo.stock may be read by a scan here (dbo.unread may be an indexed view that reads it)")]
     public void The_note_names_what_has_the_table_scanned(string index, string why)
     {
@@ -169,7 +204,8 @@ public class KeyScanTests
             .Where(d => d.Code.ToString() == "HAR2112" && d.At is SourceLocation { File: "p.sql" }).Select(d => d.Message.Split(": ")[1].Split(", which meets")[0]).SingleOrDefault();
 
         Assert.Equal(why, Note("SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id;"));
-        Assert.Equal("dbo.stock may be read by a scan here", Note("SELECT l.id, s.qty FROM dbo.link AS l LEFT JOIN dbo.stock AS s ON s.code = l.ref WHERE l.id = @id;"));
+        Assert.Equal(Paired.Contains(index) ? why : null, Note("SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.id = @id;"));
+        Assert.Equal("dbo.stock may be read by a scan here", Note("SELECT l.id, s.qty FROM dbo.link AS l WITH (HOLDLOCK) LEFT JOIN dbo.stock AS s ON s.code = l.ref WHERE l.id = @id;"));
         Assert.Null(Note("SELECT s.id FROM dbo.stock AS s WHERE s.code = @id;"));
     }
 }

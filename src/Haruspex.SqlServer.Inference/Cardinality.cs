@@ -309,7 +309,9 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         var claimed = Fixed(query, scope, readUncommitted, counted, alone: false);
         if (sought.Find(s => claimed?.Contains(s) != true) is not { } source)
             return (null, null, RepeatedBySubquery(query, scope));
-        var because = source.Target is TableTarget { Table.KeyScan: { } cause } && Fixed(query, scope, readUncommitted, CountedAs.Plain, alone: false)?.Contains(source) == true ? cause : null;
+        var because = source.Target is TableTarget { Table: { KeyScan: not null } table } && Fixed(query, scope, readUncommitted, CountedAs.Plain, alone: false)?.Contains(source) == true
+            ? table.ClusteredKeyScan ?? table.KeyScan
+            : null;
         return (source, because, null);
     }
 
@@ -342,7 +344,8 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <summary>
     /// Whether SQL Server may scan <paramref name="source"/> for a row it looks up by <paramref name="key"/>, though the key is compared with a variable or a literal and no hint asks for it: over a table that
     /// has a columnstore index or that an indexed view reads (<see cref="Table.KeyScan"/>), it was seen to for any key but the clustered one (observed:
-    /// A_columnstore_index_or_an_indexed_view_has_a_key_compared_with_a_variable_scanned). It was never seen to in a plain lookup, nor under a hint that names the key's own index.
+    /// A_columnstore_index_or_an_indexed_view_has_a_key_compared_with_a_variable_scanned), and for that one too where the view reads another table (<see cref="Table.ClusteredKeyScan"/>,
+    /// observed: An_indexed_view_of_a_join_has_both_tables_scanned_for_their_clustered_keys). It was never seen to in a plain lookup, nor under a hint that names the key's own index.
     /// Every rule that lets such an index take a key away asks this.
     /// </summary>
     /// <param name="source">The source.</param>
@@ -350,8 +353,9 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <param name="isPlain">Whether the query is a plain lookup and a statement's own, or is read by a name in one that is (<see cref="CountedAs.Plain"/>).</param>
     /// <param name="state">What the statement reads under.</param>
     internal static bool MayBeScannedForAKey(BoundSource source, UniqueKey key, bool isPlain, FlowState state) =>
-        !isPlain && !key.IsClustered
-        && source.Target is TableTarget { Table.KeyScan: not null }
+        !isPlain
+        && source.Target is TableTarget { Table: var table }
+        && (key.IsClustered ? table.ClusteredKeyScan : table.KeyScan) is not null
         && RowsMayMove(source, state)
         && !(source.Scan?.Index is { } index && key.Name is { } name && NameComparison.Folds(name, index));
 
