@@ -15,15 +15,15 @@ namespace Haruspex.SqlServer.Inference;
 internal sealed partial class Typer
 {
     /// <summary>
-    /// <c>JSON_VALUE</c> of a document the server refuses when the procedure is created: a value that isn't text (8116), or a
-    /// string literal that isn't a JSON object or array (13609); null for any other (observed:
+    /// <c>JSON_VALUE</c> of a document it can't read: a value that isn't text, which the server refuses when the procedure is created (8116), or a
+    /// string literal that isn't a JSON object or array (13609), refused then too where the path is a literal; null for any other (observed:
     /// Json_value_eomonth_string_agg_and_percentiles_refuse_arguments_they_cannot_read).
     /// </summary>
     private Value? RefusedJsonDocument(FunctionCall call, ReadScope scope)
     {
         var document = call.Parameters[0];
         if (Strip(document) is StringLiteral literal && !SqlcmdVariableReference.IsIn(literal))
-            return JsonLiterals.IsDocumentText(literal.Value) ? null : NotModelled(call, "SQL Server refuses it: its document is not a JSON object or array.");
+            return JsonLiterals.IsDocumentText(literal.Value) ? null : NotModelled(call, "its document is not a JSON object or array.");
         var value = Expression(document, scope);
         return !value.IsLiveJson && value.Shape is ScalarShape && TypeOf(value) is { IsString: false } type
             ? NotModelled(call, $"SQL Server refuses JSON_VALUE of {type.Text}.")
@@ -135,15 +135,60 @@ internal sealed partial class Typer
     /// <c>LEN</c> of a string and <c>DATALENGTH</c> of any scalar: int, bigint over max (observed:
     /// Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces). NULL when its argument is.
     /// </summary>
+    /// <remarks>
+    /// <c>DATALENGTH</c> takes a type haruspex has no scalar model of as well: int, NULL only when its argument is, whatever that
+    /// holds, and with no range, since it counts the form the server stores (observed:
+    /// Datalength_is_an_int_over_every_type_without_a_scalar_model_and_null_only_when_its_argument_is). Its type is asked of
+    /// <see cref="OperandTypes"/>, since JSON of the type json gives an int and JSON held as nvarchar(max) a bigint.
+    /// </remarks>
     private Value Length(FunctionCall call, ScalarExpression argument, ReadScope scope, bool bytes)
     {
-        var value = Expression(argument, scope);
+        var given = Selected(argument, scope);
+        if (bytes && Opaque(argument, given, scope) is not null)
+            return Typed(ScalarType.Of(BuiltInType.Int), given.NullableBecause, call);
+        var value = given.AsOperand();
         if (value.Shape is UnknownShape)
             return value;
         var type = value.IsLiveJson ? null : TypeOf(value);
         if (type is null || (!bytes && !type.IsString))
             return NotModelled(call, "a length of a value of this type is not modelled.");
         return Typed(ScalarType.Of(type.IsMax ? BuiltInType.BigInt : BuiltInType.Int), value.NullableBecause, call);
+    }
+
+    /// <summary>
+    /// The type of an argument haruspex has no scalar model of, where the server's own type of it is known exactly and so is when it may be
+    /// NULL; null for any other argument. A function whose result doesn't rest on what such a value holds is typed from it.
+    /// </summary>
+    private BuiltInType? Opaque(ScalarExpression argument, Value given, ReadScope scope) =>
+        (given.IsLiveJson || given.Shape is OpaqueShape)
+            && (summaries.OperandTypes.Of(argument, scope.Bound, binder)?.Type?.Type ?? DeclaredSystemType(argument, scope)) is { } type
+            && type.IsAnyOf(BuiltInType.Json, BuiltInType.Text, BuiltInType.NText, BuiltInType.HierarchyId, BuiltInType.SqlVariant, BuiltInType.Geography, BuiltInType.Geometry, BuiltInType.Vector)
+            ? type : null;
+
+    /// <summary>
+    /// The type a column of a table or a variable, read as it is, is declared with, where it is built in. <see cref="OperandTypes"/> knows no
+    /// type declared by a name that isn't a keyword, so none of <c>hierarchyid</c>, <c>geography</c> and <c>geometry</c>. No type of the
+    /// project's can have one of those names (219).
+    /// </summary>
+    private BuiltInType? DeclaredSystemType(ScalarExpression argument, ReadScope scope)
+    {
+        var declared = Strip(argument) switch
+        {
+            VariableReference variable => Binder.Resolve(variable, scope.Names) switch
+            {
+                LocalVariable local => local.Type,
+                ParameterVariable parameter => parameter.Parameter.Type,
+                _ => null,
+            },
+            ColumnReferenceExpression column => binder.Resolve(column, scope.Bound) switch
+            {
+                TableColumn { Column: var read } => read.Type,
+                RelationColumn { Relation: TableVariable variable, Ordinal: >= 0 and var ordinal } => variable.Declaration.Columns.ElementAtOrDefault(ordinal)?.Type,
+                _ => null,
+            },
+            _ => null,
+        };
+        return declared is null ? null : BuiltInType.Of(declared);
     }
 
     /// <summary>

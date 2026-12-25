@@ -55,6 +55,25 @@ public partial class GenerateBaselineTests
     }
 
     [Fact]
+    public void Results_only_the_baseline_s_database_refuses_are_never_to_be_declared()
+    {
+        // The deployed procedure can't be created as written, so declared results would be of a call that fails.
+        const string Before = "CREATE PROCEDURE shop.get_order @order_id int AS\nDECLARE @n int;\nSET @n = GETDATE();\nSELECT @n AS n;";
+        const string After = "CREATE PROCEDURE shop.get_order @order_id int AS\nDECLARE @n int;\nSET @n = DAY(GETDATE());\nSELECT @n AS n;";
+        using var folder = Project(Before, After);
+        Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
+
+        foreach (var baseline in new[] { "release/db", "release/haruspex.ir.json" })
+        {
+            Assert.Equal(
+                "db/procedures.sql:1:1: error HAR6016: shop.get_order: its result sets are unknown, since the baseline's can't be listed: its database refuses the SQL they come from, or may, when that is created or when it runs. "
+                + "To pass the check, leave the procedure out of the selection; otherwise they are known once the baseline moves on to a release whose results can be listed. "
+                + $"In the baseline {baseline}: shop.get_order: SET @n = GETDATE() converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.",
+                ResultsUnknownSaid(folder, baseline));
+        }
+    }
+
+    [Fact]
     public void A_declaration_already_there_isn_t_asked_for_again_where_an_ir_baseline_can_t_take_it()
     {
         // Case D against an IR file written without the declaration: it is there, and only the baseline's source would take it.

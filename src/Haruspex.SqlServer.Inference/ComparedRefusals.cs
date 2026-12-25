@@ -42,14 +42,21 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
         switch (node)
         {
             case ExpressionGroupingSpecification grouped:
-                Compares("GROUP BY", grouped.Expression, scope.TypeOf(grouped.Expression), grouped, found);
+                Compares("GROUP BY", grouped.Expression, scope.TypeOf(grouped.Expression), grouped, found, ClauseRefusals.After(grouped));
                 break;
 
             // A window's come after the call's own arguments.
             case FunctionCall call:
                 Window(call.OverClause, scope, call, found);
-                foreach (var element in SortsAny(call) ? call.WithinGroupClause?.OrderByClause?.OrderByElements ?? call.JsonOrderByClause?.OrderByElements ?? [] : [])
-                    Compares("ORDER BY", element.Expression, scope.TypeOf(element.Expression), call, found);
+                foreach (var element in SortedInside(call))
+                {
+                    // A percentile refuses a constant that is no number for its type (402, ArgumentRefusals).
+                    if ((SortsAny(call) || SortConstant.Of(element.Expression) is { Position: not null } || element.Expression is NullLiteral) && TakesItsPercentile(call, scope))
+                        Constant(element.Expression, "order by a column", call, found);
+                    if (SortsAny(call))
+                        Compares("ORDER BY", element.Expression, scope.TypeOf(element.Expression), call, found);
+                }
+
                 break;
             case NextValueForExpression next:
                 Window(next.OverClause, scope, next, found);
@@ -57,13 +64,25 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
         }
     }
 
-    /// <summary>
-    /// Whether a call compares what it sorts by whatever its type: the level surely has the function, and it isn't a percentile that refuses anything but
-    /// a number first (402, <see cref="ArgumentRefusals"/>).
-    /// </summary>
-    private bool SortsAny(FunctionCall call) =>
+    /// <summary>What a call sorts its values by, <c>WITHIN GROUP</c> or in a JSON aggregate; nothing where the level may not have the function.</summary>
+    private IList<ExpressionWithSortOrder> SortedInside(FunctionCall call) =>
         Typer.TypingOf(call) is { } typing && (typing.Needs is null || level >= typing.Needs.Level)
-        && typing.Function != WindowFunctions.PercentileCont && typing.Function != AggregateFunctions.ApproxPercentileCont && typing.Function != AggregateFunctions.ApproxPercentileDisc;
+            ? call.WithinGroupClause?.OrderByClause?.OrderByElements ?? call.JsonOrderByClause?.OrderByElements ?? []
+            : [];
+
+    /// <summary>Whether a call compares what it sorts by whatever its type: it isn't a percentile that refuses anything but a number first (402, <see cref="ArgumentRefusals"/>).</summary>
+    private static bool SortsAny(FunctionCall call) =>
+        Typer.TypingOf(call)?.Function is { } function
+        && function != WindowFunctions.PercentileCont && function != AggregateFunctions.ApproxPercentileCont && function != AggregateFunctions.ApproxPercentileDisc;
+
+    /// <summary>
+    /// Whether a call is no percentile, or one whose first argument is of a type the server takes there. It refuses that argument (402, 8117) before a constant the percentile
+    /// sorts by (observed: <c>ArgumentTypeGridTests</c>).
+    /// </summary>
+    private static bool TakesItsPercentile(FunctionCall call, CreateScope scope) =>
+        Typer.TypingOf(call)?.Function is not { } function
+        || ArgumentTypes.For(function, distinct: false, 2) is not { LastIsColumn: true } row
+        || (call.Parameters is [var percentile] && scope.TypeOf(percentile) is { } given && row.Of(0, given.Type) is (true, null));
 
     /// <summary>
     /// What a query's own <c>ORDER BY</c> and <c>DISTINCT</c> compare: the first where it stands, the second after the whole query.
@@ -80,7 +99,7 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
         var specification = query.Query;
         queries[query.Scope] = specification;
         foreach (var element in specification.OrderByClause?.OrderByElements ?? [])
-            Compares("ORDER BY", element.Expression, Sorted(query, element.Expression), element, found);
+            Compares("ORDER BY", element.Expression, Sorted(query, element.Expression), element, found, ClauseRefusals.After(element));
 
         if (specification.UniqueRowFilter != UniqueRowFilter.Distinct)
             return;
@@ -93,23 +112,28 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
     /// <summary>What a set operation compares, once both of its queries are bound and before their columns are combined.</summary>
     /// <param name="set">The operation.</param>
     /// <param name="chain">The outermost operation of the chain it is combined with, or itself.</param>
+    /// <param name="outermost">The operation after whose queries it is compared (<see cref="QueryChain.ComparedTogether"/>), or itself.</param>
     /// <param name="found">What is found.</param>
-    public void Operation(BoundSetOperation set, BoundSetOperation chain, List<PlacedRefusal> found)
+    public void Operation(BoundSetOperation set, BoundSetOperation chain, BoundSetOperation outermost, List<PlacedRefusal> found)
     {
         ArgumentNullException.ThrowIfNull(set);
         ArgumentNullException.ThrowIfNull(chain);
+        ArgumentNullException.ThrowIfNull(outermost);
         ArgumentNullException.ThrowIfNull(found);
         var operation = set.Operation;
-        if (operation.All || types.Given([.. Queries(set)], binder) is not { Count: > 0 } given)
+        if (operation.All || types.Given([.. BoundQueries.Of(set)], binder) is not { Count: > 0 } given)
             return;
 
         // A column is compared as the type the whole chain's values take. If one of them can't be compared, neither can that type, but for a vector's beside a string.
-        var all = types.Given([.. Queries(chain)], binder);
+        var all = types.Given([.. BoundQueries.Of(chain)], binder);
         OperandType? Compared(int column) =>
             given.Select(q => q[column]).FirstOrDefault(t => Of(t) is not null) is { } type
             && (all is null ? type.Type?.Type != BuiltInType.Vector : !ImplicitConversion.VectorBesideString([.. all.Select(q => q[column])])) ? type : null;
-        var second = operation.SecondQueryExpression;
-        Compares(operation.BinaryQueryExpressionType.ToString().ToUpperInvariant(), [.. given[0].Select((_, i) => Compared(i))], "5335", operation, second.StartOffset + second.FragmentLength, found);
+
+        // An INTERSECT and an EXCEPT are refused for types that have none in common (206) before what they compare, and a column whose type isn't known may be one of those.
+        var known = operation.BinaryQueryExpressionType == BinaryQueryExpressionType.Union
+            || (types.Given([.. BoundQueries.Of(outermost)], binder) is { } together && together.All(q => q.All(t => t is not null)));
+        Compares(operation.BinaryQueryExpressionType.ToString().ToUpperInvariant(), [.. given[0].Select((_, i) => Compared(i))], known ? "5335" : "206 or 5335", outermost.Operation, ClauseRefusals.Combined(outermost), found);
     }
 
     /// <summary>What the <c>ORDER BY</c> of a set operation compares, once the columns are combined.</summary>
@@ -120,14 +144,14 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
         ArgumentNullException.ThrowIfNull(set);
         ArgumentNullException.ThrowIfNull(found);
         var operation = set.Operation;
-        if (operation.OrderByClause?.OrderByElements is not { Count: > 0 } elements || Queries(set).First() is not BoundSpecification first || types.Given(set, binder) is not { } together)
+        if (operation.OrderByClause?.OrderByElements is not { Count: > 0 } elements || BoundQueries.Of(set).First() is not BoundSpecification first || types.Given(set, binder) is not { } together)
             return;
         foreach (var element in elements)
         {
             var by = Bare(element.Expression);
             var column = by is IntegerLiteral position ? Position(position)
                 : StatementNames.SelectListColumn(first.Query, by, model.Names).Column is { } only ? first.Query.SelectElements.IndexOf(only) : null;
-            Compares("ORDER BY", element.Expression, column is { } i && i >= 0 && i < together.Count ? together[i] : null, operation, found);
+            Compares("ORDER BY", element.Expression, column is { } i && i >= 0 && i < together.Count ? together[i] : null, element, found, ClauseRefusals.After(element));
         }
     }
 
@@ -143,7 +167,23 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
         foreach (var partition in window.Partitions)
             Compares("PARTITION BY", partition, scope.TypeOf(partition), call, found);
         foreach (var element in window.Order?.OrderByElements ?? [])
+        {
+            Constant(element.Expression, "order by a column, or by (SELECT NULL) where any order will do", call, found);
             Compares("ORDER BY", element.Expression, scope.TypeOf(element.Expression), call, found);
+        }
+    }
+
+    /// <summary>
+    /// The refusal of a window, or of what a function sorts its values by, that is a constant: a whole number is no position there, and has an error of its own where it could be one
+    /// (observed: <c>RefusedClauseObservationTests</c>). A variable is taken.
+    /// </summary>
+    private void Constant(ScalarExpression by, string remedy, TSqlFragment call, List<PlacedRefusal> found)
+    {
+        if (observed && SortConstant.Of(by) is { Kind: SortConstant.Kinds.Constant, Position: var position })
+        {
+            found.Add(new PlacedRefusal(call, call.StartOffset + call.FragmentLength, new ModuleRefusal(
+                $"{FragmentText.OneLine(call)} sorts by the constant {FragmentText.OneLine(by)}, which SQL Server refuses (error {(position >= 1 ? 5308 : 5309)})", remedy)));
+        }
     }
 
     /// <summary>
@@ -169,13 +209,6 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
         _ => [],
     };
 
-    private static IEnumerable<BoundQuery> Queries(BoundQuery query) => query switch
-    {
-        BoundParenthesis parenthesis => Queries(parenthesis.Inner),
-        BoundSetOperation set => Queries(set.First).Concat(Queries(set.Second)),
-        _ => [query],
-    };
-
     private static ScalarExpression Bare(ScalarExpression expression) => expression is ParenthesisExpression inner ? Bare(inner.Expression) : expression;
 
     private static int? Position(IntegerLiteral literal) => int.TryParse(literal.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var position) ? position - 1 : null;
@@ -185,10 +218,10 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
     private static (BuiltInType Type, string Error, string Compared)? Of(OperandType? type) =>
         type?.Type is { Type: var of } && Incomparable.FirstOrDefault(u => u.Type == of) is { Type: not null } refused ? refused : null;
 
-    private void Compares(string clause, ScalarExpression by, OperandType? type, TSqlFragment at, List<PlacedRefusal> found)
+    private void Compares(string clause, ScalarExpression by, OperandType? type, TSqlFragment at, List<PlacedRefusal> found, int? offset = null)
     {
         if (observed && Of(type) is var (_, error, compared) && type is not null)
-            found.Add(new PlacedRefusal(at, at.StartOffset + at.FragmentLength, Why($"{clause} {FragmentText.OneLine(by)}", type, "", error, compared)));
+            found.Add(new PlacedRefusal(at, offset ?? (at.StartOffset + at.FragmentLength), Why($"{clause} {FragmentText.OneLine(by)}", type, "", error, compared)));
     }
 
     private void Compares(string clause, IReadOnlyList<OperandType?>? columns, string error, TSqlFragment at, int offset, List<PlacedRefusal> found)

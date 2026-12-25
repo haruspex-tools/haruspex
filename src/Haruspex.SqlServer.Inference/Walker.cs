@@ -190,12 +190,12 @@ internal sealed partial class Walker
             if (undecided?.ContainsKey(name) != true && summaries.DeclaredParameters.Content(parameter, source) is { } content)
             {
                 start.Add(new(name, WithDefault(parameter, live
-                    ? new Value(content, [.. because], IsLiveJson: true) { IsLongJson = true }
+                    ? new Value(content, [.. because], IsLiveJson: true) { IsLongJson = true, IsTypeJson = true }
                     : Value.Computed(new JsonTextShape(content) { Text = variableShapes[name] as ScalarShape }, because))));
                 continue;
             }
 
-            start.Add(new(name, Value.Computed(variableShapes[name], because, live) with { Pieces = passed?.Pieces, IsLongJson = live && variableShapes[name] is UnknownShape }));
+            start.Add(new(name, Value.Computed(variableShapes[name], because, live) with { Pieces = passed?.Pieces, IsLongJson = live && variableShapes[name] is UnknownShape, IsTypeJson = live ? variableShapes[name] is UnknownShape : null }));
         }
 
         body = statements;
@@ -206,7 +206,7 @@ internal sealed partial class Walker
             variableShapes[name] = typer.DeclaredShape(variable.Type, variable.At, name, out var live);
 
             // A variable holds NULL until it is assigned.
-            start.Add(new(name, Value.Computed(variableShapes[name], Because(IrNullRule.Variable, name, variableShapes[name]), live) with { IsLongJson = live && variableShapes[name] is UnknownShape }));
+            start.Add(new(name, Value.Computed(variableShapes[name], Because(IrNullRule.Variable, name, variableShapes[name]), live) with { IsLongJson = live && variableShapes[name] is UnknownShape, IsTypeJson = live ? variableShapes[name] is UnknownShape : null }));
         }
 
         var tableVariables = declarations.TableVariables.ToDictionary(t => new LocalName(t.Name), typer.TableVariableValues);
@@ -702,6 +702,8 @@ internal sealed partial class Walker
         // Set_rowcount_caps_the_rows_of_a_query_and_lasts_until_the_procedure_returns).
         if (state.RowLimit == 1 && result.Cardinality == IrCardinality.Many)
             result = result with { Cardinality = IrCardinality.AtMostOne };
+        if (result is { Several: { } several, Cardinality: IrCardinality.Many, Shape: not UnknownShape })
+            summaries.Several.Add(several);
         appended++;
         WarnUnnamed(result);
         return state.WithResults(state.Results.Append(result, At(select)));

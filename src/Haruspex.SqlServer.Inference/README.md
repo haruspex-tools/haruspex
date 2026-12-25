@@ -379,7 +379,8 @@ of them, or of any other column without a name of its own.
   underneath, isn't modelled. What it makes in a permanent table isn't followed, as no `SELECT … INTO` one is.
 - **JSON** stored in a column is text once stored (`Json_stored_in_a_temporary_table_is_text_but_json_through_a_cte_stays_json`).
   `SELECT … INTO` makes `nvarchar(max)` of a `FOR JSON` subquery or a constructor, so the column is JSON text of its content
-  ("JSON built here, traced", below), but `json` of one `RETURNING json`, which is not tracked, so other live JSON selected into a table is unknown. A
+  ("JSON built here, traced", below), but `json` of a constructor of the type `json` ("The type of JSON", below), which is not tracked, so other live
+  JSON selected into a table is unknown. A
   declared `nvarchar(max)` column holds the JSON its writes put in it ("JSON built here, traced", below).
 - `DELETE` and `TRUNCATE` remove rows, which changes nothing a column may hold. `MERGE` writes as the statements its actions
   hold do ("DML" below). A write through a CTE over it, or an `ALTER TABLE` form not listed, makes it unknown.
@@ -890,6 +891,13 @@ place, is held to the server's answer (`RefusedConversionObservationTests`).
 `CastRefusals` finds a `CAST` or `CONVERT` between types that don't convert (529), `ArgumentRefusals` a built-in function's argument of a type it
 doesn't take (8116 and others; `ArgumentTypes`), and `ComparedRefusals` a type such as `xml` in a `DISTINCT`, `ORDER BY` or set operation (421, 305 and others). [Decision 0235](../../docs/decisions/0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md)
 lists where the table is silent and the known gaps, where a refused module is still typed: a type haruspex doesn't know, a constant that can't be converted and others.
+
+`ClauseRefusals` is given whole clauses: a `TOP`, `OFFSET` or `FETCH` of anything but a whole number, or of a column of its own query (1060, 10743, 4115), an `ORDER BY` of a
+constant, a variable or a position that isn't there (408, 1008, 108), a `SELECT … INTO` with a column without a name (1038), and a table variable or a function's table with a
+name twice (2705), which is sure over a missing table too (`ModuleRefusal.OverMissingNames`). `ComparedRefusals` finds a window sorted by a constant (5308, 5309). `SortConstant` says what counts as one, and `ColumnReads` notes what each
+column and aggregate binds to where it stands, for `GroupRefusals`: a `GROUP BY` item without a column (164, 144), a column in no group (8120, 8121, 8127), a `DISTINCT` or a set operation sorted by what it
+doesn't give (145, 104), and set operations of different widths (205). `CallRefusals` finds `NULL` literals where a type is needed (4127, 8133, 4151), what `NTILE` and `STRING_AGG`'s separator may not be (4116, 4195, 8733, 8734) a negative length (536) and
+a literal that isn't JSON (13609) ([decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md), `RefusedClauseObservationTests`).
 
 ## Calls
 
@@ -1472,9 +1480,7 @@ padded with zeros, never NULL ("Binary values" below).
 type: converted to that same type, or to `json`, it is still JSON, which `FOR JSON` and the constructors nest unescaped;
 converted to any other type, or with any style (even 0), it is text, which they escape. Below compatibility level 130 the
 server ignores a style given with the value's own type, a NULL one included, so there the JSON is still JSON
-(`Json_converted_with_a_style_to_its_own_type_is_json_below_level_130_and_text_from_it`). Built JSON (a `FOR JSON` subquery, a
-constructor) is `nvarchar(max)`, a constructor `RETURNING json` is `json`, and `json_query` follows its argument
-(`nvarchar(4000)` over a literal). So:
+(`Json_converted_with_a_style_to_its_own_type_is_json_below_level_130_and_text_from_it`). Which type JSON is of is said under "The type of JSON", below. So:
 
 | Converted to | Gives |
 |---|---|
@@ -1903,7 +1909,10 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   constant condition picks, when it keeps that result's JSON
   (`Case_iif_choose_and_coalesce_over_json_are_text_unless_the_server_folds_them_to_one_branch`). Where it stands decides what
   folds ([decision 0179](../../docs/decisions/0179-a-case-over-json-is-typed-where-it-nests-as-one-thing-in-that-place.md);
-  "What the server folds" below). A CASE or IIF with a result of `nvarchar(max)` JSON built here is typed in four places:
+  "What the server folds" below). That is JSON held as text: one result of the type `json` makes the whole `json` ("The type of JSON", below), so
+  a CASE or IIF with a result of that type is live JSON of what its results hold wherever it nests, where each is JSON or NULL, and unknown
+  where another may not be JSON, or where a result only may be of that type; returned as rows, or where only its text is read, it is text.
+  Otherwise one with a result of `nvarchar(max)` JSON built here is typed in four places:
   - **Anywhere**, as JSON text of what its results hold, when every condition compares a table's stored column with a literal
     other than NULL, or tests one for NULL, and the last result is absent, NULL, a string literal or `json_query` of one.
     `IS NOT NULL` counts only where the query's level ("The level a query is optimised at", below) is known to be 160 or above: below it, under
@@ -1975,6 +1984,46 @@ expression's type:
 
 JSON text keeps the type of the expression that gave it (`JsonTextShape.Text`), so an expression around it knows what it may cut.
 
+## Text written raw into JSON
+
+Where one result of an expression is JSON, SQL Server may take the expression for JSON and write whatever text a row gives into a document
+as it is, with no error: `JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), 'abc'))` gives `{"a":abc}` (`RawJsonObservationTests`). The document isn't
+JSON then. That is JSON held as text; beside a value of the type `json` it converts the other text to `json`, which fails where
+it isn't JSON (13609). Whether a value of unknown type is the one or the other isn't told apart here, so the reason says what
+holds for both: a string is written by a cast to `nvarchar(max)` and `+ ''` together, since the cast alone may leave JSON held
+as text as it was and `+ ''` alone is refused for `json` (402)
+(`The_advice_for_a_document_holds_for_json_held_as_text_and_for_the_type_json`). So a document is claimed as JSON only where no
+value in it may be such text (`Typer.RawJson.cs`,
+[decision 0249](../../docs/decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md)). A value whose type is
+known is told apart by its type. An unknown one carries two marks, both false unless a rule sets them:
+
+- **Surely no JSON** (`UnknownShape.IsNeverRaw`): a table's stored column, a variable, an operator's result (`JSON_QUERY(c.j) + ''` is
+  new text; but SQL Server drops a plus sign before a value, which passes on its marks), `$IDENTITY` and `$ROWGUID`, a function that reads JSON and gives a scalar (`JSON_VALUE`, `ISJSON`, `LEN`), and any other expression that calls no function giving JSON, holds no query and names no column that may be JSON. What a
+  temporary table or a table variable stores is text, whatever wrote it. Such a value is written as a string or a number.
+- **Surely JSON** (`UnknownShape.IsSurelyJson`): `json_query`, which gives JSON, NULL or an error for any text it reads; `json_object` whose keys aren't
+  known but whose values are safe; and a `CASE`, `IIF`, `CHOOSE` or `COALESCE` whose every result is JSON that arrives whole ("JSON text that is cut"), a literal of at most
+  4,000 characters among them. `ISNULL` cuts its second argument to the first's type, which may be `nvarchar(4000)`, so there the second
+  must be such a literal. `NULLIF` gives its first argument or NULL. JSON converted to `nvarchar(max)` or `json` arrives whole, so it is
+  safe beside other JSON whether SQL Server still takes it for JSON or for text; a shorter type may cut it.
+- **`ISNULL` of a value the plan finds to be NULL is its second argument**, JSON or not, where both are of one type:
+  `ISNULL(CAST(NULL AS nvarchar(4000)), ISNULL(JSON_QUERY(c.j), 'abc'))` gives `abc` unquoted, and `ISNULL(CAST(NULL AS nvarchar(max)), JSON_OBJECT('k': 1))`
+  an object where a first argument with a value makes it a string (the `isnull_null` forms). It finds a subquery so, and a column of an outer join that can't match, from level 140, a `CHOOSE` past its end from 150, and a column that
+  `LEFT JOIN … WHERE d.i IS NULL` leaves NULL at 170; `OPTION (RECOMPILE)` lets it find a variable so, and `CHOOSE` at every level. JSON is `nvarchar(4000)` or `nvarchar(max)`, so with a first argument of any
+  other type it is a string, and so it is over a stored column whose row is surely there. Over any other it is surely no JSON only where both arguments are.
+- **Where values meet**, in a set operation, a `VALUES` list or two paths of a procedure, the mark holds only if every one has it.
+- **A parenthesis, a subquery, and a derived table's, view's, CTE's or inline function's column** pass a value on with its marks. So may a
+  cast to `nvarchar(max)`, which SQL Server can leave out where the JSON is `nvarchar(max)` already, and so it is no remedy
+  alone. A computed column has its expression's marks.
+- **Every writer asks**: `json_object`, `json_array`, `json_arrayagg`, `json_objectagg`, `json_modify` of its value and `FOR JSON`, as a subquery or as the statement's result.
+  A set listed as JSON is parsed whatever its shape, so where the statement's own `FOR JSON` may hold such text, or is of a `*` that can't be expanded, the procedure's results can't be listed, as with a masked one.
+
+`json_modify` gives a document held as text back as it is but for what its path finds, with no error where the rest isn't JSON
+(`JSON_MODIFY(c.bad, '$.z', 1)` gives `[1]x`). So it gives JSON only of a document that is surely JSON, JSON text, or a literal that is
+JSON; of any other it is unknown, and `json_query` around the document is the remedy.
+
+A CLR function's text is a string until `json_query` reads it (`A_clr_function_s_text_is_a_string_in_a_document_until_json_query_reads_it`),
+and a `sql_variant` is written as a scalar, which no rule claims.
+
 ## COALESCE and ISNULL over JSON
 
 The idiom `COALESCE((SELECT … FOR JSON PATH), '[]')` for "the lines, or none" behaves differently from `ISNULL`, and was
@@ -2016,7 +2065,7 @@ observed in each position before it was typed (`CaseObservationTests`):
   (`'[1]'` is `[1]`, observed in `Under_json_query_coalesce_case_and_isnull_with_a_json_literal_give_the_json_of_the_branch_taken`),
   a live JSON value (another FOR JSON subquery, say) its JSON. Any other literal is not modelled: `'null'` is JSON `null`,
   which is not SQL NULL, so the key stays even under `ABSENT ON NULL` and the IR's "null means left out" for FOR JSON does not
-  hold; `''`, `'x'`, `'[1]x'` or a column's text make output that is not JSON. It reads its argument once, so it is NULL only when the
+  hold; `''`, `'x'`, `'[1]x'` or a column's text make output that is not JSON, so the whole document is unknown ("Text written raw into JSON"). It reads its argument once, so it is NULL only when the
   fallback is: never for a literal. Over JSON text (a subquery `WITHOUT_ARRAY_WRAPPER`) it is text, with the same content rule
   as `COALESCE` (`Without_its_array_wrapper_the_subquery_is_text_in_coalesce_and_isnull_until_json_query`).
 - In a rowset each is `nvarchar(max)` text (`In_a_rowset_coalesce_and_isnull_over_json_are_nvarchar_max_text`), as any JSON is.
@@ -2407,7 +2456,7 @@ side is evaluated once for each row of its left input. Each rule is observed in 
   An outer `WHERE` on a right-side column proves the row matched, as for a left join, and drops `unmatched-lateral-row`. Joins inside an
   `OUTER APPLY`'s right side refine as an outer join's optional side does.
 - **Cardinality.** A right side of at most one row per outer row (`TOP (1)`, an aggregate, a key fixed by the outer row,
-  a one-row `VALUES`) counts as fixed in `Cardinality.Keyed`, so the query keeps the outer side's bound: at most one stays at most one,
+  a one-row `VALUES`) counts as fixed in `Cardinality.Fixed`, so the query keeps the outer side's bound: at most one stays at most one,
   for `OUTER APPLY` (one null-extended row at most) and `CROSS APPLY` alike (`Top_1_applied_gives_at_most_one_row_for_every_outer_row`).
   Otherwise many.
 - **Claims less, written down.** The outer query's own `WHERE` facts are not yet pushed while the right side is read
@@ -2788,7 +2837,8 @@ and `SELECT … INTO`. Each rule is observed in `SetJoinObservationTests`.
 - **JSON.** A `FOR JSON` subquery or a constructor comes out of a set operation as text, but `json_query` of a constant stays
   JSON (`Json_through_a_set_operation_is_text_except_json_query`), and the column has one form for every row. A `UNION` with a
   query whose JSON is built from a table's rows is text in every row, whatever the order
-  (`A_union_over_json_built_from_rows_is_text_in_every_row`), so it is JSON text of every query's content joined; any other
+  (`A_union_over_json_built_from_rows_is_text_in_every_row`), so it is JSON text of every query's content joined, unless a query's is of
+  the type `json`, which makes the column `json`, and live JSON of what every query gives ("The type of JSON"); any other
   set operation over live JSON is unknown ("What the server folds"). JSON text stays JSON text, its content the join of every
   query's. `FOR JSON` on a set operation is
   refused anywhere but a statement (1086, `A_for_json_subquery_over_a_set_operation_needs_a_derived_table`), over a derived
@@ -3006,6 +3056,50 @@ columns by the sources they read. Microsoft's page describes the nesting only lo
   call binding can't resolve (a synonym for a function among them), and a column of a full-text function or of `inserted` or
   `deleted`, none of them observed; a synonym without an alias, and `ROOT` without a name under `AUTO`, as above.
 
+## The type of JSON
+
+JSON is of the SQL type `json` or a string, and only a string's nesting rests on what the server folds: a value of the type `json` nests as JSON
+whatever it goes through (`A_choice_of_the_type_json_nests_as_json_in_a_constructor_and_in_for_json`). `Value.IsTypeJson` says which, and is null where no
+rule does, which claims neither. No level from 130 to 170 differs, and SQL Server 2025 is the first to have the type.
+
+| Expression | Of the type `json` |
+|---|---|
+| a column, variable or parameter declared `json`, a conversion to it, a function returning it | yes |
+| `json_object`, `json_array`, `json_arrayagg`, `json_objectagg` | with `RETURNING json`, or where any value given is, whatever the others are; else `nvarchar(max)` (`A_constructor_given_a_json_value_is_json_and_any_other_is_nvarchar_max`) |
+| a `FOR JSON` subquery | no: `nvarchar(max)`, even over a `json` column |
+| `json_query`, `json_modify` | as their document is (`Json_query_and_json_modify_follow_their_document_and_openjson_gives_a_column_its_declared_type`) |
+| a column of `OPENJSON … WITH` | as it is declared, with `AS JSON` or without; without it, a string is parsed into the type (`Openjson_parses_a_string_into_a_json_column_and_gives_null_for_null_an_object_or_an_array`) |
+| `CASE`, `IIF`, `CHOOSE`, `COALESCE`, `UNION ALL` | where any result is (`One_json_value_makes_a_case_a_coalesce_and_a_union_all_json_and_datalength_of_it_an_int`) |
+| `ISNULL` | as its first argument is, or as its second where the first is the NULL literal |
+| `LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE` | as their first argument is |
+| a vector, a graph table's id | no |
+
+So a CASE, an IIF, a COALESCE and a `UNION ALL` with a result of the type `json` are live JSON of what all their results hold, joined, where each result is
+JSON or NULL (`Typer.OfOneTypeJson`). Text beside it that may not be JSON is converted to `json` or fails (13609), which is not modelled yet, and nor is
+`CHOOSE`.
+
+A value of unknown shape says nothing of its type here, since a rule may hand back its operand's; its expression's own type is asked for instead
+(`OperandTypes`), and its document's for `json_query` and `json_modify`.
+
+## JSON that may be several objects
+
+`FOR JSON … WITHOUT_ARRAY_WRAPPER` over a query not proved to return one row at most is claimed as one object and warned of, HAR2111
+([decision 0240](../../docs/decisions/0240-json-without-its-array-wrapper-is-claimed-as-one-object.md)). `Cardinality.Of` counts a second time for
+it (`Row.CommittedRows`), and no claim rests on that count: every row read is taken as committed, a key may be compared with any expression that
+is one value for the whole query (`Cardinality.IsOneValue`), and a CTE's count is known, though the cardinality of a query over a CTE is still
+many. Under `AUTO` the query is one object (`Typer.IsOneObject`) when a column of a second source nests the rows and the outermost source is one
+row on its own (`Cardinality.IsOneRow`): its key is fixed whatever the other sources are, or it is a relation of one row that no `APPLY` reads, and
+it isn't an outer join's optional side.
+
+A result's warning waits for the walk, since `SET ROWCOUNT 1` bounds a result and no subquery. A walk that only finds the types of a query
+file's undeclared variables warns of nothing. What an `INSERT` or a `MERGE` writes to a permanent table is read for this warning only.
+
+`SeveralObjects` then finds what reads each subquery, from the SQL, and words the message by it: `json_query`, `OPENJSON`, `json_value`,
+`json_modify` and a conversion to `json`. It looks through what gives the text back (`ISNULL`, `COALESCE`, `CAST`, `REPLACE`, `LTRIM` and their kin)
+and through a variable, which the message then names. It says nothing where the text is a part of an array, by the literals before it, or may be
+one, after a value that isn't a literal, or where the SQL only asks about it. A variable is found by its name, without following the order of the
+statements. Every row and reader is observed in `SeveralObjectsObservationTests`.
+
 ## JSON built here, traced
 
 The code is `Typer.Json.cs and Walker.Json.cs`, `Typer.JsonReads.cs`, `JsonSlot.cs` and `JsonLiterals.cs`. JSON built
@@ -3019,7 +3113,7 @@ Every rule is observed in `JsonTracingObservationTests`.
 | CTE, derived table, view, inline function | its expression is the query's, so live JSON stays live |
 | variable of `nvarchar(max)` | text of its content (`JsonSlot`) |
 | table variable or `#table` column of `nvarchar(max)`, declared | text of what its writes put in it |
-| `#table` column `SELECT … INTO` makes | text, when it is a `FOR JSON` subquery or a constructor not `RETURNING json` |
+| `#table` column `SELECT … INTO` makes | text, when it is a `FOR JSON` subquery or a constructor not of the type `json` |
 | multi-statement function's return table | text of what its body writes |
 | literal | its exact shape, when it is valid JSON of an object or array |
 | `COALESCE`, `ISNULL`, `CASE`, `IIF`, `CHOOSE` | the join of its arguments' or results' JSON |
@@ -3991,7 +4085,14 @@ and a `WINDOW` clause no `OVER` names among them, refuses the module for itself,
   caller's options (`arithmetic-overflow`), as for `CHARINDEX`'s start
   (`A_start_or_length_past_int_overflows_in_charindex_substring_left_and_right_and_one_not_a_number_is_refused`).
 - **`LEN`** (of a string) and **`DATALENGTH`** (of any scalar): `int`, `bigint` over max. `LEN` ignores trailing spaces
-  (`Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces`).
+  (`Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces`). `DATALENGTH` of a `json`, `text`, `ntext`,
+  `hierarchyid`, `sql_variant`, `geography`, `geometry` or `vector` is `int` too, NULL only when that is, whatever it holds, and with no
+  range, since it counts the form the server stores
+  (`Datalength_is_an_int_over_every_type_without_a_scalar_model_and_null_only_when_its_argument_is`). Its type has to be known exactly
+  (`Typer.Opaque`): JSON held as `nvarchar(max)` gives a `bigint`, so of JSON built here it stays unknown, and so it does of a
+  `hierarchyid` or a spatial value read through anything but its own column or variable. An alias type is read as the type under it.
+  One can be made over `text`, `ntext` and `sql_variant`, and over no other of these types
+  (`Datalength_of_an_alias_type_is_an_int_as_of_the_type_under_it_and_only_four_of_these_types_take_one`).
 - **`REPLACE`**: `varchar(8000)`, `nvarchar(4000)` if any argument is national, max only when the string searched is
   (`Replace_widens_to_8000_bytes_unless_its_string_is_max`).
 - **`STRING_ESCAPE(s, 'json')`**: `nvarchar(max)`. **`FORMATMESSAGE(format, …)`** with a string format: `nvarchar(4000)`, NULL
@@ -4437,7 +4538,10 @@ says why each claims what it does.
   (`Format_refuses_a_value_that_is_not_a_number_or_a_date_and_a_format_or_culture_that_is_not_a_string`).
 - **`CHECKSUM(…)`** and **`BINARY_CHECKSUM(…)`**, of arguments or of every column (`*`): `int`, never null, over NULL arguments
   too. `CHECKSUM` refuses `xml`, `json`, `text`, `ntext`, `image`, a spatial or vector value and the NULL literal (8116);
-  `BINARY_CHECKSUM` skips them, and is refused only when given nothing else (8184). A call it refuses is not modelled; the `*`
+  `BINARY_CHECKSUM` skips them, and is refused only when given nothing else (8184). Both read a `hierarchyid` and a `sql_variant`
+  (`Checksum_and_binary_checksum_read_a_hierarchyid_and_a_sql_variant_and_no_other_type_without_a_scalar_model`), and an alias type is read as the type under it
+  (`A_checksum_of_an_alias_type_reads_skips_or_refuses_it_as_the_type_under_it`). A call either
+  refuses is not modelled, and nor is one of a value whose type isn't known exactly (`Typer.Opaque`); the `*`
   form is typed without checking the columns, since a table holding one it refuses gives no value at all
   (`Checksum_and_binary_checksum_are_int_never_null_even_over_only_nulls`).
 - **`ISNUMERIC(x)`** of a string, a number, a `bit`, binary, a `uniqueidentifier`, a `datetime` or a `smalldatetime`, or the NULL
@@ -4526,10 +4630,10 @@ the server refuses (8116), and those are not modelled; so is a literal path it c
   | with `append`, anything else | nothing changes | an error (13621) |
 
   The value is written as `FOR JSON` writes it (`Json_modify_writes_a_value_as_for_json_does_a_string_escaped_and_json_nested`): a
-  string escaped, JSON nested, `bit` as `true` or `false`. A value whose JSON form isn't known (a `CASE` of a string and
+  string escaped, JSON nested, `bit` as `true` or `false`. A value that may be written raw (a `CASE` of a string and
   `JSON_QUERY`, which is written unquoted where it gives the string:
   `Json_modify_writes_a_value_whose_json_form_differs_by_row_as_raw_text_where_it_is_not_json`) may make text that isn't JSON, so the
-  call is unknown, naming the value and keeping its reason. A document that is a scalar is an error (13609), so any JSON becomes any
+  call is unknown, naming the value and keeping its reason; so is one whose document isn't known to be JSON ("Text written raw into JSON"). A document that is a scalar is an error (13609), so any JSON becomes any
   object or array, and `$` alone is refused (13619) unless appended to, which is not modelled. A key the document may hold spelled
   otherwise than the path spells it, as "Paths into JSON" says, isn't found, and the server adds the key a second time
   (`Json_modify_finds_a_key_only_as_it_is_spelled_and_otherwise_writes_it_a_second_time`), so the result is unknown, naming it.
@@ -4750,6 +4854,11 @@ holds the current row. Observed in `FunctionObservationTests`.
   the current one's peers (with it) are read, the current row among them
   (`A_frame_that_may_leave_out_the_current_row_can_be_empty_and_give_null_over_a_never_null_column`).
 - **`FIRST_VALUE`**, **`LAST_VALUE`**: the argument, with its facets, and `empty-frame`.
+- **Over the type `json`**, these two, `LAG` and `LEAD` give `json`, which nests as JSON wherever it goes, so each is live JSON of what its
+  argument holds ("The type of JSON"), NULL as over a scalar
+  (`The_window_functions_that_give_a_value_back_give_json_that_nests_as_json`). A default that is a string is parsed: what it holds is
+  known only for a literal or JSON traced here, and text that isn't JSON is an error (13609), never NULL
+  (`A_text_default_of_lag_and_lead_over_json_is_parsed_or_is_an_error_and_any_other_is_refused`). Over JSON held as text none is modelled.
 - **Another row's value.** `FIRST_VALUE`, `LAST_VALUE`, and `LAG` and `LEAD` unless the offset is 0, read their value in another
   row than the current one, so what a `CASE` or `IIF` branch proved of the current row's columns, rows and aggregates doesn't
   hold there: `CASE WHEN x IS NOT NULL THEN LAG(x, 1, 0) OVER (ORDER BY id) END` is NULL where the row before has a NULL `x`.

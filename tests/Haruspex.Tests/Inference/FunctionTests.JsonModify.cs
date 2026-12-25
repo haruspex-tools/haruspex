@@ -185,7 +185,7 @@ public partial class FunctionTests
     {
         var doc = Modified("""
             DECLARE @path nvarchar(20) = N'$.size';
-            SELECT p.part_id, JSON_MODIFY(p.plain, N'$.a', 1) AS plain, JSON_MODIFY(p.spec, @path, 1) AS by_variable,
+            SELECT p.part_id, JSON_MODIFY(JSON_QUERY(p.plain), N'$.a', 1) AS plain, JSON_MODIFY(p.spec, @path, 1) AS by_variable,
                    JSON_MODIFY(p.spec, N'$."a+b"', 1) AS spelled
             FROM shop.parts AS p
             FOR JSON PATH;
@@ -206,7 +206,7 @@ public partial class FunctionTests
         var doc = Procedure("SELECT t.id, JSON_MODIFY(N'{\"a\":1}', '$.b', CASE WHEN t.id > 1 THEN t.ns ELSE JSON_QUERY(N'{\"x\":1}') END) AS m FROM dbo.t AS t;");
 
         Unknown(doc, "m");
-        Assert.Contains("whose JSON form is not known", Assert.Single(doc.Unknowns, u => u.Path.EndsWith(".m", StringComparison.Ordinal)).Detail, StringComparison.Ordinal);
+        Assert.StartsWith("CASE WHEN t.id > 1 THEN t.ns ELSE JSON_QUERY(N'{\"x\":1}') END may give text that isn't JSON, which SQL Server may write into the document as it is", Assert.Single(doc.Unknowns, u => u.Path.EndsWith(".m", StringComparison.Ordinal)).Detail, StringComparison.Ordinal);
     }
 
     [Fact]

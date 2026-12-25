@@ -235,8 +235,10 @@ public partial class StatementFlowObservationTests
         Assert.Equal(5, await First(session, "SELECT amount FROM dbo.obs_rate WHERE id = 1; COMMIT;"));
 
         // And a guard that reads the past finds a row the table no longer has.
+        // The past is the row's own start, and the DELETE waits for the clock to pass it: a busy server's clock can stand still for longer than a
+        // short wait, and AS OF leaves out a row that ends at that very time.
         Assert.Equal("then, not now", await First(session, """
-            WAITFOR DELAY '00:00:00.050'; DECLARE @then datetime2 = SYSUTCDATETIME(); WAITFOR DELAY '00:00:00.050';
+            DECLARE @then datetime2 = (SELECT vf FROM dbo.obs_rate WHERE id = 1); WHILE SYSUTCDATETIME() <= @then WAITFOR DELAY '00:00:00.010';
             DELETE FROM dbo.obs_rate WHERE id = 1;
             BEGIN TRAN;
             SELECT IIF(EXISTS (SELECT 1 FROM dbo.obs_rate FOR SYSTEM_TIME AS OF @then WHERE id = 1), 'then', 'never')

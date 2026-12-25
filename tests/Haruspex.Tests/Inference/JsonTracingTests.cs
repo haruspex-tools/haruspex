@@ -35,7 +35,8 @@ public partial class JsonTracingTests
     private static IrField Sub(IrDocument doc, IrType type, string name) => Assert.Single(Fields(doc, type), f => f.Name == name);
 
     // Unlike IrNavigation.Unknown, found by the field's name at the end of its path.
-    private static IrUnknown Unknown(IrDocument doc, string field) => Assert.Single(doc.Unknowns, u => u.Path.EndsWith("." + field, StringComparison.Ordinal));
+    /// <summary>The unknown of a field, or of all the results where what the field gives may leave the document no JSON.</summary>
+    private static IrUnknown Unknown(IrDocument doc, string field) => Assert.Single(doc.Unknowns, u => u.Path == "results" || u.Path.EndsWith("." + field, StringComparison.Ordinal));
 
     /// <summary>The lines' item type: an object of sku and qty, each never null.</summary>
     private static void AssertLines(IrDocument doc, IrType type)

@@ -308,6 +308,12 @@ internal sealed partial class Typer
         if (arguments.Count == 0)
             return NotModelled(coalesce, "COALESCE of NULL only is an error.");
         var values = arguments.Select(a => Expression(a, scope)).ToList();
+        return MarkedAsResults(CoalesceUnmarked(coalesce, arguments, values, scope), [.. arguments.Zip(values, (a, v) => (a, (Value?)v))], At(coalesce), scope);
+    }
+
+    /// <summary>The value of a COALESCE of <paramref name="arguments"/>, the NULL literals left out, before <see cref="MarkedAsResults"/>.</summary>
+    private Value CoalesceUnmarked(CoalesceExpression coalesce, List<ScalarExpression> arguments, List<Value> values, ReadScope scope)
+    {
         if (values.FirstOrDefault(v => v.Shape is UnknownShape) is { } unknown)
             return unknown;
         var first = values.FindIndex(v => v.NullableBecause.Count == 0);
@@ -387,12 +393,23 @@ internal sealed partial class Typer
         if (Strip(a) is NullLiteral)
             return Strip(b) is NullLiteral ? NotModelled(call, "ISNULL of NULL and NULL is not typed.") : Expression(b, scope) with { Digits = IntDigits.OfType };
         var first = Expression(a, scope);
+        Value? read = null;
+        return MarkedAsIsNull(IsNullUnmarked(call, first, Second, scope), call, first, Second, scope);
+
+        // Read once, and only where a rule asks for it.
+        Value Second() => read ??= Expression(b, scope);
+    }
+
+    /// <summary>The value of an ISNULL whose first argument gives <paramref name="first"/>, and whose second gives <paramref name="read"/>, before <see cref="MarkedAsIsNull"/>.</summary>
+    private Value IsNullUnmarked(FunctionCall call, Value first, Func<Value> read, ReadScope scope)
+    {
+        var (a, b) = (call.Parameters[0], call.Parameters[1]);
         if (first.Shape is UnknownShape)
             return first;
 
         // b is converted to a's type implicitly, which the server refuses for some pairs (257, 206) whether or not a can be NULL
         // (observed in CatalogueSweepGridTests; the chart is ConversionChart).
-        var second = Strip(b) is NullLiteral || IsJson(first) ? null : Expression(b, scope);
+        var second = Strip(b) is NullLiteral || IsJson(first) ? null : read();
         if (TypeOf(first) is { } firstType && second is not null && TypeOf(second) is { } secondType
             && ConversionChart.Of(secondType.Type, firstType.Type) != ConversionKind.Implicit)
         {
@@ -404,7 +421,7 @@ internal sealed partial class Typer
         if (first.NullableBecause.Count == 0)
             return first with { Digits = IntDigits.OfType, Pieces = first.Pieces };
         if (IsJson(first))
-            return Strip(b) is NullLiteral ? first : IsNullJson(call, a, first, b, scope);
+            return Strip(b) is NullLiteral ? first : IsNullJson(call, a, first, b, read(), scope);
         if (TypeOf(first) is not { } type)
             return NotModelled(call, "ISNULL of a value of this type is not modelled yet.");
         if (second is null)

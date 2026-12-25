@@ -42,6 +42,9 @@ public class NameResolutionTests
         ["References.Visit"] = "A procedure's parameter, found by its name: a body can't declare that name again (134, ParameterReadObservationTests), so every reference of it is the parameter.",
         ["Uses.Candidate"] = "A procedure's parameter, found by its name: a body can't declare that name again (134, ParameterReadObservationTests), so every reference of it is the parameter.",
         ["Uses.Visit"] = "A procedure's parameter, found by its name: a body can't declare that name again (134, ParameterReadObservationTests), so every reference of it is the parameter.",
+        ["Readers.Assign"] = "What becomes of a variable given JSON (SeveralObjects), which only words a warning or leaves it out: a body can't declare a name twice (134), so the name is the variable.",
+        ["Readers.OfVariable"] = "As Readers.Assign: every use of the variable, for what the warning says.",
+        ["Readers.Visit"] = "As Readers.Assign: the variable a DECLARE gives its value.",
         ["Typer.InlinedAs"] = "A scalar function's parameter or variable, in a body whose variables are never set, found by its name: a body can't declare a parameter's name again (134), so the variable is the parameter.",
         ["FunctionSummaries.Returned"] = "A scalar function's straight-line body read as one expression: each variable's last value substituted in the order the body declares and assigns them, not a name resolved.",
     };

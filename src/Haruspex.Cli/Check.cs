@@ -77,8 +77,8 @@ internal static class Check
         foreach (var obj in module.Document.Objects.Where(o => o.Results is null).OrderBy(o => o.Id, StringComparer.Ordinal))
         {
             var said = obj.Kind == IrObjectKind.Query
-                ? $"{obj.Id}: its result sets are unknown{Statement(module, obj.Id)} The check passes a query file only when they are known. {Changed(module.Database, obj.Id) ?? "Write it so that they can be inferred"}, or leave it out of \"queries\"."
-                : Refused(module, obj.Id) ?? Remedy(module, obj.Id, file, baseline);
+                ? RefusedQuery(module, obj.Id) ?? $"{obj.Id}: its result sets are unknown{Statement(module, obj.Id)} The check passes a query file only when they are known. {Changed(module.Database, obj.Id) ?? "Write it so that they can be inferred"}, or leave it out of \"queries\"."
+                : Refused(module, obj.Id) ?? RefusedByBaseline(module, obj.Id, baseline) ?? Remedy(module, obj.Id, file, baseline);
             yield return At(module, obj, CliCodes.ResultsUnknown, said) with { Subject = obj.Id };
         }
 
@@ -96,9 +96,27 @@ internal static class Check
     /// Why: docs/decisions/0247-a-refusal-is-an-unknown-reason-of-its-own.md.
     /// </summary>
     private static string? Refused(EmittedModule module, string id) =>
-        module.Database.Unknowns.FirstOrDefault(u => u.Object == id && u.Path == "results" && u.Reason == IrUnknownReason.Refused) is { } refused
+        RefusalOf(module.Database, id) is { } refused
             ? $"{id}: its result sets are unknown, since the database refuses the SQL they come from, or may, when that is created or when it runs. To pass the check, change the SQL, or the declared compatibility level, as said here, or leave the procedure out of the selection. {refused.Detail}"
             : null;
+
+    /// <summary>What it says of a query file whose SQL the database refuses, or may; null where something else makes its results unknown.</summary>
+    private static string? RefusedQuery(EmittedModule module, string id) =>
+        RefusalOf(module.Database, id) is { } refused
+            ? $"{id}: its result sets are unknown, since the database refuses its SQL, or may. To pass the check, change the SQL, or the declared compatibility level, as said here, or leave it out of \"queries\". {refused.Detail}"
+            : null;
+
+    /// <summary>
+    /// What it says of a procedure the release lists, whose SQL the baseline's database refuses, or may. The declaration
+    /// <see cref="Remedy"/> would ask for is of a procedure whose calls fail there, so none is asked for; null for any other.
+    /// </summary>
+    private static string? RefusedByBaseline(EmittedModule module, string id, string? shown) =>
+        module.Baseline is { } baseline && shown is not null && RefusalOf(baseline.Document, id) is { } refused && module.Database.Objects.Any(o => o.Id == id && o.Results is not null)
+            ? $"{id}: its result sets are unknown, since the baseline's can't be listed: its database refuses the SQL they come from, or may, when that is created or when it runs. To pass the check, leave the procedure out of the selection; otherwise they are known once the baseline moves on to a release whose results can be listed. In the baseline {shown}: {refused.Detail}"
+            : null;
+
+    private static IrUnknown? RefusalOf(IrDocument document, string id) =>
+        document.Unknowns.FirstOrDefault(u => u.Object == id && u.Path == "results" && u.Reason == IrUnknownReason.Refused);
 
     /// <summary>
     /// What HAR6016 says of a procedure whose combined results can't be listed: a remedy that works for the baseline given. Where

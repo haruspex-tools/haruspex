@@ -225,7 +225,10 @@ internal sealed partial class Typer
     /// NULL for a JSON null or nothing there (<c>json-null-or-absent</c>), and into a decimal NULL too for a number or string of
     /// more places than the type keeps, which WITH rounds as CAST does (observed:
     /// A_loss_of_precision_is_null_when_numeric_roundabort_is_on_and_ansi_warnings_and_arithabort_are_off, "a JSON number read
-    /// by OPENJSON into a decimal"): a document's numbers may have any number of places. Into money it rounds unseen.
+    /// by OPENJSON into a decimal"): a document's numbers may have any number of places. Into money it rounds unseen. One declared
+    /// <c>json</c> parses the string it finds, so it is JSON and not text, though the column isn't <c>AS JSON</c>; a string that isn't a
+    /// document is an error (13609; observed:
+    /// Openjson_parses_a_string_into_a_json_column_and_gives_null_for_null_an_object_or_an_array).
     /// </summary>
     private Value OpenJsonColumn(SqlType? declared, SourceLocation where, IrNullReason? why = null)
     {
@@ -235,6 +238,12 @@ internal sealed partial class Typer
             why ?? new IrNullReason(IrNullRule.JsonNullOrAbsent, where.ToString()),
             .. shape is ScalarShape { BuiltIn.IsDecimal: true } ? PrecisionLoss(summaries.Session, where) : [],
         ];
+        if (SchemaRules.ResolveType(model, declared)?.Type == BuiltInType.Json)
+        {
+            var parsed = Unsupported(IrUnknownReason.JsonShapeUnknown, "This json column of OPENJSON is parsed from a string in the document: its shape is in the data.", where);
+            return new Value(parsed, because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
+        }
+
         return Value.Computed(shape, because);
     }
 
@@ -317,9 +326,9 @@ internal sealed partial class Typer
         {
             // Only an object or an array is given; under a strict path anything else is an error.
             if (path is null || found?.Shape is not { } some || ObjectsAndArrays(some) is not { } opened)
-                return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{column.ColumnIdentifier.Value} is JSON read from a document whose shape there is not known.", where), [Because()], IsLiveJson: true) { IsLongJson = true };
+                return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{column.ColumnIdentifier.Value} is JSON read from a document whose shape there is not known.", where), [Because()], IsLiveJson: true) { IsLongJson = true, IsTypeJson = IsJson(column.DataType) };
             var given = !found.MayBeNull && (path.Strict || (!found.MayBeMissing && found.Variants.All(IsObjectOrArray)));
-            return new Value(opened, given ? [] : [Because()], IsLiveJson: true) { IsLongJson = true };
+            return new Value(opened, given ? [] : [Because()], IsLiveJson: true) { IsLongJson = true, IsTypeJson = IsJson(column.DataType) };
         }
 
         return ScalarColumn(SyntaxReader.Type(column.DataType, search.Own), found, path, where, Because);
@@ -557,6 +566,7 @@ internal sealed partial class Typer
         return new Value(given, always ? documentNull : NullReasons.Join(documentNull, [PathNull(at, noted)]), IsLiveJson: true)
         {
             IsLongJson = read.IsLiveJson ? read.IsLongJson : LiteralOf(call.Parameters[0]) is not (StringLiteral, _) && TypeOf(read) is { IsMax: true },
+            IsTypeJson = DocumentOfTypeJson(call, read, scope),
         };
     }
 }

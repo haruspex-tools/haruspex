@@ -105,9 +105,9 @@ public partial class GraphIdTests
     [InlineData("ISNULL(r.$from_id, r.$to_id)", "live node")]
     [InlineData("CAST(r.$from_id AS nvarchar(1000))", "IrScalar")]
     // A string beside an id is written into FOR JSON unquoted
-    // (A_string_beside_an_id_in_coalesce_or_isnull_is_written_into_for_json_as_it_is).
-    [InlineData("ISNULL(r.$from_id, N'{}')", "unknown")]
-    [InlineData("COALESCE(r.$from_id, N'x')", "unknown")]
+    // (A_string_beside_an_id_in_coalesce_or_isnull_is_written_into_for_json_as_it_is), so the text may not be JSON.
+    [InlineData("ISNULL(r.$from_id, N'{}')", "unlisted")]
+    [InlineData("COALESCE(r.$from_id, N'x')", "unlisted")]
     // Observed as the object, but the JSON rules beside it were observed over JSON of other types, which claim less here.
     [InlineData("COALESCE(r.$from_id, r.$to_id)", "unknown")]
     [InlineData("JSON_QUERY(r.$from_id)", "unknown")]
@@ -118,6 +118,11 @@ public partial class GraphIdTests
     public void An_id_nests_as_observed_through_each_expression_and_is_unknown_through_any_other(string expression, string typed)
     {
         var doc = Procedure($"SELECT {expression} AS v FROM yard.road AS r FOR JSON PATH;");
+        if (Assert.Single(doc.Objects).Results is null)
+        {
+            Assert.Equal("unlisted", typed);
+            return;
+        }
 
         var actual = Typed(doc, "v");
         Assert.StartsWith(typed, actual.StartsWith("Haruspex.Ir.IrScalar", StringComparison.Ordinal) ? "IrScalar" : actual, StringComparison.Ordinal);
