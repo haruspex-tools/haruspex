@@ -194,7 +194,7 @@ examples of what 0.1.0 does, not all of it:
     object or an array: `JSON_OBJECT('x': CASE WHEN … THEN JSON_OBJECT('a': t.doc) END)`, where `doc` is a `json` column. A constructor given a
     `json` value is of that type too. The key is now what the results hold, so code that parsed the string reads the object instead.
     Beside text that may not be JSON it is JSON whose shape isn't known, since the server converts the text or fails, and so is
-    `COALESCE(JSON_ARRAY(t.doc), N'none')` returned as a column. `DATALENGTH` of such a choice is unknown, which was a `bigint` and is an `int`.
+    `COALESCE(JSON_ARRAY(t.doc), N'none')` returned as a column. `DATALENGTH` of such a choice was a `bigint`, and is an `int`.
   - **A number that a value of the type `json` can't hold.** SQL Server leaves out a `float`, a `real` or an item of a vector past the range
     of a decimal of 10 places where the caller's `ANSI_WARNINGS` and `ARITHABORT` are off, so `JSON_ARRAY(t.score, t.doc)`, where `score` is a `float`
     and `doc` a `json` column, may hold one item. It is now an array of one or two items, not a pair; the key of such a

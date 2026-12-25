@@ -80,10 +80,14 @@ public partial class JsonConstructorTests
 
     [Theory]
     [MemberData(nameof(OfTypeJson))]
-    public void The_length_of_json_of_the_type_json_is_never_claimed_to_be_a_bigint(string built)
+    public void The_length_of_json_of_the_type_json_is_an_int_null_only_where_it_is(string built)
     {
-        foreach (var choice in (string[])[$"CASE WHEN j.id < 3 THEN {built} END", $"coalesce({built}, N'[]')", built])
-            Assert.IsNotType<IrScalar>(Field(Built($"datalength({choice})"), "r").Type);
+        foreach (var choice in (string[])[$"CASE WHEN j.id < 3 THEN {built} END", $"coalesce({built}, N'[]')", $"coalesce({built}, j.note)", built])
+        {
+            var length = Field(Built($"datalength({choice})"), "r");
+            Assert.Equal((choice, "int"), (choice, Assert.IsType<IrScalar>(length.Type).Sql));
+            Assert.Equal((choice, string.Join(",", Rules(Field(Built(choice), "r").NullableBecause))), (choice, string.Join(",", Rules(length.NullableBecause))));
+        }
     }
 
     [Theory]

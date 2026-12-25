@@ -4114,7 +4114,8 @@ and a `WINDOW` clause no `OVER` names among them, refuses the module for itself,
   `hierarchyid`, `sql_variant`, `geography`, `geometry` or `vector` is `int` too, NULL only when that is, whatever it holds, and with no
   range, since it counts the form the server stores
   (`Datalength_is_an_int_over_every_type_without_a_scalar_model_and_null_only_when_its_argument_is`). Its type has to be known exactly
-  (`Typer.Opaque`): JSON held as `nvarchar(max)` gives a `bigint`, so of JSON built here it stays unknown, and so it does of a
+  (`Typer.Opaque`): JSON built here gives an `int` where it is surely of the type `json` ("The type of JSON", above;
+  `One_json_value_makes_a_case_a_coalesce_and_a_union_all_json_and_datalength_of_it_an_int`). Held as `nvarchar(max)` it gives a `bigint`, and is left unknown, and so is a
   `hierarchyid` or a spatial value read through anything but its own column or variable. An alias type is read as the type under it.
   One can be made over `text`, `ntext` and `sql_variant`, and over no other of these types
   (`Datalength_of_an_alias_type_is_an_int_as_of_the_type_under_it_and_only_four_of_these_types_take_one`).
