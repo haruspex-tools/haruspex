@@ -184,6 +184,23 @@ public class MaskingObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task Isnull_is_masked_by_its_second_argument_even_where_the_first_is_json_never_null()
+    {
+        var observed = await AsReader(
+            ["""
+            CREATE TABLE dbo.obs_mask (id int NOT NULL PRIMARY KEY, p json NOT NULL, s varchar(9) MASKED WITH (FUNCTION = 'default()') NOT NULL, d nvarchar(max) MASKED WITH (FUNCTION = 'default()') NOT NULL);
+            INSERT dbo.obs_mask VALUES (1, N'{"a":1}', 'red', N'{"b":2}');
+            """],
+            """
+            SELECT ISNULL(JSON_OBJECT('z': id), s) AS made, JSON_ARRAY(ISNULL(JSON_OBJECT('z': id), s)) AS held, ISNULL(CAST(JSON_OBJECT('z': id) AS nvarchar(max)), s) AS text,
+                   CAST(JSON_OBJECT('x': ISNULL(p, d)) AS nvarchar(max)) AS typed, ISNULL(JSON_OBJECT('z': id), 'q') AS plain
+            FROM dbo.obs_mask
+            """);
+
+        Assert.Equal("made,held,text,typed,plain: [xxxx],[xxxx],[xxxx],[xxxx],[{\"z\":1}]", observed);
+    }
+
+    [Fact]
     public async Task A_condition_on_a_masked_column_leaves_the_value_it_chooses_unmasked()
     {
         var observed = await AsReader(

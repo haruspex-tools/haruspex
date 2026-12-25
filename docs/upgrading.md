@@ -207,6 +207,9 @@ examples of what 0.1.0 does, not all of it:
     Over an array, or an object of the type `json`, the claim was right and stays.
   - **A column declared `json` in `OPENJSON … WITH`, without `AS JSON`,** put inside other JSON, was a string where the server parses the string and
     writes the object or the array it holds. The key is unknown now, and so is `DATALENGTH` of the column.
+  - **`ISNULL` of JSON that is never NULL and a masked column.** SQL Server gives a caller without `UNMASK` the mask, so
+    `ISNULL(JSON_OBJECT('id': t.id), t.secret)` isn't JSON for them, and it was claimed to be. It is unknown now, unless the config file says the
+    callers hold `UNMASK`.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.
   - **A column compared in the `ON` of a join inside an `OUTER APPLY`, or on an outer join's optional side,** where the column's own table is outside that side, may be null.
   - **A row an existence guard found, read again** `FOR SYSTEM_TIME AS OF`, with `TABLESAMPLE` or with `READPAST`, may not be there.

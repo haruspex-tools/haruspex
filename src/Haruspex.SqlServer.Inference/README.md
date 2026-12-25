@@ -244,7 +244,8 @@ the differential tests hold every fixture's IR to the masks (`tests/fixtures/fit
   (`Typer.MaskedIfFrom`), whatever rule typed it: `rating + 1`, `CAST(code AS char(6))`, `COUNT(rating)`, and a `CASE` that may
   give a masked value, in every branch (`An_expression_computed_from_a_masked_column_is_masked_as_a_whole`). A condition is read
   as a proof, not typed as a value, so what it chooses is not masked
-  (`A_condition_on_a_masked_column_leaves_the_value_it_chooses_unmasked`).
+  (`A_condition_on_a_masked_column_leaves_the_value_it_chooses_unmasked`). An `ISNULL` whose first argument is never NULL still reads
+  its second, which masks it (`Isnull_is_masked_by_its_second_argument_even_where_the_first_is_json_never_null`).
 - **A set operation's column** is masked in every row when one query's is (`A_set_operation_s_column_is_masked_when_one_query_s_is`).
 - **A view, a derived table, a CTE and a procedure's caller** pass a mask on, since the value carries it
   (`A_view_a_procedure_and_their_callers_pass_the_mask_on`).
