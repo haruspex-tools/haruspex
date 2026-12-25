@@ -253,12 +253,12 @@ public partial class RefusedObjectTests
     [InlineData("INSERT INTO #q (i, i) VALUES (1, 2)")]
     [InlineData("DELETE FROM #q OUTPUT 1, 2 INTO #q (i, i)")]
     [InlineData("MERGE #q AS t USING (SELECT 1 AS k) AS s ON t.i = s.k WHEN NOT MATCHED THEN INSERT (i, i) VALUES (1, 2);")]
-    public void A_temporary_table_s_column_named_twice_is_found_only_when_the_statement_runs_so_the_results_before_it_are_typed(string write)
+    public void A_temporary_table_s_column_named_twice_is_found_only_when_the_statement_runs_so_no_call_ends_well(string write)
     {
         var doc = InKind("procedure", "", $"CREATE TABLE #q (i int); SELECT 5 AS z; {write}", "Latin1_General_100_CI_AS", 170).Outcome.Expected();
 
         Assert.Empty(doc.Unknowns);
-        Assert.Single(IrNavigation.Results(doc));
+        Assert.Empty(IrNavigation.Results(doc));
     }
 
     [Theory]

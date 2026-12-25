@@ -1,0 +1,314 @@
+using System.Globalization;
+using Haruspex.DifferentialTests.Server;
+using Microsoft.Data.SqlClient;
+
+namespace Haruspex.DifferentialTests;
+
+/// <summary>
+/// What SQL Server refuses a procedure for because of a value it writes through a view, a synonym, an inline function, a CTE or a derived table is what haruspex
+/// warns of (docs/decisions/0234), and which writes to a temporary table fail each call that reaches them.
+/// </summary>
+public class RefusedWriteObservationTests(SqlServerFixture server)
+{
+    private const string Schema = """
+        CREATE TABLE dbo.k (id int IDENTITY PRIMARY KEY, a int NULL, c AS a + 1, rv rowversion, bb varbinary(8) NULL, n int NULL);
+        CREATE TABLE dbo.k2 (id int NOT NULL PRIMARY KEY, z int NULL, y varbinary(8) NULL);
+        CREATE TABLE dbo.ver (id int NOT NULL PRIMARY KEY, a int NULL, s datetime2 GENERATED ALWAYS AS ROW START NOT NULL, e datetime2 GENERATED ALWAYS AS ROW END NOT NULL, PERIOD FOR SYSTEM_TIME (s, e)) WITH (SYSTEM_VERSIONING = ON);
+        GO
+        CREATE VIEW dbo.plain AS SELECT id, a, c, rv, bb, n FROM dbo.k;
+        GO
+        CREATE VIEW dbo.starred AS SELECT * FROM dbo.k;
+        GO
+        CREATE VIEW dbo.part AS SELECT a, bb FROM dbo.k;
+        GO
+        CREATE VIEW dbo.nested AS SELECT v.a, v.bb FROM dbo.part AS v WHERE EXISTS (SELECT 1 FROM dbo.k2 AS k2);
+        GO
+        CREATE VIEW dbo.named (b, a) AS SELECT k.n, k.a FROM dbo.k AS k;
+        GO
+        CREATE VIEW dbo.beside AS SELECT a, bb, a + 1 AS e, ROW_NUMBER() OVER (ORDER BY id) AS r FROM dbo.k;
+        GO
+        CREATE VIEW dbo.topped AS SELECT TOP (5) id, a, bb FROM dbo.k ORDER BY id;
+        GO
+        CREATE VIEW dbo.paged AS SELECT id, a, bb FROM dbo.k ORDER BY id OFFSET 0 ROWS;
+        GO
+        CREATE VIEW dbo.joined AS SELECT k.a, k.bb, k2.z, k2.y FROM dbo.k AS k LEFT JOIN dbo.k2 AS k2 ON k2.id = k.id;
+        GO
+        CREATE VIEW dbo.applied AS SELECT k.a, k.bb, q.z, q.y FROM dbo.k AS k CROSS APPLY (SELECT i.z, i.y FROM dbo.k2 AS i WHERE i.id = k.id) AS q;
+        GO
+        CREATE VIEW dbo.paired AS SELECT k.a, k.bb, o.a AS a2, o.bb AS bb2 FROM dbo.k AS k JOIN dbo.k AS o ON o.id = k.n;
+        GO
+        CREATE VIEW dbo.checked AS SELECT a, bb FROM dbo.k WHERE a > 0 WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.instead AS SELECT a, bb FROM dbo.k;
+        GO
+        CREATE TRIGGER dbo.instead_write ON dbo.instead INSTEAD OF INSERT, UPDATE AS RETURN;
+        GO
+        CREATE VIEW dbo.versioned AS SELECT id, a FROM dbo.ver;
+        GO
+        CREATE VIEW dbo.history AS SELECT id, a FROM dbo.ver FOR SYSTEM_TIME ALL;
+        GO
+        CREATE VIEW dbo.once AS SELECT DISTINCT a, bb FROM dbo.k;
+        GO
+        CREATE VIEW dbo.grouped AS SELECT a, bb FROM dbo.k GROUP BY a, bb;
+        GO
+        CREATE VIEW dbo.computed AS SELECT a + 0 AS a, bb FROM dbo.k;
+        GO
+        CREATE VIEW dbo.united AS SELECT a, bb FROM dbo.k UNION ALL SELECT z, y FROM dbo.k2;
+        GO
+        CREATE SYNONYM dbo.to_table FOR dbo.k;
+        GO
+        CREATE SYNONYM dbo.to_view FOR dbo.part;
+        GO
+        CREATE FUNCTION dbo.of_n (@n int) RETURNS TABLE AS RETURN (SELECT a, bb FROM dbo.k WHERE n = @n);
+        """;
+
+    /// <summary>What each write is through; the last five are created whatever is written, and fail when they run.</summary>
+    private static readonly string[] Targets =
+    [
+        "dbo.plain", "dbo.starred", "dbo.part", "dbo.nested", "dbo.named", "dbo.beside", "dbo.topped", "dbo.paged", "dbo.joined", "dbo.applied", "dbo.paired", "dbo.checked", "dbo.instead", "dbo.versioned",
+        "dbo.history", "dbo.once", "dbo.grouped", "dbo.computed", "dbo.united",
+    ];
+
+    private const string Date = "CAST('2020-01-01' AS date)";
+
+    /// <summary>A value an <c>int</c> column can't take, and one it can.</summary>
+    private static readonly string[] Values = [Date, "1"];
+
+    /// <summary>Errors of a write that haruspex doesn't look for: of two tables, an expression's column, a view an OUTPUT writes, an identity or computed column, and a number of values.</summary>
+    private static readonly string[] Unchecked = ["4405", "4418", "4421", "330", "8101", "8102", "271", "273", "213"];
+
+    [Fact]
+    public async Task A_value_written_through_another_source_is_checked_against_the_table_s_column() =>
+        await Compared([.. Targets.SelectMany(t => Values.SelectMany(v => new[]
+        {
+            $"UPDATE {t} SET a = {v}", $"INSERT {t} (a) VALUES ({v})", $"INSERT {t} (a) SELECT {v}", $"UPDATE q SET a = {v} FROM {t} AS q", $"DELETE dbo.k2 OUTPUT {v} INTO {t} (a)",
+            $"MERGE {t} AS w USING dbo.k2 AS s ON s.id = w.a WHEN MATCHED THEN UPDATE SET a = {v} WHEN NOT MATCHED THEN INSERT (a) VALUES (1);", $"MERGE {t} AS w USING dbo.k2 AS s ON s.id = w.a WHEN NOT MATCHED THEN INSERT (a) VALUES ({v});",
+        }))], least: 110);
+
+    [Fact]
+    public async Task A_value_written_through_a_cte_or_derived_table_is_checked_against_the_table_s_column()
+    {
+        string[] queries =
+        [
+            "SELECT k.a, k.bb FROM dbo.k AS k", "SELECT * FROM dbo.k AS k", "SELECT (k.a) AS a FROM dbo.k AS k", "SELECT TOP (1) k.a FROM dbo.k AS k ORDER BY k.id", "SELECT k.a, k2.z FROM dbo.k AS k JOIN dbo.k2 AS k2 ON k2.id = k.id", "SELECT i.n AS a FROM (SELECT * FROM dbo.k) AS i",
+            "SELECT s.a FROM dbo.part AS s", "SELECT f.a FROM dbo.of_n(1) AS f", "SELECT t.a FROM @t AS t",
+            "SELECT DISTINCT k.a FROM dbo.k AS k", "SELECT MAX(k.a) AS a FROM dbo.k AS k GROUP BY k.n", "SELECT k.a FROM dbo.k AS k GROUP BY k.a", "SELECT v.a FROM dbo.ver AS v", "SELECT v.a FROM dbo.ver FOR SYSTEM_TIME ALL AS v", "SELECT k.a FROM dbo.nowhere AS k",
+        ];
+        await Compared(
+            [
+                .. queries.SelectMany(q => Values.SelectMany(v => new[]
+                {
+                    $"DECLARE @t TABLE (a int); WITH q AS ({q}) UPDATE q SET a = {v}", $"DECLARE @t TABLE (a int); WITH q AS ({q}) INSERT q (a) VALUES ({v})", $"DECLARE @t TABLE (a int); WITH q AS ({q}) UPDATE w SET a = {v} FROM q AS w",
+                    $"DECLARE @t TABLE (a int); UPDATE q SET a = {v} FROM ({q}) AS q",
+                })),
+                $"WITH q (b, a) AS (SELECT a, bb FROM dbo.k) UPDATE q SET a = {Date}", $"WITH q (b, a) AS (SELECT a, bb FROM dbo.k) UPDATE q SET b = {Date}", $"WITH q (b, a) AS (SELECT a, bb FROM dbo.k) UPDATE q SET a = 1, b = 2",
+                $"WITH k2 AS (SELECT a AS z FROM dbo.k) UPDATE k2 SET z = {Date}", $"UPDATE dbo.of_n(1) SET a = {Date}", "UPDATE dbo.of_n(1) SET a = 1", $"UPDATE part SET a = {Date} FROM dbo.part",
+                $"DECLARE @i TABLE (id int IDENTITY, a int); WITH q AS (SELECT * FROM @i) INSERT q VALUES ({Date})", "DECLARE @i TABLE (id int IDENTITY, a int); WITH q AS (SELECT * FROM @i) INSERT q VALUES (1)",
+                "DECLARE @v TABLE (s varchar(9)); UPDATE q SET s = CAST(NULL AS xml) FROM (SELECT v.s FROM @v AS v) AS q", "DECLARE @v TABLE (s varchar(9)); UPDATE q SET s = CAST(NULL AS xml) FROM (SELECT v.s COLLATE Latin1_General_BIN2 AS s FROM @v AS v) AS q",
+                $"WITH q (a, l) AS (SELECT a, 1 FROM dbo.k UNION ALL SELECT q.a, q.l + 1 FROM q WHERE q.l < 3) UPDATE q SET a = {Date}",
+            ],
+            least: 50);
+    }
+
+    [Theory]
+    [InlineData("SELECT DISTINCT k.a FROM dbo.k AS k", "a = 1", null, "4403", "4418")]
+    [InlineData("SELECT k.a FROM dbo.k AS k GROUP BY k.a", "a = 1", null, "4403", "4418")]
+    [InlineData("SELECT k.a + 1 AS a FROM dbo.k AS k", "a = 1", null, "4406", "4421")]
+    [InlineData("SELECT v.a FROM dbo.ver FOR SYSTEM_TIME ALL AS v", "a = 1", null, "4406", "4421")]
+    [InlineData("SELECT k.a, k2.z FROM dbo.k AS k JOIN dbo.k2 AS k2 ON k2.id = k.id", "a = 1, z = 1", "4405", null, "4420")]
+    public async Task What_can_not_be_written_through_fails_when_it_runs_and_through_a_derived_table_is_refused(string query, string set, string? created, string? run, string derived)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        foreach (var batch in Schema.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await scratch.ExecuteAsync($"CREATE VIEW dbo.v AS {query}", token);
+        await scratch.ExecuteAsync($"CREATE FUNCTION dbo.f () RETURNS TABLE AS RETURN ({query})", token);
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var level in new[] { 100, 160, 170 })
+        {
+            await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+            foreach (var write in new[] { $"UPDATE dbo.v SET {set}", $"UPDATE dbo.f() SET {set}", $"WITH q AS ({query}) UPDATE q SET {set}" })
+            {
+                Assert.Equal((level, write, created), (level, write, await RefusedModules.FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.p AS {write}", token)));
+                if (created is null)
+                    Assert.Equal((level, write, run), (level, write, await RefusedModules.FirstError(session, "EXEC dbo.p", token)));
+            }
+
+            Assert.Equal((level, derived), (level, await RefusedModules.FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.q AS UPDATE q SET {set} FROM ({query}) AS q", token)));
+        }
+    }
+
+    [Fact]
+    public async Task A_write_of_several_columns_through_a_view_is_checked_in_their_order() =>
+        await Compared(
+            [
+                $"INSERT dbo.part VALUES ({Date}, 0x01)", "INSERT dbo.part VALUES (1, 0x01)", $"INSERT dbo.part VALUES ({Date})", "INSERT dbo.part (a, bb) SELECT 1, 'x'", $"INSERT dbo.named VALUES (1, {Date})", "INSERT dbo.topped VALUES (1, 0x01)", $"INSERT dbo.topped VALUES ({Date}, 0x01)",
+                $"INSERT dbo.topped VALUES (1, {Date}, 0x01)", "INSERT dbo.plain VALUES (1, 1, 0x01, 1, 1)", $"INSERT dbo.joined VALUES ({Date}, 0x01, 1, 0x01)", $"INSERT dbo.beside VALUES ({Date}, 0x01, 1, 1)",
+                $"UPDATE dbo.joined SET a = {Date}, z = 1", $"UPDATE dbo.joined SET z = {Date}", $"UPDATE dbo.paired SET a2 = {Date}", $"UPDATE dbo.paired SET a = {Date}, a2 = 1", $"UPDATE dbo.beside SET e = 1, a = {Date}", $"UPDATE dbo.beside SET a = {Date}, e = 1",
+                $"UPDATE dbo.plain SET id = 1, a = {Date}", $"UPDATE dbo.plain SET c = 1, a = {Date}", $"INSERT dbo.plain (id, a) VALUES (1, {Date})", $"INSERT dbo.plain (c, a) VALUES (1, {Date})", $"INSERT dbo.plain (rv, a) VALUES (0x01, {Date})", "UPDATE dbo.part SET a = 1, a = 2",
+                $"UPDATE dbo.part SET a = {Date}, a = 2", $"UPDATE dbo.part SET a = 1, a = {Date}",
+                "UPDATE dbo.part SET a = 1, bb = 0x01", "INSERT dbo.part (bb, a) VALUES (0x01, 1)", "INSERT dbo.part VALUES (DEFAULT, 0x01)", "INSERT dbo.part (a) VALUES ('1')", "UPDATE dbo.plain SET a = 1", "UPDATE dbo.joined SET a = 1",
+            ],
+            least: 6);
+
+    [Fact]
+    public async Task A_value_written_through_a_synonym_is_refused_and_not_warned_of()
+    {
+        // What a synonym stands for can change on its own, so it counts as an object that may not be there (docs/decisions/0225).
+        string[] writes =
+        [
+            $"UPDATE dbo.to_table SET a = {Date}", $"INSERT dbo.to_table (a) VALUES ({Date})", $"DELETE dbo.k2 OUTPUT {Date} INTO dbo.to_table (a)", $"UPDATE dbo.to_view SET a = {Date}", $"INSERT dbo.to_view (a) VALUES ({Date})", $"UPDATE q SET a = {Date} FROM dbo.to_table AS q",
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        foreach (var batch in Schema.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+        string[] definitions = [.. writes.Select((w, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {w}"))];
+        foreach (var definition in definitions)
+            Assert.Equal((definition, "206"), (definition, await RefusedModules.FirstError(session, definition, token)));
+        Assert.Empty(RefusedModules.Warned(Schema, definitions, 170));
+    }
+
+    [Fact]
+    public async Task A_merge_s_default_values_name_no_column_twice_and_an_insert_s_may() =>
+        await Compared(
+            [
+                "MERGE dbo.k2 AS w USING dbo.k AS s ON s.id = w.id WHEN NOT MATCHED THEN INSERT (z, z) DEFAULT VALUES;", "MERGE dbo.k2 AS w USING dbo.k AS s ON s.id = w.id WHEN NOT MATCHED THEN INSERT (z, Z) DEFAULT VALUES;",
+                $"MERGE dbo.k2 AS w USING dbo.k AS s ON s.id = w.id WHEN MATCHED THEN UPDATE SET z = {Date} WHEN NOT MATCHED THEN INSERT (z, z) DEFAULT VALUES;",
+                "MERGE dbo.k2 AS w USING dbo.k AS s ON s.id = w.id WHEN NOT MATCHED THEN INSERT (id, z) DEFAULT VALUES;", "MERGE dbo.nowhere AS w USING dbo.k AS s ON s.id = w.id WHEN NOT MATCHED THEN INSERT (z, z) DEFAULT VALUES;", "INSERT dbo.k2 (z, z) DEFAULT VALUES",
+            ],
+            least: 3);
+
+    [Fact]
+    public async Task A_temporary_table_with_a_column_twice_or_a_write_that_names_one_twice_fails_each_call_that_reaches_it()
+    {
+        var token = TestContext.Current.CancellationToken;
+        (string Statement, string Error)[] failing =
+        [
+            ("CREATE TABLE #q (a int, a int)", "2705"), ("SELECT id AS a, id AS a INTO #q FROM dbo.k2", "2705"), ("SELECT id AS a, z AS a INTO #q FROM dbo.k2 UNION ALL SELECT 1, 2", "2705"), ("INSERT #t (a, a) VALUES (1, 2)", "264"), ("INSERT #t (a, a) SELECT 1, 2", "264"),
+            ("UPDATE #t SET a = 1, a = 2", "264"), ("DELETE dbo.k2 OUTPUT 1, 2 INTO #t (a, a)", "264"), ("MERGE #t AS t USING dbo.k2 AS s ON s.id = t.a WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2);", "264"),
+            ("MERGE #t AS t USING dbo.k2 AS s ON s.id = t.a WHEN NOT MATCHED THEN INSERT (a, a) DEFAULT VALUES;", "264"),
+        ];
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(Schema.Split("\nGO\n")[0], token);
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var level in new[] { 100, 160, 170 })
+        {
+            await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+            foreach (var (statement, error) in failing)
+            {
+                foreach (var body in new[] { $"CREATE TABLE #t (a int, b int); {statement}; SELECT 5 AS z", $"CREATE TABLE #t (a int, b int); BEGIN TRY {statement}; END TRY BEGIN CATCH SELECT 6 AS z; END CATCH" })
+                {
+                    Assert.Null(await RefusedModules.FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.p AS {body}", token));
+                    Assert.Equal((level, body, error), (level, body, await RefusedModules.FirstError(session, "EXEC dbo.p", token)));
+                }
+            }
+
+            await RefusedModules.FirstError(session, "CREATE OR ALTER PROCEDURE dbo.p AS CREATE TABLE #t (a int, b int); INSERT #t (a, a) DEFAULT VALUES; MERGE #t AS t USING dbo.k2 AS s ON s.id = t.a WHEN NOT MATCHED THEN INSERT (a, b) DEFAULT VALUES; SELECT id AS a, z AS b INTO #q FROM dbo.k2; SELECT 5 AS z", token);
+            Assert.Null(await RefusedModules.FirstError(session, "EXEC dbo.p", token));
+        }
+    }
+
+    [Theory]
+    [InlineData("INSERT #q (a, a) VALUES (1, 2)")]
+    [InlineData("DELETE #q OUTPUT 1, 2 INTO #q (a, a)")]
+    [InlineData("MERGE #q AS t USING (SELECT 1 AS k) AS s ON t.a = s.k WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2)")]
+    [InlineData("UPDATE #q SET a = 1, a = 2")]
+    public async Task A_call_that_misses_a_write_naming_a_temporary_table_s_column_twice_ends_well_and_one_that_reaches_it_sends_what_came_before_it(string write)
+    {
+        // Each body, and what a call of it sends that misses the write (@p = 0) and one that reaches it (@p = 1).
+        (string Body, string Missing, string Reaching)[] bodies =
+        [
+            ($"SELECT 5 AS z; {write}; SELECT 6 AS y", "5 264", "5 264"),
+            ($"SELECT 5 AS z; IF @p = 1 BEGIN {write}; END; SELECT 6 AS y", "5 6", "5 264"),
+            ($"SELECT 5 AS z; WHILE @p = 1 BEGIN {write}; SET @p = 0; END; SELECT 6 AS y", "5 6", "5 264"),
+            ($"SELECT 5 AS z; IF @p = 0 RETURN; {write}; SELECT 6 AS y", "5", "5 264"),
+            ($"BEGIN TRY SELECT 5 AS z; IF @p = 1 THROW 50000, 'x', 1; END TRY BEGIN CATCH {write}; END CATCH; SELECT 6 AS y", "5 6", "5 264"),
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var level in new[] { 100, 160, 170 })
+        {
+            // THROW is there from 110.
+            await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+            foreach (var (body, missing, reaching) in bodies.Where(b => level > 100 || !b.Body.Contains("THROW", StringComparison.Ordinal)))
+            {
+                await scratch.ExecuteAsync($"CREATE OR ALTER PROCEDURE dbo.p @p int AS CREATE TABLE #q (a int, b int); {body}", token);
+                Assert.Equal((level, body, missing), (level, body, await Sent(session, "EXEC dbo.p @p = 0", token)));
+                Assert.Equal((level, body, reaching), (level, body, await Sent(session, "EXEC dbo.p @p = 1", token)));
+
+                // A caller's own TRY catches the error, after what the call sent.
+                await scratch.ExecuteAsync("CREATE OR ALTER PROCEDURE dbo.caller AS BEGIN TRY EXEC dbo.p @p = 1; END TRY BEGIN CATCH SELECT 7 AS x; END CATCH", token);
+                Assert.Equal((level, body, reaching.Replace("264", "7", StringComparison.Ordinal)), (level, body, await Sent(session, "EXEC dbo.caller", token)));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("CREATE TABLE #r (a int, a int)")]
+    [InlineData("SELECT 1 AS a, 2 AS a INTO #r")]
+    public async Task A_temporary_table_made_with_a_column_twice_fails_every_call_before_it_sends_anything_reached_or_not(string statement)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var level in new[] { 100, 160, 170 })
+        {
+            await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+            foreach (var body in new[] { $"SELECT 5 AS z; {statement}", $"SELECT 5 AS z; IF @p = 1 {statement}; SELECT 6 AS y", $"SELECT 5 AS z; IF @p = 0 RETURN; {statement}" })
+            {
+                await scratch.ExecuteAsync($"CREATE OR ALTER PROCEDURE dbo.p @p int AS {body}", token);
+                Assert.Equal((level, body, "2705"), (level, body, await Sent(session, "EXEC dbo.p @p = 0", token)));
+            }
+        }
+    }
+
+    /// <summary>The value of each row a batch sends, and the number of the error that ends it, in the order they come.</summary>
+    private static async Task<string> Sent(DatabaseSession session, string batch, CancellationToken token)
+    {
+        var sent = new List<string>();
+        await using var command = session.Command(batch);
+        try
+        {
+            await using var reader = await command.ExecuteReaderAsync(token);
+            do
+            {
+                while (await reader.ReadAsync(token))
+                    sent.Add(reader.GetInt32(0).ToString(CultureInfo.InvariantCulture));
+            }
+            while (await reader.NextResultAsync(token));
+        }
+        catch (SqlException e)
+        {
+            sent.Add(e.Number.ToString(CultureInfo.InvariantCulture));
+        }
+
+        return string.Join(' ', sent);
+    }
+
+    [Theory]
+    [InlineData(110)]
+    [InlineData(120)]
+    [InlineData(130)]
+    [InlineData(140)]
+    [InlineData(150)]
+    public async Task A_value_written_through_another_source_is_checked_alike_at_the_levels_between(int level) =>
+        await RefusedModules.Compared(
+            server,
+            Schema,
+            [
+                $"UPDATE dbo.part SET a = {Date}", "UPDATE dbo.part SET bb = 'x'", "UPDATE dbo.part SET a = 1", $"WITH q AS (SELECT a FROM dbo.k) UPDATE q SET a = {Date}",
+                $"UPDATE q SET a = {Date} FROM (SELECT a FROM dbo.k) AS q", $"UPDATE dbo.computed SET a = {Date}",
+            ],
+            level,
+            least: 2);
+
+    private async Task Compared(IReadOnlyList<string> statements, int least)
+    {
+        foreach (var level in new[] { 100, 160, 170 })
+            await RefusedModules.Compared(server, Schema, statements, level, least, Unchecked);
+    }
+}

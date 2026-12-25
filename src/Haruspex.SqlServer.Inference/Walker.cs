@@ -433,6 +433,8 @@ internal sealed partial class Walker
             // that calls it (both observed: A_select_that_sets_a_variable_with_a_for_clause_fails_each_call_but_of_an_inlined_function).
             case SelectStatement { Into: null, QueryExpression: QuerySpecification { ForClause: XmlForClause or JsonForClause, SelectElements: [SelectSetVariable, ..] } } when followsCalls:
                 return Outcome.Ends;
+            case SelectStatement or CreateTableStatement when followsCalls && MakesTwice(statement):
+                return Outcome.Ends;
             case SelectStatement select:
                 return Continue(Select(select, state));
             // INSERT … SELECT … FROM (DELETE … OUTPUT …) AS d: the nested write fires its own table's triggers, which may return

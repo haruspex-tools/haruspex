@@ -7,10 +7,10 @@ An unknown reason, `IrUnknownReason.UnnamedColumn` in the IR's model. A value or
 A column without a name, where haruspex can't type what it gives:
 
 - **in a `FOR JSON` query**, which SQL Server refuses (13605), or in a temporary table `SELECT … INTO` makes (1038), so the
-  result or the table is unknown. Two columns of one name in such a table give this reason too, though each has a name: SQL
+  result or the table is unknown. Two columns of one name in such a table give this reason too, where a star brings one of them or the two differ in case, though each has a name: SQL
   Server refuses the statement for either (2705 for two of one name), so the table is never made, and
   [`duplicate-column`](duplicate-column.md) is for keys a result or a JSON object would carry twice, which this table never
-  carries;
+  carries. Where the select list writes the name twice, the procedure's path ends at the statement instead, and nothing is unknown;
 - **named after a column the project's model doesn't record**: `$ROWGUID`, `$IDENTITY` of anything but a table, and a graph
   table's `$node_id`, `$edge_id`, `$from_id` and `$to_id` without an alias (named with a suffix the server chooses when it creates
   the table) have a name, but not one haruspex knows;

@@ -42,16 +42,55 @@ internal sealed partial class Walker
 
     /// <summary>
     /// Whether a write to a temporary table sets a variable beside a column the server refuses it with, or sets one column twice
-    /// (264): the module is created, as the table's name is resolved only when the statement runs, and every call that reaches it
+    /// or names it twice in a list (264): the module is created, as the table's name is resolved only when the statement runs, and every call that reaches it
     /// fails there, after the results before it and without reaching CATCH (observed:
     /// A_procedure_setting_a_variable_with_a_column_it_can_not_hold_is_not_created,
-    /// A_procedure_setting_a_column_twice_is_not_created). Only names that are surely one count, so that no call is taken to fail
-    /// that may not.
+    /// A_procedure_setting_a_column_twice_is_not_created,
+    /// A_temporary_table_with_a_column_twice_or_a_write_that_names_one_twice_fails_each_call_that_reaches_it). Only names that are surely one count, so that no call is taken to fail
+    /// that may not: a list's are compared exactly, since the names of a temporary table are compared by tempdb's collation.
     /// </summary>
     private bool FailsWhenRun(DataModificationSpecification spec, DmlTarget target, FlowState state) =>
-        spec is UpdateSpecification update && target.Direct is { IsTemporary: true }
+        (target.Direct is { IsTemporary: true } && ListsWritten(spec).Any(l => Repeats(l.Select(c => Binder.IsNamed(c) ? Binder.WrittenColumn(c) : null))))
+        || (spec.OutputIntoClause is { } into && DmlTarget.Local(into.IntoTable) is { IsTemporary: true } && Repeats(into.IntoTableColumns.Select(c => Binder.IsNamed(c) ? Binder.WrittenColumn(c) : null)))
+        || (spec is UpdateSpecification update && target.Direct is { IsTemporary: true }
         && (SetTwice(update.SetClauses) is { Match: NameMatch.Same }
-            || update.SetClauses.OfType<AssignmentSetClause>().Any(s => s is { Variable: not null, Column: not null } && Receiving(s, target, state).Held is Refused));
+            || update.SetClauses.OfType<AssignmentSetClause>().Any(s => s is { Variable: not null, Column: not null } && Receiving(s, target, state).Held is Refused)));
+
+    /// <summary>The lists of columns a write stores values in; an <c>INSERT</c>'s <c>DEFAULT VALUES</c> stores none and takes one named twice, and a <c>MERGE</c>'s doesn't take it (264).</summary>
+    private static IEnumerable<IList<ColumnReferenceExpression>> ListsWritten(DataModificationSpecification spec) => spec switch
+    {
+        InsertSpecification { InsertSource: not ValuesInsertSource { IsDefaultValues: true } } insert => [insert.Columns],
+        MergeSpecification merge => merge.ActionClauses.Select(c => c.Action).OfType<InsertMergeAction>().Select(i => i.Columns),
+        _ => [],
+    };
+
+    /// <summary>Whether one name is given twice, written alike.</summary>
+    private static bool Repeats(IEnumerable<string?> names) => names.OfType<string>().GroupBy(n => n, StringComparer.Ordinal).Any(g => g.Count() > 1);
+
+    /// <summary>
+    /// Whether a statement makes a temporary table with two columns of one name: the module is created, and every call of it fails before it sends anything,
+    /// reached or not (2705, observed: A_temporary_table_made_with_a_column_twice_fails_every_call_before_it_sends_anything_reached_or_not). Only the path that reaches
+    /// it is ended (docs/decisions/0234).
+    /// </summary>
+    private static bool MakesTwice(TSqlStatement statement)
+    {
+        return statement switch
+        {
+            CreateTableStatement { SelectStatement: null, Definition: { } made } create when Binder.Temporary(create.SchemaObjectName) is not null => Repeats(made.ColumnDefinitions.Select(c => c.ColumnIdentifier.Value)),
+            SelectStatement { Into: { } into, QueryExpression: var query } when Binder.Temporary(into) is not null => Repeats(First(query).SelectElements.OfType<SelectScalarExpression>().Select(Named)),
+            _ => false,
+        };
+
+        // A set operation's columns are named by its first query.
+        static QuerySpecification First(QueryExpression query) => query switch
+        {
+            BinaryQueryExpression set => First(set.FirstQueryExpression),
+            QueryParenthesisExpression parenthesis => First(parenthesis.QueryExpression),
+            _ => (QuerySpecification)query,
+        };
+
+        static string? Named(SelectScalarExpression element) => element.ColumnName?.Value ?? (element.Expression is ColumnReferenceExpression { ColumnType: ColumnType.Regular } column ? Binder.WrittenColumn(column) : null);
+    }
 
     /// <summary>
     /// The first column a SET list sets a second time, with the clause that set it first, and whether the names are surely one
@@ -317,7 +356,7 @@ internal sealed partial class Walker
                         // An INSERT's column named twice is found before an UPDATE's set twice, whichever is written first.
                         foreach (var action in merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<InsertMergeAction>())
                         {
-                            if (action.Source is { } source && Counted(source, action.Columns) && Repeated("the MERGE's INSERT", action.Columns, Into(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces), Blocking.Merge) is { } named)
+                            if (action.Source is { } source && (source.IsDefaultValues || Counted(source, action.Columns)) && Repeated("the MERGE's INSERT", action.Columns, Into(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces), Blocking.Merge) is { } named)
                                 placed.Add(new PlacedRefusal(action, 0, named.Why));
                         }
 

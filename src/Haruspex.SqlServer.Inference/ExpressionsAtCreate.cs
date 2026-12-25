@@ -22,6 +22,7 @@ namespace Haruspex.SqlServer.Inference;
 /// </remarks>
 /// <param name="types">The types of expressions.</param>
 /// <param name="binder">The binder of the module.</param>
+/// <param name="stored">The columns a write stores its values in.</param>
 /// <param name="conversions">The check that is also given what each write pairs with a column, and what rows and queries combine.</param>
 /// <param name="compared">The check that is also given each query and set operation, for what it compares.</param>
 /// <param name="clauses">The check that is given each clause of a statement as a whole.</param>
@@ -29,7 +30,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="documents">The check that is given each query, for the document a <c>FOR XML</c> writes from it.</param>
 /// <param name="reads">What notes the columns read, for the checks of a whole clause.</param>
 /// <param name="checks">The other checks.</param>
-internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, ColumnReads reads, IReadOnlyList<ICreateCheck> checks)
+internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, ColumnReads reads, IReadOnlyList<ICreateCheck> checks)
 {
     private readonly List<PlacedRefusal> found = [];
 
@@ -208,7 +209,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
     private void Insert(InsertSpecification insert, NameEnvironment names)
     {
         Top(insert.TopRowFilter, QueryScope.Empty(null, names), null);
-        var written = binder.WrittenTable(insert.Target, null, names);
+        var written = stored.Of(insert.Target, null, insert.Columns, names, binder);
         switch (insert.InsertSource)
         {
             case SelectInsertSource { Select: { } query } source:
@@ -231,7 +232,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
         From(update.FromClause, bound);
         Expressions(bound, update.WhereClause);
         Top(update.TopRowFilter, QueryScope.Empty(null, names), null);
-        Assignments(update.SetClauses, bound, binder.WrittenTable(update.Target, update.FromClause, names), update);
+        Assignments(update.SetClauses, bound, update.Target, update.FromClause, update);
         Output(update, update.FromClause, update.WhereClause?.SearchCondition, names);
     }
 
@@ -256,18 +257,22 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
         Joins(merge.TableReference, bound);
         Expressions(bound, merge.SearchCondition);
         Top(merge.TopRowFilter, QueryScope.Empty(null, names), null);
-        var written = binder.WrittenTable(merge.Target, null, names);
+
+        // An INSERT's columns are gone through before what an UPDATE stores. Through another source, one of them that isn't there or is named twice isn't looked for,
+        // so nothing is said of what the UPDATE stores.
+        var inserts = merge.ActionClauses.Select(c => c.Action).OfType<InsertMergeAction>().Where(i => i.Columns.Count > 0).Select(i => stored.Of(merge.Target, null, i.Columns, names, binder));
+        var known = binder.WrittenTable(merge.Target, null, names) is not null || inserts.All(i => i is not null && i.Select(c => c.Column).Distinct(ReferenceEqualityComparer.Instance).Count() == i.Count);
         foreach (var clause in merge.ActionClauses)
         {
             Expressions(bound, clause.SearchCondition);
             switch (clause.Action)
             {
                 case UpdateMergeAction update:
-                    Assignments(update.SetClauses, bound, written, merge);
+                    Assignments(update.SetClauses, bound, merge.Target, null, merge, known);
                     break;
                 case InsertMergeAction { Source: { RowValues: { Count: > 0 } rows } values } insert:
                     Expressions(bound, [.. rows]);
-                    conversions.Stored(values, Rows(values, rows, bound), written, insert.Columns, "the MERGE's value", merge, found);
+                    conversions.Stored(values, Rows(values, rows, bound), stored.Of(merge.Target, null, insert.Columns, names, binder), insert.Columns, "the MERGE's value", merge, found);
                     break;
             }
         }
@@ -275,9 +280,9 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
         Output(merge, null, null, names);
     }
 
-    private void Assignments(IList<SetClause> clauses, QueryScope bound, ITable? written, DataModificationSpecification write)
+    private void Assignments(IList<SetClause> clauses, QueryScope bound, TableReference target, FromClause? from, DataModificationSpecification write, bool known = true)
     {
-        var scope = new CreateScope(bound, binder, types, written);
+        var scope = new CreateScope(bound, binder, types, binder.WrittenTable(target, from, bound.Names));
         var visitor = new Nodes(this, scope);
         foreach (var clause in clauses)
         {
@@ -286,7 +291,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
                 conversions.Variable(set, scope, write as MergeSpecification, found);
         }
 
-        conversions.Stored(clauses, written, scope, write, found);
+        if (known)
+            conversions.Stored(clauses, stored.Of(target, from, [.. ConversionRefusals.Setting(clauses).Select(c => c.Column)], bound.Names, binder), scope, write, found);
     }
 
     /// <summary>
@@ -315,7 +321,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Con
                 var query = binder.BindOutput(write, clause, list, from, where, names, columns, columns, written).Query;
                 Expressions(query.Scope, [.. list]);
                 if (clause is OutputIntoClause into)
-                    conversions.Stored(into, types.Given(query, binder), binder.WrittenTable(into.IntoTable, null, names), into.IntoTableColumns, "the OUTPUT's value", null, found);
+                    conversions.Stored(into, types.Given(query, binder), WrittenColumns.OfOutput(into, names, binder), into.IntoTableColumns, "the OUTPUT's value", null, found);
             }
         }
     }

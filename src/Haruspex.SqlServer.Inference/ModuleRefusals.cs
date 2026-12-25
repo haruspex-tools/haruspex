@@ -166,6 +166,7 @@ internal static class ModuleRefusals
         return new(
             summaries.OperandTypes,
             binder,
+            new WrittenColumns(summaries, summaries.OperandTypes),
             new ConversionRefusals(summaries.OperandTypes, binder, summaries.Model.CompatibilityLevel, returns),
             new ComparedRefusals(summaries.OperandTypes, binder, summaries.Model, summaries.Model.CompatibilityLevel),
             new ClauseRefusals(summaries.OperandTypes, binder, reads, summaries.Model, inFunction),

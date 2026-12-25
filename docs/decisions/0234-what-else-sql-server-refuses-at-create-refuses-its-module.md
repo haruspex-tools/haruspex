@@ -131,6 +131,20 @@ always combined two at a time (`QueryChain`).
 taken as the string. Every place in the table's last row agrees on that. Nothing is said where a `vector` stands beside a string or a value of no known type,
 since how long the string is isn't modelled.
 
+A write through a view, a synonym, an inline function, a CTE or a derived table stores its values in the table underneath, whose columns the server checks them against
+(`WrittenColumns`; observed: `RefusedWriteObservationTests`). It does where every column the write names is a plain column of one table, whatever joins, `TOP` or
+expressions of its own the source has. Nothing is said of any other write: where it names an expression's column, or goes through a `DISTINCT`, a `GROUP BY` or a table's
+history, the server creates one through a view, an inline function or a CTE, which fails when it runs (4406, 4403), and refuses one through a derived table for that (4421, 4418).
+It refuses one that names columns of two tables too (4405, or 4420 through a derived table; observed: `What_can_not_be_written_through_fails_when_it_runs_and_through_a_derived_table_is_refused`). An `OUTPUT INTO` writes through
+a synonym for a table alone (330). A synonym counts as an object that may not be there ([decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md)), so a write
+through one is left unknown without a warning.
+
+A write to a temporary table that names one of its columns twice (264) is created, and each call that reaches it fails there, without reaching a `CATCH` of its own procedure. The call sends
+the results before it and then the error; one that misses the write, in a branch or a loop not taken or after a `RETURN`, ends well with all its results
+(`A_call_that_misses_a_write_naming_a_temporary_table_s_column_twice_ends_well_and_one_that_reaches_it_sends_what_came_before_it`). So the walk's path ends at the write: a procedure whose
+every call reaches it has no result set listed, since none of its calls ends well, though they send some. Names count as one only where they are written alike, as the
+collation that compares them is tempdb's.
+
 Nothing is said where a type isn't known exactly (`OperandTypes`), so a value typed for the rest of the module may still be one the server
 refuses. Nor is it where the server gives another error first, or none until the statement runs: an `INSERT` whose columns aren't all known (207) or aren't as
 many as its values (120, 213), the columns from one that can't be written on (271, 272, 273, 1077, 8102), a call with too few or too many arguments (313,
@@ -216,7 +230,7 @@ without `N` that starts outside ASCII: it is changed to the database's code page
 since each can store a refused value too, and the server may give 264 first. Nothing is said where the server takes such a list or gives
 another error first (observed at 100, 160 and 170):
 
-- `DEFAULT VALUES`: an `INSERT`'s it takes; a `MERGE`'s it refuses with 264, which haruspex doesn't check;
+- `DEFAULT VALUES`: an `INSERT`'s it takes; a `MERGE`'s it refuses with 264, and that is warned of;
 - more or fewer columns than there are values (109, 110, 120, 121), and a star, whose width isn't followed here;
 - a column that isn't there (207);
 - a computed column or rowversion named before the second mention in an `INSERT` or `OUTPUT INTO` (271, 273); named after it, 264 comes first;
@@ -230,6 +244,11 @@ Where the collation may or may not take two names for one, the module is unknown
 `What_the_server_refuses_as_it_parses_is_refused_alike_at_every_level`,
 `A_module_with_a_refused_conversion_is_warned_of_with_the_server_s_first_error`), so an unknown level changes nothing but for a
 rowset function's. At a level outside those, nothing is said.
+
+**A gap in what a failing call lists.** SQL Server fails every call of a procedure that makes a temporary table with two columns of one name (2705), by `CREATE TABLE` or `SELECT … INTO`, before the call sends
+anything, even where the statement is never reached (observed at levels 100, 160 and 170: `A_temporary_table_made_with_a_column_twice_fails_every_call_before_it_sends_anything_reached_or_not`).
+The walk ends only the path that reaches the statement, so results may be listed for a procedure none of whose calls ends well. The same holds of a `SELECT` that sets variables and ends in
+`FOR XML` or `FOR JSON` (6819), above.
 
 **Left out.** `FOR XML EXPLICIT` with column names it can't read (6802, 6803, 6820, 6824), `FOR XML PATH` with a name that is no path (6846, 6849, 6850, 6854),
 a row's or a root's name that is no XML name (6850, 6861), a `geography` or `geometry` in either (6865), an `XMLSCHEMA` that has no place or no type for a column (6847, 6855, 6863), a binary column in `FOR XML AUTO` (6830, 6831), a name
@@ -250,6 +269,7 @@ Where one of these stands beside a refusal that is checked, the warning names th
 - 4108 for a window function, and 147 for an aggregate, in the `WHERE` of a subquery, before a column that the subquery reads outside the groups of the query around it;
 - 140 for an `UPDATE()` outside a trigger, and 4109 for a window function inside a window, before a column beside its group;
 - 4195 before what an `NTILE`'s subquery reads outside its groups;
+- 13636 for a `NULLIF` of two values of the type `json`, before a column beside its group;
 - 10753 for a `PERCENTILE_CONT` or a `PERCENTILE_DISC` without an `OVER`, before a column beside its group;
 - 130 for an `APPROX_PERCENTILE_CONT` or an `APPROX_PERCENTILE_DISC` whose percentile is an aggregate or a subquery, before that percentile's type or a constant it sorts by;
 - 243 or 8117 for a `PERCENTILE_DISC` whose percentile is of a type the server doesn't know or of a CLR type, before the `xml` it sorts by (305).
@@ -259,7 +279,6 @@ Where one of these stands beside a refusal that is checked, the warning names th
 - *Which of several values a `MERGE` stores is refused first.* No order was found. For some values it is the last in the text, and for some the same
   one whichever is written first; and renaming a variable can change it (observed: `Which_of_two_values_a_merge_can_t_store_comes_first_follows_no_order_found`).
   The warning names the first in the text, and the server may name another; the module is refused either way.
-- *A write through a view, a CTE, a derived table or a synonym*, whose columns' types aren't followed to the table.
 - *CLR types*.
 - *The arguments of built-in functions other than those above* (8116, 257), `CHOOSE`'s index among them:
   [decision 0235](0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md) adds them.

@@ -113,7 +113,7 @@ internal static partial class RefusedModules
 
     /// <summary>Asserts that the server's first error for each statement of a procedure is what haruspex warns of, and gives them.</summary>
     /// <param name="server">The server.</param>
-    /// <param name="schema">What the statements read.</param>
+    /// <param name="schema">What the statements read, in batches with <c>GO</c> between them.</param>
     /// <param name="statements">The statements, each a procedure's body.</param>
     /// <param name="level">The compatibility level.</param>
     /// <param name="least">How many of them the server must take at least.</param>
@@ -123,7 +123,8 @@ internal static partial class RefusedModules
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
-        await scratch.ExecuteAsync(schema, token);
+        foreach (var batch in schema.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
         await using var session = await scratch.SessionAsync(token);
 
         var warned = Warned(schema, statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")), level);

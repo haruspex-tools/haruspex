@@ -410,6 +410,10 @@ internal sealed class OperandTypes(Summaries summaries)
         }
     }
 
+    /// <summary>The query of a CTE of a statement this has bound, or null.</summary>
+    /// <param name="common">The CTE.</param>
+    public BoundQuery? QueryOf(CommonTable common) => commonTables.GetValueOrDefault(common.Definition);
+
     /// <summary>The types of a view's or table-valued function's columns.</summary>
     private IReadOnlyList<OperandType?>? ColumnsOf(SchemaObject module)
     {

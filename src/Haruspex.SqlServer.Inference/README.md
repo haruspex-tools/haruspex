@@ -335,8 +335,11 @@ table's or a table variable's when the body is compiled, so the module is not cr
 anywhere in the body, reached or not, and warned of where that is sure (`Walker.RefusalsAtCreate`, in its place in the server's
 order through `ModuleRefusals`, "Objects the server refuses to create"); a
 temporary table's when the statement runs, so every call that reaches it fails there, and the walk's path ends at it
-(`Walker.FailsWhenRun`). A temporary table's string column has tempdb's collation or its query's, which the project doesn't give,
-so the variable is unknown unless the column is declared with the database's (`COLLATE DATABASE_DEFAULT`). A MERGE refuses both
+(`Walker.FailsWhenRun`), as it does where a list names a temporary table's column twice. A call that reaches the write sends the results before it and then the error, and one that misses it ends well, so
+no result is listed for a path that reaches it because no such call ends well, not because none is sent. The path ends too where
+a temporary table is made with two columns of one name (2705, `Walker.MakesTwice`), though the server fails every call of such a procedure, reached or not: decision
+0234 records the gap. A temporary table's string
+column has tempdb's collation or its query's, which the project doesn't give, so the variable is unknown unless the column is declared with the database's (`COLLATE DATABASE_DEFAULT`). A MERGE refuses both
 forms when it is compiled (10723). A SET list that sets one column twice is refused the same way (264), whichever form sets it
 (`Walker.SetTwice`; [decision
 0227](../../docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)), and so is a column
@@ -2632,7 +2635,8 @@ star) and everything the query proves of it: a `WHERE`, an outer join's optional
   them under one key by the rule it keys columns without a name by (`MssqlDriverObservationTests.UnnamedColumns.cs`): an array of
   both, unless the first is NULL, which the second then overwrites; names that differ in case stay two keys. So a rowset with a repeated name is `duplicate-column`, naming it.
   `FOR JSON` refuses them when the procedure runs (13601, `For_json_refuses_two_columns_of_one_name`), and a derived table, a
-  CTE (8156) and `SELECT … INTO` (2705) refuse them too, so each of those is unknown.
+  CTE (8156) and `SELECT … INTO` (2705) refuse them too, so each of those is unknown; in a procedure, a temporary table whose select list
+  writes the name twice ends the walk's path instead (`Walker.MakesTwice`).
 - **When a star is bound.** A procedure, a scalar function and a multi-statement function bind it when they run
   (`A_procedures_star_is_bound_when_it_runs`, `A_scalar_functions_star_is_bound_when_it_runs`,
   `A_multi_statement_functions_star_is_bound_when_it_runs`); a view and an inline function bind their own select list's when they are created
