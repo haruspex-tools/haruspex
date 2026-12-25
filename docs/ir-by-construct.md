@@ -128,8 +128,10 @@ README):
   than a list. Emitters bound an array result by it: a rowset that may be missing reads as `[]`, so only from above, and a
   `FOR JSON` array, which reads as `null` when there is no row, from one item up. A `FOR JSON` query that always returns exactly one row is never absent (observed).
 - **`WITHOUT_ARRAY_WRAPPER` is claimed as one object** even where the query is not proved to return at most one row
-  (`cardinality` is `many`). The claim is accepted because it cannot be silently wrong: several rows produce
-  `{...},{...}`, which is not valid JSON, so parsing fails loudly before any schema is applied. Where `cardinality` is
+  (`cardinality` is `many`). The claim is accepted because a caller that parses it cannot be silently wrong: several rows produce
+  `{...},{...}`, which is not valid JSON, so parsing fails loudly before any schema is applied. `json_query` and `OPENJSON` read the
+  first object and drop the rest, so the query is warned of
+  ([HAR2111](diagnostics/HAR2111.md), [decision 0240](decisions/0240-json-without-its-array-wrapper-is-claimed-as-one-object.md)). Where `cardinality` is
   `one` or `at-most-one`, it is proved and the caveat does not apply.
 - **Filters refine.** A column is non-null where a `WHERE`, an inner join's `ON` or a `HAVING` keeps only rows in which
   it cannot be null, by three-valued logic (`@x IS NULL OR c = @x` does not narrow `c`); an outer join's optional side
@@ -211,7 +213,9 @@ What each constructor gives, every rule observed on SQL Server 2025 RTM-CU10 and
   same strings for `date`, `time(n)`, `datetime2(n)`, `datetimeoffset(n)`, `datetime`, `smalldatetime` and
   `uniqueidentifier`, `true`/`false` for `bit`, decimals and money with their scale, `bigint` in full, `char(n)`
   padded. A value keeps its facets while it passes through unchanged.
-- `RETURNING json` changes the value's SQL type (`json` rather than `nvarchar(max)`), not what is written.
+- A constructor is of the SQL type `json`, not `nvarchar(max)`, where it says `RETURNING json` or any value given to it is of that type.
+  That changes nothing of what is written, but it does change how a choice over the constructor nests
+  ("Expressions, table-valued functions and read-uncommitted", below).
 - **Availability:** `json_object` and `json_array` exist from SQL Server 2022, `json_arrayagg`, `json_objectagg` and
   the `json` type from SQL Server 2025 and Azure SQL. Since haruspex does not yet know the target's version, it types
   them whatever the target; a procedure using one the target lacks fails when it is created.
@@ -363,6 +367,9 @@ For the IR:
   sound but named the wrong cause. No seed can reach it, as for `arithmetic-overflow`.
 - A branch knows its condition: in `CASE WHEN x IS NULL THEN 0 ELSE x END` the `ELSE`'s `x` is never null, whatever made it
   nullable (a column, an outer join, a `ROLLUP`), so the `CASE` is not.
+- **A choice of the type `json`** (a `CASE`, `IIF`, `COALESCE` or `UNION ALL` with any result of that SQL type) is JSON where it nests, of what
+  its results hold, where each is JSON or NULL. Beside text that may not be JSON, or where a result only may be of the type, it is
+  unknown (`unsupported-expression`), and a `CHOOSE` is too. The two points below are about JSON held as text.
 - `COALESCE` over JSON is `json-text` wherever it nests, its `content` what the arguments hold (a fallback `'[]'` removes the
   array's `minItems`, `'{}'` adds the empty object as a variant of a `union`); `ISNULL` over JSON is JSON where it nests, with
   the same content, and never null with a literal fallback. A `CASE`, `IIF`, `CHOOSE` or `NULLIF` over live JSON is unknown

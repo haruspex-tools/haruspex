@@ -4,7 +4,7 @@ An unknown reason, `IrUnknownReason.UnsupportedQuery` in the IR's model. A value
 
 ## What it means
 
-A query form that is not modelled yet, such as a CTE or `UNION`.
+A query form that is not modelled yet, such as `GROUP BY ALL` or `WITH XMLNAMESPACES`. A query SQL Server refuses is [`refused`](refused.md) instead.
 
 ## What to do
 

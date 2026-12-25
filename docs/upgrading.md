@@ -189,6 +189,13 @@ examples of what 0.1.0 does, not all of it:
   - **JSON cast to any string type but `nvarchar(max)`** is that string, not JSON text. A shorter one may be cut short, and a `varchar`, even
     `varchar(max)`, may change a character: U+FF02 can become a plain quote, which ends a string early. `TRY_CAST` of a `json` value to
     one may be null.
+  - **A `CASE`, `IIF`, `COALESCE` or `UNION ALL` over JSON of the type `json`,** put inside other JSON, was a string where the server writes an
+    object or an array: `JSON_OBJECT('x': CASE WHEN … THEN JSON_OBJECT('a': t.doc) END)`, where `doc` is a `json` column. A constructor given a
+    `json` value is of that type too. The key is now what the results hold, so code that parsed the string reads the object instead.
+    Beside text that may not be JSON it is unknown, and so is `COALESCE(JSON_ARRAY(t.doc), N'none')` returned as a column. So is
+    `DATALENGTH` of such a choice, which was a `bigint` and is an `int`.
+  - **A column declared `json` in `OPENJSON … WITH`, without `AS JSON`,** put inside other JSON, was a string where the server parses the string and
+    writes the object or the array it holds. The key is unknown now, and so is `DATALENGTH` of the column.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.
   - **A column compared in the `ON` of a join inside an `OUTER APPLY`, or on an outer join's optional side,** where the column's own table is outside that side, may be null.
   - **A row an existence guard found, read again** `FOR SYSTEM_TIME AS OF`, with `TABLESAMPLE` or with `READPAST`, may not be there.
@@ -204,6 +211,14 @@ examples of what 0.1.0 does, not all of it:
     keep the JSON: `IIF(…, d.details, '{}')`. A cast of the column to `nvarchar(max)` keeps the document whole, but its type is then a plain
     string, as any cast column's is. It also happens to the second argument of an `ISNULL` whose first is of a shorter type, or is a `varchar`
     when the second is national. Beside `JSON_QUERY` of a string that isn't `max`, which is `nvarchar(4000)`, such a `varchar` is now unknown.
+  - **A document that may hold text SQL Server writes as it is** was still read as JSON, and is now unknown. It happens where a value is JSON in some
+    rows and other text in others, as in `JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), 'abc'))`, which gives `{"a":abc}`: generated code failed on it. To write
+    a string, cast the JSON to `nvarchar(max)` and add `+ ''`; to write JSON, make every value JSON, such as `'[]'`, and put
+    `JSON_QUERY` around the whole. The cast alone isn't enough for JSON held as text, and `+ ''` alone is refused for the type
+    `json`, beside which SQL Server converts the other text to `json`, or fails. `JSON_MODIFY` of a column or parameter that
+    isn't known to hold JSON is unknown too, since it gives back the text `[1]x` as it is: write `JSON_QUERY` around the
+    document. Where the document is the statement's own `FOR JSON`, the procedure's results are no longer listed
+    ([decision 0249](decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md)).
   - **JSON text that may take another collation** was still read as JSON, and is now a string too. A parameter, a variable or an expression
     combined with a `varchar` column takes the column's collation, whose code page may turn a character into a quotation mark. It happens
     unless both are known to be of the database's collation, which a column read through a view, a derived table or a subquery isn't. Declare

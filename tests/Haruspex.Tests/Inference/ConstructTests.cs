@@ -139,7 +139,7 @@ public partial class ConstructTests
     [InlineData("[.a]")]
     [InlineData("[a.]")]
     public void An_invalid_for_json_path_makes_the_result_unknown(string alias) =>
-        AssertUnknown(Procedure($"SELECT t.id AS {alias} FROM dbo.t AS t FOR JSON PATH;"), "results[0]", IrUnknownReason.UnsupportedQuery);
+        AssertUnknown(Procedure($"SELECT t.id AS {alias} FROM dbo.t AS t FOR JSON PATH;"), "results[0]", IrUnknownReason.Refused);
 
     // ---- results ------------------------------------------------------------------------------------
 

@@ -40,16 +40,80 @@ internal sealed partial class Typer
 
     /// <summary>
     /// Whether an expression is built JSON whose SQL type is <c>nvarchar(max)</c>, so that a column <c>SELECT … INTO</c> makes of
-    /// it holds the JSON as text: a FOR JSON subquery, or a constructor not <c>RETURNING json</c>, which makes a <c>json</c> column
-    /// (observed: Select_into_makes_nvarchar_max_of_built_json_and_json_of_returning_json). Anything else live, such as
-    /// json_query, is not read (its type follows its argument's).
+    /// it holds the JSON as text: a FOR JSON subquery, or a constructor that is surely not of the type <c>json</c>
+    /// (<see cref="BuiltOfTypeJson"/>), which makes a <c>json</c> column (observed:
+    /// Select_into_makes_nvarchar_max_of_built_json_and_json_of_returning_json,
+    /// A_constructor_given_a_json_value_is_json_and_any_other_is_nvarchar_max). Anything else live, such as json_query, is not read
+    /// (its type follows its argument's).
     /// </summary>
-    internal static bool BuiltAsText(ScalarExpression expression) => Strip(expression) switch
+    internal static bool BuiltAsText(Value value, ScalarExpression expression) => OfTypeJson(value) is false && Strip(expression) switch
     {
         ScalarSubquery subquery => ForOf(subquery.QueryExpression) is JsonForClause,
-        FunctionCall { CallTarget: null } call => IsConstructor(call) && call.ReturnType is not { Count: > 0 },
+        FunctionCall { CallTarget: null } call => IsConstructor(call),
         _ => false,
     };
+
+    // ---- the type json ------------------------------------------------------------------------------------------------------
+    //
+    // Observed on SQL Server 2025 RTM-CU10 at levels 130 to 170, none of which differs. A constructor is of the type json where a
+    // value given to it is, whatever else it is given, and nvarchar(max) where none is; so are CASE, COALESCE and UNION ALL.
+    // json_query and json_modify follow their document, OPENJSON gives a column its declared type, and a FOR JSON subquery is
+    // nvarchar(max) even over a json column. The tests are A_constructor_given_a_json_value_is_json_and_any_other_is_nvarchar_max
+    // and the ones after it.
+
+    /// <summary>
+    /// Whether <paramref name="value"/> is of the SQL type <c>json</c>; null where that isn't known. What a value of unknown shape
+    /// says is not read, unless it is live JSON: a rule hands one back from an operand, whose type is not the result's.
+    /// </summary>
+    private static bool? OfTypeJson(Value value) =>
+        value.Shape is UnknownShape ? null : value.IsTypeJson ?? (value.IsLiveJson || value.Shape is OpaqueShape ? null : false);
+
+    /// <summary>
+    /// Whether <paramref name="expression"/>, whose value is <paramref name="value"/>, is of the SQL type <c>json</c>: what its value says,
+    /// or else its own type where that is known exactly (<see cref="OperandTypes"/>), or its document's for a <c>json_query</c> or a
+    /// <c>json_modify</c> whose content isn't known; null where none says.
+    /// </summary>
+    private bool? OfTypeJson(ScalarExpression expression, Value value, ReadScope scope)
+    {
+        if (Strip(expression) is NullLiteral)
+            return false;
+        if (OfTypeJson(value) is { } known)
+            return known;
+        if (summaries.OperandTypes.Of(expression, scope.Bound, binder) is { Type: { } type })
+            return type.Type == BuiltInType.Json;
+        return Strip(expression) is FunctionCall { CallTarget: null, Parameters: [var document, ..] } call
+            && BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) is { } function
+            && (function == ScalarFunctions.JsonQuery || function == ScalarFunctions.JsonModify)
+            ? OfTypeJson(document, Expression(document, scope), scope)
+            : null;
+    }
+
+    /// <summary>
+    /// Whether <c>json_query</c> gives a value of the type <c>json</c>, as its document is. A document read for what it holds
+    /// (<see cref="JsonQueryArgument"/>) may be a CASE or a COALESCE whose type isn't known, which its value then doesn't say.
+    /// </summary>
+    private bool? DocumentOfTypeJson(FunctionCall call, Value document, ReadScope scope) =>
+        Strip(call.Parameters[0]) is CoalesceExpression or CaseExpression or IIfCall or FunctionCall ? document.IsTypeJson : OfTypeJson(call.Parameters[0], document, scope);
+
+    /// <summary>Whether a constructor given values of these types is of the type <c>json</c>: where it says so, or any of them is.</summary>
+    private static bool? BuiltOfTypeJson(FunctionCall call, IEnumerable<bool?> values) => call.ReturnType is { Count: > 0 } ? true : Together(values);
+
+    /// <summary>Whether values of these types make one of the type <c>json</c> together: any of them that is does; null where it rests on one not known.</summary>
+    private static bool? Together(IEnumerable<bool?> types)
+    {
+        bool? together = false;
+        foreach (var type in types)
+        {
+            if (type is true)
+                return true;
+            together = type is null ? null : together;
+        }
+
+        return together;
+    }
+
+    /// <summary>Whether a column of a schema (<c>OPENJSON … WITH</c>) is declared <c>json</c>; null where its type isn't resolved.</summary>
+    private bool? IsJson(DataTypeReference declared) => TargetType(declared) is { } type ? type.Type == BuiltInType.Json : null;
 
     // ---- CAST and CONVERT of JSON -------------------------------------------------------------------------------------------
     //
@@ -73,11 +137,11 @@ internal sealed partial class Typer
         if (DimensionsOf(value) is not null)
             return VectorToJson(value);
         if (value.IsLiveJson)
-            return value with { IsLongJson = true, Digits = value.Digits, Pieces = value.Pieces };
+            return value with { IsLongJson = true, IsTypeJson = true, Digits = value.Digits, Pieces = value.Pieces };
         if (value.Shape is UnknownShape)
             return value;
         if (value.Shape is JsonTextShape { Content: { } content })
-            return new Value(content, value.NullableBecause, IsLiveJson: true) { IsLongJson = true };
+            return new Value(content, value.NullableBecause, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
         return NotModelled(call, "a conversion to this type is not modelled yet.");
     }
 
@@ -103,7 +167,7 @@ internal sealed partial class Typer
     {
         if (!to.IsString)
             return NotModelled(call, "a conversion of JSON is not modelled yet.");
-        var own = LiveJsonType(operand) ?? (IsJsonTyped(operand, scope) ? ScalarType.Of(BuiltInType.Json) : null);
+        var own = LiveJsonType(value, operand);
 
         // Live JSON is nvarchar(max) (built), nvarchar(4000) (json_query over a shorter string, observed with
         // sp_describe_first_result_set) or json, so only the first two can be its own type when it isn't known.
@@ -116,13 +180,13 @@ internal sealed partial class Typer
                 return NotModelled(
                     call,
                     $"JSON converted with a style to {(own is null ? "what may be " : "")}its own type nests as JSON below compatibility level {StyleMakesTextLevel}, where the server ignores the style, "
-                        + $"and as text from {StyleMakesTextLevel} (observed); it is typed at a known level, and {LevelGiven()}" + (own is null ? "." : "; without the style it nests as JSON at every level."));
+                        + $"and as text from {StyleMakesTextLevel} (observed); it is typed at a known level, and {LevelGiven()}" + (own is null ? "." : "; without the style it nests as JSON at every level.")).Marked(neverRaw: false, surelyJson: to.IsMax);
             }
 
             if (own is not null)
                 return value;
             if (!to.IsMax || !TextEitherWay(call, scope))
-                return NotModelled(call, "whether converted JSON stays JSON depends on its own type, which isn't known here.");
+                return NotModelled(call, "whether converted JSON stays JSON depends on its own type, which isn't known here.").Marked(neverRaw: false, surelyJson: to.IsMax);
         }
 
         // A json value longer than the type is an error, which TRY_ makes NULL; JSON built as text is cut short instead (observed:
@@ -146,13 +210,17 @@ internal sealed partial class Typer
 
     /// <summary>
     /// The SQL type of live JSON, read from the expression that makes it: <c>nvarchar(max)</c> when built here as text
-    /// (<see cref="BuiltAsText"/>), json for a constructor <c>RETURNING json</c>, the target of a conversion; null for anything
-    /// else, json_query among them (its type follows its argument's).
+    /// (<see cref="BuiltAsText"/>), json where its value says so (<see cref="Value.IsTypeJson"/>), the target of a conversion; null
+    /// for anything else, json_query over text among them (its type is short where the text's is).
     /// </summary>
-    private ScalarType? LiveJsonType(ScalarExpression expression) => Strip(expression) switch
+    private ScalarType? LiveJsonType(Value value, ScalarExpression expression) =>
+        OfTypeJson(value) is true ? ScalarType.Of(BuiltInType.Json)
+        : BuiltAsText(value, expression) ? new ScalarType(BuiltInType.NVarChar, -1)
+        : ConvertedTo(expression);
+
+    /// <summary>The type an expression is converted to, where it is a conversion.</summary>
+    private ScalarType? ConvertedTo(ScalarExpression expression) => Strip(expression) switch
     {
-        var built when BuiltAsText(built) => new ScalarType(BuiltInType.NVarChar, -1),
-        FunctionCall { CallTarget: null } call when IsConstructor(call) => ScalarType.Of(BuiltInType.Json),
         CastCall cast => TargetType(cast.DataType),
         ConvertCall convert => TargetType(convert.DataType),
         TryCastCall cast => TargetType(cast.DataType),

@@ -57,7 +57,8 @@ internal sealed partial class Walker
             if (select.QueryExpression is QuerySpecification made && made.SelectElements.Any(e => e is SelectScalarExpression { Expression: IdentityFunctionCall })
                 && identity.Count(i => i != false) > 1)
             {
-                return Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement,
+                // Refused only where the other surely is one: a cast of an identity column may be one here, and the server takes it.
+                return Unknown(name, Unsupported(identity.Count(i => i == true) > 1 ? IrUnknownReason.Refused : IrUnknownReason.UnsupportedStatement,
                     $"{how} {name} makes an identity column by IDENTITY() beside another column that may be one, which SQL Server refuses (8108).", at));
             }
 
@@ -180,7 +181,7 @@ internal sealed partial class Walker
 
     /// <param name="expression">
     /// The expression stored, when <c>SELECT … INTO</c> makes the column from it: a FOR JSON subquery or a constructor not
-    /// <c>RETURNING json</c> makes an <c>nvarchar(max)</c> column, holding the JSON as text (observed:
+    /// of the type <c>json</c> makes an <c>nvarchar(max)</c> column, holding the JSON as text (observed:
     /// Select_into_makes_nvarchar_max_of_built_json_and_json_of_returning_json).
     /// </param>
     /// <remarks>
@@ -192,7 +193,7 @@ internal sealed partial class Walker
     /// (<see cref="WithAndWithoutTrailingSpaces"/>).
     /// </remarks>
     private static Value Stored(Value value, string column, SourceLocation at, ScalarExpression? expression = null) => value.IsLiveJson
-        ? expression is not null && BuiltAsText(expression) && value.Why is null
+        ? expression is not null && BuiltAsText(value, expression) && value.Why is null
             ? new Value(new JsonTextShape(value.Shape), value.NullableBecause)
             : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"JSON stored in {column} is text unless its SQL type is json, which is not tracked yet.", at))
         : SpacesCut(Unfixed(value));
@@ -214,17 +215,21 @@ internal sealed partial class Walker
     /// <summary>
     /// What an INSERT does to the temporary table it writes directly: a declared column is unchanged by it, and a column
     /// SELECT … INTO made takes each value converted to its type, and null when the insert leaves it out. A table variable
-    /// is its declaration, and any other target holds no state here.
+    /// is its declaration, and any other target holds no state here: what is written there is read only for the warning of JSON that may be
+    /// several objects (<see cref="SeveralObjects"/>).
     /// </summary>
     private FlowState Insert(InsertStatement insert, DmlTarget target, FlowState state)
     {
         var spec = insert.InsertSpecification;
         if (target.Direct is { IsVariable: true } variable)
             return TableVariableInsert(insert, variable, state);
-        if (target.Direct is not { IsTemporary: true } name || state.Temp(name) is not KnownTable table)
-            return state;
-
         var at = At(insert);
+        if (target.Direct is not { IsTemporary: true } name || state.Temp(name) is not KnownTable table)
+        {
+            if (SeveralObjects.IsIn(spec.InsertSource))
+                _ = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, spec.Columns.Count, at, scope), _ => null);
+            return state;
+        }
 
         if (InsertTargets(table, spec.Columns, spec.InsertSource) is not { } targets)
             return state.WithTemp(name, MayBeIdentity(table, name, at));
@@ -549,7 +554,11 @@ internal sealed partial class Walker
         }
 
         if (written.Direct is not { IsTemporary: true } name || state.Temp(name) is not KnownTable table)
+        {
+            if (SeveralObjects.IsIn(insert.Source))
+                _ = InsertedRows(insert.Source, insert.Columns.Count, at, scope);
             return state;
+        }
         if (InsertTargets(table, insert.Columns, insert.Source) is not { } targets)
             return state.WithTemp(name, MayBeIdentity(table, name, at));
         if (targets.Any(i => i < 0))

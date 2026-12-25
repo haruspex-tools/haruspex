@@ -87,7 +87,7 @@ internal sealed partial class Typer
         {
             return sources.FirstOrDefault(s => SourceKind(s) == AutoSource.NotObserved) is { } unknown
                 ? NotObserved(unknown, at)
-                : Unsupported(IrUnknownReason.UnsupportedQuery, "FOR JSON AUTO refuses a query whose FROM has no table (13600), so the query fails.", at);
+                : Unsupported(IrUnknownReason.Refused, "FOR JSON AUTO refuses a query whose FROM has no table (13600), so the query fails.", at);
         }
 
         // The outermost object takes the first table's columns and every column of no table before any table's; each table after

@@ -281,9 +281,11 @@ split into parts along the constructs it covers. The families today:
 | JSON traced | `JsonTracingTests` | `JsonTracingObservationTests` | `tests/fixtures/kits` | "JSON built here, traced", "OPENJSON" |
 | JSON keys and JSON and XML paths without `N` | `JsonOtherTextTests`, `XmlSchemaTests` | `JsonTracingObservationTests`, `XmlSchemaObservationTests` | none | "Paths into JSON", "XML values" |
 | JSON text that is cut | `JsonTextCutTests` | `JsonTextCutObservationTests` | none | "JSON text that is cut" |
+| Text written raw into JSON | `RawJsonTests` | `RawJsonObservationTests` | none | "Text written raw into JSON", [decision 0249](docs/decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md) |
 | JSON assembled as text | `JsonAssembledTests` | `JsonAssembledObservationTests` | `tests/fixtures/beads` | "JSON assembled as text" |
 | `FOR JSON AUTO` and `ROOT` | `ForJsonAutoTests` | `ForJsonObservationTests` (`ForJsonObservationTests.Auto.cs`) | `tests/fixtures/nests` | "FOR JSON AUTO and ROOT", [decision 0144](docs/decisions/0144-for-json-auto-is-typed-from-observed-nesting.md) |
 | JSON constructors | `JsonConstructorTests` | `JsonConstructorObservationTests` | `tests/fixtures/payloads` | "JSON constructors" |
+| The type of JSON | `JsonConstructorTests` | `JsonTypeObservationTests` | none | "The type of JSON" |
 | Functions that return JSON | `JsonFunctionTests` | `JsonFunctionObservationTests` | `tests/fixtures/trees` | the guide's [Summaries and recursion](docs/internals/07-summaries-and-recursion.md) |
 | JSON declared for a column | `DeclaredColumnTests` | `DeclaredColumnObservationTests` | `tests/fixtures/parcels` | "JSON declared for a column", [decision 0093](docs/decisions/0093-a-column-s-json-is-part-of-its-type-completed-by-the-config.md) |
 | Calls to REST endpoints | `RestEndpointTests` | `RestEndpointObservationTests` | `tests/fixtures/tariffs` | "Calls to REST endpoints", [decision 0140](docs/decisions/0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md) |
@@ -322,7 +324,7 @@ split into parts along the constructs it covers. The families today:
 | Names a body may change | `NameChangeTests`, `QueryFileChangeTests` | `BindingObservationTests` (`BindingObservationTests.NameChanges.cs`) | none | "Flow statements", [binding](docs/internals/03-binding.md) |
 | Query files | `QueryFileTests` | `QueryParameterObservationTests`, `QueryTextObservationTests` | the invented shop in `InferQuery.Shop` (`tests/Shared`) | "Query files", [decision 0059](docs/decisions/0059-a-query-file-s-parameters-are-typed-from-their-uses.md) |
 
-Fourteen classes are named otherwise, for what they cover across families: `ConstructTests` (queries, results and sources
+Fifteen classes are named otherwise, for what they cover across families: `ConstructTests` (queries, results and sources
 in general, with `FOR JSON`'s rules in `ForJsonObservationTests` and `tests/fixtures/orders`), `FactFlowTests` (facts a
 value carries through expressions), `ValueEqualityTests` (the laws equality of values and shapes keeps, over a generated
 sample), `LatticeLawTests` (the laws of each fact's lattice and of the join of values, over a generated sample), `FixedPointTests`
@@ -332,7 +334,8 @@ the server), `OpaqueSweepTests` (a value of no type haruspex models through ever
 running each claim on the server), `TypePairTests` (every type beside every other, in each construct that gives its values one type), `ConversionsTests` (the table of conversions as
 data, each row observed in `ConversionObservationTests`), `FunctionTableTests` (the table of built-in functions as data: a row
 for each function of the catalogue, each observed), `GuaranteeObservationTests` (what the README's assumptions and known gaps
-say SQL Server does) and, in Semantics, `BuiltInTypeObservationTests` (the
+say SQL Server does), `SeveralObjectsTests` (the warning for `WITHOUT_ARRAY_WRAPPER` over several rows, observed in
+`SeveralObjectsObservationTests`) and, in Semantics, `BuiltInTypeObservationTests` (the
 catalogue of built-in types, row by row, against the server) and `SchemaFactsTests` (what types, alias types and CHECK constraints
 guarantee, observed in `CheckConstraintObservationTests` on `tests/fixtures/checks`). `OPENJSON` belongs to two families: as
 a source of rows with its `WITH` columns (`SetJoinTests.OpenJson.cs`), and reading JSON a procedure built and traced

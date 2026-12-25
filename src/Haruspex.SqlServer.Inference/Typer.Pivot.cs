@@ -36,7 +36,7 @@ internal sealed partial class Typer
         var syntax = pivot.Syntax;
         var at = At(syntax);
         if (pivot.Unresolved is { } why)
-            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, why, at));
+            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, why, at));
         var input = Attach(scope.In(pivot.Input)).Operating();
         if (Unread(pivot.Read, input, at) is { } unread)
             return LocalRelationValues.Unknown(unread);
@@ -131,7 +131,7 @@ internal sealed partial class Typer
         var syntax = unpivot.Syntax;
         var at = At(syntax);
         if (unpivot.Unresolved is { } why)
-            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, why, at));
+            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, why, at));
         var input = Attach(scope.In(unpivot.Input)).Operating();
         if (Unread(unpivot.Read, input, at) is { } unread)
             return LocalRelationValues.Unknown(unread);
@@ -218,5 +218,5 @@ internal sealed partial class Typer
 
     /// <summary>An operator SQL Server refuses: unknown, saying why.</summary>
     private static LocalRelationValues Refuses(string name, string operation, string why, SourceLocation at) =>
-        LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"SQL Server refuses the {operation} {name}: {why}", at));
+        LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"SQL Server refuses the {operation} {name}: {why}", at));
 }

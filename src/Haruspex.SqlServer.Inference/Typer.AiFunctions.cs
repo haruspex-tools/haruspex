@@ -37,7 +37,7 @@ internal sealed partial class Typer
         if (unknown is not null)
             return LocalRelationValues.Unknown((UnknownShape)unknown.Shape);
         if (values[0].IsLiveJson || values[0].Shape is JsonTextShape || StringOf(values[0]) is not { } text || text.Type.IsAnyOf(BuiltInType.Text, BuiltInType.NText))
-            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: SQL Server refuses a source that is not char, varchar, nchar or nvarchar.", at));
+            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{Text(reference)}: SQL Server refuses a source that is not char, varchar, nchar or nvarchar.", at));
 
         return new LocalRelationValues(
             columns,
@@ -66,6 +66,7 @@ internal sealed partial class Typer
         return new Value(
             Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(call)}: what AI_GENERATE_EMBEDDINGS holds is its model's answer, which no schema here says.", At(call)),
             [new IrNullReason(IrNullRule.FunctionResult, At(call).ToString())],
-            IsLiveJson: true);
+            IsLiveJson: true)
+        { IsTypeJson = false };
     }
 }

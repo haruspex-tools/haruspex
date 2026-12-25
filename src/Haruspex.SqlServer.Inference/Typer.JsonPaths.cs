@@ -30,8 +30,9 @@ internal sealed partial class Typer
     /// json document; NULL only when the document is, since a NULL value removes the key or writes null, and a NULL path, a
     /// document that isn't a JSON object or array and a path it can't use are errors
     /// (Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document). Where the document's shape is
-    /// known and the path is a literal, it holds that shape with the value written (<see cref="JsonPathWrite"/>); otherwise its
-    /// content is unknown, saying which part isn't known. A value it refuses (a date, money, binary, a uniqueidentifier, xml, a
+    /// known and the path is a literal, it holds that shape with the value written (<see cref="JsonPathWrite"/>); where the document
+    /// is only known to be JSON, its content is unknown, saying which part isn't known. A document that isn't known to be JSON gives
+    /// text that may not be either, and a value that may be written raw does the same (<c>WrittenRaw</c>). A value it refuses (a date, money, binary, a uniqueidentifier, xml, a
     /// json value) is not modelled; live JSON is read as a value, since only a json-typed one is refused, and then the procedure
     /// gives no value to compare.
     /// </summary>
@@ -50,17 +51,24 @@ internal sealed partial class Typer
         if (!written)
             return NotModelled(call, "a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.");
 
-        // A value whose JSON form isn't known may be written as raw text, which makes the document text that is not JSON: a CASE of a
-        // string and JSON_QUERY writes the string unquoted (observed:
-        // Json_modify_writes_a_value_whose_json_form_differs_by_row_as_raw_text_where_it_is_not_json).
-        if (value.Shape is UnknownShape { Reason: var reason, Detail: var detail } && !value.IsLiveJson)
+        // A value that may be written as raw text makes the document text that is not JSON: a CASE of a string and JSON_QUERY writes the
+        // string unquoted (observed: Json_modify_writes_a_value_whose_json_form_differs_by_row_as_raw_text_where_it_is_not_json).
+        if (WrittenRaw(value, Text(call.Parameters[2]), At(call.Parameters[2]), modified: true) is { } raw)
+            return Value.Unknown(raw);
+
+        // It reads the document only as far as its path takes it, and gives the rest back as it is, with no error (observed:
+        // A_value_that_may_be_json_is_written_into_a_document_as_it_is, the forms whose name has modify_text).
+        if (!document.IsSurelyJson && document.Shape is not JsonTextShape && Strip(call.Parameters[0]) is not NullLiteral && DocumentOf(call.Parameters[0], () => document, out _) is null)
         {
-            return Value.Unknown(Unsupported(
-                reason,
-                $"{Text(call)} writes {Text(call.Parameters[2])}, whose JSON form is not known, so what it makes may not be JSON: {detail}",
-                At(call)));
+            return Value.Unknown(new UnknownShape(
+                IrUnknownReason.JsonShapeUnknown,
+                $"{Text(call)} modifies text that isn't known to be JSON. SQL Server reads it only as far as the path takes it and gives the rest back as it is, so the result may not be JSON. "
+                    + "Write json_query around the document, which gives JSON, NULL or an error.",
+                At(call))
+            { IsWrittenRaw = true });
         }
-        return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape.Stated(), value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true) { IsLongJson = true };
+
+        return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape.Stated(), value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true) { IsLongJson = true, IsTypeJson = OfTypeJson(call.Parameters[0], document, scope) };
     }
 
     /// <summary>
@@ -77,7 +85,7 @@ internal sealed partial class Typer
         var document = Expression(call.Parameters[0], scope);
         if (document is { Shape: UnknownShape, IsLiveJson: false })
             return document;
-        if (!IsJsonTyped(call.Parameters[0], scope))
+        if (OfTypeJson(call.Parameters[0], document, scope) is not true)
             return NotModelled(call, "its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.");
         var (values, unknown) = Arguments(call.Parameters.Skip(1), scope);
         if (unknown is not null)
@@ -93,28 +101,6 @@ internal sealed partial class Typer
             ScalarType.Of(BuiltInType.Int),
             NullReasons.Join(document.NullableBecause, [new IrNullReason(IrNullRule.JsonNullOrAbsent, At(call).ToString()) { Detail = "NULL where the path finds nothing" }]),
             call);
-    }
-
-    /// <summary>
-    /// Whether an expression is of the type <c>json</c>: a table's column or a variable declared so, a constructor
-    /// <c>RETURNING json</c> or a conversion to it. Live JSON is not enough, since a FOR JSON subquery is <c>nvarchar(max)</c>.
-    /// Of anything else the type isn't known here (a derived table's column, json_query), so it claims nothing. This is the
-    /// type alone: a conversion of text that isn't live JSON is of the type json, but its value is unknown where it is typed.
-    /// </summary>
-    private bool IsJsonTyped(ScalarExpression expression, ReadScope scope)
-    {
-        var declared = Strip(expression) switch
-        {
-            ColumnReferenceExpression column => binder.Resolve(column, scope.Bound) is TableColumn { Column: { IsComputed: false, Type: var type } } ? type : null,
-            VariableReference variable => Binder.Resolve(variable, scope.Names) switch
-            {
-                ParameterVariable parameter => parameter.Parameter.Type,
-                LocalVariable local => local.Type,
-                _ => null,
-            },
-            _ => null,
-        };
-        return (declared is null ? LiveJsonType(expression) : SchemaRules.ResolveType(model, declared)?.Scalar)?.Type == BuiltInType.Json;
     }
 
     /// <summary>
@@ -156,13 +142,14 @@ internal sealed partial class Typer
     /// </summary>
     private Value? PathRefused(FunctionCall call, Value document, Value path, bool modify)
     {
-        if (document.Shape is UnknownShape && !document.IsLiveJson)
+        var surelyJson = modify && document.IsSurelyJson;
+        if (document.Shape is UnknownShape && !surelyJson && !document.IsLiveJson)
             return document;
         if (LiteralOf(call.Parameters[1]) is (StringLiteral written, false) && OtherText(model, written) is { } other)
             return Value.Unknown(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(call)} has a path that may not be the one written: {other}.", At(call)));
         if (path.Shape is UnknownShape)
             return path;
-        if (!document.IsLiveJson && Strip(call.Parameters[0]) is not NullLiteral && StringOf(document) is null)
+        if (!document.IsLiveJson && !surelyJson && Strip(call.Parameters[0]) is not NullLiteral && StringOf(document) is null)
             return NotModelled(call, "a document that is not a string or JSON is not modelled, and SQL Server refuses one.");
         if (Strip(call.Parameters[1]) is NullLiteral || StringOf(path) is null)
             return NotModelled(call, "a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.");

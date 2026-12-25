@@ -50,7 +50,7 @@ internal static class OpaqueSweep
     public static readonly string[] Operands =
     [
         "j", "CAST(j AS nvarchar(max))", "CAST(CAST(j AS nvarchar(max)) AS nvarchar(400))", "CAST(j AS varchar(5))",
-        "JSON_MODIFY(c, '$.b', 1)", "jn", "JSON_MODIFY(cn, '$.b', N'')", "CAST(jn AS nvarchar(max))", "JSON_OBJECT('k': 1)", "CAST(JSON_OBJECT('k': 1) AS nvarchar(max))",
+        "JSON_MODIFY(JSON_QUERY(c), '$.b', 1)", "jn", "JSON_MODIFY(JSON_QUERY(cn), '$.b', N'')", "CAST(jn AS nvarchar(max))", "JSON_OBJECT('k': 1)", "CAST(JSON_OBJECT('k': 1) AS nvarchar(max))",
         "tx", "ntx", "img", "h", "sv", "g", "gm", "CAST(sv AS nvarchar(400))",
     ];
 

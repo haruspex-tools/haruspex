@@ -27,7 +27,7 @@ public class UnknownCountTests
     [
         // A place whose type is unknown: counted before decision 0223 too.
         new Kind("a result column", "SELECT p.nope FROM kit.part AS p;", null, [("results[0][].nope", IrUnknownReason.UnresolvedColumn)]),
-        new Kind("a column of JSON a column holds", "SELECT (SELECT p.nope FROM kit.part AS p FOR JSON PATH) AS j;", null, [("results[0][].j<json>[].nope", IrUnknownReason.UnresolvedColumn)]),
+        new Kind("a column of JSON a column holds", "SELECT (SELECT p.nope + 1 AS nope FROM kit.part AS p FOR JSON PATH) AS j;", null, [("results[0][].j<json>[].nope", IrUnknownReason.UnresolvedColumn)]),
         new Kind("JSON whose shape isn't built here", "SELECT JSON_QUERY(p.spec) AS j FROM kit.part AS p;", null, [("results[0][].j", IrUnknownReason.JsonShapeUnknown)]),
         new Kind("whole result sets", "EXEC ('SELECT 1');", null, [("results", IrUnknownReason.DynamicSql)]),
         new Kind("a query file's parameter, selected", null, "SELECT @x AS x;", [("parameters.@x", IrUnknownReason.UndecidedParameter), ("results[0][].x", IrUnknownReason.UndecidedParameter)]),

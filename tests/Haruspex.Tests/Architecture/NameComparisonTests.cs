@@ -86,6 +86,7 @@ public class NameComparisonTests
         ["Haruspex.SqlServer.Inference/QueryLevels.cs"] = (1, BesideMay),
         ["Haruspex.SqlServer.Inference/ReceivingVariable.cs"] = (1, Collation),
         ["Haruspex.SqlServer.Inference/RestCalls.cs"] = (1, Http),
+        ["Haruspex.SqlServer.Inference/SeveralObjects.cs"] = (3, Guarded),
         ["Haruspex.SqlServer.Inference/TempColumn.cs"] = (1, Guarded),
         ["Haruspex.SqlServer.Inference/Typer.Binary.cs"] = (1, System),
         ["Haruspex.SqlServer.Inference/Typer.FunctionTable.cs"] = (3, System),

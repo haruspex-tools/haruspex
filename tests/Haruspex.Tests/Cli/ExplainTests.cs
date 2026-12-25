@@ -73,6 +73,20 @@ public class ExplainTests
     }
 
     [Fact]
+    public void A_field_of_a_view_sql_server_refuses_is_explained_by_the_refusal_and_asks_for_no_declaration()
+    {
+        using var folder = Generated("CREATE VIEW shop.pair AS SELECT o.order_id AS id, o.order_id AS id FROM shop.customer_order AS o;\nGO\nCREATE PROCEDURE shop.read_pair AS SELECT p.id FROM shop.pair AS p;");
+
+        var (exitCode, output, _) = Run(folder, "explain", "shop.read_pair", "id");
+
+        Assert.Equal(0, exitCode);
+        Assert.StartsWith("shop.read_pair id: unknown (refused)", output, StringComparison.Ordinal);
+        Assert.Contains("unknown refused: the database refuses the SQL it comes from, or may, when that is created or when it runs", output, StringComparison.Ordinal);
+        Assert.Contains("to change it: change the SQL, or the declared compatibility level, as the unknown's detail says", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("declare the results", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_parsed_text_whose_culture_may_be_null_is_never_said_to_be_null_for_it()
     {
         // A NULL culture is an error (9818), not a NULL result (observed: A_null_culture_is_an_error_for_parse_and_try_parse_never_null).

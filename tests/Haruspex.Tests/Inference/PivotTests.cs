@@ -164,7 +164,7 @@ public class PivotTests
     private static void Refused(IrDocument doc, string why)
     {
         Assert.NotEmpty(doc.Unknowns);
-        Assert.All(doc.Unknowns, u => Assert.Equal(IrUnknownReason.UnsupportedSource, u.Reason));
+        Assert.All(doc.Unknowns, u => Assert.Equal(IrUnknownReason.Refused, u.Reason));
         Assert.All(doc.Unknowns, u => Assert.Contains(why, u.Detail, StringComparison.Ordinal));
     }
 

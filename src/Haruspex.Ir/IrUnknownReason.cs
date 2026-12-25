@@ -15,7 +15,7 @@ public enum IrUnknownReason
     /// </summary>
     Redefined,
 
-    /// <summary>A query form that is not modelled yet, such as a CTE or <c>UNION</c>.</summary>
+    /// <summary>A query form that is not modelled yet, such as <c>GROUP BY ALL</c> or <c>WITH XMLNAMESPACES</c>.</summary>
     UnsupportedQuery,
 
     /// <summary>An expression or function that is not modelled yet.</summary>
@@ -109,4 +109,11 @@ public enum IrUnknownReason
     /// different things. A declaration in the file decides it instead.
     /// </summary>
     UndecidedParameter,
+
+    /// <summary>
+    /// The database refuses the SQL the value or the result comes from (0.49): it refuses to create the object, or creates it and
+    /// fails when it reaches the statement; or it may, where which of the two isn't sure, or where the collation may take two names for one.
+    /// The unknown's detail says which, the error and what to change. No declaration makes such SQL run.
+    /// </summary>
+    Refused,
 }

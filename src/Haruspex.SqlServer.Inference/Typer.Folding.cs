@@ -149,7 +149,10 @@ internal sealed partial class Typer
     private static bool IsMaxString(DataTypeReference type) =>
         type is SqlDataTypeReference { SqlDataTypeOption: SqlDataTypeOption.NVarChar or SqlDataTypeOption.VarChar, Parameters: [MaxLiteral] };
 
-    /// <summary><c>json_object</c> or <c>json_array</c>, not <c>RETURNING json</c>: JSON of type <c>nvarchar(max)</c>.</summary>
+    /// <summary>
+    /// <c>json_object</c> or <c>json_array</c>, not <c>RETURNING json</c>: JSON of type <c>nvarchar(max)</c>, but where a value given to it is
+    /// of the type <c>json</c> (<see cref="Value.IsTypeJson"/>), which the rules that ask this rule out first.
+    /// </summary>
     private static bool IsTextConstructor(FunctionCall call) =>
         call.CallTarget is null && call.ReturnType is not { Count: > 0 }
         && BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) is { } scalar
@@ -187,7 +190,7 @@ internal sealed partial class Typer
     /// <c>A_case_directly_a_column_of_for_json_is_text_in_a_nested_path_a_function_and_a_batch</c>). So it is text where the
     /// server never folds it when it derives a type (<see cref="NeverFoldsToOneResult"/>) and a result is JSON of type
     /// <c>nvarchar(max)</c> (<see cref="MaxJson"/>). A set operation's FOR is on the set operation, not on its last query, in a
-    /// statement, and SQL Server refuses it anywhere else (1086), so the query's own FOR says it.
+    /// statement, and anywhere else SQL Server refuses it (1086), or it is that query's alone, so the query's own FOR says it.
     /// </summary>
     private bool NestsAsTextInForJson(TSqlFragment at, ReadScope scope) =>
         scope.Query is { ForClause: JsonForClause } query
@@ -241,10 +244,10 @@ internal sealed partial class Typer
             : null;
     }
 
-    /// <summary>Whether <paramref name="result"/>, which is JSON or the NULL literal, may be JSON of a type shorter than <c>nvarchar(max)</c>.</summary>
+    /// <summary>Whether <paramref name="result"/>, which is JSON not of the type <c>json</c> or the NULL literal, may be JSON of a type shorter than <c>nvarchar(max)</c>.</summary>
     private bool MayBeShort(ScalarExpression result, ReadScope scope) =>
-        Strip(result) is not NullLiteral && !MaxJson(result, scope) && !IsJsonTyped(result, scope)
-        && !(LiveJsonType(result) is { IsMax: true } type && type.Type == BuiltInType.NVarChar);
+        Strip(result) is not NullLiteral && !MaxJson(result, scope)
+        && !(ConvertedTo(result) is { IsMax: true } type && type.Type == BuiltInType.NVarChar);
 
     /// <summary>
     /// Whether the plan never folds a CASE to one result: every condition compares a stored column with a literal other than NULL, or tests

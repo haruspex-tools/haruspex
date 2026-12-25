@@ -190,9 +190,9 @@ internal sealed partial class Typer
         }
 
         if (!column.IsComputed && SchemaRules.ResolveType(model, column.Type)?.Type == BuiltInType.Json)
-            return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{where} is a json column: its shape is in the data.", column.At), because, IsLiveJson: true) { IsLongJson = true };
+            return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{where} is a json column: its shape is in the data.", column.At), because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
         if (!column.IsComputed && VectorShape(SchemaRules.ResolveType(model, column.Type)?.Scalar, column.At) is { } vector)
-            return new Value(vector, because, IsLiveJson: true);
+            return new Value(vector, because, IsLiveJson: true) { IsTypeJson = false };
 
         var shape = ColumnShape(table, table.Name, column);
         return shape is UnknownShape unknown ? Value.Unknown(unknown) : Value.Computed(shape, because);
@@ -219,7 +219,7 @@ internal sealed partial class Typer
         // No reader reaches this with a repeated name today: the walker blocks such a statement first (Walker.Blocked), and a view
         // or function gives its own reason first (NotCreated). It stays, so that a new reader can't let the later CTE win.
         if (CommonTables.Repeated(with, model.Names) is var (repeated, why))
-            return failed(Unsupported(IrUnknownReason.UnsupportedQuery, $"This query is not typed: {why}.", At(repeated)));
+            return failed(Unsupported(IrUnknownReason.Refused, $"This query is not typed: {why}.", At(repeated)));
 
         var bound = binder.BindWith(with, at.Names);
         var scope = at.In(QueryScope.Empty(null, bound.Names));
@@ -240,7 +240,7 @@ internal sealed partial class Typer
         if (!symbol.IsRecursive)
         {
             var row = Query(bound.Query, scope);
-            return ForXmlRelation(symbol, symbol.Definition.QueryExpression, symbol.Definition.Columns, row) ?? Holds(symbol, row) ?? Unlisted(name, row, at);
+            return ForXmlRelation(symbol, symbol.Definition.QueryExpression, symbol.Definition.Columns, row) ?? (Holds(symbol, row) is { } relation ? relation with { CommittedRows = row.CommittedRows } : Unlisted(name, row, at));
         }
 
         // A recursive CTE is an anchor member, then recursive members, each joined by UNION ALL; SQL Server refuses any
@@ -393,7 +393,7 @@ internal sealed partial class Typer
         if (ForXmlRelation(derived, derived.Syntax.QueryExpression, derived.Syntax.Columns, row) is { } built)
             return built;
         return Holds(derived, row) is { } relation
-            ? relation with { Rows = row.Rows, AtLeastOne = row.Rows == IrCardinality.One }
+            ? relation with { Rows = row.Rows, CommittedRows = row.CommittedRows, AtLeastOne = row.Rows == IrCardinality.One }
             : Unlisted(name, row, at);
     }
 
