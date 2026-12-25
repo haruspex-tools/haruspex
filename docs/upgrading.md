@@ -181,8 +181,9 @@ examples of what 0.1.0 does, not all of it:
   relied on the claim may no longer compile.
   - **An expression over a `json` column, or over a column of a type haruspex doesn't model** (`text`, `ntext`, `image`, `sql_variant`, `hierarchyid`,
     `geography`, `geometry` or a CLR type), took on what is known of the column: that it is JSON, or is never null. `DATALENGTH(doc)` was JSON text, and a
-    `CASE` without an `ELSE` was never null. A function that reads such a column is unknown now and may be null, and so is `LAG` or
-    `FIRST_VALUE` over one. A project that fails on unknowns can now fail where the claim was wrong and nothing said so. Give the
+    `CASE` without an `ELSE` was never null. Now a function that reads such a column is unknown and may be null, but for the few whose
+    result doesn't rest on what it holds: `DATALENGTH` is an `int`, and so is a checksum the server takes of one. `LAG`, `LEAD`, `FIRST_VALUE` and
+    `LAST_VALUE` of a `json` column are JSON, and of the other types unknown. A project that fails on unknowns can now fail where the claim was wrong and nothing said so. Give the
     result's type in the config file, or, for a `json` column, read it through `CAST(doc AS nvarchar(max))`, which is a string to such a function.
   - **A function over JSON text that isn't a column**, such as `LOWER(JSON_MODIFY(doc, '$.a', 1))`, is unknown now where it was JSON text, since most
     functions may leave text that isn't JSON. A `CASE` that gives the text or NULL still gives JSON text.
@@ -194,6 +195,16 @@ examples of what 0.1.0 does, not all of it:
     `json` value is of that type too. The key is now what the results hold, so code that parsed the string reads the object instead.
     Beside text that may not be JSON it is unknown, and so is `COALESCE(JSON_ARRAY(t.doc), N'none')` returned as a column. So is
     `DATALENGTH` of such a choice, which was a `bigint` and is an `int`.
+  - **A number that a value of the type `json` can't hold.** SQL Server leaves out a `float`, a `real` or an item of a vector past the range
+    of a decimal of 10 places where the caller's `ANSI_WARNINGS` and `ARITHABORT` are off, so `JSON_ARRAY(t.score, t.doc)`, where `score` is a `float`
+    and `doc` a `json` column, may hold one item. It is now an array of one or two items, not a pair; the key of such a
+    number in `JSON_OBJECT`, and each key after it, may be left out; a vector converted to `json` may hold
+    fewer items than it has dimensions; and `JSON_MODIFY` of a value of the type `json` that writes such a number gives JSON whose shape
+    isn't known. Declare either option on in the config file, or convert the number to a decimal, to keep the claims.
+  - **`JSON_QUERY` of an item of a `JSON_ARRAY` whose earlier items may be NULL,** and `OPENJSON … WITH … AS JSON` over one, claimed only the items whose
+    shape is known: `JSON_QUERY(JSON_ARRAY(JSON_QUERY(CASE … END), t.doc), '$[0]')` finds `doc` where the first is NULL and left out. It is unknown now.
+  - **`'$' AS JSON` in `OPENJSON … WITH` over an object held as text** was claimed to be the object, and SQL Server gives NULL. It is unknown now, saying so.
+    Over an array, or an object of the type `json`, the claim was right and stays.
   - **A column declared `json` in `OPENJSON … WITH`, without `AS JSON`,** put inside other JSON, was a string where the server parses the string and
     writes the object or the array it holds. The key is unknown now, and so is `DATALENGTH` of the column.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.

@@ -136,11 +136,19 @@ LEN({0})
     CAST(j AS varchar(5)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(jn AS nvarchar(max)) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
 DATALENGTH({0})
+    j -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(j AS nvarchar(max)) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(j AS varchar(5)) -> int number/int32 {[-2147483648 2147483647]}, never null
+    jn -> int number/int32 {[-2147483648 2147483647]}
     CAST(jn AS nvarchar(max)) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
+    tx -> int number/int32 {[-2147483648 2147483647]}, never null
+    ntx -> int number/int32 {[-2147483648 2147483647]}, never null
     img -> int number/int32 {[-2147483648 2147483647]}, never null
+    h -> int number/int32 {[-2147483648 2147483647]}, never null
+    sv -> int number/int32 {[-2147483648 2147483647]}, never null
+    g -> int number/int32 {[-2147483648 2147483647]}, never null
+    gm -> int number/int32 {[-2147483648 2147483647]}, never null
 REPLACE({0}, 'a', 'b')
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(4000) string {length<=4000}, never null
@@ -650,16 +658,22 @@ CHECKSUM({0})
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(j AS varchar(5)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(jn AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
+    h -> int number/int32 {[-2147483648 2147483647]}, never null
+    sv -> int number/int32 {[-2147483648 2147483647]}, never null
 CHECKSUM({0}, id)
     CAST(j AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(j AS varchar(5)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(jn AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
+    h -> int number/int32 {[-2147483648 2147483647]}, never null
+    sv -> int number/int32 {[-2147483648 2147483647]}, never null
 BINARY_CHECKSUM({0})
     CAST(j AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(j AS varchar(5)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(jn AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
+    h -> int number/int32 {[-2147483648 2147483647]}, never null
+    sv -> int number/int32 {[-2147483648 2147483647]}, never null
 ISNUMERIC({0})
     CAST(j AS nvarchar(max)) -> int number/int32 {[0 1]}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> int number/int32 {[0 1]}, never null
@@ -949,20 +963,28 @@ MAX({0}) OVER (PARTITION BY id)
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
 FIRST_VALUE({0}) OVER (ORDER BY id)
+    j -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     img -> image bytes, never null
 LAST_VALUE({0}) OVER (ORDER BY id)
+    j -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     img -> image bytes, never null
 LAG({0}) OVER (ORDER BY id)
+    j -> json text
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}
+    jn -> json text
     img -> image bytes
 LEAD({0}, 1, {0}) OVER (ORDER BY id)
+    j -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     img -> image bytes, never null
 PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY {0}) OVER ()
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null

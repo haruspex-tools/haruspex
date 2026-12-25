@@ -310,7 +310,8 @@ internal sealed class FunctionSummaries
             return HoldsAnyJson(resolved) ? declaredOnly with { Content = new NeverShape(at) } : declaredOnly;
 
         var parameters = function.Parameters.ToEquatableMap(p => new LocalName(p.Name), p => Parameter(p, nullOnNull, summaries.DeclaredParameters.Content(p, function.Span)));
-        var value = new Typer(model, function.Span, SchemaSearch.Within(function), summaries, parameters, function.AnsiNullsOff, uncommitted).Return(expression, function.Parameters);
+        var typer = new Typer(model, function.Span, SchemaSearch.Within(function), summaries, parameters, function.AnsiNullsOff, uncommitted);
+        var value = typer.HeldInJson(typer.Return(expression, function.Parameters), returnsJson);
 
         var content = !HoldsAnyJson(resolved) ? null : value switch
         {

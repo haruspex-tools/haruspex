@@ -3068,7 +3068,18 @@ rule does, which claims neither. No level from 130 to 170 differs, and SQL Serve
 | a column of `OPENJSON … WITH` | as it is declared, with `AS JSON` or without; without it, a string is parsed into the type (`Openjson_parses_a_string_into_a_json_column_and_gives_null_for_null_an_object_or_an_array`) |
 | `CASE`, `IIF`, `CHOOSE`, `COALESCE`, `UNION ALL` | where any result is (`One_json_value_makes_a_case_a_coalesce_and_a_union_all_json_and_datalength_of_it_an_int`) |
 | `ISNULL` | as its first argument is, or as its second where the first is the NULL literal |
+| `LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE` | as their first argument is |
 | a vector, a graph table's id | no |
+
+`json_array` of the type `json` leaves out a `float`, a `real` or a `sql_variant` holding one past the range `json` writes, under
+`NULL ON NULL` too, with the caller's `ANSI_WARNINGS` and `ARITHABORT` off
+(`A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json`). So unless one of the two is declared on, an array given such a
+value, or one whose type isn't known, is an array of the values' types and not a tuple. `json_object` leaves out the number's key
+(`Json_object_of_the_type_json_leaves_out_the_key_of_a_number_past_its_range`), so the key is left out for the reason `arithmetic-overflow`; under
+`NULL ON NULL` a number that may be NULL gives a key that may be left out or null. Where a key that is written comes after the number, the server makes a
+document it can't write out (13643, which may end the connection), and `json_value`, `json_query` and `json_path_exists` find no key after the number.
+`json_modify` that takes the number's key out gives the document without them. So each key after such a number may be left out too. That was observed
+by hand at levels 130 to 170 on a server used for nothing else, and no test runs it, since a test may share its server.
 
 So a CASE, an IIF, a COALESCE and a `UNION ALL` with a result of the type `json` are live JSON of what all their results hold, joined, where each result is
 JSON or NULL (`Typer.OfOneTypeJson`). Text beside it that may not be JSON is converted to `json` or fails (13609), which is not modelled yet, and nor is
@@ -3512,9 +3523,13 @@ A recursive node or an unknown is not walked, and the function falls back to its
 - **`json_query` with a path** gives the object or array there, of the schema's type, live; a union keeps its objects and arrays
   (`Json_query_with_a_path_gives_the_object_or_array_there_and_null_under_lax_for_anything_else`). A path that never finds one is
   unknown, saying so (every call is NULL, or under strict an error); so is a path that isn't a literal or isn't read, and JSON
-  whose shape isn't known.
+  whose shape isn't known. A union that holds a variant not known is not known either: the first item of
+  `json_array(json_query(CASE … END), t.doc)` is `doc` where the `CASE` is NULL and left out
+  (`A_path_to_an_item_that_closes_up_over_a_null_finds_the_one_after_it`).
 - **`OPENJSON` at a row path** opens only an object or array there (`Openjson_opens_only_an_object_or_array_at_its_path`); an
-  object of no keys has no rows, and under strict is refused as a scalar is.
+  object of no keys has no rows, and under strict is refused as a scalar is. The object it opens is its one row, and a `WITH` column
+  `'$' AS JSON` gives that object only from the type `json`: held as text it is NULL, or an error under strict
+  (`Openjson_gives_the_object_it_opens_as_json_only_from_the_type_json`), and so NULL or the object where the type isn't known.
 - **A `WITH` column is typed by its declared SQL type, never by the schema**
   (`Openjson_with_under_a_strict_path_errs_where_nothing_is_there_but_gives_null_for_null`). Where every row has a scalar there
   that is never `null` (or the path is strict), it is never NULL when its conversion keeps the value (into its own type, or a
@@ -3841,7 +3856,9 @@ is an error; the `TRY_` forms add `failed-conversion`. A vector of n converts to
 error. A vector converted to text is that text, a `TRY_` form adding `failed-conversion` for text too long for the string,
 and to `json` the array. `json` writes each item as a decimal of 10 places, so an item past that range is an error by
 default, under `TRY_CAST` too, and is left out of the array with the caller's `ANSI_WARNINGS` and `ARITHABORT` off: there
-the array holds at most n items. Any other conversion to or from a vector is refused, and stays unknown
+the array holds at most n items. The same holds wherever SQL Server converts a vector to `json` itself: beside a `json` value in a
+`CASE`, `IIF`, `CHOOSE`, `COALESCE`, `ISNULL` or `UNION ALL`, in a constructor of the type `json`, and as the value of a function that
+returns `json` (`Typer.HeldInJson`, `A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json`). Any other conversion to or from a vector is refused, and stays unknown
 (`A_conversion_to_a_vector_is_an_error_for_text_that_is_not_one_and_null_under_try_cast`,
 `A_vector_converts_to_text_or_json_and_to_nothing_else`).
 
@@ -4081,7 +4098,14 @@ and a `WINDOW` clause no `OVER` names among them, refuses the module for itself,
   caller's options (`arithmetic-overflow`), as for `CHARINDEX`'s start
   (`A_start_or_length_past_int_overflows_in_charindex_substring_left_and_right_and_one_not_a_number_is_refused`).
 - **`LEN`** (of a string) and **`DATALENGTH`** (of any scalar): `int`, `bigint` over max. `LEN` ignores trailing spaces
-  (`Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces`).
+  (`Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces`). `DATALENGTH` of a `json`, `text`, `ntext`,
+  `hierarchyid`, `sql_variant`, `geography`, `geometry` or `vector` is `int` too, NULL only when that is, whatever it holds, and with no
+  range, since it counts the form the server stores
+  (`Datalength_is_an_int_over_every_type_without_a_scalar_model_and_null_only_when_its_argument_is`). Its type has to be known exactly
+  (`Typer.Opaque`): JSON held as `nvarchar(max)` gives a `bigint`, so of JSON built here it stays unknown, and so it does of a
+  `hierarchyid` or a spatial value read through anything but its own column or variable. An alias type is read as the type under it.
+  One can be made over `text`, `ntext` and `sql_variant`, and over no other of these types
+  (`Datalength_of_an_alias_type_is_an_int_as_of_the_type_under_it_and_only_four_of_these_types_take_one`).
 - **`REPLACE`**: `varchar(8000)`, `nvarchar(4000)` if any argument is national, max only when the string searched is
   (`Replace_widens_to_8000_bytes_unless_its_string_is_max`).
 - **`STRING_ESCAPE(s, 'json')`**: `nvarchar(max)`. **`FORMATMESSAGE(format, …)`** with a string format: `nvarchar(4000)`, NULL
@@ -4527,7 +4551,10 @@ says why each claims what it does.
   (`Format_refuses_a_value_that_is_not_a_number_or_a_date_and_a_format_or_culture_that_is_not_a_string`).
 - **`CHECKSUM(…)`** and **`BINARY_CHECKSUM(…)`**, of arguments or of every column (`*`): `int`, never null, over NULL arguments
   too. `CHECKSUM` refuses `xml`, `json`, `text`, `ntext`, `image`, a spatial or vector value and the NULL literal (8116);
-  `BINARY_CHECKSUM` skips them, and is refused only when given nothing else (8184). A call it refuses is not modelled; the `*`
+  `BINARY_CHECKSUM` skips them, and is refused only when given nothing else (8184). Both read a `hierarchyid` and a `sql_variant`
+  (`Checksum_and_binary_checksum_read_a_hierarchyid_and_a_sql_variant_and_no_other_type_without_a_scalar_model`), and an alias type is read as the type under it
+  (`A_checksum_of_an_alias_type_reads_skips_or_refuses_it_as_the_type_under_it`). A call either
+  refuses is not modelled, and nor is one of a value whose type isn't known exactly (`Typer.Opaque`); the `*`
   form is typed without checking the columns, since a table holding one it refuses gives no value at all
   (`Checksum_and_binary_checksum_are_int_never_null_even_over_only_nulls`).
 - **`ISNUMERIC(x)`** of a string, a number, a `bit`, binary, a `uniqueidentifier`, a `datetime` or a `smalldatetime`, or the NULL
@@ -4614,6 +4641,11 @@ the server refuses (8116), and those are not modelled; so is a literal path it c
   | with `append`, an array | the value added as its last item, `null` for NULL | the same |
   | with `append`, a missing key whose object is there | an array of the value | an error |
   | with `append`, anything else | nothing changes | an error (13621) |
+
+  A document of the type `json` doesn't write a `float` or a `real` past the range of its decimals of 10 places. By default that is an
+  error, and with the caller's `ANSI_WARNINGS` and `ARITHABORT` off a new key holds `null` and anything else stays as it was
+  (`Json_modify_of_the_type_json_does_not_write_a_number_past_its_range`). So unless one of the two is declared on, a write of such
+  a number, of a `sql_variant` or of a value whose type isn't known gives JSON whose shape is unknown.
 
   The value is written as `FOR JSON` writes it (`Json_modify_writes_a_value_as_for_json_does_a_string_escaped_and_json_nested`): a
   string escaped, JSON nested, `bit` as `true` or `false`. A value that may be written raw (a `CASE` of a string and
@@ -4840,6 +4872,11 @@ holds the current row. Observed in `FunctionObservationTests`.
   the current one's peers (with it) are read, the current row among them
   (`A_frame_that_may_leave_out_the_current_row_can_be_empty_and_give_null_over_a_never_null_column`).
 - **`FIRST_VALUE`**, **`LAST_VALUE`**: the argument, with its facets, and `empty-frame`.
+- **Over the type `json`**, these two, `LAG` and `LEAD` give `json`, which nests as JSON wherever it goes, so each is live JSON of what its
+  argument holds ("The type of JSON"), NULL as over a scalar
+  (`The_window_functions_that_give_a_value_back_give_json_that_nests_as_json`). A default that is a string is parsed: what it holds is
+  known only for a literal or JSON traced here, and text that isn't JSON is an error (13609), never NULL
+  (`A_text_default_of_lag_and_lead_over_json_is_parsed_or_is_an_error_and_any_other_is_refused`). Over JSON held as text none is modelled.
 - **Another row's value.** `FIRST_VALUE`, `LAST_VALUE`, and `LAG` and `LEAD` unless the offset is 0, read their value in another
   row than the current one, so what a `CASE` or `IIF` branch proved of the current row's columns, rows and aggregates doesn't
   hold there: `CASE WHEN x IS NOT NULL THEN LAG(x, 1, 0) OVER (ORDER BY id) END` is NULL where the row before has a NULL `x`.
