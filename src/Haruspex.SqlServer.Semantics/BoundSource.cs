@@ -37,6 +37,9 @@ public sealed record BoundSource(string? Alias, SourceTarget Target, OptionalSid
     /// </summary>
     public bool NamesSynonym { get; init; }
 
+    /// <summary>Whether it is written as one of the system's views (<c>sys.objects</c>, <c>INFORMATION_SCHEMA.TABLES</c>), which the project may not hold and no column of which is masked.</summary>
+    public bool IsSystemView => Syntax is NamedTableReference { SchemaObject.SchemaIdentifier.Value: { } schema } && SystemViews.IsSystemSchema(schema);
+
     /// <summary>
     /// Whether it is read through a synonym, with an alias or without. SQL Server checks a column against the synonym's target
     /// when the module is created, if the target is there then (207 at CREATE for one it lacks), and defers the statement if it

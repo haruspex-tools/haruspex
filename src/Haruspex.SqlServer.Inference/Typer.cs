@@ -637,7 +637,12 @@ internal sealed partial class Typer(
     {
         if (!masksOnly)
             summaries.NotFound.Record(unbound, column, scope.Bound);
-        return Value.Unknown(Unknown(unbound.Problem));
+        var value = Value.Unknown(Unknown(unbound.Problem));
+
+        // A column's property names no column, and the column it is read from is read for its mask (MaskingOperands).
+        return (unbound is MissingColumn && binder.ColumnOfProperty(column, scope.Bound) is not null) || unbound is UnboundSource { Source.IsSystemView: true }
+            ? value
+            : TakenAsMasked(value, $"{Text(column)}, which isn't found", At(column));
     }
 
     /// <remarks>
@@ -815,9 +820,9 @@ internal sealed partial class Typer(
 
             // A row unknown as a whole (GROUP BY ALL) gives its own reason, as it does for a derived table (Holds).
             if (row is { Unlisted: { } whole, Columns: [] })
-                return Value.Unknown(whole);
+                return TakenAsMasked(Value.Unknown(whole), UnreadSubquery, at);
             if (row is not { Unlisted: null, Columns: [var only] })
-                return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"A subquery of other than one listed column is not modelled: {Text(subquery)}", at));
+                return TakenAsMasked(Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"A subquery of other than one listed column is not modelled: {Text(subquery)}", at)), UnreadSubquery, at);
             if (only.Value.Shape is UnknownShape)
                 return only.Value;
             // A scalar subquery is not folded: (SELECT 1) counts an int's 10 digits beside a decimal (observed:
@@ -831,7 +836,7 @@ internal sealed partial class Typer(
         if (ForOf(query) is XmlForClause xml)
             return ForXmlValue(subquery, xml, scope);
         if (ForOf(query) is not JsonForClause json)
-            return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"A subquery with this FOR clause is not modelled: {Text(subquery)}", at));
+            return TakenAsMasked(Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"A subquery with this FOR clause is not modelled: {Text(subquery)}", at)), UnreadSubquery, at);
 
         // A FOR JSON subquery is JSON that an enclosing FOR JSON or constructor embeds without escaping, but only with
         // its array wrapper: WITHOUT_ARRAY_WRAPPER makes it text, escaped as a string wherever it nests, until json_query
@@ -994,12 +999,17 @@ internal sealed partial class Typer(
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"This form of call is not modelled: {Text(call)}", at));
 
         if (masksOnly)
-            return ByNameAlone(model.FindFunction(callee), at);
+            return IsColumnsMethod(call, scope) ? Value.Unknown(MaskOnly(at)) : ByNameAlone(model.FindFunction(callee), callee, at);
 
         // A function's body read in a statement that reads uncommitted reads its tables so too.
         var (result, why) = summaries.Function(callee, at, ReadUncommitted(scope), source);
         if (result is null)
-            return Value.Unknown(why!); // Never null: Find gives a return or why there is none.
+        {
+            var unknown = Value.Unknown(why!); // Never null: Find gives a return or why there is none.
+            return model.FindFunction(callee) is { } unread ? MaskedCall(unknown, unread, call)
+                : IsColumnsMethod(call, scope) ? unknown
+                : TakenAsMasked(unknown, $"{callee}, which isn't found", at);
+        }
 
         var because = new List<IrNullReason>(result.Content is null ? [new IrNullReason(IrNullRule.FunctionResult, at.ToString())] : result.NullableBecause);
 

@@ -82,6 +82,16 @@ names by `sql:column` (`A_method_or_property_is_masked_by_the_value_it_is_read_f
 `A_column_an_xml_method_s_path_names_masks_what_it_gives`). A list of operands by kind of expression could miss a kind, so any kind the rule doesn't name has every expression
 beneath it for operands: what isn't known is taken to pass a mask on.
 
+**What isn't found is taken to be masked,** where the source has any masked column. A column of a table the source lacks, one whose name only the collation decides, one
+behind a star over a missing table, a missing function, and a view or function whose body names something missing may each be a masked column, or read one
+(`What_is_not_read_may_be_masked`). So may a column that an XQuery path names in any way but the plain `sql:column("name")`: XQuery allows a comment, a quoted name and
+another prefix for the function's namespace, so a path that says `column` in any other way is taken to name a masked one, and so is one that holds a SQLCMD
+variable. The system's own views, temporary tables and table variables aren't: none of their columns is declared masked.
+
+**The assumption.** Where the source has no masked column at all, it is taken to be missing none. A project that leaves out a table with a masked column, and declares no
+masked column anywhere, may be told that JSON computed from it is JSON. The alternative takes those claims away from every project that reads a table it doesn't hold,
+most of which have no mask.
+
 It may claim less than the server gives. From level 150 the server inlines a user's function, and masks its result only where that comes from the
 argument, so `dbo.seven(m)`, whose body is `RETURN 7`, isn't masked there and is at 140
 (`A_users_function_is_masked_by_its_argument_as_the_level_inlines_it`). The level may not be known, and whether a call is inlined depends on more

@@ -18,6 +18,12 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     public IrCardinality Rows { get; init; } = IrCardinality.Many;
 
     /// <summary>
+    /// Where the columns aren't known, the masked column one of them may be, or be computed from, as <see cref="Value.MaskedBy"/> names it; null
+    /// where none may.
+    /// </summary>
+    public string? MaskedBy { get; init; }
+
+    /// <summary>
     /// Whether it always has a row: a query of exactly one row, or a VALUES list. On an OUTER APPLY's right side it is never
     /// null-extended (observed: An_ungrouped_aggregate_applied_gives_one_row_for_every_outer_row).
     /// </summary>

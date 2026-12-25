@@ -358,7 +358,7 @@ internal sealed partial class Typer
 
         // Reported where it is read, as a binding problem is; the detail names the statement that caused it.
         var value = values.Why is { } why
-            ? Value.Unknown(why with { At = at })
+            ? values.MaskedBy is { } by ? Value.Unknown(why with { At = at }).Masked(by, at) : Value.Unknown(why with { At = at })
             : ordinal >= 0 && values.Values is { } all ? all[ordinal]
             : throw new InvalidOperationException($"Binding could not list the columns of {Text(source.Syntax)}, whose values are known.");
         if (value.Shape is not UnknownShape && ordinal >= 0 && scope.Facts.Proved(source, new RelationColumnKey(ordinal)) != Facts.Proof.None)

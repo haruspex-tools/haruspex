@@ -216,6 +216,9 @@ examples of what 0.1.0 does, not all of it:
     keeps only its type, whether it may be null and its greatest length.
   - **JSON that holds what a method reads from a masked column.** `t.place.STAsText()`, `t.place.Lat` and `t.node.ToString()` as an argument of a call are masked now, and so are
     `{fn EXTRACT(YEAR FROM t.born)}` and `t.doc.value('sql:column("secret")', 'int')`, with the same exception.
+  - **JSON that holds what haruspex can't find, in a project with a masked column.** The column of a table the project doesn't have may be masked, so
+    `JSON_OBJECT('n': COUNT(g.secret))` over a missing `g` is unknown now, and so is one that calls a missing function, or a view or function whose body names something missing. A `FOR JSON` result
+    that holds a value it can't find is unknown as a whole. Add the missing object to the project, or declare `"unmask": true`. A project without a masked column keeps every claim.
   - **An inline function's parameter given a masked column of another type,** and what the function computes from it, claimed what the column
     can't promise a caller without `UNMASK`: a `char(20)` parameter's fixed length, or JSON that holds it. They claim no more than the mask now, with the same
     exception, and so does the name column of an `UNPIVOT` that lists a masked column, which was one of the listed names.

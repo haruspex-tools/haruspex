@@ -251,7 +251,11 @@ the differential tests hold every fixture's IR to the masks (`tests/fixtures/fit
   argument of a call that isn't modelled (`A_call_is_masked_by_any_argument`). So does the value a method or a property is read from
   (`A_method_or_property_is_masked_by_the_value_it_is_read_from_and_by_its_arguments`) and a column named by `sql:column` in the path of XML's `value()` or `query()`, wherever
   it stands there; the server masks nothing for one in a predicate, so that claims less (`A_column_an_xml_method_s_path_names_masks_what_it_gives`). A kind of expression the rule doesn't name has
-  every expression beneath it for operands. Each is read for its mask alone, by a typer that records nothing and
+  every expression beneath it for operands.
+- **What isn't found is taken to be masked** where the source has any masked column (`Typer.TakenAsMasked`): a column that can't be resolved, one of a relation whose columns
+  aren't known, a function that isn't there, a view or function whose body names a missing table or function, a subquery that isn't modelled, and a column that an
+  XQuery path names in any way but the plain one (`What_is_not_read_may_be_masked`). A temporary table, a table variable and the system's views are left out. Where the source
+  has no masked column, it is taken to be missing none (decision 0118). Each is read for its mask alone, by a typer that records nothing and
   enters no body (`Typer.UnreadMask`), so no warning, unknown or dependency comes of it. What only chooses, compares, orders or
   partitions doesn't mask (`What_only_chooses_or_orders_does_not_mask_the_result`). A user's function the server inlines, from level 150, is masked only where its result comes
   from the argument, and is taken to be masked at every level, which claims less

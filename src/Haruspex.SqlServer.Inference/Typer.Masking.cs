@@ -1,9 +1,9 @@
-using System.Net;
 using System.Text.RegularExpressions;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
@@ -64,7 +64,8 @@ internal sealed partial class Typer
         : MaskingOperands(expression, scope)
             .Where(o => !read.Any(r => ReferenceEquals(Strip(r), Strip(o))))
             .Select(o => MaskAlone(o, scope))
-            .FirstOrDefault(by => by is not null);
+            .FirstOrDefault(by => by is not null)
+            ?? (PathOf(expression) is { } path && UnreadPath(path) ? Taken("a column that an XQuery path names in a way that isn't read") : null);
 
     /// <summary>The masked column <paramref name="operand"/> comes from, read for that alone (<see cref="UnreadMask"/>); null when none.</summary>
     private string? MaskAlone(ScalarExpression operand, ReadScope scope)
@@ -102,7 +103,7 @@ internal sealed partial class Typer
                 "CHOOSE" => call.Parameters.Skip(1),
                 _ => Arguments(call, BuiltInFunctions.Named(name)?.KeywordArgument),
             },
-            FunctionCall call => [Target(call.CallTarget), .. Arguments(call, null), .. InPath(call)],
+            FunctionCall call => [FunctionSummaries.Callee(call) is { } callee && model.FindFunction(callee) is not null ? null : Target(call.CallTarget), .. Arguments(call, null), .. PathOf(call) is { } path ? ColumnsInPath(path) : []],
             UserDefinedTypePropertyAccess property => [Target(property.CallTarget)],
 
             // A column's property is parsed as a column with a part too many: r.place.Lat.
@@ -110,6 +111,9 @@ internal sealed partial class Typer
             LeftFunctionCall left => left.Parameters,
             RightFunctionCall right => right.Parameters,
             PartitionFunctionCall partition => partition.Parameters,
+
+            // The interval (SQL_TSI_DAY) is parsed as a column, and is a word of ODBC's.
+            OdbcFunctionCall { Name.Value: var name } odbc when Is(name, "TIMESTAMPADD") || Is(name, "TIMESTAMPDIFF") => odbc.Parameters.Skip(1),
             OdbcFunctionCall odbc => odbc.Parameters,
             AIGenerateEmbeddingsFunctionCall ai => [ai.Input, ai.OptionalParameters],
             AtTimeZoneCall zone => [zone.DateValue, zone.TimeZone],
@@ -132,7 +136,7 @@ internal sealed partial class Typer
             _ => ScalarsBeneath.Of(expression),
         };
 
-        // A user's function has its schema there, which is no column.
+        // The column a method or a property is read from; a user's function has its schema there, which is no column.
         static ScalarExpression? Target(TSqlFragment? target) => target switch
         {
             ExpressionCallTarget on => on.Expression,
@@ -140,11 +144,7 @@ internal sealed partial class Typer
             _ => null,
         };
 
-        // Not exist()'s path: what it finds is compared, not given.
-        static IEnumerable<ScalarExpression?> InPath(FunctionCall call) =>
-            call is { CallTarget: not null, Parameters: [StringLiteral path, ..] } && XmlMethods.Named(call.FunctionName.Value) is XmlMethod.Value or XmlMethod.Query
-                ? ColumnsInPath(path)
-                : [];
+        static bool Is(string? name, string function) => string.Equals(name, function, StringComparison.OrdinalIgnoreCase);
 
         static string? Named(FunctionCall call) => call.FunctionName?.Value;
 
@@ -152,14 +152,20 @@ internal sealed partial class Typer
             call.Parameters.Where((_, i) => i != keyword).Concat(call.JsonParameters.SelectMany(p => (ScalarExpression?[])[p.JsonKeyName, p.JsonValue]));
     }
 
+    /// <summary>The path of XML's <c>value()</c> or <c>query()</c>, which may give a column's value; null for any other call, <c>exist()</c> too, whose path is only compared.</summary>
+    private static StringLiteral? PathOf(ScalarExpression expression) =>
+        expression is FunctionCall { CallTarget: not null, Parameters: [StringLiteral path, ..] } call && XmlMethods.Named(call.FunctionName.Value) is XmlMethod.Value or XmlMethod.Query ? path : null;
+
     /// <summary>
     /// The columns an XML method's path names by <c>sql:column("r.price")</c>, wherever they stand in it. One in a predicate only
     /// chooses a node, and the server masks nothing for it (observed: <c>A_column_an_xml_method_s_path_names_masks_what_it_gives</c>), so
-    /// counting it claims less. A variable's value (<c>sql:variable</c>) is never masked.
+    /// counting it claims less. A variable's value (<c>sql:variable</c>) is never masked. Only the plain way to write it is read. XQuery has others (a
+    /// comment, a quoted name, a prefix of its own for the function's namespace), so a path that says <c>column</c> in any other way names
+    /// one that isn't known (<see cref="UnreadPath"/>).
     /// </summary>
     private static IEnumerable<ColumnReferenceExpression?> ColumnsInPath(StringLiteral path) =>
         SqlColumn().Matches(path.Value).Select(m => Placed(
-            [.. NamePart().Matches(WebUtility.HtmlDecode(m.Groups["name"].Value)).Select(p => new Identifier { Value = p.Value.StartsWith('[') ? p.Value[1..^1].Replace("]]", "]", StringComparison.Ordinal) : p.Value.Trim() })],
+            [.. NamePart().Matches(m.Groups["name"].Value).Select(p => new Identifier { Value = p.Value.StartsWith('[') ? p.Value[1..^1].Replace("]]", "]", StringComparison.Ordinal) : p.Value.Trim() })],
             path));
 
     /// <summary>A column of the name <paramref name="identifiers"/> spell, placed at <paramref name="at"/>; null for a name no column has.</summary>
@@ -171,8 +177,18 @@ internal sealed partial class Typer
         return AsColumn(parts);
     }
 
-    [GeneratedRegex("""sql:column\s*\((?:\s|\(:.*?:\))*(?:"(?<name>[^"]*)"|'(?<name>[^']*)')""", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    /// <summary>
+    /// Whether an XML method's path may name a column that <see cref="ColumnsInPath"/> doesn't give: it says <c>column</c>, whatever for, other than in
+    /// the way that reads, or holds a SQLCMD variable, whose text isn't known. The name can't be written without the word, since XQuery has no escape in a name.
+    /// </summary>
+    private static bool UnreadPath(StringLiteral path) =>
+        SqlcmdVariableReference.IsIn(path) || ColumnWord().Count(path.Value) > SqlColumn().Count(path.Value);
+
+    [GeneratedRegex("""\bsql:column\s*\(\s*(?:"(?<name>[^"&]*)"|'(?<name>[^'"&]*)')\s*\)""", RegexOptions.CultureInvariant)]
     private static partial Regex SqlColumn();
+
+    [GeneratedRegex("column", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex ColumnWord();
 
     [GeneratedRegex(@"\[(?:[^\]]|\]\])+\]|[^.\[\]]+", RegexOptions.CultureInvariant)]
     private static partial Regex NamePart();
@@ -204,26 +220,66 @@ internal sealed partial class Typer
     }
 
     /// <summary>What a scalar function gives where only masks are read: nothing known, counting a mask when its body may read one by name.</summary>
-    private Value ByNameAlone(Function? function, SourceLocation at)
+    private Value ByNameAlone(Function? function, ObjectName callee, SourceLocation at)
     {
-        if (function is not null && summaries.ReadsMasked(function) is { } by)
-            masked.Add(by);
-        return Value.Unknown(MaskOnly(at));
+        var unknown = Value.Unknown(MaskOnly(at));
+        if (function is null)
+            return TakenAsMasked(unknown, $"{callee}, which isn't found", at);
+        return summaries.ReadsMasked(function) is { } by ? unknown.Masked(by, at) : unknown;
     }
 
-    /// <summary>What a view holds where only masks are read: nothing known, counting a mask when it may read one by name.</summary>
-    private LocalRelationValues ByNameAlone(View view)
+    /// <summary>
+    /// What can't be read, which may read a masked column, as masked where any column may be: the server masks what is computed from it, and nothing
+    /// here says that it isn't (observed: <c>What_is_not_read_may_be_masked</c>). Taking it to be only claims less. Where the source holds no masked
+    /// column, it is taken to hold none that it lacks either (decision 0118).
+    /// </summary>
+    /// <param name="value">The value, unknown.</param>
+    /// <param name="what">What isn't read and why, for a message: <c>g.secret, which isn't found</c>.</param>
+    /// <param name="at">Where it is.</param>
+    private Value TakenAsMasked(Value value, string what, SourceLocation at) =>
+        summaries.AnyMask ? value.Masked(Taken(what), at) : value;
+
+    /// <summary>What <see cref="Value.MaskedBy"/> says of something that isn't read.</summary>
+    internal static string Taken(string what) => $"{what} and is taken to be masked";
+
+    /// <summary>
+    /// Whether a call written as one of a schema's function, which the project doesn't have, calls a method of a column in scope: <c>place.STAsText()</c>.
+    /// The column is read for its mask as an operand is (<see cref="MaskingOperands"/>).
+    /// </summary>
+    private bool IsColumnsMethod(FunctionCall call, ReadScope scope) =>
+        FunctionSummaries.Callee(call) is { } callee && model.FindFunction(callee) is null
+        && call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier: var parts } && AsColumn(parts) is { } column && binder.Resolve(column, scope.Bound) is not Unresolved;
+
+    private const string UnreadSubquery = "a subquery that isn't modelled";
+
+    /// <summary>
+    /// <paramref name="holds"/>, and, where its columns aren't known, the masked column one of them may be: what a view or a function may read by name
+    /// (<see cref="MaskedReaders"/>), what a rowset function's arguments give (<see cref="MaskedByArguments"/>), and for a query's rows or a function that
+    /// isn't found, whatever they read. A temporary table's and a table variable's are masked only as what was written to them, which isn't JSON computed
+    /// here, and a document's opened by <c>sp_xml_preparedocument</c> come from a variable.
+    /// </summary>
+    private LocalRelationValues MaskedWhereUnknown(RelationSymbol relation, LocalRelationValues holds)
     {
-        if (summaries.ReadsMasked(view) is { } by)
-            masked.Add(by);
-        return LocalRelationValues.Unknown(MaskOnly(view.Span.Start));
+        if (holds.Why is null || holds.MaskedBy is not null || !summaries.AnyMask)
+            return holds;
+        return holds with
+        {
+            MaskedBy = relation switch
+            {
+                TemporaryTable or TableVariable or OpenXmlCall or OpenJsonCall or SeriesCall or ChunksCall or XmlNodesCall or SplitCall or RegexpTableCall or SystemRowsetCall => null,
+                ViewRelation { View: var view } => summaries.ReadsMasked(view),
+                TableFunctionCall { Callee: KnownCallee { Function: var function } } => summaries.ReadsMasked(function),
+                _ => Taken($"{(relation.Name.Length > 0 ? relation.Name : "a derived table")}, whose columns aren't known,"),
+            },
+        };
     }
 
-    /// <summary>What a table-valued function gives where only masks are read: nothing known, counting a mask of its body's, by name, or of an argument's.</summary>
+    /// <summary>
+    /// What a table-valued function gives where only masks are read: nothing known, counting an argument's mask. Its body's is its columns', by name
+    /// (<see cref="MaskedWhereUnknown"/>).
+    /// </summary>
     private LocalRelationValues ByNameAlone(TableFunctionCall call, ReadScope scope)
     {
-        if (call.Callee is KnownCallee { Function: var function } && summaries.ReadsMasked(function) is { } by)
-            masked.Add(by);
         foreach (var argument in call.Syntax.Parameters.Where(p => p is not DefaultLiteral))
             Selected(argument, scope);
         return LocalRelationValues.Unknown(MaskOnly(At(call.Syntax)));
@@ -233,14 +289,14 @@ internal sealed partial class Typer
     private static UnknownShape MaskOnly(SourceLocation at) => new(IrUnknownReason.UnsupportedExpression, "read for its mask alone.", at);
 
     /// <summary>
-    /// The masked column <paramref name="bound"/> is, as <c>schema.table.column</c>, when a caller reads its mask: a table's column
+    /// The masked column <paramref name="bound"/> is, as a message names it, when a caller reads its mask: a table's column
     /// declared masked, unless the callers are declared to hold <c>UNMASK</c> (<see cref="Summaries.MasksApply"/>). Only a table of
     /// the schema is bound to a <see cref="TableColumn"/>. A body's own temporary table is not masked to the session that made it,
     /// which owns it (observed: <c>A_masked_column_of_a_temporary_table_is_not_masked_to_the_session_that_made_it</c>), so its
     /// values are masked only as what was written to it was; a view's column is masked by what its query reads.
     /// </summary>
     private string? MaskOf(TableColumn bound) =>
-        summaries.MasksApply && bound.Column.IsMasked ? $"{bound.Table.Name}.{bound.Column.Name}" : null;
+        summaries.MasksApply && bound.Column.IsMasked ? $"the masked column {bound.Table.Name}.{bound.Column.Name}" : null;
 
     /// <summary>
     /// Why a top-level <c>FOR JSON</c> query's text is not JSON for a caller without <c>UNMASK</c>: one of its values is JSON computed
@@ -256,7 +312,7 @@ internal sealed partial class Typer
         row.Columns.Select(c => c.Value).FirstOrDefault(v => v is { IsMasked: true } && (v.IsLiveJson || v.Why is not null)) is { MaskedBy: { } by }
             ? new UnknownShape(
                 IrUnknownReason.JsonShapeUnknown,
-                $"This FOR JSON nests JSON computed from the masked column {by}, which SQL Server writes as its mask without quotes for a caller without UNMASK, so its text is not JSON and the procedure's result sets cannot be listed. Declare \"unmask\": true in the config file's session if the callers hold UNMASK.",
+                $"This FOR JSON nests JSON computed from {by}, which SQL Server writes as its mask without quotes for a caller without UNMASK, so its text is not JSON and the procedure's result sets cannot be listed. Declare \"unmask\": true in the config file's session if the callers hold UNMASK.",
                 at)
             : null;
 
@@ -273,9 +329,11 @@ internal sealed partial class Typer
     /// <param name="call">The call.</param>
     private LocalRelationValues MaskedByArguments(IEnumerable<ScalarExpression?> arguments, ReadScope scope, LocalRelationValues rows, TSqlFragment call)
     {
-        if (rows.Values is not { } values || !summaries.MasksApply)
+        if (!summaries.MasksApply)
             return rows;
         var by = arguments.OfType<ScalarExpression>().Select(a => Expression(a, scope).MaskedBy).FirstOrDefault(b => b is not null);
+        if (rows.Values is not { } values)
+            return rows with { MaskedBy = by };
         return by is null ? rows : rows with { Values = [.. values.Select(v => v.Masked(by, At(call)))] };
     }
 

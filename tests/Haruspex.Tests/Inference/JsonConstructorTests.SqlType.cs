@@ -178,6 +178,47 @@ public partial class JsonConstructorTests
         Assert.True(doc.Objects.All(o => o.Results is null) || Field(doc, "r").Type is IrUnknownType);
     }
 
+    // Observed in Any_other_type_beside_json_is_refused_and_so_is_isnull_of_text_and_json.
+    [Theory]
+    [InlineData("j.id")]
+    [InlineData("0x01")]
+    [InlineData("CAST(j.id AS decimal(9,2))")]
+    [InlineData("CAST(j.id AS bit)")]
+    [InlineData("GETDATE()")]
+    [InlineData("NEWID()")]
+    [InlineData("CAST(j.note AS xml)")]
+    public void A_constructor_of_the_type_json_beside_what_does_not_convert_to_json_is_not_claimed_to_be_json(string other)
+    {
+        foreach (var from in (string[])[
+            $"(SELECT CASE WHEN j.id < 3 THEN json_object('a': j.body) ELSE {other} END AS v FROM dbo.j AS j) AS d",
+            $"(SELECT coalesce(json_object('a': j.body), {other}) AS v FROM dbo.j AS j) AS d",
+            $"(SELECT json_object('a': j.body) AS v FROM dbo.j AS j UNION ALL SELECT {other} FROM dbo.j AS j) AS d"])
+        {
+            var doc = Built($"(SELECT TOP (1) json_object('x': d.v) FROM {from})");
+            Assert.True(doc.Objects.All(o => o.Results is null) || Field(doc, "r").Type is IrUnknownType, from);
+        }
+    }
+
+    [Theory]
+    [InlineData("N'[]'", false)]
+    [InlineData("c.note", false)]
+    [InlineData("json_object('a': 1)", true)]
+    [InlineData("json_object('a': c.body)", true)]
+    public void A_union_with_json_that_may_be_of_the_type_json_is_claimed_to_be_neither_text_nor_json(string other, bool holderIsKnown)
+    {
+        // Beside plain text, not even the object that holds it is known to be JSON.
+        // What SELECT … INTO makes of a json column isn't tracked, so whether JSON built of it is of the type json isn't known.
+        foreach (var union in (string[])["UNION", "UNION ALL"])
+        {
+            var doc = InferProcedure.Infer("dbo.p", ("tables.sql", Tables), ("p.sql", $"""
+                CREATE PROCEDURE dbo.p AS
+                SELECT j.id, j.body, CAST(j.id AS nvarchar(20)) AS note INTO #c FROM dbo.j AS j;
+                SELECT json_object('x': d.v) AS r FROM (SELECT json_object('a': c.body) AS v FROM #c AS c {union} SELECT {other} FROM #c AS c) AS d;
+                """));
+            Assert.IsType<IrUnknownType>(holderIsKnown ? Sub(doc, "x") : Field(doc, "r").Type);
+        }
+    }
+
     [Theory]
     [InlineData("SELECT j.body AS v FROM dbo.j AS j UNION ALL SELECT j.note FROM dbo.j AS j")]
     [InlineData("SELECT j.note AS v FROM dbo.j AS j UNION ALL SELECT json_object('a': j.body) FROM dbo.j AS j")]

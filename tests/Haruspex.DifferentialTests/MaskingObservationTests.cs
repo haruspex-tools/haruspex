@@ -264,6 +264,9 @@ public class MaskingObservationTests(SqlServerFixture server)
         [
             "x.value('sql:column(\"m\")', 'int')", "x.value('sql:column(\"obs_rack.m\")', 'int')", "x.value('sql:column(\"[obs_rack].[m]\")', 'int')", "x.value('sql:column(''m'')', 'int')",
             "x.value('sql:column((: a note :) \"m\" )', 'int')", "x.value('sql:column(\"&#109;\")', 'int')", "x.value('1 + sql:column(\"a\") + sql:column(\"m\")', 'int')",
+            "x.value('sql:column(: a note :)(\"m\")', 'int')", "x.value('sql:column (: a (: b :) c :) (\"m\")', 'int')", "x.value('sql:column(\"\"\"m\"\"\")', 'int')", "x.value('sql:column(\"&quot;m&quot;\")', 'int')",
+            "x.value('sql:column(''\"m\"'')', 'int')", "x.value('declare namespace z=\"urn:schemas-microsoft-com:xml-sql\"; z:column(\"m\")', 'int')",
+            "x.value('declare default function namespace \"urn:schemas-microsoft-com:xml-sql\"; column(\"m\")', 'int')",
             "x.query('sql:column(\"m\")').value('.', 'int')", "CAST(x.query('sql:column(\"m\")') AS nvarchar(50))",
         ];
         string[] chosen =
@@ -274,6 +277,29 @@ public class MaskingObservationTests(SqlServerFixture server)
 
         Assert.Equal(named, await MaskedInJson(named, Shapes));
         Assert.Equal(["not masked: r: [{\"x\":5}]", "not masked: r: [{\"x\":true}]", "not masked: r: [{\"x\":1}]", "not masked: r: [{\"x\":1}]"], await MaskedInJson(chosen, Shapes));
+    }
+
+    /// <summary>
+    /// The mask reaches a result through every kind of name the source may not say the meaning of: of another case, through a star, a view, a scalar function
+    /// or a function's rows. So a name that isn't found may give one (<c>Typer.TakenAsMasked</c>).
+    /// </summary>
+    [Fact]
+    public async Task What_is_not_read_may_be_masked()
+    {
+        string[] setup =
+        [
+            .. Rack,
+            "CREATE FUNCTION dbo.obs_reads () RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM dbo.obs_rack); END",
+            "CREATE FUNCTION dbo.obs_rows (@x int) RETURNS TABLE AS RETURN (SELECT m AS v FROM dbo.obs_rack)",
+            "CREATE VIEW dbo.obs_view AS SELECT m AS v FROM dbo.obs_rack",
+        ];
+        string[] unread =
+        [
+            "COUNT(M) OVER ()", "ISNULL(5, M)", "LEN(CONCAT('a', M))", "(SELECT TOP (1) LEN(CONCAT('a', d.m)) FROM (SELECT o.*, r.* FROM (SELECT 1 AS one) AS o CROSS JOIN dbo.obs_rack AS r) AS d)",
+            "LEN(CONCAT('a', dbo.obs_reads()))", "(SELECT TOP (1) LEN(CONCAT('a', f.v)) FROM dbo.obs_rows(1) AS f)", "(SELECT TOP (1) LEN(CONCAT('a', v.v)) FROM dbo.obs_view AS v)",
+        ];
+
+        Assert.Equal(unread, await MaskedInJson(unread, setup));
     }
 
     [Fact]

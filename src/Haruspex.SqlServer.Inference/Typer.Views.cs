@@ -25,7 +25,7 @@ internal sealed partial class Typer
         foreach (var source in scope.Bound.Sources)
         {
             if (source.Target is RelationTarget { Relation: var relation })
-                scope = scope.Attached(source, Holding(relation, source.Uncommitted, scope));
+                scope = scope.Attached(source, MaskedWhereUnknown(relation, Holding(relation, source.Uncommitted, scope)));
         }
 
         return scope;
@@ -54,7 +54,7 @@ internal sealed partial class Typer
             : throw new InvalidOperationException($"{relation.Name} is bound, but nothing it holds was attached."),
         DerivedTable derived => Derived(derived, scope),
         ValuesTable values => ValuesList(values, scope.In(values.Rows)),
-        ViewRelation { View: var masking } when masksOnly => ByNameAlone(masking),
+        ViewRelation { View: var masking } when masksOnly => LocalRelationValues.Unknown(MaskOnly(masking.Span.Start)),
         TableFunctionCall masking when masksOnly => ByNameAlone(masking, scope.In(masking.Arguments)),
         ViewRelation { View: var view } => summaries.View(view, hinted || ReadUncommitted(scope), source),
         TableFunctionCall { Callee: KnownCallee { Function: InlineFunction } } call => TableFunction(call, scope.In(call.Arguments)),

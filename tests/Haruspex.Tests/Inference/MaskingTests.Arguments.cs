@@ -1,4 +1,5 @@
 using System.Globalization;
+using Haruspex.Cli;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
@@ -93,7 +94,7 @@ public partial class MaskingTests
     [InlineData("r.x.value('sql:column(\"r.{0}\")', 'int')", true)]
     [InlineData("r.x.value('sql:column(\"[r].[{0}]\")', 'int')", true)]
     [InlineData("r.x.value('sql:column(''{0}'')', 'int')", true)]
-    [InlineData("r.x.value('sql:column((: a note :) \"{0}\" )', 'int')", true)]
+    [InlineData("r.x.value('sql:column ( \"{0}\" )', 'int')", true)]
     [InlineData("r.x.value('1 + sql:column(\"n\") + sql:column(\"{0}\")', 'int')", true)]
     [InlineData("clinic.seven(r.x.query('sql:column(\"{0}\")').value('.', 'int'))", true)]
     [InlineData("r.x.exist('/a[. = sql:column(\"{0}\")]')", false)]
@@ -104,6 +105,90 @@ public partial class MaskingTests
         else
             Assert.NotNull(Within(string.Format(CultureInfo.InvariantCulture, expression, "m"), SessionOptions.NotKnown));
     }
+
+    // A path names a column in more ways than are read, so any other use of the word is taken to name a masked one. Observed in the same test.
+    [Theory]
+    [InlineData("sql:column((: a note :) \"{0}\")")]
+    [InlineData("sql:column(: a note :)(\"{0}\")")]
+    [InlineData("sql:column (: a (: b :) c :) (\"{0}\")")]
+    [InlineData("sql:column(\"\"\"{0}\"\"\")")]
+    [InlineData("sql:column(\"&quot;{0}&quot;\")")]
+    [InlineData("sql:column(''\"{0}\"'')")]
+    [InlineData("sql:column(\"&#109;\") + sql:column(\"n\")")]
+    [InlineData("declare namespace z=\"urn:schemas-microsoft-com:xml-sql\"; z:column(\"{0}\")")]
+    [InlineData("declare default function namespace \"urn:schemas-microsoft-com:xml-sql\"; column(\"{0}\")")]
+    [InlineData("$(path)")]
+    public void A_path_that_names_a_column_in_another_way_masks_what_it_gives(string path)
+    {
+        var expression = $"r.x.value('{path.Replace("{0}", "m", StringComparison.Ordinal)}', 'int')";
+
+        Assert.Null(Within(expression, SessionOptions.NotKnown));
+        Assert.NotNull(Within(expression, new SessionOptions(Unmask: true)));
+    }
+
+    // What the source doesn't hold, or can't be read, may be a masked column of a table that isn't here. Observed in What_is_not_read_may_be_masked.
+    [Theory]
+    [InlineData("COUNT(g.secret) OVER ()", "clinic.gone AS g")]
+    [InlineData("ISNULL(5, g.secret)", "clinic.gone AS g")]
+    [InlineData("LEN(CONCAT('a', g.secret))", "clinic.gone AS g")]
+    [InlineData("LEN(CONCAT('a', secret))", "clinic.gone AS g")]
+    [InlineData("LEN(CONCAT('a', g.place.Lat))", "clinic.gone AS g")]
+    [InlineData("COUNT(d.m) OVER ()", "(SELECT k.*, g.* FROM clinic.rack AS k JOIN clinic.gone AS g ON g.id = k.id) AS d")]
+    [InlineData("LEN(CONCAT('a', d.v))", "(SELECT g.secret AS v FROM clinic.gone AS g) AS d")]
+    [InlineData("LEN(CONCAT('a', MI))", "clinic.alike")]
+    [InlineData("LEN(CONCAT('a', x.value('sql:column(\"MI\")', 'int')))", "clinic.alike")]
+    [InlineData("LEN(CONCAT('a', clinic.gone_function(1)))", "clinic.rack2 AS r")]
+    [InlineData("clinic.seven(clinic.gone_function(1))", "clinic.rack2 AS r")]
+    [InlineData("LEN(CONCAT('a', f.v))", "clinic.gone_rows(1) AS f")]
+    [InlineData("LEN(CONCAT('a', (SELECT TOP (1) * FROM clinic.gone)))", "clinic.rack2 AS r")]
+    [InlineData("clinic.reads_gone()", "clinic.rack2 AS r")]
+    [InlineData("clinic.reads_through()", "clinic.rack2 AS r")]
+    [InlineData("LEN(CONCAT('a', s.secret))", "clinic.gone_too AS s")]
+    [InlineData("LEN(CONCAT('a', v.v))", "clinic.shows_gone AS v")]
+    [InlineData("clinic.seven((SELECT MAX(v.v) FROM clinic.shows_gone AS v))", "clinic.rack2 AS r")]
+    [InlineData("LEN(CONCAT('a', x.v))", "elsewhere.dbo.gone AS x")]
+    public void What_can_not_be_read_is_taken_to_be_masked_where_any_column_is(string expression, string from)
+    {
+        Assert.Null(FromIn(expression, from, SessionOptions.NotKnown));
+        Assert.NotNull(FromIn(expression, from, new SessionOptions(Unmask: true)));
+    }
+
+    [Theory]
+    [InlineData("LEN(CONCAT('a', t.v))", "#t AS t")]
+    [InlineData("LEN(CONCAT('a', o.name))", "sys.objects AS o")]
+    [InlineData("LEN(CONCAT('a', r.place))", "clinic.alike AS r")]
+    [InlineData("LEN(CONCAT('a', d.place))", "(SELECT r.place FROM clinic.alike AS r) AS d")]
+    [InlineData("clinic.reads_objects()", "clinic.rack2 AS r")]
+    [InlineData("clinic.seven({fn TIMESTAMPADD(SQL_TSI_DAY, r.id, SYSDATETIME())})", "clinic.rack2 AS r")]
+    [InlineData("clinic.seven({fn timestampdiff(SQL_TSI_DAY, SYSDATETIME(), SYSDATETIME())})", "clinic.rack2 AS r")]
+    public void What_can_not_be_masked_is_not_taken_to_be(string expression, string from) =>
+        Assert.NotNull(FromIn(expression, from, SessionOptions.NotKnown));
+
+    private const string Unread = """
+        CREATE TABLE clinic.rack (id int NOT NULL PRIMARY KEY, m int MASKED WITH (FUNCTION = 'default()') NOT NULL);
+        GO
+        CREATE TABLE clinic.rack2 (id int NOT NULL PRIMARY KEY);
+        GO
+        CREATE TABLE clinic.alike (id int NOT NULL PRIMARY KEY, mi int NOT NULL, [mé] int NOT NULL, x xml NOT NULL, place geography NOT NULL);
+        GO
+        CREATE FUNCTION clinic.seven (@x int) RETURNS int AS BEGIN RETURN 7; END
+        GO
+        CREATE FUNCTION clinic.reads_gone () RETURNS int AS BEGIN RETURN (SELECT MAX(g.secret) FROM clinic.gone AS g); END
+        GO
+        CREATE SYNONYM clinic.gone_too FOR clinic.gone;
+        GO
+        CREATE FUNCTION clinic.reads_through () RETURNS int AS BEGIN RETURN (SELECT MAX(s.secret) FROM clinic.gone_too AS s); END
+        GO
+        CREATE FUNCTION clinic.reads_objects () RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM sys.objects AS o); END
+        GO
+        CREATE VIEW clinic.shows_gone AS SELECT g.secret AS v FROM clinic.gone AS g;
+        GO
+
+        """;
+
+    /// <summary>What an object holding the expression, read from a source, is known to hold; null when its text isn't claimed to be JSON.</summary>
+    private static IrType? FromIn(string expression, string from, SessionOptions session) =>
+        (Field(Procedure($"SELECT JSON_OBJECT('x': {expression}) AS v FROM {from};", session, ("unread.sql", Unread)), "v").Type as IrJsonText)?.Content;
 
     [Theory]
     [InlineData("clinic.seven((SELECT MAX(s.v) FROM clinic.shown AS s))", true)]
@@ -119,6 +204,39 @@ public partial class MaskingTests
     [InlineData("DATEDIFF(day, '2020-01-01', '2020-01-02')", false)]
     public void An_argument_masks_by_its_value_and_not_by_what_only_chooses_or_orders(string expression, bool masked) =>
         Assert.Equal(masked, Within(expression, SessionOptions.NotKnown) is null);
+
+    // An argument no rule reads is read for its mask alone, which enters no body: a table's function is masked by what its body names.
+    [Theory]
+    [InlineData("masked_rows", true)]
+    [InlineData("open_rows", false)]
+    public void A_table_function_s_body_masks_an_argument_read_for_its_mask_alone(string function, bool masked)
+    {
+        var doc = Procedure(
+            $"SELECT JSON_OBJECT('x': clinic.seven(CASE WHEN 1 = 2 THEN 1 ELSE LEN(CAST((SELECT f.v FROM clinic.{function}(r.id) AS f) AS nvarchar(100))) END)) AS v FROM clinic.rack AS r;",
+            more: [("rack.sql", Rack),
+                   ("masked_rows.sql", "CREATE FUNCTION clinic.masked_rows (@i int) RETURNS TABLE AS RETURN (SELECT MAX(r.m) AS v FROM clinic.rack AS r WHERE r.id = @i)"),
+                   ("open_rows.sql", "CREATE FUNCTION clinic.open_rows (@i int) RETURNS TABLE AS RETURN (SELECT MAX(r.n) AS v FROM clinic.rack2 AS r WHERE r.id = @i)")]);
+
+        Assert.Equal(masked, Field(doc, "v").Type is not IrJsonText { Content: not null });
+    }
+
+    [Theory]
+    [InlineData("MASKED WITH (FUNCTION = 'default()')", true)]
+    [InlineData("", false)]
+    public void A_mask_in_another_database_alone_masks_what_is_computed_from_it(string mask, bool masked)
+    {
+        using var dir = new TempDirectory();
+        const string Sdk = """<Project Sdk="Microsoft.Build.Sql/2.3.0"><PropertyGroup><DSP>Microsoft.Data.Tools.Schema.Sql.Sql170DatabaseSchemaProvider</DSP></PropertyGroup>{0}</Project>""";
+        dir.File("almanac/almanac.sqlproj", string.Format(CultureInfo.InvariantCulture, Sdk, ""));
+        dir.File("almanac/season.sql", $"CREATE TABLE dbo.season (id int NOT NULL PRIMARY KEY, tide int {mask} NOT NULL);");
+        dir.File("here/p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT JSON_OBJECT('x': COUNT(s.tide) OVER ()) AS v, JSON_OBJECT('x': LEN(CONCAT('a', s.tide))) AS w FROM almanac.dbo.season AS s;");
+        var project = SqlProject.LoadProject(dir.File("here/here.sqlproj", string.Format(
+            CultureInfo.InvariantCulture, Sdk, """<ItemGroup><ProjectReference Include="../almanac/almanac.sqlproj" DatabaseVariableLiteralValue="almanac" /></ItemGroup>""")), []);
+        Assert.Empty(project.Diagnostics);
+        var doc = project.Infer([new ObjectName("dbo", "p")]).Expected();
+
+        Assert.All((string[])["v", "w"], f => Assert.Equal((f, masked), (f, Field(doc, f).Type is not IrJsonText { Content: not null })));
+    }
 
     // Observed in An_inline_functions_parameter_holds_its_arguments_mask_whatever_it_is_converted_to.
     [Theory]
