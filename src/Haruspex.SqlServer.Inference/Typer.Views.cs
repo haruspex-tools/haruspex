@@ -371,9 +371,10 @@ internal sealed partial class Typer
         var committed = counted == CountedAs.Committed;
         var sought = committed || counted == CountedAs.Sought;
 
+        // What reads a view FOR SYSTEM_TIME takes no key from it by its own rule (Cardinality.Fixed), for the advice too.
         // A view under a hint that scans is read as one read uncommitted is; what reads a view uncommitted takes no key from it, sought or not.
         if (query.GroupByClause is not null
-            || (committed ? BodyRead.Versions : BodyRead.History)
+            || (!committed && BodyRead.History)
             || (!sought && (MayRepeat(scope) || row.Repeated))
             || row.Sources is not [{ Target: TableTarget { Table: var table }, Optional: null } source]
             || (committed ? source.HasVersions : source.History || source.Uncommitted)

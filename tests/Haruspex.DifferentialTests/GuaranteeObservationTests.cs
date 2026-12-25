@@ -187,6 +187,18 @@ public partial class GuaranteeObservationTests(SqlServerFixture server)
         // Not tried here: a view over an inline function, for which the server may read the old row, the current one or both, or end the session with an error of its own.
         foreach (var view in new[] { "plain", "nested" })
             Assert.Equal("qty,now: 99,3", await Read(session, $"DECLARE @then datetime2 = (SELECT MIN(since) FROM dbo.account_was); SELECT qty, now FROM dbo.{view} FOR SYSTEM_TIME AS OF @then WHERE id = 1;"));
+
+        // A lookup by a whole key in the view's select list gives an object for each version; the same lookup in a function gives the row of now.
+        const string lookup = "(SELECT a.qty FROM dbo.account AS a WHERE a.id = 1 FOR JSON PATH, WITHOUT_ARRAY_WRAPPER)";
+        await scratch.ExecuteAsync($"CREATE FUNCTION dbo.object_of () RETURNS nvarchar(max) AS BEGIN RETURN {lookup}; END", Token);
+        await scratch.ExecuteAsync($"CREATE VIEW dbo.looked AS SELECT id, {lookup} AS held, dbo.object_of() AS called FROM dbo.account;", Token);
+        await scratch.ExecuteAsync("CREATE VIEW dbo.looked_again AS SELECT id, held, called FROM dbo.looked;", Token);
+        foreach (var view in new[] { "looked", "looked_again" })
+        {
+            const string counts = "SELECT DISTINCT LEN(held) - LEN(REPLACE(held, '{', '')) AS held, LEN(called) - LEN(REPLACE(called, '{', '')) AS called FROM dbo.";
+            Assert.Equal("held,called: 1,1", await Read(session, $"{counts}{view};"));
+            Assert.Equal("held,called: 2,1", await Read(session, $"{counts}{view} FOR SYSTEM_TIME ALL;"));
+        }
     }
 
     [Fact]

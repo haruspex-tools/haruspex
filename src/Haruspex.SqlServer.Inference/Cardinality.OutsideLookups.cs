@@ -263,7 +263,7 @@ internal sealed partial class Cardinality
         /// <summary>What a relation's own query looks up, whatever it is given; what can't be told is by a column.</summary>
         private KeyedBy Holds(BoundSource source, bool isTest)
         {
-            // As Typer.Attach reads it: a hint on a view reaches every table under it.
+            // As Typer.Attach reads it: a hint on a view reaches every table under it. History changes nothing here, since what it reads has no key by the source's own rule.
             var how = cardinality.read.With(new RowsRead(source.Uncommitted || statement.State.ReadUncommitted, IsScanned(source, statement), source.History, source.HasVersions));
             KeyedBy By(LocalRelationValues values)
             {

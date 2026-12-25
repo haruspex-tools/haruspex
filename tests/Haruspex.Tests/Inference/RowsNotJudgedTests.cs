@@ -39,6 +39,20 @@ public class RowsNotJudgedTests
         GO
         CREATE VIEW dbo.crate_one AS SELECT id, qty FROM dbo.crate WHERE id = 1;
         GO
+        CREATE VIEW dbo.crate_top AS SELECT TOP (1) id, qty FROM dbo.crate ORDER BY code;
+        GO
+        CREATE FUNCTION dbo.note_of (@id int) RETURNS varchar(20) AS BEGIN RETURN (SELECT note FROM dbo.crate WHERE id = @id); END
+        GO
+        CREATE VIEW dbo.first_note AS SELECT dbo.note_of(1) AS note;
+        GO
+        CREATE VIEW dbo.crate_first AS SELECT s.id, (SELECT c.qty FROM dbo.crate AS c WHERE c.id = 1 FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS held FROM dbo.crate AS s;
+        GO
+        CREATE VIEW dbo.crate_first_again AS SELECT id, held FROM dbo.crate_first;
+        GO
+        CREATE FUNCTION dbo.crate_object (@id int) RETURNS nvarchar(max) AS BEGIN RETURN (SELECT c.qty FROM dbo.crate AS c WHERE c.id = @id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER); END
+        GO
+        CREATE VIEW dbo.crate_called AS SELECT s.id, dbo.crate_object(1) AS held FROM dbo.crate AS s;
+        GO
         CREATE VIEW dbo.crates AS SELECT id, state, qty, size FROM dbo.crate;
         GO
         CREATE VIEW dbo.crates_again AS SELECT id, state, qty, size FROM dbo.crates;
@@ -134,6 +148,26 @@ public class RowsNotJudgedTests
     [InlineData("SELECT MAX(c.qty) AS qty FROM dbo.crate FOR SYSTEM_TIME AS OF @at AS c WHERE c.id = @id;", IrCardinality.One)]
     public void No_key_bounds_a_read_of_history(string query, IrCardinality rows) =>
         Assert.Equal(rows, Assert.Single(Infer(query).Objects[0].Results!).Cardinality);
+
+    [Theory]
+    [InlineData("", "", IrCardinality.AtMostOne)]
+    [InlineData("", "WITH (NOLOCK)", IrCardinality.Many)]
+    [InlineData("", "WITH (FORCESCAN)", IrCardinality.Many)]
+    [InlineData(Dirty, "", IrCardinality.Many)]
+    public void A_view_of_one_row_at_most_is_claimed_no_better_for_reading_history(string before, string hint, IrCardinality rows)
+    {
+        // Read uncommitted or by a scan, a view of one row at most counts as many, though a TOP (1) still bounds it; so FOR SYSTEM_TIME with either claims no more than either alone.
+        Assert.Equal(rows, Assert.Single(Infer($"{before} SELECT t.qty FROM dbo.crate_top AS t {hint};").Objects[0].Results!).Cardinality);
+        Assert.Equal(rows, Assert.Single(Infer($"{before} SELECT t.qty FROM dbo.crate_top FOR SYSTEM_TIME AS OF @at AS t {hint};").Objects[0].Results!).Cardinality);
+    }
+
+    [Theory]
+    [InlineData("", "", IrCardinality.One)]
+    [InlineData("", "WITH (NOLOCK)", IrCardinality.Many)]
+    [InlineData("", "WITH (FORCESCAN)", IrCardinality.Many)]
+    [InlineData(Dirty, "", IrCardinality.Many)]
+    public void A_function_a_view_calls_is_taken_to_look_its_row_up_by_a_scan_where_the_view_is_read_by_one(string before, string hint, IrCardinality rows) =>
+        Assert.Equal(rows, Assert.Single(Infer($"{before} SELECT v.note FROM dbo.first_note AS v {hint};").Objects[0].Results!).Cardinality);
 
     [Theory]
     [InlineData("AS c")]
@@ -234,6 +268,23 @@ public class RowsNotJudgedTests
 
         Assert.Equal(warned, run.Diagnostics.Any(d => d.Code.ToString() == "HAR2111"));
         Assert.DoesNotContain(run.Diagnostics, d => d.Code.ToString() == "HAR2112");
+    }
+
+    [Theory]
+    [InlineData("dbo.crate_first", "", false)]
+    [InlineData("dbo.crate_first", "FOR SYSTEM_TIME AS OF @at", false)]
+    [InlineData("dbo.crate_first", "FOR SYSTEM_TIME ALL", true)]
+    [InlineData("dbo.crate_first_again", "FOR SYSTEM_TIME AS OF @at", false)]
+    [InlineData("dbo.crate_first_again", "FOR SYSTEM_TIME ALL", true)]
+
+    // It doesn't reach a function, whose lookup reads the rows of now.
+    [InlineData("dbo.crate_called", "FOR SYSTEM_TIME ALL", false)]
+    public void A_lookup_in_a_views_own_query_is_warned_of_where_the_view_is_read_with_every_version(string view, string how, bool warned)
+    {
+        var run = InferProcedure.Inferred("dbo.p", [("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p @at datetime2 AS SELECT held FROM {view} {how};")]);
+        _ = run.Expected();
+
+        Assert.Equal(warned, run.Diagnostics.Any(d => d.Code.ToString() == "HAR2111"));
     }
 
     [Fact]
