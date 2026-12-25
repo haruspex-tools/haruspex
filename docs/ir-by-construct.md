@@ -66,7 +66,7 @@ a body it may not run).
 
 **Why a bound or a set isn't there.** No message reports a constraint that is turned off, and none reports a SQLCMD variable that
 nothing sets in a folder's script: a facet it would have given is only absent. Look in the scripts for `NOCHECK`, `BULK INSERT` and
-`IGNORE_CONSTRAINTS`. A statement whose table is written `[$(Schema)].stock` counts for every table called `stock`; write
+`IGNORE_CONSTRAINTS`, in strings too. A statement whose table is written `[$(Schema)].stock` counts for every table called `stock`; write
 the schema, or set the variable with `:setvar` in the script, and it counts for that one alone. A table altered so gives
 [HAR2006](diagnostics/HAR2006.md) or [HAR2003](diagnostics/HAR2003.md) at each read, and in a deployment script the variable is
 [HAR1021](diagnostics/HAR1021.md).
@@ -75,7 +75,7 @@ the schema, or set the variable with `:setvar` in the script, and it counts for 
 and not changed since. A database can drift from its project, for example through a constraint disabled by hand on
 the server, a column altered outside a deployment, rows written while a constraint was off, or a NOCHECK run from
 dynamic SQL built at run time (`EXEC` of a variable), whose text isn't visible. Static analysis can't see any of that. Dynamic SQL
-written as literals in a body, a query file or a deployment script is read as the statements it runs, its names the caller's
+written as literals is read as the statements it runs, in a body, a query file or a deployment script with its names the caller's
 (`LiteralDynamicSql`; observed: `An_exec_or_dynamic_sql_in_a_procedure_follows_the_caller`), and DDL built at run time is assumed
 to keep the definitions true ([decision 0217](decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). Comparing a deployed database with its project is a job for a schema-compare or a later haruspex check,
 not for these facts.

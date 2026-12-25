@@ -1,3 +1,4 @@
+using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Syntax;
@@ -38,7 +39,10 @@ namespace Haruspex.SqlServer.Sources;
 /// <para>
 /// <b>Dynamic SQL written as literals.</b> An <c>EXEC (…)</c> or <c>sp_executesql</c> whose SQL is all literals, in a body, a query
 /// file or a deployment script, runs a batch as visible as its own statements, which is read as one more script that runs at any
-/// time, its names the caller's (<see cref="LiteralDynamicSql"/>). SQL built at run time isn't known, and is
+/// time, its names the caller's (<see cref="LiteralDynamicSql"/>). In a database script's own batches it is read as statements under
+/// <c>IF</c> are: it may weaken a claim, and it defines nothing the model takes, so the stub that an install script creates and then alters
+/// (<c>IF OBJECT_ID(…) IS NULL EXEC ('CREATE PROCEDURE … AS RETURN')</c>) stays a stub. So is what <c>sp_MSforeachtable</c> and
+/// <c>sp_MSforeachdb</c> run. SQL built at run time isn't known, and is
 /// assumed to keep the project's definitions true (docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md).
 /// </para>
 /// <para>
@@ -91,18 +95,24 @@ internal static class WeakeningStatements
     /// Whether it runs as a user the source doesn't give, so that an object its own statements name without a schema may be one
     /// of that name in any schema, as one in a body may.
     /// </param>
-    private static void Read(TSqlFragment root, IEnumerable<TSqlStatement> statements, string file, SchemaDeclarations into, bool deployment, bool caller)
+    /// <param name="run">How it is run, when it is the text of dynamic SQL; null for a script itself.</param>
+    private static void Read(TSqlFragment root, IEnumerable<TSqlStatement> statements, string file, SchemaDeclarations into, bool deployment, bool caller, DynamicRun? run = null)
     {
         List<TSqlStatement> written = [.. statements];
-        var topLevel = written.ToHashSet<object>(ReferenceEqualityComparer.Instance);
+        var batches = written.ToHashSet<object>(ReferenceEqualityComparer.Instance);
+
+        // The statements that define what they create, and those that certainly run, in the order written. Dynamic SQL defines nothing, and runs for certain only
+        // where the statement that runs it does.
+        var topLevel = run is null ? batches : [];
         var found = new Found();
         root.Accept(found);
-        SourceLocation At(TSqlFragment fragment) => SyntaxReader.Span(file, fragment).Start;
+        var certain = run is null or { IsCertain: true } ? batches : [];
+        SourceLocation At(TSqlFragment fragment) => run?.At ?? SyntaxReader.Span(file, fragment).Start;
 
         // The tables this script defines, each with where its CREATE TABLE ends; and the module bodies, which may run at any time.
-        var defined = topLevel.OfType<CreateTableStatement>().Where(_ => !deployment)
+        var defined = run?.Defined ?? topLevel.OfType<CreateTableStatement>().Where(_ => !deployment)
             .GroupBy(c => SyntaxReader.Name(c.SchemaObjectName))
-            .ToDictionary(g => g.Key, g => g.Max(c => c.StartOffset));
+            .ToEquatableMap(g => g.Key, g => g.Max(c => c.StartOffset));
         var bodies = new ModuleBodies([.. written.Where(s => s is ProcedureStatementBody or FunctionStatementBody or TriggerStatementBody)]);
 
         foreach (var statement in found.Statements)
@@ -110,14 +120,15 @@ internal static class WeakeningStatements
             switch (statement)
             {
                 case AlterTableConstraintModificationStatement change:
-                    ReadEnforcement(change, At(change), topLevel.Contains(change), into);
+                    if (run is null || change.ConstraintEnforcement == ConstraintEnforcement.NoCheck)
+                        ReadEnforcement(change, At(change), certain.Contains(change), into);
                     break;
                 case BulkInsertBase bulk when !bulk.Options.Any(o => o.OptionKind == BulkInsertOptionKind.CheckConstraints):
-                    Unchecked(bulk.To, At(bulk), topLevel.Contains(bulk), into);
+                    Unchecked(bulk.To, At(bulk), certain.Contains(bulk), into);
                     break;
                 case InsertStatement { InsertSpecification.Target: NamedTableReference target } insert
                     when target.TableHints.Any(h => h.HintKind == TableHintKind.IgnoreConstraints):
-                    Unchecked(target.SchemaObject, At(insert), topLevel.Contains(insert), into);
+                    Unchecked(target.SchemaObject, At(insert), certain.Contains(insert), into);
                     break;
             }
 
@@ -128,8 +139,8 @@ internal static class WeakeningStatements
             if (statement is AlterTableAlterColumnStatement masking && ChangesOnlyMask(masking) && !IsTemporary(masking.SchemaObjectName))
             {
                 into.MaskChanges.Add(new MaskChange(
-                    SyntaxReader.Name(masking.SchemaObjectName),
-                    masking.SchemaObjectName.SchemaIdentifier is not null,
+                    NameOf(masking.SchemaObjectName),
+                    HasSchema(masking.SchemaObjectName),
                     masking.ColumnIdentifier.Value,
                     masking.AlterTableAlterColumnOption == AlterTableAlterColumnOption.AddMaskingFunction ? masking.MaskingFunction?.Value ?? "" : null,
                     At(masking),
@@ -138,10 +149,11 @@ internal static class WeakeningStatements
 
             ReadKeyDisables(statement, At(statement), into);
             var inBody = bodies.Holds(statement);
-            if (!DroppedBeforeItsCreate(statement, defined, bodies))
+            var offset = run?.Offset ?? statement.StartOffset;
+            if (!DroppedBeforeItsCreate(statement, offset, defined, bodies))
             {
                 // A table this script creates after a DROP TABLE through a name that may be any stands, as one it drops by its own name does.
-                IReadOnlySet<ObjectName> standing = statement is DropTableStatement && !inBody ? defined.Where(d => d.Value > statement.StartOffset).Select(d => d.Key).ToHashSet() : [];
+                IReadOnlySet<ObjectName> standing = statement is DropTableStatement && !inBody ? defined.Where(d => d.Value > offset).Select(d => d.Key).ToHashSet() : [];
                 ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), inBody || caller, standing, into);
             }
 
@@ -152,11 +164,15 @@ internal static class WeakeningStatements
             if (deployment)
                 ReadDeployedModule(statement, file, At(statement), caller && !inBody, into);
 
-            // Dynamic SQL written as literals, where the statements around it count: a batch of its own that runs at any time, whose
-            // names are the caller's. A database script's own batches aren't, so neither is one they run: the stub that an install
-            // script creates and then alters (IF OBJECT_ID(…) IS NULL EXEC ('CREATE PROCEDURE … AS RETURN')) stays its definition.
-            if ((inBody || deployment) && LiteralDynamicSql.Batch(statement) is { } dynamic)
-                Read(dynamic, dynamic.Batches.SelectMany(b => b.Statements), file, into, deployment: true, caller: inBody || caller);
+            // Dynamic SQL written as literals: a batch of its own. In a body or a deployment script it runs at any time, and its names are the caller's.
+            var isCertain = certain.Contains(statement);
+            var after = inBody ? [] : defined;
+            void ReadDynamic(TSqlScript dynamic, DynamicRun how) =>
+                Read(dynamic, dynamic.Batches.SelectMany(b => b.Statements), file, into, inBody || deployment, inBody || caller, how);
+            if (LiteralDynamicSql.Batch(statement) is { } dynamic)
+                ReadDynamic(dynamic, new DynamicRun(isCertain, after, run?.At, run?.Offset));
+            foreach (var command in ForEachCommands.Of(statement))
+                ReadDynamic(command, new DynamicRun(isCertain, after, At(statement), offset));
         }
     }
 
@@ -274,8 +290,7 @@ internal static class WeakeningStatements
 
     /// <summary>
     /// A NOCHECK CONSTRAINT or WITH CHECK CHECK CONSTRAINT. A plain CHECK CONSTRAINT enables without validating, leaving the rows
-    /// written meanwhile (the constraint stays not trusted), so it restores nothing and isn't recorded. NOCHECK in dynamic SQL
-    /// (EXEC of a string) is not seen.
+    /// written meanwhile (the constraint stays not trusted), so it restores nothing and isn't recorded.
     /// </summary>
     private static void ReadEnforcement(AlterTableConstraintModificationStatement change, SourceLocation at, bool topLevel, SchemaDeclarations into)
     {
@@ -283,8 +298,8 @@ internal static class WeakeningStatements
         if (change.ConstraintEnforcement != ConstraintEnforcement.NoCheck && !validates)
             return;
         into.Enforcement.Add(new Enforcement(
-            SyntaxReader.Name(change.SchemaObjectName),
-            change.SchemaObjectName.SchemaIdentifier is not null,
+            NameOf(change.SchemaObjectName),
+            HasSchema(change.SchemaObjectName),
             validates,
             change.All ? null : [.. change.ConstraintNames.Select(n => n.Value)],
             at,
@@ -294,7 +309,7 @@ internal static class WeakeningStatements
 
     /// <summary>A load that writes rows without checking them, which leaves every check of its table as NOCHECK CONSTRAINT ALL does.</summary>
     private static void Unchecked(SchemaObjectName table, SourceLocation at, bool topLevel, SchemaDeclarations into) =>
-        into.Enforcement.Add(new Enforcement(SyntaxReader.Name(table), table.SchemaIdentifier is not null, false, null, at, into.Enforcement.Count, topLevel));
+        into.Enforcement.Add(new Enforcement(NameOf(table), HasSchema(table), false, null, at, into.Enforcement.Count, topLevel));
 
     /// <summary>
     /// A statement that may stop a key being enforced (<see cref="KeyDisable"/>): <c>ALTER INDEX … DISABLE</c>, <c>ALTER TABLE …
@@ -306,21 +321,21 @@ internal static class WeakeningStatements
         switch (statement)
         {
             case AlterIndexStatement { AlterIndexType: AlterIndexType.Disable } alter:
-                into.KeyDisables.Add(new KeyDisable(SyntaxReader.Name(alter.OnName), alter.OnName.SchemaIdentifier is not null, alter.All ? null : alter.Name?.Value, at));
+                into.KeyDisables.Add(new KeyDisable(NameOf(alter.OnName), HasSchema(alter.OnName), alter.All ? null : alter.Name?.Value, at));
                 break;
             case AlterTableDropTableElementStatement drop:
                 // DROP name, without CONSTRAINT, drops a constraint too (the keyword is optional; observed), and ScriptDom gives it no
                 // type. A column, index or period is named as one.
                 foreach (var element in drop.AlterTableDropTableElements.Where(e => e.TableElementType is TableElementType.Constraint or TableElementType.NotSpecified))
-                    into.KeyDisables.Add(new KeyDisable(SyntaxReader.Name(drop.SchemaObjectName), drop.SchemaObjectName.SchemaIdentifier is not null, element.Name.Value, at));
+                    into.KeyDisables.Add(new KeyDisable(NameOf(drop.SchemaObjectName), HasSchema(drop.SchemaObjectName), element.Name.Value, at));
                 break;
             case CreateIndexStatement replace when SyntaxReader.DropsExisting(replace):
                 // An index created WITH (DROP_EXISTING = ON) replaces the one of its name, unique or not, so the key that was is gone.
-                into.KeyDisables.Add(new KeyDisable(SyntaxReader.Name(replace.OnName), replace.OnName.SchemaIdentifier is not null, replace.Name.Value, at));
+                into.KeyDisables.Add(new KeyDisable(NameOf(replace.OnName), HasSchema(replace.OnName), replace.Name.Value, at));
                 break;
             case DropIndexStatement dropIndex:
                 foreach (var (table, index) in SyntaxReader.DroppedIndexes(dropIndex))
-                    into.KeyDisables.Add(new KeyDisable(SyntaxReader.Name(table), table.SchemaIdentifier is not null, index, at));
+                    into.KeyDisables.Add(new KeyDisable(NameOf(table), HasSchema(table), index, at));
                 break;
         }
     }
@@ -343,7 +358,7 @@ internal static class WeakeningStatements
         switch (statement)
         {
             case AlterTableStatement alter when DropsPeriodOnly(alter) && !IsTemporary(alter.SchemaObjectName):
-                var period = SyntaxReader.Name(alter.SchemaObjectName);
+                var period = NameOf(alter.SchemaObjectName);
                 into.PeriodDrops.Add(new Redefinition(period, RedefiningStatement.AlterTable, at));
                 break;
             case AlterTableStatement alter when !OnlyTightens(alter) && !ChangesOnlyMask(alter) && !IsTemporary(alter.SchemaObjectName):
@@ -363,12 +378,12 @@ internal static class WeakeningStatements
 
         void Change(SchemaObjectName table, RedefiningStatement kind)
         {
-            var name = SyntaxReader.Name(table);
+            var name = NameOf(table);
             into.TableChanges.TryAdd(name, new Redefinition(name, kind, at));
-            if (caller && table.SchemaIdentifier is null)
+            if (caller && !HasSchema(table))
                 into.AnySchemaTableChanges.Add(new Redefinition(name, kind, at));
             if (WrittenName.HoldsVariable(name))
-                into.VariableTableChanges.Add((new Redefinition(name, kind, at), !caller || table.SchemaIdentifier is not null, standing));
+                into.VariableTableChanges.Add((new Redefinition(name, kind, at), !caller || HasSchema(table), standing));
         }
     }
 
@@ -378,10 +393,10 @@ internal static class WeakeningStatements
     /// The script runs in its order, so the <c>CREATE TABLE</c> after the drop is the table that stands, as the last definition
     /// of a procedure in its script is (decision 0080); one in a body may run after it, and stays a change.
     /// </summary>
-    private static bool DroppedBeforeItsCreate(TSqlStatement statement, Dictionary<ObjectName, int> defined, ModuleBodies bodies) =>
+    private static bool DroppedBeforeItsCreate(TSqlStatement statement, int offset, EquatableMap<ObjectName, int> defined, ModuleBodies bodies) =>
         statement is DropTableStatement drop
         && bodies.Around(drop) is null
-        && drop.Objects.All(o => defined.TryGetValue(SyntaxReader.Name(o), out var created) && created > drop.StartOffset);
+        && drop.Objects.All(o => defined.TryGetValue(SyntaxReader.Name(o), out var created) && created > offset);
 
     /// <summary>The objects of <paramref name="objects"/> named <paramref name="name"/>, in any schema; <c>dbo</c>'s when none is.</summary>
     private static List<ObjectName> Named(IEnumerable<ObjectName> objects, string name)
@@ -390,7 +405,19 @@ internal static class WeakeningStatements
         return named.Count > 0 ? named : [new ObjectName("dbo", name)];
     }
 
+    /// <summary>The table a statement names; in <c>dbo</c> when it is named without a schema, or with none between its dots (<c>stock..bin</c>).</summary>
+    private static ObjectName NameOf(SchemaObjectName table) => HasSchema(table) ? SyntaxReader.Name(table) : new ObjectName("dbo", table.BaseIdentifier.Value);
+
+    private static bool HasSchema(SchemaObjectName name) => name.SchemaIdentifier is { Value.Length: > 0 };
+
     private static bool IsTemporary(SchemaObjectName name) => name.BaseIdentifier.Value.StartsWith('#');
+
+    /// <summary>How dynamic SQL is run.</summary>
+    /// <param name="IsCertain">Whether it runs for certain, in its script's order: a batch's own statement runs it.</param>
+    /// <param name="Defined">The tables the script that runs it defines, each with where; none where a body runs it, which may be after them all.</param>
+    /// <param name="At">Where to say everything in it is, when its text isn't the file's; null when its text is.</param>
+    /// <param name="Offset">Where in the script it is run, with <paramref name="At"/>.</param>
+    private sealed record DynamicRun(bool IsCertain, EquatableMap<ObjectName, int> Defined, SourceLocation? At, int? Offset);
 
     /// <summary>Collects every statement a walk of the tree meets, in the order they are written.</summary>
     private sealed class Found : TSqlFragmentVisitor

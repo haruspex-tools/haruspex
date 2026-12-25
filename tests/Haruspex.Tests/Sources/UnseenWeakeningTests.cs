@@ -1,10 +1,12 @@
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Sources;
+using Haruspex.SqlServer.Sources.Projects;
 
 namespace Haruspex.Tests.Sources;
 
 /// <summary>
-/// Statements that weaken a claim where they can be missed: through a name that holds a variable.
+/// Statements that weaken a claim where they can be missed: in dynamic SQL that a script's own batch runs, in the commands of
+/// <c>sp_MSforeachtable</c>, and through a name that holds a variable. What the server does is observed in <c>GuaranteeObservationTests</c>.
 /// </summary>
 public class UnseenWeakeningTests
 {
@@ -25,14 +27,126 @@ public class UnseenWeakeningTests
     private static (bool Check, bool Key, bool Definition) Trusted(DatabaseModel model) =>
         (model.FindTable(Name)!.Checks[0].DisabledAt is null, model.FindTable(Name)!.UniqueKeys[0].DisabledAt is null, model.FindTableRedefinition(Name) is null);
 
-    [Fact]
-    public void A_table_a_script_creates_after_it_drops_one_through_a_variable_stands()
+    [Theory]
+    [InlineData("EXEC ('ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL');", false, true, true)]
+    [InlineData("EXEC sp_executesql N'ALTER TABLE dbo.bin NOCHECK CONSTRAINT ck_bin';", false, true, true)]
+    [InlineData("EXEC sys.sp_executesql @stmt = N'ALTER TABLE dbo.bin NOCHECK CONSTRAINT ck_bin';", false, true, true)]
+    [InlineData("IF 1 = 1 EXEC ('ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL');", false, true, true)]
+    [InlineData("EXEC ('EXEC (''ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL'')');", false, true, true)]
+    [InlineData("EXEC ('BULK INSERT dbo.bin FROM ''/data/bin.csv''');", false, true, true)]
+    [InlineData("EXEC ('ALTER INDEX pk_bin ON dbo.bin DISABLE');", true, false, true)]
+    [InlineData("EXEC ('ALTER TABLE dbo.bin DROP CONSTRAINT pk_bin');", true, false, false)]
+    [InlineData("EXEC ('ALTER TABLE dbo.bin ALTER COLUMN qty int NULL');", true, true, false)]
+    [InlineData("EXEC ('DROP TABLE dbo.bin');", true, true, false)]
+    [InlineData("EXEC ('CREATE PROCEDURE dbo.load AS ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL');", false, true, true)]
+
+    // The text in quotation marks or brackets, which the parser gives as a name; and the rows of what runs taken by an INSERT.
+    [InlineData("EXEC sp_executesql \"ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL\";", false, true, true)]
+    [InlineData("EXEC sp_executesql [ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL];", false, true, true)]
+    [InlineData("CREATE TABLE #t (n int); INSERT #t EXEC ('ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL; SELECT 1');", false, true, true)]
+    [InlineData("CREATE TABLE #t (n int); INSERT #t EXEC sp_executesql N'ALTER TABLE dbo.bin DROP CONSTRAINT pk_bin; SELECT 1';", true, false, false)]
+    [InlineData("EXEC ('ALTER TABLE stock..bin NOCHECK CONSTRAINT ALL');", false, true, true)]
+    [InlineData("EXEC ('ALTER INDEX pk_bin ON stock..bin DISABLE');", true, false, true)]
+
+    // Nothing that weakens a table.
+    [InlineData("EXEC ('UPDATE STATISTICS dbo.bin');", true, true, true)]
+    [InlineData("EXEC ('ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL') AT far;", true, true, true)]
+    [InlineData("EXEC ('ALTER TABLE dbo.other NOCHECK CONSTRAINT ALL');", true, true, true)]
+    public void Dynamic_sql_a_script_s_own_batch_runs_weakens_what_the_same_statement_does(string script, bool check, bool key, bool definition) =>
+        Assert.Equal((check, key, definition), Trusted(Read(("bin.sql", Bin + script))));
+
+    [Theory]
+
+    // Nothing that a string runs restores one: it may return first, or be in another database.
+    [InlineData("EXEC ('ALTER TABLE dbo.bin WITH CHECK CHECK CONSTRAINT ALL');", false)]
+    [InlineData("EXEC ('RETURN; ALTER TABLE dbo.bin WITH CHECK CHECK CONSTRAINT ALL');", false)]
+    [InlineData("EXEC ('USE stock; ALTER TABLE dbo.bin WITH CHECK CHECK CONSTRAINT ALL');", false)]
+    [InlineData("EXEC stock.sys.sp_executesql N'ALTER TABLE dbo.bin WITH CHECK CHECK CONSTRAINT ALL';", false)]
+    [InlineData("ALTER TABLE dbo.bin WITH CHECK CHECK CONSTRAINT ALL;", true)]
+    [InlineData("IF 1 = 1 EXEC ('ALTER TABLE dbo.bin WITH CHECK CHECK CONSTRAINT ALL');", false)]
+    [InlineData("EXEC ('IF 1 = 1 ALTER TABLE dbo.bin WITH CHECK CHECK CONSTRAINT ALL');", false)]
+    [InlineData("EXEC ('EXEC (''ALTER TABLE dbo.bin WITH CHECK CHECK CONSTRAINT ALL'')');", false)]
+    [InlineData("EXEC sp_MSforeachtable 'ALTER TABLE ? WITH CHECK CHECK CONSTRAINT ALL';", false)]
+    [InlineData("EXEC sp_MSforeachtable 'EXEC (''ALTER TABLE dbo.bin WITH CHECK CHECK CONSTRAINT ALL'')';", false)]
+    public void A_check_is_trusted_again_only_by_a_batch_s_own_statement(string script, bool trusted)
     {
-        const string drop = "DROP TABLE [$(Schema)].[$(Table)];\nGO\n";
+        Assert.Equal(trusted, Trusted(Read(("bin.sql", $"{Bin}{NoCheck};\nGO\n{script}"))).Check);
+        Assert.Equal(trusted, Trusted(Read(("bin.sql", $"{Bin}EXEC ('{NoCheck}');\nGO\n{script}"))).Check);
+        Assert.Equal(trusted, Trusted(Read(("bin.sql", $"{Bin}EXEC sp_MSforeachtable 'ALTER TABLE ? NOCHECK CONSTRAINT ALL';\nGO\n{script}"))).Check);
+    }
+
+    [Fact]
+    public void A_body_or_a_deployment_script_restores_no_check_by_dynamic_sql()
+    {
+        const string fix = "EXEC ('ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL'); IF @again = 1 EXEC ('ALTER TABLE dbo.bin WITH CHECK CHECK CONSTRAINT ALL');";
+
+        Assert.False(Trusted(Read(("bin.sql", $"{Bin}CREATE PROCEDURE dbo.load @again bit AS BEGIN {fix} END"))).Check);
+        Assert.False(Trusted(Project($"DECLARE @again bit = 0; {fix}")).Check);
+        Assert.False(Trusted(Project($"{NoCheck}; EXEC ('ALTER TABLE dbo.bin WITH CHECK CHECK CONSTRAINT ALL');")).Check);
+        Assert.True(Trusted(Project($"EXEC ('{NoCheck}'); ALTER TABLE dbo.bin WITH CHECK CHECK CONSTRAINT ALL;")).Check);
+    }
+
+    /// <summary>The model of a project with the table and a post-deployment script.</summary>
+    private static DatabaseModel Project(string deployed)
+    {
+        using var folder = new TempDirectory();
+        folder.File("bin.sql", Bin);
+        folder.File("after.sql", deployed);
+        folder.File("db.sqlproj", """<Project Sdk="Microsoft.Build.Sql/1.0.0"><ItemGroup><Build Remove="after.sql" /><PostDeploy Include="after.sql" /></ItemGroup></Project>""");
+        return SqlProjectReader.Read(Path.Combine(folder.Path, "db.sqlproj")).Model;
+    }
+
+    [Theory]
+    [InlineData("EXEC sp_MSforeachtable 'ALTER TABLE ? NOCHECK CONSTRAINT ALL';", false, true, true)]
+    [InlineData("EXEC sys.sp_msforeachtable @command1 = N'ALTER TABLE ? NOCHECK CONSTRAINT ALL';", false, true, true)]
+    [InlineData("EXEC sp_MSforeachtable 'PRINT ''?''', '#', 'ALTER TABLE # NOCHECK CONSTRAINT ALL';", false, true, true)]
+    [InlineData("EXEC sp_MSforeachtable @command1 = 'PRINT 1', @command3 = 'ALTER TABLE ? NOCHECK CONSTRAINT ALL';", false, true, true)]
+    [InlineData("EXEC sp_MSforeachtable @command1 = 'PRINT 1', @precommand = 'ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL';", false, true, true)]
+    [InlineData("EXEC sp_MSforeachtable @command1 = 'PRINT 1', @postcommand = 'ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL';", false, true, true)]
+    [InlineData("EXEC sp_MSforeachtable 'ALTER INDEX ALL ON ? DISABLE';", true, false, true)]
+    [InlineData("EXEC sp_MSforeachtable 'DROP TABLE ?';", true, true, false)]
+    [InlineData("EXEC sp_MSforeachdb 'USE [?]; ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL';", false, true, true)]
+    [InlineData("EXEC sp_MSforeachdb 'ALTER TABLE [?].dbo.bin NOCHECK CONSTRAINT ALL';", false, true, true)]
+    [InlineData("EXEC sp_MSforeachdb 'ALTER TABLE ?..bin NOCHECK CONSTRAINT ALL';", false, true, true)]
+    [InlineData("EXEC sp_MSforeachtable \"ALTER TABLE ? NOCHECK CONSTRAINT all\";", false, true, true)]
+    [InlineData("EXEC sp_MSforeachtable @command1 = [ALTER TABLE ? NOCHECK CONSTRAINT all];", false, true, true)]
+    [InlineData("EXEC sp_MSforeachdb \"USE [?]; ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL\";", false, true, true)]
+    [InlineData("EXEC sp_MSforeachtable 'ALTER TABLE # NOCHECK CONSTRAINT ALL', @replacechar = \"#\";", false, true, true)]
+    [InlineData("EXEC sp_MSforeachtable 'ALTER TABLE ? NOCHECK CONSTRAINT ALL', DEFAULT;", false, true, true)]
+    [InlineData("DECLARE @c nchar(1) = N'#'; EXEC sp_MSforeachtable 'PRINT ''#''', @c, @precommand = 'ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL';", false, true, true)]
+    [InlineData("CREATE TABLE #t (n int); INSERT #t EXEC sp_MSforeachtable 'ALTER TABLE ? NOCHECK CONSTRAINT ALL; SELECT 1';", false, true, true)]
+
+    // Maintenance, a condition that isn't a command, a command that isn't a literal, and another replacement character.
+    [InlineData("EXEC sp_MSforeachtable 'UPDATE STATISTICS ?';", true, true, true)]
+    [InlineData("EXEC sp_MSforeachtable 'ALTER INDEX ALL ON ? REBUILD';", true, true, true)]
+    [InlineData("EXEC sp_MSforeachtable 'ALTER TABLE ? DISABLE TRIGGER ALL';", true, true, true)]
+    [InlineData("EXEC sp_MSforeachtable @command1 = 'PRINT 1', @whereand = 'ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL';", true, true, true)]
+    [InlineData("DECLARE @c nvarchar(99) = N'ALTER TABLE ? NOCHECK CONSTRAINT ALL'; EXEC sp_MSforeachtable @c;", true, true, true)]
+    [InlineData("EXEC sp_MSforeachtable 'ALTER TABLE ? NOCHECK CONSTRAINT ALL', '#';", true, true, true)]
+    public void The_commands_run_for_each_table_weaken_every_table(string script, bool check, bool key, bool definition)
+    {
+        Assert.Equal((check, key, definition), Trusted(Read(("bin.sql", Bin), ("load.sql", script))));
+        Assert.Equal((check, key, definition), Trusted(Read(("bin.sql", $"{Bin}CREATE PROCEDURE dbo.load AS BEGIN {script} END"))));
+        Assert.Equal((check, key, definition), Trusted(Project(script)));
+    }
+
+    [Fact]
+    public void A_table_a_script_creates_after_it_drops_every_table_stands()
+    {
+        const string drop = "EXEC sp_MSforeachtable 'DROP TABLE ?';\nGO\n";
 
         Assert.True(Trusted(Read(("bin.sql", drop + Bin))).Definition);
-        Assert.False(Trusted(Read(("bin.sql", Bin + drop))).Definition);
+        Assert.True(Trusted(Read(("bin.sql", "IF OBJECT_ID('dbo.bin') IS NOT NULL EXEC ('DROP TABLE dbo.bin');\nGO\n" + Bin))).Definition);
         Assert.False(Trusted(Read(("bin.sql", Bin), ("drop.sql", drop))).Definition);
+        Assert.False(Trusted(Read(("bin.sql", "CREATE PROCEDURE dbo.clear AS EXEC ('DROP TABLE dbo.bin');\nGO\n" + Bin))).Definition);
+    }
+
+    [Fact]
+    public void A_stub_that_a_script_creates_by_dynamic_sql_and_then_alters_stays_its_definition()
+    {
+        var model = Read(("p.sql", "IF OBJECT_ID('dbo.p') IS NULL EXEC ('CREATE PROCEDURE dbo.p AS RETURN');\nGO\nALTER PROCEDURE dbo.p AS SELECT 1 AS a;"));
+
+        Assert.Null(model.FindProcedure(new ObjectName("dbo", "p"))!.Redefinition);
     }
 
     [Theory]
@@ -61,6 +175,22 @@ public class UnseenWeakeningTests
     [InlineData(":setvar Schema dbo\nALTER TABLE [$(Schema)].bin NOCHECK CONSTRAINT ALL;", false, true, true)]
     public void A_name_through_a_variable_nothing_sets_may_be_any_table_the_rest_of_it_allows(string script, bool check, bool key, bool definition) =>
         Assert.Equal((check, key, definition), Trusted(Read(("bin.sql", Bin), ("load.sql", script))));
+
+    [Theory]
+    [InlineData("EXEC ('ALTER TABLE $(Schema).bin NOCHECK CONSTRAINT ALL');", false)]
+    [InlineData("EXEC ('ALTER TABLE [$(Schema)].bin NOCHECK CONSTRAINT ALL');", false)]
+    [InlineData("EXEC ('ALTER TABLE dbo.b$(Rest) NOCHECK CONSTRAINT ALL');", false)]
+    [InlineData("EXEC ('ALTER TABLE $(Database).dbo.bin NOCHECK CONSTRAINT ALL; PRINT ''$(Rest)''');", false)]
+    [InlineData("EXEC sp_MSforeachtable 'PRINT ''$(Rest)''; ALTER TABLE ? NOCHECK CONSTRAINT $(Check)';", false)]
+    [InlineData("EXEC ('/* it''s $(Rest) */ ALTER TABLE [dbo].$(Table) NOCHECK CONSTRAINT [ck $(Rest) x], ck_bin -- $(Rest)');", false)]
+    [InlineData("EXEC ('ALTER TABLE $(Schema).other NOCHECK CONSTRAINT ALL');", true)]
+    [InlineData("EXEC ('ALTER TABLE dbo.$(Prefix)_x NOCHECK CONSTRAINT ALL');", true)]
+    public void Dynamic_sql_with_a_variable_outside_brackets_is_read(string script, bool trusted)
+    {
+        // A script's own statement with one doesn't parse, and says so (HAR1001). A literal's text would be passed over without a word.
+        Assert.Equal(trusted, Trusted(Read(("bin.sql", Bin), ("load.sql", script))).Check);
+        Assert.Equal(trusted, Trusted(Read(("bin.sql", $"{Bin}CREATE PROCEDURE dbo.load AS {script}"))).Check);
+    }
 
     [Fact]
     public void A_check_validated_through_a_variable_is_not_trusted_again()

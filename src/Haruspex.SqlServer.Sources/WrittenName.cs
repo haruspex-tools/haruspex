@@ -15,6 +15,9 @@ namespace Haruspex.SqlServer.Sources;
 /// </remarks>
 internal static class WrittenName
 {
+    /// <summary>A name that may be any table's: what stands for each table in a command that is run for every one (<see cref="ForEachCommands"/>).</summary>
+    public const string AnyTable = "[$(EachTable)].[$(EachTable)]";
+
     /// <summary>Whether a part of the name holds a variable.</summary>
     /// <param name="name">The name.</param>
     public static bool HoldsVariable(ObjectName name) => SqlcmdVariableReference.IsIn(name.Schema) || SqlcmdVariableReference.IsIn(name.Name);

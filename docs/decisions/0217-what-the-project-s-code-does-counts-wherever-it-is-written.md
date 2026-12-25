@@ -23,9 +23,17 @@ in an application's database: a body that builds the name of a table it then dro
   rename falls back to `dbo`. So it may be in any schema, and is counted in each.
 - A database script's own top-level statements are the deployment, not something that runs later: its `DROP … ; CREATE` and its stub made by
   `EXEC` and then altered record nothing.
+- **Dynamic SQL that such a script runs itself (added 25 Dec 2026)** defines nothing, as above, but what it does to a table counts: a check
+  it turns off, a load past the checks, a key it drops, a column it alters. It never turns a check on again: the text may return
+  before it does, or run in another database, and so may the batch that runs it. Its text may be in quotation marks or brackets, which the
+  parser takes for a name, and an `INSERT … EXEC` runs it too. This costs a script that validates through a string what the check proves, a deployment script's
+  included, where it counted before. Write the `ALTER TABLE … WITH CHECK CHECK CONSTRAINT` in the script itself instead.
+- **`sp_MSforeachtable` and `sp_MSforeachdb` (added 25 Dec 2026)** run each command written as a literal, and `?` in it, or the character
+  `@replacechar` gives, may be any table. They only ever weaken: a table that `@whereand` leaves out is not checked again.
 - **A name through a SQLCMD variable that nothing sets (added 25 Dec 2026)** may be any that the rest of it allows. `ALTER TABLE
   [$(Schema)].stock` counts for every table called `stock`, `dbo.[$(Prefix)_stock]` for each of `dbo`'s whose name ends in `_stock`, and
-  `[$(Schema)].[$(Table)]` for them all. The alternative was to count it for every table whatever else is written, as a deployment script's is
+  `[$(Schema)].[$(Table)]` for them all. In a string, a name such as `$(Schema).stock` is read as if it were in brackets: the parser refuses it as
+  written, and a string that doesn't parse gets no message, as the same name in a statement of its own does (HAR1001). The alternative was to count it for every table whatever else is written, as a deployment script's is
   ([HAR1021](../diagnostics/HAR1021.md)). That loses the claims of tables the statement can't be about. It takes the
   value to be part of one name, as the README's assumption about a variable's value says.
 - A deployment script that can't be read may hold any of these and any trigger; it counts as a trigger only where it may say `TRIGGER`,
@@ -45,5 +53,6 @@ in an application's database: a body that builds the name of a table it then dro
 - *Doubt every name, with or without a schema, wherever a body builds dynamic SQL.* It would catch the faked table, and leave every claim
   that rests on a definition unknown in any project that holds a test framework or a maintenance tool.
 
-**In the code:** `WeakeningStatements`, the one walk that reads these statements; `NameChanges`; `LiteralDynamicSql`; `WrittenName`; `NameChange`;
+**In the code:** `WeakeningStatements`, the one walk that reads these statements; `NameChanges`; `LiteralDynamicSql`;
+`ForEachCommands`; `WrittenName`; `NameChange`;
 `ChangedName`; `UnreadTriggers`.
