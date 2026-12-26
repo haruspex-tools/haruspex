@@ -174,11 +174,19 @@ internal static class WeakeningStatements
                 IReadOnlySet<ObjectName> standing = statement is DropTableStatement && !inBody ? defined.Where(d => d.Value > offset).Select(d => d.Key).ToHashSet() : [];
                 ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), inBody || caller, standing, into);
             }
+            else if (statement is DropTableStatement remade)
+            {
+                // It stands for its own name alone: another table may be the one dropped, where a variable is part of either name.
+                foreach (var table in remade.Objects.Select(NameOf))
+                    into.VariableTableChanges.Add((new Redefinition(table, RedefiningStatement.DropTable, At(statement)), true, defined.Where(d => d.Value > offset).Select(d => d.Key).ToHashSet()));
+            }
 
             // What may make a name mean another object: in a body or a query file, which run at any time, or in a deployment script,
             // which runs after the definitions. A database script's own statements are played in its order by ScriptReader.
             if (inBody || deployment)
                 NameChanges.Read(statement, At(statement), caller: inBody || caller, deployment, into);
+            else
+                into.VariableNames.AddRange(NameChanges.Of(statement, At(statement), caller, modules: true));
             if (deployment)
                 ReadDeployedModule(statement, file, At(statement), caller && !inBody, into);
 
@@ -287,6 +295,8 @@ internal static class WeakeningStatements
                 : [name];
             foreach (var each in names)
                 into.Deployed.TryAdd(each, new Redefinition(each, kind, at));
+            if (caller && module.SchemaIdentifier is null && WrittenName.HoldsVariable(name))
+                into.Deployed.TryAdd(name with { Schema = WrittenName.AnySchema }, new Redefinition(name with { Schema = WrittenName.AnySchema }, kind, at));
         }
     }
 

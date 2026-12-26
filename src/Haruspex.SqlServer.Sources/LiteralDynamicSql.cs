@@ -43,7 +43,7 @@ internal static partial class LiteralDynamicSql
     /// <param name="column">The column it is at.</param>
     public static TSqlScript? Parsed(string text, int offset = 0, int line = 1, int column = 1)
     {
-        return Parse(text) ?? (SqlcmdVariableReference.IsIn(text) ? Parse(NameWithVariable().Replace(text, m => m.Groups["name"].Success ? $"[{m.Value}]" : m.Value)) : null);
+        return Parse(text) ?? (SqlcmdVariableReference.IsIn(text) ? Parse(InBrackets(text)) : null);
 
         TSqlScript? Parse(string sql)
         {
@@ -55,6 +55,10 @@ internal static partial class LiteralDynamicSql
     /// <summary>A name with a variable in it, as the group <c>name</c>; or a comment, a string or a name already in brackets or quotation marks, passed over whole.</summary>
     [GeneratedRegex("""--[^\r\n]*|/\*.*?\*/|'[^']*'|"[^"]*"|\[[^\]]*\]|(?<name>(?>[\w@#]*(?:\$\([^\s"()$]+\)[\w@#]*)+))""", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
     private static partial Regex NameWithVariable();
+
+    /// <summary><paramref name="text"/> with each name that holds a SQLCMD variable in brackets, but for one already in them or in quotation marks.</summary>
+    /// <param name="text">The text.</param>
+    public static string InBrackets(string text) => NameWithVariable().Replace(text, m => m.Groups["name"].Success ? $"[{m.Value}]" : m.Value);
 
     /// <summary>What <paramref name="statement"/> runs on this server by an <c>EXEC</c>, its own or one whose rows an <c>INSERT</c> takes; null when it has none.</summary>
     /// <param name="statement">The statement.</param>

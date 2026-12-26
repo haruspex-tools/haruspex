@@ -28,7 +28,7 @@ namespace Haruspex.SqlServer.Model;
 /// <param name="Statement">The statement as T-SQL writes it, in capitals: <c>DROP VIEW</c>, <c>ALTER SCHEMA … TRANSFER</c>.</param>
 /// <param name="At">Where the statement is.</param>
 /// <param name="From">
-/// For a name that appears by a move or a rename, the object it was: its triggers and its rows come with it. Written without a
+/// For a name that appears by a move or a rename, the object it was: its triggers and its rows come with it. For a synonym, what it stands for. Written without a
 /// schema in a body, it is the caller's, and <paramref name="FromAnySchema"/> is set: the object may be that of any schema, and
 /// <c>dbo</c>'s is given here.
 /// </param>

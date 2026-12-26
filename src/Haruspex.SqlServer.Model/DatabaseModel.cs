@@ -162,7 +162,15 @@ public sealed class DatabaseModel
             DdlTriggers = DdlTriggers,
             NameChanges = NameChanges,
             UnreadTriggers = UnreadTriggers,
+            TriggersThroughVariable = TriggersThroughVariable,
         };
+
+    /// <summary>
+    /// The triggers that may be on another table or view than the one they write, since a SQLCMD variable nothing sets is part of either name: each once for every
+    /// such table or view, as its <see cref="Trigger.Parent"/>. What writes to one may fire them (<see cref="TriggersOn"/>). They aren't among <see cref="Triggers"/>, since
+    /// nothing of the trigger's own body may be judged by a table that it may not be on.
+    /// </summary>
+    public IReadOnlyList<Trigger> TriggersThroughVariable { get; init; } = [];
 
     /// <summary>The XML schema collections, in source order: what a typed <c>xml</c> column, variable or parameter is bound to.</summary>
     public IReadOnlyList<XmlSchemaCollection> XmlSchemaCollections
@@ -350,7 +358,7 @@ public sealed class DatabaseModel
     public Redefinition? FindTableRedefinition(ObjectName name) => tableRedefinitions.GetValueOrDefault(name);
 
     /// <summary>The DML triggers on this table or view, in source order.</summary>
-    public IEnumerable<Trigger> TriggersOn(ObjectName parent) => triggersOn[parent];
+    public IEnumerable<Trigger> TriggersOn(ObjectName parent) => triggersOn[parent].Concat(TriggersThroughVariable.Where(t => t.Parent == parent));
 
     /// <summary>The foreign keys with actions that reference this table: deleting or updating its rows changes theirs.</summary>
     public IEnumerable<CascadingKey> CascadingKeysTo(ObjectName referenced) => keysTo[referenced];

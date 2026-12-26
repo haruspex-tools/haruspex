@@ -128,6 +128,17 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     /// <param name="binder">The binder of the body the write is in, which resolves the names written underneath too.</param>
     private string? Reaches(ObjectName name, DmlEvents events, Binder binder, SourceLocation at, HashSet<Visit> visited)
     {
+        // Where a statement may put another object in the name's place, the write may fire the triggers of the one a rename or a move brings, or of what a
+        // synonym made again stands for (observed: A_synonym_made_again_through_a_variable_is_written_through_to_its_new_table).
+        if (model.Replaced(NameSet.Objects, name) is not null && visited.Add(new ReplacedVisit(name)))
+        {
+            foreach (var brought in model.NameChangesIn(NameSet.Objects).Where(c => c.Appears && c.Names(name.Schema, name.Name)).Select(c => c.From).OfType<ObjectName>().Where(f => f != name))
+            {
+                if (Reaches(brought, events, binder, at, visited) is { } why)
+                    return $"may write {brought} by the name {name}, and {why}";
+            }
+        }
+
         // A write through a synonym writes its object (observed: A_write_through_a_synonym_fires_the_triggers_of_its_table).
         if (model.FindReadable(name) is Synonym synonym)
         {
@@ -407,6 +418,9 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         {
         }
     }
+
+    /// <summary>A name written that may be another object's than it was, whose triggers were followed.</summary>
+    private sealed record ReplacedVisit(ObjectName Name) : Visit;
 
     /// <summary>A synonym written through, which writes its object.</summary>
     private sealed record SynonymVisit(ObjectName Synonym) : Visit;

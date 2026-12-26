@@ -57,6 +57,20 @@ in an application's database: a body that builds the name of a table it then dro
   written, and a string that doesn't parse gets no message, as the same name in a statement of its own does (HAR1001). The alternative was to count it for every table whatever else is written, as a deployment script's is
   ([HAR1021](../diagnostics/HAR1021.md)). That loses the claims of tables the statement can't be about. It takes the
   value to be part of one name, as the README's assumption about a variable's value says.
+- **So may every other object's (added 26 Dec 2026).** `ALTER VIEW [$(Schema)].stock` may change `dbo.stock`, and `ALTER VIEW dbo.stock` a view the
+  project defines as `[$(Schema)].stock` (observed: A_statement_through_a_variable_changes_the_object_its_value_names). Two names written alike are
+  one object, so a project that writes one variable throughout loses nothing.
+  - A procedure, a function or a view is doubted by an `ALTER`, a `CREATE OR ALTER` or a `DROP` of its kind that may be about it. A `CREATE` alone isn't
+    counted: the server refuses it where the object is there. Nor is a `DROP` that its script runs before the object's own `CREATE`.
+  - A synonym, a sequence, a type or an XML schema collection is doubted where such statements may both take it away and make it again, by the rule above for a name with its schema.
+  - A trigger is on each table or view that its own may be, and a foreign key that changes rows is between each two tables that its own may be. A `DROP TRIGGER` never counts,
+    since it would only claim more.
+  - A view made as `[$(Schema)].stock` may be in the schema of a procedure that reads `stock`, and so be what it reads in place of `dbo.stock`.
+  - A write through a synonym that may be made again may fire the triggers of the table it is then for.
+  - An object, a check, a key or a column that `sp_rename` names through a variable may be any that the name allows, with the variable in brackets or without them.
+
+  The reason names the statement and says that a variable is in one of the two names. The alternative was to say so with a new diagnostic. HAR2003 already says
+  that the definition which applies isn't known, and the fix, to give the variable a value or write the name, is in its page.
 - A deployment script that can't be read may hold any of these and any trigger; it counts as a trigger only where it may say `TRIGGER`,
   for the same reason as above: only DDL built at run time could create one without the word.
 - A test framework that fakes a table at run time, as tSQLt's FakeTable does with a renamed table and a copy with nullable columns and no
@@ -75,5 +89,5 @@ in an application's database: a body that builds the name of a table it then dro
   that rests on a definition unknown in any project that holds a test framework or a maintenance tool.
 
 **In the code:** `WeakeningStatements`, the one walk that reads these statements; `NameChanges`; `LiteralDynamicSql`;
-`ForEachCommands`; `ModuleTransactions`; `WrittenName`; `NameChange`;
+`ForEachCommands`; `ModuleTransactions`; `WrittenName`; `VariableNames`; `NameChange`;
 `ChangedName`; `UnreadTriggers`.

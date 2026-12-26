@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Syntax;
 
 namespace Haruspex.SqlServer.Sources;
 
@@ -31,6 +32,10 @@ internal sealed class UnreadDeployment(IReadOnlySet<string>? identifiers, Source
     /// <summary>Where it is.</summary>
     public SourceLocation At { get; } = at;
 
-    /// <summary>Whether it may name <paramref name="name"/>: holds its name, without its schema, as an identifier.</summary>
-    public bool Names(ObjectName name) => Identifiers is null || Identifiers.Contains(name.Name);
+    /// <summary>
+    /// Whether it may name <paramref name="name"/>: holds its name, without its schema, as an identifier, or one that it may be where a SQLCMD variable
+    /// is part of it (<see cref="WrittenName"/>).
+    /// </summary>
+    public bool Names(ObjectName name) =>
+        Identifiers is null || Identifiers.Contains(name.Name) || (SqlcmdVariableReference.IsIn(name.Name) && Identifiers.Any(i => WrittenName.MayBe(i, name.Name)));
 }

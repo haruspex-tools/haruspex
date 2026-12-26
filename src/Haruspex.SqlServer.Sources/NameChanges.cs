@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Sources;
@@ -38,10 +39,30 @@ internal static class NameChanges
     /// <param name="into">What the source declares, which this adds to.</param>
     public static void Read(TSqlStatement statement, SourceLocation at, bool caller, bool deployment, SchemaDeclarations into)
     {
-        void Add(NameSet space, SchemaObjectName name, bool appears, string what, ObjectName? from = null)
+        ArgumentNullException.ThrowIfNull(into);
+        if (statement is ExecuteStatement { ExecuteSpecification.ExecutableEntity: ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called } rename }
+            && called.BaseIdentifier.Value.Equals("sp_rename", StringComparison.OrdinalIgnoreCase))
+        {
+            Rename(rename.Parameters, at, caller, into);
+            return;
+        }
+
+        foreach (var change in Of(statement, at, caller, deployment))
+            into.NameChanges.Add(change);
+    }
+
+    /// <summary>What <paramref name="statement"/> may do to a name, but for <c>sp_rename</c>, which may change more than names.</summary>
+    /// <param name="statement">The statement.</param>
+    /// <param name="at">Where it is.</param>
+    /// <param name="caller">Whether a name without a schema is the caller's (in a body) rather than <c>dbo</c>'s.</param>
+    /// <param name="modules">Whether a view, function or procedure may be created there.</param>
+    public static IReadOnlyList<NameChange> Of(TSqlStatement statement, SourceLocation at, bool caller, bool modules)
+    {
+        var found = new List<NameChange>();
+        void Add(NameSet space, SchemaObjectName name, bool appears, string what, ObjectName? from = null, bool fromAnySchema = false)
         {
             if (Permanent(name))
-                into.NameChanges.Add(new NameChange(space, Schema(name, caller), name.BaseIdentifier.Value, appears, what, at, from));
+                found.Add(new NameChange(space, Schema(name, caller), name.BaseIdentifier.Value, appears, what, at, from, fromAnySchema));
         }
 
         switch (statement)
@@ -63,7 +84,8 @@ internal static class NameChanges
                 Add(NameSet.Objects, made, appears: true, "SELECT … INTO");
                 break;
             case CreateSynonymStatement synonym:
-                Add(NameSet.Objects, synonym.Name, appears: true, "CREATE SYNONYM");
+                // What it stands for comes with it as an object that is moved does: a write through the name fires that object's triggers.
+                Add(NameSet.Objects, synonym.Name, appears: true, "CREATE SYNONYM", SyntaxReader.Name(synonym.ForName), synonym.ForName.SchemaIdentifier is null);
                 break;
             case CreateSequenceStatement sequence:
                 Add(NameSet.Objects, sequence.Name, appears: true, "CREATE SEQUENCE");
@@ -74,13 +96,13 @@ internal static class NameChanges
             case CreateXmlSchemaCollectionStatement collection:
                 Add(NameSet.XmlSchemaCollections, collection.Name, appears: true, "CREATE XML SCHEMA COLLECTION");
                 break;
-            case ViewStatementBody { } view when deployment && view is not AlterViewStatement:
+            case ViewStatementBody { } view when modules && view is not AlterViewStatement:
                 Add(NameSet.Objects, view.SchemaObjectName, appears: true, view is CreateOrAlterViewStatement ? "CREATE OR ALTER VIEW" : "CREATE VIEW");
                 break;
-            case FunctionStatementBody function when deployment && function is not AlterFunctionStatement:
+            case FunctionStatementBody function when modules && function is not AlterFunctionStatement:
                 Add(NameSet.Objects, function.Name, appears: true, function is CreateOrAlterFunctionStatement ? "CREATE OR ALTER FUNCTION" : "CREATE FUNCTION");
                 break;
-            case ProcedureStatementBody procedure when deployment && procedure is not AlterProcedureStatement:
+            case ProcedureStatementBody procedure when modules && procedure is not AlterProcedureStatement:
                 Add(NameSet.Objects, procedure.ProcedureReference.Name, appears: true, procedure is CreateOrAlterProcedureStatement ? "CREATE OR ALTER PROCEDURE" : "CREATE PROCEDURE");
                 break;
             case AlterSchemaStatement transfer:
@@ -93,17 +115,15 @@ internal static class NameChanges
                 Add(space, transfer.ObjectName, appears: false, "ALTER SCHEMA … TRANSFER");
                 if (Permanent(transfer.ObjectName))
                 {
-                    into.NameChanges.Add(new NameChange(
+                    found.Add(new NameChange(
                         space, transfer.Name.Value, transfer.ObjectName.BaseIdentifier.Value, Appears: true, "ALTER SCHEMA … TRANSFER", at, From(transfer.ObjectName, caller),
                         FromAnySchema: caller && transfer.ObjectName.SchemaIdentifier is null));
                 }
 
                 break;
-            case ExecuteStatement { ExecuteSpecification.ExecutableEntity: ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called } rename }
-                when called.BaseIdentifier.Value.Equals("sp_rename", StringComparison.OrdinalIgnoreCase):
-                Rename(rename.Parameters, at, caller, into);
-                break;
         }
+
+        return found;
     }
 
     /// <summary>
@@ -136,6 +156,8 @@ internal static class NameChanges
             case "COLUMN" when parts.Count is 2 or 3:
                 var table = new ObjectName(parts.Count == 3 ? parts[0] : "dbo", parts[^2]);
                 into.TableChanges.TryAdd(table, new Redefinition(table, RedefiningStatement.AlterTable, at));
+                if (WrittenName.HoldsVariable(table))
+                    into.VariableTableChanges.Add((new Redefinition(table, RedefiningStatement.AlterTable, at), parts.Count == 3 || !caller, new HashSet<ObjectName>()));
                 if (parts.Count == 2 && caller)
                     into.AnySchemaTableChanges.Add(new Redefinition(table, RedefiningStatement.AlterTable, at));
                 break;
@@ -167,10 +189,13 @@ internal static class NameChanges
         return isOfTable && parts.Count > 1 ? parts[^2] : parts[^1];
     }
 
-    /// <summary>The parts of a name written as a string, as the server reads one: one to three; null for one it can't read.</summary>
+    /// <summary>
+    /// The parts of a name written as a string, as the server reads one: one to three; null for one it can't read. A part with a SQLCMD variable is
+    /// read as if it were in brackets, as in a string of SQL (<see cref="LiteralDynamicSql"/>).
+    /// </summary>
     private static List<string>? Parsed(string text)
     {
-        var parsed = new TSql170Parser(initialQuotedIdentifiers: true).ParseSchemaObjectName(new StringReader(text), out var errors);
+        var parsed = new TSql170Parser(initialQuotedIdentifiers: true).ParseSchemaObjectName(new StringReader(LiteralDynamicSql.InBrackets(text)), out var errors);
         if (errors.Count > 0 || parsed is null || parsed.ServerIdentifier is not null)
             return null;
         return [.. parsed.Identifiers.Select(i => i.Value)];

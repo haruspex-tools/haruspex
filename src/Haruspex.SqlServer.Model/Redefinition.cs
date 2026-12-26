@@ -15,4 +15,11 @@ namespace Haruspex.SqlServer.Model;
 /// <param name="Name">The object changed.</param>
 /// <param name="Statement">The kind of statement.</param>
 /// <param name="At">Where the statement is.</param>
-public sealed record Redefinition(ObjectName Name, RedefiningStatement Statement, SourceLocation At);
+public sealed record Redefinition(ObjectName Name, RedefiningStatement Statement, SourceLocation At)
+{
+    /// <summary>
+    /// Whether the statement may be about another object instead: a SQLCMD variable that nothing sets is part of the name it writes, or of the one the
+    /// object is defined by, and the deployment gives the value.
+    /// </summary>
+    public bool IsThroughVariable { get; init; }
+}

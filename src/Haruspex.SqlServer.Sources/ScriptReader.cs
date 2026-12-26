@@ -193,6 +193,8 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             case CreateProcedureStatement or CreateOrAlterProcedureStatement:
                 var procedure = ModuleReader.Procedure((ProcedureStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff };
                 procedures.Create(procedure.Name, procedure, At(statement), statement is CreateOrAlterProcedureStatement);
+                if (statement is CreateOrAlterProcedureStatement)
+                    Changed(procedure.Name, RedefiningStatement.CreateOrAlterProcedure, statement);
                 break;
             case AlterProcedureStatement alter:
                 var altered = ModuleReader.Procedure(alter, file) with { AnsiNullsOff = ansiNullsOff };
@@ -201,6 +203,8 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             case CreateFunctionStatement or CreateOrAlterFunctionStatement:
                 var function = ModuleReader.Function((FunctionStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff };
                 functions.Create(function.Name, function, At(statement), statement is CreateOrAlterFunctionStatement);
+                if (statement is CreateOrAlterFunctionStatement)
+                    Changed(function.Name, RedefiningStatement.CreateOrAlterFunction, statement);
                 break;
             case AlterFunctionStatement alter:
                 var alteredFunction = ModuleReader.Function(alter, file) with { AnsiNullsOff = ansiNullsOff };
@@ -389,6 +393,8 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             views.Alter(view.Name, definition, At(statement), Changed(view.Name, kind, statement));
         else
             views.Create(view.Name, definition, At(statement), kind == RedefiningStatement.CreateOrAlterView);
+        if (kind == RedefiningStatement.CreateOrAlterView)
+            Changed(view.Name, kind, statement);
     }
 
     private void ReadAliasType(CreateTypeUddtStatement alias, SqlType baseType)
@@ -450,7 +456,13 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         }
     }
 
-    private Redefinition Changed(ObjectName name, RedefiningStatement statement, TSqlFragment at) => new(name, statement, At(at));
+    /// <summary>A change of a module or a synonym, recorded for every module that its name may mean through a variable too.</summary>
+    private Redefinition Changed(ObjectName name, RedefiningStatement statement, TSqlFragment at)
+    {
+        var change = new Redefinition(name, statement, At(at));
+        into.VariableNames.Add(change);
+        return change;
+    }
 
     /// <summary>Where a fragment of this script starts.</summary>
     private SourceLocation At(TSqlFragment fragment) => SyntaxReader.Span(file, fragment).Start;
