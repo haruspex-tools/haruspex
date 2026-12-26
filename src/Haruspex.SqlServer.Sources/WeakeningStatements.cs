@@ -186,9 +186,9 @@ internal static class WeakeningStatements
             if (inBody || deployment)
                 NameChanges.Read(statement, At(statement), caller: inBody || caller, deployment, into);
             else
-                into.VariableNames.AddRange(NameChanges.Of(statement, At(statement), caller, modules: true));
-            if (deployment)
-                ReadDeployedModule(statement, file, At(statement), caller && !inBody, into);
+                into.VariableNames.AddRange([.. NameChanges.Of(statement, At(statement), caller, modules: true), .. NameChanges.RenamesOf(statement, At(statement), caller)]);
+            if (deployment || (run is not null && !inBody))
+                ReadDeployedModule(statement, file, At(statement), caller && !inBody, isOwnString: !deployment, into);
 
             // Dynamic SQL written as literals: a batch of its own. In a body or a deployment script it runs at any time, and its names are the caller's.
             var isCertain = certain.Contains(statement) && !LiteralDynamicSql.RunsElsewhere(statement);
@@ -249,8 +249,12 @@ internal static class WeakeningStatements
     /// Whether a module or a table it names without a schema may be one of that name in any schema (<see cref="ReadQuery"/>):
     /// each of the project's is then counted.
     /// </param>
+    /// <param name="isOwnString">
+    /// Whether a string that a database script's own statement runs holds it, which counts where the script runs it after the module's definition. A <c>CREATE</c> alone
+    /// doesn't: it makes the stub that an <c>ALTER</c> after it fills, or is refused; after a <c>DROP</c> it counts as any that makes a name does (<see cref="VariableNames"/>).
+    /// </param>
     /// <param name="into">What the source declares, which this adds to.</param>
-    private static void ReadDeployedModule(TSqlStatement statement, string file, SourceLocation at, bool caller, SchemaDeclarations into)
+    private static void ReadDeployedModule(TSqlStatement statement, string file, SourceLocation at, bool caller, bool isOwnString, SchemaDeclarations into)
     {
         switch (statement)
         {
@@ -305,6 +309,13 @@ internal static class WeakeningStatements
         void Deployed(SchemaObjectName module, RedefiningStatement kind)
         {
             var name = SyntaxReader.Name(module);
+            if (isOwnString)
+            {
+                if (kind is not (RedefiningStatement.CreateProcedure or RedefiningStatement.CreateFunction or RedefiningStatement.CreateView))
+                    into.VariableNames.Add(new Redefinition(name, kind, at), isString: true);
+                return;
+            }
+
             var names = caller && module.SchemaIdentifier is null
                 ? Named([.. into.Procedures.Keys, .. into.Functions.Keys, .. into.Views.Keys], name.Name)
                 : [name];

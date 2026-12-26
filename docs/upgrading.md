@@ -190,6 +190,8 @@ examples of what 0.1.0 does, not all of it:
     `varchar(max)`, may change a character: U+FF02 can become a plain quote, which ends a string early. `TRY_CAST` of a `json` value to
     one may be null.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.
+  - **A view, a function, a procedure or a trigger that a script changes in a string it runs,** as `EXEC ('ALTER VIEW dbo.stock …')` does, **and a name that a script gives to an object of another
+    kind,** by `DROP VIEW dbo.stock` and then `CREATE SYNONYM dbo.stock`. What reads it is unknown now. Keep one definition of each name in the folder.
   - **An object that another script may change through a SQLCMD variable nothing sets.** Beside `ALTER VIEW [$(Schema)].stock`, the view `dbo.stock` is unknown now, since the deployment may give
     `Schema` the value `dbo`. Write the schema in the script, or set the variable there with `:setvar`
     ([HAR2003](diagnostics/HAR2003.md), [decision 0217](decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).

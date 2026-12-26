@@ -23,6 +23,12 @@ in an application's database: a body that builds the name of a table it then dro
   rename falls back to `dbo`. So it may be in any schema, and is counted in each.
 - A database script's own top-level statements are the deployment, not something that runs later: its `DROP … ; CREATE` and its stub made by
   `EXEC` and then altered record nothing.
+- **What such a script does to another definition by its plain name (added 26 Dec 2026)** counts in two cases that its own `ALTER` or `DROP` doesn't cover.
+  - *A string that it runs* and that alters or drops a view, a function or a procedure, or makes a trigger. A string that only creates one is a stub, or is refused.
+  - *A name that passes to another object:* tables, views, synonyms, procedures, functions and sequences share one set of names, so after `DROP VIEW dbo.stock` a `CREATE SYNONYM dbo.stock` reads another object without an error (observed:
+    A_name_that_a_script_gives_to_an_object_of_another_kind_reads_that_object). It takes a statement that takes the name away, by a drop, a rename or a transfer, and one that makes it again.
+
+  Nothing that a script does before the definition in the same script counts, so a stub that an `ALTER` fills and a `DROP` before a `CREATE` cost nothing.
 - **Dynamic SQL that such a script runs itself (added 25 Dec 2026)** defines nothing, as above, but what it does to a table counts: a check
   it turns off, a load past the checks, a key it drops, a column it alters. It never turns a check on again: the text may return
   before it does, or run in another database, and so may the batch that runs it. Its text may be in quotation marks or brackets, which the

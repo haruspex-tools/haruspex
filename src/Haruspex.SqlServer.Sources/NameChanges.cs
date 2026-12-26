@@ -40,14 +40,8 @@ internal static class NameChanges
     public static void Read(TSqlStatement statement, SourceLocation at, bool caller, bool deployment, SchemaDeclarations into)
     {
         ArgumentNullException.ThrowIfNull(into);
-        if (statement is ExecuteStatement { ExecuteSpecification.ExecutableEntity: ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called } rename }
-            && called.BaseIdentifier.Value.Equals("sp_rename", StringComparison.OrdinalIgnoreCase))
-        {
-            Rename(rename.Parameters, at, caller, into);
-            return;
-        }
-
-        foreach (var change in Of(statement, at, caller, deployment))
+        ReadPartRename(statement, at, caller, into);
+        foreach (var change in Of(statement, at, caller, deployment).Concat(RenamesOf(statement, at, caller)))
             into.NameChanges.Add(change);
     }
 
@@ -126,45 +120,66 @@ internal static class NameChanges
         return found;
     }
 
-    /// <summary>
-    /// <c>sp_rename</c> with literal arguments (see the remarks). Its parameters are <c>@objname</c>, <c>@newname</c> and
-    /// <c>@objtype</c>, given in that order or by name.
-    /// </summary>
-    private static void Rename(IList<ExecuteParameter> parameters, SourceLocation at, bool caller, SchemaDeclarations into)
+    /// <summary>What an <c>sp_rename</c> of an object or a type, with literal arguments (see the remarks), does to the two names; none for any other statement.</summary>
+    /// <param name="statement">The statement.</param>
+    /// <param name="at">Where it is.</param>
+    /// <param name="caller">Whether a name without a schema is the caller's (in a body) rather than <c>dbo</c>'s.</param>
+    public static IReadOnlyList<NameChange> RenamesOf(TSqlStatement statement, SourceLocation at, bool caller)
     {
+        if (Rename(statement) is not ({ Count: <= 2 } parts, { } renamed, var kind) || kind is not (null or "OBJECT" or "USERDATATYPE"))
+            return [];
+        var space = kind == "USERDATATYPE" ? NameSet.Types : NameSet.Objects;
+        var schema = parts.Count == 2 ? parts[0] : caller ? null : "dbo";
+        return
+        [
+            new NameChange(space, schema, parts[^1], Appears: false, "sp_rename", at),
+            new NameChange(space, schema, renamed, Appears: true, "sp_rename", at, new ObjectName(schema ?? "dbo", parts[^1]), FromAnySchema: schema is null),
+        ];
+    }
+
+    /// <summary>Records an <c>sp_rename</c> of a column or an index, which changes its table.</summary>
+    private static void ReadPartRename(TSqlStatement statement, SourceLocation at, bool caller, SchemaDeclarations into)
+    {
+        if (Rename(statement) is not ({ Count: 2 or 3 } parts, _, var kind) || kind is not ("COLUMN" or "INDEX"))
+            return;
+        var table = new ObjectName(parts.Count == 3 ? parts[0] : "dbo", parts[^2]);
+        if (kind == "INDEX")
+        {
+            into.KeyDisables.Add(new KeyDisable(table, parts.Count == 3 || !caller, parts[^1], at));
+            return;
+        }
+
+        var change = new Redefinition(table, RedefiningStatement.AlterTable, at);
+        into.TableChanges.TryAdd(table, change);
+        if (WrittenName.HoldsVariable(table))
+            into.VariableTableChanges.Add((change, parts.Count == 3 || !caller, new HashSet<ObjectName>()));
+        if (parts.Count == 2 && caller)
+            into.AnySchemaTableChanges.Add(change);
+    }
+
+    /// <summary>
+    /// The arguments of an <c>sp_rename</c>, all literal: the parts of the name it changes, the new one, and the kind in capitals. Its parameters are <c>@objname</c>,
+    /// <c>@newname</c> and <c>@objtype</c>, given in that order or by name. Null for any other statement.
+    /// </summary>
+    private static (List<string> Parts, string Renamed, string? Kind)? Rename(TSqlStatement statement)
+    {
+        if (statement is not ExecuteStatement { ExecuteSpecification.ExecutableEntity: ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called } rename }
+            || !called.BaseIdentifier.Value.Equals("sp_rename", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
         string[] names = ["@objname", "@newname", "@objtype"];
         var given = new string?[3];
-        for (var i = 0; i < parameters.Count; i++)
+        for (var i = 0; i < rename.Parameters.Count; i++)
         {
-            var slot = parameters[i].Variable is { } named ? Array.FindIndex(names, n => n.Equals(named.Name, StringComparison.OrdinalIgnoreCase)) : i;
-            if (slot is < 0 or > 2 || parameters[i].ParameterValue is not StringLiteral literal)
-                return;
+            var slot = rename.Parameters[i].Variable is { } named ? Array.FindIndex(names, n => n.Equals(named.Name, StringComparison.OrdinalIgnoreCase)) : i;
+            if (slot is < 0 or > 2 || rename.Parameters[i].ParameterValue is not StringLiteral literal)
+                return null;
             given[slot] = literal.Value;
         }
 
-        if (given[0] is not { } old || given[1] is not { } renamed || Parsed(old) is not { } parts)
-            return;
-        var kind = given[2]?.Trim().ToUpperInvariant();
-        switch (kind)
-        {
-            case null or "OBJECT" or "USERDATATYPE" when parts.Count <= 2:
-                var space = kind == "USERDATATYPE" ? NameSet.Types : NameSet.Objects;
-                var schema = parts.Count == 2 ? parts[0] : caller ? null : "dbo";
-                into.NameChanges.Add(new NameChange(space, schema, parts[^1], Appears: false, "sp_rename", at));
-                into.NameChanges.Add(new NameChange(space, schema, renamed, Appears: true, "sp_rename", at, new ObjectName(schema ?? "dbo", parts[^1]), FromAnySchema: schema is null));
-                break;
-            case "COLUMN" when parts.Count is 2 or 3:
-                var table = new ObjectName(parts.Count == 3 ? parts[0] : "dbo", parts[^2]);
-                into.TableChanges.TryAdd(table, new Redefinition(table, RedefiningStatement.AlterTable, at));
-                if (WrittenName.HoldsVariable(table))
-                    into.VariableTableChanges.Add((new Redefinition(table, RedefiningStatement.AlterTable, at), parts.Count == 3 || !caller, new HashSet<ObjectName>()));
-                if (parts.Count == 2 && caller)
-                    into.AnySchemaTableChanges.Add(new Redefinition(table, RedefiningStatement.AlterTable, at));
-                break;
-            case "INDEX" when parts.Count is 2 or 3:
-                into.KeyDisables.Add(new KeyDisable(new ObjectName(parts.Count == 3 ? parts[0] : "dbo", parts[^2]), parts.Count == 3 || !caller, parts[^1], at));
-                break;
-        }
+        return given[0] is { } old && given[1] is { } renamed && Parsed(old) is { } parts ? (parts, renamed, given[2]?.Trim().ToUpperInvariant()) : null;
     }
 
     /// <summary>

@@ -7,7 +7,8 @@ namespace Haruspex.SqlServer.Sources;
 /// <summary>
 /// What the statements of a source may do to an object they don't name as its definition does, because one of the two names holds a SQLCMD variable
 /// that nothing sets: <c>ALTER VIEW [$(Schema)].stock</c> may change <c>dbo.stock</c>, and <c>ALTER VIEW dbo.stock</c> a view defined as
-/// <c>[$(Schema)].stock</c> (<see cref="WrittenName"/>). Two names written alike are one object, which the passes that settle each definition know already.
+/// <c>[$(Schema)].stock</c> (<see cref="WrittenName"/>). Two names written alike are one object, which the passes that settle each definition know already, but for
+/// what a string that a script runs does to it, and an object of another kind that takes its name.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -22,12 +23,16 @@ namespace Haruspex.SqlServer.Sources;
 /// </remarks>
 internal sealed class VariableNames
 {
-    private readonly List<Redefinition> modules = [];
+    private readonly List<(Redefinition Change, bool IsString)> modules = [];
     private readonly List<NameChange> changes = [];
 
     /// <summary>Records a script's own statement that changes a procedure, function or view.</summary>
     /// <param name="change">The statement, by the name it writes.</param>
-    public void Add(Redefinition change) => modules.Add(change);
+    /// <param name="isString">
+    /// Whether a string that the script runs holds it. Such a statement defines nothing, so it counts for the module it names too, unless the script
+    /// runs it before that module's definition, as it does one that makes a stub.
+    /// </param>
+    public void Add(Redefinition change, bool isString = false) => modules.Add((change, isString));
 
     /// <summary>Records what a script's own statement may do to names.</summary>
     /// <param name="each">What it does to each.</param>
@@ -39,21 +44,32 @@ internal sealed class VariableNames
     /// <param name="deployed">The statements about modules of deployment scripts, query files and bodies.</param>
     public Func<Module, Redefinition?> Changes(IEnumerable<Redefinition> deployed)
     {
-        // Each is asked of every module, so a source without a variable in a name, which is nearly every one, has none to ask of.
-        List<(Redefinition Change, bool IsOwn)> all = [.. modules.Select(c => (c, true)), .. (deployed ?? throw new ArgumentNullException(nameof(deployed))).Select(c => (c, false))];
-        var through = all.Where(c => WrittenName.HoldsVariable(c.Change.Name)).ToList();
-        return module => (WrittenName.HoldsVariable(module.Name) ? all : through)
-            .Where(c => IsOf(c.Change.Statement, module) && MayBeAnother(c.Change.Name, module.Name) && !(c.IsOwn && IsDroppedBefore(IsDrop(c.Change.Statement), c.Change.At, module.Span)))
-            .Select(c => c.Change with { Name = module.Name, IsThroughVariable = true })
+        ArgumentNullException.ThrowIfNull(deployed);
+
+        // Each is asked of every module, so a source without a variable in a name or a string that changes one, which is nearly every one, has none to ask of.
+        List<(Redefinition Change, bool IsOwn, bool IsString)> all = [.. modules.Select(c => (c.Change, true, c.IsString)), .. deployed.Select(c => (c, false, false))];
+        var asked = all.Where(c => c.IsString || WrittenName.HoldsVariable(c.Change.Name)).ToList();
+        return module => (WrittenName.HoldsVariable(module.Name) ? all : asked)
+            .Where(c => IsOf(c.Change.Statement, module) && MayChange(c.Change, c.IsOwn, c.IsString, module))
+            .Select(c => c.Change with { Name = module.Name, IsThroughVariable = !c.Change.Name.Equals(module.Name) })
             .FirstOrDefault();
+
+        static bool MayChange(Redefinition change, bool isOwn, bool isString, Module module) => isString
+            ? WrittenName.MayBe(change.Name, true, module.Name) && !IsBefore(change.At, module.Span)
+            : MayBeAnother(change.Name, module.Name) && !(isOwn && IsDrop(change.Statement) && IsBefore(change.At, module.Span));
     }
 
     /// <summary>
-    /// Each of <paramref name="found"/>, and what each statement may do to an object whose name it doesn't write: a synonym, a sequence, a type or an XML
-    /// schema collection.
+    /// Each of <paramref name="found"/>, and what each statement may do to an object that no other rule doubts for it: one whose name it writes otherwise, or one that a script's own
+    /// statements replace with an object of another kind.
     /// </summary>
+    /// <remarks>
+    /// Tables, views, synonyms, procedures, functions and sequences share one set of names, so a <c>DROP VIEW</c> and a <c>CREATE SYNONYM</c> of its name leave the name another object
+    /// (observed: A_name_that_a_script_gives_to_an_object_of_another_kind_reads_that_object). A script's own statements count for an object only together, one that takes its name away
+    /// and one that makes it again, and only where the script doesn't run them before the object's definition.
+    /// </remarks>
     /// <param name="found">The statements of bodies, query files and deployment scripts, each as it is written.</param>
-    /// <param name="objects">Those objects, each with the set its name is in.</param>
+    /// <param name="objects">The objects, each with the set its name is in, but for those that are in doubt already.</param>
     /// <param name="named">Every other object that a name written without a schema may mean.</param>
     /// <param name="schemas">The schemas of the modules, each of which such a name is looked for in before <c>dbo</c>.</param>
     public IEnumerable<NameChange> Of(IReadOnlyList<NameChange> found, IReadOnlyList<(NameSet Space, SchemaObject Object)> objects, IEnumerable<ObjectName> named, IReadOnlyCollection<string> schemas)
@@ -62,23 +78,25 @@ internal sealed class VariableNames
         ArgumentNullException.ThrowIfNull(objects);
         ArgumentNullException.ThrowIfNull(named);
         ArgumentNullException.ThrowIfNull(schemas);
-        var through = found.Concat(changes).Where(HoldsVariable).ToList();
         foreach (var change in found)
             yield return change;
 
+        var foundThrough = found.Where(HoldsVariable).ToList();
+        var ownThrough = changes.Where(HoldsVariable).ToList();
+        List<NameChange> through = [.. foundThrough, .. ownThrough];
+        var foundPlain = found.Where(c => !HoldsVariable(c)).ToLookup(c => c.Name, NameComparison.Folded);
+        var ownPlain = changes.Where(c => !HoldsVariable(c)).ToLookup(c => c.Name, NameComparison.Folded);
         foreach (var (space, target) in objects)
         {
-            // Of an object whose own name holds none, only a statement that does may be; every one of its name then counts beside it, a script's own DROP included.
+            // An object whose own name holds a variable may be the one that any statement names; another, only what its name or a variable is written in.
             var holds = WrittenName.HoldsVariable(target.Name);
-            if (!holds && !through.Exists(c => MayBe(c, space, target)))
+            var its = (holds ? found : foundThrough.Concat(foundPlain[target.Name.Name])).Where(c => MayBe(c, space, target)).ToList();
+            List<NameChange> own = [.. (holds ? changes : ownThrough.Concat(ownPlain[target.Name.Name])).Where(c => MayBe(c, space, target) && !IsBefore(c.At, target.Span))];
+            foreach (var change in its.Where(c => !IsWritten(c, target.Name)))
+                yield return change with { Schema = target.Name.Schema, Name = target.Name.Name };
+            if (own.Count == 0 || !its.Concat(own).Any(c => c.Appears) || its.Concat(own).All(c => c.Appears))
                 continue;
-
-            // What a body, a query file or a deployment script does may run at any time; a script's own statements run in its order.
-            List<NameChange> others = [.. found.Where(c => MayBe(c, space, target) && !IsWritten(c, target.Name))];
-            List<NameChange> own = [.. changes.Where(c => MayBe(c, space, target) && !IsDroppedBefore(!c.Appears, c.At, target.Span))];
-            if (others.Count == 0 && own.TrueForAll(c => IsWritten(c, target.Name)))
-                continue;
-            foreach (var change in others.Concat(own))
+            foreach (var change in own)
                 yield return change with { Schema = target.Name.Schema, Name = target.Name.Name };
         }
 
@@ -138,9 +156,9 @@ internal sealed class VariableNames
     private static bool IsWritten(NameChange change, ObjectName name) =>
         NameComparison.Folds(change.Name, name.Name) && (change.Schema is null || NameComparison.Folds(change.Schema, name.Schema));
 
-    /// <summary>Whether a script's own <c>DROP</c> runs before the definition that stands, in the same script.</summary>
-    private static bool IsDroppedBefore(bool isDrop, SourceLocation at, SourceSpan definition) =>
-        isDrop && at.File == definition.File && (at.Line, at.Column).CompareTo((definition.Start.Line, definition.Start.Column)) < 0;
+    /// <summary>Whether a script's own statement runs before the definition that stands, in the same script.</summary>
+    private static bool IsBefore(SourceLocation at, SourceSpan definition) =>
+        at.File == definition.File && (at.Line, at.Column).CompareTo((definition.Start.Line, definition.Start.Column)) < 0;
 
     private static bool IsDrop(RedefiningStatement statement) =>
         statement is RedefiningStatement.DropProcedure or RedefiningStatement.DropFunction or RedefiningStatement.DropView;

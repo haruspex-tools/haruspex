@@ -34,7 +34,9 @@ public class VariableNameObservationTests(SqlServerFixture server)
 
     [Theory]
     [MemberData(nameof(Statements))]
-    public async Task A_statement_through_a_variable_changes_the_object_its_value_names(string defines, string through, string body)
+    public Task A_statement_through_a_variable_changes_the_object_its_value_names(string defines, string through, string body) => Changes(defines, through, body);
+
+    private async Task Changes(string defines, string through, string body)
     {
         (string File, string Sql)[] files = [("a.sql", Bin), ("b.sql", defines), ("c.sql", Look + body)];
         var observed = await Run([.. files, ("d.sql", through)]);
@@ -43,6 +45,23 @@ public class VariableNameObservationTests(SqlServerFixture server)
         Assert.NotEmpty(Violations(files, observed));
         Assert.Empty(Violations([.. files, ("d.sql", through)], observed));
     }
+
+    /// <summary>What a script does by plain names to an object that another defines, by a string or by an object of another kind.</summary>
+    public static TheoryData<string, string> Replacements => new()
+    {
+        { "CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin;", "EXEC ('ALTER VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_tray');" },
+        { "CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin;", "DROP VIEW dbo.obs_vn;\nGO\nEXEC ('CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_tray');" },
+        { "CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin;", "DROP VIEW dbo.obs_vn;\nGO\nCREATE SYNONYM dbo.obs_vn FOR dbo.obs_vn_tray;" },
+        { "CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin;", "DROP VIEW dbo.obs_vn;\nGO\nSELECT id INTO dbo.obs_vn FROM dbo.obs_vn_tray;" },
+        { "CREATE SYNONYM dbo.obs_vn FOR dbo.obs_vn_bin;", "DROP SYNONYM dbo.obs_vn;\nGO\nCREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_tray;" },
+        { "CREATE SYNONYM dbo.obs_vn FOR dbo.obs_vn_bin;", "DROP SYNONYM dbo.obs_vn;\nGO\nCREATE TABLE dbo.obs_vn (id varchar(5) NULL);\nGO\nINSERT dbo.obs_vn VALUES (NULL);" },
+        { "CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin;", "EXEC sp_rename N'dbo.obs_vn', N'obs_vn_old';\nGO\nCREATE VIEW [$(S)].obs_vn AS SELECT id FROM dbo.obs_vn_tray;" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Replacements))]
+    public Task A_name_that_a_script_gives_to_an_object_of_another_kind_reads_that_object(string defines, string replaces) =>
+        Changes(defines, replaces, "SELECT id FROM dbo.obs_vn;");
 
     [Fact]
     public async Task A_synonym_made_again_through_a_variable_is_written_through_to_its_new_table()
