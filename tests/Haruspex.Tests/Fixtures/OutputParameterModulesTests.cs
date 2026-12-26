@@ -36,6 +36,18 @@ public class OutputParameterModulesTests
         ("hold.sql", $"CREATE PROCEDURE yard.hold @held {type} = NULL OUTPUT AS SET NOCOUNT ON;"),
         ("count.sql", "CREATE PROCEDURE depot.tally @n int OUTPUT AS SET NOCOUNT ON;"));
 
+    /// <summary>
+    /// Two procedures that other scripts alter, so that no parameter of theirs has a type (decision 0261): one is left out for its <c>OUTPUT</c>
+    /// parameter, and the other's function sends an input and a table without one.
+    /// </summary>
+    private static IrDocument Changed() => InferProcedure.Infer(
+        "*.*",
+        ("schemas.sql", "CREATE SCHEMA depot;\nGO\nCREATE SCHEMA yard;\nGO\nCREATE TYPE yard.ids AS TABLE (id int NOT NULL);"),
+        ("keep.sql", "CREATE PROCEDURE depot.keep @held int OUTPUT AS SET NOCOUNT ON;"),
+        ("hold.sql", "CREATE PROCEDURE yard.hold @label nvarchar(20), @ids yard.ids READONLY, @held int = NULL OUTPUT AS SET NOCOUNT ON;"),
+        ("count.sql", "CREATE PROCEDURE depot.tally @n int OUTPUT AS SET NOCOUNT ON;"),
+        ("later.sql", "ALTER PROCEDURE depot.keep @held date OUTPUT AS SET NOCOUNT ON;\nGO\nALTER PROCEDURE yard.hold @label nvarchar(3) AS SET NOCOUNT ON;"));
+
     [Fact]
     public void A_module_whose_only_value_of_a_type_is_an_output_parameter_defines_every_helper_it_calls()
     {
@@ -48,6 +60,7 @@ public class OutputParameterModulesTests
         try
         {
             var files = Types.SelectMany((type, i) => Write(folder, $"t{i}", Document(type), NotReceived.Contains(type))).ToList();
+            files.AddRange(Write(folder, "changed", Changed(), notReceived: true));
             File.WriteAllText(Path.Combine(folder, "tsconfig.json"), """{ "extends": "../../tsconfig.nodenext.json", "include": ["*.ts"] }""");
             var tsc = Path.Combine(RepositoryPaths.EmitCheck, "node_modules", "typescript", "bin", "tsc");
             Assert.True(EmitCheckPackage.TryRun("node", [tsc, "--noEmit", "-p", "."], folder, out var compiled, out var why), $"tsc rejected a module ({why}; t<n> is the type at n):\n{compiled}");

@@ -99,8 +99,18 @@ internal sealed partial class Typer(
         return Expression(expression, ReadScope.Statement(names, FlowState.Start([])));
     }
 
-    /// <summary>A procedure's declared parameters and their types.</summary>
-    public static IReadOnlyList<ParameterShape> Parameters(DatabaseModel model, Procedure procedure) =>
+    /// <summary>
+    /// A procedure's declared parameters and their types. One a script changes after its definition keeps their names, defaults and
+    /// <c>OUTPUT</c>, which fail a call where they are wrong, but no type, which may not
+    /// (docs/decisions/0261-a-changed-procedure-s-parameters-have-no-type.md).
+    /// </summary>
+    public static IReadOnlyList<ParameterShape> Parameters(DatabaseModel model, Procedure procedure) => procedure.Redefinition is { } change
+        ? [.. procedure.Parameters.Select(p => new ParameterShape(
+            p.Name,
+            new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(change), change.At),
+            HasDefault: p.Default is not null || p.IsReadOnly,
+            IsOutput: p.IsOutput))]
+        :
     [
         .. procedure.Parameters.Select(p => TableTypes.Parameter(model, p) ?? WithUserType(model, p.Type, new ParameterShape(
             p.Name,

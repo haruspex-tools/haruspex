@@ -303,6 +303,11 @@ examples of what 0.1.0 does, not all of it:
   declared under the name it is given. Before, both were claimed from their `CREATE`, which was wrong once the script had run. Write the change into
   the `CREATE`. Where the old name is in a variable, everything in the project is unknown: write it as a literal
   ([decision 0255](decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
+- **The parameters of a procedure that a script renames, moves, drops or alters after its `CREATE`** have no type, as its results already had none
+  where another script altered it. The schemas take any value for them, and the function sends one as the type the driver picks for it. Before, both
+  had the type in the `CREATE`, so a longer string could be cut with no error. Where such a procedure has an `OUTPUT` parameter without a default, it has no
+  function, with a warning ([HAR5206](diagnostics/HAR5206.md)). Write the change into the `CREATE`
+  ([decision 0261](decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).
 - **The columns of `WITH RESULT SETS (AS OBJECT …)` and `OPENXML … WITH` a table's name, and a table read from another database's project**, are unknown where a script or a body of
   the table's own project alters its columns by `ALTER TABLE`, renames it or changes it otherwise. Before, all were claimed from its `CREATE`. Write
   the change into the `CREATE`. An `ALTER TABLE` that adds a check or a key leaves the claims as they were

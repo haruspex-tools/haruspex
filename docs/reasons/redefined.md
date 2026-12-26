@@ -16,6 +16,9 @@ An object that a statement other than its definition may change, in a way harusp
 
 A procedure or a view that one script creates and then alters is read as that script leaves it ([decision 0080](../decisions/0080-the-last-definition-in-a-script-stands.md)).
 
+The parameters of such a procedure have this reason too. Their names, defaults and `OUTPUT` are still those of its `CREATE`, since SQL Server refuses a call
+where one of those is wrong ([decision 0261](../decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).
+
 ## What to do
 
 The reason names the statement and its place.

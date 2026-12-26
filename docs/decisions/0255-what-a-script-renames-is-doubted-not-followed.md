@@ -23,7 +23,7 @@ deployment script. In the database's own scripts one wasn't seen. After `EXEC sp
 
 | What is renamed or moved | What is no longer claimed |
 |---|---|
-| A table, view, function or procedure | Anything of it but a procedure's parameters, or of an object declared under the new name |
+| A table, view, function or procedure | Anything of it but the names, defaults and `OUTPUT` of a procedure's parameters, or anything of an object declared under the new name |
 | A column | Anything of its table or view, and of what a view over the table reads from it |
 | A type, sequence or synonym, or an XML schema collection moved | What either name means |
 | A check or a key | The check's bounds or the key's uniqueness |
@@ -32,9 +32,8 @@ deployment script. In the database's own scripts one wasn't seen. After `EXEC sp
 A name without a schema is unknown where the object it finds may now be another. A write to a name is also taken to fire the triggers of any
 object that may have been given that name, by way of other names too.
 
-**A procedure's parameters are still claimed from its `CREATE`**, whatever a script renames or alters. After two procedures swap names,
-the generated function may ask for an `int` where the server now takes a string. An `ALTER PROCEDURE` in another script leaves them
-as wrong, and did before this decision.
+**A procedure's parameters lose their types**, after a rename as after an `ALTER PROCEDURE` in another script, and keep their names, defaults and
+`OUTPUT` ([decision 0261](0261-a-changed-procedure-s-parameters-have-no-type.md)).
 
 **Three reads ask for any change of a table, not a rename alone.** `WITH RESULT SETS (AS OBJECT dbo.plant)` and `OPENXML … WITH dbo.plant` took
 the columns of the table's `CREATE`, and a read of another database's table did too, whatever its own project did to it later. All missed an

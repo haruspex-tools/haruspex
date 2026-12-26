@@ -119,6 +119,9 @@ parameter's type: a guard says what the procedure does with a value, not what a 
 to the caller is that a NULL argument fails every call, and then the parameter is refused NULL ("Parameters a guard refuses
 NULL").
 
+A procedure that a script changes after its `CREATE` keeps its parameters' names, defaults and `OUTPUT`, and no type
+([decision 0261](../../docs/decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).
+
 ### Table-valued parameters
 
 A `READONLY` parameter of a table type the project defines (`CREATE TYPE … AS TABLE`) is an array of the type's rows, and

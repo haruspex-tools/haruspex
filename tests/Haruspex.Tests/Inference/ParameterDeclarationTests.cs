@@ -138,6 +138,18 @@ public class ParameterDeclarationTests
         Assert.Equal(("shop.place_order", "results", "shop.place_order.@order"), (claim.Object, claim.Path, claim.Via));
     }
 
+    /// <summary>The type of a changed procedure's parameter is another definition's, but its JSON is what a person says of it, as a result's is.</summary>
+    [Fact]
+    public void A_changed_procedure_s_parameter_keeps_the_json_declared_for_it_beside_its_unknown_type()
+    {
+        var doc = Run("DROP PROCEDURE shop.place_order;", parameters: Configured).Expected();
+
+        var parameter = Assert.Single(Object(doc, "shop.place_order").Parameters, p => p.Name == "@order");
+        Assert.Equal(new IrUnknownType(IrUnknownReason.Redefined), parameter.Type);
+        Assert.Equal(["lines", "mode", "note"], Fields(doc, Assert.IsType<IrRef>(parameter.Content)).Select(f => f.Name).Order(StringComparer.Ordinal));
+        Assert.Contains(doc.Unknowns, u => u.Object == "shop.place_order" && u.Path == "parameters.@order" && u.Reason == IrUnknownReason.Redefined);
+    }
+
     [Fact]
     public void A_document_that_declares_no_parameter_lists_none_and_gives_no_content()
     {
