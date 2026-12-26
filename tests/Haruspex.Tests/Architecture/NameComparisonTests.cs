@@ -68,6 +68,7 @@ public class NameComparisonTests
         ["Haruspex.Ir/IrFit.UserTypes.cs"] = (2, Documents),
         ["Haruspex.Ir/IrFit.cs"] = (3, Documents),
         ["Haruspex.Ir/IrJsonReader.cs"] = (3, Documents),
+        ["Haruspex.Ir/IrSqlTypes.Reads.cs"] = (1, System),
         ["Haruspex.Ir/IrSqlTypes.cs"] = (2, System),
         ["Haruspex.Ir/IrTableType.cs"] = (1, Documents),
         ["Haruspex.SqlServer.Inference/AcceptedExpressions.cs"] = (2, System),

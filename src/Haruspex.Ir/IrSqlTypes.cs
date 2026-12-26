@@ -16,8 +16,8 @@ internal static partial class IrSqlTypes
     /// "a type that"; null where every one is. Their kind and format are alike, and what their facets say is the caller's to compare.
     /// </summary>
     /// <remarks>
-    /// Any other number, a boolean, bytes and a GUID are the same whatever their type is called, by their format and facets. The IR
-    /// doesn't say whether a <c>varchar</c>'s code page is UTF-8, which holds every character, so none is taken to be.
+    /// Any other number, a boolean, bytes and a GUID are the same whatever their type is called, by their format and facets. A
+    /// scalar doesn't say whether a <c>varchar</c>'s code page is UTF-8, which holds every character, so none is taken to be.
     /// </remarks>
     public static string? Loss(IrScalar accepting, IrScalar given)
     {
