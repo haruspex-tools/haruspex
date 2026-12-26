@@ -199,6 +199,8 @@ internal static class PackageReader
             into.Diagnostics.AddRange(diagnostics);
             if (parsed is not null)
                 WeakeningStatements.Read(parsed, file, into, deployment: false);
+            else if (ModelXml.TypeOf(element) switch { ModelXml.SqlProcedure => ModuleKind.Procedure, ModelXml.SqlDmlTrigger => ModuleKind.TableTrigger, _ => (ModuleKind?)null } is { } unread)
+                Unread(element, unread, into);
             if (other is not null)
             {
                 into.OtherNumbers.Add(other);
@@ -246,7 +248,19 @@ internal static class PackageReader
                 into.DdlTriggers.Add(trigger);
             if (parsed is not null)
                 WeakeningStatements.Read(parsed, file, into, deployment: false);
+            else
+                Unread(element, ModuleKind.DatabaseTrigger, into);
         }
+    }
+
+    /// <summary>
+    /// What a procedure or a trigger that wasn't parsed may do to a transaction: what its text has the words for, or, where an extract has no text for one
+    /// that is encrypted, anything. One that isn't T-SQL (a CLR module) is assumed to do none of it, as is every module the source doesn't have.
+    /// </summary>
+    private static void Unread(XElement element, ModuleKind kind, SchemaDeclarations into)
+    {
+        var text = ModuleTextReader.Text(element);
+        into.ModuleTransactions.Add(kind, text is not null || ModelXml.IsTrue(element, ModelXml.IsEncrypted) ? ModuleTransactions.Said(text) : TransactionEffects.None);
     }
 
     /// <summary>The names of the package's elements of one type.</summary>

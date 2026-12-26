@@ -28,6 +28,11 @@ internal static partial class LiteralDynamicSql
         return Parsed(string.Concat(literals.Select(TextOf)), first.StartOffset + quote, first.StartLine, first.StartColumn + quote);
     }
 
+    /// <summary>The text <paramref name="statement"/> runs as dynamic SQL where it is written as literals, whether or not it parses; null for any other.</summary>
+    /// <param name="statement">The statement.</param>
+    public static string? Text(TSqlStatement statement) =>
+        Run(statement) is { } run && Literals(run) is { Count: > 0 } literals ? string.Concat(literals.Select(TextOf)) : null;
+
     /// <summary>
     /// <paramref name="text"/> as the server parses it; null when it doesn't parse. A SQLCMD variable written in a name without brackets
     /// (<c>ALTER TABLE $(Schema).stock</c>) is no T-SQL until a deployment gives its value, so text that doesn't parse is tried again with each such name in brackets.

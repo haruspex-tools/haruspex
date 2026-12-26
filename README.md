@@ -570,11 +570,23 @@ to check it where a query can.
   have exactly one row has none.
 - **A column encrypted with Always Encrypted** has the type it is declared with. A connection without column encryption, which is the
   `mssql` driver's default, reads it as `varbinary`.
-- **A script that turns a check off and validates it again** has the check's claims back, though a procedure the script runs, or a trigger its
-  statements fire, can undo the validation without an error. The procedure may turn `IMPLICIT_TRANSACTIONS` on, so that the script's own
-  `ALTER TABLE … WITH CHECK CHECK CONSTRAINT` waits for a `COMMIT` that never comes; or either may roll the script's transaction back and begin
-  another. SQL Server then doesn't trust the check, and a value can be outside the claimed set or range. The query above for constraints that
-  aren't trusted lists it ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
+- **A script that turns a check off and validates it again** has the check's claims back, though something the script runs may undo
+  the validation without an error. It may leave a transaction open, so that the script's own `ALTER TABLE … WITH CHECK CHECK CONSTRAINT` is
+  never committed, or roll the script's transaction back and begin another. It may run before the validation, or after it and before its
+  `COMMIT`, or be a trigger that the validation itself fires. Where a procedure or a trigger of the project may do so, the claims are
+  left out. These can do it too, and aren't taken into account:
+  - SQL built at run time, as in `EXEC (@s)`
+  - a module of another database, even one whose package the project references
+  - a CLR module
+  - a module that the project doesn't have, such as a trigger `ON ALL SERVER` that an administrator added
+
+  SQL Server then doesn't trust the check, and a value can be outside the claimed set or range. The query above for constraints that
+  aren't trusted lists it.
+
+  No call is followed, so a script can also lose a check's claims to a procedure it doesn't run: where it runs one inside `TRY` before the
+  validation and any procedure or trigger of the project has a `BEGIN TRAN`, and where it runs one between the validation and its `COMMIT` and any has a
+  `ROLLBACK`. To keep the claims, run the procedure outside `TRY`, and validate after everything else that the script runs in that transaction
+  ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
 - **A `CatalogCollation` that a project or package records isn't read**, so names are compared by the database's collation, as they are
   for a folder of scripts.
 - **A `FOR JSON` query that fails partway inside `TRY`**, where the `CATCH` doesn't throw, sends the JSON written before the error, and

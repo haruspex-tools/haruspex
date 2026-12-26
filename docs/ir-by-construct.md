@@ -62,9 +62,10 @@ added `WITH NOCHECK` never checked the rows already there, so neither guarantees
 when it names a constraint the table doesn't declare, it may mean an unnamed one by its generated name. A disabled
 constraint counts again only when `WITH CHECK CHECK CONSTRAINT`, which validates every row, follows it in the same
 script as a statement of its own, naming the table with its schema (across scripts the order isn't known, and inside
-a body it may not run).
+a body it may not run), and nothing the script runs may undo it: a procedure or a trigger of the project that leaves a transaction
+open or rolls one back ([decision 0217](decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
 
-**Why a bound or a set isn't there.** No message reports a constraint that is turned off, and none reports a SQLCMD variable that
+**Why a bound or a set isn't there.** No message reports a constraint that is turned off, or a validation that doesn't count, and none reports a SQLCMD variable that
 nothing sets in a folder's script: a facet it would have given is only absent. Look in the scripts for `NOCHECK`, `BULK INSERT` and
 `IGNORE_CONSTRAINTS`, in strings too. A statement whose table is written `[$(Schema)].stock` counts for every table called `stock`; write
 the schema, or set the variable with `:setvar` in the script, and it counts for that one alone. A table altered so gives

@@ -32,11 +32,23 @@ in an application's database: a body that builds the name of a table it then dro
   that may stop what follows (`NOEXEC`, `FMTONLY`, a `SHOWPLAN`), that comes between it and the `NOCHECK`; nor after a `RETURN`, `GOTO` or `THROW` between them in its own batch; nor before a `ROLLBACK`; nor in a
   transaction begun between them that no statement of a batch's own commits; nor after one
   begun in a loop, by a `WHILE` or a `GOTO` back, since each pass may begin another; nor in a loop that also turns `IMPLICIT_TRANSACTIONS` or `ANSI_DEFAULTS` on, wherever it does; nor after a string the script runs leaves a transaction open, or before one that rolls back; nor after such a `USE` or `SET` in a loop, though it is written before the `NOCHECK`; nor where the two name different databases, the one a procedure is called in included (`stock.sys.sp_executesql`).
-- **What a procedure or a trigger does to the script's transaction isn't followed (added 25 Dec 2026).** One that leaves `IMPLICIT_TRANSACTIONS` to begin a
-  transaction, or that rolls the script's back and begins another, undoes a validation without an error, and the check is claimed all the same (observed:
-  A_procedure_or_a_trigger_can_undo_what_a_script_validated). Its body is often in another file, and this reads one script at a time. To doubt
-  every `EXEC` between a `NOCHECK` and its validation would cost the ordinary script, which loads the rows through a procedure between the two. SQL built
-  at run time, as in `EXEC (@s)`, can do the same, and is assumed not to, as above.
+- **Nor does a validation count where a procedure or a trigger of the project may undo it without an error (added 26 Dec 2026).** One that leaves a
+  transaction open keeps the script's own statement from being committed, and one that rolls back takes away what isn't committed yet (observed:
+  A_procedure_or_a_trigger_can_undo_what_a_script_validated). Two questions are asked of the whole project: whether any of its modules may do the one, and whether any may do
+  the other. They are asked only where the script runs something that may lead to one:
+  - An `EXEC` may lead to a procedure that turns `IMPLICIT_TRANSACTIONS` or `ANSI_DEFAULTS` on. One that leaves its own `BEGIN TRAN` open, or fails before its
+    `COMMIT`, raises an error (266, or its own), and every script is assumed to deploy without one ([decision 0080](0080-the-last-definition-in-a-script-stands.md)).
+    So a `BEGIN TRAN` counts only where the `EXEC` is inside the script's `TRY`, which keeps the error from the caller.
+  - A write may fire a trigger on a table. The validation itself, an `ALTER TABLE`, may fire one on the database, so where the project has one that is always asked. A trigger
+    that leaves a transaction open raises nothing, so its `BEGIN TRAN` always counts. One kind may fire the other, so what a trigger may do is asked of both kinds, and
+    of every procedure where a trigger runs any.
+  - A `ROLLBACK` counts only from the validation to the script's own `COMMIT`.
+
+  No call is followed by its name: a synonym, a variable, a cascade, a view's `INSTEAD OF` trigger or a trigger inside a trigger can hide it, and each one missed would
+  be a wrong claim. That costs two scripts their claims though the procedure they run is harmless: one that runs it inside `TRY` before the validation, where any module begins a
+  transaction, and one that runs it before the `COMMIT` of the validation, where any rolls one back. To doubt every `EXEC` would cost the ordinary script, which loads the
+  rows through a procedure between the `NOCHECK` and the validation. SQL built at run time, as in `EXEC (@s)`, a module of another database, even one whose package the project references, a CLR module and one the project doesn't have are assumed
+  to do none of this, as above. A module or a string that doesn't parse does what its words say, and one encrypted in an extract may do anything.
 - **`sp_MSforeachtable` and `sp_MSforeachdb` (added 25 Dec 2026)** run each command written as a literal, and `?` in it, or the character
   `@replacechar` gives, may be any table. They only ever weaken: a table that `@whereand` leaves out is not checked again.
 - **A name through a SQLCMD variable that nothing sets (added 25 Dec 2026)** may be any that the rest of it allows. `ALTER TABLE
@@ -63,5 +75,5 @@ in an application's database: a body that builds the name of a table it then dro
   that rests on a definition unknown in any project that holds a test framework or a maintenance tool.
 
 **In the code:** `WeakeningStatements`, the one walk that reads these statements; `NameChanges`; `LiteralDynamicSql`;
-`ForEachCommands`; `WrittenName`; `NameChange`;
+`ForEachCommands`; `ModuleTransactions`; `WrittenName`; `NameChange`;
 `ChangedName`; `UnreadTriggers`.

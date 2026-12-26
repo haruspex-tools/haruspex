@@ -42,7 +42,7 @@ internal static class DeploymentScripts
     /// statement through one is found by its name afterwards (<see cref="ThroughVariable"/>). The deployment gives the value, and
     /// a project's <c>SqlCmdVariable</c> default is only a default, so the name isn't known.
     /// </summary>
-    private const string Unset = "haruspex_sqlcmd_variable_unset";
+    internal const string Unset = "haruspex_sqlcmd_variable_unset";
 
     /// <summary>Reads one deployment script's text into <paramref name="into"/>, as a package holds it: its includes inlined.</summary>
     /// <param name="text">The script, as it is in its file or its package.</param>
@@ -248,6 +248,7 @@ internal static class DeploymentScripts
     {
         var doubted = identifiers is null ? "every table, procedure, function and view is" : "every table, procedure, function and view it names is";
         into.Diagnostics.Add(SourceCodes.DeploymentScriptNotRead.At(at, $"A deployment script can't be read: {why}. What it does isn't known, so {doubted} doubted."));
+        into.ModuleTransactions.AddUnread(text);
         into.UnreadDeployments.Add(new UnreadDeployment(identifiers, at, MayCreateTriggers(text), triggerNames));
     }
 

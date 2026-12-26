@@ -97,7 +97,8 @@ internal static class WeakeningStatements
     /// </param>
     /// <param name="run">How it is run, when it is the text of dynamic SQL; null for a script itself.</param>
     /// <param name="runs">What has been met of the script that runs it, when it is dynamic SQL that isn't in a body: the session and its transactions are the same.</param>
-    private static void Read(TSqlFragment root, IEnumerable<TSqlStatement> statements, string file, SchemaDeclarations into, bool deployment, bool caller, DynamicRun? run = null, ScriptProgress? runs = null)
+    /// <param name="module">The kind of module whose body runs it, when it is dynamic SQL in one.</param>
+    private static void Read(TSqlFragment root, IEnumerable<TSqlStatement> statements, string file, SchemaDeclarations into, bool deployment, bool caller, DynamicRun? run = null, ScriptProgress? runs = null, ModuleKind? module = null)
     {
         List<TSqlStatement> written = [.. statements];
         var batches = written.ToHashSet<object>(ReferenceEqualityComparer.Instance);
@@ -117,8 +118,18 @@ internal static class WeakeningStatements
         var bodies = new ModuleBodies([.. written.Where(s => s is ProcedureStatementBody or FunctionStatementBody or TriggerStatementBody)]);
 
         var progress = new ScriptProgress(into, root is TSqlScript { Batches: var all } ? [.. all.Select(b => b.StartOffset)] : [], batches, [.. found.Statements.Where(s => !bodies.Holds(s))], runs);
+        foreach (var definition in written)
+        {
+            if (Kind(definition) is { } created)
+                into.ModuleTransactions.Add(created, TransactionEffects.None);
+        }
+
         foreach (var statement in found.Statements)
         {
+            // What a procedure or a trigger does to a transaction; a function's body can do none of it.
+            var around = bodies.Holds(statement) ? Kind(bodies.Around(statement)) : module;
+            if (around is { } kind)
+                into.ModuleTransactions.Add(kind, ModuleTransactions.Of(statement));
             if (!bodies.Holds(statement))
                 progress.Pass(statement);
 
@@ -173,11 +184,28 @@ internal static class WeakeningStatements
             var isCertain = certain.Contains(statement) && !LiteralDynamicSql.RunsElsewhere(statement);
             var after = inBody ? [] : defined;
             void ReadDynamic(TSqlScript dynamic, DynamicRun how) =>
-                Read(dynamic, dynamic.Batches.SelectMany(b => b.Statements), file, into, inBody || deployment, inBody || caller, how, inBody ? null : progress);
+                Read(dynamic, dynamic.Batches.SelectMany(b => b.Statements), file, into, inBody || deployment, inBody || caller, how, inBody ? null : progress, around);
             if (LiteralDynamicSql.Batch(statement) is { } dynamic)
                 ReadDynamic(dynamic, new DynamicRun(isCertain, after, run?.At, run?.Offset));
+            else if (LiteralDynamicSql.Text(statement) is { } text)
+                ReadUnparsed(text);
             foreach (var command in ForEachCommands.Of(statement))
-                ReadDynamic(command, new DynamicRun(isCertain, after, At(statement), offset));
+            {
+                if (LiteralDynamicSql.Parsed(command) is { } parsed)
+                    ReadDynamic(parsed, new DynamicRun(isCertain, after, At(statement), offset));
+                else
+                    ReadUnparsed(command.Replace(WrittenName.AnyTable, "", StringComparison.Ordinal));
+            }
+
+            // A string that doesn't parse, as one with a variable where no name can be, does to a transaction what its words say, and so does any module it creates.
+            void ReadUnparsed(string words)
+            {
+                into.ModuleTransactions.AddUnread(words);
+                if (around is { } runner)
+                    into.ModuleTransactions.Add(runner, ModuleTransactions.Said(words));
+                else
+                    progress.PassUnread(ModuleTransactions.Said(words));
+            }
         }
 
         progress.End();
@@ -409,6 +437,15 @@ internal static class WeakeningStatements
         statement is DropTableStatement drop
         && bodies.Around(drop) is null
         && drop.Objects.All(o => defined.TryGetValue(SyntaxReader.Name(o), out var created) && created > offset);
+
+    /// <summary>The kind of module that a statement defines; null for a function, whose body does nothing to a transaction, and for any other statement.</summary>
+    private static ModuleKind? Kind(TSqlStatement? definition) => definition switch
+    {
+        ProcedureStatementBody => ModuleKind.Procedure,
+        TriggerStatementBody { TriggerObject.TriggerScope: TriggerScope.Normal } => ModuleKind.TableTrigger,
+        TriggerStatementBody => ModuleKind.DatabaseTrigger,
+        _ => null,
+    };
 
     /// <summary>The objects of <paramref name="objects"/> named <paramref name="name"/>, in any schema; <c>dbo</c>'s when none is.</summary>
     private static List<ObjectName> Named(IEnumerable<ObjectName> objects, string name)

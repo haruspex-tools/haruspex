@@ -12,7 +12,7 @@ namespace Haruspex.SqlServer.Sources;
 /// after a plain re-enable. So a NOCHECK that may be about the check disables it, wherever it is, since whether a statement in
 /// a body or under IF runs is not knowable. Only <c>WITH CHECK CHECK CONSTRAINT</c> validates every row, and it undoes a
 /// disable only when both are statements of batches in the same script, the re-enable after it, naming the table with its
-/// schema and the check by name (or ALL), in the same database, with nothing between them that may stop it, undo it or change the database: then it certainly runs after it on that check. One that dynamic SQL runs isn't recorded: its text may return before it, or run in another database. Across scripts the order isn't known.
+/// schema and the check by name (or ALL), in the same database, with nothing between them that may stop it, undo it or change the database: then it certainly runs after it on that check. Nor does it count where a procedure the script runs, or a trigger it fires, may undo it (<see cref="ModuleTransactions"/>). One that dynamic SQL runs isn't recorded: its text may return before it, or run in another database. Across scripts the order isn't known.
 /// A CHECK added later by ALTER TABLE, with or without WITH NOCHECK, is not read at all (<see cref="ScriptReader"/>, "only
 /// tightens"); a key it adds is (<see cref="AddedKey"/>), and is marked here as one the table declares. A key a statement anywhere
 /// may disable or drop (<see cref="KeyDisable"/>) is marked too, for the same reason: whether it runs is not knowable.
@@ -20,7 +20,7 @@ namespace Haruspex.SqlServer.Sources;
 internal static class ConstraintTrust
 {
     /// <summary>The table with each check a NOCHECK may have left untrusted, and each key a disable or a drop may leave unenforced, marked so.</summary>
-    public static Table Trusted(Table table, IEnumerable<Enforcement> changes, IEnumerable<KeyDisable> disables)
+    public static Table Trusted(Table table, IEnumerable<Enforcement> changes, IEnumerable<KeyDisable> disables, ModuleTransactions modules)
     {
         var keys = Keys(table, disables);
         var relevant = changes.Where(c => c.May(table)).ToList();
@@ -29,16 +29,16 @@ internal static class ConstraintTrust
 
         var checks = table.Checks.Select(check =>
         {
-            var disabled = relevant.FirstOrDefault(d => !d.Validates && d.MayName(check, table) && !ValidatedLater(d, check, table, relevant));
+            var disabled = relevant.FirstOrDefault(d => !d.Validates && d.MayName(check, table) && !ValidatedLater(d, check, table, relevant, modules));
             return disabled is null ? check : check with { DisabledAt = disabled.At };
         });
         return table with { Checks = [.. checks], UniqueKeys = keys };
     }
 
     /// <summary>Whether a <c>WITH CHECK CHECK CONSTRAINT</c> certainly runs after <paramref name="disable"/> on the check (see the remarks).</summary>
-    private static bool ValidatedLater(Enforcement disable, CheckConstraint check, Table table, List<Enforcement> relevant) =>
+    private static bool ValidatedLater(Enforcement disable, CheckConstraint check, Table table, List<Enforcement> relevant, ModuleTransactions modules) =>
         disable.TopLevel && relevant.Any(v => v.Validates && v.TopLevel && v.Qualified && v.Table == table.Name && v.Names(check)
-            && v.At.File == disable.At.File && v.Order > disable.Order && v.CertainSince <= disable.Order
+            && v.At.File == disable.At.File && v.Order > disable.Order && v.CertainSince <= disable.Order && !modules.MayUndo(v.Before, v.Uncommitted)
             && string.Equals(v.Database, disable.Database, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>

@@ -264,21 +264,99 @@ public class GuaranteeObservationTests(SqlServerFixture server)
         Assert.Equal($"is_not_trusted: {untrusted}", await Read(session, "SELECT is_not_trusted FROM sys.check_constraints;"));
     }
 
+    // Each case is what the project has, then the batches of a script, then whether the check is left untrusted; no case raises an error to the script's caller.
+    // A trigger ON ALL SERVER does as one on the database: seen on a server of its own, since one here would fire for every other test.
     [Theory]
-    [InlineData("CREATE PROCEDURE dbo.load AS SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.crate;", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
-    [InlineData("CREATE PROCEDURE dbo.load AS ROLLBACK; BEGIN TRAN;", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; EXEC dbo.load; COMMIT;", "True")]
-    [InlineData("CREATE PROCEDURE dbo.load AS ROLLBACK TRAN s;", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; SAVE TRAN s; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; EXEC dbo.load; COMMIT;", "True")]
-    [InlineData("CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS ROLLBACK; BEGIN TRAN;", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; COMMIT;", "True")]
-    [InlineData("CREATE PROCEDURE dbo.load AS INSERT dbo.crate VALUES (3);", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False")]
-    public async Task A_procedure_or_a_trigger_can_undo_what_a_script_validated(string module, string script, string untrusted)
+
+    // A procedure that leaves a transaction open: an implicit one raises no error, and TRY keeps any other's from the caller.
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE PROCEDURE dbo.load AS SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.crate;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE PROCEDURE dbo.load AS SET ANSI_DEFAULTS ON; SELECT qty FROM dbo.crate;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; COMMIT;", "True", "CREATE PROCEDURE dbo.load AS SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.crate;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE PROCEDURE dbo.reads AS SELECT qty FROM dbo.crate;", "CREATE PROCEDURE dbo.load AS SET IMPLICIT_TRANSACTIONS ON; EXEC dbo.reads;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.go_load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE PROCEDURE dbo.load AS SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.crate;", "CREATE SYNONYM dbo.go_load FOR dbo.load;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; DECLARE @p sysname = N'dbo.load'; EXEC @p; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE PROCEDURE dbo.load AS SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.crate;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; DECLARE @s nvarchar(99) = N'SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.crate'; EXEC (@s); ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRY EXEC dbo.load; END TRY BEGIN CATCH END CATCH; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE PROCEDURE dbo.load AS BEGIN TRAN; SELECT 1 / 0; COMMIT;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; BEGIN TRY EXEC dbo.load; END TRY BEGIN CATCH END CATCH; COMMIT;", "True", "CREATE PROCEDURE dbo.load AS BEGIN TRAN; SELECT 1 / 0; COMMIT;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRY EXEC ('EXEC dbo.load;'); END TRY BEGIN CATCH END CATCH; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE PROCEDURE dbo.load AS BEGIN TRAN; SELECT 1 / 0; COMMIT;")]
+    [InlineData("CREATE PROCEDURE #p AS SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.crate;|ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC #p; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRY EXEC dbo.load; END TRY BEGIN CATCH END CATCH; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE PROCEDURE dbo.load AS UPDATE dbo.tray SET id = 2; SELECT 1 / 0;", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; BEGIN TRY EXEC dbo.load; END TRY BEGIN CATCH END CATCH; COMMIT;", "True", "CREATE PROCEDURE dbo.load AS UPDATE dbo.tray SET id = 2; SELECT 1 / 0;", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS BEGIN TRAN;")]
+
+    // One that rolls back what isn't committed.
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; EXEC dbo.load; COMMIT;", "True", "CREATE PROCEDURE dbo.load AS ROLLBACK; BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; SAVE TRAN s; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; EXEC dbo.load; COMMIT;", "True", "CREATE PROCEDURE dbo.load AS ROLLBACK TRAN s;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; BEGIN TRY EXEC ('EXEC dbo.load;'); END TRY BEGIN CATCH END CATCH; BEGIN TRAN; COMMIT;", "True", "CREATE PROCEDURE dbo.load AS ROLLBACK;")]
+
+    // A trigger, which raises no error for a transaction it leaves open.
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS EXEC sp_MSforeachtable 'BEGIN TRAN; SET ROWCOUNT 0';")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; UPDATE dbo.tray SET id = 2; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; COMMIT;", "True", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; COMMIT;", "True", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE PROCEDURE dbo.load AS BEGIN TRAN;", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS EXEC dbo.load;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; COMMIT;", "True", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS ROLLBACK; BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; SAVE TRAN s; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; COMMIT;", "True", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS ROLLBACK TRAN s;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; COMMIT;", "True", "CREATE PROCEDURE dbo.load AS ROLLBACK; BEGIN TRAN;", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS EXEC dbo.load;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; EXEC dbo.load; COMMIT;", "True", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS ROLLBACK; BEGIN TRAN;", "CREATE PROCEDURE dbo.load AS UPDATE dbo.tray SET id = 2; ")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; MERGE dbo.tray AS t USING (SELECT 1 AS a) AS s ON t.id = s.a WHEN MATCHED THEN UPDATE SET id = 2; COMMIT;", "True", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS ROLLBACK; BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; UPDATE dbo.rack SET id = 2; COMMIT;", "True", "CREATE TABLE dbo.rack (id int NOT NULL PRIMARY KEY); INSERT dbo.rack VALUES (1); ALTER TABLE dbo.tray ADD FOREIGN KEY (id) REFERENCES dbo.rack ON UPDATE CASCADE;", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS ROLLBACK; BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; UPDATE dbo.trays SET id = 2; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE VIEW dbo.trays AS SELECT id FROM dbo.tray;", "CREATE TRIGGER dbo.instead ON dbo.trays INSTEAD OF UPDATE AS BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; INSERT dbo.tray EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE TRIGGER dbo.taken ON dbo.tray AFTER INSERT AS BEGIN TRAN;", "CREATE PROCEDURE dbo.load AS SELECT 1;")]
+    [InlineData("EXEC ('CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS BEGIN TRAN;');|ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
+
+    // A trigger on the database, which the validation itself may fire.
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE TRIGGER altered ON DATABASE FOR ALTER_TABLE AS IF EVENTDATA().value('(//CommandText)[1]', 'nvarchar(max)') LIKE '%WITH CHECK%' BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE TRIGGER altered ON DATABASE FOR ALTER_TABLE AS IF EVENTDATA().value('(//CommandText)[1]', 'nvarchar(max)') LIKE '%WITH CHECK%' BEGIN ROLLBACK; BEGIN TRAN; END")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE PROCEDURE dbo.load AS ROLLBACK; BEGIN TRAN;", "CREATE TRIGGER altered ON DATABASE FOR ALTER_TABLE AS IF EVENTDATA().value('(//CommandText)[1]', 'nvarchar(max)') LIKE '%WITH CHECK%' EXEC dbo.load;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; SAVE TRAN s; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; COMMIT;", "True", "CREATE TRIGGER altered ON DATABASE FOR ALTER_TABLE AS IF EVENTDATA().value('(//CommandText)[1]', 'nvarchar(max)') LIKE '%WITH CHECK%' ROLLBACK TRAN s;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; CREATE TABLE dbo.other (id int); ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; CREATE TABLE dbo.other (id int); COMMIT;", "True", "CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS ROLLBACK; BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; SELECT id INTO dbo.other FROM dbo.tray; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; UPDATE STATISTICS dbo.tray; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE TRIGGER counted ON DATABASE FOR UPDATE_STATISTICS AS BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; GRANT SELECT ON dbo.tray TO public; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE TRIGGER granted ON DATABASE FOR GRANT_DATABASE AS BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRY ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; END TRY BEGIN CATCH END CATCH;", "True", "CREATE TRIGGER altered ON DATABASE FOR ALTER_TABLE AS IF EVENTDATA().value('(//CommandText)[1]', 'nvarchar(max)') LIKE '%WITH CHECK%' ROLLBACK;")]
+
+    // One kind of trigger that fires the other.
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS CREATE TABLE dbo.other (id int); ", "CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; COMMIT;", "True", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS CREATE TABLE dbo.other (id int); ", "CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS ROLLBACK; BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS BEGIN TRAN;", "CREATE TRIGGER altered ON DATABASE FOR ALTER_TABLE AS IF EVENTDATA().value('(//CommandText)[1]', 'nvarchar(max)') LIKE '%WITH CHECK%' UPDATE dbo.tray SET id = 2; ")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; COMMIT;", "True", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS ROLLBACK; BEGIN TRAN;", "CREATE TRIGGER altered ON DATABASE FOR ALTER_TABLE AS IF EVENTDATA().value('(//CommandText)[1]', 'nvarchar(max)') LIKE '%WITH CHECK%' UPDATE dbo.tray SET id = 2; ")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; CREATE TABLE dbo.other (id int); ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS BEGIN TRAN;", "CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS UPDATE dbo.tray SET id = 2; ")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True", "CREATE PROCEDURE dbo.load AS CREATE TABLE dbo.other (id int); ", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS EXEC dbo.load;", "CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS BEGIN TRAN;")]
+
+    // What undoes nothing.
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False", "CREATE PROCEDURE dbo.load AS INSERT dbo.crate VALUES (3);")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False", "CREATE PROCEDURE dbo.load AS BEGIN TRAN; INSERT dbo.crate VALUES (3); COMMIT;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRY EXEC dbo.load; END TRY BEGIN CATCH END CATCH; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False", "CREATE PROCEDURE dbo.load AS BEGIN TRY BEGIN TRAN; SELECT 1 / 0; COMMIT; END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; THROW; END CATCH")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; SELECT qty FROM dbo.crate; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False", "CREATE PROCEDURE dbo.load AS SET IMPLICIT_TRANSACTIONS ON;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False", "CREATE PROCEDURE dbo.load AS SET NOEXEC ON;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False", "CREATE PROCEDURE dbo.load AS SET FMTONLY ON;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False", "CREATE PROCEDURE dbo.load AS SET ROWCOUNT 1;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; EXEC dbo.load;", "False", "CREATE PROCEDURE dbo.load AS SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.crate;")]
+    [InlineData("EXEC dbo.load; ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False", "CREATE PROCEDURE dbo.load AS SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.crate;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; BEGIN TRAN; EXEC dbo.load; COMMIT;", "False", "CREATE PROCEDURE dbo.load AS ROLLBACK; BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; COMMIT;", "False", "CREATE PROCEDURE dbo.load AS ROLLBACK; BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; EXEC dbo.load; COMMIT;", "False", "CREATE PROCEDURE dbo.load AS SAVE TRAN s; ROLLBACK TRAN s;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; TRUNCATE TABLE dbo.tray; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False", "CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS BEGIN TRAN;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False", "CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS BEGIN TRAN; COMMIT;")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False", "CREATE TRIGGER altered ON DATABASE FOR ALTER_TABLE AS BEGIN TRAN; COMMIT;")]
+    public async Task A_procedure_or_a_trigger_can_undo_what_a_script_validated(string script, string untrusted, params string[] modules)
     {
         await using var scratch = await server.ScratchAsync();
         await scratch.ExecuteAsync("CREATE TABLE dbo.crate (qty int NOT NULL CONSTRAINT ck_crate CHECK (qty BETWEEN 1 AND 5)); CREATE TABLE dbo.tray (id int NOT NULL); INSERT dbo.tray VALUES (1);", Token);
-        await scratch.ExecuteAsync(module, Token);
-        await scratch.ExecuteAsync(script, Token);
-        await using var session = await scratch.OpenAsync(Token);
+        foreach (var module in modules)
+            await scratch.ExecuteAsync(module, Token);
+        await using (var session = await scratch.OpenAsync(Token))
+        {
+            foreach (var batch in script.Split('|'))
+                await Read(session, batch);
+        }
 
-        Assert.Equal($"is_not_trusted: {untrusted}", await Read(session, "SELECT is_not_trusted FROM sys.check_constraints;"));
+        await using var later = await scratch.OpenAsync(Token);
+
+        Assert.Equal($"is_not_trusted: {untrusted}", await Read(later, "SELECT is_not_trusted FROM sys.check_constraints;"));
     }
 
     [Fact]

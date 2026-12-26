@@ -86,6 +86,9 @@ internal sealed class SchemaDeclarations
     /// <summary>Every <c>ALTER TABLE … NOCHECK CONSTRAINT</c> and <c>… WITH CHECK CHECK CONSTRAINT</c>, wherever it is, in the order read.</summary>
     public List<Enforcement> Enforcement { get; } = [];
 
+    /// <summary>What the procedures and triggers read, wherever each is created, may do to the transaction of a script that runs them.</summary>
+    public ModuleTransactions ModuleTransactions { get; } = new();
+
     /// <summary>Every <c>ALTER TABLE … ALTER COLUMN … ADD MASKED</c> and <c>… DROP MASKED</c>, wherever it is, in the order read.</summary>
     public List<MaskChange> MaskChanges { get; } = [];
 
@@ -158,8 +161,8 @@ internal sealed class SchemaDeclarations
     /// <summary>
     /// Whether nothing is declared: no definition, no change to one, nothing that may disable a constraint, and no error. Every
     /// record above counts, so a property added there must be added here too (<c>SchemaDeclarationsTests</c> lists them); a warning
-    /// alone leaves the declarations empty, since it changes nothing that is read. So do <see cref="TakenAway"/>, <see cref="OtherNames"/> and
-    /// <see cref="DroppedSchemas"/>, which only cast doubt on what the others hold.
+    /// alone leaves the declarations empty, since it changes nothing that is read. So do <see cref="TakenAway"/>, <see cref="OtherNames"/>,
+    /// <see cref="DroppedSchemas"/> and <see cref="ModuleTransactions"/>, which only cast doubt on what the others hold.
     /// </summary>
     public bool IsEmpty =>
         !Diagnostics.Any(d => d.IsError)
@@ -376,7 +379,7 @@ internal sealed class SchemaDeclarations
         foreach (var table in Tables.Values)
         {
             var name = table.Name.Name;
-            var trusted = ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(table, masks(name)), added(name)), enforced(name), disabled(name));
+            var trusted = ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(table, masks(name)), added(name)), enforced(name), disabled(name), ModuleTransactions);
             List<FullTextKey> keys = [.. fullText(name).Where(k => k.Table == table.Name).Select(k => k.Key)];
             yield return keys.Count == 0 ? trusted : trusted with { FullTextKeys = [.. trusted.FullTextKeys, .. keys] };
         }
