@@ -1,3 +1,4 @@
+using Haruspex.Collections;
 using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference;
@@ -14,6 +15,12 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="IsLeast">Whether it is the shortest string of several the column may be: <c>nvarchar(4000)</c> for JSON that may be <c>nvarchar(max)</c>.</param>
 internal sealed record SentType(ScalarType Type, bool MayBeConstantNull, bool IsLeast = false)
 {
+    /// <summary>The width of a character of its string, by its collation (<c>Typer.CharacterWidths.cs</c>).</summary>
+    public CharacterWidths Widths { get; init; } = CharacterWidths.Unknown;
+
+    /// <summary>Every string it may be, where they are known exactly; null where they aren't.</summary>
+    public EquatableArray<string>? Values { get; init; }
+
     /// <summary>The type as a warning names it.</summary>
     public string Text => IsLeast ? $"{Type.Text} or longer" : Type.Text;
 }
