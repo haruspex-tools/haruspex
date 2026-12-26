@@ -288,6 +288,9 @@ examples of what 0.1.0 does, not all of it:
   - **An XML method's path without `N`** was followed in the schema collection as written, though SQL Server converts it as it does a JSON path:
     `'(/r/Ω)[1]'` was typed never null where the collection requires `Ω`, and SQL Server read `O`. Where the code page isn't known to hold the
     text, nothing is taken from the collection now. Write `N'(/r/Ω)[1]'`.
+  - **An XML method's name in another case**, as in `mis.Value('(/a)[1]', 'int')` over an `xml` column `mis`, was read as the method. SQL Server
+    knows `value`, `query`, `exist` and `nodes` in lower case only, whatever the database's collation, and calls the function `Value` in the schema `mis`. The result now has that
+    function's type. `t.mis.Value(…)` and `@x.Value(…)`, which SQL Server refuses, are unknown.
   - **An XML schema collection written without `N`**, by `CREATE` or `ALTER … ADD`, was read as written, though SQL Server converts it too: an
     enumeration of `Ω` gave `z.enum(["Ω", "ok"])` where SQL Server stores and returns `O`. Where the code page isn't known to hold the text, or
     its XML declaration names an encoding that may change the text, nothing is taken from it now, and a parameter typed by it doesn't

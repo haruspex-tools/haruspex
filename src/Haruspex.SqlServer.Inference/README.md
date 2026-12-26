@@ -3881,7 +3881,9 @@ unit tests are `XmlTests`, `XmlExpressionTests` and `XmlSchemaTests`, and the fi
   (`p.spec.value(…)`); `spec.value(…)` is the column's method when `spec` is a column in scope, and the server refuses it as
   ambiguous (327) when a function `spec.value` exists too
   (`A_method_of_a_column_named_as_a_schema_with_a_function_of_that_name_is_refused_as_ambiguous`, `Typer.XmlMethodCall`). Both
-  arguments must be literals (`Xml_methods_take_only_literal_arguments`); a method's name is read through `XmlMethods`.
+  arguments must be literals (`Xml_methods_take_only_literal_arguments`). A method's name is read through `XmlMethods`, exactly and in lower case,
+  as the server matches it whatever the collation: `spec.Value(…)` is a call of the function `Value` in the schema `spec`, and the server refuses `p.spec.Value(…)`,
+  `@x.Value(…)` (227) and `p.spec.Nodes(…) AS n(c)` (317), so those are unknown (`An_xml_method_s_name_is_matched_exactly_in_lower_case`).
 
 ## Vectors
 
