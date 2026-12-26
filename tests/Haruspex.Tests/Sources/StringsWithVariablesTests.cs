@@ -119,4 +119,68 @@ public class StringsWithVariablesTests
 
         Assert.Equal(leaks, results.Unknowns.Count > 0);
     }
+
+    private const string Leak = "AS SELECT 7 AS leaked";
+
+    private static bool IsWriteDoubted(string write, string script) =>
+        InferProcedure.Inferred(
+            "dbo.look",
+            ("bin.sql", "CREATE TABLE dbo.bin (id int NOT NULL PRIMARY KEY);\nGO\nCREATE TABLE dbo.tray (id int);\nGO\nCREATE TABLE dbo.crate (id int);\nGO\nCREATE VIEW dbo.v AS SELECT id FROM dbo.bin;"),
+            ("look.sql", $"CREATE PROCEDURE dbo.look AS SET NOCOUNT ON; {write} SELECT 1 AS id;"),
+            ("z.sql", $"{script}\nGO\nCREATE TRIGGER dbo.leak ON dbo.tray AFTER INSERT, UPDATE, DELETE {Leak};")).Expected().Unknowns.Count > 0;
+
+    /// <summary>A key that such a string may add, between two tables it names, passes a delete on to the triggers of the other.</summary>
+    [Theory]
+    [InlineData("DELETE dbo.bin;", "ALTER TABLE dbo.tray ADD FOREIGN KEY (id) REFERENCES dbo.bin (id) ON DELETE CASCADE; SET $(O) ON", true)]
+    [InlineData("UPDATE dbo.bin SET id = 1;", "ALTER TABLE dbo.tray ADD FOREIGN KEY (id) REFERENCES dbo.bin (id) ON UPDATE $(act)", true)]
+    [InlineData("DELETE dbo.bin;", "ALTER TABLE dbo.crate ADD FOREIGN KEY (id) REFERENCES dbo.bin (id) ON DELETE CASCADE; EXEC (''ALTER TABLE dbo.tray ADD FOREIGN KEY (id) REFERENCES dbo.crate (id) ON DELETE CASCADE''); SET $(O) ON", true)]
+    [InlineData("INSERT dbo.bin VALUES (1);", "ALTER TABLE dbo.tray ADD FOREIGN KEY (id) REFERENCES dbo.bin (id) ON DELETE CASCADE; SET $(O) ON", false)]
+    [InlineData("DELETE dbo.crate;", "ALTER TABLE dbo.tray ADD FOREIGN KEY (id) REFERENCES dbo.bin (id) ON DELETE CASCADE; SET $(O) ON", false)]
+    [InlineData("DELETE dbo.bin;", "ALTER TABLE dbo.crate ADD FOREIGN KEY (id) REFERENCES dbo.bin (id) ON DELETE CASCADE; SET $(O) ON", false)]
+    [InlineData("DELETE dbo.bin;", "UPDATE STATISTICS dbo.bin; UPDATE STATISTICS dbo.tray; SET $(O) ON", false)]
+    public void A_string_that_can_t_be_read_may_add_a_foreign_key_with_an_action(string write, string text, bool isDoubted) =>
+        Assert.Equal(isDoubted, IsWriteDoubted(write, $"EXEC ('{text}');"));
+
+    [Fact]
+    public void A_key_that_an_unread_string_may_add_leads_on_to_the_keys_that_are_read() =>
+        Assert.True(IsWriteDoubted(
+            "DELETE dbo.bin;",
+            "ALTER TABLE dbo.tray ADD FOREIGN KEY (id) REFERENCES dbo.crate (id) ON DELETE CASCADE;\nGO\nEXEC ('ALTER TABLE dbo.crate ADD FOREIGN KEY (id) REFERENCES dbo.bin (id) ON DELETE CASCADE; SET $(O) ON');"));
+
+    [Fact]
+    public void A_key_that_an_unread_string_may_add_from_a_table_only_a_string_makes_is_followed() =>
+        Assert.True(IsWriteDoubted(
+            "DELETE dbo.bin;",
+            $"EXEC ('CREATE TABLE dbo.pot (id int REFERENCES dbo.bin (id) ON DELETE CASCADE); SET $(O) ON');\nGO\nEXEC ('CREATE TRIGGER dbo.other ON dbo.pot AFTER DELETE {Leak}');"));
+
+    /// <summary>A name such a string may give to another object, whether the project defines one of the name or none.</summary>
+    [Theory]
+    [InlineData("INSERT dbo.pot VALUES (1);", "CREATE SYNONYM dbo.pot FOR dbo.tray; SET $(O) ON", true)]
+    [InlineData("INSERT dbo.pot VALUES (1);", "EXEC (''CREATE VIEW dbo.pot AS SELECT id FROM dbo.tray''); SET $(O) ON", true)]
+    [InlineData("INSERT dbo.pot VALUES (1);", "EXEC sp_rename N''dbo.tray'', N''pot''; SET $(O) ON", true)]
+    [InlineData("INSERT dbo.pot VALUES (1);", "ALTER SCHEMA dbo TRANSFER far.pot; SET $(O) ON", true)]
+    [InlineData("INSERT dbo.pot VALUES (1);", $"CREATE TABLE dbo.pot (id int); EXEC (''CREATE TRIGGER dbo.other ON dbo.pot AFTER INSERT {Leak}''); SET $(O) ON", true)]
+    [InlineData("INSERT dbo.crate VALUES (1);", "DROP TABLE dbo.crate; CREATE SYNONYM dbo.crate FOR dbo.tray; SET $(O) ON", true)]
+    [InlineData("INSERT dbo.pot VALUES (1);", "CREATE TABLE dbo.pot (id int); SET $(O) ON", false)]
+    [InlineData("INSERT dbo.pot VALUES (1);", "CREATE SYNONYM dbo.other FOR dbo.tray; SET $(O) ON", false)]
+    public void A_string_that_can_t_be_read_may_give_a_written_name_to_another_object(string write, string text, bool isDoubted) =>
+        Assert.Equal(isDoubted, IsWriteDoubted(write, $"EXEC ('{text}');"));
+
+    /// <summary>A name in quotation marks or brackets may be an argument's text or a string to run, and one in a string needs no brackets.</summary>
+    [Theory]
+    [InlineData("v", "EXEC sp_rename [dbo.v], N''old''")]
+    [InlineData("v", "EXEC sp_rename \"dbo.v\", \"old\"")]
+    [InlineData("v", "EXEC (\"ALTER VIEW dbo.v AS SELECT id FROM dbo.tray\")")]
+    [InlineData("v", "EXEC sp_executesql \"ALTER VIEW dbo.v AS SELECT id FROM dbo.tray\"")]
+    [InlineData("v", "EXEC (\"ALTER VIEW [$(S)].v AS SELECT id FROM dbo.tray\")")]
+    [InlineData("[v w]", "EXEC sp_rename N''dbo.v w'', N''old''")]
+    [InlineData("[v-w]", "EXEC sp_rename N''dbo.v-w'', N''old''")]
+    [InlineData("[v w]", "EXEC sp_rename N''v w'', N''old''")]
+    [InlineData("[v w]", "EXEC (\"EXEC sp_rename ''dbo.[v w]'', ''old''\")")]
+    public void A_string_that_can_t_be_read_names_what_its_arguments_do(string name, string text) =>
+        Assert.NotEmpty(InferProcedure.Infer(
+            "dbo.look",
+            ("bin.sql", $"CREATE TABLE dbo.bin (id int NOT NULL);\nGO\nCREATE VIEW dbo.{name} AS SELECT id FROM dbo.bin;"),
+            ("look.sql", $"CREATE PROCEDURE dbo.look AS SELECT id FROM dbo.{name};"),
+            ("z.sql", $"EXEC ('{text}; SET $(O) ON');")).Unknowns);
 }

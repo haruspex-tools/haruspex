@@ -177,6 +177,64 @@ public class ReplacedNamesTests
             ("look.sql", $"CREATE PROCEDURE {procedure} AS SET NOCOUNT ON; INSERT {name} VALUES (1); SELECT 1 AS id;"),
             ("z.sql", $"EXEC ('CREATE VIEW {(name == "x" ? "far.x" : name)} AS SELECT id FROM dbo.tray');\nGO\nCREATE TRIGGER dbo.leak ON dbo.tray AFTER INSERT {Leak};")).Unknowns);
 
+    /// <summary>A write of a procedure of <c>far</c> to <c>x</c>: to its own schema's while there is one, and otherwise to <c>dbo</c>'s.</summary>
+    [Theory]
+    [InlineData("CREATE TABLE far.x (id int);\nGO\nCREATE TABLE dbo.x (id int);", "DROP TABLE far.x;", true)]
+    [InlineData("CREATE TABLE far.x (id int);\nGO\nCREATE TABLE dbo.x (id int);", "EXEC ('DROP TABLE far.x; SET $(O) ON');", true)]
+    [InlineData("CREATE TABLE far.x (id int);", "DROP TABLE far.x;\nGO\nEXEC ('CREATE TABLE dbo.x (id int)');", true)]
+    [InlineData("CREATE TABLE far.x (id int);\nGO\nCREATE TABLE dbo.x (id int);", "DROP TABLE dbo.other;", false)]
+    [InlineData("CREATE TABLE far.x (id int);\nGO\nCREATE TABLE dbo.x (id int);", "EXEC ('DROP TABLE far.other; SET $(O) ON');", false)]
+    public void A_write_without_a_schema_may_fire_the_triggers_of_what_a_script_leaves(string defines, string script, bool isDoubted) =>
+        Assert.Equal(isDoubted, InferProcedure.Infer(
+            "far.look",
+            ("setup.sql", Setup),
+            ("look.sql", "CREATE PROCEDURE far.look AS SET NOCOUNT ON; INSERT x VALUES (1); SELECT 1 AS id;"),
+            ("defines.sql", defines),
+            ("z.sql", $"{script}\nGO\nEXEC ('CREATE TRIGGER dbo.leak ON dbo.x AFTER INSERT {Leak}');")).Unknowns.Count > 0);
+
+    [Theory]
+    [InlineData("far", true)]
+    [InlineData("near", false)]
+    public void A_write_without_a_schema_may_fire_a_trigger_on_a_table_that_only_an_unread_string_makes(string schema, bool isDoubted) =>
+        Assert.Equal(isDoubted, InferProcedure.Infer(
+            "far.look",
+            ("setup.sql", Setup + "\nCREATE TABLE dbo.x (id int);"),
+            ("look.sql", "CREATE PROCEDURE far.look AS SET NOCOUNT ON; INSERT x VALUES (1); SELECT 1 AS id;"),
+            ("z.sql", $"EXEC ('CREATE TABLE [{schema}].x (id int); SET $(O) ON');\nGO\nEXEC ('CREATE TRIGGER [{schema}].leak ON [{schema}].x AFTER INSERT {Leak}');")).Unknowns.Count > 0);
+
+    [Fact]
+    public void A_write_without_a_schema_whose_table_a_body_drops_warns_of_no_other() =>
+        Assert.Empty(InferProcedure.Inferred(
+            "far.look",
+            ("setup.sql", Setup + "\nCREATE TABLE far.x (id int);"),
+            ("look.sql", "CREATE PROCEDURE far.look AS SET NOCOUNT ON; INSERT x VALUES (1); SELECT 1 AS id;"),
+            ("z.sql", "CREATE PROCEDURE dbo.other AS DROP TABLE far.x;")).Diagnostics);
+
+    /// <summary>A trigger's insert into the name fires nothing, and its delete the trigger that returns rows.</summary>
+    [Theory]
+    [InlineData("CREATE SYNONYM dbo.x FOR dbo.tray;")]
+    [InlineData("EXEC ('CREATE SYNONYM dbo.x FOR dbo.tray');")]
+    [InlineData("EXEC sp_rename N'dbo.tray', N'x';")]
+    public void Each_kind_of_write_through_a_name_is_followed(string script) =>
+        Assert.True(IsDoubted(
+            "SET NOCOUNT ON; INSERT dbo.w VALUES (1); SELECT 1 AS id;",
+            ("setup.sql", Setup + "\nCREATE TABLE dbo.w (id int);"),
+            ("z.sql", $"{script}\nGO\nCREATE TRIGGER dbo.both ON dbo.w AFTER INSERT AS SET NOCOUNT ON; INSERT dbo.x VALUES (N'a'); DELETE dbo.x;\nGO\nCREATE TRIGGER dbo.leak ON dbo.tray AFTER DELETE {Leak};")));
+
+    /// <summary>An argument written as a name is passed as its text.</summary>
+    [Theory]
+    [InlineData("EXEC sp_rename [dbo.v], 'v_old';\nGO\nEXEC sp_rename [dbo.w], [v];")]
+    [InlineData("EXEC sp_rename \"dbo.v\", \"v_old\";\nGO\nEXEC sp_rename \"dbo.w\", \"v\";")]
+    [InlineData("EXEC ('EXEC sp_rename \"dbo.v\", \"v_old\"');\nGO\nEXEC ('EXEC sp_rename \"dbo.w\", \"v\", \"OBJECT\"');")]
+    public void A_rename_whose_arguments_are_written_as_names_is_read(string script) =>
+        Assert.True(IsDoubted("SELECT id FROM dbo.v;", ("setup.sql", Setup + "\nCREATE VIEW dbo.w AS SELECT id FROM dbo.tray;"), ("z.sql", script)));
+
+    [Theory]
+    [InlineData("EXEC ('EXEC (\"ALTER VIEW dbo.v AS SELECT id FROM dbo.tray\")');")]
+    [InlineData("EXEC ('EXEC (\"EXEC (''ALTER VIEW dbo.v AS SELECT id FROM dbo.tray'')\")');")]
+    public void A_string_in_quotation_marks_in_a_string_is_read(string script) =>
+        Assert.True(IsDoubted("SELECT id FROM dbo.v;", ("setup.sql", Setup), ("z.sql", "SET QUOTED_IDENTIFIER OFF;\nGO\n" + script)));
+
     [Fact]
     public void A_trigger_that_writes_a_name_the_project_gives_nothing_is_followed_once() =>
         Assert.False(IsDoubted(

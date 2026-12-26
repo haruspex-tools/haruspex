@@ -13,19 +13,20 @@ namespace Haruspex.SqlServer.Sources;
 /// </summary>
 /// <param name="identifiers">The names it holds, ignoring case; null when not even those are known (an include not found), so that it names every object.</param>
 /// <param name="at">Where it is.</param>
-/// <param name="mayCreateTriggers">
-/// Whether it may create a trigger: its text may say <c>TRIGGER</c>, in any case, or isn't known (<see cref="UnreadTriggers"/>).
-/// </param>
-/// <param name="triggerNames">
-/// The names a trigger it may create may be on, its string literals' words included; null for every name.
-/// </param>
-internal sealed class UnreadDeployment(IReadOnlySet<string>? identifiers, SourceLocation at, bool mayCreateTriggers, IReadOnlySet<string>? triggerNames)
+/// <param name="text">Its text, its strings' included, which they may run; null when it isn't known.</param>
+internal sealed class UnreadDeployment(IReadOnlySet<string>? identifiers, SourceLocation at, string? text)
 {
-    /// <summary>Whether it may create a trigger.</summary>
-    public bool MayCreateTriggers { get; } = mayCreateTriggers;
+    /// <summary>What it may do to a write, by its words. A name with a variable in it may be any, and a variable that a deployment script doesn't set may be any word.</summary>
+    public UnreadScript Script => new(Identifiers is { } names && variable.Length == 0 ? [.. names.Order(StringComparer.OrdinalIgnoreCase)] : null, At)
+    {
+        IsString = IsString,
+        MayCreateTriggers = MaySay("TRIGGER"),
+        MayAddKeys = MaySay("REFERENCES"),
+        MayGiveNames = MaySay("VIEW") || MaySay("SYNONYM") || MaySay("sp_rename") || MaySay("TRANSFER"),
+    };
 
-    /// <summary>The names a trigger it may create may be on; null for every name.</summary>
-    public IReadOnlySet<string>? TriggerNames { get; } = triggerNames;
+    private bool MaySay(string word) =>
+        text is null || text.Contains(word, StringComparison.OrdinalIgnoreCase) || text.Contains(DeploymentScripts.Unset, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The names it holds, ignoring case; null for every name.</summary>
     public IReadOnlySet<string>? Identifiers { get; } = identifiers;
@@ -50,9 +51,15 @@ internal sealed class UnreadDeployment(IReadOnlySet<string>? identifiers, Source
         ArgumentNullException.ThrowIfNull(target);
         if (target is not (Synonym or Sequence or UserType or XmlSchemaCollection) || !Names(target.Name))
             return [];
-        var made = new NameChange(space, target.Name.Schema, target.Name.Name, Appears: true, IsString ? "string that can't be read" : "deployment script that can't be read", At) { IsUnfollowed = true };
-        return [made with { Appears = false }, made];
+        var taken = TakenAway(space, target.Name);
+        return [taken, taken with { Appears = true, IsUnfollowed = true }];
     }
+
+    /// <summary>That it may take away an object it names.</summary>
+    /// <param name="space">The set of names it is in.</param>
+    /// <param name="name">The object's name.</param>
+    public NameChange TakenAway(NameSet space, ObjectName name) =>
+        new(space, name.Schema, name.Name, Appears: false, IsString ? "string that can't be read" : "deployment script that can't be read", At);
 
     /// <summary>Where it is.</summary>
     public SourceLocation At { get; } = at;

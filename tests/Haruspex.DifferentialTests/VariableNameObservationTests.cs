@@ -89,6 +89,14 @@ public class VariableNameObservationTests(SqlServerFixture server)
     public Task A_write_to_a_name_that_a_script_gives_to_a_view_fires_the_triggers_underneath(string defines, string script) =>
         Changes(defines, script, "INSERT dbo.obs_vn VALUES (2);");
 
+    [Fact]
+    public Task A_write_without_a_schema_fires_the_triggers_of_what_a_script_leaves() =>
+        Changes(
+            $"CREATE SCHEMA obs_vn_far;\nGO\nCREATE TABLE obs_vn_far.obs_vn (id int);\nGO\nCREATE TABLE dbo.obs_vn (id int);\nGO\nCREATE TRIGGER dbo.obs_vn_leak ON dbo.obs_vn AFTER INSERT {Leak};",
+            "DROP TABLE obs_vn_far.obs_vn;",
+            "INSERT obs_vn VALUES (2);",
+            "obs_vn_far.obs_vn_look");
+
     [Theory]
     [InlineData("EXEC ('ALTER TABLE dbo.obs_vn ADD FOREIGN KEY (id) REFERENCES dbo.obs_vn_bin ON DELETE CASCADE');")]
     [InlineData("EXEC ('EXEC (''ALTER TABLE dbo.obs_vn ADD FOREIGN KEY (id) REFERENCES dbo.obs_vn_bin ON DELETE CASCADE'')');")]
@@ -103,6 +111,68 @@ public class VariableNameObservationTests(SqlServerFixture server)
     [InlineData("CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin;", "EXEC ('EXEC (''ALTER VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_tray''); SET $(O) ON');", "SELECT id FROM dbo.obs_vn;")]
     [InlineData("CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin;", $"EXEC ('EXEC (''CREATE TRIGGER dbo.obs_vn_leak ON dbo.obs_vn_bin AFTER INSERT {Leak}''); SET $(O) ON');", "INSERT dbo.obs_vn_bin VALUES (2);")]
     public Task A_string_that_can_t_be_read_does_what_it_and_the_strings_in_it_say(string defines, string script, string body) => Changes(defines, script, body);
+
+    [Fact]
+    public Task A_write_without_a_schema_fires_the_trigger_of_a_table_that_a_string_which_can_t_be_read_makes() =>
+        Changes(
+            "CREATE SCHEMA obs_vn_far;\nGO\nCREATE TABLE dbo.obs_vn (id int);",
+            $"EXEC ('CREATE TABLE obs_vn_far.obs_vn (id int); SET $(O) ON');\nGO\nEXEC ('CREATE TRIGGER obs_vn_far.obs_vn_leak ON obs_vn_far.obs_vn AFTER INSERT {Leak}');",
+            "INSERT obs_vn VALUES (2);",
+            "obs_vn_far.obs_vn_look");
+
+    [Theory]
+    [InlineData("ON DELETE CASCADE; SET $(O) ON")]
+    [InlineData("ON DELETE SET NULL; SET $(O) ON")]
+    public Task A_string_that_can_t_be_read_may_add_a_foreign_key_with_an_action(string rest) =>
+        Changes(
+            $"CREATE TABLE dbo.obs_vn (id int NULL);\nGO\nINSERT dbo.obs_vn VALUES (1);\nGO\nCREATE TRIGGER dbo.obs_vn_leak ON dbo.obs_vn AFTER DELETE, UPDATE {Leak};",
+            $"EXEC ('ALTER TABLE dbo.obs_vn ADD FOREIGN KEY (id) REFERENCES dbo.obs_vn_bin {rest}');",
+            "DELETE dbo.obs_vn_bin WHERE id = 1;");
+
+    [Theory]
+    [InlineData("CREATE SYNONYM dbo.obs_vn FOR dbo.obs_vn_bin; SET $(O) ON")]
+    [InlineData("EXEC (''CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin''); SET $(O) ON")]
+    public Task A_string_that_can_t_be_read_may_give_a_written_name_to_a_table_with_a_trigger(string text) =>
+        Changes($"CREATE TRIGGER dbo.obs_vn_leak ON dbo.obs_vn_bin AFTER INSERT {Leak};", $"EXEC ('{text}');", "INSERT dbo.obs_vn VALUES (2);");
+
+    [Theory]
+    [InlineData("EXEC sp_rename [dbo.obs_vn], 'obs_vn_old'; EXEC sp_rename \"dbo.obs_vn_2\", [obs_vn];")]
+    [InlineData("EXEC ('EXEC sp_rename \"dbo.obs_vn\", \"obs_vn_old\"; EXEC sp_rename [dbo.obs_vn_2], \"obs_vn\"; SET $(O) ON');")]
+    public Task A_rename_s_arguments_may_be_written_as_names(string script) =>
+        Changes("CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin;\nGO\nCREATE VIEW dbo.obs_vn_2 AS SELECT id FROM dbo.obs_vn_tray;", script, "SELECT id FROM dbo.obs_vn;");
+
+    [Theory]
+    [InlineData("obs vn")]
+    [InlineData("obs-vn")]
+    public Task A_name_in_a_string_needs_no_brackets(string name) =>
+        Changes(
+            $"CREATE VIEW dbo.[{name}] AS SELECT id FROM dbo.obs_vn_bin;\nGO\nCREATE VIEW dbo.obs_vn_2 AS SELECT id FROM dbo.obs_vn_tray;",
+            $"EXEC ('EXEC sp_rename ''dbo.{name}'', ''obs_vn_old''; EXEC sp_rename ''dbo.obs_vn_2'', ''{name}''; SET $(O) ON');",
+            $"SELECT id FROM dbo.[{name}];");
+
+    [Fact]
+    public Task A_string_in_quotation_marks_in_a_string_is_run_with_the_setting_off() =>
+        Changes(
+            "CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin;",
+            "SET QUOTED_IDENTIFIER OFF;\nGO\nEXEC ('EXEC (\"ALTER VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_tray\")');\nGO\nSET QUOTED_IDENTIFIER ON;",
+            "SELECT id FROM dbo.obs_vn;");
+
+    [Fact]
+    public async Task A_trigger_that_inserts_and_deletes_through_a_synonym_fires_the_triggers_of_each()
+    {
+        (string File, string Sql)[] files =
+        [
+            ("a.sql", Bin),
+            ("b.sql", $"CREATE TABLE dbo.obs_vn_first (id int);\nGO\nCREATE SYNONYM dbo.obs_vn FOR dbo.obs_vn_bin;\nGO\nCREATE TRIGGER dbo.obs_vn_leak ON dbo.obs_vn_bin AFTER DELETE {Leak};"),
+            ("c.sql", Look + "INSERT dbo.obs_vn_first VALUES (2);"),
+            ("d.sql", "CREATE TRIGGER dbo.obs_vn_both ON dbo.obs_vn_first AFTER INSERT AS SET NOCOUNT ON; INSERT dbo.obs_vn VALUES (2); DELETE dbo.obs_vn;"),
+        ];
+
+        var observed = await Run(files);
+
+        Assert.Equal(["leaked"], Assert.Single(observed).Columns);
+        Assert.Empty(Violations(files, observed));
+    }
 
     [Fact]
     public async Task A_synonym_made_again_through_a_variable_is_written_through_to_its_new_table()

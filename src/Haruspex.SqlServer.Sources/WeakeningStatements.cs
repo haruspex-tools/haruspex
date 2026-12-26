@@ -236,8 +236,7 @@ internal static class WeakeningStatements
         if (LiteralDynamicSql.NamesUnread(text) is not { } names)
             return;
         var any = names.Any(n => n.Contains(DeploymentScripts.Unset, StringComparison.OrdinalIgnoreCase));
-        var mayBeOn = any || names.Any(SqlcmdVariableReference.IsIn) ? null : names;
-        into.UnreadDeployments.Add(new UnreadDeployment(any ? null : names, at, text.Contains("TRIGGER", StringComparison.OrdinalIgnoreCase), mayBeOn) { IsString = true });
+        into.UnreadDeployments.Add(new UnreadDeployment(any ? null : names, at, text) { IsString = true });
     }
 
     /// <summary>

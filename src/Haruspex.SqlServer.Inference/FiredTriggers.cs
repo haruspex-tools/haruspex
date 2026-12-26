@@ -128,12 +128,22 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     /// <param name="binder">The binder of the body the write is in, which resolves the names written underneath too.</param>
     private string? Reaches(ObjectName name, DmlEvents events, Binder binder, SourceLocation at, HashSet<Visit> visited)
     {
+        // A script that can't be read may create a trigger on it, of any kind, which may return results: on a view, an INSTEAD OF trigger, which returns
+        // its results in place of the write. It may create the table too, where the project defines none.
+        if (model.UnreadScripts.FirstOrDefault(u => u.MayCreateTriggers && u.MayName(name)) is { } unread)
+            return $"may fire a trigger on {name} that {unread.What} at {unread.At}, which can't be read, may create";
+
+        // One that can't be read may give the name to a view or a synonym of any table
+        // (observed: A_string_that_can_t_be_read_may_give_a_written_name_to_a_table_with_a_trigger).
+        if (model.UnreadScripts.FirstOrDefault(u => u.MayGiveNames && u.MayName(name)) is { } giving)
+            return $"may write what {giving.What} at {giving.At}, which can't be read, makes of the name {name}, whose triggers aren't known";
+
         // Where a statement may put another object in the name's place, the write may fire the triggers of the one a rename or a move brings, or of what a
         // synonym made again stands for (observed: A_synonym_made_again_through_a_variable_is_written_through_to_its_new_table).
         // A name the project gives nothing is what a statement makes of it.
         var isKnown = IsKnown(name);
         List<NameChange> made = isKnown && model.Replaced(NameSet.Objects, name) is null ? [] : [.. model.NameChangesIn(NameSet.Objects).Where(c => c.Appears && c.Names(name.Schema, name.Name))];
-        if (made.Count > 0 && visited.Add(new ReplacedVisit(name)))
+        if (made.Count > 0 && visited.Add(new ReplacedVisit(name, events)))
         {
             // Of a view made so, or one that is moved here and that the project doesn't define, the tables underneath aren't known
             // (observed: A_write_to_a_name_that_a_script_gives_to_a_view_fires_the_triggers_underneath).
@@ -157,7 +167,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         // A write through a synonym writes its object (observed: A_write_through_a_synonym_fires_the_triggers_of_its_table).
         if (model.FindReadable(name) is Synonym synonym)
         {
-            if (!visited.Add(new SynonymVisit(name)))
+            if (!visited.Add(new SynonymVisit(name, events)))
                 return null;
             var objects = binder.ResolveWritten(synonym);
             if (objects.Count == 0)
@@ -173,6 +183,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
 
         var view = model.FindReadable(name) as View;
         var table = model.FindTable(name) is not null || model.FindTableRedefinition(name) is not null;
+
         if (view is null && !table)
         {
             Warn(name.ToString(), Subject(name), at);
@@ -181,11 +192,6 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
 
         if (!visited.Add(new WriteVisit(name, events)))
             return null;
-
-        // A deployment script that can't be read may create a trigger on it, of any kind, which may return results: on a view, an
-        // INSTEAD OF trigger, which returns its results in place of the write.
-        if (model.UnreadTriggers.FirstOrDefault(u => u.MayBeOn(name)) is { } unread)
-            return $"may fire a trigger on {name} that {unread.What} at {unread.At}, which can't be read, may create";
 
         var under = events;
         if (FiresOn(name, view is not null, ref under, visited) is { } fired)
@@ -218,6 +224,17 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
             {
                 if (Reaches(key.Referencing, DmlEvents.Delete | DmlEvents.Update, binder, at, visited) is { } why)
                     return $"changes {key.Referencing} through the foreign key at {key.At}, and {why}";
+            }
+
+            // One that can't be read may add a key from any table it names to any other, so all of them are followed once
+            // (observed: A_string_that_can_t_be_read_may_add_a_foreign_key_with_an_action).
+            foreach (var script in model.UnreadScripts.Where(u => u.MayAddKeys && u.MayName(name) && visited.Add(new KeysVisit(u.At))))
+            {
+                foreach (var child in model.Tables.Select(t => t.Name).Concat(model.Triggers.Select(t => t.Parent)).Distinct().Where(script.MayName))
+                {
+                    if (Reaches(child, DmlEvents.Delete | DmlEvents.Update, binder, at, visited) is { } why)
+                        return $"may change {child} through a foreign key that {script.What} at {script.At}, which can't be read, may add, and {why}";
+                }
             }
         }
 
@@ -348,8 +365,8 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         var onServer = model.Databases.Values.Prepend(model).SelectMany(d => d.DdlTriggers).FirstOrDefault(t => t.OnServer && (t.Events & events) != 0);
         if (onServer is not null)
             return $"fires the DDL trigger {onServer.Name} on the server ({onServer.Span}), which runs in master, where what it does is not followed";
-        if (model.UnreadTriggers.Count > 0)
-            return $"may fire a DDL trigger that {model.UnreadTriggers[0].What} at {model.UnreadTriggers[0].At}, which can't be read, may create for any event";
+        if (model.UnreadScripts.FirstOrDefault(u => u.MayCreateTriggers) is { } unread)
+            return $"may fire a DDL trigger that {unread.What} at {unread.At}, which can't be read, may create for any event";
         foreach (var trigger in model.DdlTriggers.Where(t => !t.OnServer && (t.Events & events) != 0))
         {
             if (visited.Add(new TriggerVisit(new FiredTrigger(trigger.Name, trigger.Span, trigger.Body)))
@@ -452,13 +469,16 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     }
 
     /// <summary>A name written that may be another object's than it was, whose triggers were followed.</summary>
-    private sealed record ReplacedVisit(ObjectName Name) : Visit;
+    private sealed record ReplacedVisit(ObjectName Name, DmlEvents Events) : Visit;
 
     /// <summary>A synonym written through, which writes its object.</summary>
-    private sealed record SynonymVisit(ObjectName Synonym) : Visit;
+    private sealed record SynonymVisit(ObjectName Synonym, DmlEvents Events) : Visit;
 
     /// <summary>A table or view written as these statements, whose triggers for them were followed.</summary>
     private sealed record WriteVisit(ObjectName Target, DmlEvents Events) : Visit;
+
+    /// <summary>A script that can't be read, whose foreign keys were followed to every table it may name.</summary>
+    private sealed record KeysVisit(SourceLocation At) : Visit;
 
     /// <summary>A procedure called from a trigger's body, or from one it calls, whose statements were followed.</summary>
     private sealed record CallVisit(ObjectName Procedure) : Visit;

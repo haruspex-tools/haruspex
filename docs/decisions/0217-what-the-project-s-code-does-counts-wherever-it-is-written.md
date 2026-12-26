@@ -77,6 +77,7 @@ in an application's database: a body that builds the name of a table it then dro
   - A synonym, a sequence, a type or an XML schema collection is doubted where such statements may both take it away and make it again, by the rule above for a name with its schema.
   - A trigger is on each table or view that its own may be, and a foreign key that changes rows is between each two tables that its own may be. A `DROP TRIGGER` never counts,
     since it would only claim more.
+  - An argument of `sp_rename` may be written as a name, `[dbo.stock]` or `"dbo.stock"`, whose text is the name it means (observed: A_rename_s_arguments_may_be_written_as_names).
   - A view made as `[$(Schema)].stock` may be in the schema of a procedure that reads `stock`, and so be what it reads in place of `dbo.stock`.
   - A write through a synonym that may be made again may fire the triggers of the table it is then for.
   - An object, a check, a key or a column that `sp_rename` names through a variable may be any that the name allows, with the variable in brackets or without them.
@@ -85,7 +86,7 @@ in an application's database: a body that builds the name of a table it then dro
   that the definition which applies isn't known, and the fix, to give the variable a value or write the name, is in its page.
 - **A string with a SQLCMD variable where no name can go (added 26 Dec 2026)** is read with the variable as a number: `EXEC ('ALTER TABLE dbo.stock NOCHECK CONSTRAINT ALL; SET
   ROWCOUNT $(Rows)')` turns the checks off whatever `Rows` is. One that no such reading makes parse (`SET $(Option) ON`) does something unknown to
-  every object and type it names, in a string that it holds too (`EXEC (''ALTER VIEW dbo.stock …'')`, `sp_rename ''dbo.stock''`), as a deployment script that can't be read does, and may create a trigger if it says `TRIGGER`. Both were passed over
+  every object and type it names, in a string that it holds too (`EXEC (''ALTER VIEW dbo.stock …'')`, `sp_rename ''dbo.stock''`), as a deployment script that can't be read does, and may create a trigger if it says `TRIGGER`. Either may also add a foreign key with an action between two tables it names, if it says `REFERENCES`, and give a name that is written to a view or a synonym of a table with a trigger, if it says `VIEW`, `SYNONYM`, `sp_rename` or `TRANSFER` (observed: A_string_that_can_t_be_read_may_add_a_foreign_key_with_an_action). Both were passed over
   before, though the server runs them (observed: A_string_with_a_variable_where_no_name_can_go_runs). A variable that is a whole part of a name there may be any of them, a schema's as in `$(Schema).stock` too, since a table can stand before the dot (`DROP INDEX $(Table).ix`). A string that is a variable alone, `EXEC ('$(Command)')`, names
   nothing and is assumed to do nothing that a claim rests on, as `EXEC (@s)` is. One that doesn't parse and has no variable is refused by the server whole (observed: A_string_that_can_t_be_parsed_is_refused_whole).
 - A deployment script that can't be read may hold any of these and any trigger; it counts as a trigger only where it may say `TRIGGER`,
@@ -107,4 +108,4 @@ in an application's database: a body that builds the name of a table it then dro
 
 **In the code:** `WeakeningStatements`, the one walk that reads these statements; `NameChanges`; `LiteralDynamicSql`;
 `ForEachCommands`; `ModuleTransactions`; `WrittenName`; `VariableNames`; `NameChange`;
-`ChangedName`; `UnreadTriggers`.
+`ChangedName`; `UnreadScript`.

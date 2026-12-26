@@ -109,7 +109,7 @@ internal sealed class VariableNames
         }
 
         var names = objects.Select(o => (o.Space, o.Object.Name)).Concat(named.Select(n => (Space: NameSet.Objects, Name: n))).ToHashSet();
-        foreach (var change in WithoutSchema([.. found, .. changes], objects, names, schemas))
+        foreach (var change in WithoutSchema([.. found, .. changes], objects, names, schemas, unread))
             yield return change;
 
         static bool MayBe(NameChange change, NameSet space, SchemaObject target) =>
@@ -126,8 +126,9 @@ internal sealed class VariableNames
     /// <param name="objects">The objects, each with the set its name is in.</param>
     /// <param name="names">The names of every object, those in doubt too.</param>
     /// <param name="schemas">The schemas of the modules.</param>
+    /// <param name="unread">The scripts and strings that can't be read.</param>
     private static IEnumerable<NameChange> WithoutSchema(
-        IReadOnlyList<NameChange> all, IReadOnlyList<(NameSet Space, SchemaObject Object)> objects, HashSet<(NameSet Space, ObjectName Name)> names, IReadOnlyCollection<string> schemas)
+        IReadOnlyList<NameChange> all, IReadOnlyList<(NameSet Space, SchemaObject Object)> objects, HashSet<(NameSet Space, ObjectName Name)> names, IReadOnlyCollection<string> schemas, IReadOnlyList<UnreadDeployment> unread)
     {
         var plain = all.Where(c => !HoldsVariable(c)).ToLookup(c => c.Name, NameComparison.Folded);
         var through = all.Where(HoldsVariable).ToList();
@@ -151,7 +152,7 @@ internal sealed class VariableNames
         {
             var its = (SqlcmdVariableReference.IsIn(target.Name.Name) ? all : plain[target.Name.Name].Concat(through)).Where(c => MayBe(c, space, target.Name)).ToList();
             var dbo = target.Name with { Schema = "dbo" };
-            if (its.FirstOrDefault(c => !c.Appears && !IsBefore(c.At, target.Span)) is not { } taken
+            if ((its.FirstOrDefault(c => !c.Appears && !IsBefore(c.At, target.Span)) ?? unread.FirstOrDefault(u => u.Names(target.Name))?.TakenAway(space, target.Name)) is not { } taken
                 || !(names.Contains((space, dbo)) || plain[dbo.Name].Concat(through).Any(c => c.Appears && MayBe(c, space, dbo))))
             {
                 continue;

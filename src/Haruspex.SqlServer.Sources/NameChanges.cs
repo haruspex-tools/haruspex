@@ -175,9 +175,9 @@ internal static class NameChanges
         for (var i = 0; i < rename.Parameters.Count; i++)
         {
             var slot = rename.Parameters[i].Variable is { } named ? Array.FindIndex(names, n => n.Equals(named.Name, StringComparison.OrdinalIgnoreCase)) : i;
-            if (slot is < 0 or > 2 || rename.Parameters[i].ParameterValue is not StringLiteral literal)
+            if (slot is < 0 or > 2 || LiteralDynamicSql.TextOf(rename.Parameters[i].ParameterValue) is not { } text)
                 return null;
-            given[slot] = literal.Value;
+            given[slot] = text;
         }
 
         return given[0] is { } old && given[1] is { } renamed && Parsed(old) is { } parts ? (parts, renamed, given[2]?.Trim().ToUpperInvariant()) : null;
@@ -199,9 +199,9 @@ internal static class NameChanges
 
         var named = rename.Parameters.FirstOrDefault(p => p.Variable is null || p.Variable.Name.Equals("@objname", StringComparison.OrdinalIgnoreCase));
         var kind = rename.Parameters.FirstOrDefault(p => p.Variable is { } variable && variable.Name.Equals("@objtype", StringComparison.OrdinalIgnoreCase)) ?? rename.Parameters.ElementAtOrDefault(2);
-        if (named?.ParameterValue is not StringLiteral { Value: var text } || Parsed(text) is not { } parts || kind?.ParameterValue is not (null or StringLiteral))
+        if (LiteralDynamicSql.TextOf(named?.ParameterValue) is not { } text || Parsed(text) is not { } parts || kind?.ParameterValue is not (null or StringLiteral or IdentifierLiteral))
             return "";
-        var isOfTable = (kind?.ParameterValue as StringLiteral)?.Value.Trim().ToUpperInvariant() is "COLUMN" or "INDEX" or "STATISTICS";
+        var isOfTable = LiteralDynamicSql.TextOf(kind?.ParameterValue)?.Trim().ToUpperInvariant() is "COLUMN" or "INDEX" or "STATISTICS";
         return isOfTable && parts.Count > 1 ? parts[^2] : parts[^1];
     }
 

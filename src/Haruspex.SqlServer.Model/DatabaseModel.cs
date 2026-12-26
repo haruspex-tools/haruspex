@@ -161,7 +161,7 @@ public sealed class DatabaseModel
             Assemblies = Assemblies,
             DdlTriggers = DdlTriggers,
             NameChanges = NameChanges,
-            UnreadTriggers = UnreadTriggers,
+            UnreadScripts = UnreadScripts,
             TriggersThroughVariable = TriggersThroughVariable,
         };
 
@@ -271,8 +271,8 @@ public sealed class DatabaseModel
     /// </summary>
     public EquatableArray<NameChange> NameChanges { get; init; } = [];
 
-    /// <summary>The deployment scripts that can't be read and may create triggers (<see cref="Model.UnreadTriggers"/>).</summary>
-    public EquatableArray<UnreadTriggers> UnreadTriggers { get; init; } = [];
+    /// <summary>The deployment scripts and strings that can't be read (<see cref="UnreadScript"/>).</summary>
+    public EquatableArray<UnreadScript> UnreadScripts { get; init; } = [];
 
     /// <summary>The statements of <see cref="NameChanges"/> in one set of names.</summary>
     /// <param name="set">The set.</param>

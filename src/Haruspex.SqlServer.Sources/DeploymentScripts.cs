@@ -244,21 +244,14 @@ internal static class DeploymentScripts
 
     /// <param name="at">Where it is.</param>
     /// <param name="why">Why it can't be read.</param>
-    /// <param name="identifiers">The names it holds, in its strings too, any of which it may create a trigger on; null for every name.</param>
-    /// <param name="text">Its text, sent as the server would receive it; null when not known, so that it may create a trigger.</param>
+    /// <param name="identifiers">The names it holds, in its strings too, any of which it may change or create a trigger on; null for every name.</param>
+    /// <param name="text">Its text, sent as the server would receive it; null when not known, so that it may do anything.</param>
     /// <param name="into">What the source declares, which this adds to.</param>
     private static void NotRead(SourceLocation at, string why, IReadOnlySet<string>? identifiers, string? text, SchemaDeclarations into)
     {
         var doubted = identifiers is null ? "every object and type is" : "every object and type it names is";
         into.Diagnostics.Add(SourceCodes.DeploymentScriptNotRead.At(at, $"A deployment script can't be read: {why}. What it does isn't known, so {doubted} doubted."));
         into.ModuleTransactions.AddUnread(text);
-        into.UnreadDeployments.Add(new UnreadDeployment(identifiers, at, MayCreateTriggers(text), identifiers));
+        into.UnreadDeployments.Add(new UnreadDeployment(identifiers, at, text));
     }
-
-    /// <summary>
-    /// Whether a script may create a trigger: its text isn't known, may say <c>TRIGGER</c> in any case (a string literal's included,
-    /// which dynamic SQL may run), or holds a variable it doesn't set, whose value may be the word (<see cref="UnreadTriggers"/>).
-    /// </summary>
-    private static bool MayCreateTriggers(string? text) =>
-        text is null || text.Contains("TRIGGER", StringComparison.OrdinalIgnoreCase) || text.Contains(Unset, StringComparison.OrdinalIgnoreCase);
 }
