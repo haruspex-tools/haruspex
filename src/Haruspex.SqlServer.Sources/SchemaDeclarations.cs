@@ -458,7 +458,7 @@ internal sealed class SchemaDeclarations
             DdlTriggers = DdlTriggers,
             NameChanges = [.. NamesChanged()],
             TriggersThroughVariable = [.. VariableNames.On(Triggers, [.. Tables.Keys, .. Views.Keys])],
-            UnreadTriggers = [.. UnreadDeployments.Where(u => u.MayCreateTriggers).Select(u => new UnreadTriggers(u.TriggerNames is { } names ? [.. names.Order(StringComparer.OrdinalIgnoreCase)] : null, u.At))],
+            UnreadTriggers = [.. UnreadDeployments.Where(u => u.MayCreateTriggers).Select(u => new UnreadTriggers(u.TriggerNames is { } names ? [.. names.Order(StringComparer.OrdinalIgnoreCase)] : null, u.At) { IsString = u.IsString })],
         };
     }
 

@@ -80,11 +80,12 @@ public class QueryOnlyScriptsTests
         { "XmlSchemaCollections", "CREATE XML SCHEMA COLLECTION garden.plant_schema AS N'<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>';" },
         { "XmlSchemaAdditions", "ALTER XML SCHEMA COLLECTION garden.plant_schema ADD N'<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>';" },
         { "Assemblies", "CREATE ASSEMBLY garden_clr FROM 0x4D5A;" },
+        { "UnreadDeployments", "EXEC ('SELECT p.id FROM garden.plant AS p; SET $(Option) ON');" },
         { "AlteredAssemblies", "ALTER ASSEMBLY garden_clr WITH PERMISSION_SET = SAFE;" },
     };
 
     /// <summary>The records only a project's pre- or post-deployment script makes, which a folder's script never is.</summary>
-    private static readonly string[] DeploymentOnly = ["Deployed", "UnreadDeployments"];
+    private static readonly string[] DeploymentOnly = ["Deployed"];
 
     /// <summary>
     /// The records a folder's script makes only with others: one that only a module's body makes comes with the procedure, and a change to a

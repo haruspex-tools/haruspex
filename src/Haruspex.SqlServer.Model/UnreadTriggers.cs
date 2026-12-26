@@ -14,6 +14,12 @@ namespace Haruspex.SqlServer.Model;
 /// <param name="At">Where the script is.</param>
 public sealed record UnreadTriggers(EquatableArray<string>? Names, SourceLocation At)
 {
+    /// <summary>Whether it is a string that is run, which a SQLCMD variable keeps from being read, rather than a deployment script.</summary>
+    public bool IsString { get; init; }
+
+    /// <summary>What it is, for a message: "the deployment script" or "the string".</summary>
+    public string What => IsString ? "the string" : "the deployment script";
+
     /// <summary>Whether a DML trigger it creates may be on <paramref name="table"/>: whether it holds the table's name, without its schema.</summary>
     /// <param name="table">The table.</param>
     public bool MayBeOn(ObjectName table) => Names is not { } names || names.Contains(table.Name, StringComparer.OrdinalIgnoreCase);

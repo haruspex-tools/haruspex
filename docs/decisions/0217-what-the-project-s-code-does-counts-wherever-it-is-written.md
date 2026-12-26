@@ -71,6 +71,11 @@ in an application's database: a body that builds the name of a table it then dro
 
   The reason names the statement and says that a variable is in one of the two names. The alternative was to say so with a new diagnostic. HAR2003 already says
   that the definition which applies isn't known, and the fix, to give the variable a value or write the name, is in its page.
+- **A string with a SQLCMD variable where no name can go (added 26 Dec 2026)** is read with the variable as a number: `EXEC ('ALTER TABLE dbo.stock NOCHECK CONSTRAINT ALL; SET
+  ROWCOUNT $(Rows)')` turns the checks off whatever `Rows` is. One that no such reading makes parse (`SET $(Option) ON`) does something unknown to
+  every table, procedure, function and view it names, as a deployment script that can't be read does, and may create a trigger if it says `TRIGGER`. Both were passed over
+  before, though the server runs them (observed: A_string_with_a_variable_where_no_name_can_go_runs). A variable that is a whole part of a name there may be any of them, a schema's as in `$(Schema).stock` too, since a table can stand before the dot (`DROP INDEX $(Table).ix`). A string that is a variable alone, `EXEC ('$(Command)')`, names
+  nothing and is assumed to do nothing that a claim rests on, as `EXEC (@s)` is. One that doesn't parse and has no variable is refused by the server whole (observed: A_string_that_can_t_be_parsed_is_refused_whole).
 - A deployment script that can't be read may hold any of these and any trigger; it counts as a trigger only where it may say `TRIGGER`,
   for the same reason as above: only DDL built at run time could create one without the word.
 - A test framework that fakes a table at run time, as tSQLt's FakeTable does with a renamed table and a copy with nullable columns and no

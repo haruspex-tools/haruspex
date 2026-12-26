@@ -198,18 +198,20 @@ internal static class WeakeningStatements
             if (LiteralDynamicSql.Batch(statement) is { } dynamic)
                 ReadDynamic(dynamic, new DynamicRun(isCertain, after, run?.At, run?.Offset));
             else if (LiteralDynamicSql.Text(statement) is { } text)
-                ReadUnparsed(text);
+                ReadUnparsed(text, text);
             foreach (var command in ForEachCommands.Of(statement))
             {
                 if (LiteralDynamicSql.Parsed(command) is { } parsed)
                     ReadDynamic(parsed, new DynamicRun(isCertain, after, At(statement), offset));
                 else
-                    ReadUnparsed(command.Replace(WrittenName.AnyTable, "", StringComparison.Ordinal));
+                    ReadUnparsed(command, command.Replace(WrittenName.AnyTable, "", StringComparison.Ordinal));
             }
 
             // A string that doesn't parse, as one with a variable where no name can be, does to a transaction what its words say, and so does any module it creates.
-            void ReadUnparsed(string words)
+            void ReadUnparsed(string whole, string words)
             {
+                if (LiteralDynamicSql.HoldsVariable(words))
+                    ReadUnread(whole, At(statement), into);
                 into.ModuleTransactions.AddUnread(words);
                 if (around is { } runner)
                     into.ModuleTransactions.Add(runner, ModuleTransactions.Said(words));
@@ -219,6 +221,19 @@ internal static class WeakeningStatements
         }
 
         progress.End();
+    }
+
+    /// <summary>
+    /// A string that a SQLCMD variable keeps from parsing: every object it names is doubted, as an unread deployment script's are, and it may create a trigger on
+    /// any where it may say so. Any other string that doesn't parse is refused by the server whole, and does nothing.
+    /// </summary>
+    private static void ReadUnread(string text, SourceLocation at, SchemaDeclarations into)
+    {
+        if (LiteralDynamicSql.NamesUnread(text) is not { } names)
+            return;
+        var any = names.Any(n => n.Contains(DeploymentScripts.Unset, StringComparison.OrdinalIgnoreCase));
+        var mayBeOn = any || names.Any(SqlcmdVariableReference.IsIn) ? null : names;
+        into.UnreadDeployments.Add(new UnreadDeployment(any ? null : names, at, text.Contains("TRIGGER", StringComparison.OrdinalIgnoreCase), mayBeOn) { IsString = true });
     }
 
     /// <summary>

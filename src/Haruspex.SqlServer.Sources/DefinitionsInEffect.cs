@@ -60,7 +60,7 @@ internal static class DefinitionsInEffect
     /// <param name="unread">The deployment scripts not read in full.</param>
     public static Func<ObjectName, Redefinition?> Deployed(Dictionary<ObjectName, Redefinition> deployed, List<UnreadDeployment> unread) =>
         name => deployed.TryGetValue(name, out var why) ? why
-            : unread.FirstOrDefault(u => u.Names(name)) is { } script ? new Redefinition(name, RedefiningStatement.UnreadScript, script.At)
+            : unread.FirstOrDefault(u => u.Names(name)) is { } script ? script.Of(name)
             : null;
 
     /// <summary>
@@ -77,7 +77,7 @@ internal static class DefinitionsInEffect
             if (table.Columns.Any(c => c.IsHidden) && periodDrops.FirstOrDefault(d => WrittenName.MayBe(d.Name, true, name)) is { } drop)
                 yield return drop with { Name = name };
             else if (unread.FirstOrDefault(u => u.Names(name)) is { } script)
-                yield return new Redefinition(name, RedefiningStatement.UnreadScript, script.At);
+                yield return script.Of(name);
         }
     }
 }

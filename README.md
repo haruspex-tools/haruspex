@@ -459,7 +459,8 @@ to check it where a query can.
   definition that stood before it, and haruspex describes the one in the script.
 - **DDL built at run time keeps the project's definitions true.** What the project's code does to its definitions counts wherever it
   is written: a body, a query file, a script, and dynamic SQL written as literals, the commands of `sp_MSforeachtable` included. A
-  `DROP`, `CREATE`, `sp_rename` or `NOCHECK` in a string built when the procedure runs has no text to read, so haruspex assumes it changes nothing a claim rests on
+  `DROP`, `CREATE`, `sp_rename` or `NOCHECK` in a string built when the procedure runs has no text to read, so haruspex assumes it changes nothing a claim rests on.
+  It assumes the same of a string that is a SQLCMD variable alone, `EXEC ('$(Command)')`
   ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). A test framework that fakes
   a table, as tSQLt's FakeTable does, makes claims untrue for the length of a test.
 - **Views and inline functions are refreshed when they are deployed, and columns are deployed in their declared order**, as

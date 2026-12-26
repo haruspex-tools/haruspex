@@ -12,6 +12,8 @@ public static class Redefinitions
         ArgumentNullException.ThrowIfNull(redefinition);
         return redefinition.Statement == RedefiningStatement.UnreadScript
             ? $"{redefinition.Name} is named in a deployment script at {redefinition.At} that haruspex can't read, so what it does to it isn't known."
+            : redefinition.Statement == RedefiningStatement.UnreadString
+            ? $"{redefinition.Name} is named in a string at {redefinition.At} that can't be read, since nothing sets a SQLCMD variable in it, so what it does to it isn't known."
             : redefinition.IsThroughVariable
             ? $"{redefinition.Name} may be changed by {Statement(redefinition.Statement)} at {redefinition.At}: a SQLCMD variable that nothing sets is part of one of the two names, so which definition applies isn't known."
             : $"{redefinition.Name} is changed by {Statement(redefinition.Statement)} at {redefinition.At}, and which definition applies depends on the order the scripts run.";
@@ -47,6 +49,7 @@ public static class Redefinitions
         RedefiningStatement.CreateFunction => "CREATE FUNCTION",
         RedefiningStatement.CreateOrAlterFunction => "CREATE OR ALTER FUNCTION",
         RedefiningStatement.UnreadScript => "a deployment script that can't be read",
+        RedefiningStatement.UnreadString => "a string that can't be read",
         RedefiningStatement.DropSynonym => "DROP SYNONYM",
     };
 }

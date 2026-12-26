@@ -193,6 +193,7 @@ examples of what 0.1.0 does, not all of it:
   - **An object that another script may change through a SQLCMD variable nothing sets.** Beside `ALTER VIEW [$(Schema)].stock`, the view `dbo.stock` is unknown now, since the deployment may give
     `Schema` the value `dbo`. Write the schema in the script, or set the variable there with `:setvar`
     ([HAR2003](diagnostics/HAR2003.md), [decision 0217](decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
+    So is an object named in a string that is run and that such a variable keeps from being read, as in `EXEC ('ALTER TABLE dbo.stock …; SET $(Option) ON')`.
   - **A column compared in the `ON` of a join inside an `OUTER APPLY`, or on an outer join's optional side,** where the column's own table is outside that side, may be null.
   - **A row an existence guard found, read again** `FOR SYSTEM_TIME AS OF`, with `TABLESAMPLE` or with `READPAST`, may not be there.
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
