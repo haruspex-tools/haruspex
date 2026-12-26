@@ -1013,7 +1013,9 @@ Text may be cut by a `varchar` as long as its own, since one unit of its length 
 and 2 in a double-byte code page (`Each_code_page_takes_as_many_bytes_for_a_character_as_haruspex_allows`). So the callee's length is multiplied by
 those (`SentConversion.BytesThatCut`), and where the product is longer the warning says that the value may be cut
 (`Text_is_cut_by_the_bytes_of_the_declared_collation_where_haruspex_says_it_may_be`). Both collations have to be known, but for national text, where
-the declared column's is enough. A value known exactly is counted instead.
+the declared column's is enough. A value known exactly is counted by its own characters: its bytes in UTF-8, and in a double-byte code page 1 for each ASCII
+character and 2 for any other. Some others take 1 there, such as a half-width katakana or an `é`, which becomes an `e`, so such a value may be warned of though the
+server cuts nothing (`A_literal_whose_characters_take_one_byte_in_a_double_byte_page_is_warned_of_though_it_is_not_cut`).
 
 ### `INSERT … EXEC`
 

@@ -97,6 +97,24 @@ public partial class ResultSetGridTests
         Assert.NotEmpty(cut);
     }
 
+    [Theory]
+    [InlineData("ééé", "eee")]
+    [InlineData("ｱｲｳ", "ｱｲｳ")]
+    public async Task A_literal_whose_characters_take_one_byte_in_a_double_byte_page_is_warned_of_though_it_is_not_cut(string literal, string arrives)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(Japanese);
+        await using var session = await scratch.SessionAsync(token);
+        var callee = $"CREATE PROCEDURE dbo.sent0 AS SELECT N'{literal}' AS x;";
+        await Execute(session, callee, token);
+
+        var (error, value) = await Read(session, "EXEC dbo.sent0 WITH RESULT SETS ((x varchar(3)));", token);
+
+        Assert.Null(error);
+        Assert.Equal(arrives, value);
+        Assert.Single(SaidOf($"{callee}\nGO\nCREATE PROCEDURE dbo.call0_0 AS EXEC dbo.sent0 WITH RESULT SETS ((x varchar(3)));", Japanese, [literal], ["varchar(3)"]));
+    }
+
     /// <summary>Each type haruspex says may be cut short, and through which.</summary>
     private static HashSet<(string Sent, string Declared)> SaidOf(string sql, string collation, string[] sources, string[] declared)
     {
