@@ -300,6 +300,10 @@ examples of what 0.1.0 does, not all of it:
   now, less what a read certain to run fails on, so its type is wider: code that takes the parameter's type may have to narrow it. To hold
   the key to a type of your own, declare the parameter's JSON under [`parameters`](configuration.md#json-a-parameter-takes-parameters)
   ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A list in a parameter's JSON that the procedure also counts or tests for a row**, as in `IF NOT EXISTS (SELECT NULL FROM OPENJSON(@lines)) RETURN`,
+  took items of any JSON, so one with a string its column cuts, or with a misspelt key, was accepted. Its items are now held to the columns that read
+  them, as they are without the test, and so is an object, which no longer takes a key no read names. A list tested by `JSON_QUERY(@order, '$.lines') IS NULL` is the same. Where the
+  procedure reads `value` too, nothing changes ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 - **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
   refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there
   too, so a value of neither, with one's nested key and a value the key can't hold, was accepted before and is refused.

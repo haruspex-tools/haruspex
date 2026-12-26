@@ -656,6 +656,36 @@ public class ParameterReadObservationTests(SqlServerFixture server)
     }
 
     /// <summary>
+    /// <c>OPENJSON</c> without <c>WITH</c> gives back what a key holds only in its column <c>value</c>. A count, a test that there is a row, <c>key</c>, <c>type</c>
+    /// and a test for NULL give the same for <c>"abcdef"</c> as for <c>"abc123"</c>, and so does a <c>WITH</c> whose column <c>AS JSON</c> isn't read. So does
+    /// <c>JSON_QUERY</c> tested for NULL.
+    /// </summary>
+    [Theory]
+    [InlineData("SELECT CASE WHEN EXISTS (SELECT NULL FROM OPENJSON(@p)) THEN 1 ELSE 0 END AS a;", true)]
+    [InlineData("SELECT CASE WHEN EXISTS (SELECT * FROM OPENJSON(@p)) THEN 1 ELSE 0 END AS a;", true)]
+    [InlineData("SELECT CASE WHEN EXISTS (SELECT value FROM OPENJSON(@p)) THEN 1 ELSE 0 END AS a;", true)]
+    [InlineData("SELECT COUNT(*) AS a FROM OPENJSON(@p);", true)]
+    [InlineData("SELECT [key] AS a FROM OPENJSON(@p);", true)]
+    [InlineData("SELECT type AS a FROM OPENJSON(@p);", true)]
+    [InlineData("SELECT COUNT(*) AS a FROM OPENJSON(@p) WHERE value IS NULL OR ISJSON(value) = 1;", true)]
+    [InlineData("SELECT n AS a FROM OPENJSON(@p) WITH (n varchar(3) '$.code', j nvarchar(max) '$' AS JSON);", true)]
+    [InlineData("SELECT CASE WHEN JSON_QUERY(@p) IS NULL THEN 1 ELSE 0 END AS a;", true)]
+    [InlineData("SELECT value AS a FROM OPENJSON(@p);", false)]
+    [InlineData("SELECT * FROM OPENJSON(@p);", false)]
+    [InlineData("SELECT v.a FROM OPENJSON(@p) AS j CROSS APPLY (SELECT j.*) AS v(k, a, t);", false)]
+    [InlineData("SELECT CHECKSUM(*) AS a FROM OPENJSON(@p);", false)]
+    [InlineData("SELECT COUNT(*) AS a FROM OPENJSON(@p) WHERE value = 'abcdef';", false)]
+    [InlineData("SELECT JSON_QUERY(@p) AS a;", false)]
+    public async Task An_openjson_whose_value_is_never_read_returns_nothing_of_a_key(string read, bool alike)
+    {
+        var one = await Run($"DECLARE @p nvarchar(max) = N'{{\"code\":\"abcdef\"}}'; {read}");
+        var other = await Run($"DECLARE @p nvarchar(max) = N'{{\"code\":\"abc123\"}}'; {read}");
+
+        Assert.DoesNotContain("!", one, StringComparison.Ordinal);
+        Assert.Equal(alike, one == other);
+    }
+
+    /// <summary>
     /// A key is found only as it is cased, and of two keys alike the first is read, by every read and under strict without an
     /// error. A <c>WITH</c> column with no path reads the key spelled as the column is named.
     /// </summary>
