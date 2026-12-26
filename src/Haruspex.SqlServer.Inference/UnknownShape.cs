@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference;
 
@@ -21,8 +22,8 @@ internal sealed record UnknownShape(IrUnknownReason Reason, string Detail, Sourc
     public bool IsWrittenRaw { get; init; }
 
     /// <summary>
-    /// Whether it is of a type that isn't modelled and has methods: <c>geography</c>, <c>geometry</c>, <c>hierarchyid</c> or a CLR type of the project's. It is of the value of that type
-    /// itself, and not of what an expression makes of it, which gives the same shape as its reason (<see cref="Value.AsOperand"/>).
+    /// The system CLR type it is of, whose methods are known (<see cref="TypeMethods.Of"/>); null for any other. It is of the value of that type itself, and not of what an expression
+    /// makes of it, which gives the same shape as its reason (<see cref="Value.AsOperand"/>).
     /// </summary>
-    public bool HasMethods { get; init; }
+    public string? ClrType { get; init; }
 }

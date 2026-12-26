@@ -1,5 +1,6 @@
 using System.Globalization;
 using Haruspex.DifferentialTests.Server;
+using Haruspex.SqlServer.Semantics;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
@@ -528,6 +529,81 @@ public class MaskingObservationTests(SqlServerFixture server)
                 "CREATE FUNCTION code.nodes (@p varchar(100)) RETURNS TABLE AS RETURN (SELECT m FROM dbo.rack)",
             ],
             [$"SELECT JSON_OBJECT('x': LEN(CONCAT('a', {call}))) AS r FROM {from}"]));
+
+    /// <summary>
+    /// A call beside a column calls the function in the schema of the column's name, unless the column's type has a method of that exact name, and for a system CLR type of as many
+    /// arguments: the server then refuses it as ambiguous (327). For each method haruspex lists (<see cref="TypeMethods"/>), and near misses of it. The database ignores case.
+    /// </summary>
+    [Fact]
+    public async Task A_method_hides_a_function_only_by_its_exact_name_and_arguments()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync("CREATE TABLE dbo.sheet (xml xml NOT NULL, geography geography NOT NULL, geometry geometry NOT NULL, hierarchyid hierarchyid NOT NULL);", cancel);
+        await scratch.ExecuteAsync("INSERT dbo.sheet VALUES (N'<a>1</a>', geography::Point(1, 2, 4326), geometry::Point(1, 2, 0), '/1/');", cancel);
+        var asked = new List<(string Type, string Call, int Arguments, bool Hidden)>();
+        foreach (var (type, method, arguments) in TypeMethods.Listed)
+        {
+            asked.Add((type, method, arguments, true));
+            asked.Add((type, method, arguments + 1, false));
+            asked.Add((type, method.ToUpperInvariant(), arguments, false));
+        }
+
+        foreach (var method in (string[])["value", "query", "exist"])
+        {
+            asked.AddRange(Enumerable.Range(0, 4).Select(n => (TypeMethods.Xml, method, n, true)));
+            asked.Add((TypeMethods.Xml, method.ToUpperInvariant(), 1, false));
+        }
+
+        asked.AddRange([(TypeMethods.Xml, "modify", 1, false), (TypeMethods.Xml, "nodes", 1, false), (TypeMethods.Xml, "ToString", 0, false), ("geography", "Lat", 0, false), ("hierarchyid", "STAsText", 0, false)]);
+        await using var connection = await scratch.OpenAsync(cancel);
+        foreach (var type in asked.Select(a => a.Type).Distinct())
+            await scratch.ExecuteAsync($"CREATE SCHEMA [{type}]", cancel);
+
+        var wrong = new List<string>();
+        foreach (var (type, call, arguments, hidden) in asked)
+        {
+            var parameters = string.Join(", ", Enumerable.Range(0, arguments).Select(n => $"@p{n} varchar(100)"));
+            await scratch.ExecuteAsync($"CREATE OR ALTER FUNCTION [{type}].[{call}] ({parameters}) RETURNS int AS BEGIN RETURN 42; END", cancel);
+            await using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // Every query is this class's own.
+            command.CommandText = $"SELECT [{type}].{call}({string.Join(", ", Enumerable.Repeat("'1'", arguments))}) AS r FROM dbo.sheet";
+#pragma warning restore CA2100
+            var read = await Sets(command, cancel);
+            if (read != (hidden ? "! 327" : "r: 42") || TypeMethods.Has(type, call, arguments) != hidden)
+                wrong.Add($"{type}.{call} of {arguments}: {read}");
+            await scratch.ExecuteAsync($"DROP FUNCTION [{type}].[{call}]", cancel);
+        }
+
+        Assert.Empty(wrong);
+    }
+
+    /// <summary>
+    /// <c>nodes()</c> in FROM, with a list of its columns, is the column's method only in lower case. In another case the call is of the function in the schema of the column's name, which
+    /// can't have such a list (317), so no query that runs reads the function there.
+    /// </summary>
+    [Theory]
+    [InlineData("doc.nodes('/a')", "r: 1")]
+    [InlineData("s.doc.nodes('/a')", "r: 1")]
+    [InlineData("doc.Nodes('/a')", "! 317")]
+    [InlineData("doc.NODES('/a')", "! 317")]
+    [InlineData("doc.Fills('/a')", "! 317")]
+    public async Task Nodes_in_from_is_a_method_only_in_lower_case(string call, string expected)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync("CREATE TABLE dbo.sheet (doc xml NOT NULL);", cancel);
+        await scratch.ExecuteAsync("INSERT dbo.sheet VALUES (N'<a>1</a>');", cancel);
+        await scratch.ExecuteAsync("CREATE SCHEMA doc", cancel);
+        await scratch.ExecuteAsync("CREATE FUNCTION doc.Nodes (@a varchar(20)) RETURNS TABLE AS RETURN (SELECT 1 AS v)", cancel);
+        await scratch.ExecuteAsync("CREATE FUNCTION doc.Fills (@a varchar(20)) RETURNS @t TABLE (v int) AS BEGIN INSERT @t VALUES (1); RETURN; END", cancel);
+        await using var connection = await scratch.OpenAsync(cancel);
+        await using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // Every query is this class's own.
+        command.CommandText = $"SELECT COUNT(*) AS r FROM dbo.sheet AS s CROSS APPLY {call} AS n(c)";
+#pragma warning restore CA2100
+        Assert.Equal(expected, await Sets(command, cancel));
+    }
 
     /// <summary>
     /// A call in three parts calls the function of the database that has the source's name where the column's type has no methods, whatever the source. Where the type

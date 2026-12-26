@@ -201,6 +201,10 @@ public partial class MaskingTests
     // The server's collation, which isn't known, compares a table variable's columns.
     [InlineData("Latin1_General_100_CI_AS", "DECLARE @t TABLE (mis xml); RETURN (SELECT MAX(MIS.value('(/a)[1]', 'int')) FROM @t);", true)]
 
+    // The column of a variable's nodes() is xml, which has value() and not Value().
+    [InlineData("Latin1_General_100_CI_AS", "DECLARE @x xml; RETURN (SELECT MAX(c.value('.', 'int')) FROM @x.nodes('/a') AS n(c));", false)]
+    [InlineData("Latin1_General_100_CI_AS", "DECLARE @x xml; RETURN (SELECT MAX(c.Value('.', 'int')) FROM @x.nodes('/a') AS n(c));", true)]
+
     // SYS and Information_Schema may be the project's own schemas, and the function one the source lacks.
     [InlineData("Latin1_General_100_CS_AS", "RETURN SYS.f();", true)]
     [InlineData("Latin1_General_100_CS_AS", "RETURN Information_Schema.f();", true)]
@@ -298,7 +302,7 @@ public partial class MaskingTests
     [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet) AS s", "n", "doc")]
     [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet) AS s", "n", "place")]
     [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet) AS s", "n", "node")]
-    [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet) AS s", "n", "own")]
+    [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet) AS s", "own", null)]
     [InlineData("FROM (SELECT mis FROM (SELECT {0} AS mis FROM dbo.sheet) AS i) AS s", "n", "place")]
     [InlineData("FROM (SELECT {0} AS mis) AS s", "1", "CAST('<a>1</a>' AS xml)")]
     [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet) AS s", "CAST(node AS nvarchar(50))", "node")]
@@ -347,11 +351,76 @@ public partial class MaskingTests
                         CREATE TABLE #doc (mis xml NOT NULL);
                         CREATE TABLE #place (mis geography NOT NULL);
                         {(from.Contains("FROM c ", StringComparison.Ordinal) ? In("WITH c AS (SELECT {0} AS mis FROM dbo.sheet)") : "")}
-                        SELECT JSON_OBJECT('x': LEN(CONCAT('a', s.mis.value('(/a)[1]', 'int')))) AS v {In(from)};
+                        SELECT JSON_OBJECT('x': LEN(CONCAT('a', s.mis.{(column.Contains("place", StringComparison.Ordinal) ? "STAsText()" : column.Contains("node", StringComparison.Ordinal) ? "ToString()" : "value('(/a)[1]', 'int')")}))) AS v {In(from)};
                     END
                     """));
             return Field(doc, "v").Type is IrJsonText { Content: not null };
         }
+    }
+
+    /// <summary>
+    /// The type must have that very method, or the call is a function's: of its exact name, and for a system CLR type of as many arguments. What methods a project's own type has isn't
+    /// known. Observed: <c>A_method_hides_a_function_only_by_its_exact_name_and_arguments</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("doc.value('(/a)[1]', 'int')", false)]
+    [InlineData("doc.exist('/a')", false)]
+    [InlineData("doc.query('/a')", false)]
+    [InlineData("doc.Value('(/a)[1]', 'int')", true)]
+    [InlineData("doc.nodes('/a')", true)]
+    [InlineData("doc.modify('delete /a')", true)]
+    [InlineData("doc.ToString()", true)]
+    [InlineData("place.STAsText()", false)]
+    [InlineData("place.STDistance(place)", false)]
+    [InlineData("place.STAsText(1)", true)]
+    [InlineData("place.StAsText()", true)]
+    [InlineData("place.Lat()", true)]
+    [InlineData("place.GetLevel()", true)]
+    [InlineData("place.value('(/a)[1]', 'int')", true)]
+    [InlineData("shape.STCentroid()", false)]
+    [InlineData("place.STCentroid()", true)]
+    [InlineData("node.GetLevel()", false)]
+    [InlineData("node.STAsText()", true)]
+    [InlineData("own.ToString()", true)]
+
+    // Types that aren't modelled in full, or at all, and have no methods.
+    [InlineData("[any].ToString()", true)]
+    [InlineData("[any].STAsText()", true)]
+    [InlineData("kept.ToString()", true)]
+    [InlineData("kept.value('(/a)[1]', 'int')", true)]
+    [InlineData("near.ToString()", true)]
+    [InlineData("n.ToString()", true)]
+    public void A_call_named_as_a_method_is_one_only_where_the_type_has_that_very_method(string call, bool masked)
+    {
+        var body = $"CREATE FUNCTION dbo.reads () RETURNS int AS BEGIN RETURN (SELECT MAX(LEN(CONCAT('a', {call}))) FROM dbo.sheet); END";
+        Assert.All(
+            (string[])[$"{call}|dbo.sheet", $"sheet.{call}|dbo.sheet", $"{call}|(SELECT * FROM dbo.sheet) AS s", $"s.{call}|(SELECT * FROM dbo.sheet) AS s", "dbo.reads()|dbo.sheet"],
+            read => Assert.Equal(masked, IsUnknown(read.Split('|')[0], read.Split('|')[1])));
+
+        bool IsUnknown(string value, string from) => Field(InferProcedure.InferUnder("Latin1_General_100_CI_AS", "dbo.p",
+            ("rack.sql", "CREATE TABLE dbo.rack (id int NOT NULL PRIMARY KEY, m int MASKED WITH (FUNCTION = 'default()') NOT NULL);"),
+            ("own.sql", "CREATE TYPE dbo.own EXTERNAL NAME parts.Own;"),
+            ("sheet.sql", "CREATE TABLE dbo.sheet (id int NOT NULL PRIMARY KEY, n int NOT NULL, doc xml NOT NULL, place geography NOT NULL, shape geometry NOT NULL, node hierarchyid NOT NULL, own dbo.own NOT NULL, [any] sql_variant NOT NULL, kept json NOT NULL, near vector(3) NOT NULL);"),
+            ("reads.sql", body),
+            ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', {value}))) AS v FROM {from};")), "v").Type is not IrJsonText { Content: not null };
+    }
+
+    [Theory]
+    [InlineData("n.c.value('.', 'int')", false)]
+    [InlineData("n.c.Value('.', 'int')", true)]
+    [InlineData("c.ToString()", true)]
+    public void A_call_named_as_a_method_of_nodes_column_is_one_only_where_xml_has_it(string call, bool masked)
+    {
+        const string From = "FROM dbo.sheet AS s CROSS APPLY s.doc.nodes('/a') AS n(c)";
+        Assert.All((string[])[$"SELECT JSON_OBJECT('x': LEN(CONCAT('a', {call}))) AS v {From}", "SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.reads()))) AS v"], query =>
+        {
+            var doc = InferProcedure.InferUnder("Latin1_General_100_CI_AS", "dbo.p",
+                ("rack.sql", "CREATE TABLE dbo.rack (id int NOT NULL PRIMARY KEY, m int MASKED WITH (FUNCTION = 'default()') NOT NULL);"),
+                ("sheet.sql", "CREATE TABLE dbo.sheet (id int NOT NULL PRIMARY KEY, doc xml NOT NULL);"),
+                ("reads.sql", $"CREATE FUNCTION dbo.reads () RETURNS int AS BEGIN RETURN (SELECT MAX(LEN(CONCAT('a', {call}))) {From}); END"),
+                ("p.sql", $"CREATE PROCEDURE dbo.p AS {query};"));
+            Assert.Equal(masked, Field(doc, "v").Type is not IrJsonText { Content: not null });
+        });
     }
 
     // Each gives a column that is never of a type with methods.

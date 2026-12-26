@@ -793,7 +793,7 @@ internal sealed partial class Typer(
         ? new UnknownShape(IrUnknownReason.UnsupportedSqlType, $"{named}.{column.Name} is a computed column, which is not modelled yet.", column.At)
         : SqlTypes.ToShape(SchemaRules.ColumnFacts(model, table, column), column.Type, column.At) switch
         {
-            UnknownShape why when DefinitionReads.HasMethods(column.Type, model) => why with { HasMethods = true },
+            UnknownShape why when TypeMethods.Of(column.Type) is { } type => why with { ClrType = type },
             var shape => shape,
         };
 

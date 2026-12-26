@@ -55,20 +55,6 @@ public static class DefinitionReads
         return target.Schema is { } own ? !IsHere(model, new ObjectName(own, target.Name)) : Found(model, target.Name, SchemaSearch.Within(synonym)) is null;
     }
 
-    /// <summary>Whether values of a column's type have methods: <c>xml</c>, the system's CLR types and the project's. False where the type isn't known.</summary>
-    /// <param name="type">The type as declared; null where there is none.</param>
-    /// <param name="model">The project's model.</param>
-    public static bool HasMethods(SqlType? type, DatabaseModel model)
-    {
-        ArgumentNullException.ThrowIfNull(model);
-        return type switch
-        {
-            { Kind: SqlTypeKind.Xml } => true,
-            { Kind: SqlTypeKind.Named, Name: var name } => SystemClrTypes.Contains(name) || SchemaRules.ResolveClrType(model, type) is not null,
-            _ => false,
-        };
-    }
-
     /// <summary>
     /// Whether a column that a name was resolved to is surely the one the name means. A name in another case is refused where case tells names apart, except
     /// before a call: SQL Server then takes it for a function's schema (observed: <c>A_column_named_in_another_case_does_not_hide_a_function</c>). A column of
@@ -107,9 +93,6 @@ public static class DefinitionReads
         };
         return named == NameMatch.Same && (own is null || Binder.NamesOf(source, model).Compare(own, parts[^1].Value) == NameMatch.Same);
     }
-
-    /// <summary>The system's types with methods; a project's type of the same name in a schema of its own is a CLR type, or has none.</summary>
-    private static readonly HashSet<string> SystemClrTypes = new(NameComparison.Folded) { "geography", "geometry", "hierarchyid" };
 
     /// <summary>Whether <paramref name="name"/> is an object of this database, one definition of it, that no statement of the source replaces.</summary>
     private static bool IsHere(DatabaseModel model, ObjectName name) =>
@@ -228,7 +211,7 @@ public static class DefinitionReads
 
         public override void Visit(FunctionCall call)
         {
-            if (call.CallTarget is not MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: { Count: > 0 } target } || IsMethodsColumn([.. target.Select(i => i.Value)]))
+            if (call.CallTarget is not MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: { Count: > 0 } target } || IsMethodsColumn([.. target.Select(i => i.Value)], type => TypeMethods.Has(type, call.FunctionName.Value, call.Parameters.Count)))
                 return;
             var schema = target[^1];
             var callee = new ObjectName(schema.Value, call.FunctionName.Value);
@@ -284,14 +267,16 @@ public static class DefinitionReads
         /// <summary>Whether a call in FROM is XML's <c>nodes()</c> of a column in scope.</summary>
         private bool IsNodes(SchemaObjectFunctionTableReference call) =>
             call.Columns.Count > 0 && XmlMethods.Named(call.SchemaObject.BaseIdentifier.Value) == XmlMethod.Nodes
-            && IsMethodsColumn([.. call.SchemaObject.Identifiers.SkipLast(1).Select(i => i.Value)]);
+            && IsMethodsColumn([.. call.SchemaObject.Identifiers.SkipLast(1).Select(i => i.Value)], type => type == TypeMethods.Xml);
 
         /// <summary>
-        /// Whether the parts before a call's name are surely a column whose type has methods, so that the call is a method's: <c>doc</c>, <c>o.doc</c> or
-        /// <c>dbo.orders.doc</c>. SQL Server takes the name for a function's schema where the column's type has none (observed:
+        /// Whether the parts before a call's name are surely a column whose type has the method, so that the call is the method's: <c>doc</c>, <c>o.doc</c> or
+        /// <c>dbo.orders.doc</c>. SQL Server takes the name for a function's schema where the column's type hasn't (observed:
         /// <c>A_column_whose_type_has_no_methods_does_not_hide_a_function</c>), so a column whose type isn't known doesn't count.
         /// </summary>
-        private bool IsMethodsColumn(IReadOnlyList<string> parts)
+        /// <param name="parts">The parts before the call's name.</param>
+        /// <param name="has">Whether the type, as <see cref="TypeMethods.Of"/> gives it, has the method.</param>
+        private bool IsMethodsColumn(IReadOnlyList<string> parts, Func<string?, bool> has)
         {
             foreach (var sources in scopes)
             {
@@ -300,7 +285,7 @@ public static class DefinitionReads
                     continue;
 
                 // The nearest scope that has the column decides; one that may have it leaves the rest unread.
-                var having = named.Select(s => s.Match == NameMatch.Same ? HasMethodsColumn(s.Source, parts[^1]) : null).ToList();
+                var having = named.Select(s => s.Match == NameMatch.Same ? HasColumn(s.Source, parts[^1], has) : null).ToList();
                 if (having.Any(h => h is true))
                     return true;
                 if (having.Any(h => h is null) || parts.Count > 1)
@@ -324,28 +309,28 @@ public static class DefinitionReads
             _ => NameMatch.Different,
         };
 
-        /// <summary>Whether a source surely has a column of this name whose type has methods; false where it surely has none of the name, null where neither is known.</summary>
-        private bool? HasMethodsColumn(TableReference source, string column) => source switch
+        /// <summary>Whether a source surely has a column of this name whose type has the method; false where it surely has none of the name, null where neither is known.</summary>
+        private bool? HasColumn(TableReference source, string column, Func<string?, bool> has) => source switch
         {
             // The one column of nodes() is xml.
-            VariableMethodCallTableReference { Columns: var columns } => Among(columns, c => c.Value, _ => true, column, model.Names),
+            VariableMethodCallTableReference { Columns: var columns } => Among(columns, c => c.Value, _ => has(TypeMethods.Xml), column, model.Names),
             SchemaObjectFunctionTableReference { Columns: { Count: > 0 } columns } call when XmlMethods.Named(call.SchemaObject.BaseIdentifier.Value) == XmlMethod.Nodes =>
-                Among(columns, c => c.Value, _ => true, column, model.Names),
-            NamedTableReference named when Table(named.SchemaObject) is { } table => Among(table.Columns, c => c.Name, c => HasMethods(c.Type, model), column, model.Names),
+                Among(columns, c => c.Value, _ => has(TypeMethods.Xml), column, model.Names),
+            NamedTableReference named when Table(named.SchemaObject) is { } table => Among(table.Columns, c => c.Name, c => has(TypeMethods.Of(c.Type)), column, model.Names),
 
             // The server's collation compares a table variable's columns, which no source records.
             VariableTableReference { Variable.Name: var name } when variables.GetValueOrDefault(name) is { } declared =>
-                Among(declared.ColumnDefinitions, c => c.ColumnIdentifier.Value, c => c.DataType is XmlDataTypeReference, column, NameComparison.Server),
+                Among(declared.ColumnDefinitions, c => c.ColumnIdentifier.Value, c => has(c.DataType is XmlDataTypeReference ? TypeMethods.Xml : null), column, NameComparison.Server),
             _ => null,
         };
 
-        private static bool? Among<T>(IEnumerable<T> columns, Func<T, string> name, Func<T, bool> hasMethods, string written, NameComparison names)
+        private static bool? Among<T>(IEnumerable<T> columns, Func<T, string> name, Func<T, bool> has, string written, NameComparison names)
         {
             var may = columns.Select(c => (Column: c, Match: names.Compare(name(c), written))).Where(c => c.Match != NameMatch.Different).ToList();
             return may switch
             {
                 [] => false,
-                [(var only, NameMatch.Same)] when hasMethods(only) => true,
+                [(var only, NameMatch.Same)] when has(only) => true,
                 _ => null,
             };
         }

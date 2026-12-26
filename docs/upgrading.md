@@ -224,8 +224,9 @@ examples of what 0.1.0 does, not all of it:
     a view or function of another database, or a computed column that calls a function reading a masked one. So is a call such as `MIS.value(…)` or `S.mis.value(…)`, a column's
     method, where the column is `mis` or its source is `s` and haruspex can't tell that the database ignores case: give the database's `collation` in the config file, or write
     both names as declared. The column of a temporary table or a table variable is named by the server's collation, so write that one as declared.
-    So too is `s.mis.value(…)` or `s.mis.STAsText()` where haruspex doesn't know that the type of `mis` has methods, as `xml`, `geography` and a CLR type do: a database `s` may have the function.
-    It isn't known for a `geography`, `geometry` or `hierarchyid` column of a temporary table, or one that a `CAST` gives a derived table. A system view
+    So too is `s.mis.value(…)` or `s.mis.STAsText()` where haruspex doesn't know that the type of `mis` has the method: a database `s` may have the function, and
+    `mis.value(…)` may be one of a schema `mis`. It knows the methods of `xml`, `geography`, `geometry` and `hierarchyid`, by their exact names. It doesn't know those of a CLR type of your
+    own, nor the type of a `geography`, `geometry` or `hierarchyid` column of a temporary table, or one that a `CAST` gives a derived table. A system view
     written in another case, such as `SYS.objects`, is the same: a project may have a schema of that name where case tells names apart. In another
     database, as in `held.SYS.objects`, that database's collation decides, and isn't known where the project doesn't refer to it. A `FOR JSON` result
     that holds a value it can't find is unknown as a whole. Add the missing object to the project, or declare `"unmask": true`. A project without a masked column keeps every claim.
