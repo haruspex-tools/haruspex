@@ -195,6 +195,7 @@ public partial class ResultSetGridTests(SqlServerFixture server)
     [InlineData("SELECT d.x FROM (SELECT NULLIF(e.x, 1) AS x FROM (SELECT NULL AS x) AS e) AS d", true)]
     [InlineData("SELECT d.x FROM (SELECT NULL + NULL AS x) AS d", true)]
     [InlineData("SELECT d.x FROM (SELECT CHOOSE(1, NULL, NULL) AS x) AS d", true)]
+    [InlineData("SELECT d.x FROM (SELECT CHOOSE(1, e.x, e.x) AS x FROM (SELECT NULL AS x) AS e) AS d", true)]
     [InlineData("SELECT d.x FROM (SELECT NULL + 1 AS x) AS d", false)]
     [InlineData("SELECT d.x FROM (SELECT (SELECT NULL) AS x) AS d", false)]
     [InlineData("SELECT d.x FROM (SELECT IIF(1 = 1, NULL, 5) AS x) AS d", false)]
