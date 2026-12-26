@@ -260,6 +260,47 @@ public partial class MaskingTests
         Assert.IsNotType<IrUnknownType>(Field(doc, "v").Type);
     }
 
+    // This database ignores case. The database it refers to doesn't, so it may have a schema SYS of its own; away isn't in the source.
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", "held.SYS.objects", "name", true)]
+    [InlineData("Latin1_General_100_CS_AS", "held.Information_Schema.TABLES", "TABLE_NAME", true)]
+    [InlineData("Latin1_General_100_CS_AS", "held.sys.objects", "name", false)]
+    [InlineData("Latin1_General_100_CI_AS", "held.SYS.objects", "name", false)]
+    [InlineData("Latin1_General_100_CS_AS", "away.SYS.objects", "name", true)]
+    [InlineData("Latin1_General_100_CS_AS", "away.sys.objects", "name", false)]
+    public void Another_databases_schema_is_told_from_the_systems_by_its_own_collation(string collation, string source, string column, bool masked)
+    {
+        using var dir = new TempDirectory();
+        static string Sdk(string of, string items) =>
+            $"""<Project Sdk="Microsoft.Build.Sql/2.3.0"><PropertyGroup><DefaultCollation>{of}</DefaultCollation><DSP>Microsoft.Data.Tools.Schema.Sql.Sql170DatabaseSchemaProvider</DSP></PropertyGroup>{items}</Project>""";
+        dir.File("held/held.sqlproj", Sdk(collation, ""));
+        dir.File("held/t.sql", "CREATE TABLE dbo.plain (id int NOT NULL PRIMARY KEY);");
+        dir.File("here/all.sql", $"""
+            CREATE TABLE dbo.rack (id int NOT NULL PRIMARY KEY, m int MASKED WITH (FUNCTION = 'default()') NOT NULL);
+            GO
+            CREATE SYNONYM dbo.named FOR {source};
+            GO
+            CREATE VIEW dbo.shown AS SELECT s.{column} AS v FROM {source} AS s;
+            GO
+            CREATE FUNCTION dbo.reads () RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM {source} AS s); END
+            GO
+            CREATE FUNCTION dbo.reads_named () RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM dbo.named AS s); END
+            GO
+            CREATE PROCEDURE dbo.p_direct AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', s.{column}))) AS v FROM {source} AS s;
+            GO
+            CREATE PROCEDURE dbo.p_view AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', s.v))) AS v FROM dbo.shown AS s;
+            GO
+            CREATE PROCEDURE dbo.p_body AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.reads()))) AS v;
+            GO
+            CREATE PROCEDURE dbo.p_named AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.reads_named()))) AS v;
+            """);
+        var project = SqlProject.LoadProject(
+            dir.File("here/here.sqlproj", Sdk("Latin1_General_100_CI_AS", """<ItemGroup><ProjectReference Include="../held/held.sqlproj" DatabaseVariableLiteralValue="held" /></ItemGroup>""")), []);
+
+        Assert.All(["p_direct", "p_view", "p_body", "p_named"], p =>
+            Assert.Equal(masked, Field(project.Infer([new ObjectName("dbo", p)]).Expected(), "v").Type is not IrJsonText { Content: not null }));
+    }
+
     [Theory]
     [InlineData("LEN(CONCAT('a', v.v))", "dbo.kept_secret AS v")]
     [InlineData("LEN(CONCAT('a', dbo.reads_it()))", "dbo.t AS t")]

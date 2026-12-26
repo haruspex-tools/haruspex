@@ -425,6 +425,61 @@ public class MaskingObservationTests(SqlServerFixture server)
     }
 
     /// <summary>
+    /// A database whose collation tells case apart may have a schema <c>SYS</c>, and one that ignores case reads it by that name: its view's mask reaches a query,
+    /// a view and a scalar function's body, directly or through a synonym. The system's own view of that name isn't masked.
+    /// </summary>
+    [Fact]
+    public async Task Another_databases_schemas_are_told_apart_by_its_own_collation()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var here = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var held = await server.ScratchAsync("Latin1_General_100_CS_AS");
+        await using var connected = await held.OpenAsync(cancel);
+        var there = $"[{connected.Database}]";
+        var login = $"obs_mask_{Guid.NewGuid():N}";
+        var password = $"Aa1-{Guid.NewGuid():N}";
+        try
+        {
+            foreach (var batch in (string[])
+                [
+                    "CREATE TABLE dbo.t (m int MASKED WITH (FUNCTION = 'default()') NOT NULL); INSERT dbo.t VALUES (1);", "CREATE SCHEMA SYS",
+                    "CREATE VIEW SYS.objects AS SELECT m AS object_id FROM dbo.t",
+                    $"CREATE LOGIN {login} WITH PASSWORD = N'{password}', CHECK_POLICY = OFF; CREATE USER {login} FOR LOGIN {login}; GRANT SELECT, EXECUTE TO {login};",
+                ])
+            {
+                await held.ExecuteAsync(batch, cancel);
+            }
+
+            foreach (var batch in (string[])
+                [
+                    $"CREATE SYNONYM dbo.named FOR {there}.SYS.objects", $"CREATE VIEW dbo.shown AS SELECT object_id FROM {there}.SYS.objects",
+                    $"CREATE FUNCTION dbo.reads () RETURNS int AS BEGIN RETURN (SELECT MAX(object_id) FROM {there}.SYS.objects); END",
+                    "CREATE FUNCTION dbo.reads_named () RETURNS int AS BEGIN RETURN (SELECT MAX(object_id) FROM dbo.named); END",
+                    $"CREATE USER {login} FOR LOGIN {login}; GRANT SELECT, EXECUTE TO {login};",
+                ])
+            {
+                await here.ExecuteAsync(batch, cancel);
+            }
+
+            await using var connection = await here.OpenAsync(cancel);
+            await using var command = connection.CreateCommand();
+            string[] sources = [$"FROM {there}.SYS.objects", "FROM dbo.named", "FROM dbo.shown"];
+            string[] functions = ["reads", "reads_named"];
+            var queries = sources.Select(f => $"SELECT TOP (1) JSON_OBJECT('x': LEN(CONCAT('a', object_id))) AS r {f}")
+                .Concat(functions.Select(f => $"SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.{f}()))) AS r"))
+                .Append($"SELECT TOP (1) JSON_OBJECT('x': SIGN(LEN(CONCAT('a', object_id)))) AS r FROM {there}.sys.objects");
+#pragma warning disable CA2100 // Every query is this class's own.
+            command.CommandText = $"EXECUTE AS LOGIN = N'{login}'; {string.Join("; ", queries)}; REVERT;";
+#pragma warning restore CA2100
+            Assert.Equal("r: [xxxx] | r: [xxxx] | r: [xxxx] | r: [xxxx] | r: [xxxx] | r: [{\"x\":1}]", await Sets(command, cancel));
+        }
+        finally
+        {
+            await here.ExecuteAsync($"IF SUSER_ID(N'{login}') IS NOT NULL DROP LOGIN {login};", CancellationToken.None);
+        }
+    }
+
+    /// <summary>
     /// A body gives the mask of what it reads in another database through a view, a function, a function's rows, a synonym there, or a synonym here for a view there.
     /// A call through a synonym here for a scalar function there is the exception: it isn't masked.
     /// </summary>

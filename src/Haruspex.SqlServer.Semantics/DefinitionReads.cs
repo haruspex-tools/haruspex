@@ -104,7 +104,7 @@ public static class DefinitionReads
     /// <summary>Whether a name of another database the source holds is a table there, without a masked column.</summary>
     private static bool IsUnmaskedTable(DatabaseModel model, string database, string? schema, string name) =>
         !string.IsNullOrEmpty(schema)
-        && (SystemViews.IsSystemSchema(schema, model.Names)
+        && (SystemViews.IsSystemSchema(schema, SystemViews.NamesIn(model, database))
             || (model.Databases.TryGetValue(database, out var other) && other.FindTable(new ObjectName(schema, name)) is { } table
                 && IsHere(other, table.Name) && !table.Columns.Any(c => c.IsMasked || c.IsComputed)));
 

@@ -25,4 +25,16 @@ public static class SystemViews
         ArgumentNullException.ThrowIfNull(names);
         return names.Compare("sys", schema) == NameMatch.Same || names.Compare("INFORMATION_SCHEMA", schema) == NameMatch.Same;
     }
+
+    /// <summary>
+    /// How the database a name writes compares names, which says what its schemas are: this one's where none is written, another's own, and unknown where the
+    /// source doesn't hold it (observed: <c>Another_databases_schemas_are_told_apart_by_its_own_collation</c>).
+    /// </summary>
+    /// <param name="model">The project's model.</param>
+    /// <param name="database">The database's name, as written; null for this one.</param>
+    public static NameComparison NamesIn(DatabaseModel model, string? database)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        return database is null ? model.Names : model.Databases.TryGetValue(database, out var other) ? other.Names : NameComparison.For(null);
+    }
 }

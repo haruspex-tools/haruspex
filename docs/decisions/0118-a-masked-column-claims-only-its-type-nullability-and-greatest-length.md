@@ -95,7 +95,8 @@ another database, a name that two objects may have, a definition the source lack
 `What_a_definition_reads_in_any_way_masks_what_it_returns`, `What_a_body_reads_in_another_database_masks_what_it_returns`). A call
 of `MIS.value(…)` is a method's only where the collation surely takes `MIS` for the column's name: where case tells names apart the server calls the
 function (`A_column_named_in_another_case_does_not_hide_a_function`). The schemas SYS and Information_Schema are the system's by the same rule, since a
-project may make its own there (`A_schema_named_as_the_systems_in_another_case_is_a_projects_own`). An earlier form listed what was missing instead,
+project may make its own there (`A_schema_named_as_the_systems_in_another_case_is_a_projects_own`). Another database's
+schemas are told apart by its own collation, not by this one's (`Another_databases_schemas_are_told_apart_by_its_own_collation`). An earlier form listed what was missing instead,
 and each way of naming a thing that the list left out lost a mask.
 
 **The assumption.** Where the source has no masked column at all, it is taken to be missing none. A project that leaves out a table with a masked column, and declares no
