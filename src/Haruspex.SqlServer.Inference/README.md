@@ -878,8 +878,8 @@ with no warning.
 So does an operator that doesn't take its operands' types: `%` of a `float` (402), a `date` compared with an `int` (206), `xml` with
 `xml` (305) ([decision 0233](../../docs/decisions/0233-an-operator-the-server-refuses-refuses-its-module.md)). Which pairs, and with
 which error, is a table (`OperandPairs`) held to the server's over every built-in type and the `NULL` literal (`OperandPairGridTests`).
-A pair is refused only where both operands' types are known exactly (`OperandTypes`, observed: `OperandTypeObservationTests`), so an
-operator unknown for any other reason leaves the rest of the module typed. `ExpressionsAtCreate` gives each expression, clause and
+A pair is refused only where both operands' types are known exactly (`OperandTypes`, observed: `OperandTypeObservationTests`), a column that
+is only `NULL` being the `NULL` literal (`BareNull`), so an operator unknown for any other reason leaves the rest of the module typed. `ExpressionsAtCreate` gives each expression, clause and
 assignment of a module, with its scope, to the checks (`ICreateCheck`), of which `OperatorRefusals` is one.
 
 `ConversionRefusals` is another: a value of a type the server doesn't convert by itself, where a variable, a column, a parameter, a `RETURN` or `ISNULL`

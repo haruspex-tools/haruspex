@@ -32,10 +32,13 @@ particular, unknown are:
 - a string or a binary value beside a number or a date under an arithmetic operator, whose result isn't modelled;
 - a `hierarchyid`, `geometry` or `geography`: haruspex doesn't model these types ([HAR2007](../diagnostics/HAR2007.md)), so though the table has their
   answers, no operand of one is refused yet;
-- a column of nothing but `NULL`, through a derived table, a `VALUES` list, a set operation or a CTE. The server's operators take it as they
-  take the literal (observed), so a refusal over one isn't found yet;
+- what an operator gives of one `NULL` and a value with a type;
+- any column of a `PIVOT` or an `UNPIVOT`;
 - a sign inside a chain of products, `a * -b * c`, which the server reads as `a * -(b * c)`;
 - a column of a view or function that takes part in a cycle, so that the answer is the same whichever module is asked about first.
+
+A column that is only `NULL`, through a derived table, a `VALUES` list, a set operation or a CTE, is the `NULL` literal, as it is to the server
+(`BareNull`). A view, an inline function, a scalar subquery and a recursive CTE give it as an `int`.
 
 **Where it is looked for** (`ExpressionsAtCreate`, Inference). Everywhere in a view, function, procedure, trigger or query file that the
 server binds when it creates the module: each clause of each query and write, each condition, and the expressions of `SET`, `DECLARE`,
