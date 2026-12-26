@@ -124,7 +124,7 @@ public class KeyReadTypeObservationTests(SqlServerFixture server)
     }
 
     /// <summary>The scalar the IR has for a <c>WITH</c> column of the type.</summary>
-    private static IrScalar ReadAs(string type)
+    internal static IrScalar ReadAs(string type)
     {
         var document = InferProcedure.Infer("dbo.p", ("p.sql", $"CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT v FROM OPENJSON(@p) WITH (v {type} '$.v');"));
         // A document of one object and one of a list of them are two types, whose key is read alike.

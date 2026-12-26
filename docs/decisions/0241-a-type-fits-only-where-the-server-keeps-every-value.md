@@ -75,17 +75,15 @@ converts the key's text instead, so it has a table of its own (`IrSqlTypes.ReadT
 every character, but the fit doesn't ask which collation a parameter is in. An application that sends only ASCII, or only whole numbers, loses nothing, but
 its types don't say so. `IrReadersTests` lists each property of the IR that the fit or the comparison doesn't read, with the reason.
 
-**Known gaps.** The IR doesn't keep, beside a key of a parameter's JSON, which SQL type reads it. What a key takes is said as kinds, ranges and
-lengths, so a change between two types that say those alike fits though the server may change the value: a coarser date or time (`datetime2(7)` to
-`datetime2(0)`), a shorter `varbinary` (13613), Unicode text read into a `varchar(max)`, a `bigint` that becomes a `float` for a number sent as a string, and text or a date read
-into a type that converts it, which fails the call on what it can't convert (`varchar(50)` to `bit`, 245; `nvarchar(50)` to `varbinary(50)`, 13612). So wherever "fits" is said, the
-command names each procedure that reads a parameter's JSON on both sides and whose script changed, or may have. It isn't a warning: nothing is known to be wrong, and a
-warning at every edit would be passed over. A procedure whose own script is the same isn't named, though the alias type it reads a key into, or a procedure it
-passes the JSON to, may have changed in another script.
+**Known gaps.** `check --baseline` compares the types that read a key of a parameter's JSON
+([decision 0185](0185-a-baseline-s-json-content-is-judged-by-a-witness.md)), and not what a procedure does with a value once it is read, such as a `CAST` of
+`JSON_VALUE`. So where "fits" is said, it names each procedure that reads its JSON so and whose script changed, or may have. It isn't a warning: nothing is known to be
+wrong, and a warning at every edit would be passed over. `generate --baseline` judges no content, so it names each procedure that reads a parameter's JSON on both sides. A
+procedure whose own script is the same isn't named, though a procedure it passes the JSON to may have changed in another script.
 
-A `varchar` parameter is in the database's collation, which the IR keeps ([decision 0254](0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md)) and
-the fit doesn't ask. So where the database's collation changes, each still fits, and a character the new code page lacks arrives as another without an error: from `Latin1_General_CI_AS` to `Cyrillic_General_CI_AS`, `é` arrives as `e` or
-as `?`. A column of a table type keeps its collation, and a change of it is refused.
+A `varchar` parameter is in the database's collation. `check --baseline` judges a change of that once for the database
+([decision 0254](0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md)), and `generate --baseline` doesn't. A column of a table type keeps its
+collation, and a change of it is refused.
 
 **Alternatives.**
 - *Refuse any change of SQL type.* It refuses `real` to `float` and `decimal` to `numeric`, which lose nothing. A refusal blocks a deployment.

@@ -54,7 +54,7 @@ public static partial class IrFit
         /// difference is. Where the baseline's content is declared and the candidate's inferred (<c>notShown</c>), no witness is shown
         /// to run on the baseline, so each is said as undecided, not refused.
         /// </summary>
-        private sealed class ContentWalk(
+        private sealed partial class ContentWalk(
             ObjectWalk walk, IrPathSegment[] root, (IrType Type, IrDocument Document) given, (IrType Type, IrDocument Document) taken,
             bool notShown, bool declared, IrType givenSql, IrType takenSql)
         {
@@ -352,7 +352,10 @@ public static partial class IrFit
                     if (sentThere is null || takenThere is null)
                         continue;
                     var others = entries.Where(e => e.Key != key).ToList();
-                    Judge(sentThere, takenThere, Inside(place, new IrPathKey(key), v => Object([.. others, (key, v)])), into, ck[key]?.Reads ?? []);
+                    var inside = Inside(place, new IrPathKey(key), v => Object([.. others, (key, v)]));
+                    Judge(sentThere, takenThere, inside, into, ck[key]?.Reads ?? []);
+                    if (bk[key] is { } was && ck[key] is { } now)
+                        Reads(was, now, inside, into);
                 }
 
                 if (bk.Other is { } anyOther && ck.Other is { } takenOther)
@@ -417,7 +420,7 @@ public static partial class IrFit
 
             private void Scalars(IrScalar sent, IrScalar takes, IrType all, Place place, Findings into, EquatableArray<IrKeyRead> reads)
             {
-                if (Unkept(sent, takes) is { } why)
+                if (Unkept(sent, takes, reads) is { } why)
                     Unkept(why, sent, takes, all, place, into);
                 if (Cut(sent, all, reads) is { } cut)
                     into.Undecided.Add((place.Path, cut));
@@ -438,7 +441,7 @@ public static partial class IrFit
             /// Why the type the procedure now reads a value into may keep it as another, where the two are alike in kind and in what their
             /// facets say; null where it can't. Text sent through a parameter that itself holds a code page has lost already what one would lose.
             /// </summary>
-            private string? Unkept(IrScalar sent, IrScalar takes)
+            private string? Unkept(IrScalar sent, IrScalar takes, EquatableArray<IrKeyRead> reads)
             {
                 if (sent.Kind != takes.Kind || declared)
                     return null;
@@ -454,7 +457,8 @@ public static partial class IrFit
                     return null;
                 if (IsReal(takes))
                     return IsReal(sent) || WholeToReal(sent) ? null : "the procedure now reads it into a real, which rounds most numbers without an error";
-                return sent.Sql is not null && takes is { Sql: null, Format: null, Facets: null }
+                // Where the reads are given, they name it (Reads).
+                return !(ComparesReads && reads.Count > 0) && sent.Sql is not null && takes is { Sql: null, Format: null, Facets: null }
                     ? "the procedure now reads it into a type the IR doesn't name, which may keep a number as another"
                     : null;
             }
@@ -466,7 +470,7 @@ public static partial class IrFit
             private string? Cut(IrType sent, IrType takes, EquatableArray<IrKeyRead> reads) =>
                 notShown && takes is IrUnion union && IrTextLimit.Of(union, reads) is { } limit && sent is IrScalar scalar && scalar.Kind switch
                 {
-                    IrScalarKind.Number => limit.CutsANumber && LongestText(scalar) > limit.Most && !limit.Numbers.Any(n => ScalarIncluded(scalar, n)),
+                    IrScalarKind.Number => limit.CutsANumber && LongestText(scalar) > limit.Most && !limit.Numbers.Any(n => ScalarIncluded(scalar, n, reads)),
                     IrScalarKind.Boolean => !limit.Keeps(true) || !limit.Keeps(false),
                     _ => false,
                 }
@@ -955,7 +959,7 @@ public static partial class IrFit
                         return (s.MinItems ?? 0) >= (t.MinItems ?? 0) && (t.MaxItems is not { } most || s.MaxItems <= most)
                             && (!s.ItemsNullable || t.ItemsNullable) && Included(s.Items, t.Items, []);
                     case (IrScalar s, IrScalar t):
-                        return ScalarIncluded(s, t);
+                        return ScalarIncluded(s, t, reads);
                     default:
                         return sent == takes;
                 }
@@ -975,7 +979,7 @@ public static partial class IrFit
                 foreach (var field in sent.Fields)
                 {
                     var (there, nullable, reads) = takes[Named(field)] is { } t ? (t.Type, t.Nullable, t.Reads) : (takes.Other, takes.OtherNullable, []);
-                    if (there is null || !Included(field.Type, there, reads) || (field.Nullable && !nullable))
+                    if (there is null || !Included(field.Type, there, reads) || (field.Nullable && !nullable) || (takes[Named(field)] is { } now && !ReadsIncluded(field, now)))
                         return false;
                 }
 
@@ -984,9 +988,9 @@ public static partial class IrFit
                 return sent.Other is not { } anyOther || takes.Other is not { } takenOther || (Included(anyOther, takenOther, []) && (!sent.OtherNullable || takes.OtherNullable));
             }
 
-            private bool ScalarIncluded(IrScalar sent, IrScalar takes)
+            private bool ScalarIncluded(IrScalar sent, IrScalar takes, EquatableArray<IrKeyRead> reads)
             {
-                if (Unkept(sent, takes) is not null)
+                if (Unkept(sent, takes, reads) is not null)
                     return false;
                 var was = sent.Facets ?? new IrFacets();
                 var now = takes.Facets ?? new IrFacets();

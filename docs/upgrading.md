@@ -308,6 +308,13 @@ examples of what 0.1.0 does, not all of it:
   another way, so an edit elsewhere in the file could lose its type. It keeps the type now where both databases take the same JSON, so generated
   code takes an object there, or an array, and no longer a string of JSON: pass the value itself. A key that only one of the two lets be null
   still makes the parameter a string ([decision 0253](decisions/0253-each-key-of-a-parameter-s-json-lists-its-reads.md)).
+- **`check --baseline` compares the type each key of a parameter's JSON is read into**, where before it named the procedure beside "fits" and left the types to be compared by hand. So a
+  check that passed may fail ([HAR6026](diagnostics/HAR6026.md)), with a value that shows the loss: a time that `datetime2(0)` rounds where `datetime2(7)` kept it. A
+  type that can't be shown to keep as much is a warning ([HAR6049](diagnostics/HAR6049.md),
+  [decision 0185](decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md)).
+- **`check --baseline` compares the database's collation** where the application sends `char` or `varchar` text, and fails where the code page is another or a
+  UTF-8 one now counts a limited length in bytes. An IR an older haruspex wrote gives no collation, so against one the check warns once that it isn't known
+  ([decision 0254](decisions/0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md)).
 - **A number or a boolean at a key read as short text and as another type**, as `varchar(3)` and, in one branch, `int`, was taken whatever its length, and stored cut to `tru` or
   `1.0` where that branch didn't run. One that neither read keeps is refused now, in the generated function's types too for a boolean. A value that either keeps is
   accepted as before. To send a longer one, make the procedure's column long enough for it

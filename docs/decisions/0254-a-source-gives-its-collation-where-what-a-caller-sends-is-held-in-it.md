@@ -13,6 +13,18 @@
   Where it has none, nothing needs it. One not known is never taken to be the same as another.
 - **The comparison reports a change of it** (`IrChangeKind.CollationChanged`) where both documents need it. Where one doesn't, the parameter's own
   change says what there is to say.
+- **`check --baseline` judges a change of it once, for the database**, with the procedures the text goes to, not once for each parameter:
+
+  | The collation before and now | Verdict |
+  | --- | --- |
+  | the same code page, or a UTF-8 one now where no type limits the length | fits |
+  | a UTF-8 one now, where a type limits the length | refused: the length counts bytes, so text with a character past ASCII may be cut |
+  | any other change of code page | refused: a character outside it is changed without an error |
+  | known on one side only | a warning, HAR6049 |
+  | known on neither | fits, and the command says that it wasn't compared |
+
+  A `WITH` column that writes its own collation is part of the key's reads, and is a warning where its code page is another. The IR has no list of code pages: the
+  command gives the fit the front end's (`IrFitOptions.CodePage`), so there is one copy of it.
 
 **Context.** The code page of a `varchar` comes from its collation, and decides which characters it keeps: `日` sent to a `varchar(50)` arrives in
 a database whose collation is `Japanese_CI_AS`, and is `?` in one of `Latin1_General_CI_AS`, without an error. The IR gave a parameter's length and

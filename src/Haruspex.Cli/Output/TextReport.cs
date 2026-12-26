@@ -75,8 +75,12 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
             error.WriteLine(closing);
     }
 
-    /// <summary>What a fit doesn't say of a parameter's JSON, wherever one is claimed and a procedure that reads some may have changed; empty otherwise.</summary>
-    private static string NotCompared(ModuleReport module)
+    /// <summary>What a fit doesn't say of what the application sends, where something it claims rests on it; empty otherwise.</summary>
+    private static string NotCompared(ModuleReport module) => JsonNotCompared(module)
+        + (module.CollationNotCompared ? " It says nothing of a changed collation, which neither gives: set \"collation\" to have it compared." : "");
+
+    /// <summary>What it doesn't say of a parameter's JSON, wherever one is claimed and a procedure that reads some may have changed; empty otherwise.</summary>
+    private static string JsonNotCompared(ModuleReport module)
     {
         const int Named = 3;
         var procedures = module.JsonNotCompared;
@@ -85,7 +89,10 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
         List<string> names = [.. procedures.Take(Named).Select(Visible.Of)];
         if (procedures.Count > Named)
             names.Add($"{procedures.Count - Named} more");
-        return $" That doesn't cover the type each key of a parameter's JSON is read into, and {EnglishList.Of(names)} may have changed one: see https://haruspex.tools/diagnostics/HAR6049.";
+        var what = module.Command == CommandName.Check
+            ? $"what a procedure does with a value of a parameter's JSON once it is read, and {EnglishList.Of(names)} may have changed that"
+            : $"the type each key of a parameter's JSON is read into, and {EnglishList.Of(names)} may have changed one";
+        return $" That doesn't cover {what}: see https://haruspex.tools/diagnostics/HAR6049.";
     }
 
     /// <summary>The line naming the files <c>generate</c> removed; null when it removed none.</summary>

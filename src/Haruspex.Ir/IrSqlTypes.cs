@@ -51,6 +51,9 @@ internal static partial class IrSqlTypes
         _ => null,
     };
 
+    /// <summary>A Unicode string type as the one of its length that holds text in a code page: <c>nvarchar(5)</c> as <c>varchar(5)</c>.</summary>
+    public static IrScalar WithoutUnicode(IrScalar scalar) => InCodePage(scalar) == false ? scalar with { Sql = scalar.Sql?[1..] } : scalar;
+
     private const string CantSay = "can't be shown to keep every value";
 
     /// <summary>A SQL type's name without its length or scale, in capitals; null for none.</summary>

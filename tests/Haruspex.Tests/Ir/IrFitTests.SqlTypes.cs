@@ -117,7 +117,7 @@ public partial class IrFitTests
     [InlineData("smallint", "real", null)]
     [InlineData("decimal(5, 0)", "real", null)]
     [InlineData("real", "float", null)]
-    [InlineData("int", "bit", "ignored: a type the IR doesn't name")]
+    [InlineData("int", "bit", "refused: -1")]
     [InlineData("nvarchar(5)", "varchar(5)", "ignored: a code page")]
     [InlineData("varchar(5)", "nvarchar(5)", null)]
     public void A_key_of_a_parameter_s_json_read_into_another_type_is_refused_or_undecided_where_it_may_lose_a_value(string was, string now, string? says)
