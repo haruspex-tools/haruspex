@@ -183,6 +183,7 @@ public class IrReadersTests
         (typeof(IrSource), nameof(IrSource.References), Source, Source, Provenance),
         (typeof(IrSource), nameof(IrSource.Builds), Source, Source, null),
         (typeof(IrSource), nameof(IrSource.CompatibilityLevel), Source, Source, null),
+        (typeof(IrSource), nameof(IrSource.Collation), Source, Source, null),
         (typeof(IrSource), nameof(IrSource.Path), Source, Source, Provenance),
         (typeof(IrSource), nameof(IrSource.Paths), Source, Source, null),
         (typeof(IrSource), nameof(IrSource.Files), Source, Source, Provenance),

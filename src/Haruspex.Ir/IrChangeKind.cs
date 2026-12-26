@@ -210,6 +210,12 @@ public enum IrChangeKind
     CompatibilityLevelChanged,
 
     /// <summary>
+    /// The database's collation changed, or became or is no longer known (0.49), where both documents have text a caller sends that is held in it
+    /// (<see cref="IrDatabaseCollation"/>): other characters of it may be kept.
+    /// </summary>
+    CollationChanged,
+
+    /// <summary>
     /// A folder is now read as part of the source, or no longer is (0.32): the database is made of other scripts. Compared only where
     /// either document's source was read from several folders.
     /// </summary>

@@ -69,11 +69,14 @@ public static class IrComparison
             changes.Add(new IrChange(IrChangeKind.SessionChanged, "", "source.session", IrClaimText.Session(before.Source.Session), IrClaimText.Session(after.Source.Session)));
         Builds(before.Source, after.Source, "source.builds", changes);
         Level(before.Source, after.Source, "source.compatibilityLevel", changes);
+        var needed = IrDatabaseCollation.IsNeeded(before) && IrDatabaseCollation.IsNeeded(after);
+        Collation(before.Source, after.Source, needed, "source.collation", changes);
         Folders(before.Source, after.Source, "source.paths", changes);
         if (before.Source.Baseline is { } was && after.Source.Baseline is { } now)
         {
             Builds(was, now, "source.baseline.builds", changes);
             Level(was, now, "source.baseline.compatibilityLevel", changes);
+            Collation(was, now, needed, "source.baseline.collation", changes);
             Folders(was, now, "source.baseline.paths", changes);
         }
     }
@@ -87,6 +90,17 @@ public static class IrComparison
     {
         if (before.CompatibilityLevel != after.CompatibilityLevel)
             changes.Add(new IrChange(IrChangeKind.CompatibilityLevelChanged, "", path, IrClaimText.Level(before.CompatibilityLevel), IrClaimText.Level(after.CompatibilityLevel)));
+    }
+
+    /// <summary>
+    /// The database's collation, where it is another, or known in one only (0.49). One left out because nothing in its document needs it is no
+    /// change (<see cref="IrDatabaseCollation"/>): the type that needs it in the other is.
+    /// Why: docs/decisions/0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md.
+    /// </summary>
+    private static void Collation(IrSource before, IrSource after, bool needed, string path, List<IrChange> changes)
+    {
+        if (needed && !string.Equals(before.Collation, after.Collation, StringComparison.OrdinalIgnoreCase))
+            changes.Add(new IrChange(IrChangeKind.CollationChanged, "", path, IrClaimText.Collation(before.Collation), IrClaimText.Collation(after.Collation)));
     }
 
     /// <summary>

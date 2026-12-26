@@ -63,6 +63,7 @@ public class NameComparisonTests
         ["Haruspex.Ir/IrClrTypes.cs"] = (3, Documents),
         ["Haruspex.Ir/IrCombination.TableTypes.cs"] = (3, Documents),
         ["Haruspex.Ir/IrCombination.UserTypes.cs"] = (2, Documents),
+        ["Haruspex.Ir/IrComparison.cs"] = (1, Collation),
         ["Haruspex.Ir/IrFit.TableTypes.cs"] = (2, Documents),
         ["Haruspex.Ir/IrFit.UserTypes.cs"] = (2, Documents),
         ["Haruspex.Ir/IrFit.cs"] = (3, Documents),

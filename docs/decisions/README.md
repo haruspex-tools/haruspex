@@ -215,6 +215,7 @@ no record was deleted to make them.
 | [0249](0249-a-document-is-json-only-where-no-value-may-be-written-raw.md) | 24 Dec 2026 | A document is JSON only where no value may be written raw |
 | [0250](0250-advice-is-given-for-the-place-as-well-as-the-reason.md) | 24 Dec 2026 | Advice is given for the place as well as the reason |
 | [0253](0253-each-key-of-a-parameter-s-json-lists-its-reads.md) | 25 Dec 2026 | Each key of a parameter's JSON lists its reads |
+| [0254](0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md) | 26 Dec 2026 | A source gives its collation where what a caller sends is held in it |
 
 ## Writing a record
 

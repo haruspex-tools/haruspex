@@ -1551,7 +1551,7 @@ so a setting and what it leaves in the document don't always share a name. Setti
 | `baseline` | `source.baseline`, in the document `generate` writes with a baseline, from this setting or `--baseline` |
 | `references` | `source.references`, each package read with its `sha256` |
 | `builds` | `source.builds` |
-| `collation` | no field of its own, but what it decides: a string value set's `match` (`canonical`, with its `fold` in `folds`, or `collation`), a table type's string column's `collation`, and the lengths of `char` and `varchar` |
+| `collation` | `source.collation`, where a caller sends a `char` or `varchar` held in it (a parameter, or a key of a parameter's JSON read as one), and whatever it decides: a string value set's `match` (`canonical`, with its `fold` in `folds`, or `collation`), a table type's string column's `collation`, and the lengths of `char` and `varchar` |
 | `compatibilityLevel` | `source.compatibilityLevel`, where the source records no level and so the declared one was used |
 | `descriptions` | `description` on objects, parameters and fields |
 | `queries` | objects of kind `query`, with their `text` |
