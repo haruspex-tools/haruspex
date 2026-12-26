@@ -55,17 +55,24 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     /// Reads the script's statements, in order, and every statement at any depth that weakens a claim
     /// (<see cref="WeakeningStatements"/>).
     /// </summary>
-    public void Read(TSqlScript script)
+    public void Read(ParsedScript parsed)
     {
-        ArgumentNullException.ThrowIfNull(script);
-        WeakeningStatements.Read(script, file, into, deployment: false);
+        ArgumentNullException.ThrowIfNull(parsed);
+        var script = parsed.Script;
+        WeakeningStatements.Read(script, file, into, deployment: false, parsed.Counted);
         creations = new ScriptCreations(script);
         into.TakenAway.AddRange(creations.TakenAway);
         into.OtherNames.AddRange(creations.OtherNames);
         into.DroppedSchemas.AddRange(creations.DroppedSchemas);
         into.Schemas.AddRange(creations.Schemas.Select(s => new CreatedSchema(s, creations.IsGuarded ? file : null)));
-        foreach (var statement in script.Batches.SelectMany(b => b.Statements))
-            Read(statement);
+        foreach (var batch in script.Batches)
+        {
+            var before = ansiNullsOff;
+            foreach (var statement in batch.Statements)
+                Read(statement);
+            if (ansiNullsOff != before && parsed.Counted.Any(c => c.Holds(batch.StartOffset)))
+                ReadAgain(batch, before);
+        }
 
         // The script has run: what it leaves of each procedure, function and view is settled against the other scripts' later.
         into.Settle(procedures.Outcomes, into.Procedures, into.ProcedureChanges);
@@ -73,6 +80,25 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         into.Settle(views.Outcomes);
         SettleSynonyms();
     }
+
+    /// <summary>
+    /// Reports a table that a batch whose <c>GO</c> has a count creates before the <c>SET</c> that changes <c>ANSI_NULLS</c>: dropped and created again,
+    /// it has the other setting (observed: A_table_made_again_by_a_batch_run_twice_has_the_setting_the_first_pass_left), so which it is left with isn't said.
+    /// </summary>
+    private void ReadAgain(TSqlBatch batch, bool wasOff)
+    {
+        var table = batch.Statements.TakeWhile(s => !SetsAnsiNulls(s)).OfType<CreateTableStatement>().FirstOrDefault(t => !t.SchemaObjectName.BaseIdentifier.Value.StartsWith('#'));
+        if (table is not null)
+        {
+            into.Diagnostics.Add(new Diagnostic(
+                SourceCodes.ParseError,
+                $"{SyntaxReader.Name(table.SchemaObjectName)} is created with ANSI_NULLS {(wasOff ? "OFF" : "ON")} the first time the batch runs and {(wasOff ? "ON" : "OFF")} the next, since a SET after it changes that and the batch's GO has a count; so the script isn't read. Put the SET in a batch of its own.",
+                At(table)));
+        }
+    }
+
+    private static bool SetsAnsiNulls(TSqlStatement statement) =>
+        statement is PredicateSetStatement set && (set.Options & (SetOptions.AnsiNulls | SetOptions.AnsiDefaults)) != 0;
 
     /// <summary>
     /// What the script leaves of each synonym it names. One it creates is defined, and a second from another script is reported,
@@ -101,7 +127,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     {
         switch (statement)
         {
-            case PredicateSetStatement set when (set.Options & (SetOptions.AnsiNulls | SetOptions.AnsiDefaults)) != 0:
+            case PredicateSetStatement set when SetsAnsiNulls(set):
                 // ANSI_DEFAULTS ON sets ANSI_NULLS on, and OFF off, as SET ANSI_NULLS does.
                 ansiNullsOff = !set.IsOn;
                 break;

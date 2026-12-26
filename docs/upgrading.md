@@ -272,6 +272,9 @@ examples of what 0.1.0 does, not all of it:
   accented letter in a comment is enough. One run names every such file, and the error's page says how to convert many at once
   ([HAR1020](diagnostics/HAR1020.md), [decision 0244](decisions/0244-a-file-of-sql-is-decoded-strictly.md)). A file that holds a NUL character is refused
   too, and so is a DACPAC whose deployment script is in another encoding ([HAR1005](diagnostics/HAR1005.md)).
+- **What follows `GO` on its line** must be a count, a comment or nothing. `GO x`, `GO;` and the like were accepted, a name after `GO` as a call of a procedure in the next batch, and are an error now, as
+  both versions of `sqlcmd` report one. Move what follows to the next line. `GO 0` is an error too, since one version runs the batch and the other doesn't. `GO 2`, which stopped the run, is read
+  ([HAR1001](diagnostics/HAR1001.md), [decision 0259](decisions/0259-go-with-a-count-runs-its-batch-that-often.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

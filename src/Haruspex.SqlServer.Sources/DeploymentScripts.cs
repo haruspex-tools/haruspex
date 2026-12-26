@@ -163,22 +163,30 @@ internal static class DeploymentScripts
     private static void Sent(string sent, string file, SchemaDeclarations into)
     {
         var parser = new TSql170Parser(initialQuotedIdentifiers: true);
+        var refused = new List<Diagnostic>();
+        IReadOnlyList<CountedBatch> counted = [];
+        if (parser.GetTokenStream(new StringReader(sent), out var unsplit) is var tokens && unsplit.Count == 0
+            && BatchSeparators.Read(sent, tokens, file, deployment: true, refused) is { } separators)
+        {
+            (sent, counted) = (separators.Text, separators.Counted);
+        }
+
         using var reader = new StringReader(sent);
-        if (ServerReading.AsServer(parser.Parse(reader, out var errors)) is TSqlScript script && errors.Count == 0)
+        if (ServerReading.AsServer(parser.Parse(reader, out var errors)) is TSqlScript script && errors.Count == 0 && refused.Count == 0)
         {
             var before = Counts.Of(into);
-            WeakeningStatements.Read(script, file, into, deployment: true);
+            WeakeningStatements.Read(script, file, into, deployment: true, counted);
             if (ThroughVariable(into, before) is { } at)
                 NotRead(at, $"{file} changes an object it names through a SQLCMD variable it doesn't set, whose value is the deployment's", null, sent, into);
             return;
         }
 
-        var first = errors[0];
+        var (why, place) = refused is [{ Message: var said, At: SourceLocation first }, ..] ? (said, first) : (errors[0].Message, new SourceLocation(file, errors[0].Line, errors[0].Column));
         var identifiers = Identifiers(parser, sent, inStrings: false);
         var all = identifiers.Any(Unnamed);
         NotRead(
-            new SourceLocation(file, first.Line, first.Column),
-            $"{file} doesn't parse ({first.Message})",
+            place,
+            $"{file} doesn't parse ({why})",
             all ? null : identifiers,
             sent,
             into,

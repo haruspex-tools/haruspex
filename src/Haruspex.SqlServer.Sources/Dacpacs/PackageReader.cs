@@ -198,7 +198,7 @@ internal static class PackageReader
         {
             into.Diagnostics.AddRange(diagnostics);
             if (parsed is not null)
-                WeakeningStatements.Read(parsed, file, into, deployment: false);
+                WeakeningStatements.Read(parsed, file, into, deployment: false, []);
             else if (ModelXml.TypeOf(element) switch { ModelXml.SqlProcedure => ModuleKind.Procedure, ModelXml.SqlDmlTrigger => ModuleKind.TableTrigger, _ => (ModuleKind?)null } is { } unread)
                 Unread(element, unread, into);
             if (other is not null)
@@ -247,7 +247,7 @@ internal static class PackageReader
             if (ModuleTextReader.ReadDdlTrigger(element, file, into.Diagnostics, out var parsed) is { } trigger)
                 into.DdlTriggers.Add(trigger);
             if (parsed is not null)
-                WeakeningStatements.Read(parsed, file, into, deployment: false);
+                WeakeningStatements.Read(parsed, file, into, deployment: false, []);
             else
                 Unread(element, ModuleKind.DatabaseTrigger, into);
         }

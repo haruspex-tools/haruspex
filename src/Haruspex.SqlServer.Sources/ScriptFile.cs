@@ -1,5 +1,4 @@
 using Haruspex.Diagnostics;
-using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Sources;
 
@@ -52,7 +51,7 @@ internal sealed record ScriptFile(string Path, string Relative, ScriptSettings S
     /// </summary>
     /// <param name="diagnostics">Where problems are added.</param>
     /// <param name="modules">Where the modules it may create are recorded when it doesn't parse, or can't be read.</param>
-    public TSqlScript? Parse(ICollection<Diagnostic> diagnostics, ModuleTransactions modules)
+    public ParsedScript? Parse(ICollection<Diagnostic> diagnostics, ModuleTransactions modules)
     {
         if (!SourceText.TryRead(Path, out var text, out var fault))
         {

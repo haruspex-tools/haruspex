@@ -15,7 +15,7 @@ public class ScriptParserTests
         var problems = new List<Diagnostic>();
         var script = ScriptParser.Parse(text, "a.sql", quotedIdentifier: true, problems);
         Assert.Empty(problems);
-        return Assert.IsType<TSqlScript>(script);
+        return Assert.IsType<ParsedScript>(script).Script;
     }
 
     /// <summary>A script of three runs, whose lines end with <paramref name="line"/> and whose second starts after <paramref name="after"/>, on the line of its <c>GO</c>.</summary>

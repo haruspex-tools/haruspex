@@ -62,11 +62,12 @@ internal static class WeakeningStatements
     /// Whether it is a deployment script, whose own <c>CREATE TABLE</c> statements define nothing the model takes; in any other
     /// script a batch's <c>CREATE TABLE</c> is the table's definition, which <see cref="ScriptReader"/> reads.
     /// </param>
-    public static void Read(TSqlScript script, string file, SchemaDeclarations into, bool deployment)
+    /// <param name="counted">The batches whose <c>GO</c> gives a count other than 1; none for a script without separators.</param>
+    public static void Read(TSqlScript script, string file, SchemaDeclarations into, bool deployment, IReadOnlyList<CountedBatch> counted)
     {
         ArgumentNullException.ThrowIfNull(script);
         ArgumentNullException.ThrowIfNull(into);
-        Read(script, script.Batches.SelectMany(b => b.Statements), file, into, deployment, caller: false);
+        Read(script, script.Batches.SelectMany(b => b.Statements), file, into, deployment, caller: false, counted);
     }
 
     /// <summary>
@@ -83,7 +84,7 @@ internal static class WeakeningStatements
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(into);
-        Read(query.Statements, query.Statements.Statements, query.Path, into, deployment: true, caller: true);
+        Read(query.Statements, query.Statements.Statements, query.Path, into, deployment: true, caller: true, []);
     }
 
     /// <param name="root">The script, or a query file's statements, walked at any depth.</param>
@@ -95,10 +96,11 @@ internal static class WeakeningStatements
     /// Whether it runs as a user the source doesn't give, so that an object its own statements name without a schema may be one
     /// of that name in any schema, as one in a body may.
     /// </param>
+    /// <param name="counted">Its batches whose <c>GO</c> gives a count other than 1.</param>
     /// <param name="run">How it is run, when it is the text of dynamic SQL; null for a script itself.</param>
     /// <param name="runs">What has been met of the script that runs it, when it is dynamic SQL that isn't in a body: the session and its transactions are the same.</param>
     /// <param name="module">The kind of module whose body runs it, when it is dynamic SQL in one.</param>
-    private static void Read(TSqlFragment root, IEnumerable<TSqlStatement> statements, string file, SchemaDeclarations into, bool deployment, bool caller, DynamicRun? run = null, ScriptProgress? runs = null, ModuleKind? module = null)
+    private static void Read(TSqlFragment root, IEnumerable<TSqlStatement> statements, string file, SchemaDeclarations into, bool deployment, bool caller, IReadOnlyList<CountedBatch> counted, DynamicRun? run = null, ScriptProgress? runs = null, ModuleKind? module = null)
     {
         List<TSqlStatement> written = [.. statements];
         var batches = written.ToHashSet<object>(ReferenceEqualityComparer.Instance);
@@ -117,7 +119,7 @@ internal static class WeakeningStatements
             .ToEquatableMap(g => g.Key, g => g.Max(c => c.StartOffset));
         var bodies = new ModuleBodies([.. written.Where(s => s is ProcedureStatementBody or FunctionStatementBody or TriggerStatementBody)]);
 
-        var progress = new ScriptProgress(into, root is TSqlScript { Batches: var all } ? [.. all.Select(b => b.StartOffset)] : [], batches, [.. found.Statements.Where(s => !bodies.Holds(s))], runs);
+        var progress = new ScriptProgress(into, root is TSqlScript { Batches: var all } ? [.. all.Select(b => b.StartOffset)] : [], batches, [.. found.Statements.Where(s => !bodies.Holds(s))], runs, counted);
         foreach (var definition in written)
         {
             if (Kind(definition) is { } created)
@@ -184,7 +186,7 @@ internal static class WeakeningStatements
             var isCertain = certain.Contains(statement) && !LiteralDynamicSql.RunsElsewhere(statement);
             var after = inBody ? [] : defined;
             void ReadDynamic(TSqlScript dynamic, DynamicRun how) =>
-                Read(dynamic, dynamic.Batches.SelectMany(b => b.Statements), file, into, inBody || deployment, inBody || caller, how, inBody ? null : progress, around);
+                Read(dynamic, dynamic.Batches.SelectMany(b => b.Statements), file, into, inBody || deployment, inBody || caller, [], how, inBody ? null : progress, around);
             if (LiteralDynamicSql.Batch(statement) is { } dynamic)
                 ReadDynamic(dynamic, new DynamicRun(isCertain, after, run?.At, run?.Offset));
             else if (LiteralDynamicSql.Text(statement) is { } text)
