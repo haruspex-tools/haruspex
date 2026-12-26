@@ -241,7 +241,7 @@ internal sealed partial class Typer
         {
             var row = Query(bound.Query, scope);
             return ForXmlRelation(symbol, symbol.Definition.QueryExpression, symbol.Definition.Columns, row) ?? (Holds(symbol, row) is { } relation
-                ? WithPlain(row, r => relation with { CommittedRows = r.CommittedRows, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest })
+                ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, SoughtRows = r.SoughtRows, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne, IsFoundRow = r.IsFoundRow })
                 : Unlisted(name, row, at));
         }
 
@@ -399,7 +399,7 @@ internal sealed partial class Typer
         if (ForXmlRelation(derived, derived.Syntax.QueryExpression, derived.Syntax.Columns, row) is { } built)
             return built;
         return Holds(derived, row) is { } relation
-            ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, SoughtRows = r.SoughtRows, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
+            ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, SoughtRows = r.SoughtRows, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne, IsFoundRow = r.IsFoundRow })
             : Unlisted(name, row, at);
     }
 

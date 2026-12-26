@@ -38,6 +38,12 @@ internal sealed record Row(EquatableArray<RowColumn> Columns, UnknownShape? Unli
         init;
     }
 
+    /// <summary>
+    /// Whether a row it always has (<see cref="AtLeastOne"/>) is there only as an existence guard's row, still held for it (<see cref="FoundRow"/>): a hint on the name of what holds this query reaches the table, and may
+    /// have the read miss that row or meet it twice.
+    /// </summary>
+    public bool IsFoundRow { get; init; }
+
     /// <summary>How many rows it would have if the server sought every key (<see cref="CountedAs.Sought"/>), for the note HAR2112 alone.</summary>
     public IrCardinality SoughtRows { get; init; } = IrCardinality.Many;
 

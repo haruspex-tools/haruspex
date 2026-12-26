@@ -25,7 +25,10 @@ internal sealed partial class Typer
         foreach (var source in scope.Bound.Sources)
         {
             if (source.Target is RelationTarget { Relation: var relation })
-                scope = scope.Attached(source, Holding(relation, source.Uncommitted || Cardinality.IsScanned(source, scope), scope));
+            {
+                var holds = Holding(relation, source.Uncommitted || Cardinality.IsScanned(source, scope), scope);
+                scope = scope.Attached(source, source.Syntax is NamedTableReference { TableHints.Count: > 0 } ? holds.Hinted : holds);
+            }
         }
 
         return scope;

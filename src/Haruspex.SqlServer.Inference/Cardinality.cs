@@ -77,6 +77,14 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     }
 
     /// <summary>
+    /// Whether a row that a query always has is there only as an existence guard's row, still held for it (<see cref="FoundRow"/>): it reads the row itself, or a relation that does.
+    /// An aggregate, or a query with no <c>FROM</c>, has its row whatever it reads.
+    /// </summary>
+    public bool IsFoundRow(QuerySpecification query, ReadScope scope) =>
+        !HasAggregate(query, scope)
+        && (Guard(query, scope) is { Held: true } || scope.Bound.Sources.Any(s => s.Target is RelationTarget && scope.Of(s).IsFoundRow));
+
+    /// <summary>
     /// TOP never adds rows. <c>TOP (0)</c> or <c>(1)</c>, without PERCENT or WITH TIES, keeps at most one; any TOP may keep
     /// none, unless it is a literal of one or more, which keeps a row that is always there (observed:
     /// Top_1_and_fetch_1_give_at_most_one_row_but_with_ties_gives_more).
@@ -197,7 +205,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// keeps passed its ON, and an outer join matches at most one optional row per kept row when its ON fixes the optional
     /// side's key, and gives one null-extended row otherwise. Under OR nothing is fixed. Tables, views (ViewKeys), table
     /// variables (TableVariableValues) and temporary tables (TemporaryKeys) are keyed here, and a relation of at most one row is
-    /// fixed already; a CTE, or a derived table of more rows, has no key.</para>
+    /// fixed already; a CTE or a derived table of more rows has no key.</para>
     /// </summary>
     /// <param name="query">The query.</param>
     /// <param name="scope">Its scope.</param>
@@ -224,7 +232,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         // Each source's keys: a table's enforced ones, a view's (ViewKeys), a table variable's, a temporary table's as it stands. A
         // relation of at most one row is fixed from the start: it matches at most one row for each combination of the others' rows,
         // and for an APPLY's right side, read for each outer row, at most one for each (observed:
-        // Top_1_applied_gives_at_most_one_row_for_every_outer_row). A CTE has no key, and an unresolved source makes the answer many.
+        // Top_1_applied_gives_at_most_one_row_for_every_outer_row). A CTE's or a derived table's columns are no key, and an unresolved source makes the answer many.
         var fixedSources = new HashSet<BoundSource>(ReferenceEqualityComparer.Instance);
         var keys = new Dictionary<BoundSource, List<List<KeyColumn>>>(ReferenceEqualityComparer.Instance);
         foreach (var source in scope.Bound.Sources)

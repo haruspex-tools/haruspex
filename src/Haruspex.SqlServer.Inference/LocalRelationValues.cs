@@ -13,8 +13,8 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     public static LocalRelationValues Unknown(UnknownShape why) => new(null, null, why) { LookedUp = KeyedBy.Column, LookedUpInTest = KeyedBy.Column };
 
     /// <summary>
-    /// How many rows it has where it is read (for an APPLY's right side, for each outer row): set for derived tables,
-    /// VALUES lists and views from their query (Cardinality.cs); any number for the others, which claims nothing.
+    /// How many rows it has where it is read (for an APPLY's right side, for each outer row): set for derived tables, CTEs,
+    /// VALUES lists and views from their query (Cardinality.cs); any number for the others, a recursive CTE included, which claims nothing.
     /// </summary>
     public IrCardinality Rows { get; init; } = IrCardinality.Many;
 
@@ -24,9 +24,27 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     /// </summary>
     public bool AtLeastOne { get; init; }
 
+    /// <summary>Whether a row it always has is there only as an existence guard's, still held for it (<see cref="Row.IsFoundRow"/>).</summary>
+    public bool IsFoundRow { get; init; }
+
+    /// <summary>
+    /// It read by its name with a table hint, which may miss a row that a guard holds: what was one row is at most one, and none is always there. <see cref="AsPlain"/> stays, since a
+    /// query that hints what it reads is no plain lookup (<see cref="PlainLookup"/>).
+    /// </summary>
+    public LocalRelationValues Hinted => !IsFoundRow ? this : this with
+    {
+        Rows = Missed(Rows),
+        SoughtRows = Missed(SoughtRows),
+        CommittedRows = Missed(CommittedRows),
+        AtLeastOne = false,
+        IsFoundRow = false,
+    };
+
+    private static IrCardinality Missed(IrCardinality rows) => rows == IrCardinality.One ? IrCardinality.AtMostOne : rows;
+
     /// <summary>
     /// How many rows the query of a derived table, CTE, view or inline function returns were every row read committed
-    /// (<see cref="Row.CommittedRows"/>), for the warning HAR2111 alone: no claim rests on it, and <see cref="Rows"/> stays many for a CTE.
+    /// (<see cref="Row.CommittedRows"/>), for the warning HAR2111 alone: no claim rests on it.
     /// </summary>
     public IrCardinality CommittedRows { get; init; } = IrCardinality.Many;
 

@@ -47,6 +47,17 @@ public class RepeatedRowsTests
     [InlineData("SELECT l.id, s.qty FROM dbo.link AS l LEFT JOIN\n dbo.stock AS s\nON s.code = l.ref WHERE l.id = @id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", "dbo.stock AS s | dbo.stock may be read by a scan here")]
     public void A_result_of_one_row_that_a_scan_may_repeat_gets_a_note_where_the_scan_is(string body, string note) => Assert.Equal([note], Notes(body));
 
+    [Theory]
+    [InlineData("WITH c AS (SELECT l.id, s.qty FROM dbo.link AS l LEFT JOIN dbo.stock AS s ON s.code = l.ref WHERE l.id = @id) SELECT c.id, c.qty FROM c;", "SELECT c.id, c.qty FROM (SELECT l.id, s.qty FROM dbo.link AS l LEFT JOIN dbo.stock AS s ON s.code = l.ref WHERE l.id = @id) AS c;")]
+    [InlineData("WITH c AS (SELECT s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = @id) SELECT c.qty FROM c;", "SELECT c.qty FROM (SELECT s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = @id) AS c;")]
+    public void A_result_read_through_a_cte_gets_the_note_that_it_gets_through_a_derived_table(string cte, string derived)
+    {
+        static IEnumerable<string> Reasons(string body) => Notes(body).Select(n => n.Split(" | ")[1]);
+
+        Assert.Single(Reasons(cte));
+        Assert.Equal(Reasons(derived), Reasons(cte));
+    }
+
     [Fact]
     public void Of_two_lookups_that_a_scan_may_repeat_the_first_is_named_once() =>
         Assert.Equal(

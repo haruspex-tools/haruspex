@@ -805,6 +805,14 @@ A CTE is part of its statement's query: its columns' values pass through unchang
 (`Json_stored_in_a_temporary_table_is_text_but_json_through_a_cte_stays_json`). The CTEs of one `WITH` are defined in
 order, each seeing the ones before it; a CTE hides a table of its name read without a schema.
 
+A CTE has as many rows as its query, as a derived table has, however often the statement reads it (`A_cte_has_as_many_rows_as_its_query`): the server puts its
+query in place, so a lookup through one is sought where the same lookup written out is, and scanned where that is
+(`A_lookup_through_a_cte_is_the_lookup_written_out`, `A_lookup_through_a_cte_is_scanned_where_the_same_written_out_is`). A recursive CTE has any number.
+A table hint on the CTE's name reaches the tables its query reads, all but `INDEX`, of which the server took no notice there; it is read as a scan here, which only claims
+less. So one that scans or reads uncommitted leaves only a row that is always there, such as an
+aggregate's, and under any hint the row an existence guard holds may not be there (`Row.IsFoundRow`, `LocalRelationValues.Hinted`): `READPAST` skips it while another
+session has it locked. A hint that would do no harm loses the row too, which only claims less.
+
 A **recursive CTE** is one anchor member and recursive members joined by `UNION ALL`. Its columns have exactly the
 anchor's types: a recursive member of any other type, length included, is refused (error 240,
 `A_recursive_member_of_another_type_than_the_anchor_is_an_error`), while nullability may differ
@@ -2382,7 +2390,7 @@ whose history rows repeat every key (`For_system_time_other_than_as_of_repeats_a
 returns one version of each row and keeps the claim, which is wrong where the history is older than the key,
 `A_history_row_may_break_a_trusted_check_and_share_a_unique_key`); such a source counts as fixed
 only when it is exactly one row (an aggregate without `GROUP BY`), never for an at-most-one bound, which may come from a key
-its own `WHERE` fixes and the history repeats; a derived table, `VALUES` list or view of at most one row (for an `APPLY`'s right side, at most one per
+its own `WHERE` fixes and the history repeats; a derived table, CTE, `VALUES` list or view of at most one row (for an `APPLY`'s right side, at most one per
 outer row) counts as fixed already.
 
 **Read uncommitted** ([decision 0016](../../docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md)). Under read
@@ -2514,7 +2522,7 @@ under a SQL collation compared with an `nvarchar` value is compared by Unicode r
 type, a narrower integer or decimal, a `varchar` for an `nvarchar` key, or a string for a key that is not a string, and
 carry no `COLLATE` of its own (`Cardinality.InKeysType` lists them).
 
-Not modelled yet: keys of CTEs and derived tables (a derived table's at-most-one bound is); a key added to a permanent table by
+Not modelled yet: keys of CTEs and derived tables (the at-most-one bound of either is); a key added to a permanent table by
 a statement in a body or under `IF`, or naming its table without its schema, or with a database or server; `AVG`; refinement of `UPDATE … FROM` and
 `SELECT @v = …` by their filters. Each only claims less.
 
@@ -3150,8 +3158,7 @@ columns by the sources they read. Microsoft's page describes the nesting only lo
 `FOR JSON … WITHOUT_ARRAY_WRAPPER` over a query not proved to return one row at most is claimed as one object and warned of, HAR2111
 ([decision 0240](../../docs/decisions/0240-json-without-its-array-wrapper-is-claimed-as-one-object.md)). `Cardinality.Of` counts a second time for
 it (`Row.CommittedRows`), and no claim rests on that count: every row read is taken as committed, a key may be compared with any expression that
-is one value for the whole query (`Cardinality.IsOneValue`), and a CTE's count is known, though the cardinality of a query over a CTE is still
-many. Under `AUTO` the query is one object (`Typer.IsOneObject`) when a column of a second source nests the rows and the outermost source is one
+is one value for the whole query (`Cardinality.IsOneValue`). Under `AUTO` the query is one object (`Typer.IsOneObject`) when a column of a second source nests the rows and the outermost source is one
 row on its own (`Cardinality.IsOneRow`): its key is fixed whatever the other sources are, or it is a relation of one row that no `APPLY` reads, and
 it isn't an outer join's optional side.
 

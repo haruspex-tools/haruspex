@@ -379,6 +379,44 @@ public partial class GuaranteeObservationTests
         Assert.Equal(Each(bodies, Once), await Looked(bodies, waits: false, setup: setup));
     }
 
+    /// <summary>A lookup through a CTE is read as the CTE's query put in place: by a seek, once or twice in one statement, unless <c>FORCESCAN</c> on the CTE's name has it scanned.</summary>
+    [Fact]
+    public async Task A_lookup_through_a_cte_is_the_lookup_written_out()
+    {
+        const string one = $"WITH c AS ({PlainLookup})";
+        string[] sought =
+        [
+            $"{one} SELECT c.id, c.qty FROM c",
+            $"WITH b AS ({PlainLookup}), c AS (SELECT b.id, b.qty FROM b) SELECT c.id, c.qty FROM c",
+            $"{one} SELECT c.id, c.qty FROM c CROSS JOIN c AS d",
+            $"{one} SELECT c.id, c.qty FROM c JOIN c AS d ON d.id = c.id",
+            $"{one} SELECT c.id, c.qty FROM c CROSS JOIN (SELECT TOP (1) p.id FROM dbo.pick AS p) AS o",
+            $"{one} SELECT c.id, c.qty FROM c WITH (READPAST)",
+            $"{one} SELECT c.id, c.qty FROM c WITH (ROWLOCK)",
+
+            // The server takes no notice of an index named there, which on the table itself has it scanned.
+            $"{one} SELECT c.id, c.qty FROM c WITH (INDEX(ix_qty))",
+        ];
+        string[] scanned = [$"{one} SELECT c.id, c.qty FROM c WITH (FORCESCAN)", $"WITH b AS ({PlainLookup}), c AS (SELECT b.id, b.qty FROM b) SELECT c.id, c.qty FROM c WITH (FORCESCAN)"];
+
+        Assert.Equal(Each(sought, Once), await Looked(sought, waits: false));
+        Assert.Equal(Each(scanned, Twice), await Looked(scanned, waits: true));
+    }
+
+    /// <summary>Over a table that has a columnstore index or that an indexed view reads, a CTE's lookup is scanned in a query that is more than plain, as the lookup is written out.</summary>
+    [Theory]
+    [InlineData("columnstore")]
+    [InlineData("indexed view")]
+    public async Task A_lookup_through_a_cte_is_scanned_where_the_same_written_out_is(string kind)
+    {
+        const string one = $"WITH c AS ({PlainLookup})";
+        string[] plain = [$"{one} SELECT c.id, c.qty FROM c", $"WITH b AS ({PlainLookup}), c AS (SELECT b.id, b.qty FROM b) SELECT c.id, c.qty FROM c WHERE c.qty > 0"];
+        string[] more = [$"{one} SELECT c.id, c.qty FROM c WHERE (SELECT COUNT(*) FROM dbo.pick) > 0", $"WITH c AS ({MoreThanPlain}) SELECT c.id, c.qty FROM c"];
+
+        Assert.Equal(Each(plain, Once), await Looked(plain, waits: false, setup: Kind(kind, 170)));
+        Assert.Equal(Each(more, Twice), await Looked(more, waits: true, setup: Kind(kind, 170)));
+    }
+
     [Theory]
     [InlineData("columnstore")]
     [InlineData("indexed view")]
