@@ -37,12 +37,22 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
     /// </summary>
     private readonly Dictionary<(SourceLocation At, string How), ParameterUse> found = [];
 
+    /// <summary>For a parameter passed to a procedure or a function a script changes, which gives it no type, the first such use and why.</summary>
+    private readonly Dictionary<LocalName, string> doubted = [];
+
     /// <summary>One use that decides a parameter's type: the parameter, the type it takes there, how it is used, and where.</summary>
     internal sealed record ParameterUse(LocalName Name, ScalarType Type, string How, SourceLocation At);
 
     /// <summary>Every use found, in the order of the text.</summary>
     public IReadOnlyList<ParameterUse> Found =>
         [.. found.Values.OrderBy(u => u.At.Line).ThenBy(u => u.At.Column)];
+
+    /// <summary>
+    /// How a parameter is passed to a procedure or a function that a script changes after its <c>CREATE</c>, and what changes it; null for one that
+    /// is not. Its declaration gives no type (docs/decisions/0261-a-changed-procedure-s-parameters-have-no-type.md).
+    /// </summary>
+    /// <param name="name">The parameter.</param>
+    public string? Doubt(LocalName name) => doubted.GetValueOrDefault(name);
 
     // ---- where uses are read -----------------------------------------------------------------------------------------
 
@@ -261,7 +271,7 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
         foreach (var (value, target) in ProcedureArguments.Matched(call, callee))
         {
             if (Parameter(value, at) is { } parameter)
-                Passed(parameter, target, callee.Name);
+                Passed(parameter, target, callee.Name, callee.Redefinition);
         }
     }
 
@@ -273,22 +283,56 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
     {
         var calls = new CallFinder(fragment);
         fragment.Accept(calls);
-        foreach (var (name, arguments) in calls.Found)
+        foreach (var (name, arguments) in calls.Scalar)
         {
-            if (model.FindFunction(name) is not { } function)
-                continue;
-            foreach (var (argument, target) in arguments.Zip(function.Parameters))
+            if (model.Replaced(NameSet.Objects, name) is { } change)
+                Doubted(name.ToString(), change, arguments, scope);
+            else if (model.FindFunction(name) is { } function)
+                Arguments(function, arguments, scope);
+        }
+
+        foreach (var (name, arguments) in calls.Sources)
+        {
+            // Bound as FROM binds it: without a schema the name is whatever object the caller finds by it.
+            switch (binder.BindFunction(name))
             {
-                if (Parameter(argument, scope) is { } parameter)
-                    Passed(parameter, target, function.Name);
+                case KnownCallee { Function: var function }:
+                    Arguments(function, arguments, scope);
+                    break;
+                case ChangedCallee { Change: var change }:
+                    Doubted(FragmentText.OneLine(name), change, arguments, scope);
+                    break;
+                case AmbiguousCallee or ForeignCallee or MissingCallee or NotAFunctionCallee:
+                    break;
             }
         }
     }
 
-    private void Passed(Used parameter, Parameter target, ObjectName callee)
+    private void Arguments(Function function, IList<ScalarExpression> arguments, ReadScope scope)
     {
-        if (SchemaRules.ResolveType(model, target.Type)?.Scalar is { } type)
+        foreach (var (argument, target) in arguments.Zip(function.Parameters))
+        {
+            if (Parameter(argument, scope) is { } parameter)
+                Passed(parameter, target, function.Name, function.Redefinition);
+        }
+    }
+
+    private void Passed(Used parameter, Parameter target, ObjectName callee, Redefinition? change)
+    {
+        if (change is not null)
+            doubted.TryAdd(parameter.Name, $"it is passed to {target.Name} of {callee}, and {Redefinitions.Why(change)}");
+        else if (SchemaRules.ResolveType(model, target.Type)?.Scalar is { } type)
             Add(parameter, type, $"passed to {target.Name} of {callee}");
+    }
+
+    /// <summary>The parameters passed to a function whose name a statement may give to another object.</summary>
+    private void Doubted(string callee, NameChange change, IList<ScalarExpression> arguments, ReadScope scope)
+    {
+        foreach (var argument in arguments)
+        {
+            if (Parameter(argument, scope) is { } parameter)
+                doubted.TryAdd(parameter.Name, $"it is passed to {callee}, and {Redefinitions.Why(callee, change)}");
+        }
     }
 
     private void Add(Used parameter, ScalarType type, string how)
@@ -333,19 +377,22 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
     /// </summary>
     private sealed class CallFinder(TSqlFragment root) : TSqlFragmentVisitor
     {
-        public List<(ObjectName Name, IList<ScalarExpression> Arguments)> Found { get; } = [];
+        public List<(ObjectName Name, IList<ScalarExpression> Arguments)> Scalar { get; } = [];
+
+        /// <summary>The table-valued ones, each by its name as written.</summary>
+        public List<(SchemaObjectName Name, IList<ScalarExpression> Arguments)> Sources { get; } = [];
 
         public override void Visit(FunctionCall node)
         {
             if (FunctionSummaries.Callee(node) is { } name)
-                Found.Add((name, node.Parameters));
+                Scalar.Add((name, node.Parameters));
         }
 
         /// <summary>A table function's call; a system rowset's, the server's own however it is named, is none of the project's.</summary>
         public override void Visit(SchemaObjectFunctionTableReference node)
         {
             if (SystemRowsetCall.Called(node.SchemaObject) is null)
-                Found.Add((SyntaxReader.Name(node.SchemaObject), node.Parameters));
+                Sources.Add((node.SchemaObject, node.Parameters));
         }
 
         /// <summary>Only the root's own query: a subquery or a derived table is read when the typer reads it.</summary>

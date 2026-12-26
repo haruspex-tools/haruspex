@@ -308,6 +308,16 @@ examples of what 0.1.0 does, not all of it:
   had the type in the `CREATE`, so a longer string could be cut with no error. Where such a procedure has an `OUTPUT` parameter without a default, it has no
   function, with a warning ([HAR5206](diagnostics/HAR5206.md)). Write the change into the `CREATE`
   ([decision 0261](decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).
+- **A query file's parameter passed to a procedure or a function that a script changes after its `CREATE`** takes no type from it. Before, it took the
+  type in the `CREATE`. Where nothing else in the file decides the type, `generate` with the `mssql` output stops with
+  [HAR5202](diagnostics/HAR5202.md) and writes nothing. Write the change into the `CREATE`, or declare the type in the query file, on a line of its own:
+
+  ```sql
+  -- @param @height nvarchar(20)
+  ```
+
+  The same holds for one passed to a table-valued function written without its schema, where two schemas have a function of that name
+  ([decision 0261](decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).
 - **The columns of `WITH RESULT SETS (AS OBJECT …)` and `OPENXML … WITH` a table's name, and a table read from another database's project**, are unknown where a script or a body of
   the table's own project alters its columns by `ALTER TABLE`, renames it or changes it otherwise. Before, all were claimed from its `CREATE`. Write
   the change into the `CREATE`. An `ALTER TABLE` that adds a check or a key leaves the claims as they were

@@ -45,6 +45,20 @@ public class ChangedParameterObservationTests(SqlServerFixture server)
             Assert.Equal(got, await CallAsync(was, Change(now, renamed), [new SqlParameter("@p", SqlDbType.Int) { Value = 7 }, .. sent.Select(Copy)]));
     }
 
+    [Fact]
+    public async Task A_query_s_parameter_of_a_changed_function_s_old_type_is_cut_with_no_error()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE FUNCTION dbo.tall(@h nvarchar(20)) RETURNS nvarchar(20) AS BEGIN RETURN @h; END;", token);
+        await scratch.ExecuteAsync("ALTER FUNCTION dbo.tall(@h nvarchar(3)) RETURNS nvarchar(20) AS BEGIN RETURN @h; END;", token);
+        await using var connection = await scratch.OpenAsync(token);
+        await using var command = new SqlCommand("SELECT dbo.tall(@a);", connection);
+        command.Parameters.Add("@a", SqlDbType.NVarChar, 20).Value = "larch";
+
+        Assert.Equal("lar", await command.ExecuteScalarAsync(token));
+    }
+
     /// <summary>A parameter belongs to one command, so each call has its own.</summary>
     private static SqlParameter Copy(SqlParameter one) => new(one.ParameterName, one.SqlDbType) { Value = one.Value, Direction = one.Direction };
 

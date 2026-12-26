@@ -179,7 +179,7 @@ applies there (`ParameterRules`), each observed in `QueryParameterObservationTes
 | arithmetic that is a whole select-list column or `ORDER BY` key, with a column or a literal | an integer, money or float the operand's (an integer under `&`, `\|`, `^` too); a decimal `decimal(38,19)`; a string under `+` `varchar(8000)` or `nvarchar(4000)`; a `datetime` or `smalldatetime` under `+` its own |
 | the count of `TOP`, `OFFSET` or `FETCH` | `bigint`; `TOP … PERCENT` `float` |
 | a value of `INSERT … VALUES` with its columns listed, or of `UPDATE … SET` | the column's |
-| an argument of a procedure (by name or place), a scalar function or a table-valued function of the project | the parameter's declared type |
+| an argument of a procedure (by name or place), a scalar function or a table-valued function of the project | the parameter's declared type; none where a script changes the object after its `CREATE` |
 
 Each operand of a use is a use of its own, so `@p IN ('a', 'bb')` or `@p BETWEEN 1 AND 2.5` decides nothing unless its operands
 give one type: the server combines them by rules not observed here (`varchar(8000)`, `decimal(38,19)`). Every other use decides

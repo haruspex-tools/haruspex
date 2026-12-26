@@ -3,7 +3,8 @@
 **Date:** 26 Dec 2026
 
 **Decision.** Where a script changes, renames or moves a procedure after its `CREATE`, each of its parameters is unknown, with the reason
-`redefined`, as its results are. Its name, whether it has a default and whether it is `OUTPUT` are still claimed from the `CREATE`.
+`redefined`, as its results are. Its name, whether it has a default and whether it is `OUTPUT` are still claimed from the `CREATE`. A query file's parameter takes no type from
+a changed procedure or function it is passed to.
 
 **Context.** [Decision 0255](0255-what-a-script-renames-is-doubted-not-followed.md) took a changed procedure's results away and left its parameters.
 After two procedures swapped names, or an `ALTER PROCEDURE` in another script, the generated function asked for the old type and bound it.
@@ -29,6 +30,8 @@ So a wrong type can store a wrong value and say nothing. A wrong name, count, de
 - The schemas accept any value for the parameter, as for a type haruspex doesn't know, and the function binds an input without a type.
 - JSON [declared](0143-a-parameter-s-json-may-be-declared.md) for the parameter stays, as JSON declared for a result does: it's a person's claim, not the `CREATE`'s.
   JSON inferred from the body goes.
+- A query file's parameter that nothing else decides is `undecided-parameter`, and the reason names the change. With the `mssql` output that stops
+  the run ([HAR5202](../diagnostics/HAR5202.md)) until the file declares the type, as `-- @param @h nvarchar(20)`.
 - A procedure with an `OUTPUT` parameter that has no default has no function, with a warning
   ([decision 0208](0208-an-output-parameter-that-can-t-be-received-is-left-out-where-it-has-a-default.md)). One with a default is left out of it.
 
@@ -38,5 +41,7 @@ So a wrong type can store a wrong value and say nothing. A wrong name, count, de
   to know, for mistakes the server reports itself.
 - *Write no function and leave the types.* The schemas would still refuse what the procedure now takes, and they are used without the functions.
 - *Read the parameters of the `ALTER`.* Nothing says in which order a folder's scripts run, so it would be a guess.
+- *Leave a query file's parameter as it was.* It keeps a project running on a type that may be wrong in the same silent way: a function altered to
+  take `nvarchar(3)` cuts what the file sends as `nvarchar(20)`.
 
-**In the code:** `Typer.Parameters`. `ChangedParameterObservationTests` runs each call on SQL Server 2025.
+**In the code:** `Typer.Parameters` and `ParameterUses`. `ChangedParameterObservationTests` runs each call on SQL Server 2025.
