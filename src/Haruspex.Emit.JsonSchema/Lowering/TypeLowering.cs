@@ -30,7 +30,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     public Schema Type(IrType type, Place? place) => Type(type, place, variants.Of(type));
 
     /// <summary>The schema of <paramref name="type"/>, refusing what <paramref name="refusal"/> says, which tells the variants of a union apart (<see cref="IrVariants"/>).</summary>
-    private Schema Type(IrType type, Place? place, IrVariantKeys? refusal) => type switch
+    private Schema Type(IrType type, Place? place, IrVariantKeys? refusal, EquatableArray<IrKeyRead>? reads = null) => type switch
     {
         IrScalar scalar => Scalars.Of(scalar),
         IrArray array => Array(array, place, refusal),
@@ -38,7 +38,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
         IrRecord record => Schema.OfType("object")
             .With(Keyword.AdditionalProperties, new SchemaValue.Nested(Nullable(Type(record.Values, place?.Then(new IrPathValues()), refusal?.Child(0)), record.ValuesNullableBecause)))
             .Noted(new SchemaNote("An object whose keys are data.")),
-        IrUnion union => Union(union, place, refusal),
+        IrUnion union => Union(union, place, refusal, reads ?? []),
         IrRef reference => Refusing(Schema.Reference(documentOf?.Invoke(reference.Name), reference.Name), reference, refusal),
         IrImport import => Schema.Any.Noted(new SchemaNote(
             $"Declared by the config file to be {import.Name} from {import.From}, an application's schema this document can't refer to, so any value is accepted here.")),
@@ -60,7 +60,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     {
         // A field of a row as a reader by name receives it (IrKeyedRow.Fields), so every one has a key.
         var at = place?.Then(new IrPathKey(field.Name ?? IrKeyedRow.Key));
-        var value = Type(field.Type, at, refusal);
+        var value = Type(field.Type, at, refusal, field.Reads);
         var schema = field.Presence switch
         {
             IrPresence.OmittedWhenNull => value.Noted(Notes(Origins.Nulls("Left out when null", field.NullableBecause))),
@@ -118,9 +118,9 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// doesn't list, only the refusal says so. Keys no variant knows are still allowed (or refused, for strict objects), as
     /// everywhere else.
     /// </summary>
-    private Schema Union(IrUnion union, Place? place, IrVariantKeys? refusal)
+    private Schema Union(IrUnion union, Place? place, IrVariantKeys? refusal, EquatableArray<IrKeyRead> reads)
     {
-        var limit = sent ? IrTextLimit.Of(union) : null;
+        var limit = sent ? IrTextLimit.Of(union, reads) : null;
         var written = union.Variants
             .Select((variant, i) => (Variant: variant, Refusal: refusal?.Child(i)))
             .Where(v => limit is null || v.Variant is not IrScalar { Kind: IrScalarKind.Boolean } || limit.Keeps(true))
@@ -140,10 +140,14 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     private static Schema Fitting(IrType variant, IrTextLimit? limit, Schema schema) => (variant, limit) switch
     {
         (IrScalar { Kind: IrScalarKind.Number }, { CutsANumber: true }) => schema.Noted(new SchemaNote(
-            $"Read as {limit.Text.Sql ?? "text"}, which doesn't keep a number of more than {limit.Most} characters whole; that isn't checked here.")),
+            $"Read as {limit.Text.Sql ?? "text"}, which doesn't keep a number of more than {limit.Most} characters whole{Beside(limit)}; that isn't checked here.")),
         (IrScalar { Kind: IrScalarKind.Boolean }, { }) when !limit.Keeps(false) => schema.With(Keyword.Enum, new SchemaValue.List([new SchemaValue.Boolean(true)])),
         _ => schema,
     };
+
+    /// <summary>The number types the place is read as too, each of which keeps its own numbers.</summary>
+    private static string Beside(IrTextLimit limit) =>
+        limit.Numbers.Count == 0 ? "" : ", unless it is one that " + string.Join(" or ", limit.Numbers.Select(n => n.Sql ?? "a number type")) + " holds";
 
     /// <summary>
     /// A named object's schema refusing what <paramref name="refusal"/> says, beside its <c>$ref</c>: each field that refuses more than its

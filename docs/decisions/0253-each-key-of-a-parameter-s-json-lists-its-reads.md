@@ -22,6 +22,10 @@ the field's `reads` (0.49).
   values and lose the keys and types too. Where a null reason's place or words alone differ, the type is kept as well, with the later
   database's: adding a `COLLATE` or an `IF` changes the words or the place of a read, and moving the procedure down its file changes the place.
   Whether a value may be null is still compared, so a strict read put under an `IF`, which may then not refuse a null, leaves the parameter a string.
+- **The generated schemas hold a number and a boolean to what the reads keep** (`IrTextLimit`): one that no read of the key keeps is refused, though the type
+  takes it. The rule, with what each type keeps, is [decision 0181](0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)'s. Where the
+  list is left out, only the length of the string beside the number limits it. A key read as two number types and as no text, `int` and `bigint`, isn't held to either: `0.5` is accepted
+  and the call fails, since neither loses it without an error.
 - **A key read another way at the same type is a change** the comparison reports (`IrChangeKind.ReadsChanged`). It breaks no caller's code, since the type
   the caller sends is the same. It can break a call, or lose a value, in one direction: where a read that kept the value is gone, narrower
   or may no longer run, or where a read is added or becomes certain that fails on it. A key read as `int` and `varchar(50)` keeps `true`

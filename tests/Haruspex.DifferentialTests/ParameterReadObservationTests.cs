@@ -830,6 +830,90 @@ public class ParameterReadObservationTests(SqlServerFixture server)
     public async Task A_body_can_t_declare_its_parameter_s_name_again(string declare) =>
         Assert.Equal(134, (await ObservedCall.Run(server, [], $"EXEC sys.sp_executesql N'CREATE PROCEDURE dbo.obs_again @p nvarchar(max) AS {declare}';")).Error);
 
+    /// <summary>
+    /// What a <c>WITH</c> column makes of each boolean and of numbers of several lengths: text keeps one whole only where its characters fit,
+    /// and cuts it without an error where they don't; an exact number fails on a boolean and on a number it can't hold. The same at levels
+    /// 160 and 170. Each value is written as the result of its column, or as the error's number.
+    /// </summary>
+    [Theory]
+    [InlineData("varchar(3)", "tru | fal | 123 | 123 | 1.0 | 123 | 1e3")]
+    [InlineData("nvarchar(3)", "tru | fal | 123 | 123 | 1.0 | 123 | 1e3")]
+    [InlineData("char(3)", "tru | fal | 123 | 123 | 1.0 | 123 | 1e3")]
+    [InlineData("varchar(4)", "true | fal" + "s | 1234 | 1234 | 1.00 | 1234 | 1e3")]
+    [InlineData("nvarchar(4)", "true | fal" + "s | 1234 | 1234 | 1.00 | 1234 | 1e3")]
+    [InlineData("nvarchar(10)", "true | false | 1234 | 1234567 | 1.005 | 1234567890 | 1e3")]
+    [InlineData("sysname", "true | false | 1234 | 1234567 | 1.005 | 12345678901 | 1e3")]
+    [InlineData("xml", "true | false | 1234 | 1234567 | 1.005 | 12345678901 | 1e3")]
+    [InlineData("int", "245 | 245 | 1234 | 1234567 | 245 | 248 | 245")]
+    [InlineData("bigint", "8114 | 8114 | 1234 | 1234567 | 8114 | 12345678901 | 8114")]
+    [InlineData("decimal(5,2)", "8114 | 8114 | 8115 | 8115 | 1.01 | 8115 | 8114")]
+    [InlineData("money", "235 | 235 | 1234.0000 | 1234567.0000 | 1.0050 | 12345678901.0000 | 235")]
+    [InlineData("float", "8114 | 8114 | 1234 | 1234567 | 1.005 | 12345678901 | 1000")]
+    [InlineData("bit", "True | False | True | True | 245 | True | 245")]
+    [InlineData("date", "241 | 241 | 01/01/1234 00:00:00 | 241 | 241 | 241 | 241")]
+    [InlineData("uniqueidentifier", "8169 | 8169 | 8169 | 8169 | 8169 | 8169 | 8169")]
+    [InlineData("sql_variant", "13614 | 13614 | 13614 | 13614 | 13614 | 13614 | 13614")]
+    public async Task A_with_column_keeps_a_boolean_or_a_number_whole_only_where_its_type_holds_it_at_either_level(string type, string kept)
+    {
+        string[] values = ["true", "false", "1234", "1234567", "1.005", "12345678901", "1e3"];
+
+        await AtEachLevel(values.Select(v => $"SELECT a FROM OPENJSON(N'{{\"a\":{v}}}') WITH (a {type} '$.a');"), kept);
+    }
+
+    /// <summary><c>JSON_VALUE</c> of a string past 4,000 characters is NULL under lax and an error under strict, at levels 160 and 170.</summary>
+    [Fact]
+    public async Task Json_value_past_4000_characters_is_null_under_lax_and_an_error_under_strict_at_either_level() =>
+        await AtEachLevel(
+            from mode in Enumerable.Range(0, 2)
+            from length in Enumerable.Range(4000, 2)
+            select $"SELECT LEN(JSON_VALUE(N'{{\"a\":\"' + REPLICATE(CONVERT(nvarchar(max), N'x'), {length}) + N'\"}}', '{(mode == 0 ? "lax" : "strict")} $.a')) AS a;",
+            "4000 | null | 4000 | 13625");
+
+    /// <summary>
+    /// One key read twice, as text and, only where <c>@f</c> is 1, as another type: with the second read not run, what neither keeps is stored
+    /// cut, without an error. Where both run the other type's failure fails the call. The same at levels 160 and 170.
+    /// </summary>
+    [Theory]
+    [InlineData("varchar(3)", "int", 0, "tru | 12 | 123 | 123 | 1.0")]
+    [InlineData("varchar(3)", "int", 1, "245 | 12 | 123 | 248 | 245")]
+    [InlineData("nvarchar(3)", "uniqueidentifier", 0, "tru | 12 | 123 | 123 | 1.0")]
+    [InlineData("varchar(3)", "bit", 0, "tru | 12 | 123 | 123 | 1.0")]
+    public async Task A_key_read_as_text_and_perhaps_as_another_type_is_cut_without_an_error(string text, string other, int run, string outcomes)
+    {
+        string[] values = ["true", "12", "1234567", "12345678901", "1.005"];
+
+        await AtEachLevel(values.Select(v => $"EXEC dbo.obs_reads @p = N'{{\"a\":{v}}}', @f = {run};"), outcomes,
+            Body($"SELECT a FROM OPENJSON(@p) WITH (a {text} '$.a'); IF @f = 1 SELECT b FROM OPENJSON(@p) WITH (b {other} '$.a');"));
+    }
+
+    /// <summary>
+    /// The first value each of <paramref name="calls"/> returns, or the number of the error it fails with, at compatibility levels 160 and 170:
+    /// both are <paramref name="outcomes"/>.
+    /// </summary>
+    private async Task AtEachLevel(IEnumerable<string> calls, string outcomes, params string[] setup)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        foreach (var batch in setup)
+            await scratch.ExecuteAsync(batch, token);
+        foreach (var level in new[] { 160, 170 })
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
+            var found = new List<string>();
+            foreach (var call in calls)
+            {
+                await using var session = await scratch.SessionAsync(token);
+#pragma warning disable CA2100 // The test's own SQL.
+                await using var command = session.Command(call);
+#pragma warning restore CA2100
+                var outcome = await ObservedCall.Read(command, errorsAsMessages: false, token);
+                found.Add(outcome.Error is { } error ? error.ToString(CultureInfo.InvariantCulture) : outcome.Sets[0]["a: ".Length..]);
+            }
+
+            Assert.Equal((level, outcomes), (level, string.Join(" | ", found)));
+        }
+    }
+
     /// <summary>A procedure of the parameters <c>@p</c> and <c>@f</c> whose body declares <c>@v</c> and <c>@t</c>, then runs <paramref name="statement"/>.</summary>
     private static string Body(string statement) => $"""
         CREATE PROCEDURE dbo.obs_reads @p nvarchar(max), @f bit AS

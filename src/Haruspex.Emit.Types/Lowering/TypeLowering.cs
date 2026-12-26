@@ -1,3 +1,4 @@
+using Haruspex.Collections;
 using Haruspex.Emit.Types.Model;
 using Haruspex.Ir;
 using static Haruspex.Emit.Types.Model.TypeExpression;
@@ -27,13 +28,13 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     public TypeExpression Type(IrType type, IrEncoding encoding) => Type(type, encoding, variants.Of(type));
 
     /// <summary>The type of <paramref name="type"/> with the keys <paramref name="refusal"/> says it lacks, which tell the variants of a union apart (<see cref="IrVariants"/>).</summary>
-    private TypeExpression Type(IrType type, IrEncoding encoding, IrVariantKeys? refusal) => type switch
+    private TypeExpression Type(IrType type, IrEncoding encoding, IrVariantKeys? refusal, EquatableArray<IrKeyRead>? reads = null) => type switch
     {
         IrScalar scalar => Scalar(scalar, encoding),
         IrArray array => new ArrayOf(Unions.Nullable(Type(array.Items, encoding, refusal?.Child(0)), array.ItemsNullable)),
         IrTuple tuple => new TupleOf([.. tuple.Items.Select((e, i) => Unions.Nullable(Type(e.Type, encoding, refusal?.Child(i)), e.Nullable))]),
         IrRecord record => RecordOf(Unions.Nullable(Type(record.Values, encoding, refusal?.Child(0)), record.ValuesNullable)),
-        IrUnion union => Variants(union, encoding, refusal),
+        IrUnion union => Variants(union, encoding, refusal, reads ?? []),
         IrRef reference => refusal is null ? new Reference(nameOf(reference.Name)) : Refusing(reference, refusal, encoding),
         IrImport import => new Reference(import.Name),
 
@@ -50,7 +51,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// A field's property. A key left out when null is optional and never null, a key kept as null is nullable and never absent, and
     /// a key that may be left out whatever its value is optional, and nullable as well when it may be null.
     /// </summary>
-    public TypeProperty Field(string key, IrField field, IrEncoding encoding) => Field(key, field, Type(field.Type, encoding));
+    public TypeProperty Field(string key, IrField field, IrEncoding encoding) => Field(key, field, Type(field.Type, encoding, variants.Of(field.Type), field.Reads));
 
     private static TypeProperty Field(string key, IrField field, TypeExpression value) => field.Presence switch
     {
@@ -71,9 +72,9 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// variants refuse those keys, so that each value is taken by its own variant; in a type they let a reader tell the variants apart by
     /// whether a key is there.
     /// </summary>
-    private TypeExpression Variants(IrUnion union, IrEncoding encoding, IrVariantKeys? refusal)
+    private TypeExpression Variants(IrUnion union, IrEncoding encoding, IrVariantKeys? refusal, EquatableArray<IrKeyRead> reads)
     {
-        var limit = sent ? IrTextLimit.Of(union) : null;
+        var limit = sent ? IrTextLimit.Of(union, reads) : null;
         return Unions.Of(union.Variants.SelectMany<IrType, TypeExpression>((v, i) => (v, limit) switch
         {
             // A boolean the procedure reads as text of four characters is true alone, and of fewer none, as the Zod module has it.
@@ -93,7 +94,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
             [
                 .. refusal.Fields.Select(f => f.AsDeclared && ComesBack(reference.Name, f.Field.Type)
                     ? Same(reference.Name, f.Key, f.Field)
-                    : Field(f.Key, f.Field, Type(f.Field.Type, encoding, f.Refusal))),
+                    : Field(f.Key, f.Field, Type(f.Field.Type, encoding, f.Refusal, f.Field.Reads))),
                 .. refusal.Keys.Select(k => new TypeProperty(k, new Keyword("undefined"), Optional: true)),
             ],
             types[reference.Name].Open);

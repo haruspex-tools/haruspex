@@ -375,6 +375,33 @@ public partial class IrFitTests
     }
 
     /// <summary>
+    /// The same where the procedure also reads the key as another type: a declared number or boolean that either read keeps is taken, and one that neither
+    /// does is undecided, as the generated schema refuses it.
+    /// </summary>
+    [Theory]
+    [InlineData("""{ "type": "boolean" }""", "int", 3)]
+    [InlineData("""{ "type": "boolean" }""", "bit", null)]
+    [InlineData("""{ "type": "number" }""", "int", 3)]
+    [InlineData("""{ "type": "number" }""", "float", null)]
+    [InlineData("""{ "type": "integer", "minimum": -100000, "maximum": 100000 }""", "int", null)]
+    [InlineData("""{ "type": "integer", "minimum": -100000, "maximum": 100000 }""", "smallint", 3)]
+    [InlineData("""{ "type": "integer", "minimum": -100000, "maximum": 100000 }""", "uniqueidentifier", 3)]
+    public void A_declared_number_or_boolean_the_procedure_now_reads_as_shorter_text_and_as_another_type_is_held_to_both(string declared, string other, int? limit)
+    {
+        var schema = $$"""{ "type": "object", "properties": { "speed": {{declared}} } }""";
+
+        var findings = Content(Quoted(schema), Crate($"""
+            CREATE PROCEDURE crate.quote @options nvarchar(max), @more bit = 0 AS
+            SELECT speed FROM OPENJSON(@options) WITH (speed varchar(3) '$.speed');
+            IF @more = 1 SELECT speed FROM OPENJSON(@options) WITH (speed {other} '$.speed');
+            """));
+
+        Assert.Equal(
+            limit is null ? [] : [$"ignored: crate.quote parameters[\"@options\"]<json>.speed: can't be shown either way to take what was sent | the procedure now reads it as text of at most {limit}, which cuts a longer number or boolean without an error"],
+            findings);
+    }
+
+    /// <summary>
     /// A strict read the baseline makes under <c>WHERE 1 = 1</c> isn't counted certain to run, so its key is optional, but marked
     /// as one a strict read may require, and a null row as one it may fail on: the baseline's procedure failed on a value without
     /// the key too (observed), so the candidate's requiring it is undecided, not refused, naming why.

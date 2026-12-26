@@ -134,16 +134,22 @@ case-sensitive, and which forms of a strict read run and which don't (`TOP (1)` 
 
 **A number or a boolean read as text is held to the text's length.** `OPENJSON … WITH (zone varchar(5))` takes `1234567` and
 keeps `12345`, and `varchar(3)` keeps `tru` of `true`, with no error (observed). A column written with no length,
-`varchar`, keeps one character (observed). So where every read of a place gives it as text
-of at most n characters, the generated schemas take a number whose text is at most n characters, `true` only where n is at least 4,
-and `false` only where n is at least 5. A JavaScript number is never more than 25 characters, so from there nothing is checked.
-The limit is that of the string beside the number (`IrTextLimit`), so the IR has no fact for it. JSON Schema has no keyword for the
+`varchar`, keeps one character (observed). So where a place is read as text of at most n characters, that read keeps a number whose text is at most n characters, `true` only
+where n is at least 4, and `false` only where n is at least 5. A JavaScript number is never more than 25 characters, so from there nothing is checked.
+Another read of the place keeps what its own type does, whether or not it is certain to run: an integer or a `decimal` the numbers of its range and digits, and no
+boolean; a `bit` both booleans; a `uniqueidentifier` neither. A `bit`, a `float`, a `real`, a date or time, bytes and a type haruspex can't resolve are taken to keep any
+number. The generated schemas refuse a number or a boolean that none of the reads keeps, which `IrTextLimit` works out from the key's list of reads
+([decision 0253](0253-each-key-of-a-parameter-s-json-lists-its-reads.md)). For `varchar(3)` and, in one branch, `int`, that takes `1234567`, which the
+`int` keeps, and refuses `true` and `1.005`, which the server cuts without an error where that branch doesn't run
+(`A_key_read_as_text_and_perhaps_as_another_type_is_cut_without_an_error`). Where the list isn't given, the limit is that of the string beside the number. JSON Schema has no keyword for the
 length of a number's text, and a bound on its value would refuse `1e3`, which `varchar(3)` keeps, so there it is a note.
 
-The check isn't complete. Four consequences of the rule accept rather than refuse:
+The check isn't complete. Some consequences of the rule accept rather than refuse:
 
-- **A place read both as short text and as another type**, `varchar(3)` in one read and `int` in another, has a string of any
-  length, since the `int` keeps `"000012"`. Nothing then says that the text read cuts a number, so one it cuts is accepted.
+- **A string at a place read both as short text and as another type**, `varchar(3)` in one read and `int` in another, may be of any
+  length, since the `int` keeps `"000012"`. So `"abcdef"`, which neither keeps, is accepted.
+- **A value one read keeps and another cuts** is accepted, as `1234567` is there: refusing it would refuse a value the procedure handles.
+- **An array's plain value**, read by a column at `'$'`, is no key and has no list of reads. Read as short text and as another type, it is held to no length.
 - **A `json` parameter's number written with an exponent** (from 1e21, or nearer to zero than 1e-6) fails at a short text column that
   would hold it as `JSON.stringify` writes it, `1e+21` at `varchar(10)` (8115, or NULL with `ANSI_WARNINGS` and `ARITHABORT` off). There
   an integer too long is `*` rather than cut, and any other number fails the same way, so the limit holds for `json` too (observed).
