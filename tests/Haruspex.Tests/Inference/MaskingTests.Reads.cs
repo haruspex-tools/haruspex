@@ -205,6 +205,10 @@ public partial class MaskingTests
     [InlineData("Latin1_General_100_CI_AS", "DECLARE @x xml; RETURN (SELECT MAX(c.value('.', 'int')) FROM @x.nodes('/a') AS n(c));", false)]
     [InlineData("Latin1_General_100_CI_AS", "DECLARE @x xml; RETURN (SELECT MAX(c.Value('.', 'int')) FROM @x.nodes('/a') AS n(c));", true)]
 
+    // A table variable's column has the method only where it is xml.
+    [InlineData("Latin1_General_100_CI_AS", "DECLARE @t TABLE (mis xml); RETURN (SELECT MAX(mis.value('(/a)[1]', 'int')) FROM @t);", false)]
+    [InlineData("Latin1_General_100_CI_AS", "DECLARE @t TABLE (mis int); RETURN (SELECT MAX(mis.value('(/a)[1]', 'int')) FROM @t);", true)]
+
     // SYS and Information_Schema may be the project's own schemas, and the function one the source lacks.
     [InlineData("Latin1_General_100_CS_AS", "RETURN SYS.f();", true)]
     [InlineData("Latin1_General_100_CS_AS", "RETURN Information_Schema.f();", true)]
