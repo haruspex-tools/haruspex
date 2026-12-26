@@ -269,6 +269,10 @@ examples of what 0.1.0 does, not all of it:
   too short for it, such as `1234567` or `true` where the procedure reads `varchar(3)`. Before, the server stored `123` or `tru`. The Zod and Valibot
   modules check both, the plain types and the JSON Schema only the boolean. Lengthen the column the procedure reads it as, or send
   a string that fits ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A string longer than one character in the JSON of a parameter**, where the procedure reads it with a column written with no length, as in
+  `OPENJSON(@item) WITH (code varchar '$.code')`, is refused, and so is a number or a boolean of more than one character. SQL Server keeps one
+  character there, so `"abc"` was accepted and `a` stored. Write the length the procedure needs, `varchar(10)`
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 - **A list of plain values in the JSON of a parameter**, such as `[1,2]` or the `tags` of `{"name":"x","tags":["a","b"]}`, was refused where the
   procedure reads it with a column at `'$'`, as in `OPENJSON(@item, '$.tags') WITH (tag varchar(20) '$')`. Any object or array is accepted there
   now, and the other keys keep their types. Where another column of that `WITH` names a key, each item is a plain value or the object the named keys

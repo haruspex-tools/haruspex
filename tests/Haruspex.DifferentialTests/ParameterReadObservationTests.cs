@@ -81,6 +81,13 @@ public class ParameterReadObservationTests(SqlServerFixture server)
     [InlineData("varchar(3)", "true", "lax", "a: tru")]
     // Three characters as written, so a bound on the number's value would refuse one the column keeps.
     [InlineData("varchar(3)", "1e3", "lax", "a: 1e3")]
+    // Written with no length, a string column keeps one character, though CAST to the same type keeps 30.
+    [InlineData("varchar", "\"abc\"", "lax", "a: a")]
+    [InlineData("nvarchar", "\"abc\"", "lax", "a: a")]
+    [InlineData("char", "\"abc\"", "lax", "a: a")]
+    [InlineData("nchar", "\"abc\"", "lax", "a: a")]
+    [InlineData("varchar", "12", "lax", "a: 1")]
+    [InlineData("varchar", "true", "lax", "a: t")]
     [InlineData("nvarchar(max)", "{\"x\":1}", "lax", "a: null")]
     public async Task A_with_column_converts_a_value_from_its_json_text(string type, string value, string mode, string outcome) =>
         Assert.Equal(outcome, await Run($"DECLARE @p nvarchar(max) = N'{{\"a\":{value}}}'; SELECT a FROM OPENJSON(@p) WITH (a {type} '{mode} $.a');"));

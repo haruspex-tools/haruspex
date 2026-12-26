@@ -709,7 +709,7 @@ internal static partial class ParameterReads
                     return (Kinds.String, Kinds.Number | Kinds.Boolean);
                 case TypeFamily.String:
                     // Every scalar converts as its text, cut to n without an error: a string longer is lost.
-                    node.Strings.Add(StringOf(type.BuiltIn));
+                    node.Strings.Add(StringOf(type));
                     node.Numbers.Add(AnyNumber);
                     return (Kinds.Scalars, Kinds.None);
                 default:
@@ -1051,14 +1051,16 @@ internal static partial class ParameterReads
     private static readonly IrScalar Text4000 = new(IrScalarKind.String, null, null, new IrFacets(Length: new IrLength(4000, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Engine, "JSON_VALUE"))));
 
     /// <summary>
-    /// A string column's: at most n UTF-16 units, longer being cut, or any string for <c>max</c>. n counts bytes for
-    /// <c>char</c> and <c>varchar</c>, and a character the column keeps is at least one byte for each UTF-16 unit, so n units never
-    /// refuse a string the column keeps; it accepts some the column cuts, which moves the loss to the server.
+    /// A string column's: at most n UTF-16 units, longer being cut, or any string for <c>max</c> and <c>text</c>. One written with no length has
+    /// 1 (observed in <c>A_with_column_converts_a_value_from_its_json_text</c>). n counts bytes for <c>char</c> and <c>varchar</c>, and a character
+    /// the column keeps is at least one byte for each UTF-16 unit, so n units never refuse a string the column keeps; it accepts some the column
+    /// cuts, which moves the loss to the server.
     /// </summary>
-    private static IrScalar StringOf(SqlType declared)
+    private static IrScalar StringOf(ResolvedType type)
     {
-        if (declared.Arguments is not [var argument] || !int.TryParse(argument, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n))
+        if (type.Scalar is not { Length: > 0 and var n })
             return AnyString;
-        return new IrScalar(IrScalarKind.String, null, declared.ToString(), new IrFacets(Length: new IrLength(n, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Type, declared.ToString()))));
+        var declared = type.BuiltIn.ToString();
+        return new IrScalar(IrScalarKind.String, null, declared, new IrFacets(Length: new IrLength(n, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Type, declared))));
     }
 }

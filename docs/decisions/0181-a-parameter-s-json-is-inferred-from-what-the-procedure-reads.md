@@ -120,7 +120,8 @@ case-sensitive, and which forms of a strict read run and which don't (`TOP (1)` 
 `{"orderID": 3}` against a read of `$.orderId` is refused: no read keeps `orderID`.
 
 **A number or a boolean read as text is held to the text's length.** `OPENJSON … WITH (zone varchar(5))` takes `1234567` and
-keeps `12345`, and `varchar(3)` keeps `tru` of `true`, with no error (observed). So where every read of a place gives it as text
+keeps `12345`, and `varchar(3)` keeps `tru` of `true`, with no error (observed). A column written with no length,
+`varchar`, keeps one character (observed). So where every read of a place gives it as text
 of at most n characters, the generated schemas take a number whose text is at most n characters, `true` only where n is at least 4,
 and `false` only where n is at least 5. A JavaScript number is never more than 25 characters, so from there nothing is checked.
 The limit is that of the string beside the number (`IrTextLimit`), so the IR has no fact for it. JSON Schema has no keyword for the
