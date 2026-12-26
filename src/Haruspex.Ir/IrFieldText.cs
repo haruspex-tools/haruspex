@@ -23,6 +23,22 @@ public static class IrFieldText
     public const string JsonLeavesOutANumber = "SQL Server's type json leaves out a number past its range, and the keys after it, where the caller's ANSI_WARNINGS and ARITHABORT are off";
 
     /// <summary>
+    /// Why JSON in a parameter's inferred content (0.49) is any JSON, and what gives it a type. The IR doesn't record which read left it
+    /// so, and it is true of each: one that keeps the value whole, one of an array's elements themselves, and one of what holds it.
+    /// </summary>
+    public const string NotSaidByTheReads = "The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type.";
+
+    /// <summary>
+    /// The note on <paramref name="json"/>: which JSON it takes, and, in a parameter's inferred content (<paramref name="inferred"/>), why it
+    /// has no more of a type than that (<see cref="NotSaidByTheReads"/>).
+    /// </summary>
+    public static string AnyJson(IrAnyJson json, bool inferred)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        return (json.ObjectOrArray ? "Any JSON object or array." : "Any JSON value.") + (inferred ? " " + NotSaidByTheReads : "");
+    }
+
+    /// <summary>
     /// Why <paramref name="field"/>, a key that may be left out whatever its value (<see cref="IrPresence.Optional"/>), may be, in
     /// the words every emitter and <c>haruspex explain</c> use. In a document of one database, or for a combined field both
     /// databases give exactly as it is, it is a cause of that database's own: (0.28) the schema a column is declared with doesn't

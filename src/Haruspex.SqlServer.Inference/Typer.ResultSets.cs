@@ -42,7 +42,10 @@ internal sealed partial class Typer
         var name = column.ColumnDefinition.ColumnIdentifier.Value;
         var at = At(column);
         var notNull = column.Nullable is { Nullable: false };
-        return new RowColumn(name, DeclaredValue(SyntaxReader.Type(column.ColumnDefinition.DataType, search.Own), notNull, name, position, at), at);
+        return new RowColumn(name, DeclaredValue(SyntaxReader.Type(column.ColumnDefinition.DataType, search.Own), notNull, name, position, at), at)
+        {
+            Widths = column.ColumnDefinition.Collation is { } own ? NamedWidths(own.Value) : DatabaseWidths,
+        };
     }
 
     /// <summary>
@@ -82,7 +85,8 @@ internal sealed partial class Typer
         return new Row([.. table.Columns.Select(c => new RowColumn(
             c.Name,
             DeclaredValue(c.Type, SchemaRules.IsNeverNull(model, table, c), c.Name, position, c.At),
-            at))], null);
+            at)
+        { Widths = DeclaredWidths(c, DatabaseWidths) })], null);
     }
 
     /// <summary>
@@ -91,7 +95,17 @@ internal sealed partial class Typer
     /// <c>json_query</c> over a shorter string <c>nvarchar(4000)</c> at least. A value of the type <c>json</c> and a vector are
     /// neither, whatever text a driver makes of them.
     /// </summary>
-    private static SentType? Sent(RowColumn column)
+    private static SentType? Sent(RowColumn column) => TypeSent(column) is not { } sent ? null : sent with
+    {
+        Widths = column.Widths,
+
+        // A set matched under a collation holds what equals its items too, such as a full-width letter, which takes more bytes.
+        Values = column.Value.Shape is ScalarShape { Type.Facets.Values: { Match: IrExactMatch, Items: var items } } && items.All(i => i.IsString)
+            ? [.. items.Select(i => i.Text)]
+            : null,
+    };
+
+    private static SentType? TypeSent(RowColumn column)
     {
         var value = column.Value;
         var constant = column.MayBeConstantNull;

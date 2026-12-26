@@ -38,13 +38,13 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     public ZodExpression Type(IrType type, IrEncoding encoding) => Type(type, encoding, variants.Of(type));
 
     /// <summary>The schema of <paramref name="type"/>, refusing what <paramref name="refusal"/> says, which tells the variants of a union apart (<see cref="IrVariants"/>).</summary>
-    private ZodExpression Type(IrType type, IrEncoding encoding, IrVariantKeys? refusal) => type switch
+    private ZodExpression Type(IrType type, IrEncoding encoding, IrVariantKeys? refusal, EquatableArray<IrKeyRead>? reads = null) => type switch
     {
         IrScalar scalar => Scalar(scalar, encoding),
         IrArray array => Array(array, Type(array.Items, encoding, refusal?.Child(0))),
         IrTuple tuple => Z("tuple", new ArrayLiteral([.. tuple.Items.Select((e, i) => Nullable(Type(e.Type, encoding, refusal?.Child(i)), e.Nullable, e.Type))])),
         IrRecord record => Z("record", Z("string"), Nullable(Type(record.Values, encoding, refusal?.Child(0)), record.ValuesNullable, record.Values)),
-        IrUnion union => Variants(union, encoding, refusal),
+        IrUnion union => Variants(union, encoding, refusal, reads ?? []),
         IrRef reference => refusal is null ? Reference(reference) : Refusing(reference, refusal, encoding),
         IrImport import => new Name(import.Name),
 
@@ -53,8 +53,8 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
         IrJsonText => new Noted(Z("string"), new ZodNote("A string holding JSON.")),
 
         // z.json() accepts every value JSON.parse gives and nothing else (observed in the pinned Zod: ZodObservationTests).
-        IrAnyJson { ObjectOrArray: true } => new Noted(Z("union", new ArrayLiteral([Z("record", Z("string"), Z("json")), Z("array", Z("json"))])), new ZodNote("Any JSON object or array.")),
-        IrAnyJson => new Noted(Z("json"), new ZodNote("Any JSON value.")),
+        IrAnyJson { ObjectOrArray: true } json => new Noted(Z("union", new ArrayLiteral([Z("record", Z("string"), Z("json")), Z("array", Z("json"))])), new ZodNote(IrFieldText.AnyJson(json, sent))),
+        IrAnyJson json => new Noted(Z("json"), new ZodNote(IrFieldText.AnyJson(json, sent))),
         IrUnknownType unknown => new Noted(Z("unknown"), new ZodNote($"Not known ({IrWireNames.Of(unknown.Reason)}); the IR's unknowns say why.")),
     };
 
@@ -66,7 +66,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// (never null), a key that is kept as null is <c>.nullable()</c> (never absent), and a key that may be left out whatever its
     /// value, in a document combining two databases, is <c>.optional()</c> and <c>.nullable()</c> as well when it may be null.
     /// </summary>
-    public ZodExpression Field(IrField field, IrEncoding encoding) => Field(field, Type(field.Type, encoding));
+    public ZodExpression Field(IrField field, IrEncoding encoding) => Field(field, Type(field.Type, encoding, variants.Of(field.Type), field.Reads));
 
     /// <summary>A field's schema whose value is <paramref name="value"/>, with the field's presence and nullability.</summary>
     private static ZodExpression Field(IrField field, ZodExpression value)
@@ -102,25 +102,23 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// the other variants' objects have at the same place (<see cref="IrVariants"/>). An object takes the variant whose keys it has, and
     /// keeps them all. Keys no variant knows are still stripped (or refused, for strict objects), as everywhere else.
     /// </summary>
-    private ZodExpression Variants(IrUnion union, IrEncoding encoding, IrVariantKeys? refusal)
+    private ZodExpression Variants(IrUnion union, IrEncoding encoding, IrVariantKeys? refusal, EquatableArray<IrKeyRead> reads)
     {
-        var limit = sent ? IrTextLimit.Of(union) : null;
-        return Unions.Of(SupersetsFirst(union.Variants).Where(i => limit is null || !Lost(union.Variants[i], limit)).Select(i =>
-            Fitting(union.Variants[i], limit, Type(union.Variants[i], encoding, refusal?.Child(i)))));
+        var limit = sent ? IrTextLimit.Of(union, reads) : null;
+        return Unions.Of(SupersetsFirst(union.Variants).SelectMany(i => Fitting(union.Variants[i], limit, Type(union.Variants[i], encoding, refusal?.Child(i)), encoding)));
     }
 
-    /// <summary>Whether the text a variant is read as keeps no value of it: a boolean read as fewer than four characters.</summary>
-    private static bool Lost(IrType variant, IrTextLimit limit) => variant is IrScalar { Kind: IrScalarKind.Boolean } && !limit.Keeps(true);
-
     /// <summary>
-    /// A variant of a union in JSON a caller sends, which the procedure reads as text of at most <paramref name="limit"/>'s length
-    /// (<see cref="IrTextLimit"/>): a number whose text fits, and of the booleans only <c>true</c> where <c>false</c> is a character too long.
+    /// A variant of a union in JSON a caller sends, as what the procedure's reads keep of it (<see cref="IrTextLimit"/>): a number that a type it is
+    /// read as holds, or whose text fits the text it is read as; and of the booleans both, or only <c>true</c> where <c>false</c> is a
+    /// character too long, or none where that text has fewer than four.
     /// </summary>
-    private static ZodExpression Fitting(IrType variant, IrTextLimit? limit, ZodExpression schema) => (variant, limit) switch
+    private IEnumerable<ZodExpression> Fitting(IrType variant, IrTextLimit? limit, ZodExpression schema, IrEncoding encoding) => (variant, limit) switch
     {
-        (IrScalar { Kind: IrScalarKind.Number }, { CutsANumber: true }) => Facets.TextAtMost(schema, limit),
-        (IrScalar { Kind: IrScalarKind.Boolean }, { }) when !limit.Keeps(false) => Z("literal", new ZodExpression.Boolean(true)),
-        _ => schema,
+        (IrScalar { Kind: IrScalarKind.Number }, { CutsANumber: true }) => [.. limit.Numbers.Select(n => Scalar(n, encoding)), Facets.TextAtMost(schema, limit)],
+        (IrScalar { Kind: IrScalarKind.Boolean }, { }) when !limit.Keeps(true) => [],
+        (IrScalar { Kind: IrScalarKind.Boolean }, { }) when !limit.Keeps(false) => [Z("literal", new ZodExpression.Boolean(true))],
+        _ => [schema],
     };
 
     /// <summary>
@@ -132,7 +130,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     {
         List<ZodProperty> properties =
         [
-            .. refusal.Fields.Where(f => !f.AsDeclared).Select(f => new ZodProperty(f.Key, Field(f.Field, Type(f.Field.Type, encoding, f.Refusal)))),
+            .. refusal.Fields.Where(f => !f.AsDeclared).Select(f => new ZodProperty(f.Key, Field(f.Field, Type(f.Field.Type, encoding, f.Refusal, f.Field.Reads)))),
             .. refusal.Keys.Select(k => new ZodProperty(k, Z("never").Then("optional"))),
         ];
         var schema = properties.Count == 0 ? Reference(reference) : Reference(reference).Then("extend", new ObjectLiteral([.. properties]));

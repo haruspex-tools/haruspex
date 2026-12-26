@@ -101,10 +101,10 @@ export const MaybePlaceResult2RowSchema = z.object({
 export type MaybePlaceResult2Row = z.infer<typeof MaybePlaceResult2RowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape4f8641 = z.strictObject({
+const shape49304b = z.strictObject({
   sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number().refine((value) => String(value).length <= 20, { error: "A number of more than 20 characters, which varchar(20) doesn't keep whole" }), z.boolean()]).nullable().optional(),
   qty: z.union([z.string(), z.int().min(-32768).max(32767)]).nullable().optional(),
-  /** Any JSON object or array. */
+  /** Any JSON object or array. The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type. */
   packing: z.union([z.record(z.string(), z.json()), z.array(z.json())]).nullable().optional(),
 })
 
@@ -116,7 +116,7 @@ const shape4f8641 = z.strictObject({
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain MaybePlaceLines packing
  */
-export const MaybePlaceLinesSchema = shape4f8641
+export const MaybePlaceLinesSchema = shape49304b
 export type MaybePlaceLines = z.infer<typeof MaybePlaceLinesSchema>
 
 /**
@@ -127,7 +127,7 @@ export type MaybePlaceLines = z.infer<typeof MaybePlaceLinesSchema>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain MaybePlaceLines2 packing
  */
-export const MaybePlaceLines2Schema = shape4f8641
+export const MaybePlaceLines2Schema = shape49304b
 export type MaybePlaceLines2 = z.infer<typeof MaybePlaceLines2Schema>
 
 /** crate.maybe_place: its parameters, checked before anything is sent. */

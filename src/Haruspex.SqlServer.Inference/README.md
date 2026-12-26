@@ -970,7 +970,8 @@ is observed in `tests/Haruspex.DifferentialTests/ExecObservationTests.ResultSets
   the reason `nullable-column`. The callee's own column proves nothing of the declared one: a conversion is between them.
 - **A string column takes the database's collation**, or its own `COLLATE`
   (`A_declared_string_column_takes_the_databases_collation_unless_it_says_another`). It changes no value's type, so the IR
-  doesn't record it.
+  doesn't record it. It decides how many bytes a
+  character takes, which only a warning reads (below).
 - **`AS OBJECT` and `AS TYPE`** declare a table's or a table type's columns: their names, types and `NOT NULL`, as the
   server's metadata gives them; a CHECK constraint is not enforced on what arrives, so it gives no facet
   (`As_object_and_as_type_take_the_columns_of_a_table_or_a_table_type_and_as_for_xml_one_ntext_column`). A view's or a
@@ -1006,9 +1007,15 @@ What becomes of each type sent through each declared one is `SentConversion`'s, 
 server may fold to a constant NULL, which converts to any type (`Typer.ConstantNulls.cs`;
 `A_constant_null_and_a_path_not_taken_fail_no_call_and_any_other_null_does`). Such are a NULL written in the column, a `TRY_CAST` of a constant that
 doesn't convert, a column of a derived table, CTE or `VALUES` list that nothing gives a type, and the left query's column of an `EXCEPT` or `INTERSECT`.
-A table's column, a variable, an aggregate and a window function never are, whatever they hold. A nullable expression no rule there names is warned of nothing either. Lengths are compared as declared, so text
-cut only because its characters take more bytes in the declared column's code page isn't reported
-(`Text_through_a_type_as_long_as_its_own_is_cut_only_where_its_characters_take_more_bytes_in_the_declared_code_page`).
+A table's column, a variable, an aggregate and a window function never are, whatever they hold. A nullable expression no rule there names is warned of nothing either.
+
+Text may be cut by a `varchar` as long as its own, since one unit of its length may take more bytes in the declared column's collation: 3 in UTF-8,
+and 2 in a double-byte code page (`Each_code_page_takes_as_many_bytes_for_a_character_as_haruspex_allows`). So the callee's length is multiplied by
+those (`SentConversion.BytesThatCut`), and where the product is longer the warning says that the value may be cut
+(`Text_is_cut_by_the_bytes_of_the_declared_collation_where_haruspex_says_it_may_be`). Both collations have to be known, but for national text, where
+the declared column's is enough. A value known exactly is counted by its own characters: its bytes in UTF-8, and in a double-byte code page 1 for each ASCII
+character and 2 for any other. Some others take 1 there, such as a half-width katakana or an `é`, which becomes an `e`, so such a value may be warned of though the
+server cuts nothing (`A_literal_whose_characters_take_one_byte_in_a_double_byte_page_is_warned_of_though_it_is_not_cut`).
 
 ### `INSERT … EXEC`
 
@@ -2997,9 +3004,10 @@ outer join's ON proves its columns as it proves an aliased one's
   So it has its type's facets, and is nullable with `json-null-or-absent`: NULL where the JSON holds `null` or, under a lax path,
   where nothing is there or an object or array stands where a scalar is declared.
 - **`strict` does not make a column non-null**, as it might seem to: it turns a missing
-  property into an error (13608), but a JSON `null` under a strict path is still NULL
+  property into an error (13608), but a JSON `null` under a strict path is still NULL, unless the document is of type `json`, where it is 13608 too
   (`Openjson_with_columns_are_of_their_declared_types_and_null_for_a_missing_path_or_a_json_null`,
-  `Openjson_with_a_strict_path_that_is_missing_is_an_error_not_a_null`). Whether the document holds `null` is the data's.
+  `Openjson_with_a_strict_path_that_is_missing_is_an_error_not_a_null`,
+  `A_null_key_read_by_a_strict_column_fails_from_a_json_parameter_and_not_from_a_string`). Whether the document holds `null` is the data's.
 - **`AS JSON`** (only on `nvarchar(max)`, 13618) holds an object or array, or NULL for a scalar, a missing path or a JSON
   `null`; `FOR JSON` nests it as JSON (`Openjson_as_json_is_nvarchar_max_holding_an_object_or_array_that_nests_as_json`). Its
   shape is in the data, so it is live JSON of unknown shape (`json-shape-unknown`), as a `json` column is: JSON text in a
@@ -3304,14 +3312,16 @@ inferred the same way, for its callers. The schema refuses a value only where a 
 - **What each read keeps** is a tree of the paths read (`ParameterReads.Node`): each place keeps the kinds some read of it gives back unchanged,
   with their facets (a string's length, a number's range), and fails on the kinds a read certain to run fails on there. A `WITH`
   column keeps what converts from its JSON text by its type (`OpenJsonRead.Converted`, from the observed table of conversions); a string where
-  only some strings convert is kept, since a pattern would have to match the server's conversion exactly.
+  only some strings convert is kept, since a pattern would have to match the server's conversion exactly. A read keeps a place whole only where the
+  statement may read what it returns (`RowsetColumnsRead`): the `value` of an `OPENJSON` without `WITH`, or a column `AS JSON`. A count or a
+  test for a row keeps nothing (`An_openjson_whose_value_is_never_read_returns_nothing_of_a_key`).
 - **Certain to run**: a statement of the body's own list, with nothing before it that may end the body quietly
   (`ParameterReads.MayEndQuietly`), whose read is either `OPENJSON` as its query's only source with no `WHERE`, `HAVING`, `TOP`, `OFFSET` or CTE
   (`ParameterReads.OnlySource`), or the whole value of a `SET`, a `DECLARE` or a select list with no `FROM` (`ParameterReads.WholeValue`). A strict read certain
   to run makes its key required. A `SET ROWCOUNT` before it, of a literal or a variable, may stop the query before the item a
   strict read fails on, so it ends what is certain; the caller's own session is taken to run with `ROWCOUNT` 0.
 - **The shape.** Each place gives the variants it keeps, less those it fails on: a string, a number, a boolean, an object of the
-  keys read (closed, unless a read keeps it whole), an array of the row object. A root read by `OPENJSON … WITH` is the object
+  keys read (closed, unless a read keeps it whole or returns the names of its keys), an array of the row object. A root read by `OPENJSON … WITH` is the object
   or an array of it, and where its rows require a key, the empty object too: `OPENJSON … WITH` reads no row from `{}`, so the
   key is never read there. A read of the object's own key that fails on `{}` takes that variant away. A place that keeps `null` is nullable, with the reason `parameter` naming the read.
 - **What stays a string.** Any other use of the parameter, the first in the body (`IrNotInferredBecause.OtherUse`); a test of it
@@ -3528,8 +3538,8 @@ A recursive node or an unknown is not walked, and the function falls back to its
 | `JSON_VALUE` | NULL | NULL under lax, an error under strict | an object or array, or text past 4,000 UTF-16 code units: NULL under lax, an error under strict | `nvarchar(4000)`, the scalar's text |
 | `json_query` with a path | NULL | NULL under lax, an error under strict | a scalar: NULL under lax, an error under strict | the object or array there, live JSON |
 | `OPENJSON` at a row path | no rows | no rows under lax, an error under strict | a scalar: no rows under lax, an error under strict | rows of the object or array there |
-| `OPENJSON … WITH`, a scalar column | NULL | NULL under lax, an error under strict | an object or array: NULL under lax, an error under strict | its declared SQL type |
-| `OPENJSON … WITH`, an `AS JSON` column | NULL | NULL under lax, an error under strict | a scalar: NULL under lax, an error under strict | the object or array there, live JSON |
+| `OPENJSON … WITH`, a scalar column | NULL, or an error under strict from the type `json` | NULL under lax, an error under strict | an object or array: NULL under lax, an error under strict | its declared SQL type |
+| `OPENJSON … WITH`, an `AS JSON` column | NULL, or an error under strict from the type `json` | NULL under lax, an error under strict | a scalar: NULL under lax, an error under strict | the object or array there, live JSON |
 
 - **`JSON_VALUE` gives a scalar's text** (`Json_value_gives_null_for_what_it_cannot_return_under_lax_and_errs_under_strict`,
   `Json_value_of_a_number_is_its_text_as_written`, `Json_value_counts_its_4000_characters_in_utf_16_code_units_after_unescaping`,

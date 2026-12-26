@@ -1,4 +1,5 @@
 using System.Globalization;
+using Haruspex.Collections;
 
 namespace Haruspex.Ir;
 
@@ -107,6 +108,26 @@ public static class IrClaimText
     {
         var sql = type is IrScalar { Sql: { } written } ? ", " + written : "";
         return Type(type) + sql + (nullable ? ", nullable" : "");
+    }
+
+    /// <summary>
+    /// How a key of a parameter's JSON is read: <c>varchar(3) by a WITH column (certain to run) or part of an object kept whole</c>, or
+    /// <c>not said</c> where the document doesn't give its reads.
+    /// </summary>
+    public static string Reads(EquatableArray<IrKeyRead> reads)
+    {
+        ArgumentNullException.ThrowIfNull(reads);
+        return reads.Count == 0 ? "not said" : string.Join(" or ", reads.Select(One));
+
+        static string One(IrKeyRead read) => read.By switch
+        {
+            IrKeyReadBy.WithColumn => $"{(read.Type is { } type ? As(type) : "an unknown type")}{(read.Collation is { } collation ? " collated " + collation : "")} by a WITH column",
+            IrKeyReadBy.JsonValue => $"{(read.Type is { } type ? As(type) : "text")} by JSON_VALUE",
+            IrKeyReadBy.Object => "part of an object kept whole",
+        } + (read.Certain ? " (certain to run)" : "");
+
+        // The SQL type says all of it but the encoding a length in bytes is counted in, which the collation decides.
+        static string As(IrScalar type) => (type.Sql ?? Type(type)) + (type.Facets?.Length is { Encoding: not IrByteEncoding.Unknown } length ? $", {Length(length)}" : "");
     }
 
     /// <summary>

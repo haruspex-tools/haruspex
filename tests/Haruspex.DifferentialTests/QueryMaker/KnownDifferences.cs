@@ -8,7 +8,9 @@ namespace Haruspex.DifferentialTests.QueryMaker;
 /// <summary>
 /// Broken claims that the documentation gives as limits, which a batch counts apart instead of reporting as findings, so that a
 /// new finding stands out. The check still runs: a claim is set aside only when its shape is the limit's, and every other is
-/// reported. A bug is never set aside here: it is a case in <c>cases/</c> (README.md), replayed by the suite.
+/// reported. It is set aside only where haruspex warns of it too, by HAR2111 (decision 0240): several objects that no warning
+/// speaks of are a finding. The warning is looked for in the whole procedure, not at the query. A bug is never set aside here:
+/// it is a case in <c>cases/</c> (README.md), replayed by the suite.
 /// </summary>
 internal static class KnownDifferences
 {
@@ -28,9 +30,18 @@ internal static class KnownDifferences
 
     /// <summary>
     /// The known cause of a broken claim, or null: only JSON text that is several values, as a result the IR claims no bound
-    /// on the rows of, or as a column's text that is objects separated by commas, two or more, and nothing else.
+    /// on the rows of, or as a column's text that is objects separated by commas, two or more, and nothing else. A set that fits none
+    /// of its several types has a known cause when all it breaks of one of them has: that is the type of the statement it came from.
     /// </summary>
-    public static string? Of(Validation.Violation violation, IrObject target)
+    public static string? Of(Validation.Violation violation, Inferred inferred)
+    {
+        if (!inferred.SeveralObjects || inferred.Object is not { } target)
+            return null;
+        return OfOne(violation, target)
+            ?? violation.OfOtherTypes.Select(o => o.Select(v => OfOne(v, target)).ToList()).FirstOrDefault(o => !o.Contains(null))?[0];
+    }
+
+    private static string? OfOne(Validation.Violation violation, IrObject target)
     {
         if (violation.Claim == "a string holding JSON" && SeveralObjects(violation.Text ?? Quoted(violation.Value)))
             return WithoutArrayWrapperColumn;

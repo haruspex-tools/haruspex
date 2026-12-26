@@ -1,0 +1,748 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/mark_crate.sql": "1bb5c05ab898685807ca3965e82722224c12423dde9cf0182897d42adb810fc6"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.mark_crate",
+      "name": "MarkCrate",
+      "kind": "procedure",
+      "at": "procedures/mark_crate.sql:3:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@mark",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "inferredContent": {
+            "kind": "union",
+            "variants": [
+              {
+                "ref": "MarkCrateMark"
+              },
+              {
+                "kind": "array",
+                "items": {
+                  "ref": "MarkCrateMark2"
+                },
+                "itemsNullable": true,
+                "itemsNullableBecause": [
+                  {
+                    "rule": "parameter",
+                    "at": "procedures/mark_crate.sql:7:10",
+                    "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+                  }
+                ]
+              }
+            ]
+          },
+          "hasDefault": false,
+          "output": false
+        },
+        {
+          "name": "@numbered",
+          "type": {
+            "kind": "boolean",
+            "sql": "bit"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "MarkCrateResult1Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        },
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "MarkCrateResult2Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
+            {
+              "rule": "not-run",
+              "at": "procedures/mark_crate.sql:15:9"
+            }
+          ],
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "MarkCrateMark": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.mark_crate",
+        "path": "parameters.@mark<json>"
+      },
+      "fields": [
+        {
+          "name": "owner",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "maxLength": {
+                  "value": 4000,
+                  "unit": "utf16",
+                  "from": {
+                    "engine": "JSON_VALUE"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/mark_crate.sql:15:48",
+              "detail": "JSON_VALUE(@mark, '$.owner') reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(3)",
+                "maxLength": {
+                  "value": 3,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(3)"
+                  }
+                }
+              },
+              "certain": true
+            },
+            {
+              "by": "json-value",
+              "type": {
+                "kind": "string",
+                "sql": "nvarchar(4000)",
+                "maxLength": {
+                  "value": 4000,
+                  "unit": "utf16",
+                  "from": {
+                    "engine": "JSON_VALUE"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "code",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/mark_crate.sql:7:10",
+              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "number",
+                "format": "int32",
+                "sql": "int",
+                "min": {
+                  "value": -2147483648,
+                  "inclusive": true,
+                  "from": {
+                    "type": "int"
+                  }
+                },
+                "max": {
+                  "value": 2147483647,
+                  "inclusive": true,
+                  "from": {
+                    "type": "int"
+                  }
+                }
+              }
+            },
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(3)",
+                "maxLength": {
+                  "value": 3,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(3)"
+                  }
+                }
+              },
+              "certain": true
+            }
+          ]
+        },
+        {
+          "name": "tracking",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/mark_crate.sql:7:10",
+              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "nvarchar(3)",
+                "maxLength": {
+                  "value": 3,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "nvarchar(3)"
+                  }
+                }
+              },
+              "certain": true
+            },
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "uuid",
+                "sql": "uniqueidentifier"
+              }
+            }
+          ]
+        },
+        {
+          "name": "sealed",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/mark_crate.sql:7:10",
+              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "boolean",
+                "sql": "bit"
+              }
+            },
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(3)",
+                "maxLength": {
+                  "value": 3,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(3)"
+                  }
+                }
+              },
+              "certain": true
+            }
+          ]
+        }
+      ]
+    },
+    "MarkCrateMark2": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.mark_crate",
+        "path": "parameters.@mark<json>[]"
+      },
+      "fields": [
+        {
+          "name": "code",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/mark_crate.sql:7:10",
+              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "number",
+                "format": "int32",
+                "sql": "int",
+                "min": {
+                  "value": -2147483648,
+                  "inclusive": true,
+                  "from": {
+                    "type": "int"
+                  }
+                },
+                "max": {
+                  "value": 2147483647,
+                  "inclusive": true,
+                  "from": {
+                    "type": "int"
+                  }
+                }
+              }
+            },
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(3)",
+                "maxLength": {
+                  "value": 3,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(3)"
+                  }
+                }
+              },
+              "certain": true
+            }
+          ]
+        },
+        {
+          "name": "tracking",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/mark_crate.sql:7:10",
+              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "nvarchar(3)",
+                "maxLength": {
+                  "value": 3,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "nvarchar(3)"
+                  }
+                }
+              },
+              "certain": true
+            },
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "uuid",
+                "sql": "uniqueidentifier"
+              }
+            }
+          ]
+        },
+        {
+          "name": "sealed",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/mark_crate.sql:7:10",
+              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "boolean",
+                "sql": "bit"
+              }
+            },
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(3)",
+                "maxLength": {
+                  "value": 3,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(3)"
+                  }
+                }
+              },
+              "certain": true
+            }
+          ]
+        },
+        {
+          "name": "owner",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(3)",
+                "maxLength": {
+                  "value": 3,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(3)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/mark_crate.sql:7:10",
+              "detail": "OPENJSON(@mark) WITH ( code varchar(3) '$.code', tracking nvarchar(3) '$.trac... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(3)",
+                "maxLength": {
+                  "value": 3,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(3)"
+                  }
+                }
+              },
+              "certain": true
+            }
+          ]
+        }
+      ]
+    },
+    "MarkCrateResult1Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.mark_crate",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "code",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(3)",
+            "maxLength": {
+              "value": 3,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(3)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/mark_crate.sql:8:9"
+            }
+          ]
+        },
+        {
+          "name": "tracking",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(3)",
+            "maxLength": {
+              "value": 3,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(3)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/mark_crate.sql:9:9"
+            }
+          ]
+        },
+        {
+          "name": "sealed",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(3)",
+            "maxLength": {
+              "value": 3,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(3)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/mark_crate.sql:10:9"
+            }
+          ]
+        },
+        {
+          "name": "owner",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(3)",
+            "maxLength": {
+              "value": 3,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(3)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/mark_crate.sql:11:9"
+            }
+          ]
+        }
+      ]
+    },
+    "MarkCrateResult2Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.mark_crate",
+        "path": "results[1][]"
+      },
+      "fields": [
+        {
+          "name": "number",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/mark_crate.sql:17:13"
+            }
+          ]
+        },
+        {
+          "name": "tracking_id",
+          "type": {
+            "kind": "uuid",
+            "sql": "uniqueidentifier"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/mark_crate.sql:18:13"
+            }
+          ]
+        },
+        {
+          "name": "is_sealed",
+          "type": {
+            "kind": "boolean",
+            "sql": "bit"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/mark_crate.sql:19:13"
+            }
+          ]
+        },
+        {
+          "name": "owner_name",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/mark_crate.sql:15:48"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}
