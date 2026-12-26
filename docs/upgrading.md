@@ -246,6 +246,10 @@ examples of what 0.1.0 does, not all of it:
     `SELECT DATABASEPROPERTYEX(DB_NAME(), 'Collation')` gives. Only a collation whose characters are wider keeps a length
     longer than before, since SQL Server's is
     ([decision 0243](decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md)).
+  - **A column that is only `NULL`** was read as an `int` through a derived table, a CTE or a `VALUES` list, so `ISNULL(d.n, 'abc')` over
+    `(SELECT NULL AS n) AS d` was claimed an `int`, and generated code refused the row. It is now a `varchar(3)`, as SQL Server returns it. `ABS`, `ROUND` and the
+    like of a `NULL` are now a `float`, and not an `int`. A module that uses such a column where SQL Server refuses a `NULL`, as in `SUM(d.n)`, is now said to be refused
+    ([decision 0258](decisions/0258-a-column-that-is-only-null-is-the-null-literal-to-what-reads-it.md)).
   - **JSON text that may take another collation** was still read as JSON, and is now a string too. A parameter, a variable or an expression
     combined with a `varchar` column takes the column's collation, whose code page may turn a character into a quotation mark. It happens
     unless both are known to be of the database's collation, which a column read through a view, a derived table or a subquery isn't. Declare

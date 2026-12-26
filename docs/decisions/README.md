@@ -216,6 +216,7 @@ no record was deleted to make them.
 | [0249](0249-a-document-is-json-only-where-no-value-may-be-written-raw.md) | 24 Dec 2026 | A document is JSON only where no value may be written raw |
 | [0250](0250-advice-is-given-for-the-place-as-well-as-the-reason.md) | 24 Dec 2026 | Advice is given for the place as well as the reason |
 | [0253](0253-each-key-of-a-parameter-s-json-lists-its-reads.md) | 25 Dec 2026 | Each key of a parameter's JSON lists its reads |
+| [0258](0258-a-column-that-is-only-null-is-the-null-literal-to-what-reads-it.md) | 26 Dec 2026 | A column that is only `NULL` is the `NULL` literal to what reads it |
 
 ## Writing a record
 

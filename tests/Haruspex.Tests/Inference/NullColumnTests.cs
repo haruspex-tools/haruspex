@@ -78,6 +78,14 @@ public class NullColumnTests
     [InlineData("d.n % 1e0", "402")]
     [InlineData("d.n << 1", "8116")]
     [InlineData("SUBSTRING(d.n, 1, 2)", "8116")]
+    // Each of these is a float.
+    [InlineData("ABS(d.n) % 1", "402")]
+    [InlineData("CEILING(d.n) % 1", "402")]
+    [InlineData("FLOOR(d.n) % 1", "402")]
+    [InlineData("SIGN(d.n) % 1", "402")]
+    [InlineData("RADIANS(d.n) % 1", "402")]
+    [InlineData("DEGREES(d.n) % 1", "402")]
+    [InlineData("ROUND(d.n, 1) % 1", "402")]
     [InlineData("MAX(d.n) OVER ()", "8117")]
     [InlineData("SUM(d.n)", "8117")]
     [InlineData("COUNT(d.n)", "8117")]
@@ -104,19 +112,34 @@ public class NullColumnTests
     [InlineData("(SELECT NULL AS n, 1 AS k, 2 AS v) AS s PIVOT (MAX(v) FOR k IN ([1], [2])) AS d", "varchar(3)")]
     [InlineData("(SELECT NULL AS n, 1 AS k, 2 AS v) AS s UNPIVOT (val FOR col IN (k, v)) AS d", "varchar(3)")]
     // Something gives these a type, and ISNULL keeps it.
-    [InlineData("(SELECT NULL AS n UNION ALL SELECT 5) AS d", "int")]
-    [InlineData("(VALUES (NULL), (5)) AS d (n)", "int")]
+    [InlineData("(SELECT NULL AS n UNION ALL SELECT 5) AS d", "int null")]
+    [InlineData("(VALUES (NULL), (5)) AS d (n)", "int null")]
     [InlineData("(SELECT CAST(NULL AS varchar(9)) AS n) AS d", "varchar(9)")]
     [InlineData("(SELECT -e.n AS n FROM (SELECT NULL AS n) AS e) AS d", "int null")]
     [InlineData("(SELECT (SELECT NULL) AS n) AS d", "int null")]
     [InlineData("dbo.hole AS d", "int null")]
     [InlineData("dbo.gap() AS d", "int null")]
     public void Each_source_gives_the_literal_unless_it_gives_a_type(string source, string type) =>
-        Assert.Equal(type, Typed($"SELECT ISNULL(d.n, {(type == "int" ? "7" : "'abc'")}) AS x FROM {source}"));
+        Assert.Equal(type, Typed($"SELECT ISNULL(d.n, 'abc') AS x FROM {source}"));
+
+    [Theory]
+    // The server takes each, since something makes the column an int; over a column that is only NULL it refuses it (8117).
+    [InlineData("SELECT SUM(d.n) AS x FROM dbo.hole AS d")]
+    [InlineData("SELECT SUM(d.n) AS x FROM dbo.gap() AS d")]
+    [InlineData("SELECT SUM(d.n) AS x FROM (SELECT NULL AS n UNION ALL SELECT 5) AS d")]
+    [InlineData("SELECT SUM(d.n) AS x FROM (VALUES (NULL), (5)) AS d (n)")]
+    [InlineData("SELECT SUM(d.n) AS x FROM (SELECT -e.n AS n FROM (SELECT NULL AS n) AS e) AS d")]
+    [InlineData("SELECT SUM(d.n) AS x FROM (SELECT (SELECT NULL) AS n) AS d")]
+    [InlineData("WITH d (n, i) AS (SELECT NULL, 1 UNION ALL SELECT d.n, d.i + 1 FROM d WHERE d.i < 3) SELECT SUM(d.n) AS x FROM d")]
+    public void A_column_given_a_type_is_refused_nothing(string query)
+    {
+        var outcome = InferProcedure.Inferred("dbo.p", ("modules.sql", Modules), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{query};"));
+        Assert.DoesNotContain(outcome.Diagnostics, d => d.Code == InferenceCodes.RefusedObject);
+    }
 
     [Theory]
     [InlineData("WITH d AS (SELECT NULL AS n) SELECT ISNULL(d.n, 'abc') AS x FROM d", "varchar(3)")]
-    [InlineData("WITH d (n, i) AS (SELECT NULL, 1 UNION ALL SELECT d.n, d.i + 1 FROM d WHERE d.i < 3) SELECT ISNULL(d.n, 7) AS x FROM d", "int")]
+    [InlineData("WITH d (n, i) AS (SELECT NULL, 1 UNION ALL SELECT d.n, d.i + 1 FROM d WHERE d.i < 3) SELECT ISNULL(d.n, 'abc') AS x FROM d", "int null")]
     [InlineData("SELECT NULL AS x UNION ALL SELECT NULL", "int null")]
     [InlineData("SELECT NULL AS x INTERSECT SELECT NULL", "int null")]
     [InlineData("SELECT d.n AS x FROM (SELECT NULL AS n) AS d UNION ALL SELECT 'abc'", "varchar(3) null")]

@@ -2084,6 +2084,7 @@ observed in each position before it was typed (`CaseObservationTests`):
 
 ## A column that is only `NULL`
 
+([Decision 0258](../../docs/decisions/0258-a-column-that-is-only-null-is-the-null-literal-to-what-reads-it.md).)
 SQL Server gives no type to a column of a query that is only `NULL`: what reads it takes it for the `NULL` literal, so over
 `(SELECT NULL AS n) AS d`, `ISNULL(d.n, 'abc')` is a `varchar(3)`. `BareNull` says which expressions are one, each observed at compatibility 100,
 130 and 170 (`A_column_that_is_only_null_is_the_null_literal_to_what_reads_it_unless_something_gives_it_a_type`):

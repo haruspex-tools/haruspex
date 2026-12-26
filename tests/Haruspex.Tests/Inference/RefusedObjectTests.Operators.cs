@@ -36,6 +36,11 @@ public partial class RefusedObjectTests
     [InlineData(180, "w.bt + w.bt", "402")]
     [InlineData(null, "w.bt + w.bt", "402, or 8117 at compatibility level 100")]
     [InlineData(null, "w.f % 2", "402")]
+    // At 100 the server takes a datetime and a date added, so with no level known nothing is said.
+    [InlineData(100, "CAST(w.d AS datetime) + w.d", null)]
+    [InlineData(110, "CAST(w.d AS datetime) + w.d", "402")]
+    [InlineData(170, "w.d + CAST(w.d AS datetime)", "402")]
+    [InlineData(null, "CAST(w.d AS datetime) + w.d", null)]
     // Below 100 nothing was observed.
     [InlineData(90, "w.f % 2", null)]
     public void What_an_operator_is_refused_with_is_the_level_s(int? level, string expression, string? error)
