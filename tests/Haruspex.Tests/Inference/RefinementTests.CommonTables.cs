@@ -11,6 +11,12 @@ public partial class RefinementTests
 {
     private const string OneOf = "SELECT t.id, t.n FROM dbo.t AS t WHERE t.id = @x";
 
+    /// <summary>What a body begins with to hold the row that <see cref="OneOf"/> reads.</summary>
+    private const string RowHeld = """
+        SET XACT_ABORT ON; SET TRANSACTION ISOLATION LEVEL READ COMMITTED; BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.t WITH (HOLDLOCK) WHERE id = @x) THROW 50000, 'none', 1;
+        """;
+
     /// <summary>The ways of reading a query, each with the CTE or the derived table for <c>{r}</c>, and how many rows it gives of a query that is one, at most one or many.</summary>
     private static readonly (string Reader, Func<IrCardinality, IrCardinality> Gives)[] ReadersOfOne =
     [
@@ -91,25 +97,52 @@ public partial class RefinementTests
     [InlineData("WITH (FORCESCAN)", IrCardinality.Many, true)]
     public void A_hint_on_a_cte_s_name_may_miss_the_row_a_guard_holds(string hint, IrCardinality rows, bool nullable)
     {
-        const string guard = """
-            SET XACT_ABORT ON; SET TRANSACTION ISOLATION LEVEL READ COMMITTED; BEGIN TRANSACTION;
-            IF NOT EXISTS (SELECT 1 FROM dbo.t WITH (HOLDLOCK) WHERE id = @x) THROW 50000, 'none', 1;
-            """;
         Assert.All(
             (string[])[$"WITH c AS ({OneOf}) SELECT c.n FROM c {hint}", $"WITH b AS ({OneOf}), c AS (SELECT b.n FROM b) SELECT c.n FROM c {hint}", $"WITH b AS ({OneOf}), c AS (SELECT b.n FROM b {hint}) SELECT c.n FROM c", $"WITH c AS (SELECT d.n FROM ({OneOf}) AS d) SELECT c.n FROM c {hint}"],
-            query => Assert.Equal(rows, Results(Procedure($"{guard}\n{query}; COMMIT;", "@x int"))[^1].Cardinality));
+            query => Assert.Equal(rows, Results(Procedure($"{RowHeld}\n{query}; COMMIT;", "@x int"))[^1].Cardinality));
 
         // An APPLY of the CTE leaves the outer row alone where the CTE has none.
-        var applied = Field(Procedure($"{guard}\nWITH c AS (SELECT t.id FROM dbo.t AS t WHERE t.id = @x) SELECT c.id FROM dbo.u AS u OUTER APPLY c {hint}; COMMIT;", "@x int"), "id");
+        var applied = Field(Procedure($"{RowHeld}\nWITH c AS (SELECT t.id FROM dbo.t AS t WHERE t.id = @x) SELECT c.id FROM dbo.u AS u OUTER APPLY c {hint}; COMMIT;", "@x int"), "id");
         Assert.Equal(nullable, applied.NullableBecause.Count > 0);
 
         // So where the CTE's row may also come twice, for a subquery of its own that looks a row up.
-        var twice = Field(Procedure($"{guard}\nWITH c AS (SELECT t.id, (SELECT s.note FROM dbo.u AS s WHERE s.id = t.n) AS note FROM dbo.t AS t WHERE t.id = @x) SELECT c.id FROM dbo.u AS u OUTER APPLY c {hint}; COMMIT;", "@x int"), "id");
+        var twice = Field(Procedure($"{RowHeld}\nWITH c AS (SELECT t.id, (SELECT s.note FROM dbo.u AS s WHERE s.id = t.n) AS note FROM dbo.t AS t WHERE t.id = @x) SELECT c.id FROM dbo.u AS u OUTER APPLY c {hint}; COMMIT;", "@x int"), "id");
         Assert.Equal(nullable, twice.NullableBecause.Count > 0);
 
         // An aggregate is one row whatever the guard found, over the guard's row too.
-        Assert.Equal(IrCardinality.One, Results(Procedure($"{guard}\nWITH b AS ({OneOf}), c AS (SELECT COUNT(*) AS n FROM b) SELECT c.n FROM c {hint}; COMMIT;", "@x int"))[^1].Cardinality);
+        Assert.Equal(IrCardinality.One, Results(Procedure($"{RowHeld}\nWITH b AS ({OneOf}), c AS (SELECT COUNT(*) AS n FROM b) SELECT c.n FROM c {hint}; COMMIT;", "@x int"))[^1].Cardinality);
     }
+
+    /// <summary>The hint reaches what the CTE's own columns read too, however deep: there the row the guard holds may be missed as well.</summary>
+    [Theory]
+    [InlineData("SELECT (SELECT t.id FROM dbo.t AS t WHERE t.id = @x) AS r")]
+    [InlineData("SELECT ISNULL((SELECT t.id FROM dbo.t AS t WHERE t.id = @x), NULL) AS r")]
+    [InlineData("SELECT (SELECT t.id FROM dbo.t AS t WHERE t.id = @x) AS r FROM dbo.u AS u")]
+    [InlineData("SELECT (SELECT t.id FROM dbo.t AS t WHERE t.id = @x FOR JSON PATH) AS r")]
+    [InlineData("SELECT x.id AS r FROM dbo.u AS u OUTER APPLY (SELECT t.id FROM dbo.t AS t WHERE t.id = @x) AS x")]
+    public void A_hint_on_a_cte_s_name_may_miss_a_guard_s_row_that_its_columns_read(string query)
+    {
+        static bool Nullable(string text) => Field(Procedure($"{RowHeld}\n{text}; COMMIT;", "@x int"), "r").NullableBecause.Count > 0;
+
+        foreach (var (hint, nullable) in new[] { ("", false), ("WITH (READPAST)", true), ("WITH (UPDLOCK, READPAST)", true) })
+        {
+            Assert.Equal(nullable, Nullable($"WITH c AS ({query}) SELECT c.r FROM c {hint}"));
+            Assert.Equal(nullable, Nullable($"WITH b AS ({query}), c AS (SELECT b.r FROM b) SELECT c.r FROM c {hint}"));
+            Assert.Equal(nullable, Nullable($"WITH b AS ({query}), c AS (SELECT b.r FROM b {hint}) SELECT c.r FROM c"));
+            Assert.Equal(nullable, Nullable($"WITH c AS (SELECT d.r FROM ({query}) AS d) SELECT c.r FROM c {hint}"));
+            Assert.Equal(nullable, Nullable($"WITH c AS ({query}) SELECT d.r FROM (SELECT c.r FROM c {hint}) AS d"));
+
+            // Read beside itself without the hint, it still has the row there.
+            Assert.False(Nullable($"WITH c AS ({query}) SELECT c.r FROM c CROSS JOIN c AS d {hint}"));
+        }
+    }
+
+    /// <summary>A recursive CTE's anchor reads the guard's row too, and the members after it pass it on.</summary>
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("WITH (READPAST)", true)]
+    public void A_hint_on_a_recursive_cte_s_name_may_miss_a_guard_s_row_that_its_anchor_reads(string hint, bool nullable) =>
+        Assert.Equal(nullable, Field(Procedure($"{RowHeld}\nWITH c AS (SELECT (SELECT t.id FROM dbo.t AS t WHERE t.id = @x) AS r, 1 AS n UNION ALL SELECT c.r, c.n + 1 FROM c WHERE c.n < 3) SELECT c.r FROM c {hint}; COMMIT;", "@x int"), "r").NullableBecause.Count > 0);
 
     [Fact]
     public void What_reads_a_cte_of_one_row_knows_it()

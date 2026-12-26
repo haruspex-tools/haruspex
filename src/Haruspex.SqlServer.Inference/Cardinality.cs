@@ -77,14 +77,6 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     }
 
     /// <summary>
-    /// Whether a row that a query always has is there only as an existence guard's row, still held for it (<see cref="FoundRow"/>): it reads the row itself, or a relation that does.
-    /// An aggregate, or a query with no <c>FROM</c>, has its row whatever it reads.
-    /// </summary>
-    public bool IsFoundRow(QuerySpecification query, ReadScope scope) =>
-        !HasAggregate(query, scope)
-        && (Guard(query, scope) is { Held: true } || scope.Bound.Sources.Any(s => s.Target is RelationTarget && scope.Of(s).IsFoundRow));
-
-    /// <summary>
     /// TOP never adds rows. <c>TOP (0)</c> or <c>(1)</c>, without PERCENT or WITH TIES, keeps at most one; any TOP may keep
     /// none, unless it is a literal of one or more, which keeps a row that is always there (observed:
     /// Top_1_and_fetch_1_give_at_most_one_row_but_with_ties_gives_more).

@@ -135,6 +135,9 @@ internal sealed class ReadScope
     /// <summary>The same values, state and facts in another bound scope: a nested query's, or the one its arguments are read in.</summary>
     public ReadScope In(QueryScope bound) => new(bound, State, Sources, Named, Facts, Query, Aggregating, FoldingMoot, WrittenAsJson, ReturnedAsRows, Output, Fetched, OnPathSteps);
 
+    /// <summary>This scope where no row that an existence guard found is held for a read (<see cref="FoundRow"/>).</summary>
+    public ReadScope WithNoRowHeld() => new(Bound, State.WithNoRowHeld(), Sources, Named, Facts, Query, Aggregating, FoldingMoot, WrittenAsJson, ReturnedAsRows, Output, Fetched, OnPathSteps);
+
     /// <summary>This scope with what a source's relation holds attached.</summary>
     public ReadScope Attached(BoundSource source, LocalRelationValues values) =>
         new(Bound, State, Sources.SetItem(source, values), Named, Facts, Query, Aggregating, FoldingMoot, WrittenAsJson, ReturnedAsRows, Output, Fetched, OnPathSteps);

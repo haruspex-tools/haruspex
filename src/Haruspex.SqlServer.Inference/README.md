@@ -810,8 +810,10 @@ query in place, so a lookup through one is sought where the same lookup written 
 (`A_lookup_through_a_cte_is_the_lookup_written_out`, `A_lookup_through_a_cte_is_scanned_where_the_same_written_out_is`). A recursive CTE has any number.
 A table hint on the CTE's name reaches the tables its query reads, all but `INDEX`, of which the server took no notice there; it is read as a scan here, which only claims
 less. So one that scans or reads uncommitted leaves only a row that is always there, such as an
-aggregate's, and under any hint the row an existence guard holds may not be there (`Row.IsFoundRow`, `LocalRelationValues.Hinted`): `READPAST` skips it while another
-session has it locked. A hint that would do no harm loses the row too, which only claims less.
+aggregate's, and under any hint the row an existence guard holds may not be there in anything it reads, a subquery in one of its columns too: `READPAST` skips it while another
+session has it locked. So where a guard holds a row, each CTE is read a second time as if none were held (`LocalRelationValues.Hinted`), and a hint takes that reading. A hint that would do no
+harm loses the row too, which only claims less. Not read yet: a hint on the name that scans or reads uncommitted doesn't change what the CTE's columns hold, so a `FOR JSON` subquery that looks a row up there
+keeps its one item at most, though the server gave two under `FORCESCAN`.
 
 A **recursive CTE** is one anchor member and recursive members joined by `UNION ALL`. Its columns have exactly the
 anchor's types: a recursive member of any other type, length included, is refused (error 240,

@@ -223,8 +223,21 @@ internal sealed partial class Typer
 
         var bound = binder.BindWith(with, at.Names);
         var scope = at.In(QueryScope.Empty(null, bound.Names));
+
+        // A hint on a CTE's name may have what it reads miss a row that a guard holds, so each is read a second time as if none were held (LocalRelationValues.Hinted).
+        var hinted = scope.State.Found.Any(f => f.Held) ? scope.WithNoRowHeld() : null;
         foreach (var cte in bound.Ctes)
-            scope = scope.Naming(cte.Symbol, Cte(cte, scope));
+        {
+            var values = Cte(cte, scope);
+            if (hinted is not null)
+            {
+                values = values with { Hinted = Cte(cte, hinted) };
+                hinted = hinted.Naming(cte.Symbol, values.Hinted);
+            }
+
+            scope = scope.Naming(cte.Symbol, values);
+        }
+
         return body(scope);
     }
 
@@ -241,7 +254,7 @@ internal sealed partial class Typer
         {
             var row = Query(bound.Query, scope);
             return ForXmlRelation(symbol, symbol.Definition.QueryExpression, symbol.Definition.Columns, row) ?? (Holds(symbol, row) is { } relation
-                ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, SoughtRows = r.SoughtRows, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne, IsFoundRow = r.IsFoundRow })
+                ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, SoughtRows = r.SoughtRows, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
                 : Unlisted(name, row, at));
         }
 
@@ -399,7 +412,7 @@ internal sealed partial class Typer
         if (ForXmlRelation(derived, derived.Syntax.QueryExpression, derived.Syntax.Columns, row) is { } built)
             return built;
         return Holds(derived, row) is { } relation
-            ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, SoughtRows = r.SoughtRows, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne, IsFoundRow = r.IsFoundRow })
+            ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, SoughtRows = r.SoughtRows, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
             : Unlisted(name, row, at);
     }
 

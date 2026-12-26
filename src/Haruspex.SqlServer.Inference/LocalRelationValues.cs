@@ -24,23 +24,11 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     /// </summary>
     public bool AtLeastOne { get; init; }
 
-    /// <summary>Whether a row it always has is there only as an existence guard's, still held for it (<see cref="Row.IsFoundRow"/>).</summary>
-    public bool IsFoundRow { get; init; }
-
     /// <summary>
-    /// It read by its name with a table hint, which may miss a row that a guard holds: what was one row is at most one, and none is always there. <see cref="AsPlain"/> stays, since a
-    /// query that hints what it reads is no plain lookup (<see cref="PlainLookup"/>).
+    /// What a CTE holds where it is read by its name with a table hint, if that differs: its query read as if no existence guard held a row (<see cref="FoundRow"/>). The hint reaches every
+    /// table the query reads, those of its columns' subqueries too, and may have a read there miss the row.
     /// </summary>
-    public LocalRelationValues Hinted => !IsFoundRow ? this : this with
-    {
-        Rows = Missed(Rows),
-        SoughtRows = Missed(SoughtRows),
-        CommittedRows = Missed(CommittedRows),
-        AtLeastOne = false,
-        IsFoundRow = false,
-    };
-
-    private static IrCardinality Missed(IrCardinality rows) => rows == IrCardinality.One ? IrCardinality.AtMostOne : rows;
+    public LocalRelationValues? Hinted { get; init; }
 
     /// <summary>
     /// How many rows the query of a derived table, CTE, view or inline function returns were every row read committed

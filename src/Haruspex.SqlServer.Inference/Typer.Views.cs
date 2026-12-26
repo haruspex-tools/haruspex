@@ -27,7 +27,7 @@ internal sealed partial class Typer
             if (source.Target is RelationTarget { Relation: var relation })
             {
                 var holds = Holding(relation, source.Uncommitted || Cardinality.IsScanned(source, scope), scope);
-                scope = scope.Attached(source, source.Syntax is NamedTableReference { TableHints.Count: > 0 } ? holds.Hinted : holds);
+                scope = scope.Attached(source, source.Syntax is NamedTableReference { TableHints.Count: > 0 } ? holds.Hinted ?? holds : holds);
             }
         }
 

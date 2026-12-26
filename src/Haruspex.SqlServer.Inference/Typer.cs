@@ -236,7 +236,6 @@ internal sealed partial class Typer(
                 RepeatedBy = sought != rows ? RepeatedRows.Note(cardinality.RepeatedBy(query, scope, ReadUncommitted(scope), counted), At) : null,
                 Repeated = cardinality.RepeatedBySubquery(query, scope) is not null,
                 AtLeastOne = cardinality.Of(query, scope, ReadUncommitted(scope), counted, whateverRepeats: true) == IrCardinality.One,
-                IsFoundRow = cardinality.IsFoundRow(query, scope),
                 LookedUp = cardinality.LookedUp(bound, scope, isRelation: true, isPlain: isPlain),
                 LookedUpInTest = cardinality.LookedUp(bound, scope, isTest: true, isRelation: true, isPlain: isPlain),
                 Several = committed == IrCardinality.Many && SeveralObjects.Clause(query) is { } clause && !IsOneObject(query, clause, columns, scope),
