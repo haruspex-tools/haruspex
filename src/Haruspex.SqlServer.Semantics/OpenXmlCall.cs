@@ -14,7 +14,7 @@ namespace Haruspex.SqlServer.Semantics;
 /// <param name="Table">With <c>WITH</c> a table's name, the table it names, when it is one of the project's named with its schema.</param>
 /// <param name="Columns">
 /// Its <c>WITH</c> columns; with a table's name, that table's; without <c>WITH</c>, the edge table's (<see cref="EdgeColumns"/>);
-/// null with a table's name that isn't <see cref="Table"/>, and when two have one name.
+/// null with a table's name that isn't <see cref="Table"/>, and when two have one name, or may.
 /// </param>
 public sealed record OpenXmlCall(OpenXmlTableReference Syntax, QueryScope Arguments, Table? Table, EquatableArray<string>? Columns)
     : RelationSymbol(Syntax?.Alias?.Value ?? "OPENXML", Columns)
@@ -34,7 +34,10 @@ public sealed record OpenXmlCall(OpenXmlTableReference Syntax, QueryScope Argume
     }
 
     /// <summary>The columns a call gives, as <see cref="RelationSymbol.Columns"/> says.</summary>
-    public static EquatableArray<string>? ColumnsOf(OpenXmlTableReference call, Table? table)
+    /// <param name="call">The call.</param>
+    /// <param name="table">The table its <c>WITH</c> names, when it is the project's.</param>
+    /// <param name="compared">How the database compares names.</param>
+    public static EquatableArray<string>? ColumnsOf(OpenXmlTableReference call, Table? table, NameComparison compared)
     {
         ArgumentNullException.ThrowIfNull(call);
         if (call.TableName is not null)
@@ -42,6 +45,6 @@ public sealed record OpenXmlCall(OpenXmlTableReference Syntax, QueryScope Argume
         if (call.SchemaDeclarationItems.Count == 0)
             return EdgeColumns;
         List<string> names = [.. call.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
-        return names.Distinct(StringComparer.OrdinalIgnoreCase).Count() == names.Count ? [.. names] : null;
+        return NamePair.In(names, compared) is null ? [.. names] : null;
     }
 }

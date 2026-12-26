@@ -350,12 +350,12 @@
           "name": "checksum_left",
           "type": {
             "kind": "string",
-            "sql": "varchar(2)",
+            "sql": "varchar(16)",
             "maxLength": {
-              "value": 2,
+              "value": 16,
               "unit": "bytes",
               "from": {
-                "type": "varchar(2)"
+                "type": "varchar(16)"
               }
             }
           },

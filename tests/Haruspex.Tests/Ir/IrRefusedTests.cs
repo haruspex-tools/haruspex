@@ -39,7 +39,7 @@ public class IrRefusedTests
     {
         Assert.Equal("refused", IrWireNames.Of(IrUnknownReason.Refused));
         Assert.Equal("the database refuses the SQL it comes from, or may, when that is created or when it runs", IrReasons.Text(IrUnknownReason.Refused));
-        Assert.Equal("change the SQL, or the declared compatibility level, as the unknown's detail says", IrReasons.WayOut(IrUnknownReason.Refused));
+        Assert.Equal("change the SQL, or the declared compatibility level, as the unknown's detail says", IrWaysOut.SqlChange(IrUnknownReason.Refused));
     }
 
     [Theory]

@@ -50,7 +50,7 @@ internal sealed class MaskedReaders(DatabaseModel model)
     private static Dictionary<ObjectName, string> Find(DatabaseModel model)
     {
         // The masked column each name may stand for: a table's own, by its name alone, as a body may write it.
-        var named = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var named = new NameMap<string>(model.Names);
         foreach (var table in model.Tables.Concat(model.Databases.Values.SelectMany(d => d.Tables)))
         {
             if (table.Columns.FirstOrDefault(c => c.IsMasked) is { } column)
@@ -60,7 +60,7 @@ internal sealed class MaskedReaders(DatabaseModel model)
         var readers = new Dictionary<ObjectName, string>();
         if (named.Count == 0)
             return readers;
-        var anyMask = named.Values.First();
+        var anyMask = named.Entries[0].Value;
         foreach (var synonym in model.Synonyms.Where(s => DefinitionReads.Unproven(s, model)))
             named.TryAdd(synonym.Name.Name, Typer.Taken($"{synonym.For}, which isn't found"));
 
@@ -79,7 +79,7 @@ internal sealed class MaskedReaders(DatabaseModel model)
             changed = false;
             foreach (var (module, reads) in bodies.Where(b => !readers.ContainsKey(b.Named.Name)))
             {
-                var by = reads is not var (names, unproven) ? anyMask : names.Select(n => named.GetValueOrDefault(n)).FirstOrDefault(c => c is not null)
+                var by = reads is not var (names, unproven) ? anyMask : names.SelectMany(named.MayBe).FirstOrDefault().Value
                     ?? (unproven is null ? null : Typer.Taken($"{unproven}, which isn't found"));
                 if (by is null)
                     continue;
@@ -88,13 +88,10 @@ internal sealed class MaskedReaders(DatabaseModel model)
                 changed = true;
             }
 
-            foreach (var (name, target) in synonyms.Where(s => !named.ContainsKey(s.Name.Name)))
+            foreach (var (name, target) in synonyms.Where(s => !named.Contains(s.Name.Name)))
             {
-                if (named.GetValueOrDefault(target) is { } by)
-                {
-                    named[name.Name] = by;
-                    changed = true;
-                }
+                if (named.MayBe(target).FirstOrDefault().Value is { } by)
+                    changed |= named.TryAdd(name.Name, by);
             }
         }
         while (changed);
@@ -141,7 +138,7 @@ internal sealed class MaskedReaders(DatabaseModel model)
     /// <summary>Collects the value of every identifier a walk of a tree meets.</summary>
     private sealed class Identifiers : TSqlFragmentVisitor
     {
-        public HashSet<string> Found { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> Found { get; } = new(StringComparer.Ordinal);
 
         public override void Visit(Identifier node) => Found.Add(node.Value);
     }

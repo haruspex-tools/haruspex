@@ -22,6 +22,12 @@ internal sealed class ModuleReport(CommandName command, RunRequest request, Equa
     /// <summary>Everything the run found, in the order it found it, notes for unknowns included.</summary>
     public EquatableArray<Diagnostic> Diagnostics { get; } = diagnostics;
 
+    /// <summary>
+    /// What the run found as its text says it, those that rest on one statement said once (<see cref="OneStatement"/>);
+    /// <see cref="Diagnostics"/> where nothing is said so.
+    /// </summary>
+    public EquatableArray<Diagnostic> Said { get; init; } = diagnostics;
+
     /// <summary>The module's exit code (<see cref="HaruspexCli.ExitCodes"/>).</summary>
     public int ExitCode { get; } = exitCode;
 
@@ -42,6 +48,9 @@ internal sealed class ModuleReport(CommandName command, RunRequest request, Equa
 
     /// <summary>The module's IR, once inferred; null when the run failed before.</summary>
     public IrDocument? Document { get; init; }
+
+    /// <summary>Whether the config file fails <c>check</c> on any unknown (<c>"check": { "unknowns": "fail" }</c>).</summary>
+    public bool FailsOnUnknowns { get; init; }
 
     /// <summary>The files <c>generate</c> wrote, full, the IR first; empty for <c>check</c> and for a run that wrote nothing.</summary>
     public EquatableArray<string> Written { get; init; } = [];

@@ -50,7 +50,6 @@ export const PartsByNameNodeSchema: v.GenericSchema<unknown, PartsByNameNode> = 
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain PartsByNameNode parts
    */
   parts: v.optional(plainRecord(v.nullable(v.lazy(() => PartsByNameNodeSchema)))),
@@ -66,7 +65,6 @@ export const PartsInAListNodeSchema: v.GenericSchema<unknown, PartsInAListNode> 
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain PartsInAListNode parts
    */
   parts: v.optional(v.pipe(v.array(v.nullable(v.lazy(() => PartsInAListNodeSchema))), v.minLength(1))),
@@ -88,7 +86,6 @@ export const PartsOrNoteNodeSchema: v.GenericSchema<unknown, PartsOrNoteNode> & 
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain PartsOrNoteNode parts
    */
   parts: v.optional(plainRecord(v.nullable(v.union([noArray(v.object({
@@ -112,7 +109,6 @@ export const RowsByNameNodeSchema: v.GenericSchema<unknown, RowsByNameNode> = no
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain RowsByNameNode parts
    */
   parts: v.optional(plainRecord(v.nullable(v.pipe(v.array(v.lazy(() => RowsByNameNodeSchema)), v.minLength(1))))),

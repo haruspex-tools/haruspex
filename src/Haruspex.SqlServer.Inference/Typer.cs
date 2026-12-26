@@ -136,7 +136,8 @@ internal sealed partial class Typer(
     /// <summary>The result set a SELECT returns, or null if it returns none.</summary>
     /// <param name="select">The statement.</param>
     /// <param name="statement">The scope of the statement: the names in force and the state it starts from.</param>
-    internal ResultShape? Result(SelectStatement select, ReadScope statement)
+    /// <param name="inserting">Whether its rows go into the table of an <c>INSERT … EXEC</c>, here or in a caller.</param>
+    internal ResultShape? Result(SelectStatement select, ReadScope statement, bool inserting)
     {
         // SELECT ... INTO writes a table and SELECT @v = ... assigns variables; neither returns a result set.
         if (select.Into is not null)
@@ -162,7 +163,8 @@ internal sealed partial class Typer(
                 // Order_by_and_offset_apply_to_the_whole_set_operation_and_top_to_its_first_query).
                 // A rowset's own columns are the text of the result taken, folded or not (ReadScope.ReturnedAsRows).
                 var query = select.QueryExpression;
-                var row = Outermost(query, ForOf(query) is null && query is QuerySpecification returned ? scope.ReturningRows(returned) : scope);
+                var own = query is QuerySpecification returned && !inserting ? scope.Sending(returned) : scope;
+                var row = Outermost(query, ForOf(query) is null && query is QuerySpecification rows ? own.ReturningRows(rows) : own);
                 return ForOf(query) switch
                 {
                     JsonForClause json => new ResultShape(IrEncoding.Json, ForJson(row, json, subquery: false), NoRows(row), row.Rows) { ResultsUnknown = MaskedJson(row, at) ?? WrittenRaw(row), Several = SeveralObjects.Clause(query) is { } clause && row.Several != false ? At(clause) : null },
@@ -216,6 +218,10 @@ internal sealed partial class Typer(
                         JsonNeverFolded = value.IsLiveJson && NeverFoldedAsJson(scalar.Expression, row),
                         Bare = Bare(scalar.Expression, scope),
                         HasPlainCollation = PlainCollation(scalar.Expression, row),
+                        Operand = ReferenceEquals(scope.Sent, query) && value.Shape is not ScalarShape ? summaries.OperandTypes.Of(scalar.Expression, row.Bound, binder) : null,
+                        MayBeConstantNull = (value.NullableBecause.Count > 0 || value.Why is not null) && MayBeConstantNull(scalar.Expression, row),
+                        IsUntyped = IsUntyped(scalar.Expression, row),
+                        Widths = StringOf(value) is null ? CharacterWidths.Unknown : WidthsOf(scalar.Expression, row),
                         StaysAnExpression = NeverBecomesAColumn(scalar.Expression, c => Stored(binder.Resolve(c, row.Bound))),
                     });
                     break;
@@ -350,7 +356,7 @@ internal sealed partial class Typer(
                 : c.Value.IsLiveJson ? new JsonTextShape(c.Value.Shape) : c.Value.Shape,
             IrPresence.Always,
             c.Value.NullableBecause)
-        { From = c.From, Description = c.Description });
+        { From = c.From, Description = c.Description, Sent = Sent(c) });
         return new ArrayShape(new ObjectShape([.. fields]), []);
     }
 
@@ -788,14 +794,13 @@ internal sealed partial class Typer(
         : SqlTypes.ToShape(SchemaRules.ColumnFacts(model, table, column), column.Type, column.At);
 
     /// <summary>
-    /// The IR's reason for a binding problem. A table changed after its definition was reported as an unsupported
-    /// source before binding had a layer of its own, and still is; a reference form the binder does not model is
-    /// an unsupported expression.
+    /// The IR's reason for a binding problem. A reference form the binder does not model is an unsupported expression.
     /// </summary>
     private static UnknownShape Unknown(BindingProblem problem) => new(
         problem.Kind switch
         {
-            BindingProblemKind.UnsupportedSource or BindingProblemKind.TableRedefined => IrUnknownReason.UnsupportedSource,
+            BindingProblemKind.UnsupportedSource => IrUnknownReason.UnsupportedSource,
+            BindingProblemKind.TableRedefined => IrUnknownReason.Redefined,
             BindingProblemKind.UnresolvedTable => IrUnknownReason.UnresolvedTable,
             BindingProblemKind.UnresolvedColumn => IrUnknownReason.UnresolvedColumn,
             BindingProblemKind.UnsupportedReference => IrUnknownReason.UnsupportedExpression,
@@ -853,7 +858,7 @@ internal sealed partial class Typer(
         // (observed: A_for_json_fragment_without_its_array_wrapper_holds_every_row_so_in_brackets_it_is_an_array_of_them), so
         // only text of one row at most is one JSON value as text.
         return SeveralObjects.Clause(query) is not null
-            ? new Value(new JsonTextShape(shape), empty) { Pieces = forJson.Rows is IrCardinality.One or IrCardinality.AtMostOne ? [new JsonPiece(shape)] : null }
+            ? new Value(new JsonTextShape(shape), empty) { IsTypeJson = false, Pieces = forJson.Rows is IrCardinality.One or IrCardinality.AtMostOne ? [new JsonPiece(shape)] : null }
             : new Value(shape, empty, IsLiveJson: true) { IsLongJson = true, IsTypeJson = false };
     }
 

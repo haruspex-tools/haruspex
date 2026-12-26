@@ -136,4 +136,12 @@ public partial class RefusedObjectTests
                 Assert.Contains($"(error {error})", Assert.Single(refusals).Message, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public void Of_two_for_clauses_refused_the_first_in_the_text_is_named_though_it_stands_inside_the_other_s_query()
+    {
+        const string Query = "SELECT 5 AS z FROM (SELECT (SELECT N'a' AS a UNION SELECT N'b' FOR XML RAW) AS q UNION SELECT N'c' FOR JSON PATH) AS d";
+
+        Assert.Contains("a subquery in it has FOR XML after a set operation", Assert.Single(Refusals(InKind("procedure", "", Query, "Latin1_General_100_CI_AS", null).Outcome)).Message, StringComparison.Ordinal);
+    }
 }

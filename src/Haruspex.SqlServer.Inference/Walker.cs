@@ -235,6 +235,11 @@ internal sealed partial class Walker
         // A variable set beside a column it can't hold, in a table resolved when the body is compiled, refuses the whole body; the
         // caller says so after the walk, as for a repeated CTE name (Walked.NotCreated).
         var refused = NotCreated(statements);
+
+        // A caller's temporary table, or in a query file any name, spelt another way that may be it.
+        if (SharedSpelling.In(parameters, statements, context.Temps.Select(t => t.Key)) is { } shared)
+            return new Walked(null, [], new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{shared.Why}, and {ResultSets} cannot be listed.", At(shared.At)), declaredUsed) { NotCreated = refused };
+
         var walked = Walk(statements.Statements, initial);
         if (blocker is not null)
             return new Walked(null, [], blocker, declaredUsed) { NotCreated = refused };
@@ -695,7 +700,7 @@ internal sealed partial class Walker
             return Assigning(Settled(select, state, Assigning, oneRow ? ReadsAnotherAssignment(query) : ReadsWhatItAssigns(select)));
         }
 
-        var result = typer.Result(select, Reading(state))!; // Never null: a SELECT that returns none (INTO, assignments) is read above.
+        var result = typer.Result(select, Reading(state), context.Inserting)!; // Never null: a SELECT that returns none (INTO, assignments) is read above.
         blocker ??= result.ResultsUnknown;
 
         // A row limit of 1 leaves at most one row, of a FOR JSON query's too, whose text then holds that one (observed:
@@ -849,7 +854,7 @@ internal sealed partial class Walker
             values = [.. values.Select((v, i) => end.Json.TryGetValue(new ColumnSlot(variable, table.Columns[i].Name), out var slot) ? slot.Read(v) : v)];
         }
 
-        return new LocalRelationValues([.. table.Columns.Select(c => c.Name)], [.. values], null) { Keys = [.. keys] };
+        return new LocalRelationValues([.. table.Columns.Select(c => c.Name)], [.. values], null) { Keys = [.. keys], Widths = [.. table.Columns.Select(c => typer.DeclaredWidths(c, typer.DatabaseWidths))] };
     }
 
     private SourceLocation At(TSqlFragment fragment) => source.At(fragment);

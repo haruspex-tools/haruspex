@@ -115,6 +115,7 @@ internal static class ParameterLowering
     private static Noted Sent(IrType content, IrType type, bool jsonType, TypeLowering types, IReadOnlyDictionary<string, IrObjectType> named, bool inferred)
     {
         var what = inferred ? "JSON inferred from what the procedure reads" : "JSON the parameter is declared to hold";
+        var why = inferred && content is IrAnyJson ? " " + IrFieldText.NotSaidByTheReads : "";
         var text = type is IrScalar { Kind: IrScalarKind.String } scalar ? Text(scalar, inTable: false) : Z("string");
         var escaped = type is IrScalar { Sql: { } sql } && (sql.StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || sql.StartsWith("char", StringComparison.OrdinalIgnoreCase));
         if (jsonType)
@@ -128,14 +129,14 @@ internal static class ParameterLowering
             return new Noted(
                 new JsonSent((inferred ? types.Sending : types.Declaring).Type(content, IrEncoding.Json), text.Then("refine", new JsonTypeKeeps(limits), new ObjectLiteral([new ZodProperty("error", new JsonTypeChange(limits))]))),
                 new ZodNote(what + ": the value is checked against its schema, then sent as its JSON text, which is refused where it holds a number the json type would change or refuse: one below 1e-6 of more than 10 decimal places, one past 1e28, and a few from 1e21 up, such as 3.8e+22, that it would store as a slightly different number."
-                    + (limits ? " Also refused: a scalar at the top, more than 128 levels of nesting and a key of more than 7998 bytes." : "")));
+                    + (limits ? " Also refused: a scalar at the top, more than 128 levels of nesting and a key of more than 7998 bytes." : "") + why));
         }
 
         return new Noted(
             new JsonSent((inferred ? types.Sending : types.Declaring).Type(content, IrEncoding.Json), text, escaped),
-            new ZodNote(escaped
+            new ZodNote((escaped
                 ? what + ": the value is checked against its schema, then sent as its JSON text, every character past ASCII in a string value escaped so that the code page keeps it, and that text must fit the parameter's type."
-                : what + ": the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type."));
+                : what + ": the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type.") + why));
     }
 
     /// <summary>

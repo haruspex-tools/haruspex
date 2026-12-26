@@ -13,7 +13,7 @@ namespace Haruspex.SqlServer.Model;
 /// declares).
 /// </para>
 /// <para>
-/// Every option is known: a DACPAC writes each one only when it differs from DacFx's own default, which is on for
+/// Every option but <see cref="CatalogCollation"/> is known: a DACPAC writes each one only when it differs from DacFx's own default, which is on for
 /// <c>ANSI_PADDING</c> and <c>QUOTED_IDENTIFIER</c> and off for the rest (observed: projects with every option on and every option
 /// off, 14 Nov 2026). The compatibility level is not always written: a package extracted at its provider's level has none,
 /// and then it is the level of the provider the package names, or null for one that names no version.
@@ -42,4 +42,13 @@ public sealed record DatabaseSettings(
     bool ArithAbort,
     bool ConcatNullYieldsNull,
     bool NumericRoundAbort,
-    bool QuotedIdentifier);
+    bool QuotedIdentifier)
+{
+    /// <summary>
+    /// The collation the database compares its names by, one of <see cref="CatalogCollations"/>'s, or null when the source doesn't
+    /// say, as most don't: a package for a version of SQL Server never records it, whatever the project it was built from or the
+    /// database it was extracted from has (observed: DacFx 162.5.57 and 170.5.96, 24 Dec 2026). One for Azure SQL Database does where its project
+    /// sets one, and any package of a contained database does by saying it is contained.
+    /// </summary>
+    public string? CatalogCollation { get; init; }
+}

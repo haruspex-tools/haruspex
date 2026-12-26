@@ -1299,8 +1299,8 @@ UPPER(f) -> unknown unsupported-expression: UPPER(f): an argument that is not a 
 UPPER(r) -> unknown unsupported-expression: UPPER(r): an argument that is not a string is not modelled.
 UPPER(f24) -> unknown unsupported-expression: UPPER(f24): an argument that is not a string is not modelled.
 UPPER(f25) -> unknown unsupported-expression: UPPER(f25): an argument that is not a string is not modelled.
-UPPER(c3) -> varchar(3) string {length<=3}
-UPPER(v10) -> varchar(10) string {length<=10}
+UPPER(c3) -> varchar(24) string {length<=24}
+UPPER(v10) -> varchar(80) string {length<=80}
 UPPER(vx) -> varchar(max) string
 UPPER(nc3) -> nvarchar(3) string {length<=3}
 UPPER(nv10) -> nvarchar(10) string {length<=10}
@@ -1320,7 +1320,7 @@ UPPER(j) -> unknown refused: dbo.p1318: UPPER(j) is given json, which SQL Server
 UPPER(1) -> unknown unsupported-expression: UPPER(1): an argument that is not a string is not modelled.
 UPPER(12345) -> unknown unsupported-expression: UPPER(12345): an argument that is not a string is not modelled.
 UPPER(2.50) -> unknown unsupported-expression: UPPER(2.50): an argument that is not a string is not modelled.
-UPPER('ab') -> varchar(2) string {length<=2}
+UPPER('ab') -> varchar(16) string {length<=16}
 UPPER(N'ab') -> nvarchar(2) string {length<=2}
 UPPER(1e0) -> unknown unsupported-expression: UPPER(1e0): an argument that is not a string is not modelled.
 UPPER($1) -> unknown unsupported-expression: UPPER($1): an argument that is not a string is not modelled.
@@ -1339,8 +1339,8 @@ LOWER(f) -> unknown unsupported-expression: LOWER(f): an argument that is not a 
 LOWER(r) -> unknown unsupported-expression: LOWER(r): an argument that is not a string is not modelled.
 LOWER(f24) -> unknown unsupported-expression: LOWER(f24): an argument that is not a string is not modelled.
 LOWER(f25) -> unknown unsupported-expression: LOWER(f25): an argument that is not a string is not modelled.
-LOWER(c3) -> varchar(3) string {length<=3}
-LOWER(v10) -> varchar(10) string {length<=10}
+LOWER(c3) -> varchar(24) string {length<=24}
+LOWER(v10) -> varchar(80) string {length<=80}
 LOWER(vx) -> varchar(max) string
 LOWER(nc3) -> nvarchar(3) string {length<=3}
 LOWER(nv10) -> nvarchar(10) string {length<=10}
@@ -1360,7 +1360,7 @@ LOWER(j) -> unknown refused: dbo.p1358: LOWER(j) is given json, which SQL Server
 LOWER(1) -> unknown unsupported-expression: LOWER(1): an argument that is not a string is not modelled.
 LOWER(12345) -> unknown unsupported-expression: LOWER(12345): an argument that is not a string is not modelled.
 LOWER(2.50) -> unknown unsupported-expression: LOWER(2.50): an argument that is not a string is not modelled.
-LOWER('ab') -> varchar(2) string {length<=2}
+LOWER('ab') -> varchar(16) string {length<=16}
 LOWER(N'ab') -> nvarchar(2) string {length<=2}
 LOWER(1e0) -> unknown unsupported-expression: LOWER(1e0): an argument that is not a string is not modelled.
 LOWER($1) -> unknown unsupported-expression: LOWER($1): an argument that is not a string is not modelled.
@@ -1379,11 +1379,11 @@ SUBSTRING(f, 1, 2) -> unknown refused: dbo.p1377: SUBSTRING(f, 1, 2) is given fl
 SUBSTRING(r, 1, 2) -> unknown refused: dbo.p1378: SUBSTRING(r, 1, 2) is given real as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
 SUBSTRING(f24, 1, 2) -> unknown refused: dbo.p1379: SUBSTRING(f24, 1, 2) is given real as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
 SUBSTRING(f25, 1, 2) -> unknown refused: dbo.p1380: SUBSTRING(f25, 1, 2) is given float as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
-SUBSTRING(c3, 1, 2) -> varchar(2) string {length<=2}
-SUBSTRING(v10, 1, 2) -> varchar(2) string {length<=2}
+SUBSTRING(c3, 1, 2) -> varchar(3) string {length<=3}
+SUBSTRING(v10, 1, 2) -> varchar(10) string {length<=10}
 SUBSTRING(vx, 1, 2) -> varchar(max) string
-SUBSTRING(nc3, 1, 2) -> nvarchar(2) string {length<=2}
-SUBSTRING(nv10, 1, 2) -> nvarchar(2) string {length<=2}
+SUBSTRING(nc3, 1, 2) -> nvarchar(3) string {length<=3}
+SUBSTRING(nv10, 1, 2) -> nvarchar(8) string {length<=8}
 SUBSTRING(nvx, 1, 2) -> nvarchar(max) string
 SUBSTRING(dt, 1, 2) -> unknown refused: dbo.p1387: SUBSTRING(dt, 1, 2) is given date as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
 SUBSTRING(tm3, 1, 2) -> unknown refused: dbo.p1388: SUBSTRING(tm3, 1, 2) is given time(3) as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
@@ -1419,11 +1419,11 @@ LEFT(f, 2) -> unknown unsupported-expression: LEFT(f, 2): a string function of a
 LEFT(r, 2) -> unknown unsupported-expression: LEFT(r, 2): a string function of a value that is not a string or binary is not modelled.
 LEFT(f24, 2) -> unknown unsupported-expression: LEFT(f24, 2): a string function of a value that is not a string or binary is not modelled.
 LEFT(f25, 2) -> unknown unsupported-expression: LEFT(f25, 2): a string function of a value that is not a string or binary is not modelled.
-LEFT(c3, 2) -> varchar(2) string {length<=2}
-LEFT(v10, 2) -> varchar(2) string {length<=2}
+LEFT(c3, 2) -> varchar(3) string {length<=3}
+LEFT(v10, 2) -> varchar(10) string {length<=10}
 LEFT(vx, 2) -> varchar(max) string
-LEFT(nc3, 2) -> nvarchar(2) string {length<=2}
-LEFT(nv10, 2) -> nvarchar(2) string {length<=2}
+LEFT(nc3, 2) -> nvarchar(3) string {length<=3}
+LEFT(nv10, 2) -> nvarchar(8) string {length<=8}
 LEFT(nvx, 2) -> nvarchar(max) string
 LEFT(dt, 2) -> unknown unsupported-expression: LEFT(dt, 2): a string function of a value that is not a string or binary is not modelled.
 LEFT(tm3, 2) -> unknown unsupported-expression: LEFT(tm3, 2): a string function of a value that is not a string or binary is not modelled.
@@ -1432,8 +1432,8 @@ LEFT(dt23, 2) -> unknown unsupported-expression: LEFT(dt23, 2): a string functio
 LEFT(sdt, 2) -> unknown unsupported-expression: LEFT(sdt, 2): a string function of a value that is not a string or binary is not modelled.
 LEFT(dto3, 2) -> unknown unsupported-expression: LEFT(dto3, 2): a string function of a value that is not a string or binary is not modelled.
 LEFT(u, 2) -> unknown unsupported-expression: LEFT(u, 2): a string function of a value that is not a string or binary is not modelled.
-LEFT(bin4, 2) -> varchar(2) string {length<=2}
-LEFT(vb10, 2) -> varchar(2) string {length<=2}
+LEFT(bin4, 2) -> varchar(4) string {length<=4}
+LEFT(vb10, 2) -> varchar(10) string {length<=10}
 LEFT(x, 2) -> unknown refused: dbo.p1436: LEFT(x, 2) is given xml as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `LEFT` takes.
 LEFT(sv, 2) -> unknown refused: dbo.p1437: LEFT(sv, 2) is given sql_variant as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `LEFT` takes.
 LEFT(j, 2) -> unknown refused: dbo.p1438: LEFT(j, 2) is given json as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `LEFT` takes.
@@ -1459,11 +1459,11 @@ RIGHT(f, 2) -> unknown unsupported-expression: RIGHT(f, 2): a string function of
 RIGHT(r, 2) -> unknown unsupported-expression: RIGHT(r, 2): a string function of a value that is not a string or binary is not modelled.
 RIGHT(f24, 2) -> unknown unsupported-expression: RIGHT(f24, 2): a string function of a value that is not a string or binary is not modelled.
 RIGHT(f25, 2) -> unknown unsupported-expression: RIGHT(f25, 2): a string function of a value that is not a string or binary is not modelled.
-RIGHT(c3, 2) -> varchar(2) string {length<=2}
-RIGHT(v10, 2) -> varchar(2) string {length<=2}
+RIGHT(c3, 2) -> varchar(3) string {length<=3}
+RIGHT(v10, 2) -> varchar(10) string {length<=10}
 RIGHT(vx, 2) -> varchar(max) string
-RIGHT(nc3, 2) -> nvarchar(2) string {length<=2}
-RIGHT(nv10, 2) -> nvarchar(2) string {length<=2}
+RIGHT(nc3, 2) -> nvarchar(3) string {length<=3}
+RIGHT(nv10, 2) -> nvarchar(8) string {length<=8}
 RIGHT(nvx, 2) -> nvarchar(max) string
 RIGHT(dt, 2) -> unknown unsupported-expression: RIGHT(dt, 2): a string function of a value that is not a string or binary is not modelled.
 RIGHT(tm3, 2) -> unknown unsupported-expression: RIGHT(tm3, 2): a string function of a value that is not a string or binary is not modelled.
@@ -1472,8 +1472,8 @@ RIGHT(dt23, 2) -> unknown unsupported-expression: RIGHT(dt23, 2): a string funct
 RIGHT(sdt, 2) -> unknown unsupported-expression: RIGHT(sdt, 2): a string function of a value that is not a string or binary is not modelled.
 RIGHT(dto3, 2) -> unknown unsupported-expression: RIGHT(dto3, 2): a string function of a value that is not a string or binary is not modelled.
 RIGHT(u, 2) -> unknown unsupported-expression: RIGHT(u, 2): a string function of a value that is not a string or binary is not modelled.
-RIGHT(bin4, 2) -> varchar(2) string {length<=2}
-RIGHT(vb10, 2) -> varchar(2) string {length<=2}
+RIGHT(bin4, 2) -> varchar(4) string {length<=4}
+RIGHT(vb10, 2) -> varchar(10) string {length<=10}
 RIGHT(x, 2) -> unknown refused: dbo.p1476: RIGHT(x, 2) is given xml as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `RIGHT` takes.
 RIGHT(sv, 2) -> unknown refused: dbo.p1477: RIGHT(sv, 2) is given sql_variant as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `RIGHT` takes.
 RIGHT(j, 2) -> unknown refused: dbo.p1478: RIGHT(j, 2) is given json as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `RIGHT` takes.
@@ -1720,8 +1720,8 @@ JSON_VALUE(j, '$.a') -> nvarchar(4000) string null:json-null-or-absent {length<=
 JSON_VALUE(1, '$.a') -> unknown refused: dbo.p1719: JSON_VALUE(1, '$.a') is given int as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_VALUE` takes.
 JSON_VALUE(12345, '$.a') -> unknown refused: dbo.p1720: JSON_VALUE(12345, '$.a') is given int as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_VALUE` takes.
 JSON_VALUE(2.50, '$.a') -> unknown refused: dbo.p1721: JSON_VALUE(2.50, '$.a') is given numeric as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_VALUE` takes.
-JSON_VALUE('ab', '$.a') -> unknown unsupported-expression: JSON_VALUE('ab', '$.a'): SQL Server refuses it: its document is not a JSON object or array.
-JSON_VALUE(N'ab', '$.a') -> unknown unsupported-expression: JSON_VALUE(N'ab', '$.a'): SQL Server refuses it: its document is not a JSON object or array.
+JSON_VALUE('ab', '$.a') -> unknown refused: dbo.p1722: JSON_VALUE('ab', '$.a') reads text that starts with a, which isn't JSON of an object or an array, which SQL Server refuses (error 13609), so the procedure cannot be created; give it text that starts with `{` or `[`.
+JSON_VALUE(N'ab', '$.a') -> unknown refused: dbo.p1723: JSON_VALUE(N'ab', '$.a') reads text that starts with a, which isn't JSON of an object or an array, which SQL Server refuses (error 13609), so the procedure cannot be created; give it text that starts with `{` or `[`.
 JSON_VALUE(1e0, '$.a') -> unknown refused: dbo.p1724: JSON_VALUE(1e0, '$.a') is given float as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_VALUE` takes.
 JSON_VALUE($1, '$.a') -> unknown refused: dbo.p1725: JSON_VALUE($1, '$.a') is given money as argument 1, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_VALUE` takes.
 JSON_QUERY(bt) -> unknown refused: dbo.p1726: JSON_QUERY(bt) is given bit, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_QUERY` takes.
@@ -1760,8 +1760,8 @@ JSON_QUERY(j) -> unknown (no unknown recorded)
 JSON_QUERY(1) -> unknown refused: dbo.p1759: JSON_QUERY(1) is given int, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_QUERY` takes.
 JSON_QUERY(12345) -> unknown refused: dbo.p1760: JSON_QUERY(12345) is given int, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_QUERY` takes.
 JSON_QUERY(2.50) -> unknown refused: dbo.p1761: JSON_QUERY(2.50) is given numeric, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_QUERY` takes.
-JSON_QUERY('ab') -> unknown json-shape-unknown: The literal 'ab' is not valid JSON, so it is not read as JSON here.
-JSON_QUERY(N'ab') -> unknown json-shape-unknown: The literal 'ab' is not valid JSON, so it is not read as JSON here.
+JSON_QUERY('ab') -> unknown refused: dbo.p1762: JSON_QUERY('ab') reads text that starts with a, which isn't JSON of an object or an array, which SQL Server refuses (error 13609), so the procedure cannot be created; give it text that starts with `{` or `[`.
+JSON_QUERY(N'ab') -> unknown refused: dbo.p1763: JSON_QUERY(N'ab') reads text that starts with a, which isn't JSON of an object or an array, which SQL Server refuses (error 13609), so the procedure cannot be created; give it text that starts with `{` or `[`.
 JSON_QUERY(1e0) -> unknown refused: dbo.p1764: JSON_QUERY(1e0) is given float, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_QUERY` takes.
 JSON_QUERY($1) -> unknown refused: dbo.p1765: JSON_QUERY($1) is given money, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `JSON_QUERY` takes.
 ROUND(bt, 1) -> float number/float
@@ -3261,10 +3261,10 @@ STUFF(f, 1, 1, 'x') -> unknown unsupported-expression: STUFF(f, 1, 1, 'x'): STUF
 STUFF(r, 1, 1, 'x') -> unknown unsupported-expression: STUFF(r, 1, 1, 'x'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF(f24, 1, 1, 'x') -> unknown unsupported-expression: STUFF(f24, 1, 1, 'x'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF(f25, 1, 1, 'x') -> unknown unsupported-expression: STUFF(f25, 1, 1, 'x'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
-STUFF(c3, 1, 1, 'x') -> varchar(3) string null:out-of-range {length<=3}
+STUFF(c3, 1, 1, 'x') -> varchar(4) string null:out-of-range {length<=4}
 STUFF(v10, 1, 1, 'x') -> varchar(10) string null:out-of-range {length<=10}
 STUFF(vx, 1, 1, 'x') -> varchar(max) string null:out-of-range
-STUFF(nc3, 1, 1, 'x') -> nvarchar(3) string null:out-of-range {length<=3}
+STUFF(nc3, 1, 1, 'x') -> nvarchar(4) string null:out-of-range {length<=4}
 STUFF(nv10, 1, 1, 'x') -> nvarchar(10) string null:out-of-range {length<=10}
 STUFF(nvx, 1, 1, 'x') -> nvarchar(max) string null:out-of-range
 STUFF(dt, 1, 1, 'x') -> unknown unsupported-expression: STUFF(dt, 1, 1, 'x'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
@@ -3282,8 +3282,8 @@ STUFF(j, 1, 1, 'x') -> unknown refused: dbo.p3280: STUFF(j, 1, 1, 'x') is given 
 STUFF(1, 1, 1, 'x') -> unknown unsupported-expression: STUFF(1, 1, 1, 'x'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF(12345, 1, 1, 'x') -> unknown unsupported-expression: STUFF(12345, 1, 1, 'x'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF(2.50, 1, 1, 'x') -> unknown unsupported-expression: STUFF(2.50, 1, 1, 'x'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
-STUFF('ab', 1, 1, 'x') -> varchar(2) string null:out-of-range {length<=2}
-STUFF(N'ab', 1, 1, 'x') -> nvarchar(2) string null:out-of-range {length<=2}
+STUFF('ab', 1, 1, 'x') -> varchar(3) string null:out-of-range {length<=3}
+STUFF(N'ab', 1, 1, 'x') -> nvarchar(3) string null:out-of-range {length<=3}
 STUFF(1e0, 1, 1, 'x') -> unknown unsupported-expression: STUFF(1e0, 1, 1, 'x'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF($1, 1, 1, 'x') -> unknown unsupported-expression: STUFF($1, 1, 1, 'x'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF('abc', 2, 1, bt) -> unknown unsupported-expression: STUFF('abc', 2, 1, bt): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
@@ -3301,11 +3301,11 @@ STUFF('abc', 2, 1, f) -> unknown unsupported-expression: STUFF('abc', 2, 1, f): 
 STUFF('abc', 2, 1, r) -> unknown unsupported-expression: STUFF('abc', 2, 1, r): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF('abc', 2, 1, f24) -> unknown unsupported-expression: STUFF('abc', 2, 1, f24): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF('abc', 2, 1, f25) -> unknown unsupported-expression: STUFF('abc', 2, 1, f25): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
-STUFF('abc', 2, 1, c3) -> varchar(5) string null:out-of-range {length<=5}
-STUFF('abc', 2, 1, v10) -> varchar(12) string null:out-of-range {length<=12}
+STUFF('abc', 2, 1, c3) -> varchar(6) string null:out-of-range {length<=6}
+STUFF('abc', 2, 1, v10) -> varchar(13) string null:out-of-range {length<=13}
 STUFF('abc', 2, 1, vx) -> varchar(max) string null:out-of-range
-STUFF('abc', 2, 1, nc3) -> nvarchar(5) string null:out-of-range {length<=5}
-STUFF('abc', 2, 1, nv10) -> nvarchar(12) string null:out-of-range {length<=12}
+STUFF('abc', 2, 1, nc3) -> nvarchar(6) string null:out-of-range {length<=6}
+STUFF('abc', 2, 1, nv10) -> nvarchar(13) string null:out-of-range {length<=13}
 STUFF('abc', 2, 1, nvx) -> nvarchar(max) string null:out-of-range
 STUFF('abc', 2, 1, dt) -> unknown unsupported-expression: STUFF('abc', 2, 1, dt): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF('abc', 2, 1, tm3) -> unknown unsupported-expression: STUFF('abc', 2, 1, tm3): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
@@ -3322,8 +3322,8 @@ STUFF('abc', 2, 1, j) -> unknown refused: dbo.p3320: STUFF('abc', 2, 1, j) is gi
 STUFF('abc', 2, 1, 1) -> unknown unsupported-expression: STUFF('abc', 2, 1, 1): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF('abc', 2, 1, 12345) -> unknown unsupported-expression: STUFF('abc', 2, 1, 12345): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF('abc', 2, 1, 2.50) -> unknown unsupported-expression: STUFF('abc', 2, 1, 2.50): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
-STUFF('abc', 2, 1, 'ab') -> varchar(4) string null:out-of-range {length<=4}
-STUFF('abc', 2, 1, N'ab') -> nvarchar(4) string null:out-of-range {length<=4}
+STUFF('abc', 2, 1, 'ab') -> varchar(5) string null:out-of-range {length<=5}
+STUFF('abc', 2, 1, N'ab') -> nvarchar(5) string null:out-of-range {length<=5}
 STUFF('abc', 2, 1, 1e0) -> unknown unsupported-expression: STUFF('abc', 2, 1, 1e0): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF('abc', 2, 1, $1) -> unknown unsupported-expression: STUFF('abc', 2, 1, $1): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF(bt, 2, 5, N'xyz') -> unknown unsupported-expression: STUFF(bt, 2, 5, N'xyz'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
@@ -3341,11 +3341,11 @@ STUFF(f, 2, 5, N'xyz') -> unknown unsupported-expression: STUFF(f, 2, 5, N'xyz')
 STUFF(r, 2, 5, N'xyz') -> unknown unsupported-expression: STUFF(r, 2, 5, N'xyz'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF(f24, 2, 5, N'xyz') -> unknown unsupported-expression: STUFF(f24, 2, 5, N'xyz'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF(f25, 2, 5, N'xyz') -> unknown unsupported-expression: STUFF(f25, 2, 5, N'xyz'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
-STUFF(c3, 2, 5, N'xyz') -> nvarchar(4) string null:out-of-range {length<=4}
-STUFF(v10, 2, 5, N'xyz') -> nvarchar(8) string null:out-of-range {length<=8}
+STUFF(c3, 2, 5, N'xyz') -> nvarchar(6) string null:out-of-range {length<=6}
+STUFF(v10, 2, 5, N'xyz') -> nvarchar(10) string null:out-of-range {length<=10}
 STUFF(vx, 2, 5, N'xyz') -> nvarchar(max) string null:out-of-range
-STUFF(nc3, 2, 5, N'xyz') -> nvarchar(4) string null:out-of-range {length<=4}
-STUFF(nv10, 2, 5, N'xyz') -> nvarchar(8) string null:out-of-range {length<=8}
+STUFF(nc3, 2, 5, N'xyz') -> nvarchar(6) string null:out-of-range {length<=6}
+STUFF(nv10, 2, 5, N'xyz') -> nvarchar(10) string null:out-of-range {length<=10}
 STUFF(nvx, 2, 5, N'xyz') -> nvarchar(max) string null:out-of-range
 STUFF(dt, 2, 5, N'xyz') -> unknown unsupported-expression: STUFF(dt, 2, 5, N'xyz'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF(tm3, 2, 5, N'xyz') -> unknown unsupported-expression: STUFF(tm3, 2, 5, N'xyz'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
@@ -3362,8 +3362,8 @@ STUFF(j, 2, 5, N'xyz') -> unknown refused: dbo.p3360: STUFF(j, 2, 5, N'xyz') is 
 STUFF(1, 2, 5, N'xyz') -> unknown unsupported-expression: STUFF(1, 2, 5, N'xyz'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF(12345, 2, 5, N'xyz') -> unknown unsupported-expression: STUFF(12345, 2, 5, N'xyz'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF(2.50, 2, 5, N'xyz') -> unknown unsupported-expression: STUFF(2.50, 2, 5, N'xyz'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
-STUFF('ab', 2, 5, N'xyz') -> nvarchar(4) string null:out-of-range {length<=4}
-STUFF(N'ab', 2, 5, N'xyz') -> nvarchar(4) string null:out-of-range {length<=4}
+STUFF('ab', 2, 5, N'xyz') -> nvarchar(5) string null:out-of-range {length<=5}
+STUFF(N'ab', 2, 5, N'xyz') -> nvarchar(5) string null:out-of-range {length<=5}
 STUFF(1e0, 2, 5, N'xyz') -> unknown unsupported-expression: STUFF(1e0, 2, 5, N'xyz'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF($1, 2, 5, N'xyz') -> unknown unsupported-expression: STUFF($1, 2, 5, N'xyz'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
 STUFF(bt, id, 1, 'x') -> unknown unsupported-expression: STUFF(bt, id, 1, 'x'): STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.
@@ -3527,14 +3527,14 @@ CHARINDEX('a', 'abc', N'ab') -> unknown refused: dbo.p3525: CHARINDEX('a', 'abc'
 CHARINDEX('a', 'abc', 1e0) -> unknown refused: dbo.p3526: CHARINDEX('a', 'abc', 1e0) is given float as argument 3, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `CHARINDEX` takes.
 CHARINDEX('a', 'abc', $1) -> unknown refused: dbo.p3527: CHARINDEX('a', 'abc', $1) is given money as argument 3, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `CHARINDEX` takes.
 SUBSTRING('abc', bt, 1) -> unknown refused: dbo.p3528: SUBSTRING('abc', bt, 1) is given bit as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
-SUBSTRING('abc', ti, 1) -> varchar(1) string {length<=1}
-SUBSTRING('abc', si, 1) -> varchar(1) string {length<=1}
-SUBSTRING('abc', i, 1) -> varchar(1) string {length<=1}
-SUBSTRING('abc', bi, 1) -> varchar(1) string null:arithmetic-overflow {length<=1}
-SUBSTRING('abc', d52, 1) -> varchar(1) string null:arithmetic-overflow {length<=1}
-SUBSTRING('abc', d380, 1) -> varchar(1) string null:arithmetic-overflow {length<=1}
-SUBSTRING('abc', d3838, 1) -> varchar(1) string null:arithmetic-overflow {length<=1}
-SUBSTRING('abc', n102, 1) -> varchar(1) string null:arithmetic-overflow {length<=1}
+SUBSTRING('abc', ti, 1) -> varchar(3) string {length<=3}
+SUBSTRING('abc', si, 1) -> varchar(3) string {length<=3}
+SUBSTRING('abc', i, 1) -> varchar(3) string {length<=3}
+SUBSTRING('abc', bi, 1) -> varchar(3) string null:arithmetic-overflow {length<=3}
+SUBSTRING('abc', d52, 1) -> varchar(3) string null:arithmetic-overflow {length<=3}
+SUBSTRING('abc', d380, 1) -> varchar(3) string null:arithmetic-overflow {length<=3}
+SUBSTRING('abc', d3838, 1) -> varchar(3) string null:arithmetic-overflow {length<=3}
+SUBSTRING('abc', n102, 1) -> varchar(3) string null:arithmetic-overflow {length<=3}
 SUBSTRING('abc', m, 1) -> unknown refused: dbo.p3537: SUBSTRING('abc', m, 1) is given money as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
 SUBSTRING('abc', sm, 1) -> unknown refused: dbo.p3538: SUBSTRING('abc', sm, 1) is given smallmoney as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
 SUBSTRING('abc', f, 1) -> unknown refused: dbo.p3539: SUBSTRING('abc', f, 1) is given float as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
@@ -3559,9 +3559,9 @@ SUBSTRING('abc', vb10, 1) -> unknown refused: dbo.p3557: SUBSTRING('abc', vb10, 
 SUBSTRING('abc', x, 1) -> unknown refused: dbo.p3558: SUBSTRING('abc', x, 1) is given xml as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; write it without `SUBSTRING`.
 SUBSTRING('abc', sv, 1) -> unknown refused: dbo.p3559: SUBSTRING('abc', sv, 1) is given sql_variant as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
 SUBSTRING('abc', j, 1) -> unknown refused: dbo.p3560: SUBSTRING('abc', j, 1) is given json as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; write it without `SUBSTRING`.
-SUBSTRING('abc', 1, 1) -> varchar(1) string {length<=1}
-SUBSTRING('abc', 12345, 1) -> varchar(1) string {length<=1}
-SUBSTRING('abc', 2.50, 1) -> varchar(1) string null:arithmetic-overflow {length<=1}
+SUBSTRING('abc', 1, 1) -> varchar(3) string {length<=3}
+SUBSTRING('abc', 12345, 1) -> varchar(3) string {length<=3}
+SUBSTRING('abc', 2.50, 1) -> varchar(3) string null:arithmetic-overflow {length<=3}
 SUBSTRING('abc', 'ab', 1) -> unknown refused: dbo.p3564: SUBSTRING('abc', 'ab', 1) is given varchar as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
 SUBSTRING('abc', N'ab', 1) -> unknown refused: dbo.p3565: SUBSTRING('abc', N'ab', 1) is given nvarchar as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
 SUBSTRING('abc', 1e0, 1) -> unknown refused: dbo.p3566: SUBSTRING('abc', 1e0, 1) is given float as argument 2, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
@@ -3599,7 +3599,7 @@ SUBSTRING('abc', 1, vb10) -> unknown refused: dbo.p3597: SUBSTRING('abc', 1, vb1
 SUBSTRING('abc', 1, x) -> unknown refused: dbo.p3598: SUBSTRING('abc', 1, x) is given xml as argument 3, which SQL Server refuses (error 8116), so the procedure cannot be created; write it without `SUBSTRING`.
 SUBSTRING('abc', 1, sv) -> unknown refused: dbo.p3599: SUBSTRING('abc', 1, sv) is given sql_variant as argument 3, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
 SUBSTRING('abc', 1, j) -> unknown refused: dbo.p3600: SUBSTRING('abc', 1, j) is given json as argument 3, which SQL Server refuses (error 8116), so the procedure cannot be created; write it without `SUBSTRING`.
-SUBSTRING('abc', 1, 1) -> varchar(1) string {length<=1}
+SUBSTRING('abc', 1, 1) -> varchar(3) string {length<=3}
 SUBSTRING('abc', 1, 12345) -> varchar(3) string {length<=3}
 SUBSTRING('abc', 1, 2.50) -> unknown unsupported-expression: SUBSTRING('abc', 1, 2.50): a length the server may fold from constants is not modelled; write it as an integer literal.
 SUBSTRING('abc', 1, 'ab') -> unknown refused: dbo.p3604: SUBSTRING('abc', 1, 'ab') is given varchar as argument 3, which SQL Server refuses (error 8116), so the procedure cannot be created; convert it to a type `SUBSTRING` takes.
@@ -3639,7 +3639,7 @@ LEFT('abc', vb10) -> varchar(3) string null:arithmetic-overflow {length<=3}
 LEFT('abc', x) -> unknown refused: dbo.p3638: LEFT('abc', x) is given xml as argument 2, which SQL Server refuses (error 206), so the procedure cannot be created; convert it to a type `LEFT` takes.
 LEFT('abc', sv) -> unknown refused: dbo.p3639: LEFT('abc', sv) is given sql_variant as argument 2, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert it to a type `LEFT` takes.
 LEFT('abc', j) -> unknown refused: dbo.p3640: LEFT('abc', j) is given json as argument 2, which SQL Server refuses (error 206), so the procedure cannot be created; convert it to a type `LEFT` takes.
-LEFT('abc', 1) -> varchar(1) string {length<=1}
+LEFT('abc', 1) -> varchar(3) string {length<=3}
 LEFT('abc', 12345) -> varchar(3) string {length<=3}
 LEFT('abc', 2.50) -> unknown unsupported-expression: LEFT('abc', 2.50): a length the server may fold from constants is not modelled; write it as an integer literal.
 LEFT('abc', 'ab') -> unknown unsupported-expression: LEFT('abc', 'ab'): a length the server may fold from constants is not modelled; write it as an integer literal.
@@ -3679,7 +3679,7 @@ RIGHT('abc', vb10) -> varchar(3) string null:arithmetic-overflow {length<=3}
 RIGHT('abc', x) -> unknown refused: dbo.p3678: RIGHT('abc', x) is given xml as argument 2, which SQL Server refuses (error 206), so the procedure cannot be created; convert it to a type `RIGHT` takes.
 RIGHT('abc', sv) -> unknown refused: dbo.p3679: RIGHT('abc', sv) is given sql_variant as argument 2, which SQL Server refuses (error 257 or 260), so the procedure cannot be created; convert it to a type `RIGHT` takes.
 RIGHT('abc', j) -> unknown refused: dbo.p3680: RIGHT('abc', j) is given json as argument 2, which SQL Server refuses (error 206), so the procedure cannot be created; convert it to a type `RIGHT` takes.
-RIGHT('abc', 1) -> varchar(1) string {length<=1}
+RIGHT('abc', 1) -> varchar(3) string {length<=3}
 RIGHT('abc', 12345) -> varchar(3) string {length<=3}
 RIGHT('abc', 2.50) -> unknown unsupported-expression: RIGHT('abc', 2.50): a length the server may fold from constants is not modelled; write it as an integer literal.
 RIGHT('abc', 'ab') -> unknown unsupported-expression: RIGHT('abc', 'ab'): a length the server may fold from constants is not modelled; write it as an integer literal.

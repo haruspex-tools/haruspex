@@ -14,25 +14,24 @@ namespace Haruspex.SqlServer.Sources;
 /// <param name="TopLevel">Whether it is a statement of a batch, rather than inside IF, a block, or a body.</param>
 internal sealed record Enforcement(ObjectName Table, bool Qualified, bool Validates, EquatableArray<string>? Constraints, SourceLocation At, int Order, bool TopLevel)
 {
-    /// <summary>
-    /// Whether it may be about this table: the one it names, or, when its name has no schema, any table of that
-    /// name, since SQL Server looks in the caller's default schema first and the source does not say whose.
-    /// </summary>
-    public bool May(Table table) => Qualified
-        ? Table == table.Name
-        : Table.Name.Equals(table.Name.Name, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Whether it may be about this table (<see cref="ObjectsMeant.May"/>).</summary>
+    public bool May(Table table, ObjectsMeant objects) => objects.May(Table, Qualified, table.Name);
 
     /// <summary>
-    /// Whether it may name <paramref name="check"/>: ALL, its name, or, for a check declared without a name, a
-    /// name the table doesn't declare. SQL Server generates a name for an unnamed constraint (CK__t__c__3A81B327),
+    /// Whether it may name <paramref name="check"/>: ALL, a name that may be its own, or, for a check declared without a name, a
+    /// name that surely is none the table declares. SQL Server generates a name for an unnamed constraint (CK__t__c__3A81B327),
     /// which a script copied from a live database can use.
     /// </summary>
-    public bool MayName(CheckConstraint check, Table table) =>
+    public bool MayName(CheckConstraint check, Table table, NameComparison names) =>
         Constraints is null
-        || (check.Name is not null && Constraints.Contains(check.Name, StringComparer.OrdinalIgnoreCase))
-        || (check.Name is null && Constraints.Any(n => !table.Checks.Any(c => n.Equals(c.Name, StringComparison.OrdinalIgnoreCase))));
+        || (check.Name is { } name
+            ? Constraints.Any(n => names.May(n, name))
+            : Constraints.Any(n => !table.Checks.Any(c => c.Name is { } declared && names.Is(n, declared))));
 
-    /// <summary>Whether it certainly names <paramref name="check"/>, which a re-enable must, to count.</summary>
-    public bool Names(CheckConstraint check) =>
-        Constraints is null || (check.Name is not null && Constraints.Contains(check.Name, StringComparer.OrdinalIgnoreCase));
+    /// <summary>
+    /// Whether it certainly names <paramref name="check"/>, which a re-enable must, to count: a table may have checks <c>ck</c> and
+    /// <c>CK</c>, since reading refuses no such pair.
+    /// </summary>
+    public bool SurelyNames(CheckConstraint check, NameComparison names) =>
+        Constraints is null || (check.Name is { } name && Constraints.Any(n => names.Is(n, name)));
 }

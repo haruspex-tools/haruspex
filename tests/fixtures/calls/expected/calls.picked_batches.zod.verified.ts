@@ -5,25 +5,25 @@ import { z } from 'zod'
 export const PickedBatchesRowSchema = z.object({
   /**
    * Not known (caller-temp-table); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: create the temporary table before it is read. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain calls.picked_batches batch_id
    */
   batch_id: z.unknown(),
   /**
    * Not known (caller-temp-table); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: create the temporary table before it is read. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain calls.picked_batches product
    */
   product: z.unknown(),
   /**
    * Not known (caller-temp-table); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: create the temporary table before it is read. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain calls.picked_batches weight_g
    */
   weight_g: z.unknown(),
   /**
    * Not known (caller-temp-table); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: create the temporary table before it is read. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain calls.picked_batches round_no
    */
   round_no: z.unknown(),

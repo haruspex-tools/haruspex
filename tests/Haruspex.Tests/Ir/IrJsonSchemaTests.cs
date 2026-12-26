@@ -182,6 +182,11 @@ public class IrJsonSchemaTests
         (typeof(IrField), nameof(IrField.Type), "field", "type"),
         (typeof(IrField), nameof(IrField.Presence), "field", "presence"),
         (typeof(IrField), nameof(IrField.MayBeRequired), "field", "mayBeRequired"),
+        (typeof(IrField), nameof(IrField.Reads), "field", "reads"),
+        (typeof(IrKeyRead), nameof(IrKeyRead.By), "keyRead", "by"),
+        (typeof(IrKeyRead), nameof(IrKeyRead.Type), "keyRead", "type"),
+        (typeof(IrKeyRead), nameof(IrKeyRead.Collation), "keyRead", "collation"),
+        (typeof(IrKeyRead), nameof(IrKeyRead.Certain), "keyRead", "certain"),
         (typeof(IrField), nameof(IrField.Nullable), "field", "nullable"),
         (typeof(IrField), nameof(IrField.Unnamed), "field", "unnamed"),
         (typeof(IrField), nameof(IrField.NullableBecause), "field", "nullableBecause"),
@@ -442,8 +447,9 @@ public class IrJsonSchemaTests
     [Fact]
     public void Every_property_of_every_ir_record_is_in_the_schema()
     {
+        // What can be done about a value (IrWaysOut) is worked out from the document, not written in it.
         var records = typeof(IrDocument).Assembly.GetExportedTypes()
-            .Where(t => t.GetMethod("<Clone>$") is not null && !t.IsAbstract && !t.IsSubclassOf(typeof(IrPathSegment)));
+            .Where(t => t.GetMethod("<Clone>$") is not null && !t.IsAbstract && !t.IsSubclassOf(typeof(IrPathSegment)) && t != typeof(IrWayOut) && t != typeof(IrConfigEntry));
         var properties = records.SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => $"{t.Name}.{p.Name}"));
 
         Assert.Equal(properties.Order(StringComparer.Ordinal), Properties.Select(p => $"{p.Record.Name}.{p.Property}").Order(StringComparer.Ordinal));

@@ -113,7 +113,7 @@
           }
         },
         "twice": {
-          "description": "Not known (json-shape-unknown): JSON assembled as text, where the key \"n\" is written twice, and readers differ on which of its values they keep, so its shape is not known. Left out when null: unknown (procedures/order_object.sql:25:19). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. To change it: type it in the config file with \"type\" and \"import\". Why: haruspex explain bead.order_object twice"
+          "description": "Not known (json-shape-unknown): JSON assembled as text, where the key \"n\" is written twice, and readers differ on which of its values they keep, so its shape is not known. Left out when null: unknown (procedures/order_object.sql:25:19). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. To change it: override its type under \"paths\" in the config file, with \"type\" and \"import\". Why: haruspex explain bead.order_object twice"
         }
       },
       "required": [

@@ -52,6 +52,8 @@ public class InitTests
               "$schema": "https://haruspex.tools/schemas/main/haruspex.schema.json",
               "source": "database",
               "out": "src/db",
+              // What to write: the schemas and their types. Add "mssql" for a function that calls each procedure through the mssql package.
+              "emit": ["zod"],
               // Which procedures to type, by schema: every one, to start. Narrow each "include" to those the application calls.
               "schemas": {
                 "audit": { "include": ["*"] },
@@ -410,7 +412,7 @@ public class InitTests
         Assert.Contains("db/Shop.sqlproj", error, StringComparison.Ordinal);
         Assert.Contains("error HAR1010: ", error, StringComparison.Ordinal);
         Assert.Equal(
-            "haruspex: wrote haruspex.json, which reads db/Shop.sqlproj, but reading it gave 1 error. Correct it, then run haruspex generate.\n",
+            "haruspex: wrote haruspex.json, which reads db/Shop.sqlproj, but reading it gave 1 error, so its \"schemas\", which names none, may lack some. Correct it, then remove haruspex.json and run haruspex init again.\n",
             output.ReplaceLineEndings("\n"));
         Assert.True(File.Exists(Path.Combine(folder.Path, "haruspex.json")));
     }
@@ -530,6 +532,23 @@ public class InitTests
         Assert.Equal(2, exitCode);
         Assert.StartsWith("haruspex: error HAR6022: ", error, StringComparison.Ordinal);
         Assert.False(File.Exists(Path.Combine(folder.Path, "haruspex.json")));
+    }
+
+    [Theory]
+    [InlineData("db/p.sql", "db", "db")]
+    [InlineData("notes.txt", ".", "\".\"")]
+    public void A_file_that_is_no_project_or_package_is_refused_with_the_folder_to_name(string file, string named, string said)
+    {
+        using var folder = new TempDirectory();
+        folder.File(file, Procedure);
+
+        var (exitCode, output, error) = Run(folder, file);
+
+        Assert.Equal(2, exitCode);
+        Assert.Equal("", output);
+        Assert.Equal($"haruspex: error HAR6004: {file} is a file. A source is a folder of .sql files, a .sqlproj or a .dacpac: name its folder, {said}.\n", error.ReplaceLineEndings("\n"));
+        Assert.False(File.Exists(Path.Combine(folder.Path, "haruspex.json")));
+        Assert.Equal(0, Run(folder, named).ExitCode);
     }
 
     [Fact]

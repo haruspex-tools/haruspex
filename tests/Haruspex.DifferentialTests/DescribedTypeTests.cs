@@ -9,7 +9,8 @@ namespace Haruspex.DifferentialTests;
 /// (<c>sys.dm_exec_describe_first_result_set_for_object</c>). The validator checks values against the IR's kinds and facets,
 /// which a wrong precision or length can still pass; this checks the type itself, which the expressions compute
 /// (Haruspex.SqlServer.Inference's README.md, "Expressions"). Nullability is not compared: the server's description of it is
-/// its own estimate, looser than what haruspex proves (COALESCE is described as nullable whatever its arguments).
+/// its own estimate, looser than what haruspex proves (COALESCE is described as nullable whatever its arguments). A fixture that
+/// declares no collation may claim a string cut by characters longer than the server's (<see cref="UndeclaredWidths"/>).
 /// </summary>
 public class DescribedTypeTests(SqlServerFixture server)
 {
@@ -26,6 +27,8 @@ public class DescribedTypeTests(SqlServerFixture server)
 
         // The server describes procedures from metadata, which a read session's user may not see; nothing is written.
         await using var session = await server.WriteAsync(cancel);
+        var collation = await UndeclaredWidths.CollationAsync(session, cancel);
+        var declared = new Lazy<IrDocument>(() => Fixture.Named(fixture).IrDeclaring(collation));
         foreach (var procedure in document.Objects.Where(p => !Runs.NotRun.ContainsKey(p.Id)))
         {
             if (procedure.Results is not [{ Encoding: IrEncoding.Rowset, Type: IrArray { Items: IrRef row } }, ..])
@@ -51,11 +54,19 @@ public class DescribedTypeTests(SqlServerFixture server)
             if (described.Count == 0)
                 continue;
 
+            // The column's type with the collation declared, read only for one that differs: the row type's name may be another.
+            string? Declared(int i) =>
+                declared.Value.Objects.Single(p => p.Id == procedure.Id).Results is [{ Type: IrArray { Items: IrRef same } }, ..]
+                    && declared.Value.Types[same.Name].Fields[i].Type is IrScalar scalar ? scalar.Sql : null;
+
             foreach (var (field, i) in document.Types[row.Name].Fields.Select((f, i) => (f, i)))
             {
                 var key = IrValidator.KeyOf(field, i);
-                if (field.Type is IrScalar { Sql: { } sql } && described.TryGetValue(key, out var type) && !string.Equals(sql, type, StringComparison.OrdinalIgnoreCase))
+                if (field.Type is IrScalar { Sql: { } sql } && described.TryGetValue(key, out var type) && !string.Equals(sql, type, StringComparison.OrdinalIgnoreCase)
+                    && !UndeclaredWidths.Explain(sql, Declared(i), type))
+                {
                     differences.Add($"{procedure.Id}.{key}: the IR says {sql}, SQL Server describes {type}");
+                }
             }
         }
 

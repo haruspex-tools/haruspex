@@ -83,6 +83,7 @@ public readonly record struct IrChange(IrChangeKind Kind, string Object, string 
         IrChangeKind.ContentUndecided => "can't be shown either way to take what was sent",
         IrChangeKind.MayBeRequiredChanged => After == "true" ? "a strict read that may run now requires the key" : "no strict read that may run requires the key any more",
         IrChangeKind.ItemsMayBeNonNullChanged => After == "true" ? "a strict read that may run now fails on a null item" : "no strict read that may run fails on a null item any more",
+        IrChangeKind.ReadsChanged => $"is read as {After}, and was read as {Before}",
         IrChangeKind.ValueMatchChanged when Before == After => $"value set's fold {Before} holds different content in the two documents under one name (as two versions of haruspex may observe it)",
         IrChangeKind.ValueMatchChanged => $"value set's match changed from {Before} to {After}",
         IrChangeKind.BuildsChanged => After == "true" ? "now declared a build" : "no longer declared a build",

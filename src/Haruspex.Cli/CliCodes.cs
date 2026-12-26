@@ -18,7 +18,7 @@ internal static class CliCodes
     public static DiagnosticCode NoSource { get; } = new(6003, DiagnosticSeverity.Error, "No source is given");
 
     /// <summary>The folder of SQL files, the project file or the DACPAC named doesn't exist.</summary>
-    public static DiagnosticCode SourceNotFound { get; } = new(6004, DiagnosticSeverity.Error, "The source isn't there");
+    public static DiagnosticCode SourceNotFound { get; } = new(6004, DiagnosticSeverity.Error, "The source isn't there, or isn't a source");
 
     /// <summary>
     /// The command line's sources, several, name a project file or a DACPAC, each a whole database of its own: a list names folders

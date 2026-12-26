@@ -210,25 +210,26 @@ public sealed partial class Binder
             case InlineDerivedTable values:
             {
                 // SQL Server requires a name for every column (8155), the same number of values in every row (10709), and
-                // distinct names.
+                // distinct names (8156).
                 var names = values.Columns.Select(c => c.Value).ToList();
                 var listed = names.Count > 0 && values.RowValues.All(r => r.ColumnValues.Count == names.Count)
-                    && names.Distinct(NameComparison.Folded).Count() == names.Count;
+                    && NamePair.In(names, Model.Names) is null;
                 return (values.Alias?.Value, new ValuesTable(values, QueryScope.Empty(adding.Outer, adding.Names), listed ? [.. names] : null));
             }
 
             case OpenJsonTableReference openJson:
             {
-                List<string> names = openJson.SchemaDeclarationItems.Count == 0
+                // Two may have one name: SQL Server doesn't refuse them (FromSource says which a name reads).
+                EquatableArray<string> names = openJson.SchemaDeclarationItems.Count == 0
                     ? ["key", "value", "type"]
                     : [.. openJson.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
-                return (openJson.Alias?.Value, new OpenJsonCall(openJson, QueryScope.Empty(adding.Outer, adding.Names), names.Distinct(NameComparison.Folded).Count() == names.Count ? [.. names] : null));
+                return (openJson.Alias?.Value, new OpenJsonCall(openJson, QueryScope.Empty(adding.Outer, adding.Names), names));
             }
 
             case OpenXmlTableReference openXml:
             {
                 var table = OpenXmlCall.TableOf(openXml, Model);
-                return (openXml.Alias?.Value, new OpenXmlCall(openXml, QueryScope.Empty(adding.Outer, adding.Names), table, OpenXmlCall.ColumnsOf(openXml, table)));
+                return (openXml.Alias?.Value, new OpenXmlCall(openXml, QueryScope.Empty(adding.Outer, adding.Names), table, OpenXmlCall.ColumnsOf(openXml, table, Model.Names)));
             }
 
             case GlobalFunctionTableReference { Name.Value: var function } series

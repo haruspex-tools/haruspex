@@ -106,6 +106,73 @@ refuses. Nor is it where the server gives another error first, or none until the
 many as its values (120, 213), the columns from one that can't be written on (271, 272, 273, 1077, 8102), a call with too few or too many arguments (313,
 8144), a recursive CTE's queries (240), an `EXEC`'s arguments, and a temporary table's columns.
 
+**What a clause says as a whole.** Some clauses are refused for what they say, whatever the types in them are otherwise taken for (`ClauseRefusals`,
+`GroupRefusals`, `CallRefusals` and `SortConstant`; observed at each level from 100 to 170: `RefusedClauseObservationTests`):
+
+| Clause | Refused | Error |
+|---|---|---|
+| `TOP`, `FETCH`, `OFFSET` | any type but `tinyint`, `smallint`, `int` and `bigint`, the `NULL` literal too | 1060, 10743 for `OFFSET` |
+| the same | a column of their own query, in a subquery of them too | 4115 |
+| `ORDER BY` | a position the select list doesn't have; any other constant; a variable | 108, 408, 1008 |
+| the `ORDER BY` of a window, of `WITHIN GROUP` and of `JSON_ARRAYAGG` | a whole number from 1; any other constant | 5308, 5309 |
+| `GROUP BY` | an item without a column of its own query; one with a subquery or an aggregate | 164, 144 |
+| the select list, `HAVING` and `ORDER BY` of a grouped query | a column of that query that no item has, outside every aggregate | 8120, 8121, 8127 |
+| `SELECT DISTINCT … ORDER BY` | a column or an expression that isn't selected | 145 |
+| the `ORDER BY` of a statement's own set operation | an expression | 104 |
+| a set operation | queries of different numbers of columns | 205 |
+| `SELECT … INTO` | a column without a name | 1038 |
+| a table variable, or the table a function returns | a name twice, spaces at its end aside | 2705 |
+
+- A `TOP` or an `OFFSET` is read outside its query. `TOP (g.a)` in a subquery is the outer query's `g.a` where there is one, though the subquery has a `g` of its own.
+- A `TOP … PERCENT` is converted to a `float`, so it takes `'5'` and `2.5` and refuses a date (257).
+- A `decimal` is refused by its type, but the server works a constant out first and takes one without a fraction: 5000000000, which is a `decimal` to it, `2.` and
+  `CEILING(2.5)`. So a `decimal` that isn't a variable or a literal counts only where its scale isn't zero. In a subquery the server doesn't work it out, so `(SELECT 2.)` is refused.
+- `ORDER BY 'a'` sorts by the column `a` where the select list has one. A string that may be a column's name says nothing, nor does one of spaces alone where a column has no name. An empty one is refused even there.
+- A constant is a literal, signed or in parentheses, or `NULL`. The server takes `1 + 1`, `CAST(1 AS int)` and `LEN('a')` for constants too, but not `UPPER('a')` or `ISNULL('a', 'b')`, and
+  no rule for it was found.
+- The columns of a table variable are read before anything the module names is looked for, so 2705 refuses it over a missing table too, but not over a missing type (2715).
+- A query is grouped where it has a `GROUP BY`, a `HAVING` or an aggregate of its own. An aggregate is of the innermost query that has a column in it, so `(SELECT h.k + SUM(g.a) FROM h)` groups
+  the query of `g`, and is created. What a correlated subquery reads counts, and a star in the select list does, but not under `EXISTS`.
+- The server works constants out before it looks at the groups, and never comes to a column that goes with them: `a` in `CASE WHEN 1 = 0 THEN a END`, `COALESCE(1, a)`,
+  `CASE WHEN a = NULL THEN 1 END` and a correlated `WHERE t.v = a AND 1 = 0`. So a column inside a condition, a `CASE`, an `IIF`, a `COALESCE` or a `NULLIF` counts only where everything that decides
+  whether it is reached reads a column, a variable or a subquery, and is compared with nothing that may be `NULL` already (`WorkedAway`). A `GROUPING` is worked out too where every grouping set has its column, and is taken so under a `ROLLUP` as well, where the server keeps it: a refusal missed there. It works `ISJSON(NULL, VALUE)` out as `NULL`. An `ISJSON` of any other text without a column is taken to be worked out as well, though the server keeps `ISJSON('{}', OBJECT)`: missed too. It keeps `a * 0`, `a + NULL` and `ISNULL(1, a)`, and
+  every column but those: `What_the_server_works_away_is_not_said_to_be_read` has each beside its nearest.
+- A column that an item has only inside an expression, `GROUP BY a + 1`, may be read as `a + 1` and not as `a`. Nothing is said of it.
+- An expression a `DISTINCT` or a set operation is sorted by counts only where it surely stays one (`ComputedExpression`). The server takes `CASE WHEN 1 = 1 THEN id END` and
+  `CASE id WHEN NULL THEN 1 ELSE id END` for the column `id`. Beside a selected expression, only a column that is neither selected nor inside one counts.
+- A derived table's, a CTE's, a subquery's and a view's set operation may be sorted by an expression.
+- With a `FOR` clause on the last query of an `INTERSECT`, a subquery counts the document as that query's one column, and a statement counts the query's own columns.
+- An `INSERT`, `UPDATE`, `DELETE` or `MERGE` gives 207 for a column in its `TOP`, which isn't checked.
+
+They come in the order the server binds a query: the `FROM`, the `WHERE`, the `GROUP BY`, the `HAVING`, the select list, the `ORDER BY`, and then `TOP` or
+`FETCH`, `OFFSET`, `DISTINCT` and `INTO`. Within a clause each is found after its item's own expression, in the text's order, and before what the item's type is compared as (305). Two come elsewhere:
+
+- Without a `GROUP BY` or a `HAVING`, the server finds a column outside every aggregate only at the first aggregate, `SUM(x)` in `SELECT a, SUM(x)`, once that one is found to be refused or not.
+- A column in a window's `PARTITION BY` or `ORDER BY` is found before the function's arguments are looked at, and one in those arguments before their types are.
+
+A set operation's widths come after both of its queries and before the types of its columns. A `UNION` then finds what it can't compare (5335) before what it can't convert (206), and an
+`INTERSECT` or an `EXCEPT` after, once for all of them that are combined with each other.
+
+**A subquery in a `PRINT` or an `OUTPUT`** is refused as the text is parsed (1046, 10705), whatever is in it and over a missing table too, so it comes before everything found as the module is bound. Among what is
+found as the text is parsed, it stands where the subquery starts (`MisplacedSubquery`).
+
+**What a call is written with.** These are refused for how they are written, after what is inside them:
+
+| Call | Refused | Error |
+|---|---|---|
+| `COALESCE`; `CASE` and `IIF`; `NULLIF` | nothing but `NULL` literals to give; the same; a `NULL` literal first | 4127, 8133, 4151 |
+| `NTILE` | any type but a whole number's, or a number below 1; a column of its own query | 4116, 4195 |
+| `STRING_AGG`'s separator | a type that isn't a string's; a variable of a `max` type; a column, or anything worked out from one or from a variable | 8116, 8734, 8733 |
+| `LEFT`, `RIGHT`, `SUBSTRING` | a length that is a negative whole number | 536 |
+| `JSON_VALUE`, `JSON_QUERY` | a literal whose first character, JSON's white space aside, is neither `{` nor `[`, or that has none | 13609 |
+
+`COALESCE(NULL, CAST(NULL AS int))` and `COALESCE(NULL, (SELECT NULL))` are created, and so are `ISNULL`, `CHOOSE` and `CONCAT` of `NULL`s alone. `LEFT(n, -1.5)`, `LEFT(n, -@v)` and `SUBSTRING(n, -1, 1)` are created too.
+
+The server runs `JSON_VALUE` and `JSON_QUERY` when it creates the module where both the text and the path are literals, and reads as far as the path needs: `JSON_VALUE('{"a":1', '$.a')` is created. Only a space, a tab and a line break may come before the
+brace. A byte order mark, a no-break space, a form feed and a zero-width space are refused. `JSON_MODIFY`, `ISJSON` and `OPENJSON` of the same text are created, and so is every one with a path in a variable or a column.
+Most other constants that fail are created too, and fail when the module runs: `CAST('a' AS int)`, `ABS('a')`, `CAST('' AS uniqueidentifier)` and `LOG('')`. A literal with a SQLCMD variable in it isn't the text a deployment sends, so nothing is said of it. Nor of one
+without `N` that starts outside ASCII: it is changed to the database's code page first, where an em space is a space.
+
 **The order of conversions.** One is found where its expression ends, among decision 0233's operators, but for what a write stores:
 
 - an `INSERT` stores after its source and `TOP`, and before its `OUTPUT`, in the order of its column list; `OUTPUT INTO` stores last;
@@ -137,6 +204,25 @@ rowset function's. At a level outside those, nothing is said.
 **Left out.** `FOR XML` and `FOR JSON` on a cursor's query or a `SELECT INTO` (6819, 13602), `FOR XML EXPLICIT` over columns it can't
 read (6801), `FOR XML AUTO` with a column without a name (6809), `FOR XML RAW` with a name twice (6810) and an attribute after an
 element in `FOR XML PATH` (6852) are refused too, and aren't checked: a value or a view's own query with one is typed.
+
+So are these, whose module is typed: a constant the server works out, as above (408, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
+10744); an aggregate or a window function in a `TOP` (162, 4108); a column twice in an `ORDER BY` (169); a separator worked out from literals alone, or by a call that isn't typed, such as `UPPER(',')` and
+  `REPLACE(@s, 'a', 'b')` (8733); a percentile below level 110 (10762), which comes before a column beside its group;
+  JSON worked out from literals, such as `'a' + 'b'` (13609), a path that isn't one (13607) and a `strict` path that finds nothing (13608), beside JSON in a literal; an aggregate over the columns of two queries (8124); a `GROUPING` of a column that isn't grouped by (8161); a number with a `COLLATE` in a `GROUP BY` (447); and a temporary table made in a
+function (2772).
+
+Where one of these stands beside a refusal that is checked, the warning names the one it checks, and the server may name another:
+
+- 121 for an `INSERT` of more columns than it lists, 194 or 199 for a `SELECT` that assigns to a variable beside an `INTO` or an `INSERT`, and 8161 for a `GROUPING` of a column that isn't grouped by, before what an `ORDER BY` or a column without a name is
+  refused for;
+- 4108 for a window function in a `WHERE` or a `HAVING`, before what is in that function, but after a column beside its group in the same clause (8121);
+- 4108 for a window function, and 147 for an aggregate, in the `WHERE` of a subquery, before a column that the subquery reads outside the groups of the query around it;
+- 140 for an `UPDATE()` outside a trigger, and 4109 for a window function inside a window, before a column beside its group;
+- 4195 before what an `NTILE`'s subquery reads outside its groups;
+- 6819 or 13602 for a cursor over a query with `FOR XML` or `FOR JSON`, before a set operation of different widths in it (205);
+- 10753 for a `PERCENTILE_CONT` or a `PERCENTILE_DISC` without an `OVER`, before a column beside its group;
+- 130 for an `APPROX_PERCENTILE_CONT` or an `APPROX_PERCENTILE_DISC` whose percentile is an aggregate or a subquery, before that percentile's type or a constant it sorts by;
+- 243 or 8117 for a `PERCENTILE_DISC` whose percentile is of a type the server doesn't know or of a CLR type, before the `xml` it sorts by (305).
 
 **Conversions left out:**
 

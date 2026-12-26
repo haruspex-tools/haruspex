@@ -189,6 +189,8 @@ of program handle one.
   type that is no rowset result's row;
 - must refuse a field's `mayBeRequired` other than `true`, or on a field whose `presence` isn't `optional`, and an array's
   `itemsMayBeNonNull` other than `true`, or without `itemsNullable` true;
+- must refuse a field's `reads` that is empty or gives one read twice, a read whose `type` is no scalar, one by `json-value`
+  without a `type`, one by `object` with a `type`, one that is no `with-column` with a `collation`, and a read's `certain` other than `true`;
 - must refuse an empty `description`;
 - must refuse a source's `paths` with fewer than two folders, a folder twice or an empty one, and `paths` beside `path`;
 - must refuse `whole` on a value that isn't a number, and in a document labelled before 0.49;
@@ -256,6 +258,7 @@ in it, so it can't state:
 - **a definition nothing uses**: an `xml` schema collection or CLR type no parameter or column names, an assembly no CLR type's
   values come from, and a fold in `folds` no value set names;
 - **a value that must be another's**: the `schema` of an endpoint that has a `document` is that document's `openapi`;
+- **a read given twice** in a field's `reads`: two alike but for `certain`;
 - **a name given twice**: two objects of one `id`, two fields of one name in a type, two parameters of one name in an object, two
   result sets of one name, an assembly twice in another's `references`, a column, an endpoint, a parameter, or a function's value or column declared twice, and two columns of a table type whose names differ only in case;
 - **a column without a name outside a rowset's row**: a field that is `unnamed` (0.44) belongs only to a type that a rowset
@@ -711,7 +714,7 @@ in a `WHERE`, has no entry.
 |---|---|
 | `unsupported-statement` | a statement not modelled yet, which may return results of its own |
 | `external-code` | results produced by code outside the project |
-| `redefined` | an object defined more than once by statements whose order decides which applies |
+| `redefined` | an object defined more than once, or one that another statement changes, or whose name another statement may give to something else |
 | `unsupported-query` | a query form not modelled yet |
 | `unsupported-expression` | an expression or function not modelled yet |
 | `unsupported-source` | a table source or join not modelled yet |
@@ -1117,6 +1120,31 @@ optional key, and on an array whose items may be null. `check --baseline` reads 
 procedure may have failed on too
 ([decision 0185](../../docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md)).
 
+A key of the inferred content that is read as a scalar lists each way it is read, in the field's `reads`
+([decision 0253](../../docs/decisions/0253-each-key-of-a-parameter-s-json-lists-its-reads.md)). Each entry is
+`{ "by", "type"?, "collation"?, "certain"? }`:
+
+- `by` is `with-column` (a column of `OPENJSON … WITH`), `json-value` (`JSON_VALUE`, always as `nvarchar(4000)`, which gives NULL for
+  longer text and doesn't cut it), or `object` (a read that keeps an object around the key whole, at any depth, so the key's value is
+  returned as it was sent). `JSON_QUERY` of the key itself is no such read, since it gives NULL for a scalar.
+- `type` is the scalar the value is read as, as a parameter of that SQL type has it. A `with-column` read has none where haruspex gives
+  its type no scalar, so what it keeps isn't known. An `object` read never has one, for another reason: it converts the value to no
+  type, and keeps all of it.
+- `collation` is the one a `with-column` read writes for its column (`COLLATE`), whose code page decides which characters a `char` or
+  `varchar` keeps. A read without it is in the database's own.
+- `certain` is `true` where the read is certain to run, and left out otherwise. Two reads alike but for it are one entry, certain where
+  either is. A read in a procedure or function the parameter is passed to is certain only where the call is too.
+
+Entries are sorted by `by`, in the order above, then by the SQL type and then by the collation, one without first. An alias type is given as the
+type it is an alias of. A key that takes a scalar and has no `reads` is one whose reads
+the document doesn't give, as where two databases' are combined and read it differently. It never means that there are none.
+
+```jsonc
+"fields": [{ "name": "code", "type": { "kind": "union", "variants": [ … ] }, "presence": "optional", …
+  "reads": [{ "by": "with-column", "type": { "kind": "number", "format": "int32", "sql": "int" } },
+            { "by": "with-column", "type": { "kind": "string", "sql": "varchar(3)", … }, "certain": true }] }]
+```
+
 ```jsonc
 "parameters": [{ "name": "@lines", "type": { "kind": "string", "sql": "nvarchar(max)" },
   "inferredContent": { "kind": "union", "variants": [{ "ref": "PlaceLinesLines" }, { "kind": "array", "items": { "ref": "PlaceLinesLines2" } }] },
@@ -1177,7 +1205,9 @@ and a source's `compatibilityLevel` on 12 Dec 2026, within 0.49 too, and a docum
 and the null rule `proposed-row` on 24 Dec 2026, within 0.49 too, and a document in which a reason has it is labelled 0.49
 ("Null reasons", above; [decision 0246](../../docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md));
 and the unknown reason `refused` on 23 Dec 2026, within 0.49 too, and a document in which an unknown has it is labelled 0.49
-("Unknowns and overrides", above; [decision 0247](../../docs/decisions/0247-a-refusal-is-an-unknown-reason-of-its-own.md)). What it says was
+("Unknowns and overrides", above; [decision 0247](../../docs/decisions/0247-a-refusal-is-an-unknown-reason-of-its-own.md));
+and a field's `reads` on 25 Dec 2026, within 0.49 too ("Parameters whose JSON is inferred", above; [decision
+0253](../../docs/decisions/0253-each-key-of-a-parameter-s-json-lists-its-reads.md)). What `refused` says was
 `unsupported-query` or another reason of a form not modelled before
 ([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
 

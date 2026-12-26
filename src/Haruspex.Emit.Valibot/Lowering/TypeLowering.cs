@@ -55,7 +55,7 @@ internal sealed class TypeLowering(
     public ValibotExpression Type(IrType type, IrEncoding encoding) => Type(type, encoding, variants.Of(type));
 
     /// <summary>The schema of <paramref name="type"/>, refusing what <paramref name="refusal"/> says, which tells the variants of a union apart (<see cref="IrVariants"/>).</summary>
-    private ValibotExpression Type(IrType type, IrEncoding encoding, IrVariantKeys? refusal) => type switch
+    private ValibotExpression Type(IrType type, IrEncoding encoding, IrVariantKeys? refusal, EquatableArray<IrKeyRead>? reads = null) => type switch
     {
         IrScalar scalar => Scalar(scalar, encoding),
         IrArray array => Array(array, Type(array.Items, encoding, refusal?.Child(0))),
@@ -63,7 +63,7 @@ internal sealed class TypeLowering(
         IrTuple tuple => V("strictTuple", new ArrayLiteral([.. tuple.Items.Select((e, i) => Nullable(Type(e.Type, encoding, refusal?.Child(i)), e.Nullable, e.Type))])),
 
         IrRecord record => new PlainRecord(Nullable(Type(record.Values, encoding, refusal?.Child(0)), record.ValuesNullable, record.Values)),
-        IrUnion union => Variants(union, encoding, refusal),
+        IrUnion union => Variants(union, encoding, refusal, reads ?? []),
         IrRef reference => refusal is null ? Reference(reference) : Refusing(reference, refusal, encoding),
         IrImport import => new Name(import.Name),
 
@@ -73,8 +73,8 @@ internal sealed class TypeLowering(
 
         // The module's own schema of a JSON value accepts every value JSON.parse gives and nothing else, as z.json() does (observed:
         // ValibotObservationTests). An array first, since v.record takes one too.
-        IrAnyJson { ObjectOrArray: true } => new Noted(new Union([V("array", JsonValue), new PlainRecord(JsonValue)]), new ValibotNote("Any JSON object or array.")),
-        IrAnyJson => new Noted(JsonValue, new ValibotNote("Any JSON value.")),
+        IrAnyJson { ObjectOrArray: true } json => new Noted(new Union([V("array", JsonValue), new PlainRecord(JsonValue)]), new ValibotNote(IrFieldText.AnyJson(json, sent))),
+        IrAnyJson json => new Noted(JsonValue, new ValibotNote(IrFieldText.AnyJson(json, sent))),
         IrUnknownType unknown => new Noted(V("unknown"), new ValibotNote($"Not known ({IrWireNames.Of(unknown.Reason)}); the IR's unknowns say why.")),
     };
 
@@ -86,7 +86,7 @@ internal sealed class TypeLowering(
     /// (never null), a key that is kept as null is <c>v.nullable</c> (never absent), and a key that may be left out whatever its
     /// value, in a document combining two databases, is <c>v.optional</c> of <c>v.nullable</c> when it may be null.
     /// </summary>
-    public ValibotExpression Field(IrField field, IrEncoding encoding) => Field(field, Type(field.Type, encoding));
+    public ValibotExpression Field(IrField field, IrEncoding encoding) => Field(field, Type(field.Type, encoding, variants.Of(field.Type), field.Reads));
 
     /// <summary>A field's schema whose value is <paramref name="value"/>, with the field's presence and nullability.</summary>
     private static ValibotExpression Field(IrField field, ValibotExpression value)
@@ -123,25 +123,23 @@ internal sealed class TypeLowering(
     /// the other variants' objects have at the same place (<see cref="IrVariants"/>). An object takes the variant whose keys it has, and
     /// keeps them all. Keys no variant knows are still stripped (or refused, for strict objects), as everywhere else.
     /// </summary>
-    private ValibotExpression Variants(IrUnion union, IrEncoding encoding, IrVariantKeys? refusal)
+    private ValibotExpression Variants(IrUnion union, IrEncoding encoding, IrVariantKeys? refusal, EquatableArray<IrKeyRead> reads)
     {
-        var limit = sent ? IrTextLimit.Of(union) : null;
-        return Unions.Of(SupersetsFirst(union.Variants).Where(i => limit is null || !Lost(union.Variants[i], limit)).Select(i =>
-            Fitting(union.Variants[i], limit, Type(union.Variants[i], encoding, refusal?.Child(i)))));
+        var limit = sent ? IrTextLimit.Of(union, reads) : null;
+        return Unions.Of(SupersetsFirst(union.Variants).SelectMany(i => Fitting(union.Variants[i], limit, Type(union.Variants[i], encoding, refusal?.Child(i)), encoding)));
     }
 
-    /// <summary>Whether the text a variant is read as keeps no value of it: a boolean read as fewer than four characters.</summary>
-    private static bool Lost(IrType variant, IrTextLimit limit) => variant is IrScalar { Kind: IrScalarKind.Boolean } && !limit.Keeps(true);
-
     /// <summary>
-    /// A variant of a union in JSON a caller sends, which the procedure reads as text of at most <paramref name="limit"/>'s length
-    /// (<see cref="IrTextLimit"/>): a number whose text fits, and of the booleans only <c>true</c> where <c>false</c> is a character too long.
+    /// A variant of a union in JSON a caller sends, as what the procedure's reads keep of it (<see cref="IrTextLimit"/>): a number that a type it is
+    /// read as holds, or whose text fits the text it is read as; and of the booleans both, or only <c>true</c> where <c>false</c> is a
+    /// character too long, or none where that text has fewer than four.
     /// </summary>
-    private static ValibotExpression Fitting(IrType variant, IrTextLimit? limit, ValibotExpression schema) => (variant, limit) switch
+    private IEnumerable<ValibotExpression> Fitting(IrType variant, IrTextLimit? limit, ValibotExpression schema, IrEncoding encoding) => (variant, limit) switch
     {
-        (IrScalar { Kind: IrScalarKind.Number }, { CutsANumber: true }) => Facets.TextAtMost(schema, limit),
-        (IrScalar { Kind: IrScalarKind.Boolean }, { }) when !limit.Keeps(false) => V("literal", new ValibotExpression.Boolean(true)),
-        _ => schema,
+        (IrScalar { Kind: IrScalarKind.Number }, { CutsANumber: true }) => [.. limit.Numbers.Select(n => Scalar(n, encoding)), Facets.TextAtMost(schema, limit)],
+        (IrScalar { Kind: IrScalarKind.Boolean }, { }) when !limit.Keeps(true) => [],
+        (IrScalar { Kind: IrScalarKind.Boolean }, { }) when !limit.Keeps(false) => [V("literal", new ValibotExpression.Boolean(true))],
+        _ => [schema],
     };
 
     /// <summary>
@@ -153,7 +151,7 @@ internal sealed class TypeLowering(
     {
         List<ValibotProperty> properties =
         [
-            .. refusal.Fields.Where(f => !f.AsDeclared).Select(f => new ValibotProperty(f.Key, Field(f.Field, Type(f.Field.Type, encoding, f.Refusal)))),
+            .. refusal.Fields.Where(f => !f.AsDeclared).Select(f => new ValibotProperty(f.Key, Field(f.Field, Type(f.Field.Type, encoding, f.Refusal, f.Field.Reads)))),
             .. refusal.Keys.Select(k => new ValibotProperty(k, V("never").Optional())),
         ];
         if (properties.Count == 0 && objects?.Invoke(reference.Name).Strict == true)

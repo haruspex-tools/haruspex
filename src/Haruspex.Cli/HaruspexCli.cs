@@ -167,7 +167,7 @@ internal static class HaruspexCli
                 streams),
             Module(
                 "check",
-                "Infer as generate does, write nothing, and fail (exit code 1) if the module in the output folder would change.",
+                "Infer as generate does, write nothing, and fail (exit code 1) if the module in the output folder would change, or if what a selected procedure returns is unknown and not declared.",
                 CommandName.Check,
                 Check.Run,
                 streams),

@@ -8,7 +8,7 @@ A temporary table the procedure does not create on every path before it reads it
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, create the temporary table before it is read. Or, for one value, override its type under `"paths"` in the config file, with `"type"` and `"import"`; for all that a procedure returns, declare the results in the config file's `"results"`.
 
 ## What it rests on
 

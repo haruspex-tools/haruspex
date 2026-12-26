@@ -18,7 +18,7 @@ export const ClaimLinedOrdersRowSchema = z.object({
   note: z.string().max(200).nullable(),
   /**
    * Not known (unsupported-statement); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: write it with what haruspex models, where that is as clear. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain depot.claim_lined_orders qty
    */
   qty: z.unknown(),

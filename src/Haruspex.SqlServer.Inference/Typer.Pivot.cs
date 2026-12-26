@@ -35,13 +35,13 @@ internal sealed partial class Typer
     {
         var syntax = pivot.Syntax;
         var at = At(syntax);
-        if (pivot.Refused is { } refused)
-            return Refuses(pivot.Name, "PIVOT", refused, at);
+        if (pivot.Unresolved is { } why)
+            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, why, at));
         var input = Attach(scope.In(pivot.Input)).Operating();
         if (Unread(pivot.Read, input, at) is { } unread)
             return LocalRelationValues.Unknown(unread);
         if (pivot is not { Columns: { } names, Aggregated: not null, For: { } over })
-            throw new InvalidOperationException($"The PIVOT {pivot.Name} is neither refused nor listed.");
+            throw new InvalidOperationException($"The PIVOT {pivot.Name} is neither unresolved nor listed.");
 
         var aggregate = syntax.AggregateFunctionIdentifier.Identifiers;
         var function = aggregate is [var one] ? BuiltInFunctions.Named(one.Value, FunctionForm.Aggregate) : null;
@@ -73,6 +73,7 @@ internal sealed partial class Typer
             Rows = grouping.Count == 0 ? IrCardinality.AtMostOne : IrCardinality.Many,
             From = [.. grouping.Select(g => g.From), .. Enumerable.Repeat(from, count)],
             Descriptions = [.. grouping.Select(g => g.Description), .. Enumerable.Repeat<string?>(null, count)],
+            Widths = [.. grouping.Select(g => g.Widths), .. Enumerable.Repeat(StringOf(cell) is null ? CharacterWidths.Unknown : WidthsOf(call, input), count)],
         };
     }
 
@@ -132,13 +133,13 @@ internal sealed partial class Typer
     {
         var syntax = unpivot.Syntax;
         var at = At(syntax);
-        if (unpivot.Refused is { } refused)
-            return Refuses(unpivot.Name, "UNPIVOT", refused, at);
+        if (unpivot.Unresolved is { } why)
+            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, why, at));
         var input = Attach(scope.In(unpivot.Input)).Operating();
         if (Unread(unpivot.Read, input, at) is { } unread)
             return LocalRelationValues.Unknown(unread);
         if (unpivot.Columns is not { } names)
-            throw new InvalidOperationException($"The UNPIVOT {unpivot.Name} is neither refused nor listed.");
+            throw new InvalidOperationException($"The UNPIVOT {unpivot.Name} is neither unresolved nor listed.");
 
         var kept = unpivot.Kept.Select(c => Read(c, input, at)).ToList();
         var listed = unpivot.Listed.Select(c => Read(c, input, at)).ToList();
@@ -154,6 +155,7 @@ internal sealed partial class Typer
         {
             From = [.. kept.Select(c => c.From), [.. listed.SelectMany(c => c.From).Distinct()], []],
             Descriptions = [.. kept.Select(c => c.Description), null, null],
+            Widths = [.. kept.Select(c => c.Widths), listed.Select(c => c.Widths).Aggregate((all, one) => all.Meet(one)), CharacterWidths.Unknown],
         };
     }
 

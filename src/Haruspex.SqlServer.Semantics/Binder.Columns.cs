@@ -300,6 +300,13 @@ public sealed partial class Binder
         var columns = ColumnsOf(source) ?? [];
         var matched = columns.Select((c, i) => (Name: c, Index: i, Match: names.Compare(c, name))).Where(c => c.Match != NameMatch.Different).ToList();
         var sure = matched.Where(c => c.Match == NameMatch.Same).ToList();
+
+        // OPENJSON may give two columns of one name, and the first the collation takes for the name is read (observed:
+        // Openjson_gives_two_columns_of_one_name_and_a_name_reads_the_first). One before it that it only may take leaves that unknown.
+        if (source.Target is RelationTarget { Relation: OpenJsonCall openJson } && matched is [{ Match: NameMatch.Same } first, ..])
+            return new RelationColumn(source, openJson, first.Index);
+        if (source.Target is RelationTarget { Relation: OpenJsonCall } && sure.Count > 0)
+            sure = matched;
         var chosen = sure.Count > 0 ? sure : matched;
         var owner = source.Target is TableTarget { Table.Name: var tableName } ? tableName.ToString() : ((RelationTarget)source.Target).Relation.Name;
         if (chosen.Count > 1)

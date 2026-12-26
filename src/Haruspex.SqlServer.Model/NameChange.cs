@@ -36,9 +36,8 @@ namespace Haruspex.SqlServer.Model;
 public sealed record NameChange(
     NameSet Space, string? Schema, string Name, bool Appears, string Statement, SourceLocation At, ObjectName? From = null, bool FromAnySchema = false)
 {
-    /// <summary>Whether it may be of <paramref name="name"/> in <paramref name="schema"/>: its name, in that schema or written without one.</summary>
-    public bool Names(string schema, string name) =>
-        NameComparison.Folds(Name, name) && (Schema is null || NameComparison.Folds(Schema, schema));
+    /// <summary>When the statement runs beside the definitions.</summary>
+    public RedefinitionTiming Timing { get; init; }
 
     /// <summary>
     /// Whether it may be of <paramref name="name"/> in <paramref name="schema"/> where names compare as <paramref name="names"/> does:

@@ -168,9 +168,10 @@ internal static partial class ParameterReads
                 var name = conversion.Type.BuiltIn.ToString();
                 if (conversion.Type.Type?.Family is TypeFamily.Integer or TypeFamily.Decimal or TypeFamily.Money or TypeFamily.Approximate or TypeFamily.Bit or TypeFamily.DateAndTime or TypeFamily.Uuid)
                     Add(Category.Conversion, conversion.By, name, new Candidate($"a string that doesn't convert to {name}", "\"x\""));
-                if (conversion.Type.Type?.Family is TypeFamily.Integer or TypeFamily.Bit)
+                var lost = conversion is { Lenient: true, Type.Type.Family: TypeFamily.Integer or TypeFamily.Bit } && conversion.Type.Type != BuiltInType.BigInt;
+                if (!lost && conversion.Type.Type?.Family is TypeFamily.Integer or TypeFamily.Bit)
                     Add(Category.Conversion, conversion.By, name, new Candidate("a number with a fraction", "0.5"));
-                foreach (var candidate in Past(conversion.Type, name, exponents))
+                foreach (var candidate in Past(conversion.Type, name, exponents).Where(c => !lost || c.Overflow))
                     Add(Category.Conversion, conversion.By, name, candidate);
                 foreach (var candidate in Changed(conversion.Type, steps))
                     Add(Category.Change, conversion.By, name, candidate);

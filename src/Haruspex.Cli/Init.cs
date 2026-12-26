@@ -32,7 +32,7 @@ internal static class Init
     /// the address the build in <paramref name="terminal"/> names it (<see cref="SchemaAddress"/>).
     /// </summary>
     /// <returns>
-    /// The exit code: 0; 2 when it finds a config file, no database or more than one; 1 when it can't write, or when reading the source
+    /// The exit code: 0; 2 when it finds a config file, no database or more than one, or is given what isn't a source; 1 when it can't write, or when reading the source
     /// finds errors, which it says.
     /// </returns>
     public static int Run(string? source, TextWriter output, TextWriter error, string workingDirectory, Terminal terminal)
@@ -53,7 +53,10 @@ internal static class Init
             ? [.. listed.Select(f => DiagnosticFormatter.PathAsShown(Path.GetRelativePath(workingDirectory, f)))]
             : [DiagnosticFormatter.PathAsShown(Path.GetRelativePath(workingDirectory, chosen))];
         var shown = EnglishList.Of(written);
-        var (schemas, errors) = listed.Count > 0 ? Schemas(workingDirectory, written) : Schemas(chosen);
+        var project = Read(chosen, workingDirectory, listed.Count > 0 ? written : []);
+        var errors = project.Diagnostics.Where(d => d.IsError).ToList();
+        var starter = new StarterSchemas(project.Procedures);
+        var schemas = starter.Blocks;
         var @out = Directory.Exists(Path.Join(workingDirectory, "src")) ? "src/db" : "generated";
         var text = Text(written, @out, schemas, SchemaAddress.Of(SchemaAddress.ConfigFile, terminal));
         if (OwnSchemas.Refusal(terminal.Schemas.Config, HaruspexConfig.FileName, text, "It isn't written.") is { } refusal)
@@ -81,23 +84,39 @@ internal static class Init
         }
 
         // Names from the files found are printed as the text report prints them, control characters escaped.
-        var shownSchemas = schemas.Select(Visible.Of).ToList();
+        var shownSchemas = schemas.Select(s => Visible.Of(s.Name)).ToList();
         shown = EnglishList.Of([.. written.Select(Visible.Of)]);
+        var atEnd = EnglishList.Of([.. written.Select(w => DisplayPath.AtEnd(Visible.Of(w)))]);
 
         // What reading the source found wrong is said here, since the next generate may stop at something else first (with no
-        // schema selected, at HAR6007), and the run fails, as any read with errors does. The file is kept: the source is still the
-        // one to read once the errors are corrected, and init never writes over a config file, so it couldn't be run again.
+        // schema selected, at HAR6007), and the run fails, as any read with errors does. A script that doesn't parse hides its
+        // procedures, and so perhaps a schema, so the file may select less than the database has. It is kept, since the source is still
+        // the one to read, but init is to be run again, which never writes over a config file, so it has to be removed first.
         if (errors.Count > 0)
         {
             foreach (var problem in errors)
-                error.WriteLine(problem);
-            output.WriteLine($"haruspex: wrote {HaruspexConfig.FileName}, which reads {shown}, but reading it gave {(errors.Count == 1 ? "1 error. Correct it" : $"{errors.Count} errors. Correct them")}, then run haruspex generate.");
+                error.WriteLine(Visible.Of(TextReport.Relative(ModuleRun.Rooted(problem, project), workingDirectory).ToString()));
+            output.WriteLine($"haruspex: wrote {HaruspexConfig.FileName}, which reads {atEnd}, but reading it gave {(errors.Count == 1 ? "1 error" : $"{errors.Count} errors")}, so its \"schemas\", which {(shownSchemas.Count == 0 ? "names none" : $"names {EnglishList.Of(shownSchemas)}")}, may lack some. Correct {(errors.Count == 1 ? "it" : "them")}, then remove {HaruspexConfig.FileName} and run haruspex init again.");
             return HaruspexCli.ExitCodes.Failed;
         }
 
         output.WriteLine(schemas.Count == 0
-            ? $"haruspex: wrote {HaruspexConfig.FileName}, which reads {shown}, where no procedure was found, so it selects none yet. Add a schema's \"include\", or \"queries\" for the application's query files, then run haruspex generate."
+            ? $"haruspex: wrote {HaruspexConfig.FileName}, which reads {atEnd}, {(ModuleRun.NoScripts(listed.Count > 0 ? listed : [chosen]) ? "where no .sql file was found" : "where no procedure was found")}, so it selects none yet. Add a schema's \"include\", or \"queries\" for the application's query files, then run haruspex generate."
             : $"haruspex: wrote {HaruspexConfig.FileName}, which reads {shown} and types every procedure in {EnglishList.Of(shownSchemas)}, written to {@out}.");
+        foreach (var block in schemas)
+        {
+            if (block is { Prefix: { } prefix, With: { } with, Shared: { } name })
+                output.WriteLine($"{Visible.Of(block.Name)} and {Visible.Of(with)} both have a procedure that would be named {name}, so the names of those in {Visible.Of(block.Name)} begin with {prefix}: change its \"prefix\" if another suits.");
+        }
+
+        foreach (var (name, procedures) in starter.Unsettled)
+        {
+            var named = EnglishList.Of([.. procedures.Select(Visible.Of)]);
+            output.WriteLine(name is null
+                ? $"No name can be made from {named}: before you run haruspex generate, give {(procedures.Count == 1 ? "it" : "each")} one in {HaruspexConfig.FileName}, {Naming(procedures[0], "")}."
+                : $"{named} would {(procedures.Count == 2 ? "both" : "all")} be named {name}, which no prefix changes: before you run haruspex generate, give all but one a name of its own in {HaruspexConfig.FileName}, {Naming(procedures[^1], name + "2")}.");
+        }
+
         if (schemas.Count > 0)
         {
             output.WriteLine("Next, run haruspex generate. Then narrow each schema's \"include\" to the procedures the application calls.");
@@ -214,9 +233,9 @@ internal static class Init
     private static Outcome<Chosen> Given(string source, string workingDirectory)
     {
         var path = Path.GetFullPath(Path.Combine(workingDirectory, source));
-        return File.Exists(path) || Directory.Exists(path)
-            ? new Succeeded<Chosen>(new Chosen(path, [], [], [], []))
-            : ModuleRun.Refused<Chosen>(CliCodes.SourceNotFound, $"not found: {source}");
+        return ModuleRun.NotASource(source, path) is { } problem
+            ? ModuleRun.Refused<Chosen>(CliCodes.SourceNotFound, problem)
+            : new Succeeded<Chosen>(new Chosen(path, [], [], [], []));
     }
 
     /// <summary>
@@ -384,26 +403,15 @@ internal static class Init
     private static bool Below(string folder, string root) =>
         folder == root || folder.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
 
-    /// <summary>The schemas the source's procedures are in, in ordinal order, and the errors reading it found.</summary>
-    private static (List<string> Schemas, List<Diagnostic> Errors) Schemas(string source)
-    {
-        var project = SqlProject.IsPackage(source) ? SqlProject.LoadPackage(source, [])
-            : SqlProject.IsProjectFile(source) ? SqlProject.LoadProject(source, [])
-            : SqlProject.Load(source);
-        return ([.. project.Procedures.Select(p => p.Schema).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
-            [.. project.Diagnostics.Where(d => d.IsError)]);
-    }
-
-    /// <summary>The schemas the procedures of the folders listed are in, read as one database, and the errors reading them found.</summary>
-    private static (List<string> Schemas, List<Diagnostic> Errors) Schemas(string directory, List<string> folders)
-    {
-        var project = SqlProject.LoadFolders(directory, folders);
-        return ([.. project.Procedures.Select(p => p.Schema).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
-            [.. project.Diagnostics.Where(d => d.IsError)]);
-    }
+    /// <summary>The source, read as a run reads it before the config file says anything more: one, or the folders listed.</summary>
+    private static SqlProject Read(string source, string directory, List<string> folders) =>
+        folders.Count > 0 ? SqlProject.LoadFolders(directory, folders)
+        : SqlProject.IsPackage(source) ? SqlProject.LoadPackage(source, [])
+        : SqlProject.IsProjectFile(source) ? SqlProject.LoadProject(source, [])
+        : SqlProject.Load(source);
 
     /// <summary>The starter config file, with a comment on each setting saying what to change; the source one path, or a list of folders.</summary>
-    private static string Text(List<string> source, string @out, List<string> schemas, string configSchema)
+    private static string Text(List<string> source, string @out, IReadOnlyList<StarterSchemas.Block> schemas, string configSchema)
     {
         var text = new StringBuilder();
         text.Append("// haruspex's settings, written by haruspex init. Each is described in\n");
@@ -414,6 +422,8 @@ internal static class Init
         text.Append($"  \"$schema\": {Quoted(configSchema)},\n");
         text.Append(source.Count == 1 ? $"  \"source\": {Quoted(source[0])},\n" : $"  \"source\": [{string.Join(", ", source.Select(Quoted))}],\n");
         text.Append($"  \"out\": {Quoted(@out)},\n");
+        text.Append("  // What to write: the schemas and their types. Add \"mssql\" for a function that calls each procedure through the mssql package.\n");
+        text.Append("  \"emit\": [\"zod\"],\n");
         text.Append("  // Which procedures to type, by schema: every one, to start. Narrow each \"include\" to those the application calls.\n");
         text.Append("  \"schemas\": {");
         if (schemas.Count == 0)
@@ -424,7 +434,18 @@ internal static class Init
         {
             text.Append('\n');
             foreach (var schema in schemas)
-                text.Append($"    {Quoted(schema)}: {{ \"include\": [\"*\"] }},\n");
+            {
+                if (schema is { Prefix: { } prefix, With: { } with, Shared: { } name })
+                {
+                    text.Append($"    // {OneLine(with)} has a procedure that would be named {name} too, so these begin with the schema's name.\n");
+                    text.Append($"    {Quoted(schema.Name)}: {{ \"include\": [\"*\"], \"prefix\": {Quoted(prefix)} }},\n");
+                }
+                else
+                {
+                    text.Append($"    {Quoted(schema.Name)}: {{ \"include\": [\"*\"] }},\n");
+                }
+            }
+
             text.Append("  },\n");
         }
 
@@ -438,6 +459,13 @@ internal static class Init
         text.Append("}\n");
         return text.ToString();
     }
+
+    /// <summary>The entry that names a procedure, as an example.</summary>
+    private static string Naming(string procedure, string name) =>
+        $"such as \"procedures\": {{ {Quoted(IrConfigEntry.Key(procedure))}: {{ \"name\": {(name.Length == 0 ? "\"…\"" : Quoted(name))} }} }}";
+
+    /// <summary>A name inside a comment that ends with its line, which a line break in the name would end early.</summary>
+    private static string OneLine(string name) => Visible.Of(name).ReplaceLineEndings(" ");
 
     /// <summary>A string as JSON writes it, with a name's own characters kept rather than escaped.</summary>
     private static string Quoted(string value) => $"\"{JsonEncodedText.Encode(value, JavaScriptEncoder.UnsafeRelaxedJsonEscaping)}\"";

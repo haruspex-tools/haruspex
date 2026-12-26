@@ -48,9 +48,9 @@ internal sealed partial class Typer
 
         // OVER w takes the partition, order and frame of w's definition in the query's WINDOW clause, whose frame may be empty
         // (A_window_named_in_a_window_clause_brings_its_frame_to_every_function_over_it); NamedWindows follows the names.
-        var window = NamedWindows.Resolve(scope.Query, over);
-        if (window.Refused is { } refused)
-            return NotModelled(call, refused);
+        var window = NamedWindows.Resolve(scope.Query, over, model.Names);
+        if (window.Unresolved is { } why)
+            return NotModelled(call, why);
         EquatableArray<IrNullReason> Framed() => rule.EmptyFrame && MayBeEmpty(window.Frame) ? [new IrNullReason(IrNullRule.EmptyFrame, At(call).ToString())] : [];
         EquatableArray<IrNullReason> Sample() => rule.TooFewValues ? [new IrNullReason(IrNullRule.TooFewValues, At(call).ToString())] : [];
 

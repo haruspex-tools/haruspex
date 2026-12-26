@@ -40,7 +40,7 @@ internal sealed class DeclaredFunctions
                     byFunction.TryAdd(scalar, new Entry(declared, scalar.Span.Start));
                     break;
                 case TableFunction { Body: ClrBody } table when declared.Column is { } name
-                    && table.Returns.Columns.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } column:
+                    && table.Returns.Columns.FirstOrDefault(c => NameComparison.Folds(c.Name, name)) is { } column:
                     byColumn.TryAdd(column, new Entry(declared, column.At));
                     break;
                 default:

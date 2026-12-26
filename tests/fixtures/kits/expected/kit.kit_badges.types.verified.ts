@@ -55,7 +55,7 @@ export interface KitBadgesRow {
   /**
    * Not known (json-shape-unknown); the IR's unknowns say why.
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: type it in the config file with "type" and "import".
+   * To change it: override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain kit.kit_badges stored
    */
   stored?: unknown
@@ -65,7 +65,7 @@ export interface KitBadgesRow {
   /**
    * Not known (json-shape-unknown); the IR's unknowns say why.
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: type it in the config file with "type" and "import".
+   * To change it: override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain kit.kit_badges accent
    */
   accent?: unknown

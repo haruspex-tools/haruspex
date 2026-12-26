@@ -66,9 +66,9 @@ step, written by hand on them, where an absent list becomes empty, a figure gets
 
 ## Quick start
 
-`haruspex init` finds the database's files and writes a starter `haruspex.json`; `haruspex generate` writes the module. Run
-again after a change to the database, it says what changed, and nothing else (an invented kennel database, after a column
-was made nullable and a procedure added):
+`haruspex init` finds the database's files and writes a starter `haruspex.json`; `haruspex generate` writes the schemas and
+types, and with `"emit": ["zod", "mssql"]` in that file the functions too. Run again after a change to the database, it says
+what changed, and nothing else (an invented kennel database, after a column was made nullable and a procedure added):
 
 ```text
 $ haruspex generate
@@ -82,8 +82,8 @@ haruspex: 3 procedures, 1 unknown. Wrote src/db/haruspex.ir.json and src/db/haru
 ```
 
 When nothing changed, that is one line: `haruspex: nothing changed since the last run: 3 procedures, 1 unknown`. In CI,
-`haruspex check` fails when the module in the output folder, the one committed, would change, with annotations in GitHub Actions; [the command
-line](docs/command-line.md) has the rest. Keep the output folder out of your formatter: in `.prettierignore`, or as an
+`haruspex check` fails when the module in the output folder, the one committed, would change, or when what a selected procedure
+returns is unknown and not declared, with annotations in GitHub Actions; [the command line](docs/command-line.md) has the rest. Keep the output folder out of your formatter: in `.prettierignore`, or as an
 exclusion in Biome's `files.includes` (`"includes": ["**", "!src/db"]` for `src/db`). Otherwise a formatter (Prettier, Biome,
 an editor's format on save) restyles the generated files, and `haruspex check` then fails, since it compares each file with
 what haruspex writes.
@@ -339,7 +339,6 @@ export const GetComponentsNodeSchema = z.object({
   /**
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain GetComponentsNode components
    */
   get components() { return z.array(GetComponentsNodeSchema).min(1).optional() },
@@ -499,8 +498,10 @@ to check it where a query can.
   ([decision 0226](docs/decisions/0226-accents-are-folded-as-each-collation-folds-them.md)). Two names in one namespace that
   differ only in case (`[Code]` and `[code]` in one table) stop the run with an error
   ([decision 0119](docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md)).
-- **In a folder of scripts, names are compared by the database's collation.** A database created with a `CATALOG_COLLATION` of its
-  own compares them by that, so `[Code]` may be the column `[code]` where haruspex takes the two for different names. To check, run
+- **The database compares its names as its source or [`catalogCollation`](docs/configuration.md#the-collation-of-the-databases-names-catalogcollation)
+  says.** Most sources don't say, and then haruspex takes one name for another only where each collation the database may have for
+  its names does ([decision 0248](docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)). That was
+  observed on SQL Server 2025 alone. To check, run
   `SELECT collation_name, catalog_collation_type_desc FROM sys.databases WHERE name = DB_NAME()`.
 - **No query's optimiser level is set where the source doesn't show it.** A `USE HINT` that names a level is read. A Query Store hint
   or a plan guide that names one can't be seen. With a level below 160, a `CASE` over JSON on `IS NOT NULL` may nest as JSON
@@ -575,8 +576,6 @@ to check it where a query can.
   one that SQL Server doesn't trust.
 - **A column encrypted with Always Encrypted** has the type it is declared with. A connection without column encryption, which is the
   `mssql` driver's default, reads it as `varbinary`.
-- **A `CatalogCollation` that a project or package records isn't read**, so names are compared by the database's collation, as they are
-  for a folder of scripts.
 - **A `FOR JSON` query that fails partway inside `TRY`**, where the `CATCH` doesn't throw, sends the JSON written before the error, and
   the call succeeds. The text doesn't parse, so the generated function throws and no wrong value arrives. `THROW` in the `CATCH`
   makes it an error of the call.

@@ -39,15 +39,19 @@ internal static class InferProcedure
 
     /// <summary>
     /// As <c>Infer</c>, of a folder whose config file declares the database's collation <paramref name="collation"/>, as a project
-    /// that names it does; null for none.
+    /// that names it does; null for none. Its names compare by that collation too, as they do in a database created without a
+    /// <c>CATALOG_COLLATION</c>.
     /// </summary>
-    public static IrDocument InferUnder(string? collation, string include, params (string File, string Sql)[] files)
+    public static IrDocument InferUnder(string? collation, string include, params (string File, string Sql)[] files) => InferUnder(collation, CatalogCollations.DatabaseDefault, include, files);
+
+    /// <summary>As the other <c>InferUnder</c>, of a database that compares its names by <paramref name="catalog"/>, as the config file declares it; null where it doesn't.</summary>
+    public static IrDocument InferUnder(string? collation, string? catalog, string include, params (string File, string Sql)[] files)
     {
         using var dir = new TempDirectory();
         foreach (var (file, sql) in files)
             dir.File(file, sql);
 
-        var project = SqlProject.Load(dir.Path, collation);
+        var project = SqlProject.Load(dir.Path, collation, catalogCollation: catalog);
         Assert.True(project.Diagnostics.Count == 0, string.Join("\n", project.Diagnostics));
         return project.Infer(project.Select([ObjectPattern.Parse(include)]).Procedures, HaruspexConfig.None(".")).Expected();
     }

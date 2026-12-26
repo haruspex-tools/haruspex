@@ -45,6 +45,9 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// <summary>Whether it is a <c>WITH</c> that names a CTE twice (239), which a module created all the same fails at.</summary>
     public bool RepeatsCte { get; init; }
 
+    /// <summary>Whether SQL Server refuses the module for it whatever tables and views the module names, there or not: it gives the error before it resolves them.</summary>
+    public bool OverMissingNames { get; init; }
+
     /// <summary>What a module the server creates all the same fails when it reaches: <c>its WITH</c>, or the statement.</summary>
     public string Reached => RepeatsCte ? "its WITH" : $"the statement at {Statement}";
 
@@ -188,6 +191,12 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// <param name="place">What is wrong with where it stands, such as <c>closes a cursor's query</c>.</param>
     /// <param name="error">The error the server gives there.</param>
     public static ModuleRefusal Browse(string place, int error) => new($"its FOR BROWSE {place}, which SQL Server refuses (error {error})", "remove FOR BROWSE");
+
+    /// <summary>What refuses a module, as SQL Server parses it, for a subquery where none may be (<see cref="MisplacedSubquery"/>).</summary>
+    /// <param name="clause">What holds it, such as <c>PRINT</c>.</param>
+    /// <param name="error">The error the server gives there.</param>
+    /// <param name="remedy">What to write instead.</param>
+    public static ModuleRefusal Subquery(string clause, int error, string remedy) => new($"its {clause} has a subquery, which SQL Server refuses (error {error})", remedy);
 
     /// <summary>
     /// What refuses a module for a derived table or CTE, in the order SQL Server checks them (observed:

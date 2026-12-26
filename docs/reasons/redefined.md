@@ -1,14 +1,22 @@
 # The unknown reason `redefined`
 
-An unknown reason, `IrUnknownReason.Redefined` in the IR's model. A value or a result is unknown because the object is defined more than once, so which definition applies depends on order.
+An unknown reason, `IrUnknownReason.Redefined` in the IR's model. A value or a result is unknown because the object is defined more than once, or another statement changes it or what its name means.
 
 ## What it means
 
-An object defined more than once by statements whose order decides which applies, and which the source doesn't put in an order, such as a CREATE in one script and an ALTER PROCEDURE or a DROP in another. Within one script the order is the script's, and the definition that stands is the last that runs ([decision 0080](../decisions/0080-the-last-definition-in-a-script-stands.md)).
+An object that a statement other than its definition may change, in a way haruspex doesn't apply:
+
+- a second definition, an `ALTER` or a `DROP` in another script, where the source doesn't say which script runs first;
+- an `ALTER TABLE` that changes a table's columns, in the script that creates the table, in another or in a deployment script;
+- a statement in a procedure's body or a query file, which may run at any time;
+- a statement that may give the object's name to another object, such as `sp_rename`;
+- a deployment script that names the object and can't be read.
+
+A procedure or a view that one script creates and then alters is read as that script leaves it ([decision 0080](../decisions/0080-the-last-definition-in-a-script-stands.md)).
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, keep one definition: write the change into the object's `CREATE`. Or, for one value, override its type under `"paths"` in the config file, with `"type"` and `"import"`; for all that a procedure returns, declare the results in the config file's `"results"`.
 
 ## What it rests on
 

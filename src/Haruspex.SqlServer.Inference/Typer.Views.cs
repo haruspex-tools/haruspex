@@ -83,7 +83,7 @@ internal sealed partial class Typer
 
         return state.Temp(name) switch
         {
-            KnownTable known => new LocalRelationValues([.. known.Columns.Select(c => c.Name)], [.. known.Columns.Select(c => c.Read)], null) { Keys = [.. TemporaryKeys(known)] },
+            KnownTable known => new LocalRelationValues([.. known.Columns.Select(c => c.Name)], [.. known.Columns.Select(c => c.Read)], null) { Widths = [.. known.Columns.Select(c => c.Widths)], Keys = [.. TemporaryKeys(known)] },
             UnknownTable unknown => LocalRelationValues.Unknown(unknown.Why),
             AbsentTable absent => LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.UnresolvedTable, $"{name} was dropped at {absent.At}, so it is not there to read.", absent.At)),
 
@@ -169,8 +169,8 @@ internal sealed partial class Typer
         if (table.Columns.Count == 0 || table.RowValues.Any(r => r.ColumnValues.Count != table.Columns.Count))
             return Refuses("a VALUES list needs a name for each column and as many values in each row.");
         var names = table.Columns.Select(c => c.Value).ToList();
-        if (names.Distinct(NameComparison.Folded).Count() != names.Count)
-            return Refuses("its column names are not distinct.");
+        if (NotDistinct(name, names, 8156, at) is { } shared)
+            return LocalRelationValues.Unknown(shared);
 
         // Its rows are read with no FROM of their own: an enclosing query's columns, or an APPLY's left input's.
         // Each is a select list's column, so it carries what the server may compute again (Projected).
@@ -224,6 +224,8 @@ internal sealed partial class Typer
         {
             Rows = rows.Count == 1 ? IrCardinality.One : IrCardinality.Many,
             AtLeastOne = true,
+            Widths = [.. names.Select((_, i) => table.RowValues.Select(r => WidthsOf(r.ColumnValues[i], scope)).Aggregate((all, one) => all.Meet(one)))],
+            Untyped = [.. names.Select((_, i) => table.RowValues.All(r => IsUntyped(r.ColumnValues[i], scope)))],
         };
     }
 
@@ -253,6 +255,32 @@ internal sealed partial class Typer
             new Value(SqlTypes.ToConvertedShape(type, at), []),
             new IrValueSet([.. items], IrValueMatch.Exact, [new IrFactSource(IrFactSourceKind.Expression, at.ToString())]));
     }
+
+    /// <summary>
+    /// Why the columns of a <c>VALUES</c> list (8156) or <c>OPENXML</c> (492) aren't read: two have one name, which SQL Server refuses,
+    /// or may have one, by how the database compares names (observed: NameCollationObservationTests). Null where each name is surely distinct, as <c>a</c>
+    /// and <c>A</c> are under a collation that tells case apart.
+    /// </summary>
+    private UnknownShape? NotDistinct(string relation, IReadOnlyList<string> names, int error, Diagnostics.SourceLocation at) => NotDistinct(relation, names, model.Names, error, at);
+
+    /// <summary>Why a relation whose names must each be given once is unknown; null where each is surely distinct.</summary>
+    /// <param name="relation">What has the names, to begin the sentence.</param>
+    /// <param name="names">The names, in order.</param>
+    /// <param name="compared">How SQL Server compares them.</param>
+    /// <param name="error">The error it gives for two of one name.</param>
+    /// <param name="at">Where the relation is.</param>
+    internal static UnknownShape? NotDistinct(string relation, IReadOnlyList<string> names, NameComparison compared, int error, Diagnostics.SourceLocation at) => NamePair.In(names, compared) switch
+    {
+        null => null,
+        { IsOne: true } one => Unsupported(IrUnknownReason.Refused, $"{relation} has two columns named {one.Second}, which SQL Server refuses ({error}).", at),
+        { } two => Unsupported(
+            IrUnknownReason.Refused,
+            $"{relation} has columns named {two.First} and {two.Second}, which SQL Server refuses if it takes the names for one: which depends on how {compared.Describe} compares names, which haruspex can't tell."
+                + (compared.DiffersOnlyInCase(two.First, two.Second) && !ReferenceEquals(compared, NameComparison.Server)
+                    ? " The config file's collation and catalogCollation can settle it."
+                    : ""),
+            at),
+    };
 
     // ---- views --------------------------------------------------------------------------------------------------------
 
