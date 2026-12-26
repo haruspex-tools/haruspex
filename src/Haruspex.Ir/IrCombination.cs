@@ -478,22 +478,36 @@ public static partial class IrCombination
                     var shared = IrUnknownPlaces.IsShared(unknown.Path);
                     var moved = IrUnknownPlaces.InResults(unknown.Path) && IrPath.TryParse(unknown.Path, out var path, out _) ? Moved(unknown, path) : [];
                     return shared || moved.Count > 0 ? moved
-                        : kept.TryGetValue(unknown.Object, out var obj) && holds(unknown, obj) ? [unknown]
+                        : kept.TryGetValue(unknown.Object, out var obj) && holds(unknown, obj) && Remains(unknown, obj) ? [unknown]
                         : [];
                 }
+
+                // Whether the combined results still have the unknown's place, and it still rests on one: where the other database's value
+                // is unknown as a whole, nothing is left inside it. Results that can't be listed, and a parameter, have no place to look at.
+                bool Remains(IrUnknown unknown, IrObject obj) =>
+                    obj.Results is not { } results
+                    || !IrPath.TryParse(unknown.Path, out var path, out _)
+                    || path is not [IrPathKey { Key: "results" }, IrPathIndex { Index: var set }, ..]
+                    || (set < results.Count && Rests(results[set].Type, [.. path.Skip(2)], of.Objects.FirstOrDefault(o => o.Id == unknown.Object)?.Results is { } before && set < before.Count ? [before[set].Type] : []));
+
+                // Whether a place in the combined types is there and rests on an unknown. Where none of the unknown's own types says at that
+                // place that it does, what the combined one says isn't known to be complete, so being there is enough.
+                bool Rests(IrType type, IReadOnlyList<IrPathSegment> rest, IEnumerable<IrType> before) =>
+                    IrUnknownPlaces.RestsOnUnknown(types, type, rest)
+                    || (IrUnknownPlaces.At(types, type, rest).Count > 0 && !before.Any(b => IrUnknownPlaces.RestsOnUnknown(of.Types, b, rest)));
 
                 // Where the renamed function's type, or the results' own, takes the unknown's, the place is in that type.
                 List<IrUnknown> Moved(IrUnknown unknown, IReadOnlyList<IrPathSegment> path)
                 {
                     // The object type that holds the place: the one whose own path is the longest start of it. A union's variants
-                    // share a path, so it may be several.
+                    // share a path, so it may be several, of which a combined type may take one that doesn't have the unknown.
                     var length = path.Count;
                     while (length > 0 && !Holding(length).Any())
                         length--;
                     var holding = Holding(length).ToHashSet(StringComparer.Ordinal);
                     IrPathSegment[] rest = [.. path.Skip(length)];
                     var starts = types
-                        .Where(t => takes(t.Key, holding) && IrUnknownPlaces.At(types, new IrRef(t.Key), rest).Count > 0)
+                        .Where(t => takes(t.Key, holding) && Rests(new IrRef(t.Key), rest, holding.Select(name => new IrRef(name))))
                         .Select(t => (t.Key, t.Value.Identity?.Path))
                         .ToList();
                     return

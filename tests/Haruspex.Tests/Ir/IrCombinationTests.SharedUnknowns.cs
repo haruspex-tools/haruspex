@@ -137,6 +137,72 @@ public partial class IrCombinationTests
         Assert.Equal(["shop.get_tree <shop.tree>.note"], CombinedUnknowns(released, now));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_unknown_inside_a_value_that_is_unknown_as_a_whole_in_the_other_isn_t_said(bool released)
+    {
+        // One version's note is an object whose deep is unknown, and the other's is unknown itself, so the combined note is and has no deep.
+        const string Nested = "JSON_QUERY((SELECT s.id, JSON_QUERY(s.label) AS deep FOR JSON PATH, WITHOUT_ARRAY_WRAPPER)) AS note";
+        static string Rows(string note) => $"CREATE PROCEDURE shop.get_tree @id int AS SELECT s.id, {note} FROM shop.shelves AS s FOR JSON PATH;";
+
+        Assert.Equal(["shop.get_tree results[0][].note"], released ? CombinedUnknowns(Rows(Nested), Rows(Unshaped)) : CombinedUnknowns(Rows(Unshaped), Rows(Nested)));
+        Assert.Equal(["shop.get_tree <shop.tree>.note"], released ? CombinedUnknowns(Tree(Nested), Tree(Unshaped)) : CombinedUnknowns(Tree(Unshaped), Tree(Nested)));
+
+        // Where the other's is known, what is inside stays.
+        Assert.Equal(["shop.get_tree results[0][].note.deep"], released ? CombinedUnknowns(Rows(Nested), Rows(Known)) : CombinedUnknowns(Rows(Known), Rows(Nested)));
+    }
+
+    [Fact]
+    public void An_unknown_of_one_of_two_types_at_a_path_isn_t_said_of_the_type_that_takes_the_other()
+    {
+        // The baseline's two objects are at one path, and only the first's note is unknown. The release's function takes the first, and its own object the second.
+        var released = """
+            CREATE PROCEDURE shop.get_tree @id int AS SELECT JSON_QUERY(CASE WHEN @id > 1
+                THEN (SELECT s.id, JSON_QUERY(s.label) AS note, s.id AS twig FROM shop.shelves AS s FOR JSON PATH)
+                ELSE (SELECT s.parent_id AS code, s.id AS note FROM shop.shelves AS s FOR JSON PATH) END) AS tree;
+            """;
+        var now = Edit(Tree("s.label AS note, s.id AS twig"), GetTree("tree", "get_tree"), """
+            CREATE PROCEDURE shop.get_tree @id int AS SELECT JSON_QUERY(CASE WHEN @id > 1
+                THEN shop.tree(@id)
+                ELSE (SELECT s.parent_id AS code, s.id AS note FROM shop.shelves AS s FOR JSON PATH) END) AS tree;
+            """);
+
+        Assert.Equal(["shop.get_tree <shop.tree>.note"], CombinedUnknowns(released, now));
+    }
+
+    [Fact]
+    public void An_unknown_that_only_makes_one_of_two_types_at_a_path_nullable_isn_t_said_of_the_type_that_takes_the_other()
+    {
+        // As above, but note is an int in both of the baseline's objects, and in the first may be null for the unknown it was assigned.
+        static string Rows(string first) => $"""
+            CREATE PROCEDURE shop.get_tree @id int AS DECLARE @most int; SELECT @most = MAX(s.missing) FROM shop.shelves AS s;
+            SELECT JSON_QUERY(CASE WHEN @id > 1
+                THEN {first}
+                ELSE (SELECT s.parent_id AS code, s.id AS note FROM shop.shelves AS s FOR JSON PATH) END) AS tree;
+            """;
+        var baseline = Infer(Rows("(SELECT s.id, @most AS note, s.id AS twig FROM shop.shelves AS s FOR JSON PATH)"), Shelves);
+        var candidate = Infer(Edit(Tree("s.id AS note, s.id AS twig"), GetTree("tree", "get_tree"), Rows("shop.tree(@id)")), Shelves);
+        Assert.Equal(["results[0][].tree<json>[].note"], baseline.Unknowns.Select(u => u.Path));
+        Assert.Empty(candidate.Unknowns);
+
+        Assert.Equal(["<shop.tree>.note"], Combine(baseline, candidate).Document.Unknowns.Select(u => u.Path));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_unknown_at_a_place_whose_types_don_t_say_that_it_rests_on_one_stays(bool released)
+    {
+        // As another writer of the IR may give it: the place is there in both, with a known type that is never null.
+        var known = Infer("CREATE PROCEDURE shop.get_tree @id int AS SELECT s.id FROM shop.shelves AS s;", Shelves);
+        var said = known with { Unknowns = [new IrUnknown("shop.get_tree", "results[0][].id", IrUnknownReason.UnresolvedColumn, "Not said how.", "shop.sql:1:1")] };
+
+        var combined = released ? Combine(said, known) : Combine(known, said);
+
+        Assert.Equal(["results[0][].id"], combined.Document.Unknowns.Select(u => u.Path));
+    }
+
     [Fact]
     public void An_unknown_two_types_at_a_path_both_take_is_said_once()
     {
