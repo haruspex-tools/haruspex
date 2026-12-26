@@ -108,27 +108,27 @@ TRIM('x' FROM {0})
 UPPER({0})
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
-    CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    CAST(j AS varchar(5)) -> varchar(40) string {length<=40}, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 LOWER({0})
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
-    CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    CAST(j AS varchar(5)) -> varchar(40) string {length<=40}, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 SUBSTRING({0}, 1, 2)
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
-    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(2) string {length<=2}, never null
-    CAST(j AS varchar(5)) -> varchar(2) string {length<=2}, never null
+    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(8) string {length<=8}, never null
+    CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 LEFT({0}, 2)
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
-    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(2) string {length<=2}, never null
-    CAST(j AS varchar(5)) -> varchar(2) string {length<=2}, never null
+    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(8) string {length<=8}, never null
+    CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 RIGHT({0}, 2)
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
-    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(2) string {length<=2}, never null
-    CAST(j AS varchar(5)) -> varchar(2) string {length<=2}, never null
+    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(8) string {length<=8}, never null
+    CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 LEN({0})
     CAST(j AS nvarchar(max)) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
@@ -249,17 +249,17 @@ REVERSE({0})
 STUFF({0}, 1, 1, 'x')
     CAST(j AS nvarchar(max)) -> nvarchar(max) string
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}
-    CAST(j AS varchar(5)) -> varchar(5) string {length<=5}
+    CAST(j AS varchar(5)) -> varchar(6) string {length<=6}
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 STUFF('abc', 2, 1, {0})
     CAST(j AS nvarchar(max)) -> nvarchar(max) string
-    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(402) string {length<=402}
-    CAST(j AS varchar(5)) -> varchar(7) string {length<=7}
+    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(403) string {length<=403}
+    CAST(j AS varchar(5)) -> varchar(8) string {length<=8}
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 STUFF({0}, 2, 5, N'xyz')
     CAST(j AS nvarchar(max)) -> nvarchar(max) string
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(398) string {length<=398}
-    CAST(j AS varchar(5)) -> nvarchar(4) string {length<=4}
+    CAST(j AS varchar(5)) -> nvarchar(8) string {length<=8}
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 STUFF({0}, id, 1, 'x')
     CAST(j AS nvarchar(max)) -> nvarchar(max) string
@@ -1453,13 +1453,13 @@ CONCAT({0}, NULL)
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> nvarchar(max) string, never null
 SUBSTRING({0}, 1, 5)
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
-    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(5) string {length<=5}, never null
+    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(20) string {length<=20}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 STUFF(N'xax', 1, 1, {0})
     CAST(j AS nvarchar(max)) -> nvarchar(max) string
-    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(402) string {length<=402}
-    CAST(j AS varchar(5)) -> nvarchar(7) string {length<=7}
+    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(403) string {length<=403}
+    CAST(j AS varchar(5)) -> nvarchar(8) string {length<=8}
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 LAG({0}, 1, N'x') OVER (ORDER BY id)
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null

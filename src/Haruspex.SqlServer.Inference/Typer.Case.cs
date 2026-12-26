@@ -360,7 +360,7 @@ internal sealed partial class Typer
     {
         if (Strip(nullIf.FirstExpression) is NullLiteral)
             return NotModelled(nullIf, "NULLIF of the NULL literal is an error.");
-        var value = Expression(nullIf.FirstExpression, scope);
+        var value = Expression(nullIf.FirstExpression, Through(nullIf, nullIf.FirstExpression, scope));
         if (Strip(nullIf.SecondExpression) is NullLiteral || value.Shape is UnknownShape)
             return value;
         if (value.IsLiveJson)

@@ -80,7 +80,7 @@ internal sealed partial class Typer
 
         return state.Temp(name) switch
         {
-            KnownTable known => new LocalRelationValues([.. known.Columns.Select(c => c.Name)], [.. known.Columns.Select(c => c.Read)], null) { Keys = [.. TemporaryKeys(known)] },
+            KnownTable known => new LocalRelationValues([.. known.Columns.Select(c => c.Name)], [.. known.Columns.Select(c => c.Read)], null) { Widths = [.. known.Columns.Select(c => c.Widths)], Keys = [.. TemporaryKeys(known)] },
             UnknownTable unknown => LocalRelationValues.Unknown(unknown.Why),
             AbsentTable absent => LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.UnresolvedTable, $"{name} was dropped at {absent.At}, so it is not there to read.", absent.At)),
 
@@ -221,6 +221,8 @@ internal sealed partial class Typer
         {
             Rows = rows.Count == 1 ? IrCardinality.One : IrCardinality.Many,
             AtLeastOne = true,
+            Widths = [.. names.Select((_, i) => table.RowValues.Select(r => WidthsOf(r.ColumnValues[i], scope)).Aggregate((all, one) => all.Meet(one)))],
+            Untyped = [.. names.Select((_, i) => table.RowValues.All(r => IsUntyped(r.ColumnValues[i], scope)))],
         };
     }
 

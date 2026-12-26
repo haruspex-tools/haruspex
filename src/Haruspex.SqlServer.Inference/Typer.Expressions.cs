@@ -493,7 +493,9 @@ internal sealed partial class Typer
         if (Strip(operand) is NullLiteral)
             return new Value(shape, [new IrNullReason(IrNullRule.NullLiteral, At(operand).ToString())]) { Digits = to.Type == BuiltInType.Int ? IntDigits.Literal(1) : IntDigits.OfType };
 
-        var value = Expression(operand, scope);
+        // A string's length changes nothing of these types, and may of any other: a string, a binary, xml or a variant.
+        var anyLength = to.IsNumber || to.IsBit || to.IsDateOrTime || to.Type == BuiltInType.UniqueIdentifier;
+        var value = anyLength ? AnyLength(operand, scope) : Expression(operand, scope);
         if (value.Shape is UnknownShape)
             return value;
         if (DimensionsOf(value) is not null)
@@ -688,8 +690,8 @@ internal sealed partial class Typer
     /// </summary>
     private Value Operation(BinaryExpression binary, ScalarExpression first, ScalarExpression second, char op, ReadScope scope)
     {
-        var left = Expression(first, scope);
-        var right = Expression(second, scope);
+        var left = Expression(first, Through(binary, first, scope));
+        var right = Expression(second, Through(binary, second, scope));
         if (left.Shape is UnknownShape)
             return left;
         if (right.Shape is UnknownShape)

@@ -60,8 +60,9 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   as a claim of at most one row needs.
 - **The callers' options, declared.** With nothing declared, an overflow may be NULL, so nearly every sum may be NULL for that
   reason, and a second reason lost beside it shows in no value. Three batches in four declare the options their sessions set
-  ([`CallerSession`](CallerSession.cs)), so that a column has only its other reasons. The fourth declares nothing, as a project with no
-  config file does.
+  ([`CallerSession`](CallerSession.cs)), so that a column has only its other reasons, and the database's collation,
+  so that a string's length is held to the server's exactly. The fourth declares nothing, as a project with no config file does;
+  a string cut by characters may then be claimed longer than the server makes it, and only that.
 - **The columns a condition names are returned.** A condition is what lets haruspex claim more of a column, and a claim too many
   shows only in a value the query returns. So a select list often holds a column its `ON` or `WHERE` names, and families of types
   are chosen mostly from those the query has a column of.

@@ -73,6 +73,7 @@ internal sealed partial class Typer
             Rows = grouping.Count == 0 ? IrCardinality.AtMostOne : IrCardinality.Many,
             From = [.. grouping.Select(g => g.From), .. Enumerable.Repeat(from, count)],
             Descriptions = [.. grouping.Select(g => g.Description), .. Enumerable.Repeat<string?>(null, count)],
+            Widths = [.. grouping.Select(g => g.Widths), .. Enumerable.Repeat(StringOf(cell) is null ? CharacterWidths.Unknown : WidthsOf(call, input), count)],
         };
     }
 
@@ -150,6 +151,7 @@ internal sealed partial class Typer
         {
             From = [.. kept.Select(c => c.From), [.. listed.SelectMany(c => c.From).Distinct()], []],
             Descriptions = [.. kept.Select(c => c.Description), null, null],
+            Widths = [.. kept.Select(c => c.Widths), listed.Select(c => c.Widths).Aggregate((all, one) => all.Meet(one)), CharacterWidths.Unknown],
         };
     }
 

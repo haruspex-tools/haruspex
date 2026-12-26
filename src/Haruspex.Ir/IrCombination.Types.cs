@@ -379,7 +379,9 @@ public static partial class IrCombination
 
             IrObjectType Widened(string name)
             {
-                var partnered = Partners(name);
+                // Those paired so far: widening the type can pair another with it, a function's that calls this one's, and it is
+                // then stale and worked out again.
+                List<string> partnered = [.. Partners(name)];
                 widenedBy[name] = partnered.Count;
                 var mine = candidate.Types.TryGetValue(name, out var found);
                 var own = found ?? Adopted(name);

@@ -77,7 +77,13 @@
             }
           },
           "presence": "always",
-          "nullable": false
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "unknown",
+              "at": "procedures/sale_letters.sql:11:20"
+            }
+          ]
         },
         {
           "name": "notes",
@@ -177,7 +183,15 @@
       ]
     }
   },
-  "unknowns": [],
+  "unknowns": [
+    {
+      "object": "flow.sale_letters",
+      "path": "results[0][].letters",
+      "reason": "unsupported-expression",
+      "detail": "Its type is known, and it may be null because of an unknown here: LEFT(s.channel, 1): its length depends on the collation of s.channel, since SQL Server allows for that collation's widest character: it may be 1 or up to 6. The source doesn't record the database's collation; the config file's \"collation\" says which.",
+      "at": "procedures/sale_letters.sql:11:20"
+    }
+  ],
   "overrides": [],
   "folds": {}
 }

@@ -39,15 +39,38 @@ public static class IrUnknownPlaces
         return reached.Count > 0 && reached.All(t => t is not IrUnknownType);
     }
 
+    /// <summary>Whether an unknown is of its object's results or of a place in them, and not of a parameter.</summary>
+    public static bool InResults(IrUnknown unknown)
+    {
+        ArgumentNullException.ThrowIfNull(unknown);
+        return InResults(unknown.Path);
+    }
+
+    /// <summary>Whether an unknown is in the type of a recursive function, which every object whose results reach it shares.</summary>
+    public static bool IsShared(IrUnknown unknown)
+    {
+        ArgumentNullException.ThrowIfNull(unknown);
+        return IsShared(unknown.Path);
+    }
+
+    /// <summary>
+    /// Whether a path is an object's results or a place in them, as an unknown's or a claim's path writes it. A place in the type of a
+    /// recursive function the results reach (<see cref="IrPathShared"/>) is one too.
+    /// </summary>
+    internal static bool InResults(string path) => path == "results" || path.StartsWith("results[", StringComparison.Ordinal) || IsShared(path);
+
+    /// <summary>Whether a path is in the type of a recursive function, which begins with the function's name and not with the results.</summary>
+    internal static bool IsShared(string path) => path.StartsWith('<');
+
     /// <summary>The types <paramref name="rest"/> reaches from <paramref name="type"/>: each variant of a union, which share a path.</summary>
-    private static List<IrType> At(IReadOnlyDictionary<string, IrObjectType> types, IrType type, List<IrPathSegment> rest)
+    internal static List<IrType> At(IReadOnlyDictionary<string, IrObjectType> types, IrType type, IReadOnlyList<IrPathSegment> rest)
     {
         if (type is IrUnion union)
             return [.. union.Variants.SelectMany(v => At(types, v, rest))];
         if (rest.Count == 0)
             return [type];
 
-        var next = rest[1..];
+        IrPathSegment[] next = [.. rest.Skip(1)];
         return (rest[0], type) switch
         {
             (IrPathItems, IrArray array) => At(types, array.Items, next),

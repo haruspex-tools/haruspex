@@ -55,7 +55,7 @@ export interface ImageFactsRow {
    */
   checksum_part: Buffer
   /**
-   * Its type is varchar(2), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
+   * Its type is varchar(16), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
    * Why: haruspex explain gallery.image_facts checksum_left
    */
   checksum_left: string
