@@ -1,3 +1,4 @@
+using System.Text;
 using Haruspex.Collections;
 using Haruspex.SqlServer.Model;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -20,6 +21,10 @@ namespace Haruspex.SqlServer.Sources;
 /// <para>
 /// <b>What can't rename is no call at all</b>: a name <c>PARSENAME</c> can't split (<see cref="ObjectNameText"/>), a kind that isn't one
 /// (15249), a <c>NULL</c> name (15223) and an argument the procedure has no parameter for. <c>DATABASE</c> renames no object.
+/// </para>
+/// <para>
+/// <b>The procedure's name and its parameters'</b> are compared by a collation of the server's, which no source records, so each counts where it
+/// may be the one meant: most collations take full-width letters for the plain ones (observed: RenamedObjectObservationTests).
 /// </para>
 /// </remarks>
 /// <param name="Statement">The procedure called.</param>
@@ -54,7 +59,7 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
         };
         if (call?.ExecutableEntity is not ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called, Parameters: var parameters })
             return null;
-        if (called.BaseIdentifier.Value.Equals("sp_rename", StringComparison.OrdinalIgnoreCase))
+        if (NameComparison.Server.May(called.BaseIdentifier.Value, "sp_rename"))
         {
             return Arguments(parameters, RenameParameters) is [var old, var renamed, var kind] && Kind(kind) is var kinds and not RenamedKinds.None
                 ? Read(RedefiningStatement.Rename, old, renamed, kinds) is { } rename && (rename.Parts is null || rename.Whole is not null || rename.Part is not null) ? rename : null
@@ -62,7 +67,7 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
         }
 
         // It refuses a name with a database (15001).
-        return called.BaseIdentifier.Value.Equals("sp_changeobjectowner", StringComparison.OrdinalIgnoreCase)
+        return NameComparison.Server.May(called.BaseIdentifier.Value, "sp_changeobjectowner")
             && Arguments(parameters, OwnerParameters) is [var moved, var owner]
             && Read(RedefiningStatement.ChangeOwner, moved, owner, RenamedKinds.Object) is { Parts: null or { Count: <= 2 } } move
                 ? move
@@ -77,10 +82,15 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
         return old.Text is not null && parts is null ? null : new Renaming(statement, parts is null ? null : [.. parts], renamed.Text, kinds);
     }
 
-    /// <summary>What an <c>@objtype</c> lets the call rename: each kind when it is left out, null or not a literal, and none when it isn't one or is <c>DATABASE</c>.</summary>
+    /// <summary>
+    /// What an <c>@objtype</c> lets the call rename: each kind when it is left out, null or not a literal, and none when it isn't one or is
+    /// <c>DATABASE</c>. One with a character outside ASCII may be any: the server converts it to the parameter's <c>varchar</c>, which makes
+    /// <c>COLUMN</c> of the word in full-width letters (observed: RenamedObjectObservationTests).
+    /// </summary>
     private static RenamedKinds Kind(Argument kind) =>
         kind.Text is not { } text ? RenamedKinds.Any
-        : text[..Math.Min(text.Length, KindLength)].TrimEnd(' ').ToUpperInvariant() switch
+        : text[..Math.Min(text.Length, KindLength)] is var read && !Ascii.IsValid(read) ? RenamedKinds.Any
+        : read.TrimEnd(' ').ToUpperInvariant() switch
         {
             "COLUMN" => RenamedKinds.Column,
             // Observed: Sp_rename_of_statistics_renames_an_index.
@@ -90,13 +100,23 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
             _ => RenamedKinds.None,
         };
 
-    /// <summary>Each parameter's argument, given in their order or by name, one not given as null; none when one is given that the procedure hasn't got.</summary>
+    /// <summary>Each parameter's argument, given in their order or by name, one not given as null; none when one is given that the procedure hasn't got, and none known when one's name may be several's.</summary>
     private static Argument[] Arguments(IList<ExecuteParameter> given, string[] names)
     {
         var arguments = Enumerable.Repeat(new Argument(null, true), names.Length).ToArray();
         for (var i = 0; i < given.Count; i++)
         {
-            var place = given[i].Variable is { } named ? Array.FindIndex(names, n => n.Equals(named.Name, StringComparison.OrdinalIgnoreCase)) : i;
+            var place = i;
+            if (given[i].Variable is { } named)
+            {
+                // Full-width characters made plain first, or a name all in them may be any parameter's.
+                var written = string.Concat(named.Name.Select(c => c is >= '\uFF01' and <= '\uFF5E' ? (char)(c - '\uFF01' + '!') : c));
+                int[] places = [.. Enumerable.Range(0, names.Length).Where(p => NameComparison.Server.May(written, names[p]))];
+                if (places.Length > 1)
+                    return [.. names.Select(_ => new Argument(null, false))];
+                place = places is [var only] ? only : -1;
+            }
+
             if (place < 0 || place >= names.Length)
                 return [];
 

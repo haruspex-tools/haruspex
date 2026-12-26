@@ -109,8 +109,8 @@ public class RenamedObjectObservationTests(SqlServerFixture server)
         }
     }
 
-    /// <summary>The errors a case's batch may end with: a rename refused, an object that is there already, and one a rename took away.</summary>
-    private static readonly int[] Refusals = [15225, 15248, 15249, 15253, 15335, 15336, 2714, 4902, 208];
+    /// <summary>The errors a case's batch may end with: a rename refused, a parameter not given, an object that is there already, and one a rename took away.</summary>
+    private static readonly int[] Refusals = [201, 15225, 15248, 15249, 15253, 15335, 15336, 2714, 4902, 208];
 
     /// <summary>Each result set's rows, as <c>v: 1 | v: 2</c>, separated by two slashes; then the error that ended it.</summary>
     private static async Task<string> ReturnedAsync(ScratchDatabase scratch, string sql, CancellationToken token)

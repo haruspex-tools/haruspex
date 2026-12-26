@@ -41,6 +41,14 @@ internal sealed partial class Typer
         var at = At(reference);
         LocalRelationValues Fails(string detail) => LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{symbol.Name}: {detail}", at));
 
+        if (OpenXmlCall.Named(reference) is { } written)
+        {
+            if (model.FindTableRedefinition(written) is { } change)
+                return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Redefined, $"{symbol.Name} takes its columns from {written}: {Redefinitions.Why(change)}", change.At));
+            if (model.Replaced(NameSet.Objects, written) is { } replaced)
+                return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Redefined, $"{symbol.Name} takes its columns from {written}: {Redefinitions.Why(written.ToString(), replaced)}", replaced.At));
+        }
+
         if (reference.TableName is not null && symbol.Table is not { } table)
             return Fails("OPENXML WITH a table's name is read only for a table of the project named with its schema.");
         if (reference.TableName is null && reference.SchemaDeclarationItems.Count == 0)

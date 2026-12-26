@@ -24,6 +24,8 @@ public static class RenameCases
         ["a column, by INSERT … EXEC"] = InBody("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, Does("DECLARE @said TABLE (line int); INSERT @said EXEC sp_rename 'dbo.plant.height', 'size'"), ReadsAll),
         ["a column whose name has a space"] = InBody("size: 5", "unknown", "CREATE TABLE dbo.plant ([first height] int NOT NULL);", "INSERT dbo.plant VALUES (5);", Does("EXEC sp_rename 'dbo.plant.first height', 'size', 'COLUMN'"), ReadsAll),
         ["a column of a view"] = InBody("size: 5", "unknown", Plant, PlantRow, "CREATE VIEW dbo.sight AS SELECT height FROM dbo.plant;", Does("EXEC sp_rename 'dbo.sight.height', 'size', 'COLUMN'"), "CREATE PROCEDURE dbo.p AS SELECT * FROM dbo.sight;"),
+        ["a column, by names and a kind in full-width letters"] = InBody(
+            "id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, Does("EXEC \uFF53\uFF50_\uFF52\uFF45\uFF4E\uFF41\uFF4D\uFF45 @\uFF4F\uFF42\uFF4A\uFF4E\uFF41\uFF4D\uFF45 = N'dbo.plant.height', @\uFF4E\uFF45\uFF57\uFF4E\uFF41\uFF4D\uFF45 = N'size', @\uFF4F\uFF42\uFF4A\uFF54\uFF59\uFF50\uFF45 = N'\uFF23\uFF2F\uFF2C\uFF35\uFF2D\uFF2E'"), ReadsAll),
         ["an index, without a kind"] = InBody("v: 2 | v: 3", "v int", Keyed, Unique, Does("EXEC sp_rename 'dbo.plant.ux', 'ux_new'; DROP INDEX ux_new ON dbo.plant; INSERT dbo.plant VALUES (1, 2), (1, 3)"), ReadsOne),
         ["an index, by STATISTICS"] = InBody("v: 2 | v: 3", "v int", Keyed, Unique, Does("EXEC sp_rename 'dbo.plant.ux', 'ux_new', 'STATISTICS'; DROP INDEX ux_new ON dbo.plant; INSERT dbo.plant VALUES (1, 2), (1, 3)"), ReadsOne),
 
@@ -36,6 +38,7 @@ public static class RenameCases
     private const string TwoTablesRow = "INSERT dbo.shrub VALUES ('x');";
     private const string SwapTables = "EXEC sp_rename 'dbo.plant', 'spare'; EXEC sp_rename 'dbo.shrub', 'plant'";
     private const string SwapModules = "EXEC sp_rename 'dbo.a', 'c'; EXEC sp_rename 'dbo.b', 'a'";
+    private const string ReadsXml = "CREATE PROCEDURE dbo.p AS BEGIN DECLARE @h int; EXEC sp_xml_preparedocument @h OUTPUT, N'<r><a v=\"x\"/></r>'; SELECT v FROM OPENXML(@h, '/r/a', 1) WITH dbo.plant; EXEC sp_xml_removedocument @h; END;";
     private const string ReadsV = "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.plant;";
     private const string A = "CREATE PROCEDURE dbo.a AS SELECT 1 AS v;";
     private const string B = "CREATE PROCEDURE dbo.b AS SELECT CAST(NULL AS varchar(9)) AS w;";
@@ -61,6 +64,7 @@ public static class RenameCases
             "CREATE PROCEDURE dbo.p AS BEGIN INSERT dbo.a VALUES ('7'); SELECT 1 AS n; END;"),
         ["two tables, and what an INSERT puts out"] = InBody("v: 7", "v unknown", TwoTables, Does(SwapTables), "CREATE PROCEDURE dbo.p AS INSERT dbo.plant OUTPUT inserted.v VALUES ('7');"),
         ["two tables, one of them the columns of WITH RESULT SETS"] = InBody("v: 7", "unknown", TwoTables, Does(SwapTables), "CREATE PROCEDURE dbo.p AS EXEC (N'SELECT 7 AS v') WITH RESULT SETS (AS OBJECT dbo.plant);"),
+        ["two tables, one of them the columns of OPENXML"] = InBody("v: x", "v unknown", TwoTables, Does(SwapTables), ReadsXml),
         ["two table types, one of them the columns of WITH RESULT SETS"] = InBody("v: 7", "unknown", "CREATE TYPE dbo.t AS TABLE (v int NOT NULL);", "CREATE TYPE dbo.u AS TABLE (v varchar(9) NULL);", Does("EXEC sp_rename 'dbo.t', 'w', 'USERDATATYPE'; EXEC sp_rename 'dbo.u', 't', 'USERDATATYPE'"), "CREATE PROCEDURE dbo.p AS EXEC (N'SELECT 7 AS v') WITH RESULT SETS (AS TYPE dbo.t);"),
         ["two table types, one of them a variable's"] = InBody("v: 7", "v unknown", "CREATE TYPE dbo.t AS TABLE (v int NOT NULL);", "CREATE TYPE dbo.u AS TABLE (v varchar(9) NULL);", Does("EXEC sp_rename 'dbo.t', 'w', 'USERDATATYPE'; EXEC sp_rename 'dbo.u', 't', 'USERDATATYPE'"), "CREATE PROCEDURE dbo.p AS DECLARE @t dbo.t; INSERT @t VALUES (7); SELECT v FROM @t;") with { Named = null },
 
@@ -81,6 +85,17 @@ public static class RenameCases
         ["a column, in dynamic SQL"] = new("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC (N'EXEC sp_rename ''dbo.plant.height'', ''size'', ''COLUMN''');", ReadsAll),
         ["a column, to a name in brackets"] = new("id: 1 | [size]: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC sp_rename 'dbo.plant.height', '[size]', 'COLUMN';", ReadsAll),
         ["a column, and what an INSERT puts out"] = new("id: 4 | size: 5 | label: NULL", "unknown", Plant, "EXEC sp_rename 'dbo.plant.height', 'size', 'COLUMN';", "CREATE PROCEDURE dbo.p AS INSERT dbo.plant (id, size) OUTPUT inserted.* VALUES (4, 5);"),
+        ["a column, by a kind in full-width letters"] = new("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC sp_rename N'dbo.plant.height', N'size', N'\uFF23\uFF2F\uFF2C\uFF35\uFF2D\uFF2E';", ReadsAll),
+        ["a column, by a kind that is refused for its accent"] = new("id: 1 | height: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC sp_rename N'dbo.plant.height', N'size', N'COL\u00DAMN';", ReadsAll),
+        ["a column, by the procedure's name in full-width letters"] = new("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC \uFF53\uFF50_rename N'dbo.plant.height', N'size', N'COLUMN';", ReadsAll),
+        ["a column, by a parameter that may be either"] = new(
+            "id: 1 | height: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC sp_rename @\u00E9\u00E9\u00E9name = N'dbo.plant.height', @newname = N'size';", ReadsAll),
+        ["a column, by a parameter's name in full-width letters"] = new("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC sp_rename @\uFF4F\uFF42\uFF4A\uFF4E\uFF41\uFF4D\uFF45 = N'dbo.plant.height', @newname = N'size', @objtype = N'COLUMN';", ReadsAll),
+        ["two columns, one of them of OPENXML"] = new("v: x", "v unknown", "CREATE TABLE dbo.plant (v int NOT NULL, w varchar(9) NULL);", "EXEC sp_rename 'dbo.plant.v', 'x', 'COLUMN'; EXEC sp_rename 'dbo.plant.w', 'v', 'COLUMN';", ReadsXml),
+        ["two columns, one of which a trigger's SUM refuses"] = new(
+            "s: 2 // n: 1", "unknown", "CREATE TABLE dbo.plant (v varchar(9) NULL, w int NOT NULL);", "EXEC sp_rename 'dbo.plant.v', 'x', 'COLUMN'; EXEC sp_rename 'dbo.plant.w', 'v', 'COLUMN';",
+            "CREATE TRIGGER dbo.told ON dbo.plant AFTER INSERT AS SELECT SUM(v) AS s FROM inserted;", "CREATE PROCEDURE dbo.p AS BEGIN INSERT dbo.plant (v) VALUES (2); SELECT 1 AS n; END;")
+        { Named = null },
         ["two columns, each the other's name"] = new("height: NULL", "height unknown", Plant, PlantRow, "EXEC sp_rename 'dbo.plant.height', 'x', 'COLUMN'; EXEC sp_rename 'dbo.plant.label', 'height', 'COLUMN';", "CREATE PROCEDURE dbo.p AS SELECT height FROM dbo.plant;"),
         ["two columns, one of which SUM refuses"] = new("s: 2", "s unknown", "CREATE TABLE dbo.plant (v varchar(9) NULL, w int NOT NULL);", "INSERT dbo.plant VALUES ('x', 2);", "EXEC sp_rename 'dbo.plant.v', 'x', 'COLUMN'; EXEC sp_rename 'dbo.plant.w', 'v', 'COLUMN';", "CREATE PROCEDURE dbo.p AS SELECT SUM(v) AS s FROM dbo.plant;"),
         ["two columns, each the other's name, under a view"] = new(
@@ -135,6 +150,12 @@ public static class RenameCases
         ["a table altered, whose columns WITH RESULT SETS takes"] = new(
             "v: NULL", "unknown", New, "ALTER TABLE dbo.plant ALTER COLUMN v varchar(9) NULL;", "CREATE PROCEDURE dbo.p AS EXEC (N'SELECT NULL AS v') WITH RESULT SETS (AS OBJECT dbo.plant);")
         { Named = "ALTER TABLE" },
+        ["two functions, one of which SUM refuses"] = new(
+            "s: 2", "one of s unknown", "CREATE FUNCTION dbo.f() RETURNS varchar(9) AS BEGIN RETURN 'x'; END;", "CREATE FUNCTION dbo.g() RETURNS int AS BEGIN RETURN 2; END;", "EXEC sp_rename 'dbo.f', 'h'; EXEC sp_rename 'dbo.g', 'f';",
+            "CREATE PROCEDURE dbo.p AS SELECT SUM(dbo.f()) AS s;"),
+        ["a table altered, whose columns OPENXML takes"] = new("v: x", "v unknown", New, "ALTER TABLE dbo.plant ALTER COLUMN v varchar(9) NULL;", ReadsXml) { Named = "ALTER TABLE" },
+        ["a table given a check, whose columns OPENXML takes"] = new("v: 7", "v int?", New, "ALTER TABLE dbo.plant ADD CONSTRAINT ck CHECK (v > 8);", ReadsXml.Replace("\"x\"", "\"7\"", StringComparison.Ordinal)),
+        ["two tables, one of them the columns of OPENXML"] = new("v: x", "v unknown", TwoTables, SwapTables, ReadsXml),
         ["a table given a check, whose columns WITH RESULT SETS takes"] = new(
             "v: 7", "v int", New, "ALTER TABLE dbo.plant ADD CONSTRAINT ck CHECK (v > 0);", "CREATE PROCEDURE dbo.p AS EXEC (N'SELECT 7 AS v') WITH RESULT SETS (AS OBJECT dbo.plant);"),
         ["a table given a default, whose columns WITH RESULT SETS takes"] = new("v: 7", "v int", New, "ALTER TABLE dbo.plant ADD CONSTRAINT df DEFAULT 1 FOR v;", AsPlant),
@@ -147,6 +168,10 @@ public static class RenameCases
         ["two tables, by sp_changeobjectowner"] = new(
             "v: x", "v unknown", "CREATE USER loft WITHOUT LOGIN; CREATE USER old WITHOUT LOGIN;", "CREATE SCHEMA loft AUTHORIZATION loft;", TwoPlants, "INSERT loft.plant VALUES ('x');", "CREATE SCHEMA old AUTHORIZATION old;", "EXEC sp_changeobjectowner 'dbo.plant', 'old'; EXEC sp_changeobjectowner 'loft.plant', 'dbo';", ReadsV)
         { Named = "sp_changeobjectowner" },
+        ["a table moved before dbo's of its name, by sp_changeobjectowner"] = new(
+            "v: x", "v unknown", "CREATE USER loft WITHOUT LOGIN; CREATE USER old WITHOUT LOGIN;", "CREATE SCHEMA loft AUTHORIZATION loft;", "CREATE SCHEMA old AUTHORIZATION old;",
+            "CREATE TABLE dbo.ant (v int NOT NULL); CREATE TABLE old.ant (v varchar(9) NULL);", "INSERT old.ant VALUES ('x');", "EXEC sp_changeobjectowner 'old.ant', 'loft';", ReadsAnt)
+        { Reader = "loft.p", Named = "sp_changeobjectowner" },
         ["a table whose check is disabled in another schema"] = new(
             "v: 99", "v unknown", Loft, Checked, "ALTER SCHEMA loft TRANSFER dbo.plant;", "ALTER TABLE loft.plant NOCHECK CONSTRAINT ck;", "INSERT loft.plant VALUES (99);", "ALTER SCHEMA dbo TRANSFER loft.plant;", ReadsV)
         { Named = "TRANSFER" },

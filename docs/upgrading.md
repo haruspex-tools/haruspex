@@ -287,8 +287,8 @@ examples of what 0.1.0 does, not all of it:
   declared under the name it is given. Before, both were claimed from their `CREATE`, which was wrong once the script had run. Write the change into
   the `CREATE`. Where the old name is in a variable, everything in the project is unknown: write it as a literal
   ([decision 0255](decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
-- **The columns of `WITH RESULT SETS (AS OBJECT …)`, and a table read from another database's project**, are unknown where a script or a body of
-  the table's own project alters its columns by `ALTER TABLE`, renames it or changes it otherwise. Before, both were claimed from its `CREATE`. Write
+- **The columns of `WITH RESULT SETS (AS OBJECT …)` and `OPENXML … WITH` a table's name, and a table read from another database's project**, are unknown where a script or a body of
+  the table's own project alters its columns by `ALTER TABLE`, renames it or changes it otherwise. Before, all were claimed from its `CREATE`. Write
   the change into the `CREATE`. An `ALTER TABLE` that adds a check or a key leaves the claims as they were
   ([decision 0255](decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
 - **A constraint, key, column, table or module that a script disables, masks, changes or drops by another spelling** (a space at the

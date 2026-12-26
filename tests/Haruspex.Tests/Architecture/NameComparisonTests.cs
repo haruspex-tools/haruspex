@@ -164,7 +164,7 @@ public class NameComparisonTests
         ["Haruspex.SqlServer.Sources/Projects/ProjectReferences.cs"] = (2, Files),
         ["Haruspex.SqlServer.Sources/Projects/ProjectSettings.cs"] = (2, Files),
         ["Haruspex.SqlServer.Sources/QueryFileReader.cs"] = (3, Guarded),
-        ["Haruspex.SqlServer.Sources/Renaming.cs"] = (2, System),
+        ["Haruspex.SqlServer.Sources/Renaming.cs"] = (1, System),
         ["Haruspex.SqlServer.Sources/Replacements.cs"] = (3, BesideMay),
         ["Haruspex.SqlServer.Sources/SchemaCreations.cs"] = (4, Guarded),
         ["Haruspex.SqlServer.Sources/SchemaDeclarations.cs"] = (6, Guarded),
