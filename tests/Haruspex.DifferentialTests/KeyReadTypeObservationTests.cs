@@ -35,22 +35,15 @@ public class KeyReadTypeObservationTests(SqlServerFixture server)
 
     private static IEnumerable<string> Texts =>
     [
-        "", "-", " ", "1", " 1 ", "+1", "01", new string('0', 60) + "1", "1" + new string(' ', 60), "1.5", "1.5" + new string('0', 60), "1e3", "1,000", "$1", "£1", "€1", "₪1", "true", "TRUE", "false", "yes", "x", "abcdef",
+        "", "-", "+", "+ 5", "- 5", "- 0", " ", "1", " 1 ", "+1", "01", new string('0', 60) + "1", "1" + new string(' ', 60), "1.5", "1.5" + new string('0', 60), "1e3", "1,000", "$1", "£1", "€1", "₪1", "true", "TRUE", "false", "yes", "x", "abcdef",
         "é", "日", "ŭ", "🌱", "a ", "2024-01-31", "2024-01-31T10:20:30", "2024-01-31 10:20:30", "2024-01-31T10:20:30.1234567", "2024-01-31T10:20:30.123", "2024-01-31T10:20:30Z", "2024-01-31T10:20:30.5+02:00",
-        "2024-01-31T10:20:29.6", "2024-01-31" + new string(' ', 60), "10:20:30" + new string(' ', 60), "0001-01-01", "1900-01-01", "2079-12-31", "9999-12-31T23:59:59.9999999", "20240131", "01/02/2024", "31/01/2024", "10:20:30", "10:20:30.1234567", "24:00:00", "6f9619ff-8b86-d011-b42d-00c04fd430c8",
+        "2024-01-31T10:20:29.6", "2024-01-31" + new string(' ', 60), "10:20:30" + new string(' ', 60), "0001-01-01", "0001-01-01T00:00:00+02:00", "9999-12-31T23:59:59.9999999-05:00", "2024-01-31T23:59:59.999Z", "2024-01-31T23:59:59.9999999", "2024-01-31T23:59:59.99999999", "2024-01-31T10:20:30 PM", "1900-01-01", "2079-12-31", "9999-12-31T23:59:59.9999999", "20240131", "01/02/2024", "31/01/2024", "10:20:30", "10:20:30.1234567", "24:00:00", "6f9619ff-8b86-d011-b42d-00c04fd430c8",
         "{6f9619ff-8b86-d011-b42d-00c04fd430c8}", "6f9619ff-8b86-d011-b42d-00c04fd430c8" + new string('z', 60), .. Enumerable.Range(3, 3).Select(n => Convert.ToBase64String([.. Enumerable.Range(1, n).Select(b => (byte)b)])), "AQI", "0x01", Convert.ToBase64String(new byte[48]), Convert.ToBase64String(new byte[60]), "9007199254740993", "0.1", "99999999999",
     ];
 
     /// <summary>The pairs no value here is lost by and that aren't said to be taken, each as <c>from to</c>.</summary>
     private static readonly string[] NotProved =
     [
-        // A float holds most decimals as the number nearest to them, so it isn't said to keep one, though each converts back.
-        "decimal(5,0) real", "decimal(5,0) float", "decimal(9,2) float", "decimal(9,4) float", "decimal(18,4) float", "decimal(19,4) float",
-
-        // A time read with a date is of 1900-01-01.
-        "time(0) datetime2(0)", "time(0) datetime2(3)", "time(0) datetime2(7)", "time(0) datetimeoffset(0)", "time(0) datetimeoffset(3)", "time(0) datetimeoffset(7)",
-        "time(7) datetime2(7)", "time(7) datetimeoffset(7)",
-
         // A fixed length pads what it holds, or a read of nvarchar(max) as nchar doesn't, so the text or the bytes may be longer.
         "varchar(5) nchar(5)", "varchar(5) nchar(50)", "varchar(50) nchar(50)", "nvarchar(5) nchar(5)", "nvarchar(5) nchar(50)", "nvarchar(50) nchar(50)",
         "binary(4) binary(50)", "varbinary(4) binary(4)", "varbinary(4) binary(50)", "varbinary(50) binary(50)",

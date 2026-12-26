@@ -1443,11 +1443,12 @@ content by a value the baseline's content admits
 | Fits | a value that became non-null; a length, range or value set narrowed; keys in another order; a trailing result set the application may find missing (a statement that may not run), gone | a parameter widened, or that gained a default; a CLR type or typed `xml` whose definition both documents hold alike; a table type unchanged, or whose columns widened or became nullable, or that lost a key or CHECK; JSON content that widened, or a parameter that no longer reads its JSON |
 
 **What `check` doesn't see.** It compares the types that read each key of a parameter's JSON, and not what the procedure does with a value once it is read, such as a
-`CAST` of `JSON_VALUE`. Where a procedure that reads its JSON so may have changed, the run names it beside "fits": compare that by hand
-([HAR6049](diagnostics/HAR6049.md)).
+`CAST` of `JSON_VALUE`. Where a procedure that reads its JSON with `JSON_VALUE` or without `WITH` may have changed, the run names it beside "fits": compare that by hand. It doesn't name one that
+converts what a `WITH` column read ([HAR6049](diagnostics/HAR6049.md)).
 
 A `varchar` parameter is in the database's collation, and a changed one may lose characters: `é` arrives as `e` where `Latin1_General_CI_AS` becomes `Cyrillic_General_CI_AS`. It is
 compared where both sides know it, which a folder of scripts does only by `collation`. Where neither does, the run says so beside "fits".
+A key of a parameter's JSON is compared so only where a `WITH` column reads it as `char` or `varchar`, not where a `CAST` makes it one.
 
 `check` compares what a call sends and gets back, not what the procedure does with it. A parameter's default that changes, or a column it writes to
 that becomes shorter or `NOT NULL`, fits too.

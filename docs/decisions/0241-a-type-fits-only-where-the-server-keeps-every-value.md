@@ -60,14 +60,17 @@ converts the key's text instead, so it has a table of its own (`IrSqlTypes.ReadT
 | `tinyint`, `smallint`, `int` | a wider integer, `money`, or `smallmoney` for the first two |
 | `decimal` | a `decimal` of as many digits on either side of the point, `money` or `smallmoney` that hold as many |
 | `smallmoney`, `real` | `money`, `float` |
-| `date` | `datetime2`, `datetimeoffset` |
-| `time`, `datetime2`, `datetimeoffset` | the same of a finer fraction; for `datetime2`, a `datetimeoffset` of one as fine |
-| `datetime`, `smalldatetime` | `datetime2` or `datetimeoffset` of three places or more; for `smalldatetime`, `datetime` |
+| `time`, `datetime2`, `datetimeoffset` | the same of a finer fraction |
+| `smalldatetime` | `datetime` |
 | `varbinary` | a longer one, but not `max` |
 | text | text as long, not in a code page where it wasn't in one, nor of a fixed length where its own wasn't |
 
 - **An `int` isn't taken by a `decimal`**, which fails on the `""` that an `int` takes as 0, nor a `bit` by an `int`, which fails on `true`.
 - **No text of a limited length takes a type that isn't text.** An `int` reads `1` with any number of zeros before it.
+- **A `date` is taken by no other type but text.** It drops the time its text gives, and a `datetime2` rounds it: `2024-01-31T23:59:59.999Z`, the end of a day as JavaScript writes it, is
+  1 February as a `datetime2(0)`. A `datetime2(7)` does the same to a fraction of eight nines.
+- **No type but `datetimeoffset` is taken by one.** It fails on `0001-01-01T00:00:00+02:00`, which is before year 1 in UTC.
+- **A `datetime` or `smalldatetime` isn't taken by a `datetime2`**, which fails on `2024-01-31T10:20:30 PM` (241).
 - **`varbinary(max)` takes no other**, because from a parameter of the type `json` a read of `""` as one doesn't end (SQL Server 2025 CU10).
 - **A value the read rounds** may be rounded once more by a wider type, to another value than before.
 

@@ -23,6 +23,12 @@
   | known on one side only | a warning, HAR6049 |
   | known on neither | fits, and the command says that it wasn't compared |
 
+  That is so where the text is a parameter, or a key at the same place that a `WITH` column reads, on both sides. Text becomes `varchar` elsewhere too: at a column at `'$'`, in a `CAST` of
+  `JSON_VALUE`, or in JSON whose content is declared. The IR doesn't say so, and a document that has no other `varchar` a caller sends gives no collation, so a change of it is neither judged nor said.
+
+  Unicode text that comes through a `varchar` parameter has lost what that code page lacks. A key of it now read as `varchar` fits only where both collations are known and lose no more, and a limited
+  length only in a code page of a byte for each character: 50 `é` in UTF-8 are 25 in a `varchar(50)`.
+
   A `WITH` column that writes its own collation is part of the key's reads, and is a warning where its code page is another. The IR has no list of code pages: the
   command gives the fit the front end's (`IrFitOptions.CodePage`), so there is one copy of it.
 

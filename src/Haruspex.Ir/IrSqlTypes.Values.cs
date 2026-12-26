@@ -32,21 +32,27 @@ internal static partial class IrSqlTypes
         if (IsText(read.Name))
             return text.Length <= read.Size ? IrReadOutcome.Keeps : element.ValueKind == JsonValueKind.String ? IrReadOutcome.Changes : IrReadOutcome.Loses;
         if (element.ValueKind is JsonValueKind.True or JsonValueKind.False)
-            return read.Name == "BIT" ? IrReadOutcome.Keeps : IsNumber(read.Name) ? IrReadOutcome.Fails : IrReadOutcome.CantSay;
+            return read.Name == "BIT" ? IrReadOutcome.Keeps : IsNumber(read.Name) || IsMoment(read.Name) || read.Name == "UNIQUEIDENTIFIER" ? IrReadOutcome.Fails : IrReadOutcome.CantSay;
         if (PlainNumber().Match(text) is { Success: true } number)
-            return ReadingNumber(read, text, number.Groups["whole"].Value, number.Groups["fraction"].Value.TrimEnd('0'));
+        {
+            // A number of 4,000 characters, zeros before it, is read, and one of 4,001 fails.
+            var zeros = number.Groups["zeros"];
+            return (read.Name == "BIT" && zeros.Length > 0) || text.Length > 4000 ? IrReadOutcome.CantSay
+                : ReadingNumber(read, text.Remove(zeros.Index, zeros.Length), number.Groups["whole"].Value, number.Groups["fraction"].Value.TrimEnd('0'));
+        }
+
         if (text.Length == 0)
             return ReadingNothing(read.Name);
         if (IsoDateTime().Match(text) is { Success: true } moment)
             return ReadingMoment(read, text, moment);
-        if (Guid.TryParseExact(text, "D", out _))
+        if (Guid.TryParseExact(text, "D", out _) || Guid.TryParseExact(text, "B", out _))
             return read.Name == "UNIQUEIDENTIFIER" ? IrReadOutcome.Keeps : IsNumber(read.Name) || read.Name == "BIT" || IsMoment(read.Name) ? IrReadOutcome.Fails : IrReadOutcome.CantSay;
         return read.Name == "VARBINARY" ? ReadingBytes(read.Size, text)
             : Letters().IsMatch(text) && (IsNumber(read.Name) || read.Name is "BIT" or "UNIQUEIDENTIFIER" || IsMoment(read.Name)) ? IrReadOutcome.Fails
             : IrReadOutcome.CantSay;
     }
 
-    /// <summary>A number of at most 15 digits, or an integer's text of more.</summary>
+    /// <summary>A number of at most 15 digits, or an integer's text of more, without the zeros text may write before it.</summary>
     private static IrReadOutcome ReadingNumber(SqlTypeName read, string text, string whole, string fraction)
     {
         var digits = whole == "0" ? 0 : whole.Length;
@@ -71,12 +77,16 @@ internal static partial class IrSqlTypes
                 return IrReadOutcome.Fails;
             case "REAL" when fraction.Length == 0 && digits <= 7:
                 return IrReadOutcome.Keeps;
+            case "REAL" when fraction == "5" && digits <= 6:
+                return IrReadOutcome.Keeps;
             case "REAL" when text is "0.1" or "16777217":
                 return IrReadOutcome.Changes;
             case "FLOAT" when digits + fraction.Length <= 15:
                 return IrReadOutcome.Keeps;
             case "FLOAT" when text == "9007199254740993":
                 return IrReadOutcome.Changes;
+            case "UNIQUEIDENTIFIER":
+                return IrReadOutcome.Fails;
             case "BIT" when fraction.Length == 0:
                 return text is "0" or "1" ? IrReadOutcome.Keeps : IrReadOutcome.Changes;
             default:
@@ -124,7 +134,7 @@ internal static partial class IrSqlTypes
 
     private static bool IsMoment(string name) => name is "DATE" or "TIME" or "DATETIME" or "SMALLDATETIME" or "DATETIME2" or "DATETIMEOFFSET";
 
-    [GeneratedRegex(@"^-?(?<whole>0|[1-9][0-9]*)(\.(?<fraction>[0-9]+))?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
+    [GeneratedRegex(@"^-?(?<zeros>0*)(?<whole>0|[1-9][0-9]*)(\.(?<fraction>[0-9]+))?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
     private static partial Regex PlainNumber();
 
     [GeneratedRegex(@"^((?<date>[0-9]{4}-[0-9]{2}-[0-9]{2})(T(?=.)|$))?((?<time>[0-9]{2}:[0-9]{2}:[0-9]{2})(\.(?<places>[0-9]{1,7}))?(?<offset>[+-][0-9]{2}:[0-9]{2})?)?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]

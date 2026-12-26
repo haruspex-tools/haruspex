@@ -59,10 +59,17 @@ public static partial class IrFit
                 _ => false,
             };
 
-            /// <summary>Whether Unicode text now read into a code page came through a parameter that itself holds the same one, which changed what it would.</summary>
+            /// <summary>Whether Unicode text now read into a code page came through a parameter that itself holds one, which lost already what this one would.</summary>
             private bool AlreadyInCodePage(IrScalar wide, IrScalar narrow, string? collation) =>
-                givenSql is IrScalar parameter && IrSqlTypes.InCodePage(parameter) == true && IrSqlTypes.InCodePage(wide) == true && IrSqlTypes.InCodePage(narrow) == false
-                && (collation is null || CodePages.Keeps(b.Source.Collation, collation, wide.Facets?.Length is null) == true);
+                IrSqlTypes.InCodePage(wide) == true && IrSqlTypes.InCodePage(narrow) == false && CameThroughCodePage(collation, wide.Facets?.Length is null);
+
+            /// <summary>
+            /// Whether the parameter the application sends holds a code page, and a read of the collation <paramref name="collation"/>, or of the database's where it writes none, keeps all that is left.
+            /// A collation that isn't known on either side isn't shown to.
+            /// </summary>
+            private bool CameThroughCodePage(string? collation, bool unlimited) =>
+                givenSql is IrScalar parameter && IrSqlTypes.InCodePage(parameter) == true
+                && CodePages.KeepsWhatCameThrough(b.Source.Collation, collation ?? c.Source.Collation, unlimited);
 
             private bool KeepsCharacters(IrKeyRead was, IrKeyRead now) =>
                 (was.Collation is null && now.Collation is null)
@@ -93,7 +100,7 @@ public static partial class IrFit
                     if (Sent(value, sent, place) is not { } whole)
                         continue;
                     var (was, now) = (Outcomes(sent.Reads, value), Outcomes(takes.Reads, value));
-                    if (!was.Any(r => r.Outcome == IrReadOutcome.Keeps) || was.Any(r => r is { Read.Certain: true, Outcome: IrReadOutcome.Fails or IrReadOutcome.Loses or IrReadOutcome.CantSay }))
+                    if (!IsKept(was))
                         continue;
                     if (now.Any(r => r is { Read.Certain: true, Outcome: IrReadOutcome.Fails }) || now.All(r => r.Outcome is IrReadOutcome.Changes or IrReadOutcome.Loses or IrReadOutcome.MakesUp or IrReadOutcome.Fails))
                     {
@@ -115,6 +122,25 @@ public static partial class IrFit
                     : "";
                 into.Undecided.Add((place.Path, $"{changed}, so it can't be shown to keep every value it kept{why}"));
             }
+
+            /// <summary>Whether some read keeps a value, and none that is certain to run fails on it, or may.</summary>
+            private static bool IsKept(List<(IrKeyRead Read, IrReadOutcome Outcome)> reads) =>
+                reads.Any(r => r.Outcome == IrReadOutcome.Keeps)
+                && !reads.Any(r => r is { Read.Certain: true, Outcome: IrReadOutcome.Fails or IrReadOutcome.Loses or IrReadOutcome.CantSay });
+
+            /// <summary>Whether the reads of a key, where they are given, keep a number, a boolean or text. An object or an array isn't theirs to say, and is taken to be kept.</summary>
+            private static bool IsKept(EquatableArray<IrKeyRead> reads, string value) => reads.Count == 0 || !IsScalar(value) || IsKept(Outcomes(reads, value));
+
+            private static bool IsScalar(string value) => value[0] is not ('{' or '[') && value != "null";
+
+            /// <summary>
+            /// Whether a value the types alone say is lost at the key being judged is one the baseline's reads kept, where both sides give reads. The types say a <c>bit</c> takes any
+            /// number, and it fails on 0.5.
+            /// </summary>
+            private bool WasKept(string value) => !ComparesReads || nowRead.Count == 0 || IsKept(wasRead, value);
+
+            /// <summary>The reads of the key being judged, the baseline's and the procedure's now; none at a place that is no key.</summary>
+            private EquatableArray<IrKeyRead> wasRead = [], nowRead = [];
 
             /// <summary>Whether text that is no value was read as one, and now fails: <c>""</c>, which an <c>int</c> takes as 0 and a <c>decimal</c> doesn't.</summary>
             private static bool FailsOnNothing(EquatableArray<IrKeyRead> sent, EquatableArray<IrKeyRead> takes) =>

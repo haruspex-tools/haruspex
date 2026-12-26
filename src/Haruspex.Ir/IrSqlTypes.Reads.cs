@@ -45,14 +45,14 @@ internal static partial class IrSqlTypes
 
             // Not by varbinary(max), whose read of "" in a parameter of the type json doesn't end.
             "VARBINARY" => wide.Name == "VARBINARY" && wide.Size > narrow.Size && wide.Size != Max,
-            "DATE" => wide.Name is "DATETIME2" or "DATETIMEOFFSET",
+
+            // Nor a date by any other: it drops the time its text may give, which a datetime2 rounds to the next day, and a datetimeoffset may put outside UTC's range.
             "TIME" => wide.Name == "TIME" && wide.Size > narrow.Size,
-            "DATETIME2" => wide.Name is "DATETIME2" or "DATETIMEOFFSET" && wide.Size >= narrow.Size,
+            "DATETIME2" => wide.Name == "DATETIME2" && wide.Size > narrow.Size,
             "DATETIMEOFFSET" => wide.Name == "DATETIMEOFFSET" && wide.Size > narrow.Size,
 
-            // Of three places or more: a datetime's fractions are written to three, and a smalldatetime rounds seconds the text may give.
-            "DATETIME" => wide.Name is "DATETIME2" or "DATETIMEOFFSET" && wide.Size >= 3,
-            "SMALLDATETIME" => wide.Name == "DATETIME" || (wide.Name is "DATETIME2" or "DATETIMEOFFSET" && wide.Size >= 3),
+            // Not by a datetime2, nor a datetime by any other: "2024-01-31T10:20:30 PM" is text only the two older types read.
+            "SMALLDATETIME" => wide.Name == "DATETIME",
             _ => false,
         };
     }

@@ -38,13 +38,48 @@ public partial class IrFitTests
     [InlineData("int", "bigint")]
     [InlineData("int", "nvarchar(max)")]
     [InlineData("decimal(9,2)", "decimal(18,4)")]
-    [InlineData("date", "datetime2(0)")]
-    [InlineData("datetime2(3)", "datetimeoffset(7)")]
+    [InlineData("datetime2(3)", "datetime2(7)")]
+    [InlineData("datetimeoffset(3)", "datetimeoffset(7)")]
+    [InlineData("smalldatetime", "datetime")]
     [InlineData("varchar(20)", "nvarchar(50)")]
     [InlineData("varbinary(4)", "varbinary(50)")]
     [InlineData("int", "int")]
     public void A_key_read_into_a_type_that_keeps_as_much_fits(string was, string now) =>
         Assert.Empty(AtKey(Reading($"v {was}"), Reading($"v {now}")));
+
+    /// <summary>A wider type of date fails on text the other took, or rounds what it dropped (observed: <c>KeyReadTypeObservationTests</c>).</summary>
+    [Theory]
+    [InlineData("date", "datetime2(0)")]
+    [InlineData("date", "datetime2(7)")]
+    [InlineData("date", "datetimeoffset(7)")]
+    [InlineData("datetime2(3)", "datetimeoffset(7)")]
+    [InlineData("datetime", "datetime2(3)")]
+    [InlineData("datetime", "datetimeoffset(7)")]
+    [InlineData("smalldatetime", "datetime2(7)")]
+    public void A_date_read_into_a_wider_type_that_takes_less_text_is_a_warning(string was, string now) =>
+        Assert.StartsWith("warned: ", Assert.Single(AtKey(Reading($"v {was}"), Reading($"v {now}"))), StringComparison.Ordinal);
+
+    /// <summary>The types say a <c>bit</c> takes any number and a GUID any text, and the server says which: a refusal's value is one the baseline's read kept.</summary>
+    [Theory]
+    [InlineData("bit", "int", "refused: the application may send {\"v\":true},")]
+    [InlineData("bit", "real", "refused: the application may send {\"v\":true},")]
+    [InlineData("real", "int", "refused: the application may send {\"v\":0.5},")]
+    [InlineData("varchar(3)", "int", "refused: the application may send {\"v\":0.5},")]
+    [InlineData("time(0)", "uniqueidentifier", "refused: the application may send {\"v\":\"10:20:30\"},")]
+    [InlineData("uniqueidentifier", "nvarchar(50)", "warned: ")]
+    [InlineData("uniqueidentifier", "varchar(30)", "refused: the application may send {\"v\":\"6f9619ff-8b86-4011-b42d-00c04fd430c8\"},")]
+    [InlineData("varbinary(4)", "nvarchar(50)", "warned: ")]
+    public void A_refusal_names_a_value_the_baseline_s_read_kept(string was, string now, string finding) =>
+        Assert.All(AtKey(Reading($"v {was}"), Reading($"v {now}")), f => Assert.StartsWith(finding, f, StringComparison.Ordinal));
+
+    [Fact]
+    public void A_refusal_fills_the_other_keys_with_values_the_baseline_s_reads_kept()
+    {
+        static IrDocument With(string type) => Reading($"id uniqueidentifier 'strict $.id', v {type} '$.v'");
+
+        Assert.Contains(AtKey(With("varchar(50)"), With("varchar(3)")),
+            f => f.StartsWith("refused: the application may send {\"id\":\"6f9619ff-8b86-4011-b42d-00c04fd430c8\",", StringComparison.Ordinal));
+    }
 
     [Fact]
     public void Text_no_number_is_written_as_is_a_warning_that_names_it()
@@ -95,6 +130,24 @@ public partial class IrFitTests
     }
 
     [Fact]
+    public void A_read_that_may_fail_beside_one_that_keeps_the_value_is_a_warning()
+    {
+        const string Long = "SELECT v FROM OPENJSON(@j) WITH (v varchar(50) '$.v');";
+
+        Assert.All(AtKey(Body(Long), Body(Long + " IF @@SPID > 60 SELECT v FROM OPENJSON(@j) WITH (v int '$.v');")), f => Assert.StartsWith("warned: ", f, StringComparison.Ordinal));
+        Assert.NotEmpty(AtKey(Body(Long), Body(Long + " IF @@SPID > 60 SELECT v FROM OPENJSON(@j) WITH (v int '$.v');")));
+    }
+
+    [Fact]
+    public void A_value_one_read_still_keeps_shows_no_loss_where_it_isn_t_known_that_another_fails()
+    {
+        const string Whole = "SELECT v FROM OPENJSON(@j) WITH (v int '$.v');";
+
+        // The types say a time takes no number, and nothing is known of what the server does with one.
+        Assert.StartsWith("warned: ", Assert.Single(AtKey(Body(Whole), Body(Whole + " SELECT v FROM OPENJSON(@j) WITH (v time(0) '$.v');"))), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_list_given_on_one_side_alone_is_undecided_and_on_neither_says_nothing()
     {
         var given = Reading("v int");
@@ -139,20 +192,37 @@ public partial class IrFitTests
         }
     }
 
-    /// <summary>Text in a <c>varchar</c> parameter has lost what the database's code page lacks, and not what another column's does.</summary>
+    /// <summary>
+    /// Text in a <c>varchar</c> parameter has lost what its collation's code page lacks, and nothing more is lost by a read of the same code page. Another one loses more,
+    /// a limited length cuts characters of more than a byte (observed: <c>KeyReadValueObservationTests</c>), and a collation that isn't known isn't taken to be the same.
+    /// </summary>
     [Theory]
-    [InlineData("varchar(max)", "Latin1_General_BIN2", true)]
-    [InlineData("varchar(max)", "Japanese_CI_AS", false)]
-    [InlineData("nvarchar(max)", "Latin1_General_BIN2", false)]
-    public void Unicode_text_now_read_into_a_code_page_fits_only_where_the_parameter_holds_the_same_one(string parameter, string collation, bool fits)
+    [InlineData("varchar(max)", "Latin1_General_CI_AS", "nvarchar(max)", "Latin1_General_CI_AS", "varchar(max)", true)]
+    [InlineData("varchar(max)", "Latin1_General_CI_AS", "nvarchar(max)", "Latin1_General_CI_AS", "varchar(max) COLLATE Latin1_General_BIN2", true)]
+    [InlineData("varchar(max)", "Latin1_General_CI_AS", "nvarchar(max)", "Latin1_General_CI_AS", "varchar(max) COLLATE Japanese_CI_AS", false)]
+    [InlineData("nvarchar(max)", "Latin1_General_CI_AS", "nvarchar(max)", "Latin1_General_CI_AS", "varchar(max)", false)]
+    [InlineData("varchar(max)", "Japanese_CI_AS", "nvarchar(max)", "Latin1_General_CI_AS", "varchar(max)", false)]
+    [InlineData("varchar(max)", "Latin1_General_CI_AS", "nvarchar(50)", "Latin1_General_CI_AS", "varchar(50)", true)]
+    [InlineData("varchar(max)", "Latin1_General_100_CI_AS_SC_UTF8", "nvarchar(max)", "Latin1_General_100_CI_AS_SC_UTF8", "varchar(max)", true)]
+    [InlineData("varchar(max)", "Latin1_General_100_CI_AS_SC_UTF8", "nvarchar(50)", "Latin1_General_100_CI_AS_SC_UTF8", "varchar(50)", false)]
+    [InlineData("varchar(max)", "Japanese_CI_AS", "nvarchar(max)", "Japanese_CI_AS", "varchar(max)", true)]
+    [InlineData("varchar(max)", "Japanese_CI_AS", "nvarchar(50)", "Japanese_CI_AS", "varchar(50)", false)]
+    [InlineData("varchar(max)", null, "nvarchar(max)", null, "varchar(max)", false)]
+    [InlineData("varchar(max)", null, "nvarchar(50)", null, "varchar(50)", false)]
+    public void Unicode_text_now_read_into_a_code_page_fits_only_where_the_parameter_lost_as_much(string parameter, string? before, string was, string? after, string now, bool fits)
     {
-        IrDocument In(string column)
+        static IrDocument In(string parameter, string? collation, string column)
         {
             var read = Crate($"CREATE PROCEDURE crate.read_key @j {parameter} AS SELECT v FROM OPENJSON(@j) WITH (v {column} '$.v');");
-            return read with { Source = read.Source with { Collation = "Latin1_General_CI_AS" } };
+            return read with { Source = read.Source with { Collation = collation } };
         }
 
-        Assert.Equal(fits, IrFit.Of(In("nvarchar(max)"), In($"varchar(max) COLLATE {collation}"), new IrFitOptions { Content = true, BaselineInferred = true, CodePage = CollationCatalogue.CodePage }).Count == 0);
+        var findings = AtKey(In(parameter, before, was), In("nvarchar(max)", after, now));
+
+        if (fits)
+            Assert.Empty(findings);
+        else
+            Assert.Contains(was == "nvarchar(max)" ? $"the key is now read as {now.Split(' ')[0]}" : "a type that holds text in a code page", Assert.Single(findings), StringComparison.Ordinal);
     }
 
     /// <summary>A strict <c>JSON_VALUE</c> fails on text past 4,000 characters, so no call that sent some is shown to have worked.</summary>

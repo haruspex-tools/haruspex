@@ -28,6 +28,13 @@ internal readonly record struct IrCodePages(Func<string, int?>? CodePageOf)
         };
     }
 
+    /// <summary>
+    /// Whether Unicode text that came through a <c>varchar</c> of the collation <paramref name="was"/> is kept whole by one of the collation <paramref name="now"/>, of as many
+    /// characters where its type limits the length (not <paramref name="unlimited"/>). A limited length counts bytes, so the code page must also be one of a byte for each character.
+    /// </summary>
+    public bool KeepsWhatCameThrough(string? was, string? now, bool unlimited) =>
+        Keeps(was, now, unlimited) == true && (unlimited || (now is not null && CodePageOf?.Invoke(now) is not (null or Utf8 or 932 or 936 or 949 or 950)));
+
     /// <summary>Whether a collation holds its text as UTF-8.</summary>
     public bool IsUtf8(string? collation) => collation is not null && CodePageOf?.Invoke(collation) == Utf8;
 }
