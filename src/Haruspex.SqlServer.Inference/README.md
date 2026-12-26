@@ -3304,14 +3304,16 @@ inferred the same way, for its callers. The schema refuses a value only where a 
 - **What each read keeps** is a tree of the paths read (`ParameterReads.Node`): each place keeps the kinds some read of it gives back unchanged,
   with their facets (a string's length, a number's range), and fails on the kinds a read certain to run fails on there. A `WITH`
   column keeps what converts from its JSON text by its type (`OpenJsonRead.Converted`, from the observed table of conversions); a string where
-  only some strings convert is kept, since a pattern would have to match the server's conversion exactly.
+  only some strings convert is kept, since a pattern would have to match the server's conversion exactly. A read keeps a place whole only where the
+  statement may read what it returns (`RowsetColumnsRead`): the `value` of an `OPENJSON` without `WITH`, or a column `AS JSON`. A count or a
+  test for a row keeps nothing (`An_openjson_whose_value_is_never_read_returns_nothing_of_a_key`).
 - **Certain to run**: a statement of the body's own list, with nothing before it that may end the body quietly
   (`ParameterReads.MayEndQuietly`), whose read is either `OPENJSON` as its query's only source with no `WHERE`, `HAVING`, `TOP`, `OFFSET` or CTE
   (`ParameterReads.OnlySource`), or the whole value of a `SET`, a `DECLARE` or a select list with no `FROM` (`ParameterReads.WholeValue`). A strict read certain
   to run makes its key required. A `SET ROWCOUNT` before it, of a literal or a variable, may stop the query before the item a
   strict read fails on, so it ends what is certain; the caller's own session is taken to run with `ROWCOUNT` 0.
 - **The shape.** Each place gives the variants it keeps, less those it fails on: a string, a number, a boolean, an object of the
-  keys read (closed, unless a read keeps it whole), an array of the row object. A root read by `OPENJSON … WITH` is the object
+  keys read (closed, unless a read keeps it whole or returns the names of its keys), an array of the row object. A root read by `OPENJSON … WITH` is the object
   or an array of it, and where its rows require a key, the empty object too: `OPENJSON … WITH` reads no row from `{}`, so the
   key is never read there. A read of the object's own key that fails on `{}` takes that variant away. A place that keeps `null` is nullable, with the reason `parameter` naming the read.
 - **What stays a string.** Any other use of the parameter, the first in the body (`IrNotInferredBecause.OtherUse`); a test of it

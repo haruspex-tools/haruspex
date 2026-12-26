@@ -41,6 +41,8 @@ public class IrReadersTests
 
     private const string OnlyParameters = "only a parameter has one, or only a parameter's JSON says it";
 
+    private const string Limit = "the fit takes a string's limit from the string itself, not from the reads it comes from";
+
     private const string OnlyResults = "only a result has one";
 
     /// <summary>
@@ -99,6 +101,7 @@ public class IrReadersTests
         (typeof(IrFactSource), nameof(IrFactSource.Kind), Provenance, Provenance, Provenance),
         (typeof(IrFactSource), nameof(IrFactSource.Ref), Provenance, Provenance, Provenance),
         (typeof(IrField), nameof(IrField.MayBeRequired), OnlyParameters, null, null),
+        (typeof(IrField), nameof(IrField.Reads), OnlyParameters, Limit, null),
         (typeof(IrField), nameof(IrField.From), Provenance, Provenance, Provenance),
         (typeof(IrField), nameof(IrField.Sides), Provenance, Provenance, Provenance),
         (typeof(IrField), nameof(IrField.Description), Provenance, Provenance, Provenance),
@@ -113,6 +116,10 @@ public class IrReadersTests
         (typeof(IrFunctionDeclaration), nameof(IrFunctionDeclaration.Schema), InTheTypes, InTheTypes, null),
         (typeof(IrFunctionDeclaration), nameof(IrFunctionDeclaration.Pointer), InTheTypes, InTheTypes, null),
         (typeof(IrFunctionDeclaration), nameof(IrFunctionDeclaration.Files), InTheTypes, InTheTypes, null),
+        (typeof(IrKeyRead), nameof(IrKeyRead.By), OnlyParameters, Limit, null),
+        (typeof(IrKeyRead), nameof(IrKeyRead.Type), OnlyParameters, Limit, null),
+        (typeof(IrKeyRead), nameof(IrKeyRead.Collation), OnlyParameters, Limit, null),
+        (typeof(IrKeyRead), nameof(IrKeyRead.Certain), OnlyParameters, Limit, null),
         (typeof(IrLength), nameof(IrLength.From), Provenance, Provenance, Provenance),
         (typeof(IrMinLength), nameof(IrMinLength.From), Provenance, Provenance, Provenance),
         (typeof(IrNullAccepted), nameof(IrNullAccepted.Because), Provenance, Provenance, Provenance),

@@ -248,11 +248,23 @@ public static partial class IrCombination
         /// documents. Only then is it kept. Inferred, it refuses only values that procedure is certain to fail on or to lose, and the
         /// combined function talks to either, so a value only one of them refuses may be one the other handles; without it, the
         /// parameter is the string it was before 0.49, which refuses nothing more. Why:
-        /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md.
+        /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md. Where only the reads of a key differ, the
+        /// content is kept and the key's reads aren't said (<see cref="IrField.Reads"/>). Where a null reason's place or words alone differ,
+        /// it is kept with the candidate's.
         /// </summary>
         private bool SameInferred(IrParameter was, IrParameter now) =>
-            now.InferredContent is { } content && content == was.InferredContent
-            && IrTypeGraph.Of(candidate).ReachableFrom([content]).All(name => baseline.Types.TryGetValue(name, out var type) && type == candidate.Types[name]);
+            now.InferredContent is { } content && was.InferredContent is { } before && ByClaim(content) == ByClaim(before)
+            && IrTypeGraph.Of(candidate).ReachableFrom([content]).All(name => baseline.Types.TryGetValue(name, out var type) && ByClaim(type) == ByClaim(candidate.Types[name]));
+
+        /// <summary>A type of inferred content by what it claims alone, without how its keys are read or where and why a value may be null.</summary>
+        private static IrObjectType ByClaim(IrObjectType type) =>
+            type with { Fields = [.. type.Fields.Select(f => f with { Type = ByClaim(f.Type), NullableBecause = Rules(f.NullableBecause), Reads = [] })] };
+
+        private static IrType ByClaim(IrType type) => IrTypeTree.MapReasons(type, Rules);
+
+        /// <summary>The rules by which a value may be null, each once, without the place or the words: a line that moves changes both.</summary>
+        private static EquatableArray<IrNullReason> Rules(EquatableArray<IrNullReason> reasons) =>
+            [.. reasons.Select(r => r.Rule).Distinct().Order().Select(rule => new IrNullReason(rule, ""))];
 
         /// <summary>
         /// The parameters the combined function sends: those both procedures have, each of the narrower type and with a default

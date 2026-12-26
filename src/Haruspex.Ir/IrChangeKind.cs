@@ -260,4 +260,10 @@ public enum IrChangeKind
     /// (<see cref="IrArray.ItemsMayBeNonNull"/>). Reported only where an item may be null in both documents.
     /// </summary>
     ItemsMayBeNonNullChanged,
+
+    /// <summary>
+    /// A key of a parameter's JSON is read another way (<see cref="IrField.Reads"/>): as another SQL type, by another function, or by a read
+    /// that is certain to run in only one of the documents. Reported only where the key's type didn't change.
+    /// </summary>
+    ReadsChanged,
 }

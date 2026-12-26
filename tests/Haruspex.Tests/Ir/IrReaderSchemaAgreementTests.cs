@@ -198,6 +198,7 @@ public class IrReaderSchemaAgreementTests
     private const string NamesNothing = "a name that names nothing";
     private const string NamedTwice = "a name given twice";
     private const string KeyTwice = "a key given twice";
+    private const string ReadTwice = "a read given twice";
     private const string NothingUses = "a definition nothing uses";
     private const string ValueOfAnother = "a value that must be another's";
     private const string RowsOnly = "a column without a name outside a rowset's row";
@@ -373,6 +374,21 @@ public class IrReaderSchemaAgreementTests
         ["mayBeRequired on a key always there"] = (Inferred, json => Field(json, "GetOrderItemsJson", 0)["mayBeRequired"] = true, null),
         ["mayBeRequired on a key left out when null"] = (Inferred, json => Field(json, "GetOrderItemsJson", 1)["presence"] = "omitted-when-null", null),
         ["mayBeRequired written false"] = (Inferred, json => Field(json, "GetOrderItemsJson", 1)["mayBeRequired"] = false, null),
+
+        // How a key is read (0.49).
+        ["an empty list of reads"] = (Inferred, json => Field(json, "GetOrderItemsJson", 0)["reads"] = new JsonArray(), null),
+        ["two reads alike but for whether each is certain"] = (Inferred, json =>
+        {
+            var again = KeyRead(json, 0).DeepClone().AsObject();
+            again.Remove("certain");
+            Field(json, "GetOrderItemsJson", 0)["reads"]!.AsArray().Add(again);
+        }, ReadTwice),
+        ["a read by JSON_VALUE without a type"] = (Inferred, json => KeyRead(json, 1).Remove("type"), null),
+        ["a read of the object around a key with a type"] = (Inferred, json => KeyRead(json, 2)["type"] = KeyRead(json, 1)["type"]!.DeepClone(), null),
+        ["a read by JSON_VALUE with a collation"] = (Inferred, json => KeyRead(json, 1)["collation"] = "Latin1_General_CI_AS", null),
+        ["a read of the object around a key with a collation"] = (Inferred, json => KeyRead(json, 2)["collation"] = "Latin1_General_CI_AS", null),
+        ["a read as something that is no scalar"] = (Inferred, json => KeyRead(json, 0)["type"] = new JsonObject { ["ref"] = "GetOrderItemsJson" }, null),
+        ["a read's certain written false"] = (Inferred, json => KeyRead(json, 1)["certain"] = false, null),
         ["itemsMayBeNonNull on an array of items never null"] = (Inferred, json => ItemsNeverNull(InferredItems(json)), null),
         ["itemsMayBeNonNull where itemsNullable is false"] = (Inferred, json =>
         {
@@ -472,6 +488,8 @@ public class IrReaderSchemaAgreementTests
             because.Add(because[0]!.DeepClone());
         }
         ),
+        ["a key whose reads aren't given"] = (Inferred, json => Field(json, "GetOrderItemsJson", 0).Remove("reads")),
+        ["a WITH column's read whose type isn't known"] = (Inferred, json => KeyRead(json, 0).Remove("type")),
         ["an optional key no strict read may require"] = (Inferred, json => Field(json, "GetOrderItemsJson", 1).Remove("mayBeRequired")),
         ["an array of nullable items no strict read may fail on"] = (Inferred, json => InferredItems(json).Remove("itemsMayBeNonNull")),
         ["an array of items never null"] = (Inferred, json =>
@@ -534,6 +552,7 @@ public class IrReaderSchemaAgreementTests
         (NamedTwice, "is declared once"),
         (NamedTwice, "names a column twice"),
         (NamedTwice, "names an assembly twice"),
+        (ReadTwice, "is a read the list already gives"),
         (ValueOfAnother, "but an operation's schema is its document"),
         (RowsOnly, "is given in a type that is no rowset's row"),
     ];
@@ -835,6 +854,9 @@ public class IrReaderSchemaAgreementTests
 
     /// <summary>The inferred sample's array whose items may be null, in the content of <c>@items</c>.</summary>
     private static JsonObject InferredItems(JsonObject json) => InferredParameter(json, "@items")["inferredContent"]!["variants"]![1]!.AsObject();
+
+    /// <summary>One of the three reads of the inferred sample's first key: a <c>WITH</c> column, <c>JSON_VALUE</c> and the object around it.</summary>
+    private static JsonObject KeyRead(JsonObject json, int i) => Field(json, "GetOrderItemsJson", 0)["reads"]![i]!.AsObject();
 
     private static void ItemsNeverNull(JsonObject array)
     {

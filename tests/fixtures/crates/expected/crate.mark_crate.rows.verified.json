@@ -1,0 +1,50 @@
+{
+  "procedure": "crate.mark_crate",
+  "runs": [
+    {
+      "run": "mark_crate, not numbered",
+      "results": [
+        {
+          "columns": [{ "name": "code", "type": "varchar(3)" }, { "name": "tracking", "type": "nvarchar(3)" }, { "name": "sealed", "type": "varchar(3)" }, { "name": "owner", "type": "varchar(3)" }],
+          "rows": [
+            ["1.5", "T-1", "123", "ann"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "mark_crate, numbered, each value kept by one read",
+      "results": [
+        {
+          "columns": [{ "name": "code", "type": "varchar(3)" }, { "name": "tracking", "type": "nvarchar(3)" }, { "name": "sealed", "type": "varchar(3)" }, { "name": "owner", "type": "varchar(3)" }],
+          "rows": [
+            ["214", "6f9", "tru", "fal"]
+          ]
+        },
+        {
+          "columns": [{ "name": "number", "type": "int" }, { "name": "tracking_id", "type": "uniqueidentifier" }, { "name": "is_sealed", "type": "bit" }, { "name": "owner_name", "type": "nvarchar(4000)" }],
+          "rows": [
+            [2147483647, "6F9619FF-8B86-4011-B42D-00C04FD430C8", true, "false"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "mark_crate, numbered, no key with a value",
+      "results": [
+        {
+          "columns": [{ "name": "code", "type": "varchar(3)" }, { "name": "tracking", "type": "nvarchar(3)" }, { "name": "sealed", "type": "varchar(3)" }, { "name": "owner", "type": "varchar(3)" }],
+          "rows": [
+            [null, null, null, null]
+          ]
+        },
+        {
+          "columns": [{ "name": "number", "type": "int" }, { "name": "tracking_id", "type": "uniqueidentifier" }, { "name": "is_sealed", "type": "bit" }, { "name": "owner_name", "type": "nvarchar(4000)" }],
+          "rows": [
+            [null, null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

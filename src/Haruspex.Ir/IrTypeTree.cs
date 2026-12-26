@@ -1,3 +1,5 @@
+using Haruspex.Collections;
+
 namespace Haruspex.Ir;
 
 /// <summary>
@@ -84,6 +86,26 @@ public static class IrTypeTree
             IrArray array => array with { Items = Mapped(array.Items) },
             IrTuple tuple => new IrTuple([.. tuple.Items.Select(e => e with { Type = Mapped(e.Type) })]),
             IrRecord record => record with { Values = Mapped(record.Values) },
+            IrUnion union => new IrUnion([.. union.Variants.Select(Mapped)]),
+            IrJsonText text => text.Content is { } content ? new IrJsonText(Mapped(content)) : type,
+        };
+    }
+
+    /// <summary>
+    /// A copy of <paramref name="type"/> whose reasons for a null item, element or value are each <paramref name="map"/>'s for them, and
+    /// which is otherwise the same; the object types a reference names are not followed, so a caller maps those itself.
+    /// </summary>
+    public static IrType MapReasons(IrType type, Func<EquatableArray<IrNullReason>, EquatableArray<IrNullReason>> map)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(map);
+        IrType Mapped(IrType inner) => MapReasons(inner, map);
+        return type switch
+        {
+            IrScalar or IrRef or IrImport or IrUnknownType or IrAnyJson => type,
+            IrArray array => array with { Items = Mapped(array.Items), ItemsNullableBecause = map(array.ItemsNullableBecause) },
+            IrTuple tuple => new IrTuple([.. tuple.Items.Select(e => e with { Type = Mapped(e.Type), NullableBecause = map(e.NullableBecause) })]),
+            IrRecord record => record with { Values = Mapped(record.Values), ValuesNullableBecause = map(record.ValuesNullableBecause) },
             IrUnion union => new IrUnion([.. union.Variants.Select(Mapped)]),
             IrJsonText text => text.Content is { } content ? new IrJsonText(Mapped(content)) : type,
         };

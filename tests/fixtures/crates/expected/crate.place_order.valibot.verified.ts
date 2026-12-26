@@ -142,10 +142,10 @@ export const PlaceOrderRowSchema = v.object({
 export type PlaceOrderRow = v.InferOutput<typeof PlaceOrderRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapea0c611 = v.strictObject({
+const shapef8a889 = v.strictObject({
   sku: v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite(), v.check((value) => String(value).length <= 20, "A number of more than 20 characters, which varchar(20) doesn't keep whole")), v.boolean()])),
   qty: v.optional(v.nullable(v.union([v.string(), v.pipe(v.number(), v.integer(), v.minValue(-32768), v.maxValue(32767))]))),
-  /** Any JSON object or array. */
+  /** Any JSON object or array. The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type. */
   packing: v.optional(v.nullable(v.union([v.array(jsonValue), plainRecord(jsonValue)]))),
 })
 
@@ -155,7 +155,7 @@ const shapea0c611 = v.strictObject({
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain PlaceOrderOrder packing
  */
-export const PlaceOrderOrderSchema = shapea0c611
+export const PlaceOrderOrderSchema = shapef8a889
 export type PlaceOrderOrder = v.InferOutput<typeof PlaceOrderOrderSchema>
 
 export const PlaceOrderOrder2Schema = noArray(v.strictObject({
@@ -168,7 +168,7 @@ export type PlaceOrderOrder2 = v.InferOutput<typeof PlaceOrderOrder2Schema>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain PlaceOrderOrder3 packing
  */
-export const PlaceOrderOrder3Schema = shapea0c611
+export const PlaceOrderOrder3Schema = shapef8a889
 export type PlaceOrderOrder3 = v.InferOutput<typeof PlaceOrderOrder3Schema>
 
 /** crate.place_order: its parameters, checked before anything is sent. */

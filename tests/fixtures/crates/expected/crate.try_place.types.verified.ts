@@ -32,11 +32,12 @@ export interface TryPlaceRow {
 }
 
 /** A shape several types share, declared once; each is exported under its own name. */
-interface shape5b99df {
+interface shapecca0ae {
   /** In one of its forms: varchar(20): at most 20 UTF-16 code units. */
   sku?: string | number | boolean | null | undefined
   /** In one of its forms: smallint: a whole number, -32768 to 32767. */
   qty?: string | number | null | undefined
+  /** The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type. */
   packing?: Record<string, JsonValue> | JsonValue[] | null | undefined
 }
 
@@ -48,7 +49,7 @@ interface shape5b99df {
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain TryPlaceLines packing
  */
-export type TryPlaceLines = shape5b99df
+export type TryPlaceLines = shapecca0ae
 
 /**
  * sku: May be left out: no read of a parameter's JSON certain to run requires the key.
@@ -58,7 +59,7 @@ export type TryPlaceLines = shape5b99df
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain TryPlaceLines2 packing
  */
-export type TryPlaceLines2 = shape5b99df
+export type TryPlaceLines2 = shapecca0ae
 
 /** crate.try_place: its parameters. Nothing here checks them. */
 export interface TryPlaceParams {

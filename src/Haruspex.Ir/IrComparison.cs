@@ -559,7 +559,10 @@ public static class IrComparison
                     Add(IrChangeKind.PresenceChanged, field, IrWireNames.Of(before.Presence), IrWireNames.Of(after.Presence));
                 else if (before.MayBeRequired != after.MayBeRequired)
                     Add(IrChangeKind.MayBeRequiredChanged, field, Flag(before.MayBeRequired), Flag(after.MayBeRequired));
+                var found = changes.Count;
                 Type(field, before.Type, after.Type);
+                if (changes.Count == found && (IrClaimText.Reads(before.Reads), IrClaimText.Reads(after.Reads)) is var (was, now) && was != now)
+                    Add(IrChangeKind.ReadsChanged, field, was, now);
             }
         }
 
