@@ -101,6 +101,9 @@ internal sealed class SchemaDeclarations
     /// <summary>Every <c>ALTER TABLE … ALTER COLUMN … ADD MASKED</c> and <c>… DROP MASKED</c>, wherever it is, in the order read.</summary>
     public List<MaskChange> MaskChanges { get; } = [];
 
+    /// <summary>Every <c>sp_rename</c> that may rename a column, in the order read.</summary>
+    public List<ColumnRename> ColumnRenames { get; } = [];
+
     /// <summary>
     /// Every change to a table a body writes without a schema: the executing user's default schema decides which table it is, so it may
     /// be any of that name (<see cref="ToModel"/>). Each is also in <see cref="TableChanges"/> under <c>dbo</c>.
@@ -184,7 +187,7 @@ internal sealed class SchemaDeclarations
         && Procedures.Count == 0 && ProcedureChanges.Count == 0 && OtherNumbers.Count == 0 && Functions.Count == 0 && FunctionChanges.Count == 0
         && Views.Count == 0 && Synonyms.Count == 0 && ConditionalSynonyms.Count == 0 && Triggers.Count == 0 && DdlTriggers.Count == 0
         && CascadingKeys.Count == 0 && Enforcement.Count == 0 && MaskChanges.Count == 0 && KeyDisables.Count == 0
-        && AnySchemaTableChanges.Count == 0 && NameChanges.Count == 0 && NamesWritten.Count == 0 && NamesNotRead.Count == 0
+        && ColumnRenames.Count == 0 && AnySchemaTableChanges.Count == 0 && NameChanges.Count == 0 && NamesWritten.Count == 0 && NamesNotRead.Count == 0
         && Deployed.Count == 0 && UnreadDeployments.Count == 0 && ExtendedProperties.Count == 0
         && XmlSchemaCollections.Count == 0 && XmlSchemaAdditions.Count == 0 && Sequences.Count == 0 && Schemas.Count == 0 && AddedConstraints.Count == 0
         && Assemblies.Count == 0 && AlteredAssemblies.Count == 0;
@@ -453,6 +456,7 @@ internal sealed class SchemaDeclarations
         }
 
         Redefinition? Left(ObjectName module) => deployed(module) ?? replaced.Object(module);
+        Redefinition? Renamed(View view) => ColumnRenames.FirstOrDefault(r => r.May(view.Name, null, meant)) is { } renamed ? renamed.Change with { Name = view.Name } : null;
         var takenAway = new NameMap<bool>(Names);
         foreach (var name in TakenAway.Distinct(StringComparer.Ordinal))
             takenAway.Add(name, true);
@@ -465,7 +469,7 @@ internal sealed class SchemaDeclarations
                 .Select(p => p with { Redefinition = Timed(p, p.Redefinition ?? Left(p.Name)) }),
             DefinitionsInEffect.Modules(Functions, FunctionChanges, (function, why) => function with { Redefinition = why }, alterAloneStands: false, CreatedOrAltered.Where(c => c.Statement == RedefiningStatement.CreateOrAlterFunction), meant)
                 .Select(f => f with { Redefinition = Timed(f, f.Redefinition ?? Left(f.Name)) }).Select(AsLeft),
-            DefinitionsInEffect.Views(Views, meant).Select(v => v with { Redefinition = Timed(v, v.Redefinition ?? Left(v.Name)) }).Select(AsLeft),
+            DefinitionsInEffect.Views(Views, meant).Select(v => v with { Redefinition = Timed(v, v.Redefinition ?? Left(v.Name) ?? Renamed(v)) }).Select(AsLeft),
             SettleSynonyms(),
             Triggers,
             CascadingKeys,
@@ -519,7 +523,8 @@ internal sealed class SchemaDeclarations
 
     /// <summary>
     /// The first change of each table: one that names it, one whose name for it the database may take for the table's, or one a body
-    /// writes without a schema (<see cref="AnySchemaTableChanges"/>), which may be of a table of that name in any schema.
+    /// writes without a schema (<see cref="AnySchemaTableChanges"/>), which may be of a table of that name in any schema; or the rename of a
+    /// column of it (<see cref="ColumnRenames"/>).
     /// </summary>
     private Dictionary<ObjectName, Redefinition> TablesChangedAnywhere(ObjectsMeant meant)
     {
@@ -538,6 +543,12 @@ internal sealed class SchemaDeclarations
         {
             foreach (var table in Tables.Keys.Where(t => meant.May(change.Name, false, t)))
                 changed.TryAdd(table, change with { Name = table });
+        }
+
+        foreach (var table in Tables.Values)
+        {
+            if (ColumnRenames.FirstOrDefault(r => r.May(table.Name, table.Columns.Select(c => c.Name), meant)) is { } renamed)
+                changed.TryAdd(table.Name, renamed.Change with { Name = table.Name });
         }
 
         return changed;

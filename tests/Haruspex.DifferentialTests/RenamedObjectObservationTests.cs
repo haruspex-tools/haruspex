@@ -1,0 +1,121 @@
+using System.Globalization;
+using Haruspex.DifferentialTests.Server;
+using Microsoft.Data.SqlClient;
+
+namespace Haruspex.DifferentialTests;
+
+/// <summary>
+/// What a procedure returns once an object has been renamed or moved, beside what haruspex says of it, and how <c>sp_rename</c> reads its
+/// arguments. Observed on SQL Server 2025.
+/// </summary>
+public class RenamedObjectObservationTests(SqlServerFixture server)
+{
+    public static TheoryData<string> Names => [.. RenameCases.All.Keys];
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public async Task A_renamed_object_returns_what_is_written_beside_what_is_said_of_it(string name)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var one = RenameCases.All[name];
+        await using var scratch = await server.ScratchAsync();
+        foreach (var batch in one.Batches)
+            await AttemptAsync(scratch, batch, token);
+        if (one.First.Length > 0)
+            await AttemptAsync(scratch, one.First, token);
+
+        Assert.Equal(one.Returned, await ReturnedAsync(scratch, $"EXEC {one.Reader};", token));
+    }
+
+    [Fact]
+    public async Task Parsename_splits_a_name_as_the_reader_does()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await using var connection = await scratch.OpenAsync(token);
+        foreach (var (name, parts) in SplitNames.All)
+        {
+            await using var command = new SqlCommand("SELECT PARSENAME(@n, 4), PARSENAME(@n, 3), PARSENAME(@n, 2), PARSENAME(@n, 1);", connection);
+            command.Parameters.Add("@n", System.Data.SqlDbType.NVarChar, 1035).Value = name;
+            await using var reader = await command.ExecuteReaderAsync(token);
+            Assert.True(await reader.ReadAsync(token));
+            Assert.Equal(parts, string.Join('|', Enumerable.Range(0, 4).Select(i => reader.IsDBNull(i) ? "-" : $"{{{reader.GetString(i)}}}")));
+        }
+    }
+
+    [Theory]
+    [InlineData("EXEC sp_rename plant, spare;", "spare")]
+    [InlineData("EXEC sp_rename [dbo.plant], [spare];", "spare")]
+    [InlineData("EXEC sp_rename \"dbo.plant\", \"spare\";", "spare")]
+    public async Task Sp_rename_reads_an_argument_without_quotation_marks(string rename, string made)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE TABLE dbo.plant (v int NOT NULL);", token);
+        await scratch.ExecuteAsync(rename, token);
+
+        Assert.Equal($"name: {made}", await ReturnedAsync(scratch, "SELECT name FROM sys.tables;", token));
+    }
+
+    [Fact]
+    public async Task Sp_rename_of_statistics_renames_an_index()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE TABLE dbo.plant (id int NOT NULL CONSTRAINT uq UNIQUE, v int NOT NULL INDEX ux UNIQUE);", token);
+        await scratch.ExecuteAsync("EXEC sp_rename 'dbo.plant.ux', 'ux_new', 'STATISTICS'; EXEC sp_rename 'dbo.plant.uq', 'uq_new', 'STATISTICS';", token);
+
+        Assert.Equal(
+            "name: uq_new | name: ux_new // name: uq_new",
+            await ReturnedAsync(scratch, "SELECT name FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.plant') AND index_id > 0 ORDER BY name; SELECT name FROM sys.key_constraints;", token));
+    }
+
+    /// <summary>Runs a batch that may fail, as a script goes on after one that does.</summary>
+    private static async Task AttemptAsync(ScratchDatabase scratch, string batch, CancellationToken token)
+    {
+        try
+        {
+            await scratch.ExecuteAsync(batch, token);
+        }
+        catch (SqlException e) when (Refusals.Contains(e.Number))
+        {
+            // The database is as the batch left it, which the reader then shows.
+        }
+    }
+
+    /// <summary>The errors a case's batch may end with: a rename refused, an object that is there already, and one a rename took away.</summary>
+    private static readonly int[] Refusals = [15225, 15248, 15249, 15253, 15335, 15336, 2714, 4902, 208];
+
+    /// <summary>Each result set's rows, as <c>v: 1 | v: 2</c>, separated by two slashes; then the error that ended it.</summary>
+    private static async Task<string> ReturnedAsync(ScratchDatabase scratch, string sql, CancellationToken token)
+    {
+        var sets = new List<string>();
+        await using var connection = await scratch.OpenAsync(token);
+#pragma warning disable CA2100 // An observation test's own query.
+        await using var command = new SqlCommand(sql, connection);
+#pragma warning restore CA2100
+        try
+        {
+            await using var reader = await command.ExecuteReaderAsync(token);
+            do
+            {
+                var values = new List<string>();
+                while (await reader.ReadAsync(token))
+                {
+                    for (var i = 0; i < reader.FieldCount; i++)
+                        values.Add($"{reader.GetName(i)}: {(await reader.IsDBNullAsync(i, token) ? "NULL" : Convert.ToString(reader.GetValue(i), CultureInfo.InvariantCulture))}");
+                }
+
+                if (reader.FieldCount > 0)
+                    sets.Add(string.Join(" | ", values));
+            }
+            while (await reader.NextResultAsync(token));
+        }
+        catch (SqlException e)
+        {
+            sets.Add($"! {e.Number.ToString(CultureInfo.InvariantCulture)}");
+        }
+
+        return string.Join(" // ", sets);
+    }
+}

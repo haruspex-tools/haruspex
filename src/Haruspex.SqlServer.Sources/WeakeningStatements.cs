@@ -173,11 +173,9 @@ internal static class WeakeningStatements
     private static void ReadNames(TSqlStatement statement, Func<TSqlFragment, SourceLocation> at, bool caller, bool isRead, RedefinitionTiming timing, SchemaDeclarations into)
     {
         into.NamesWritten.AddRange(NameChanges.Of(statement, at(statement), caller, modules: true, timing));
-        if (statement is not ExecuteStatement execute)
-            return;
-        if (NameChanges.Renamed(execute) is "")
-            into.NamesNotRead.Add(at(execute));
-        if (isRead || LiteralDynamicSql.Batch(execute) is not { } dynamic)
+        if (NameChanges.Renamed(statement).Contains(""))
+            into.NamesNotRead.Add(at(statement));
+        if (isRead || LiteralDynamicSql.Batch(statement) is not { } dynamic)
             return;
         var found = new Found();
         dynamic.Accept(found);
