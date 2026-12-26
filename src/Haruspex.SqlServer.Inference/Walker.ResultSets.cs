@@ -120,7 +120,7 @@ internal sealed partial class Walker
     /// is written <c>*</c> (<see cref="WrittenAsStar"/>) or fails the call; text that may not be XML; a type the callee's doesn't
     /// convert to without a <c>CAST</c> (11538), unless it may be a constant NULL, which converts to any; and <c>NOT NULL</c> over a
     /// column that may be null (11553). What becomes of each pair of types is <see cref="SentConversion"/>'s, and a type that isn't
-    /// known is warned of nothing. A date or time rounded to fewer
+    /// known is warned of nothing. A value that is always NULL fits any type, and one always empty most (<see cref="SentContent"/>). A date or time rounded to fewer
     /// fractional digits, a decimal to fewer places, and national text into a code page that lacks some of its characters are not
     /// warned of: each value still arrives, close to the callee's. Nor is text cut only because its characters take more bytes in the
     /// declared column's code page.
@@ -133,6 +133,8 @@ internal sealed partial class Walker
         {
             if (SentConversion.IsRefused(from, to))
                 why = sent.MayBeConstantNull ? null : $"{from.Text} doesn't convert to it without a CAST, so a call that returns it as {from.Text} fails, even with no rows (11538)";
+            else if (sent.Content == SentContent.Null || (sent.Content == SentContent.Empty && !to.IsDecimal && to.Type != BuiltInType.UniqueIdentifier))
+                why = null;
             else if (SentConversion.Cuts(from, to))
                 why = $"a value of {sent.Text} is cut short";
             else if (to.Type == BuiltInType.Xml && (from.IsString || from.IsBinary))

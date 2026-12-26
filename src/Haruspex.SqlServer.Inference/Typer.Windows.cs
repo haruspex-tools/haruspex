@@ -42,6 +42,11 @@ internal sealed partial class Typer
         // Never null: the function table reads a call as a window only when it has OVER (FunctionTable).
         var over = call.OverClause!;
 
+        // With IGNORE NULLS the server takes a NULL without a type for an int, but beside a default refuses it too (206; observed:
+        // A_window_function_takes_null_only_where_it_ignores_nulls).
+        if (call.Parameters is [var read, ..] && IsNullLiteral(read) && (!CallClauses.IgnoresNulls(call) || call.Parameters.Count > 2))
+            return NotModelled(call, "SQL Server refuses it: a window function of a NULL without a type.");
+
         // A window the query's WINDOW clause names: below 160 the server doesn't parse the clause (102), as it compiles the statement.
         if (over.WindowName is { } windowName && Lacking($"OVER {windowName.Value}, a window the query's WINDOW clause names,", NamedWindowNeeds, call) is { } lacked)
             return lacked;

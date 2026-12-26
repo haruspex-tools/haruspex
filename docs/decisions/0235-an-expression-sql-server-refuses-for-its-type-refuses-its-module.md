@@ -49,7 +49,7 @@ type or the collation changes the answer:
 | `EDIT_DISTANCE`, `EDIT_DISTANCE_SIMILARITY`, `JARO_WINKLER_DISTANCE`, `JARO_WINKLER_SIMILARITY` | the first | `nchar`, `nvarchar` |
 | `GREATEST`, `LEAST` | any | `date`, `time`, `datetime2`, `datetimeoffset`, `uniqueidentifier` |
 | `LAG`, `LEAD` with a default | the value and the default | `date`, `time`, `datetime2`, `datetimeoffset`, `uniqueidentifier`, `xml`, `json`, `text`, `ntext`, `image` and, of the default, `datetime`, `smalldatetime` and `sql_variant` |
-| `FIRST_VALUE`, `LAST_VALUE`, `LAG`, `LEAD` | the value | the `NULL` literal, which `IGNORE NULLS` lets it take |
+| `FIRST_VALUE`, `LAST_VALUE`, `LAG`, `LEAD` with `IGNORE NULLS` | the value | the `NULL` literal, refused without the clause (8117) |
 | `JSON_MODIFY` | the value | `json` |
 | `PERCENTILE_CONT`, `PERCENTILE_DISC` | the fraction | everything but numbers and strings |
 | the percentiles | what they sort by | the `NULL` literal |

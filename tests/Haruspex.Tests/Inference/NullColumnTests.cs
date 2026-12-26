@@ -1,4 +1,5 @@
 using Haruspex.Ir;
+using Haruspex.SqlServer.Inference;
 
 namespace Haruspex.Tests.Inference;
 
@@ -44,11 +45,53 @@ public class NullColumnTests
     [InlineData("(SELECT ISNULL(d.n, 'abc'))", "varchar(3)")]
     // Folded to its first result, as over the literal.
     [InlineData("COALESCE(CASE WHEN d.n IS NULL THEN CAST(1 AS decimal(3,1)) ELSE 'x' END, 2)", "decimal(3,1)")]
-    [InlineData("d.n + 'abc'", "unknown")]
-    [InlineData("-d.n * 5", "unknown")]
-    [InlineData("d.n & 1", "unknown")]
+    // Beside a value with a type, NULL is of that type, a string's of length 1.
+    [InlineData("d.n + 'abc'", "varchar(4) null")]
+    [InlineData("NULL || N'abc'", "nvarchar(4) null")]
+    [InlineData("d.n + CAST('a' AS varchar(8000))", "varchar(8000) null")]
+    [InlineData("d.n + 0x01", "varbinary(2) null")]
+    [InlineData("d.n * 1.5", "numeric(5,2) null")]
+    [InlineData("CAST(1 AS decimal(9,2)) / NULL", "decimal(21,12) null")]
+    [InlineData("-d.n * 5", "int null")]
+    [InlineData("d.n + @i", "int null")]
+    [InlineData("d.n & 1", "int null")]
+    // A function that takes any number takes NULL for a float.
+    [InlineData("ABS(d.n)", "float null")]
+    [InlineData("ABS(NULL)", "float null")]
+    [InlineData("ROUND(NULL, 1)", "float null")]
+    [InlineData("ROUND(@i, d.n)", "float null")]
+    [InlineData("ROUND(@i, 1, d.n)", "int null")]
+    [InlineData("POWER(d.n, 2)", "float null")]
+    [InlineData("POWER(2, d.n)", "int null")]
+    [InlineData("LTRIM(d.n)", "varchar(1) null")]
+    [InlineData("LEFT(NULL, 5)", "varchar(1) null")]
+    [InlineData("LAG(d.n) IGNORE NULLS OVER (ORDER BY @i)", "int null")]
+    [InlineData("FIRST_VALUE(NULL) IGNORE NULLS OVER (ORDER BY @i)", "int null")]
+    [InlineData("LAG(d.n, 1, 5) IGNORE NULLS OVER (ORDER BY @i)", "unknown")]
     public void What_reads_the_column_is_typed_as_over_the_null_literal(string expression, string type) =>
         Assert.Equal(type, Typed($"SELECT {expression} AS x FROM (SELECT NULL AS n) AS d"));
+
+    [Theory]
+    [InlineData("d.n + CAST('2026-01-01' AS date)", "402")]
+    [InlineData("d.n + CAST(1 AS bit)", "402")]
+    [InlineData("d.n - 'abc'", "402")]
+    [InlineData("d.n % 1e0", "402")]
+    [InlineData("d.n << 1", "8116")]
+    [InlineData("SUBSTRING(d.n, 1, 2)", "8116")]
+    [InlineData("MAX(d.n) OVER ()", "8117")]
+    [InlineData("SUM(d.n)", "8117")]
+    [InlineData("COUNT(d.n)", "8117")]
+    [InlineData("LAG(d.n) OVER (ORDER BY (SELECT 1))", "8117")]
+    [InlineData("LAG(d.n, 1, 5) OVER (ORDER BY (SELECT 1))", "8117")]
+    [InlineData("LAST_VALUE(d.n) RESPECT NULLS OVER (ORDER BY (SELECT 1))", "8117")]
+    public void What_the_server_refuses_of_null_is_refused_of_the_column(string expression, string error)
+    {
+        foreach (var read in (string[])[expression, expression.Replace("d.n", "NULL", StringComparison.Ordinal)])
+        {
+            var outcome = InferProcedure.Inferred("dbo.p", ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT {read} AS x FROM (SELECT NULL AS n) AS d;"));
+            Assert.Contains(outcome.Diagnostics, d => d.Code == InferenceCodes.RefusedObject && d.Message.Contains($"(error {error})", StringComparison.Ordinal));
+        }
+    }
 
     [Theory]
     [InlineData("(SELECT NULL AS n) AS d", "varchar(3)")]

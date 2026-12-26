@@ -165,6 +165,7 @@ internal sealed partial class Typer
 
                 IsUntyped = rows.All(r => r.Columns[c].IsUntyped),
                 IsNullLiteral = rows.All(r => r.Columns[c].IsNullLiteral),
+                Content = rows.Any(r => r.Columns[c].Content == SentContent.Any) ? SentContent.Any : rows.Max(r => r.Columns[c].Content),
                 MayBeConstantNull = MayBeConstantNull(node, [.. rows.Select(r => r.Columns[c])]),
 
                 // A set operation takes its first query's names, so whether it has one, and what makes it have none, too.

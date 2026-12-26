@@ -18,6 +18,12 @@ internal sealed class ArgumentRefusals(OperandTypes types, int? level) : ICreate
 
     private static readonly BuiltInType[] Clr = [BuiltInType.Geography, BuiltInType.Geometry, BuiltInType.HierarchyId];
 
+    /// <summary>
+    /// The window functions that give another row's value, which refuse a NULL without a type but with <c>IGNORE NULLS</c> (observed:
+    /// <c>NullColumnObservationTests.A_window_function_takes_null_only_where_it_ignores_nulls</c>).
+    /// </summary>
+    private static readonly BuiltInFunction[] OfARow = [WindowFunctions.FirstValue, WindowFunctions.LastValue, WindowFunctions.Lag, WindowFunctions.Lead];
+
     private readonly bool observed = ModuleRefusal.ObservedAt(level);
 
     /// <inheritdoc/>
@@ -44,7 +50,19 @@ internal sealed class ArgumentRefusals(OperandTypes types, int? level) : ICreate
         {
             if (!row.Matters(i))
                 continue;
-            if (scope.TypeOf(arguments[i]) is not { } given || row.Of(i, given.Type) is not (true, var error))
+            if (scope.TypeOf(arguments[i]) is not { } given)
+                return;
+
+            // The table is of calls without a clause.
+            if (i == 0 && given == OperandType.Null && OfARow.Contains(function))
+            {
+                if (node is not FunctionCall call || CallClauses.IgnoresNulls(call))
+                    return;
+                first = (i, given, "8117");
+                continue;
+            }
+
+            if (row.Of(i, given.Type) is not (true, var error))
                 return;
             if (error is not null && (first is null || (IsKind(error) && !IsKind(first.Value.Error))))
                 first = (i, given, error);

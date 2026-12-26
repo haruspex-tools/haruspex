@@ -211,6 +211,7 @@ internal sealed partial class Typer(
                         MayBeConstantNull = (value.NullableBecause.Count > 0 || value.Why is not null) && MayBeConstantNull(scalar.Expression, row),
                         IsUntyped = IsUntyped(scalar.Expression, row),
                         IsNullLiteral = IsNullLiteral(scalar.Expression),
+                        Content = ContentOf(scalar.Expression, value),
                         Widths = StringOf(value) is null ? CharacterWidths.Unknown : WidthsOf(scalar.Expression, row),
                         StaysAnExpression = NeverBecomesAColumn(scalar.Expression, c => Stored(binder.Resolve(c, row.Bound))),
                     });

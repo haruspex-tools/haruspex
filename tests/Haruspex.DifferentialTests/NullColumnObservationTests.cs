@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Haruspex.Cli;
 using Haruspex.DifferentialTests.Server;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Inference;
 
 namespace Haruspex.DifferentialTests;
 
@@ -49,9 +50,6 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
         "SELECT v.m AS x FROM (SELECT NULL AS n) AS d CROSS APPLY (VALUES (ISNULL(d.n, 'abc'))) AS v (m)",
     ];
 
-    /// <summary>Expressions over a column that is only NULL that haruspex leaves unknown, though the server types them: an operator beside a typed value.</summary>
-    private const string Unknown = "N + 1; 1 + N; N * @t; N - 1.5; N + 'abc'; @s + N; N & 1; N || 'abc'; -N * 5; ISNULL(N + 1, 5)";
-
     [Fact]
     public async Task A_column_that_is_only_null_is_typed_as_the_null_literal_is()
     {
@@ -72,7 +70,8 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
         foreach (var level in Levels)
         {
             var types = await DescribedAsync(queries, level);
-            var inferred = Inferred(queries, level);
+            var inferred = Inferred(queries, level, out var refused);
+            differences.AddRange(Untrue(queries, refused, types));
             differences.AddRange(queries.Select((q, i) => (Query: q, Haruspex: inferred[i]?.Sql, Server: types[i]))
                 .Where(c => c.Haruspex is not null && !IsSame(c.Haruspex, c.Server))
                 .Select(c => $"{level.ToString(CultureInfo.InvariantCulture)} {c.Query.Replace(Variables, "", StringComparison.Ordinal)}: haruspex {c.Haruspex}, SQL Server {c.Server}"));
@@ -84,11 +83,35 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
                 .Where(i => !queries[literal + i].Contains("CONCAT", StringComparison.Ordinal) && !queries[literal + i].Contains("-(NULL)", StringComparison.Ordinal) && (inferred[column + i] != inferred[literal + i] || types[column + i] != types[literal + i]) && !types[literal + i].StartsWith('!'))
                 .Select(i => $"{level.ToString(CultureInfo.InvariantCulture)} {queries[literal + i].Replace(Variables, "", StringComparison.Ordinal)}: {inferred[literal + i]}, {types[literal + i]}, and of a column {inferred[column + i]}, {types[column + i]}"));
             var unknown = Expressions.Where((_, i) => inferred[i * Sources.Length] is null && !types[i * Sources.Length].StartsWith('!'));
-            if (string.Join("; ", unknown) is var left && left != Unknown)
-                differences.Add($"{level.ToString(CultureInfo.InvariantCulture)} haruspex leaves unknown: {left}");
+            differences.AddRange(unknown.Select(e => $"{level.ToString(CultureInfo.InvariantCulture)} haruspex leaves unknown: {e}"));
         }
 
         Assert.True(differences.Count == 0, $"{differences.Count} of {queries.Count * Levels.Length} differ:\n" + string.Join("\n", differences));
+    }
+
+    [Fact]
+    public async Task A_window_function_takes_null_only_where_it_ignores_nulls()
+    {
+        List<string> queries =
+        [
+            .. from call in (string[])["LAG(N)", "LAG(N, 0)", "LAG(N, 1)", "LAG(N, 1, 5)", "LEAD(N)", "LEAD(N, 0)", "LEAD(N, 1)", "LEAD(N, 1, 5)", "FIRST_VALUE(N)", "LAST_VALUE(N)"]
+               from clause in (string[])["", "IGNORE NULLS", "RESPECT NULLS"]
+               from value in (string[])["NULL", "d.n"]
+               select $"SELECT {Of(call, value)} {clause} OVER (ORDER BY d.i) AS x FROM (SELECT NULL AS n, 1 AS i) AS d",
+        ];
+        foreach (var level in Levels)
+        {
+            var types = await DescribedAsync(queries, level);
+            var inferred = Inferred(queries, level, out var refused);
+            for (var i = 0; i < queries.Count; i++)
+            {
+                var ignores = queries[i].Contains("IGNORE", StringComparison.Ordinal);
+                var expected = !ignores ? "!8117" : queries[i].Contains(", 5)", StringComparison.Ordinal) ? "!206" : "int";
+                Assert.Equal((queries[i], expected), (queries[i], types[i]));
+                Assert.Equal((queries[i], expected == "int" ? expected : null), (queries[i], inferred[i]?.Sql));
+                Assert.Equal((queries[i], expected == "!8117"), (queries[i], refused[i]));
+            }
+        }
     }
 
     [Fact]
@@ -98,7 +121,7 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
-        var inferred = Inferred(queries, 170);
+        var inferred = Inferred(queries, 170, out _);
         var checkedOnes = 0;
         for (var i = 0; i < queries.Count; i++)
         {
@@ -111,6 +134,71 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
         }
 
         Assert.True(checkedOnes > 20, $"Only {checkedOnes.ToString(CultureInfo.InvariantCulture)} are claimed never null.");
+    }
+
+    /// <summary>A variable of each type an operand may have, by name.</summary>
+    private const string EachType = "DECLARE @ti tinyint, @si smallint, @i int, @bi bigint, @bt bit, @d9 decimal(9,2), @d38 decimal(38,10), @d38b decimal(38,38), @m money, @sm smallmoney, @f float, @r real, @v varchar(9), @nv nvarchar(9), @c char(4), @nc nchar(4), @vm varchar(max), @nvm nvarchar(max), @b binary(4), @vb varbinary(9), @vbm varbinary(max), @d date, @t time(3), @dt datetime, @sdt smalldatetime, @dt2 datetime2(3), @dto datetimeoffset(3), @u uniqueidentifier, @x xml, @sv sql_variant, @js json;";
+
+    private static readonly string[] Symbols = ["+", "-", "*", "/", "%", "&", "|", "^", "||"];
+
+    private static readonly string[] Beside =
+    [
+        "@ti", "@si", "@i", "@bi", "@bt", "@d9", "@d38", "@d38b", "@m", "@sm", "@f", "@r", "@v", "@nv", "@c", "@nc", "@vm", "@nvm", "@b", "@vb", "@vbm", "@d",
+        "@t", "@dt", "@sdt", "@dt2", "@dto", "@u", "@x", "@sv", "@js", "1", "300", "40000", "3000000000", "1.5", "1e0", "'abc'", "N'abc'", "''", "0x01", "$1",
+        "(1)", "-1", "1 + 1", "UPPER('ab')",
+    ];
+
+    /// <summary>Functions of the value N.</summary>
+    private static readonly string[] Functions =
+    [
+        "ABS(N)", "CEILING(N)", "FLOOR(N)", "SIGN(N)", "RADIANS(N)", "DEGREES(N)", "ROUND(N, 1)", "ROUND(@i, N)", "ROUND(@d9, N)", "ROUND(N, N)",
+        "ROUND(N, 1, 1)", "ROUND(@i, 1, N)", "POWER(N, 2)", "POWER(2, N)", "POWER(@i, N)", "POWER(N, N)", "SQRT(N)", "SQUARE(N)", "EXP(N)", "LOG(N)",
+        "LOG(N, 2)", "LOG(2, N)", "SIN(N)", "ATN2(N, 1)", "RAND(N)", "UPPER(N)", "LOWER(N)", "LTRIM(N)", "RTRIM(N)", "TRIM(N)", "REVERSE(N)", "LEFT(N, 2)",
+        "LEFT(@v, N)", "RIGHT(N, 2)", "RIGHT(@v, N)", "SUBSTRING(N, 1, 2)", "SUBSTRING(@v, N, 2)", "SUBSTRING(@v, 1, N)", "REPLACE(N, 'a', 'b')",
+        "REPLACE(@v, N, 'b')", "REPLACE(@v, 'a', N)", "STUFF(N, 1, 1, 'a')", "STUFF(@v, 1, 1, N)", "STUFF(@v, N, 1, 'a')", "REPLICATE(N, 3)",
+        "REPLICATE(@v, N)", "SPACE(N)", "LEN(N)", "DATALENGTH(N)", "CHARINDEX(N, @v)", "CHARINDEX('a', N)", "PATINDEX('%a%', N)", "ASCII(N)", "UNICODE(N)",
+        "CHAR(N)", "NCHAR(N)", "QUOTENAME(N)", "SOUNDEX(N)", "DIFFERENCE(N, 'a')", "STR(N)", "TRANSLATE(N, 'a', 'b')", "PARSENAME(N, 1)", "FORMAT(N, 'd')",
+        "FORMAT(@i, N)", "STRING_ESCAPE(N, 'json')", "ISNUMERIC(N)", "ISDATE(N)", "ISJSON(N)", "JSON_VALUE(N, '$.a')", "YEAR(N)", "DAY(N)",
+        "DATEADD(day, N, @d)", "DATEADD(day, 1, N)", "DATEDIFF(day, N, @d)", "DATEPART(day, N)", "DATENAME(day, N)", "EOMONTH(N)", "EOMONTH(@d, N)",
+        "CHECKSUM(N)", "BINARY_CHECKSUM(N)", "HASHBYTES('SHA2_256', N)", "SUM(N)", "MAX(N)", "MIN(N)", "AVG(N)", "COUNT(N)", "COUNT_BIG(N)",
+        "COUNT(DISTINCT N)", "STDEV(N)", "VAR(N)", "CHECKSUM_AGG(N)", "STRING_AGG(N, ',')", "STRING_AGG(@v, N)", "GROUPING(N)", "APPROX_COUNT_DISTINCT(N)",
+        "LAG(N) OVER (ORDER BY @i)", "LEAD(N) OVER (ORDER BY @i)", "LAG(@i, 1, N) OVER (ORDER BY @i)", "LAG(@i, N) OVER (ORDER BY @i)",
+        "FIRST_VALUE(N) OVER (ORDER BY @i)", "LAST_VALUE(N) OVER (ORDER BY @i)", "MAX(N) OVER ()", "COUNT(N) OVER ()", "NTILE(N) OVER (ORDER BY @i)",
+        "ROW_NUMBER() OVER (ORDER BY N)", "ROW_NUMBER() OVER (PARTITION BY N ORDER BY @i)",
+    ];
+
+    /// <summary>Whether an operand is a number, the only kind the functions of numbers are typed over.</summary>
+    private static bool IsNumber(string operand) => operand is "@ti" or "@si" or "@i" or "@bi" or "@d9" or "@d38" or "@d38b" or "@m" or "@sm" or "@f" or "@r" || (char.IsAsciiDigit(operand[0]) && !operand.StartsWith("0x", StringComparison.Ordinal));
+
+    /// <summary>The functions haruspex leaves unknown over NULL, though the server takes it.</summary>
+    private static readonly string[] Untyped =
+    [
+        "LEFT(@v, N)", "RIGHT(@v, N)", "SUBSTRING(@v, 1, N)", "REPLACE(N, 'a', 'b')", "REPLACE(@v, N, 'b')", "REPLACE(@v, 'a', N)", "STUFF(N, 1, 1, 'a')", "STUFF(@v, 1, 1, N)", "STUFF(@v, N, 1, 'a')", "REPLICATE(N, 3)",
+        "REPLICATE(@v, N)", "SPACE(N)", "LEN(N)", "CHARINDEX(N, @v)", "CHARINDEX('a', N)", "ASCII(N)", "UNICODE(N)", "QUOTENAME(N)", "SOUNDEX(N)", "DIFFERENCE(N, 'a')", "TRANSLATE(N, 'a', 'b')", "PARSENAME(N, 1)",
+        "STRING_ESCAPE(N, 'json')", "ISJSON(N)", "JSON_VALUE(N, '$.a')", "YEAR(N)", "DAY(N)", "DATEADD(day, 1, N)", "DATEDIFF(day, N, @d)", "DATEPART(day, N)", "DATENAME(day, N)", "EOMONTH(N)",
+    ];
+
+    /// <summary>
+    /// Beside a value with a type, NULL is of that type, a string's or a binary value's of length 1, so an operator gives what it gives of two such values
+    /// (NULL * decimal(9,2) is a decimal(19,4)). A function that takes any number takes NULL for a float.
+    /// </summary>
+    [Fact]
+    public async Task An_operator_and_a_function_of_null_have_the_types_the_server_gives()
+    {
+        string[] expressions = [.. Symbols.SelectMany(o => Beside.SelectMany(b => new[] { $"N {o} {b}", $"{b} {o} N" })), .. Beside.Where(IsNumber).SelectMany(b => new[] { $"ROUND({b}, N)", $"POWER(N, {b})", $"POWER({b}, N)" }), .. Functions];
+        List<string> queries = [.. expressions.SelectMany(e => new[] { $"{EachType} SELECT {Of(e, "NULL")} AS x FROM {Sources[0]}", $"{EachType} SELECT {Of(e, "d.n")} AS x FROM {Sources[0]}" })];
+        var differences = new List<string>();
+        foreach (var level in Levels)
+        {
+            var types = await DescribedAsync(queries, level);
+            var inferred = Inferred(queries, level, out var refused);
+            differences.AddRange(Untrue(queries, refused, types));
+            differences.AddRange(queries.Select((q, i) => (Query: q.Replace(EachType, "", StringComparison.Ordinal), Haruspex: inferred[i]?.Sql, Server: types[i]))
+                .Where((c, i) => c.Haruspex is null ? !c.Server.StartsWith('!') && !Untyped.Contains(expressions[i / 2]) : !string.Equals(c.Haruspex, c.Server, StringComparison.OrdinalIgnoreCase))
+                .Select(c => $"{level.ToString(CultureInfo.InvariantCulture)}{c.Query}: haruspex {c.Haruspex ?? "says nothing"}, SQL Server {c.Server}"));
+        }
+
+        Assert.True(differences.Count == 0, $"{differences.Count} of {queries.Count * Levels.Length} differ:\n" + string.Join("\n", differences));
     }
 
     /// <summary>
@@ -142,8 +230,18 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
         return await DescribedQueries.DescribeAsync(session, queries);
     }
 
+    [GeneratedRegex(@"dbo\.p(\d+): ")]
+    private static partial Regex Warned();
+
+    /// <summary>The queries haruspex says the server refuses, though it takes them.</summary>
+    private static IEnumerable<string> Untrue(List<string> queries, bool[] refused, string[] types) =>
+        queries.Where((_, i) => refused[i] && !types[i].StartsWith('!')).Select(q => $"{q}: haruspex says it is refused, and SQL Server takes it");
+
     /// <summary>The type haruspex gives each query's one column, and whether it may be null; null where it is unknown.</summary>
-    private static List<(string Sql, bool MayBeNull)?> Inferred(List<string> queries, int level)
+    /// <param name="queries">The queries.</param>
+    /// <param name="level">The compatibility level.</param>
+    /// <param name="refused">For each query, whether haruspex warns that the server refuses it.</param>
+    private static List<(string Sql, bool MayBeNull)?> Inferred(List<string> queries, int level, out bool[] refused)
     {
         var dir = Directory.CreateTempSubdirectory("haruspex-null-columns-");
         try
@@ -152,7 +250,10 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
             File.WriteAllText(Path.Join(dir.FullName, "many.sql"), string.Join("\nGO\n", queries.Select((q, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {q};"))));
             var project = SqlProject.Load(dir.FullName, "Latin1_General_100_CI_AS", compatibilityLevel: level);
             Assert.Empty(project.Diagnostics);
-            var document = project.Infer(project.Procedures).Expected();
+            var outcome = project.Infer(project.Procedures);
+            var document = outcome.Expected();
+            var warned = outcome.Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject).Select(d => Warned().Match(d.Message).Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+            refused = [.. queries.Select((_, i) => warned.Contains(i.ToString(CultureInfo.InvariantCulture)))];
             var found = document.Objects.ToDictionary(
                 o => o.Name[(o.Name.LastIndexOf(".p", StringComparison.Ordinal) + 2)..],
                 o => o.Results is [{ Type: IrArray { Items: IrRef row } }] && document.Types[row.Name].Fields is [{ Type: IrScalar { Sql: { } sql } } field] ? ((string, bool)?)(sql, field.NullableBecause.Count > 0) : null);

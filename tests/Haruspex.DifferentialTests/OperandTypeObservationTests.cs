@@ -179,8 +179,8 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
         string[] ctes = ["WITH e AS (SELECT NULL AS n)", "WITH e (n) AS (SELECT NULL UNION ALL SELECT NULL)", "WITH d AS (SELECT NULL AS n), e AS (SELECT n FROM d)", "WITH e AS (SELECT NULL AS n, 1 AS i UNION ALL SELECT e.n, e.i + 1 FROM e WHERE e.i < 3)"];
         statements.AddRange(ctes.SelectMany(c => Uses.Select(u => $"{c} {Over(u, "e")}")));
 
-        // Nothing is said over a PIVOT or an UNPIVOT, nor of what a function of NULL gives.
-        await CompareAsync(statements, s => s.Contains("PIVOT", StringComparison.Ordinal) || s.Contains("ABS(", StringComparison.Ordinal) || s.Contains("UPPER(", StringComparison.Ordinal) || s.Contains("CONCAT(", StringComparison.Ordinal));
+        // Nothing is said over a PIVOT or an UNPIVOT, nor of what CONCAT gives.
+        await CompareAsync(statements, s => s.Contains("PIVOT", StringComparison.Ordinal) || s.Contains("CONCAT(", StringComparison.Ordinal));
 
         static string Over(string use, string from) => string.Format(CultureInfo.InvariantCulture, use, "e.n", from);
     }

@@ -49,6 +49,9 @@ internal sealed record RowColumn(string? Name, Value Value, SourceLocation At, T
     /// <summary>Whether it is only NULL, which has no type, so that a query over it reads the NULL literal (<c>Typer.NullColumns.cs</c>).</summary>
     public bool IsNullLiteral { get; init; }
 
+    /// <summary>What is known of its every value.</summary>
+    public SentContent Content { get; init; }
+
     /// <summary>The width of a character of its string, by its collation (<c>Typer.CharacterWidths.cs</c>).</summary>
     public CharacterWidths Widths { get; init; } = CharacterWidths.Unknown;
 

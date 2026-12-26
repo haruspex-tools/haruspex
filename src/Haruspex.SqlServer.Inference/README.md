@@ -2099,7 +2099,18 @@ every other function and any conversion gives a type.
 
 `Typer.NullColumns.cs` finds such columns as each expression is read, and each rule for a `NULL` written then holds for them, what folds included
 (`A_column_that_is_only_null_is_typed_as_the_null_literal_is`). One rule differs: `CONCAT` counts one character for the column and none for the
-literal, so `CONCAT(d.n, 'abc')` is a `varchar(4)`. An operator with one such value and one with a type isn't typed yet.
+literal, so `CONCAT(d.n, 'abc')` is a `varchar(4)`.
+
+**Beside a value with a type**, such a column or a `NULL` written is of that type, a string's or a binary value's of length 1, and an operator gives what it gives
+of two such values: `NULL * decimal(9,2)` is a `decimal(19,4)`, `d.n + 'abc'` a `varchar(4)`. A shift refuses it (8116), as every operator refuses the types it
+takes no two of. `ABS`, `CEILING`, `FLOOR`, `SIGN`, `RADIANS`, `DEGREES` and `ROUND`, of its length too, take it for a `float`, as `POWER` does for its first
+argument; `UPPER`, `LOWER`, `LTRIM`, `RTRIM`, `TRIM`, `REVERSE`, `LEFT` and `RIGHT` for a `varchar(1)`. An aggregate and a window function refuse it (8117), but
+`FIRST_VALUE`, `LAST_VALUE`, `LAG` and `LEAD` with `IGNORE NULLS` take it for an `int` (`A_window_function_takes_null_only_where_it_ignores_nulls`). The other
+functions of strings and dates are unknown over it (`An_operator_and_a_function_of_null_have_the_types_the_server_gives`).
+
+**What is always `NULL` fits every type a result set is declared with**, so `HAR2104` says nothing of its type. What `CONCAT` makes of such values alone is the empty
+string, which fits every type but a decimal and a `uniqueidentifier` (8114;
+`A_value_that_is_always_null_fits_every_declared_type_and_an_empty_string_most`).
 
 ## What the server folds
 

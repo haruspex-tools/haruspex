@@ -244,16 +244,58 @@ public partial class ResultSetGridTests(SqlServerFixture server)
         }
     }
 
+    [Theory]
+    [InlineData("d.n", false)]
+    [InlineData("-d.n", false)]
+    [InlineData("d.n * 5000", false)]
+    [InlineData("d.n + 'abc'", false)]
+    [InlineData("ABS(d.n)", false)]
+    [InlineData("ROUND(5000, d.n)", false)]
+    [InlineData("UPPER(d.n + 'abc')", false)]
+    [InlineData("LEFT(d.n, 2)", false)]
+    [InlineData("CONCAT(NULL, NULL)", true)]
+    [InlineData("CONCAT(d.n, d.n, d.n)", true)]
+    [InlineData("CONCAT_WS(',', NULL, NULL)", true)]
+    public async Task A_value_that_is_always_null_fits_every_declared_type_and_an_empty_string_most(string expression, bool isEmpty)
+    {
+        // An empty string is 0, 1900-01-01 or empty XML, but no decimal and no uniqueidentifier (8114). A refusal for the type alone (11538) isn't asked here.
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(Collation);
+        await using var session = await scratch.SessionAsync(token);
+        var query = $"SELECT {expression} AS x FROM (SELECT NULL AS n) AS d";
+        foreach (var level in (string[])["100", "130", "170"])
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
+            await Execute(session, $"CREATE OR ALTER PROCEDURE dbo.sent AS {query};", token);
+            foreach (var declared in Declared.Where(d => d is not ("timestamp" or "image")).Append("varchar(1)").Append("char(1)"))
+            {
+                var (error, value) = await Read(session, $"EXEC dbo.sent WITH RESULT SETS ((x {declared}));", token);
+                if (error == Refused)
+                    continue;
+
+                var fits = !isEmpty || !(declared.StartsWith("decimal", StringComparison.Ordinal) || declared.StartsWith("numeric", StringComparison.Ordinal) || declared == "uniqueidentifier");
+                Assert.Equal((declared, fits ? null : NotFitting), (declared, error));
+                Assert.True(isEmpty || value is null, declared);
+                Assert.Equal((declared, !fits), (declared, IsWarnedOf(query, declared, level)));
+            }
+        }
+    }
+
     /// <summary>What fails, though haruspex says nothing of it: it takes the first for the forms above it, and gives the others' columns no type.</summary>
     private static readonly string[] Unsaid =
     [
         "SELECT CAST(NULL AS int) AS x INTERSECT SELECT 5",
-        "SELECT d.x FROM (SELECT NULL + 1 AS x) AS d", "SELECT JSON_QUERY(g.doc, '$.k') AS x FROM dbo.g AS g", "JSON_QUERY(g.name, '$.a')",
+        "SELECT JSON_QUERY(g.doc, '$.k') AS x FROM dbo.g AS g", "JSON_QUERY(g.name, '$.a')",
         "DECLARE @t TABLE (i int, x AS CAST(NULL AS int)); INSERT INTO @t VALUES (1); SELECT t.x FROM @t AS t",
     ];
 
     /// <summary>Whether haruspex says that sending what <paramref name="query"/> returns through the type declared fails the call for its type.</summary>
-    private static bool IsSaidToFail(IEnumerable<string> objects, string query, string declared, string level)
+    private static bool IsSaidToFail(IEnumerable<string> objects, string query, string declared, string level) => Warnings(objects, query, declared, level).Any(m => m.Contains("(11538)", StringComparison.Ordinal));
+
+    /// <summary>Whether haruspex says that a value of what <paramref name="query"/> returns doesn't fit the type declared.</summary>
+    private static bool IsWarnedOf(string query, string declared, string level) => Warnings([], query, declared, level).Count > 0;
+
+    private static List<string> Warnings(IEnumerable<string> objects, string query, string declared, string level)
     {
         var dir = Directory.CreateTempSubdirectory("haruspex-sent-");
         try
@@ -261,7 +303,7 @@ public partial class ResultSetGridTests(SqlServerFixture server)
             string[] batches = [.. objects, $"CREATE PROCEDURE dbo.sent AS {query};", $"CREATE PROCEDURE dbo.call AS EXEC dbo.sent WITH RESULT SETS ((x {declared}));"];
             File.WriteAllText(Path.Join(dir.FullName, "sent.sql"), string.Join("\nGO\n", batches));
             var project = SqlProject.Load(dir.FullName, Collation, compatibilityLevel: int.Parse(level, CultureInfo.InvariantCulture));
-            return project.Infer(project.Procedures).Diagnostics.Any(d => d.Code == InferenceCodes.NarrowerDeclaredColumn && d.Message.Contains("(11538)", StringComparison.Ordinal));
+            return [.. project.Infer(project.Procedures).Diagnostics.Where(d => d.Code == InferenceCodes.NarrowerDeclaredColumn).Select(d => d.Message)];
         }
         finally
         {

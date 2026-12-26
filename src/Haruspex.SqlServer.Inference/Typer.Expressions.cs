@@ -666,8 +666,6 @@ internal sealed partial class Typer
             BinaryExpressionType.Modulo => '%',
             _ => '?',
         };
-        if (IsNullLiteral(binary.FirstExpression) || IsNullLiteral(binary.SecondExpression))
-            return NotModelled(binary, "this operator is not modelled yet.");
         if (op == '?')
             return BitwiseBinary(binary, scope);
 
@@ -704,7 +702,7 @@ internal sealed partial class Typer
     private Value Operation(BinaryExpression binary, ScalarExpression first, ScalarExpression second, char op, ReadScope scope)
     {
         if (IsNullLiteral(first) || IsNullLiteral(second))
-            return NotModelled(binary, "this operator is not modelled yet.");
+            return BesideNull(binary, first, second, scope, (type, given) => type.IsString || type.IsBinary ? op == '+' ? WithOne(type) : null : Arithmetic.TypeOf(op, given, given));
         var left = Expression(first, Through(binary, first, scope));
         var right = Expression(second, Through(binary, second, scope));
         if (left.Shape is UnknownShape)

@@ -85,7 +85,9 @@ internal sealed partial class Typer
     /// <c>json_query</c> over a shorter string <c>nvarchar(4000)</c> at least. A value of the type <c>json</c> and a vector are
     /// neither, whatever text a driver makes of them.
     /// </summary>
-    private static SentType? Sent(RowColumn column)
+    private static SentType? Sent(RowColumn column) => SentAsTyped(column) is { } sent ? sent with { Content = column.Content } : null;
+
+    private static SentType? SentAsTyped(RowColumn column)
     {
         var value = column.Value;
         var constant = column.MayBeConstantNull;

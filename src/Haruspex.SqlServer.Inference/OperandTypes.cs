@@ -470,12 +470,27 @@ internal sealed class OperandTypes(Summaries summaries)
     }
 
     /// <summary>
-    /// What an operator of two operands gives, where the server takes them. One operand of NULL leaves it unknown. A minus before a
+    /// What an operator of two operands gives, where the server takes them. A minus before a
     /// product is the product's (<see cref="Unsigned"/>), and changes no type.
     /// </summary>
-    private OperandType? Computed(BinaryExpression binary, QueryScope scope, Binder binder) =>
-        IsBareNull(binary, scope, binder) is false && Of(Unsigned(binary), scope, binder) == OperandType.Null && Of(binary.SecondExpression, scope, binder) == OperandType.Null ? new OperandType(Int, false)
-        : SignsWithin(binary) ? null : Result(binary.BinaryExpressionType, Of(Unsigned(binary), scope, binder), Of(binary.SecondExpression, scope, binder));
+    private OperandType? Computed(BinaryExpression binary, QueryScope scope, Binder binder)
+    {
+        var (left, right) = (Of(Unsigned(binary), scope, binder), Of(binary.SecondExpression, scope, binder));
+        if (left == OperandType.Null && right == OperandType.Null)
+            return IsBareNull(binary, scope, binder) is false ? new OperandType(Int, false) : null;
+        return SignsWithin(binary) ? null
+            : left == OperandType.Null && right is not null ? BesideNull(binary.BinaryExpressionType, right)
+            : right == OperandType.Null && left is not null ? BesideNull(binary.BinaryExpressionType, left)
+            : Result(binary.BinaryExpressionType, left, right);
+    }
+
+    /// <summary>
+    /// What an operator of the NULL literal and a value of <paramref name="given"/>'s type gives: what it gives of two such values, a string's or a binary
+    /// value's NULL being of length 1 (observed: <c>An_operator_and_a_function_of_null_have_the_types_the_server_gives</c>); null where the server refuses it.
+    /// </summary>
+    private static OperandType? BesideNull(BinaryExpressionType op, OperandType given) =>
+        given.Type is not { } type || OperatorOf(op) is not { } pair || OperandPairs.Refusal(pair, null, type, null) is not null ? null
+        : Result(op, given, type.IsString ? new OperandType(ScalarType.CharacterString(national: false, varying: true, 1), false) : type.IsBinary ? new OperandType(ScalarType.ByteString(varying: true, 1), false) : given);
 
     /// <summary>
     /// The left operand the server gives a binary operator: without its sign where a product follows, since <c>-a * b</c> is
@@ -585,6 +600,15 @@ internal sealed class OperandTypes(Summaries summaries)
             return arguments is { Count: 3 } && arguments[2] is { } date && First(date, scope, binder) is { Type.IsDateOrTime: true } same ? same : null;
         if (function == ScalarFunctions.IsNull && arguments is { Count: 2 } && Of(arguments[0], scope, binder) == OperandType.Null)
             return First(arguments[1], scope, binder);
+        if (arguments is { Count: > 0 } && Of(arguments[0], scope, binder) == OperandType.Null)
+        {
+            return Typer.FloatOfNull.Contains(function) ? new OperandType(Float, false)
+                : KeepText.Contains(function) && function != ScalarFunctions.Substring ? new OperandType(ScalarType.CharacterString(national: false, varying: true, 1), false)
+                : null;
+        }
+
+        if (function == ScalarFunctions.Round && arguments is { Count: > 1 } && Of(arguments[1], scope, binder) == OperandType.Null)
+            return First(arguments[0], scope, binder) is { Type.IsNumber: true } ? new OperandType(Float, false) : null;
         if (arguments is not { Count: > 0 } || First(arguments[0], scope, binder) is not { Type: { } type } first)
             return null;
         if (function == ScalarFunctions.IsNull)
