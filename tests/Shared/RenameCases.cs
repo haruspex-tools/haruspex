@@ -154,6 +154,11 @@ public static class RenameCases
             "s: 2", "one of s unknown", "CREATE FUNCTION dbo.f() RETURNS varchar(9) AS BEGIN RETURN 'x'; END;", "CREATE FUNCTION dbo.g() RETURNS int AS BEGIN RETURN 2; END;", "EXEC sp_rename 'dbo.f', 'h'; EXEC sp_rename 'dbo.g', 'f';",
             "CREATE PROCEDURE dbo.p AS SELECT SUM(dbo.f()) AS s;"),
         ["a table altered, whose columns OPENXML takes"] = new("v: x", "v unknown", New, "ALTER TABLE dbo.plant ALTER COLUMN v varchar(9) NULL;", ReadsXml) { Named = "ALTER TABLE" },
+        ["a table given a column, which a read of OPENXML names"] = new(
+            "w: x", "w unknown", New, "ALTER TABLE dbo.plant ADD w varchar(9) NULL;", ReadsXml.Replace("SELECT v", "SELECT w", StringComparison.Ordinal).Replace("a v=", "a w=", StringComparison.Ordinal))
+        { Named = "ALTER TABLE" },
+        ["a table given another's name, a column of which a read of OPENXML names"] = new(
+            "w: x", "w unknown", New, "CREATE TABLE dbo.shrub (w varchar(9) NULL);", SwapTables, ReadsXml.Replace("SELECT v", "SELECT w", StringComparison.Ordinal).Replace("a v=", "a w=", StringComparison.Ordinal)),
         ["a table given a check, whose columns OPENXML takes"] = new("v: 7", "v int?", New, "ALTER TABLE dbo.plant ADD CONSTRAINT ck CHECK (v > 8);", ReadsXml.Replace("\"x\"", "\"7\"", StringComparison.Ordinal)),
         ["two tables, one of them the columns of OPENXML"] = new("v: x", "v unknown", TwoTables, SwapTables, ReadsXml),
         ["a table given a check, whose columns WITH RESULT SETS takes"] = new(
