@@ -5,7 +5,7 @@ namespace Haruspex.SqlServer.Model;
 /// <summary>
 /// A statement that may make an object of a name appear in a schema, or take one away, after the definitions the model holds: a
 /// <c>DROP</c>, a <c>CREATE</c> that isn't a definition of the model's, <c>ALTER SCHEMA … TRANSFER</c> or <c>sp_rename</c>, in a
-/// module's body, a query file or a deployment script. Each may run at any time, so a name it may affect means what the model says
+/// module's body, a query file or a deployment script, or a transfer or a rename in any script. Each may run at any time, so a name it may affect means what the model says
 /// only until it runs, or only after.
 /// </summary>
 /// <remarks>
@@ -43,14 +43,16 @@ public sealed record NameChange(
     public RedefiningStatement? Move { get; init; }
 
     /// <summary>
-    /// The change that may put another object in the place of the one all of <paramref name="named"/> may name: one that may make an object of
-    /// the name appear, where another may take one away. Null when none may.
+    /// The change that may put another object in the place of the one all of <paramref name="named"/> may name. A script or a deployment
+    /// script that renames or moves an object of the name, or gives another object the name, does so by itself, since it runs once and haruspex
+    /// doesn't apply it. Any other does where it may make an object of the name appear and another may take one away. Null when none may.
     /// </summary>
     /// <param name="named">Every change that may be of one name of one schema, in the order read.</param>
     public static NameChange? Replacing(IReadOnlyCollection<NameChange> named)
     {
         ArgumentNullException.ThrowIfNull(named);
-        return named.Any(c => !c.Appears) ? named.FirstOrDefault(c => c.Appears) : null;
+        return named.FirstOrDefault(c => c is { Move: not null, Timing: not RedefinitionTiming.AnyTime })
+            ?? (named.Any(c => !c.Appears) ? named.FirstOrDefault(c => c.Appears) : null);
     }
 
     /// <summary>

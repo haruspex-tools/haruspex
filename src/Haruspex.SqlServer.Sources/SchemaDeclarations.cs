@@ -113,6 +113,9 @@ internal sealed class SchemaDeclarations
     /// <summary>Every statement that may make a name appear or take one away after the definitions, in the order read (<see cref="NameChange"/>).</summary>
     public List<NameChange> NameChanges { get; } = [];
 
+    /// <summary>Every object a script renames or moves before it creates another of the name, in the order read.</summary>
+    public List<SetAside> SetAside { get; } = [];
+
     /// <summary>
     /// Every name any statement makes or takes away, wherever it is, a definition's own among them, in the order read
     /// (<see cref="Replacements"/>).
@@ -187,7 +190,7 @@ internal sealed class SchemaDeclarations
         && Procedures.Count == 0 && ProcedureChanges.Count == 0 && OtherNumbers.Count == 0 && Functions.Count == 0 && FunctionChanges.Count == 0
         && Views.Count == 0 && Synonyms.Count == 0 && ConditionalSynonyms.Count == 0 && Triggers.Count == 0 && DdlTriggers.Count == 0
         && CascadingKeys.Count == 0 && Enforcement.Count == 0 && MaskChanges.Count == 0 && KeyDisables.Count == 0
-        && ColumnRenames.Count == 0 && AnySchemaTableChanges.Count == 0 && NameChanges.Count == 0 && NamesWritten.Count == 0 && NamesNotRead.Count == 0
+        && ColumnRenames.Count == 0 && AnySchemaTableChanges.Count == 0 && NameChanges.Count == 0 && SetAside.Count == 0 && NamesWritten.Count == 0 && NamesNotRead.Count == 0
         && Deployed.Count == 0 && UnreadDeployments.Count == 0 && ExtendedProperties.Count == 0
         && XmlSchemaCollections.Count == 0 && XmlSchemaAdditions.Count == 0 && Sequences.Count == 0 && Schemas.Count == 0 && AddedConstraints.Count == 0
         && Assemblies.Count == 0 && AlteredAssemblies.Count == 0;
@@ -455,7 +458,7 @@ internal sealed class SchemaDeclarations
                 changed.TryAdd(table, why);
         }
 
-        List<NameChange> names = [.. NameChanges, .. replaced.Changes];
+        List<NameChange> names = [.. NameChanges, .. SetAside.Where(s => s.IsDoubted(NamesWritten, Names)).Select(s => s.Taken), .. replaced.Changes];
         var moved = new Moves(names, Names);
         foreach (var table in Tables.Keys)
         {

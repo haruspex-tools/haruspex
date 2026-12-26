@@ -13,9 +13,8 @@ namespace Haruspex.SqlServer.Sources;
 /// </summary>
 /// <remarks>
 /// Every other statement is passed over. Most cannot change a table's columns or a procedure's body (indexes, permissions,
-/// data). Those that can only do so through code that is not run here, such as <c>EXEC sp_rename</c> or dynamic SQL, are a
-/// known limit: a database project defines its objects declaratively, and such scripts belong in deployment, not in the
-/// project.
+/// data). What a script renames or moves is recorded beside this (<see cref="WeakeningStatements"/>). What its dynamic SQL does otherwise is
+/// a known limit: a database project defines its objects declaratively, and such scripts belong in deployment, not in the project.
 /// </remarks>
 /// <param name="file">The script's path relative to the folder, which every location in it names.</param>
 /// <param name="into">What the folder's scripts declare, which this script adds to.</param>

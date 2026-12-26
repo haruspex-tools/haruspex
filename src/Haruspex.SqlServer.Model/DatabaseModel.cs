@@ -289,7 +289,8 @@ public sealed class DatabaseModel
     /// <summary>
     /// The statement that may put another object in the place of <paramref name="name"/>, which a name written with its schema then
     /// reads: one that may make an object of the name appear, where another may take one away. Either alone can't: an object
-    /// taken away makes the read fail, and one made where the name is taken fails itself. Null when none may.
+    /// taken away makes the read fail, and one made where the name is taken fails itself. A script's rename or transfer of an object of the
+    /// name, or to it, counts by itself, since the definition the model holds may then be of neither. Null when none may.
     /// </summary>
     /// <param name="space">The set of names it is in.</param>
     /// <param name="name">The name, with its schema.</param>

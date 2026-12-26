@@ -32,7 +32,8 @@ internal sealed class Moves
     public Redefinition? Of(ObjectName name)
     {
         var named = Named(name);
-        return NameChange.Replacing(named) is not null && named.Find(c => c.Move is not null) is { Move: { } statement } move
+        var replacing = NameChange.Replacing(named);
+        return replacing is not null && (replacing.Move is null ? named.Find(c => c.Move is not null) : replacing) is { Move: { } statement } move
             ? new Redefinition(name, statement, move.At) { Timing = move.Timing }
             : null;
     }

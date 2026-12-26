@@ -97,18 +97,19 @@ public class QueryOnlyScriptsTests
     private static readonly string[] DeploymentOnly = ["Deployed", "UnreadDeployments"];
 
     /// <summary>
-    /// The records a folder's script makes only with others, since only a module's body makes them: each script makes its record
+    /// The records a folder's script makes only with others, since only a module's body makes them, or they say what the script does to an object it defines: each script makes its record
     /// and the procedure, and for a table written without a schema, its change under <c>dbo</c> too.
     /// </summary>
     public static TheoryData<string, string, string[]> WithOthers => new()
     {
         { "NameChanges", "CREATE PROCEDURE garden.p AS DROP VIEW garden.v;", ["NameChanges", "Procedures"] },
+        { "SetAside", "EXEC sp_rename 'garden.plant', 'plant_old', 'OBJECT';\nGO\nCREATE TABLE garden.plant (id int);", ["NameChanges", "SetAside", "Tables"] },
         { "AnySchemaTableChanges", "CREATE PROCEDURE garden.p AS ALTER TABLE plant ADD note nvarchar(20) NULL;", ["AnySchemaTableChanges", "Procedures", "TableChanges"] },
     };
 
     [Theory]
     [MemberData(nameof(WithOthers))]
-    public void A_record_only_a_body_makes_comes_with_its_procedure(string record, string sql, string[] records)
+    public void A_record_made_only_with_others_comes_with_them(string record, string sql, string[] records)
     {
         using var folder = new TempDirectory();
         folder.File("s.sql", sql);
@@ -178,7 +179,7 @@ public class QueryOnlyScriptsTests
         Assert.Equal(
             [
                 "AddedConstraints", "AddedKeys", "AlteredAssemblies", "AnySchemaTableChanges", "Assemblies", "CascadingKeys", "ColumnRenames", "ConditionalSynonyms", "DdlTriggers", "Deployed", "Diagnostics", "Enforcement", "ExtendedProperties", "FullTextKeys", "FunctionChanges", "Functions",
-                "KeyDisables", "MaskChanges", "NameChanges", "NamesNotRead", "NamesWritten", "OtherNumbers", "PeriodDrops", "ProcedureChanges", "Procedures", "Schemas", "Sequences", "Synonyms", "TableChanges", "Tables", "Triggers",
+                "KeyDisables", "MaskChanges", "NameChanges", "NamesNotRead", "NamesWritten", "OtherNumbers", "PeriodDrops", "ProcedureChanges", "Procedures", "Schemas", "Sequences", "SetAside", "Synonyms", "TableChanges", "Tables", "Triggers",
                 "UnreadDeployments", "UserTypes", "Views", "XmlSchemaAdditions", "XmlSchemaCollections",
             ],
             records);

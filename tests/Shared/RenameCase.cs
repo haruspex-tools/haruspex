@@ -20,6 +20,9 @@ public sealed record RenameCase(string Returned, string Said, params IReadOnlyLi
     /// <summary>The statement every reason names, with its place; null where the reason is another.</summary>
     public string? Named { get; init; } = "sp_rename";
 
+    /// <summary>What an earlier version of the project left in the database, which no script of it says.</summary>
+    public string Before { get; init; } = "";
+
     /// <summary>The database's script as haruspex reads it, without the rows.</summary>
     public string Script => string.Join("\nGO\n", Batches.Where(b => !b.StartsWith("INSERT ", StringComparison.Ordinal))) + "\nGO\n";
 

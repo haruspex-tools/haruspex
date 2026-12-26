@@ -48,7 +48,7 @@ public static class RenameCases
         ["two procedures"] = InBody("w: NULL", "unknown", A, B, Does(SwapModules)) with { Reader = "dbo.a" },
         ["a procedure dropped, and another given its name"] = InBody("w: NULL", "unknown", A, B, Does("DROP PROCEDURE dbo.a; EXEC sp_rename 'dbo.b', 'a'")) with { Reader = "dbo.a" },
         ["a procedure dropped, and a synonym given its name"] = InBody("w: NULL", "unknown", A, B, Does("DROP PROCEDURE dbo.a; CREATE SYNONYM dbo.a FOR dbo.b")) with { Reader = "dbo.a", Named = "DROP PROCEDURE" },
-        ["two procedures, by a transfer"] = InBody("w: NULL", "unknown", "CREATE SCHEMA loft;", A, "CREATE PROCEDURE loft.a AS SELECT CAST(NULL AS varchar(9)) AS w;", Does("EXEC sp_rename 'dbo.a', 'c'; ALTER SCHEMA dbo TRANSFER loft.a")) with { Reader = "dbo.a" },
+        ["two procedures, by a transfer"] = InBody("w: NULL", "unknown", "CREATE SCHEMA loft;", A, "CREATE PROCEDURE loft.a AS SELECT CAST(NULL AS varchar(9)) AS w;", Does("EXEC sp_rename 'dbo.a', 'c'; ALTER SCHEMA dbo TRANSFER loft.a")) with { Reader = "dbo.a", Named = "TRANSFER" },
         ["two tables, one with a trigger that selects"] = InBody("said: fired // n: 1", "unknown", TwoTables, "CREATE TRIGGER dbo.told ON dbo.shrub AFTER INSERT AS SELECT 'fired' AS said;", Does(SwapTables), "CREATE PROCEDURE dbo.p AS BEGIN INSERT dbo.plant VALUES ('7'); SELECT 1 AS n; END;"),
         ["two tables, one with a trigger that selects, by way of a third name"] = InBody(
             "said: fired // n: 1", "unknown", TwoTables, "CREATE TRIGGER dbo.told ON dbo.plant AFTER INSERT AS SELECT 'fired' AS said;", Does(SwapTables + "; EXEC sp_rename 'dbo.spare', 'shrub'"),
@@ -104,13 +104,90 @@ public static class RenameCases
         ["a column that a kind says is an index"] = new("v: 2", "one of v int", Keyed, Unique, "INSERT dbo.plant VALUES (1, 2);", "EXEC sp_rename 'dbo.plant.v', 'w', 'INDEX';", ReadsOne),
     };
 
+    private const string Loft = "CREATE SCHEMA loft;";
+    private const string TwoPlants = "CREATE TABLE dbo.plant (v int NOT NULL); CREATE TABLE loft.plant (v varchar(9) NULL);";
+    private const string ReadsAnt = "CREATE PROCEDURE loft.p AS SELECT v FROM ant;";
+    private const string Aside = "EXEC sp_rename 'dbo.plant', 'spare';";
+    private const string New = "CREATE TABLE dbo.plant (v int NOT NULL);";
+    private const string Old = "CREATE TABLE dbo.plant (v varchar(9) NULL);";
+    private const string Shrub = "CREATE TABLE dbo.shrub (v varchar(9) NULL);";
+    private const string NewRow = "INSERT dbo.plant VALUES (7);";
+    private const string TwoTypes = "CREATE TYPE dbo.t FROM int; CREATE TYPE dbo.u FROM varchar(9);";
+    private const string SwapTypes = "EXEC sp_rename 'dbo.t', 'w', 'USERDATATYPE'; EXEC sp_rename 'dbo.u', 't', 'USERDATATYPE';";
+
+    /// <summary>What a database's own script puts in another object's place, by its name or by its schema.</summary>
+    private static readonly Dictionary<string, RenameCase> WholesInScripts = new(StringComparer.Ordinal)
+    {
+        ["two tables"] = new("v: x", "v unknown", TwoTables, TwoTablesRow, SwapTables, ReadsV),
+        ["two tables, after the procedure that reads one"] = new("v: x", "v unknown", TwoTables, TwoTablesRow, ReadsV, SwapTables),
+        ["two tables, under IF"] = new("v: x", "v unknown", TwoTables, TwoTablesRow, "IF OBJECT_ID(N'dbo.spare') IS NULL BEGIN " + SwapTables + " END;", ReadsV),
+        ["two tables, in dynamic SQL"] = new("v: x", "v unknown", TwoTables, TwoTablesRow, "EXEC (N'" + SwapTables.Replace("'", "''", StringComparison.Ordinal) + "');", ReadsV),
+        ["two tables, read through a view"] = new("v: x", "v unknown", TwoTables, TwoTablesRow, "CREATE VIEW dbo.sight AS SELECT v FROM dbo.plant;", SwapTables, "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.sight;"),
+        ["two tables, read through a synonym"] = new("v: x", "v unknown", TwoTables, TwoTablesRow, "CREATE SYNONYM dbo.other FOR dbo.plant;", SwapTables, "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.other;"),
+        ["two tables, one with a trigger that selects"] = new("said: fired // n: 1", "unknown", TwoTables, "CREATE TRIGGER dbo.told ON dbo.shrub AFTER INSERT AS SELECT 'fired' AS said;", SwapTables, "CREATE PROCEDURE dbo.p AS BEGIN INSERT dbo.plant VALUES ('7'); SELECT 1 AS n; END;"),
+        ["a trigger, altered by its new name"] = new(
+            "said: fired // n: 1", "unknown", New, "CREATE TRIGGER dbo.told ON dbo.plant AFTER INSERT AS SET NOCOUNT ON;", "EXEC sp_rename 'dbo.told', 'told_new';", "ALTER TRIGGER dbo.told_new ON dbo.plant AFTER INSERT AS SELECT 'fired' AS said;",
+            "CREATE PROCEDURE dbo.p AS BEGIN INSERT dbo.plant VALUES (7); SELECT 1 AS n; END;")
+        { Named = null },
+        ["two tables, and what an INSERT puts out"] = new("v: 7", "v unknown", TwoTables, SwapTables, "CREATE PROCEDURE dbo.p AS INSERT dbo.plant OUTPUT inserted.v VALUES ('7');"),
+        ["two tables, one of them the columns of WITH RESULT SETS"] = new("v: 7", "unknown", TwoTables, SwapTables, "CREATE PROCEDURE dbo.p AS EXEC (N'SELECT 7 AS v') WITH RESULT SETS (AS OBJECT dbo.plant);"),
+        ["a table changed under another name"] = new("v: NULL", "v unknown", New, Aside, "ALTER TABLE dbo.spare ALTER COLUMN v bigint NULL;", "INSERT dbo.spare VALUES (NULL);", "EXEC sp_rename 'dbo.spare', 'plant';", ReadsV),
+        ["two tables, by transfers"] = new("v: x", "v unknown", Loft, TwoPlants, "INSERT loft.plant VALUES ('x');", "CREATE SCHEMA old;", "ALTER SCHEMA old TRANSFER dbo.plant; ALTER SCHEMA dbo TRANSFER loft.plant;", ReadsV) { Named = "TRANSFER" },
+        ["two tables, by sp_changeobjectowner"] = new(
+            "v: x", "v unknown", "CREATE USER loft WITHOUT LOGIN; CREATE USER old WITHOUT LOGIN;", "CREATE SCHEMA loft AUTHORIZATION loft;", TwoPlants, "INSERT loft.plant VALUES ('x');", "CREATE SCHEMA old AUTHORIZATION old;", "EXEC sp_changeobjectowner 'dbo.plant', 'old'; EXEC sp_changeobjectowner 'loft.plant', 'dbo';", ReadsV)
+        { Named = "sp_changeobjectowner" },
+        ["a table whose check is disabled in another schema"] = new(
+            "v: 99", "v unknown", Loft, Checked, "ALTER SCHEMA loft TRANSFER dbo.plant;", "ALTER TABLE loft.plant NOCHECK CONSTRAINT ck;", "INSERT loft.plant VALUES (99);", "ALTER SCHEMA dbo TRANSFER loft.plant;", ReadsV)
+        { Named = "TRANSFER" },
+        ["a table before dbo's of its name"] = new("v: x", "v unknown", Loft, "CREATE TABLE loft.ant (v int NOT NULL); CREATE TABLE dbo.ant (v varchar(9) NULL);", "INSERT dbo.ant VALUES ('x');", "EXEC sp_rename 'loft.ant', 'old';", ReadsAnt) { Reader = "loft.p" },
+        ["a table moved from before dbo's of its name"] = new(
+            "v: x", "v unknown", Loft, "CREATE SCHEMA old;", "CREATE TABLE loft.ant (v int NOT NULL); CREATE TABLE dbo.ant (v varchar(9) NULL);", "INSERT dbo.ant VALUES ('x');", ReadsAnt, "ALTER SCHEMA old TRANSFER loft.ant;")
+        { Reader = "loft.p", Named = "TRANSFER" },
+        ["a table moved before dbo's of its name"] = new(
+            "v: x", "v unknown", Loft, "CREATE SCHEMA old;", "CREATE TABLE old.ant (v varchar(9) NULL); CREATE TABLE dbo.ant (v int NOT NULL);", "INSERT old.ant VALUES ('x');", ReadsAnt, "ALTER SCHEMA loft TRANSFER old.ant;")
+        { Reader = "loft.p", Named = "TRANSFER" },
+        ["two procedures"] = new("w: NULL", "unknown", A, B, SwapModules) { Reader = "dbo.a" },
+        ["two procedures, called"] = new("w: NULL", "unknown", A, B, SwapModules, "CREATE PROCEDURE dbo.p AS EXEC dbo.a;"),
+        ["a procedure, and nothing given its name"] = new("! 2812", "unknown", A, "EXEC sp_rename 'dbo.a', 'c';") { Reader = "dbo.a" },
+        ["two views"] = new("v: NULL", "v unknown", "CREATE VIEW dbo.a AS SELECT 1 AS v;", "CREATE VIEW dbo.b AS SELECT CAST(NULL AS varchar(9)) AS v;", SwapModules, "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.a;"),
+        ["two functions"] = new(
+            "v: NULL", "one of v unknown", "CREATE FUNCTION dbo.a() RETURNS int AS BEGIN RETURN 1; END;", "CREATE FUNCTION dbo.b() RETURNS varchar(9) AS BEGIN RETURN NULL; END;", SwapModules, "CREATE PROCEDURE dbo.p AS SELECT dbo.a() AS v;"),
+        ["two inline functions"] = new(
+            "v: NULL", "v unknown", "CREATE FUNCTION dbo.a() RETURNS TABLE AS RETURN SELECT 1 AS v;", "CREATE FUNCTION dbo.b() RETURNS TABLE AS RETURN SELECT CAST(NULL AS varchar(9)) AS v;", SwapModules, "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.a();"),
+        ["two synonyms"] = new("v: x", "v unknown", TwoTables, TwoTablesRow, "CREATE SYNONYM dbo.a FOR dbo.plant; CREATE SYNONYM dbo.b FOR dbo.shrub;", SwapModules, "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.a;"),
+        ["two sequences"] = new("v: 5", "one of v unknown", "CREATE SEQUENCE dbo.a AS int START WITH 1; CREATE SEQUENCE dbo.b AS decimal(20,0) START WITH 5;", SwapModules, "CREATE PROCEDURE dbo.p AS SELECT NEXT VALUE FOR dbo.a AS v;") { Named = null },
+        ["two types, one of them a variable's"] = new("v: 7", "one of v unknown", TwoTypes, SwapTypes, "CREATE PROCEDURE dbo.p AS DECLARE @v dbo.t = '7'; SELECT @v AS v;") { Named = null },
+        ["two types, one of them a column's"] = new("v: 3", "v unknown", TwoTypes, "CREATE TABLE dbo.plant (v dbo.t NOT NULL);", "INSERT dbo.plant VALUES (3);", SwapTypes, ReadsV) { Named = null },
+        ["two types, by transfers"] = new(
+            "v: 7", "one of v unknown", Loft, "CREATE SCHEMA old;", "CREATE TYPE dbo.t FROM int; CREATE TYPE loft.t FROM varchar(9);", "ALTER SCHEMA old TRANSFER TYPE::dbo.t; ALTER SCHEMA dbo TRANSFER TYPE::loft.t;",
+            "CREATE PROCEDURE dbo.p AS DECLARE @v dbo.t = '7'; SELECT @v AS v;")
+        { Named = null },
+
+        // An object of the name is set aside before the script creates the one that stands.
+        ["a table set aside for a new one"] = new("v: 7", "v int", Aside, New, NewRow, ReadsV) { Before = Old },
+        ["a table set aside under IF for a new one"] = new("v: 7", "v int", "IF OBJECT_ID(N'dbo.plant') IS NOT NULL EXEC sp_rename 'dbo.plant', 'spare';", New, NewRow, ReadsV) { Before = Old },
+        ["a table moved aside for a new one"] = new("v: 7", "v int", "ALTER SCHEMA loft TRANSFER dbo.plant;", New, NewRow, ReadsV) { Before = "CREATE SCHEMA loft;\nGO\n" + Old },
+        ["a view set aside for a new one"] = new("v: 7", "one of v int", "EXEC sp_rename 'dbo.a', 'c';", "CREATE VIEW dbo.a AS SELECT 7 AS v;", "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.a;") { Before = "CREATE VIEW dbo.a AS SELECT 'x' AS v;" },
+        ["a function set aside for a new one"] = new(
+            "v: 7", "one of v int?", "EXEC sp_rename 'dbo.a', 'c';", "CREATE FUNCTION dbo.a() RETURNS int AS BEGIN RETURN 7; END;", "CREATE PROCEDURE dbo.p AS SELECT dbo.a() AS v;")
+        { Before = "CREATE FUNCTION dbo.a() RETURNS varchar(9) AS BEGIN RETURN 'x'; END;" },
+        ["a procedure set aside for a new one"] = new("v: 1", "one of v int", "EXEC sp_rename 'dbo.a', 'c';", "CREATE OR ALTER PROCEDURE dbo.a AS SELECT 1 AS v;") { Reader = "dbo.a", Before = "CREATE PROCEDURE dbo.a AS SELECT 'x' AS w;" },
+
+        // The CREATE fails, or its table is the one set aside.
+        ["a table given the name before its CREATE"] = new("v: x", "v unknown", "EXEC sp_rename 'dbo.shrub', 'plant';", New, ReadsV) { Before = Shrub + " INSERT dbo.shrub VALUES ('x');" },
+        ["a table set aside, and another given its name before its CREATE"] = new("v: x", "v unknown", SwapTables, New, ReadsV) { Before = Old + Shrub + " INSERT dbo.shrub VALUES ('x');" },
+        ["a table set aside, created, and swapped again"] = new("v: x", "v unknown", Aside, New, "EXEC sp_rename 'dbo.plant', 'third'; EXEC sp_rename 'dbo.shrub', 'plant';", ReadsV) { Before = Old + Shrub + " INSERT dbo.shrub VALUES ('x');" },
+        ["a table set aside by a body before its CREATE"] = InBody("v: x", "v unknown", Does("EXEC sp_rename 'dbo.plant', 'spare'; EXEC sp_rename 'dbo.shrub', 'plant'"), New, Shrub, "INSERT dbo.shrub VALUES ('x');", ReadsV),
+    };
+
     private static RenameCase InBody(string returned, string said, params IReadOnlyList<string> batches) => new(returned, said, batches) { First = "EXEC dbo.q;" };
 
     /// <summary>Every case, by its name.</summary>
     public static IReadOnlyDictionary<string, RenameCase> All { get; } = new Dictionary<string, RenameCase>(StringComparer.Ordinal)
         .With("a body", InBodies)
         .With("a body swaps", SwappedByBodies)
-        .With("a script", PartsInScripts);
+        .With("a script", PartsInScripts)
+        .With("a script swaps", WholesInScripts);
 
     private static Dictionary<string, RenameCase> With(this Dictionary<string, RenameCase> all, string where, Dictionary<string, RenameCase> cases)
     {

@@ -31,7 +31,7 @@ public static class Redefinitions
     {
         ArgumentNullException.ThrowIfNull(change);
         var what = change.Schema is null ? $"an object named {change.Name} in the executing user's default schema" : $"{change.Schema}.{change.Name}";
-        return $"{written} may mean another object: the {change.Statement} at {change.At} may {(change.Appears ? "make" : "take away")} {what}, and it may run before or after this.";
+        return $"{written} may mean another object: the {change.Statement} at {change.At} may {(change.Appears ? "make" : "take away")} {what}, and {(change is { Move: not null, Timing: not RedefinitionTiming.AnyTime } ? "haruspex doesn't apply that change" : "it may run before or after this")}.";
     }
 
     /// <summary>The statement as T-SQL writes it, in capitals: <c>ALTER TABLE</c>, <c>DROP PROCEDURE</c>.</summary>

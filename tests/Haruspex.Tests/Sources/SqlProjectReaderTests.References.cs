@@ -1,5 +1,6 @@
 using Haruspex.Cli;
 using Haruspex.Diagnostics;
+using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Sources;
 using Haruspex.SqlServer.Sources.Projects;
@@ -57,6 +58,24 @@ public partial class SqlProjectReaderTests
     {
         folder.File("vault/vault.sqlproj", Sdk(items, Dsp + "<DefaultCollation>Latin1_General_100_CS_AS</DefaultCollation>"));
         folder.File("vault/entry.sql", "CREATE TABLE books.entry (entry_id int NOT NULL, memo varchar(20) NULL);");
+    }
+
+    [Theory]
+    [InlineData("EXEC sp_rename 'books.entry', 'entry_old'", "sp_rename at ../vault/later.sql:1:1")]
+    [InlineData("EXEC sp_rename 'books.entry.memo', 'note', 'COLUMN'", "sp_rename at ../vault/later.sql:1:1")]
+    [InlineData("ALTER TABLE books.entry ALTER COLUMN entry_id bigint NULL", "ALTER TABLE at ../vault/later.sql:1:1")]
+    public void A_table_that_another_database_s_project_changes_is_unknown_here(string change, string named)
+    {
+        using var folder = new TempDirectory();
+        VaultProject(folder);
+        folder.File("vault/later.sql", change);
+        folder.File("p/a.sql", "CREATE PROCEDURE dbo.a AS SELECT entry_id FROM [$(VaultDb)].books.entry;");
+        folder.File("p/s.sql", "CREATE SYNONYM dbo.entries FOR [$(VaultDb)].books.entry;");
+        folder.File("p/b.sql", "CREATE PROCEDURE dbo.b AS SELECT entry_id FROM dbo.entries;");
+
+        var document = SqlProject.LoadProject(folder.File("p/p.sqlproj", Sdk(Vault)), []).Infer([new ObjectName("dbo", "a"), new ObjectName("dbo", "b")]).Expected();
+
+        Assert.Equal(["dbo.a", "dbo.b"], document.Unknowns.Where(u => u.Reason == IrUnknownReason.Redefined && u.Detail.Contains(named, StringComparison.Ordinal)).Select(u => u.Object.ToString()).Order(StringComparer.Ordinal));
     }
 
     [Fact]

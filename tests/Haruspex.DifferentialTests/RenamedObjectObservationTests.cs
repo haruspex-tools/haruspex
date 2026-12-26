@@ -19,6 +19,8 @@ public class RenamedObjectObservationTests(SqlServerFixture server)
         var token = TestContext.Current.CancellationToken;
         var one = RenameCases.All[name];
         await using var scratch = await server.ScratchAsync();
+        foreach (var batch in one.Before.Split("\nGO\n", StringSplitOptions.RemoveEmptyEntries))
+            await scratch.ExecuteAsync(batch, token);
         foreach (var batch in one.Batches)
             await AttemptAsync(scratch, batch, token);
         if (one.First.Length > 0)
