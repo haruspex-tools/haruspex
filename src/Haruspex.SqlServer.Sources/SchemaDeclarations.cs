@@ -455,7 +455,15 @@ internal sealed class SchemaDeclarations
                 changed.TryAdd(table, why);
         }
 
-        Redefinition? Left(ObjectName module) => deployed(module) ?? replaced.Object(module);
+        List<NameChange> names = [.. NameChanges, .. replaced.Changes];
+        var moved = new Moves(names, Names);
+        foreach (var table in Tables.Keys)
+        {
+            if (moved.Of(table) is { } why)
+                changed.TryAdd(table, why);
+        }
+
+        Redefinition? Left(ObjectName module) => deployed(module) ?? replaced.Object(module) ?? moved.Of(module);
         Redefinition? Renamed(View view) => ColumnRenames.FirstOrDefault(r => r.May(view.Name, null, meant)) is { } renamed ? renamed.Change with { Name = view.Name } : null;
         var takenAway = new NameMap<bool>(Names);
         foreach (var name in TakenAway.Distinct(StringComparer.Ordinal))
@@ -466,7 +474,7 @@ internal sealed class SchemaDeclarations
             [.. TablesInEffect(meant).Select(t => keysNotEnforced ? TargetPlatform.WithoutKeys(t) : t).Select(AsLeft)],
             UserTypes.Values.Select(AsLeft),
             ProceduresInEffect()
-                .Select(p => p with { Redefinition = Timed(p, p.Redefinition ?? Left(p.Name)) }),
+                .Select(p => p with { Redefinition = Timed(p, p.Redefinition ?? Left(p.Name) ?? moved.Of(p)) }),
             DefinitionsInEffect.Modules(Functions, FunctionChanges, (function, why) => function with { Redefinition = why }, alterAloneStands: false, CreatedOrAltered.Where(c => c.Statement == RedefiningStatement.CreateOrAlterFunction), meant)
                 .Select(f => f with { Redefinition = Timed(f, f.Redefinition ?? Left(f.Name)) }).Select(AsLeft),
             DefinitionsInEffect.Views(Views, meant).Select(v => v with { Redefinition = Timed(v, v.Redefinition ?? Left(v.Name) ?? Renamed(v)) }).Select(AsLeft),
@@ -488,7 +496,7 @@ internal sealed class SchemaDeclarations
             OtherNames = [.. AddedConstraints, .. OtherNames],
             Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Any(n => MayBe(n, a.Name)) || IsReplaced(a) ? a with { Definition = null } : a)],
             DdlTriggers = DdlTriggers,
-            NameChanges = [.. NameChanges, .. replaced.Changes],
+            NameChanges = [.. names],
             UnreadTriggers = [.. UnreadDeployments.Where(u => u.MayCreateTriggers).Select(u => new UnreadTriggers(u.TriggerNames is { } names ? [.. names.Order(StringComparer.Ordinal)] : null, u.At))],
         };
     }

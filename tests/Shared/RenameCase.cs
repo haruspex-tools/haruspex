@@ -17,8 +17,8 @@ public sealed record RenameCase(string Returned, string Said, params IReadOnlyLi
     /// <summary>What runs before it: a body that renames, usually.</summary>
     public string First { get; init; } = "";
 
-    /// <summary>The statement every reason names, with its place.</summary>
-    public string Named { get; init; } = "sp_rename";
+    /// <summary>The statement every reason names, with its place; null where the reason is another.</summary>
+    public string? Named { get; init; } = "sp_rename";
 
     /// <summary>The database's script as haruspex reads it, without the rows.</summary>
     public string Script => string.Join("\nGO\n", Batches.Where(b => !b.StartsWith("INSERT ", StringComparison.Ordinal))) + "\nGO\n";

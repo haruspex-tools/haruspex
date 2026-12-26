@@ -128,6 +128,19 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     /// <param name="binder">The binder of the body the write is in, which resolves the names written underneath too.</param>
     private string? Reaches(ObjectName name, DmlEvents events, Binder binder, SourceLocation at, HashSet<Visit> visited)
     {
+        // A rename or a move brings the object's triggers with it (observed: A_renamed_object_returns_what_is_written_beside_what_is_said_of_it).
+        foreach (var (origin, move) in Origins(name))
+        {
+            if (ReachesAsNamed(origin, events, binder, at, visited) is { } why)
+                return $"writes {name}, which the {move.Statement} at {move.At} may make of {origin}, and {why}";
+        }
+
+        return ReachesAsNamed(name, events, binder, at, visited);
+    }
+
+    /// <summary>As <see cref="Reaches"/>, of the object the source declares under <paramref name="name"/> alone.</summary>
+    private string? ReachesAsNamed(ObjectName name, DmlEvents events, Binder binder, SourceLocation at, HashSet<Visit> visited)
+    {
         // A write through a synonym writes its object (observed: A_write_through_a_synonym_fires_the_triggers_of_its_table).
         if (model.FindReadable(name) is Synonym synonym)
         {
@@ -229,6 +242,40 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
 
         return null;
     }
+
+    /// <summary>
+    /// The declared tables, views and synonyms that renames and moves may leave under <paramref name="name"/>, each with the statement that takes
+    /// it from its own name. An object may pass through names that nothing declares, so each statement's old name is followed in turn, once.
+    /// </summary>
+    private List<(ObjectName Origin, NameChange Move)> Origins(ObjectName name)
+    {
+        List<NameChange> moves = [.. model.NameChangesIn(NameSet.Objects).Where(c => c is { Appears: true, From: not null })];
+        if (moves.Count == 0)
+            return [];
+        List<ObjectName> declared = [.. model.Tables.Select(t => t.Name), .. model.Views.Select(v => v.Name), .. model.Synonyms.Select(s => s.Name)];
+        List<ObjectName> known = [.. declared, .. moves.Select(m => new ObjectName(m.Schema ?? "dbo", m.Name))];
+        var origins = new List<(ObjectName, NameChange)>();
+        var followed = new HashSet<ObjectName> { name };
+        var left = new Queue<ObjectName>([name]);
+        while (left.TryDequeue(out var one))
+        {
+            foreach (var move in moves.Where(m => m.MayName(one.Schema, one.Name, model.Names)))
+            {
+                // Without a schema in a body, the old name may be of any schema a name here has.
+                foreach (var from in known.Where(k => IsFrom(move, k)).Where(followed.Add))
+                {
+                    left.Enqueue(from);
+                    if (declared.Contains(from))
+                        origins.Add((from, move));
+                }
+            }
+        }
+
+        return origins;
+    }
+
+    private bool IsFrom(NameChange move, ObjectName name) =>
+        move.From is { } from && model.Names.May(from.Name, name.Name) && (move.FromAnySchema || model.Names.May(from.Schema, name.Schema));
 
     /// <summary>Why a trigger may return result sets, as words; null when every statement in it is known to return none.</summary>
     private string? Returns(ModuleBody trigger, SourceSpan span, SchemaSearch within, HashSet<Visit> visited) => trigger switch

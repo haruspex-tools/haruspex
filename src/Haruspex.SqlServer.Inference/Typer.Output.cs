@@ -63,6 +63,10 @@ internal sealed partial class Typer
             // no row of the table to write, so the join never makes them null.
             values = Of(underneath, written.Columns.Select(c => (c.Name, c.Column)));
         }
+        else if (target.Named is { } renamed && binder.ResolveWritten(renamed) is [var name] && model.FindTableRedefinition(name) is { } change)
+        {
+            values = LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Redefined, $"The OUTPUT at {at} of a write to {Text(renamed)}: {Redefinitions.Why(change)}", change.At));
+        }
         else
         {
             values = LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedStatement, target.Named is { } named

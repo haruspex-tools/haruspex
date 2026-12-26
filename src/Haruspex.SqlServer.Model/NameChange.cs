@@ -39,6 +39,20 @@ public sealed record NameChange(
     /// <summary>When the statement runs beside the definitions.</summary>
     public RedefinitionTiming Timing { get; init; }
 
+    /// <summary>The statement, when it renames or moves an object that is there already; null for one that makes or drops it.</summary>
+    public RedefiningStatement? Move { get; init; }
+
+    /// <summary>
+    /// The change that may put another object in the place of the one all of <paramref name="named"/> may name: one that may make an object of
+    /// the name appear, where another may take one away. Null when none may.
+    /// </summary>
+    /// <param name="named">Every change that may be of one name of one schema, in the order read.</param>
+    public static NameChange? Replacing(IReadOnlyCollection<NameChange> named)
+    {
+        ArgumentNullException.ThrowIfNull(named);
+        return named.Any(c => !c.Appears) ? named.FirstOrDefault(c => c.Appears) : null;
+    }
+
     /// <summary>
     /// Whether it may be of <paramref name="name"/> in <paramref name="schema"/> where names compare as <paramref name="names"/> does:
     /// unless the collation tells its name or its schema from them.

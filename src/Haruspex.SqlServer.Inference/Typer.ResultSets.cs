@@ -60,12 +60,18 @@ internal sealed partial class Typer
 
         if (Binder.Qualified(definition.Name) is not { } name)
             return Fails("a name without its schema, or in another database, is not modelled.");
-        ITable? table = definition.ResultSetType == ResultSetType.Object
+        var isObject = definition.ResultSetType == ResultSetType.Object;
+        if (isObject && model.FindTableRedefinition(name) is { } change)
+            return new([], new UnknownShape(IrUnknownReason.Redefined, $"Result set {position + 1} is declared {Text(definition)}: {Redefinitions.Why(change)}", change.At));
+        if (model.Replaced(isObject ? NameSet.Objects : NameSet.Types, name) is { } replaced)
+            return new([], new UnknownShape(IrUnknownReason.Redefined, $"Result set {position + 1} is declared {Text(definition)}: {Redefinitions.Why(name.ToString(), replaced)}", replaced.At));
+
+        ITable? table = isObject
             ? model.FindTable(name)
             : model.FindUserType(name) as TableType;
         if (table is null)
         {
-            return Fails(definition.ResultSetType == ResultSetType.Object
+            return Fails(isObject
                 ? "a view's or a function's columns, or those of an object the project doesn't define, are not modelled."
                 : "a type the project doesn't define as a table type is not modelled.");
         }

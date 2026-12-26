@@ -20,7 +20,7 @@ public class RenamedObjectTests
         var document = InferProcedure.Infer(one.Reader, ("a.sql", one.Script));
 
         Assert.Equal(one.Said, RenameCase.Say(document));
-        if (one.Said.Contains("unknown", StringComparison.Ordinal))
-            Assert.Contains(document.Unknowns, u => u.Reason is IrUnknownReason.Redefined or IrUnknownReason.AmbiguousProcedure && u.Detail.Contains($"{one.Named} at a.sql:", StringComparison.Ordinal));
+        if (one.Named is not null && one.Said.Contains("unknown", StringComparison.Ordinal))
+            Assert.Contains(document.Unknowns, u => u.Reason is IrUnknownReason.Redefined or IrUnknownReason.AmbiguousProcedure or IrUnknownReason.TriggerResults && u.Detail.Contains($"{one.Named} at a.sql:", StringComparison.Ordinal));
     }
 }

@@ -53,10 +53,10 @@ internal static class NameChanges
     public static IReadOnlyList<NameChange> Of(TSqlStatement statement, SourceLocation at, bool caller, bool modules, RedefinitionTiming timing)
     {
         var changes = new List<NameChange>();
-        void Add(NameSet space, SchemaObjectName name, bool appears, string what, ObjectName? from = null)
+        void Add(NameSet space, SchemaObjectName name, bool appears, string what, RedefiningStatement? move = null)
         {
             if (Permanent(name))
-                changes.Add(new NameChange(space, Schema(name, caller), name.BaseIdentifier.Value, appears, what, at, from));
+                changes.Add(new NameChange(space, Schema(name, caller), name.BaseIdentifier.Value, appears, what, at) { Move = move });
         }
 
         switch (statement)
@@ -105,12 +105,12 @@ internal static class NameChanges
                     SecurityObjectKind.XmlSchemaCollection => NameSet.XmlSchemaCollections,
                     _ => NameSet.Objects,
                 };
-                Add(space, transfer.ObjectName, appears: false, "ALTER SCHEMA … TRANSFER");
+                Add(space, transfer.ObjectName, appears: false, "ALTER SCHEMA … TRANSFER", move: RedefiningStatement.Transfer);
                 if (Permanent(transfer.ObjectName))
                 {
-                    changes.Add(new NameChange(
-                        space, transfer.Name.Value, transfer.ObjectName.BaseIdentifier.Value, Appears: true, "ALTER SCHEMA … TRANSFER", at, From(transfer.ObjectName, caller),
-                        FromAnySchema: caller && transfer.ObjectName.SchemaIdentifier is null));
+                    var from = From(transfer.ObjectName, caller);
+                    var isOfAny = caller && transfer.ObjectName.SchemaIdentifier is null;
+                    changes.Add(new NameChange(space, transfer.Name.Value, from.Name, Appears: true, "ALTER SCHEMA … TRANSFER", at, from, isOfAny) { Move = RedefiningStatement.Transfer });
                 }
 
                 break;
@@ -122,11 +122,11 @@ internal static class NameChanges
             var what = renaming.Statement == RedefiningStatement.ChangeOwner ? "sp_changeobjectowner" : "sp_rename";
             foreach (var set in Sets(renaming.Kinds))
             {
-                changes.Add(new NameChange(set, schema, whole.Name, Appears: false, what, at));
+                changes.Add(new NameChange(set, schema, whole.Name, Appears: false, what, at) { Move = renaming.Statement });
                 if (renaming.New is not { } made)
                     continue;
                 var (into, name) = renaming.Statement == RedefiningStatement.ChangeOwner ? (made, whole.Name) : (schema, made);
-                changes.Add(new NameChange(set, into, name, Appears: true, what, at, new ObjectName(schema ?? "dbo", whole.Name), FromAnySchema: schema is null));
+                changes.Add(new NameChange(set, into, name, Appears: true, what, at, new ObjectName(schema ?? "dbo", whole.Name), FromAnySchema: schema is null) { Move = renaming.Statement });
             }
         }
 
