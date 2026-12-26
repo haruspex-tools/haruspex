@@ -153,6 +153,29 @@ public class StringsWithVariablesTests
             "DELETE dbo.bin;",
             $"EXEC ('CREATE TABLE dbo.pot (id int REFERENCES dbo.bin (id) ON DELETE CASCADE); SET $(O) ON');\nGO\nEXEC ('CREATE TRIGGER dbo.other ON dbo.pot AFTER DELETE {Leak}');"));
 
+    /// <summary>A name in it that holds a variable may be any that the rest allows, though not the procedure's own here.</summary>
+    [Theory]
+    [InlineData("CREATE TRIGGER dbo.other ON dbo.[b$(T)] AFTER INSERT AS SET $(O) ON; SELECT 7 AS leaked", true)]
+    [InlineData("CREATE TRIGGER dbo.other ON dbo.pot AFTER INSERT AS SET $(O) ON; SELECT 7 AS leaked", false)]
+    public void A_string_that_can_t_be_read_may_create_a_trigger_on_any_table_that_its_variable_may_name(string text, bool isDoubted) =>
+        Assert.Equal(isDoubted, IsWriteDoubted("INSERT dbo.bin VALUES (1);", $"EXEC ('{text}');"));
+
+    /// <summary>The key is from a table that has its name, and its trigger, by a rename.</summary>
+    [Fact]
+    public void A_key_that_an_unread_string_may_add_from_a_renamed_table_is_followed() =>
+        Assert.True(IsWriteDoubted(
+            "DELETE dbo.bin;",
+            "EXEC sp_rename N'dbo.tray', N'pot';\nGO\nEXEC ('ALTER TABLE dbo.pot ADD FOREIGN KEY (id) REFERENCES dbo.bin (id) ON DELETE CASCADE; SET $(O) ON');"));
+
+    /// <summary>Such a string may take the table away, so that a statement which makes the name gives it to another object.</summary>
+    [Theory]
+    [InlineData("DROP TABLE dbo.crate; SET $(O) ON", "EXEC ('CREATE VIEW dbo.crate AS SELECT id FROM dbo.tray');", true)]
+    [InlineData("DROP TABLE dbo.crate; SET $(O) ON", "EXEC sp_rename N'dbo.tray', N'crate';", true)]
+    [InlineData("DROP TABLE dbo.other; SET $(O) ON", "EXEC ('CREATE VIEW dbo.crate AS SELECT id FROM dbo.tray');", false)]
+    [InlineData("DROP TABLE dbo.crate; SET $(O) ON", "EXEC ('CREATE VIEW dbo.other AS SELECT id FROM dbo.tray');", false)]
+    public void A_string_that_can_t_be_read_may_take_away_a_name_that_another_statement_makes(string text, string makes, bool isDoubted) =>
+        Assert.Equal(isDoubted, IsWriteDoubted("INSERT dbo.crate VALUES (1);", $"EXEC ('{text}');\nGO\n{makes}"));
+
     /// <summary>A name such a string may give to another object, whether the project defines one of the name or none.</summary>
     [Theory]
     [InlineData("INSERT dbo.pot VALUES (1);", "CREATE SYNONYM dbo.pot FOR dbo.tray; SET $(O) ON", true)]

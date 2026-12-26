@@ -71,7 +71,7 @@ internal sealed class VariableNames
     /// </remarks>
     /// <param name="found">The statements of bodies, query files and deployment scripts, each as it is written.</param>
     /// <param name="objects">The objects, each with the set its name is in, those in doubt already too: a write through the name follows what it may be.</param>
-    /// <param name="named">Every other name that a definition in the source gives an object.</param>
+    /// <param name="named">Every other name that the model has an object of: those of modules that are only altered.</param>
     /// <param name="schemas">The schemas of the modules, each of which such a name is looked for in before <c>dbo</c>.</param>
     /// <param name="unread">The scripts and strings that can't be read.</param>
     public IEnumerable<NameChange> Of(IReadOnlyList<NameChange> found, IReadOnlyList<(NameSet Space, SchemaObject Object)> objects, IEnumerable<ObjectName> named, IReadOnlyCollection<string> schemas, IReadOnlyList<UnreadDeployment> unread)
@@ -98,6 +98,15 @@ internal sealed class VariableNames
             {
                 foreach (var change in unknown)
                     yield return change;
+            }
+
+            // One that can't be read and may take away a table or a module leaves its name to what another statement makes of it
+            // (observed: A_string_that_can_t_be_read_may_take_away_a_name_that_another_gives_to_a_view).
+            else if (its.Concat(own).Any(c => c.Appears) && unread.FirstOrDefault(u => u.Names(target.Name)) is { } taking)
+            {
+                var taken = taking.TakenAway(space, target.Name);
+                its.Add(taken);
+                yield return taken;
             }
 
             foreach (var change in its.Where(c => !IsWritten(c, target.Name)))

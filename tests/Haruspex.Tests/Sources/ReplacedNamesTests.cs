@@ -111,6 +111,9 @@ public class ReplacedNamesTests
     [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;", "ALTER SCHEMA far TRANSFER dbo.tray;\nEXEC sp_rename N'far.tray', N'x';", true)]
     [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;", "EXEC ('CREATE VIEW far.other AS SELECT id FROM dbo.tray');", false)]
     [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;", "EXEC ('CREATE VIEW [near].x AS SELECT id FROM dbo.tray');", false)]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;", "CREATE FUNCTION far.x() RETURNS TABLE AS RETURN SELECT 1 AS id;\nGO\nDROP FUNCTION far.x;\nGO\nEXEC ('CREATE VIEW far.x AS SELECT id FROM dbo.tray');", true)]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;", "DROP PROCEDURE far.x;\nGO\nEXEC ('CREATE VIEW far.x AS SELECT id FROM dbo.tray');", true)]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.tray;", "EXEC ('CREATE VIEW far.x AS SELECT 1 AS id');\nGO\nALTER VIEW far.x AS SELECT id FROM dbo.bin;", false)]
     [InlineData("CREATE SYNONYM far.x FOR dbo.bin;", "DROP SYNONYM far.x;", false)]
     [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.tray;", "DROP SYNONYM IF EXISTS far.x;\nGO\nCREATE SYNONYM far.x FOR dbo.bin;", false)]
     public void A_name_without_a_schema_is_in_doubt_where_a_script_makes_or_takes_away_one_in_the_procedures_schema(string defines, string script, bool isDoubted)
@@ -119,6 +122,11 @@ public class ReplacedNamesTests
 
         Assert.Equal(isDoubted, read.Unknowns.Count > 0);
     }
+
+    /// <summary>The string makes only the stub that the <c>ALTER</c> fills, which is the definition.</summary>
+    [Fact]
+    public void A_procedure_that_is_only_altered_over_a_stub_is_as_it_is_altered() =>
+        Assert.False(IsDoubted("EXEC q;", ("setup.sql", Setup), ("q.sql", "IF OBJECT_ID(N'dbo.q') IS NULL EXEC ('CREATE PROCEDURE dbo.q AS SELECT N''x'' AS id');\nGO\nALTER PROCEDURE dbo.q AS SELECT id FROM dbo.bin;")));
 
     /// <summary>By its full name, the object is what it was: it is there, or the read fails.</summary>
     [Theory]
@@ -209,6 +217,17 @@ public class ReplacedNamesTests
             ("setup.sql", Setup + "\nCREATE TABLE far.x (id int);"),
             ("look.sql", "CREATE PROCEDURE far.look AS SET NOCOUNT ON; INSERT x VALUES (1); SELECT 1 AS id;"),
             ("z.sql", "CREATE PROCEDURE dbo.other AS DROP TABLE far.x;")).Diagnostics);
+
+    /// <summary>A trigger, or a key, on a table that only a string makes, by a name that holds a variable.</summary>
+    [Theory]
+    [InlineData("", $"EXEC ('CREATE TABLE dbo.x (id int)');\nGO\nCREATE TRIGGER dbo.leak ON [$(S)].x AFTER INSERT {Leak};", true)]
+    [InlineData("", $"EXEC ('CREATE TABLE dbo.x (id int)');\nGO\nEXEC ('CREATE TRIGGER dbo.leak ON [$(S)].x AFTER INSERT {Leak}');", true)]
+    [InlineData("CREATE SYNONYM dbo.x FOR dbo.bin;", $"DROP SYNONYM dbo.x;\nGO\nEXEC ('CREATE TABLE dbo.x (id int)');\nGO\nCREATE TRIGGER dbo.leak ON [$(S)].x AFTER INSERT {Leak};", true)]
+    [InlineData("", $"CREATE PROCEDURE dbo.other AS CREATE TABLE x (id int);\nGO\nCREATE TRIGGER dbo.leak ON [$(S)].x AFTER INSERT {Leak};", true)]
+    [InlineData("", $"EXEC ('CREATE TABLE dbo.x (id int)');\nGO\nCREATE TRIGGER dbo.leak ON [$(S)].w AFTER INSERT {Leak};", false)]
+    [InlineData("CREATE TABLE dbo.x (id int PRIMARY KEY);", $"EXEC ('CREATE TABLE dbo.y (id int)');\nGO\nALTER TABLE [$(S)].y ADD FOREIGN KEY (id) REFERENCES dbo.x (id) ON DELETE CASCADE;\nGO\nCREATE TRIGGER dbo.leak ON dbo.y AFTER DELETE {Leak};", true)]
+    public void A_name_through_a_variable_may_be_one_that_only_a_statement_makes(string defines, string script, bool isDoubted) =>
+        Assert.Equal(isDoubted, IsDoubted("SET NOCOUNT ON; INSERT dbo.x VALUES (1); DELETE dbo.x; SELECT 1 AS id;", ("setup.sql", Setup), ("defines.sql", defines), ("z.sql", script)));
 
     /// <summary>A trigger's insert into the name fires nothing, and its delete the trigger that returns rows.</summary>
     [Theory]

@@ -72,6 +72,10 @@ public class VariableNameObservationTests(SqlServerFixture server)
         { "CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_tray;\nGO\nCREATE SYNONYM obs_vn_far.obs_vn FOR dbo.obs_vn_bin;", "EXEC sp_rename N'obs_vn_far.obs_vn', N'obs_vn_old';" },
         { "CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin;", "EXEC ('CREATE VIEW obs_vn_far.obs_vn AS SELECT id FROM dbo.obs_vn_tray');" },
         { "CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin;", "EXEC ('CREATE TABLE obs_vn_far.obs_vn (id varchar(5) NULL); INSERT obs_vn_far.obs_vn VALUES (NULL)');" },
+        {
+            "CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin;",
+            "CREATE FUNCTION obs_vn_far.obs_vn() RETURNS TABLE AS RETURN SELECT 1 AS id;\nGO\nDROP FUNCTION obs_vn_far.obs_vn;\nGO\nEXEC ('CREATE VIEW obs_vn_far.obs_vn AS SELECT id FROM dbo.obs_vn_tray');"
+        },
         { "CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin;", "ALTER SCHEMA obs_vn_far TRANSFER dbo.obs_vn_tray;\nGO\nEXEC sp_rename N'obs_vn_far.obs_vn_tray', N'obs_vn';" },
     };
 
@@ -119,6 +123,29 @@ public class VariableNameObservationTests(SqlServerFixture server)
             $"EXEC ('CREATE TABLE obs_vn_far.obs_vn (id int); SET $(O) ON');\nGO\nEXEC ('CREATE TRIGGER obs_vn_far.obs_vn_leak ON obs_vn_far.obs_vn AFTER INSERT {Leak}');",
             "INSERT obs_vn VALUES (2);",
             "obs_vn_far.obs_vn_look");
+
+    [Theory]
+    [InlineData("EXEC ('CREATE VIEW dbo.obs_vn AS SELECT id FROM dbo.obs_vn_bin');")]
+    [InlineData("EXEC sp_rename N'dbo.obs_vn_bin', N'obs_vn';")]
+    public Task A_string_that_can_t_be_read_may_take_away_a_name_that_another_gives_to_a_view(string makes) =>
+        Changes(
+            $"CREATE TABLE dbo.obs_vn (id int);\nGO\nCREATE TRIGGER dbo.obs_vn_leak ON dbo.obs_vn_bin AFTER INSERT {Leak};",
+            $"EXEC ('DROP TABLE dbo.obs_vn; SET $(O) ON');\nGO\n{makes}",
+            "INSERT dbo.obs_vn VALUES (2);");
+
+    [Fact]
+    public Task A_trigger_through_a_variable_may_be_on_a_table_that_only_a_string_makes() =>
+        Changes(
+            "CREATE SYNONYM dbo.obs_vn FOR dbo.obs_vn_bin;",
+            $"DROP SYNONYM dbo.obs_vn;\nGO\nEXEC ('CREATE TABLE dbo.obs_vn (id int)');\nGO\nCREATE TRIGGER dbo.obs_vn_leak ON [$(S)].obs_vn AFTER INSERT {Leak};",
+            "INSERT dbo.obs_vn VALUES (2);");
+
+    [Fact]
+    public Task A_string_that_can_t_be_read_may_add_a_key_from_a_table_with_another_s_name() =>
+        Changes(
+            $"CREATE TABLE dbo.obs_vn_old (id int);\nGO\nINSERT dbo.obs_vn_old VALUES (1);\nGO\nCREATE TRIGGER dbo.obs_vn_leak ON dbo.obs_vn_old AFTER DELETE {Leak};",
+            "EXEC sp_rename N'dbo.obs_vn_old', N'obs_vn';\nGO\nEXEC ('ALTER TABLE dbo.obs_vn ADD FOREIGN KEY (id) REFERENCES dbo.obs_vn_bin ON DELETE CASCADE; SET $(O) ON');",
+            "DELETE dbo.obs_vn_bin WHERE id = 1;");
 
     [Theory]
     [InlineData("ON DELETE CASCADE; SET $(O) ON")]

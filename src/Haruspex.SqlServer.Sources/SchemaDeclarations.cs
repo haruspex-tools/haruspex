@@ -432,6 +432,8 @@ internal sealed class SchemaDeclarations
         var takenAway = TakenAway.ToHashSet(StringComparer.OrdinalIgnoreCase);
         T AsLeft<T>(T named)
             where T : SchemaObject => SchemaDeclarations.AsLeft(named, takenAway);
+        List<NameChange> names = [.. NamesChanged()];
+        var made = Made(names);
         return new(
             [.. TablesInEffect().Select(t => keysNotEnforced ? TargetPlatform.WithoutKeys(t) : t).Select(AsLeft)],
             UserTypes.Values.Select(AsLeft),
@@ -442,7 +444,7 @@ internal sealed class SchemaDeclarations
             DefinitionsInEffect.Views(Views).Select(v => v.Redefinition is null && Changed(v) is { } why ? v with { Redefinition = why } : v).Select(AsLeft),
             SettleSynonyms(),
             Triggers,
-            VariableNames.Between(CascadingKeys, Tables.Keys),
+            VariableNames.Between(CascadingKeys, [.. Tables.Keys, .. made]),
             [.. changed.Values, .. DefinitionsInEffect.TablesChangedAfter(Tables, changed, PeriodDrops, UnreadDeployments)])
         {
             Settings = settings,
@@ -456,8 +458,8 @@ internal sealed class SchemaDeclarations
             OtherNames = [.. AddedConstraints, .. OtherNames],
             Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Contains(a.Name, StringComparer.OrdinalIgnoreCase) ? a with { Definition = null } : a)],
             DdlTriggers = DdlTriggers,
-            NameChanges = [.. NamesChanged()],
-            TriggersThroughVariable = [.. VariableNames.On(Triggers, [.. Tables.Keys, .. Views.Keys])],
+            NameChanges = [.. names],
+            TriggersThroughVariable = [.. VariableNames.On(Triggers, [.. Tables.Keys, .. Views.Keys, .. made])],
             UnreadScripts = [.. UnreadDeployments.Select(u => u.Script)],
         };
     }
@@ -475,9 +477,22 @@ internal sealed class SchemaDeclarations
             .. UserTypes.Values.Select(t => (NameSet.Types, (SchemaObject)t)),
             .. XmlSchemaCollections.Values.Select(c => (NameSet.XmlSchemaCollections, (SchemaObject)c)),
         ],
-        [.. Views.Keys, .. ProcedureChanges.Keys, .. FunctionChanges.Keys],
-        [.. new[] { Procedures.Keys, Functions.Keys, Views.Keys, Triggers.Select(t => t.Name) }.SelectMany(n => n).Select(n => n.Schema).Distinct(StringComparer.OrdinalIgnoreCase)],
+        // One that is only dropped is none (DefinitionsInEffect).
+        [.. ProceduresInEffect().Select(p => p.Name), .. FunctionChanges.Where(c => c.Value[0].Altered is not null).Select(c => c.Key)],
+        [.. ModuleSchemas()],
         UnreadDeployments);
+
+    /// <summary>The schemas of the modules, each of which a name without one is looked for in first.</summary>
+    private IEnumerable<string> ModuleSchemas() =>
+        new[] { Procedures.Keys, Functions.Keys, Views.Keys, Triggers.Select(t => t.Name) }.SelectMany(n => n).Select(n => n.Schema).Distinct(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The names that a statement gives an object and the source defines no table or view of, which a trigger or a key through a variable may be on too.</summary>
+    private List<ObjectName> Made(IEnumerable<NameChange> names) =>
+        [
+            .. names.Where(c => c is { Appears: true, Space: NameSet.Objects })
+                .SelectMany(c => ModuleSchemas().Append("dbo").Append(c.Schema).OfType<string>().Where(s => c.Schema is null || s == c.Schema).Select(s => new ObjectName(s, c.Name)))
+                .Distinct().Where(n => !Tables.ContainsKey(n) && !Views.ContainsKey(n)),
+        ];
 
     /// <summary>The object, marked as one that may not stand where a script may take it away or rename it or a part of it.</summary>
     private static T AsLeft<T>(T named, HashSet<string> takenAway)

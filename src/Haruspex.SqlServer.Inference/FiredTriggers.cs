@@ -230,7 +230,9 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
             // (observed: A_string_that_can_t_be_read_may_add_a_foreign_key_with_an_action).
             foreach (var script in model.UnreadScripts.Where(u => u.MayAddKeys && u.MayName(name) && visited.Add(new KeysVisit(u.At))))
             {
-                foreach (var child in model.Tables.Select(t => t.Name).Concat(model.Triggers.Select(t => t.Parent)).Distinct().Where(script.MayName))
+                // A name that a statement gives to another table is that table's.
+                var renamed = model.NameChangesIn(NameSet.Objects).Where(c => c.Appears).Select(c => new ObjectName(c.Schema ?? "dbo", c.Name));
+                foreach (var child in model.Tables.Select(t => t.Name).Concat(model.Triggers.Select(t => t.Parent)).Concat(renamed).Distinct().Where(script.MayName))
                 {
                     if (Reaches(child, DmlEvents.Delete | DmlEvents.Update, binder, at, visited) is { } why)
                         return $"may change {child} through a foreign key that {script.What} at {script.At}, which can't be read, may add, and {why}";

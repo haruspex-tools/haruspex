@@ -75,7 +75,8 @@ in an application's database: a body that builds the name of a table it then dro
   - A procedure, a function or a view is doubted by an `ALTER`, a `CREATE OR ALTER` or a `DROP` of its kind that may be about it. A `CREATE` alone isn't
     counted: the server refuses it where the object is there. Nor is a `DROP` that its script runs before the object's own `CREATE`.
   - A synonym, a sequence, a type or an XML schema collection is doubted where such statements may both take it away and make it again, by the rule above for a name with its schema.
-  - A trigger is on each table or view that its own may be, and a foreign key that changes rows is between each two tables that its own may be. A `DROP TRIGGER` never counts,
+  - A trigger is on each table or view that its own may be, and a foreign key that changes rows is between each two tables that its own may be. A table that only a string makes is one of them
+    (observed: A_trigger_through_a_variable_may_be_on_a_table_that_only_a_string_makes). A `DROP TRIGGER` never counts,
     since it would only claim more.
   - An argument of `sp_rename` may be written as a name, `[dbo.stock]` or `"dbo.stock"`, whose text is the name it means (observed: A_rename_s_arguments_may_be_written_as_names).
   - A view made as `[$(Schema)].stock` may be in the schema of a procedure that reads `stock`, and so be what it reads in place of `dbo.stock`.
