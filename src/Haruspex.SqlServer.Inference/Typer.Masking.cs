@@ -79,7 +79,9 @@ internal sealed partial class Typer
             return null;
         var hides = binder.Resolve(column, scope.Bound) switch
         {
-            Unresolved or RelationColumn { Relation: XmlNodesCall } => false,
+            Unresolved => false,
+            var named when !DefinitionReads.IsSurely(named, column, model) => true,
+            RelationColumn { Relation: XmlNodesCall } => false,
             TableColumn { Column.Type: { } type } => !DefinitionReads.HasMethods(type, model),
 
             // Its type isn't known here, so with one part the call may be a function's. With two, a database would have to have the source's name too.
@@ -287,7 +289,13 @@ internal sealed partial class Typer
     /// </summary>
     private LocalRelationValues MaskedWhereUnknown(RelationSymbol relation, LocalRelationValues holds)
     {
-        if (holds.Why is null || holds.MaskedBy is not null || !summaries.AnyMask)
+        if (holds.MaskedBy is not null || !summaries.AnyMask)
+            return holds;
+
+        // The columns of a system's rowset are known, but the call may be of the project's function where it is only maybe the system's.
+        if (relation is SystemRowsetCall { Syntax: var called } && !SystemRowsetCall.IsSurelySystems(called.SchemaObject, model.Names))
+            return AllMasked(holds, Taken($"{Text(called)}, which may be a call of the project's own function,"), At(called));
+        if (holds.Why is null)
             return holds;
         return holds with
         {
@@ -359,10 +367,12 @@ internal sealed partial class Typer
         if (!summaries.MasksApply)
             return rows;
         var by = arguments.OfType<ScalarExpression>().Select(a => Expression(a, scope).MaskedBy).FirstOrDefault(b => b is not null);
-        if (rows.Values is not { } values)
-            return rows with { MaskedBy = by };
-        return by is null ? rows : rows with { Values = [.. values.Select(v => v.Masked(by, At(call)))] };
+        return by is null ? rows with { MaskedBy = null } : AllMasked(rows, by, At(call));
     }
+
+    /// <summary>What a relation holds, every column of it masked, whether or not its columns are known.</summary>
+    private static LocalRelationValues AllMasked(LocalRelationValues rows, string by, SourceLocation at) =>
+        rows.Values is { } values ? rows with { Values = [.. values.Select(v => v.Masked(by, at))] } : rows with { MaskedBy = by };
 
     /// <summary>
     /// What a call of a scalar function gives, masked when the function's body reads a masked column (<see cref="Summaries.ReadsMasked(Function)"/>).

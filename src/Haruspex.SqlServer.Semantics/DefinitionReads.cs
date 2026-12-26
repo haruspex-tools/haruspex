@@ -69,6 +69,26 @@ public static class DefinitionReads
         };
     }
 
+    /// <summary>
+    /// Whether a column that a name was resolved to is surely the one the name means. A name in another case is refused where case tells names apart, except
+    /// before a call: SQL Server then takes it for a function's schema (observed: <c>A_column_named_in_another_case_does_not_hide_a_function</c>).
+    /// </summary>
+    /// <param name="column">What the name was resolved to.</param>
+    /// <param name="written">The name.</param>
+    /// <param name="model">The project's model.</param>
+    public static bool IsSurely(Resolution column, ColumnReferenceExpression written, DatabaseModel model)
+    {
+        ArgumentNullException.ThrowIfNull(written);
+        ArgumentNullException.ThrowIfNull(model);
+        var own = column switch
+        {
+            TableColumn { Column.Name: var name } => name,
+            RelationColumn { Relation.Columns: { } columns, Ordinal: >= 0 and var at } => columns.ElementAtOrDefault(at),
+            _ => null,
+        };
+        return own is null || model.Names.Compare(own, written.MultiPartIdentifier.Identifiers[^1].Value) == NameMatch.Same;
+    }
+
     /// <summary>The system's types with methods; a project's type of the same name in a schema of its own is a CLR type, or has none.</summary>
     private static readonly HashSet<string> SystemClrTypes = new(NameComparison.Folded) { "geography", "geometry", "hierarchyid" };
 
@@ -84,13 +104,14 @@ public static class DefinitionReads
     /// <summary>Whether a name of another database the source holds is a table there, without a masked column.</summary>
     private static bool IsUnmaskedTable(DatabaseModel model, string database, string? schema, string name) =>
         !string.IsNullOrEmpty(schema)
-        && (SystemViews.IsSystemSchema(schema)
+        && (SystemViews.IsSystemSchema(schema, model.Names)
             || (model.Databases.TryGetValue(database, out var other) && other.FindTable(new ObjectName(schema, name)) is { } table
                 && IsHere(other, table.Name) && !table.Columns.Any(c => c.IsMasked || c.IsComputed)));
 
     /// <summary>The tables a body declares as variables, by name.</summary>
     private sealed class VariableFinder : TSqlFragmentVisitor
     {
+        // Two that differ only in case are refused (HAR1022).
         public Dictionary<string, TableDefinition> Tables { get; } = new(NameComparison.Folded);
 
         public override void Visit(DeclareTableVariableBody node)
@@ -173,7 +194,7 @@ public static class DefinitionReads
                     Object(searched, function: false);
                     break;
                 case SchemaObjectFunctionTableReference call:
-                    if (!IsNodes(call) && SystemRowsetCall.Called(call.SchemaObject) is null)
+                    if (!IsNodes(call) && (SystemRowsetCall.Called(call.SchemaObject, model.Names) is null || !SystemRowsetCall.IsSurelySystems(call.SchemaObject, model.Names)))
                         Object(call.SchemaObject, function: true);
                     break;
                 case QueryDerivedTable or InlineDerivedTable or JoinTableReference or JoinParenthesisTableReference or OdbcQualifiedJoinTableReference
@@ -194,7 +215,7 @@ public static class DefinitionReads
             var callee = new ObjectName(schema.Value, call.FunctionName.Value);
 
             // A scalar function is always called with its schema. One of another database, or of a longer name, is unproven.
-            if (target.Count > 1 || !(SystemViews.IsSystemSchema(callee.Schema) || Finds(callee)))
+            if (target.Count > 1 || !(SystemViews.IsSystemSchema(callee.Schema, model.Names) || Finds(callee)))
                 Note(string.Join('.', target.SkipLast(1).Select(i => i.Value).Append(callee.ToString())));
         }
 
@@ -233,7 +254,7 @@ public static class DefinitionReads
                 // A temporary table's values are its own (observed: A_masked_column_of_a_temporary_table_is_not_masked_to_the_session_that_made_it).
                 _ when one.StartsWith('#') => true,
                 { DatabaseIdentifier.Value: var database } => !function && IsUnmaskedTable(model, database, name.SchemaIdentifier?.Value, one),
-                { SchemaIdentifier.Value: var schema } => SystemViews.IsSystemSchema(schema) || Finds(new ObjectName(schema, one)),
+                { SchemaIdentifier.Value: var schema } => SystemViews.IsSystemSchema(schema, model.Names) || Finds(new ObjectName(schema, one)),
                 _ => (!function && ctes.Any(c => model.Names.Compare(c, one) == NameMatch.Same))
                     || (!ctes.Any(c => model.Names.Compare(c, one) == NameMatch.Unsure) && DefinitionReads.Found(model, one, search) is { Name: var own } && Finds(own)),
             };
@@ -255,12 +276,12 @@ public static class DefinitionReads
         {
             foreach (var sources in scopes)
             {
-                var named = parts.Count == 1 ? sources : [.. sources.Where(s => Exposes(s, [.. parts.SkipLast(1)]))];
+                var named = sources.Select(s => (Source: s, Match: parts.Count == 1 ? NameMatch.Same : Exposes(s, [.. parts.SkipLast(1)]))).Where(s => s.Match != NameMatch.Different).ToList();
                 if (named.Count == 0)
                     continue;
 
                 // The nearest scope that has the column decides; one that may have it leaves the rest unread.
-                var having = named.Select(s => HasMethodsColumn(s, parts[^1])).ToList();
+                var having = named.Select(s => s.Match == NameMatch.Same ? HasMethodsColumn(s.Source, parts[^1]) : null).ToList();
                 if (having.Any(h => h is true))
                     return true;
                 if (having.Any(h => h is null) || parts.Count > 1)
@@ -270,34 +291,45 @@ public static class DefinitionReads
             return false;
         }
 
-        private static bool Exposes(TableReference source, IReadOnlyList<string> qualifier) => (source, qualifier) switch
+        private NameMatch Exposes(TableReference source, IReadOnlyList<string> qualifier) => (source, qualifier) switch
         {
-            (TableReferenceWithAlias { Alias.Value: var alias }, [var only]) => NameComparison.Folds(alias, only),
-            (NamedTableReference { Alias: null, SchemaObject.BaseIdentifier.Value: var name }, [var only]) => NameComparison.Folds(name, only),
+            (TableReferenceWithAlias { Alias.Value: var alias }, [var only]) => model.Names.Compare(alias, only),
+            (NamedTableReference { Alias: null, SchemaObject.BaseIdentifier.Value: var name }, [var only]) => model.Names.Compare(name, only),
             (NamedTableReference { Alias: null, SchemaObject: { SchemaIdentifier.Value: var schema, BaseIdentifier.Value: var name } }, [var first, var second]) =>
-                NameComparison.Folds(schema, first) && NameComparison.Folds(name, second),
-            _ => false,
+                (model.Names.Compare(schema, first), model.Names.Compare(name, second)) switch
+                {
+                    (NameMatch.Same, NameMatch.Same) => NameMatch.Same,
+                    (NameMatch.Different, _) or (_, NameMatch.Different) => NameMatch.Different,
+                    _ => NameMatch.Unsure,
+                },
+            _ => NameMatch.Different,
         };
 
-        /// <summary>Whether a source has a column of this name whose type has methods; false where it surely has none of the name, null where that isn't known.</summary>
+        /// <summary>Whether a source surely has a column of this name whose type has methods; false where it surely has none of the name, null where neither is known.</summary>
         private bool? HasMethodsColumn(TableReference source, string column) => source switch
         {
             // The one column of nodes() is xml.
-            VariableMethodCallTableReference { Columns: var columns } => columns.Any(c => NameComparison.Folds(c.Value, column)),
+            VariableMethodCallTableReference { Columns: var columns } => Among(columns, c => c.Value, _ => true, column, model.Names),
             SchemaObjectFunctionTableReference { Columns: { Count: > 0 } columns } call when XmlMethods.Named(call.SchemaObject.BaseIdentifier.Value) == XmlMethod.Nodes =>
-                columns.Any(c => NameComparison.Folds(c.Value, column)),
-            NamedTableReference named when Table(named.SchemaObject) is { } table => Of(table.Columns.FirstOrDefault(c => NameComparison.Folds(c.Name, column)) is { } own ? (true, HasMethods(own.Type, model)) : default),
+                Among(columns, c => c.Value, _ => true, column, model.Names),
+            NamedTableReference named when Table(named.SchemaObject) is { } table => Among(table.Columns, c => c.Name, c => HasMethods(c.Type, model), column, model.Names),
+
+            // The server's collation compares a table variable's columns, which no source records.
             VariableTableReference { Variable.Name: var name } when variables.GetValueOrDefault(name) is { } declared =>
-                Of(declared.ColumnDefinitions.FirstOrDefault(c => NameComparison.Folds(c.ColumnIdentifier.Value, column)) is { } own ? (true, own.DataType is XmlDataTypeReference) : default),
+                Among(declared.ColumnDefinitions, c => c.ColumnIdentifier.Value, c => c.DataType is XmlDataTypeReference, column, NameComparison.Server),
             _ => null,
         };
 
-        private static bool? Of((bool Exists, bool HasMethods) column) => column switch
+        private static bool? Among<T>(IEnumerable<T> columns, Func<T, string> name, Func<T, bool> hasMethods, string written, NameComparison names)
         {
-            (false, _) => false,
-            (true, true) => true,
-            (true, false) => null,
-        };
+            var may = columns.Select(c => (Column: c, Match: names.Compare(name(c), written))).Where(c => c.Match != NameMatch.Different).ToList();
+            return may switch
+            {
+                [] => false,
+                [(var only, NameMatch.Same)] when hasMethods(only) => true,
+                _ => null,
+            };
+        }
 
         private Table? Table(SchemaObjectName name) =>
             name.DatabaseIdentifier is not null || name.ServerIdentifier is not null ? null

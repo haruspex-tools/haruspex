@@ -349,6 +349,82 @@ public class MaskingObservationTests(SqlServerFixture server)
     }
 
     /// <summary>
+    /// Where the database's collation tells case apart, a call before which a column's name is written in another case calls the function, in a body and in a
+    /// query, and <c>nodes()</c>' column is no different. Where it doesn't, the server refuses the call as ambiguous (327).
+    /// </summary>
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", "[xxxx]", "[{\"x\":2}]")]
+    [InlineData("Latin1_General_100_CI_AS", "! 327", "! 327")]
+    public async Task A_column_named_in_another_case_does_not_hide_a_function(string collation, string otherCase, string asDeclared)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(collation);
+        foreach (var batch in (string[])
+            [
+                Reader, "CREATE TABLE dbo.obs_rack (m int MASKED WITH (FUNCTION = 'default()') NOT NULL); INSERT dbo.obs_rack VALUES (1);",
+                "CREATE TABLE dbo.obs_sheet (mis xml NOT NULL); INSERT dbo.obs_sheet VALUES (N'<a>3</a>');", "CREATE SCHEMA MIS", "CREATE SCHEMA C",
+                "CREATE FUNCTION MIS.value (@x varchar(20), @y varchar(20)) RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM dbo.obs_rack); END",
+                "CREATE FUNCTION C.value (@x varchar(20), @y varchar(20)) RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM dbo.obs_rack); END",
+            ])
+        {
+            await scratch.ExecuteAsync(batch, cancel);
+        }
+
+        Assert.Equal(otherCase, await Reads("MIS.value('(/a)[1]', 'int')", "dbo.obs_sheet"));
+        Assert.Equal(otherCase, await Reads("C.value('.', 'int')", "dbo.obs_sheet AS s CROSS APPLY s.mis.nodes('/a') AS n(c)"));
+        Assert.Equal(asDeclared, await Reads("mis.value('(/a)[1]', 'int')", "dbo.obs_sheet"));
+
+        if (!collation.Contains("_CS_", StringComparison.Ordinal))
+            return;
+        await scratch.ExecuteAsync("CREATE FUNCTION dbo.obs_body () RETURNS int AS BEGIN RETURN (SELECT MAX(MIS.value('(/a)[1]', 'int')) FROM dbo.obs_sheet); END", cancel);
+        Assert.Equal("[xxxx]", await Reads("dbo.obs_body()", "dbo.obs_sheet"));
+
+        async Task<string> Reads(string call, string from)
+        {
+            await using var connection = await scratch.OpenAsync(cancel);
+            await using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // Every query is this class's own.
+            command.CommandText = As("obs_mask_reader", $"SELECT JSON_OBJECT('x': LEN(CONCAT('a', {call}))) AS r FROM {from}");
+#pragma warning restore CA2100
+            var observed = await Sets(command, cancel);
+            return observed.StartsWith("r: ", StringComparison.Ordinal) ? observed["r: ".Length..] : observed;
+        }
+    }
+
+    /// <summary>
+    /// Where the database's collation tells case apart, <c>SYS</c> and <c>Information_Schema</c> are schemas of the project's own, whose views and functions may read a mask.
+    /// Where it doesn't, neither can be made.
+    /// </summary>
+    [Theory]
+    [InlineData("SYS", "objects")]
+    [InlineData("Information_Schema", "TABLES")]
+    public async Task A_schema_named_as_the_systems_in_another_case_is_a_projects_own(string schema, string view)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var apart = await server.ScratchAsync("Latin1_General_100_CS_AS");
+        foreach (var batch in (string[])
+            [
+                Reader, "CREATE TABLE dbo.obs_rack (m int MASKED WITH (FUNCTION = 'default()') NOT NULL); INSERT dbo.obs_rack VALUES (1);",
+                $"CREATE SCHEMA {schema}", $"CREATE VIEW {schema}.{view} AS SELECT m AS v FROM dbo.obs_rack",
+                $"CREATE FUNCTION dbo.obs_body () RETURNS int AS BEGIN RETURN (SELECT MAX(v) FROM {schema}.{view}); END",
+                $"CREATE FUNCTION {schema}.fn_my_permissions (@a int, @b int) RETURNS TABLE AS RETURN (SELECT m AS v FROM dbo.obs_rack)",
+            ])
+        {
+            await apart.ExecuteAsync(batch, cancel);
+        }
+
+        await using var connection = await apart.OpenAsync(cancel);
+        await using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // Every query is this class's own.
+        command.CommandText = As("obs_mask_reader", $"SELECT JSON_OBJECT('x': LEN(CONCAT('a', v))) AS r FROM {schema}.{view}; SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.obs_body()))) AS r; SELECT JSON_OBJECT('x': LEN(CONCAT('a', v))) AS r FROM {schema}.fn_my_permissions(1, 1)");
+#pragma warning restore CA2100
+        Assert.Equal("r: [xxxx] | r: [xxxx] | r: [xxxx]", await Sets(command, cancel));
+
+        await using var one = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await Assert.ThrowsAsync<SqlException>(() => one.ExecuteAsync($"CREATE SCHEMA {schema}", cancel));
+    }
+
+    /// <summary>
     /// A body gives the mask of what it reads in another database through a view, a function, a function's rows, a synonym there, or a synonym here for a view there.
     /// A call through a synonym here for a scalar function there is the exception: it isn't masked.
     /// </summary>

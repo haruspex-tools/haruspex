@@ -1,3 +1,4 @@
+using Haruspex.SqlServer.Model;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Semantics;
@@ -38,7 +39,8 @@ public sealed record BoundSource(string? Alias, SourceTarget Target, OptionalSid
     public bool NamesSynonym { get; init; }
 
     /// <summary>Whether it is written as one of the system's views (<c>sys.objects</c>, <c>INFORMATION_SCHEMA.TABLES</c>), which the project may not hold and no column of which is masked.</summary>
-    public bool IsSystemView => Syntax is NamedTableReference { SchemaObject.SchemaIdentifier.Value: { } schema } && SystemViews.IsSystemSchema(schema);
+    /// <param name="names">How the database compares names.</param>
+    public bool IsSystemView(NameComparison names) => Syntax is NamedTableReference { SchemaObject.SchemaIdentifier.Value: { } schema } && SystemViews.IsSystemSchema(schema, names);
 
     /// <summary>
     /// Whether it is read through a synonym, with an alias or without. SQL Server checks a column against the synonym's target

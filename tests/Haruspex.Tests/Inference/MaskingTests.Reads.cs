@@ -177,6 +177,90 @@ public partial class MaskingTests
     }
 
     [Theory]
+
+    // Where case tells names apart, MIS is a schema's name beside the column mis.
+    [InlineData("Latin1_General_100_CS_AS", "RETURN (SELECT MAX(MIS.value('(/a)[1]', 'int')) FROM dbo.sheet);", true)]
+    [InlineData("Latin1_General_100_CS_AS", "RETURN (SELECT MAX(mis.value('(/a)[1]', 'int')) FROM dbo.sheet);", false)]
+    [InlineData("Latin1_General_100_CI_AS", "RETURN (SELECT MAX(MIS.value('(/a)[1]', 'int')) FROM dbo.sheet);", false)]
+    [InlineData(null, "RETURN (SELECT MAX(MIS.value('(/a)[1]', 'int')) FROM dbo.sheet);", true)]
+    [InlineData("Latin1_General_100_CS_AS", "RETURN (SELECT MAX(C.value('.', 'int')) FROM dbo.sheet AS s CROSS APPLY s.mis.nodes('/a') AS n(c));", true)]
+    [InlineData("Latin1_General_100_CI_AI", "RETURN (SELECT MAX(ete.value('(/a)[1]', 'int')) FROM dbo.sheet);", false)]
+    [InlineData("Latin1_General_100_CS_AS", "DECLARE @t TABLE (mis xml); RETURN (SELECT MAX(MIS.value('(/a)[1]', 'int')) FROM @t);", true)]
+
+    // S isn't the alias s, so the call is of another database's function.
+    [InlineData("Latin1_General_100_CS_AS", "RETURN (SELECT MAX(s.mis.value('(/a)[1]', 'int')) FROM dbo.sheet AS s);", false)]
+    [InlineData("Latin1_General_100_CS_AS", "RETURN (SELECT MAX(S.mis.value('(/a)[1]', 'int')) FROM dbo.sheet AS s);", true)]
+    [InlineData(null, "RETURN (SELECT MAX(S.mis.value('(/a)[1]', 'int')) FROM dbo.sheet AS s);", true)]
+
+    // Two objects whose names differ only in case, in two schemas.
+    [InlineData("Latin1_General_100_CS_AS", "RETURN (SELECT MAX(m) FROM two.rack);", true)]
+    [InlineData("Latin1_General_100_CS_AS", "RETURN (SELECT MAX(id) FROM two.shelf);", false)]
+    [InlineData("Latin1_General_100_CS_AS", "RETURN (SELECT two.reads(1));", true)]
+    public void What_a_body_reads_is_told_by_its_collation(string? collation, string body, bool masked)
+    {
+        const string Mask = "m int MASKED WITH (FUNCTION = 'default()') NOT NULL";
+        var doc = InferProcedure.InferUnder(collation, "dbo.p",
+            ("one.sql", $"CREATE SCHEMA one;\nGO\nCREATE TABLE one.Rack (id int NOT NULL PRIMARY KEY, {Mask});\nGO\nCREATE TABLE one.Shelf (id int NOT NULL PRIMARY KEY);\nGO\nCREATE FUNCTION one.Reads (@x int) RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM one.Rack); END"),
+            ("two.sql", $"CREATE SCHEMA two;\nGO\nCREATE TABLE two.rack (id int NOT NULL PRIMARY KEY, {Mask});\nGO\nCREATE TABLE two.shelf (id int NOT NULL PRIMARY KEY);\nGO\nCREATE FUNCTION two.reads (@x int) RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM two.rack); END"),
+            ("sheet.sql", "CREATE TABLE dbo.sheet (id int NOT NULL PRIMARY KEY, mis xml NOT NULL, [été] xml NOT NULL);"),
+            ("f.sql", $"CREATE FUNCTION dbo.read_all () RETURNS int AS BEGIN {body} END"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.read_all()))) AS v;"));
+
+        Assert.Equal(masked, Field(doc, "v").Type is not IrJsonText { Content: not null });
+    }
+
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", "MIS", true)]
+    [InlineData("Latin1_General_100_CS_AS", "mis", false)]
+    [InlineData("Latin1_General_100_CI_AS", "MIS", false)]
+    [InlineData(null, "MIS", true)]
+    public void A_call_named_as_a_columns_method_in_another_case_may_be_a_functions(string? collation, string column, bool masked)
+    {
+        var doc = InferProcedure.InferUnder(collation, "dbo.p",
+            ("rack.sql", "CREATE TABLE dbo.rack (id int NOT NULL PRIMARY KEY, m int MASKED WITH (FUNCTION = 'default()') NOT NULL);"),
+            ("sheet.sql", "CREATE TABLE dbo.sheet (id int NOT NULL PRIMARY KEY, mis xml NOT NULL);"),
+            ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', {column}.value('(/a)[1]', 'int')))) AS v FROM dbo.sheet;"));
+
+        Assert.Equal(masked, Field(doc, "v").Type is not IrJsonText { Content: not null });
+    }
+
+    [Theory]
+
+    // Where case tells names apart, these are schemas a project may make, and the views may be ones the source lacks.
+    [InlineData("Latin1_General_100_CS_AS", "Information_Schema.TABLES", "TABLE_NAME", true)]
+    [InlineData("Latin1_General_100_CS_AS", "SYS.objects", "name", true)]
+    [InlineData("Latin1_General_100_CS_AS", "SYS.fn_my_permissions(NULL, 'DATABASE')", "permission_name", true)]
+    [InlineData(null, "SYS.objects", "name", true)]
+    [InlineData(null, "SYS.fn_my_permissions(NULL, 'DATABASE')", "permission_name", true)]
+    [InlineData(null, "sys.fn_my_permissions(NULL, 'DATABASE')", "permission_name", false)]
+    [InlineData(null, "sys.objects", "name", false)]
+    [InlineData("Latin1_General_100_CS_AS", "INFORMATION_SCHEMA.TABLES", "TABLE_NAME", false)]
+    [InlineData("Latin1_General_100_CS_AS", "sys.fn_my_permissions(NULL, 'DATABASE')", "permission_name", false)]
+    [InlineData("Latin1_General_100_CI_AS", "information_schema.tables", "table_name", false)]
+    public void A_schema_named_as_the_systems_in_another_case_may_be_the_projects_own(string? collation, string source, string column, bool masked)
+    {
+        Assert.All(["dbo.p1", "dbo.p2"], p => Assert.Equal(masked, Field(Read(p), "v").Type is not IrJsonText { Content: not null }));
+
+        IrDocument Read(string procedure) => InferProcedure.InferUnder(collation, procedure,
+            ("rack.sql", "CREATE TABLE dbo.rack (id int NOT NULL PRIMARY KEY, m int MASKED WITH (FUNCTION = 'default()') NOT NULL);"),
+            ("f.sql", $"CREATE FUNCTION dbo.read_all () RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM {source} AS s); END"),
+            ("p1.sql", "CREATE PROCEDURE dbo.p1 AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.read_all()))) AS v;"),
+            ("p2.sql", $"CREATE PROCEDURE dbo.p2 AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', s.{column}))) AS v FROM {source} AS s;"));
+    }
+
+    [Theory]
+    [InlineData("SYS", "own")]
+    [InlineData("sys", "permission_name")]
+    public void A_projects_function_named_as_the_systems_in_another_case_is_read(string schema, string column)
+    {
+        var doc = InferProcedure.InferUnder("Latin1_General_100_CS_AS", "dbo.p",
+            ("f.sql", "CREATE SCHEMA SYS;\nGO\nCREATE FUNCTION SYS.fn_my_permissions (@a int, @b int) RETURNS TABLE AS RETURN (SELECT 1 AS own);"),
+            ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT f.{column} AS v FROM {schema}.fn_my_permissions(NULL, NULL) AS f;"));
+
+        Assert.IsNotType<IrUnknownType>(Field(doc, "v").Type);
+    }
+
+    [Theory]
     [InlineData("LEN(CONCAT('a', v.v))", "dbo.kept_secret AS v")]
     [InlineData("LEN(CONCAT('a', dbo.reads_it()))", "dbo.t AS t")]
     public void A_view_whose_text_is_not_known_may_read_a_mask(string expression, string from)

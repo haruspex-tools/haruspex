@@ -640,7 +640,7 @@ internal sealed partial class Typer(
         var value = Value.Unknown(Unknown(unbound.Problem));
 
         // A column's property names no column, and the column it is read from is read for its mask (MaskingOperands).
-        return (unbound is MissingColumn && binder.ColumnOfProperty(column, scope.Bound) is not null) || unbound is UnboundSource { Source.IsSystemView: true }
+        return (unbound is MissingColumn && binder.ColumnOfProperty(column, scope.Bound) is not null) || (unbound is UnboundSource { Source: var system } && system.IsSystemView(model.Names))
             ? value
             : TakenAsMasked(value, $"{Text(column)}, which isn't found", At(column));
     }

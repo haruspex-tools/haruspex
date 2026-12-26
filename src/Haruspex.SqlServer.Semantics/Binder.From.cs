@@ -196,7 +196,7 @@ public sealed partial class Binder
                     return (call.Alias?.Value, Nodes(adding, call, target, call.Parameters, call.Columns));
 
                 // sys.fn_my_permissions and the other system rowsets, the server's own with or without sys.
-                if (SystemRowsetCall.Called(call.SchemaObject) is { } rowset)
+                if (SystemRowsetCall.Called(call.SchemaObject, Model.Names) is { } rowset)
                     return (call.Alias?.Value ?? call.SchemaObject.BaseIdentifier.Value, new SystemRowsetCall(call, QueryScope.Empty(adding.Outer, adding.Names), rowset));
 
                 // A table-valued function takes no table hints (a syntax error), so it is never read uncommitted by its own.
@@ -442,7 +442,7 @@ public sealed partial class Binder
             return new TableTarget(table);
 
         // The system's views (sys, INFORMATION_SCHEMA) are in every database; master.dacpac lists them.
-        if (SystemViews.IsSystemSchema(objectName.Schema) && Model.Databases.TryGetValue(SystemViews.Master, out var master) && master.FindReadable(objectName) is View system)
+        if (SystemViews.IsSystemSchema(objectName.Schema, Model.Names) && Model.Databases.TryGetValue(SystemViews.Master, out var master) && master.FindReadable(objectName) is View system)
             return new RelationTarget(new ViewRelation(system, system.Columns));
 
         return Unresolved(BindingProblemKind.UnresolvedTable, $"There is no table {objectName} in the project.{SchemaGaps.MayBeIn(Model)}");
@@ -567,7 +567,7 @@ public sealed partial class Binder
 
         // Without a schema, fn_my_permissions and the other system rowsets are the server's, whatever the project defines
         // (observed: A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines).
-        if (SystemRowsetCall.Called(name) is not null)
+        if (SystemRowsetCall.Called(name, Model.Names) is not null)
             return new MissingCallee();
         // An object of any kind takes the name, not only a function, and a synonym is read through (observed:
         // A_call_in_from_without_a_schema_reads_whatever_object_takes_the_name).

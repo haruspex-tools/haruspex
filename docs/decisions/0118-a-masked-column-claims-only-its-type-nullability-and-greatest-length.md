@@ -92,7 +92,10 @@ variable. The system's own views, temporary tables and table variables aren't: n
 mask only where everything they read is proven to: an object of this database, found for certain; a table of another database the source holds, with no masked column; the
 system's own; a CTE where its name is in scope; or a method of a column whose type has methods. Anything else may read a masked column: a view, function or synonym of
 another database, a name that two objects may have, a definition the source lacks or holds twice, and any kind of source not listed (`DefinitionReads`,
-`What_a_definition_reads_in_any_way_masks_what_it_returns`, `What_a_body_reads_in_another_database_masks_what_it_returns`). An earlier form listed what was missing instead,
+`What_a_definition_reads_in_any_way_masks_what_it_returns`, `What_a_body_reads_in_another_database_masks_what_it_returns`). A call
+of `MIS.value(…)` is a method's only where the collation surely takes `MIS` for the column's name: where case tells names apart the server calls the
+function (`A_column_named_in_another_case_does_not_hide_a_function`). The schemas SYS and Information_Schema are the system's by the same rule, since a
+project may make its own there (`A_schema_named_as_the_systems_in_another_case_is_a_projects_own`). An earlier form listed what was missing instead,
 and each way of naming a thing that the list left out lost a mask.
 
 **The assumption.** Where the source has no masked column at all, it is taken to be missing none. A project that leaves out a table with a masked column, and declares no
