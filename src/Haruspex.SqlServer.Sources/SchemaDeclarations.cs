@@ -565,11 +565,11 @@ internal sealed class SchemaDeclarations
     /// <summary>
     /// The disables, with a check or a key that <c>sp_rename</c> may rename counted as one that may be disabled: a later
     /// <c>NOCHECK CONSTRAINT</c> or <c>ALTER INDEX … DISABLE</c> may name it by its new name, which no table declares
-    /// (<see cref="NameChanges"/>).
+    /// (<see cref="NamesWritten"/>, which holds a script's own renames too).
     /// </summary>
     private (List<Enforcement> Enforcement, List<KeyDisable> Disables) RenamedConstraints()
     {
-        var renamed = NameChanges.Where(c => c is { Space: NameSet.Objects, Appears: false, Statement: "sp_rename" }).ToList();
+        var renamed = NamesWritten.Where(c => c is { Space: NameSet.Objects, Appears: false, Move: RedefiningStatement.Rename }).ToList();
         if (renamed.Count == 0)
             return (Enforcement, KeyDisables);
         List<Enforcement> enforcement = [.. Enforcement];

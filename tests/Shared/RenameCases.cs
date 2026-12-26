@@ -7,6 +7,7 @@ public static class RenameCases
     private const string PlantRow = "INSERT dbo.plant VALUES (1, 5, NULL);";
     private const string Keyed = "CREATE TABLE dbo.plant (id int NOT NULL, v int NOT NULL);";
     private const string Unique = "CREATE UNIQUE INDEX ux ON dbo.plant (id);";
+    private const string TwoOfOneKey = "INSERT dbo.plant VALUES (1, 2), (1, 3);";
     private const string ReadsAll = "CREATE PROCEDURE dbo.p AS SELECT * FROM dbo.plant;";
     private const string ReadsOne = "CREATE PROCEDURE dbo.p AS SELECT v FROM dbo.plant WHERE id = 1;";
 
@@ -67,12 +68,49 @@ public static class RenameCases
         ["a procedure renamed, and nothing given its name"] = InBody("! 2812", "one of v int", A, Does("EXEC sp_rename 'dbo.a', 'c'")) with { Reader = "dbo.a" },
     };
 
+    private const string Checked = "CREATE TABLE dbo.plant (v int NOT NULL CONSTRAINT ck CHECK (v BETWEEN 1 AND 9));";
+    private const string Beyond = "INSERT dbo.plant VALUES (99);";
+
+    /// <summary>What a database's own script renames of a table or a view: its columns, its checks and its keys.</summary>
+    private static readonly Dictionary<string, RenameCase> PartsInScripts = new(StringComparer.Ordinal)
+    {
+        ["a column"] = new("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC sp_rename 'dbo.plant.height', 'size', 'COLUMN';", ReadsAll),
+        ["a column, after the procedure that reads it"] = new("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, ReadsAll, "EXEC sp_rename 'dbo.plant.height', 'size', 'COLUMN';"),
+        ["a column, without a kind"] = new("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC sp_rename 'dbo.plant.height', 'size';", ReadsAll),
+        ["a column, under IF"] = new("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, "IF COL_LENGTH('dbo.plant', 'size') IS NULL EXEC sp_rename 'dbo.plant.height', 'size', 'COLUMN';", ReadsAll),
+        ["a column, in dynamic SQL"] = new("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC (N'EXEC sp_rename ''dbo.plant.height'', ''size'', ''COLUMN''');", ReadsAll),
+        ["a column, to a name in brackets"] = new("id: 1 | [size]: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC sp_rename 'dbo.plant.height', '[size]', 'COLUMN';", ReadsAll),
+        ["a column, and what an INSERT puts out"] = new("id: 4 | size: 5 | label: NULL", "unknown", Plant, "EXEC sp_rename 'dbo.plant.height', 'size', 'COLUMN';", "CREATE PROCEDURE dbo.p AS INSERT dbo.plant (id, size) OUTPUT inserted.* VALUES (4, 5);"),
+        ["two columns, each the other's name"] = new("height: NULL", "height unknown", Plant, PlantRow, "EXEC sp_rename 'dbo.plant.height', 'x', 'COLUMN'; EXEC sp_rename 'dbo.plant.label', 'height', 'COLUMN';", "CREATE PROCEDURE dbo.p AS SELECT height FROM dbo.plant;"),
+        ["two columns, one of which SUM refuses"] = new("s: 2", "s unknown", "CREATE TABLE dbo.plant (v varchar(9) NULL, w int NOT NULL);", "INSERT dbo.plant VALUES ('x', 2);", "EXEC sp_rename 'dbo.plant.v', 'x', 'COLUMN'; EXEC sp_rename 'dbo.plant.w', 'v', 'COLUMN';", "CREATE PROCEDURE dbo.p AS SELECT SUM(v) AS s FROM dbo.plant;"),
+        ["two columns, each the other's name, under a view"] = new(
+            "height: NULL | label: 5", "height unknown, label unknown", Plant, PlantRow, "CREATE VIEW dbo.sight AS SELECT height, label FROM dbo.plant;",
+            "EXEC sp_rename 'dbo.plant.height', 'x', 'COLUMN'; EXEC sp_rename 'dbo.plant.label', 'height', 'COLUMN'; EXEC sp_rename 'dbo.plant.x', 'label', 'COLUMN';", "CREATE PROCEDURE dbo.p AS SELECT height, label FROM dbo.sight;"),
+        ["a column under a view that reads every column"] = new(
+            "id: 1 | height: 5 | label: NULL", "unknown", Plant, PlantRow, "CREATE VIEW dbo.sight AS SELECT * FROM dbo.plant;", "EXEC sp_rename 'dbo.plant.height', 'size', 'COLUMN';", "CREATE PROCEDURE dbo.p AS SELECT * FROM dbo.sight;"),
+        ["a column of a view"] = new("size: 5", "unknown", Plant, PlantRow, "CREATE VIEW dbo.sight AS SELECT height FROM dbo.plant;", "EXEC sp_rename 'dbo.sight.height', 'size', 'COLUMN';", "CREATE PROCEDURE dbo.p AS SELECT * FROM dbo.sight;"),
+        ["a check, disabled by its new name"] = new("v: 99", "v int", Checked, "EXEC sp_rename 'dbo.ck', 'ck_new';", "ALTER TABLE dbo.plant NOCHECK CONSTRAINT ck_new;", Beyond, ReadsV),
+        ["a check, dropped by its new name"] = new RenameCase("v: 99", "v unknown", Checked, "EXEC sp_rename 'dbo.ck', 'ck_new', 'OBJECT';", "ALTER TABLE dbo.plant DROP CONSTRAINT ck_new;", Beyond, ReadsV) with { Named = "ALTER TABLE" },
+        ["a primary key, dropped by its new name"] = new RenameCase(
+            "v: 2 | v: 3", "v unknown", "CREATE TABLE dbo.plant (id int NOT NULL CONSTRAINT pk PRIMARY KEY, v int NOT NULL);", "EXEC sp_rename 'dbo.pk', 'pk_new';", "ALTER TABLE dbo.plant DROP CONSTRAINT pk_new;", TwoOfOneKey, ReadsOne) with
+        { Named = "ALTER TABLE" },
+        ["a unique constraint, disabled by its new name"] = new(
+            "v: 2 | v: 3", "v int", "CREATE TABLE dbo.plant (id int NOT NULL CONSTRAINT uq UNIQUE, v int NOT NULL);", "EXEC sp_rename 'dbo.plant.uq', 'uq_new', 'INDEX';", "ALTER INDEX uq_new ON dbo.plant DISABLE;", TwoOfOneKey, ReadsOne),
+        ["a unique index, dropped by its new name"] = new("v: 2 | v: 3", "v int", Keyed, Unique, "EXEC sp_rename 'dbo.plant.ux', 'ux_new';", "DROP INDEX ux_new ON dbo.plant;", TwoOfOneKey, ReadsOne),
+
+        // Nothing else of the table is lost with an index, nor anything of another table.
+        ["an index that isn't unique"] = new("v: 2", "one of v int", Keyed, Unique, "CREATE INDEX ix ON dbo.plant (v);", "INSERT dbo.plant VALUES (1, 2);", "EXEC sp_rename 'dbo.plant.ix', 'ix_new';", ReadsOne),
+        ["a column of another table"] = new("v: 2", "one of v int", Keyed, Unique, "CREATE TABLE dbo.shrub (v int NOT NULL);", "INSERT dbo.plant VALUES (1, 2);", "EXEC sp_rename 'dbo.shrub.v', 'w', 'COLUMN';", ReadsOne),
+        ["a column that a kind says is an index"] = new("v: 2", "one of v int", Keyed, Unique, "INSERT dbo.plant VALUES (1, 2);", "EXEC sp_rename 'dbo.plant.v', 'w', 'INDEX';", ReadsOne),
+    };
+
     private static RenameCase InBody(string returned, string said, params IReadOnlyList<string> batches) => new(returned, said, batches) { First = "EXEC dbo.q;" };
 
     /// <summary>Every case, by its name.</summary>
     public static IReadOnlyDictionary<string, RenameCase> All { get; } = new Dictionary<string, RenameCase>(StringComparer.Ordinal)
         .With("a body", InBodies)
-        .With("a body swaps", SwappedByBodies);
+        .With("a body swaps", SwappedByBodies)
+        .With("a script", PartsInScripts);
 
     private static Dictionary<string, RenameCase> With(this Dictionary<string, RenameCase> all, string where, Dictionary<string, RenameCase> cases)
     {

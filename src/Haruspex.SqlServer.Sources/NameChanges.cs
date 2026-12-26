@@ -40,8 +40,7 @@ internal static class NameChanges
     public static void Read(TSqlStatement statement, SourceLocation at, bool caller, bool deployment, RedefinitionTiming timing, SchemaDeclarations into)
     {
         into.NameChanges.AddRange(Of(statement, at, caller, deployment, timing));
-        if (Renaming.Of(statement) is { } renaming)
-            ReadPart(renaming, at, caller, timing, into);
+        ReadPart(statement, at, caller, timing, into);
     }
 
     /// <summary>What <paramref name="statement"/> may do to a name, in the order it does it: none for a statement that does nothing to one.</summary>
@@ -142,10 +141,15 @@ internal static class NameChanges
             yield return NameSet.Types;
     }
 
-    /// <summary>The rename of a column or an index, which changes its table.</summary>
-    private static void ReadPart(Renaming renaming, SourceLocation at, bool caller, RedefinitionTiming timing, SchemaDeclarations into)
+    /// <summary>Records the rename of a column or an index, which changes its table, if that is what <paramref name="statement"/> may be.</summary>
+    /// <param name="statement">The statement.</param>
+    /// <param name="at">Where it is.</param>
+    /// <param name="caller">Whether a name without a schema is the caller's rather than <c>dbo</c>'s.</param>
+    /// <param name="timing">When it runs, beside the definitions.</param>
+    /// <param name="into">What the source declares, which this adds to.</param>
+    public static void ReadPart(TSqlStatement statement, SourceLocation at, bool caller, RedefinitionTiming timing, SchemaDeclarations into)
     {
-        if (renaming.Part is not { } part)
+        if (Renaming.Of(statement) is not { Part: { } part } renaming)
             return;
         var table = new ObjectName(part.Schema ?? "dbo", part.Table);
         var isQualified = part.Schema is not null || !caller;

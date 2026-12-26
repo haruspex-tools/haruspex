@@ -162,7 +162,8 @@ internal static class WeakeningStatements
     /// <summary>
     /// Records every name a statement makes or takes away, wherever it is, a definition's own among them, and in dynamic SQL written as
     /// literals: what says whether an object may have been dropped and made again by another spelling of its name
-    /// (<see cref="Replacements"/>).
+    /// (<see cref="Replacements"/>). A database script's own rename of a column, a constraint or an index is recorded with them, since no
+    /// other reader of its statements sees one.
     /// </summary>
     /// <param name="statement">The statement.</param>
     /// <param name="at">Where a part of the script is.</param>
@@ -173,6 +174,8 @@ internal static class WeakeningStatements
     private static void ReadNames(TSqlStatement statement, Func<TSqlFragment, SourceLocation> at, bool caller, bool isRead, RedefinitionTiming timing, SchemaDeclarations into)
     {
         into.NamesWritten.AddRange(NameChanges.Of(statement, at(statement), caller, modules: true, timing));
+        if (!isRead)
+            NameChanges.ReadPart(statement, at(statement), caller: false, timing, into);
         if (NameChanges.Renamed(statement).Contains(""))
             into.NamesNotRead.Add(at(statement));
         if (isRead || LiteralDynamicSql.Batch(statement) is not { } dynamic)

@@ -82,6 +82,7 @@ public class QueryOnlyScriptsTests
         { "CascadingKeys", "ALTER TABLE garden.water_log ADD FOREIGN KEY (plant_id) REFERENCES garden.plant (id) ON DELETE CASCADE;" },
         { "Enforcement", "ALTER TABLE garden.plant NOCHECK CONSTRAINT ck_height;" },
         { "MaskChanges", "ALTER TABLE garden.plant ALTER COLUMN name ADD MASKED WITH (FUNCTION = 'default()');" },
+        { "ColumnRenames", "EXEC sp_rename 'garden.plant.name', 'label', 'COLUMN';" },
         { "KeyDisables", "ALTER INDEX ix_plant ON garden.plant DISABLE;" },
         { "ExtendedProperties", "EXEC sp_addextendedproperty N'MS_Description', N'A plant.', N'SCHEMA', N'garden', N'TABLE', N'plant';" },
         { "XmlSchemaCollections", "CREATE XML SCHEMA COLLECTION garden.plant_schema AS N'<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>';" },
@@ -102,7 +103,6 @@ public class QueryOnlyScriptsTests
     public static TheoryData<string, string, string[]> WithOthers => new()
     {
         { "NameChanges", "CREATE PROCEDURE garden.p AS DROP VIEW garden.v;", ["NameChanges", "Procedures"] },
-        { "ColumnRenames", "CREATE PROCEDURE garden.p AS EXEC sp_rename 'garden.plant.name', 'label', 'COLUMN';", ["ColumnRenames", "Procedures"] },
         { "AnySchemaTableChanges", "CREATE PROCEDURE garden.p AS ALTER TABLE plant ADD note nvarchar(20) NULL;", ["AnySchemaTableChanges", "Procedures", "TableChanges"] },
     };
 
