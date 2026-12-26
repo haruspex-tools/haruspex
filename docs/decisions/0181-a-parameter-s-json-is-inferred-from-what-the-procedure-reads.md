@@ -18,7 +18,8 @@ refuses, which only moves the failure to the server.
    first such use and where it is. `ISJSON(@p)` stops it too, with a note of its own (`isjson-test`): a procedure that tests for it may handle text that isn't JSON,
    which a function taking a JSON value can't send.
 2. **What a read keeps.** `JSON_VALUE` keeps a string of at most 4,000 UTF-16 units, a number, a boolean and `null`.
-   `JSON_QUERY`, `OPENJSON` without `WITH` and a `WITH` column `AS JSON` keep an object or an array whole. A `WITH` column keeps
+   `JSON_QUERY`, `OPENJSON` without `WITH` and a `WITH` column `AS JSON` keep an object or an array whole, where the statement
+   may read what they return (rule 12). A `WITH` column keeps
    what converts from its JSON text without loss, by its type: an integer type keeps an integer in its range and any string;
    `decimal` and `money` a number in range at their scale, and any string; `float` and `real` any number or string; `bit`
    any scalar; date and time types any string, and a number (`20240131` converts); `uniqueidentifier` any string; a string
@@ -101,6 +102,18 @@ The IR value `callee` of `IrNotInferredBecause` joins 0.49, which is still provi
     `A_key_of_an_object_kept_whole_keeps_any_value`). So the key takes any JSON, less what a read certain to run fails on: a boolean beside a
     certain `int '$.code'`, and an object without `n` beside a certain `'strict $.code.n'`. An
     element that `AS JSON` returns (rule 10) is such an object too. `JSON_QUERY` of the key itself keeps no more than an object or an array. The warnings on a declared parameter don't change, since they rest on what the reads fail on.
+12. **A read that returns nothing keeps nothing whole.** `OPENJSON` without `WITH` returns an element only in its column `value`, so
+    `IF NOT EXISTS (SELECT NULL FROM OPENJSON(@p)) RETURN` and `SELECT COUNT(*)` keep none of it, and each key stays as its own reads have it
+    (observed, `An_openjson_whose_value_is_never_read_returns_nothing_of_a_key`). The column is read where the query names `value`, where a `*` or an
+    `alias.*` takes it in, and wherever that isn't sure, as under a `PIVOT`. What `EXISTS` itself lists isn't read, and `value IS NULL` and
+    `ISJSON(value)` return nothing of it. The same goes for a column `AS JSON` that the statement never names, and for
+    `JSON_QUERY` tested for NULL alone. Where no other read describes the place, it is any object or array.
+
+    `type` says only the kind of each value, so it keeps nothing. `key` returns the names of an object's keys: the object may then hold
+    others, whose values are lost, and the keys that are read keep their own types.
+
+    A `value` used only in another predicate or by another read (`JSON_VALUE(value, '$.id')`, `CROSS APPLY OPENJSON(value) WITH (…)`) is still
+    taken to be returned whole, so a value those reads cut is accepted.
 
 **The IR, 0.49, provisional.** `IrParameter.InferredContent` (`inferredContent`) holds the content, with its object types in
 `types`; `IrParameter.ContentNotInferred` (`contentNotInferred`) says why a parameter the body reads as JSON stays a string.

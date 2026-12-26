@@ -300,6 +300,10 @@ examples of what 0.1.0 does, not all of it:
   now, less what a read certain to run fails on, so its type is wider: code that takes the parameter's type may have to narrow it. To hold
   the key to a type of your own, declare the parameter's JSON under [`parameters`](configuration.md#json-a-parameter-takes-parameters)
   ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A list in a parameter's JSON that the procedure also counts or tests for a row**, as in `IF NOT EXISTS (SELECT NULL FROM OPENJSON(@lines)) RETURN`,
+  took items of any JSON, so one with a string its column cuts, or with a misspelt key, was accepted. Its items are now held to the columns that read
+  them, as they are without the test, and so is an object, which no longer takes a key no read names. A list tested by `JSON_QUERY(@order, '$.lines') IS NULL` is the same. Where the
+  procedure reads `value` too, nothing changes ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 - **With a baseline, a parameter whose JSON haruspex infers** was a plain string wherever a read of it had only moved to another line or been worded
   another way, so an edit elsewhere in the file could lose its type. It keeps the type now where both databases take the same JSON, so generated
   code takes an object there, or an array, and no longer a string of JSON: pass the value itself. A key that only one of the two lets be null

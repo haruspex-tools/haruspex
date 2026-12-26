@@ -139,6 +139,38 @@ public partial class MssqlFunctionTests
         Assert.Equal("HaruspexParameterError", responses[2].Error?.Name);
     }
 
+    /// <summary>
+    /// A procedure that first tests that its list isn't empty stores a label cut to its column, as one that doesn't test it does, so the longer label is
+    /// refused before it is sent.
+    /// </summary>
+    [Fact]
+    public async Task A_list_tested_for_a_row_before_it_is_stored_still_refuses_what_its_columns_cut()
+    {
+        const string AddLabels = """
+            CREATE PROCEDURE outlet.add_labels @labels nvarchar(max) AS
+            BEGIN
+              IF NOT EXISTS (SELECT NULL FROM OPENJSON(@labels)) RETURN;
+              DECLARE @kept TABLE (id int NOT NULL, label nvarchar(5) NOT NULL);
+              INSERT @kept (id, label) SELECT c.id, c.label FROM OPENJSON(@labels) WITH (id int, label nvarchar(5)) AS c;
+              SELECT id, label FROM @kept;
+            END
+            """;
+        static object[] Labels(string label) => [Params(("id", 1), ("label", label))];
+
+        var responses = await Run(Module(AddLabels), [AddLabels],
+            new GeneratedFunctions.Call("a label that fits", "addLabels", Params(("labels", Labels("abcde")))),
+            new GeneratedFunctions.Call("a longer label", "addLabels", Params(("labels", Labels("abcdefg"))), Db: "untouchable"));
+
+        Assert.Null(responses[0].Error);
+        Assert.Contains("abcde", responses[0].Value!.Value.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal("HaruspexParameterError", responses[1].Error?.Name);
+
+        // Sent as it is, the server cuts it without an error.
+        var sent = await ObservedCall.Run(server, [Schema, AddLabels], "EXEC outlet.add_labels N'[{\"id\":1,\"label\":\"abcdefg\"}]';");
+        Assert.Contains("abcde", sent.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("abcdef", sent.ToString(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_strict_read_under_top_requires_nothing_and_the_server_agrees()
     {

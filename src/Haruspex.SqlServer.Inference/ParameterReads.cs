@@ -259,6 +259,9 @@ internal static partial class ParameterReads
         private readonly DatabaseModel model = contents.Model;
         private readonly Binder binder = new(contents.Model, routine.Span, SchemaSearch.Within(routine));
         private readonly HashSet<VariableReference> taken = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>The calls a statement tests for NULL and no more, which return nothing of what they read.</summary>
+        private readonly HashSet<FunctionCall> onlyTested = new(ReferenceEqualityComparer.Instance);
         private TSqlStatement? statement;
 
         /// <summary>The statement being read: set by <c>Read</c> before any use is visited.</summary>
@@ -336,6 +339,8 @@ internal static partial class ParameterReads
             // Testing for NULL keeps nothing of the value and fails on none.
             if (Candidate(node.Expression) is not null)
                 taken.Add((VariableReference)node.Expression);
+            else if (Strip(node.Expression) is FunctionCall call)
+                onlyTested.Add(call);
         }
 
         public override void Visit(OpenJsonTableReference node)
@@ -354,6 +359,7 @@ internal static partial class ParameterReads
             if (IsOther(node.RowPattern, name) || Path((node.RowPattern as StringLiteral)?.Value ?? "$", name, node) is not { } path)
                 return;
 
+            var read = new RowsetColumnsRead(Current(), node);
             List<Column>? columns = null;
             if (node.SchemaDeclarationItems.Count > 0)
             {
@@ -364,11 +370,15 @@ internal static partial class ParameterReads
                     var mapping = item.Mapping is StringLiteral literal ? literal.Value : $"$.\"{column.ColumnIdentifier.Value.Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
                     if (Path(mapping, name, item) is not { } at)
                         return;
-                    columns.Add(new Column(at, item.AsJson, SyntaxReader.Type(column.DataType, routine.Name.Schema), Own(column.Collation?.Value)));
+                    columns.Add(new Column(at, item.AsJson, SyntaxReader.Type(column.DataType, routine.Name.Schema), Own(column.Collation?.Value), read.May(column.ColumnIdentifier.Value)));
                 }
             }
 
-            Add(name, new OpenJsonRead(path, certain && OnlySource(Current(), node, form), At(node), text, columns is null ? null : [.. columns], model, FromJson(name)));
+            Add(name, new OpenJsonRead(path, certain && OnlySource(Current(), node, form), At(node), text, columns is null ? null : [.. columns], model, FromJson(name))
+            {
+                Values = columns is null && read.May("value"),
+                Names = columns is null && read.May("key"),
+            });
         }
 
         public override void Visit(FunctionCall node)
@@ -405,7 +415,7 @@ internal static partial class ParameterReads
             if (IsOther(node.Parameters.ElementAtOrDefault(1), name) || Path(pattern, name, node) is not { } path)
                 return;
             var whole = certain && WholeValue(Current(), node, form);
-            Add(name, value ? new ValueRead(path, whole, At(node), FragmentText.OneLine(node)) : new QueryRead(path, whole, At(node), FragmentText.OneLine(node)));
+            Add(name, value ? new ValueRead(path, whole, At(node), FragmentText.OneLine(node)) : new QueryRead(path, whole, At(node), FragmentText.OneLine(node), !onlyTested.Contains(node)));
         }
 
         /// <summary>Whether a path may not be read as written (<see cref="Typer.OtherText"/>), with the parameter then stopped.</summary>
@@ -433,8 +443,8 @@ internal static partial class ParameterReads
 
     // ---- what each read keeps, and fails on ------------------------------------------------------------------------------
 
-    /// <summary>A WITH column: its path, whether it is <c>AS JSON</c>, and its declared type.</summary>
-    private sealed record Column(JsonPath Path, bool AsJson, SqlType? Type, string? Collation);
+    /// <summary>A WITH column: its path, whether it is <c>AS JSON</c>, its declared type, and whether the statement may read it.</summary>
+    private sealed record Column(JsonPath Path, bool AsJson, SqlType? Type, string? Collation, bool Read);
 
     /// <summary>
     /// The collation a column written <c>COLLATE</c> <paramref name="written"/> has of its own, as SQL Server spells it, so that two spellings are one;
@@ -550,15 +560,15 @@ internal static partial class ParameterReads
         }
     }
 
-    /// <summary><c>JSON_QUERY</c>: an object or array, kept whole.</summary>
-    private sealed record QueryRead(JsonPath Path, bool Certain, SourceLocation At, string Text) : Read(Path, Certain, At, Text)
+    /// <summary><c>JSON_QUERY</c>: an object or array, kept whole unless only tested for NULL (<paramref name="Returned"/>).</summary>
+    private sealed record QueryRead(JsonPath Path, bool Certain, SourceLocation At, string Text, bool Returned) : Read(Path, Certain, At, Text)
     {
         public override void Apply(Node root)
         {
             var node = Follow(root, Path, fromRoot: true);
             FailsOnScalarRoot(root);
             node.NullBecause ??= Because;
-            node.KeepWhole(Certain);
+            node.KeepWhole(Certain, Returned);
             if (Path.Steps.Count > 0)
             {
                 node.Keep(Kinds.Null);
@@ -576,6 +586,12 @@ internal static partial class ParameterReads
     private sealed record OpenJsonRead(JsonPath Path, bool Certain, SourceLocation At, string Text, EquatableArray<Column>? Columns, DatabaseModel Model, bool FromJson)
         : Read(Path, Certain, At, Text)
     {
+        /// <summary>Whether the statement may read <c>value</c>, where there is no <c>WITH</c>: each element whole.</summary>
+        public bool Values { get; init; }
+
+        /// <summary>Whether it may read <c>key</c>, where there is no <c>WITH</c>: the name of each key of an object.</summary>
+        public bool Names { get; init; }
+
         public override void Apply(Node root)
         {
             var node = Follow(root, Path, fromRoot: true);
@@ -591,14 +607,15 @@ internal static partial class ParameterReads
             if (Columns is null)
             {
                 node.NullBecause ??= Because;
-                node.KeepWhole(Certain);
+                node.KeepWhole(Certain, Values);
+                node.KeepsNames |= Names;
                 return;
             }
 
             // An object in the array's place is a row too. A column at '$' returns it whole only as JSON of a json parameter, and any other
             // gives NULL for it (observed in A_column_at_an_object_itself_returns_it_only_as_json_of_a_json_parameter).
             node.KeepsObject = node.KeepsArray = true;
-            if (FromJson && Columns.Any(c => c.Path.Steps.Count == 0 && c.AsJson))
+            if (FromJson && Columns.Any(c => c.Path.Steps.Count == 0 && c.AsJson && c.Read))
             {
                 node.NullBecause ??= Because;
                 node.ReturnObject(Certain);
@@ -633,7 +650,11 @@ internal static partial class ParameterReads
             var bytes = own && FromJson && family == TypeFamily.Binary;
             if (column.AsJson || bytes)
             {
-                node.KeepWhole(Certain);
+                // At '$' an item the statement never reads is described by the other columns, as it is without this one.
+                if (column.Read || !own)
+                    node.KeepWhole(Certain, column.Read);
+                else
+                    node.KeepsObject = node.KeepsArray = true;
                 node.Keep(bytes ? Kinds.Null | Kinds.Scalars : Kinds.Null);
                 if (strict && !bytes)
                     Strictly(node, Kinds.Missing | Kinds.Scalars);
@@ -748,6 +769,15 @@ internal static partial class ParameterReads
         /// <summary>Whether a read keeps it whole, any object or array, so an object here may hold keys no read names.</summary>
         public bool Whole { get; private set; }
 
+        /// <summary>
+        /// Whether a read takes any object or array here and returns none of it: a count, a test that there is one. It says nothing against what the
+        /// other reads describe, and where none does, the place is any object or array.
+        /// </summary>
+        public bool Taken { get; private set; }
+
+        /// <summary>Whether a read returns the names of an object's keys here, but not their values: a key no read names is then not all lost.</summary>
+        public bool KeepsNames { get; set; }
+
         public List<IrScalar> Strings { get; } = [];
 
         public List<IrScalar> Numbers { get; } = [];
@@ -796,11 +826,19 @@ internal static partial class ParameterReads
         /// <summary>Each kind of one flag alone, in the order a warning names them.</summary>
         public static readonly Kinds[] Single = [Kinds.Missing, Kinds.Null, Kinds.Boolean, Kinds.Number, Kinds.String, Kinds.Object, Kinds.Array];
 
-        /// <summary>Notes that any object or array here is returned whole, by a read that is <paramref name="certain"/> to run or not.</summary>
-        public void KeepWhole(bool certain)
+        /// <summary>
+        /// Notes that a read, <paramref name="certain"/> to run or not, takes any object or array here, and returns it whole where
+        /// <paramref name="returned"/>.
+        /// </summary>
+        public void KeepWhole(bool certain, bool returned)
         {
-            Whole = true;
-            ReturnObject(certain);
+            if (returned)
+            {
+                Whole = true;
+                ReturnObject(certain);
+            }
+
+            Taken = true;
             Keeps |= Kinds.Object | Kinds.Array;
         }
 
@@ -828,6 +866,8 @@ internal static partial class ParameterReads
                 Converts.AddRange(other.Converts.Select(c => c with { By = call.Through(c.By) }));
             }
             Whole |= other.Whole;
+            Taken |= other.Taken;
+            KeepsNames |= other.KeepsNames;
             ReturnsObject = Either(ReturnsObject, other.ReturnsObject is { } certain ? certain && failures : null);
             foreach (var read in other.Reads)
                 ReadAs(read with { Certain = read.Certain && failures });
@@ -849,7 +889,7 @@ internal static partial class ParameterReads
         {
             if (b is null)
                 return a;
-            var merged = new Node { Keeps = a.Keeps | b.Keeps, Fails = a.Fails | b.Fails, MayFail = a.MayFail | b.MayFail, Whole = a.Whole || b.Whole, ReturnsObject = Either(a.ReturnsObject, b.ReturnsObject), NullBecause = a.NullBecause ?? b.NullBecause };
+            var merged = new Node { Keeps = a.Keeps | b.Keeps, Fails = a.Fails | b.Fails, MayFail = a.MayFail | b.MayFail, Whole = a.Whole || b.Whole, Taken = a.Taken || b.Taken, KeepsNames = a.KeepsNames || b.KeepsNames, ReturnsObject = Either(a.ReturnsObject, b.ReturnsObject), NullBecause = a.NullBecause ?? b.NullBecause };
             merged.Strings.AddRange([.. a.Strings, .. b.Strings]);
             merged.Numbers.AddRange([.. a.Numbers, .. b.Numbers]);
             foreach (var read in a.Reads.Concat(b.Reads))
@@ -908,11 +948,11 @@ internal static partial class ParameterReads
         if ((allowed & Kinds.Boolean) != 0)
             variants.Add(new ScalarShape(new IrScalar(IrScalarKind.Boolean, null, null), null));
 
-        // Where the elements are read themselves and nothing reads a key here, the place is any object or array, as OPENJSON without WITH
-        // leaves it.
+        // Where the elements are read themselves, or only counted, and nothing reads a key here, the place is any object or array, as OPENJSON
+        // without WITH leaves it.
         var whole = kept || node.Whole;
         var bare = node.Fields.Count == 0 && node.Row is not { Fields.Count: > 0 };
-        if (bare && (whole || node.Row is not null) && (allowed & (Kinds.Object | Kinds.Array)) == (Kinds.Object | Kinds.Array))
+        if (bare && (whole || node.Taken || node.Row is not null) && (allowed & (Kinds.Object | Kinds.Array)) == (Kinds.Object | Kinds.Array))
         {
             variants.Add(new AnyJsonShape(ObjectOrArray: true));
             return variants;
@@ -937,7 +977,7 @@ internal static partial class ParameterReads
         }
         if ((allowed & Kinds.Array) != 0)
         {
-            if (whole)
+            if (whole || (node.Taken && node.Row is null))
             {
                 variants.Add(new ArrayShape(new AnyJsonShape(), node.NullBecause is { } because ? [because] : []));
             }
@@ -979,11 +1019,11 @@ internal static partial class ParameterReads
 
     /// <summary>
     /// The object a node is read as: each key a read names, required where a strict read certain to run is, and nullable where its
-    /// value may be JSON null. Closed unless a read keeps it whole (decision 0009: a key no read names is lost), which keeps what each key
-    /// holds as well. Null when a key it requires allows nothing, so no object is.
+    /// value may be JSON null. Closed (decision 0009: a key no read names is lost) unless a read returns the names of its keys, or keeps it whole,
+    /// which keeps what each key holds as well. Null when a key it requires allows nothing, so no object is.
     /// </summary>
     /// <param name="node">The object, with what its rows read of it.</param>
-    /// <param name="open">Whether it may hold keys no read names.</param>
+    /// <param name="open">Whether a read keeps it whole, by itself or in an object around it.</param>
     /// <param name="returned">Whether a read that returns it whole, by itself or in an object around it, is certain to run; null where none does.</param>
     private static ObjectShape? Object(Node node, bool open, bool? returned)
     {
@@ -1015,7 +1055,7 @@ internal static partial class ParameterReads
             });
         }
 
-        return new ObjectShape([.. fields]) { Open = open };
+        return new ObjectShape([.. fields]) { Open = open || node.KeepsNames };
     }
 
     /// <summary>
