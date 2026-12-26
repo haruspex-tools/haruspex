@@ -26,6 +26,12 @@ public static class RenameCases
         ["a column of a view"] = InBody("size: 5", "unknown", Plant, PlantRow, "CREATE VIEW dbo.sight AS SELECT height FROM dbo.plant;", Does("EXEC sp_rename 'dbo.sight.height', 'size', 'COLUMN'"), "CREATE PROCEDURE dbo.p AS SELECT * FROM dbo.sight;"),
         ["a column, by names and a kind in full-width letters"] = InBody(
             "id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, Does("EXEC \uFF53\uFF50_\uFF52\uFF45\uFF4E\uFF41\uFF4D\uFF45 @\uFF4F\uFF42\uFF4A\uFF4E\uFF41\uFF4D\uFF45 = N'dbo.plant.height', @\uFF4E\uFF45\uFF57\uFF4E\uFF41\uFF4D\uFF45 = N'size', @\uFF4F\uFF42\uFF4A\uFF54\uFF59\uFF50\uFF45 = N'\uFF23\uFF2F\uFF2C\uFF35\uFF2D\uFF2E'"), ReadsAll),
+        ["a column altered, by sp_executesql in full-width letters"] = InBody(
+            "id: 1 | height: NULL", "id unknown, height unknown", "CREATE TABLE dbo.plant (id int NOT NULL, height int NOT NULL);",
+            Does("EXEC \uFF53\uFF50_\uFF45\uFF58\uFF45\uFF43\uFF55\uFF54\uFF45\uFF53\uFF51\uFF4C @\uFF53\uFF54\uFF4D\uFF54 = N'ALTER TABLE dbo.plant ALTER COLUMN height bigint NULL; INSERT dbo.plant VALUES (1, NULL)'"), "CREATE PROCEDURE dbo.p AS SELECT id, height FROM dbo.plant;") with
+        {
+            Named = "ALTER TABLE",
+        },
         ["an index, without a kind"] = InBody("v: 2 | v: 3", "v int", Keyed, Unique, Does("EXEC sp_rename 'dbo.plant.ux', 'ux_new'; DROP INDEX ux_new ON dbo.plant; INSERT dbo.plant VALUES (1, 2), (1, 3)"), ReadsOne),
         ["an index, by STATISTICS"] = InBody("v: 2 | v: 3", "v int", Keyed, Unique, Does("EXEC sp_rename 'dbo.plant.ux', 'ux_new', 'STATISTICS'; DROP INDEX ux_new ON dbo.plant; INSERT dbo.plant VALUES (1, 2), (1, 3)"), ReadsOne),
 
@@ -88,6 +94,8 @@ public static class RenameCases
         ["a column, by a kind in full-width letters"] = new("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC sp_rename N'dbo.plant.height', N'size', N'\uFF23\uFF2F\uFF2C\uFF35\uFF2D\uFF2E';", ReadsAll),
         ["a column, by a kind that is refused for its accent"] = new("id: 1 | height: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC sp_rename N'dbo.plant.height', N'size', N'COL\u00DAMN';", ReadsAll),
         ["a column, by the procedure's name in full-width letters"] = new("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC \uFF53\uFF50_rename N'dbo.plant.height', N'size', N'COLUMN';", ReadsAll),
+        ["a column, by sp_executesql in full-width letters"] = new(
+            "id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC \uFF53\uFF50_\uFF45\uFF58\uFF45\uFF43\uFF55\uFF54\uFF45\uFF53\uFF51\uFF4C N'EXEC sp_rename ''dbo.plant.height'', ''size''';", ReadsAll),
         ["a column, by a parameter that may be either"] = new(
             "id: 1 | height: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC sp_rename @\u00E9\u00E9\u00E9name = N'dbo.plant.height', @newname = N'size';", ReadsAll),
         ["a column, by a parameter's name in full-width letters"] = new("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, "EXEC sp_rename @\uFF4F\uFF42\uFF4A\uFF4E\uFF41\uFF4D\uFF45 = N'dbo.plant.height', @newname = N'size', @objtype = N'COLUMN';", ReadsAll),

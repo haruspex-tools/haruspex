@@ -41,7 +41,8 @@ the columns of the table's `CREATE`, and a read of another database's table did 
 `ALTER TABLE` elsewhere as they missed a rename, so each now loses its claims after either. One that only adds a check or a key takes nothing away.
 
 **How a call is read.** `sp_rename` splits the old name as `PARSENAME` does, so `ObjectNameText` does too, and a test compares them over 51 strings.
-The server takes `sp_rename`, its parameters' names and its kinds in full-width letters too, so each counts where it may be the one meant.
+The server takes `sp_rename`, its parameters' names and its kinds in full-width letters too, and `sp_executesql`, so each counts where it may be
+the one meant.
 A name it can't split, or a kind that isn't one, renames nothing. Without a kind, `'dbo.plant.height'` may be a column or an index, and each
 is counted. `STATISTICS` is read as `INDEX`, since the server renames an index by it.
 

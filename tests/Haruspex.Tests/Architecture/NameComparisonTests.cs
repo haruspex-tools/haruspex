@@ -145,6 +145,7 @@ public class NameComparisonTests
         ["Haruspex.SqlServer.Sources/ColumnRename.cs"] = (1, BesideMay),
         ["Haruspex.SqlServer.Sources/DescriptionFinder.cs"] = (8, Guarded),
         ["Haruspex.SqlServer.Sources/ExtendedPropertyCalls.cs"] = (3, System),
+        ["Haruspex.SqlServer.Sources/LiteralDynamicSql.cs"] = (1, System),
         ["Haruspex.SqlServer.Sources/MaskChange.cs"] = (2, BesideMay),
         ["Haruspex.SqlServer.Sources/NameChanges.cs"] = (1, System),
         ["Haruspex.SqlServer.Sources/ObjectsMeant.cs"] = (2, BesideMay),

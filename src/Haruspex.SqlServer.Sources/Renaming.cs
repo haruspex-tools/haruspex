@@ -23,8 +23,7 @@ namespace Haruspex.SqlServer.Sources;
 /// (15249), a <c>NULL</c> name (15223) and an argument the procedure has no parameter for. <c>DATABASE</c> renames no object.
 /// </para>
 /// <para>
-/// <b>The procedure's name and its parameters'</b> are compared by a collation of the server's, which no source records, so each counts where it
-/// may be the one meant: most collations take full-width letters for the plain ones (observed: RenamedObjectObservationTests).
+/// <b>The procedure's name and its parameters'</b> count wherever they may be the ones meant (<see cref="SystemNames"/>).
 /// </para>
 /// </remarks>
 /// <param name="Statement">The procedure called.</param>
@@ -59,7 +58,7 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
         };
         if (call?.ExecutableEntity is not ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called, Parameters: var parameters })
             return null;
-        if (NameComparison.Server.May(called.BaseIdentifier.Value, "sp_rename"))
+        if (SystemNames.May(called.BaseIdentifier.Value, "sp_rename"))
         {
             return Arguments(parameters, RenameParameters) is [var old, var renamed, var kind] && Kind(kind) is var kinds and not RenamedKinds.None
                 ? Read(RedefiningStatement.Rename, old, renamed, kinds) is { } rename && (rename.Parts is null || rename.Whole is not null || rename.Part is not null) ? rename : null
@@ -67,7 +66,7 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
         }
 
         // It refuses a name with a database (15001).
-        return NameComparison.Server.May(called.BaseIdentifier.Value, "sp_changeobjectowner")
+        return SystemNames.May(called.BaseIdentifier.Value, "sp_changeobjectowner")
             && Arguments(parameters, OwnerParameters) is [var moved, var owner]
             && Read(RedefiningStatement.ChangeOwner, moved, owner, RenamedKinds.Object) is { Parts: null or { Count: <= 2 } } move
                 ? move
@@ -109,9 +108,7 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
             var place = i;
             if (given[i].Variable is { } named)
             {
-                // Full-width characters made plain first, or a name all in them may be any parameter's.
-                var written = string.Concat(named.Name.Select(c => c is >= '\uFF01' and <= '\uFF5E' ? (char)(c - '\uFF01' + '!') : c));
-                int[] places = [.. Enumerable.Range(0, names.Length).Where(p => NameComparison.Server.May(written, names[p]))];
+                int[] places = [.. Enumerable.Range(0, names.Length).Where(p => SystemNames.May(named.Name, names[p]))];
                 if (places.Length > 1)
                     return [.. names.Select(_ => new Argument(null, false))];
                 place = places is [var only] ? only : -1;
