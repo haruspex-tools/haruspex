@@ -248,12 +248,16 @@ public sealed partial class Binder
     /// are tempdb's, and by the database's for every other (observed: A_name_the_database_decides_is_compared_by_its_collations_rules),
     /// which is the other database's for a table of one (observed: Another_databases_columns_are_told_apart_by_its_own_collation).
     /// </summary>
-    private NameComparison NamesOf(BoundSource source) => source.Target switch
+    /// <param name="source">The source.</param>
+    /// <param name="model">The project's model.</param>
+    internal static NameComparison NamesOf(BoundSource source, DatabaseModel model) => source.Target switch
     {
         RelationTarget { Relation: TemporaryTable or TableVariable } => NameComparison.Server,
-        TableTarget { Table.Name.Database: { } other } => SystemViews.NamesIn(Model, other),
-        _ => Model.Names,
+        TableTarget { Table.Name.Database: { } other } => SystemViews.NamesIn(model, other),
+        _ => model.Names,
     };
+
+    private NameComparison NamesOf(BoundSource source) => NamesOf(source, Model);
 
     /// <summary>The names of a source's columns, in order; null when they aren't known.</summary>
     private static EquatableArray<string>? ColumnsOf(BoundSource source) => source.Target switch

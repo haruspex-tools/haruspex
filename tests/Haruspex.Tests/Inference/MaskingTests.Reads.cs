@@ -243,6 +243,68 @@ public partial class MaskingTests
         Assert.Equal(masked, Field(doc, "v").Type is not IrJsonText { Content: not null });
     }
 
+    /// <summary>
+    /// A call in three parts is a method's only where the name before the column is surely a source's, as well as the column's: <c>S.mis.value()</c> beside the source <c>s</c> may call a
+    /// function of the database <c>S</c>. <c>nodes()</c> without a column list is a function's.
+    /// </summary>
+    [Theory]
+    [InlineData("S.mis.value('(/a)[1]', 'int')", "dbo.sheet AS s", true)]
+    [InlineData("SHEET.mis.value('(/a)[1]', 'int')", "dbo.sheet", true)]
+    [InlineData("S.mis.value('(/a)[1]', 'int')", "(SELECT mis FROM dbo.sheet) AS s", true)]
+    [InlineData("S.mis.value('(/a)[1]', 'int')", "(SELECT * FROM dbo.gone) AS s", true)]
+    [InlineData("S.c.value('.', 'int')", "dbo.sheet CROSS APPLY mis.nodes('/a') AS s(c)", true)]
+    [InlineData("S.mis.value('(/a)[1]', 'int')", "dbo.sheet AS s CROSS JOIN dbo.sheet AS [ś]", true)]
+    [InlineData("(SELECT TOP (1) S.mis.value('(/a)[1]', 'int') FROM dbo.sheet AS t)", "dbo.sheet AS s", true)]
+    [InlineData("n.m", "dbo.sheet AS s CROSS APPLY S.mis.nodes('/a') AS n", true)]
+    [InlineData("n.m", "dbo.sheet AS s CROSS APPLY s.mis.nodes('/a') AS n", true)]
+    [InlineData("s.mis.value('(/a)[1]', 'int')", "dbo.sheet AS s", false)]
+    [InlineData("sheet.mis.value('(/a)[1]', 'int')", "dbo.sheet", false)]
+    [InlineData("s.c.value('.', 'int')", "dbo.sheet CROSS APPLY mis.nodes('/a') AS s(c)", false)]
+    [InlineData("n.c.value('.', 'int')", "dbo.sheet AS s CROSS APPLY s.mis.nodes('/a') AS n(c)", false)]
+    [InlineData("n.c.value('.', 'int')", "dbo.sheet AS s CROSS APPLY mis.nodes('/a') AS n(c)", false)]
+    public void A_call_named_as_a_method_of_a_source_in_another_case_may_be_a_functions(string call, string source, bool masked)
+    {
+        // With no collation, and with one that tells case apart and nothing said of the catalog's, whether S is s isn't settled.
+        Assert.All(((string?, string?)[])[(null, null), (null, CatalogCollations.DatabaseDefault), ("Latin1_General_100_CS_AS", null), ("Latin1_General_100_CS_AS", CatalogCollations.DatabaseDefault)], settings =>
+        {
+            var doc = InferProcedure.InferUnder(settings.Item1, settings.Item2, "dbo.p",
+                ("rack.sql", "CREATE TABLE dbo.rack (id int NOT NULL PRIMARY KEY, m int MASKED WITH (FUNCTION = 'default()') NOT NULL);"),
+                ("sheet.sql", "CREATE TABLE dbo.sheet (id int NOT NULL PRIMARY KEY, mis xml NOT NULL);"),
+                ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', {call}))) AS v FROM {source};"));
+
+            Assert.Equal(masked, Field(doc, "v").Type is not IrJsonText { Content: not null });
+        });
+    }
+
+    // Both collations a catalog may have ignore case here, so S is s.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(CatalogCollations.DatabaseDefault)]
+    public void A_call_named_as_a_method_of_a_source_in_another_case_is_a_methods_where_case_is_ignored(string? catalog)
+    {
+        var doc = InferProcedure.InferUnder("Latin1_General_100_CI_AS", catalog, "dbo.p",
+            ("rack.sql", "CREATE TABLE dbo.rack (id int NOT NULL PRIMARY KEY, m int MASKED WITH (FUNCTION = 'default()') NOT NULL);"),
+            ("sheet.sql", "CREATE TABLE dbo.sheet (id int NOT NULL PRIMARY KEY, mis xml NOT NULL);"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', S.mis.value('(/a)[1]', 'int')))) AS v FROM dbo.sheet AS s;"));
+
+        Assert.True(Field(doc, "v").Type is IrJsonText { Content: not null });
+    }
+
+    // The columns of a temporary table and a table variable are named by the server's collation, which nothing in the source tells.
+    [Theory]
+    [InlineData("t.MIS", "@t", true)]
+    [InlineData("t.MIS", "#t", true)]
+    [InlineData("t.mis", "@t", false)]
+    [InlineData("t.mis", "#t", false)]
+    public void A_call_named_as_a_method_of_a_temporary_column_in_another_case_may_be_a_functions(string column, string source, bool masked)
+    {
+        var doc = InferProcedure.InferUnder("Latin1_General_100_CI_AS", "dbo.p",
+            ("rack.sql", "CREATE TABLE dbo.rack (id int NOT NULL PRIMARY KEY, m int MASKED WITH (FUNCTION = 'default()') NOT NULL);"),
+            ("p.sql", $"CREATE PROCEDURE dbo.p AS BEGIN DECLARE @t TABLE (mis xml NOT NULL); CREATE TABLE #t (mis xml NOT NULL); SELECT JSON_OBJECT('x': LEN(CONCAT('a', {column}.value('(/a)[1]', 'int')))) AS v FROM {source} AS t; END"));
+
+        Assert.Equal(masked, Field(doc, "v").Type is not IrJsonText { Content: not null });
+    }
+
     [Theory]
 
     // Where case tells names apart, these are schemas a project may make, and the views may be ones the source lacks.

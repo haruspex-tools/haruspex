@@ -494,7 +494,44 @@ public class MaskingObservationTests(SqlServerFixture server)
                 "SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.reads_named()))) AS r",
             ]));
 
-    /// <summary>What a caller without <c>UNMASK</c>, in both databases, reads from one that refers to another; <c>{0}</c> is the other's name.</summary>
+    /// <summary>
+    /// Where the database's collation tells case apart, a call in three parts beside a source whose alias is another database's name in another case calls that database's function. A database's
+    /// name is compared by the server's collation, so the alias in the other case is refused as ambiguous (327). <c>nodes()</c> in <c>FROM</c> is the column's method whenever it has a column list, and the
+    /// server refuses one whose name isn't a column's; without a list it is a function's.
+    /// </summary>
+    [Theory]
+    [InlineData("{0}.mis.value('(/a)[1]', 'int')", "dbo.sheet AS {1}", "r: [xxxx]")]
+    [InlineData("{0}.mis.value('(/a)[1]', 'int')", "(SELECT mis FROM dbo.sheet) AS {1}", "r: [xxxx]")]
+    [InlineData("{1}.mis.value('(/a)[1]', 'int')", "dbo.sheet AS {1}", "! 327")]
+    [InlineData("DBO.sheet.mis.value('(/a)[1]', 'int')", "dbo.sheet", "! 344")]
+    [InlineData("n.c", "dbo.sheet CROSS APPLY MIS.nodes('/a') AS n(c)", "! 207")]
+    [InlineData("n.c", "dbo.sheet AS {1} CROSS APPLY {0}.mis.nodes('/a') AS n(c)", "! 107")]
+    [InlineData("n.c", "dbo.sheet CROSS APPLY code.nodes('/a') AS n(c)", "! 9506")]
+    [InlineData("n.m", "dbo.sheet CROSS APPLY MIS.nodes('/a') AS n", "r: [xxxx]")]
+    [InlineData("n.m", "dbo.sheet CROSS APPLY code.nodes('/a') AS n", "r: [xxxx]")]
+    [InlineData("n.m", "dbo.sheet AS {1} CROSS APPLY {0}.mis.nodes('/a') AS n", "r: [xxxx]")]
+    [InlineData("m", "dbo.sheet CROSS APPLY MIS.nodes('/a')", "r: [xxxx]")]
+    [InlineData("n.c.value('.', 'int')", "dbo.sheet CROSS APPLY mis.nodes('/a') AS n(c)", "r: [{\"x\":2}]")]
+    public async Task A_source_named_in_another_case_does_not_hide_another_databases_function(string call, string from, string expected) =>
+        Assert.Equal(expected, await AcrossAsync(
+            "Latin1_General_100_CS_AS",
+            "Latin1_General_100_CS_AS",
+            [
+                "CREATE TABLE dbo.rack (m int MASKED WITH (FUNCTION = 'default()') NOT NULL); INSERT dbo.rack VALUES (1);", "CREATE SCHEMA mis",
+                "CREATE FUNCTION mis.value (@p varchar(100), @t varchar(100)) RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM dbo.rack); END",
+                "CREATE FUNCTION mis.nodes (@p varchar(100)) RETURNS TABLE AS RETURN (SELECT m FROM dbo.rack)",
+            ],
+            [
+                "CREATE TABLE dbo.sheet (mis xml NOT NULL, code int NOT NULL); INSERT dbo.sheet VALUES (N'<a>1</a>', 1);",
+                "CREATE TABLE dbo.rack (m int MASKED WITH (FUNCTION = 'default()') NOT NULL); INSERT dbo.rack VALUES (1);", "CREATE SCHEMA MIS", "CREATE SCHEMA code",
+                "CREATE FUNCTION MIS.nodes (@p varchar(100)) RETURNS TABLE AS RETURN (SELECT m FROM dbo.rack)",
+                "CREATE FUNCTION code.nodes (@p varchar(100)) RETURNS TABLE AS RETURN (SELECT m FROM dbo.rack)",
+            ],
+            [$"SELECT JSON_OBJECT('x': LEN(CONCAT('a', {call}))) AS r FROM {from}"]));
+
+    /// <summary>
+    /// What a caller without <c>UNMASK</c>, in both databases, reads from one that refers to another; <c>{0}</c> is the other's name, and <c>{1}</c> the same letters in another case.
+    /// </summary>
     private async Task<string> AcrossAsync(string collation, string otherCollation, string[] there, string[] setup, string[] queries)
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -504,7 +541,7 @@ public class MaskingObservationTests(SqlServerFixture server)
         var name = $"[{connected.Database}]";
         var login = $"obs_mask_{Guid.NewGuid():N}";
         var password = $"Aa1-{Guid.NewGuid():N}";
-        string Named(string sql) => sql.Replace("{0}", name, StringComparison.Ordinal);
+        string Named(string sql) => sql.Replace("{0}", name, StringComparison.Ordinal).Replace("{1}", string.Concat(name.Select(c => char.IsUpper(c) ? char.ToLowerInvariant(c) : char.ToUpperInvariant(c))), StringComparison.Ordinal);
         try
         {
             await held.ExecuteAsync($"CREATE LOGIN {login} WITH PASSWORD = N'{password}', CHECK_POLICY = OFF;", cancel);

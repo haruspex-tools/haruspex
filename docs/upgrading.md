@@ -221,8 +221,9 @@ examples of what 0.1.0 does, not all of it:
     `{fn EXTRACT(YEAR FROM t.born)}` and `t.doc.value('sql:column("secret")', 'int')`, with the same exception.
   - **JSON that holds what haruspex can't find, in a project with a masked column.** The column of a table the project doesn't have may be masked, so
     `JSON_OBJECT('n': COUNT(g.secret))` over a missing `g` is unknown now, and so is one that calls a missing function, or a view or function whose body names something missing,
-    a view or function of another database, or a computed column that calls a function reading a masked one. So is a call such as `MIS.value(…)`, a column's method, where the
-    column is `mis` and haruspex can't tell that the database ignores case: give the database's `collation` in the config file, or write the column's name as declared. A system view
+    a view or function of another database, or a computed column that calls a function reading a masked one. So is a call such as `MIS.value(…)` or `S.mis.value(…)`, a column's
+    method, where the column is `mis` or its source is `s` and haruspex can't tell that the database ignores case: give the database's `collation` in the config file, or write
+    both names as declared. The column of a temporary table or a table variable is named by the server's collation, so write that one as declared. A system view
     written in another case, such as `SYS.objects`, is the same: a project may have a schema of that name where case tells names apart. In another
     database, as in `held.SYS.objects`, that database's collation decides, and isn't known where the project doesn't refer to it. A `FOR JSON` result
     that holds a value it can't find is unknown as a whole. Add the missing object to the project, or declare `"unmask": true`. A project without a masked column keeps every claim.
