@@ -233,6 +233,9 @@ examples of what 0.1.0 does, not all of it:
     isn't known to hold JSON is unknown too, since it gives back the text `[1]x` as it is: write `JSON_QUERY` around the
     document. Where the document is the statement's own `FOR JSON`, the procedure's results are no longer listed
     ([decision 0249](decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md)).
+  - **With a baseline, an unknown inside a recursive function's type** could be `unknown` in the generated code but not counted: one only the
+    baseline has, or one in a procedure whose own release doesn't call the function. It is counted now for each procedure that returns it, so a
+    project that fails on unknowns can now fail on it. One only the baseline has is known again once the baseline moves on to a release that types it.
   - **A string cut by characters, or changed in case**, was claimed too short under some collations, so generated code refused
     rows it should take. `LEFT(name, 3)` may be 24 bytes in a UTF-8 database, not 3. Its length is now SQL Server's, wherever
     the string's collation is known: a project or a package records the database's, and a folder of scripts doesn't. There
