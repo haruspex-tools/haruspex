@@ -139,6 +139,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// <summary>The types SQL Server gives expressions as it creates a module, where they are known exactly.</summary>
     public OperandTypes OperandTypes => field ??= new(this);
 
+    /// <summary>The collations of expressions when a module is created, beside their types.</summary>
+    public OperandCollations OperandCollations => field ??= new(this, OperandTypes);
+
     private readonly Dictionary<SourceLocation, Diagnostic> jsonText = [];
 
     /// <summary>

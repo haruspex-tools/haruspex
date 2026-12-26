@@ -215,6 +215,10 @@ internal sealed class ComparedRefusals(OperandTypes types, Binder binder, Databa
 
     // ---- what is refused ---------------------------------------------------------------------------------------------------
 
+    /// <summary>Whether a type is known to be one that can't be compared.</summary>
+    /// <param name="type">The type; null where it isn't known.</param>
+    internal static bool IsIncomparable(OperandType? type) => Of(type) is not null;
+
     private static (BuiltInType Type, string Error, string Compared)? Of(OperandType? type) =>
         type?.Type is { Type: var of } && Incomparable.FirstOrDefault(u => u.Type == of) is { Type: not null } refused ? refused : null;
 

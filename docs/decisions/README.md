@@ -219,6 +219,7 @@ no record was deleted to make them.
 | [0253](0253-each-key-of-a-parameter-s-json-lists-its-reads.md) | 25 Dec 2026 | Each key of a parameter's JSON lists its reads |
 | [0254](0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md) | 26 Dec 2026 | A source gives its collation where what a caller sends is held in it |
 | [0255](0255-what-a-script-renames-is-doubted-not-followed.md) | 26 Dec 2026 | What a script renames is doubted, not followed |
+| [0257](0257-strings-whose-collations-conflict-refuse-their-module.md) | 26 Dec 2026 | Strings whose collations conflict refuse their module |
 | [0260](0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md) | 26 Dec 2026 | A refusal is said only over what the server surely creates |
 
 ## Writing a record

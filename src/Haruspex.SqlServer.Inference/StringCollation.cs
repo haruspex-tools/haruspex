@@ -1,0 +1,33 @@
+namespace Haruspex.SqlServer.Inference;
+
+/// <summary>The collation an expression's value has when SQL Server creates the module that holds it (<see cref="OperandCollations"/>).</summary>
+/// <param name="Strength">How firmly it holds to it.</param>
+/// <param name="Name">The collation; null unless it is a column's or a <c>COLLATE</c>'s.</param>
+/// <param name="National">Whether the string is national; null where that isn't known.</param>
+/// <param name="OfDatabase">Whether it is the database's, taken because nothing else names one.</param>
+/// <param name="WasNational">Whether it was cast from a string that may be national, over which <c>_UTF8</c> may have been left out of the collation.</param>
+internal sealed record StringCollation(CollationStrength Strength, string? Name = null, bool? National = null, bool OfDatabase = false, bool WasNational = false)
+{
+    /// <summary>What a value that is no string has.</summary>
+    public static StringCollation NoString { get; } = new(CollationStrength.NoString);
+
+    /// <summary>What a literal or a variable has.</summary>
+    /// <param name="national">Whether it is national; null where that isn't known.</param>
+    public static StringCollation Default(bool? national) => new(CollationStrength.Default, National: national);
+
+    /// <summary>
+    /// Whether the two are of different collations; null where haruspex can't tell. Two that differ in <c>_UTF8</c> alone may be taken for one
+    /// if any string they meet with is national, or either was cast from one (observed: <c>RefusedCollationObservationTests</c>).
+    /// </summary>
+    /// <param name="other">Another, with a collation too.</param>
+    /// <param name="national">Whether any of the strings that meet is national; null where that isn't known.</param>
+    public bool? DiffersFrom(StringCollation other, bool? national)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        if (string.Equals(Name, other.Name, StringComparison.OrdinalIgnoreCase))
+            return false;
+        return string.Equals(WithoutUtf8(Name), WithoutUtf8(other.Name), StringComparison.OrdinalIgnoreCase) && (national != false || WasNational || other.WasNational) ? null : true;
+    }
+
+    private static string? WithoutUtf8(string? name) => name?.EndsWith("_UTF8", StringComparison.OrdinalIgnoreCase) == true ? name[..^"_UTF8".Length] : name;
+}

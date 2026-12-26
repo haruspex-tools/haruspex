@@ -257,7 +257,9 @@ internal sealed class OperandTypes(Summaries summaries)
     // ---- columns -----------------------------------------------------------------------------------------------------------
 
     /// <summary>The types of the columns a query gives, in order; null where a star in it can't be expanded.</summary>
-    private IReadOnlyList<OperandType?>? Columns(BoundQuery query, Binder binder)
+    /// <param name="query">The query.</param>
+    /// <param name="binder">The binder of the module it is in.</param>
+    public IReadOnlyList<OperandType?>? Columns(BoundQuery query, Binder binder)
     {
         if (!queries.TryGetValue(query, out var known))
             queries[query] = known = Listed(query, binder);

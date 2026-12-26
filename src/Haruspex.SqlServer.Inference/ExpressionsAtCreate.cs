@@ -28,10 +28,11 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="clauses">The check that is given each clause of a statement as a whole.</param>
 /// <param name="groups">The check that is given each query and set operation, for which columns it reads.</param>
 /// <param name="documents">The check that is given each query, for the document a <c>FOR XML</c> writes from it.</param>
+/// <param name="collations">The check that is given each expression, set operation and <c>VALUES</c> list, for the collations that meet in it.</param>
 /// <param name="reads">What notes the columns read, for the checks of a whole clause.</param>
 /// <param name="collation">How the database compares names.</param>
 /// <param name="checks">The other checks.</param>
-internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, ColumnReads reads, NameComparison collation, IReadOnlyList<ICreateCheck> checks)
+internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, CollationRefusals collations, ColumnReads reads, NameComparison collation, IReadOnlyList<ICreateCheck> checks)
 {
     private readonly List<PlacedRefusal> found = [];
     private readonly HashSet<TSqlFragment> unread = new(ReferenceEqualityComparer.Instance);
@@ -226,7 +227,10 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 conversions.Stored(source, types.Given(bound, binder), written, insert.Columns, "the INSERT's value", insert, found);
                 break;
             case ValuesInsertSource { RowValues: { Count: > 0 } rows } source:
-                Expressions(names, [.. rows]);
+                var row = QueryScope.Empty(null, names);
+                foreach (var values in rows)
+                    collations.Enter(row, values);
+                Expressions(row, [.. rows]);
                 conversions.Stored(source, Rows(source, rows, QueryScope.Empty(null, names)), written, insert.Columns, "the INSERT's value", insert, found);
                 break;
         }
@@ -238,6 +242,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     {
         var bound = binder.BindUpdate(update, names).Scope;
         From(update.FromClause, bound);
+        collations.Enter(bound, update.WhereClause);
         Expressions(bound, update.WhereClause);
         Top(update.TopRowFilter, QueryScope.Empty(null, names), null);
         if (stored.Reads(update, update.FromClause, names, binder))
@@ -253,6 +258,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         if (binder.Bind(new QuerySpecification { FromClause = from }, null, names) is BoundSpecification { Scope: var bound })
         {
             From(from, bound);
+            collations.Enter(bound, delete.WhereClause);
             Expressions(bound, delete.WhereClause);
         }
 
@@ -273,6 +279,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         var known = binder.WrittenTable(merge.Target, null, names) is not null || stored.OfMerge(merge, names, binder) is not null;
         foreach (var clause in merge.ActionClauses)
         {
+            collations.Enter(bound, clause.SearchCondition);
             Expressions(bound, clause.SearchCondition);
             switch (clause.Action)
             {
@@ -295,6 +302,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         var visitor = new Nodes(this, scope);
         foreach (var clause in clauses)
         {
+            collations.Enter(bound, clause);
             clause.Accept(visitor);
             if (clause is AssignmentSetClause set)
                 conversions.Variable(set, scope, write as MergeSpecification, found);
@@ -366,6 +374,10 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 if (chain is null)
                     groups.Widths(set, own, found);
 
+                // The collations of a chain's columns come before both, whichever column each is in (observed: RefusedCollationObservationTests).
+                if (chain is null && !uncombined)
+                    collations.Operation(set, found);
+
                 // A UNION compares before it finds a type for each column, and an INTERSECT and an EXCEPT after (observed: RefusedClauseObservationTests).
                 var union = set.Operation.BinaryQueryExpressionType == BinaryQueryExpressionType.Union;
                 if (union)
@@ -386,6 +398,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
             case BoundSpecification { Query: var specification, Scope: var bound } whole:
                 foreach (var item in specification.OrderByClause?.OrderByElements ?? [])
                     clauses.Sorted(item, whole, combined: false, found);
+                collations.Enter(whole);
                 compared.Query(whole, exists, found);
                 From(specification.FromClause, bound);
                 Expressions(
@@ -475,6 +488,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
             {
                 Expressions(values.Rows, [.. rows]);
                 conversions.Meeting(syntax, last.StartOffset + last.FragmentLength, Rows(rows, values.Rows), "VALUES", found);
+                collations.Rows(values, found);
             }
             else if (relation is TableFunctionCall call)
             {
@@ -493,6 +507,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
             case QualifiedJoin join:
                 Joins(join.FirstTableReference, bound);
                 Joins(join.SecondTableReference, bound);
+                collations.Enter(bound, join.SearchCondition);
                 Expressions(bound, join.SearchCondition);
                 break;
             case UnqualifiedJoin join:
@@ -527,6 +542,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
             check.Check(node, scope, found);
         conversions.Check(node, scope, found);
         compared.Check(node, scope, found);
+        collations.Check(node, scope.Bound, found);
     }
 
     private CreateScope At(QueryScope bound) => new(bound, binder, types, null);
