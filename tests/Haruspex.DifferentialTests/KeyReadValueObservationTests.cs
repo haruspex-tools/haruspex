@@ -21,8 +21,11 @@ public class KeyReadValueObservationTests(SqlServerFixture server)
     /// <summary>Values the comparison of the types alone may name, which the reads are asked of as well.</summary>
     private static readonly string[] ByTypes =
     [
-        "0", "0.5", "-0.5", "100000.5", "10", "100000000", "0.00001", "255.5", "\"0001\"", $"\"{new string('0', 50)}1\"", $"\"{new string('0', 3999)}1\"", $"\"{new string('0', 4000)}1\"", $"\"{new string('0', 8000)}1\"", $"\"{new string('x', 8001)}\"",
-        "\"{6f9619ff-8b86-4011-b42d-00c04fd430c8}\"",
+        "0", "0.5", "-0.5", "100000.5", "12345678.5", "10", "100000000", "0.00001", "255.5", "\"0001\"", $"\"{new string('0', 50)}1\"", $"\"{new string('0', 3999)}1\"", $"\"{new string('0', 4000)}1\"", $"\"{new string('0', 8000)}1\"", $"\"{new string('x', 8001)}\"",
+        "\"{6f9619ff-8b86-4011-b42d-00c04fd430c8}\"", "\"1.0\"", "1.0", "\"1.50\"",
+
+        // No type's own way of writing a value ends in a new line.
+        "\"1\\n\"", "\"2024-01-31\\n\"", "\"10:20:30\\n\"", "\"x\\n\"", "\"AAAA\\n\"", "\"AAAA\\nAAAA\"",
     ];
 
     /// <summary>What was seen: what the server gave, as text its type is compared by, or null where it failed or gave none.</summary>

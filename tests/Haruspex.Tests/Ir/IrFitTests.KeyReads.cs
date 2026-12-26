@@ -72,13 +72,44 @@ public partial class IrFitTests
     public void A_refusal_names_a_value_the_baseline_s_read_kept(string was, string now, string finding) =>
         Assert.All(AtKey(Reading($"v {was}"), Reading($"v {now}")), f => Assert.StartsWith(finding, f, StringComparison.Ordinal));
 
-    [Fact]
-    public void A_refusal_fills_the_other_keys_with_values_the_baseline_s_reads_kept()
+    /// <summary>The other key's value is one both its reads keep, since the baseline's would fail on another, and the procedure's now would fail on one whatever <c>v</c> holds.</summary>
+    [Theory]
+    [InlineData("uniqueidentifier", "uniqueidentifier", "6f9619ff-8b86-4011-b42d-00c04fd430c8")]
+    [InlineData("uniqueidentifier", "varchar(50)", "6f9619ff-8b86-4011-b42d-00c04fd430c8")]
+    [InlineData("varchar(50)", "uniqueidentifier", "6f9619ff-8b86-4011-b42d-00c04fd430c8")]
+    [InlineData("varbinary(50)", "varbinary(50)", "AA==")]
+    [InlineData("varbinary(1)", "varbinary(1)", "AA==")]
+    public void A_refusal_fills_the_other_keys_with_values_both_their_reads_keep(string was, string now, string value)
     {
-        static IrDocument With(string type) => Reading($"id uniqueidentifier 'strict $.id', v {type} '$.v'");
+        static IrDocument With(string other, string type) => Reading($"id {other} 'strict $.id', v {type} '$.v'");
 
-        Assert.Contains(AtKey(With("varchar(50)"), With("varchar(3)")),
-            f => f.StartsWith("refused: the application may send {\"id\":\"6f9619ff-8b86-4011-b42d-00c04fd430c8\",", StringComparison.Ordinal));
+        Assert.Contains(AtKey(With(was, "varchar(50)"), With(now, "varchar(3)")),
+            f => f.StartsWith($"refused: the application may send {{\"id\":\"{value}\",", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_read_certain_to_run_that_may_fail_on_a_value_shows_no_loss_of_it()
+    {
+        // Nothing is known of what a time does with a number, so 256 isn't shown to have worked before.
+        static string With(string type) => $"SELECT v FROM OPENJSON(@j) WITH (v {type} '$.v'); SELECT v FROM OPENJSON(@j) WITH (v time(0) '$.v');";
+
+        var findings = AtKey(Body(With("int")), Body(With("tinyint")));
+
+        Assert.NotEmpty(findings);
+        Assert.All(findings, f => Assert.StartsWith("warned: ", f, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Text_cut_by_the_bytes_of_its_characters_is_a_warning_where_another_read_keeps_it()
+    {
+        // The nvarchar(max) keeps the key's type as it was, so that only the reads say what changed.
+        static IrDocument With(string parameter, string type)
+        {
+            var read = Crate($"CREATE PROCEDURE crate.read_key @j {parameter} AS SELECT v FROM OPENJSON(@j) WITH (v {type} '$.v'); SELECT v FROM OPENJSON(@j) WITH (v nvarchar(max) '$.v');");
+            return read with { Source = read.Source with { Collation = "Japanese_CI_AS" } };
+        }
+
+        Assert.StartsWith("warned: ", Assert.Single(AtKey(With("varchar(max)", "nvarchar(50)"), With("nvarchar(max)", "varchar(50)"))), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -207,6 +238,9 @@ public partial class IrFitTests
     [InlineData("varchar(max)", "Latin1_General_100_CI_AS_SC_UTF8", "nvarchar(50)", "Latin1_General_100_CI_AS_SC_UTF8", "varchar(50)", false)]
     [InlineData("varchar(max)", "Japanese_CI_AS", "nvarchar(max)", "Japanese_CI_AS", "varchar(max)", true)]
     [InlineData("varchar(max)", "Japanese_CI_AS", "nvarchar(50)", "Japanese_CI_AS", "varchar(50)", false)]
+    [InlineData("varchar(max)", "Korean_Wansung_CI_AS", "nvarchar(50)", "Korean_Wansung_CI_AS", "varchar(50)", false)]
+    [InlineData("varchar(max)", "Chinese_PRC_CI_AS", "nvarchar(50)", "Chinese_PRC_CI_AS", "varchar(50)", false)]
+    [InlineData("varchar(max)", "Chinese_Taiwan_Stroke_CI_AS", "nvarchar(50)", "Chinese_Taiwan_Stroke_CI_AS", "varchar(50)", false)]
     [InlineData("varchar(max)", null, "nvarchar(max)", null, "varchar(max)", false)]
     [InlineData("varchar(max)", null, "nvarchar(50)", null, "varchar(50)", false)]
     public void Unicode_text_now_read_into_a_code_page_fits_only_where_the_parameter_lost_as_much(string parameter, string? before, string was, string? after, string now, bool fits)

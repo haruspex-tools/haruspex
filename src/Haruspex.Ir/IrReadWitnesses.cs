@@ -41,5 +41,8 @@ internal static class IrReadWitnesses
            from moment in new[] { $"{Day}T{Time}{fraction}", $"{Day}T{Time}{fraction}+02:00", $"{Time}{fraction}" }
            select $"\"{moment}\"",
         $"\"{Day}T{Time}\"", $"\"{Time}\"",
+
+        // One byte in base64, which a varbinary of any length keeps.
+        "\"AA==\"",
     ];
 }

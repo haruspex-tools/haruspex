@@ -59,7 +59,8 @@ internal static partial class IrSqlTypes
         switch (read.Name)
         {
             case "TINYINT" or "SMALLINT" or "INT" or "BIGINT":
-                if (fraction.Length > 0)
+                // Nor is one of zeros alone taken: 1.0 fails.
+                if (text.Contains('.', StringComparison.Ordinal))
                     return IrReadOutcome.Fails;
                 var (least, most) = IrIntegers.Range(read.Name switch { "TINYINT" => IrFormat.Uint8, "SMALLINT" => IrFormat.Int16, "INT" => IrFormat.Int32, _ => IrFormat.Int64 });
                 return IrNumbers.Compare(text, least) >= 0 && IrNumbers.Compare(text, most) <= 0 ? IrReadOutcome.Keeps : IrReadOutcome.Fails;
@@ -87,7 +88,7 @@ internal static partial class IrSqlTypes
                 return IrReadOutcome.Changes;
             case "UNIQUEIDENTIFIER":
                 return IrReadOutcome.Fails;
-            case "BIT" when fraction.Length == 0:
+            case "BIT" when !text.Contains('.', StringComparison.Ordinal):
                 return text is "0" or "1" ? IrReadOutcome.Keeps : IrReadOutcome.Changes;
             default:
                 return IrReadOutcome.CantSay;
@@ -122,9 +123,11 @@ internal static partial class IrSqlTypes
         };
     }
 
-    /// <summary>Base64, whose bytes past the type's length fail the read.</summary>
+    /// <summary>Base64, whose bytes past the type's length fail the read. .NET passes over a space or a new line in it, and SQL Server doesn't always.</summary>
     private static IrReadOutcome ReadingBytes(int size, string text)
     {
+        if (text.Any(char.IsWhiteSpace))
+            return IrReadOutcome.CantSay;
         var bytes = new byte[text.Length];
         return Convert.TryFromBase64String(text, bytes, out var written) ? written <= size ? IrReadOutcome.Keeps : IrReadOutcome.Fails : IrReadOutcome.CantSay;
     }
@@ -134,13 +137,13 @@ internal static partial class IrSqlTypes
 
     private static bool IsMoment(string name) => name is "DATE" or "TIME" or "DATETIME" or "SMALLDATETIME" or "DATETIME2" or "DATETIMEOFFSET";
 
-    [GeneratedRegex(@"^-?(?<zeros>0*)(?<whole>0|[1-9][0-9]*)(\.(?<fraction>[0-9]+))?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
+    [GeneratedRegex(@"^-?(?<zeros>0*)(?<whole>0|[1-9][0-9]*)(\.(?<fraction>[0-9]+))?\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
     private static partial Regex PlainNumber();
 
-    [GeneratedRegex(@"^((?<date>[0-9]{4}-[0-9]{2}-[0-9]{2})(T(?=.)|$))?((?<time>[0-9]{2}:[0-9]{2}:[0-9]{2})(\.(?<places>[0-9]{1,7}))?(?<offset>[+-][0-9]{2}:[0-9]{2})?)?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
+    [GeneratedRegex(@"^((?<date>[0-9]{4}-[0-9]{2}-[0-9]{2})(T(?=.)|\z))?((?<time>[0-9]{2}:[0-9]{2}:[0-9]{2})(\.(?<places>[0-9]{1,7}))?(?<offset>[+-][0-9]{2}:[0-9]{2})?)?\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
     private static partial Regex IsoDateTime();
 
     /// <summary>Text of the letters <see cref="IrReadWitnesses"/> writes, which no number, date or GUID is written with.</summary>
-    [GeneratedRegex("^(x+|A+={0,2})$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
+    [GeneratedRegex(@"^(x+|A+={0,2})\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
     private static partial Regex Letters();
 }
