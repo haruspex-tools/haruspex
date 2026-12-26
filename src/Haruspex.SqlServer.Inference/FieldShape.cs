@@ -33,6 +33,12 @@ internal sealed record FieldShape(string? Name, Shape Type, IrPresence Presence,
     /// </summary>
     public string? LeftOutBecause { get; init; }
 
+    /// <summary>
+    /// The SQL type a rowset's column is sent as, which says whether a declared result set changes its values; null where it isn't
+    /// known. No claim, so left out of equality.
+    /// </summary>
+    public SentType? Sent { get; init; }
+
     /// <summary>Whether a strict read not certain to run would require the key (<see cref="IrField.MayBeRequired"/>): a claim, so in equality.</summary>
     public bool MayBeRequired { get; init; }
 

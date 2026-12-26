@@ -500,12 +500,12 @@ internal static class ModuleRun
     /// </summary>
     public static EquatableArray<NotedUnknown> Notes(EmittedModule module)
     {
-        var own = module.Baseline is null ? null : module.Database.Unknowns.Select(u => (u.Object, u.Path)).ToHashSet();
+        var said = module.Baseline is null ? null : CombinedTypes.SaidBy(module.Database);
         return
         [
             .. module.Document.Unknowns.Select(u => InferenceCodes.Of(u.Reason) is { } code
                 ? new NotedUnknown(u, Rooted(code.At(SourceLocation.TryParse(u.At, out var at) ? at : null, $"{u.Object} {u.Path}: {u.Detail}"), module.Project))
-                : new NotedUnknown(u, null) { OnlyInBaseline = own is not null && !own.Contains((u.Object, u.Path)) }),
+                : new NotedUnknown(u, null) { OnlyInBaseline = said is not null && !said(u) }),
         ];
     }
 

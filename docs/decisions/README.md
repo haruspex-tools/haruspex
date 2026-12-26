@@ -208,6 +208,7 @@ no record was deleted to make them.
 | [0239](0239-an-object-beside-one-of-any-keys-is-closed-there.md) | 22 Dec 2026 | An object beside one of any keys is closed there |
 | [0240](0240-json-without-its-array-wrapper-is-claimed-as-one-object.md) | 23 Dec 2026 | JSON without its array wrapper is claimed as one object, with a warning where it may be several |
 | [0241](0241-a-type-fits-only-where-the-server-keeps-every-value.md) | 23 Dec 2026 | A type fits only where the server keeps every value |
+| [0243](0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md) | 24 Dec 2026 | A string cut by characters is as long as its collation allows |
 | [0244](0244-a-file-of-sql-is-decoded-strictly.md) | 23 Dec 2026 | A file of SQL is decoded strictly |
 | [0246](0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md) | 24 Dec 2026 | `inserted` under an `INSTEAD OF` trigger is the row proposed |
 | [0247](0247-a-refusal-is-an-unknown-reason-of-its-own.md) | 23 Dec 2026 | A refusal is an unknown reason of its own |

@@ -219,8 +219,8 @@ begins:
 ```text
 Passed: 343 procedures.
   751 of 751 runs' results accepted, with every key kept.
-  1328 of 4268 values the IR excludes refused.
-  2940 more accepted, which the backend says it can't refuse:
+  1328 of 4267 values the IR excludes refused.
+  2939 more accepted, which the backend says it can't refuse:
 ```
 
 A run over no procedure fails, as does a backend that refuses nothing at all.

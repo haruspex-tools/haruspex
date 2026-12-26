@@ -284,9 +284,10 @@ internal static class CatalogueSweep
 
     /// <summary>
     /// Infers each expression of a form as a procedure of its own over <see cref="Table"/>, so that one unknown can't hide
-    /// another, and gives the outcomes in the order of <see cref="Expressions"/>.
+    /// another, and gives the outcomes in the order of <see cref="Expressions"/>. <paramref name="collation"/> is the database's,
+    /// declared as a config file declares it, or null to declare none.
     /// </summary>
-    public static IReadOnlyList<Outcome> Infer(string form)
+    public static IReadOnlyList<Outcome> Infer(string form, string? collation = null)
     {
         var expressions = Expressions(form);
         using var dir = new TempDirectory();
@@ -294,7 +295,7 @@ internal static class CatalogueSweep
         for (var n = 0; n < expressions.Count; n++)
             dir.File($"p{n.ToString(CultureInfo.InvariantCulture)}.sql", $"CREATE PROCEDURE dbo.p{n.ToString(CultureInfo.InvariantCulture)} AS\n{Query(expressions[n])};\n");
 
-        var project = SqlProject.Load(dir.Path);
+        var project = SqlProject.Load(dir.Path, collation);
         if (project.Diagnostics.Count > 0)
             throw new InvalidOperationException(string.Join("\n", project.Diagnostics));
         var document = project.Infer(project.Procedures).Expected();

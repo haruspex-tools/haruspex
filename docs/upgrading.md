@@ -177,6 +177,9 @@ examples of what 0.1.0 does, not all of it:
   and nothing is written. Give the function another name in the config file ([HAR5201](diagnostics/HAR5201.md)).
 - **A parameter the caller may leave out, named as a member every object inherits**, such as `@constructor = 1` or `@toString OUTPUT`,
   is refused, and nothing is written. Every call that left it out was refused before. Rename the parameter ([HAR5010](diagnostics/HAR5010.md)).
+- **The warning of a declared result column that is too narrow** ([HAR2104](diagnostics/HAR2104.md)) says what SQL Server does with each pair of types. No type changes. It
+  no longer says that JSON text is cut by a declared type as long as its own, or that a `money` or a `float` may not fit a string long enough for it.
+  It is new where a call that returns such a column fails, rows or none: a `json`, `xml` or `sql_variant` value sent to a string, a string sent to a `varbinary`, or a date sent to a number (11538).
 - **Some claims were wrong, and are looser now.** The server could always give the value or the missing row, and the schema refused it. Code that
   relied on the claim may no longer compile.
   - **An expression over a `json` column, or over a column of a type haruspex doesn't model** (`text`, `ntext`, `image`, `sql_variant`, `hierarchyid`,
@@ -230,6 +233,19 @@ examples of what 0.1.0 does, not all of it:
     isn't known to hold JSON is unknown too, since it gives back the text `[1]x` as it is: write `JSON_QUERY` around the
     document. Where the document is the statement's own `FOR JSON`, the procedure's results are no longer listed
     ([decision 0249](decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md)).
+  - **With a baseline, an unknown inside a recursive function's type** could be `unknown` in the generated code but not counted: one only the
+    baseline has, or one in a procedure whose own release doesn't call the function. It is counted now for each procedure that returns it, so a
+    project that fails on unknowns can now fail on it. One only the baseline has is known again once the baseline moves on to a release that types it.
+  - **A string cut by characters, or changed in case**, was claimed too short under some collations, so generated code refused
+    rows it should take. `LEFT(name, 3)` may be 24 bytes in a UTF-8 database, not 3. Its length is now SQL Server's, wherever
+    the string's collation is known: a project or a package records the database's, and a folder of scripts doesn't. There
+    `LEFT`, `RIGHT`, `SUBSTRING`, `STUFF`, `UPPER` and `LOWER` are now claimed longer in a procedure's own columns, and are
+    unknown inside another expression, a derived table or a view, so a value made from one may be unknown too, or no longer
+    surely non-null. A number or a date made directly from one, as in `TRY_CONVERT(int, RIGHT(code, 2))`, keeps its type.
+    **Declaring the database's collation brings those claims back**: set `"collation"` in the config file, to what
+    `SELECT DATABASEPROPERTYEX(DB_NAME(), 'Collation')` gives. Only a collation whose characters are wider keeps a length
+    longer than before, since SQL Server's is
+    ([decision 0243](decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md)).
   - **JSON text that may take another collation** was still read as JSON, and is now a string too. A parameter, a variable or an expression
     combined with a `varchar` column takes the column's collation, whose code page may turn a character into a quotation mark. It happens
     unless both are known to be of the database's collation, which a column read through a view, a derived table or a subquery isn't. Declare

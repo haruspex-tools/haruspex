@@ -66,7 +66,7 @@ public partial class FunctionTests
         // a column, a variable, a literal, or a CAST or CONVERT to a type of a stated length, COLLATE being no matter; of
         // anything else only the general bound is known, 8000, or 4000 when both strings are national. A NULL literal makes
         // the result NULL, so it bounds nothing. A literal maximum bounds it too, and the smaller bound holds.
-        var doc = Procedure("""
+        var doc = NarrowProcedure("""
             DECLARE @v varchar(7) = 'abc', @w nvarchar(3) = N'ab';
             SELECT EDIT_DISTANCE(s, 'ab') AS a, EDIT_DISTANCE(ns, N'abc') AS b, EDIT_DISTANCE(c, s) AS c, EDIT_DISTANCE(nc COLLATE Latin1_General_100_CI_AS, ns) AS d,
                    EDIT_DISTANCE(@v, 'a') AS e, EDIT_DISTANCE(@w, nc) AS f, EDIT_DISTANCE(CAST(s AS varchar(3)), 'a') AS g,

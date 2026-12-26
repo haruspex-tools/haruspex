@@ -255,7 +255,7 @@ split into parts along the constructs it covers. The families today:
 | Family | Unit tests | Observation tests | Fixture | Reference section |
 |---|---|---|---|---|
 | Statement flow | `StatementFlowTests` | `StatementFlowObservationTests` | `tests/fixtures/flow` | "The state", "Result sets are positional", "CTEs" |
-| Calls | `ExecTests` | `ExecObservationTests` | `tests/fixtures/calls` | "Calls" |
+| Calls | `ExecTests` | `ExecObservationTests`, `ResultSetGridTests` | `tests/fixtures/calls` | "Calls" |
 | Numbered procedures | `NumberedProcedureTests` | `NumberedProcedureObservationTests` | none | "Calls", [decision 0213](docs/decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md) |
 | Refinement | `RefinementTests` | `RefinementObservationTests` | `tests/fixtures/refine` | "Refinement" |
 | Writes | `DmlTests` | `DmlObservationTests`, `DdlTriggerObservationTests` | `tests/fixtures/dml` | "DML", "Triggers", "Cursors" |
@@ -268,6 +268,7 @@ split into parts along the constructs it covers. The families today:
 | CASE and its kin | `CaseTests` | `CaseObservationTests` | `tests/fixtures/cases` | "CASE, IIF, CHOOSE and NULLIF", "COALESCE and ISNULL over JSON" |
 | What the server folds | `FoldingTests`, `QueryLevelTests` | `FoldingObservationTests` | `tests/fixtures/folds` | "What the server folds" |
 | Built-in functions | `FunctionTests` | `FunctionObservationTests` | `tests/fixtures/funcs` | "Built-in functions", "Window functions" |
+| How long a string cut by characters is | `CharacterWidthTests` | `CutStringObservationTests` | `tests/fixtures/funcs` | "Lengths counted in characters", [decision 0243](docs/decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md) |
 | A call's clauses, and `COLLATE` | `FunctionTests` (`FunctionTests.Clauses.cs`), `ClauseTableTests` | `ClauseObservationTests` | `tests/fixtures/funcs` | "Clauses" |
 | Functions of a type haruspex has no scalar model of | `OpaqueFunctionTests` | `OpaqueFunctionObservationTests` | none | "Built-in functions", "Window functions" |
 | Table-valued functions | `TableFunctionTests` | `TableFunctionObservationTests` | `tests/fixtures/tabs` | "Table-valued functions" |
