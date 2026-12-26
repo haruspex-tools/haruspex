@@ -791,7 +791,11 @@ internal sealed partial class Typer(
     /// <param name="column">The column.</param>
     private Shape ColumnShape(ITable table, string named, Column column) => column.IsComputed
         ? new UnknownShape(IrUnknownReason.UnsupportedSqlType, $"{named}.{column.Name} is a computed column, which is not modelled yet.", column.At)
-        : SqlTypes.ToShape(SchemaRules.ColumnFacts(model, table, column), column.Type, column.At);
+        : SqlTypes.ToShape(SchemaRules.ColumnFacts(model, table, column), column.Type, column.At) switch
+        {
+            UnknownShape why when DefinitionReads.HasMethods(column.Type, model) => why with { HasMethods = true },
+            var shape => shape,
+        };
 
     /// <summary>
     /// The IR's reason for a binding problem. A reference form the binder does not model is an unsupported expression.

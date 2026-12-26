@@ -19,4 +19,10 @@ internal sealed record UnknownShape(IrUnknownReason Reason, string Detail, Sourc
 
     /// <summary>Whether it is a document that isn't known to be JSON, so that its reason already says what to write instead.</summary>
     public bool IsWrittenRaw { get; init; }
+
+    /// <summary>
+    /// Whether it is of a type that isn't modelled and has methods: <c>geography</c>, <c>geometry</c>, <c>hierarchyid</c> or a CLR type of the project's. It is of the value of that type
+    /// itself, and not of what an expression makes of it, which gives the same shape as its reason (<see cref="Value.AsOperand"/>).
+    /// </summary>
+    public bool HasMethods { get; init; }
 }

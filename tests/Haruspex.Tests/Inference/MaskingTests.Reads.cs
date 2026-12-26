@@ -290,6 +290,84 @@ public partial class MaskingTests
         Assert.True(Field(doc, "v").Type is IrJsonText { Content: not null });
     }
 
+    /// <summary>
+    /// A call in three parts is a function's of the database that has the source's name where the column's type has no methods, whatever the source: only a column known to be of
+    /// a type that has them makes it a method's. Observed: <c>A_column_whose_type_has_no_methods_does_not_hide_a_function_of_another_database</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet) AS s", "n", "doc")]
+    [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet) AS s", "n", "place")]
+    [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet) AS s", "n", "node")]
+    [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet) AS s", "n", "own")]
+    [InlineData("FROM (SELECT mis FROM (SELECT {0} AS mis FROM dbo.sheet) AS i) AS s", "n", "place")]
+    [InlineData("FROM (SELECT {0} AS mis) AS s", "1", "CAST('<a>1</a>' AS xml)")]
+    [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet) AS s", "CAST(node AS nvarchar(50))", "node")]
+    [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet) AS s", "CAST(place AS varbinary(max))", "place")]
+    [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet) AS s", "TRY_CONVERT(varchar(50), node)", "node")]
+    [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet) AS s", "DATALENGTH(place)", "place")]
+    [InlineData("FROM (SELECT {0} AS mis FROM dbo.sheet UNION ALL SELECT {0} FROM dbo.sheet) AS s", "n", "doc")]
+    [InlineData("FROM dbo.sheet AS o CROSS APPLY (SELECT o.{0} AS mis) AS s", "n", "doc")]
+    [InlineData("FROM (VALUES ({0})) AS s(mis)", "1", "CAST('<a>1</a>' AS xml)")]
+    [InlineData("FROM dbo.shows_{0} AS s", "n", "doc")]
+    [InlineData("FROM dbo.shows_{0} AS s", "n", "place")]
+    [InlineData("FROM dbo.gives_{0}() AS s", "n", "doc")]
+    [InlineData("FROM dbo.fills_{0}() AS s", "n", "doc")]
+    [InlineData("FROM @{0} AS s", "n", "doc")]
+    [InlineData("FROM #{0} AS s", "n", "doc")]
+
+    // Its type isn't kept there, which only claims less.
+    [InlineData("FROM #{0} AS s", "place", null)]
+    [InlineData("FROM (SELECT {0} AS mis) AS s", "CAST('POINT(1 2)' AS geography)", null)]
+    [InlineData("FROM OPENJSON(N'{{}}') WITH (mis {0} '$.mis') AS s", "int", null)]
+    [InlineData("FROM c AS s", "n", "doc")]
+    [InlineData("FROM dbo.sheet AS s CROSS APPLY (SELECT 1 AS one) AS o", "n", null)]
+    public void A_call_named_as_a_method_is_one_only_where_the_column_s_type_has_methods(string from, string without, string? with)
+    {
+        Assert.False(IsJson(without));
+        if (with is not null)
+            Assert.True(IsJson(with));
+
+        bool IsJson(string column)
+        {
+            string In(string sql) => string.Format(CultureInfo.InvariantCulture, sql, column);
+            var doc = InferProcedure.InferUnder("Latin1_General_100_CI_AS", "dbo.p",
+                ("rack.sql", "CREATE TABLE dbo.rack (id int NOT NULL PRIMARY KEY, m int MASKED WITH (FUNCTION = 'default()') NOT NULL);"),
+                ("own.sql", "CREATE TYPE dbo.own EXTERNAL NAME parts.Own;"),
+                ("sheet.sql", "CREATE TABLE dbo.sheet (id int NOT NULL PRIMARY KEY, n int NOT NULL, mis int NOT NULL, doc xml NOT NULL, place geography NOT NULL, node hierarchyid NOT NULL, own dbo.own NOT NULL);"),
+                ("views.sql", string.Join("\nGO\n", ((string[])["n", "doc", "place"]).Select(c => $"CREATE VIEW dbo.shows_{c} AS SELECT {c} AS mis FROM dbo.sheet;"))),
+                ("rows.sql", string.Join("\nGO\n", ((string[])["n int", "doc xml"]).Select(c => (Name: c.Split(' ')[0], Type: c.Split(' ')[1])).Select(c =>
+                    $"CREATE FUNCTION dbo.gives_{c.Name} () RETURNS TABLE AS RETURN (SELECT {c.Name} AS mis FROM dbo.sheet);\nGO\n"
+                    + $"CREATE FUNCTION dbo.fills_{c.Name} () RETURNS @r TABLE (mis {c.Type} NOT NULL) AS BEGIN INSERT @r SELECT {c.Name} FROM dbo.sheet; RETURN; END"))),
+                ("p.sql", $"""
+                    CREATE PROCEDURE dbo.p AS
+                    BEGIN
+                        DECLARE @n TABLE (mis int NOT NULL);
+                        DECLARE @doc TABLE (mis xml NOT NULL);
+                        CREATE TABLE #n (mis int NOT NULL);
+                        CREATE TABLE #doc (mis xml NOT NULL);
+                        CREATE TABLE #place (mis geography NOT NULL);
+                        {(from.Contains("FROM c ", StringComparison.Ordinal) ? In("WITH c AS (SELECT {0} AS mis FROM dbo.sheet)") : "")}
+                        SELECT JSON_OBJECT('x': LEN(CONCAT('a', s.mis.value('(/a)[1]', 'int')))) AS v {In(from)};
+                    END
+                    """));
+            return Field(doc, "v").Type is IrJsonText { Content: not null };
+        }
+    }
+
+    // Each gives a column that is never of a type with methods.
+    [Theory]
+    [InlineData("OPENJSON(N'{}')")]
+    [InlineData("STRING_SPLIT('a,b', ',')")]
+    [InlineData("GENERATE_SERIES(1, 2)")]
+    public void A_call_named_as_a_method_of_a_rowset_s_value_may_be_a_functions(string rowset)
+    {
+        var doc = InferProcedure.InferUnder("Latin1_General_100_CI_AS", "dbo.p",
+            ("rack.sql", "CREATE TABLE dbo.rack (id int NOT NULL PRIMARY KEY, m int MASKED WITH (FUNCTION = 'default()') NOT NULL);"),
+            ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', s.value.value('(/a)[1]', 'int')))) AS v FROM {rowset} AS s;"));
+
+        Assert.True(Field(doc, "v").Type is not IrJsonText { Content: not null });
+    }
+
     // The columns of a temporary table and a table variable are named by the server's collation, which nothing in the source tells.
     [Theory]
     [InlineData("t.MIS", "@t", true)]

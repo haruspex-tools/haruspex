@@ -71,7 +71,7 @@ internal sealed partial class Typer
     /// <summary>
     /// What a call may read that names a function where a column in scope has the schema's name (or, in a name of three parts, a source the database's and its
     /// column the schema's), whichever rule typed it: SQL Server calls the function where the column's type has no methods (observed:
-    /// <c>A_column_whose_type_has_no_methods_does_not_hide_a_function</c>). Null for a method, and for a function that reads no mask.
+    /// <c>A_column_whose_type_has_no_methods_does_not_hide_a_function</c>, <c>A_column_whose_type_has_no_methods_does_not_hide_a_function_of_another_database</c>). Null for a method, and for a function that reads no mask.
     /// </summary>
     private string? HiddenFunction(ScalarExpression expression, ReadScope scope)
     {
@@ -84,8 +84,8 @@ internal sealed partial class Typer
             RelationColumn { Relation: XmlNodesCall } => false,
             TableColumn { Column.Type: { } type } => !DefinitionReads.HasMethods(type, model),
 
-            // Its type isn't known here, so with one part the call may be a function's. With two, a database would have to have the source's name too.
-            _ => parts.Count == 1,
+            // With two parts it would be a function of the database that has the source's name, whatever the source is.
+            _ => !HasMethods(Column(column, scope)),
         };
         if (!hides)
             return null;
@@ -93,6 +93,12 @@ internal sealed partial class Typer
             ? summaries.ReadsMasked(function)
             : Taken($"{Text(call)}, a call of a function that isn't found,");
     }
+
+    /// <summary>
+    /// Whether a column's value is surely of a type that has methods. One of a type that isn't modelled is so only as the column gives it (an <see cref="OpaqueShape"/>): what an
+    /// expression makes of it has its reason and may be of another type.
+    /// </summary>
+    private static bool HasMethods(Value column) => TypeOf(column)?.Type == BuiltInType.Xml || column.Shape is OpaqueShape { Why.HasMethods: true };
 
     /// <summary>The masked column <paramref name="operand"/> comes from, read for that alone (<see cref="UnreadMask"/>); null when none.</summary>
     private string? MaskAlone(ScalarExpression operand, ReadScope scope)

@@ -530,6 +530,49 @@ public class MaskingObservationTests(SqlServerFixture server)
             [$"SELECT JSON_OBJECT('x': LEN(CONCAT('a', {call}))) AS r FROM {from}"]));
 
     /// <summary>
+    /// A call in three parts calls the function of the database that has the source's name where the column's type has no methods, whatever the source. Where the type
+    /// has them the server refuses the call as ambiguous (327).
+    /// </summary>
+    [Theory]
+    [InlineData("SELECT {2} AS r FROM (SELECT {3} AS mis) AS {0}")]
+    [InlineData("SELECT {2} AS r FROM (SELECT {3} AS mis UNION ALL SELECT {3}) AS {0}")]
+    [InlineData("SELECT {2} AS r FROM dbo.sheet CROSS APPLY (SELECT {3} AS mis) AS {0}")]
+    [InlineData("SELECT {2} AS r FROM (VALUES ({3})) AS {0}(mis)")]
+    [InlineData("SELECT {2} AS r FROM dbo.shows_{4} AS {0}")]
+    [InlineData("SELECT {2} AS r FROM dbo.gives_{4}() AS {0}")]
+    [InlineData("SELECT {2} AS r FROM dbo.fills_{4}() AS {0}")]
+    [InlineData("CREATE TABLE #t (mis {4} NOT NULL); INSERT #t VALUES ({3}); SELECT {2} AS r FROM #t AS {0}")]
+    [InlineData("DECLARE @t TABLE (mis {4} NOT NULL); INSERT @t VALUES ({3}); SELECT {2} AS r FROM @t AS {0}")]
+    [InlineData("SELECT {2} AS r FROM OPENJSON(N'{\"mis\":1}') WITH (mis {4} '$.mis') AS {0}", "int")]
+    [InlineData("WITH {0} AS (SELECT {3} AS mis) SELECT {2} AS r FROM {0}")]
+    public async Task A_column_whose_type_has_no_methods_does_not_hide_a_function_of_another_database(string query, string types = "int xml geography")
+    {
+        foreach (var type in types.Split(' '))
+        {
+            var value = type switch { "xml" => "CAST(N'<a>1</a>' AS xml)", "geography" => "CAST('POINT(1 2)' AS geography)", _ => "1" };
+            var read = await AcrossAsync(
+                "Latin1_General_100_CI_AS",
+                "Latin1_General_100_CI_AS",
+                [
+                    "CREATE TABLE dbo.rack (m int MASKED WITH (FUNCTION = 'default()') NOT NULL); INSERT dbo.rack VALUES (1);", "CREATE SCHEMA mis",
+                    "CREATE FUNCTION mis.value (@p varchar(100), @t varchar(100)) RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM dbo.rack); END",
+                    "CREATE FUNCTION mis.STAsText () RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM dbo.rack); END",
+                ],
+                [
+                    $"CREATE TABLE dbo.sheet (mis {type} NOT NULL); INSERT dbo.sheet VALUES ({value});", $"CREATE VIEW dbo.shows_{type} AS SELECT mis FROM dbo.sheet",
+                    $"CREATE FUNCTION dbo.gives_{type} () RETURNS TABLE AS RETURN (SELECT mis FROM dbo.sheet)",
+                    $"CREATE FUNCTION dbo.fills_{type} () RETURNS @r TABLE (mis {type} NOT NULL) AS BEGIN INSERT @r VALUES ({value}); RETURN; END",
+                ],
+                [
+                    query.Replace("{2}", $"JSON_OBJECT('x': LEN(CONCAT('a', {{0}}.mis.{(type == "geography" ? "STAsText()" : "value('(/a)[1]', 'int')")})))", StringComparison.Ordinal)
+                        .Replace("{3}", value, StringComparison.Ordinal).Replace("{4}", type, StringComparison.Ordinal),
+                ]);
+
+            Assert.Equal((type, type == "int" ? "r: [xxxx]" : "! 327"), (type, string.Join(" | ", read.Split(" | ").Select(r => r.Replace("[xxxx];[xxxx]", "[xxxx]", StringComparison.Ordinal)))));
+        }
+    }
+
+    /// <summary>
     /// What a caller without <c>UNMASK</c>, in both databases, reads from one that refers to another; <c>{0}</c> is the other's name, and <c>{1}</c> the same letters in another case.
     /// </summary>
     private async Task<string> AcrossAsync(string collation, string otherCollation, string[] there, string[] setup, string[] queries)
