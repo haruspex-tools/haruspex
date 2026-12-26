@@ -970,7 +970,8 @@ is observed in `tests/Haruspex.DifferentialTests/ExecObservationTests.ResultSets
   the reason `nullable-column`. The callee's own column proves nothing of the declared one: a conversion is between them.
 - **A string column takes the database's collation**, or its own `COLLATE`
   (`A_declared_string_column_takes_the_databases_collation_unless_it_says_another`). It changes no value's type, so the IR
-  doesn't record it.
+  doesn't record it. It decides how many bytes a
+  character takes, which only a warning reads (below).
 - **`AS OBJECT` and `AS TYPE`** declare a table's or a table type's columns: their names, types and `NOT NULL`, as the
   server's metadata gives them; a CHECK constraint is not enforced on what arrives, so it gives no facet
   (`As_object_and_as_type_take_the_columns_of_a_table_or_a_table_type_and_as_for_xml_one_ntext_column`). A view's or a
@@ -1006,9 +1007,15 @@ What becomes of each type sent through each declared one is `SentConversion`'s, 
 server may fold to a constant NULL, which converts to any type (`Typer.ConstantNulls.cs`;
 `A_constant_null_and_a_path_not_taken_fail_no_call_and_any_other_null_does`). Such are a NULL written in the column, a `TRY_CAST` of a constant that
 doesn't convert, a column of a derived table, CTE or `VALUES` list that nothing gives a type, and the left query's column of an `EXCEPT` or `INTERSECT`.
-A table's column, a variable, an aggregate and a window function never are, whatever they hold. A nullable expression no rule there names is warned of nothing either. Lengths are compared as declared, so text
-cut only because its characters take more bytes in the declared column's code page isn't reported
-(`Text_through_a_type_as_long_as_its_own_is_cut_only_where_its_characters_take_more_bytes_in_the_declared_code_page`).
+A table's column, a variable, an aggregate and a window function never are, whatever they hold. A nullable expression no rule there names is warned of nothing either.
+
+Text may be cut by a `varchar` as long as its own, since one unit of its length may take more bytes in the declared column's collation: 3 in UTF-8,
+and 2 in a double-byte code page (`Each_code_page_takes_as_many_bytes_for_a_character_as_haruspex_allows`). So the callee's length is multiplied by
+those (`SentConversion.BytesThatCut`), and where the product is longer the warning says that the value may be cut
+(`Text_is_cut_by_the_bytes_of_the_declared_collation_where_haruspex_says_it_may_be`). Both collations have to be known, but for national text, where
+the declared column's is enough. A value known exactly is counted by its own characters: its bytes in UTF-8, and in a double-byte code page 1 for each ASCII
+character and 2 for any other. Some others take 1 there, such as a half-width katakana or an `é`, which becomes an `e`, so such a value may be warned of though the
+server cuts nothing (`A_literal_whose_characters_take_one_byte_in_a_double_byte_page_is_warned_of_though_it_is_not_cut`).
 
 ### `INSERT … EXEC`
 
