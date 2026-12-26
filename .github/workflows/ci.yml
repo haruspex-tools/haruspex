@@ -99,15 +99,41 @@ jobs:
       - run: dotnet test --no-build --configuration Release --project tests/Haruspex.Tests/Haruspex.Tests.csproj
 
   differential:
-    name: Differential tests
+    name: Differential tests (${{ matrix.part }} of 3)
     # What haruspex infers, checked against a real SQL Server. On Linux alone: SQL Server's image is Linux and x64 only,
     # Windows runners' Docker runs Windows containers, and macOS runners have none. A job of its own, beside the unit tests:
     # when one job on Linux ran both, it was cut off three times in December 2026 in the middle of its tests, at limits of 30
     # and 45 minutes.
+    #
+    # It runs in three parts, each with a SQL Server of its own. In one part it took 33 to 51 minutes on 24 Dec 2026, and was
+    # cut off at 60 two days later. xunit runs the tests of a class one after another, and a class for each processor at once, so
+    # a part takes at least as long as its longest class: the first part is one class. On four threads of a faster machine the
+    # parts' tests took 22, 13 and 10 minutes.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: ubuntu-latest
     # Includes pulling the SQL Server image (about 1.5 GB). Set high for the same reason as the job above.
     timeout-minutes: 60
     env:
+      PART: ${{ matrix.part }}
+      # The classes of the first two parts, by full name, written here alone. The third part runs every class that isn't
+      # listed, so a new class is run without a change here. DifferentialPartsTests checks that each name is a class's, once.
+      PART_1: >-
+        Haruspex.DifferentialTests.BindingObservationTests
+      PART_2: >-
+        Haruspex.DifferentialTests.CastGridTests
+        Haruspex.DifferentialTests.CutStringObservationTests
+        Haruspex.DifferentialTests.FoldingObservationTests
+        Haruspex.DifferentialTests.FunctionObservationTests
+        Haruspex.DifferentialTests.GeneratedFunctionTests
+        Haruspex.DifferentialTests.MssqlFunctionTests
+        Haruspex.DifferentialTests.ParameterObservationTests
+        Haruspex.DifferentialTests.RefusedConversionObservationTests
+        Haruspex.DifferentialTests.RefusedNameObservationTests
+        Haruspex.DifferentialTests.ResultSetGridTests
+        Haruspex.DifferentialTests.StatementFlowObservationTests
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
       # Fail, rather than skip, the tests that run the generated modules against real output if Node is missing.
@@ -136,9 +162,16 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: tests/emit-check
 
-      - run: >-
-          dotnet test --no-build --configuration Release
-          --project tests/Haruspex.DifferentialTests/Haruspex.DifferentialTests.csproj
+      # Each test is listed as it ends, with its time, so that a run cut off shows whether its tests were still ending.
+      # xunit's --long-running would name one that doesn't end, but `dotnet test` doesn't show what it says.
+      - run: |
+          read -ra first <<< "$PART_1"
+          read -ra second <<< "$PART_2"
+          classes=(--filter-not-class "${first[@]}" "${second[@]}")
+          if [ "$PART" = 1 ]; then classes=(--filter-class "${first[@]}"); fi
+          if [ "$PART" = 2 ]; then classes=(--filter-class "${second[@]}"); fi
+          dotnet test --no-build --configuration Release --output Detailed \
+            --project tests/Haruspex.DifferentialTests/Haruspex.DifferentialTests.csproj "${classes[@]}"
 
   build:
     name: Build

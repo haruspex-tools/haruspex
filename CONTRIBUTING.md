@@ -58,8 +58,9 @@ dotnet format
 ```
 
 CI builds and runs the unit tests on Windows, macOS and Linux, since haruspex must write the same bytes on each; the
-differential tests run on Linux alone, where SQL Server's container does. It also compiles the command line ahead of time for
-each platform (Native AOT, `-p:HaruspexNativeAot=true`), so a change that breaks trimming or AOT fails there, runs each
+differential tests run on Linux alone, where SQL Server's container does, in three parts at once, each with a server of its
+own. A new test class runs in the third part unless `ci.yml` lists it for another. CI also compiles the command line ahead of
+time for each platform (Native AOT, `-p:HaruspexNativeAot=true`), so a change that breaks trimming or AOT fails there, runs each
 binary once on the example application, checks that each Linux binary needs no newer glibc and no higher x86-64 level than
 [packaging/npm](packaging/npm/README.md) says, and keeps it, with the licences that go with it, as an artifact of the run. From
 those binaries it packs the npm tarballs ([packaging/npm](packaging/npm/README.md)), installs them into an empty project on
