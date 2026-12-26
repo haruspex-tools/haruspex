@@ -54,7 +54,7 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
 
         // Values taken together.
         "ISNULL(g.d, 0)", "ISNULL(g.v, g.nv)", "ISNULL(g.dd, NULL)", "ISNULL(g.dt, '2020-01-01')", "COALESCE(g.i, g.d)", "COALESCE(g.v, g.nv)", "COALESCE(g.v, g.nvm)", "COALESCE(NULL, g.dd)", "COALESCE(g.dd, g.dt)", "COALESCE(g.i, g.f)",
-        "CASE WHEN g.i = 1 THEN g.dd END", "CASE WHEN g.i = 1 THEN g.i ELSE g.d END", "CASE g.i WHEN 1 THEN NULL WHEN 2 THEN g.v ELSE g.nv END", "IIF(g.i = 1, g.dt2, g.dt)", "IIF(g.i = 1, NULL, g.g)", "NULLIF(g.d, 0)", "NULLIF(g.dd, g.dt)",
+        "CASE WHEN g.i = 1 THEN g.dd END", "CASE WHEN g.i = 1 THEN g.i ELSE g.d END", "CASE g.i WHEN 1 THEN NULL WHEN 2 THEN g.v ELSE g.nv END", "IIF(g.i = 1, g.dt2, g.dt)", "IIF(g.i = 1, NULL, g.g)", "NULLIF(g.d, 0)", "NULLIF(g.dd, g.dt)", "NULLIF(5, g.i)", "NULLIF(300, NULL)", "NULLIF(2147483648, g.i)",
         "CASE WHEN g.i = 1 THEN g.bt ELSE g.i END", "CASE WHEN g.i = 1 THEN g.v ELSE g.i END", "CASE WHEN g.i = 1 THEN g.v ELSE g.dt END", "CASE WHEN g.i = 1 THEN g.b ELSE g.b END", "COALESCE(g.m, g.d)", "COALESCE(g.t, g.v)", "COALESCE(g.x, NULL)",
 
         // Functions.

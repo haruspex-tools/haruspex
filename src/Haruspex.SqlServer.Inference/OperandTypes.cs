@@ -245,7 +245,7 @@ internal sealed class OperandTypes(Summaries summaries)
             SearchedCaseExpression searched => Chain([.. searched.WhenClauses.Select(w => w.ThenExpression), .. Given(searched.ElseExpression)], scope, binder),
             SimpleCaseExpression simple => Chain([.. simple.WhenClauses.Select(w => w.ThenExpression), .. Given(simple.ElseExpression)], scope, binder),
             IIfCall iif => Chain([iif.ThenExpression, iif.ElseExpression], scope, binder),
-            NullIfExpression nullIf => First(nullIf.FirstExpression, scope, binder),
+            NullIfExpression nullIf => Typer.SmallestInteger(nullIf.FirstExpression) is { } smallest ? new OperandType(smallest, false) : First(nullIf.FirstExpression, scope, binder),
             AtTimeZoneCall => new OperandType(new ScalarType(BuiltInType.DateTimeOffset, Precision: 7), false),
             FunctionCall call when Called(call) is { } function => Declared(function.Returns),
             _ => Called(expression, scope, binder),

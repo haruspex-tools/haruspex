@@ -361,8 +361,16 @@ internal sealed partial class Typer
         if (Strip(nullIf.FirstExpression) is NullLiteral)
             return NotModelled(nullIf, "NULLIF of the NULL literal is an error.");
         var value = Expression(nullIf.FirstExpression, Through(nullIf, nullIf.FirstExpression, scope));
-        if (Strip(nullIf.SecondExpression) is NullLiteral || value.Shape is UnknownShape)
+        if (value.Shape is UnknownShape)
             return value;
+        var smallest = SmallestInteger(nullIf.FirstExpression);
+        if (Strip(nullIf.SecondExpression) is NullLiteral)
+        {
+            return smallest is not null && LiteralOf(nullIf.FirstExpression) is var (literal, negative)
+                ? OwnValue(Typed(smallest, value.NullableBecause, nullIf), NumberValue(literal.Value.TrimStart('+'), negative), literal)
+                : value;
+        }
+
         if (value.IsLiveJson)
             return NotModelled(nullIf, "over JSON, NULLIF nests as text in FOR JSON but as JSON in json_object (observed), which one shape can't say.").Marked(neverRaw: false, surelyJson: true);
 
@@ -374,18 +382,34 @@ internal sealed partial class Typer
         var because = NullReasons.Join(value.NullableBecause, [new IrNullReason(IrNullRule.NullWhenEqual, At(nullIf).ToString())]);
         if (value.Shape is JsonTextShape)
             return new Value(value.Shape, because);
-        if (LiteralOf(nullIf.FirstExpression) is ({ } literal and IntegerLiteral, var negative)
-            && long.TryParse(literal.Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
-        {
-            n = negative ? -n : n;
-            var smallest = n is >= byte.MinValue and <= byte.MaxValue ? BuiltInType.TinyInt : n is >= short.MinValue and <= short.MaxValue ? BuiltInType.SmallInt : BuiltInType.Int;
-            return Typed(ScalarType.Of(smallest), because, nullIf);
-        }
+        if (smallest is not null)
+            return Typed(smallest, because, nullIf);
 
         // Folded only when neither argument is never constant (observed:
         // Only_expressions_over_literals_are_folded_when_a_type_is_derived).
         var never = NeverConstant(nullIf.FirstExpression) || NeverConstant(nullIf.SecondExpression);
         return value with { NullableBecause = because, Digits = never ? IntDigits.OfType : IntDigits.Foldable([value.Digits]) };
+    }
+
+    /// <summary>
+    /// The smallest integer type that holds an integer literal, signed or not, which is the type of a NULLIF whose first argument it
+    /// is; null for any other expression, and for an integer that int can't hold, whose type is <c>numeric</c>.
+    /// </summary>
+    internal static ScalarType? SmallestInteger(ScalarExpression expression)
+    {
+        if (LiteralOf(expression) is not ({ } literal and IntegerLiteral, var negative)
+            || !long.TryParse(literal.Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
+        {
+            return null;
+        }
+
+        return (negative ? -n : n) switch
+        {
+            >= byte.MinValue and <= byte.MaxValue => ScalarType.Of(BuiltInType.TinyInt),
+            >= short.MinValue and <= short.MaxValue => ScalarType.Of(BuiltInType.SmallInt),
+            >= int.MinValue and <= int.MaxValue => ScalarType.Of(BuiltInType.Int),
+            _ => null,
+        };
     }
 
     // ---- COALESCE and ISNULL over JSON ----------------------------------------------------------------------------------

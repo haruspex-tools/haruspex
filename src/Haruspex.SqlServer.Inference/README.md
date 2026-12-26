@@ -1968,7 +1968,7 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
 - **`NULLIF(a, b)`** is `a`, unchanged, or NULL when `a` and `b` compare equal (`null-when-equal`): `a`'s type and facets, a CHECK set
   included. `a`'s type, except that an integer literal `a` is the smallest integer type that holds it, `tinyint` for `1`,
   `smallint` for `-1` or `1000` (`Nullif_is_its_first_arguments_type_but_an_integer_literal_is_the_smallest_integer_holding_it`;
-  everywhere else such a literal is `int`). With the `NULL` literal as `b` nothing is equal, and it is `a`. Of the `NULL`
+  everywhere else such a literal is `int`). With the `NULL` literal as `b` nothing is equal, and it is `a`, of the same type. Of the `NULL`
   literal it is error 4151, which is not modelled. Over JSON text it is that text or NULL, text wherever it nests
   (`Nullif_over_json_text_is_text_or_null_in_every_context`). Over live JSON it nests as text in FOR JSON but as JSON in
   `json_object`, which one shape can't say, so it is unknown.

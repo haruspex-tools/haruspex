@@ -161,7 +161,9 @@ public class CaseTests
         // first argument's, unchanged, so a CHECK set survives; with a NULL second argument nothing ever equals it.
         var doc = Procedure("""
             SELECT NULLIF(x, 1.5) AS a, NULLIF(short, N'x') AS b, NULLIF(label, '') AS c, NULLIF(status, 'open') AS d,
-                   NULLIF(1, x) AS e, NULLIF(1000, x) AS f, NULLIF(100000, x) AS g, NULLIF(-1, x) AS h, NULLIF(label, NULL) AS i
+                   NULLIF(1, x) AS e, NULLIF(1000, x) AS f, NULLIF(100000, x) AS g, NULLIF(-1, x) AS h, NULLIF(label, NULL) AS i,
+                   NULLIF(255, NULL) AS j, NULLIF(256, (NULL)) AS k, NULLIF(+5, NULL) AS l, NULLIF(-1, NULL) AS m, NULLIF(32768, NULL) AS n,
+                   NULLIF(2147483648, NULL) AS o, NULLIF(1 + 1, NULL) AS p, NULLIF(2147483648, x) AS q
             FROM dbo.t;
             """);
         Assert.Equal("int nullable-column null-when-equal", Typed(doc, "a"));
@@ -174,6 +176,18 @@ public class CaseTests
         Assert.Equal("int null-when-equal", Typed(doc, "g"));
         Assert.Equal("smallint null-when-equal", Typed(doc, "h"));
         Assert.Equal("varchar(8)", Typed(doc, "i"));
+        Assert.Equal("tinyint", Typed(doc, "j"));
+        Assert.Equal("smallint", Typed(doc, "k"));
+        Assert.Equal("tinyint", Typed(doc, "l"));
+        Assert.Equal("smallint", Typed(doc, "m"));
+        Assert.Equal("int", Typed(doc, "n"));
+        Assert.Equal("numeric(10,0)", Typed(doc, "o"));
+        Assert.StartsWith("int", Typed(doc, "p"), StringComparison.Ordinal);
+        Assert.Equal("numeric(10,0) null-when-equal", Typed(doc, "q"));
+
+        // The literal's own value is kept, sign and all.
+        Assert.Equal(["5"], ((IrScalar)Field(doc, "l").Type).Facets?.Values?.Items.Select(i => i.Text));
+        Assert.Equal(["-1"], ((IrScalar)Field(doc, "m").Type).Facets?.Values?.Items.Select(i => i.Text));
     }
 
     // ---- branches refine --------------------------------------------------------------------------------------------
