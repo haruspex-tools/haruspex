@@ -316,6 +316,9 @@ examples of what 0.1.0 does, not all of it:
   failed with error 13608. The key's type no longer allows null where that read is certain to run, and JSON declared to allow it is warned of (HAR2107). To let a caller send null, make the
   path lax, which gives NULL for it. A string parameter is as before, since the same column gives NULL there
   ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **With a baseline, the count of unknowns** may be lower. An unknown inside a value that is unknown as a whole in the other database, or in the other of two
+  objects at one path, was counted though the combined types have no such place. Where `check` prints or tests the count, expect the lower one: no unknown the types have is left out
+  ([decision 0223](decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)).
 - **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
   refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there
   too, so a value of neither, with one's nested key and a value the key can't hold, was accepted before and is refused.
