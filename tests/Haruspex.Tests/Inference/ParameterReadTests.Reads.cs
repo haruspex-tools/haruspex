@@ -141,8 +141,7 @@ public partial class ParameterReadTests
     {
         const string Same = "SELECT n FROM OPENJSON(@p) WITH (n int '$.n'); ";
 
-        // As far along as the same statement under IF, since where a read is written is part of why a value may be null.
-        var baseline = Infer(Same + new string(' ', Perhaps.Length - Certainly.Length) + Certainly);
+        var baseline = Infer(Same + Certainly);
         var candidate = Infer(Same + Perhaps);
 
         var combined = IrCombination.Of(baseline, candidate, new IrFitOptions()).Document;

@@ -300,6 +300,10 @@ examples of what 0.1.0 does, not all of it:
   now, less what a read certain to run fails on, so its type is wider: code that takes the parameter's type may have to narrow it. To hold
   the key to a type of your own, declare the parameter's JSON under [`parameters`](configuration.md#json-a-parameter-takes-parameters)
   ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **With a baseline, a parameter whose JSON haruspex infers** was a plain string wherever a read of it had only moved to another line or been worded
+  another way, so an edit elsewhere in the file could lose its type. It keeps the type now where both databases take the same JSON, so generated
+  code takes an object there, or an array, and no longer a string of JSON: pass the value itself. A key that only one of the two lets be null
+  still makes the parameter a string ([decision 0253](decisions/0253-each-key-of-a-parameter-s-json-lists-its-reads.md)).
 - **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
   refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there
   too, so a value of neither, with one's nested key and a value the key can't hold, was accepted before and is refused.

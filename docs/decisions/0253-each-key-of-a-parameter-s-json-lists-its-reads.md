@@ -19,7 +19,9 @@ the field's `reads` (0.49).
 - **A list left out says that the reads aren't given**, never that there are none. An array's items that a column at `'$'` reads are no key, so
   their reads aren't given. `generate --baseline` leaves it out where the two databases
   read a key differently and its type is the same in both. The type is kept, since a string in the parameter's place would accept the same
-  values and lose the keys and types too.
+  values and lose the keys and types too. Where a null reason's place or words alone differ, the type is kept as well, with the later
+  database's: adding a `COLLATE` or an `IF` changes the words or the place of a read, and moving the procedure down its file changes the place.
+  Whether a value may be null is still compared, so a strict read put under an `IF`, which may then not refuse a null, leaves the parameter a string.
 - **A key read another way at the same type is a change** the comparison reports (`IrChangeKind.ReadsChanged`). It breaks no caller's code, since the type
   the caller sends is the same. It can break a call, or lose a value, in one direction: where a read that kept the value is gone, narrower
   or may no longer run, or where a read is added or becomes certain that fails on it. A key read as `int` and `varchar(50)` keeps `true`

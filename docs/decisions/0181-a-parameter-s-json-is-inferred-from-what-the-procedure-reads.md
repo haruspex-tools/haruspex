@@ -143,7 +143,8 @@ The check isn't complete. Four consequences of the rule accept rather than refus
   exactly (`A_bigint_past_two_to_the_53_is_refused_as_a_number_and_taken_as_its_digits`).
 
 **Combining with a baseline.** The combined parameter keeps the inferred content only where baseline and candidate infer the
-same content, with every type it reaches equal; otherwise it has none, and the parameter is a string, which accepts both.
+same content, with every type it reaches equal but for the place and the words of its null reasons and for how a key is read
+([decision 0253](0253-each-key-of-a-parameter-s-json-lists-its-reads.md)); otherwise it has none, and the parameter is a string, which accepts both.
 `contentNotInferred` is kept only where neither side infers content. `check` reports a change to inferred content at the
 parameter's JSON, as for a field: a key that becomes required is a change of its presence (`IrComparison`). `IrFit`, which judges whether an application built against a baseline still
 fits, judges a change to the content under `check --baseline` by a value the baseline admits and the database refuses
