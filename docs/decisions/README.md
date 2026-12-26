@@ -214,6 +214,7 @@ no record was deleted to make them.
 | [0248](0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md) | 24 Dec 2026 | A name is claimed only where each catalog collation agrees |
 | [0249](0249-a-document-is-json-only-where-no-value-may-be-written-raw.md) | 24 Dec 2026 | A document is JSON only where no value may be written raw |
 | [0250](0250-advice-is-given-for-the-place-as-well-as-the-reason.md) | 24 Dec 2026 | Advice is given for the place as well as the reason |
+| [0255](0255-what-a-script-renames-is-doubted-not-followed.md) | 26 Dec 2026 | What a script renames is doubted, not followed |
 
 ## Writing a record
 

@@ -283,6 +283,10 @@ examples of what 0.1.0 does, not all of it:
   ignores accents, may be unknown now. The database may compare its names by another collation than its own, and most sources don't
   say. Give it as [`catalogCollation`](configuration.md#the-collation-of-the-databases-names-catalogcollation), or write the name
   as it is declared ([decision 0248](decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)).
+- **An object that a script renames or moves**, by `sp_rename`, `sp_changeobjectowner` or `ALTER SCHEMA … TRANSFER`, is unknown, and so is one
+  declared under the name it is given. Before, both were claimed from their `CREATE`, which was wrong once the script had run. Write the change into
+  the `CREATE`. Where the old name is in a variable, everything in the project is unknown: write it as a literal
+  ([decision 0255](decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
 - **A constraint, key, column, table or module that a script disables, masks, changes or drops by another spelling** (a space at the
   end, or an accent or a case the database's collation may ignore) loses the claim that rested on it. The script was taken for one
   about nothing.

@@ -213,6 +213,7 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   any object that has the new name, unless the script renames an object aside and then creates the one of its name. One whose
   old name is in a variable may be of any object, so nothing the source defines is claimed. What a script's other dynamic SQL does to a
   definition is not followed, nor what a body renames by a name in a variable, so a claim that rests on that definition may be wrong.
+  Why: [decision 0255](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0255-what-a-script-renames-is-doubted-not-followed.md).
   Either does count where it may make an object again by another spelling of its name
   ([decision 0248](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)).
   In a module's body, a query file or a deployment script such statements do count, dynamic SQL where its text is all literals

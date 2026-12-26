@@ -198,7 +198,7 @@ A one-part name is looked for in the names the body has defined first, and in th
 
    A body of the project may also make or take away a name when it runs, and it may run before or after any other: a `DROP` of
    any object, `CREATE TABLE`, `SELECT … INTO`, `CREATE SYNONYM`, `CREATE SEQUENCE`, `CREATE TYPE`, `CREATE XML SCHEMA
-   COLLECTION`, `ALTER SCHEMA … TRANSFER`, or `sp_rename` with literal arguments. Each is a `NameChange` in the model
+   COLLECTION`, `ALTER SCHEMA … TRANSFER`, `sp_rename` or `sp_changeobjectowner`. Each is a `NameChange` in the model
    (`NameChanges`, read by `WeakeningStatements` before the model is settled), in one of three sets of names: objects, types and
    XML schema collections. Where the search for a name may look in the schema a change names, before or at the schema where the
    name is found, `SchemaNames.Resolve` gives `ChangedName`, and a read of it is unknown with the change in words
@@ -210,6 +210,12 @@ A one-part name is looked for in the names the body has defined first, and in th
    `A_name_a_body_makes_or_drops_without_a_schema_is_the_callers`,
    `A_table_a_batch_makes_without_a_schema_is_the_callers_and_is_read_in_place_of_dbos`). A change of a column's name, by
    `sp_rename … 'COLUMN'`, is a change of its table, and of a check's or a key's name a change of what may be disabled.
+
+   A script's own rename or transfer is a `NameChange` too, and so is a deployment script's. Each runs once, with the deployment, so it
+   changes a name with a schema by itself, both the name it takes and the one it gives, and the object declared under either has a
+   `Redefinition` (`Moves`). What it leaves isn't worked out, since the statement may fail and the script go on. An object a script sets
+   aside before it creates the one of its name is the exception (`SetAside`). A name in a variable may be any: `NameChange.Name` is then null
+   ([decision 0255](../decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
 
 Each thing a FROM can read that is not a table of the schema is a `RelationSymbol`: a `CommonTable`, a `DerivedTable` (with its
 query, bound), a `ValuesTable`, a `ViewRelation`, a `TableFunctionCall`, an `XmlNodesCall` (XML's `nodes()`, which the
