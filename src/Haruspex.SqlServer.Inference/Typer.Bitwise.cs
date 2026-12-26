@@ -32,6 +32,8 @@ internal sealed partial class Typer
         };
         if (symbol is null)
             return NotModelled(binary, "this operator is not modelled yet.");
+        if (IsNullLiteral(binary.FirstExpression) || IsNullLiteral(binary.SecondExpression))
+            return NotModelled(binary, "this operator is not modelled yet.");
 
         var left = Expression(binary.FirstExpression, scope);
         var right = Expression(binary.SecondExpression, scope);

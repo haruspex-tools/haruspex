@@ -226,7 +226,7 @@ internal sealed partial class Typer
             offsetBecause = offset.NullableBecause;
         }
 
-        if (parameters.Count < 3 || Strip(parameters[2]) is NullLiteral)
+        if (parameters.Count < 3 || IsNullLiteral(parameters[2]))
         {
             EquatableArray<IrNullReason> edge = itself ? [] : [new IrNullReason(IrNullRule.WindowEdge, At(call).ToString())];
             return value.WithNullableBecause([.. value.NullableBecause, .. edge, .. offsetBecause]);

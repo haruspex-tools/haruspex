@@ -248,7 +248,7 @@ public partial class ResultSetGridTests(SqlServerFixture server)
     private static readonly string[] Unsaid =
     [
         "SELECT CAST(NULL AS int) AS x INTERSECT SELECT 5",
-        "SELECT NULL AS x UNION SELECT NULL", "SELECT d.x FROM (SELECT NULL + 1 AS x) AS d", "SELECT JSON_QUERY(g.doc, '$.k') AS x FROM dbo.g AS g", "JSON_QUERY(g.name, '$.a')",
+        "SELECT d.x FROM (SELECT NULL + 1 AS x) AS d", "SELECT JSON_QUERY(g.doc, '$.k') AS x FROM dbo.g AS g", "JSON_QUERY(g.name, '$.a')",
         "DECLARE @t TABLE (i int, x AS CAST(NULL AS int)); INSERT INTO @t VALUES (1); SELECT t.x FROM @t AS t",
     ];
 

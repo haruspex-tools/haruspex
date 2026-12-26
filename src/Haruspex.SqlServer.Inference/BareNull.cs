@@ -101,11 +101,9 @@ internal static class BareNull
         var second = part(binary.SecondExpression);
         if (second is false)
             return false;
-        if (OperandTypes.SignsWithin(binary))
-            return null;
         var both = All([second, part(OperandTypes.Unsigned(binary))]);
-        if (both is not true)
-            return both;
+        if (both is not true || OperandTypes.SignsWithin(binary))
+            return both is true ? null : both;
         return binary.BinaryExpressionType switch
         {
             BinaryExpressionType.BitwiseAnd or BinaryExpressionType.BitwiseOr or BinaryExpressionType.BitwiseXor or BinaryExpressionType.LeftShift or BinaryExpressionType.RightShift => null,

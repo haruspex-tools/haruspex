@@ -105,7 +105,7 @@ internal sealed partial class Typer
         bool Read(ScalarType? t) => t is not null && (call is FunctionCall
             ? t.IsInteger || t.IsDecimal
             : ConversionChart.Of(t.Type, BuiltInType.Int) == ConversionKind.Implicit);
-        if (others.Select((e, i) => Strip(e) is NullLiteral || Read(TypeOf(values[i + 1]))).Any(ok => !ok))
+        if (others.Select((e, i) => IsNullLiteral(e) || Read(TypeOf(values[i + 1]))).Any(ok => !ok))
             return NotModelled(call, "SQL Server refuses a start or a length of this type.");
 
         long? literalLength = null;

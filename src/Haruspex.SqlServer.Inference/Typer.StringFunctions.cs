@@ -186,9 +186,9 @@ internal sealed partial class Typer
         var (values, unknown) = Arguments(call.Parameters, scope);
         if (unknown is not null)
             return unknown;
-        var replacement = Strip(call.Parameters[3]) is NullLiteral ? null : StringOf(values[3]);
+        var replacement = IsNullLiteral(call.Parameters[3]) ? null : StringOf(values[3]);
         if (StringOf(values[0]) is not { } text || IntegerOf(values[1]) is null || IntegerOf(values[2]) is null
-            || (replacement is null && Strip(call.Parameters[3]) is not NullLiteral))
+            || (replacement is null && !IsNullLiteral(call.Parameters[3])))
         {
             return NotModelled(call, "STUFF of a value that is not a string, or at a position that is not an integer, is not modelled.");
         }

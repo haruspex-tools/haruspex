@@ -2082,6 +2082,25 @@ observed in each position before it was typed (`CaseObservationTests`):
   as `COALESCE` (`Without_its_array_wrapper_the_subquery_is_text_in_coalesce_and_isnull_until_json_query`).
 - In a rowset each is `nvarchar(max)` text (`In_a_rowset_coalesce_and_isnull_over_json_are_nvarchar_max_text`), as any JSON is.
 
+## A column that is only `NULL`
+
+SQL Server gives no type to a column of a query that is only `NULL`: what reads it takes it for the `NULL` literal, so over
+`(SELECT NULL AS n) AS d`, `ISNULL(d.n, 'abc')` is a `varchar(3)`. `BareNull` says which expressions are one, each observed at compatibility 100,
+130 and 170 (`A_column_that_is_only_null_is_the_null_literal_to_what_reads_it_unless_something_gives_it_a_type`):
+
+- `NULL`, in parentheses or signed, and `~` or an arithmetic operator of nothing but such values. A minus before such a column makes an `int`.
+- `ISNULL`, `CHOOSE`, `GREATEST` and `LEAST` of nothing else, and a `NULLIF` whose first argument is one.
+- `COALESCE`, `CASE` and `IIF` of nothing else. Where no value of one is a column, the server refuses it (4127, 8133), as it does a `NULLIF` (4151).
+- A column of a derived table, a CTE, a `VALUES` list or a set operation where every query or row gives one, and one that a star, a `PIVOT` or an
+  `UNPIVOT` passes on.
+
+A result set sends one as an `int` that is null. A view, an inline function, a scalar subquery and a recursive CTE give their column as an `int`, and
+every other function and any conversion gives a type.
+
+`Typer.NullColumns.cs` finds such columns as each expression is read, and each rule for a `NULL` written then holds for them, what folds included
+(`A_column_that_is_only_null_is_typed_as_the_null_literal_is`). One rule differs: `CONCAT` counts one character for the column and none for the
+literal, so `CONCAT(d.n, 'abc')` is a `varchar(4)`. An operator with one such value and one with a type isn't typed yet.
+
 ## What the server folds
 
 Constant folding is the compiler's rewriting of an expression whose value it can work out into that value. SQL Server does it
@@ -2093,8 +2112,8 @@ these are modelled. Each was observed at every compatibility level from 130 to 1
 
 **When it derives a type**, the server folds only expressions over literals
 (`Only_expressions_over_literals_are_folded_when_a_type_is_derived`): `21`, `NULLIF(21, 0)`, `IIF(1 = 1, 5, 70)`,
-`COALESCE(NULL, 21)`, each counting the digits of the literal it folds to. A column of any source, a derived table's, a CTE's,
-a view's or a one-row `VALUES` list's literal included, a variable, a parameter and a subquery are never folded, and
+`COALESCE(NULL, 21)`, each counting the digits of the literal it folds to. A column that is only `NULL` folds as `NULL` does (see "A column
+that is only `NULL`"). Any other column of any source, a derived table's, a CTE's, a view's or a one-row `VALUES` list's literal included, a variable, a parameter and a subquery are never folded, and
 `OPTION (RECOMPILE)` changes nothing. Nor are `ISNULL`, a `NULLIF` with an argument of those, a `COALESCE` whose first argument
 is one, or a `CASE` or `IIF` whose first condition is never constant. A condition is never constant when it is a comparison,
 `IS NULL`, `IN`, `LIKE` or `BETWEEN` over such a value and literals other than NULL, or `NOT`, `AND` and `OR` of such

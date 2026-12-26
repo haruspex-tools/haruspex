@@ -304,7 +304,7 @@ internal sealed partial class Typer
     /// </summary>
     private Value Coalesce(CoalesceExpression coalesce, ReadScope scope)
     {
-        var arguments = coalesce.Expressions.Where(e => Strip(e) is not NullLiteral).ToList();
+        var arguments = coalesce.Expressions.Where(e => !IsNullLiteral(e)).ToList();
         if (arguments.Count == 0)
             return NotModelled(coalesce, "COALESCE of NULL only is an error.");
         var values = arguments.Select(a => Expression(a, scope)).ToList();
@@ -343,7 +343,7 @@ internal sealed partial class Typer
             return NotModelled(coalesce, combined.Why!); // Never null: a chain without a type says why (Chained).
 
         // Folded to one argument, it may keep that argument's own type (FoldedType), and only that argument is ever its value.
-        var folding = CoalesceFolding(arguments, endsBare: Strip(coalesce.Expressions[^1]) is NullLiteral);
+        var folding = CoalesceFolding(arguments, endsBare: IsNullLiteral(coalesce.Expressions[^1]));
         var folded = FoldedType(folding, [.. arguments.Select((a, i) => (a, (Value?)values[i]))], over, scope);
         if (folded.Type is not { } type)
             return NotModelled(coalesce, folded.Why!); // Never null: an unknown folded type says why (FoldedType).
@@ -390,8 +390,8 @@ internal sealed partial class Typer
     private Value IsNull(FunctionCall call, ReadScope scope)
     {
         var (a, b) = (call.Parameters[0], call.Parameters[1]);
-        if (Strip(a) is NullLiteral)
-            return Strip(b) is NullLiteral ? NotModelled(call, "ISNULL of NULL and NULL is not typed.") : Expression(b, scope) with { Digits = IntDigits.OfType };
+        if (IsNullLiteral(a))
+            return IsNullLiteral(b) ? NotModelled(call, "ISNULL of NULL and NULL is not typed.") : Expression(b, scope) with { Digits = IntDigits.OfType };
         var first = Expression(a, scope);
         Value? read = null;
         return MarkedAsIsNull(IsNullUnmarked(call, first, Second, scope), call, first, Second, scope);
@@ -409,7 +409,7 @@ internal sealed partial class Typer
 
         // b is converted to a's type implicitly, which the server refuses for some pairs (257, 206) whether or not a can be NULL
         // (observed in CatalogueSweepGridTests; the chart is ConversionChart).
-        var second = Strip(b) is NullLiteral || IsJson(first) ? null : read();
+        var second = IsNullLiteral(b) || IsJson(first) ? null : read();
         if (TypeOf(first) is { } firstType && second is not null && TypeOf(second) is { } secondType
             && ConversionChart.Of(secondType.Type, firstType.Type) != ConversionKind.Implicit)
         {
@@ -421,7 +421,7 @@ internal sealed partial class Typer
         if (first.NullableBecause.Count == 0)
             return first with { Digits = IntDigits.OfType, Pieces = first.Pieces };
         if (IsJson(first))
-            return Strip(b) is NullLiteral ? first : IsNullJson(call, a, first, b, read(), scope);
+            return IsNullLiteral(b) ? first : IsNullJson(call, a, first, b, read(), scope);
         if (TypeOf(first) is not { } type)
             return NotModelled(call, "ISNULL of a value of this type is not modelled yet.");
         if (second is null)
@@ -476,7 +476,7 @@ internal sealed partial class Typer
     {
         var type = SyntaxReader.Type(target);
         var resolved = SchemaRules.ResolveType(model, type)?.Scalar;
-        if (resolved?.Type == BuiltInType.Json && Strip(operand) is not NullLiteral)
+        if (resolved?.Type == BuiltInType.Json && !IsNullLiteral(operand))
             return JsonCast(operand, call, scope);
         if (resolved?.Type == BuiltInType.Vector)
             return ToVector(resolved, operand, call, scope, attempt);
@@ -490,7 +490,7 @@ internal sealed partial class Typer
         // The NULL literal converts to any type, and is NULL there (CAST(NULL AS date) is a common way to type a NULL).
         // As an int it counts 1 integer digit beside a decimal, as a literal would (observed:
         // An_int_constant_counts_its_own_digits_beside_a_decimal: CAST(NULL AS int) beside decimal(38,38) is decimal(38,37)).
-        if (Strip(operand) is NullLiteral)
+        if (IsNullLiteral(operand))
             return new Value(shape, [new IrNullReason(IrNullRule.NullLiteral, At(operand).ToString())]) { Digits = to.Type == BuiltInType.Int ? IntDigits.Literal(1) : IntDigits.OfType };
 
         // A string's length changes nothing of these types, and may of any other: a string, a binary, xml or a variant.
@@ -522,9 +522,9 @@ internal sealed partial class Typer
     }
 
     /// <summary>The NULL literal, cast or converted, however many times.</summary>
-    private static bool IsNullCast(ScalarExpression expression) => Strip(expression) switch
+    private bool IsNullCast(ScalarExpression expression) => Strip(expression) switch
     {
-        NullLiteral => true,
+        NullLiteral or ColumnReferenceExpression => IsNullOrNullColumn(expression),
         CastCall cast => IsNullCast(cast.Parameter),
         ConvertCall convert => IsNullCast(convert.Parameter),
         TryCastCall cast => IsNullCast(cast.Parameter),
@@ -536,22 +536,32 @@ internal sealed partial class Typer
 
     /// <summary>
     /// What a value adds to a string built by CONCAT: a string its length (bytes for varchar, characters for nvarchar), an int
-    /// 12 and a bit 1 (observed), the NULL literal (no value) nothing; a binary value its bytes, read as varchar (observed:
+    /// 12 and a bit 1 (observed); a binary value its bytes, read as varchar (observed:
     /// Concat_reads_a_binary_value_as_varchar_of_its_bytes); null for anything else, whose length is not modelled.
     /// </summary>
-    private static (ScalarType Type, int Length)? Piece(Value? value)
+    private static (ScalarType Type, int Length)? Piece(Value value) => TypeOf(value) switch
     {
-        if (value is null)
-            return (new ScalarType(BuiltInType.VarChar, 0), 0);
-        return TypeOf(value) switch
-        {
-            { IsString: true } s => (s, s.Length),
-            { IsBinary: true } b => (new ScalarType(BuiltInType.VarChar, b.Length), b.Length),
-            { } i when i.Type == BuiltInType.Int => (i, 12),
-            { IsBit: true } b => (b, 1),
-            _ => null,
-        };
-    }
+        { IsString: true } s => (s, s.Length),
+        { IsBinary: true } b => (new ScalarType(BuiltInType.VarChar, b.Length), b.Length),
+        { } i when i.Type == BuiltInType.Int => (i, 12),
+        { IsBit: true } b => (b, 1),
+        _ => null,
+    };
+
+    private static readonly ScalarType NoText = new(BuiltInType.VarChar, 0);
+
+    /// <summary>
+    /// How many characters CONCAT counts for what is the NULL literal to the server: one for a column that is only NULL, and none for a
+    /// <c>NULL</c> written or an operator or function of NULLs. Null for a <c>CASE</c>, <c>IIF</c>, <c>COALESCE</c> or <c>NULLIF</c>, of which it counts one for some (observed:
+    /// <c>A_column_that_is_only_null_is_typed_as_the_null_literal_is</c>).
+    /// </summary>
+    private static int? LengthOfNull(ScalarExpression expression) => Strip(expression) switch
+    {
+        ColumnReferenceExpression => 1,
+        UnaryExpression { UnaryExpressionType: UnaryExpressionType.Positive } unary => LengthOfNull(unary.Expression),
+        CaseExpression or IIfCall or CoalesceExpression or NullIfExpression => null,
+        _ => 0,
+    };
 
     /// <summary>
     /// <c>CONCAT(a, b, …)</c> and <c>CONCAT_WS(sep, a, b, …)</c>: never null, whatever is (a NULL counts as empty); nvarchar if
@@ -567,10 +577,12 @@ internal sealed partial class Typer
         // An argument already unknown makes the whole unknown for its own reason, so the note says why (a column not found, a
         // SQLCMD variable) rather than that a length isn't modelled. Live JSON whose shape is unknown, a json column's, is a value
         // of known kind, not an unknown one, and SQL Server refuses CONCAT of json (Msg 257), so it stays not modelled.
-        var values = arguments.Select(a => Strip(a) is NullLiteral ? null : Expression(a, scope)).ToList();
+        var values = arguments.Select(a => IsNullLiteral(a) ? null : Expression(a, scope)).ToList();
+        if (arguments.Any(a => IsNullLiteral(a) && LengthOfNull(a) is null))
+            return NotModelled(call, "whether a choice of a column that is only NULL counts as a character is not modelled.");
         if (values.FirstOrDefault(v => v is { IsLiveJson: false, Shape: UnknownShape }) is { } unknown)
             return unknown;
-        var pieces = values.Select((v, i) => v is not null && LiveText(v, arguments[i]) is { } live ? (live, -1) : Piece(v)).ToList();
+        var pieces = values.Select((v, i) => v is not null && LiveText(v, arguments[i]) is { } live ? (live, -1) : v is null ? (NoText, LengthOfNull(arguments[i]) ?? 0) : Piece(v)).ToList();
         if (pieces.Any(p => p is null))
             return NotModelled(call, "an argument whose length as a string is not modelled yet.");
 
@@ -584,7 +596,8 @@ internal sealed partial class Typer
         var max = known.Any(p => p.Type.IsMax);
         var national = known.Any(p => p.Type.IsNational);
         var length = parts.Sum(p => p.Length) + separator;
-        var type = ScalarType.CharacterString(national, varying: true, max ? -1 : length);
+        // A string of nothing is one long to the server (observed: A_column_that_is_only_null_is_typed_as_the_null_literal_is).
+        var type = ScalarType.CharacterString(national, varying: true, max ? -1 : Math.Max(1, length));
         var concatenated = Typed(type, [], call);
         return concatenated with { Digits = concatenated.Digits, Pieces = ConcatPieces(arguments, values, separated, max, !max && length > type.Type.MostLength) };
     }
@@ -653,7 +666,7 @@ internal sealed partial class Typer
             BinaryExpressionType.Modulo => '%',
             _ => '?',
         };
-        if (Strip(binary.FirstExpression) is NullLiteral || Strip(binary.SecondExpression) is NullLiteral)
+        if (IsNullLiteral(binary.FirstExpression) || IsNullLiteral(binary.SecondExpression))
             return NotModelled(binary, "this operator is not modelled yet.");
         if (op == '?')
             return BitwiseBinary(binary, scope);
@@ -690,6 +703,8 @@ internal sealed partial class Typer
     /// </summary>
     private Value Operation(BinaryExpression binary, ScalarExpression first, ScalarExpression second, char op, ReadScope scope)
     {
+        if (IsNullLiteral(first) || IsNullLiteral(second))
+            return NotModelled(binary, "this operator is not modelled yet.");
         var left = Expression(first, Through(binary, first, scope));
         var right = Expression(second, Through(binary, second, scope));
         if (left.Shape is UnknownShape)

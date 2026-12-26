@@ -38,7 +38,7 @@ public partial class SetJoinTests
         var doc = Procedure("SELECT NULL AS a, t.id AS b FROM dbo.t AS t UNION ALL SELECT t.label, NULL FROM dbo.t AS t;");
         Assert.Equal("varchar(8) null-literal", Typed(doc, "a"));
         Assert.Equal("int null-literal", Typed(doc, "b"));
-        Assert.IsType<IrUnknownType>(Field(Procedure("SELECT NULL AS a UNION SELECT NULL;"), "a").Type);
+        Assert.Equal("int null-literal null-literal", Typed(Procedure("SELECT NULL AS a UNION SELECT NULL;"), "a"));
     }
 
     [Fact]

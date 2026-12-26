@@ -151,7 +151,7 @@ internal sealed partial class Typer
     private Value GraphIdPart(FunctionCall call, ReadScope scope, ScalarType type)
     {
         var argument = call.Parameters[0];
-        if (Strip(argument) is NullLiteral)
+        if (IsNullLiteral(argument))
             return Typed(type, [new IrNullReason(IrNullRule.NullLiteral, At(argument).ToString())], call);
         // A json value's shape may be unknown, but its type is known, and it is no id or string.
         var value = Expression(argument, scope);
@@ -176,7 +176,7 @@ internal sealed partial class Typer
         EquatableArray<IrNullReason> because = [];
         foreach (var argument in call.Parameters)
         {
-            if (Strip(argument) is NullLiteral)
+            if (IsNullLiteral(argument))
             {
                 because = NullReasons.Join(because, [new IrNullReason(IrNullRule.NullLiteral, At(argument).ToString())]);
                 continue;

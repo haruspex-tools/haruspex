@@ -24,9 +24,9 @@ internal sealed partial class Typer
         var (values, unknown) = Arguments(call.Parameters, scope);
         if (unknown is not null)
             return unknown;
-        if (Strip(call.Parameters[0]) is NullLiteral || TypeOf(values[0]) is not ({ IsNumber: true } or { IsDateOrTime: true }))
+        if (IsNullLiteral(call.Parameters[0]) || TypeOf(values[0]) is not ({ IsNumber: true } or { IsDateOrTime: true }))
             return NotModelled(call, "SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.");
-        if (call.Parameters.Skip(1).Any(p => Strip(p) is NullLiteral) || values.Skip(1).Any(v => StringOf(v) is null))
+        if (call.Parameters.Skip(1).Any(p => IsNullLiteral(p)) || values.Skip(1).Any(v => StringOf(v) is null))
             return NotModelled(call, "SQL Server refuses a format or culture that is not a string, the NULL literal included.");
         return Typed(new ScalarType(BuiltInType.NVarChar, 4000), NullReasons.Join(values[0].NullableBecause, [OutOfRangeAt(call)]), call);
     }
@@ -59,7 +59,7 @@ internal sealed partial class Typer
                 type = scalar.Type;
             }
 
-            skipped.Add(Strip(argument) is NullLiteral || !(type.IsAnyOf(BuiltInType.HierarchyId, BuiltInType.SqlVariant)
+            skipped.Add(IsNullLiteral(argument) || !(type.IsAnyOf(BuiltInType.HierarchyId, BuiltInType.SqlVariant)
                 || type.Family is not (TypeFamily.LargeObject or TypeFamily.Xml or TypeFamily.Json or TypeFamily.Clr or TypeFamily.Vector)));
         }
 
@@ -78,7 +78,7 @@ internal sealed partial class Typer
         var value = AnyLength(call.Parameters[0], scope);
         if (value.Shape is UnknownShape)
             return value;
-        var read = Strip(call.Parameters[0]) is NullLiteral
+        var read = IsNullLiteral(call.Parameters[0])
             || (TypeOf(value) is { } type && type.Type != BuiltInType.Xml
                 && (type.IsString || type.IsNumber || type.IsBit || (type.IsBinary && type.Type != BuiltInType.Image) || type.Type == BuiltInType.UniqueIdentifier
                     || type.Type == BuiltInType.DateTime || type.Type == BuiltInType.SmallDateTime));

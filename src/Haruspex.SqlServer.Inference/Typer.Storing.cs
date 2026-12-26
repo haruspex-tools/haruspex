@@ -48,7 +48,7 @@ internal sealed partial class Typer
             return declared.WithNullableBecause(NullReasons.Join(declared.NullableBecause, NullReasons.Join(value.NullableBecause, [new IrNullReason(IrNullRule.Unknown, unknown.At.ToString())])));
         }
 
-        if (expression is not null && Strip(expression) is NullLiteral)
+        if (expression is not null && IsNullLiteral(expression))
             return Value.StoredNull(value.NullableBecause, at);
         if (value.IsLiveJson || value.Shape is not (ScalarShape or JsonTextShape)
             || (TypeOf(value) is { } refused && ConversionChart.Of(refused.Type, to.Type) == ConversionKind.Refused))

@@ -329,6 +329,7 @@ internal sealed partial class Typer
             Descriptions = [.. row.Columns.Select(c => c.Description)],
             Widths = [.. row.Columns.Select(c => c.Widths)],
             Untyped = [.. row.Columns.Select(c => c.IsUntyped)],
+            NullLiterals = [.. row.Columns.Select(c => c.IsNullLiteral)],
         };
     }
 

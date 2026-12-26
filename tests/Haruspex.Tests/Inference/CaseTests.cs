@@ -126,12 +126,11 @@ public class CaseTests
     }
 
     [Fact]
-    public void A_case_of_null_results_only_is_not_typed()
+    public void A_choose_of_null_results_only_is_an_int_that_is_null()
     {
-        // A_case_whose_results_are_all_null_is_an_error_but_choose_of_nulls_is_null: CASE fails to be created; CHOOSE is an
-        // int NULL, which is not worth modelling.
+        // A_case_whose_results_are_all_null_is_an_error_but_choose_of_nulls_is_null: CASE fails to be created.
         var doc = Procedure("SELECT CHOOSE(id, NULL, NULL) AS c FROM dbo.t;");
-        Assert.True(IsUnknown(doc, "c"));
+        Assert.Equal("int null-literal", Typed(doc, "c"));
     }
 
     [Fact]

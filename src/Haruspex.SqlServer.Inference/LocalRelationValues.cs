@@ -54,6 +54,9 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     /// </summary>
     public EquatableArray<bool>? Untyped { get; init; }
 
+    /// <summary>For each column, whether it is only NULL (<see cref="RowColumn.IsNullLiteral"/>); null where the relation says of none.</summary>
+    public EquatableArray<bool>? NullLiterals { get; init; }
+
     /// <summary>
     /// Its unique keys, which only a view (see <see cref="Typer"/>'s <c>ViewKeys</c>), a table variable (its <c>TableVariableValues</c>),
     /// a temporary table (<c>TemporaryKeys</c>) and a multi-statement function's return table have here.

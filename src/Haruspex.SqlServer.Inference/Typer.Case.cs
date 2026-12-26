@@ -108,12 +108,12 @@ internal sealed partial class Typer
         var failed = new List<BooleanExpression>();
         foreach (var (when, then) in whens)
         {
-            results.Add((then, Strip(then) is NullLiteral ? null : Expression(then, scope.Branching(Branch(failed, when, scope)))));
+            results.Add((then, IsNullLiteral(then) ? null : Expression(then, scope.Branching(Branch(failed, when, scope)))));
             failed.Add(when);
         }
 
         if (otherwise is not null)
-            results.Add((otherwise, Strip(otherwise) is NullLiteral ? null : Expression(otherwise, scope.Branching(Branch(failed, null, scope)))));
+            results.Add((otherwise, IsNullLiteral(otherwise) ? null : Expression(otherwise, scope.Branching(Branch(failed, null, scope)))));
 
         // What the filters prove may leave some branches, or no branch at all, never taken (Reached); the type is still the
         // CASE's, over every result (observed: A_case_decided_by_a_filter_keeps_the_type_of_every_result).
@@ -324,7 +324,7 @@ internal sealed partial class Typer
     {
         var count = call.Parameters.Count - 1;
         var index = Expression(call.Parameters[0], scope);
-        var results = call.Parameters.Skip(1).Select(p => (p, Strip(p) is NullLiteral ? null : Expression(p, scope))).ToList();
+        var results = call.Parameters.Skip(1).Select(p => (p, IsNullLiteral(p) ? null : Expression(p, scope))).ToList();
         var because = InRange(index, call.Parameters[0], count)
             ? index.NullableBecause
             : NullReasons.Join(index.NullableBecause, [new IrNullReason(IrNullRule.OutOfRange, At(call).ToString())]);
@@ -358,13 +358,13 @@ internal sealed partial class Typer
     /// </summary>
     private Value NullIf(NullIfExpression nullIf, ReadScope scope)
     {
-        if (Strip(nullIf.FirstExpression) is NullLiteral)
+        if (IsNullLiteral(nullIf.FirstExpression))
             return NotModelled(nullIf, "NULLIF of the NULL literal is an error.");
         var value = Expression(nullIf.FirstExpression, Through(nullIf, nullIf.FirstExpression, scope));
         if (value.Shape is UnknownShape)
             return value;
         var smallest = SmallestInteger(nullIf.FirstExpression);
-        if (Strip(nullIf.SecondExpression) is NullLiteral)
+        if (IsNullLiteral(nullIf.SecondExpression))
         {
             return smallest is not null && LiteralOf(nullIf.FirstExpression) is var (literal, negative)
                 ? OwnValue(Typed(smallest, value.NullableBecause, nullIf), NumberValue(literal.Value.TrimStart('+'), negative), literal)
@@ -522,7 +522,7 @@ internal sealed partial class Typer
         var parts = arguments.Zip(values).ToList();
         if (CombinedText(parts, At(coalesce)) is not { } whole)
             return NotModelled(coalesce, "the type of COALESCE over JSON and these strings is not modelled.");
-        var folded = FoldedType(CoalesceFolding(arguments, endsBare: Strip(coalesce.Expressions[^1]) is NullLiteral), [.. parts.Select(p => (p.First, (Value?)p.Second))], whole.Type, scope);
+        var folded = FoldedType(CoalesceFolding(arguments, endsBare: IsNullLiteral(coalesce.Expressions[^1])), [.. parts.Select(p => (p.First, (Value?)p.Second))], whole.Type, scope);
         if (folded is (null, { } why) && !ReferenceEquals(coalesce, scope.FoldingMoot))
             return NotModelled(coalesce, why);
         var type = folded.Type ?? whole.Type;
