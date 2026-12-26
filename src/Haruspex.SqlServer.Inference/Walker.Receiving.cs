@@ -303,7 +303,7 @@ internal sealed partial class Walker
 
     /// <summary>
     /// What surely refuses a body at CREATE among its writes, anywhere in it, reached or not (observed:
-    /// <c>BindingObservationTests.RefusedAssignments</c>): an UPDATE of a permanent table or a table variable that sets a variable beside
+    /// <c>RefusedObjectObservationTests.Assignments</c>): an UPDATE of a permanent table or a table variable that sets a variable beside
     /// a column it can't hold, or such an UPDATE or MERGE that sets one column twice (264), or an INSERT or OUTPUT INTO whose list names one twice (264), each in its place in the server's order;
     /// and, before anything is bound, a MERGE that sets a variable beside a column (10723) or takes one action twice (10714), whatever it writes.
     /// </summary>

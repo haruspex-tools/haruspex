@@ -1,18 +1,15 @@
-using System.Globalization;
 using Haruspex.DifferentialTests.Server;
-using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
 
-// What SQL Server refuses at CREATE for a derived table, CTE or VALUES list whose columns aren't each named once, in every kind of
-// module and in a batch, with the error it gives and the order it checks them in; when it waits until the statement runs instead
-// (deferred name resolution); and that what a compatibility level refuses at CREATE comes first, over a missing table too. The
-// errors, the order and the remedies of HAR2109 for them (RefusedObjectTests.DerivedTables).
-public partial class BindingObservationTests
+/// <summary>
+/// What SQL Server refuses at CREATE for a derived table, CTE or VALUES list whose columns aren't each named once, in every kind of
+/// module and in a batch, with the error it gives and the order it checks them in; when it waits until the statement runs instead
+/// (deferred name resolution); and that what a compatibility level refuses at CREATE comes first, over a missing table too. The
+/// errors, the order and the remedies of HAR2109 for them (RefusedObjectTests.DerivedTables).
+/// </summary>
+public class RefusedDerivedTableObservationTests(SqlServerFixture server) : NewDatabaseObservations(server)
 {
-    /// <summary>Each kind of module a query is put in, and how it is run once created; the batch is run as it is.</summary>
-    public static TheoryData<string> Kinds { get; } = ["view", "inline", "multi", "scalar", "procedure", "trigger", "batch"];
-
     /// <summary>
     /// Each form, a <c>WITH</c> (or none) and a query of one column <c>z</c>, and what every kind gives at 160 and 170: <c>! n</c>
     /// when refused at CREATE, nothing when created and run.
@@ -202,64 +199,4 @@ public partial class BindingObservationTests
     [InlineData(160, "SELECT 5 AS z FROM dbo.item WINDOW w AS (ORDER BY id);", "")]
     public async Task What_a_level_refuses_refuses_a_procedure_wherever_it_stands(int level, string body, string outcome) =>
         Assert.Equal([$" {body}: {outcome}"], await EachCreated(level, "procedure", [("", body)]));
-
-    /// <summary>
-    /// What creating each of <paramref name="forms"/> as a <paramref name="kind"/> gives, in one database at
-    /// <paramref name="level"/>: <c>! n</c> when refused, <c>run ! n</c> when created and run with an error, nothing when created and run.
-    /// </summary>
-    private async Task<List<string>> EachCreated(int level, string kind, IEnumerable<(string With, string Query)> forms)
-    {
-        var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
-        await scratch.ExecuteAsync(AtLevel(level), token);
-        await scratch.ExecuteAsync("CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY, label nvarchar(10) NULL, qty int NOT NULL); INSERT INTO dbo.item VALUES (7, N'seven', 9); CREATE TABLE dbo.audit (id int NOT NULL); CREATE TABLE dbo.person (id int NOT NULL) AS NODE;", token);
-        await using var session = await scratch.SessionAsync(token);
-        var outcomes = new List<string>();
-        var i = 0;
-        foreach (var (with, query) in forms)
-        {
-            var name = $"dbo.m{++i}";
-            var (create, run) = kind switch
-            {
-                "view" => ($"CREATE VIEW {name} AS {with} {query};", $"SELECT * FROM {name};"),
-                "inline" => ($"CREATE FUNCTION {name}() RETURNS TABLE AS RETURN {with} {query};", $"SELECT * FROM {name}();"),
-                "multi" => ($"CREATE FUNCTION {name}() RETURNS @r TABLE (z int) AS BEGIN {with} INSERT INTO @r (z) {query}; RETURN; END;", $"SELECT * FROM {name}();"),
-                "scalar" => ($"CREATE FUNCTION {name}() RETURNS int AS BEGIN DECLARE @r TABLE (z int); {with} INSERT INTO @r (z) {query}; RETURN 1; END;", $"SELECT {name}();"),
-                "procedure" => ($"CREATE PROCEDURE {name} AS {with} {query};", $"EXEC {name};"),
-                "trigger" => ($"CREATE TRIGGER {name} ON dbo.audit AFTER INSERT AS {with} {query};", "INSERT INTO dbo.audit VALUES (1);"),
-                _ => (null, $"{with} {query};"),
-            };
-            var outcome = create is null ? null : await Executed(session, create, token);
-            if (outcome is null)
-            {
-                var ran = await Executed(session, run, token);
-                outcome = ran is null ? "" : create is null ? ran : $"run {ran}";
-                if (kind == "trigger" && create is not null)
-                    _ = await Executed(session, $"DROP TRIGGER {name};", token);
-            }
-
-            outcomes.Add($"{with} {query}: {outcome}");
-        }
-
-        return outcomes;
-    }
-
-    /// <summary>Runs <paramref name="batch"/>, reading every result: <c>! n</c> for the error it raises, null when it raises none.</summary>
-    private static async Task<string?> Executed(DatabaseSession session, string batch, CancellationToken token)
-    {
-        await using var command = session.Command(batch);
-        try
-        {
-            await using var reader = await command.ExecuteReaderAsync(token);
-            while (await reader.NextResultAsync(token))
-            {
-            }
-
-            return null;
-        }
-        catch (SqlException error)
-        {
-            return string.Create(CultureInfo.InvariantCulture, $"! {error.Number}");
-        }
-    }
 }

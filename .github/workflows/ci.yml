@@ -107,8 +107,8 @@ jobs:
     #
     # It runs in three parts, each with a SQL Server of its own. In one part it took 33 to 51 minutes on 24 Dec 2026, and was
     # cut off at 60 two days later. xunit runs the tests of a class one after another, and a class for each processor at once, so
-    # a part takes at least as long as its longest class: the first part is one class. On four threads of a faster machine the
-    # parts' tests took 22, 13 and 10 minutes.
+    # a part takes at least as long as its longest class, and a class that takes long is better as several. The first part's tests
+    # take 17 minutes with them and the server on four processors, and the others' 10 and 13 on four threads of a faster machine.
     strategy:
       fail-fast: false
       matrix:
@@ -122,10 +122,15 @@ jobs:
       # listed, so a new class is run without a change here. DifferentialPartsTests checks that each name is a class's, once.
       PART_1: >-
         Haruspex.DifferentialTests.BindingObservationTests
+        Haruspex.DifferentialTests.NameCharacterObservationTests
+        Haruspex.DifferentialTests.NameComparisonObservationTests
+        Haruspex.DifferentialTests.RefusedDerivedTableObservationTests
+        Haruspex.DifferentialTests.RefusedDocumentObservationTests
+        Haruspex.DifferentialTests.RefusedObjectObservationTests
+        Haruspex.DifferentialTests.RefusedParseObservationTests
       PART_2: >-
         Haruspex.DifferentialTests.CastGridTests
         Haruspex.DifferentialTests.CutStringObservationTests
-        Haruspex.DifferentialTests.FoldingObservationTests
         Haruspex.DifferentialTests.FunctionObservationTests
         Haruspex.DifferentialTests.GeneratedFunctionTests
         Haruspex.DifferentialTests.MssqlFunctionTests

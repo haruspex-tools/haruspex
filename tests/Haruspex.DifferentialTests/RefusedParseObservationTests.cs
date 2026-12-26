@@ -1,19 +1,17 @@
 using System.Text.RegularExpressions;
+using Haruspex.DifferentialTests.Server;
 using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.DifferentialTests;
 
-// What SQL Server refuses as it parses a module, whatever the module names: a WITH that defines a CTE for a SELECT of values alone
-// (422), and a FOR BROWSE anywhere but on a SELECT that returns its rows (176, 198, 171, 16907, 114). ConstantSelect and
-// BrowseClause, and HAR2109 for them (RefusedObjectTests.Parsed). Each at the lowest and highest level and the one before it.
-public partial class BindingObservationTests
+/// <summary>
+/// What SQL Server refuses as it parses a module, whatever the module names: a WITH that defines a CTE for a SELECT of values alone
+/// (422), and a FOR BROWSE anywhere but on a SELECT that returns its rows (176, 198, 171, 16907, 114). ConstantSelect and
+/// BrowseClause, and HAR2109 for them (RefusedObjectTests.Parsed). Each at the lowest and highest level and the one before it.
+/// </summary>
+public partial class RefusedParseObservationTests(SqlServerFixture server) : NewDatabaseObservations(server)
 {
-    private static readonly int[] LowAndHighLevels = [100, 160, 170];
-
-    /// <summary>Every level SQL Server 2025 has, for a few forms of each error.</summary>
-    private static readonly int[] EveryLevel = [100, 110, 120, 130, 140, 150, 160, 170];
-
     /// <summary>Each select list after <c>WITH c AS (SELECT 1 AS x)</c>, and what a procedure and trigger give.</summary>
     private static readonly (string Select, string Outcome)[] SelectsAfterAnUnreadCte =
     [
@@ -210,41 +208,6 @@ public partial class BindingObservationTests
 
     [GeneratedRegex(@"AT TIME ZONE|NEXT VALUE FOR|@@\w+|\$?\w+")]
     private static partial Regex Word();
-
-    /// <summary>
-    /// What creating each body as a <paramref name="kind"/> gives, <c>! n</c> when refused, nothing when created and run, and
-    /// <c>run ! n</c> where it is run and fails.
-    /// </summary>
-    private async Task<List<string>> BodiesCreated(int level, string kind, IEnumerable<(string Shown, string Body)> bodies, bool run = true)
-    {
-        var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
-        await scratch.ExecuteAsync(AtLevel(level), token);
-        await scratch.ExecuteAsync("CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY, qty int NOT NULL); CREATE TABLE dbo.audit (id int NOT NULL); CREATE SEQUENCE dbo.seq AS int;", token);
-        await scratch.ExecuteAsync("CREATE FUNCTION dbo.twice (@x int) RETURNS int AS BEGIN RETURN @x * 2; END;", token);
-        await using var session = await scratch.SessionAsync(token);
-        var outcomes = new List<string>();
-        var i = 0;
-        foreach (var (shown, body) in bodies)
-        {
-            var name = $"dbo.m{++i}";
-            var (create, call) = kind switch
-            {
-                "multi" => ($"CREATE FUNCTION {name}() RETURNS @r TABLE (z int) AS BEGIN {body}; RETURN; END;", $"SELECT * FROM {name}();"),
-                "scalar" => ($"CREATE FUNCTION {name}() RETURNS int AS BEGIN {body}; RETURN 1; END;", $"SELECT {name}();"),
-                "trigger" => ($"CREATE TRIGGER {name} ON dbo.audit AFTER INSERT AS {body};", "INSERT INTO dbo.audit VALUES (1);"),
-                _ => ($"CREATE PROCEDURE {name} AS {body};", $"EXEC {name};"),
-            };
-            var outcome = await Executed(session, create, token);
-            if (outcome is null && run)
-                outcome = await Executed(session, call, token) is { } failed ? $"run {failed}" : null;
-            if (kind == "trigger")
-                _ = await Executed(session, $"DROP TRIGGER IF EXISTS {name};", token);
-            outcomes.Add($"{shown}: {outcome}");
-        }
-
-        return outcomes;
-    }
 
     [Fact]
     public async Task What_the_server_refuses_as_it_parses_is_refused_alike_at_every_level()

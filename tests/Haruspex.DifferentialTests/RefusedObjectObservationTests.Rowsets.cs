@@ -3,7 +3,7 @@ namespace Haruspex.DifferentialTests;
 // What SQL Server does with a built-in rowset function the declared level doesn't have, wherever it stands: it takes it for an
 // object that isn't there (208), which refuses a view or inline function at CREATE and defers the statement in any other kind, so
 // that the call fails when it reaches it. The facts HAR2109 and the walk rest on for it (RefusedObjectTests.Rowsets).
-public partial class BindingObservationTests
+public partial class RefusedObjectObservationTests
 {
     /// <summary>Each place a rowset function stands in a query, at 120, which has none of STRING_SPLIT, OPENJSON and GENERATE_SERIES.</summary>
     private static readonly string[] RowsetQueries =
@@ -37,7 +37,7 @@ public partial class BindingObservationTests
         // Below its level, a one-part name is looked for in the default schema, so a function of the project's of that name is
         // read in its place; from its level, the built-in is.
         var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var scratch = await Server.ScratchAsync("Latin1_General_100_CI_AS");
         await scratch.ExecuteAsync(AtLevel(120), token);
         await scratch.ExecuteAsync("CREATE FUNCTION dbo.STRING_SPLIT(@s nvarchar(10), @d nchar(1)) RETURNS TABLE AS RETURN SELECT N'own' AS value;", token);
         await using var session = await scratch.SessionAsync(token);

@@ -10,7 +10,7 @@ namespace Haruspex.Tests.Inference;
 // A module that sets a variable beside a column it can't hold (425, 426, 4187, 549), sets a column twice (264) or sets a variable
 // beside a column in a MERGE (10723) never exists: what reads it is unknown, in every kind that can hold such a write, and the
 // module is warned of where the refusal is sure, in its place in the server's order (observed:
-// BindingObservationTests.RefusedAssignments). Why: docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md.
+// RefusedObjectObservationTests.Assignments). Why: docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md.
 public partial class RefusedObjectTests
 {
     /// <summary>Every kind that can write a table variable, and a query file.</summary>

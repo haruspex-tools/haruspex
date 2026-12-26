@@ -5,7 +5,7 @@ using static Haruspex.TestSupport.IrNavigation;
 namespace Haruspex.Tests.Inference;
 
 // FOR XML or FOR JSON on a query of a set operation refuses its module (1086) but beside an INTERSECT, where it is that query's alone
-// (observed: BindingObservationTests.SetOperationDocuments).
+// (observed: RefusedDocumentObservationTests.SetOperations).
 // Why: docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md.
 public partial class RefusedObjectTests
 {

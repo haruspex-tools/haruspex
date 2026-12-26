@@ -6,7 +6,7 @@ namespace Haruspex.SqlServer.Semantics;
 
 /// <summary>
 /// Why SQL Server surely refuses to create a view, function, procedure or trigger as the project writes it: the error it gives and
-/// what creates the object instead, each observed (<c>BindingObservationTests.RefusedObjects</c>). Such an object never exists, so
+/// what creates the object instead, each observed (<c>RefusedObjectObservationTests</c>). Such an object never exists, so
 /// what reads it is unknown, and the project is warned of it (decision 0225).
 /// </summary>
 /// <remarks>

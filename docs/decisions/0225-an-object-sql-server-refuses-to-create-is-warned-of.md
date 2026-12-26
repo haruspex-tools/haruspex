@@ -11,7 +11,7 @@ object the database's collation only may refuse, which the server may create, ge
 columns' names, was already unknown to its readers (`BoundQuery.Listed`), as was one whose `WITH` names a CTE twice
 (`RepeatedCte`), but nothing said so at the object itself, and the readers' reason named no error. A project with such an object can't be
 deployed as written, and one that nothing reads said nothing at all. Observed on SQL Server 2025 at compatibility 160 and 170
-alike (`BindingObservationTests.RefusedObjects.cs`):
+alike (`RefusedObjectObservationTests.cs`):
 
 | Refusal | Error | What creates it |
 |---|---|---|
@@ -42,7 +42,7 @@ checks that statement's CTEs only when it runs: the server creates it, and it fa
 - A refusal stands only where the definition names nothing that may be missing (`Binder.NamesOnlyTheProject`): each table, view and
   function it reads is the project's, as is each type and sequence it names, and each column it names is one a source it reads
   has or a name it gives. A temporary table, another database, a synonym or a system object counts as missing. So does a view or
-  function the server doesn't surely create first (`CreatedModules`, observed: `BindingObservationTests.RefusedReads.cs`): one
+  function the server doesn't surely create first (`CreatedModules`, observed: `RefusedObjectObservationTests.Reads.cs`): one
   refused for any reason, its writes and its level included; one that itself names something that may be missing; and one that
   reaches the module that names it, since of two that name each other one is created before the other exists. So does a table whose computed column, `CHECK` or `DEFAULT` names
   such a function, or a sequence the project lacks, or holds an operator the server refuses

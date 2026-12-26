@@ -5,7 +5,7 @@ namespace Haruspex.DifferentialTests;
 // FOR XML and FOR JSON on a query of a set operation: refused as the text is parsed (1086) unless an INTERSECT stands beside that query,
 // and then that query's alone. SetOperationFor and HAR2109 for it (RefusedObjectTests.SetOperationDocuments). At the lowest level, at 160
 // and at 170, and one form at each level.
-public partial class BindingObservationTests
+public partial class RefusedDocumentObservationTests
 {
     [Theory]
     [MemberData(nameof(Kinds))]

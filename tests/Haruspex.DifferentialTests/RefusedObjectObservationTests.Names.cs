@@ -5,13 +5,13 @@ namespace Haruspex.DifferentialTests;
 // How SQL Server names a derived table's or CTE's column where that decides whether it refuses the module: IDENTITYCOL and
 // ROWGUIDCOL are named after the column they read; an empty alias is refused with 1038; and a name twice is named in the error as
 // written, its trailing spaces kept (RefusedObjectTests.Names).
-public partial class BindingObservationTests
+public partial class RefusedObjectObservationTests
 {
     [Fact]
     public async Task Identitycol_and_rowguidcol_in_a_derived_table_are_named_after_their_column()
     {
         var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var scratch = await Server.ScratchAsync("Latin1_General_100_CI_AS");
         await scratch.ExecuteAsync(AtLevel(170), token);
         await scratch.ExecuteAsync("CREATE TABLE dbo.ti (id int IDENTITY NOT NULL); INSERT INTO dbo.ti DEFAULT VALUES; CREATE TABLE dbo.tg (g uniqueidentifier ROWGUIDCOL NOT NULL);", token);
         await using var session = await scratch.SessionAsync(token);
@@ -38,7 +38,7 @@ public partial class BindingObservationTests
     public async Task A_derived_table_s_names_are_refused_as_written(string batch, string error, string named)
     {
         var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var scratch = await Server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
         await using var command = session.Command(batch);
         var refused = await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync(token));
@@ -67,7 +67,7 @@ public partial class BindingObservationTests
     public async Task A_column_its_source_lacks_is_reported_before_a_later_refusal_and_both_are_given(string batch, int then)
     {
         var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var scratch = await Server.ScratchAsync("Latin1_General_100_CI_AS");
         await scratch.ExecuteAsync("CREATE TABLE dbo.t (x int NOT NULL, y int NULL);", token);
         await using var session = await scratch.SessionAsync(token);
         await using var command = session.Command(batch);
@@ -100,7 +100,7 @@ public partial class BindingObservationTests
     public async Task What_the_server_refuses_as_it_parses_is_reported_in_the_text_s_order(int level, string body, int first)
     {
         var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var scratch = await Server.ScratchAsync("Latin1_General_100_CI_AS");
         await scratch.ExecuteAsync(AtLevel(level), token);
         await scratch.ExecuteAsync("CREATE TABLE dbo.t (x int NOT NULL, y nvarchar(10) NULL);", token);
         await using var session = await scratch.SessionAsync(token);
@@ -120,7 +120,7 @@ public partial class BindingObservationTests
     public async Task A_name_twice_is_reported_for_the_innermost_relation_first(string with, string query)
     {
         var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var scratch = await Server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
         foreach (var level in LowAndHighLevels)
         {

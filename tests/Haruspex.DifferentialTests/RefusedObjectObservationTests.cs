@@ -1,9 +1,13 @@
+using Haruspex.DifferentialTests.Server;
+
 namespace Haruspex.DifferentialTests;
 
-// What SQL Server refuses at CREATE, with the error it gives, at compatibility 160 and 170, and what creates each one instead: the
-// errors and remedies of HAR2109 (RefusedObjectTests). A view's errors are not a derived table's: a column without a name is 4511
-// in a view and 4514 in an inline function, where a derived table gives 8155.
-public partial class BindingObservationTests
+/// <summary>
+/// What SQL Server refuses at CREATE, with the error it gives, at compatibility 160 and 170, and what creates each one instead: the
+/// errors and remedies of HAR2109 (RefusedObjectTests). A view's errors are not a derived table's: a column without a name is 4511
+/// in a view and 4514 in an inline function, where a derived table gives 8155.
+/// </summary>
+public partial class RefusedObjectObservationTests(SqlServerFixture server) : NewDatabaseObservations(server)
 {
     private const string Item = "CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY, label nvarchar(10) NULL, qty int NOT NULL); INSERT INTO dbo.item VALUES (7, N'seven', 9);";
     private const string RepeatedWith = "WITH a AS (SELECT id FROM dbo.item), a AS (SELECT qty FROM dbo.item) SELECT * FROM a";
@@ -155,6 +159,4 @@ public partial class BindingObservationTests
         Assert.Equal(error, await OnCollation("Latin1_General_100_CI_AS", "CREATE TABLE #w (x int); INSERT INTO dbo.item VALUES (8, NULL, 1);", Item, trigger));
         Assert.Equal("1", await OnCollation("Latin1_General_100_CI_AS", "BEGIN TRY INSERT INTO dbo.item VALUES (8, NULL, 1); END TRY BEGIN CATCH END CATCH; SELECT COUNT(*) FROM dbo.item;", Item, trigger));
     }
-
-    private static string AtLevel(int level) => $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};";
 }

@@ -14,6 +14,6 @@ To change it, change the SQL, or the declared compatibility level, as the unknow
 
 ## What it rests on
 
-Observed against SQL Server in `Where_several_derived_tables_are_refused_the_server_reports_one_first` (`BindingObservationTests`), and for each error by the tests its rule names.
+Observed against SQL Server in `Where_several_derived_tables_are_refused_the_server_reports_one_first` (`RefusedDerivedTableObservationTests`), and for each error by the tests its rule names.
 
 See [why a type is what it is](README.md) for how `haruspex explain` and the generated comments use this code.
