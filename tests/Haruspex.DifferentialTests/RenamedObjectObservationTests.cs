@@ -29,6 +29,30 @@ public class RenamedObjectObservationTests(SqlServerFixture server)
         Assert.Equal(one.Returned, await ReturnedAsync(scratch, $"EXEC {one.Reader};", token));
     }
 
+    public static TheoryData<string> ChangesElsewhere => [.. ChangedElsewhere.All.Keys];
+
+    [Theory]
+    [MemberData(nameof(ChangesElsewhere))]
+    public async Task A_table_of_another_database_is_read_as_that_database_left_it(string name)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var one = ChangedElsewhere.All[name];
+        await using var other = await server.ScratchAsync();
+        await using var here = await server.ScratchAsync();
+        await other.ExecuteAsync("CREATE SCHEMA books;", token);
+        foreach (var batch in ChangedElsewhere.Tables)
+            await other.ExecuteAsync(batch, token);
+        await here.ExecuteAsync($"CREATE PROCEDURE dbo.a AS SELECT entry_id FROM [{other.Name}].books.entry;", token);
+        await here.ExecuteAsync($"CREATE SYNONYM dbo.entries FOR [{other.Name}].books.entry;", token);
+        await here.ExecuteAsync("CREATE PROCEDURE dbo.b AS SELECT entry_id FROM dbo.entries;", token);
+        await here.ExecuteAsync($"CREATE PROCEDURE dbo.c AS SELECT entry_id FROM [{other.Name}].books.line;", token);
+
+        await other.ExecuteAsync(one.Change, token);
+        await other.ExecuteAsync(one.Row, token);
+
+        Assert.Equal($"{one.Returned} // {one.Returned} // {one.Returned}", await ReturnedAsync(here, "EXEC dbo.a; EXEC dbo.b; EXEC dbo.c;", token));
+    }
+
     [Fact]
     public async Task Parsename_splits_a_name_as_the_reader_does()
     {

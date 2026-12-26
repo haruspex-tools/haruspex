@@ -107,6 +107,7 @@ public static class RenameCases
     private const string Loft = "CREATE SCHEMA loft;";
     private const string TwoPlants = "CREATE TABLE dbo.plant (v int NOT NULL); CREATE TABLE loft.plant (v varchar(9) NULL);";
     private const string ReadsAnt = "CREATE PROCEDURE loft.p AS SELECT v FROM ant;";
+    private const string AsPlant = "CREATE PROCEDURE dbo.p AS EXEC (N'SELECT 7 AS v') WITH RESULT SETS (AS OBJECT dbo.plant);";
     private const string Aside = "EXEC sp_rename 'dbo.plant', 'spare';";
     private const string New = "CREATE TABLE dbo.plant (v int NOT NULL);";
     private const string Old = "CREATE TABLE dbo.plant (v varchar(9) NULL);";
@@ -131,6 +132,16 @@ public static class RenameCases
         { Named = null },
         ["two tables, and what an INSERT puts out"] = new("v: 7", "v unknown", TwoTables, SwapTables, "CREATE PROCEDURE dbo.p AS INSERT dbo.plant OUTPUT inserted.v VALUES ('7');"),
         ["two tables, one of them the columns of WITH RESULT SETS"] = new("v: 7", "unknown", TwoTables, SwapTables, "CREATE PROCEDURE dbo.p AS EXEC (N'SELECT 7 AS v') WITH RESULT SETS (AS OBJECT dbo.plant);"),
+        ["a table altered, whose columns WITH RESULT SETS takes"] = new(
+            "v: NULL", "unknown", New, "ALTER TABLE dbo.plant ALTER COLUMN v varchar(9) NULL;", "CREATE PROCEDURE dbo.p AS EXEC (N'SELECT NULL AS v') WITH RESULT SETS (AS OBJECT dbo.plant);")
+        { Named = "ALTER TABLE" },
+        ["a table given a check, whose columns WITH RESULT SETS takes"] = new(
+            "v: 7", "v int", New, "ALTER TABLE dbo.plant ADD CONSTRAINT ck CHECK (v > 0);", "CREATE PROCEDURE dbo.p AS EXEC (N'SELECT 7 AS v') WITH RESULT SETS (AS OBJECT dbo.plant);"),
+        ["a table given a default, whose columns WITH RESULT SETS takes"] = new("v: 7", "v int", New, "ALTER TABLE dbo.plant ADD CONSTRAINT df DEFAULT 1 FOR v;", AsPlant),
+        ["a table given a foreign key, whose columns WITH RESULT SETS takes"] = new("v: 7", "v int", New, "ALTER TABLE dbo.plant ADD CONSTRAINT pk PRIMARY KEY (v); ALTER TABLE dbo.plant ADD CONSTRAINT fk FOREIGN KEY (v) REFERENCES dbo.plant (v);", AsPlant),
+        ["a table whose check a script turns off and on, whose columns WITH RESULT SETS takes"] = new("v: 7", "v int", New, "ALTER TABLE dbo.plant ADD CONSTRAINT ck CHECK (v > 0); ALTER TABLE dbo.plant NOCHECK CONSTRAINT ck; ALTER TABLE dbo.plant CHECK CONSTRAINT ck;", AsPlant),
+        ["a table whose triggers a script turns off and on, whose columns WITH RESULT SETS takes"] = new("v: 7", "v int", New, "ALTER TABLE dbo.plant DISABLE TRIGGER ALL; ALTER TABLE dbo.plant ENABLE TRIGGER ALL;", AsPlant),
+        ["a table given a column, whose columns WITH RESULT SETS takes"] = new("v: 7 | w: NULL", "unknown", New, "ALTER TABLE dbo.plant ADD w int NULL;", "CREATE PROCEDURE dbo.p AS EXEC (N'SELECT 7 AS v, NULL AS w') WITH RESULT SETS (AS OBJECT dbo.plant);") { Named = "ALTER TABLE" },
         ["a table changed under another name"] = new("v: NULL", "v unknown", New, Aside, "ALTER TABLE dbo.spare ALTER COLUMN v bigint NULL;", "INSERT dbo.spare VALUES (NULL);", "EXEC sp_rename 'dbo.spare', 'plant';", ReadsV),
         ["two tables, by transfers"] = new("v: x", "v unknown", Loft, TwoPlants, "INSERT loft.plant VALUES ('x');", "CREATE SCHEMA old;", "ALTER SCHEMA old TRANSFER dbo.plant; ALTER SCHEMA dbo TRANSFER loft.plant;", ReadsV) { Named = "TRANSFER" },
         ["two tables, by sp_changeobjectowner"] = new(
@@ -176,6 +187,9 @@ public static class RenameCases
         // The CREATE fails, or its table is the one set aside.
         ["a table given the name before its CREATE"] = new("v: x", "v unknown", "EXEC sp_rename 'dbo.shrub', 'plant';", New, ReadsV) { Before = Shrub + " INSERT dbo.shrub VALUES ('x');" },
         ["a table set aside, and another given its name before its CREATE"] = new("v: x", "v unknown", SwapTables, New, ReadsV) { Before = Old + Shrub + " INSERT dbo.shrub VALUES ('x');" },
+        ["a table set aside, and another given its name by a procedure before its CREATE"] = new(
+            "v: x", "v unknown", Aside, "CREATE PROCEDURE dbo.q AS EXEC sp_rename 'dbo.shrub', 'plant';", "EXEC dbo.q;", New, ReadsV)
+        { Before = Old + Shrub + " INSERT dbo.shrub VALUES ('x');" },
         ["a table set aside, created, and swapped again"] = new("v: x", "v unknown", Aside, New, "EXEC sp_rename 'dbo.plant', 'third'; EXEC sp_rename 'dbo.shrub', 'plant';", ReadsV) { Before = Old + Shrub + " INSERT dbo.shrub VALUES ('x');" },
         ["a table set aside by a body before its CREATE"] = InBody("v: x", "v unknown", Does("EXEC sp_rename 'dbo.plant', 'spare'; EXEC sp_rename 'dbo.shrub', 'plant'"), New, Shrub, "INSERT dbo.shrub VALUES ('x');", ReadsV),
     };
@@ -220,6 +234,7 @@ public static class RenameCases
         ["a body's new name, and a table with its schema"] = InBody("v: 7", FreeV, New + " " + Shrub, NewRow, "CREATE PROCEDURE dbo.q AS DECLARE @b sysname = 'spare'; EXEC sp_rename 'dbo.shrub', @b;", ReadsV),
         ["a body's new name, and a table of another name that a body takes away"] = InBody(
             "v: x", "v unknown", TwoTables, TwoTablesRow, "CREATE PROCEDURE dbo.q AS BEGIN DECLARE @b sysname = 'plant'; EXEC sp_rename 'dbo.plant', 'spare'; EXEC sp_rename 'dbo.shrub', @b; END;", ReadsV),
+        ["a procedure's new name in a body, and nothing given its own"] = InBody("! 2812", "one of v int", A, "CREATE PROCEDURE dbo.q AS DECLARE @b sysname = 'c'; EXEC sp_rename 'dbo.a', @b;") with { Reader = "dbo.a" },
         ["a body's new name, and the system's procedure"] = InBody("v: 7", "unknown", Shrub, "CREATE PROCEDURE dbo.q AS DECLARE @b sysname = 'plant'; EXEC sp_rename 'dbo.shrub', @b;", "CREATE PROCEDURE dbo.p AS EXEC sp_executesql N'SELECT 7 AS v';") with { Named = null },
     };
 
