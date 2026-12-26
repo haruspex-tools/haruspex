@@ -180,6 +180,49 @@ public static class RenameCases
         ["a table set aside by a body before its CREATE"] = InBody("v: x", "v unknown", Does("EXEC sp_rename 'dbo.plant', 'spare'; EXEC sp_rename 'dbo.shrub', 'plant'"), New, Shrub, "INSERT dbo.shrub VALUES ('x');", ReadsV),
     };
 
+    private const string Old1 = "DECLARE @old sysname = 'dbo.plant', @other sysname = 'dbo.shrub';";
+    private const string FreeV = "v int";
+
+    /// <summary>What is renamed or moved by a name in a variable, which may be of any object.</summary>
+    private static readonly Dictionary<string, RenameCase> InVariables = new(StringComparer.Ordinal)
+    {
+        ["two tables"] = new("v: x", "unknown", TwoTables, TwoTablesRow, Old1 + " EXEC sp_rename @old, 'spare'; EXEC sp_rename @other, 'plant';", ReadsV),
+        ["two tables, by OBJECT"] = new("v: x", "unknown", TwoTables, TwoTablesRow, Old1 + " EXEC sp_rename @old, 'spare', 'OBJECT'; EXEC sp_rename @other, 'plant', 'OBJECT';", ReadsV),
+        ["two tables, read without a schema"] = new("v: x", "unknown", TwoTables, TwoTablesRow, Old1 + " EXEC sp_rename @old, 'spare'; EXEC sp_rename @other, 'plant';", "CREATE PROCEDURE dbo.p AS SELECT v FROM plant;"),
+        ["two tables, one with a trigger that selects"] = new(
+            "said: fired // n: 1", "unknown", TwoTables, "CREATE TRIGGER dbo.told ON dbo.shrub AFTER INSERT AS SELECT 'fired' AS said;", Old1 + " EXEC sp_rename @old, 'spare'; EXEC sp_rename @other, 'plant';",
+            "CREATE PROCEDURE dbo.p AS BEGIN INSERT dbo.plant VALUES ('7'); SELECT 1 AS n; END;"),
+        ["two procedures"] = new("w: NULL", "unknown", A, B, "DECLARE @old sysname = 'dbo.a', @other sysname = 'dbo.b'; EXEC sp_rename @old, 'c'; EXEC sp_rename @other, 'a';") { Reader = "dbo.a" },
+        ["two types"] = new("v: 7", "one of v unknown", TwoTypes, "DECLARE @old sysname = 'dbo.t', @other sysname = 'dbo.u'; EXEC sp_rename @old, 'w', 'USERDATATYPE'; EXEC sp_rename @other, 't', 'USERDATATYPE';", "CREATE PROCEDURE dbo.p AS DECLARE @v dbo.t = '7'; SELECT @v AS v;") { Named = null },
+        ["the new name of two tables"] = new("v: x", "unknown", TwoTables, TwoTablesRow, "DECLARE @a sysname = 'spare', @b sysname = 'plant'; EXEC sp_rename 'dbo.plant', @a; EXEC sp_rename 'dbo.shrub', @b;", ReadsV),
+        ["a table's new name, where another's was dropped"] = new("v: x", "unknown", TwoTables, TwoTablesRow, "DROP TABLE dbo.plant;", "DECLARE @b sysname = 'plant'; EXEC sp_rename 'dbo.shrub', @b;", ReadsV) { Named = null },
+        ["the new owner of two tables"] = new(
+            "v: x", "v unknown", "CREATE USER loft WITHOUT LOGIN; CREATE USER old WITHOUT LOGIN;", "CREATE SCHEMA loft AUTHORIZATION loft;", TwoPlants, "INSERT loft.plant VALUES ('x');", "CREATE SCHEMA old AUTHORIZATION old;",
+            "DECLARE @a sysname = 'old', @b sysname = 'dbo'; EXEC sp_changeobjectowner 'dbo.plant', @a; EXEC sp_changeobjectowner 'loft.plant', @b;", ReadsV)
+        { Named = "sp_changeobjectowner" },
+        ["a table that takes its name in another schema by its new owner"] = new(
+            "v: x", "v unknown", "CREATE USER loft WITHOUT LOGIN;", "CREATE SCHEMA loft AUTHORIZATION loft;", "CREATE SCHEMA other;", "CREATE TABLE dbo.ant (v varchar(9) NULL); CREATE TABLE other.bee (v int NOT NULL);", "INSERT dbo.ant VALUES ('x');",
+            "DECLARE @a sysname = 'loft'; EXEC sp_changeobjectowner 'dbo.ant', @a;", ReadsAnt)
+        { Reader = "loft.p", Named = "sp_changeobjectowner" },
+        ["a column"] = new("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, "DECLARE @old nvarchar(99) = 'dbo.plant.height'; EXEC sp_rename @old, 'size', 'COLUMN';", ReadsAll),
+        ["a column's kind"] = new("id: 1 | size: 5 | label: NULL", "unknown", Plant, PlantRow, "DECLARE @kind varchar(9) = 'COLUMN'; EXEC sp_rename 'dbo.plant.height', 'size', @kind;", ReadsAll),
+        ["a column of a view"] = new("size: 5", "unknown", Plant, PlantRow, "CREATE VIEW dbo.sight AS SELECT height FROM dbo.plant;", "DECLARE @old nvarchar(99) = 'dbo.sight.height'; EXEC sp_rename @old, 'size', 'COLUMN';", "CREATE PROCEDURE dbo.p AS SELECT * FROM dbo.sight;"),
+        ["an index"] = new("v: 2 | v: 3", FreeV, Keyed, Unique, "DECLARE @old nvarchar(99) = 'dbo.plant.ux'; EXEC sp_rename @old, 'ux_new', 'INDEX';", "DROP INDEX ux_new ON dbo.plant;", TwoOfOneKey, ReadsOne),
+
+        // The limit: a body's old name in a variable isn't followed, so this claim is wrong once a script has called the procedure.
+        ["what a body renames"] = new(
+            "v: x", "v int", TwoTables, TwoTablesRow, "CREATE PROCEDURE dbo.mv @a nvarchar(99), @b sysname AS EXEC sp_rename @a, @b;", "EXEC dbo.mv 'dbo.plant', 'spare'; EXEC dbo.mv 'dbo.shrub', 'plant';", ReadsV),
+
+        // Nothing that rests on no name of the project is lost, nor anything an index's or a column's rename leaves.
+        ["an object, and a procedure that reads none"] = new("n: 1", "one of n int", "DECLARE @old sysname = 'dbo.gone'; EXEC sp_rename @old, 'spare', 'INDEX';", "CREATE PROCEDURE dbo.p AS SELECT 1 AS n;"),
+        ["an index, of a procedure's temporary table"] = new("v: 7", FreeV, "DECLARE @old sysname = 'dbo.gone'; EXEC sp_rename @old, 'spare', 'COLUMN';", "CREATE PROCEDURE dbo.p AS BEGIN CREATE TABLE #t (v int NOT NULL); INSERT #t VALUES (7); SELECT v FROM #t; END;"),
+        ["a body's new name, and a temporary table"] = InBody("v: 7", FreeV, Shrub, "CREATE PROCEDURE dbo.q AS DECLARE @b sysname = 'plant'; EXEC sp_rename 'dbo.shrub', @b;", "CREATE PROCEDURE dbo.p AS BEGIN CREATE TABLE #t (v int NOT NULL); INSERT #t VALUES (7); SELECT v FROM #t; END;"),
+        ["a body's new name, and a table with its schema"] = InBody("v: 7", FreeV, New + " " + Shrub, NewRow, "CREATE PROCEDURE dbo.q AS DECLARE @b sysname = 'spare'; EXEC sp_rename 'dbo.shrub', @b;", ReadsV),
+        ["a body's new name, and a table of another name that a body takes away"] = InBody(
+            "v: x", "v unknown", TwoTables, TwoTablesRow, "CREATE PROCEDURE dbo.q AS BEGIN DECLARE @b sysname = 'plant'; EXEC sp_rename 'dbo.plant', 'spare'; EXEC sp_rename 'dbo.shrub', @b; END;", ReadsV),
+        ["a body's new name, and the system's procedure"] = InBody("v: 7", "unknown", Shrub, "CREATE PROCEDURE dbo.q AS DECLARE @b sysname = 'plant'; EXEC sp_rename 'dbo.shrub', @b;", "CREATE PROCEDURE dbo.p AS EXEC sp_executesql N'SELECT 7 AS v';") with { Named = null },
+    };
+
     private static RenameCase InBody(string returned, string said, params IReadOnlyList<string> batches) => new(returned, said, batches) { First = "EXEC dbo.q;" };
 
     /// <summary>Every case, by its name.</summary>
@@ -187,7 +230,8 @@ public static class RenameCases
         .With("a body", InBodies)
         .With("a body swaps", SwappedByBodies)
         .With("a script", PartsInScripts)
-        .With("a script swaps", WholesInScripts);
+        .With("a script swaps", WholesInScripts)
+        .With("a variable holds", InVariables);
 
     private static Dictionary<string, RenameCase> With(this Dictionary<string, RenameCase> all, string where, Dictionary<string, RenameCase> cases)
     {

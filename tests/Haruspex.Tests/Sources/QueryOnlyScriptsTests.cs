@@ -90,7 +90,6 @@ public class QueryOnlyScriptsTests
         { "Assemblies", "CREATE ASSEMBLY garden_clr FROM 0x4D5A;" },
         { "AlteredAssemblies", "ALTER ASSEMBLY garden_clr WITH PERMISSION_SET = SAFE;" },
         { "NamesWritten", "DROP SEQUENCE garden.tag;" },
-        { "NamesNotRead", "EXEC sp_rename @old, @new;" },
     };
 
     /// <summary>The records only a project's pre- or post-deployment script makes, which a folder's script never is.</summary>
@@ -103,6 +102,7 @@ public class QueryOnlyScriptsTests
     public static TheoryData<string, string, string[]> WithOthers => new()
     {
         { "NameChanges", "CREATE PROCEDURE garden.p AS DROP VIEW garden.v;", ["NameChanges", "Procedures"] },
+        { "NamesNotRead", "CREATE PROCEDURE garden.p @old nvarchar(99), @new sysname AS EXEC sp_rename @old, @new;", ["NamesNotRead", "Procedures"] },
         { "SetAside", "EXEC sp_rename 'garden.plant', 'plant_old', 'OBJECT';\nGO\nCREATE TABLE garden.plant (id int);", ["NameChanges", "SetAside", "Tables"] },
         { "AnySchemaTableChanges", "CREATE PROCEDURE garden.p AS ALTER TABLE plant ADD note nvarchar(20) NULL;", ["AnySchemaTableChanges", "Procedures", "TableChanges"] },
     };

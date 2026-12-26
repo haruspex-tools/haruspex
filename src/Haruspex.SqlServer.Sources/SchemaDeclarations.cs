@@ -382,12 +382,19 @@ internal sealed class SchemaDeclarations
     /// </summary>
     private IEnumerable<Table> TablesInEffect(ObjectsMeant meant)
     {
-        Func<string, IEnumerable<T>> ByTable<T>(IEnumerable<T> all, Func<T, ObjectName> table)
+        Func<string, IEnumerable<T>> ByTable<T>(IEnumerable<T> all, Func<T, ObjectName?> table)
         {
             var byName = new NameMap<T>(Names);
+            var ofAny = new List<T>();
             foreach (var one in all)
-                byName.Add(table(one).Name, one);
-            return name => byName.MayBe(name).Select(e => e.Value);
+            {
+                if (table(one) is { } named)
+                    byName.Add(named.Name, one);
+                else
+                    ofAny.Add(one);
+            }
+
+            return name => ofAny.Concat(byName.MayBe(name).Select(e => e.Value));
         }
 
         var (enforcement, disables) = RenamedConstraints();
@@ -524,7 +531,7 @@ internal sealed class SchemaDeclarations
     /// </summary>
     private bool IsReplaced(ClrAssembly assembly) =>
         Assemblies.Keys.Any(n => n != assembly.Name && Names.May(n, assembly.Name))
-        && NamesWritten.Any(c => c is { Appears: false, Statement: "DROP ASSEMBLY" } && MayBe(c.Name, assembly.Name));
+        && NamesWritten.Any(c => c is { Appears: false, Statement: "DROP ASSEMBLY", Name: { } dropped } && MayBe(dropped, assembly.Name));
 
     /// <summary>Which of the objects read a statement may be about, from the name it writes.</summary>
     private ObjectsMeant Meant() => new(Names, [.. Tables.Keys, .. Views.Keys, .. Synonyms.Keys, .. Functions.Keys, .. Procedures.Keys]);
@@ -572,7 +579,8 @@ internal sealed class SchemaDeclarations
     /// </summary>
     private (List<Enforcement> Enforcement, List<KeyDisable> Disables) RenamedConstraints()
     {
-        var renamed = NamesWritten.Where(c => c is { Space: NameSet.Objects, Appears: false, Move: RedefiningStatement.Rename }).ToList();
+        // One that may rename any object leaves nothing claimed of any table, its checks and keys included.
+        var renamed = NamesWritten.Where(c => c is { Space: NameSet.Objects, Appears: false, Move: RedefiningStatement.Rename, Name: not null }).ToList();
         if (renamed.Count == 0)
             return (Enforcement, KeyDisables);
         List<Enforcement> enforcement = [.. Enforcement];
@@ -581,9 +589,9 @@ internal sealed class SchemaDeclarations
         {
             foreach (var table in Tables.Values.Where(t => change.Schema is null || MayBe(change.Schema, t.Name.Schema)))
             {
-                foreach (var check in table.Checks.Select(c => c.Name).OfType<string>().Where(n => MayBe(change.Name, n)))
+                foreach (var check in table.Checks.Select(c => c.Name).OfType<string>().Where(n => change.Name is { } old && MayBe(old, n)))
                     enforcement.Add(new Enforcement(table.Name, true, false, [check], change.At, enforcement.Count, false));
-                foreach (var key in table.UniqueKeys.Where(k => k.Name is { } named && MayBe(change.Name, named)))
+                foreach (var key in table.UniqueKeys.Where(k => k.Name is { } named && change.Name is { } old && MayBe(old, named)))
                     disables.Add(new KeyDisable(table.Name, true, key.Name, change.At));
             }
         }

@@ -211,9 +211,9 @@ internal static class WeakeningStatements
     /// <param name="at">Where a part of the script is.</param>
     private static EquatableArray<SourceLocation>? RemadeAfter(TSqlStatement statement, NameChange take, List<TSqlStatement> written, Func<TSqlFragment, SourceLocation> at)
     {
-        if (take is not { Space: NameSet.Objects, Schema: { } schema })
+        if (take is not { Space: NameSet.Objects, Schema: { } schema, Name: { } taken })
             return null;
-        var name = new ObjectName(schema, take.Name);
+        var name = new ObjectName(schema, taken);
         var definitions = written.Where(s => Defined(s) is { } defined && SyntaxReader.Name(defined) == name).ToList();
         return definitions is [not (AlterViewStatement or AlterFunctionStatement or AlterProcedureStatement), ..] && definitions[0].StartOffset > statement.StartOffset
             ? [.. definitions.Select(at)]

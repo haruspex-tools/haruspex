@@ -17,6 +17,6 @@ internal sealed record SetAside(NameChange Taken, EquatableArray<SourceLocation>
     /// <param name="written">Every name a statement makes or takes away (<see cref="SchemaDeclarations.NamesWritten"/>).</param>
     /// <param name="names">How the database compares names.</param>
     public bool IsDoubted(IEnumerable<NameChange> written, NameComparison names) =>
-        Taken.Schema is not { } schema
-        || written.Any(c => c.Space == Taken.Space && c != Taken && c.MayName(schema, Taken.Name, names) && !(c is { Appears: true, Move: null } && Definitions.Contains(c.At)));
+        Taken is not { Schema: { } schema, Name: { } name }
+        || written.Any(c => c.Space == Taken.Space && c != Taken && c.MayName(schema, name, names) && !(c is { Appears: true, Move: null } && Definitions.Contains(c.At)));
 }

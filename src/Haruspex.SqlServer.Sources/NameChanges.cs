@@ -25,7 +25,7 @@ namespace Haruspex.SqlServer.Sources;
 /// <b><c>sp_rename</c></b> is read by <see cref="Renaming"/>, which gives every reading its arguments allow. A column's rename changes its
 /// table (<see cref="ColumnRename"/>). An index's leaves its key not known to be enforced, since a later disable may name it by its new
 /// name; so does the rename of a constraint, which the pass after reading finds by its old name (<see cref="SchemaDeclarations.ToModel"/>).
-/// An old name that isn't a literal is not followed, as dynamic SQL isn't.
+/// A name that isn't a literal may be any. In a body or a query file an old name that isn't one is not followed, as dynamic SQL isn't.
 /// </para>
 /// </remarks>
 internal static class NameChanges
@@ -115,17 +115,19 @@ internal static class NameChanges
                 break;
         }
 
-        if (Renaming.Of(statement) is { Whole: { } whole } renaming)
+        // An old name that isn't a literal may be of any object. In a script or a deployment script, which runs with the definitions, it
+        // counts as one of each; in code that runs at any time it isn't followed, as SQL built at run time isn't.
+        if (Renaming.Of(statement) is { } renaming && (renaming.Whole is not null || (renaming.Parts is null && timing != RedefinitionTiming.AnyTime)))
         {
-            var schema = whole.Schema ?? (caller ? null : "dbo");
-            var what = renaming.Statement == RedefiningStatement.ChangeOwner ? "sp_changeobjectowner" : "sp_rename";
+            var old = renaming.Whole?.Name;
+            var schema = old is null ? null : renaming.Whole?.Schema ?? (caller ? null : "dbo");
+            var isOwner = renaming.Statement == RedefiningStatement.ChangeOwner;
+            var what = isOwner ? "sp_changeobjectowner" : "sp_rename";
+            ObjectName? from = old is null ? null : new ObjectName(schema ?? "dbo", old);
             foreach (var set in Sets(renaming.Kinds))
             {
-                changes.Add(new NameChange(set, schema, whole.Name, Appears: false, what, at) { Move = renaming.Statement });
-                if (renaming.New is not { } made)
-                    continue;
-                var (into, name) = renaming.Statement == RedefiningStatement.ChangeOwner ? (made, whole.Name) : (schema, made);
-                changes.Add(new NameChange(set, into, name, Appears: true, what, at, new ObjectName(schema ?? "dbo", whole.Name), FromAnySchema: schema is null) { Move = renaming.Statement });
+                changes.Add(new NameChange(set, schema, old, Appears: false, what, at) { Move = renaming.Statement });
+                changes.Add(new NameChange(set, isOwner ? renaming.New : schema, isOwner ? old : renaming.New, Appears: true, what, at, from, FromAnySchema: schema is null) { Move = renaming.Statement });
             }
         }
 
@@ -149,7 +151,20 @@ internal static class NameChanges
     /// <param name="into">What the source declares, which this adds to.</param>
     public static void ReadPart(TSqlStatement statement, SourceLocation at, bool caller, RedefinitionTiming timing, SchemaDeclarations into)
     {
-        if (Renaming.Of(statement) is not { Part: { } part } renaming)
+        if (Renaming.Of(statement) is not { } renaming)
+            return;
+
+        // Any table's, where the name isn't a literal (as in Of).
+        if (renaming.Parts is null && timing != RedefinitionTiming.AnyTime)
+        {
+            var any = new Redefinition(new ObjectName("dbo", ""), renaming.Statement, at) { Timing = timing, IsOfAny = true };
+            if (renaming.Kinds.HasFlag(RenamedKinds.Column))
+                into.ColumnRenames.Add(new ColumnRename(null, false, "", IsColumn: true, any));
+            if (renaming.Kinds.HasFlag(RenamedKinds.Index))
+                into.KeyDisables.Add(new KeyDisable(null, false, null, at));
+        }
+
+        if (renaming.Part is not { } part)
             return;
         var table = new ObjectName(part.Schema ?? "dbo", part.Table);
         var isQualified = part.Schema is not null || !caller;

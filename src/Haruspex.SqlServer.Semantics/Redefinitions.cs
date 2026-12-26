@@ -12,8 +12,11 @@ public static class Redefinitions
         ArgumentNullException.ThrowIfNull(redefinition);
         return redefinition.Statement == RedefiningStatement.UnreadScript
             ? $"{redefinition.Name} is named in a deployment script at {redefinition.At} that haruspex can't read, so what it does to it isn't known."
-            : $"{redefinition.Name} is changed by {Statement(redefinition.Statement)} at {redefinition.At}, {Consequence(redefinition.Timing)}";
+            : $"{redefinition.Name} {(redefinition.IsOfAny ? "may be" : "is")} changed by {Statement(redefinition.Statement)} at {redefinition.At}, {(redefinition.IsOfAny ? NotLiteral : "")}{Consequence(redefinition.Timing)}";
     }
+
+    /// <summary>Why a statement may be about an object it doesn't name.</summary>
+    private const string NotLiteral = "which takes a name that isn't written as a literal, ";
 
     /// <summary>What follows from when the change runs, which ends the sentence.</summary>
     private static string Consequence(RedefinitionTiming timing) => timing switch
@@ -30,8 +33,10 @@ public static class Redefinitions
     public static string Why(string written, NameChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
-        var what = change.Schema is null ? $"an object named {change.Name} in the executing user's default schema" : $"{change.Schema}.{change.Name}";
-        return $"{written} may mean another object: the {change.Statement} at {change.At} may {(change.Appears ? "make" : "take away")} {what}, and {(change is { Move: not null, Timing: not RedefinitionTiming.AnyTime } ? "haruspex doesn't apply that change" : "it may run before or after this")}.";
+        var what = change.Name is null ? (change.Appears ? "an object of any name" : "any object") + (change.Schema is { } schema ? $" in {schema}" : "")
+            : change is { Schema: null, IsOfAny: true } ? $"an object named {change.Name} in any schema"
+            : change.Schema is null ? $"an object named {change.Name} in the executing user's default schema" : $"{change.Schema}.{change.Name}";
+        return $"{written} may mean another object: the {change.Statement} at {change.At}{(change.IsOfAny ? $", {NotLiteral}" : " ")}may {(change.Appears ? "make" : "take away")} {what}, and {(change is { Move: not null, Timing: not RedefinitionTiming.AnyTime } ? "haruspex doesn't apply that change" : "it may run before or after this")}.";
     }
 
     /// <summary>The statement as T-SQL writes it, in capitals: <c>ALTER TABLE</c>, <c>DROP PROCEDURE</c>.</summary>

@@ -13,6 +13,7 @@ namespace Haruspex.SqlServer.Sources;
 internal sealed class Moves
 {
     private readonly NameMap<NameChange> changes;
+    private readonly List<NameChange> ofAny = [];
 
     /// <summary>Reads every change of an object's name.</summary>
     /// <param name="changes">Every statement that may make a name appear or take one away, in the order read.</param>
@@ -22,7 +23,12 @@ internal sealed class Moves
         Names = names;
         this.changes = new(names);
         foreach (var change in changes.Where(c => c.Space == NameSet.Objects))
-            this.changes.Add(change.Name, change);
+        {
+            if (change.Name is { } named)
+                this.changes.Add(named, change);
+            else
+                ofAny.Add(change);
+        }
     }
 
     private NameComparison Names { get; }
@@ -34,7 +40,7 @@ internal sealed class Moves
         var named = Named(name);
         var replacing = NameChange.Replacing(named);
         return replacing is not null && (replacing.Move is null ? named.Find(c => c.Move is not null) : replacing) is { Move: { } statement } move
-            ? new Redefinition(name, statement, move.At) { Timing = move.Timing }
+            ? new Redefinition(name, statement, move.At) { Timing = move.Timing, IsOfAny = move.IsOfAny }
             : null;
     }
 
@@ -47,9 +53,9 @@ internal sealed class Moves
     {
         var named = Named(procedure.Name);
         return NameChange.Replacing(named) is not null && named.Find(c => !c.Appears) is { } drop
-            ? new Redefinition(procedure.Name, drop.Move ?? RedefiningStatement.DropProcedure, drop.At) { Timing = drop.Timing }
+            ? new Redefinition(procedure.Name, drop.Move ?? RedefiningStatement.DropProcedure, drop.At) { Timing = drop.Timing, IsOfAny = drop.IsOfAny }
             : null;
     }
 
-    private List<NameChange> Named(ObjectName name) => [.. changes.MayBe(name.Name).Select(e => e.Value).Where(c => c.MayName(name.Schema, name.Name, Names))];
+    private List<NameChange> Named(ObjectName name) => [.. changes.MayBe(name.Name).Select(e => e.Value).Concat(ofAny).Where(c => c.MayName(name.Schema, name.Name, Names))];
 }

@@ -249,11 +249,11 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     /// </summary>
     private List<(ObjectName Origin, NameChange Move)> Origins(ObjectName name)
     {
-        List<NameChange> moves = [.. model.NameChangesIn(NameSet.Objects).Where(c => c is { Appears: true, From: not null })];
+        List<NameChange> moves = [.. model.NameChangesIn(NameSet.Objects).Where(c => c is { Appears: true, Move: not null })];
         if (moves.Count == 0)
             return [];
         List<ObjectName> declared = [.. model.Tables.Select(t => t.Name), .. model.Views.Select(v => v.Name), .. model.Synonyms.Select(s => s.Name)];
-        List<ObjectName> known = [.. declared, .. moves.Select(m => new ObjectName(m.Schema ?? "dbo", m.Name))];
+        List<ObjectName> known = [.. declared, .. moves.Where(m => m.Name is not null).Select(m => new ObjectName(m.Schema ?? "dbo", m.Name ?? ""))];
         var origins = new List<(ObjectName, NameChange)>();
         var followed = new HashSet<ObjectName> { name };
         var left = new Queue<ObjectName>([name]);
@@ -275,7 +275,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     }
 
     private bool IsFrom(NameChange move, ObjectName name) =>
-        move.From is { } from && model.Names.May(from.Name, name.Name) && (move.FromAnySchema || model.Names.May(from.Schema, name.Schema));
+        move.From is not { } from || (model.Names.May(from.Name, name.Name) && (move.FromAnySchema || model.Names.May(from.Schema, name.Schema)));
 
     /// <summary>Why a trigger may return result sets, as words; null when every statement in it is known to return none.</summary>
     private string? Returns(ModuleBody trigger, SourceSpan span, SchemaSearch within, HashSet<Visit> visited) => trigger switch
