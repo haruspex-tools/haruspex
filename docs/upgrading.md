@@ -319,6 +319,10 @@ examples of what 0.1.0 does, not all of it:
   `1.0` where that branch didn't run. One that neither read keeps is refused now, in the generated function's types too for a boolean. A value that either keeps is
   accepted as before. To send a longer one, make the procedure's column long enough for it
   ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A null at a key that a strict `WITH` column of a `json` parameter reads**, as in `OPENJSON(@order) WITH (qty int 'strict $.qty')`, was taken, and the call then
+  failed with error 13608. The key's type no longer allows null where that read is certain to run, and JSON declared to allow it is warned of (HAR2107). To let a caller send null, make the
+  path lax, which gives NULL for it. A string parameter is as before, since the same column gives NULL there
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 - **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
   refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there
   too, so a value of neither, with one's nested key and a value the key can't hold, was accepted before and is refused.

@@ -325,6 +325,15 @@ public static partial class IrFit
                     var nullable = bk[key] is { } h ? h.Nullable : bk.Other is not null && bk.OtherNullable;
                     if (!nullable)
                         continue;
+
+                    // A strict read of the baseline's may have failed on null too, where none is certain to run: any WITH column's of a json parameter, and
+                    // from a string one that goes on below the key or reads it as rows. A string's strict read of a plain value gives NULL (0181).
+                    if (bk[key] is { MayBeRequired: true } may && (givenSql is IrJsonText { Content: null } or IrScalar { Sql: "json" } || !(may.Type is IrScalar || (may.Type is IrUnion union && union.Variants.All(v => v is IrScalar)))))
+                    {
+                        into.Undecided.Add(([.. place.Path, new IrPathKey(key)], "a strict read the baseline's procedure makes may fail on null at the key, where none is certain to run, so it isn't shown that it took null"));
+                        continue;
+                    }
+
                     var others = entries.Where(e => e.Key != key).ToList();
                     var repair = Both(bk, ck, key);
                     Offer(into, Cause.Narrowed, IrChangeKind.BecameNonNull, [.. place.Path, new IrPathKey(key)], null, null,

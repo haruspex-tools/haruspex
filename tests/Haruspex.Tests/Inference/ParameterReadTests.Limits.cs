@@ -73,4 +73,31 @@ public partial class ParameterReadTests
 
         Assert.All(WrittenJsonSchemas.Says(combined, valibot: false, "{ code: 1.005 }", "{ code: true }"), Assert.Empty);
     }
+
+    /// <summary>
+    /// Two objects at one place, told apart by what the object under the same key of each holds, so that key is written again in the first's variant:
+    /// what it is read as holds it there too. Inference gives one object at a place, so the document is built by hand, as another writer of the IR may.
+    /// </summary>
+    [Fact]
+    public void A_key_written_again_to_tell_two_objects_apart_is_held_to_its_reads()
+    {
+        static IrObjectType Holding(string key, IrType type, params IrKeyRead[] reads) =>
+            new([new IrField(key, type, IrPresence.Optional, []) { Reads = [.. reads] }]);
+        var any = new IrUnion([new IrScalar(IrScalarKind.String, null, null), new IrScalar(IrScalarKind.Number, null, null), new IrScalar(IrScalarKind.Boolean, null, null), new IrRef("Left")]);
+        var text = new IrScalar(IrScalarKind.String, null, "varchar(3)", new IrFacets(Length: new IrLength(3, false, IrLengthUnit.Bytes, IrByteEncoding.SingleByte, new IrFactSource(IrFactSourceKind.Type, "varchar(3)"))));
+        var number = new IrScalar(IrScalarKind.Number, IrFormat.Int32, "int");
+        var document = WrittenJsonSchemas.Document(new IrUnion([new IrRef("First"), new IrRef("Second")]), inferred: true, "nvarchar(max)",
+            ("First", Holding("code", any, new IrKeyRead(IrKeyReadBy.WithColumn, text), new IrKeyRead(IrKeyReadBy.WithColumn, number))),
+            ("Second", Holding("code", new IrRef("Right"))),
+            ("Left", Holding("x", number)),
+            ("Right", Holding("y", number)));
+
+        foreach (var valibot in new[] { false, true })
+        {
+            var says = WrittenJsonSchemas.Says(document, valibot, "{ code: 1234567 }", "{ code: 1.5 }", "{ code: 1.005 }", "{ code: true }");
+            Assert.Equal([true, true, false, false], says.Select(issues => issues.Count == 0));
+        }
+
+        Assert.DoesNotContain("boolean", TypesEmitter.Emit(document).Expected(), StringComparison.Ordinal);
+    }
 }

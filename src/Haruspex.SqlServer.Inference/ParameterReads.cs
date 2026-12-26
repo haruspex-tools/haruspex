@@ -644,6 +644,11 @@ internal static partial class ParameterReads
             if (strict && (!own || FailsOnNull(column)))
                 Strictly(row, Kinds.Null); // observed: a null item is 13608 under a strict column of a key
             var node = Follow(row, column.Path, fromRoot: false);
+
+            // A key that holds null fails every strict column of a json parameter, and none of a string (observed in
+            // A_null_key_read_by_a_strict_column_fails_from_a_json_parameter_and_not_from_a_string).
+            if (strict && !own && FromJson)
+                Strictly(node, Kinds.Null);
             var family = SchemaRules.ResolveType(Model, column.Type)?.Type?.Family;
 
             // A binary column gives bytes for an element of a json parameter's array whatever it is, and fails on none.

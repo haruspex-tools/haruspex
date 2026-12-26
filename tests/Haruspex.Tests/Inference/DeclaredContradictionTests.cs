@@ -554,4 +554,14 @@ public class DeclaredContradictionTests
     [InlineData("CREATE PROCEDURE dbo.p @p nvarchar(max) AS DECLARE @t nvarchar(max) = JSON_QUERY(@p, '$.t'); SELECT @t AS t;", """{ "type": "object", "properties": { "t": {} } }""")]
     public void Each_remedy_applied_is_silent(string sql, string schema) =>
         Assert.Empty(Refused(Run(sql, schema)));
+
+    /// <summary>A declared key that may be null is warned of where a strict column of a <c>json</c> parameter fails on it, and not from a string, which gives NULL.</summary>
+    [Fact]
+    public void A_null_a_strict_column_fails_on_is_warned_of_only_for_a_json_parameter()
+    {
+        const string Declared = """{ "type": "object", "properties": { "c": { "type": ["integer", "null"], "minimum": 0, "maximum": 9 } }, "required": ["c"] }""";
+        const string Body = "AS SELECT c FROM OPENJSON(@p) WITH (c int 'strict $.c');";
+        Assert.StartsWith("dbo.p's @p is declared to allow {\"c\":null}, which the procedure fails on:", Assert.Single(Refused(Run($"CREATE PROCEDURE dbo.p @p json {Body}", Declared))));
+        Assert.Empty(Refused(Run($"CREATE PROCEDURE dbo.p @p nvarchar(max) {Body}", Declared)));
+    }
 }

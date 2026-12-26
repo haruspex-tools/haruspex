@@ -422,6 +422,27 @@ public partial class IrFitTests
         Assert.DoesNotContain(findings, f => f.StartsWith("refused:", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Null at a key the database now refuses it at, where the baseline reads the key strict and isn't certain to: undecided where that read may have failed on null
+    /// too, as a <c>WITH</c> column of a <c>json</c> parameter does and any path through the key, and refused where it gave NULL, as a string's column does.
+    /// </summary>
+    [Theory]
+    [InlineData("json", "json", "'strict $.sku'", "sku", true)]
+    [InlineData("nvarchar(max)", "json", "'strict $.sku'", "sku", false)]
+    [InlineData("nvarchar(max)", "nvarchar(max)", "'strict $.item.sku'", "item", true)]
+    [InlineData("json", "json", "'$.sku'", "sku", false)]
+    public void Null_at_a_key_is_undecided_only_where_the_baseline_s_strict_read_may_have_failed_on_it(string was, string now, string path, string key, bool undecided)
+    {
+        static string Lines(string type, string path, string filter) =>
+            $"CREATE PROCEDURE crate.count_lines @lines {type} AS SELECT sku FROM OPENJSON(@lines) WITH (sku varchar(20) {path}){filter};";
+
+        var findings = Content(Crate(Lines(was, path, " WHERE 1 = 1")), Crate(Lines(now, path.Replace("'$", "'strict $", StringComparison.Ordinal), "")));
+
+        var place = $"crate.count_lines parameters[\"@lines\"]<json>[].{key}: ";
+        Assert.True(undecided == findings.Any(f => f.StartsWith($"ignored: {place}can't be shown either way", StringComparison.Ordinal)), string.Join("\n", findings));
+        Assert.Equal(!undecided, findings.Any(f => f.StartsWith($"refused: {place}", StringComparison.Ordinal) && f.Contains(":null}", StringComparison.Ordinal)));
+    }
+
     /// <summary>The same key read lax in the baseline: nothing marks it, so the strict read that is now certain is refused, as before.</summary>
     [Fact]
     public void A_key_read_lax_in_the_baseline_is_still_refused_where_a_strict_read_now_requires_it()
