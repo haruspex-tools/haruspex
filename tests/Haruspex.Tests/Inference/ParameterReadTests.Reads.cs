@@ -111,7 +111,9 @@ public partial class ParameterReadTests
     /// <summary>What keeps the object around the key whole, at any depth, and what doesn't.</summary>
     [Theory]
     [InlineData("SELECT JSON_QUERY(@p) AS whole;", "@p nvarchar(max)", " or part of an object kept whole (certain to run)")]
-    [InlineData("SELECT [key] FROM OPENJSON(@p);", "@p nvarchar(max)", " or part of an object kept whole (certain to run)")]
+    [InlineData("SELECT value FROM OPENJSON(@p);", "@p nvarchar(max)", " or part of an object kept whole (certain to run)")]
+    [InlineData("SELECT [key] FROM OPENJSON(@p);", "@p nvarchar(max)", "")]
+    [InlineData("SELECT COUNT(*) AS n FROM OPENJSON(@p);", "@p nvarchar(max)", "")]
     [InlineData("SELECT JSON_QUERY(@p, '$.a') AS a;", "@p nvarchar(max)", " or part of an object kept whole (certain to run)")]
     [InlineData("SELECT a FROM OPENJSON(@p) WITH (a nvarchar(max) '$.a' AS JSON);", "@p nvarchar(max)", " or part of an object kept whole (certain to run)")]
     [InlineData("IF @f = 1 SELECT JSON_QUERY(@p) AS whole;", "@p nvarchar(max), @f bit", " or part of an object kept whole")]
@@ -141,8 +143,7 @@ public partial class ParameterReadTests
     {
         const string Same = "SELECT n FROM OPENJSON(@p) WITH (n int '$.n'); ";
 
-        // As far along as the same statement under IF, since where a read is written is part of why a value may be null.
-        var baseline = Infer(Same + new string(' ', Perhaps.Length - Certainly.Length) + Certainly);
+        var baseline = Infer(Same + Certainly);
         var candidate = Infer(Same + Perhaps);
 
         var combined = IrCombination.Of(baseline, candidate, new IrFitOptions()).Document;

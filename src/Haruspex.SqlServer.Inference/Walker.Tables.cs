@@ -70,7 +70,8 @@ internal sealed partial class Walker
                 c.Name!, // Never null: a column without a name was refused above.
                 c.Expression is IdentityFunctionCall numbered ? typer.IdentityColumn(numbered) : Stored(c.Value, $"{name}.{c.Name}", c.At, c.Expression),
                 null,
-                identity[i]))]);
+                identity[i])
+            { Widths = c.Widths })]);
         }, why => Unknown(name, why));
         return state.WithTemp(name, table);
     }

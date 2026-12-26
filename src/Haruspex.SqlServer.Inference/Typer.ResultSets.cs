@@ -79,6 +79,38 @@ internal sealed partial class Typer
             at))], null);
     }
 
+    /// <summary>
+    /// The SQL type a column is sent as, for the warnings of a declared result set alone; null where it isn't known, which warns of
+    /// nothing. JSON text is of its own type, a column's or an expression's. JSON built here is <c>nvarchar(max)</c>, or for a
+    /// <c>json_query</c> over a shorter string <c>nvarchar(4000)</c> at least. A value of the type <c>json</c> and a vector are
+    /// neither, whatever text a driver makes of them.
+    /// </summary>
+    private static SentType? Sent(RowColumn column)
+    {
+        var value = column.Value;
+        var constant = column.MayBeConstantNull;
+        if (OfTypeJson(value) is true)
+            return new SentType(ScalarType.Of(BuiltInType.Json), constant);
+        if (DimensionsOf(value) is { } dimensions)
+            return new SentType(new ScalarType(BuiltInType.Vector, Precision: dimensions), constant);
+
+        // Text no rule gave a type is taken for nvarchar(max) where its text is read. It may be of the type json, so here the
+        // server's own type has to say it.
+        if (value is { IsLiveJson: false, IsTypeJson: null, Shape: JsonTextShape { Text: null } })
+            return column.Operand is { Type: { } text } && (text.IsMax || text.Type == BuiltInType.Json) ? new SentType(text, constant) : null;
+        if (value.IsLiveJson && OfTypeJson(value) is false && TextOf(value) is { } built)
+            return new SentType(built.Type, constant, IsLeast: !built.IsKnown);
+        if (TypeOf(value) is { } type)
+        {
+            return value.ShortestLength is { } shortest
+                ? new SentType(ScalarType.CharacterString(type.IsNational, varying: true, shortest), constant, IsLeast: true)
+                : new SentType(type, constant);
+        }
+
+        // Of a type inference gives no scalar of, such as sql_variant, only whether it converts is asked.
+        return column.Operand is { Type: { } own } && !SqlTypes.IsModelled(own.Type) ? new SentType(own, constant) : null;
+    }
+
     /// <summary>A value converted to <paramref name="type"/>, as a declared column holds it.</summary>
     private Value DeclaredValue(SqlType? type, bool notNull, string column, int position, SourceLocation at)
     {

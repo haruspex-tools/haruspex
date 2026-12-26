@@ -35,6 +35,21 @@ internal sealed record RowColumn(string? Name, Value Value, SourceLocation At, T
     public bool HasPlainCollation { get; init; }
 
     /// <summary>
+    /// The type SQL Server gives it, where its shape doesn't say and it is a column a statement sends
+    /// (<see cref="ReadScope.Sent"/>); null where that isn't known exactly, or nothing asked.
+    /// </summary>
+    public OperandType? Operand { get; init; }
+
+    /// <summary>Whether SQL Server may fold it to a constant NULL (<c>Typer.ConstantNulls.cs</c>); true where nothing asked.</summary>
+    public bool MayBeConstantNull { get; init; } = true;
+
+    /// <summary>Whether nothing gives it a type, so that a query over it reads a NULL of its own; true where nothing asked.</summary>
+    public bool IsUntyped { get; init; } = true;
+
+    /// <summary>The width of a character of its string, by its collation (<c>Typer.CharacterWidths.cs</c>).</summary>
+    public CharacterWidths Widths { get; init; } = CharacterWidths.Unknown;
+
+    /// <summary>
     /// What it reads when it is a bare column reference (<see cref="Binder.Reference"/>) or a column of a star, as
     /// binding resolves it; null for any other expression. <c>FOR JSON AUTO</c> nests a bare column under the source it reads,
     /// and an expression that never becomes a column where it stands (<c>Typer.ForJsonAuto.cs</c>).

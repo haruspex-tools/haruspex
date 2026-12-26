@@ -17,6 +17,8 @@ parameter crate.line_count @lines at functions/line_count.sql:2:35
 parameter crate.lines_of @lines at functions/lines_of.sql:2:33
 parameter crate.list_lines @lines at procedures/list_lines.sql:2:35
 parameter crate.list_packed @lines at procedures/list_packed.sql:2:36
+parameter crate.mark_crate @mark at procedures/mark_crate.sql:3:35
+parameter crate.mark_crate @numbered at procedures/mark_crate.sql:3:56
 parameter crate.maybe_place @confirm at procedures/maybe_place.sql:2:58
 parameter crate.maybe_place @lines at procedures/maybe_place.sql:2:36
 parameter crate.note_label @note at procedures/note_label.sql:2:35
@@ -40,6 +42,7 @@ procedure crate.label_crate at procedures/label_crate.sql:3:1
 procedure crate.label_note at procedures/label_note.sql:3:1
 procedure crate.list_lines at procedures/list_lines.sql:2:1
 procedure crate.list_packed at procedures/list_packed.sql:2:1
+procedure crate.mark_crate at procedures/mark_crate.sql:3:1
 procedure crate.maybe_place at procedures/maybe_place.sql:2:1
 procedure crate.note_label at procedures/note_label.sql:2:1
 procedure crate.ping at procedures/ping.sql:2:1

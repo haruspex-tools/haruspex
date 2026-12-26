@@ -57,11 +57,11 @@ export const ImageFactsRowSchema = z.object({
    */
   checksum_part: z.instanceof(Buffer).check(z.maxLength(4)),
   /**
-   * varchar(2) counts bytes and its collation isn't declared, so the length is at most 2.
-   * Its type is varchar(2), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
+   * varchar(16) counts bytes and its collation isn't declared, so the length is at most 16.
+   * Its type is varchar(16), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
    * Why: haruspex explain gallery.image_facts checksum_left
    */
-  checksum_left: z.string().max(2),
+  checksum_left: z.string().max(16),
   /**
    * Its type is varbinary(8000), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
    * Why: haruspex explain gallery.image_facts sha512

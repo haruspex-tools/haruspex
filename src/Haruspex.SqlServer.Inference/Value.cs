@@ -103,6 +103,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         ComputedAgain = original.ComputedAgain;
         IsGraphId = original.IsGraphId;
         IsLongJson = original.IsLongJson;
+        ShortestLength = original.ShortestLength;
         IsTypeJson = original.IsTypeJson;
         Digits = IntDigits.Unknown;
         Pieces = null;
@@ -143,6 +144,13 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// stored. A fact of its own, joined as either side's, and kept by <c>with</c>, as <see cref="MaskedBy"/> is.
     /// </summary>
     public ComputedAgain? ComputedAgain { get; init; }
+
+    /// <summary>
+    /// For a string claimed as long as the widest character of a collation that isn't known makes it
+    /// (<c>Typer.ByCharacters</c>), the least length it may have; null for any other. Kept by <c>with</c>: it only holds back a
+    /// warning.
+    /// </summary>
+    public int? ShortestLength { get; init; }
 
     /// <summary>
     /// Whether it is a graph table's id, or computed from one (<c>Typer.GraphIds.cs</c>): JSON that <c>FOR JSON</c> nests as an

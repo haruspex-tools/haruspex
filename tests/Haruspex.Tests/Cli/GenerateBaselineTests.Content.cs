@@ -50,4 +50,16 @@ public partial class GenerateBaselineTests
         var parameter = Assert.Single(Assert.Single(IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Objects).Parameters);
         Assert.Null(parameter.JsonContent);
     }
+
+    /// <summary>A procedure that only moved down its file keeps the type of its JSON, rather than a string.</summary>
+    [Fact]
+    public void A_procedure_that_moved_down_its_file_keeps_its_json_content()
+    {
+        using var folder = Project(PlaceLines, "\n\n" + PlaceLines);
+
+        Assert.Equal(0, Run(folder, "generate", "--baseline", "release/db").ExitCode);
+
+        var parameter = Assert.Single(Assert.Single(IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Objects).Parameters);
+        Assert.NotNull(parameter.JsonContent);
+    }
 }

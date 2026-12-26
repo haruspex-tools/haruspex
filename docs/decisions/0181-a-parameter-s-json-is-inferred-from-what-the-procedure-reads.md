@@ -18,7 +18,8 @@ refuses, which only moves the failure to the server.
    first such use and where it is. `ISJSON(@p)` stops it too, with a note of its own (`isjson-test`): a procedure that tests for it may handle text that isn't JSON,
    which a function taking a JSON value can't send.
 2. **What a read keeps.** `JSON_VALUE` keeps a string of at most 4,000 UTF-16 units, a number, a boolean and `null`.
-   `JSON_QUERY`, `OPENJSON` without `WITH` and a `WITH` column `AS JSON` keep an object or an array whole. A `WITH` column keeps
+   `JSON_QUERY`, `OPENJSON` without `WITH` and a `WITH` column `AS JSON` keep an object or an array whole, where the statement
+   may read what they return (rule 12). A `WITH` column keeps
    what converts from its JSON text without loss, by its type: an integer type keeps an integer in its range and any string;
    `decimal` and `money` a number in range at their scale, and any string; `float` and `real` any number or string; `bit`
    any scalar; date and time types any string, and a number (`20240131` converts); `uniqueidentifier` any string; a string
@@ -101,6 +102,18 @@ The IR value `callee` of `IrNotInferredBecause` joins 0.49, which is still provi
     `A_key_of_an_object_kept_whole_keeps_any_value`). So the key takes any JSON, less what a read certain to run fails on: a boolean beside a
     certain `int '$.code'`, and an object without `n` beside a certain `'strict $.code.n'`. An
     element that `AS JSON` returns (rule 10) is such an object too. `JSON_QUERY` of the key itself keeps no more than an object or an array. The warnings on a declared parameter don't change, since they rest on what the reads fail on.
+12. **A read that returns nothing keeps nothing whole.** `OPENJSON` without `WITH` returns an element only in its column `value`, so
+    `IF NOT EXISTS (SELECT NULL FROM OPENJSON(@p)) RETURN` and `SELECT COUNT(*)` keep none of it, and each key stays as its own reads have it
+    (observed, `An_openjson_whose_value_is_never_read_returns_nothing_of_a_key`). The column is read where the query names `value`, where a `*` or an
+    `alias.*` takes it in, and wherever that isn't sure, as under a `PIVOT`. What `EXISTS` itself lists isn't read, and `value IS NULL` and
+    `ISJSON(value)` return nothing of it. The same goes for a column `AS JSON` that the statement never names, and for
+    `JSON_QUERY` tested for NULL alone. Where no other read describes the place, it is any object or array.
+
+    `type` says only the kind of each value, so it keeps nothing. `key` returns the names of an object's keys: the object may then hold
+    others, whose values are lost, and the keys that are read keep their own types.
+
+    A `value` used only in another predicate or by another read (`JSON_VALUE(value, '$.id')`, `CROSS APPLY OPENJSON(value) WITH (…)`) is still
+    taken to be returned whole, so a value those reads cut is accepted.
 
 **The IR, 0.49, provisional.** `IrParameter.InferredContent` (`inferredContent`) holds the content, with its object types in
 `types`; `IrParameter.ContentNotInferred` (`contentNotInferred`) says why a parameter the body reads as JSON stays a string.
@@ -120,16 +133,23 @@ case-sensitive, and which forms of a strict read run and which don't (`TOP (1)` 
 `{"orderID": 3}` against a read of `$.orderId` is refused: no read keeps `orderID`.
 
 **A number or a boolean read as text is held to the text's length.** `OPENJSON … WITH (zone varchar(5))` takes `1234567` and
-keeps `12345`, and `varchar(3)` keeps `tru` of `true`, with no error (observed). So where every read of a place gives it as text
-of at most n characters, the generated schemas take a number whose text is at most n characters, `true` only where n is at least 4,
-and `false` only where n is at least 5. A JavaScript number is never more than 25 characters, so from there nothing is checked.
-The limit is that of the string beside the number (`IrTextLimit`), so the IR has no fact for it. JSON Schema has no keyword for the
+keeps `12345`, and `varchar(3)` keeps `tru` of `true`, with no error (observed). A column written with no length,
+`varchar`, keeps one character (observed). So where a place is read as text of at most n characters, that read keeps a number whose text is at most n characters, `true` only
+where n is at least 4, and `false` only where n is at least 5. A JavaScript number is never more than 25 characters, so from there nothing is checked.
+Another read of the place keeps what its own type does, whether or not it is certain to run: an integer or a `decimal` the numbers of its range and digits, and no
+boolean; a `bit` both booleans; a `uniqueidentifier` neither. A `bit`, a `float`, a `real`, a date or time, bytes and a type haruspex can't resolve are taken to keep any
+number. The generated schemas refuse a number or a boolean that none of the reads keeps, which `IrTextLimit` works out from the key's list of reads
+([decision 0253](0253-each-key-of-a-parameter-s-json-lists-its-reads.md)). For `varchar(3)` and, in one branch, `int`, that takes `1234567`, which the
+`int` keeps, and refuses `true` and `1.005`, which the server cuts without an error where that branch doesn't run
+(`A_key_read_as_text_and_perhaps_as_another_type_is_cut_without_an_error`). Where the list isn't given, the limit is that of the string beside the number. JSON Schema has no keyword for the
 length of a number's text, and a bound on its value would refuse `1e3`, which `varchar(3)` keeps, so there it is a note.
 
-The check isn't complete. Four consequences of the rule accept rather than refuse:
+The check isn't complete. Some consequences of the rule accept rather than refuse:
 
-- **A place read both as short text and as another type**, `varchar(3)` in one read and `int` in another, has a string of any
-  length, since the `int` keeps `"000012"`. Nothing then says that the text read cuts a number, so one it cuts is accepted.
+- **A string at a place read both as short text and as another type**, `varchar(3)` in one read and `int` in another, may be of any
+  length, since the `int` keeps `"000012"`. So `"abcdef"`, which neither keeps, is accepted.
+- **A value one read keeps and another cuts** is accepted, as `1234567` is there: refusing it would refuse a value the procedure handles.
+- **An array's plain value**, read by a column at `'$'`, is no key and has no list of reads. Read as short text and as another type, it is held to no length.
 - **A `json` parameter's number written with an exponent** (from 1e21, or nearer to zero than 1e-6) fails at a short text column that
   would hold it as `JSON.stringify` writes it, `1e+21` at `varchar(10)` (8115, or NULL with `ANSI_WARNINGS` and `ARITHABORT` off). There
   an integer too long is `*` rather than cut, and any other number fails the same way, so the limit holds for `json` too (observed).
@@ -142,7 +162,8 @@ The check isn't complete. Four consequences of the rule accept rather than refus
   exactly (`A_bigint_past_two_to_the_53_is_refused_as_a_number_and_taken_as_its_digits`).
 
 **Combining with a baseline.** The combined parameter keeps the inferred content only where baseline and candidate infer the
-same content, with every type it reaches equal; otherwise it has none, and the parameter is a string, which accepts both.
+same content, with every type it reaches equal but for the place and the words of its null reasons and for how a key is read
+([decision 0253](0253-each-key-of-a-parameter-s-json-lists-its-reads.md)); otherwise it has none, and the parameter is a string, which accepts both.
 `contentNotInferred` is kept only where neither side infers content. `check` reports a change to inferred content at the
 parameter's JSON, as for a field: a key that becomes required is a change of its presence (`IrComparison`). `IrFit`, which judges whether an application built against a baseline still
 fits, judges a change to the content under `check --baseline` by a value the baseline admits and the database refuses

@@ -177,6 +177,9 @@ examples of what 0.1.0 does, not all of it:
   and nothing is written. Give the function another name in the config file ([HAR5201](diagnostics/HAR5201.md)).
 - **A parameter the caller may leave out, named as a member every object inherits**, such as `@constructor = 1` or `@toString OUTPUT`,
   is refused, and nothing is written. Every call that left it out was refused before. Rename the parameter ([HAR5010](diagnostics/HAR5010.md)).
+- **The warning of a declared result column that is too narrow** ([HAR2104](diagnostics/HAR2104.md)) says what SQL Server does with each pair of types. No type changes. It
+  no longer says that JSON text is cut by a declared type as long as its own, or that a `money` or a `float` may not fit a string long enough for it.
+  It is new where a call that returns such a column fails, rows or none: a `json`, `xml` or `sql_variant` value sent to a string, a string sent to a `varbinary`, or a date sent to a number (11538).
 - **Some claims were wrong, and are looser now.** The server could always give the value or the missing row, and the schema refused it. Code that
   relied on the claim may no longer compile.
   - **An expression over a `json` column, or over a column of a type haruspex doesn't model** (`text`, `ntext`, `image`, `sql_variant`, `hierarchyid`,
@@ -230,6 +233,19 @@ examples of what 0.1.0 does, not all of it:
     isn't known to hold JSON is unknown too, since it gives back the text `[1]x` as it is: write `JSON_QUERY` around the
     document. Where the document is the statement's own `FOR JSON`, the procedure's results are no longer listed
     ([decision 0249](decisions/0249-a-document-is-json-only-where-no-value-may-be-written-raw.md)).
+  - **With a baseline, an unknown inside a recursive function's type** could be `unknown` in the generated code but not counted: one only the
+    baseline has, or one in a procedure whose own release doesn't call the function. It is counted now for each procedure that returns it, so a
+    project that fails on unknowns can now fail on it. One only the baseline has is known again once the baseline moves on to a release that types it.
+  - **A string cut by characters, or changed in case**, was claimed too short under some collations, so generated code refused
+    rows it should take. `LEFT(name, 3)` may be 24 bytes in a UTF-8 database, not 3. Its length is now SQL Server's, wherever
+    the string's collation is known: a project or a package records the database's, and a folder of scripts doesn't. There
+    `LEFT`, `RIGHT`, `SUBSTRING`, `STUFF`, `UPPER` and `LOWER` are now claimed longer in a procedure's own columns, and are
+    unknown inside another expression, a derived table or a view, so a value made from one may be unknown too, or no longer
+    surely non-null. A number or a date made directly from one, as in `TRY_CONVERT(int, RIGHT(code, 2))`, keeps its type.
+    **Declaring the database's collation brings those claims back**: set `"collation"` in the config file, to what
+    `SELECT DATABASEPROPERTYEX(DB_NAME(), 'Collation')` gives. Only a collation whose characters are wider keeps a length
+    longer than before, since SQL Server's is
+    ([decision 0243](decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md)).
   - **JSON text that may take another collation** was still read as JSON, and is now a string too. A parameter, a variable or an expression
     combined with a `varchar` column takes the column's collation, whose code page may turn a character into a quotation mark. It happens
     unless both are known to be of the database's collation, which a column read through a view, a derived table or a subquery isn't. Declare
@@ -269,6 +285,10 @@ examples of what 0.1.0 does, not all of it:
   too short for it, such as `1234567` or `true` where the procedure reads `varchar(3)`. Before, the server stored `123` or `tru`. The Zod and Valibot
   modules check both, the plain types and the JSON Schema only the boolean. Lengthen the column the procedure reads it as, or send
   a string that fits ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A string longer than one character in the JSON of a parameter**, where the procedure reads it with a column written with no length, as in
+  `OPENJSON(@item) WITH (code varchar '$.code')`, is refused, and so is a number or a boolean of more than one character. SQL Server keeps one
+  character there, so `"abc"` was accepted and `a` stored. Write the length the procedure needs, `varchar(10)`
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 - **A list of plain values in the JSON of a parameter**, such as `[1,2]` or the `tags` of `{"name":"x","tags":["a","b"]}`, was refused where the
   procedure reads it with a column at `'$'`, as in `OPENJSON(@item, '$.tags') WITH (tag varchar(20) '$')`. Any object or array is accepted there
   now, and the other keys keep their types. Where another column of that `WITH` names a key, each item is a plain value or the object the named keys
@@ -279,6 +299,18 @@ examples of what 0.1.0 does, not all of it:
   `OPENJSON(@event)`, was held to its own read, so a longer string or an object there was refused although the procedure returns or stores it. It is any JSON
   now, less what a read certain to run fails on, so its type is wider: code that takes the parameter's type may have to narrow it. To hold
   the key to a type of your own, declare the parameter's JSON under [`parameters`](configuration.md#json-a-parameter-takes-parameters)
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A list in a parameter's JSON that the procedure also counts or tests for a row**, as in `IF NOT EXISTS (SELECT NULL FROM OPENJSON(@lines)) RETURN`,
+  took items of any JSON, so one with a string its column cuts, or with a misspelt key, was accepted. Its items are now held to the columns that read
+  them, as they are without the test, and so is an object, which no longer takes a key no read names. A list tested by `JSON_QUERY(@order, '$.lines') IS NULL` is the same. Where the
+  procedure reads `value` too, nothing changes ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **With a baseline, a parameter whose JSON haruspex infers** was a plain string wherever a read of it had only moved to another line or been worded
+  another way, so an edit elsewhere in the file could lose its type. It keeps the type now where both databases take the same JSON, so generated
+  code takes an object there, or an array, and no longer a string of JSON: pass the value itself. A key that only one of the two lets be null
+  still makes the parameter a string ([decision 0253](decisions/0253-each-key-of-a-parameter-s-json-lists-its-reads.md)).
+- **A number or a boolean at a key read as short text and as another type**, as `varchar(3)` and, in one branch, `int`, was taken whatever its length, and stored cut to `tru` or
+  `1.0` where that branch didn't run. One that neither read keeps is refused now, in the generated function's types too for a boolean. A value that either keeps is
+  accepted as before. To send a longer one, make the procedure's column long enough for it
   ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 - **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
   refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there

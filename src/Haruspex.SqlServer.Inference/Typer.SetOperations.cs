@@ -161,6 +161,10 @@ internal sealed partial class Typer
 
                 // So it describes a value of the set only where every query's column gives the same description.
                 Description = rows.Select(r => r.Columns[c].Description).Aggregate(CommonDescriptions.Same),
+                Widths = rows.Select(r => r.Columns[c].Widths).Aggregate((all, one) => all.Meet(one)),
+
+                IsUntyped = rows.All(r => r.Columns[c].IsUntyped),
+                MayBeConstantNull = MayBeConstantNull(node, [.. rows.Select(r => r.Columns[c])]),
 
                 // A set operation takes its first query's names, so whether it has one, and what makes it have none, too.
                 Unnamed = first.Unnamed,
@@ -203,6 +207,14 @@ internal sealed partial class Typer
             return left.Count == 0 || right.Count == 0 ? [] : left;
         return NullReasons.Join(left, right);
     }
+
+    /// <summary>
+    /// Whether a set operation's column may be a constant NULL: an INTERSECT or an EXCEPT gives its left query's column, and a UNION's
+    /// is a column of its own, never one. An INTERSECT's may be one where its right
+    /// query's is never null too: one of COUNT(*) leaves the left's a constant, though one of a literal doesn't (observed: <c>A_constant_null_and_a_path_not_taken_fail_no_call_and_any_other_null_does</c>).
+    /// </summary>
+    private static bool MayBeConstantNull(SetNode node, IReadOnlyList<RowColumn> columns) =>
+        node.Left is null ? columns[node.Out[0]].MayBeConstantNull : (node.Intersect || node.Right is null) && MayBeConstantNull(node.Left, columns);
 
     /// <summary>Whether every operator of the node is UNION or UNION ALL.</summary>
     private static bool OnlyUnions(SetNode node) =>
@@ -400,7 +412,7 @@ internal sealed partial class Typer
         if (TracedOpenJson(reference, scope, at) is { } traced)
         {
             List<string> columns = reference.SchemaDeclarationItems.Count == 0 ? ["key", "value", "type"] : [.. reference.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
-            return new LocalRelationValues([.. columns], [.. traced], null);
+            return new LocalRelationValues([.. columns], [.. traced], null) { Widths = OpenJsonWidths(reference, scope) };
         }
 
         if (reference.SchemaDeclarationItems.Count == 0)
@@ -417,7 +429,8 @@ internal sealed partial class Typer
                     Value.Computed(SqlTypes.ToConvertedShape(new ScalarType(BuiltInType.NVarChar, -1), at), [JsonValue(at)]),
                     Value.Computed(tinyint with { Type = tinyint.Type with { Facets = WithValues(tinyint.Type.Facets, type) } }, []),
                 ],
-                null);
+                null)
+            { Widths = OpenJsonWidths(reference, scope) };
         }
 
         var names = new List<string>();
@@ -440,6 +453,6 @@ internal sealed partial class Typer
             values.Add(OpenJsonColumn(SyntaxReader.Type(column.DataType, search.Own), where));
         }
 
-        return new LocalRelationValues([.. names], [.. values], null);
+        return new LocalRelationValues([.. names], [.. values], null) { Widths = OpenJsonWidths(reference, scope) };
     }
 }

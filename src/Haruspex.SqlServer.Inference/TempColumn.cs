@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference;
 
@@ -32,6 +33,13 @@ internal sealed record TempColumn(string Name, Value Value, DeclaredTable? Decla
 
     /// <summary>Whether it is computed, or was on one of the paths that met here (<see cref="Join"/>), whose declaration is then forgotten.</summary>
     public bool MayBeComputed { get => field || IsComputed; init; }
+
+    /// <summary>
+    /// The width of a character of its string, by its collation (<c>Typer.CharacterWidths.cs</c>): a declared column's own
+    /// COLLATE, and the collation of what <c>SELECT … INTO</c> made it from; unknown for a column declared without one, whose
+    /// collation is tempdb's.
+    /// </summary>
+    public CharacterWidths Widths { get; init; } = CharacterWidths.Unknown;
 
     /// <summary>
     /// Whether a primary key added after the column was made covers it, so that it refuses NULL whatever a write tries: SQL Server
@@ -85,6 +93,7 @@ internal sealed record TempColumn(string Name, Value Value, DeclaredTable? Decla
         Json = c.Json is { } x && d.Json is { } y ? JsonSlot.Join(x, y) : null,
         RefusesNull = c.RefusesNull && d.RefusesNull,
         MayBeComputed = c.MayBeComputed || d.MayBeComputed,
+        Widths = c.Widths.Meet(d.Widths),
     }
     : c with
     {
@@ -95,5 +104,6 @@ internal sealed record TempColumn(string Name, Value Value, DeclaredTable? Decla
         Json = c.Json is { } j && d.Json is { } k ? JsonSlot.Join(j, k) : null,
         RefusesNull = c.RefusesNull && d.RefusesNull,
         MayBeComputed = c.MayBeComputed || d.MayBeComputed,
+        Widths = c.Widths.Meet(d.Widths),
     };
 }

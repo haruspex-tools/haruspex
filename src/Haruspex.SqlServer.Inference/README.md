@@ -948,8 +948,9 @@ is observed in `tests/Haruspex.DifferentialTests/ExecObservationTests.ResultSets
   (`With_result_sets_fixes_how_many_result_sets_arrive_and_any_other_number_fails_the_call`). So every declared set is
   present, though a callee's own set may not run. `NONE` is a count of 0: on a path where the callee sends a set the call
   fails, and on the others nothing arrives.
-- **So is each set's width**, and a type the callee's value can't convert to fails it too, both before any row (11537,
-  11538: `A_set_of_another_width_or_of_a_type_with_no_conversion_fails_the_call_even_with_no_rows`).
+- **So is each set's width**, and a type the callee's value doesn't convert to without a `CAST` fails it too, both before any row (11537,
+  11538: `A_set_of_another_width_or_of_a_type_with_no_conversion_fails_the_call_even_with_no_rows`, and every pair of types in
+  `ResultSetGridTests`).
 - **Each value is converted to its declared column as `CAST` converts it**: a string or binary value cut short and a `char`
   padded, a `tinyint`, `smallint` or `int` too long for a `char` or `varchar` written `*`, and anything else that doesn't fit
   an error (8114), a `bigint` or a decimal too long for a string and any number too long for an `nchar` or `nvarchar` among
@@ -994,9 +995,20 @@ is observed in `tests/Haruspex.DifferentialTests/ExecObservationTests.ResultSets
 path of the callee returns as many sets, or every set it may return at a position is of another width, fails every time: no
 path continues past it, and it is reported (`HAR2105`, a warning). A declared column narrower than the callee's is a lint
 (`HAR2104`, a warning; the declaration still types the call): a string or binary value cut short, a number that may not fit
-(written `*` where the rule above says so, otherwise an error), a type the callee's never converts to, and `NOT NULL` over a column that may be
-null. A decimal rounded to fewer places, a date or time to fewer fractional digits, and national text into a code page that
+(written `*` where the rule above says so, otherwise an error), text that may not be XML, a type the callee's doesn't convert to without a
+`CAST`, and `NOT NULL` over a column that may be null. A decimal rounded to fewer places, a date or time to fewer fractional digits, and national text into a code page that
 lacks some of its characters are not reported: each value still arrives, close to the callee's.
+
+What becomes of each type sent through each declared one is `SentConversion`'s, checked pair by pair against the server
+(`ResultSetGridTests`). The type sent is `FieldShape.Sent`, since a shape doesn't say it of JSON: a column's text is of the column's own type,
+`json_query` over a string not of `max` gives `nvarchar(4000)`, other JSON built here is `nvarchar(max)`, and a `json` value is of the type `json`
+(`Json_is_sent_as_the_type_its_expression_has`). A type that isn't known is warned of nothing, and neither is a column the
+server may fold to a constant NULL, which converts to any type (`Typer.ConstantNulls.cs`;
+`A_constant_null_and_a_path_not_taken_fail_no_call_and_any_other_null_does`). Such are a NULL written in the column, a `TRY_CAST` of a constant that
+doesn't convert, a column of a derived table, CTE or `VALUES` list that nothing gives a type, and the left query's column of an `EXCEPT` or `INTERSECT`.
+A table's column, a variable, an aggregate and a window function never are, whatever they hold. A nullable expression no rule there names is warned of nothing either. Lengths are compared as declared, so text
+cut only because its characters take more bytes in the declared column's code page isn't reported
+(`Text_through_a_type_as_long_as_its_own_is_cut_only_where_its_characters_take_more_bytes_in_the_declared_code_page`).
 
 ### `INSERT … EXEC`
 
@@ -3292,14 +3304,16 @@ inferred the same way, for its callers. The schema refuses a value only where a 
 - **What each read keeps** is a tree of the paths read (`ParameterReads.Node`): each place keeps the kinds some read of it gives back unchanged,
   with their facets (a string's length, a number's range), and fails on the kinds a read certain to run fails on there. A `WITH`
   column keeps what converts from its JSON text by its type (`OpenJsonRead.Converted`, from the observed table of conversions); a string where
-  only some strings convert is kept, since a pattern would have to match the server's conversion exactly.
+  only some strings convert is kept, since a pattern would have to match the server's conversion exactly. A read keeps a place whole only where the
+  statement may read what it returns (`RowsetColumnsRead`): the `value` of an `OPENJSON` without `WITH`, or a column `AS JSON`. A count or a
+  test for a row keeps nothing (`An_openjson_whose_value_is_never_read_returns_nothing_of_a_key`).
 - **Certain to run**: a statement of the body's own list, with nothing before it that may end the body quietly
   (`ParameterReads.MayEndQuietly`), whose read is either `OPENJSON` as its query's only source with no `WHERE`, `HAVING`, `TOP`, `OFFSET` or CTE
   (`ParameterReads.OnlySource`), or the whole value of a `SET`, a `DECLARE` or a select list with no `FROM` (`ParameterReads.WholeValue`). A strict read certain
   to run makes its key required. A `SET ROWCOUNT` before it, of a literal or a variable, may stop the query before the item a
   strict read fails on, so it ends what is certain; the caller's own session is taken to run with `ROWCOUNT` 0.
 - **The shape.** Each place gives the variants it keeps, less those it fails on: a string, a number, a boolean, an object of the
-  keys read (closed, unless a read keeps it whole), an array of the row object. A root read by `OPENJSON … WITH` is the object
+  keys read (closed, unless a read keeps it whole or returns the names of its keys), an array of the row object. A root read by `OPENJSON … WITH` is the object
   or an array of it, and where its rows require a key, the empty object too: `OPENJSON … WITH` reads no row from `{}`, so the
   key is never read there. A read of the object's own key that fails on `{}` takes that variant away. A place that keeps `null` is nullable, with the reason `parameter` naming the read.
 - **What stays a string.** Any other use of the parameter, the first in the body (`IrNotInferredBecause.OtherUse`); a test of it
@@ -4091,18 +4105,39 @@ and a `WINDOW` clause no `OVER` names among them, refuses the module for itself,
 
 ### Strings
 
-- **`LTRIM`**, **`RTRIM`**, **`TRIM`**, **`UPPER`**, **`LOWER`**: the string's length, made varying (`char(5)` gives
-  `varchar(5)`), max staying max; with characters to trim (`TRIM(c FROM s)`, `LTRIM(s, c)`), `nvarchar` if either is
+- **`LTRIM`**, **`RTRIM`**, **`TRIM`**: the string's length, made varying (`char(5)` gives `varchar(5)`), max staying max; with
+  characters to trim (`TRIM(c FROM s)`, `LTRIM(s, c)`), `nvarchar` if either is
   (`Trimming_and_case_keep_the_strings_length_and_make_a_fixed_length_string_varying`).
-- **`LEFT`**, **`RIGHT`**, **`SUBSTRING`**: the string's type made varying, as long as an integer literal length when that is
-  shorter (at least 1; the start does not count), max staying max. The server folds a constant length (`LEFT(s, 1 + 1)` is
-  `varchar(2)`) but not a decimal literal (`LEFT(s, 2.7)` is `s`'s length); neither is modelled. A length never folded
-  gives the string's length ("A string's length", under "What the server folds"). Past the end is `''`, never NULL; a negative length is an error (536)
-  (`Left_right_and_substring_are_as_long_as_a_literal_length_allows`).
-  `SUBSTRING`'s start and length must be an integer or a decimal, `LEFT`'s and `RIGHT`'s length anything that converts to
-  `int` implicitly; any other is refused when the procedure is created (8116, 206), so not modelled. Each is converted to
-  `int`, so one wider than `int` (a `bigint`, a decimal, `money`, a string) may overflow: an error by default, NULL under the
-  caller's options (`arithmetic-overflow`), as for `CHARINDEX`'s start
+- **Lengths counted in characters.** `LEFT`, `RIGHT`, `SUBSTRING`, `STUFF`, `UPPER` and `LOWER` work on characters, while a
+  string's length is bytes (`varchar`) or UTF-16 units (`nvarchar`), so SQL Server allows for the widest character of the
+  string's collation (`A_string_cut_by_characters_is_as_long_as_its_collation_s_widest_allow`). In a `varchar` that is 1 byte, 2
+  under a double-byte code page and 8 under `_UTF8`; in an `nvarchar` 1 unit, 2 under `_SC` and 4 under a collation of version
+  140 that isn't binary (`Every_collation_s_widest_character_is_as_the_catalogue_says`). With `w` that width, `L` the string's
+  length and `n` a literal length: `LEFT`, `RIGHT` and `SUBSTRING` give the least of `n × w` and `L`; `UPPER` and `LOWER` of a
+  `varchar` the least of `L × w` and 8000, and of an `nvarchar` `L`; and `STUFF` the least of `L` and the greater of `L` less
+  the count and `start × w - 1`, and then the replacement's length.
+  - The collation is a column's own, a `COLLATE`'s, or that of any string the expression reads; other text has the database's.
+    It is followed through derived tables, CTEs, views, functions, table variables and `SELECT … INTO`. A temporary table's
+    column declared without `COLLATE` has tempdb's, which no source records.
+  - Where the collation isn't known and the width changes the length, the value is unknown. A column the statement itself sends
+    is the exception: it is claimed as long as the widest character makes it
+    ([decision 0243](../../docs/decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md)).
+  - What reads such a string for a number, a date or the like is typed all the same, since its type and whether it may be NULL
+    are the same whatever the length (`What_reads_a_cut_string_for_a_number_or_a_date_is_of_one_type_under_every_collation`,
+    `What_reads_a_cut_string_is_null_only_where_it_is_claimed_to_be_without_a_collation`). They are `LEN`, `DATALENGTH`,
+    `CHARINDEX`, `PATINDEX`, `ASCII`, `UNICODE`, `ISDATE`, `ISNUMERIC`, `PARSE`, `TRY_PARSE`, and a conversion to a number, a
+    bit, a date or time or a `uniqueidentifier` (`Typer.AnyLength`). They read it directly, or through `NULLIF`, `+`, `TRIM`,
+    `LTRIM`, `RTRIM` or another cut (`Typer.Through`). Anything else that reads it is unknown. A predicate needs no such rule,
+    since it reads no length.
+- **`LEFT`**, **`RIGHT`**, **`SUBSTRING`**: the string's type made varying, as long as an integer literal length, counted in
+  characters as above, when that is shorter (at least 1; the start does not count), max staying max. The server folds a constant
+  length (`LEFT(s, 1 + 1)` is `varchar(2)`) but not a decimal literal (`LEFT(s, 2.7)` is `s`'s length); neither is modelled. A
+  length never folded gives the string's length ("A string's length", under "What the server folds"). Past the end is `''`,
+  never NULL; a negative length is an error (536) (`Left_right_and_substring_are_as_long_as_a_literal_length_allows`).
+  `SUBSTRING`'s start and length must be an integer or a decimal, `LEFT`'s and `RIGHT`'s length anything that converts to `int`
+  implicitly; any other is refused when the procedure is created (8116, 206), so not modelled. Each is converted to `int`, so
+  one wider than `int` (a `bigint`, a decimal, `money`, a string) may overflow: an error by default, NULL under the caller's
+  options (`arithmetic-overflow`), as for `CHARINDEX`'s start
   (`A_start_or_length_past_int_overflows_in_charindex_substring_left_and_right_and_one_not_a_number_is_refused`).
 - **`LEN`** (of a string) and **`DATALENGTH`** (of any scalar): `int`, `bigint` over max. `LEN` ignores trailing spaces
   (`Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces`). `DATALENGTH` of a `json`, `text`, `ntext`,

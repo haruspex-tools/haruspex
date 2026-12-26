@@ -115,7 +115,7 @@ public partial class ParameterReadTests
         var code = Assert.IsType<IrUnion>(Field(document, "code").Type);
         Assert.Equal([IrScalarKind.String, IrScalarKind.Number], Kinds(code));
         Assert.All(code.Variants.OfType<IrScalar>(), s => Assert.Null(s.Facets));
-        Assert.Null(IrTextLimit.Of(code));
+        Assert.Null(IrTextLimit.Of(code, Field(document, "code").Reads));
         Assert.Contains(ObjectOrArray, code.Variants);
         Assert.True(Field(document, "code").Nullable);
     }

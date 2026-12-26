@@ -112,7 +112,7 @@ public class NameComparisonTests
         ["Haruspex.SqlServer.Inference/Walker.Rest.cs"] = (1, Http),
         ["Haruspex.SqlServer.Inference/Walker.TableDefinitions.cs"] = (5, Guarded),
         ["Haruspex.SqlServer.Inference/Walker.cs"] = (1, System),
-        ["Haruspex.SqlServer.Model/CollationCatalogue.cs"] = (3, Collation),
+        ["Haruspex.SqlServer.Model/CollationCatalogue.cs"] = (4, Collation),
         ["Haruspex.SqlServer.Model/DatabaseModel.cs"] = (4, Library),
         ["Haruspex.SqlServer.Model/DeclaredTable.cs"] = (1, Guarded),
         ["Haruspex.SqlServer.Model/Descriptions.cs"] = (2, Guarded),
