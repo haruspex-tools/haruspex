@@ -96,6 +96,92 @@ public class ReplacedNamesTests
     public void What_a_script_does_before_the_definition_leaves_it(string script, string teardown) =>
         Assert.False(IsDoubted("SELECT id FROM dbo.w;", ("setup.sql", Setup), ("w.sql", script), ("z.sql", teardown)));
 
+    /// <summary>A procedure of <c>far</c> looks for <c>x</c> in its own schema and then in <c>dbo</c>, so either half of a replacement changes what it reads.</summary>
+    [Theory]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;\nGO\nCREATE SYNONYM far.x FOR dbo.tray;", "DROP SYNONYM far.x;", true)]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;\nGO\nCREATE VIEW far.x AS SELECT id FROM dbo.tray;", "DROP VIEW IF EXISTS far.x;", true)]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;\nGO\nCREATE VIEW far.x AS SELECT id FROM dbo.tray;", "DROP VIEW [$(S)].x;", true)]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;\nGO\nCREATE SYNONYM far.x FOR dbo.tray;", "EXEC sp_rename N'far.x', N'x_old';", true)]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;\nGO\nCREATE SYNONYM far.x FOR dbo.tray;", "EXEC ('DROP SYNONYM far.x');", true)]
+    [InlineData("CREATE SYNONYM far.x FOR dbo.tray;", "DROP SYNONYM far.x;\nGO\nEXEC ('CREATE VIEW dbo.x AS SELECT id FROM dbo.bin');", true)]
+    [InlineData("CREATE VIEW [$(S)].x AS SELECT id FROM dbo.bin;\nGO\nCREATE SYNONYM far.x FOR dbo.tray;", "DROP SYNONYM far.x;", true)]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;", "EXEC ('CREATE VIEW far.x AS SELECT id FROM dbo.tray');", true)]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;", "EXEC ('CREATE TABLE far.x (id nvarchar(9) NULL)');", true)]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;", "SELECT id INTO far.x FROM dbo.tray;", true)]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;", "ALTER SCHEMA far TRANSFER dbo.tray;\nEXEC sp_rename N'far.tray', N'x';", true)]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;", "EXEC ('CREATE VIEW far.other AS SELECT id FROM dbo.tray');", false)]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.bin;", "EXEC ('CREATE VIEW [near].x AS SELECT id FROM dbo.tray');", false)]
+    [InlineData("CREATE SYNONYM far.x FOR dbo.bin;", "DROP SYNONYM far.x;", false)]
+    [InlineData("CREATE VIEW dbo.x AS SELECT id FROM dbo.tray;", "DROP SYNONYM IF EXISTS far.x;\nGO\nCREATE SYNONYM far.x FOR dbo.bin;", false)]
+    public void A_name_without_a_schema_is_in_doubt_where_a_script_makes_or_takes_away_one_in_the_procedures_schema(string defines, string script, bool isDoubted)
+    {
+        var read = InferProcedure.Infer("far.look", ("setup.sql", Setup), ("look.sql", "CREATE PROCEDURE far.look AS SELECT id FROM x;"), ("defines.sql", defines), ("z.sql", script));
+
+        Assert.Equal(isDoubted, read.Unknowns.Count > 0);
+    }
+
+    /// <summary>By its full name, the object is what it was: it is there, or the read fails.</summary>
+    [Theory]
+    [InlineData("DROP SYNONYM far.x;")]
+    [InlineData("DROP VIEW dbo.v;")]
+    public void A_name_with_its_schema_is_in_no_doubt_where_a_script_only_takes_it_away(string script) =>
+        Assert.False(IsDoubted("SELECT id FROM far.x;", ("setup.sql", Setup + "\nCREATE SYNONYM far.x FOR dbo.bin;\nGO\nCREATE VIEW dbo.x AS SELECT id FROM dbo.tray;"), ("z.sql", script)));
+
+    private const string Leak = "AS SELECT 7 AS leaked";
+
+    /// <summary>A write that fires a trigger the script gives another object of the name, or one underneath.</summary>
+    [Theory]
+    [InlineData("INSERT dbo.s VALUES (1);", $"DROP SYNONYM dbo.s;\nGO\nEXEC ('CREATE VIEW dbo.s AS SELECT id FROM dbo.tray');\nGO\nEXEC ('CREATE TRIGGER dbo.leak ON dbo.s INSTEAD OF INSERT {Leak}');")]
+    [InlineData("INSERT dbo.s VALUES (1);", $"DROP SYNONYM dbo.s;\nGO\nEXEC ('CREATE TABLE dbo.s (id int)');\nGO\nEXEC ('CREATE TRIGGER dbo.leak ON dbo.s AFTER INSERT {Leak}');")]
+    [InlineData("INSERT dbo.s VALUES (1);", $"DROP SYNONYM dbo.s;\nGO\nEXEC ('CREATE VIEW dbo.s AS SELECT id FROM dbo.tray');\nGO\nCREATE TRIGGER dbo.leak ON dbo.tray AFTER INSERT {Leak};")]
+    [InlineData("INSERT dbo.w VALUES (1);", $"DROP TABLE dbo.w;\nGO\nEXEC ('CREATE VIEW dbo.w AS SELECT id FROM dbo.tray');\nGO\nCREATE TRIGGER dbo.leak ON dbo.tray AFTER INSERT {Leak};")]
+    [InlineData("INSERT dbo.w VALUES (1);", $"DROP TABLE dbo.w;\nGO\nCREATE SYNONYM dbo.w FOR dbo.tray;\nGO\nCREATE TRIGGER dbo.leak ON dbo.tray AFTER INSERT {Leak};")]
+    [InlineData("INSERT dbo.w VALUES (1);", $"DROP TABLE dbo.w;\nGO\nEXEC ('CREATE VIEW dbo.w2 AS SELECT id FROM dbo.tray');\nGO\nEXEC sp_rename N'dbo.w2', N'w';\nGO\nCREATE TRIGGER dbo.leak ON dbo.tray AFTER INSERT {Leak};")]
+    [InlineData("INSERT dbo.w VALUES (1);", $"DROP TABLE dbo.w;\nGO\nEXEC ('CREATE VIEW [$(S)].w2 AS SELECT id FROM dbo.tray');\nGO\nEXEC sp_rename N'dbo.w2', N'w';\nGO\nCREATE TRIGGER dbo.leak ON dbo.tray AFTER INSERT {Leak};")]
+    [InlineData("DELETE dbo.w;", $"EXEC ('ALTER TABLE dbo.tray ADD FOREIGN KEY (id) REFERENCES dbo.w (id) ON DELETE CASCADE');\nGO\nCREATE TRIGGER dbo.leak ON dbo.tray AFTER DELETE {Leak};")]
+    [InlineData("DELETE dbo.w;", $"CREATE PROCEDURE dbo.keys AS ALTER TABLE tray ADD FOREIGN KEY (id) REFERENCES w (id) ON UPDATE SET NULL;\nGO\nCREATE TRIGGER dbo.leak ON dbo.tray AFTER UPDATE {Leak};")]
+    [InlineData("DELETE dbo.w;", $"EXEC ('CREATE TABLE dbo.w3 (id int REFERENCES dbo.w (id) ON DELETE CASCADE)');\nGO\nEXEC ('CREATE TRIGGER dbo.leak ON dbo.w3 AFTER DELETE {Leak}');")]
+    public void A_write_may_fire_a_trigger_that_a_script_brings_to_the_name(string write, string script) =>
+        Assert.True(IsDoubted($"SET NOCOUNT ON; {write} SELECT 1 AS id;", ("setup.sql", Setup), ("w.sql", "CREATE TABLE dbo.w (id int NOT NULL PRIMARY KEY);"), ("z.sql", script)));
+
+    [Theory]
+    [InlineData($"EXEC ('ALTER TABLE dbo.tray ADD FOREIGN KEY (id) REFERENCES dbo.w (id)');\nGO\nCREATE TRIGGER dbo.leak ON dbo.tray AFTER DELETE {Leak};")]
+    [InlineData($"EXEC ('CREATE TABLE #tray (id int REFERENCES dbo.w (id) ON DELETE CASCADE)');\nGO\nCREATE TRIGGER dbo.leak ON dbo.tray AFTER DELETE {Leak};")]
+    [InlineData("CREATE PROCEDURE dbo.keys AS ALTER TABLE tray ADD FOREIGN KEY (id) REFERENCES w (id) ON DELETE CASCADE;")]
+    public void A_write_fires_no_trigger_where_no_key_reaches_one(string script)
+    {
+        var read = InferProcedure.Inferred(
+            "dbo.look", ("look.sql", "CREATE PROCEDURE dbo.look AS SET NOCOUNT ON; DELETE dbo.w; SELECT 1 AS id;"), ("setup.sql", Setup), ("w.sql", "CREATE TABLE dbo.w (id int NOT NULL PRIMARY KEY);"), ("z.sql", script));
+
+        // Nor does a key of a temporary table, or of one that a body names without a schema, make a table that the project lacks.
+        Assert.Empty(read.Diagnostics);
+        Assert.Empty(read.Expected().Unknowns);
+    }
+
+    /// <summary>A body names a table without its schema by its caller's, so the key may be between tables of any schema.</summary>
+    [Fact]
+    public void A_key_that_a_body_adds_without_a_schema_may_be_between_the_tables_of_any() =>
+        Assert.True(IsDoubted(
+            "SET NOCOUNT ON; DELETE far.w; SELECT 1 AS id;",
+            ("setup.sql", Setup + "\nCREATE TABLE far.w (id int NOT NULL PRIMARY KEY);\nGO\nCREATE TABLE far.row (id int NOT NULL);"),
+            ("z.sql", $"CREATE PROCEDURE dbo.keys AS ALTER TABLE row ADD FOREIGN KEY (id) REFERENCES w (id) ON DELETE CASCADE;\nGO\nCREATE TRIGGER far.leak ON far.row AFTER DELETE {Leak};")));
+
+    /// <summary>What the project doesn't define is what a script makes of it: here a view, which fires the triggers of the table it reads.</summary>
+    [Theory]
+    [InlineData("dbo.look", "dbo.x")]
+    [InlineData("far.look", "x")]
+    public void A_write_to_a_view_that_only_a_string_makes_may_fire_the_triggers_underneath(string procedure, string name) =>
+        Assert.NotEmpty(InferProcedure.Infer(
+            procedure,
+            ("setup.sql", Setup),
+            ("look.sql", $"CREATE PROCEDURE {procedure} AS SET NOCOUNT ON; INSERT {name} VALUES (1); SELECT 1 AS id;"),
+            ("z.sql", $"EXEC ('CREATE VIEW {(name == "x" ? "far.x" : name)} AS SELECT id FROM dbo.tray');\nGO\nCREATE TRIGGER dbo.leak ON dbo.tray AFTER INSERT {Leak};")).Unknowns);
+
+    [Fact]
+    public void A_trigger_that_writes_a_name_the_project_gives_nothing_is_followed_once() =>
+        Assert.False(IsDoubted(
+            "SET NOCOUNT ON; INSERT dbo.gone VALUES (1); SELECT 1 AS id;", ("setup.sql", Setup), ("z.sql", "EXEC ('CREATE TRIGGER dbo.again ON dbo.gone AFTER INSERT AS INSERT dbo.gone VALUES (2)');")));
+
     [Fact]
     public void A_string_that_a_script_runs_after_the_definition_in_the_same_script_counts() =>
         Assert.True(IsDoubted("SELECT id FROM dbo.v;", ("setup.sql", Setup + "\nEXEC ('ALTER VIEW dbo.v AS SELECT id FROM dbo.tray');")));

@@ -8,8 +8,8 @@ namespace Haruspex.SqlServer.Sources;
 /// A pre- or post-deployment script haruspex can't read in full: one that doesn't parse (another sqlcmd command, a variable no
 /// one defines), or a file it includes that can't be found or read. Or a string that a script or a body runs, which a SQLCMD variable keeps from parsing
 /// (<see cref="LiteralDynamicSql.NamesUnread"/>). What it does to an object it names isn't known, so every
-/// table, procedure, function and view whose name it holds is doubted. A keyword search would miss an <c>ALTER</c>, so the
-/// names are every identifier in its tokens, which claims less than a search for what it does would.
+/// object and type whose name it holds is doubted. A keyword search would miss an <c>ALTER</c>, so the
+/// names are every identifier in its tokens and every word of its strings, which it may run (<see cref="LiteralDynamicSql.NamesIn"/>). That claims less than a search for what it does would.
 /// </summary>
 /// <param name="identifiers">The names it holds, ignoring case; null when not even those are known (an include not found), so that it names every object.</param>
 /// <param name="at">Where it is.</param>
@@ -38,6 +38,21 @@ internal sealed class UnreadDeployment(IReadOnlySet<string>? identifiers, Source
 
     /// <summary>The change it may make of <paramref name="name"/>, which it names.</summary>
     public Redefinition Of(ObjectName name) => new(name, IsString ? RedefiningStatement.UnreadString : RedefiningStatement.UnreadScript, At);
+
+    /// <summary>
+    /// What it may do to the name of <paramref name="target"/>, a synonym, a sequence, a type or an XML schema collection that it names: take it away, and make another. None for any
+    /// other object, which has a <see cref="Redefinition"/> to say so (<see cref="Of"/>).
+    /// </summary>
+    /// <param name="space">The set of names it is in.</param>
+    /// <param name="target">The object.</param>
+    public IReadOnlyList<NameChange> NameChangesOf(NameSet space, SchemaObject target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target is not (Synonym or Sequence or UserType or XmlSchemaCollection) || !Names(target.Name))
+            return [];
+        var made = new NameChange(space, target.Name.Schema, target.Name.Name, Appears: true, IsString ? "string that can't be read" : "deployment script that can't be read", At) { IsUnfollowed = true };
+        return [made with { Appears = false }, made];
+    }
 
     /// <summary>Where it is.</summary>
     public SourceLocation At { get; } = at;

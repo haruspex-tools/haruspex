@@ -167,6 +167,10 @@ internal static class WeakeningStatements
 
             ReadKeyDisables(statement, At(statement), into);
             var inBody = bodies.Holds(statement);
+
+            // A database script's own are read with its definitions.
+            if (deployment || !topLevel.Contains(statement))
+                into.CascadingKeys.AddRange(CascadingKeys.Of(statement, file, inBody || caller).Select(k => k with { At = run?.At ?? k.At }));
             var offset = run?.Offset ?? statement.StartOffset;
             if (!DroppedBeforeItsCreate(statement, offset, defined, bodies))
             {

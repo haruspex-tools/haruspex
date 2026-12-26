@@ -92,6 +92,7 @@ internal static class NameChanges
                 break;
             case ViewStatementBody { } view when modules && view is not AlterViewStatement:
                 Add(NameSet.Objects, view.SchemaObjectName, appears: true, view is CreateOrAlterViewStatement ? "CREATE OR ALTER VIEW" : "CREATE VIEW");
+                found = [.. found.Select(c => c with { IsUnfollowed = true })];
                 break;
             case FunctionStatementBody function when modules && function is not AlterFunctionStatement:
                 Add(NameSet.Objects, function.Name, appears: true, function is CreateOrAlterFunctionStatement ? "CREATE OR ALTER FUNCTION" : "CREATE FUNCTION");

@@ -102,7 +102,7 @@ public static class SourceCodes
     public static DiagnosticCode UnreadableScript { get; } = new(1020, DiagnosticSeverity.Error, "A script or folder can't be read");
 
     /// <summary>
-    /// A pre- or post-deployment script that can't be read in full: every table, procedure, function and view whose name it holds
+    /// A pre- or post-deployment script that can't be read in full: every object and type whose name it holds
     /// is doubted, since what it does to each isn't known (<c>UnreadDeployment</c>).
     /// </summary>
     public static DiagnosticCode DeploymentScriptNotRead { get; } = new(1021, DiagnosticSeverity.Warning, "A deployment script can't be read in full");

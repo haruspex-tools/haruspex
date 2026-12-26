@@ -47,7 +47,7 @@ internal static partial class LiteralDynamicSql
             ?? (HoldsVariable(text) && Readable(text) is { Parses: true } readable ? Parse(readable.Text, offset, line, column, out _) : null);
 
     /// <summary>
-    /// The names that <paramref name="text"/> holds, where a SQLCMD variable keeps it from parsing whatever its place is read as (<c>SET $(Option) ON</c>), so that
+    /// The names that <paramref name="text"/> holds, in the strings it holds too, where a SQLCMD variable keeps it from parsing whatever its place is read as (<c>SET $(Option) ON</c>), so that
     /// what it does isn't known; null for any other text, which either parses or is refused by the server whatever a variable's value is.
     /// </summary>
     /// <param name="text">The text.</param>
@@ -55,12 +55,43 @@ internal static partial class LiteralDynamicSql
     {
         if (!HoldsVariable(text) || Parse(text, 0, 1, 1, out _) is not null || Readable(text) is not { Parses: false } unread)
             return null;
-        using var reader = new StringReader(unread.Text);
-        return new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(reader, out _)
-            .Where(t => t.TokenType is TSqlTokenType.Identifier or TSqlTokenType.QuotedIdentifier)
-            .Select(t => t.TokenType == TSqlTokenType.Identifier ? t.Text : Identifier.DecodeIdentifier(t.Text, out _))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return NamesIn(unread.Text);
     }
+
+    /// <summary>
+    /// Every name in the tokens of <paramref name="text"/>, without its brackets or quotation marks, and in those of each string it holds, which it may run: <c>EXEC ('ALTER VIEW dbo.stock …')</c>,
+    /// <c>sp_rename 'dbo.stock', …</c>. Each word of such a string counts, since what it is for isn't known.
+    /// </summary>
+    /// <param name="text">Text that can't be read as statements.</param>
+    public static HashSet<string> NamesIn(string text)
+    {
+        using var reader = new StringReader(text);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var token in new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(reader, out _))
+        {
+            if (token.TokenType == TSqlTokenType.Identifier)
+            {
+                names.Add(token.Text);
+            }
+            else if (token.TokenType == TSqlTokenType.QuotedIdentifier)
+            {
+                names.Add(Identifier.DecodeIdentifier(token.Text, out _));
+            }
+            else if (token.TokenType is TSqlTokenType.AsciiStringLiteral or TSqlTokenType.UnicodeStringLiteral)
+            {
+                // Its value is shorter than the text, so this ends.
+                var value = token.Text[(token.Text.IndexOf('\'', StringComparison.Ordinal) + 1)..^1].Replace("''", "'", StringComparison.Ordinal);
+                names.UnionWith(Word().Matches(value).Select(m => m.Value));
+                names.UnionWith(NamesIn(HoldsVariable(value) ? Readable(value).Text : value));
+            }
+        }
+
+        return names;
+    }
+
+    /// <summary>A word of a string that may be a name: letters, digits and the signs a name may hold.</summary>
+    [GeneratedRegex(@"[\p{L}\p{Nd}_@#$]+", RegexOptions.CultureInvariant)]
+    private static partial Regex Word();
 
     /// <summary>Whether <paramref name="text"/> holds a SQLCMD variable, as a script writes it or as a deployment script's is read (<see cref="DeploymentScripts.Unset"/>).</summary>
     /// <param name="text">The text.</param>

@@ -49,6 +49,12 @@ public class StringsWithVariablesTests
     [InlineData("EXEC ('ALTER TABLE dbo.tray NOCHECK CONSTRAINT ALL; SET ROWCOUNT $(N)');", "")]
     [InlineData("EXEC ('ALTER TABLE dbo.tray NOCHECK CONSTRAINT ALL; SET $(O) ON');", "")]
     [InlineData("EXEC ('DROP INDEX $(T).ix; SET $(O) ON');", "unknown")]
+    [InlineData("EXEC ('EXEC (''ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL''); SET $(O) ON');", "unknown")]
+    [InlineData("EXEC ('EXEC (''EXEC (ALTER TABLE [dbo].[bin] NOCHECK CONSTRAINT ALL)''); SET $(O) ON');", "unknown")]
+    [InlineData("EXEC ('EXEC sp_rename N''dbo.bin'', N''old''; SET $(O) ON');", "unknown")]
+    [InlineData("EXEC ('EXEC (''ALTER TABLE dbo.b$(T) NOCHECK CONSTRAINT ALL''); SET $(O) ON');", "unknown")]
+    [InlineData("EXEC ('DECLARE @c nvarchar(9) = N''a''; EXEC (''SELECT 1 AS \"'' + @c + ''\"; ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL''); SET $(O) ON');", "unknown")]
+    [InlineData("EXEC ('EXEC (''ALTER TABLE dbo.tray NOCHECK CONSTRAINT ALL''); SET $(O) ON');", "")]
     [InlineData("EXEC ('ALTER TABLE dbo.bin NOCHECK CONSTRAINT ALL; SET ON');", "")]
     [InlineData("EXEC sp_MSforeachtable 'ALTER TABLE ? NOCHECK CONSTRAINT ALL; SET ON';", "")]
     [InlineData("EXEC ('$(Command)');", "")]
@@ -68,6 +74,31 @@ public class StringsWithVariablesTests
         var model = SqlProjectReader.Read(Path.Combine(folder.Path, "db.sqlproj")).Model;
 
         Assert.Equal(done, model.FindTableRedefinition(BinName) is not null ? "unknown" : model.FindTable(BinName)!.Checks.All(c => c.DisabledAt is null) ? "" : "off");
+    }
+
+    /// <summary>What a string or a deployment script that can't be read may make again: an object that has no <c>ALTER</c> to change it.</summary>
+    [Theory]
+    [InlineData("SELECT id FROM dbo.s;", "DROP SYNONYM dbo.s; CREATE SYNONYM dbo.s FOR dbo.tray;", true)]
+    [InlineData("SELECT NEXT VALUE FOR dbo.n AS id;", "DROP SEQUENCE dbo.n; CREATE SEQUENCE dbo.n AS bigint;", true)]
+    [InlineData("DECLARE @id dbo.code = 1; SELECT @id AS id;", "DROP TYPE dbo.code; CREATE TYPE dbo.code FROM nvarchar(9);", true)]
+    [InlineData("SET NOCOUNT ON; INSERT dbo.s VALUES (1, 1); SELECT 1 AS id;", "DROP SYNONYM dbo.s; CREATE SYNONYM dbo.s FOR dbo.tray;", true)]
+    [InlineData("SELECT id FROM dbo.s;", "DROP SYNONYM dbo.other;", false)]
+    [InlineData("SELECT NEXT VALUE FOR dbo.n AS id;", "DROP SEQUENCE dbo.other;", false)]
+    public void What_can_t_be_read_may_make_again_each_synonym_sequence_and_type_it_names(string body, string statement, bool isDoubted)
+    {
+        const string more = "CREATE SYNONYM dbo.s FOR dbo.bin;\nGO\nCREATE SEQUENCE dbo.n AS int;\nGO\nCREATE TYPE dbo.code FROM int NOT NULL;";
+        var look = $"CREATE PROCEDURE dbo.look AS {body}";
+        Assert.Equal(isDoubted, InferProcedure.Infer("dbo.look", ("bin.sql", Bin), ("more.sql", more), ("look.sql", look), ("z.sql", $"EXEC ('{statement} SET $(O) ON');")).Unknowns.Count > 0);
+
+        using var folder = new TempDirectory();
+        folder.File("bin.sql", Bin);
+        folder.File("more.sql", more);
+        folder.File("after.sql", $"{statement}\nSET ON");
+        folder.File("db.sqlproj", """<Project Sdk="Microsoft.Build.Sql/1.0.0"><ItemGroup><Build Remove="after.sql" /><PostDeploy Include="after.sql" /></ItemGroup></Project>""");
+        var read = SqlProjectReader.Read(Path.Combine(folder.Path, "db.sqlproj"));
+        Assert.Contains(read.Diagnostics, d => d.Code.ToString() == "HAR1021");
+        Assert.Equal(isDoubted, read.Model.Replaced(NameSet.Objects, new ObjectName("dbo", "s")) is not null || read.Model.Replaced(NameSet.Objects, new ObjectName("dbo", "n")) is not null
+            || read.Model.Replaced(NameSet.Types, new ObjectName("dbo", "code")) is not null);
     }
 
     [Fact]

@@ -41,6 +41,12 @@ public sealed record NameChange(
         NameComparison.Folds(Name, name) && (Schema is null || NameComparison.Folds(Schema, schema));
 
     /// <summary>
+    /// Whether what the name then stands for isn't known, so that a write through it can't be followed to the triggers it fires: a view, whose tables aren't
+    /// read, or what a statement that can't be read makes.
+    /// </summary>
+    public bool IsUnfollowed { get; init; }
+
+    /// <summary>
     /// Whether it may be of <paramref name="name"/> in <paramref name="schema"/> where names compare as <paramref name="names"/> does:
     /// unless the collation tells its name or its schema from them.
     /// </summary>

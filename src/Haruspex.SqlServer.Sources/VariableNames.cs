@@ -66,24 +66,26 @@ internal sealed class VariableNames
     /// <remarks>
     /// Tables, views, synonyms, procedures, functions and sequences share one set of names, so a <c>DROP VIEW</c> and a <c>CREATE SYNONYM</c> of its name leave the name another object
     /// (observed: A_name_that_a_script_gives_to_an_object_of_another_kind_reads_that_object). A script's own statements count for an object only together, one that takes its name away
-    /// and one that makes it again, and only where the script doesn't run them before the object's definition.
+    /// and one that makes it again, and only where the script doesn't run them before the object's definition. A name written without a schema needs one alone
+    /// (<see cref="WithoutSchema"/>).
     /// </remarks>
     /// <param name="found">The statements of bodies, query files and deployment scripts, each as it is written.</param>
-    /// <param name="objects">The objects, each with the set its name is in, but for those that are in doubt already.</param>
-    /// <param name="named">Every other object that a name written without a schema may mean.</param>
+    /// <param name="objects">The objects, each with the set its name is in, those in doubt already too: a write through the name follows what it may be.</param>
+    /// <param name="named">Every other name that a definition in the source gives an object.</param>
     /// <param name="schemas">The schemas of the modules, each of which such a name is looked for in before <c>dbo</c>.</param>
-    public IEnumerable<NameChange> Of(IReadOnlyList<NameChange> found, IReadOnlyList<(NameSet Space, SchemaObject Object)> objects, IEnumerable<ObjectName> named, IReadOnlyCollection<string> schemas)
+    /// <param name="unread">The scripts and strings that can't be read.</param>
+    public IEnumerable<NameChange> Of(IReadOnlyList<NameChange> found, IReadOnlyList<(NameSet Space, SchemaObject Object)> objects, IEnumerable<ObjectName> named, IReadOnlyCollection<string> schemas, IReadOnlyList<UnreadDeployment> unread)
     {
         ArgumentNullException.ThrowIfNull(found);
         ArgumentNullException.ThrowIfNull(objects);
         ArgumentNullException.ThrowIfNull(named);
         ArgumentNullException.ThrowIfNull(schemas);
+        ArgumentNullException.ThrowIfNull(unread);
         foreach (var change in found)
             yield return change;
 
         var foundThrough = found.Where(HoldsVariable).ToList();
         var ownThrough = changes.Where(HoldsVariable).ToList();
-        List<NameChange> through = [.. foundThrough, .. ownThrough];
         var foundPlain = found.Where(c => !HoldsVariable(c)).ToLookup(c => c.Name, NameComparison.Folded);
         var ownPlain = changes.Where(c => !HoldsVariable(c)).ToLookup(c => c.Name, NameComparison.Folded);
         foreach (var (space, target) in objects)
@@ -92,6 +94,12 @@ internal sealed class VariableNames
             var holds = WrittenName.HoldsVariable(target.Name);
             var its = (holds ? found : foundThrough.Concat(foundPlain[target.Name.Name])).Where(c => MayBe(c, space, target)).ToList();
             List<NameChange> own = [.. (holds ? changes : ownThrough.Concat(ownPlain[target.Name.Name])).Where(c => MayBe(c, space, target) && !IsBefore(c.At, target.Span))];
+            if (unread.Select(u => u.NameChangesOf(space, target)).FirstOrDefault(c => c.Count > 0) is { } unknown)
+            {
+                foreach (var change in unknown)
+                    yield return change;
+            }
+
             foreach (var change in its.Where(c => !IsWritten(c, target.Name)))
                 yield return change with { Schema = target.Name.Schema, Name = target.Name.Name };
             if (own.Count == 0 || !its.Concat(own).Any(c => c.Appears) || its.Concat(own).All(c => c.Appears))
@@ -100,23 +108,60 @@ internal sealed class VariableNames
                 yield return change with { Schema = target.Name.Schema, Name = target.Name.Name };
         }
 
-        // One made in a module's own schema is what a name without a schema means there, in place of dbo's.
-        var made = through.Where(c => c.Appears).ToList();
-        if (made.Count == 0)
-            yield break;
         var names = objects.Select(o => (o.Space, o.Object.Name)).Concat(named.Select(n => (Space: NameSet.Objects, Name: n))).ToHashSet();
-        foreach (var (space, name) in names.Where(n => NameComparison.Folds(n.Name.Schema, "dbo")))
-        {
-            foreach (var schema in schemas.Where(s => !names.Contains((space, name with { Schema = s }))))
-            {
-                foreach (var change in made.Where(c => c.Space == space && WrittenName.MayBe(c.Name, name.Name) && (c.Schema is null || WrittenName.MayBe(c.Schema, schema))))
-                    yield return change with { Schema = schema, Name = name.Name };
-            }
-        }
+        foreach (var change in WithoutSchema([.. found, .. changes], objects, names, schemas))
+            yield return change;
 
         static bool MayBe(NameChange change, NameSet space, SchemaObject target) =>
             change.Space == space && change.At != target.Span.Start
             && WrittenName.MayBe(change.Name, target.Name.Name) && (change.Schema is null || WrittenName.MayBe(change.Schema, target.Name.Schema));
+    }
+
+    /// <summary>
+    /// What changes which object a name written without a schema means. A module's own schema is searched before <c>dbo</c>, so an object made there is what the name then means, in
+    /// place of <c>dbo</c>'s, and one taken away there leaves the name to <c>dbo</c>'s. Either needs no other statement
+    /// (observed: A_name_without_a_schema_reads_what_a_script_leaves_in_the_modules_own_schema).
+    /// </summary>
+    /// <param name="all">Every statement that makes a name or takes one away.</param>
+    /// <param name="objects">The objects, each with the set its name is in.</param>
+    /// <param name="names">The names of every object, those in doubt too.</param>
+    /// <param name="schemas">The schemas of the modules.</param>
+    private static IEnumerable<NameChange> WithoutSchema(
+        IReadOnlyList<NameChange> all, IReadOnlyList<(NameSet Space, SchemaObject Object)> objects, HashSet<(NameSet Space, ObjectName Name)> names, IReadOnlyCollection<string> schemas)
+    {
+        var plain = all.Where(c => !HoldsVariable(c)).ToLookup(c => c.Name, NameComparison.Folded);
+        var through = all.Where(HoldsVariable).ToList();
+
+        // Made where the source defines no object of the name.
+        foreach (var made in plain.SelectMany(c => c).Where(c => c is { Appears: true, Schema: { } schema } && !names.Contains((c.Space, new ObjectName(schema, c.Name)))))
+            yield return made;
+
+        var madeThrough = through.Where(c => c.Appears).ToList();
+        foreach (var (space, name) in madeThrough.Count == 0 ? [] : names.Where(n => NameComparison.Folds(n.Name.Schema, "dbo")))
+        {
+            foreach (var schema in schemas.Where(s => !names.Contains((space, name with { Schema = s }))))
+            {
+                foreach (var change in madeThrough.Where(c => c.Space == space && WrittenName.MayBe(c.Name, name.Name) && (c.Schema is null || WrittenName.MayBe(c.Schema, schema))))
+                    yield return change with { Schema = schema, Name = name.Name };
+            }
+        }
+
+        // Taken away from a module's schema, where dbo has one of the name, or a statement may make one there.
+        foreach (var (space, target) in objects.Where(o => !NameComparison.Folds(o.Object.Name.Schema, "dbo")))
+        {
+            var its = (SqlcmdVariableReference.IsIn(target.Name.Name) ? all : plain[target.Name.Name].Concat(through)).Where(c => MayBe(c, space, target.Name)).ToList();
+            var dbo = target.Name with { Schema = "dbo" };
+            if (its.FirstOrDefault(c => !c.Appears && !IsBefore(c.At, target.Span)) is not { } taken
+                || !(names.Contains((space, dbo)) || plain[dbo.Name].Concat(through).Any(c => c.Appears && MayBe(c, space, dbo))))
+            {
+                continue;
+            }
+
+            yield return taken with { Schema = target.Name.Schema, Name = target.Name.Name };
+        }
+
+        static bool MayBe(NameChange change, NameSet space, ObjectName name) =>
+            change.Space == space && WrittenName.MayBe(change.Name, name.Name) && (change.Schema is null || WrittenName.MayBe(change.Schema, name.Schema));
     }
 
     /// <summary>Each trigger once for every table or view, other than the one it writes, that it may be on.</summary>
@@ -136,8 +181,10 @@ internal sealed class VariableNames
     {
         ArgumentNullException.ThrowIfNull(keys);
         var through = tables.Where(WrittenName.HoldsVariable).ToList();
-        return keys.SelectMany(k => Others(k.Referencing, tables, through).Prepend(k.Referencing)
-            .SelectMany(from => Others(k.Referenced, tables, through).Prepend(k.Referenced).Select(to => k with { Referencing = from, Referenced = to })));
+        return keys.SelectMany(k => Each(k.Referencing).SelectMany(from => Each(k.Referenced).Select(to => k with { Referencing = from, Referenced = to })));
+
+        // A name written without a schema by a caller is each table's of that name, and none of its own.
+        IEnumerable<ObjectName> Each(ObjectName name) => name.Schema == WrittenName.AnySchema ? Others(name, tables, through) : Others(name, tables, through).Prepend(name);
     }
 
     /// <summary>Those of <paramref name="all"/> that <paramref name="written"/> may mean though they are written otherwise.</summary>

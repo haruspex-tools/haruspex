@@ -372,7 +372,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         // Its computed columns compare with NULL by the setting in force when it is created, as a module's body does.
         var table = read with { AnsiNullsOff = ansiNullsOff, Creation = TableCreationReader.Read(statement), MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(statement) };
         into.Define(into.Tables, name, table, At(statement));
-        ReadCascadingKeys(name, statement.Definition);
+        into.CascadingKeys.AddRange(CascadingKeys.Of(statement, file, caller: false));
     }
 
     /// <summary>
@@ -415,7 +415,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         var name = SyntaxReader.Name(statement.SchemaObjectName);
         if (statement is not AlterTableAddTableElementStatement add)
             return;
-        ReadCascadingKeys(name, add.Definition);
+        into.CascadingKeys.AddRange(CascadingKeys.Of(add, file, caller: false));
         into.AddedConstraints.AddRange(TableCreationReader.ConstraintNames(add.Definition).Select(n => new ObjectName(name.Schema, n)));
         if (add.Definition.ColumnDefinitions.Count == 0 && NamesThisDatabasesTable(statement.SchemaObjectName))
         {
@@ -433,28 +433,6 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     /// </summary>
     private static bool NamesThisDatabasesTable(SchemaObjectName name) =>
         name is { SchemaIdentifier: not null, DatabaseIdentifier: null, ServerIdentifier: null } && !name.BaseIdentifier.Value.StartsWith('#');
-
-    /// <summary>
-    /// The foreign keys of a table definition (of <c>CREATE TABLE</c> or <c>ALTER TABLE … ADD</c>) that have an <c>ON DELETE</c>
-    /// or <c>ON UPDATE</c> action: a change to the referenced table's rows changes this table's, and fires its triggers.
-    /// </summary>
-    private void ReadCascadingKeys(ObjectName table, TableDefinition? definition)
-    {
-        if (definition is null)
-            return;
-        var keys = definition.TableConstraints.OfType<ForeignKeyConstraintDefinition>()
-            .Concat(definition.ColumnDefinitions.SelectMany(c => c.Constraints.OfType<ForeignKeyConstraintDefinition>()));
-        foreach (var key in keys)
-        {
-            if (key.DeleteAction is DeleteUpdateAction.NotSpecified or DeleteUpdateAction.NoAction
-                && key.UpdateAction is DeleteUpdateAction.NotSpecified or DeleteUpdateAction.NoAction)
-            {
-                continue;
-            }
-
-            into.CascadingKeys.Add(new CascadingKey(table, SyntaxReader.Name(key.ReferenceTableName), At(key)));
-        }
-    }
 
     /// <summary>A change of a module or a synonym, recorded for every module that its name may mean through a variable too.</summary>
     private Redefinition Changed(ObjectName name, RedefiningStatement statement, TSqlFragment at)

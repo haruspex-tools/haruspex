@@ -28,6 +28,12 @@ in an application's database: a body that builds the name of a table it then dro
   - *A name that passes to another object:* tables, views, synonyms, procedures, functions and sequences share one set of names, so after `DROP VIEW dbo.stock` a `CREATE SYNONYM dbo.stock` reads another object without an error (observed:
     A_name_that_a_script_gives_to_an_object_of_another_kind_reads_that_object). It takes a statement that takes the name away, by a drop, a rename or a transfer, and one that makes it again.
 
+  - *A name written without a schema* needs only one of the two. A procedure of `arch` that reads `stock` finds `arch.stock` before `dbo.stock`, so a `DROP SYNONYM arch.stock` leaves it
+    `dbo`'s, and a string that creates `arch.stock` takes it from `dbo`'s (observed: A_name_without_a_schema_reads_what_a_script_leaves_in_the_modules_own_schema).
+
+  A write through a name that a view may take is unknown where the project doesn't define that view, since the triggers of the tables underneath fire
+  (observed: A_write_to_a_name_that_a_script_gives_to_a_view_fires_the_triggers_underneath). A foreign key with an action counts wherever it is added, as a trigger does (observed: A_foreign_key_a_string_adds_fires_the_triggers_of_its_table).
+
   Nothing that a script does before the definition in the same script counts, so a stub that an `ALTER` fills and a `DROP` before a `CREATE` cost nothing.
 - **Dynamic SQL that such a script runs itself (added 25 Dec 2026)** defines nothing, as above, but what it does to a table counts: a check
   it turns off, a load past the checks, a key it drops, a column it alters. It never turns a check on again: the text may return
@@ -79,7 +85,7 @@ in an application's database: a body that builds the name of a table it then dro
   that the definition which applies isn't known, and the fix, to give the variable a value or write the name, is in its page.
 - **A string with a SQLCMD variable where no name can go (added 26 Dec 2026)** is read with the variable as a number: `EXEC ('ALTER TABLE dbo.stock NOCHECK CONSTRAINT ALL; SET
   ROWCOUNT $(Rows)')` turns the checks off whatever `Rows` is. One that no such reading makes parse (`SET $(Option) ON`) does something unknown to
-  every table, procedure, function and view it names, as a deployment script that can't be read does, and may create a trigger if it says `TRIGGER`. Both were passed over
+  every object and type it names, in a string that it holds too (`EXEC (''ALTER VIEW dbo.stock …'')`, `sp_rename ''dbo.stock''`), as a deployment script that can't be read does, and may create a trigger if it says `TRIGGER`. Both were passed over
   before, though the server runs them (observed: A_string_with_a_variable_where_no_name_can_go_runs). A variable that is a whole part of a name there may be any of them, a schema's as in `$(Schema).stock` too, since a table can stand before the dot (`DROP INDEX $(Table).ix`). A string that is a variable alone, `EXEC ('$(Command)')`, names
   nothing and is assumed to do nothing that a claim rests on, as `EXEC (@s)` is. One that doesn't parse and has no variable is refused by the server whole (observed: A_string_that_can_t_be_parsed_is_refused_whole).
 - A deployment script that can't be read may hold any of these and any trigger; it counts as a trigger only where it may say `TRIGGER`,

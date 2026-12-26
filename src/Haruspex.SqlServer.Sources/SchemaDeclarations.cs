@@ -456,29 +456,28 @@ internal sealed class SchemaDeclarations
             OtherNames = [.. AddedConstraints, .. OtherNames],
             Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Contains(a.Name, StringComparer.OrdinalIgnoreCase) ? a with { Definition = null } : a)],
             DdlTriggers = DdlTriggers,
-            NameChanges = [.. NamesChanged(changed.ContainsKey, m => Changed(m) is not null)],
+            NameChanges = [.. NamesChanged()],
             TriggersThroughVariable = [.. VariableNames.On(Triggers, [.. Tables.Keys, .. Views.Keys])],
             UnreadTriggers = [.. UnreadDeployments.Where(u => u.MayCreateTriggers).Select(u => new UnreadTriggers(u.TriggerNames is { } names ? [.. names.Order(StringComparer.OrdinalIgnoreCase)] : null, u.At) { IsString = u.IsString })],
         };
     }
 
     /// <summary>Every change of a name, with those that a script's own statements make together, or make through a variable (<see cref="Sources.VariableNames"/>).</summary>
-    /// <param name="isTableDoubted">Whether a table is in doubt already, for which one reason is enough.</param>
-    /// <param name="isDoubted">Whether a procedure, a function or a view is.</param>
-    private IEnumerable<NameChange> NamesChanged(Func<ObjectName, bool> isTableDoubted, Func<Module, bool> isDoubted) => VariableNames.Of(
+    private IEnumerable<NameChange> NamesChanged() => VariableNames.Of(
         NameChanges,
         [
-            .. Tables.Values.Where(t => !isTableDoubted(t.Name)).Select(t => (NameSet.Objects, (SchemaObject)t)),
-            .. Procedures.Values.Where(p => !ProcedureChanges.ContainsKey(p.Name) && !isDoubted(p)).Select(p => (NameSet.Objects, (SchemaObject)p)),
-            .. Functions.Values.Where(f => !FunctionChanges.ContainsKey(f.Name) && !isDoubted(f)).Select(f => (NameSet.Objects, (SchemaObject)f)),
-            .. DefinitionsInEffect.Views(Views).Where(v => v.Redefinition is null && !isDoubted(v)).Select(v => (NameSet.Objects, (SchemaObject)v)),
+            .. Tables.Values.Select(t => (NameSet.Objects, (SchemaObject)t)),
+            .. Procedures.Values.Select(p => (NameSet.Objects, (SchemaObject)p)),
+            .. Functions.Values.Select(f => (NameSet.Objects, (SchemaObject)f)),
+            .. DefinitionsInEffect.Views(Views).Select(v => (NameSet.Objects, (SchemaObject)v)),
             .. SettleSynonyms().Select(s => (NameSet.Objects, (SchemaObject)s)),
             .. Sequences.Values.Select(s => (NameSet.Objects, (SchemaObject)s)),
             .. UserTypes.Values.Select(t => (NameSet.Types, (SchemaObject)t)),
             .. XmlSchemaCollections.Values.Select(c => (NameSet.XmlSchemaCollections, (SchemaObject)c)),
         ],
-        [.. Tables.Keys, .. Views.Keys, .. Functions.Keys, .. Procedures.Keys],
-        [.. new[] { Procedures.Keys, Functions.Keys, Views.Keys, Triggers.Select(t => t.Name) }.SelectMany(n => n).Select(n => n.Schema).Distinct(StringComparer.OrdinalIgnoreCase)]);
+        [.. Views.Keys, .. ProcedureChanges.Keys, .. FunctionChanges.Keys],
+        [.. new[] { Procedures.Keys, Functions.Keys, Views.Keys, Triggers.Select(t => t.Name) }.SelectMany(n => n).Select(n => n.Schema).Distinct(StringComparer.OrdinalIgnoreCase)],
+        UnreadDeployments);
 
     /// <summary>The object, marked as one that may not stand where a script may take it away or rename it or a part of it.</summary>
     private static T AsLeft<T>(T named, HashSet<string> takenAway)
