@@ -1,0 +1,103 @@
+namespace Haruspex.Tests.Inference;
+
+// A missing column beside a table or type of the project that SQL Server doesn't surely create: the statement may wait
+// until it runs, or the module may be refused for the other name, so HAR2110 doesn't say that the column refuses it at CREATE
+// (observed: BindingObservationTests.ColumnsNotFound).
+public partial class ColumnNotFoundTests
+{
+    /// <summary>A table SQL Server refuses for its two primary keys (8110).</summary>
+    private const string TwoKeys = "CREATE TABLE shop.twice (id int NOT NULL PRIMARY KEY, n int NOT NULL, PRIMARY KEY (n));";
+
+    /// <summary>A table type it refuses for the same, and an alias type for its length (131).</summary>
+    private const string RefusedTypes = "CREATE TYPE shop.pairs AS TABLE (id int NOT NULL PRIMARY KEY, n int NOT NULL, PRIMARY KEY (n));\nGO\nCREATE TYPE shop.wide FROM varchar(9000);";
+
+    private const string Twice = "shop.twice, which SQL Server may not have created,";
+
+    /// <summary>The message of the one HAR2110 over <paramref name="definitions"/> and <paramref name="module"/>.</summary>
+    private static string Said(string definitions, string module) => Assert.Single(Warnings(Run(definitions, module))).Message;
+
+    [Theory]
+    [InlineData("SELECT t.id FROM shop.twice AS t WHERE t.missing = 1;", "the table shop.twice has no column missing")]
+    [InlineData("SELECT id FROM shop.twice WHERE missing = 1;", "no table in scope has the column missing")]
+    [InlineData("SELECT o.id FROM shop.twice AS t JOIN shop.orders AS o ON o.id = t.id WHERE o.missing = 1;", "the table shop.orders has no column missing")]
+    [InlineData("SELECT o.id FROM shop.orders AS o WHERE o.missing = 1 AND EXISTS (SELECT 1 FROM shop.twice);", "the table shop.orders has no column missing")]
+    [InlineData("UPDATE shop.twice SET n = 1 WHERE missing = 1;", "no table in scope has the column missing")]
+    [InlineData("DELETE FROM shop.twice WHERE missing = 1;", "no table in scope has the column missing")]
+    public void A_statement_over_a_table_the_server_refuses_is_never_said_to_be_refused_at_create(string body, string detail) =>
+        Assert.Equal(
+            $"SQL Server refuses the procedure shop.p: {detail} (error 207). It does so at CREATE, or, if it meets {Twice} first in the statement and can't find it, only when the statement runs.",
+            Said(TwoKeys, $"CREATE PROCEDURE shop.p AS {body}"));
+
+    [Fact]
+    public void So_in_a_multi_statement_function() =>
+        Assert.Equal(
+            $"SQL Server refuses the function shop.p: no table in scope has the column missing (error 207). It does so at CREATE, or, if it meets {Twice} first in the statement and can't find it, only when the statement runs.",
+            Said(TwoKeys, "CREATE FUNCTION shop.p () RETURNS @r TABLE (id int) AS BEGIN INSERT @r SELECT id FROM shop.twice WHERE missing = 1; RETURN; END;\nGO\nCREATE PROCEDURE shop.q AS SELECT id FROM shop.p();"));
+
+    [Theory]
+    [InlineData("view", "CREATE VIEW shop.v AS SELECT id FROM shop.twice WHERE missing = 1;\nGO\nCREATE PROCEDURE shop.p AS SELECT id FROM shop.v;")]
+    [InlineData("function", "CREATE FUNCTION shop.v () RETURNS TABLE AS RETURN SELECT id FROM shop.twice WHERE missing = 1;\nGO\nCREATE PROCEDURE shop.p AS SELECT id FROM shop.v();")]
+    public void A_view_or_inline_function_over_one_is_refused_for_the_column_or_for_that(string kind, string module) =>
+        Assert.Equal(
+            $"SQL Server refuses to create the {kind} shop.v: no table in scope has the column missing (error 207), or, if it meets {Twice} first and can't find it, for that.",
+            Said(TwoKeys, module));
+
+    [Fact]
+    public void A_view_over_a_refused_table_may_not_be_there_either() =>
+        Assert.Contains(
+            "if it meets shop.v, which SQL Server may not have created, first in the statement",
+            Said(TwoKeys, "CREATE VIEW shop.v AS SELECT id FROM shop.twice;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.v AS v JOIN shop.orders AS o ON o.id = v.id WHERE o.missing = 1;"),
+            StringComparison.Ordinal);
+
+    [Fact]
+    public void A_table_its_script_creates_after_the_procedure_may_not_be_there() =>
+        Assert.Contains(
+            "if it meets shop.later, which SQL Server may not have created, first in the statement",
+            Assert.Single(Warnings(Run("CREATE PROCEDURE shop.p AS SELECT id FROM shop.later WHERE missing = 1;\nGO\nCREATE TABLE shop.later (id int NOT NULL);"))).Message,
+            StringComparison.Ordinal);
+
+    [Fact]
+    public void A_statement_over_a_temporary_table_and_a_refused_one_gives_no_warning() =>
+        Assert.Empty(Warnings(Run(TwoKeys, "CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); SELECT t.n FROM #t AS t JOIN shop.twice AS w ON w.id = t.n WHERE t.missing = 1; END;")));
+
+    [Fact]
+    public void Another_statement_s_refused_table_changes_nothing() =>
+        Assert.Equal(
+            "SQL Server refuses to create the procedure shop.p: no table in scope has the column missing (error 207).",
+            Said(TwoKeys, "CREATE PROCEDURE shop.p AS BEGIN SELECT id FROM shop.twice; SELECT id FROM shop.orders WHERE missing = 1; END;"));
+
+    // ---- what refuses the module for itself ------------------------------------------------------------------------------
+
+    [Theory]
+    // A type the server refused isn't there for the module that names it (2715, or 243 in a CAST), in whichever statement.
+    [InlineData("procedure shop.p", "shop.pairs", "CREATE PROCEDURE shop.p AS BEGIN DECLARE @t shop.pairs; SELECT id FROM shop.orders WHERE missing = 1; END;")]
+    [InlineData("procedure shop.p", "shop.wide", "CREATE PROCEDURE shop.p AS SELECT id FROM shop.orders WHERE missing = 1 AND CAST(id AS shop.wide) = '1';")]
+    [InlineData("procedure shop.p", "shop.pairs", "CREATE PROCEDURE shop.p @t shop.pairs READONLY AS SELECT id FROM shop.orders WHERE missing = 1;")]
+    [InlineData("function shop.f", "shop.wide", "CREATE FUNCTION shop.f (@w shop.wide) RETURNS TABLE AS RETURN SELECT id FROM shop.orders WHERE missing = 1;\nGO\nCREATE PROCEDURE shop.p AS SELECT id FROM shop.f('a');")]
+    [InlineData("view shop.v", "shop.wide", "CREATE VIEW shop.v AS SELECT id FROM shop.orders WHERE missing = 1 AND CAST(id AS shop.wide) = '1';\nGO\nCREATE PROCEDURE shop.p AS SELECT id FROM shop.v;")]
+    public void A_module_that_names_a_type_the_server_refuses_is_refused_for_the_column_or_for_that(string named, string type, string module) =>
+        Assert.Equal(
+            $"SQL Server refuses to create the {named}: no table in scope has the column missing (error 207), or, if it meets {type}, which SQL Server may not have created, first and can't find it, for that.",
+            Said(RefusedTypes, module));
+
+    [Theory]
+    // The statement may wait for its table, or the module be refused for its type: which isn't said.
+    [InlineData("CREATE PROCEDURE shop.p @t shop.pairs READONLY AS SELECT o.id FROM shop.nowhere AS x JOIN shop.orders AS o ON o.id = x.id WHERE o.missing = 1;")]
+    [InlineData("CREATE PROCEDURE shop.p @t shop.pairs READONLY AS BEGIN CREATE TABLE #t (n int); SELECT n FROM #t WHERE missing = 1; END;")]
+    // A type the project lacks refuses the module for itself in a declaration as in the body (2715).
+    [InlineData("CREATE PROCEDURE shop.p @t shop.no_such_type AS SELECT id FROM shop.orders WHERE missing = 1;")]
+    [InlineData("CREATE FUNCTION shop.f () RETURNS @r TABLE (c shop.no_such_type) AS BEGIN INSERT @r SELECT id FROM shop.orders WHERE missing = 1; RETURN; END;\nGO\nCREATE PROCEDURE shop.p AS SELECT c FROM shop.f();")]
+    public void A_module_that_may_be_refused_for_a_type_first_gives_no_warning_where_its_outcome_is_not_one_of_two(string module) =>
+        Assert.Empty(Warnings(Run(RefusedTypes, module)));
+
+    [Fact]
+    public void A_query_file_over_a_refused_table_may_wait_until_the_statement_runs()
+    {
+        var run = InferQuery.Inferred(
+            InferQuery.Shop + "\nGO\nCREATE TABLE dbo.twice (id int NOT NULL PRIMARY KEY, n int NOT NULL, PRIMARY KEY (n));",
+            "SELECT id FROM dbo.twice WHERE missing = 1;");
+        Assert.Equal(
+            "SQL Server refuses the file queries/q.sql: no table in scope has the column missing (error 207). It does so before any of it runs, or, if it meets dbo.twice, which SQL Server may not have created, first in the statement and can't find it, only when the statement runs.",
+            Assert.Single(Warnings(run)).Message);
+    }
+}

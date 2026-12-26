@@ -14,15 +14,15 @@ a second such column in the same expression, which no unknown names, is warned o
 
 An object is *there* when the server has surely created it, not merely when the project defines it:
 
-- A table, a user-defined type or a sequence of the project is there.
+- A table of the project is there only where SQL Server surely creates it, by the question HAR2109 asks
+  ([decision 0260](0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)).
 - A view or an inline function is there only if nothing haruspex finds says the server refuses it (no HAR2109, no column it
   can't find) and every object it names is there in turn, found by repeating the check over the modules until nothing more changes. Neither is ever deferred, so
   one that names an object that isn't there is refused itself (a view calling a function that isn't there: 4121, observed by
   `A_view_calling_a_function_not_there_before_the_column_is_refused_for_the_function`).
-- A scalar or multi-statement function is there unless the server refuses it for itself: HAR2109, a column its T-SQL body
-  names (its body is not all read here, so any column counts), or a type, XML schema collection or linked server the project
-  lacks. What it names in turn does not count: such a function is created though a function or table it names isn't there,
-  the name waiting until it runs. Observed by
+- A scalar or multi-statement function is there unless HAR2109 is given of it, its T-SQL body names a column (it isn't all read
+  here, so any column counts), or something it names isn't surely there. That last says less than is so: such a function is
+  created though a function or table it names isn't there, the name waiting until it runs. Observed by
   `A_function_naming_one_not_there_is_created_so_a_statement_calling_it_is_refused_at_create`: a scalar function calling a
   function that isn't there, a scalar function reading a table that isn't there, and a multi-statement function reading a
   table-valued function that isn't there are each created, and a statement calling one before a column the server can't find
@@ -30,7 +30,8 @@ An object is *there* when the server has surely created it, not merely when the 
 - Anything else is not surely there: a temporary table, a synonym (its target may differ), and an object the project doesn't
   define, in another database or not. A scalar or table-valued function that isn't there defers a statement met first as a
   table does (4121, 208). A type, an XML schema collection or a linked server that isn't there refuses the module for itself
-  (243, 2715, 6314, 7202), and the column's error may not be given at all, so nothing is said in that module. A sequence, or
+  (243, 2715, 6314, 7202), and the column's error may not be given at all, so nothing is said in that module. A type the project
+  has and the server may not have created is named beside the column, as either refuses the module. A sequence, or
   a procedure called by `EXEC`, that isn't there changes nothing: the column is refused at CREATE.
 - At a compatibility level the project declares, a built-in rowset function the level doesn't have is not there either: the
   server takes it for an object it can't find (208), deferring a statement where it comes first. A construct the level refuses
@@ -62,6 +63,6 @@ is created, it says so.
 
 **In the code:** `NotFoundColumns` in `Haruspex.SqlServer.Inference`, fed by `Typer.Column` and by its own coverage pass from
 `Typer.Query`, `Typer.Enter` and `Walker.Walk`, which finds the views and functions that may not be there;
-`Unresolved.Refusal`, `MissingColumn.Owner`, `StatementNames.InBindingOrder`, `StatementNames.Refusing` and
+`CreatedModules` for what is surely there; `Binder.TypeInDoubt`, `Unresolved.Refusal`, `MissingColumn.Owner`, `StatementNames.InBindingOrder`, `StatementNames.Refusing` and
 `StatementNames.NamesColumn` in `Haruspex.SqlServer.Semantics`; `Typer.RefusedAtCreate` and `Typer.NotFoundAt` for a declared level; `RefusedObjects.Readable` for HAR2109's.
 Tested by `ColumnNotFoundTests`, and observed in `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.
