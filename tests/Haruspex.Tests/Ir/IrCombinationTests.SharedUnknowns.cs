@@ -203,6 +203,49 @@ public partial class IrCombinationTests
         Assert.Equal(["results[0][].id"], combined.Document.Unknowns.Select(u => u.Path));
     }
 
+    /// <summary>A column without a name is paired by order, and only one database's is put after the rest, so its unknown is followed to where it is.</summary>
+    [Theory]
+    [InlineData("s.id, JSON_QUERY(s.label)", "s.id, s.parent_id, s.label + N'x'", "[#3]")]
+    [InlineData("s.id, s.parent_id, s.missing + 1", "s.id, s.id + 1", "[#2]")]
+    [InlineData("s.missing + 1, s.id", "s.id, s.parent_id", "[#3]")]
+    [InlineData("s.id, s.missing + 1", "s.id, s.id + 1", "[#2]")]
+    [InlineData("s.id, @most + 1", "s.id, s.parent_id, s.id + 1", "[#3]")]
+    [InlineData("s.missing + 1, s.id, s.id + 1", "s.id, s.id + 1, s.id + 2", "[#2]")]
+    [InlineData("s.id, JSON_QUERY((SELECT s.id, JSON_QUERY(s.label) AS note FOR JSON PATH, WITHOUT_ARRAY_WRAPPER))", "s.id, s.parent_id, JSON_QUERY((SELECT s.id, s.label AS note FOR JSON PATH, WITHOUT_ARRAY_WRAPPER))", "[#3]<json>.note")]
+    [InlineData("JSON_QUERY((SELECT s.id, JSON_QUERY(s.label) AS note FOR JSON PATH, WITHOUT_ARRAY_WRAPPER)), s.id", "s.id, s.parent_id", "[#3]<json>.note")]
+    public void An_unknown_of_a_column_without_a_name_is_where_the_combined_row_holds_it(string released, string now, string place)
+    {
+        static IrDocument Read(string columns) =>
+            Infer($"CREATE PROCEDURE shop.get_tree @id int AS DECLARE @most int; SELECT @most = MAX(s.missing) FROM shop.shelves AS s; SELECT {columns} FROM shop.shelves AS s;", Shelves);
+
+        Assert.Equal([$"results[0][]{place}"], Combine(Read(released), Read(now)).Document.Unknowns.Select(u => u.Path));
+    }
+
+    [Fact]
+    public void An_unknown_of_a_column_without_a_name_isn_t_said_of_another_column_that_rests_on_one_at_its_old_place()
+    {
+        // The baseline's [#3] is the combined [#2], and the combined third column, the release's odd, rests on an unknown of its own.
+        var baseline = Infer("CREATE PROCEDURE shop.get_tree @id int AS SELECT s.id, s.parent_id, s.missing + 1 FROM shop.shelves AS s;", Shelves);
+        var candidate = Infer("CREATE PROCEDURE shop.get_tree @id int AS SELECT s.id, s.id + 1, s.absent AS odd FROM shop.shelves AS s;", Shelves);
+
+        var combined = Combine(baseline, candidate).Document;
+
+        Assert.Equal(["id", null, "odd", "parent_id"], combined.Types.Values.Single().Fields.Select(f => f.Name));
+        Assert.Equal(["results[0][].odd", "results[0][][#2]"], combined.Unknowns.Select(u => u.Path));
+    }
+
+    [Fact]
+    public void An_unknown_of_a_column_without_a_name_is_where_each_of_a_union_s_rows_holds_it()
+    {
+        // JSON can't hold a column without a name, so the two rows are the branches' own, each of which takes one of the baseline's.
+        static IrDocument Read(string first, string second) =>
+            Infer($"CREATE PROCEDURE shop.get_tree @id int AS IF @id > 1 SELECT {first} FROM shop.shelves AS s; ELSE SELECT {second} FROM shop.shelves AS s;", Shelves);
+
+        var combined = Combine(Read("s.id, s.missing + 1", "s.parent_id AS code, s.id AS twig, s.id + 2"), Read("s.id, s.label, s.id + 1", "s.parent_id AS code, s.id AS twig, s.id + 2")).Document;
+
+        Assert.Equal(["results[0][][#3]"], combined.Unknowns.Select(u => u.Path));
+    }
+
     [Fact]
     public void An_unknown_two_types_at_a_path_both_take_is_said_once()
     {

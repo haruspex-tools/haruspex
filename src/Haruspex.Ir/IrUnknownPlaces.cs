@@ -85,17 +85,21 @@ public static class IrUnknownPlaces
             return [(type, because)];
 
         IrPathSegment[] next = [.. rest.Skip(1)];
-        return (rest[0], type) switch
+        return Step(types, type, because, rest[0]).SelectMany(p => Places(types, p.Type, p.NullableBecause, next));
+    }
+
+    /// <summary>What one segment reaches from <paramref name="type"/>, which isn't a union, with why a value there may be null.</summary>
+    internal static IEnumerable<(IrType Type, EquatableArray<IrNullReason> NullableBecause)> Step(
+        IReadOnlyDictionary<string, IrObjectType> types, IrType type, EquatableArray<IrNullReason> because, IrPathSegment segment) => (segment, type) switch
         {
-            (IrPathItems, IrArray array) => Places(types, array.Items, array.ItemsNullableBecause, next),
-            (IrPathValues, IrRecord record) => Places(types, record.Values, record.ValuesNullableBecause, next),
-            (IrPathJson, IrJsonText { Content: { } content }) => Places(types, content, because, next),
-            (IrPathIndex { Index: var i }, IrTuple tuple) when i < tuple.Items.Count => Places(types, tuple.Items[i].Type, tuple.Items[i].NullableBecause, next),
+            (IrPathItems, IrArray array) => [(array.Items, array.ItemsNullableBecause)],
+            (IrPathValues, IrRecord record) => [(record.Values, record.ValuesNullableBecause)],
+            (IrPathJson, IrJsonText { Content: { } content }) => [(content, because)],
+            (IrPathIndex { Index: var i }, IrTuple tuple) when i < tuple.Items.Count => [(tuple.Items[i].Type, tuple.Items[i].NullableBecause)],
             (IrPathKey { Key: var key }, IrRef reference) when types.TryGetValue(reference.Name, out var obj) =>
-                obj.Fields.Where(f => f.Name == key).SelectMany(f => Places(types, f.Type, f.NullableBecause, next)),
+                obj.Fields.Where(f => f.Name == key).Select(f => (f.Type, f.NullableBecause)),
             (IrPathColumn { Position: var position }, IrRef reference) when types.TryGetValue(reference.Name, out var obj) && position <= obj.Fields.Count =>
-                Places(types, obj.Fields[position - 1].Type, obj.Fields[position - 1].NullableBecause, next),
+                [(obj.Fields[position - 1].Type, obj.Fields[position - 1].NullableBecause)],
             _ => [],
         };
-    }
 }

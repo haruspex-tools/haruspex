@@ -60,5 +60,6 @@ naming every unknown its reasons name.
 ([decision 0073](0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md)), an unknown of either is listed where the combined place still
 rests on one. A value that is an object in one database and unknown in the other is unknown in the combined output, so an unknown inside that object has no
 place left and isn't listed beside it. Where two of a union's objects share a path and only one has the unknown, only the combined type that takes that one lists
-it. Where none of the unknown's own types says at its place that it rests on one, the unknown is listed wherever the place is still there: a count one too high fails a
+it. A column without a name is paired by order and may stand at another
+position in the combined row, so its unknown is followed there (`IrCombination` keeps each position when it pairs two rows). Where none of the unknown's own types says at its place that it rests on one, the unknown is listed wherever the place is still there: a count one too high fails a
 check, and one too low would pass it. `IrCombination` asks `IrUnknownPlaces.RestsOnUnknown`.
