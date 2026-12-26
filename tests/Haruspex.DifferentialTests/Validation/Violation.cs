@@ -10,5 +10,11 @@ public sealed record Violation(string Procedure, string Path, string Claim, stri
     /// <summary>The whole text that broke a claim of JSON text, which <see cref="Value"/> cuts short; null for any other claim.</summary>
     public string? Text { get; init; }
 
+    /// <summary>
+    /// What the same rows break of each other type the IR gives the set, for a set one of several statements returns: the set fits none of
+    /// them, and this violation is of the last. Empty for any other.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<Violation>> OfOtherTypes { get; init; } = [];
+
     public override string ToString() => $"{Procedure} {Path}: the IR claims {Claim}, but the value was {Value}";
 }
