@@ -127,6 +127,19 @@ public partial class RefusedObjectTests
     public void What_the_server_reads_of_a_write_through_another_source_refuses_the_module(string body, int error) =>
         Assert.Contains($"(error {error})", Assert.Single(Refusals(InKind("procedure", "", $"{body}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome)).Message, StringComparison.Ordinal);
 
+    /// <summary>A query file is refused as a procedure of the same text is, and has the reason instead of a warning.</summary>
+    [Theory]
+    [InlineData("UPDATE dbo.kv SET amount = 1, amount = 2", true)]
+    [InlineData("UPDATE dbo.kd SET a = 1, a = 2", false)]
+    [InlineData("DECLARE @t TABLE (a int); DELETE dbo.kv OUTPUT 1, 2 INTO @t (a, a)", true)]
+    [InlineData("DECLARE @t TABLE (a int); DELETE dbo.kd OUTPUT 1, 2 INTO @t (a, a)", false)]
+    public void A_query_file_is_refused_for_a_column_named_twice_only_where_the_server_reads_the_list(string body, bool refused)
+    {
+        var (outcome, _) = InKind("file", "", $"{body}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written);
+
+        Assert.Equal(refused, outcome.Expected().Unknowns.Any(u => u.Detail.Contains("(error 264)", StringComparison.Ordinal)));
+    }
+
     public static TheoryData<string> TwiceNamed { get; } =
     [
         "INSERT #q (a, a) VALUES (1, 2)", "DELETE #q OUTPUT 1, 2 INTO #q (a, a)", "MERGE #q AS t USING (SELECT 1 AS k) AS s ON t.a = s.k WHEN NOT MATCHED THEN INSERT (a, a) VALUES (1, 2)", "UPDATE #q SET a = 1, a = 2",
