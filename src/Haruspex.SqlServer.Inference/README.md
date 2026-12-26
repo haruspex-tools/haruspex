@@ -2997,9 +2997,10 @@ outer join's ON proves its columns as it proves an aliased one's
   So it has its type's facets, and is nullable with `json-null-or-absent`: NULL where the JSON holds `null` or, under a lax path,
   where nothing is there or an object or array stands where a scalar is declared.
 - **`strict` does not make a column non-null**, as it might seem to: it turns a missing
-  property into an error (13608), but a JSON `null` under a strict path is still NULL
+  property into an error (13608), but a JSON `null` under a strict path is still NULL, unless the document is of type `json`, where it is 13608 too
   (`Openjson_with_columns_are_of_their_declared_types_and_null_for_a_missing_path_or_a_json_null`,
-  `Openjson_with_a_strict_path_that_is_missing_is_an_error_not_a_null`). Whether the document holds `null` is the data's.
+  `Openjson_with_a_strict_path_that_is_missing_is_an_error_not_a_null`,
+  `A_null_key_read_by_a_strict_column_fails_from_a_json_parameter_and_not_from_a_string`). Whether the document holds `null` is the data's.
 - **`AS JSON`** (only on `nvarchar(max)`, 13618) holds an object or array, or NULL for a scalar, a missing path or a JSON
   `null`; `FOR JSON` nests it as JSON (`Openjson_as_json_is_nvarchar_max_holding_an_object_or_array_that_nests_as_json`). Its
   shape is in the data, so it is live JSON of unknown shape (`json-shape-unknown`), as a `json` column is: JSON text in a
@@ -3530,8 +3531,8 @@ A recursive node or an unknown is not walked, and the function falls back to its
 | `JSON_VALUE` | NULL | NULL under lax, an error under strict | an object or array, or text past 4,000 UTF-16 code units: NULL under lax, an error under strict | `nvarchar(4000)`, the scalar's text |
 | `json_query` with a path | NULL | NULL under lax, an error under strict | a scalar: NULL under lax, an error under strict | the object or array there, live JSON |
 | `OPENJSON` at a row path | no rows | no rows under lax, an error under strict | a scalar: no rows under lax, an error under strict | rows of the object or array there |
-| `OPENJSON … WITH`, a scalar column | NULL | NULL under lax, an error under strict | an object or array: NULL under lax, an error under strict | its declared SQL type |
-| `OPENJSON … WITH`, an `AS JSON` column | NULL | NULL under lax, an error under strict | a scalar: NULL under lax, an error under strict | the object or array there, live JSON |
+| `OPENJSON … WITH`, a scalar column | NULL, or an error under strict from the type `json` | NULL under lax, an error under strict | an object or array: NULL under lax, an error under strict | its declared SQL type |
+| `OPENJSON … WITH`, an `AS JSON` column | NULL, or an error under strict from the type `json` | NULL under lax, an error under strict | a scalar: NULL under lax, an error under strict | the object or array there, live JSON |
 
 - **`JSON_VALUE` gives a scalar's text** (`Json_value_gives_null_for_what_it_cannot_return_under_lax_and_errs_under_strict`,
   `Json_value_of_a_number_is_its_text_as_written`, `Json_value_counts_its_4000_characters_in_utf_16_code_units_after_unescaping`,

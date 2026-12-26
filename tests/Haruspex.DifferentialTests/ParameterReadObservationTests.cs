@@ -887,6 +887,52 @@ public class ParameterReadObservationTests(SqlServerFixture server)
     }
 
     /// <summary>
+    /// A key that holds <c>null</c>, read by a strict <c>WITH</c> column: a row of NULL from a string, and an error from a parameter of type
+    /// <c>json</c>, whatever the column's type, in an object, in an array's object and one level down. Under lax it is NULL from both. The same at levels 160
+    /// and 170. (<c>text</c> and <c>sql_variant</c> fail on every value, 13614.)
+    /// </summary>
+    [Theory]
+    [InlineData("int")]
+    [InlineData("decimal(5,2)")]
+    [InlineData("float")]
+    [InlineData("bit")]
+    [InlineData("date")]
+    [InlineData("uniqueidentifier")]
+    [InlineData("varchar(3)")]
+    [InlineData("nvarchar(max)")]
+    [InlineData("varbinary(10)")]
+    [InlineData("xml")]
+    [InlineData("json")]
+    [InlineData("nvarchar(max)", " AS JSON")]
+    [InlineData("json", " AS JSON")]
+    public async Task A_null_key_read_by_a_strict_column_fails_from_a_json_parameter_and_not_from_a_string(string type, string form = "")
+    {
+        string Read(string parameter, string mode, string json) =>
+            $"DECLARE @p {parameter} = N'{json}'; SELECT a FROM OPENJSON(@p) WITH (a {type} '{mode} $.{(json.Contains('k', StringComparison.Ordinal) ? "k.n" : "n")}'{form});";
+        const string Key = "{\"n\":null}";
+        const string Item = "[{\"n\":null}]";
+        const string Below = "{\"k\":{\"n\":null}}";
+
+        await AtEachLevel(
+            [Read("nvarchar(max)", "strict", Key), Read("nvarchar(max)", "strict", Item), Read("nvarchar(max)", "strict", Below), Read("json", "lax", Key),
+                Read("json", "strict", Key), Read("json", "strict", Item), Read("json", "strict", Below)],
+            "null | null | null | null | 13608 | 13608 | 13608");
+    }
+
+    /// <summary>
+    /// The other strict reads of a key that holds <c>null</c>, which a <c>json</c> parameter and a string give alike: <c>JSON_VALUE</c> and <c>JSON_QUERY</c> are NULL,
+    /// and a row path fails.
+    /// </summary>
+    [Theory]
+    [InlineData("nvarchar(max)")]
+    [InlineData("json")]
+    public async Task A_null_key_is_null_to_a_strict_json_value_and_json_query_and_fails_a_strict_row_path(string parameter) =>
+        await AtEachLevel(
+            [.. new List<string> { "JSON_VALUE(@p, 'strict $.n')", "JSON_QUERY(@p, 'strict $.n')", "(SELECT COUNT(*) FROM OPENJSON(@p, 'strict $.n') WITH (x int '$.x'))" }
+                .Select(read => $"DECLARE @p {parameter} = N'{{\"n\":null}}'; SELECT {read} AS a;")],
+            "null | null | 13611");
+
+    /// <summary>
     /// The first value each of <paramref name="calls"/> returns, or the number of the error it fails with, at compatibility levels 160 and 170:
     /// both are <paramref name="outcomes"/>.
     /// </summary>
