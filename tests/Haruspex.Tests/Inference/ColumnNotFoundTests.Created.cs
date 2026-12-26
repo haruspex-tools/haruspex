@@ -69,8 +69,13 @@ public partial class ColumnNotFoundTests
     // ---- what refuses the module for itself ------------------------------------------------------------------------------
 
     [Theory]
-    // A type the server refused isn't there for the module that names it (2715, or 243 in a CAST), in whichever statement.
+    // A type the server refused isn't there for the module that names it (2715), in whichever statement.
     [InlineData("procedure shop.p", "shop.pairs", "CREATE PROCEDURE shop.p AS BEGIN DECLARE @t shop.pairs; SELECT id FROM shop.orders WHERE missing = 1; END;")]
+    // Without its schema it is the same type.
+    [InlineData("procedure shop.p", "wide", "CREATE PROCEDURE shop.p AS BEGIN DECLARE @v wide; SELECT id FROM shop.orders WHERE missing = 1; END;")]
+    [InlineData("procedure shop.p", "pairs", "CREATE PROCEDURE shop.p AS BEGIN DECLARE @t pairs; SELECT id FROM shop.orders WHERE missing = 1; END;")]
+    [InlineData("procedure shop.p", "wide", "CREATE PROCEDURE shop.p AS BEGIN DECLARE @t TABLE (a wide); SELECT id FROM shop.orders WHERE missing = 1; END;")]
+    [InlineData("procedure shop.p", "wide", "CREATE PROCEDURE shop.p @w wide AS SELECT id FROM shop.orders WHERE missing = 1;")]
     [InlineData("procedure shop.p", "shop.wide", "CREATE PROCEDURE shop.p AS SELECT id FROM shop.orders WHERE missing = 1 AND CAST(id AS shop.wide) = '1';")]
     [InlineData("procedure shop.p", "shop.pairs", "CREATE PROCEDURE shop.p @t shop.pairs READONLY AS SELECT id FROM shop.orders WHERE missing = 1;")]
     [InlineData("function shop.f", "shop.wide", "CREATE FUNCTION shop.f (@w shop.wide) RETURNS TABLE AS RETURN SELECT id FROM shop.orders WHERE missing = 1;\nGO\nCREATE PROCEDURE shop.p AS SELECT id FROM shop.f('a');")]
@@ -86,9 +91,28 @@ public partial class ColumnNotFoundTests
     [InlineData("CREATE PROCEDURE shop.p @t shop.pairs READONLY AS BEGIN CREATE TABLE #t (n int); SELECT n FROM #t WHERE missing = 1; END;")]
     // A type the project lacks refuses the module for itself in a declaration as in the body (2715).
     [InlineData("CREATE PROCEDURE shop.p @t shop.no_such_type AS SELECT id FROM shop.orders WHERE missing = 1;")]
+    // So it does after one that the server may have created.
+    [InlineData("CREATE PROCEDURE shop.p @t shop.pairs READONLY, @n shop.no_such_type AS SELECT id FROM shop.orders WHERE missing = 1;")]
+    [InlineData("CREATE PROCEDURE shop.p @t shop.pairs READONLY AS BEGIN DECLARE @n no_such_type; SELECT id FROM shop.orders WHERE missing = 1; END;")]
     [InlineData("CREATE FUNCTION shop.f () RETURNS @r TABLE (c shop.no_such_type) AS BEGIN INSERT @r SELECT id FROM shop.orders WHERE missing = 1; RETURN; END;\nGO\nCREATE PROCEDURE shop.p AS SELECT c FROM shop.f();")]
     public void A_module_that_may_be_refused_for_a_type_first_gives_no_warning_where_its_outcome_is_not_one_of_two(string module) =>
         Assert.Empty(Warnings(Run(RefusedTypes, module)));
+
+    [Theory]
+    [InlineData("DECLARE @c code;")]
+    [InlineData("DECLARE @t TABLE (c code);")]
+    [InlineData("DECLARE @s sysname;")]
+    public void A_type_named_without_its_schema_that_the_server_creates_changes_nothing(string declares) =>
+        Assert.Equal(
+            "SQL Server refuses to create the procedure shop.p: no table in scope has the column missing (error 207).",
+            Said("CREATE TYPE shop.code FROM int NOT NULL;", $"CREATE PROCEDURE shop.p AS BEGIN {declares} SELECT id FROM shop.orders WHERE missing = 1; END;"));
+
+    [Fact]
+    public void A_query_file_that_names_a_type_the_server_refuses_without_its_schema_is_refused_for_the_column_or_for_that() =>
+        Assert.Equal(
+            "SQL Server refuses the file queries/q.sql before any of it runs: no table in scope has the column missing (error 207), or, if it meets wide, which SQL Server may not have created, first and can't find it, for that.",
+            Assert.Single(Warnings(InferQuery.Inferred(
+                FileTables + "\nGO\nCREATE TYPE dbo.wide FROM varchar(9000);", "DECLARE @w wide; SELECT order_id FROM shop.orders WHERE missing = 1;"))).Message);
 
     [Fact]
     public void A_query_file_over_a_refused_table_may_wait_until_the_statement_runs()

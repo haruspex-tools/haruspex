@@ -224,6 +224,8 @@ public partial class BindingObservationTests
     [InlineData("CREATE FUNCTION obs_shop.f () RETURNS TABLE AS RETURN SELECT id FROM obs_shop.twice WHERE missing = 1;", "! 208")]
     [InlineData("CREATE VIEW obs_shop.v AS SELECT id FROM obs_shop.orders WHERE missing = 1 AND EXISTS (SELECT 1 FROM obs_shop.twice);", "! 207")]
     [InlineData("CREATE PROCEDURE obs_shop.p AS SELECT id FROM obs_shop.orders WHERE missing = 1; DECLARE @t obs_shop.pairs;", "! 2715")]
+    [InlineData("CREATE PROCEDURE obs_shop.p AS DECLARE @w wide; SELECT id FROM obs_shop.orders WHERE missing = 1;", "! 2715")]
+    [InlineData("CREATE PROCEDURE obs_shop.p AS DECLARE @t TABLE (a wide); SELECT id FROM obs_shop.orders WHERE missing = 1;", "! 2715")]
     [InlineData("CREATE PROCEDURE obs_shop.p @t obs_shop.pairs READONLY AS SELECT id FROM obs_shop.orders WHERE missing = 1;", "! 2715")]
     [InlineData("CREATE PROCEDURE obs_shop.p @w obs_shop.wide AS SELECT id FROM obs_shop.orders WHERE missing = 1;", "! 2715")]
     [InlineData("CREATE PROCEDURE obs_shop.p @w obs_shop.no_such_type AS SELECT id FROM obs_shop.orders WHERE missing = 1;", "! 2715")]

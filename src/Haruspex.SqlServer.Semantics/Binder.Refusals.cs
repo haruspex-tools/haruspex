@@ -106,8 +106,9 @@ public sealed partial class Binder
     }
 
     /// <summary>
-    /// The first type for which SQL Server may refuse a module or file at CREATE before it gives any error of its statements, in a declaration
-    /// (2715) or in the text (243), whichever statement holds it. Null where each is surely there.
+    /// A type for which SQL Server may refuse a module or file at CREATE (2715) before it gives any error of its statements, in a declaration
+    /// or in the text, whichever statement holds it. One the project lacks comes before one that the server may have created, as it refuses the
+    /// module whatever became of the other. Null where each is surely there.
     /// </summary>
     /// <param name="module">The module, or null for a query file.</param>
     /// <param name="text">Its body, a view's or inline function's query, or the file's statements.</param>
@@ -117,22 +118,21 @@ public sealed partial class Binder
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(created);
-        foreach (var type in module is null ? [] : TypesOf(module).OfType<SqlType>())
-        {
-            if (!TypesCreated([type], created))
-                return (type.Schema is { } schema ? $"{schema}.{type.Name}" : type.Name, SchemaRules.FindUserType(Model, type));
-        }
-
         var named = new NamesWritten();
         text.Accept(named);
-        foreach (var type in named.Types)
-        {
-            if (Model.FindUserType(type) is var found && (found is null || !created(found)))
-                return (type.ToString(), found);
-        }
-
-        return null;
+        List<(string Name, UserType? Found)> doubted =
+        [
+            .. (module is null ? [] : TypesOf(module).OfType<SqlType>()).Where(t => !TypesCreated([t], created))
+                .Select(t => (t.Schema is { } schema ? $"{schema}.{t.Name}" : t.Name, SchemaRules.FindUserType(Model, t))),
+            .. named.Types.Select(t => (Name: t.ToString(), Found: Model.FindUserType(t))).Where(t => t.Found is null || !created(t.Found)),
+            .. named.OnePartTypes.Select(t => (Name: t, Found: OnePartType(t))).Where(t => t.Found is null || !created(t.Found)),
+        ];
+        return doubted.Count == 0 ? null : doubted.Find(t => t.Found is null) is { Name: not null } missing ? missing : doubted[0];
     }
+
+    /// <summary>The type of the project a name without a schema stands for here; null where there is none, or which isn't decided.</summary>
+    private UserType? OnePartType(string name) =>
+        SchemaNames.Resolve(Model.UserTypes, name, search, Model.NameChangesIn(NameSet.Types), Model.Names) is OneObject { Named: UserType one } ? one : null;
 
     /// <summary>The project's views, functions and tables that <paramref name="module"/>, a view, function or table of the project, names.</summary>
     /// <param name="module">A view, function or table of the model.</param>
@@ -436,6 +436,9 @@ public sealed partial class Binder
 
         public List<ObjectName> Types { get; } = [];
 
+        /// <summary>The types named without a schema, which <see cref="Unmodelled"/> counts too.</summary>
+        public List<string> OnePartTypes { get; } = [];
+
         public List<ObjectName> Sequences { get; } = [];
 
         public List<string> Ctes { get; } = [];
@@ -558,9 +561,14 @@ public sealed partial class Binder
         public override void Visit(UserDataTypeReference node)
         {
             if (node.Name is { SchemaIdentifier.Value: var schema, BaseIdentifier.Value: var type })
+            {
                 Types.Add(new ObjectName(schema, type));
+            }
             else if (!SystemTypes.Contains(node.Name.BaseIdentifier.Value))
+            {
+                OnePartTypes.Add(node.Name.BaseIdentifier.Value);
                 Unmodelled = true;
+            }
         }
 
         public override void Visit(NextValueForExpression node)
