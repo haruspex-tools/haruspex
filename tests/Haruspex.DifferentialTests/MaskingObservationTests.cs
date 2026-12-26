@@ -408,6 +408,8 @@ public class MaskingObservationTests(SqlServerFixture server)
                 $"CREATE SCHEMA {schema}", $"CREATE VIEW {schema}.{view} AS SELECT m AS v FROM dbo.obs_rack",
                 $"CREATE FUNCTION dbo.obs_body () RETURNS int AS BEGIN RETURN (SELECT MAX(v) FROM {schema}.{view}); END",
                 $"CREATE FUNCTION {schema}.fn_my_permissions (@a int, @b int) RETURNS TABLE AS RETURN (SELECT m AS v FROM dbo.obs_rack)",
+                $"CREATE FUNCTION {schema}.f () RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM dbo.obs_rack); END",
+                $"CREATE FUNCTION dbo.obs_calls () RETURNS int AS BEGIN RETURN {schema}.f(); END",
             ])
         {
             await apart.ExecuteAsync(batch, cancel);
@@ -416,9 +418,9 @@ public class MaskingObservationTests(SqlServerFixture server)
         await using var connection = await apart.OpenAsync(cancel);
         await using var command = connection.CreateCommand();
 #pragma warning disable CA2100 // Every query is this class's own.
-        command.CommandText = As("obs_mask_reader", $"SELECT JSON_OBJECT('x': LEN(CONCAT('a', v))) AS r FROM {schema}.{view}; SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.obs_body()))) AS r; SELECT JSON_OBJECT('x': LEN(CONCAT('a', v))) AS r FROM {schema}.fn_my_permissions(1, 1)");
+        command.CommandText = As("obs_mask_reader", $"SELECT JSON_OBJECT('x': LEN(CONCAT('a', v))) AS r FROM {schema}.{view}; SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.obs_body()))) AS r; SELECT JSON_OBJECT('x': LEN(CONCAT('a', v))) AS r FROM {schema}.fn_my_permissions(1, 1); SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.obs_calls()))) AS r");
 #pragma warning restore CA2100
-        Assert.Equal("r: [xxxx] | r: [xxxx] | r: [xxxx]", await Sets(command, cancel));
+        Assert.Equal("r: [xxxx] | r: [xxxx] | r: [xxxx] | r: [xxxx]", await Sets(command, cancel));
 
         await using var one = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await Assert.ThrowsAsync<SqlException>(() => one.ExecuteAsync($"CREATE SCHEMA {schema}", cancel));
@@ -429,49 +431,95 @@ public class MaskingObservationTests(SqlServerFixture server)
     /// a view and a scalar function's body, directly or through a synonym. The system's own view of that name isn't masked.
     /// </summary>
     [Fact]
-    public async Task Another_databases_schemas_are_told_apart_by_its_own_collation()
+    public async Task Another_databases_schemas_are_told_apart_by_its_own_collation() =>
+        Assert.Equal("r: [xxxx] | r: [xxxx] | r: [xxxx] | r: [xxxx] | r: [xxxx] | r: [{\"x\":1}]", await AcrossAsync(
+            "Latin1_General_100_CI_AS",
+            "Latin1_General_100_CS_AS",
+            ["CREATE TABLE dbo.t (m int MASKED WITH (FUNCTION = 'default()') NOT NULL); INSERT dbo.t VALUES (1);", "CREATE SCHEMA SYS", "CREATE VIEW SYS.objects AS SELECT m AS object_id FROM dbo.t"],
+            [
+                "CREATE SYNONYM dbo.named FOR {0}.SYS.objects", "CREATE VIEW dbo.shown AS SELECT object_id FROM {0}.SYS.objects",
+                "CREATE FUNCTION dbo.reads () RETURNS int AS BEGIN RETURN (SELECT MAX(object_id) FROM {0}.SYS.objects); END",
+                "CREATE FUNCTION dbo.reads_named () RETURNS int AS BEGIN RETURN (SELECT MAX(object_id) FROM dbo.named); END",
+            ],
+            [
+                "SELECT TOP (1) JSON_OBJECT('x': LEN(CONCAT('a', object_id))) AS r FROM {0}.SYS.objects",
+                "SELECT TOP (1) JSON_OBJECT('x': LEN(CONCAT('a', object_id))) AS r FROM dbo.named",
+                "SELECT TOP (1) JSON_OBJECT('x': LEN(CONCAT('a', object_id))) AS r FROM dbo.shown",
+                "SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.reads()))) AS r",
+                "SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.reads_named()))) AS r",
+                "SELECT TOP (1) JSON_OBJECT('x': SIGN(LEN(CONCAT('a', object_id)))) AS r FROM {0}.sys.objects",
+            ]));
+
+    /// <summary>
+    /// A column of another database's table is named by that database's collation, directly, through a synonym and in a view here. Where it tells case apart,
+    /// <c>MIS.value()</c> beside the <c>xml</c> column <c>mis</c> calls the function here, whose mask it gives, and <c>N</c> beside <c>n</c> is the outer query's column.
+    /// </summary>
+    [Fact]
+    public async Task Another_databases_columns_are_told_apart_by_its_own_collation() =>
+        Assert.Equal("r: [xxxx] | r: [xxxx] | r: [xxxx] | r: [xxxx] | r: [xxxx] | r: [{\"x\":2}] | r: [{\"x\":2}]", await AcrossAsync(
+            "Latin1_General_100_CI_AS",
+            "Latin1_General_100_CS_AS",
+            ["CREATE TABLE dbo.sheet (mis xml NOT NULL, doc xml NOT NULL, n int NOT NULL); INSERT dbo.sheet VALUES (N'<a>1</a>', N'<a>1</a>', 1);"],
+            [
+                "CREATE TABLE dbo.t (N int MASKED WITH (FUNCTION = 'default()') NOT NULL); INSERT dbo.t VALUES (1);", "CREATE SCHEMA MIS",
+                "CREATE FUNCTION MIS.value (@p varchar(100), @t varchar(100)) RETURNS int AS BEGIN RETURN (SELECT MAX(N) FROM dbo.t); END",
+                "CREATE SYNONYM dbo.named FOR {0}.dbo.sheet", "CREATE VIEW dbo.shown AS SELECT MIS.value('(/a)[1]', 'int') AS v FROM {0}.dbo.sheet",
+            ],
+            [
+                "SELECT JSON_OBJECT('x': LEN(CONCAT('a', MIS.value('(/a)[1]', 'int')))) AS r FROM {0}.dbo.sheet",
+                "SELECT JSON_OBJECT('x': LEN(CONCAT('a', MIS.value('(/a)[1]', 'int')))) AS r FROM dbo.named",
+                "SELECT JSON_OBJECT('x': LEN(CONCAT('a', v))) AS r FROM dbo.shown",
+                "SELECT JSON_OBJECT('x': LEN(CONCAT('a', (SELECT TOP (1) N FROM {0}.dbo.sheet)))) AS r FROM dbo.t",
+                "SELECT JSON_OBJECT('x': LEN(CONCAT('a', (SELECT TOP (1) N FROM dbo.named)))) AS r FROM dbo.t",
+                "SELECT JSON_OBJECT('x': LEN(CONCAT('a', doc.value('(/a)[1]', 'int')))) AS r FROM {0}.dbo.sheet",
+                "SELECT JSON_OBJECT('x': LEN(CONCAT('a', (SELECT TOP (1) n FROM {0}.dbo.sheet)))) AS r FROM dbo.t",
+            ]));
+
+    /// <summary>A table of another database that ignores case is found by its name in another case from one that doesn't, and its mask with it.</summary>
+    [Fact]
+    public async Task Another_databases_tables_are_found_by_its_own_collation() =>
+        Assert.Equal("r: [xxxx] | r: [xxxx] | r: [xxxx] | r: [xxxx]", await AcrossAsync(
+            "Latin1_General_100_CS_AS",
+            "Latin1_General_100_CI_AS",
+            ["CREATE TABLE dbo.rack (m int MASKED WITH (FUNCTION = 'default()') NOT NULL); INSERT dbo.rack VALUES (1);"],
+            [
+                "CREATE SYNONYM dbo.named FOR {0}.dbo.RACK", "CREATE VIEW dbo.shown AS SELECT m FROM {0}.dbo.RACK",
+                "CREATE FUNCTION dbo.reads () RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM {0}.dbo.RACK); END",
+                "CREATE FUNCTION dbo.reads_named () RETURNS int AS BEGIN RETURN (SELECT MAX(m) FROM dbo.named); END",
+            ],
+            [
+                "SELECT JSON_OBJECT('x': LEN(CONCAT('a', m))) AS r FROM {0}.dbo.RACK",
+                "SELECT JSON_OBJECT('x': LEN(CONCAT('a', m))) AS r FROM dbo.shown",
+                "SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.reads()))) AS r",
+                "SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.reads_named()))) AS r",
+            ]));
+
+    /// <summary>What a caller without <c>UNMASK</c>, in both databases, reads from one that refers to another; <c>{0}</c> is the other's name.</summary>
+    private async Task<string> AcrossAsync(string collation, string otherCollation, string[] there, string[] setup, string[] queries)
     {
         var cancel = TestContext.Current.CancellationToken;
-        await using var here = await server.ScratchAsync("Latin1_General_100_CI_AS");
-        await using var held = await server.ScratchAsync("Latin1_General_100_CS_AS");
+        await using var here = await server.ScratchAsync(collation);
+        await using var held = await server.ScratchAsync(otherCollation);
         await using var connected = await held.OpenAsync(cancel);
-        var there = $"[{connected.Database}]";
+        var name = $"[{connected.Database}]";
         var login = $"obs_mask_{Guid.NewGuid():N}";
         var password = $"Aa1-{Guid.NewGuid():N}";
+        string Named(string sql) => sql.Replace("{0}", name, StringComparison.Ordinal);
         try
         {
-            foreach (var batch in (string[])
-                [
-                    "CREATE TABLE dbo.t (m int MASKED WITH (FUNCTION = 'default()') NOT NULL); INSERT dbo.t VALUES (1);", "CREATE SCHEMA SYS",
-                    "CREATE VIEW SYS.objects AS SELECT m AS object_id FROM dbo.t",
-                    $"CREATE LOGIN {login} WITH PASSWORD = N'{password}', CHECK_POLICY = OFF; CREATE USER {login} FOR LOGIN {login}; GRANT SELECT, EXECUTE TO {login};",
-                ])
+            await held.ExecuteAsync($"CREATE LOGIN {login} WITH PASSWORD = N'{password}', CHECK_POLICY = OFF;", cancel);
+            foreach (var (database, batches) in new[] { (held, there), (here, setup) })
             {
-                await held.ExecuteAsync(batch, cancel);
-            }
-
-            foreach (var batch in (string[])
-                [
-                    $"CREATE SYNONYM dbo.named FOR {there}.SYS.objects", $"CREATE VIEW dbo.shown AS SELECT object_id FROM {there}.SYS.objects",
-                    $"CREATE FUNCTION dbo.reads () RETURNS int AS BEGIN RETURN (SELECT MAX(object_id) FROM {there}.SYS.objects); END",
-                    "CREATE FUNCTION dbo.reads_named () RETURNS int AS BEGIN RETURN (SELECT MAX(object_id) FROM dbo.named); END",
-                    $"CREATE USER {login} FOR LOGIN {login}; GRANT SELECT, EXECUTE TO {login};",
-                ])
-            {
-                await here.ExecuteAsync(batch, cancel);
+                foreach (var batch in batches.Append($"CREATE USER {login} FOR LOGIN {login}; GRANT SELECT, EXECUTE TO {login};"))
+                    await database.ExecuteAsync(Named(batch), cancel);
             }
 
             await using var connection = await here.OpenAsync(cancel);
             await using var command = connection.CreateCommand();
-            string[] sources = [$"FROM {there}.SYS.objects", "FROM dbo.named", "FROM dbo.shown"];
-            string[] functions = ["reads", "reads_named"];
-            var queries = sources.Select(f => $"SELECT TOP (1) JSON_OBJECT('x': LEN(CONCAT('a', object_id))) AS r {f}")
-                .Concat(functions.Select(f => $"SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.{f}()))) AS r"))
-                .Append($"SELECT TOP (1) JSON_OBJECT('x': SIGN(LEN(CONCAT('a', object_id)))) AS r FROM {there}.sys.objects");
 #pragma warning disable CA2100 // Every query is this class's own.
-            command.CommandText = $"EXECUTE AS LOGIN = N'{login}'; {string.Join("; ", queries)}; REVERT;";
+            command.CommandText = $"EXECUTE AS LOGIN = N'{login}'; {string.Join("; ", queries.Select(Named))}; REVERT;";
 #pragma warning restore CA2100
-            Assert.Equal("r: [xxxx] | r: [xxxx] | r: [xxxx] | r: [xxxx] | r: [xxxx] | r: [{\"x\":1}]", await Sets(command, cancel));
+            return await Sets(command, cancel);
         }
         finally
         {

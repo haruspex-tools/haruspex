@@ -192,6 +192,22 @@ public partial class MaskingTests
     [InlineData("Latin1_General_100_CS_AS", "RETURN (SELECT MAX(S.mis.value('(/a)[1]', 'int')) FROM dbo.sheet AS s);", true)]
     [InlineData(null, "RETURN (SELECT MAX(S.mis.value('(/a)[1]', 'int')) FROM dbo.sheet AS s);", true)]
 
+    // A table without an alias is known by its name, or by its schema and name.
+    [InlineData("Latin1_General_100_CS_AS", "RETURN (SELECT MAX(Sheet.mis.value('(/a)[1]', 'int')) FROM dbo.sheet);", true)]
+    [InlineData(null, "RETURN (SELECT MAX(Sheet.mis.value('(/a)[1]', 'int')) FROM dbo.sheet);", true)]
+    [InlineData("Latin1_General_100_CI_AS", "RETURN (SELECT MAX(Sheet.mis.value('(/a)[1]', 'int')) FROM dbo.sheet);", false)]
+    [InlineData(null, "RETURN (SELECT MAX(DBO.sheet.mis.value('(/a)[1]', 'int')) FROM dbo.sheet);", true)]
+
+    // The server's collation, which isn't known, compares a table variable's columns.
+    [InlineData("Latin1_General_100_CI_AS", "DECLARE @t TABLE (mis xml); RETURN (SELECT MAX(MIS.value('(/a)[1]', 'int')) FROM @t);", true)]
+
+    // SYS and Information_Schema may be the project's own schemas, and the function one the source lacks.
+    [InlineData("Latin1_General_100_CS_AS", "RETURN SYS.f();", true)]
+    [InlineData("Latin1_General_100_CS_AS", "RETURN Information_Schema.f();", true)]
+    [InlineData(null, "RETURN SYS.f();", true)]
+    [InlineData("Latin1_General_100_CS_AS", "RETURN sys.f();", false)]
+    [InlineData("Latin1_General_100_CI_AS", "RETURN SYS.f();", false)]
+
     // Two objects whose names differ only in case, in two schemas.
     [InlineData("Latin1_General_100_CS_AS", "RETURN (SELECT MAX(m) FROM two.rack);", true)]
     [InlineData("Latin1_General_100_CS_AS", "RETURN (SELECT MAX(id) FROM two.shelf);", false)]
@@ -210,16 +226,19 @@ public partial class MaskingTests
     }
 
     [Theory]
-    [InlineData("Latin1_General_100_CS_AS", "MIS", true)]
-    [InlineData("Latin1_General_100_CS_AS", "mis", false)]
-    [InlineData("Latin1_General_100_CI_AS", "MIS", false)]
-    [InlineData(null, "MIS", true)]
-    public void A_call_named_as_a_columns_method_in_another_case_may_be_a_functions(string? collation, string column, bool masked)
+    [InlineData("Latin1_General_100_CS_AS", "MIS", "dbo.sheet", true)]
+    [InlineData("Latin1_General_100_CS_AS", "mis", "dbo.sheet", false)]
+    [InlineData("Latin1_General_100_CI_AS", "MIS", "dbo.sheet", false)]
+    [InlineData(null, "MIS", "dbo.sheet", true)]
+    [InlineData("Latin1_General_100_CS_AS", "C", "dbo.sheet AS s CROSS APPLY s.mis.nodes('/a') AS n(c)", true)]
+    [InlineData("Latin1_General_100_CS_AS", "c", "dbo.sheet AS s CROSS APPLY s.mis.nodes('/a') AS n(c)", false)]
+    [InlineData(null, "C", "dbo.sheet AS s CROSS APPLY s.mis.nodes('/a') AS n(c)", true)]
+    public void A_call_named_as_a_columns_method_in_another_case_may_be_a_functions(string? collation, string column, string source, bool masked)
     {
         var doc = InferProcedure.InferUnder(collation, "dbo.p",
             ("rack.sql", "CREATE TABLE dbo.rack (id int NOT NULL PRIMARY KEY, m int MASKED WITH (FUNCTION = 'default()') NOT NULL);"),
             ("sheet.sql", "CREATE TABLE dbo.sheet (id int NOT NULL PRIMARY KEY, mis xml NOT NULL);"),
-            ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', {column}.value('(/a)[1]', 'int')))) AS v FROM dbo.sheet;"));
+            ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', {column}.value('(/a)[1]', 'int')))) AS v FROM {source};"));
 
         Assert.Equal(masked, Field(doc, "v").Type is not IrJsonText { Content: not null });
     }
@@ -237,6 +256,9 @@ public partial class MaskingTests
     [InlineData("Latin1_General_100_CS_AS", "INFORMATION_SCHEMA.TABLES", "TABLE_NAME", false)]
     [InlineData("Latin1_General_100_CS_AS", "sys.fn_my_permissions(NULL, 'DATABASE')", "permission_name", false)]
     [InlineData("Latin1_General_100_CI_AS", "information_schema.tables", "table_name", false)]
+
+    // Another server's database isn't read, so its schema isn't known to be the system's.
+    [InlineData("Latin1_General_100_CI_AS", "linked.held.sys.objects", "name", true)]
     public void A_schema_named_as_the_systems_in_another_case_may_be_the_projects_own(string? collation, string source, string column, bool masked)
     {
         Assert.All(["dbo.p1", "dbo.p2"], p => Assert.Equal(masked, Field(Read(p), "v").Type is not IrJsonText { Content: not null }));
@@ -298,6 +320,86 @@ public partial class MaskingTests
             dir.File("here/here.sqlproj", Sdk("Latin1_General_100_CI_AS", """<ItemGroup><ProjectReference Include="../held/held.sqlproj" DatabaseVariableLiteralValue="held" /></ItemGroup>""")), []);
 
         Assert.All(["p_direct", "p_view", "p_body", "p_named"], p =>
+            Assert.Equal(masked, Field(project.Infer([new ObjectName("dbo", p)]).Expected(), "v").Type is not IrJsonText { Content: not null }));
+    }
+
+    // The other way round: this database tells case apart and the one it reads doesn't, so held.dbo.RACK is its rack.
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AS", "Latin1_General_100_CS_AS")]
+    [InlineData("Latin1_General_100_CI_AS", "Latin1_General_100_CI_AS")]
+    public void Another_databases_masked_table_is_found_by_its_own_collation(string other, string own)
+    {
+        using var dir = new TempDirectory();
+        static string Sdk(string of, string items) =>
+            $"""<Project Sdk="Microsoft.Build.Sql/2.3.0"><PropertyGroup><DefaultCollation>{of}</DefaultCollation><DSP>Microsoft.Data.Tools.Schema.Sql.Sql170DatabaseSchemaProvider</DSP></PropertyGroup>{items}</Project>""";
+        dir.File("held/held.sqlproj", Sdk(other, ""));
+        dir.File("held/t.sql", "CREATE TABLE dbo.rack (id int NOT NULL PRIMARY KEY, m int MASKED WITH (FUNCTION = 'default()') NOT NULL);");
+        dir.File("here/all.sql", """
+            CREATE SYNONYM dbo.named FOR held.dbo.RACK;
+            GO
+            CREATE VIEW dbo.shown AS SELECT s.m AS v FROM held.dbo.RACK AS s;
+            GO
+            CREATE FUNCTION dbo.reads () RETURNS int AS BEGIN RETURN (SELECT MAX(s.m) FROM held.dbo.RACK AS s); END
+            GO
+            CREATE FUNCTION dbo.reads_named () RETURNS int AS BEGIN RETURN (SELECT MAX(s.m) FROM dbo.named AS s); END
+            GO
+            CREATE PROCEDURE dbo.p_direct AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', s.m))) AS v FROM held.dbo.RACK AS s;
+            GO
+            CREATE PROCEDURE dbo.p_view AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', s.v))) AS v FROM dbo.shown AS s;
+            GO
+            CREATE PROCEDURE dbo.p_body AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.reads()))) AS v;
+            GO
+            CREATE PROCEDURE dbo.p_named AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', dbo.reads_named()))) AS v;
+            """);
+        var project = SqlProject.LoadProject(
+            dir.File("here/here.sqlproj", Sdk(own, """<ItemGroup><ProjectReference Include="../held/held.sqlproj" DatabaseVariableLiteralValue="held" /></ItemGroup>""")), []);
+
+        Assert.All(["p_direct", "p_view", "p_body", "p_named"], p =>
+            Assert.True(Field(project.Infer([new ObjectName("dbo", p)]).Expected(), "v").Type is not IrJsonText { Content: not null }));
+    }
+
+    // This database ignores case. A name before a call is held's column only where held's collation takes it for one, or else a function's schema here; a name
+    // held's collation doesn't take for a column of its table is the outer query's. Whether Turkish takes MIS for mis isn't modelled, which leaves the one
+    // column of a table.
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", "MIS.value('(/a)[1]', 'int')", "FROM {0}", true)]
+    [InlineData("Latin1_General_100_CS_AS", "MIS.value('(/a)[1]', 'int')", "FROM {0} AS s", true)]
+    [InlineData("Latin1_General_100_CS_AS", "MIS.value('(/a)[1]', 'int')", "FROM dbo.rack AS r INNER JOIN {0} AS s ON s.id = r.id", true)]
+    [InlineData("Latin1_General_100_CS_AS", "(SELECT TOP (1) MIS.value('(/a)[1]', 'int') FROM {0})", "FROM dbo.rack", true)]
+    [InlineData("Latin1_General_100_CS_AS", "(SELECT TOP (1) N FROM {0})", "FROM dbo.rack AS r", true)]
+    [InlineData("Turkish_100_CI_AS", "MIS.value('(/a)[1]', 'int')", "FROM {0}", true)]
+    [InlineData("Latin1_General_100_CS_AS", "mis.value('(/a)[1]', 'int')", "FROM {0}", false)]
+    [InlineData("Latin1_General_100_CS_AS", "(SELECT TOP (1) n FROM {0})", "FROM dbo.rack AS r", false)]
+    [InlineData("Latin1_General_100_CI_AS", "MIS.value('(/a)[1]', 'int')", "FROM {0}", false)]
+    [InlineData("Latin1_General_100_CI_AS", "(SELECT TOP (1) N FROM {0})", "FROM dbo.rack AS r", false)]
+    public void Another_databases_column_is_named_by_its_own_collation(string collation, string expression, string from, bool masked)
+    {
+        using var dir = new TempDirectory();
+        static string Sdk(string of, string items) =>
+            $"""<Project Sdk="Microsoft.Build.Sql/2.3.0"><PropertyGroup><DefaultCollation>{of}</DefaultCollation><DSP>Microsoft.Data.Tools.Schema.Sql.Sql170DatabaseSchemaProvider</DSP></PropertyGroup>{items}</Project>""";
+        string From(string source) => from.Replace("{0}", source, StringComparison.Ordinal);
+        string Within(string source) => expression.Replace("{0}", source, StringComparison.Ordinal);
+        dir.File("held/held.sqlproj", Sdk(collation, ""));
+        dir.File("held/t.sql", collation.StartsWith("Turkish", StringComparison.Ordinal)
+            ? "CREATE TABLE dbo.sheet (mis xml NOT NULL);"
+            : "CREATE TABLE dbo.sheet (id int NOT NULL PRIMARY KEY, mis xml NOT NULL, n int NOT NULL);");
+        dir.File("here/all.sql", $"""
+            CREATE TABLE dbo.rack (id int NOT NULL PRIMARY KEY, N int MASKED WITH (FUNCTION = 'default()') NOT NULL);
+            GO
+            CREATE SYNONYM dbo.named FOR held.dbo.sheet;
+            GO
+            CREATE VIEW dbo.shown AS SELECT {Within("held.dbo.sheet")} AS v {From("held.dbo.sheet")};
+            GO
+            CREATE PROCEDURE dbo.p_direct AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', {Within("held.dbo.sheet")}))) AS v {From("held.dbo.sheet")};
+            GO
+            CREATE PROCEDURE dbo.p_named AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', {Within("dbo.named")}))) AS v {From("dbo.named")};
+            GO
+            CREATE PROCEDURE dbo.p_view AS SELECT JSON_OBJECT('x': LEN(CONCAT('a', s.v))) AS v FROM dbo.shown AS s;
+            """);
+        var project = SqlProject.LoadProject(
+            dir.File("here/here.sqlproj", Sdk("Latin1_General_100_CI_AS", """<ItemGroup><ProjectReference Include="../held/held.sqlproj" DatabaseVariableLiteralValue="held" /></ItemGroup>""")), []);
+
+        Assert.All(["p_direct", "p_named", "p_view"], p =>
             Assert.Equal(masked, Field(project.Infer([new ObjectName("dbo", p)]).Expected(), "v").Type is not IrJsonText { Content: not null }));
     }
 

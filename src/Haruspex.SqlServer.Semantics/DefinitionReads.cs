@@ -71,7 +71,8 @@ public static class DefinitionReads
 
     /// <summary>
     /// Whether a column that a name was resolved to is surely the one the name means. A name in another case is refused where case tells names apart, except
-    /// before a call: SQL Server then takes it for a function's schema (observed: <c>A_column_named_in_another_case_does_not_hide_a_function</c>).
+    /// before a call: SQL Server then takes it for a function's schema (observed: <c>A_column_named_in_another_case_does_not_hide_a_function</c>). A column of
+    /// another database's table is named by that database's collation (observed: <c>Another_databases_columns_are_told_apart_by_its_own_collation</c>).
     /// </summary>
     /// <param name="column">What the name was resolved to.</param>
     /// <param name="written">The name.</param>
@@ -86,7 +87,8 @@ public static class DefinitionReads
             RelationColumn { Relation.Columns: { } columns, Ordinal: >= 0 and var at } => columns.ElementAtOrDefault(at),
             _ => null,
         };
-        return own is null || model.Names.Compare(own, written.MultiPartIdentifier.Identifiers[^1].Value) == NameMatch.Same;
+        var names = SystemViews.NamesIn(model, column is TableColumn { Table.Name.Database: var database } ? database : null);
+        return own is null || names.Compare(own, written.MultiPartIdentifier.Identifiers[^1].Value) == NameMatch.Same;
     }
 
     /// <summary>The system's types with methods; a project's type of the same name in a schema of its own is a CLR type, or has none.</summary>

@@ -223,6 +223,8 @@ examples of what 0.1.0 does, not all of it:
     written in another case, such as `SYS.objects`, is the same: a project may have a schema of that name where case tells names apart. In another
     database, as in `held.SYS.objects`, that database's collation decides, and isn't known where the project doesn't refer to it. A `FOR JSON` result
     that holds a value it can't find is unknown as a whole. Add the missing object to the project, or declare `"unmask": true`. A project without a masked column keeps every claim.
+  - **A column of another database's table, written in another case,** where that database's collation tells case apart and this one's doesn't. The old
+    version took `N` for the table's `n`. SQL Server refuses it, or reads an outer query's `N`, of its own type, and so does this version, with or without a masked column.
   - **An inline function's parameter given a masked column of another type,** and what the function computes from it, claimed what the column
     can't promise a caller without `UNMASK`: a `char(20)` parameter's fixed length, or JSON that holds it. They claim no more than the mask now, with the same
     exception, and so does the name column of an `UNPIVOT` that lists a masked column, which was one of the listed names.

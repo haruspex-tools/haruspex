@@ -245,10 +245,15 @@ public sealed partial class Binder
 
     /// <summary>
     /// How a source's column names are compared: by the server's collation for a temporary table's or a table variable's, which
-    /// are tempdb's, and by the database's for every other (observed: A_name_the_database_decides_is_compared_by_its_collations_rules).
+    /// are tempdb's, and by the database's for every other (observed: A_name_the_database_decides_is_compared_by_its_collations_rules),
+    /// which is the other database's for a table of one (observed: Another_databases_columns_are_told_apart_by_its_own_collation).
     /// </summary>
-    private NameComparison NamesOf(BoundSource source) =>
-        source.Target is RelationTarget { Relation: TemporaryTable or TableVariable } ? NameComparison.Server : Model.Names;
+    private NameComparison NamesOf(BoundSource source) => source.Target switch
+    {
+        RelationTarget { Relation: TemporaryTable or TableVariable } => NameComparison.Server,
+        TableTarget { Table.Name.Database: { } other } => SystemViews.NamesIn(Model, other),
+        _ => Model.Names,
+    };
 
     /// <summary>The names of a source's columns, in order; null when they aren't known.</summary>
     private static EquatableArray<string>? ColumnsOf(BoundSource source) => source.Target switch
