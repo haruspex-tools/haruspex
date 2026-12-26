@@ -63,6 +63,6 @@ is created, it says so.
 
 **In the code:** `NotFoundColumns` in `Haruspex.SqlServer.Inference`, fed by `Typer.Column` and by its own coverage pass from
 `Typer.Query`, `Typer.Enter` and `Walker.Walk`, which finds the views and functions that may not be there;
-`CreatedModules` for what is surely there; `Binder.TypeInDoubt`, `Unresolved.Refusal`, `MissingColumn.Owner`, `StatementNames.InBindingOrder`, `StatementNames.Refusing` and
+`CreatedModules` for what is surely there; `Binder.TypesInDoubt`, `Unresolved.Refusal`, `MissingColumn.Owner`, `StatementNames.InBindingOrder`, `StatementNames.Refusing` and
 `StatementNames.NamesColumn` in `Haruspex.SqlServer.Semantics`; `Typer.RefusedAtCreate` and `Typer.NotFoundAt` for a declared level; `RefusedObjects.Readable` for HAR2109's.
 Tested by `ColumnNotFoundTests`, and observed in `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.

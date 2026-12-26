@@ -106,28 +106,26 @@ public sealed partial class Binder
     }
 
     /// <summary>
-    /// A type for which SQL Server may refuse a module or file at CREATE (2715) before it gives any error of its statements, in a declaration
-    /// or in the text, whichever statement holds it. One the project lacks comes before one that the server may have created, as it refuses the
-    /// module whatever became of the other. Null where each is surely there.
+    /// The types for which SQL Server may refuse a module or file at CREATE (2715) before it gives any error of its statements: those a
+    /// declaration or the text names, whichever statement holds them, that aren't surely there.
     /// </summary>
     /// <param name="module">The module, or null for a query file.</param>
     /// <param name="text">Its body, a view's or inline function's query, or the file's statements.</param>
     /// <param name="created">Whether SQL Server surely creates a type it names, before it.</param>
-    /// <returns>The type's name, and the project's type of that name, if there is one.</returns>
-    public (string Name, UserType? Found)? TypeInDoubt(SchemaObject? module, TSqlFragment text, Func<SchemaObject, bool> created)
+    /// <returns>Each type's name, and the project's type of that name, if there is one.</returns>
+    public IReadOnlyList<(string Name, UserType? Found)> TypesInDoubt(SchemaObject? module, TSqlFragment text, Func<SchemaObject, bool> created)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(created);
         var named = new NamesWritten();
         text.Accept(named);
-        List<(string Name, UserType? Found)> doubted =
+        return
         [
             .. (module is null ? [] : TypesOf(module).OfType<SqlType>()).Where(t => !TypesCreated([t], created))
                 .Select(t => (t.Schema is { } schema ? $"{schema}.{t.Name}" : t.Name, SchemaRules.FindUserType(Model, t))),
             .. named.Types.Select(t => (Name: t.ToString(), Found: Model.FindUserType(t))).Where(t => t.Found is null || !created(t.Found)),
             .. named.OnePartTypes.Select(t => (Name: t, Found: OnePartType(t))).Where(t => t.Found is null || !created(t.Found)),
         ];
-        return doubted.Count == 0 ? null : doubted.Find(t => t.Found is null) is { Name: not null } missing ? missing : doubted[0];
     }
 
     /// <summary>The type of the project a name without a schema stands for here; null where there is none, or which isn't decided.</summary>

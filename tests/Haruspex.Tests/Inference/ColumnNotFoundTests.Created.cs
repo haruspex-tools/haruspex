@@ -114,6 +114,35 @@ public partial class ColumnNotFoundTests
             Assert.Single(Warnings(InferQuery.Inferred(
                 FileTables + "\nGO\nCREATE TYPE dbo.wide FROM varchar(9000);", "DECLARE @w wide; SELECT order_id FROM shop.orders WHERE missing = 1;"))).Message);
 
+    // ---- several in doubt ------------------------------------------------------------------------------------------------
+
+    /// <summary>A sound table and table type of a form that isn't on the list of those surely created, beside the refused ones.</summary>
+    private const string Doubtful = "CREATE TABLE shop.odd (id int NOT NULL, v varchar(9) NOT NULL CHECK (SOUNDEX(v) = 'x'));\nGO\nCREATE TYPE shop.odds AS TABLE (id int NOT NULL, v varchar(9) NOT NULL CHECK (SOUNDEX(v) = 'x'));\nGO\n" + TwoKeys + "\nGO\n" + RefusedTypes;
+
+    private const string OddAndTwice = "SELECT o.id FROM shop.odd AS a JOIN shop.twice AS b ON b.id = a.id JOIN shop.orders AS o ON o.missing = a.id";
+
+    // The first in doubt may be sound and a later one what the server refused, so each is named (observed:
+    // Any_of_several_names_the_server_did_not_create_may_decide).
+    [Theory]
+    [InlineData(OddAndTwice + ";", "shop.odd or shop.twice, which SQL Server may not have created,")]
+    [InlineData("SELECT o.id FROM shop.odd AS a JOIN shop.odd AS c ON c.id = a.id JOIN shop.twice AS b ON b.id = a.id JOIN shop.orders AS o ON o.missing = a.id;", "shop.odd or shop.twice, which SQL Server may not have created,")]
+    [InlineData("SELECT o.id FROM shop.odd AS a JOIN shop.nowhere AS n ON n.id = a.id JOIN shop.twice AS b ON b.id = a.id JOIN shop.orders AS o ON o.missing = a.id;", "shop.odd or shop.twice, which SQL Server may not have created, or shop.nowhere, which the project doesn't define,")]
+    [InlineData("BEGIN CREATE TABLE #t (n int); SELECT o.id FROM #t AS t JOIN shop.order_lines AS l ON l.id = t.n JOIN shop.odd AS a ON a.id = t.n JOIN shop.orders AS o ON o.missing = a.id; END;", "the temporary table #t or the synonym shop.order_lines or shop.odd, which SQL Server may not have created,")]
+    public void A_statement_names_every_object_that_may_not_be_there(string body, string names) =>
+        Assert.Equal(HedgedFor(names), Said(Doubtful, $"CREATE PROCEDURE shop.p AS {body}"));
+
+    [Theory]
+    [InlineData("view shop.v", "shop.odd or shop.twice", "CREATE VIEW shop.v AS " + OddAndTwice + ";\nGO\nCREATE PROCEDURE shop.p AS SELECT id FROM shop.v;")]
+    [InlineData("procedure shop.p", "shop.odds or shop.wide", "CREATE PROCEDURE shop.p @a shop.odds READONLY, @b shop.wide AS SELECT o.id FROM shop.orders AS o WHERE o.missing = 1;")]
+    [InlineData("procedure shop.p", "shop.odds or wide", "CREATE PROCEDURE shop.p @a shop.odds READONLY AS BEGIN DECLARE @b wide; SELECT o.id FROM shop.orders AS o WHERE o.missing = 1; END;")]
+    [InlineData("procedure shop.p", "shop.odds, shop.pairs or shop.wide", "CREATE PROCEDURE shop.p AS BEGIN DECLARE @a shop.odds; DECLARE @b shop.pairs; DECLARE @c shop.wide; SELECT o.id FROM shop.orders AS o WHERE o.missing = 1; END;")]
+    // An inline function waits for nothing, so its types and the objects of its query are named together.
+    [InlineData("function shop.f", "shop.odds or shop.twice", "CREATE FUNCTION shop.f (@a shop.odds READONLY) RETURNS TABLE AS RETURN SELECT o.id FROM shop.twice AS b JOIN shop.orders AS o ON o.missing = b.id;\nGO\nCREATE PROCEDURE shop.p @a shop.odds READONLY AS SELECT id FROM shop.f(@a);")]
+    public void A_module_refused_whatever_waits_names_every_type_and_object_that_may_not_be_there(string named, string names, string module) =>
+        Assert.Equal(
+            $"SQL Server refuses to create the {named}: the table shop.orders has no column missing (error 207), or, if it meets {names}, which SQL Server may not have created, first and can't find it, for that.",
+            Said(Doubtful, module));
+
     [Fact]
     public void A_query_file_over_a_refused_table_may_wait_until_the_statement_runs()
     {

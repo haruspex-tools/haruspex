@@ -233,4 +233,21 @@ public partial class BindingObservationTests
     [InlineData("CREATE PROCEDURE obs_shop.p AS SELECT id FROM obs_shop.orders WHERE CAST(id AS obs_shop.wide) = '1' AND missing = 1;", "! 243")]
     public async Task A_module_may_be_refused_for_what_the_server_did_not_create_before_the_column(string definition, string error) =>
         Assert.Equal(error, await NotFound(definition, NotCreatedBeside));
+
+    [Theory]
+    // Beside a sound table and table type, whose CHECKs haruspex doesn't know to be accepted, a later one the server refused decides, so
+    // NotFoundColumns names each.
+    [InlineData("CREATE VIEW obs_shop.p AS SELECT o.id FROM obs_shop.odd AS a JOIN obs_shop.twice AS b ON b.id = a.id JOIN obs_shop.orders AS o ON o.missing = a.id;", "! 208")]
+    [InlineData("CREATE PROCEDURE obs_shop.p AS SELECT o.id FROM obs_shop.odd AS a JOIN obs_shop.twice AS b ON b.id = a.id JOIN obs_shop.orders AS o ON o.missing = a.id;", "")]
+    [InlineData("CREATE PROCEDURE obs_shop.p @a obs_shop.odds READONLY, @b obs_shop.wide AS SELECT o.id FROM obs_shop.orders AS o WHERE o.missing = 1;", "! 2715")]
+    [InlineData("CREATE FUNCTION obs_shop.p (@a obs_shop.odds READONLY) RETURNS TABLE AS RETURN SELECT o.id FROM obs_shop.twice AS b JOIN obs_shop.orders AS o ON o.missing = b.id;", "! 208")]
+    // With none refused, the column does.
+    [InlineData("CREATE PROCEDURE obs_shop.p @a obs_shop.odds READONLY AS SELECT o.id FROM obs_shop.odd AS a JOIN obs_shop.orders AS o ON o.missing = a.id;", "! 207")]
+    public async Task Any_of_several_names_the_server_did_not_create_may_decide(string definition, string outcome) =>
+        Assert.Equal(outcome, await NotFound(definition,
+        [
+            .. NotCreatedBeside,
+            "CREATE TABLE obs_shop.odd (id int NOT NULL, v varchar(9) NOT NULL CHECK (SOUNDEX(v) = 'x'));",
+            "CREATE TYPE obs_shop.odds AS TABLE (id int NOT NULL, v varchar(9) NOT NULL CHECK (SOUNDEX(v) = 'x'));",
+        ]));
 }

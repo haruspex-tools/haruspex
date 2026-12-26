@@ -221,7 +221,7 @@ public partial class ColumnNotFoundTests
     // A view whose missing column reaches a result through another procedure, so HAR2009 reports it and not HAR2110.
     [InlineData("CREATE VIEW shop.v AS SELECT id, missing FROM shop.orders;\nGO\nCREATE PROCEDURE shop.q AS SELECT missing FROM shop.v;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN shop.v AS v ON v.id = o.id WHERE o.missing = 1;", "shop.v, which SQL Server may not have created,")]
     // FROM is bound before the select list, so the temporary table is met before the subquery's table.
-    [InlineData("CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); SELECT (SELECT TOP (1) 1 FROM shop.nowhere) AS s, o.id FROM shop.orders AS o JOIN #t AS t ON t.n = o.id WHERE o.missing = 1; END;", "the temporary table #t")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); SELECT (SELECT TOP (1) 1 FROM shop.nowhere) AS s, o.id FROM shop.orders AS o JOIN #t AS t ON t.n = o.id WHERE o.missing = 1; END;", "the temporary table #t or shop.nowhere, which the project doesn't define,")]
     public void A_statement_that_also_names_a_table_that_may_not_be_there_is_never_said_to_be_refused_at_create(string procedure, string names)
     {
         var warning = Warnings(Run(procedure)).Single(w => w.Message.Contains("shop.p", StringComparison.Ordinal));

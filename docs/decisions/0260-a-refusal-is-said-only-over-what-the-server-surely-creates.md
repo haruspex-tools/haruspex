@@ -17,10 +17,13 @@ when it runs. HAR2110 said of it that "SQL Server refuses to create the procedur
 | A table, view or function that a statement names | Refused at CREATE, or when the statement runs |
 | The same, in a view or an inline function | Refused at CREATE, for the column or for that |
 | A type the module names, in a declaration or in any statement | Refused at CREATE, for the column or for that |
-| A type, and a table beside it | Nothing: the module may be refused for the type, or created to fail |
+| A type, and a table beside it in a statement that can wait | Nothing: the module may be refused for the type, or created to fail |
 
 All were observed (`A_statement_that_first_names_a_table_the_server_refused_is_deferred`,
 `A_module_may_be_refused_for_what_the_server_did_not_create_before_the_column`).
+
+Each object in doubt is named, not only the first the server binds. The first may be sound, of a form that isn't on the list, and a later one what
+the server refused (`Any_of_several_names_the_server_did_not_create_may_decide`).
 
 **What it costs.** `CreatedModules` answers no wherever a form isn't on its list ([decision 0236](0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md)), so the
 longer message is also given over some sound tables. It is still true of them. A scalar or multi-statement function that names something that
@@ -31,5 +34,5 @@ isn't there is created all the same, and gets the longer message too.
 - *Look only for tables that are surely refused.* Each reason to refuse a table that isn't looked for would leave an untrue warning.
 - *Say nothing over an object in doubt.* The column is missing whatever the server made of the table, and the reader should hear of it.
 
-**In the code:** `NotFoundColumns` and `CreatedModules` in `Haruspex.SqlServer.Inference`, and `Binder.TypeInDoubt` in `Haruspex.SqlServer.Semantics`.
+**In the code:** `NotFoundColumns` and `CreatedModules` in `Haruspex.SqlServer.Inference`, and `Binder.TypesInDoubt` in `Haruspex.SqlServer.Semantics`.
 Tested by `ColumnNotFoundTests`, and observed in `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.
