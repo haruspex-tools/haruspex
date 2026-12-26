@@ -149,6 +149,13 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
         return Uncollated(expression, scope, binder);
     }
 
+    /// <summary>The string without a collation that a <c>COLLATE</c> is written over; null for anything else.</summary>
+    /// <param name="expression">The expression with the <c>COLLATE</c>.</param>
+    /// <param name="scope">The scope its columns are read in.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public StringCollation? NoneUnder(PrimaryExpression expression, QueryScope scope, Binder binder) =>
+        expression?.Collation is not null && Uncollated(expression, scope, binder) is { Strength: CollationStrength.None } none ? none : null;
+
     /// <summary>What becomes of the collations of <paramref name="values"/> where the server combines them into one value; no string where any of them is none.</summary>
     /// <param name="values">The values, the NULL literal among them counting for nothing.</param>
     /// <param name="scope">The scope they are read in.</param>
@@ -163,7 +170,11 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
         ArgumentNullException.ThrowIfNull(given);
 
         // A number or a date beside a string makes the string one, so nothing is left to conflict.
-        return given.All(g => g is not null) && given.Any(g => g?.Strength == CollationStrength.NoString) ? new(StringCollation.NoString) : CollationMeeting.Of(given);
+        return given.All(g => g is not null) && given.Any(g => g?.Strength == CollationStrength.NoString) ? new(Alike(given)) : CollationMeeting.Of(given);
+
+        // Where the types differ in whether one needs a collation, which the result does isn't worked out.
+        static StringCollation Alike(IReadOnlyList<StringCollation?> given) =>
+            given.Where(g => g?.Strength == CollationStrength.NoString).Select(g => g?.NeedsCollation).Distinct().ToList() is [var needs] ? StringCollation.NoString with { NeedsCollation = needs } : StringCollation.NoString;
     }
 
     /// <summary>The collation of each column of <paramref name="query"/>; null where its columns can't be listed.</summary>
@@ -263,7 +274,7 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
         if (RuleOf(function) is not { } rule || Meeting(expression, function) is not { } arguments)
             return NoStringOf(types.Of(expression, scope, binder));
         if (function == ScalarFunctions.CharIndex || function == ScalarFunctions.PatIndex || function == ScalarFunctions.Difference || function == ScalarFunctions.EditDistance || function == ScalarFunctions.RegexpCount)
-            return StringCollation.NoString;
+            return StringCollation.NoString with { NeedsCollation = true };
         var national = GiveNational.Contains(function);
         if (rule == CollationRule.GivesDefault)
             return StringCollation.Default(national);
@@ -482,12 +493,18 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
     private static bool IsText(ScalarType type) => type.IsString || type.Type.IsAnyOf(BuiltInType.Text, BuiltInType.NText);
 
     /// <summary>What a value of a type has that nothing gives a collation: a string is as firm as a literal, and one that may hold a string isn't known.</summary>
-    private static StringCollation? OfType(OperandType? type) => type?.Type is not { } known ? null
+    public static StringCollation? OfType(OperandType? type) => type?.Type is not { } known ? null
         : IsText(known) ? StringCollation.Default(known.IsNational || known.Type == BuiltInType.NText)
         : NoStringOf(type);
 
     private static StringCollation? NoStringOf(OperandType? type) =>
-        type?.Type is { } known && (known.IsNumber || known.IsDateOrTime || known.Type.IsAnyOf(BuiltInType.Bit, BuiltInType.UniqueIdentifier)) ? StringCollation.NoString : null;
+        type?.Type is { } known && (known.IsNumber || known.IsDateOrTime || known.Type.IsAnyOf(BuiltInType.Bit, BuiltInType.UniqueIdentifier))
+            ? StringCollation.NoString with
+            {
+                NeedsCollation = known.Type.IsAnyOf(BuiltInType.Int, BuiltInType.BigInt, BuiltInType.SmallInt, BuiltInType.TinyInt, BuiltInType.Float, BuiltInType.Real, BuiltInType.Money, BuiltInType.SmallMoney, BuiltInType.UniqueIdentifier) ? true
+                    : known.IsDateOrTime || known.Type.IsAnyOf(BuiltInType.Bit, BuiltInType.Decimal, BuiltInType.Numeric) ? false : null,
+            }
+            : null;
 
     private static bool IsNull(ScalarExpression? expression) => expression is NullLiteral || (expression is ParenthesisExpression { Collation: null } inner && IsNull(inner.Expression));
 

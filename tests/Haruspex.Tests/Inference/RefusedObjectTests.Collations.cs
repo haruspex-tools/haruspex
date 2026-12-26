@@ -116,9 +116,6 @@ public partial class RefusedObjectTests
     [InlineData("CAST(w.un COLLATE Latin1_General_100_CI_AI_SC AS varchar(9)) = w.d COLLATE Latin1_General_100_CI_AI_SC_UTF8")]
     // A COLLATE decides for the strings it stands beside, whatever their columns' are.
     [InlineData("w.a COLLATE Latin1_General_BIN2 + w.k = 'x'")]
-    // The string it reads is national or of a max type, so one without a collation is made (451).
-    [InlineData("JSON_VALUE(w.n, w.a) = 'x'")]
-    [InlineData("w.a + STRING_ESCAPE(w.k, 'json') = 'x'")]
     [InlineData("w.u LIKE w.u0 ESCAPE N'x'")]
     public void A_string_that_gives_way_to_the_other_refuses_nothing(string condition)
     {
@@ -129,7 +126,6 @@ public partial class RefusedObjectTests
 
     [Theory]
     [InlineData("SELECT w.a AS z FROM dbo.w AS w UNION ALL SELECT w.k COLLATE Latin1_General_CI_AI FROM dbo.w AS w")]
-    [InlineData("SELECT w.a AS z FROM dbo.w AS w UNION ALL SELECT w.n FROM dbo.w AS w")]
     [InlineData("SELECT w.a AS z FROM dbo.w AS w UNION ALL SELECT w.k FROM dbo.w AS w UNION ALL SELECT 1")]
     // An EXCEPT or an INTERSECT gives its first query's string, as firm as it was where the operation settled on its collation.
     [InlineData("SELECT 'x' AS z EXCEPT SELECT w.d FROM dbo.w AS w UNION SELECT w.a FROM dbo.w AS w")]
@@ -150,46 +146,110 @@ public partial class RefusedObjectTests
     }
 
     [Theory]
-    [InlineData("SELECT w.on_day AS z, w.a FROM dbo.w AS w UNION ALL SELECT w.id, w.k FROM dbo.w AS w", "457")]
-    [InlineData("SELECT w.x AS z, w.a FROM dbo.w AS w UNION SELECT w.x, w.k FROM dbo.w AS w", "5335")]
-    [InlineData("SELECT w.a AS z, w.x FROM dbo.w AS w UNION SELECT w.k, w.x FROM dbo.w AS w", "468")]
-    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.k IN (w.a + w.k, w.a)", "468")]
-    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.k IN (w.a, w.a + w.k)", "457")]
-    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.k BETWEEN w.a AND w.a + w.k", "468")]
-    [InlineData("SELECT CASE w.a WHEN 'x' THEN w.a + w.k WHEN w.k THEN 'y' END AS z FROM dbo.w AS w", "468")]
-    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.x = w.a", "402")]
-    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a IN ('y', w.x)", "402")]
-    [InlineData("DECLARE @t TABLE (a varchar(9) COLLATE Latin1_General_CI_AI, k varchar(9) COLLATE Latin1_General_CS_AS, CHECK (a = k)); SELECT 1 AS z", "468")]
+    // What the statement returns, and nothing after it.
+    [InlineData("SELECT CONCAT(w.a, w.k) AS z FROM dbo.w AS w", "451")]
+    [InlineData("SELECT w.a + w.n AS z FROM dbo.w AS w", "451")]
+    [InlineData("SELECT w.a AS z FROM dbo.w AS w UNION ALL SELECT w.n FROM dbo.w AS w", "451")]
+    [InlineData("SELECT * FROM (SELECT CONCAT(w.a, w.k) AS c FROM dbo.w AS w) AS q", "451")]
+    [InlineData("SELECT w.id FROM dbo.w AS w ORDER BY CONCAT(w.a, w.k)", "451")]
+    [InlineData("SELECT COUNT(*) AS z FROM dbo.w AS w GROUP BY CONCAT(w.a, w.k)", "451")]
+    [InlineData("SELECT CONCAT(w.a, w.k) AS z FROM dbo.w AS w WHERE w.a = w.k", "468")]
+    [InlineData("SELECT CONCAT(w.a, w.k) AS z, UPPER(w.a + w.n) AS y FROM dbo.w AS w", "4191")]
+    // What compares it or reads its characters.
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE JSON_VALUE(w.n, w.a) = 'x'", "4191")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a + STRING_ESCAPE(w.k, 'json') = 'x'", "4191")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE CONCAT(w.a, w.k) IS NULL", "4191")]
+    [InlineData("SELECT LEN(CONCAT(w.a, w.k)) AS z FROM dbo.w AS w", "4191")]
+    [InlineData("SELECT MAX(CONCAT(w.a, w.k)) AS z FROM dbo.w AS w", "4191")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE EXISTS (SELECT w.a + w.n INTERSECT SELECT 'x')", "4191")]
+    [InlineData("SELECT w.a + w.n AS z FROM dbo.w AS w UNION SELECT 'x'", "5335")]
+    // What makes it varchar, or tells its rows apart.
+    [InlineData("SELECT CAST(w.a + w.n AS varchar(9)) AS z FROM dbo.w AS w", "446")]
+    [InlineData("SELECT DISTINCT CONCAT(w.a, w.k) AS z FROM dbo.w AS w", "446")]
+    [InlineData("SELECT COUNT(DISTINCT CONCAT(w.a, w.k)) AS z FROM dbo.w AS w", "446")]
+    [InlineData("SELECT CHECKSUM(CONCAT(w.a, w.k)) AS z FROM dbo.w AS w", "446")]
+    // What combines one that isn't national, by whether it comes first.
+    [InlineData("SELECT CONCAT(w.a, w.k) + 'x' AS z FROM dbo.w AS w", "456")]
+    [InlineData("SELECT 'x' + CONCAT(w.a, w.k) AS z FROM dbo.w AS w", "457")]
+    [InlineData("SELECT N'x' + CONCAT(w.a, w.k) AS z FROM dbo.w AS w", "456")]
+    [InlineData("DECLARE @v varchar(9); SELECT @v = CONCAT(w.a, w.k) FROM dbo.w AS w", "456")]
+    [InlineData("SELECT ASCII(w.a + w.n) AS z FROM dbo.w AS w", "457")]
+    [InlineData("SELECT CASE WHEN w.id = 1 THEN NULL ELSE CONCAT(w.a, w.k) END AS z FROM dbo.w AS w", "457")]
+    // The last value of a COALESCE isn't tested, and a COLLATE over one that isn't national is refused.
+    [InlineData("SELECT COALESCE('x', w.a + w.n) AS z FROM dbo.w AS w", "451")]
+    [InlineData("SELECT CONCAT(w.a, w.k) COLLATE Latin1_General_BIN2 AS z FROM dbo.w AS w", "446")]
+    [InlineData("SELECT UPPER(CONCAT(CONCAT(w.a, w.k), 'x')) AS z FROM dbo.w AS w", "4191")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a + w.n IN ('x', 'x' COLLATE Latin1_General_BIN2)", "4191")]
     // LIKE and its ESCAPE combine their strings at once.
     [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE 'x' LIKE w.k ESCAPE w.a", "468")]
     [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a LIKE 'x' COLLATE Latin1_General_BIN2 ESCAPE 'y' COLLATE Latin1_General_CS_AS", "468")]
-    // The first query's string stays a column where the other's COLLATE names its own collation, and is else converted to it. A UNION combines the two.
-    [InlineData("SELECT w.a AS z FROM dbo.w AS w EXCEPT SELECT w.d COLLATE Latin1_General_CI_AI FROM dbo.w AS w UNION SELECT w.d FROM dbo.w AS w", "468")]
-    [InlineData("SELECT w.k AS z FROM dbo.w AS w EXCEPT SELECT CAST(w.a AS varchar(90)) COLLATE Latin1_General_CS_AS FROM dbo.w AS w UNION SELECT w.a FROM dbo.w AS w", "468")]
-    [InlineData("SELECT 'x' AS z EXCEPT SELECT w.k FROM dbo.w AS w UNION SELECT w.a FROM dbo.w AS w", "468")]
-    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a IN (SELECT 'x' UNION SELECT v.d FROM dbo.w AS v)", "468")]
-    public void The_error_named_is_the_one_the_server_gives_first(string body, string error)
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a LIKE 'x' ESCAPE CONCAT(w.a, w.k)", "4191")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE CONCAT(w.a, w.k) LIKE 'x' ESCAPE 'y' COLLATE Latin1_General_BIN2", "456")]
+    // An int needs the string's collation, and a date doesn't.
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.id = CONCAT(w.a, w.k)", "456")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.id IN (CONCAT(w.a, w.k))", "456")]
+    [InlineData("SELECT CASE w.id WHEN 1 THEN w.a WHEN 2 THEN CONCAT(w.a, w.k) ELSE w.id END AS z FROM dbo.w AS w", "456")]
+    [InlineData("SELECT CASE w.id WHEN 1 THEN w.a WHEN 2 THEN CONCAT(w.a, w.k) ELSE N'x' END AS z FROM dbo.w AS w", "456")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE CAST(w.id AS smallint) = CONCAT(w.a, w.k)", "456")]
+    [InlineData("SELECT ISNULL(w.id, CONCAT(w.a, w.k)) AS z FROM dbo.w AS w", "456")]
+    [InlineData("SELECT ISNULL(CONCAT(w.a, w.k), w.on_day) AS z FROM dbo.w AS w", "457")]
+    [InlineData("SELECT dbo.ws(CONCAT(w.a, w.k)) AS z FROM dbo.w AS w", "456")]
+    public void A_string_without_a_collation_refuses_the_module_for_what_reads_it(string body, string error)
     {
         var (outcome, _) = InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Collated);
 
-        Assert.Contains($"(error {error})", Assert.Single(Refusals(outcome)).Message, StringComparison.Ordinal);
+        Assert.Contains($"(error {error}{(error == "451" || body.Contains("SELECT DISTINCT", StringComparison.Ordinal) || body.Contains(" INTERSECT ", StringComparison.Ordinal) || body.Contains(" UNION SELECT", StringComparison.Ordinal) ? ", unless it finds another error first" : "")})", Assert.Single(Refusals(outcome)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void What_a_statement_returns_without_a_collation_is_said_to_be_refused_for_that_last()
+    {
+        var (outcome, _) = InKind("procedure", "", "SELECT CONCAT(w.a, w.k) AS z FROM dbo.w AS w", "Latin1_General_100_CI_AS", 170, Collated);
+
+        Assert.Equal(
+            $"dbo.p1: CONCAT(w.a, w.k) reads a string made of {Two}, which SQL Server refuses (error 451, unless it finds another error first), so the procedure cannot be created; give one of them the other's collation with `COLLATE`.",
+            Assert.Single(Refusals(outcome)).Message);
     }
 
     [Theory]
-    // One COLLATE decides for all three strings of a LIKE, and a function that makes its strings national takes two that differ in _UTF8 alone for one.
+    [InlineData("SELECT DATALENGTH(CONCAT(w.a, w.k)) AS z, HASHBYTES('SHA2_256', w.a + w.n) AS y FROM dbo.w AS w")]
+    [InlineData("SELECT COUNT(CONCAT(w.a, w.k)) AS z FROM dbo.w AS w")]
+    [InlineData("SELECT CAST(CONCAT(w.a, w.k) AS int) AS z FROM dbo.w AS w")]
+    [InlineData("SELECT (w.a + w.n) COLLATE Latin1_General_BIN2 AS z FROM dbo.w AS w")]
+    [InlineData("SELECT CONCAT(w.a, w.k COLLATE Latin1_General_CI_AI) AS z FROM dbo.w AS w")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a + w.n = 'x' COLLATE Latin1_General_BIN2")]
+    [InlineData("SELECT 1 AS z FROM (SELECT CONCAT(w.a, w.k) AS c FROM dbo.w AS w) AS q")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE EXISTS (SELECT CONCAT(w.a, w.k))")]
+    [InlineData("DECLARE @v nvarchar(9); SELECT @v = w.a + w.n FROM dbo.w AS w")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE EXISTS (SELECT w.a + w.n INTERSECT SELECT 'x' COLLATE Latin1_General_BIN2)")]
+    [InlineData("SELECT CONCAT(w.a, w.k) AS z FROM dbo.w AS w FOR XML RAW, TYPE")]
     [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a LIKE w.k ESCAPE 'x' COLLATE Latin1_General_BIN2")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a LIKE w.a + w.n ESCAPE 'x' COLLATE Latin1_General_BIN2")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.on_day = CONCAT(w.a, w.k)")]
+    [InlineData("SELECT CASE WHEN w.id = 1 THEN w.on_day ELSE CONCAT(w.a, w.k) END AS z FROM dbo.w AS w")]
+    [InlineData("SELECT ISNULL(w.on_day, CONCAT(w.a, w.k)) AS z FROM dbo.w AS w")]
+    [InlineData("DECLARE @d date; SELECT @d = CONCAT(w.a, w.k) FROM dbo.w AS w")]
+    [InlineData("SELECT DATALENGTH(JSON_MODIFY(w.u, '$.x', w.u0)) AS z, QUOTENAME(w.u, w.u0) AS y FROM dbo.w AS w")]
     [InlineData("SELECT JSON_QUERY(w.d COLLATE Latin1_General_100_CI_AI_SC_UTF8, w.d COLLATE Latin1_General_100_CI_AI_SC) AS z FROM dbo.w AS w")]
     [InlineData("SELECT JSON_MODIFY(w.d COLLATE Latin1_General_100_CI_AI_SC_UTF8, '$.x', w.d COLLATE Latin1_General_100_CI_AI_SC) AS z FROM dbo.w AS w")]
-    [InlineData("SELECT QUOTENAME(w.d COLLATE Latin1_General_100_CI_AI_SC_UTF8, w.d COLLATE Latin1_General_100_CI_AI_SC) AS z FROM dbo.w AS w")]
-    // Refused for a window function (4108), unless what conflicts stands before it.
+    // Created, since the function may be made later.
+    [InlineData("SELECT CONCAT(w.a, w.k) AS z, $PARTITION.missing(1) AS y FROM dbo.w AS w")]
+    // Refused for another error, which haruspex doesn't name: 4191 and 457, and then 4108 for a window function.
+    [InlineData("SELECT N'x' AS z UNION SELECT w.a + w.n FROM dbo.w AS w")]
+    [InlineData("SELECT JSON_VALUE(w.a, w.a + w.n) AS z FROM dbo.w AS w")]
+    [InlineData("SELECT (SELECT TOP (1) q.c FROM (VALUES (MAX(w.a) OVER ()), (w.n)) AS q (c)) AS z FROM dbo.w AS w")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE LAG(w.a + w.n, 1) OVER (ORDER BY w.id) = 'x'")]
     [InlineData("SELECT 1 AS z FROM dbo.w AS w JOIN dbo.w AS v ON w.a = v.k AND ROW_NUMBER() OVER (ORDER BY w.id) = 1")]
     [InlineData("DELETE w FROM dbo.w AS w WHERE w.a = w.k AND ROW_NUMBER() OVER (ORDER BY w.id) = 1")]
     [InlineData("UPDATE w SET id = ROW_NUMBER() OVER (ORDER BY NULLIF(w.a, w.k)) FROM dbo.w AS w")]
     [InlineData("UPDATE w SET id = 1 FROM dbo.w AS w WHERE ROW_NUMBER() OVER (ORDER BY w.id) = 1 AND w.a = w.k")]
     [InlineData("MERGE dbo.w AS w USING dbo.w AS s ON w.id = s.id WHEN MATCHED AND ROW_NUMBER() OVER (ORDER BY s.id) = 1 AND w.a = s.k THEN DELETE")]
     [InlineData("INSERT INTO dbo.w (id, a) VALUES (ROW_NUMBER() OVER (ORDER BY (SELECT 1)), NULLIF('x' COLLATE Latin1_General_CI_AI, 'y' COLLATE Latin1_General_CS_AS))")]
-    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE ROW_NUMBER() OVER (ORDER BY w.id) = 1 AND w.a = w.k")]
-    public void Nothing_is_refused_for_what_the_server_takes_or_may_refuse_first_for_something_else(string body)
+    // Refused for the conversion (402, 257).
+    [InlineData("SELECT NEWID() + CONCAT(w.a, w.k) AS z FROM dbo.w AS w")]
+    [InlineData("SELECT ISNULL(CONCAT(w.a, w.k), CAST(w.id AS sql_variant)) AS z FROM dbo.w AS w")]
+    [InlineData("SELECT CONCAT(w.a, w.k) AS z FROM dbo.w AS w WHERE ROW_NUMBER() OVER (ORDER BY w.id) = 1")]
+    public void Nothing_is_refused_for_a_string_without_a_collation_that_isn_t_read_as_one(string body)
     {
         var (outcome, _) = InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Collated);
 
@@ -226,6 +286,39 @@ public partial class RefusedObjectTests
 
             Assert.Contains(outcome.Expected().Objects, o => o.Id == reader);
         }
+    }
+
+    [Fact]
+    public void A_deep_coalesce_is_read_once_at_each_level()
+    {
+        var deep = string.Concat(Enumerable.Repeat("COALESCE(", 60)) + "w.a + w.n" + string.Concat(Enumerable.Repeat(", 'x')", 60));
+        var (outcome, _) = InKind("procedure", "", $"SELECT {deep} AS z FROM dbo.w AS w", "Latin1_General_100_CI_AS", 170, Collated);
+
+        Assert.Contains("(error 4191)", Assert.Single(Refusals(outcome)).Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("SELECT w.on_day AS z, w.a FROM dbo.w AS w UNION ALL SELECT w.id, w.k FROM dbo.w AS w", "457")]
+    [InlineData("SELECT w.x AS z, w.a FROM dbo.w AS w UNION SELECT w.x, w.k FROM dbo.w AS w", "5335")]
+    [InlineData("SELECT w.a AS z, w.x FROM dbo.w AS w UNION SELECT w.k, w.x FROM dbo.w AS w", "468")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.k IN (w.a + w.k, w.a)", "468")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.k IN (w.a, w.a + w.k)", "457")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.k BETWEEN w.a AND w.a + w.k", "468")]
+    [InlineData("SELECT CASE w.a WHEN 'x' THEN w.a + w.k WHEN w.k THEN 'y' END AS z FROM dbo.w AS w", "468")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.x = w.a", "402")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a IN ('y', w.x)", "402")]
+    [InlineData("DECLARE @t TABLE (a varchar(9) COLLATE Latin1_General_CI_AI, k varchar(9) COLLATE Latin1_General_CS_AS, CHECK (a = k)); SELECT 1 AS z", "468")]
+    // The first query's string stays a column where the other's COLLATE names its own collation, and is else converted to it. A UNION combines the two.
+    [InlineData("SELECT w.a AS z FROM dbo.w AS w EXCEPT SELECT w.d COLLATE Latin1_General_CI_AI FROM dbo.w AS w UNION SELECT w.d FROM dbo.w AS w", "468")]
+    [InlineData("SELECT w.k AS z FROM dbo.w AS w EXCEPT SELECT CAST(w.a AS varchar(90)) COLLATE Latin1_General_CS_AS FROM dbo.w AS w UNION SELECT w.a FROM dbo.w AS w", "468")]
+    [InlineData("SELECT 'x' AS z EXCEPT SELECT w.k FROM dbo.w AS w UNION SELECT w.a FROM dbo.w AS w", "468")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a IN (SELECT 'x' UNION SELECT v.d FROM dbo.w AS v)", "468")]
+    [InlineData("SELECT $PARTITION.missing(1) AS y FROM dbo.w AS w; SELECT CONCAT(w.a, w.k) AS z FROM dbo.w AS w", "451, unless it finds another error first")]
+    public void The_error_named_is_the_one_the_server_gives_first(string body, string error)
+    {
+        var (outcome, _) = InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Collated);
+
+        Assert.Contains($"(error {error})", Assert.Single(Refusals(outcome)).Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -11,6 +11,15 @@ internal sealed record StringCollation(CollationStrength Strength, string? Name 
     /// <summary>What a value that is no string has.</summary>
     public static StringCollation NoString { get; } = new(CollationStrength.NoString);
 
+    /// <summary>
+    /// For what is no string, whether a string that isn't national must have a collation to be converted to its type (456), as for <c>int</c>, or needn't, as for <c>date</c>; null where that wasn't
+    /// observed.
+    /// </summary>
+    public bool? NeedsCollation { get; init; }
+
+    /// <summary>The two that conflicted where a string without a collation was made; null for any other.</summary>
+    public (StringCollation One, StringCollation Other)? MadeOf { get; init; }
+
     /// <summary>What a literal or a variable has.</summary>
     /// <param name="national">Whether it is national; null where that isn't known.</param>
     public static StringCollation Default(bool? national) => new(CollationStrength.Default, National: national);

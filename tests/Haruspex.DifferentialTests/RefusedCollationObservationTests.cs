@@ -145,6 +145,160 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
         Assert.True(errors.Count(e => e is null) > statements.Count / 4);
     }
 
+    /// <summary>Strings made of columns of two collations: without a collation, or refused where they are made.</summary>
+    private static readonly string[] Without =
+    [
+        "CONCAT(t.a, t.k)", "CONCAT(t.a, t.n)", "CONCAT(t.a, ' ', t.k)", "CONCAT_WS(',', t.a, t.k)", "CONCAT_WS(',', t.a, t.n)", "QUOTENAME(t.a, t.k)", "STRING_ESCAPE(t.a, t.k)", "JSON_QUERY(t.a, t.k)",
+        "JSON_MODIFY(t.a, '$.x', t.k)", "(t.a + t.n)", "(t.n + t.a)", "CASE WHEN t.id = 1 THEN t.a ELSE t.n END", "COALESCE(t.a, t.n)", "IIF(t.id = 1, t.a, t.n)", "CHOOSE(t.id, t.a, t.n)", "JSON_VALUE(t.n, t.a)",
+        "(t.a + t.n + 'x')", "(t.a + STRING_ESCAPE(t.k, 'json'))", "CAST(CONCAT(t.a, t.k) AS nvarchar(9))", "REPLICATE(CONCAT(t.a, t.k), 2)", "REPLICATE(CONCAT(t.a, t.n), 2)", "CONCAT(CONCAT(t.a, t.n), 'x')", "CONCAT(CONCAT(t.a, t.k), 'x')",
+        "ISNULL(CONCAT(t.a, t.n), 'x')", "ISNULL(CONCAT(t.a, t.k), 'x')", "QUOTENAME(CONCAT(t.a, t.n))", "(SELECT TOP (1) CONCAT(i.a, i.n) FROM dbo.t AS i)", "COALESCE(CONCAT(t.a, t.n), 'x')", "(CONCAT(t.a, t.n) + t.k)",
+        "UPPER(CONCAT(t.a, t.k))", "NULLIF(CONCAT(t.a, t.n), 'x')", "(CONCAT(t.a, t.n) COLLATE Latin1_General_BIN)", "(CONCAT(t.a, t.k) COLLATE Latin1_General_BIN)", "CASE WHEN t.id = 1 THEN CONCAT(t.a, t.n) END",
+        "CASE WHEN t.id = 1 THEN CONCAT(t.a, t.k) END", "CONCAT(t.a, t.k COLLATE Latin1_General_BIN)", "CONCAT(t.a, vw.a)", "(t.a + t.k)", "CONCAT(t.u, t.u0)", "MAX(CONCAT(t.a, t.n)) OVER ()", "LAG(CONCAT(t.a, t.n), 1) OVER (ORDER BY t.id)",
+    ];
+
+    /// <summary>What reads such a string: whole statements but for what they read.</summary>
+    private static readonly string[] Read =
+    [
+        "SELECT {0} AS r", "SELECT t.id, {0}", "SELECT DISTINCT {0} AS r", "SELECT TOP (1) {0} AS r INTO #x", "SELECT UPPER({0}) AS r", "SELECT LOWER({0}) AS r", "SELECT LEN({0}) AS r", "SELECT LEFT({0}, 2) AS r",
+        "SELECT RIGHT({0}, 2) AS r", "SELECT SUBSTRING({0}, 1, 2) AS r", "SELECT LTRIM({0}) AS r", "SELECT RTRIM({0}) AS r", "SELECT TRIM({0}) AS r", "SELECT TRIM('x' FROM {0}) AS r", "SELECT REVERSE({0}) AS r",
+        "SELECT REPLICATE({0}, 2) AS r", "SELECT STUFF({0}, 1, 1, 'x') AS r", "SELECT STUFF('x', 1, 1, {0}) AS r", "SELECT REPLACE({0}, 'x', 'y') AS r", "SELECT REPLACE('x', {0}, 'y') AS r", "SELECT REPLACE('x', 'y', {0}) AS r",
+        "SELECT TRANSLATE({0}, 'x', 'y') AS r", "SELECT CHARINDEX('x', {0}) AS r", "SELECT CHARINDEX({0}, t.a) AS r", "SELECT PATINDEX('x', {0}) AS r", "SELECT UNICODE({0}) AS r", "SELECT ASCII({0}) AS r", "SELECT SOUNDEX({0}) AS r",
+        "SELECT ISNUMERIC({0}) AS r", "SELECT DATALENGTH({0}) AS r", "SELECT CHECKSUM({0}) AS r", "SELECT QUOTENAME({0}) AS r", "SELECT JSON_VALUE({0}, '$.x') AS r", "SELECT FORMAT(t.id, {0}) AS r", "SELECT dbo.scalar_of({0}) AS r",
+        "SELECT CAST({0} AS varchar(9)) AS r", "SELECT CAST({0} AS char(9)) AS r", "SELECT CAST({0} AS varchar(max)) AS r", "SELECT CAST({0} AS nvarchar(9)) AS r", "SELECT CAST({0} AS nvarchar(max)) AS r", "SELECT CAST({0} AS int) AS r",
+        "SELECT CONVERT(varchar(9), {0}) AS r", "SELECT TRY_CAST({0} AS varchar(9)) AS r", "SELECT CAST({0} AS varbinary(9)) AS r", "SELECT {0} + 'x' AS r", "SELECT 'x' + {0} AS r", "SELECT {0} + N'x' AS r", "SELECT {0} + t.k AS r",
+        "SELECT {0} + 1 AS r", "SELECT CONCAT({0}, 'x') AS r", "SELECT CONCAT({0}, 'x' COLLATE Latin1_General_BIN) AS r", "SELECT ISNULL({0}, 'x') AS r", "SELECT ISNULL('x', {0}) AS r", "SELECT COALESCE({0}, 'x') AS r",
+        "SELECT COALESCE('x', {0}) AS r", "SELECT COALESCE({0}, 'x' COLLATE Latin1_General_BIN) AS r", "SELECT NULLIF({0}, 'x') AS r", "SELECT NULLIF('x', {0}) AS r", "SELECT CASE WHEN t.id = 1 THEN {0} END AS r",
+        "SELECT CASE WHEN t.id = 1 THEN {0} ELSE 'x' END AS r", "SELECT IIF(t.id = 1, 'x', {0}) AS r", "SELECT CASE {0} WHEN 'x' THEN 1 END AS r", "SELECT CASE WHEN {0} IS NULL THEN 1 END AS r", "SELECT CASE WHEN {0} IS NOT NULL THEN 1 END AS r",
+        "SELECT CASE WHEN {0} = 'x' THEN 1 END AS r", "SELECT CASE WHEN {0} = t.a THEN 1 END AS r", "SELECT CASE WHEN t.d > {0} THEN 1 END AS r", "SELECT CASE WHEN {0} = 'x' COLLATE Latin1_General_BIN THEN 1 END AS r",
+        "SELECT CASE WHEN {0} > 'x' COLLATE Latin1_General_BIN THEN 1 END AS r", "SELECT CASE WHEN {0} <> 'x' COLLATE Latin1_General_BIN THEN 1 END AS r", "SELECT CASE WHEN {0} = t.id THEN 1 END AS r", "SELECT CASE WHEN {0} LIKE 'x' THEN 1 END AS r",
+        "SELECT CASE WHEN t.a LIKE {0} THEN 1 END AS r", "SELECT CASE WHEN {0} LIKE 'x' COLLATE Latin1_General_BIN THEN 1 END AS r", "SELECT CASE WHEN {0} IN ('x', 'y') THEN 1 END AS r", "SELECT CASE WHEN 'x' IN ('y', {0}) THEN 1 END AS r",
+        "SELECT CASE WHEN {0} IN ('x' COLLATE Latin1_General_BIN) THEN 1 END AS r", "SELECT CASE WHEN {0} IN ('x', 'x' COLLATE Latin1_General_BIN) THEN 1 END AS r", "SELECT CASE WHEN {0} BETWEEN 'a' AND 'b' THEN 1 END AS r", "SELECT CASE WHEN 'x' IN (SELECT {0}) THEN 1 END AS r",
+        "SELECT CASE WHEN 'x' = ANY (SELECT {0}) THEN 1 END AS r", "SELECT CASE WHEN {0} IS DISTINCT FROM 'x' THEN 1 END AS r", "SELECT CASE WHEN EXISTS (SELECT {0}) THEN 1 END AS r", "SELECT (SELECT {0}) AS r",
+        "SELECT (SELECT {0} AS z FOR JSON PATH) AS r", "SELECT (SELECT {0} AS z FOR XML PATH) AS r", "SELECT q.c AS r FROM (SELECT {0} AS c", "SELECT 1 AS r FROM (SELECT {0} AS c", "SELECT * FROM (SELECT {0} AS c", "DECLARE @v varchar(9); SELECT @v = {0}",
+        "DECLARE @v nvarchar(9); SELECT @v = {0}", "DECLARE @v int; SELECT @v = {0}", "DECLARE @v varchar(9); SET @v = (SELECT TOP (1) {0}", "DECLARE @v varchar(9) = (SELECT TOP (1) {0}",
+    ];
+
+    /// <summary>What reads such a string after the statement's <c>FROM</c>.</summary>
+    private static readonly string[] ReadAfter =
+    [
+        "SELECT t.id{1} ORDER BY {0}", "SELECT {0} AS r{1} ORDER BY r", "SELECT {0} AS r{1} FOR JSON PATH", "SELECT {0} AS r{1} FOR XML RAW", "SELECT {0} AS r{1} FOR XML RAW, TYPE", "SELECT 1 AS r{1} WHERE {0} = 'x'", "SELECT 1 AS r{1} WHERE LEN({0}) = 1",
+        "SELECT {0} AS r{1} UNION ALL SELECT 'x'", "SELECT 'x'{1} UNION ALL SELECT N'x' UNION ALL SELECT {0}{1}", "SELECT {0} AS r{1} UNION ALL SELECT t.k{1}", "SELECT {0} AS r{1} UNION SELECT 'x'", "SELECT {0} AS r{1} UNION ALL SELECT 'x' COLLATE Latin1_General_BIN",
+        "SELECT {0} AS r{1} UNION ALL SELECT 1", "SELECT 'x'{1} UNION ALL SELECT {0}{1}", "SELECT t.k{1} UNION ALL SELECT {0}{1}", "SELECT t.n{1} UNION ALL SELECT {0}{1}", "SELECT 'x' UNION SELECT {0}{1}",
+        "SELECT {0} AS r{1} INTERSECT SELECT 'x'", "SELECT {0} AS r{1} EXCEPT SELECT 'x'", "SELECT CASE t.id WHEN 1 THEN t.k WHEN 2 THEN 'x' ELSE {0} END AS r{1}", "SELECT CASE t.id WHEN 1 THEN {0} ELSE t.k END AS r{1}",
+        "SELECT CASE t.id WHEN 1 THEN t.a WHEN 2 THEN t.k ELSE {0} END AS r{1}", "SELECT COALESCE(t.k, {0}){1}", "SELECT COALESCE(N'x', {0}){1}", "SELECT N'x' + {0}{1}", "SELECT t.k + {0}{1}", "SELECT COALESCE('x', {0}, 'y'){1}",
+        "SELECT CASE WHEN t.id = 1 THEN NULL ELSE {0} END{1}", "SELECT CASE t.id WHEN 1 THEN 'x' WHEN 2 THEN N'x' ELSE {0} END{1}", "SELECT CASE t.id WHEN 1 THEN N'x' WHEN 2 THEN 'x' ELSE {0} END{1}",
+        "SELECT 'x' + N'x' + {0}{1}", "SELECT COALESCE('x', N'x', {0}){1}", "SELECT CASE t.id WHEN 1 THEN 1 WHEN 2 THEN 'x' ELSE {0} END{1}", "SELECT COALESCE('x' COLLATE Latin1_General_BIN, 'x', {0}){1}",
+        "SELECT 'x' INTERSECT SELECT {0}{1}", "SELECT 'x' EXCEPT SELECT {0}{1}", "SELECT N'x' UNION SELECT {0}{1}", "SELECT {0}{1} UNION SELECT N'x'", "SELECT {0}{1} UNION SELECT t.k{1}", "SELECT t.k{1} UNION SELECT {0}{1}",
+        "SELECT 'x' UNION SELECT 'y' UNION SELECT {0}{1}", "SELECT {0}{1} UNION SELECT 1", "SELECT {0}{1} INTERSECT SELECT 1", "SELECT 'x' COLLATE Latin1_General_BIN UNION SELECT {0}{1}",
+        "SELECT {0}{1} INTERSECT SELECT 'x' COLLATE Latin1_General_BIN", "SELECT {0} AS r{1} WHERE ROW_NUMBER() OVER (ORDER BY t.id) = 1", "SELECT DISTINCT {0} AS r{1} WHERE ROW_NUMBER() OVER (ORDER BY t.id) = 1",
+        "SELECT 'x' UNION ALL SELECT {0}{1} WHERE ROW_NUMBER() OVER (ORDER BY t.id) = 1",
+        "SELECT t.a{1} UNION ALL SELECT t.n{1}", "SELECT NULL + {0}{1}", "SELECT {0} + NULL{1}", "SELECT CASE WHEN t.a IN (t.k, {0}) THEN 1 END{1}", "SELECT CASE WHEN t.a IN ({0}, t.k) THEN 1 END{1}", "SELECT dbo.scalar_of({0}) + t.a{1}", "WITH q AS (SELECT {0} AS c{1}) SELECT q.c FROM q", "WITH q AS (SELECT {0} AS c{1}) SELECT 1 AS r FROM q", "WITH q AS (SELECT {0} AS c{1}) SELECT UPPER(q.c) AS r FROM q",
+        "INSERT dbo.t (id, d) SELECT 1, {0}{1}", "INSERT dbo.t (id, n) SELECT 1, {0}{1}", "DECLARE c CURSOR FOR SELECT {0} AS r{1}", "IF EXISTS (SELECT {0}{1}) SELECT 1 AS r", "IF (SELECT TOP (1) {0}{1}) = 'x' SELECT 1 AS r",
+    ];
+
+    /// <summary>What reads such a string over groups.</summary>
+    private static readonly string[] ReadGrouped =
+    [
+        "SELECT MAX({0}) AS r", "SELECT MIN({0}) AS r", "SELECT STRING_AGG({0}, ',') AS r", "SELECT COUNT({0}) AS r", "SELECT COUNT(DISTINCT {0}) AS r", "SELECT COUNT(*) AS r{1} GROUP BY {0}", "SELECT {0} AS r{1} GROUP BY {0}",
+    ];
+
+    /// <summary>
+    /// Whether haruspex may say nothing of a refusal: a window function in a <c>WHERE</c> (4108), a column beside its group (8120), an aggregate over a window, what an <c>INSERT</c> stores, a
+    /// <c>UNION</c> whose first error depends on more than was observed, and a <c>CASE</c> of two columns before the string.
+    /// </summary>
+    private static bool Unsaid(string reader, string value, string error) =>
+        error is "4108" or "8120" || value.StartsWith("MAX(", StringComparison.Ordinal) || reader.StartsWith("INSERT", StringComparison.Ordinal) || reader.Contains(" UNION SELECT", StringComparison.Ordinal)
+        || (error == "456" && reader.Contains(" INTERSECT SELECT ", StringComparison.Ordinal)) || reader.Contains("THEN t.a WHEN 2 THEN t.k", StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("SELECT {0} AS r, LEN(t.a, 1) AS s FROM dbo.t AS t;", "451", "174")]
+    [InlineData("SELECT {0} AS r, 1 COLLATE Latin1_General_BIN AS s FROM dbo.t AS t;", "451", "447")]
+    [InlineData("SELECT {0} AS r, 1 AS s FROM dbo.t AS t;", "451", "451")]
+    [InlineData("SELECT DISTINCT {0} AS r, LEN(t.a, 1) AS s FROM dbo.t AS t;", "446", "174")]
+    [InlineData("SELECT DISTINCT {0} AS r, 1 AS s FROM dbo.t AS t;", "446", "446")]
+    [InlineData("SELECT {0} AS r, LEN(t.a, 1) AS s FROM dbo.t AS t INTERSECT SELECT 'x', 1;", "4191", "174")]
+    [InlineData("SELECT {0} AS r, 1 AS s FROM dbo.t AS t INTERSECT SELECT 'x', LEN('x', 1);", "4191", "174")]
+    [InlineData("SELECT {0} AS r, 1 AS s FROM dbo.t AS t INTERSECT SELECT 'x', 1;", "4191", "4191")]
+    [InlineData("SELECT {0} AS r, 1 AS s FROM dbo.t AS t EXCEPT SELECT 'x', LEN('x', 1);", "4191", "174")]
+    [InlineData("SELECT {0} AS r, 1 AS s FROM dbo.t AS t EXCEPT SELECT 'x', 1;", "4191", "4191")]
+    [InlineData("SELECT {0} AS r, 1 AS s FROM dbo.t AS t UNION SELECT 'x', LEN('x', 1);", "5335", "174")]
+    [InlineData("SELECT {0} AS r, 1 AS s FROM dbo.t AS t UNION SELECT 'x', 1;", "5335", "5335")]
+    public async Task Another_error_comes_before_a_late_one_as_the_message_says(string statement, string named, string first)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(Collation);
+        foreach (var batch in Schema.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+        var definition = "CREATE PROCEDURE dbo.p0 AS " + string.Format(CultureInfo.InvariantCulture, statement, "CONCAT(t.a, t.k)");
+
+        Assert.Equal(first, await RefusedModules.FirstError(session, definition, token));
+        Assert.Contains(
+            $"which SQL Server refuses (error {named}, unless it finds another error first), so the procedure cannot be created",
+            Assert.Single(RefusedModules.Messages(Schema, [definition], 170)),
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>What a string is converted to: a type that needs its collation, or doesn't.</summary>
+    private static readonly string[] ConvertedTo =
+    [
+        "int", "bigint", "smallint", "tinyint", "float", "real", "money", "smallmoney", "uniqueidentifier", "date", "datetime", "datetime2", "smalldatetime", "time", "datetimeoffset", "bit", "decimal(9, 2)",
+        "numeric(9, 2)", "varchar(9)", "nvarchar(9)", "char(9)",
+    ];
+
+    /// <summary>A string without a collation that isn't national, and one that is.</summary>
+    private static readonly string[] EitherWithout = ["CONCAT(t.a, t.k)", "(t.a + t.n)"];
+
+    /// <summary>What converts one.</summary>
+    private static readonly string[] Converting =
+    [
+        "DECLARE @v {0}; SELECT @v = {1} FROM dbo.t AS t;", "DECLARE @v {0}; SET @v = (SELECT TOP (1) {1} FROM dbo.t AS t);", "DECLARE @v {0} = (SELECT TOP (1) {1} FROM dbo.t AS t);",
+        "DECLARE @v {0}; SELECT 1 AS r FROM dbo.t AS t WHERE @v = {1};", "DECLARE @v {0}; SELECT 1 AS r FROM dbo.t AS t WHERE {1} < @v;", "DECLARE @v {0}; SELECT 1 AS r FROM dbo.t AS t WHERE @v IN ({1});",
+        "DECLARE @v {0}; SELECT 1 AS r FROM dbo.t AS t WHERE @v BETWEEN {1} AND {1};", "DECLARE @v {0}; SELECT 1 AS r FROM dbo.t AS t WHERE @v IS DISTINCT FROM {1};", "DECLARE @v {0}; SELECT 1 AS r FROM dbo.t AS t WHERE {1} LIKE @v;",
+        "DECLARE @v {0}; SELECT NULLIF(@v, {1}) AS r FROM dbo.t AS t;", "DECLARE @v {0}; SELECT CASE @v WHEN {1} THEN 1 END AS r FROM dbo.t AS t;", "DECLARE @v {0}; SELECT DATALENGTH(CASE WHEN t.id = 1 THEN @v ELSE {1} END) AS r FROM dbo.t AS t;",
+        "DECLARE @v {0}; SELECT DATALENGTH(CASE t.id WHEN 1 THEN t.a WHEN 2 THEN {1} ELSE @v END) AS r FROM dbo.t AS t;", "DECLARE @v {0}; SELECT DATALENGTH(COALESCE(@v, {1})) AS r FROM dbo.t AS t;",
+        "DECLARE @v {0}; SELECT DATALENGTH(ISNULL(@v, {1})) AS r FROM dbo.t AS t;", "DECLARE @v {0}; SELECT DATALENGTH(ISNULL({1}, @v)) AS r FROM dbo.t AS t;", "DECLARE @v {0}; SELECT DATALENGTH(@v + {1}) AS r FROM dbo.t AS t;",
+        "DECLARE @v {0}; SELECT DATALENGTH({1} + @v) AS r FROM dbo.t AS t;", "DECLARE @v {0}; SELECT COUNT(*) AS r FROM (SELECT @v AS c UNION ALL SELECT {1} FROM dbo.t AS t) AS q;",
+        "DECLARE @v {0}; SELECT DATALENGTH(LEAD(t.id) OVER (ORDER BY t.id)) AS r FROM dbo.t AS t WHERE @v = {1};",
+    ];
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_module_is_refused_for_a_string_without_a_collation_only_where_its_type_needs_one(int level)
+    {
+        List<string> statements =
+        [
+            .. from form in Converting
+               from type in ConvertedTo
+               from value in EitherWithout
+               select string.Format(CultureInfo.InvariantCulture, form, type, value),
+            .. from first in LikeStrings
+               from second in LikeStrings
+               from third in LikeStrings
+               select $"SELECT 1 AS r FROM dbo.t AS t WHERE {first} LIKE {second} ESCAPE {third};",
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(Collation);
+        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+        foreach (var batch in Schema.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        var warned = RefusedModules.Warned(Schema, statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")), level);
+        var wrong = new List<string>();
+        for (var i = 0; i < statements.Count; i++)
+        {
+            var error = await RefusedModules.FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.many AS {statements[i]}", token);
+            var said = warned.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}"));
+            if (said != error && !(said is null && error is "402" or "206" or "257" or "8114"))
+                wrong.Add($"{statements[i]} haruspex {said ?? "says nothing"}, SQL Server {error ?? "takes it"}");
+        }
+
+        Assert.True(wrong.Count == 0, $"{wrong.Count} of {statements.Count} differ at {level}:\n{string.Join('\n', wrong)}");
+    }
+
     /// <summary>Strings of each strength, for the queries of a set operation.</summary>
     private static readonly string[] Queried =
     [
@@ -162,6 +316,8 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
     [InlineData("MERGE dbo.t AS t USING dbo.t AS s ON t.id = s.id WHEN MATCHED AND ROW_NUMBER() OVER (ORDER BY s.id) = 1 AND t.a = s.k THEN DELETE;", "4108", null)]
     [InlineData("INSERT INTO dbo.t (id, a) VALUES (ROW_NUMBER() OVER (ORDER BY (SELECT 1)), NULLIF('x' COLLATE Latin1_General_CI_AI, 'y' COLLATE Latin1_General_CS_AS));", "4108", null)]
     [InlineData("INSERT INTO dbo.t (id, a) VALUES (ROW_NUMBER() OVER (ORDER BY NULLIF('x' COLLATE Latin1_General_CI_AI, 'y' COLLATE Latin1_General_CS_AS)), 'x');", "468", null)]
+    // A $PARTITION counts for its own statement alone.
+    [InlineData("SELECT $PARTITION.missing(1) AS y FROM dbo.t AS t; SELECT CONCAT(t.a, t.k) AS r FROM dbo.t AS t;", "451", "451")]
     // A CTE that reads itself has its first query's string.
     [InlineData("WITH c (a) AS (SELECT t.a FROM dbo.t AS t UNION ALL SELECT c.a FROM c) SELECT 1 AS r FROM c JOIN dbo.t AS o ON c.a = o.k;", "468", "468")]
     [InlineData("WITH c (a) AS (SELECT t.a FROM dbo.t AS t UNION ALL SELECT c.a FROM c) SELECT 1 AS r FROM c JOIN dbo.t AS o ON c.a = o.a;", null, null)]
@@ -204,10 +360,10 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
                select string.Format(CultureInfo.InvariantCulture, read, $"SELECT {first} FROM dbo.t AS t {operation} SELECT {second} FROM dbo.t AS t"),
         ];
 
-        // Nothing is said of a string without a collation, of a national string beside one whose collation differs in _UTF8 alone, or of a NULL, which has no type
+        // Nothing is said of a string without a collation beside a COLLATE or a number (456), of a national string beside one whose collation differs in _UTF8 alone, or of a NULL, which has no type
         // of its own and is converted where a literal isn't.
         static bool Unsaid(string statement, string? error) =>
-            statement.Contains("CONCAT(", StringComparison.Ordinal)
+            (error == "456" && statement.Contains("CONCAT(", StringComparison.Ordinal))
             || (error == "468" && (statement.Contains("SELECT NULL FROM", StringComparison.Ordinal) || (statement.Contains("SELECT t.u FROM", StringComparison.Ordinal) && statement.Contains("SELECT t.un FROM", StringComparison.Ordinal))));
 
         var token = TestContext.Current.CancellationToken;
@@ -238,9 +394,116 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
     [InlineData(100)]
     [InlineData(160)]
     [InlineData(170)]
-    public async Task A_like_combines_its_strings_and_its_escape_at_once(int level)
+    public async Task A_statement_is_refused_first_for_what_reads_a_string_without_a_collation(int level)
     {
-        List<string> statements = [.. from first in LikeStrings from second in LikeStrings from third in LikeStrings select $"SELECT 1 AS r FROM dbo.t AS t WHERE {first} LIKE {second} ESCAPE {third};"];
+        const string None = "CONCAT(t.a, t.k)";
+        const string National = "(t.a + t.n)";
+        const string Date = "CAST(1 AS date)";
+        await RefusedModules.Compared(
+            server,
+            Schema,
+            [
+                // A string the statement returns comes after anything else that is refused in it, and before the next statement.
+                $"SELECT {None} AS r, {Date} AS s FROM dbo.t AS t;",
+                $"SELECT {None} AS r, UPPER({National}) AS s FROM dbo.t AS t;",
+                $"SELECT {None} AS r FROM dbo.t AS t WHERE {Date} IS NULL;",
+                $"SELECT {None} AS r FROM dbo.t AS t WHERE t.a = t.k;",
+                $"SELECT {None} AS r FROM dbo.t AS t ORDER BY t.a + t.k;",
+                $"SELECT {None} AS r, t.id FROM dbo.t AS t GROUP BY t.id;",
+                $"SELECT {None} AS r, {None} AS r INTO #q FROM dbo.t AS t;",
+                $"SELECT {None} INTO #q FROM dbo.t AS t;",
+                $"SELECT {None} AS r FROM dbo.t AS t; SELECT 1 AS r FROM dbo.t AS t WHERE t.a = t.k;",
+                $"SELECT TOP (1.5) {None} AS r FROM dbo.t AS t;",
+                $"SELECT {None} AS r FROM dbo.t AS t UNION ALL SELECT t.id FROM dbo.t AS t WHERE t.a = t.k;",
+                $"SELECT {National} AS r, t.a AS s FROM dbo.t AS t UNION ALL SELECT N'x', t.k FROM dbo.t AS t;",
+
+                // Two that are refused, both ways round.
+                $"SELECT UPPER({None}) AS r, {Date} AS s FROM dbo.t AS t;",
+                $"SELECT {Date} AS s, UPPER({None}) AS r FROM dbo.t AS t;",
+                $"SELECT {None} + 'x' AS r, NULLIF(t.a, t.k) AS s FROM dbo.t AS t;",
+                $"SELECT NULLIF(t.a, t.k) AS s, {None} + 'x' AS r FROM dbo.t AS t;",
+                $"SELECT CHECKSUM({None}) AS r, UPPER({None}) AS s FROM dbo.t AS t;",
+                $"SELECT DISTINCT {None} AS r, UPPER({None}) AS s FROM dbo.t AS t;",
+                $"SELECT DISTINCT {None} AS r FROM dbo.t AS t WHERE t.a = t.k;",
+                $"SELECT DISTINCT {None} AS r FROM dbo.t AS t ORDER BY t.id;",
+                $"SELECT REPLACE({None}, t.a, t.k) AS r FROM dbo.t AS t;",
+                $"SELECT REPLACE(t.a, t.k, {None}) AS r FROM dbo.t AS t;",
+                $"SELECT UPPER({None}) AS r, t.id FROM dbo.t AS t GROUP BY t.d;",
+                $"SELECT 1 AS r FROM dbo.t AS t WHERE {None} = 'x' AND t.a = t.k;",
+                $"SELECT 1 AS r FROM dbo.t AS t WHERE t.a = t.k AND {None} = 'x';",
+                $"SELECT CASE WHEN {None} IN ({Date}, 'x') THEN 1 END AS r FROM dbo.t AS t;",
+                $"SELECT CASE WHEN {None} IN ('x', {Date}) THEN 1 END AS r FROM dbo.t AS t;",
+                $"SELECT CASE WHEN {None} = {Date} THEN 1 END AS r FROM dbo.t AS t;",
+                $"SELECT CASE {None} WHEN 'x' THEN t.a + t.k END AS r FROM dbo.t AS t;",
+
+                // Each place a statement reads one in.
+                $"UPDATE t SET d = {None} + 'x' FROM dbo.t AS t;",
+                $"UPDATE t SET d = 'x' FROM dbo.t AS t WHERE {None} = 'x';",
+                $"UPDATE t SET id = UPPER({None}), a = {Date} FROM dbo.t AS t;",
+                "UPDATE dbo.t SET d = 'x' OUTPUT UPPER(CONCAT(inserted.a, deleted.k)) WHERE a + n = 'x';",
+                "DELETE dbo.t WHERE a + n LIKE 'x';",
+                "INSERT dbo.t (id, d) SELECT id, UPPER(CONCAT(a, k)) FROM dbo.t;",
+                "INSERT dbo.t (id, d) SELECT DISTINCT id, CONCAT(a, k) FROM dbo.t;",
+                "MERGE dbo.t AS t USING dbo.t AS s ON s.a + s.n = t.d WHEN MATCHED THEN DELETE;",
+                "MERGE dbo.t AS t USING dbo.t AS s ON s.id = t.id WHEN MATCHED THEN UPDATE SET d = 'x' + CONCAT(s.a, t.k);",
+                $"SELECT t.d FROM dbo.t AS t GROUP BY t.d HAVING MAX({None}) = 'x';",
+                $"SELECT 1 AS r FROM dbo.t AS t JOIN dbo.t AS u ON CONCAT(u.a, u.k) = t.d;",
+                $"PRINT CONCAT('x' COLLATE Latin1_General_BIN, 'y');",
+                $"WITH q AS (SELECT {None} AS c FROM dbo.t AS t) SELECT DISTINCT q.c FROM q;",
+                $"SELECT q.c FROM (SELECT {None} AS c, 1 AS o FROM dbo.t AS t) AS q ORDER BY q.o;",
+                $"SELECT 1 AS r FROM dbo.t AS t WHERE EXISTS (SELECT {National} INTERSECT SELECT 'x' COLLATE Latin1_General_BIN);",
+                $"SELECT COALESCE(COALESCE({National}, 'x'), 'x') AS r FROM dbo.t AS t;",
+                $"SELECT {None} AS r FROM dbo.t AS t INTERSECT SELECT t.x FROM dbo.t AS t;",
+                $"SELECT {None} AS r FROM dbo.t AS t EXCEPT SELECT t.x FROM dbo.t AS t;",
+                $"SELECT t.x FROM dbo.t AS t INTERSECT SELECT {None} FROM dbo.t AS t;",
+                $"SELECT CASE WHEN t.x LIKE {None} THEN 1 END AS r FROM dbo.t AS t;",
+                $"SELECT CASE WHEN {None} IN (t.x, 'x') THEN 1 END AS r FROM dbo.t AS t;",
+            ],
+            level,
+            0);
+
+        // What haruspex says nothing of (docs/decisions/0257).
+        await RefusedModules.Compared(
+            server,
+            Schema,
+            [
+                $"SELECT TOP (1) {None} AS r FROM dbo.t AS t ORDER BY t.id OFFSET 1 ROWS;",
+                $"UPDATE t SET d = {None} FROM dbo.t AS t;",
+                "UPDATE dbo.t SET d = 'x' OUTPUT CONCAT(inserted.a, inserted.k);",
+                "DELETE dbo.t OUTPUT CONCAT(deleted.a, deleted.k);",
+                $"SELECT ROW_NUMBER() OVER (PARTITION BY {None} ORDER BY t.id) AS r FROM dbo.t AS t;",
+                $"SELECT ROW_NUMBER() OVER (ORDER BY {None}) AS r FROM dbo.t AS t;",
+                "SELECT s.value FROM dbo.t AS t CROSS APPLY STRING_SPLIT(CONCAT(t.a, t.k), ',') AS s;",
+                $"SELECT JSON_VALUE(t.a, {National}) AS r FROM dbo.t AS t;",
+                "SELECT (SELECT TOP (1) q.c FROM (VALUES (MAX(t.a) OVER ()), (t.n)) AS q (c)) AS r FROM dbo.t AS t;",
+                $"SELECT CASE WHEN {None} = t.x THEN 1 END AS r FROM dbo.t AS t;",
+                $"SELECT CASE WHEN {None} IN ('x', t.x) THEN 1 END AS r FROM dbo.t AS t;",
+                $"SELECT {None} AS r FROM dbo.t AS t UNION SELECT t.x FROM dbo.t AS t;",
+            ],
+            level,
+            0,
+            "402", "451", "456", "457", "4191", "4108", "10741");
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task A_module_is_refused_for_what_reads_a_string_without_a_collation_as_haruspex_warns(int level)
+    {
+        var from = From.Trim('\n');
+        string Whole(string reader, string value) =>
+            reader.Contains("{1}", StringComparison.Ordinal) ? string.Format(CultureInfo.InvariantCulture, reader, value, from) + ";"
+            : string.Format(CultureInfo.InvariantCulture, reader, value) + from + (reader.Contains("FROM (SELECT", StringComparison.Ordinal) ? ") AS q" : reader.Contains("(SELECT TOP (1) {0}", StringComparison.Ordinal) ? ")" : "") + ";";
+        List<(string Reader, string Value, string Statement)> cases =
+        [
+            .. from reader in Read.Concat(ReadAfter)
+               from value in Without
+               select (reader, value, Whole(reader, value)),
+            .. from reader in ReadGrouped
+               from value in Without.Where(w => !w.Contains(" OVER ", StringComparison.Ordinal) && !w.Contains("SELECT", StringComparison.Ordinal))
+               select (reader, value, Whole(reader, value)),
+        ];
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync(Collation);
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
@@ -248,19 +511,21 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
             await scratch.ExecuteAsync(batch, token);
         await using var session = await scratch.SessionAsync(token);
 
-        var warned = RefusedModules.Warned(Schema, statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")), level);
+        var warned = RefusedModules.Warned(Schema, cases.Select((c, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {c.Statement}")), level);
         var wrong = new List<string>();
-        for (var i = 0; i < statements.Count; i++)
+        var missed = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        for (var i = 0; i < cases.Count; i++)
         {
-            var error = await RefusedModules.FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.many AS {statements[i]}", token);
+            var error = await RefusedModules.FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.many AS {cases[i].Statement}", token);
             var said = warned.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}"));
-
-            // Nothing is said of a string without a collation.
-            if (said != error && !(said is null && error is "4191" or "456"))
-                wrong.Add($"{statements[i]} haruspex {said ?? "says nothing"}, SQL Server {error ?? "takes it"}");
+            if (said is not null && said != error)
+                wrong.Add($"{cases[i].Reader} || {cases[i].Value} haruspex {said}, SQL Server {error ?? "takes it"}");
+            else if (said is null && error is not null && !Unsaid(cases[i].Reader, cases[i].Value, error))
+                (missed.TryGetValue($"{cases[i].Reader} SQL Server {error}", out var some) ? some : missed[$"{cases[i].Reader} SQL Server {error}"] = []).Add(cases[i].Value);
         }
 
-        Assert.True(wrong.Count == 0, $"{wrong.Count} of {statements.Count} differ at {level}:\n{string.Join('\n', wrong)}");
+        Assert.True(wrong.Count == 0, $"{wrong.Count} of {cases.Count} are warned of wrongly at {level}:\n{string.Join('\n', wrong)}\nMISSED\n{string.Join('\n', missed.Select(m => $"{m.Key}: {string.Join(" | ", m.Value)}"))}");
+        Assert.True(missed.Count == 0, $"{warned.Count} of {cases.Count} are warned of at {level}.\nMISSED\n{string.Join('\n', missed.Select(m => $"{m.Key}: {string.Join(" | ", m.Value)}"))}");
     }
 
     [Theory]
@@ -372,6 +637,13 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
             "CREATE TRIGGER dbo.m4 ON dbo.t AFTER UPDATE AS SELECT 1 AS r FROM inserted AS i JOIN deleted AS d ON d.a = i.k;",
             "CREATE TRIGGER dbo.m5 ON dbo.t AFTER UPDATE AS SELECT i.a + i.k AS r FROM inserted AS i;",
             "CREATE TRIGGER dbo.m6 ON dbo.t AFTER UPDATE AS SELECT 1 AS r FROM inserted AS i JOIN deleted AS d ON d.a = i.a;",
+            "CREATE VIEW dbo.m7 AS SELECT CONCAT(a, k) AS r FROM dbo.t;",
+            "CREATE FUNCTION dbo.m8() RETURNS TABLE AS RETURN SELECT a + n AS r FROM dbo.t;",
+            "CREATE FUNCTION dbo.m9() RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM dbo.t WHERE a + n = 'x') END;",
+            "CREATE TRIGGER dbo.m10 ON dbo.t AFTER UPDATE AS SELECT i.a + d.n AS r FROM inserted AS i CROSS JOIN deleted AS d;",
+            "CREATE TRIGGER dbo.m11 ON dbo.t AFTER UPDATE AS SELECT UPPER(CONCAT(i.a, i.k)) AS r FROM inserted AS i;",
+            "CREATE TRIGGER dbo.m12 ON dbo.t AFTER UPDATE AS SELECT DISTINCT CONCAT(i.a, i.k) AS r FROM inserted AS i;",
+            "CREATE TRIGGER dbo.m13 ON dbo.t AFTER UPDATE AS SELECT CONCAT(i.a, i.k) + 'x' AS r FROM inserted AS i;",
         ];
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync(Collation);
@@ -385,7 +657,7 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
         foreach (var definition in definitions)
             errors.Add(await RefusedModules.FirstError(session, definition, token));
 
-        Assert.Equal(["468", "457", "468", "468", "468", "457", null], errors);
+        Assert.Equal(["468", "457", "468", "468", "468", "457", null, "451", "451", "4191", "451", "4191", "446", "456"], errors);
         Assert.Equal(errors, definitions.Select((_, i) => warned.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.m{i}"))));
     }
 }

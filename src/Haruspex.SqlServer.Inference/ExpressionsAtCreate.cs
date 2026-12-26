@@ -143,6 +143,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
             case SelectStatement { QueryExpression: { } query } select:
                 var whole = binder.Bind(query, null, With(select.WithCtesAndXmlNamespaces, names));
                 Query(whole, own: true);
+                collations.Sent(whole, found);
                 clauses.Into(select, whole, found);
                 break;
             case InsertStatement { InsertSpecification: var insert } inserting:
@@ -411,6 +412,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                         .. (specification.OrderByClause?.OrderByElements ?? []).Where(e => !StatementNames.NamesSelectListColumn(specification, e.Expression, collation)),
                     ]);
                 groups.Query(whole, exists, found);
+                collations.Distinct(whole, found);
                 var around = QueryScope.Empty(bound.Parent, bound.Names);
                 Top(specification.TopRowFilter, around, bound);
                 Offset(specification.OffsetClause, around, bound);

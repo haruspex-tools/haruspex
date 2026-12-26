@@ -917,7 +917,7 @@ place, is held to the server's answer (`RefusedConversionObservationTests`).
 doesn't take (8116 and others; `ArgumentTypes`), and `ComparedRefusals` a type such as `xml` in a `DISTINCT`, `ORDER BY` or set operation (421, 305 and others). [Decision 0235](../../docs/decisions/0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md)
 lists where the table is silent and the known gaps, where a refused module is still typed: a type haruspex doesn't know, a constant that can't be converted and others.
 
-`CollationRefusals` finds two strings whose collations conflict where they are compared (468) or combined (457), from each string's collation and how
+`CollationRefusals` finds two strings whose collations conflict where they are compared (468) or combined (457), and what reads a string left without one (451, 4191, 446, 456), from each string's collation and how
 firmly it holds to it (`OperandCollations`, `CollationMeeting`; [decision 0257](../../docs/decisions/0257-strings-whose-collations-conflict-refuse-their-module.md),
 observed: `RefusedCollationObservationTests`).
 

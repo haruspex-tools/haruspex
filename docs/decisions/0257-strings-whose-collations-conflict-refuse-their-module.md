@@ -3,7 +3,8 @@
 **Date:** 26 Dec 2026
 
 **Decision.** Where SQL Server compares two strings of different collations (468), or combines them into one (457), and neither gives way, it
-refuses the whole module when it is created. So each string's collation is followed, with how firmly it holds to it, and the
+refuses the whole module when it is created. Where it makes a string without a collation of the two instead, it refuses the module for most of what reads that
+string (451, 4191, 446, 456). So each string's collation is followed, with how firmly it holds to it, and the
 module is said to be refused, as [decision 0233](0233-an-operator-the-server-refuses-refuses-its-module.md) does for an operator. Nothing is said where either
 collation isn't known.
 
@@ -23,6 +24,21 @@ Two explicit collations that differ are refused with 468 wherever they meet. Two
 `NULLIF`, `UNION`, `EXCEPT`, `INTERSECT`, and functions that look for one string in another, such as `REPLACE`. Where they are combined, by `+`,
 `CASE`, `COALESCE`, `IIF`, `CHOOSE`, `UNION ALL` or a `VALUES` list, they are refused with 457 if neither is national. If one is, the server makes a string without a
 collation. `CONCAT` and `CONCAT_WS` make one whether or not either is national.
+
+**What reads a string without a collation** decides the error, or whether there is one:
+
+- **4191** where it is compared, as an `IS NULL` does too, or given to a function that reads its characters: `UPPER`, `LEN`, `REPLACE`, `MAX` and others.
+- **446** where it is made `varchar`, counted with `DISTINCT` or given to `CHECKSUM`, and for a `SELECT DISTINCT` that has it.
+- **456** where one that isn't national is combined, set in a variable or given to a function that converts it, and **457** where a `varchar` string
+  comes first and none is national: `CONCAT(t.a, t.k) + 'x'` is refused with 456, and `'x' + CONCAT(t.a, t.k)` with 457.
+- **451** for a string the statement returns, sorts by or groups by. The server gives it last, after any other error in the statement.
+- **None** for `COUNT`, `DATALENGTH`, `HASHBYTES`, a cast to a number or a date, and a column that nothing reads. A national one also takes the collation of a `COLLATE`
+  beside it, and may be stored.
+
+Beside a value that is no string, or set in a variable of its type, one that isn't national is refused only where that type needs its collation: the integer types, `float`, `real`, `money`, `smallmoney` and
+`uniqueidentifier` do, and a date, a time, `bit` and `decimal` don't.
+
+A function that wasn't observed with such a string gives nothing that is known, and nothing is said of it.
 
 **`_UTF8`.** Two collations that differ in `_UTF8` alone are taken for one where some of the strings that meet are national, but not everywhere: `REPLACE(t.u, t.v, N'x')` is
 accepted, and `t.u IN (t.v, N'x')` refused. `QUOTENAME`, `STRING_ESCAPE`, `JSON_QUERY` and `JSON_MODIFY` never take two such for different. A cast to `varchar` doesn't bring the difference back where the string was national. So such a pair is said to
@@ -44,9 +60,13 @@ either would give a warning for every module that compares such a column, and th
 - **An `EXCEPT` or an `INTERSECT` whose first query gives `NULL`.** The server converts it, as it doesn't a literal, so it is as firm as what decided. A `NULL`'s type isn't followed here, and the result is taken as unknown.
 - **Two collations that differ in `_UTF8` alone, with a national string among those that meet.** `UNION` and `GREATEST` refuse them (468), and `COALESCE`, `CONCAT` and `UNION ALL`
   make a string without a collation (451).
-- **A string without a collation** (451, 4191, 446, 456). `CONCAT(t.a, t.k)` makes one, and `t.a + t.n` with one of the two national. The server refuses the module
-  for most of what reads such a string, a select list included, by an error that depends on the reader. The module is still typed. Where it holds a conflict after such a reader, the
-  warning names the conflict, and the server the reader's error. The module is refused either way.
+- **Some readers of a string without a collation, which the server refuses:** what an `INSERT`, an `UPDATE` or a `MERGE` stores and an `OUTPUT` returns; what a window sorts or is divided by; `STRING_SPLIT`; `MAX` or `MIN` over a window; an
+  `INTERSECT` or an `EXCEPT` beside a `COLLATE` or a number; a `UNION` whose first query doesn't give it, where the first error depends on more than was observed; and a `CASE` of two columns that
+  conflict before it. The module is still typed.
+- **What comes before a late error.** The server gives 451 after every other error in the statement, 446 for a `SELECT DISTINCT` after every other in its query, and 4191 or 5335 for an `INTERSECT`,
+  an `EXCEPT` or a `UNION` after every other in its queries. One haruspex doesn't look for may be among them, so the message says "error 451, unless it finds another error first". Such an error is a function given too many arguments (174) or a column
+  that two sources have (209). The module is refused either way.
+- **A statement with a `$PARTITION`** gets no 451, since the server creates the module where that function isn't there.
 - **A query with a window function in its `WHERE`, its `HAVING` or an `ON`, and a write with one.** The server refuses it for that (4108) or for the conflict, whichever stands first, so no collation in it is said to conflict.
 - **Which error comes first in an `IN` list or a simple `CASE`** that holds two, where a value read before the conflict is more than a column, a literal or a variable. The warning may
   name another of them than the server does. The module is refused either way.

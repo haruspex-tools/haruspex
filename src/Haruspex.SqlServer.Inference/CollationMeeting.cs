@@ -44,7 +44,7 @@ internal sealed record CollationMeeting(StringCollation? Result, (StringCollatio
             if (differing.Any(d => d.Differs is null))
                 return Unknown;
             return differing.FirstOrDefault(d => d.Differs == true).Other is { } other
-                ? new(strength == CollationStrength.Explicit ? null : new StringCollation(CollationStrength.None, National: national), (held[0], other))
+                ? new(strength == CollationStrength.Explicit ? null : new StringCollation(CollationStrength.None, National: national) { MadeOf = (held[0], other) }, (held[0], other))
                 : new(held[0] with { National = national, OfDatabase = held.All(h => h.OfDatabase), WasNational = held.Any(h => h.WasNational) });
         }
 

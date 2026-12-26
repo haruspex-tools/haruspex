@@ -8,8 +8,8 @@ namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
 /// What SQL Server refuses a module for because two strings it compares (468) or combines (457) have collations that conflict
-/// (<see cref="CollationMeeting"/>). Nothing is said where the collation of either isn't known, nor of a string left without one, which the
-/// server refuses only for what reads it (docs/decisions/0257-strings-whose-collations-conflict-refuse-their-module.md).
+/// (<see cref="CollationMeeting"/>), or because a string left without a collation is read (4191, 446, 456 and 451). Nothing is said where a
+/// collation isn't known, nor of a reader that wasn't observed (docs/decisions/0257-strings-whose-collations-conflict-refuse-their-module.md).
 /// </summary>
 /// <param name="collations">The collations of expressions.</param>
 /// <param name="types">The types of expressions.</param>
@@ -20,7 +20,18 @@ internal sealed class CollationRefusals(OperandCollations collations, OperandTyp
     private const string Compared = "468";
     private const string Combined = "457";
 
+    /// <summary>The functions refused for a string without a collation (4191), whichever of their strings it is.</summary>
+    private static readonly HashSet<BuiltInFunction> Readers =
+    [
+        ScalarFunctions.Len, ScalarFunctions.Upper, ScalarFunctions.Lower, ScalarFunctions.Left, ScalarFunctions.Right, ScalarFunctions.Substring, ScalarFunctions.Reverse, ScalarFunctions.LTrim,
+        ScalarFunctions.RTrim, ScalarFunctions.Trim, ScalarFunctions.Stuff, ScalarFunctions.Replace, ScalarFunctions.Translate, ScalarFunctions.CharIndex, ScalarFunctions.PatIndex, ScalarFunctions.Unicode,
+        ScalarFunctions.Soundex, ScalarFunctions.IsNumeric, AggregateFunctions.Min, AggregateFunctions.Max, AggregateFunctions.StringAgg,
+    ];
+
     private readonly HashSet<QueryScope> windowed = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Whether a <c>$PARTITION</c> was read since the last statement that returns rows.</summary>
+    private bool partitions;
 
     private readonly bool observed = ModuleRefusal.ObservedAt(model.CompatibilityLevel);
 
@@ -31,8 +42,10 @@ internal sealed class CollationRefusals(OperandCollations collations, OperandTyp
     public void Check(TSqlFragment node, QueryScope scope, List<PlacedRefusal> found)
     {
         ArgumentNullException.ThrowIfNull(found);
+        partitions |= node is PartitionFunctionCall;
         if (!observed || RefusesWindow(scope))
             return;
+        Reads(node, scope, found);
         switch (node)
         {
             case BooleanComparisonExpression comparison:
@@ -101,10 +114,15 @@ internal sealed class CollationRefusals(OperandCollations collations, OperandTyp
         var compared = operation is { All: false, BinaryQueryExpressionType: BinaryQueryExpressionType.Union } ? types.Given(QueryChain.Of(set), binder) : null;
         for (var i = 0; i < columns.Count && compared?.Any(q => ComparedRefusals.IsIncomparable(q[i])) != true; i++)
         {
-            // One without a collation may be what the operation is refused for.
-            if (columns[i].Any(OperandCollations.IsNone))
-                return;
             var met = OperandCollations.Together(columns[i]);
+            var none = columns[i].All(c => c is not null) ? columns[i].FirstOrDefault(OperandCollations.IsNone) : null;
+            var unread = none is null ? null : operation.All ? NotCombined(columns[i]) : NotCompared(columns[i], none, operation.BinaryQueryExpressionType);
+            if (unread is var (read, unreadError))
+            {
+                found.Add(new PlacedRefusal(operation, ClauseRefusals.Combined(set), Unread(string.Create(CultureInfo.InvariantCulture, $"{name}, in column {i + 1},"), read, unreadError)));
+                return;
+            }
+
             if (met.Conflict is not { } conflict || Error(met, operation.All ? CollationRule.Combines : CollationRule.Compares) is not { } error)
                 continue;
             found.Add(new PlacedRefusal(operation, ClauseRefusals.Combined(set), Why(name, operation.All ? "combines" : "compares", conflict, error, string.Create(CultureInfo.InvariantCulture, $" in column {i + 1}"))));
@@ -130,6 +148,46 @@ internal sealed class CollationRefusals(OperandCollations collations, OperandTyp
             found.Add(new PlacedRefusal(values.Syntax, values.Syntax.StartOffset + values.Syntax.FragmentLength, Why("VALUES", "combines", conflict, error, string.Create(CultureInfo.InvariantCulture, $" in column {i + 1}"))));
             return;
         }
+    }
+
+    /// <summary>Adds what a statement's own result is refused for, once the statement has nothing else: a string without a collation in it, or in what sorts or groups it (451).</summary>
+    /// <param name="query">The statement's query.</param>
+    /// <param name="found">What is found so far.</param>
+    public void Sent(BoundQuery query, List<PlacedRefusal> found)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(found);
+
+        // It comes after everything else, a window function in a WHERE of any of its queries among them.
+        // A statement with a $PARTITION isn't refused for it, since its function may not be there.
+        var partitioned = partitions;
+        partitions = false;
+        if (!observed || windowed.Count > 0 || partitioned)
+            return;
+        if (query is BoundSpecification { Query: var written, Scope: var scope })
+        {
+            // A TOP beside an OFFSET is refused for that first (10741).
+            if (written is { TopRowFilter: not null, OffsetClause: not null })
+                return;
+
+            // A document of type xml takes any string.
+            var sent = written.ForClause is XmlForClause xml && xml.Options.Any(o => o.OptionKind == XmlForClauseOptions.Type) ? [] : written.SelectElements.OfType<SelectScalarExpression>().Select(e => e.Expression);
+            var read = sent.Concat((written.OrderByClause?.OrderByElements ?? []).Select(e => e.Expression))
+                .Concat((written.GroupByClause?.GroupingSpecifications ?? []).OfType<ExpressionGroupingSpecification>().Select(g => g.Expression));
+            foreach (var expression in read)
+            {
+                if (collations.Of(expression, scope, binder) is { Strength: CollationStrength.None } none)
+                {
+                    found.Add(At(query.Syntax, Unread(FragmentText.OneLine(expression), none, Late("451"))));
+                    return;
+                }
+            }
+        }
+
+        // What a star reads, and a set operation's columns.
+        var columns = query is BoundSpecification { Query.ForClause: not null } ? null : collations.Columns(query, binder);
+        if (columns?.FirstOrDefault(OperandCollations.IsNone) is { } column)
+            found.Add(At(query.Syntax, Unread(string.Create(CultureInfo.InvariantCulture, $"column {columns.Index().First(c => ReferenceEquals(c.Item, column)).Index + 1} of the result"), column, Late("451"))));
     }
 
     /// <summary>Whether a query around is refused for a window function first.</summary>
@@ -161,6 +219,138 @@ internal sealed class CollationRefusals(OperandCollations collations, OperandTyp
         ArgumentNullException.ThrowIfNull(scope);
         if (part is not null && GroupRefusals.Windows(part).Count > 0)
             windowed.Add(scope);
+    }
+
+    /// <summary>Adds what <paramref name="node"/> is refused for because a string it reads has no collation.</summary>
+    private void Reads(TSqlFragment node, QueryScope scope, List<PlacedRefusal> found)
+    {
+        var (value, error) = node switch
+        {
+            BooleanIsNullExpression test => (None(test.Expression), "4191"),
+
+            // A COLLATE over a national one gives it that collation.
+            PrimaryExpression { Collation: not null } collated => (collations.NoneUnder(collated, scope, binder) is { National: false } none ? none : null, "446"),
+
+            // It tests every value but the last, which it combines as a CASE does.
+            CoalesceExpression coalesce when coalesce.Expressions.SkipLast(1).All(e => collations.Of(e, scope, binder) is not null) && coalesce.Expressions.SkipLast(1).Select(None).FirstOrDefault(n => n is not null) is { } tested =>
+                (tested, "4191"),
+            CoalesceExpression coalesce => Alone(coalesce.Expressions),
+            CastCall cast => (OfVarying(cast.DataType) ? None(cast.Parameter) : null, "446"),
+            ConvertCall convert => (OfVarying(convert.DataType) ? None(convert.Parameter) : null, "446"),
+            TryCastCall cast => (OfVarying(cast.DataType) ? None(cast.Parameter) : null, "446"),
+            TryConvertCall convert => (OfVarying(convert.DataType) ? None(convert.Parameter) : null, "446"),
+            FunctionCall { UniqueRowFilter: UniqueRowFilter.Distinct, Parameters: [var counted] } call when Typer.TypingOf(call)?.Function == AggregateFunctions.Count => (None(counted), "446"),
+            FunctionCall { Parameters: [var only] } call when Typer.TypingOf(call)?.Function == ScalarFunctions.Checksum => (None(only), "446"),
+
+            // Not national, one is refused where it is combined, set in a variable or given to a function.
+            BinaryExpression { BinaryExpressionType: BinaryExpressionType.Add } sum when !new[] { sum.FirstExpression, sum.SecondExpression }.Any(e => types.Of(e, scope, binder)?.Type?.Type == BuiltInType.UniqueIdentifier) => NotCombined([collations.Of(sum.FirstExpression, scope, binder), collations.Of(sum.SecondExpression, scope, binder)]) is var (left, order) ? (left, order) : (null, ""),
+            SearchedCaseExpression or SimpleCaseExpression or IIfCall => Alone(OperandCollations.ResultsOf((ScalarExpression)node)),
+            SelectSetVariable { AssignmentKind: AssignmentKind.Equals } set => Converted(set.Expression, types.Of(set.Variable, scope, binder)),
+            SetVariableStatement { AssignmentKind: AssignmentKind.Equals, Expression: { } set } statement => Converted(set, types.Of(statement.Variable, scope, binder)),
+            DeclareVariableElement { Value: { } set } declared => Converted(set, types.OfTarget(declared.DataType)),
+            FunctionCall { Parameters: var given } call when types.Called(call) is { Parameters: var parameters } =>
+                (given.Zip(parameters, (g, p) => Converted(g, types.Of(p.Type)).None).FirstOrDefault(n => n is not null), "456"),
+            FunctionCall { Parameters: [var tried, var instead] } call when Typer.TypingOf(call)?.Function == ScalarFunctions.IsNull =>
+                None(tried) is { National: false } first ? (collations.Of(instead, scope, binder) is null ? null : first, "457") : Converted(instead, types.Of(tried, scope, binder)),
+            FunctionCall { Parameters: [var only, ..] } call when Typer.TypingOf(call)?.Function is { } function && (function == ScalarFunctions.QuoteName || function == ScalarFunctions.JsonValue) =>
+                (None(only) is { National: false } one ? one : null, "456"),
+            FunctionCall { Parameters: [_, var format, ..] } call when Typer.TypingOf(call)?.Function == ScalarFunctions.Format => (None(format) is { National: false } one ? one : null, "456"),
+            FunctionCall { Parameters: [var only] } call when Typer.TypingOf(call)?.Function == ScalarFunctions.Ascii => (None(only) is { National: true } one ? one : null, "457"),
+            ScalarExpression called when Typer.TypingOf(called) is { Function: { } function } && Readers.Contains(function) && Arguments(called) is { } given => (Read(given), "4191"),
+            _ => (null, ""),
+        };
+        if (value is not null)
+            found.Add(At(node, Unread(FragmentText.OneLine(node).TrimEnd(';'), value, error)));
+
+        StringCollation? None(ScalarExpression expression) => collations.Of(expression, scope, binder) is { Strength: CollationStrength.None } none ? none : null;
+
+        // One that isn't national, converted to a type that needs its collation.
+        (StringCollation? None, string Error) Converted(ScalarExpression expression, OperandType? target) =>
+            None(expression) is { National: false } none && OperandCollations.OfType(target) is { } to && (to.Strength != CollationStrength.NoString || to.NeedsCollation == true) ? (none, "456") : (null, "");
+
+        // The one that isn't national among others.
+        (StringCollation? None, string Error) Alone(IEnumerable<ScalarExpression?> values) =>
+            NotCombined([.. values.OfType<ScalarExpression>().Select(v => collations.Of(v, scope, binder))]) is var (none, error) ? (none, error) : (null, "");
+
+        // A COLLATE beside it was seen for two of the functions only.
+        StringCollation? Read(IEnumerable<ScalarExpression> values)
+        {
+            var given = values.Select(v => collations.Of(v, scope, binder)).ToList();
+            return given.Any(g => g is null || g.Strength == CollationStrength.Explicit) ? null : given.FirstOrDefault(OperandCollations.IsNone);
+        }
+
+        static IList<ScalarExpression>? Arguments(ScalarExpression call) => call switch
+        {
+            FunctionCall { JsonParameters.Count: 0, OverClause: null } written => written.Parameters,
+            LeftFunctionCall left => left.Parameters,
+            RightFunctionCall right => right.Parameters,
+            _ => null,
+        };
+
+        bool OfVarying(DataTypeReference target) => types.OfTarget(target) is { Type: { IsString: true, IsNational: false } };
+    }
+
+    /// <summary>
+    /// The first string among those combined that has no collation and isn't national, with the error it is refused with: 457 where a string stands before it and all are strings, none national or with a <c>COLLATE</c>, and else 456. Null where there
+    /// is none, or it isn't known.
+    /// </summary>
+    private static (StringCollation None, string Error)? NotCombined(IReadOnlyList<StringCollation?> given)
+    {
+        if (given.Any(g => g is null or { Strength: CollationStrength.None, National: true }) || given.FirstOrDefault(OperandCollations.IsNone) is not { } none
+            || CollationMeeting.Of([.. given.Where(g => !OperandCollations.IsNone(g))]).Conflict is not null)
+        {
+            return null;
+        }
+
+        // Beside a date or another type that needs no collation, it is taken.
+        if (given.Any(g => g is { Strength: CollationStrength.NoString, NeedsCollation: not true }))
+            return null;
+        var before = given.TakeWhile(g => !OperandCollations.IsNone(g)).ToList();
+        if (given.Any(g => g is { Strength: not CollationStrength.NoString, National: null }))
+            return null;
+        if (before.Count == 0 || given.Any(g => g?.Strength == CollationStrength.NoString || g?.National == true) || before.Any(b => b?.Strength == CollationStrength.Explicit))
+            return (none, "456");
+
+        // A COLLATE after both wasn't observed.
+        return given.Any(g => g?.Strength == CollationStrength.Explicit) ? null : (none, "457");
+    }
+
+    /// <summary>
+    /// What a set operation that compares its rows is refused for in a column with a string without a collation, or null where it is taken or where which error comes first isn't known: beside
+    /// strings without a <c>COLLATE</c>, 4191 for an <c>INTERSECT</c> or an <c>EXCEPT</c>, and 5335 for a <c>UNION</c> whose first query gives it.
+    /// </summary>
+    private static (StringCollation None, string Error)? NotCompared(IReadOnlyList<StringCollation?> column, StringCollation none, BinaryQueryExpressionType operation)
+    {
+        if (column.Any(c => c is null or { Strength: CollationStrength.Explicit or CollationStrength.NoString }))
+            return null;
+        if (operation != BinaryQueryExpressionType.Union)
+            return (none, Late("4191"));
+        return ReferenceEquals(column[0], none) && (none.National == true || column.All(c => c?.National == false)) ? (none, Late("5335")) : null;
+    }
+
+    /// <summary>
+    /// The error a comparison with a string without a collation is refused with, or null where it is taken or wasn't observed: one that isn't national is
+    /// refused beside a <c>COLLATE</c> or a number too, with another error.
+    /// </summary>
+    private static string? NotCompared(TSqlFragment whole, StringCollation none, StringCollation other) => other.Strength switch
+    {
+        // LIKE converts everything to a string, a number too.
+        CollationStrength.NoString when whole is LikePredicate => "4191",
+        CollationStrength.Default or CollationStrength.Column => "4191",
+        CollationStrength.Explicit when none.National == false && whole is BooleanComparisonExpression or LikePredicate or InPredicate { Subquery: null } => "456",
+        CollationStrength.NoString when none.National == false && other.NeedsCollation == true => "456",
+        _ => null,
+    };
+
+    /// <summary>Adds what a <c>SELECT DISTINCT</c> is refused for, after what its query holds: a column that is a string without a collation (446).</summary>
+    /// <param name="query">The query.</param>
+    /// <param name="found">What is found so far.</param>
+    public void Distinct(BoundSpecification query, List<PlacedRefusal> found)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(found);
+        if (observed && !RefusesWindow(query.Scope) && query.Query is { UniqueRowFilter: UniqueRowFilter.Distinct } written && collations.Columns(query, binder)?.FirstOrDefault(OperandCollations.IsNone) is { } none)
+            found.Add(At(written, Unread("DISTINCT", none, Late("446"))));
     }
 
     private void Called(TSqlFragment call, BuiltInFunction function, QueryScope scope, List<PlacedRefusal> found)
@@ -195,12 +385,23 @@ internal sealed class CollationRefusals(OperandCollations collations, OperandTyp
     {
         if (given.Any(g => g is null or { Strength: CollationStrength.NoString }))
             return;
-        var none = given.Any(OperandCollations.IsNone);
+        var none = given.FirstOrDefault(g => g is { Strength: CollationStrength.None, National: not true }) ?? given.FirstOrDefault(OperandCollations.IsNone);
         var met = CollationMeeting.Of([.. given.Where(g => !OperandCollations.IsNone(g))]);
-
-        // One without a collation is what it is refused for, unless two COLLATEs conflict. Two that differ in _UTF8 alone may be one beside such a string that is national.
-        if (met.Conflict is { } conflict && (!none || (met.Explicit && conflict.One.DiffersFrom(conflict.Other, true) == true)))
-            found.Add(At(like, Why(FragmentText.OneLine(like), "compares", conflict, Compared)));
+        if (met.Conflict is { } conflict && (none is null || met.Explicit))
+        {
+            // Two that differ in _UTF8 alone may be one beside a national string without a collation.
+            if (none is null || conflict.One.DiffersFrom(conflict.Other, true) == true)
+                found.Add(At(like, Why(FragmentText.OneLine(like), "compares", conflict, Compared)));
+        }
+        else if (none is not null && given.Any(g => g?.Strength == CollationStrength.Explicit))
+        {
+            if (none.National == false)
+                found.Add(At(like, Unread(FragmentText.OneLine(like), none, "456")));
+        }
+        else if (none is not null)
+        {
+            found.Add(At(like, Unread(FragmentText.OneLine(like), none, "4191")));
+        }
     }
 
     private void Pairs(TSqlFragment whole, IReadOnlyList<(ScalarExpression Left, ScalarExpression Right)> pairs, QueryScope scope, List<PlacedRefusal> found) =>
@@ -221,9 +422,11 @@ internal sealed class CollationRefusals(OperandCollations collations, OperandTyp
                 var none = OperandCollations.IsNone(one) ? one : other;
                 var beside = OperandCollations.IsNone(one) ? other : one;
 
-                // A national one gives way to a COLLATE, and the next is compared. Any other may be what it is refused for.
+                // A national one gives way to a COLLATE, and the next is compared.
                 if (none.National == true && beside.Strength == CollationStrength.Explicit)
                     continue;
+                if ((whole is LikePredicate || !(IsLong(left, scope) || IsLong(right, scope))) && NotCompared(whole, none, beside) is { } error)
+                    found.Add(new PlacedRefusal(at, Compares(whole, right) ?? (at.StartOffset + at.FragmentLength), Unread(FragmentText.OneLine(whole), none, error)));
                 return;
             }
 
@@ -270,7 +473,16 @@ internal sealed class CollationRefusals(OperandCollations collations, OperandTyp
         : rule == CollationRule.CombinesFirst || (rule == CollationRule.Combines && met.Result?.National == false) ? Combined
         : null;
 
+    /// <summary>
+    /// An error the server gives only after every other in the query, the set operation or the statement it is for. One haruspex doesn't look for may be among them, so the message says so
+    /// (observed: <c>RefusedCollationObservationTests</c>).
+    /// </summary>
+    private static string Late(string error) => $"{error}, unless it finds another error first";
+
     private static PlacedRefusal At(TSqlFragment at, ModuleRefusal why) => new(at, at.StartOffset + at.FragmentLength, why);
+
+    private ModuleRefusal Unread(string what, StringCollation none, string error) => none.MadeOf is not var (one, other) ? new($"{what} reads a string without a collation, which SQL Server refuses (error {error})", "give it one with `COLLATE`")
+        : new($"{what} reads a string made of strings of two collations, {Named(one)} and {Named(other)}, which SQL Server refuses (error {error})", "give one of them the other's collation with `COLLATE`");
 
     private ModuleRefusal Why(string what, string does, (StringCollation One, StringCollation Other) conflict, string error, string where = "")
     {
