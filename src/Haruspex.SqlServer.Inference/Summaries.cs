@@ -68,6 +68,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// </summary>
     public bool MasksApply => !Session.MasksAreLifted || RunsAsAnother is not null;
 
+    /// <summary>Which expressions may lose the row they are read for.</summary>
+    public LostRows LostRows { get; } = new(model);
+
     private readonly MaskedReaders maskedReaders = new(model);
 
     /// <summary>A masked column the scalar function <paramref name="function"/> may read (<see cref="MaskedReaders"/>); null when none.</summary>

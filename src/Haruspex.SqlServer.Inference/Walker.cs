@@ -382,12 +382,12 @@ internal sealed partial class Walker
                 return Continue(RolledBack(state, at, $"The ROLLBACK at {at} may have undone what the procedure did to it.").Written(rolledBack: true));
             case DeclareVariableStatement declare:
                 foreach (var element in declare.Declarations.Where(d => d.Value is not null))
-                    state = Assign(state, names.Declarations.Declared(element).Name, typer.AssignedValue(AssignmentKind.Equals, null, null, element.Value, Reading(state), element).Value, definitely: true, at, element.Value);
+                    state = AssignSurely(state, names.Declarations.Declared(element).Name, typer.AssignedValue(AssignmentKind.Equals, null, null, element.Value, Reading(state), element).Value, element.Value, at, element.Value);
                 return Continue(state);
             case SetVariableStatement set when set.CursorDefinition is null && set.Identifier is null && set.Expression is not null:
             {
                 var (value, assigned) = typer.AssignedValue(set.AssignmentKind, set.Variable, null, set.Expression, Reading(state), set);
-                return Continue(Assign(state, Resolved(set.Variable).Name, value, definitely: true, at, assigned));
+                return Continue(AssignSurely(state, Resolved(set.Variable).Name, value, set.Expression, at, assigned));
             }
             case BeginEndBlockStatement block:
                 return Walk(block.StatementList.Statements, state);
@@ -645,6 +645,22 @@ internal sealed partial class Walker
             .Where(t => t.Value is KnownTable)
             .Select(t => KeyValuePair.Create(t.Key, (IReadOnlyList<string>)[.. ((KnownTable)t.Value).Columns.Select(c => c.Name)]))),
         state);
+
+    /// <summary>
+    /// What <c>SET</c>, or a declaration's value, does: it assigns the variable, unless the expression may lose the row it is read for
+    /// (<see cref="LostRows"/>), when the variable may keep what it held, or be NULL where the server runs the function that lost it apart
+    /// (observed: A_set_whose_value_loses_its_row_leaves_the_variable_as_it_was).
+    /// </summary>
+    /// <param name="written">The expression as written, read for what may lose its row.</param>
+    /// <param name="assigned">The expression assigned, a compound assignment's operation included; null when it isn't modelled.</param>
+    private FlowState AssignSurely(FlowState state, LocalName name, Value value, ScalarExpression written, SourceLocation at, ScalarExpression? assigned)
+    {
+        if (typer.MayLoseRow(written, Reading(state)) is not { } lost)
+            return Assign(state, name, value, definitely: true, at, assigned);
+        if (lost.Rule == IrNullRule.FunctionResult && value.Shape is not UnknownShape)
+            value = value.WithNullableBecause([.. value.NullableBecause, lost]);
+        return Assign(state, name, value, definitely: false, at, assigned);
+    }
 
     /// <summary>
     /// Assigns a variable: its type stays its declared one, which the value is converted to, and it is null when the value

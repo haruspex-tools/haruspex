@@ -226,10 +226,12 @@ internal sealed partial class Typer
                     column: $"{name}.{names[i]}"));
         }
 
+        // A row whose expression may lose it is left out, and the others stay (observed: A_values_list_loses_the_row_alone).
+        var kept = table.RowValues.Any(r => MayLoseRow(r, scope) is null);
         return new LocalRelationValues([.. names], [.. values], null)
         {
-            Rows = rows.Count == 1 ? IrCardinality.One : IrCardinality.Many,
-            AtLeastOne = true,
+            Rows = rows.Count > 1 ? IrCardinality.Many : kept ? IrCardinality.One : IrCardinality.AtMostOne,
+            AtLeastOne = kept,
             Widths = [.. names.Select((_, i) => table.RowValues.Select(r => WidthsOf(r.ColumnValues[i], scope)).Aggregate((all, one) => all.Meet(one)))],
             Untyped = [.. names.Select((_, i) => table.RowValues.All(r => IsUntyped(r.ColumnValues[i], scope)))],
             NullLiterals = [.. names.Select((_, i) => table.RowValues.All(r => IsNullLiteral(r.ColumnValues[i])))],

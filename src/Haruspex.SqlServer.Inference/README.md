@@ -2779,6 +2779,13 @@ as a star over the input would, so each keeps its type, its facts and where it c
 non-null), and `FOR JSON PATH` over either is a `FOR JSON` of a derived table's columns. `FOR JSON AUTO` over either is not
 observed, so it is unknown. A `PIVOT` after an `UNPIVOT`, and an `UNPIVOT` after either, read the first as their input.
 
+**A row an `UNPIVOT` loses.** SQL Server takes an `UNPIVOT` of a row that is always there for at least one row, though it may give none, and a
+scalar subquery of it then loses the row that reads it instead of giving NULL (`LostRowObservationTests`, which hold every rule here). It looks
+like a fault of the server's. `LostRows`, in Semantics, says which expressions may do it and gives the observations. A query with one is at
+most one row where it would be exactly one, but an ungrouped aggregate loses nothing to its `FROM` or `WHERE`; a `FOR JSON` or `FOR XML`
+subquery over the lost row is NULL. A `SET` may leave its variable as it was, a declaration leaves NULL, and the `ELSE` arm of an `IF` whose
+condition may lose its row proves nothing. An input that surely reads a table is safe, as the server knows it may be empty.
+
 ## Views
 
 A view of the project (`ViewSummaries`, `Typer.ReadView`) is read from its definition once per document, as a

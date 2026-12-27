@@ -21,7 +21,7 @@ namespace Haruspex.SqlServer.Inference;
 /// </remarks>
 /// <param name="model">The model whose tables' keys and column types are read.</param>
 /// <param name="binder">The binder of the body being read, which says which source a column reads.</param>
-/// <param name="summaries">What the types of expressions are read from, for the warning's count alone, and what each view and function it reads looks up.</param>
+/// <param name="summaries">What the types of expressions are read from, for the warning's count alone, what each view and function it reads looks up, and which expressions may lose a row.</param>
 /// <param name="source">The body being read, which reaches the views and functions asked for what they look up.</param>
 /// <param name="read">How the whole body reads its tables where it is used.</param>
 internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Summaries summaries, SourceSpan source, RowsRead read)
@@ -46,7 +46,10 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         if (!whateverRepeats && counted is CountedAs.Claimed or CountedAs.Plain && rows != IrCardinality.Many && RepeatedBySubquery(query, scope) is not null)
             rows = IrCardinality.Many;
 
-        return Limited(Limited(rows, query.TopRowFilter), query.OffsetClause);
+        rows = Limited(Limited(rows, query.TopRowFilter), query.OffsetClause);
+
+        // A row that is always there may still be lost to a scalar subquery of an UNPIVOT (LostRows).
+        return rows == IrCardinality.One && summaries.LostRows.From(query, query.GroupByClause is null && HasAggregate(query, scope), scope.Bound.Names) ? IrCardinality.AtMostOne : rows;
     }
 
     /// <summary>How many rows <paramref name="query"/> has before its <c>TOP</c> or <c>OFFSET</c>, as <see cref="Of"/> counts them.</summary>
