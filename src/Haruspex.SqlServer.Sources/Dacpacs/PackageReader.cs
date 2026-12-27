@@ -111,12 +111,13 @@ internal static class PackageReader
                 case ModelXml.SqlColumnStoreIndex:
                     ReadKeyScan(element, isColumnstore: true, package.Name, into);
                     break;
-                case ModelXml.SqlIndex when !defined.IsTable(ElementName.Object(Owner(element))):
+                case ModelXml.SqlIndex when IndexedObject(element) is not { } on || !defined.IsTable(on):
                     ReadKeyScan(element, isColumnstore: false, package.Name, into);
                     break;
                 case ModelXml.SqlSecurityPolicy:
-                    foreach (var target in ModelXml.Elements(element, ModelXml.Predicates).SelectMany(p => ModelXml.References(p, ModelXml.TargetObject)))
-                        into.KeyScans.AddPolicy(ElementName.Object(ModelXml.Named(target)), ElementName.Object(ModelXml.Named(element)));
+                    // A predicate whose table the package leaves empty may be of any.
+                    foreach (var predicate in ModelXml.Elements(element, ModelXml.Predicates))
+                        into.KeyScans.AddPolicy(ModelXml.References(predicate, ModelXml.TargetObject).Select(t => ElementName.ObjectOrNull(ModelXml.NameOf(t))).FirstOrDefault(), ElementName.Object(ModelXml.Named(element)));
                     break;
                 case ModelXml.SqlExtendedProperty:
                     if (PackageProperties.Read(element, package.Name, defined) is { } property)
@@ -280,6 +281,14 @@ internal static class PackageReader
     }
 
     /// <summary>
+    /// The table or view an index is of: what its relationship names, or, where the package leaves that empty, as a package of Microsoft's
+    /// <c>msdb</c> does, the first two parts of the index's own name. Null when neither says, so that it may be any.
+    /// </summary>
+    /// <remarks>A table's keys are read by the relationship alone (<see cref="Owner"/>), since a package that leaves it empty leaves the index's columns empty too.</remarks>
+    private static ObjectName? IndexedObject(XElement index) =>
+        ElementName.ObjectOrNull(Owner(index)) ?? (ModelXml.NameOf(index) is { } name && ElementName.Parts(name).Count > 2 ? ElementName.Object(name) : null);
+
+    /// <summary>
     /// A columnstore index, or an index of a view (<see cref="KeyScans"/>). One the package marks as disabled is passed over: the server reads neither
     /// (observed: A_disabled_columnstore_index_or_view_index_leaves_a_lookup_by_key_a_seek).
     /// </summary>
@@ -287,14 +296,15 @@ internal static class PackageReader
     {
         if (ModelXml.IsTrue(index, ModelXml.IsDisabled))
             return;
-        var on = ElementName.Object(Owner(index));
+        var on = IndexedObject(index);
+        var name = ModelXml.Named(index);
         into.KeyScans.AddIndex(
             on,
-            ElementName.Last(ModelXml.Named(index)),
+            ElementName.Last(name),
             ModelXml.IsTrue(index, ModelXml.IsClustered),
             isColumnstore,
             ModelXml.IsTrue(index, ModelXml.IsUnique),
-            PackageLocation.Whole(PackageLocation.File(package, on), 1).Start);
+            PackageLocation.Whole(on is { } of ? PackageLocation.File(package, of) : package + "/" + name, 1).Start);
     }
 
     /// <summary>

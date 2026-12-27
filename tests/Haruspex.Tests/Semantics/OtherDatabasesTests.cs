@@ -70,6 +70,15 @@ public class OtherDatabasesTests
         Assert.Equal(IrCardinality.Many, Rows(plain, Columnstore + Policy));
     }
 
+    /// <summary>As a package of Microsoft's <c>msdb</c> leaves one, whose columns are empty too.</summary>
+    [Fact]
+    public void An_index_of_another_database_whose_table_its_package_leaves_empty_does_not_stop_the_run()
+    {
+        const string empty = """<Element Type="SqlIndex" Name="[dbo].[entry].[ix]"><Relationship Name="ColumnSpecifications"><Entry><Element Type="SqlIndexedColumnSpecification"><Relationship Name="Column"><Entry /></Relationship></Element></Entry></Relationship><Relationship Name="IndexedObject"><Entry /></Relationship></Element>""";
+
+        Assert.Equal(IrCardinality.AtMostOne, Assert.Single(Read("SELECT e.id FROM [$(Other)].dbo.entry AS e WHERE e.id = 7;", Keyed + empty).Objects[0].Results!).Cardinality);
+    }
+
     [Theory]
     [InlineData("SqlServerDdlTrigger", true)]
     [InlineData("SqlDatabaseDdlTrigger", false)]

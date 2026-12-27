@@ -199,6 +199,46 @@ public class KeyScansTests
         Assert.Equal([null, null], Kinds(Index("SqlIndex", "[dbo].[bolt]", "ix", "IsClustered", "IsUnique")));
     }
 
+    /// <summary>An index whose relationships the package leaves empty, as a package of Microsoft's <c>msdb</c> does.</summary>
+    private static string Empty(string type, string name, params string[] properties) =>
+        $"""<Element Type="{type}" Name="{name}">{string.Concat(properties.Select(p => $"""<Property Name="{p}" Value="True" />"""))}<Relationship Name="IndexedObject"><Entry /></Relationship></Element>""";
+
+    /// <summary>The index's own name says what it is of, and where that has no table's name either, it may be any table's or view's.</summary>
+    [Fact]
+    public void A_package_s_index_whose_table_is_left_empty_is_read_by_its_own_name()
+    {
+        var view = TestPackage.View("dbo", "bolts", "SELECT b.code FROM dbo.bolt AS b");
+
+        Assert.Equal([null, null], Kinds(Empty("SqlIndex", "[dbo].[bolt].[ix]", "IsClustered", "IsUnique")));
+        Assert.Equal([KeyScanKind.IndexedView, null], Kinds(view + Empty("SqlIndex", "[dbo].[bolts].[ix]", "IsClustered", "IsUnique")));
+        Assert.Equal([KeyScanKind.Columnstore, null], Kinds(Empty("SqlColumnStoreIndex", "[dbo].[bolt].[cs]")));
+
+        Assert.Equal([KeyScanKind.UnreadIndexedView, KeyScanKind.UnreadIndexedView], Kinds(Empty("SqlIndex", "[dbo].[ix]", "IsClustered", "IsUnique")));
+        Assert.Equal([KeyScanKind.Columnstore, KeyScanKind.Columnstore], Kinds(Empty("SqlColumnStoreIndex", "[dbo].[cs]")));
+
+        // A view's first index is clustered and unique, so one that isn't both comes with another that is.
+        Assert.Equal([null, null], Kinds(Empty("SqlIndex", "[dbo].[ix]", "IsUnique")));
+        Assert.Equal([null, null], Kinds(Empty("SqlColumnStoreIndex", "[dbo].[cs]", "IsDisabled")));
+    }
+
+    /// <summary>Its columns are left empty too, so a unique one is no key: one of no column would say that the table has one row.</summary>
+    [Fact]
+    public void A_package_s_unique_index_whose_table_is_left_empty_is_no_key() =>
+        Assert.Empty(Package(Empty("SqlIndex", "[dbo].[bolt].[ix]", "IsUnique")).FindTable(new ObjectName("dbo", "bolt"))!.UniqueKeys);
+
+    [Theory]
+    [InlineData("""<Relationship Name="TargetObject"><Entry><References Name="[dbo].[bolt]" /></Entry></Relationship>""", false)]
+    [InlineData("""<Relationship Name="TargetObject"><Entry /></Relationship>""", true)]
+    [InlineData("""<Relationship Name="TargetObject"><Entry><References /></Entry></Relationship>""", true)]
+    [InlineData("", true)]
+    public void A_package_s_security_policy_whose_table_is_left_empty_may_filter_any(string target, bool any)
+    {
+        var model = Package($"""<Element Type="SqlSecurityPolicy" Name="[dbo].[guard]"><Relationship Name="Predicates"><Entry><Element Type="SqlSecurityPredicate">{target}</Element></Entry></Relationship></Element>""");
+
+        Assert.Equal(new ObjectName("dbo", "guard"), model.FindTable(new ObjectName("dbo", "bolt"))!.SecurityPolicy);
+        Assert.Equal(any ? new ObjectName("dbo", "guard") : null, model.FindTable(new ObjectName("dbo", "nut"))!.SecurityPolicy);
+    }
+
     [Fact]
     public void A_package_s_indexed_view_counts_unless_its_index_is_marked_disabled_and_for_every_table_without_its_text()
     {

@@ -21,6 +21,10 @@ internal sealed class KeyScans
     private readonly List<ViewText> views = [];
     private readonly List<(WrittenName On, ObjectName Policy)> policies = [];
 
+    /// <summary>What a package lists of a table it doesn't say, which may be any: the first index that would have one scanned, and the first policy.</summary>
+    private KeyScanCause? unplacedIndex;
+    private ObjectName? unplacedPolicy;
+
     /// <summary>Records what <paramref name="statement"/> makes, if it is one of these.</summary>
     /// <param name="statement">A statement at any depth of a script.</param>
     /// <param name="file">Its file.</param>
@@ -54,19 +58,32 @@ internal sealed class KeyScans
     }
 
     /// <summary>Records an index a package lists of a table or a view.</summary>
-    /// <param name="on">The table or view.</param>
+    /// <param name="on">The table or view; null where the package doesn't say, so that it may be any.</param>
     /// <param name="name">The index's name.</param>
     /// <param name="isClustered">Whether it is clustered.</param>
     /// <param name="isColumnstore">Whether it is a columnstore index.</param>
     /// <param name="isUnique">Whether it is unique.</param>
     /// <param name="at">Where it is listed.</param>
-    public void AddIndex(ObjectName on, string name, bool isClustered, bool isColumnstore, bool isUnique, SourceLocation at) =>
-        indexes.Add(new WrittenIndex(new WrittenName(on), name, isClustered, isColumnstore, isUnique, at));
+    public void AddIndex(ObjectName? on, string name, bool isClustered, bool isColumnstore, bool isUnique, SourceLocation at)
+    {
+        if (on is { } of)
+            indexes.Add(new WrittenIndex(new WrittenName(of), name, isClustered, isColumnstore, isUnique, at));
+        else if (isColumnstore)
+            unplacedIndex ??= new KeyScanCause(KeyScanKind.Columnstore, name);
+        else if (isClustered && isUnique)
+            unplacedIndex ??= new KeyScanCause(KeyScanKind.UnreadIndexedView, name);
+    }
 
     /// <summary>Records a table that a package's security policy filters.</summary>
-    /// <param name="on">The table.</param>
+    /// <param name="on">The table; null where the package doesn't say, so that it may be any.</param>
     /// <param name="policy">The policy.</param>
-    public void AddPolicy(ObjectName on, ObjectName policy) => policies.Add((new WrittenName(on), policy));
+    public void AddPolicy(ObjectName? on, ObjectName policy)
+    {
+        if (on is { } of)
+            policies.Add((new WrittenName(of), policy));
+        else
+            unplacedPolicy ??= policy;
+    }
 
     /// <summary>What gives each table its cause, its policy and which of its keys is clustered, from everything read.</summary>
     /// <remarks>
@@ -86,7 +103,7 @@ internal sealed class KeyScans
         var (known, changed, defined) = (ByName(tables), ByName(otherTables), ByName(definedViews));
         var (causes, clusteredCauses) = (new Dictionary<ObjectName, KeyScanCause>(), new Dictionary<ObjectName, KeyScanCause>());
         var viewsNamed = meant.ByName(views, v => v.Name.Name);
-        KeyScanCause? everywhere = null;
+        var everywhere = unplacedIndex;
         foreach (var index in indexes)
         {
             var reading = (DeploymentScripts.IsUnnamed(index.On.Name) ? views : viewsNamed(index.On.Name.Name)).Where(v => index.On.MayBe(v.Name, meant)).ToList();
@@ -126,7 +143,7 @@ internal sealed class KeyScans
         {
             KeyScan = causes.GetValueOrDefault(table.Name) ?? everywhere,
             ClusteredKeyScan = clusteredCauses.GetValueOrDefault(table.Name) ?? everywhere,
-            SecurityPolicy = filtered[table.Name].Select(p => (ObjectName?)p).FirstOrDefault(),
+            SecurityPolicy = filtered[table.Name].Select(p => (ObjectName?)p).FirstOrDefault() ?? unplacedPolicy,
 
             // Of two clustered indexes only one can stand, and a primary key that says neither is made nonclustered beside another, so a key counts as clustered only where it is the
             // one clustered index written (observed: A_primary_key_that_says_neither_is_clustered_unless_the_table_has_another_clustered_index).
