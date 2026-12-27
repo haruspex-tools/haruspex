@@ -71,7 +71,7 @@ internal sealed class KeyScans
     /// <summary>What gives each table its cause, its policy and which of its keys is clustered, from everything read.</summary>
     /// <remarks>
     /// A name written may be a table's that is spelt otherwise, where the database's collation takes the two for one, or isn't known to tell them apart (<see cref="ObjectsMeant"/>).
-    /// Every table it may be loses the claim. That the name is a table's, and so not that of a view the source doesn't define, is taken only from one that it surely is.
+    /// Every table it may be loses the claim. That the name is a table's, and so not that of a view the source doesn't define, is taken only from one that <c>Is</c> says it is.
     /// </remarks>
     /// <param name="meant">Which objects a written name may be.</param>
     /// <param name="tables">The tables the source defines.</param>
@@ -85,10 +85,11 @@ internal sealed class KeyScans
 
         var (known, changed, defined) = (ByName(tables), ByName(otherTables), ByName(definedViews));
         var (causes, clusteredCauses) = (new Dictionary<ObjectName, KeyScanCause>(), new Dictionary<ObjectName, KeyScanCause>());
+        var viewsNamed = meant.ByName(views, v => v.Name.Name);
         KeyScanCause? everywhere = null;
         foreach (var index in indexes)
         {
-            var reading = views.FindAll(v => index.On.MayBe(v.Name, meant));
+            var reading = (DeploymentScripts.IsUnnamed(index.On.Name) ? views : viewsNamed(index.On.Name.Name)).Where(v => index.On.MayBe(v.Name, meant)).ToList();
             var isRead = reading.Any(v => index.On.Is(v.Name.Name, meant));
             foreach (var view in reading)
             {
@@ -181,11 +182,12 @@ internal sealed class KeyScans
 
         public bool MayBe(WrittenName other, ObjectsMeant meant) => MayBe(other.Name, meant) || (!other.IsQualified && other.MayBe(Name, meant));
 
-        /// <summary>Whether the database surely takes the name for <paramref name="other"/>, or for an object of its name in another schema where this one is written without any.</summary>
+        /// <summary>
+        /// Whether the name is taken for <paramref name="other"/>'s, or for that of an object of its name in another schema where this one is written without any. Two that differ
+        /// only in case are taken for one unless the collation is known to tell them apart (<see cref="Sources.WrittenName.Is"/>).
+        /// </summary>
         public bool Is(ObjectName other, ObjectsMeant meant) => DeploymentScripts.IsUnnamed(Name)
-            || (IsSame(Name.Name, other.Name, meant) && (!IsQualified || IsSame(Name.Schema, other.Schema, meant)));
-
-        private static bool IsSame(string one, string another, ObjectsMeant meant) => NameComparison.Folds(one, another) || meant.Names.Compare(one, another) == NameMatch.Same;
+            || (Sources.WrittenName.Is(Name.Name, other.Name, meant.Names) && (!IsQualified || Sources.WrittenName.Is(Name.Schema, other.Schema, meant.Names)));
     }
 
     private sealed record WrittenIndex(WrittenName On, string Name, bool IsClustered, bool IsColumnstore, bool IsUnique, SourceLocation At);

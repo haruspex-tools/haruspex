@@ -136,9 +136,9 @@ internal sealed class SchemaDeclarations
 
     /// <summary>
     /// Each table or view that a statement fails without, with the first such statement (<see cref="Sources.NeededTables"/>): one of them that the source
-    /// doesn't define is in the database all the same.
+    /// doesn't define is in the database all the same. By the names as written, since two that differ in case are two tables where case counts.
     /// </summary>
-    public Dictionary<ObjectName, NameChange> NeededTables { get; } = [];
+    public Dictionary<(string Schema, string Name), NameChange> NeededTables { get; } = [];
 
     /// <summary>What the scripts' own statements may do to an object whose name is written otherwise, through a SQLCMD variable nothing sets.</summary>
     public VariableNames VariableNames { get; } = new();
@@ -473,7 +473,7 @@ internal sealed class SchemaDeclarations
         }
 
         List<NameChange> names = [.. NamesChanged([.. NameChanges, .. SetAside.Where(s => s.IsDoubted(NamesWritten, Names)).Select(s => s.Taken), .. replaced.Changes])];
-        var lacking = Lacking();
+        var lacking = Lacking(meant);
         List<ObjectName> made = [.. Made(names).Union(lacking.Select(l => new ObjectName(l.Schema ?? "dbo", l.Name ?? "")))];
         var named = VariableNames.Changes(Deployed.Values, Names);
         var moved = new Moves(names, Names);
@@ -515,7 +515,7 @@ internal sealed class SchemaDeclarations
             OtherNames = [.. AddedConstraints, .. OtherNames],
             Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Any(n => MayBe(n, a.Name)) || IsReplaced(a) ? a with { Definition = null } : a)],
             DdlTriggers = DdlTriggers,
-            NameChanges = [.. names, .. lacking.Where(IsMistaken)],
+            NameChanges = [.. names, .. Mistaken(lacking, meant)],
             TriggersThroughVariable = [.. VariableNames.On(Triggers, [.. Tables.Keys, .. Views.Keys, .. made], Names)],
             UnreadScripts = [.. UnreadDeployments.Select(u => u.Script)],
         };
@@ -551,21 +551,24 @@ internal sealed class SchemaDeclarations
         new[] { Procedures.Keys, Functions.Keys, Views.Keys, Triggers.Select(t => t.Name) }.SelectMany(n => n).Select(n => n.Schema).Distinct(StringComparer.Ordinal);
 
     /// <summary>The tables and views that a statement needs and the source defines no table, view or synonym for, in the order read.</summary>
-    private List<NameChange> Lacking() =>
-        [.. NeededTables
-            .Where(n => !new IEnumerable<ObjectName>[] { Tables.Keys, Views.Keys, Synonyms.Keys, ConditionalSynonyms.Select(s => s.Name) }.Any(k => k.Any(d => IsOne(n.Key, d))))
-            .Select(n => n.Value)];
+    private List<NameChange> Lacking(ObjectsMeant meant)
+    {
+        var defined = meant.ByName([.. Tables.Keys, .. Views.Keys, .. Synonyms.Keys, .. ConditionalSynonyms.Select(s => s.Name)], n => n);
+        return [.. NeededTables.Where(n => !defined(n.Key.Name).Any(d => IsOne(new ObjectName(n.Key.Schema, n.Key.Name), d))).Select(n => n.Value)];
+    }
 
-    /// <summary>Whether two names are one object's: ignoring case, as every name here is found, or as the database's collation has them.</summary>
-    private bool IsOne(ObjectName a, ObjectName b) => a == b || (Names.Is(a.Schema, b.Schema) && Names.Is(a.Name, b.Name));
+    /// <summary>Whether two names are one object's, as the database's collation has them (<see cref="WrittenName.Is"/>).</summary>
+    private bool IsOne(ObjectName a, ObjectName b) => WrittenName.Is(a.Schema, b.Schema, Names) && WrittenName.Is(a.Name, b.Name, Names);
 
     /// <summary>
-    /// Whether a name without a schema would be taken for another object than the one that a statement needs: any of its name, since the last schema looked
-    /// in is <c>dbo</c>. One of <c>dbo</c> itself is what such a name is taken for, unless the source defines an object of the name in another schema.
+    /// Those of <paramref name="lacking"/> that a name without a schema would be taken for another object than: any that isn't in <c>dbo</c>, since that is the last schema looked
+    /// in. One of <c>dbo</c> itself is what such a name is taken for, unless the source defines an object of the name in another schema.
     /// </summary>
-    private bool IsMistaken(NameChange needed) =>
-        !NameComparison.Folds(needed.Schema ?? "dbo", "dbo")
-        || new IEnumerable<ObjectName>[] { Tables.Keys, Views.Keys, Synonyms.Keys, Functions.Keys }.Any(k => k.Any(n => needed.Name is { } name && MayBe(name, n.Name)));
+    private IEnumerable<NameChange> Mistaken(IEnumerable<NameChange> lacking, ObjectsMeant meant)
+    {
+        var defined = meant.ByName([.. Tables.Keys, .. Views.Keys, .. Synonyms.Keys, .. Functions.Keys], n => n);
+        return lacking.Where(n => !NameComparison.Folds(n.Schema ?? "dbo", "dbo") || defined(n.Name ?? "").Any(d => MayBe(n.Name ?? "", d.Name)));
+    }
 
     /// <summary>The names that a statement gives an object and the source defines no table or view of, which a trigger or a key through a variable may be on too.</summary>
     private List<ObjectName> Made(IEnumerable<NameChange> names) =>

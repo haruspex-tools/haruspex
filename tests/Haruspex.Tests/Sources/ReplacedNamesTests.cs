@@ -230,11 +230,23 @@ public class ReplacedNamesTests
     [InlineData("Latin1_General_100_CI_AI", "café", "dbo", true)]
     [InlineData(null, "café", "dbo", true)]
     [InlineData("Latin1_General_100_CI_AI", "naïve", "dbo", false)]
+    [InlineData("Latin1_General_100_CS_AS", "cafe", "far", false)]
+    [InlineData("Latin1_General_100_CS_AS", "CAFE", "dbo", false)]
+    [InlineData(null, "CAFE", "far", false)]
+    [InlineData(null, "CAFE", "dbo", true)]
     public void A_table_that_a_statement_needs_is_compared_by_the_databases_collation(string? collation, string needed, string defined, bool isDoubted) =>
         Assert.Equal(isDoubted, InferProcedure.InferUnder(collation, "far.look",
             ("look.sql", "CREATE PROCEDURE far.look AS SELECT id FROM cafe;"),
             ("setup.sql", Setup + $"\nCREATE TABLE {defined}.cafe (id int NOT NULL);"),
             ("z.sql", $"CREATE VIEW dbo.other AS SELECT id FROM far.[{needed}];")).Unknowns.Count > 0);
+
+    /// <summary>Where case counts, <c>far.cafe</c> and <c>far.CAFE</c> are two tables, and a statement that needs the one the project defines says nothing of the other.</summary>
+    [Fact]
+    public void Two_spellings_that_statements_need_are_two_tables_where_case_counts() =>
+        Assert.NotEmpty(InferProcedure.InferUnder("Latin1_General_100_CS_AS", "far.look",
+            ("look.sql", "CREATE PROCEDURE far.look AS SELECT id FROM CAFE;"),
+            ("setup.sql", Setup + "\nCREATE TABLE far.cafe (id int NOT NULL);\nGO\nCREATE TABLE dbo.CAFE (id int NOT NULL);"),
+            ("z.sql", "CREATE VIEW dbo.one AS SELECT id FROM far.cafe;\nGO\nCREATE VIEW dbo.two AS SELECT id FROM far.CAFE;")).Unknowns);
 
     /// <summary>A table that a statement needs may be one with a trigger, so a write to it is followed there.</summary>
     [Theory]

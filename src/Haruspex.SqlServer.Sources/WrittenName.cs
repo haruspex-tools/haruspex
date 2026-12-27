@@ -37,6 +37,20 @@ internal static class WrittenName
     };
 
     /// <summary>
+    /// Whether one part of a name, as written, is <paramref name="name"/> for a rule that rests on it: where the collation takes the two for one, and where they
+    /// differ only in case and it isn't known to tell them apart, as every name is found here. Under one where case counts, <c>Bolt</c> is no <c>bolt</c>.
+    /// </summary>
+    /// <param name="written">The part a statement writes.</param>
+    /// <param name="name">The part of the object's own name.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static bool Is(string written, string name, NameComparison names) => names.Compare(written, name) switch
+    {
+        NameMatch.Same => true,
+        NameMatch.Different => false,
+        _ => NameComparison.Folds(written, name),
+    };
+
+    /// <summary>
     /// Whether some value of the variables in <paramref name="pattern"/> may make it <paramref name="name"/>: whether each text around them may be a part of the name, in their order,
     /// the first where it begins and the last where it ends.
     /// </summary>

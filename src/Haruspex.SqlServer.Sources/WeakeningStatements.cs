@@ -171,7 +171,7 @@ internal static class WeakeningStatements
             var timing = inBody || caller ? RedefinitionTiming.AnyTime : deployment ? RedefinitionTiming.Deployment : RedefinitionTiming.AnotherScript;
 
             foreach (var needed in NeededTables.Of(statement, inBody || caller))
-                into.NeededTables.TryAdd(needed, new NameChange(NameSet.Objects, needed.Schema, needed.Name, true, FirstWords(statement), At(statement)) { IsNeeded = true });
+                into.NeededTables.TryAdd((needed.Schema, needed.Name), new NameChange(NameSet.Objects, needed.Schema, needed.Name, true, FirstWords(statement), At(statement)) { IsNeeded = true });
 
             // A database script's own are read with its definitions.
             if (deployment || !topLevel.Contains(statement))

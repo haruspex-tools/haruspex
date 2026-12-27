@@ -62,6 +62,23 @@ public class KeyScansTests
         }
     }
 
+    /// <summary>
+    /// Where case counts, a table <c>dbo.bolt</c> and a view <c>dbo.Bolt</c> can stand side by side, so the index may be of a view that the project doesn't define. Where it isn't known
+    /// to count, the name is taken for the table's.
+    /// </summary>
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", true)]
+    [InlineData("Latin1_General_100_CI_AS", false)]
+    [InlineData(null, false)]
+    public void An_index_on_a_tables_name_in_another_case_is_of_another_object_where_case_counts(string? collation, bool isAnother)
+    {
+        using var folder = new TempDirectory();
+        folder.File("schema.sql", Bolt + "GO\nCREATE UNIQUE CLUSTERED INDEX ix ON dbo.Bolt (qty);");
+        var model = SqlScriptFolder.Read(folder.Path, collation: collation, catalogCollation: collation is null ? null : "DATABASE_DEFAULT").Model;
+
+        Assert.All(model.Tables, t => Assert.Equal(isAnother ? new KeyScanCause(KeyScanKind.UnreadIndexedView, "dbo.Bolt") : null, t.KeyScan));
+    }
+
     [Theory]
     [InlineData("CREATE INDEX ix ON dbo.bolt (qty);")]
     [InlineData("CREATE UNIQUE CLUSTERED INDEX ix ON dbo.bolt (qty);")]
