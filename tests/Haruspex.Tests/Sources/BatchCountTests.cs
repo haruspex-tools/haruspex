@@ -42,7 +42,7 @@ public class BatchCountTests
 
     public static TheoryData<string, int> Refused => new()
     {
-        { "GO x", 4 }, { "GO [x]", 4 }, { "GO -1", 4 }, { "GO +2", 4 }, { "GO 1.5", 4 }, { "GO 0x2", 4 }, { "GO 1e2", 4 }, { "GO $2", 4 }, { "GO '2'", 4 }, { "GO 2;", 4 }, { "GO;", 3 },
+        { "GO x", 4 }, { "GO [x]", 4 }, { "GO -1", 4 }, { "GO +2", 4 }, { "GO 1.5", 4 }, { "GO 0x2", 4 }, { "GO 1e2", 4 }, { "GO $2", 4 }, { "GO '2'", 4 }, { "GO 2;", 4 }, { "GO; 2", 3 }, { "GO; x", 3 }, { "/* c */ GO ;", 12 },
         { "GO 2 3", 4 }, { "GO 2x", 4 }, { "GO 2 /* c */", 4 }, { "GO /* c */ 2", 12 }, { "GO (2)", 4 }, { "GO $(n)", 4 }, { "GO SELECT 3 AS c", 4 },
     };
 

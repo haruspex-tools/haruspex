@@ -119,7 +119,7 @@ internal sealed class ProjectReading
                 otherPlatform = project.OtherPlatform;
             }
 
-            scripts.AddRange(project.Scripts.Select(s => new ScriptFile(s.Path, Path.GetRelativePath(folder, s.Path).Replace('\\', '/'), s.Settings)));
+            scripts.AddRange(project.Scripts.Select(s => new ScriptFile(s.Path, Path.GetRelativePath(folder, s.Path).Replace('\\', '/'), s.Settings, ScriptUse.Project)));
             deployment.AddRange(project.Deployment);
             var name = Path.GetFileName(located);
             foreach (var each in project.References)

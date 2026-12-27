@@ -166,7 +166,7 @@ internal static class DeploymentScripts
         var refused = new List<Diagnostic>();
         IReadOnlyList<CountedBatch> counted = [];
         if (parser.GetTokenStream(new StringReader(sent), out var unsplit) is var tokens && unsplit.Count == 0
-            && BatchSeparators.Read(sent, tokens, file, deployment: true, refused) is { } separators)
+            && BatchSeparators.Read(sent, tokens, file, ScriptUse.Deployment, refused) is { } separators)
         {
             (sent, counted) = (separators.Text, separators.Counted);
         }

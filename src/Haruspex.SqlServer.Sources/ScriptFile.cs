@@ -6,7 +6,8 @@ namespace Haruspex.SqlServer.Sources;
 /// <param name="Path">The file's path.</param>
 /// <param name="Relative">Its path relative to the folder, with <c>/</c> separators.</param>
 /// <param name="Settings">The settings it starts with: a folder's scripts start with the defaults, a project's with its own.</param>
-internal sealed record ScriptFile(string Path, string Relative, ScriptSettings Settings)
+/// <param name="Use">What sends it to the server.</param>
+internal sealed record ScriptFile(string Path, string Relative, ScriptSettings Settings, ScriptUse Use = ScriptUse.Folder)
 {
     /// <summary>A script of a folder, which starts with the default settings.</summary>
     public ScriptFile(string path, string relative)
@@ -63,7 +64,7 @@ internal sealed record ScriptFile(string Path, string Relative, ScriptSettings S
         // What the server would receive from sqlcmd, which an install script written for it needs, parsed batch by batch with
         // QUOTED_IDENTIFIER as the script starts with it and as each SET in it leaves it, which decides whether "x" is a name.
         var received = SqlcmdVariables.Substitute(text);
-        var script = ScriptParser.Parse(received, Relative, Settings.QuotedIdentifier, diagnostics);
+        var script = ScriptParser.Parse(received, Relative, Settings.QuotedIdentifier, Use, diagnostics);
         if (script is null)
             modules.AddUnread(received);
         return script;

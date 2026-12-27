@@ -43,8 +43,9 @@ internal static class ScriptParser
     /// <param name="text">The script's text, as the server receives it.</param>
     /// <param name="file">Its path, which every location names.</param>
     /// <param name="quotedIdentifier">Whether <c>QUOTED_IDENTIFIER</c> is on where it starts.</param>
+    /// <param name="use">What sends it to the server.</param>
     /// <param name="diagnostics">Where each error is added.</param>
-    public static ParsedScript? Parse(string text, string file, bool quotedIdentifier, ICollection<Diagnostic> diagnostics)
+    public static ParsedScript? Parse(string text, string file, bool quotedIdentifier, ScriptUse use, ICollection<Diagnostic> diagnostics)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(diagnostics);
@@ -55,7 +56,7 @@ internal static class ScriptParser
         if (tokenErrors.Count > 0)
             return Parsed(text, file, quotedIdentifier, Place.First, diagnostics) is { } whole ? new ParsedScript(whole, []) : null;
 
-        if (BatchSeparators.Read(text, tokens, file, deployment: false, diagnostics) is not { } separators)
+        if (BatchSeparators.Read(text, tokens, file, use, diagnostics) is not { } separators)
             return null;
 
         var runs = new List<(Place Start, int End, bool QuotedIdentifier)>();
@@ -117,7 +118,7 @@ internal static class ScriptParser
 
     /// <summary>
     /// The batches of a script as sqlcmd splits it at <c>GO</c>: where each starts and ends in the text, and its tokens. What
-    /// follows <c>GO</c> on its line, a count or a comment, is part of the separator (<see cref="BatchSeparators"/>).
+    /// follows <c>GO</c> on its line, a count, a <c>;</c> or a comment, is part of the separator (<see cref="BatchSeparators"/>); a statement there starts the next batch.
     /// </summary>
     private static IEnumerable<(Place Start, int End, List<TSqlParserToken> Tokens)> Batches(IList<TSqlParserToken> tokens, int length)
     {
@@ -141,12 +142,14 @@ internal static class ScriptParser
                 separatorLine = token.Line;
                 batch = [];
             }
-            else if (token.Line == separatorLine && token.TokenType != TSqlTokenType.WhiteSpace)
+            else if (token.Line == separatorLine && token.TokenType is TSqlTokenType.Integer or TSqlTokenType.Semicolon or TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment)
             {
                 ended = token.Offset + token.Text.Length;
             }
             else
             {
+                if (token.TokenType != TSqlTokenType.WhiteSpace)
+                    separatorLine = -1;
                 batch.Add(token);
             }
         }
