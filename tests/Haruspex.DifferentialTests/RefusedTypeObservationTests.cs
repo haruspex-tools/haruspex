@@ -1,7 +1,6 @@
 using System.Globalization;
 using Haruspex.Cli;
 using Haruspex.DifferentialTests.Server;
-using Haruspex.SqlServer.Inference;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
@@ -65,7 +64,7 @@ public class RefusedTypeObservationTests(SqlServerFixture server)
         var (count, seed) = (RefusedTableObservationTests.Setting("HARUSPEX_TABLES_COUNT", 300), RefusedTableObservationTests.Setting("HARUSPEX_TABLES_SEED", 236));
         var maker = new RandomTypes(new Random(seed));
         List<string> made = [.. Enumerable.Range(0, count).Select(_ => maker.Next())];
-        var sure = Sure(made);
+        var (sure, warned) = Said(made);
 
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
@@ -77,29 +76,27 @@ public class RefusedTypeObservationTests(SqlServerFixture server)
         {
             var refused = await RunAsync(session, made[i], token);
             created += refused is null ? 1 : 0;
-            both += refused is null && sure.Contains(i) ? 1 : 0;
-            if (refused is not null && sure.Contains(i))
+            both += refused is null && sure.ContainsKey(i) ? 1 : 0;
+            if (refused is not null && sure.ContainsKey(i))
                 holes.Add($"{refused}: {made[i]}");
+            if (warned.TryGetValue(i, out var said) && !RefusalsSaid.IsRight(made[i], said, refused))
+                holes.Add($"{refused ?? "created"}, not {said}: {made[i]}");
         }
 
-        TestContext.Current.TestOutputHelper?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"seed {seed}: {count} types and sequences, {created} created, {both} of them surely"));
+        TestContext.Current.TestOutputHelper?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"seed {seed}: {count} types and sequences, {created} created, {both} of them surely, and {warned.Count} said to be refused"));
         Assert.True(holes.Count == 0, string.Create(CultureInfo.InvariantCulture, $"seed {seed}, {holes.Count} of {sure.Count}:\n") + string.Join("\n", holes));
         Assert.True(both * 2 > created, string.Create(CultureInfo.InvariantCulture, $"sure of {both} of the {created} created"));
     }
 
-    /// <summary>The places of the types and sequences haruspex takes as created, by the procedures over them it warns of (<see cref="TypeForms.Over"/>).</summary>
-    private static HashSet<int> Sure(List<string> made)
+    /// <summary>The places of the types and sequences haruspex takes as created, and of those it says are refused, with the error. The first by the procedures over them it warns of (<see cref="TypeForms.Over"/>).</summary>
+    private static (Dictionary<int, string> Created, Dictionary<int, string> Refused) Said(List<string> made)
     {
         using var dir = new TempDirectory();
         var over = made.Select((sql, i) => TypeForms.Over(sql, i.ToString(CultureInfo.InvariantCulture))).ToList();
         dir.File("types.sql", string.Join("\nGO\n", [.. RandomTypes.Before, .. made, .. over.Select(o => o.Table).OfType<string>(), .. over.Select(o => o.Procedure)]));
         var project = SqlProject.Load(dir.Path, "Latin1_General_100_CI_AS", compatibilityLevel: 170);
         Assert.Empty(project.Diagnostics);
-        return
-        [
-            .. project.Infer(project.Procedures).Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject)
-                .Select(d => int.Parse(d.Message["dbo.r".Length..d.Message.IndexOf(':', StringComparison.Ordinal)], CultureInfo.InvariantCulture)),
-        ];
+        return (RefusalsSaid.Of(project, 'r'), RefusalsSaid.Of(project, 't'));
     }
 
     /// <summary>Runs a batch, and gives the number of its first error, or null where it has none.</summary>

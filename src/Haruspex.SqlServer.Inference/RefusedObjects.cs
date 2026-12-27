@@ -5,7 +5,7 @@ using Haruspex.SqlServer.Semantics;
 namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
-/// Finds each view, function, procedure and trigger of the project that SQL Server surely refuses to create, for the warning
+/// Finds each view, function, procedure, trigger, table, type and sequence of the project that SQL Server surely refuses to create, for the warning
 /// <see cref="InferenceCodes.RefusedObject"/>, whether or not anything reads it: the project can't be deployed as written, and what
 /// reads such an object is unknown (docs/decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md).
 /// </summary>
@@ -13,6 +13,9 @@ namespace Haruspex.SqlServer.Inference;
 /// An object defined more than once is left out: HAR1002 reports it, and which definition stands isn't known. A view or function
 /// over a refused one is refused too (208), but only because the other doesn't exist, so it is not warned of: fixing the one
 /// that is creates both.
+/// A table over a type or a referenced table the project doesn't have isn't either, for the same reason. A table, type or sequence is left out too
+/// where a later statement changes it, where its script may not run its statement or not leave it there (<see cref="SchemaObject.MayNotStand"/>), and
+/// where a package holds it, which was made from what a server takes.
 /// </remarks>
 internal static class RefusedObjects
 {
@@ -45,6 +48,11 @@ internal static class RefusedObjects
         return model.Views.Select(v => (v.Span, Name: v.Name.ToString(), Kind: "view", Why: Sure(v), Declared: false))
             .Concat(model.Functions.Select(f => (f.Span, Name: f.Name.ToString(), Kind: "function", Why: Sure(f), Declared: false)))
             .Concat(model.Procedures.Select(p => (p.Span, Name: p.Name.ToString(), Kind: "procedure", Why: Sure(p), Declared: summaries.Declared(p.Name) is not null)))
-            .Concat(model.Triggers.Select(t => (t.Span, Name: t.Name.ToString(), Kind: "trigger", Why: Sure(t), Declared: false)));
+            .Concat(model.Triggers.Select(t => (t.Span, Name: t.Name.ToString(), Kind: "trigger", Why: Sure(t), Declared: false)))
+            .Concat(model.Tables.Where(t => IsAsWritten(t) && model.FindTableRedefinition(t.Name) is null).Select(t => (t.Span, Name: t.Name.ToString(), Kind: "table", Why: Sure(t), Declared: false)))
+            .Concat(model.UserTypes.Where(IsAsWritten).Select(t => (t.Span, Name: t.Name.ToString(), Kind: "type", Why: Sure(t), Declared: false)))
+            .Concat(model.Sequences.Where(IsAsWritten).Select(s => (s.Span, Name: s.Name.ToString(), Kind: "sequence", Why: Sure(s), Declared: false)));
+
+        static bool IsAsWritten(SchemaObject defined) => !defined.IsPackaged && defined.MayNotStand is null;
     }
 }

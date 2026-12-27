@@ -43,6 +43,17 @@ All were observed (`A_statement_that_first_names_a_table_the_server_refused_is_d
 Each object in doubt is named, not only the first the server binds. The first may be sound, of a form that isn't on the list, and a later one what
 the server refused (`Any_of_several_names_the_server_did_not_create_may_decide`).
 
+**Tables, types and sequences of the project.** They get HAR2109 too, for an error of their own definition. A list of what is accepted can't name an error, so this is a second list,
+of faults (`RefusedTable`, `RefusedType`), each observed.
+
+- The server goes through a table in stages, not in the text's order, so which of two faults it reports depends on their stages. The stages were
+  taken from the 51 faults in `TableFaults`, in every pair one table can have, and `Of_two_faults_of_a_table_the_server_reports_the_one_listed_and_each_refuses_what_holds_it` holds them.
+- A stage that may hold a fault that isn't modelled ends the search. A length past its range is one (131), as it comes before all the others.
+- A type the project lacks (2715), a foreign key to a table it lacks (1767) and a name that is taken (2714) are left unsaid: the fix is in another file, or the
+  object may be created elsewhere, as [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) has it for a view over a refused one.
+- A table variable, and the table a function returns, is made before any name is resolved, so its fault refuses the module over a missing table too.
+- The columns of a refused table still type what reads it. The table's warning is what says that the project can't be deployed.
+
 **What it costs.** `CreatedModules` answers no wherever a form isn't on its list ([decision 0236](0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md)), so the
 longer message is also given over some sound tables and views, and over every scalar or multi-statement function. It is still true of them. A module with an error of its own over
 any of these loses the HAR2109 warning. It stays unknown to its readers, whose reason says that the server either refuses it or creates it and it fails.
@@ -55,5 +66,5 @@ warning those projects have today is taken away.
 - *Count no view or function at all.* It needs no list, but takes the warning from every module over a plain view.
 - *Say nothing over an object in doubt.* The column is missing whatever the server made of the table, and the reader should hear of it.
 
-**In the code:** `NotFoundColumns`, `CreatedModules` and `AcceptedQueries` in `Haruspex.SqlServer.Inference`, and `Binder.TypesInDoubt` in `Haruspex.SqlServer.Semantics`.
-Tested by `ColumnNotFoundTests` and `RefusedObjectTests`, and observed in `RefusedQueryObservationTests` and `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.
+**In the code:** `NotFoundColumns`, `CreatedModules`, `AcceptedQueries` and `DefinitionRefusals` in `Haruspex.SqlServer.Inference`, and `Binder.TypesInDoubt`, `RefusedTable` and `RefusedType` in `Haruspex.SqlServer.Semantics`.
+Tested by `ColumnNotFoundTests` and `RefusedObjectTests`, and observed in `RefusedQueryObservationTests`, `RefusedTableObservationTests`, `RefusedTypeObservationTests` and `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.

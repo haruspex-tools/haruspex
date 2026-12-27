@@ -409,6 +409,8 @@ public sealed partial class Binder
     /// </summary>
     private sealed class NamesWritten : TSqlFragmentVisitor
     {
+        private readonly HashSet<ColumnReferenceExpression> ofKeys = new(ReferenceEqualityComparer.Instance);
+
         /// <summary>
         /// The types every database has, which an unqualified name in any case means: no schema can have another of one of these names (219;
         /// observed: <c>RefusedExpressionObservationTests.No_type_of_a_system_type_s_name_can_be_created</c>).
@@ -503,8 +505,15 @@ public sealed partial class Binder
 
         public override void Visit(ColumnDefinition node) => Given.Add(node.ColumnIdentifier.Value);
 
+        // A key a body's own table declares is over that table's columns, and one it lacks is a fault of the table (1911), not a name that may be missing.
+        public override void Visit(UniqueConstraintDefinition node) => ofKeys.UnionWith(node.Columns.Select(c => c.Column));
+
+        public override void Visit(IndexDefinition node) => ofKeys.UnionWith(node.Columns.Select(c => c.Column).Concat(node.IncludeColumns));
+
         public override void Visit(ColumnReferenceExpression node)
         {
+            if (ofKeys.Contains(node))
+                return;
             if (keywords.Contains(node))
                 return;
             if (node.ColumnType == ColumnType.Regular && node.MultiPartIdentifier is { Count: > 0 } identifier)

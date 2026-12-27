@@ -155,6 +155,9 @@ internal sealed class SchemaDeclarations
     /// <summary>The names scripts give what no other record holds (<see cref="ScriptCreations.OtherNames"/>).</summary>
     public List<ObjectName> OtherNames { get; } = [];
 
+    /// <summary>The tables a statement gives a unique key after their definition (<see cref="DatabaseModel.GivenKeys"/>).</summary>
+    public List<ObjectName> GivenKeys { get; } = [];
+
     /// <summary>The schemas a script drops and doesn't create after (<see cref="ScriptCreations.DroppedSchemas"/>).</summary>
     public List<string> DroppedSchemas { get; } = [];
 
@@ -513,6 +516,7 @@ internal sealed class SchemaDeclarations
             Sequences = [.. Sequences.Values.Select(AsLeft)],
             Schemas = [.. Schemas.Where(s => !DroppedSchemas.Any(d => MayBe(d, s.Name)))],
             OtherNames = [.. AddedConstraints, .. OtherNames],
+            GivenKeys = GivenKeys,
             Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Any(n => MayBe(n, a.Name)) || IsReplaced(a) ? a with { Definition = null } : a)],
             DdlTriggers = DdlTriggers,
             NameChanges = [.. names, .. Mistaken(lacking, meant)],

@@ -63,7 +63,7 @@ public static class InferenceCodes
     public static DiagnosticCode DeclaredJsonChanged { get; } = new(2108, DiagnosticSeverity.Warning, "A declared JSON parameter the procedure changes");
 
     /// <summary>
-    /// A view, function, procedure or trigger of the project that SQL Server surely refuses to create, with the error it gives and
+    /// A view, function, procedure, trigger, table, type or sequence of the project that SQL Server surely refuses to create, with the error it gives and
     /// what creates it instead (<see cref="RefusedObjects"/>). Reported whether or not anything reads it; what reads it is unknown.
     /// </summary>
     public static DiagnosticCode RefusedObject { get; } = new(2109, DiagnosticSeverity.Warning, "An object SQL Server refuses to create");

@@ -879,7 +879,7 @@ runs. Two names the collation may take for one are unknown in the same way, with
 
 ## Objects the server refuses to create
 
-A view, function, procedure or trigger that SQL Server surely refuses to create gets a warning at its `CREATE`, HAR2109, whether
+A view, function, procedure, trigger, table, type or sequence that SQL Server surely refuses to create gets a warning at its `CREATE`, HAR2109, whether
 or not anything reads it ([decision 0225](../../docs/decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md),
 `RefusedObjects`). The refusals are `ModuleRefusal`'s checks, in the order the server reports them where several apply: a `WITH`
 that names a CTE twice in any body (239); then, for a view or inline function, a column list of another length than the query
@@ -903,6 +903,12 @@ Types, sequences and a package's tables are held to the same
 ([decision 0236](../../docs/decisions/0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md)). A view or inline function is held to a list of its own (`AcceptedQueries`, `AcceptedQuery`; observed: `RefusedQueryObservationTests`), and
 a scalar or multi-statement function is always a doubt ([decision 0260](../../docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)). Columns are checked by name, against every source the definition reads
 and every name it gives, not scope by scope.
+
+A table, table type or table variable is refused for its own definition by `RefusedTable`, which goes through it in the server's stages and stops at the
+first that may hold a fault it doesn't model, and an alias type or sequence by `RefusedType` (observed: `RefusedTableObservationTests`, each fault alone and with
+each other one, and `RefusedTypeObservationTests`;
+[decision 0260](../../docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)). A table variable's fault, and that of the table a function returns,
+refuses the module even over a missing table.
 
 A derived table, CTE or `VALUES` list whose columns aren't each named once, or whose column list doesn't fit, refuses its module
 in every kind, as does a construct the declared level refuses at `CREATE`

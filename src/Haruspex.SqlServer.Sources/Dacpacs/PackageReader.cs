@@ -92,7 +92,7 @@ internal static class PackageReader
                     break;
                 case ModelXml.SqlUserDefinedDataType or ModelXml.SqlUserDefinedType:
                     var userType = UserType(element, package.Name);
-                    into.Define(into.UserTypes, userType.Name, userType, userType.Span.Start);
+                    into.Define(into.UserTypes, userType.Name, userType with { IsPackaged = true }, userType.Span.Start);
                     break;
                 case ModelXml.SqlSynonym when Synonym(element, package.Name, into.Diagnostics) is { } synonym:
                     into.Synonyms.TryAdd(synonym.Name, synonym);
@@ -395,7 +395,7 @@ internal static class PackageReader
     {
         var name = ElementName.Object(ModelXml.Named(element));
         var type = ModelXml.Elements(element, ModelXml.TypeSpecifier).FirstOrDefault() is { } specifier ? TypeSpecifier.Read(specifier) : Model.Sequence.Undeclared;
-        return new Sequence(name, PackageLocation.Whole(PackageLocation.File(package, name), 1), type) { Creation = PackageCreation.OfSequence(element) };
+        return new Sequence(name, PackageLocation.Whole(PackageLocation.File(package, name), 1), type) { Creation = PackageCreation.OfSequence(element), IsPackaged = true };
     }
 
     /// <summary>A synonym, with the name it stands for parsed from its script as written; null, reported, when it doesn't parse.</summary>

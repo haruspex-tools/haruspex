@@ -341,16 +341,18 @@ public partial class RefusedObjectTests
     }
 
     [Theory]
-    [InlineData("CHECK (a = 'x')", 1)]
+    [InlineData("CHECK (a = 'x')", "dbo.p", 468)]
     // The table isn't created, so the procedure is, and fails when it runs.
-    [InlineData("CHECK (a = k)", 0)]
-    [InlineData("c AS a + k", 0)]
-    public void Nothing_is_refused_over_a_table_whose_own_collations_conflict(string part, int warnings)
+    [InlineData("CHECK (a = k)", "dbo.w2", 468)]
+    [InlineData("c AS a + k", "dbo.w2", 457)]
+    public void Only_the_table_is_refused_where_its_own_collations_conflict(string part, string refused, int error)
     {
         var table = $"CREATE TABLE dbo.w2 (a varchar(9) COLLATE Latin1_General_CI_AI NOT NULL, k varchar(9) COLLATE Latin1_General_CS_AS NOT NULL, {part});";
         var (outcome, _) = InKind("procedure", "", "SELECT 1 AS z FROM dbo.w2 AS w WHERE w.a = w.k", "Latin1_General_100_CI_AS", 170, table);
 
-        Assert.Equal(warnings, Refusals(outcome).Count);
+        var warning = Assert.Single(Refusals(outcome)).Message;
+        Assert.StartsWith(refused, warning, StringComparison.Ordinal);
+        Assert.Contains($"(error {error})", warning, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -38,20 +38,17 @@ public static class SurelyCreatedType
             return SurelyCreatedTable.NoSource;
         if (creation.NotRead is { } clause)
             return clause;
-        if (sequence.Type is not { } written || (written.Kind == SqlTypeKind.Named && (SchemaRules.FindUserType(model, written) is not { } alias || !created(alias))))
+        if (TypeOf(model, sequence, created) is null)
             return "its type";
-        if (SchemaRules.ResolveType(model, written)?.Scalar is not { } type || !SurelyCreatedTable.HasValidArguments(type) || Range(type) is not var (least, greatest))
-            return "its type";
-
-        // A start, bound or step past the type's range is refused (11708), as are bounds that hold no start (11703, 11705), no step (11700) or none that fits (11701).
-        var from = creation.Least is { } low ? new BigInteger(low) : least;
-        var to = creation.Greatest is { } high ? new BigInteger(high) : greatest;
-        var step = new BigInteger(creation.Increment ?? 1);
-        var start = creation.Start is { } said ? new BigInteger(said) : step.Sign < 0 ? to : from;
-        if (from < least || to > greatest || from >= to || start < from || start > to || step.IsZero || step < least || step > greatest || BigInteger.Abs(step) > to - from)
-            return "its numbers";
+        if (RefusedType.Of(model, sequence, created) is not null)
+            return "its type or numbers";
         return SurelyCreatedTable.IsFree(model, sequence.Name, sequence) ? null : "a name something else has";
     }
+
+    /// <summary>The built-in type a sequence is of, with arguments the server takes; null where it is of one that may not be there, or none is known.</summary>
+    internal static ScalarType? TypeOf(DatabaseModel model, Sequence sequence, Func<SchemaObject, bool> created) =>
+        sequence.Type is { } written && (written.Kind != SqlTypeKind.Named || (SchemaRules.FindUserType(model, written) is { } alias && created(alias)))
+        && SchemaRules.ResolveType(model, written)?.Scalar is { } type && SurelyCreatedTable.HasValidArguments(type) ? type : null;
 
     /// <summary>Whether a type's name is none a system type has, whatever its schema.</summary>
     /// <param name="type">An alias type or table type.</param>
@@ -62,7 +59,7 @@ public static class SurelyCreatedType
     }
 
     /// <summary>The numbers a sequence of a type may give; null for a type none is of (11702).</summary>
-    private static (BigInteger Least, BigInteger Greatest)? Range(ScalarType type)
+    internal static (BigInteger Least, BigInteger Greatest)? Range(ScalarType type)
     {
         if (type.IsDecimal && type.Scale == 0)
             return (1 - BigInteger.Pow(10, type.Precision), BigInteger.Pow(10, type.Precision) - 1);

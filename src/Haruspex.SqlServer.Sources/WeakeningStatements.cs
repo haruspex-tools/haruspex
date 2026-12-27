@@ -167,6 +167,8 @@ internal static class WeakeningStatements
 
             ReadKeyDisables(statement, At(statement), into);
             into.KeyScans.Read(statement, file);
+            if (KeyGiven(statement) is { } keyed)
+                into.GivenKeys.Add(SyntaxReader.Name(keyed));
             var inBody = bodies.Holds(statement);
             var timing = inBody || caller ? RedefinitionTiming.AnyTime : deployment ? RedefinitionTiming.Deployment : RedefinitionTiming.AnotherScript;
 
@@ -467,6 +469,14 @@ internal static class WeakeningStatements
     /// <summary>A load that writes rows without checking them, which leaves every check of its table as NOCHECK CONSTRAINT ALL does.</summary>
     private static void Unchecked(SchemaObjectName table, SourceLocation at, bool topLevel, SchemaDeclarations into) =>
         into.Enforcement.Add(new Enforcement(NameOf(table), HasSchema(table), false, null, at, into.Enforcement.Count, topLevel, table.DatabaseIdentifier?.Value));
+
+    /// <summary>The table a statement gives a unique key: <c>ALTER TABLE … ADD</c> of one, or <c>CREATE UNIQUE INDEX</c>; null for any other, a filtered index among them, which no foreign key may reference (1776).</summary>
+    private static SchemaObjectName? KeyGiven(TSqlStatement statement) => statement switch
+    {
+        AlterTableAddTableElementStatement { Definition: { } added } alter when added.TableConstraints.Concat(added.ColumnDefinitions.SelectMany(c => c.Constraints)).OfType<UniqueConstraintDefinition>().Any() => alter.SchemaObjectName,
+        CreateIndexStatement { Unique: true, FilterPredicate: null } index => index.OnName,
+        _ => null,
+    };
 
     /// <summary>
     /// A statement that may stop a key being enforced (<see cref="KeyDisable"/>): <c>ALTER INDEX … DISABLE</c>, <c>ALTER TABLE …

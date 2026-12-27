@@ -143,7 +143,7 @@ public class NameComparisonTests
         ["Haruspex.SqlServer.Semantics/ResolvedType.cs"] = (1, System),
         ["Haruspex.SqlServer.Semantics/ScanHint.cs"] = (1, System),
         ["Haruspex.SqlServer.Semantics/StatementNames.cs"] = (4, Guarded),
-        ["Haruspex.SqlServer.Semantics/SurelyCreatedTable.cs"] = (2, Guarded),
+        ["Haruspex.SqlServer.Semantics/TableFacts.cs"] = (2, Guarded),
         ["Haruspex.SqlServer.Semantics/SystemProcedure.cs"] = (1, System),
         ["Haruspex.SqlServer.Semantics/SystemProcedures.cs"] = (1, System),
         ["Haruspex.SqlServer.Semantics/XmlSchemaText.cs"] = (1, Encoding),
