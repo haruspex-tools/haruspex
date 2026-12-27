@@ -11,14 +11,14 @@ namespace Haruspex.SqlServer.Inference;
 /// (docs/decisions/0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md). The typer records each column
 /// it binds, and the coverage pass binds the rest, the clauses the typer never reads for a value: WHERE, ON, HAVING, GROUP BY,
 /// ORDER BY, the conditions of IF, WHILE and CASE, an aggregate's argument, RETURN, and the subqueries in them. Neither changes a
-/// value: a column found here claims nothing, and is only warned of.
+/// value: a column found here claims nothing, and is only warned of. A trigger's body, which nothing walks, is bound on its own.
 /// </summary>
 /// <remarks>
 /// <para>
 /// A warning is given only where the server surely refuses the reference (<see cref="Unresolved.Refusal"/>), and only over sources
 /// whose columns are surely known: a table of the project not named through a synonym, a view, a CTE, a derived table, a table
-/// variable or a temporary table. Over anything else (a table-valued function, <c>inserted</c> and <c>deleted</c>, OUTPUT, MERGE, APPLY,
-/// a table outside the project) nothing is said. A place is warned of once however often it is walked; a caller's temporary
+/// variable, a temporary table, or a trigger's <c>inserted</c> and <c>deleted</c>. Over anything else (a table-valued function, OUTPUT,
+/// MERGE, APPLY, a table outside the project) nothing is said. A place is warned of once however often it is walked; a caller's temporary
 /// table, once for each caller.
 /// </para>
 /// <para>
@@ -33,7 +33,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="callers">The procedures being walked, the outermost first (<see cref="ProcedureCalls"/>'s stack).</param>
 /// <param name="created">What the server surely creates.</param>
 /// <param name="bindings">The run's binders.</param>
-internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<ObjectName>> callers, CreatedModules created, Bindings bindings)
+internal sealed partial class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<ObjectName>> callers, CreatedModules created, Bindings bindings)
 {
     /// <summary>A column the server can't find, where it is read, and what decides when the server refuses it.</summary>
     /// <param name="Column">The binder's resolution: its detail and the error.</param>
@@ -59,7 +59,7 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
             return;
         var sources = column is MissingColumn { Owner: { } owner } ? [owner] : Chain(scope).ToList();
         var module = Of(at);
-        if (sources.Any(s => !Certain(s)))
+        if (sources.Any(s => !Certain(s, module)))
             return;
 
         // A temporary table is the column's when it is the one source the name can be of: its qualifier, or the nearest scope's only source.
@@ -104,10 +104,14 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
         }
     }
 
-    /// <summary>Whether a source's columns are surely those the server sees: not through a synonym, and not a relation of another kind.</summary>
-    private static bool Certain(BoundSource source) => source.Target switch
+    /// <summary>
+    /// Whether a source's columns are surely those the server sees: not through a synonym, and not a relation of another kind.
+    /// <c>inserted</c> and <c>deleted</c> are a trigger's own; an <c>OUTPUT</c>'s are not followed.
+    /// </summary>
+    private static bool Certain(BoundSource source, Owner? module) => source.Target switch
     {
         TableTarget => !source.ThroughSynonym,
+        RelationTarget { Relation: PseudoTable } => module is { Module: Trigger },
         RelationTarget { Relation: CommonTable or DerivedTable or ViewRelation or TableVariable or TemporaryTable or ValuesTable } => true,
         _ => false,
     };
@@ -257,25 +261,23 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
     }
 
     /// <summary>Binds a query that the typer may not read, and checks each of its query specifications.</summary>
-    private void Query(QueryExpression query, QueryScope? outer, NameEnvironment names, Binder binder)
-    {
-        Each(binder.Bind(query, outer, names));
+    private void Query(QueryExpression query, QueryScope? outer, NameEnvironment names, Binder binder) => Each(binder.Bind(query, outer, names), binder);
 
-        void Each(BoundQuery part)
+    /// <summary>Checks each query specification of a bound query.</summary>
+    private void Each(BoundQuery part, Binder binder)
+    {
+        switch (part)
         {
-            switch (part)
-            {
-                case BoundSpecification specification:
-                    Specification(specification.Query, specification.Scope, binder);
-                    break;
-                case BoundSetOperation set:
-                    Each(set.First);
-                    Each(set.Second);
-                    break;
-                case BoundParenthesis parenthesis:
-                    Each(parenthesis.Inner);
-                    break;
-            }
+            case BoundSpecification specification:
+                Specification(specification.Query, specification.Scope, binder);
+                break;
+            case BoundSetOperation set:
+                Each(set.First, binder);
+                Each(set.Second, binder);
+                break;
+            case BoundParenthesis parenthesis:
+                Each(parenthesis.Inner, binder);
+                break;
         }
     }
 
@@ -305,29 +307,41 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
             case UpdateStatement { UpdateSpecification: var update } updating:
                 typer.WithCtes(updating.WithCtesAndXmlNamespaces, at, scope =>
                 {
-                    var bound = binder.BindUpdate(update, scope.Names).Scope;
-                    var checker = new Checker(this, binder, bound);
-                    update.WhereClause?.Accept(checker);
-                    foreach (var reference in update.FromClause?.TableReferences ?? [])
-                        Joins(reference, checker, binder, bound);
-                    foreach (var set in update.SetClauses.OfType<AssignmentSetClause>())
-                        set.NewValue?.Accept(checker);
+                    Update(update, scope.Names, binder);
                     return true;
                 }, _ => false);
                 break;
             case DeleteStatement { DeleteSpecification: var delete } deleting:
                 typer.WithCtes(deleting.WithCtesAndXmlNamespaces, at, scope =>
                 {
-                    var query = new QuerySpecification { FromClause = delete.FromClause ?? new FromClause { TableReferences = { delete.Target } }, WhereClause = delete.WhereClause };
-                    var bound = ((BoundSpecification)binder.Bind(query, null, scope.Names)).Scope;
-                    var checker = new Checker(this, binder, bound);
-                    delete.WhereClause?.Accept(checker);
-                    foreach (var reference in delete.FromClause?.TableReferences ?? [])
-                        Joins(reference, checker, binder, bound);
+                    Delete(delete, scope.Names, binder);
                     return true;
                 }, _ => false);
                 break;
         }
+    }
+
+    /// <summary>The columns an <c>UPDATE</c> reads: its <c>WHERE</c>, its joins and the values it sets.</summary>
+    private void Update(UpdateSpecification update, NameEnvironment names, Binder binder)
+    {
+        var bound = binder.BindUpdate(update, names).Scope;
+        var checker = new Checker(this, binder, bound);
+        update.WhereClause?.Accept(checker);
+        foreach (var reference in update.FromClause?.TableReferences ?? [])
+            Joins(reference, checker, binder, bound);
+        foreach (var set in update.SetClauses.OfType<AssignmentSetClause>())
+            set.NewValue?.Accept(checker);
+    }
+
+    /// <summary>The columns a <c>DELETE</c> reads: its <c>WHERE</c> and its joins.</summary>
+    private void Delete(DeleteSpecification delete, NameEnvironment names, Binder binder)
+    {
+        var query = new QuerySpecification { FromClause = delete.FromClause ?? new FromClause { TableReferences = { delete.Target } }, WhereClause = delete.WhereClause };
+        var bound = ((BoundSpecification)binder.Bind(query, null, names)).Scope;
+        var checker = new Checker(this, binder, bound);
+        delete.WhereClause?.Accept(checker);
+        foreach (var reference in delete.FromClause?.TableReferences ?? [])
+            Joins(reference, checker, binder, bound);
     }
 
     private static bool HasPivot(TableReference reference) => reference switch
@@ -400,7 +414,7 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
     /// <param name="Statements">Its body's statements; null for a view or an inline function, which is a query.</param>
     /// <param name="Deferred">Whether a statement of it can be deferred to when it runs: false for a view or inline function.</param>
     /// <param name="Body">Its text: the statements, or a view's or inline function's query.</param>
-    /// <param name="Module">The module, or null for a file.</param>
+    /// <param name="Module">The module, or null for a file or a DDL trigger, which is in no schema.</param>
     private sealed record Owner(string Name, string Kind, SourceSpan Span, StatementList? Statements, bool Deferred, TSqlFragment? Body, SchemaObject? Module);
 
     /// <summary>
@@ -415,6 +429,7 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(queries);
         ArgumentNullException.ThrowIfNull(refusedObjects);
+        Triggers();
         var reported = document.Unknowns.Select(u => u.At).ToHashSet(StringComparer.Ordinal);
         var places = found
             .Where(f => !reported.Contains(f.Key.At.ToString()))
@@ -495,6 +510,15 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
             return null;
         List<Absent> types = [.. doubted.Select(t => new Absent(t.Name, NotCreated))];
 
+        // A trigger is refused for a table or view that isn't there, or a view it can't be on, before its body is read (8197).
+        if (owner.Module is Trigger trigger)
+        {
+            if ((model.FindTable(trigger.Parent) ?? model.FindReadable(trigger.Parent)) is not { } on || !(on is Table || (on is View && trigger.InsteadOf)))
+                return null;
+            if (!IsThere(on, owner) || refused.Contains(on.Name.ToString()))
+                types.Add(new Absent(on.Name.ToString(), NotCreated));
+        }
+
         if (!owner.Deferred)
         {
             if (owner.Body is not SelectStatement query || Silenced(query, at))
@@ -551,11 +575,23 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
     private static string Because(string names, string? why) => why is null ? names : $"{names}, {why},";
 
     /// <summary>Whether the server surely creates <paramref name="named"/>, a table, view, function or type of the project, before <paramref name="owner"/>.</summary>
-    private bool IsThere(SchemaObject named, Owner owner) => owner.Module is { } module ? created.Before(named, module) : created.ForAFile(named);
+    private bool IsThere(SchemaObject named, Owner owner) => owner.Module is { } module
+        ? created.Before(named, module)
+        : created.ForAFile(named) && !(named.Span.File == owner.Span.File && SourceSpan.InSourceOrder.Compare(named.Span, owner.Span) > 0);
+
+    /// <summary>Where a name without a schema is looked for in a DDL trigger: <c>dbo</c>, whoever runs the statement that fires it (<see cref="FiredTriggers"/>).</summary>
+    private static readonly SchemaSearch DatabaseTriggers = SchemaSearch.Within("dbo");
+
+    private static SchemaSearch SearchOf(Owner owner) => owner switch
+    {
+        { Module: { } module } => SchemaSearch.Within(module),
+        { Kind: "file" } => SchemaSearch.Caller,
+        _ => DatabaseTriggers,
+    };
 
     /// <summary>The types that may refuse a module before its statements do (<see cref="Binder.TypesInDoubt"/>).</summary>
     private IReadOnlyList<(string Name, UserType? Found)> TypesInDoubt(Owner owner, TSqlFragment text) =>
-        bindings.For(owner.Span, owner.Module is { } module ? SchemaSearch.Within(module) : SchemaSearch.Caller).TypesInDoubt(owner.Module, text, named => IsThere(named, owner));
+        bindings.For(owner.Span, SearchOf(owner)).TypesInDoubt(owner.Module, text, named => IsThere(named, owner));
 
     /// <summary>A sentence of the binder's as a clause: <c>The table …</c> and <c>No table …</c> start in lower case.</summary>
     private static string Lowered(string detail) =>
@@ -601,7 +637,12 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
     private bool LevelRefuses(TSqlFragment body) => model.CompatibilityLevel is { } level && Typer.RefusedAtCreate(body, level) is not null;
 
     /// <summary>The module's schema, which a name without one is looked for in; null for a query file.</summary>
-    private static string? SchemaOf(Owner owner) => owner.Kind == "file" ? null : owner.Name.Split('.')[0];
+    private static string? SchemaOf(Owner owner) => owner switch
+    {
+        { Kind: "file" } => null,
+        { Module: { } module } => module.Name.Schema,
+        _ => DatabaseTriggers.Own,
+    };
 
     /// <summary>
     /// The objects a fragment names, in the order SQL Server binds them, that may not be there when the module is created, as a
@@ -613,6 +654,9 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
     {
         foreach (var name in StatementNames.InBindingOrder(named, model, SchemaOf(owner)))
         {
+            // The rows a DML trigger was fired for are always there.
+            if (owner.Module is Trigger && (NameComparison.Folded.Equals(name.Written, "inserted") || NameComparison.Folded.Equals(name.Written, "deleted")))
+                continue;
             Absent? said = name switch
             {
                 { Kind: WrittenObjectKind.Temporary } => temporaries ? new Absent($"the temporary table {name.Written}", null) : null,
@@ -689,6 +733,8 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
             yield return Of(procedure, "procedure", procedure.Span, procedure.Body);
         foreach (var trigger in model.Triggers)
             yield return Of(trigger, "trigger", trigger.Span, trigger.Body);
+        foreach (var trigger in model.DdlTriggers)
+            yield return new Owner(trigger.Name, "trigger", trigger.Span, (trigger.Body as SqlBody)?.Statements, true, (trigger.Body as SqlBody)?.Statements, null);
         foreach (var function in model.Functions)
         {
             yield return function switch

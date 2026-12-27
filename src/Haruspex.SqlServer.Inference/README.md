@@ -778,9 +778,16 @@ A warning is given only where the binder says the server surely refuses the name
 source has, 209 for one two sources of the nearest scope have), and only over sources whose columns are surely known: a table
 of the project not named through a synonym, a view, a CTE, a derived table, a table variable or a temporary table. A name the
 collation may or may not match, a qualifier that names no source (it may be a property of a CLR type's column), a table-valued
-function, `inserted` and `deleted`, `OUTPUT`, `MERGE` and `APPLY` get none, and so does a name with no qualifier that a
+function, `OUTPUT` with its `inserted` and `deleted`, `MERGE` and `APPLY` get none, and so does a name with no qualifier that a
 caller's temporary table may have beside another source. A place reached by several walks is warned of once, and not at all
 where an unknown already names it; a second such column in an expression whose first is an unknown is warned of.
+
+**A trigger's body** is read too, when a statement walked may fire it (`FiredTriggers`), though no walk follows one: nothing it
+does types a result. `NotFoundColumns` binds the names of each of its statements, reached or not, as the server does at CREATE.
+`inserted` and `deleted` have the columns of the trigger's table or view (`Binder.WithChangedRows`), and `UPDATE(column)` is
+looked for there. A DDL trigger has neither, so there each is a table the project lacks. The views and inline functions a trigger
+names are read the same way, as one with a column the server can't find isn't there. With no walk, a temporary table's columns
+aren't known, so nothing is said over one.
 
 **When the server refuses it** depends on deferred name resolution (`tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`): the server binds
 a statement's names in order, its CTEs, then FROM left to right, WHERE left to right, then the select list, an INSERT's rows
@@ -797,6 +804,7 @@ refuses the module at CREATE. So the warning says:
 | A statement that also names a temporary table, a synonym, a table or function the project lacks, a table SQL Server doesn't surely create (`CreatedModules`, [decision 0260](../../docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)), or a view or function it may not have created (one with a column it can't find, one HAR2109 says it refuses, one naming a table that may not be there, or a scalar or multi-statement function naming any column, whose body isn't all read; an unknown alone is no reason) | At CREATE, or when the statement runs: the order is not modelled, and a table outside the project may be there. The message names each such object, as any of them may be the one that isn't there |
 | A query file | Before any of it runs, as `sp_executesql` compiles it whole; a deferred statement when it runs |
 | A module that names a type, an XML schema collection or a linked server the project lacks, anywhere (`StatementNames.Refusing`) | Nothing is said: SQL Server refuses the module for that, and may not give the column's error |
+| A trigger on a table or view SQL Server doesn't surely create | At CREATE, for the column or for that (8197). Nothing is said where the project lacks the table, or an `AFTER` trigger is on a view |
 | A module that names a type of the project SQL Server doesn't surely create, anywhere (`Binder.TypesInDoubt`) | At CREATE, for the column or for that (2715). Nothing is said where the statement also names an object that may not be there |
 | A statement over a temporary table that also names another object that may not be there | Nothing is said: it may fail for that object when it runs |
 
