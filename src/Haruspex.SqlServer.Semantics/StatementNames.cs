@@ -158,6 +158,22 @@ public static class StatementNames
         return reference.MultiPartIdentifier.Identifiers[^1].Value;
     }
 
+    /// <summary>How many parts a table, view or CTE is named by.</summary>
+    /// <param name="table">A reference to it.</param>
+    public static int Parts(NamedTableReference table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        return table.SchemaObject.Count;
+    }
+
+    /// <summary>How many parts a column is named by; none for one that isn't named, such as <c>*</c>.</summary>
+    /// <param name="column">A reference to it.</param>
+    public static int Parts(ColumnReferenceExpression column)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        return column.MultiPartIdentifier?.Count ?? 0;
+    }
+
     /// <summary>
     /// Whether an <c>ORDER BY</c> expression of a query is a column of its select list rather than of a source, or may be: a one-part
     /// name the select list may give a column, or any one-part name where the select list has a star (SQL Server's rule).

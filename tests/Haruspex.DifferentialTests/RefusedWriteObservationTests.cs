@@ -53,7 +53,9 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         GO
         CREATE VIEW dbo.computed AS SELECT a + 0 AS a, bb FROM dbo.k;
         GO
-        CREATE VIEW dbo.united AS SELECT a, bb FROM dbo.k UNION ALL SELECT z, y FROM dbo.k2;
+        CREATE VIEW dbo.united AS SELECT a, n FROM dbo.k UNION ALL SELECT z, id FROM dbo.k2;
+        GO
+        CREATE VIEW dbo.united_binary AS SELECT a, bb FROM dbo.k UNION ALL SELECT z, y FROM dbo.k2;
         GO
         CREATE SYNONYM dbo.to_table FOR dbo.k;
         GO
@@ -65,7 +67,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
     /// <summary>What each write is through; the last five are created whatever is written, and fail when they run.</summary>
     private static readonly string[] Targets =
     [
-        "dbo.plain", "dbo.starred", "dbo.part", "dbo.nested", "dbo.named", "dbo.beside", "dbo.topped", "dbo.paged", "dbo.joined", "dbo.applied", "dbo.paired", "dbo.checked", "dbo.instead", "dbo.versioned",
+        "dbo.plain", "dbo.starred", "dbo.part", "dbo.nested", "dbo.named", "dbo.beside", "dbo.topped", "dbo.joined", "dbo.applied", "dbo.paired", "dbo.instead", "dbo.versioned",
         "dbo.history", "dbo.once", "dbo.grouped", "dbo.computed", "dbo.united",
     ];
 
@@ -84,6 +86,33 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
             $"UPDATE {t} SET a = {v}", $"INSERT {t} (a) VALUES ({v})", $"INSERT {t} (a) SELECT {v}", $"UPDATE q SET a = {v} FROM {t} AS q", $"DELETE dbo.k2 OUTPUT {v} INTO {t} (a)",
             $"MERGE {t} AS w USING dbo.k2 AS s ON s.id = w.a WHEN MATCHED THEN UPDATE SET a = {v} WHEN NOT MATCHED THEN INSERT (a) VALUES (1);", $"MERGE {t} AS w USING dbo.k2 AS s ON s.id = w.a WHEN NOT MATCHED THEN INSERT (a) VALUES ({v});",
         }))], least: 110);
+
+    [Fact]
+    public async Task Nothing_is_said_of_a_write_through_a_view_that_may_not_be_created()
+    {
+        // The server creates each, but of a form that isn't on the list of those surely created (docs/decisions/0260).
+        string[] doubted = ["dbo.paged", "dbo.checked", "dbo.united_binary"];
+        string[] writes =
+        [
+            .. doubted.SelectMany(t => new[]
+            {
+                $"UPDATE {t} SET a = 1 WHERE a = CAST(1 AS date)", $"UPDATE TOP (CAST(1 AS date)) {t} SET a = 1", $"INSERT {t} (a) VALUES (CAST(1 AS date))", $"DELETE {t} WHERE a = CAST(1 AS date)",
+                $"MERGE {t} AS q USING dbo.k2 AS s ON s.id = CAST(1 AS date) WHEN MATCHED THEN DELETE;",
+            }),
+
+            // The server doesn't read what an UPDATE sets through a view of a UNION.
+            "UPDATE dbo.paged SET a = CAST(1 AS date)", "UPDATE dbo.checked SET a = CAST(1 AS date)",
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        foreach (var batch in Schema.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+        string[] definitions = [.. writes.Select((w, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {w}"))];
+        foreach (var definition in definitions)
+            Assert.Equal((definition, "529"), (definition, await RefusedModules.FirstError(session, definition, token)));
+        Assert.Empty(RefusedModules.Warned(Schema, definitions, 170));
+    }
 
     [Fact]
     public async Task A_value_written_through_a_cte_or_derived_table_is_checked_against_the_table_s_column()

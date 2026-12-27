@@ -20,7 +20,6 @@ public partial class RefusedObjectTests
     [InlineData("MERGE @t AS t USING (SELECT 1 AS k) AS s ON t.k = s.k WHEN NOT MATCHED THEN INSERT (i) VALUES (@g); SELECT 5 AS z", "the MERGE's value for i converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.")]
     [InlineData("DELETE FROM @t OUTPUT deleted.d INTO @t (i); SELECT 5 AS z", "the OUTPUT's value for i converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.")]
     [InlineData("RETURN @g", "RETURN @g converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.")]
-    [InlineData("SELECT dbo.half(@g) AS z", "dbo.half's argument @g for @x converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.")]
     [InlineData("SELECT h.z FROM dbo.halves(@d) AS h", "dbo.halves's argument @d for @x converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
     [InlineData("SELECT ISNULL(@n, @g) AS z", "ISNULL(@n, @g) converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.")]
     [InlineData("SELECT CASE WHEN @n = 1 THEN 1 ELSE @d END AS z", "CASE WHEN @n = 1 THEN 1 ELSE @d END converts int to date implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; convert its values to one type.")]
@@ -103,6 +102,8 @@ public partial class RefusedObjectTests
     [InlineData("DECLARE @u TABLE (id int IDENTITY, i int); INSERT INTO @u (id, i) VALUES (1, @g)")]
     [InlineData("DECLARE @u TABLE (r rowversion, i int); INSERT INTO @u (r, i) VALUES (1, @g)")]
     [InlineData("SELECT dbo.half(@g, 1) AS z")]
+    // The function isn't surely created (decision 0260), and then the procedure is.
+    [InlineData("SELECT dbo.half(@g) AS z")]
     [InlineData("WITH c AS (SELECT 1 AS z UNION ALL SELECT @d FROM c) SELECT c.z FROM c")]
     public void A_conversion_after_another_error_isn_t_named_for_it(string body)
     {

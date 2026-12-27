@@ -5,7 +5,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Sources;
 
 /// <summary>
-/// Which of a script's <c>CREATE TABLE</c>, <c>CREATE TYPE</c> and <c>CREATE SEQUENCE</c> statements surely run and leave what they
+/// Which of a script's statements that create a table, type, sequence, view or function surely run and leave what they
 /// create, by what stands around them; what they say themselves is asked elsewhere (<c>SurelyCreatedTable</c>).
 /// </summary>
 /// <remarks>
@@ -82,8 +82,10 @@ internal sealed class ScriptCreations
             for (var place = batch.Statements.Count - 1; place >= 0; place--)
             {
                 var statement = batch.Statements[place];
-                if (Created(statement) is { } name && Doubt(place, stopping, name, stopped, later) is { } doubt)
+                if ((Created(statement) ?? Stops.NameOf(statement)) is { } name && Doubt(place, stopping, name, stopped, later) is { } doubt)
                     doubts[statement] = doubt;
+                else if (statement is AlterViewStatement or AlterFunctionStatement)
+                    doubts[statement] = "an ALTER of its script, which leaves the one before it if it fails";
                 later.UnionWith(SchemaCreations.Of(statement));
             }
         }

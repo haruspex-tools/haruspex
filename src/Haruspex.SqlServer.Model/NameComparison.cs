@@ -271,6 +271,27 @@ public sealed partial class NameComparison
         return [rule == Rule.ByMoreThanCase ? Reduced(trimmed).ToString() : trimmed.ToString().ToUpperInvariant()];
     }
 
+    /// <summary>Whether no two of <paramref name="names"/> may be one name.</summary>
+    /// <param name="names">The names.</param>
+    public bool AllDiffer(IReadOnlyList<string> names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+
+        // Names that fold together may be one, so they needn't be compared by the collation, which is slow for a wide table.
+        if (names.Distinct(Folded).Count() != names.Count)
+            return false;
+        for (var i = 0; i < names.Count; i++)
+        {
+            for (var j = i + 1; j < names.Count; j++)
+            {
+                if (Compare(names[i], names[j]) != NameMatch.Different)
+                    return false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>Whether SQL Server takes <paramref name="a"/> and <paramref name="b"/> for one name under this collation.</summary>
     /// <param name="a">One name, as declared or written, without brackets.</param>
     /// <param name="b">The other.</param>

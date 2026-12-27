@@ -20,9 +20,11 @@ public partial class RefusedObjectTests
             ca AS UPPER(a),
             ci AS CAST(id AS varchar(9)));
         GO
+        CREATE VIEW dbo.wl AS SELECT 'x' AS l;
+        GO
         CREATE VIEW dbo.wv AS SELECT a, 'x' AS l, k COLLATE Latin1_General_CI_AI AS e, k + 'x' AS kx FROM dbo.w;
         GO
-        CREATE FUNCTION dbo.wf (@x varchar(9)) RETURNS TABLE AS RETURN (SELECT @x AS p, k FROM dbo.w);
+        CREATE FUNCTION dbo.wf (@x varchar(9)) RETURNS TABLE AS RETURN (SELECT @x AS p);
         GO
         CREATE FUNCTION dbo.ws (@x varchar(9)) RETURNS varchar(9) AS BEGIN RETURN @x END;
         """;
@@ -76,9 +78,8 @@ public partial class RefusedObjectTests
     [InlineData("ISNULL(w.a, w.k) = w.k", "468")]
     [InlineData("w.a = (SELECT TOP (1) i.k FROM dbo.w AS i)", "468")]
     [InlineData("w.a = (SELECT TOP (1) q.c FROM (SELECT i.k AS c FROM dbo.w AS i) AS q)", "468")]
-    [InlineData("w.a = ANY (SELECT v.kx FROM dbo.wv AS v)", "468")]
-    [InlineData("w.a = ANY (SELECT v.l FROM dbo.wv AS v)", "468")]
-    [InlineData("w.k = ANY (SELECT v.e FROM dbo.wv AS v)", "468")]
+    [InlineData("w.a = ANY (SELECT v.kx FROM (SELECT k + 'x' AS kx FROM dbo.w) AS v)", "468")]
+    [InlineData("w.a = ANY (SELECT v.l FROM dbo.wl AS v)", "468")]
     [InlineData("w.a = ANY (SELECT f.p FROM dbo.wf('x') AS f)", "468")]
     // A difference in _UTF8 alone counts between two strings neither of which is national.
     [InlineData("w.u = w.u0", "468")]
@@ -90,6 +91,20 @@ public partial class RefusedObjectTests
         var (outcome, _) = InKind("procedure", "", $"SELECT 1 AS z FROM dbo.w AS w WHERE {condition}", "Latin1_General_100_CI_AS", 170, Collated);
 
         Assert.Contains($"(error {error})", Assert.Single(Refusals(outcome)).Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    // The server refuses each procedure here (468, 468, 456), but only once the view or function is there, and neither is of a form it surely takes
+    // (decision 0260).
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a = ANY (SELECT v.kx FROM dbo.wv AS v)")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.k = ANY (SELECT v.e FROM dbo.wv AS v)")]
+    [InlineData("SELECT dbo.ws(CONCAT(w.a, w.k)) AS z FROM dbo.w AS w")]
+    public void Strings_that_conflict_over_a_view_or_function_that_may_not_be_there_are_not_warned_of(string body)
+    {
+        var (outcome, reader) = InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Collated);
+
+        Assert.Empty(Refusals(outcome));
+        Assert.Contains(outcome.Expected().Unknowns, u => u.Object == reader);
     }
 
     [Theory]
@@ -190,7 +205,6 @@ public partial class RefusedObjectTests
     [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE CAST(w.id AS smallint) = CONCAT(w.a, w.k)", "456")]
     [InlineData("SELECT ISNULL(w.id, CONCAT(w.a, w.k)) AS z FROM dbo.w AS w", "456")]
     [InlineData("SELECT ISNULL(CONCAT(w.a, w.k), w.on_day) AS z FROM dbo.w AS w", "457")]
-    [InlineData("SELECT dbo.ws(CONCAT(w.a, w.k)) AS z FROM dbo.w AS w", "456")]
     public void A_string_without_a_collation_refuses_the_module_for_what_reads_it(string body, string error)
     {
         var (outcome, _) = InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Collated);

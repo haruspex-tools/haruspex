@@ -43,9 +43,12 @@ public static class TableForms
     [
         .. Structure,
         .. Expressions,
-        .. Values.Select(v => new TableForm(null, $"CREATE TABLE dbo.t (q AS {v}, {Every})", Called)),
-        .. Conditions.Select(c => new TableForm(null, $"CREATE TABLE dbo.t (CHECK ({c}), {Every})", Called)),
+        .. Values.Select(v => new TableForm(null, $"CREATE TABLE dbo.t (q AS {v}, {Every})", Called) { IsDoubted = CallsIt(v) }),
+        .. Conditions.Select(c => new TableForm(null, $"CREATE TABLE dbo.t (CHECK ({c}), {Every})", Called) { IsDoubted = CallsIt(c) }),
     ];
+
+    /// <summary>Whether an expression calls <see cref="Called"/>. The server takes it, and no scalar function is sure to be there.</summary>
+    private static bool CallsIt(string expression) => expression.StartsWith("dbo.f(", StringComparison.Ordinal);
 
     /// <summary>Forms of columns, keys, foreign keys, names and clauses.</summary>
     public static IReadOnlyList<TableForm> Structure { get; } =
@@ -318,6 +321,14 @@ public static class TableForms
         new(1702, $"CREATE TABLE dbo.t ({Columns(1025, "bit")})"),
         new(null, $"CREATE TABLE dbo.t ({Columns(32, "int NOT NULL")}, PRIMARY KEY ({Columns(32, "")}))"),
         new(1904, $"CREATE TABLE dbo.t ({Columns(33, "int NOT NULL")}, PRIMARY KEY ({Columns(33, "")}))"),
+
+        // Names the server doesn't take as they are written.
+        new(102, "CREATE TABLE dbo.t (s varchar(9), c AS [LEN](s))"),
+        new(4145, "CREATE TABLE dbo.t (s varchar(9), CHECK ([LEN](s) > 1))"),
+        new(128, "CREATE TABLE dbo.t (d datetime DEFAULT [GETDATE]())"),
+        new(102, "CREATE TABLE dbo.t (b\U0001D49C int)"),
+        new(null, "CREATE TABLE dbo.t ([b\U0001D49C] int)") { IsDoubted = true },
+        new(102, "CREATE TABLE dbo.t (a int CONSTRAINT b\U0001D49C CHECK (a > 1))"),
     ];
 
     /// <summary>Forms of what a computed column, <c>CHECK</c> or <c>DEFAULT</c> says.</summary>
@@ -382,7 +393,7 @@ public static class TableForms
         new(4936, "CREATE TABLE dbo.t (a int, b AS SUSER_SNAME() PERSISTED)"),
         new(4936, "CREATE TABLE dbo.t (a int, b AS dbo.f(a) PERSISTED)", "CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a END"),
         new(null, "CREATE TABLE dbo.t (a int, b AS dbo.f(a) PERSISTED)", "CREATE FUNCTION dbo.f(@a int) RETURNS int WITH SCHEMABINDING AS BEGIN RETURN @a END") { IsDoubted = true },
-        new(null, "CREATE TABLE dbo.t (a int, b AS dbo.f(a))", "CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a END"),
+        new(null, "CREATE TABLE dbo.t (a int, b AS dbo.f(a))", "CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a END") { IsDoubted = true },
         new(8144, "CREATE TABLE dbo.t (a int, b AS dbo.f(a, 1))", "CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN @a END"),
         new(null, "CREATE TABLE dbo.t (b AS 1/0, a int)"),
         new(207, "CREATE TABLE dbo.t (a int, CHECK (nope > 1))"),

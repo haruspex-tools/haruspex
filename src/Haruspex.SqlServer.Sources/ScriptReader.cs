@@ -174,13 +174,13 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                 procedures.Alter(altered.Name, altered, At(alter), Changed(altered.Name, RedefiningStatement.AlterProcedure, alter));
                 break;
             case CreateFunctionStatement or CreateOrAlterFunctionStatement:
-                var function = ModuleReader.Function((FunctionStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff };
+                var function = ModuleReader.Function((FunctionStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff, MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true };
                 functions.Create(function.Name, function, At(statement), statement is CreateOrAlterFunctionStatement);
                 if (statement is CreateOrAlterFunctionStatement)
                     into.CreatedOrAltered.Add(Changed(function.Name, RedefiningStatement.CreateOrAlterFunction, statement));
                 break;
             case AlterFunctionStatement alter:
-                var alteredFunction = ModuleReader.Function(alter, file) with { AnsiNullsOff = ansiNullsOff };
+                var alteredFunction = ModuleReader.Function(alter, file) with { AnsiNullsOff = ansiNullsOff, MayNotStand = creations?.Doubt(alter), IsGuarded = creations?.IsGuarded == true };
                 functions.Alter(alteredFunction.Name, alteredFunction, At(alter), Changed(alteredFunction.Name, RedefiningStatement.AlterFunction, alter));
                 break;
             case DropProcedureStatement or DropFunctionStatement or DropViewStatement or DropSynonymStatement:
@@ -354,7 +354,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     /// </summary>
     private void ReadView(ViewStatementBody statement)
     {
-        var view = ModuleReader.View(statement, file) with { AnsiNullsOff = ansiNullsOff };
+        var view = ModuleReader.View(statement, file) with { AnsiNullsOff = ansiNullsOff, MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true };
         var kind = statement switch
         {
             AlterViewStatement => RedefiningStatement.AlterView,
