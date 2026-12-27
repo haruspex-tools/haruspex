@@ -370,6 +370,25 @@ public class VectorFromJsonTests
     [InlineData("CREATE TABLE #t (x vector(2) NULL); MERGE shop.spot AS s USING " + Read + " AS r ON s.id = 1 WHEN MATCHED THEN UPDATE SET v = r.x OUTPUT inserted.v INTO #t (x); SELECT x FROM #t;")]
     public void A_vector_an_output_gives_back_as_its_statement_stored_it_is_unknown_where_it_was_not_checked(string body) => Assert.Equal(Unchecked, Typed(Procedure(body), "x"));
 
+    /// <summary>
+    /// A CTE or derived table may give one column of the table two names, and a write to either is given back by both. A name of another
+    /// column keeps its claim.
+    /// </summary>
+    [Theory]
+    [InlineData("WITH s AS (SELECT id, v AS a, v AS b FROM shop.spot) UPDATE s SET a = r.x OUTPUT inserted.b AS x FROM s CROSS JOIN " + Read + " AS r;")]
+    [InlineData("WITH s AS (SELECT id, v AS a, v AS b FROM shop.spot) INSERT s (id, a) OUTPUT inserted.b AS x SELECT 1, x FROM " + Read + ";")]
+    [InlineData("WITH s AS (SELECT id, v AS a, v AS b FROM shop.spot) MERGE s USING " + Read + " AS r ON s.id = 1 WHEN MATCHED THEN UPDATE SET a = r.x OUTPUT inserted.b AS x;")]
+    [InlineData("UPDATE s SET a = r.x OUTPUT inserted.b AS x FROM (SELECT id, v AS a, v AS b FROM shop.spot) AS s CROSS JOIN " + Read + " AS r;")]
+    public void A_vector_an_output_gives_back_by_another_name_of_the_column_written_is_unknown(string body) => Assert.Equal(Unchecked, Typed(Procedure(body), "x"));
+
+    /// <inheritdoc cref="A_vector_an_output_gives_back_by_another_name_of_the_column_written_is_unknown"/>
+    [Theory]
+    [InlineData("WITH s AS (SELECT id, v AS a, w AS b FROM shop.spot) UPDATE s SET a = r.x OUTPUT inserted.b AS x FROM s CROSS JOIN " + Read + " AS r;")]
+    [InlineData("WITH s AS (SELECT id, v AS a, w AS b FROM shop.spot) INSERT s (id, a) OUTPUT inserted.b AS x SELECT 1, x FROM " + Read + ";")]
+    [InlineData("WITH s AS (SELECT id, v AS a, w AS b FROM shop.spot) MERGE s USING " + Read + " AS r ON s.id = 1 WHEN MATCHED THEN UPDATE SET a = r.x OUTPUT inserted.b AS x;")]
+    [InlineData("UPDATE s SET a = r.x OUTPUT inserted.b AS x FROM (SELECT id, v AS a, w AS b FROM shop.spot) AS s CROSS JOIN " + Read + " AS r;")]
+    public void A_vector_an_output_gives_back_of_another_column_than_the_one_written_keeps_its_dimensions(string body) => Assert.Equal("2", Typed(Procedure(body), "x"));
+
     /// <summary>An INSERT of the rows a nested write's OUTPUT gives isn't followed, so nothing is claimed of a procedure with one.</summary>
     [Theory]
     [InlineData("INSERT @t (x) SELECT d.v")]

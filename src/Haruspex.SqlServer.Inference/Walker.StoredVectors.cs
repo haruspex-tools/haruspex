@@ -30,11 +30,15 @@ internal sealed partial class Walker
             return inserted;
 
         var written = typer.WithCtes(with, Reading(before), scope => VectorsWritten(spec, columns, scope, at).ToList(), why => [(null, Value.Unknown(why))]);
-        Value After(Value declared, string column) => IsVector(declared.Shape)
-            && written.Where(w => w.Column is not { } name || model.Names.Compare(column, name) != NameMatch.Different).Select(w => Unchecked(declared.Shape, w.Value)).FirstOrDefault(why => why is not null) is { } passed
+
+        // Two of a CTE's names may be of one column of the table, so what is written by either is given back by both.
+        bool Gives(WrittenColumn column, string? name) => name is null
+            || columns.Any(c => ReferenceEquals(c.Column, column.Column) && model.Names.Compare(c.Name, name) != NameMatch.Different);
+        Value After(Value declared, WrittenColumn column) => IsVector(declared.Shape)
+            && written.Where(w => Gives(column, w.Column)).Select(w => Unchecked(declared.Shape, w.Value)).FirstOrDefault(why => why is not null) is { } passed
             ? Value.Unknown(passed)
             : declared;
-        return inserted with { Values = [.. values.Select((v, i) => After(v, columns[i].Name))] };
+        return inserted with { Values = [.. values.Select((v, i) => After(v, columns[i]))] };
     }
 
     /// <summary>
