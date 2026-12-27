@@ -25,6 +25,12 @@ internal sealed record KnownTable(LocalName Name, EquatableArray<TempColumn> Col
     /// </remarks>
     public EquatableArray<UniqueKey> Keys { get; init; } = [];
 
+    /// <summary>
+    /// How many rows it may hold here. A <c>DELETE</c> or <c>TRUNCATE</c> takes none off, since a <c>ROLLBACK</c> brings the rows
+    /// back (observed: Rows_a_rollback_brings_back_are_beside_the_ones_inserted_after_it).
+    /// </summary>
+    public HeldRows Held { get; init; }
+
     /// <summary>The table with <paramref name="added"/> among its keys, unless it names a column the table lacks, which SQL Server refuses.</summary>
     public KnownTable WithKey(UniqueKey added) =>
         added.Columns.All(c => IndexOf(c) >= 0) ? this with { Keys = [.. Keys, added] } : this;

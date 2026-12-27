@@ -94,7 +94,7 @@ internal sealed partial class Walker
             return Blocked(insert);
 
         // Into a permanent table: what its triggers may return (FiredTriggers), then the rows of its OUTPUT, if it has one.
-        var fired = followsCalls ? summaries.Triggers.Check(written, binder, DmlEvents.Insert, at) : Fired.None;
+        var fired = followsCalls ? summaries.Triggers.Check(written, binder, DmlEvents.Insert, at) : Fired.None with { Unseen = written.Objects.Count > 0 };
         if (fired.Why is not null)
         {
             blocker ??= fired.Why;
@@ -429,6 +429,9 @@ internal sealed partial class Walker
             }
         }
 
+        // A trigger that the source doesn't have may insert into any of them. Only the count of rows, which no claim rests on, takes that in.
+        if (fired.Unseen)
+            state = state.WithAnyRows();
         if (fired.EndsTransaction)
             state = state.EndedByTrigger();
         return fired.RollsBack is { } rollback

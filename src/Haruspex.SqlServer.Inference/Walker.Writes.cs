@@ -49,7 +49,7 @@ internal sealed partial class Walker
         // reaching CATCH (Walker.Receiving.cs).
         if (FailsWhenRun(spec, target, state))
             return Outcome.Ends;
-        var fired = followsCalls ? summaries.Triggers.Check(target, binder, events, at) : Fired.None;
+        var fired = followsCalls ? summaries.Triggers.Check(target, binder, events, at) : Fired.None with { Unseen = target.Objects.Count > 0 };
         if (fired.Why is not null)
         {
             blocker ??= fired.Why;

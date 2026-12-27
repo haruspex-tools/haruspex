@@ -80,7 +80,7 @@ internal sealed partial class Typer
 
         return state.Temp(name) switch
         {
-            KnownTable known => new LocalRelationValues([.. known.Columns.Select(c => c.Name)], [.. known.Columns.Select(c => c.Read)], null) { Keys = [.. TemporaryKeys(known)] },
+            KnownTable known => new LocalRelationValues([.. known.Columns.Select(c => c.Name)], [.. known.Columns.Select(c => c.Read)], null) { Keys = [.. TemporaryKeys(known)], CommittedRows = known.Held.AsRead() },
             UnknownTable unknown => LocalRelationValues.Unknown(unknown.Why),
             AbsentTable absent => LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.UnresolvedTable, $"{name} was dropped at {absent.At}, so it is not there to read.", absent.At)),
 
@@ -117,6 +117,7 @@ internal sealed partial class Typer
     private static LocalRelationValues AsWritten(LocalName name, LocalRelationValues declared, FlowState state, DeclaredTable table) =>
         declared is not { Names: { } columns, Values: { } values } ? declared : declared with
         {
+            CommittedRows = state.HeldBy(name).AsRead(),
             Values = [.. columns.Select((c, i) =>
             {
                 var key = new ColumnSlot(name, c);

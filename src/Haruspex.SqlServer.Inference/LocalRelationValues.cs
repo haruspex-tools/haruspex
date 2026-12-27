@@ -26,7 +26,7 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
 
     /// <summary>
     /// How many rows the query of a derived table, CTE, view or inline function returns were every row read committed
-    /// (<see cref="Row.CommittedRows"/>), for the warning HAR2111 alone: no claim rests on it.
+    /// (<see cref="Row.CommittedRows"/>), or a temporary table or table variable holds where it is read (<see cref="HeldRows"/>), for the warning HAR2111 alone: no claim rests on it.
     /// </summary>
     public IrCardinality CommittedRows { get; init; } = IrCardinality.Many;
 

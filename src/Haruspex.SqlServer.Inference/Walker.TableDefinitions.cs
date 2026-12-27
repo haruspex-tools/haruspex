@@ -37,7 +37,7 @@ internal sealed partial class Walker
         var definition = SyntaxReader.Declared(name.Text, create.Definition, source.Within(create));
         return definition.Columns.Any(c => c.IsColumnSet)
             ? WithColumnSet(name, At(create))
-            : new KnownTable(name, [.. definition.Columns.Select(c => Fresh(definition, c, name, c.IsIdentity, null))]) { Keys = definition.UniqueKeys };
+            : new KnownTable(name, [.. definition.Columns.Select(c => Fresh(definition, c, name, c.IsIdentity, null))]) { Keys = definition.UniqueKeys, Held = HeldRows.None };
     }
 
     private static UnknownTable WithColumnSet(LocalName name, SourceLocation at) =>

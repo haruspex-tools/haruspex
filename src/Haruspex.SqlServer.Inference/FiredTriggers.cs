@@ -66,7 +66,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         {
             var resolved = binder.ResolveWritten(written);
             if (resolved.Count == 0)
-                Warn(written, at);
+                Warn(written, at, visited);
             foreach (var name in resolved)
             {
                 if (Reaches(name, events, binder, at, visited) is { } why)
@@ -98,12 +98,13 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         return new(null, [.. visited.OfType<TriggerVisit>().Select(v => v.Trigger)], rollback?.At, visited.OfType<EndVisit>().Any())
         {
             RollbackRefused = rollback?.Refused,
+            Unseen = visited.OfType<UnseenVisit>().Any(),
         };
     }
 
     /// <summary>Warns of a name written that resolves to nothing, as written, by its canonical subject (<see cref="Subject(ObjectName)"/>).</summary>
-    private void Warn(SchemaObjectName written, SourceLocation at) =>
-        Warn(FragmentText.OneLine(written), string.Join('.', written.Identifiers.Select(i => i.Value)), at);
+    private void Warn(SchemaObjectName written, SourceLocation at, HashSet<Visit> visited) =>
+        Warn(FragmentText.OneLine(written), string.Join('.', written.Identifiers.Select(i => i.Value)), at, visited);
 
     /// <summary>
     /// What a config file acknowledges a warning about <paramref name="name"/> by: its parts joined by dots, without brackets, as
@@ -113,8 +114,9 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     private static string Subject(ObjectName name) => name.Database is { } database ? $"{database}.{name.Schema}.{name.Name}" : $"{name.Schema}.{name.Name}";
 
     /// <summary>Warns, once for each subject, of an object written that the project doesn't define: <paramref name="name"/> as the message shows it.</summary>
-    private void Warn(string name, string subject, SourceLocation at)
+    private void Warn(string name, string subject, SourceLocation at, HashSet<Visit> visited)
     {
+        visited.Add(new UnseenVisit());
         if (warned.Add(subject))
         {
             warnings.Add(InferenceCodes.UndefinedWriteTarget.At(
@@ -135,7 +137,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
                 return null;
             var objects = binder.ResolveWritten(synonym);
             if (objects.Count == 0)
-                Warn($"{name} (a synonym for {synonym.For})", Subject(name), at);
+                Warn($"{name} (a synonym for {synonym.For})", Subject(name), at, visited);
             foreach (var target in objects)
             {
                 if (Reaches(target, events, binder, at, visited) is { } why)
@@ -149,7 +151,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         var table = model.FindTable(name) is not null || model.FindTableRedefinition(name) is not null;
         if (view is null && !table)
         {
-            Warn(name.ToString(), Subject(name), at);
+            Warn(name.ToString(), Subject(name), at, visited);
             return null;
         }
 
@@ -201,7 +203,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
             foreach (var read in DmlTarget.Underneath(view.Query, model.Names))
             {
                 if (binder.ResolveWritten(read).Count == 0)
-                    Warn(read, at);
+                    Warn(read, at, visited);
                 foreach (var below in binder.ResolveWritten(read))
                 {
                     if (Reaches(below, remaining, binder, at, visited) is { } why)
@@ -330,7 +332,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         {
             var resolved = binder.ResolveWritten(written);
             if (resolved.Count == 0)
-                Warn(written, at);
+                Warn(written, at, visited);
             foreach (var name in resolved)
             {
                 if (Reaches(name, events, binder, at, visited) is { } why)
@@ -413,6 +415,9 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
 
     /// <summary>A table or view written as these statements, whose triggers for them were followed.</summary>
     private sealed record WriteVisit(ObjectName Target, DmlEvents Events) : Visit;
+
+    /// <summary>A name written that the project doesn't define, whose triggers can't be seen.</summary>
+    private sealed record UnseenVisit : Visit;
 
     /// <summary>A procedure called from a trigger's body, or from one it calls, whose statements were followed.</summary>
     private sealed record CallVisit(ObjectName Procedure) : Visit;

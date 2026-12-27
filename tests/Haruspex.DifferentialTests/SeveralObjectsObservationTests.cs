@@ -98,4 +98,42 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     [InlineData("SELECT x.id, l.n FROM #line AS l CROSS APPLY (SELECT TOP (1) i.id FROM #item AS i WHERE i.id = l.item_id) AS x ORDER BY l.n", """{"id":1,"l":[{"n":1},{"n":2},{"n":3}]},{"id":2,"l":[{"n":4}]}""")]
     public async Task Auto_writes_one_object_for_each_row_of_its_outermost_table_that_stays_the_same(string query, string text) =>
         Assert.EndsWith($": {text}", (await Run($"{query} FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;")).ToString(), StringComparison.Ordinal);
+
+    // ---- a body's own table filled once -------------------------------------------------------------------------------
+
+    /// <summary>What a body's own table holds, on SQL Server 2025 RTM-CU10: <paramref name="rows"/> of them, once its statements have run.</summary>
+    private async Task Holds(string statements, string table, int rows, params string[] objects) =>
+        Assert.Equal($"n: {rows}", (await ObservedCall.Run(server, objects, $"SET NOCOUNT ON; {statements} SELECT COUNT(*) AS n FROM {table};", errorsAsMessages: false)).ToString());
+
+    [Theory]
+    [InlineData("CREATE TABLE #t (n int NULL); INSERT #t (n) SELECT SUM(o.object_id) FROM sys.objects AS o WHERE 1 = 0;", "#t")]
+    [InlineData("SELECT SUM(o.object_id) AS n INTO #t FROM sys.objects AS o WHERE 1 = 0;", "#t")]
+    [InlineData("CREATE TABLE #t (n int NOT NULL DEFAULT 3); INSERT #t DEFAULT VALUES;", "#t")]
+    [InlineData("DECLARE @t TABLE (n int NULL); INSERT @t (n) SELECT COUNT(*) FROM sys.objects AS o;", "@t")]
+    public Task A_table_filled_once_by_a_query_of_one_row_holds_one(string statements, string table) => Holds(statements, table, 1);
+
+    /// <summary>Rolled back to a savepoint, since the call runs in a transaction of the test's own.</summary>
+    [Theory]
+    [InlineData("SAVE TRAN before; DELETE #t; ROLLBACK TRAN before;")]
+    [InlineData("SAVE TRAN before; TRUNCATE TABLE #t; ROLLBACK TRAN before;")]
+    [InlineData("SAVE TRAN before; EXEC (N'DROP TABLE #t;'); ROLLBACK TRAN before;")]
+    public Task Rows_a_rollback_brings_back_are_beside_the_ones_inserted_after_it(string undone) =>
+        Holds($"CREATE TABLE #t (n int NULL); INSERT #t (n) VALUES (1); {undone} INSERT #t (n) VALUES (2);", "#t", 2);
+
+    [Theory]
+    [InlineData("WHILE @i < 3 BEGIN DECLARE @t TABLE (n int NULL); INSERT @t (n) VALUES (@i); SET @i += 1; END;", 3)]
+    [InlineData("again: DECLARE @t TABLE (n int NULL); INSERT @t (n) VALUES (@i); SET @i += 1; IF @i < 2 GOTO again;", 2)]
+    public Task A_table_variable_s_declare_that_runs_again_empties_nothing(string filled, int rows) => Holds($"DECLARE @i int = 0; {filled}", "@t", rows);
+
+    [Theory]
+    [InlineData("INSERT dbo.child (id, parent_id) VALUES (2, 1);")]
+    [InlineData("UPDATE dbo.child SET parent_id = 1;")]
+    [InlineData("DELETE dbo.parent WHERE id = 1;")]
+    public Task A_trigger_adds_to_the_temporary_table_of_the_body_whose_write_fires_it(string write) => Holds(
+        $"CREATE TABLE #t (n int NULL); INSERT #t (n) VALUES (1); {write}",
+        "#t",
+        2,
+        "CREATE TABLE dbo.parent (id int NOT NULL PRIMARY KEY); INSERT dbo.parent VALUES (1);",
+        "CREATE TABLE dbo.child (id int NOT NULL PRIMARY KEY, parent_id int NOT NULL REFERENCES dbo.parent (id) ON DELETE CASCADE); INSERT dbo.child VALUES (1, 1);",
+        "CREATE TRIGGER dbo.tr_child ON dbo.child AFTER INSERT, UPDATE, DELETE AS BEGIN SET NOCOUNT ON; INSERT #t (n) VALUES (9); END;");
 }

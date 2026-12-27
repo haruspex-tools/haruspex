@@ -211,7 +211,10 @@ internal sealed partial class Walker
 
         var tableVariables = declarations.TableVariables.ToDictionary(t => new LocalName(t.Name), typer.TableVariableValues);
         names = NameEnvironment.Empty.WithDeclarations(declarations);
-        var initial = FlowState.Start(start, declarations.Variables.Select(v => v.Name)).WithTemps(context.Temps).WithReadUncommitted(context.ReadUncommitted);
+        var initial = FlowState.Start(start, declarations.Variables.Select(v => v.Name))
+            .WithTemps(context.Temps)
+            .WithReadUncommitted(context.ReadUncommitted)
+            .WithEmpty(declarations.TableVariables.Select(t => new LocalName(t.Name)).Where(t => !declarations.Parameters.Any(p => new LocalName(p.Name) == t)));
 
         // What each variable and table variable column of nvarchar(max) holds as JSON: nothing yet. A parameter is
         // the caller's, so it is not traced.
