@@ -519,7 +519,7 @@ internal sealed partial class NotFoundColumns(DatabaseModel model, Func<IReadOnl
         {
             if ((model.FindTable(trigger.Parent) ?? model.FindReadable(trigger.Parent)) is not { } on || !(on is Table || (on is View && trigger.InsteadOf)))
                 return null;
-            if (!IsThere(on, owner) || refused.Contains(on.Name.ToString()))
+            if (!IsThere(on, owner))
                 types.Add(new Absent(on.Name.ToString(), NotCreated));
         }
 

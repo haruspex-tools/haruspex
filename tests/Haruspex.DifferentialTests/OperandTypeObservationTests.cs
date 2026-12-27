@@ -81,6 +81,15 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
         "(SELECT e.a FROM (SELECT h.v FROM dbo.g AS h UNION ALL SELECT h.nv FROM dbo.g AS h) AS e (a))", "(SELECT e.a FROM (SELECT h.dd AS a FROM dbo.g AS h UNION SELECT h.dt FROM dbo.g AS h) AS e)", "(SELECT e.a FROM (SELECT h.d + h.i AS a FROM dbo.g AS h) AS e)", "(SELECT e.dd FROM (SELECT h.* FROM dbo.g AS h) AS e)",
     ];
 
+    /// <summary>
+    /// What the server refuses and haruspex says nothing of: a function whose body holds statements never counts as surely created (docs/decisions/0260).
+    /// </summary>
+    private static readonly string[] Unsaid =
+    [
+        "dbo.rate(1) = p.dd", "dbo.rate(1) = p.x", "dbo.rate(1) % p.v",
+        "(SELECT l.dd FROM dbo.filled() AS l) - p.rv", "(SELECT l.dd FROM dbo.filled() AS l) = p.x", "(SELECT l.dd FROM dbo.filled() AS l) % p.v",
+    ];
+
     /// <summary>Sources whose column <c>n</c> is only NULL, and is the NULL literal to what reads it.</summary>
     private static readonly string[] Nulls =
     [
@@ -150,7 +159,7 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
     public async Task Each_form_of_operand_is_checked_as_the_type_haruspex_takes_it_for()
     {
         List<string> statements = [.. Operands.SelectMany(o => Probes.Select(p => Statement(p, string.Format(CultureInfo.InvariantCulture, p, o))))];
-        await CompareAsync(statements);
+        await CompareAsync(statements, unsaid: [.. Unsaid.Select(p => Statement(p, p))]);
 
         static string Statement(string form, string probe) => form.Contains('=', StringComparison.Ordinal) || form.Contains("LIKE", StringComparison.Ordinal)
             ? $"SELECT 5 AS z FROM dbo.g AS g CROSS JOIN dbo.probe AS p WHERE {probe}"
@@ -188,7 +197,8 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
     /// <summary>Holds that haruspex warns of the statements the server refuses and no others, each with the server's error.</summary>
     /// <param name="statements">The statements.</param>
     /// <param name="silent">The statements of which haruspex may say nothing, though the server refuses them; none when null.</param>
-    private async Task CompareAsync(List<string> statements, Func<string, bool>? silent = null)
+    /// <param name="unsaid">The statements of which haruspex says nothing and which the server refuses; none when null.</param>
+    private async Task CompareAsync(List<string> statements, Func<string, bool>? silent = null, HashSet<string>? unsaid = null)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
@@ -198,11 +208,18 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
         var errors = await RefusedStatements.OfAsync(session, statements);
         var warned = Warned(statements);
 
-        var differences = new List<string>();
+        var differences = unsaid?.Except(statements).Select(s => $"{s}: listed as unsaid, and not tried").ToList() ?? [];
         for (var i = 0; i < statements.Count; i++)
         {
             var expected = errors[i]?.ToString(CultureInfo.InvariantCulture);
             var said = warned.GetValueOrDefault(i);
+            if (unsaid?.Contains(statements[i]) == true)
+            {
+                if (said is not null || expected is null)
+                    differences.Add($"{statements[i]}: listed as unsaid, haruspex {said ?? "says nothing"}, SQL Server {expected ?? "takes it"}");
+                continue;
+            }
+
             if (said is null && silent?.Invoke(statements[i]) == true)
                 continue;
             if (said != expected && !(said == "257 or 260" && expected is "257" or "260"))

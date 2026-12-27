@@ -247,6 +247,7 @@ internal static class ModuleTextReader
         return new Parameter(ElementName.Last(ModelXml.Named(parameter)), TypeSpecifier.Of(parameter, ModelXml.Type), ModelXml.IsTrue(parameter, ModelXml.IsOutput), @default, within.Start)
         {
             IsReadOnly = ModelXml.IsTrue(parameter, ModelXml.IsReadOnly),
+            IsNotNull = ModelXml.Property(parameter, ModelXml.IsNullable) is { } nullable && !ModelXml.IsTrue(parameter, ModelXml.IsNullable) && nullable.Length > 0,
         };
     }
 }

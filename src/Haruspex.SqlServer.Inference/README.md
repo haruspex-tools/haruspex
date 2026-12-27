@@ -898,9 +898,10 @@ that may be missing, or one that reaches the module that names it (`CreatedModul
 `DEFAULT` names such a function or a missing sequence (observed:
 `A_procedure_over_a_table_is_refused_only_where_the_server_creates_what_the_table_names`), and one whose definition the server
 doesn't surely take or whose script may not leave it there: all it says is held to a list of forms seen to be created
-(`SurelyCreatedTable`, `AcceptedExpressions`), and what stands around it to another (`ScriptCreations`). Any other form is a doubt.
+(`SurelyCreatedTable`, `AcceptedDefinitions`, `AcceptedExpressions`), and what stands around it to another (`ScriptCreations`). Any other form is a doubt.
 Types, sequences and a package's tables are held to the same
-([decision 0236](../../docs/decisions/0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md)). Columns are checked by name, against every source the definition reads
+([decision 0236](../../docs/decisions/0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md)). A view or inline function is held to a list of its own (`AcceptedQueries`, `AcceptedQuery`; observed: `RefusedQueryObservationTests`), and
+a scalar or multi-statement function is always a doubt ([decision 0260](../../docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)). Columns are checked by name, against every source the definition reads
 and every name it gives, not scope by scope.
 
 A derived table, CTE or `VALUES` list whose columns aren't each named once, or whose column list doesn't fit, refuses its module

@@ -106,9 +106,10 @@ internal sealed class CallRefusals(Binder binder, int? level) : ICreateCheck
 
     // ---- a length ----------------------------------------------------------------------------------------------------------
 
-    /// <summary>A length that is a negative whole number. The other arguments' types are looked at first (8116), so they have to be known, and that check has to have found nothing.</summary>
+    /// <summary>A length that is a negative whole number, but of a <c>max</c> value, over which the server creates the module and fails it at the first row that isn't NULL (536, 537). The other arguments' types are looked at first (8116), so they have to be known, and that check has to have found nothing.</summary>
     private static Refused? Negative(TSqlFragment call, ScalarExpression[] others, ScalarExpression length, CreateScope scope) =>
         SortConstant.Of(length) is { Kind: SortConstant.Kinds.Constant, Position: < 0 } && others.All(o => scope.TypeOf(o) is not null)
+            && scope.TypeOf(others[0]) is not { Type.IsMax: true }
             ? new Refused($"{FragmentText.OneLine(call)} has a negative length", "536", "give it a length of 0 or more")
             : null;
 

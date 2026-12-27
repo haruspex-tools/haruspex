@@ -104,7 +104,7 @@ public sealed class SurelyCreatedTable
     {
         if (table.Columns.Count > MostColumns || table.Columns.All(c => c.IsComputed))
             return "its number of columns";
-        if (!AllDiffer([.. table.Columns.Select(c => c.Name)]))
+        if (!model.Names.AllDiffer([.. table.Columns.Select(c => c.Name)]))
             return "two columns' names";
 
         var bytes = RowHeaderBytes + ((table.Columns.Count + 7) / 8);
@@ -184,7 +184,7 @@ public sealed class SurelyCreatedTable
     {
         var columns = key.Columns.Select(Find).ToList();
         var included = key.Included.Select(Find).ToList();
-        if (columns.Count is 0 or > MostKeyColumns || !AllDiffer([.. key.Columns, .. key.Included]))
+        if (columns.Count is 0 or > MostKeyColumns || !model.Names.AllDiffer([.. key.Columns, .. key.Included]))
             return false;
         var bytes = 0;
         foreach (var column in columns)
@@ -254,7 +254,7 @@ public sealed class SurelyCreatedTable
             return false;
         var primary = declared.Keys.FirstOrDefault(k => k.Kind == DeclaredKeyKind.PrimaryKey);
         var target = key.ReferencedColumns.Count == 0 ? primary : declared.Keys.FirstOrDefault(k => k.IsUnique && AreSame(k.Columns, key.ReferencedColumns));
-        if (target is null || target.Columns.Count != key.Columns.Count || !AllDiffer(key.Columns))
+        if (target is null || target.Columns.Count != key.Columns.Count || !model.Names.AllDiffer(key.Columns))
             return false;
 
         // A key whose index is disabled or dropped can't be referenced (1776), and which runs first isn't known. A package that doesn't say whether
@@ -301,10 +301,12 @@ public sealed class SurelyCreatedTable
     private string? OfNames()
     {
         var indexes = creation.Keys.Where(k => k.Kind == DeclaredKeyKind.Index).Select(k => k.Name).OfType<string>().ToList();
+        if (table.Columns.Select(c => c.Name).Concat(OwnNames()).Concat(indexes).Any(NamesInDoubt.Holds))
+            return "one of its names";
         if (table is not Table)
-            return AllDiffer(indexes) ? null : "two of its names";
+            return model.Names.AllDiffer(indexes) ? null : "two of its names";
         string[] own = [.. OwnNames(), .. indexes];
-        if (own.Any(n => n.StartsWith('#')) || !AllDiffer(own))
+        if (own.Any(n => n.StartsWith('#')) || !model.Names.AllDiffer(own))
             return "two of its names";
         return own.All(n => IsFree(new ObjectName(name.Schema, n))) ? null : "a name something else has";
     }
@@ -323,8 +325,9 @@ public sealed class SurelyCreatedTable
     /// <param name="model">The project's model.</param>
     /// <param name="wanted">The name.</param>
     /// <param name="itself">The object that has it.</param>
-    internal static bool IsFree(DatabaseModel model, ObjectName wanted, SchemaObject? itself)
+    public static bool IsFree(DatabaseModel model, ObjectName wanted, SchemaObject? itself)
     {
+        ArgumentNullException.ThrowIfNull(model);
         var others = model.Tables.Where(t => !ReferenceEquals(t, itself)).ToList();
         return Objects().Concat(others.SelectMany(Names)).Concat(model.OtherNames)
             .All(o => model.Names.Compare(o.Name, wanted.Name) == NameMatch.Different || model.Names.Compare(o.Schema, wanted.Schema) == NameMatch.Different);
@@ -353,23 +356,6 @@ public sealed class SurelyCreatedTable
     private Column? Find(string name) => Find(table, name);
 
     private Column? Find(ITable of, string name) => of.Columns.FirstOrDefault(c => model.Names.Compare(c.Name, name) == NameMatch.Same);
-
-    private bool AllDiffer(IReadOnlyList<string> names)
-    {
-        // Names that fold together may be one, so they needn't be compared by the collation, which is slow for a wide table.
-        if (names.Distinct(NameComparison.Folded).Count() != names.Count)
-            return false;
-        for (var i = 0; i < names.Count; i++)
-        {
-            for (var j = i + 1; j < names.Count; j++)
-            {
-                if (model.Names.Compare(names[i], names[j]) != NameMatch.Different)
-                    return false;
-            }
-        }
-
-        return true;
-    }
 
     /// <summary>
     /// The built-in type a stored column has, with arguments the server takes; null for any other. An alias type named without its schema

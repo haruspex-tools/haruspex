@@ -16,7 +16,7 @@ few of them were looked for.
 **What follows from it.**
 
 - The list is of what is accepted, in three places: `SurelyCreatedTable` for columns, types, keys, foreign keys, names, clauses and
-  sizes, `AcceptedExpressions` for computed columns, `CHECK`s and `DEFAULT`s, and `SurelyCreatedType` for alias types and sequences. A
+  sizes, `AcceptedDefinitions` for computed columns, `CHECK`s and `DEFAULT`s, and `SurelyCreatedType` for alias types and sequences. A
   reader notes the first clause it doesn't know (`TableCreation.NotRead`), so a clause ScriptDom or DacFx adds is a doubt until it is
   observed.
 - What stands around a definition in its script is asked too (`ScriptCreations`). A statement that doesn't bind stops its whole batch, so

@@ -17,6 +17,9 @@ public sealed record Parameter(string Name, SqlType? Type, bool IsOutput, Scalar
     /// </summary>
     public bool IsReadOnly { get; init; }
 
+    /// <summary>Whether it is declared <c>NOT NULL</c>, which the server takes only of a natively compiled module's (11555).</summary>
+    public bool IsNotNull { get; init; }
+
     /// <summary>
     /// Whether its default is NULL, so that a call that leaves it out, or sends <c>DEFAULT</c> for it, gives it NULL: the literal
     /// NULL, or the keyword <c>DEFAULT</c>, which the server takes for NULL whatever the type (observed:

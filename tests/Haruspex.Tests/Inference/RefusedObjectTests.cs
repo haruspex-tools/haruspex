@@ -127,7 +127,7 @@ public partial class RefusedObjectTests
     [InlineData("CREATE PROCEDURE dbo.q AS DECLARE @t TABLE (v int); WITH a AS (SELECT v FROM @t), a AS (SELECT 2 AS v) SELECT v FROM a;", "dbo.q", "procedure")]
     [InlineData("CREATE PROCEDURE dbo.q AS EXEC dbo.vanished; WITH a AS (SELECT 1 AS v), a AS (SELECT 2 AS v) SELECT v FROM a;", "dbo.q", "procedure")]
     [InlineData("CREATE VIEW dbo.w AS SELECT id, label FROM dbo.item;\nGO\nCREATE PROCEDURE dbo.q AS WITH a AS (SELECT w.label FROM dbo.w AS w), a AS (SELECT i.qty AS label FROM item AS i) SELECT label FROM a;", "dbo.q", "procedure")]
-    [InlineData("CREATE FUNCTION dbo.g() RETURNS TABLE AS RETURN SELECT id FROM dbo.item;\nGO\nCREATE FUNCTION dbo.h(@x int) RETURNS int AS BEGIN RETURN @x; END;\nGO\nCREATE PROCEDURE dbo.q AS WITH a AS (SELECT dbo.h(g.id) AS v FROM dbo.g() AS g), a AS (SELECT 2 AS v) SELECT v FROM a;", "dbo.q", "procedure")]
+    [InlineData("CREATE FUNCTION dbo.g() RETURNS TABLE AS RETURN SELECT id FROM dbo.item;\nGO\nCREATE PROCEDURE dbo.q AS WITH a AS (SELECT g.id AS v FROM dbo.g() AS g), a AS (SELECT 2 AS v) SELECT v FROM a;", "dbo.q", "procedure")]
     [InlineData("CREATE VIEW dbo.v AS SELECT i.id, j.id FROM dbo.item AS i JOIN dbo.item AS j ON i.qty = j.qty;", "dbo.v", "view")]
     public void A_module_that_names_only_what_the_project_creates_is_warned_of(string definitions, string name, string kind)
     {

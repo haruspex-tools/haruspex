@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Haruspex.DifferentialTests.Server;
 
 namespace Haruspex.DifferentialTests;
@@ -29,27 +30,44 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
             ci AS CAST(id AS varchar(9)),
             on_day date NULL);
         GO
-        CREATE VIEW dbo.vw AS SELECT id, a, 'x' AS l, k COLLATE Latin1_General_CI_AI AS e, k + 'x' AS kx FROM dbo.t;
+        CREATE VIEW dbo.vw AS SELECT id, a, 'x' AS l FROM dbo.t;
+        GO
+        CREATE VIEW dbo.vk AS SELECT k + 'x' AS kx FROM dbo.t;
         GO
         CREATE VIEW dbo.vu AS SELECT 'x' AS u UNION ALL SELECT a FROM dbo.t;
         GO
         CREATE FUNCTION dbo.scalar_of(@x varchar(9)) RETURNS varchar(9) AS BEGIN RETURN @x END;
         GO
-        CREATE FUNCTION dbo.inline_of(@x varchar(9)) RETURNS TABLE AS RETURN SELECT @x AS p, a, k FROM dbo.t;
+        CREATE FUNCTION dbo.inline_of(@x varchar(9)) RETURNS TABLE AS RETURN SELECT @x AS p, a FROM dbo.t;
         GO
-        CREATE FUNCTION dbo.table_of() RETURNS @r TABLE (a varchar(9) COLLATE Latin1_General_CI_AI, d varchar(9)) AS BEGIN RETURN END;
+        CREATE TABLE dbo.te (e varchar(20) COLLATE Latin1_General_CI_AI NULL);
+        GO
+        CREATE TABLE dbo.g (a varchar(9) COLLATE Latin1_General_CI_AI, d varchar(9));
+        GO
+        CREATE VIEW dbo.doubted AS SELECT id, a, 'x' AS l, k COLLATE Latin1_General_CI_AI AS e, k + 'x' AS kx FROM dbo.t;
+        GO
+        CREATE FUNCTION dbo.doubted_inline(@x varchar(9)) RETURNS TABLE AS RETURN SELECT @x AS p, a, k FROM dbo.t;
+        GO
+        CREATE FUNCTION dbo.doubted_table() RETURNS @r TABLE (a varchar(9) COLLATE Latin1_General_CI_AI, d varchar(9)) AS BEGIN RETURN END;
         """;
 
-    /// <summary>What every statement reads, so that each expression below can stand on either side.</summary>
-    private const string From = """
-         FROM dbo.t AS t CROSS JOIN dbo.vw AS vw CROSS JOIN dbo.vu AS vu CROSS JOIN dbo.inline_of('x') AS f CROSS JOIN dbo.table_of() AS g
-        """;
+    /// <summary>What the strings are columns of besides the table, by the name each is read by: all surely created, since each view and function reads strings of one collation.</summary>
+    private static readonly (string Name, string Source)[] Others =
+    [
+        ("vw", "dbo.vw AS vw"), ("vk", "dbo.vk AS vk"), ("te", "dbo.te AS te"), ("vu", "dbo.vu AS vu"), ("f", "dbo.inline_of('x') AS f"), ("g", "dbo.g AS g"),
+    ];
+
+    /// <summary>What a statement reads that has these expressions: the table, and those of the others that they name.</summary>
+    private static string From(params string[] expressions) =>
+        " FROM dbo.t AS t" + string.Concat(Others.Where(o => expressions.Any(e => Names(e, o.Name))).Select(o => " CROSS JOIN " + o.Source));
+
+    private static bool Names(string expression, string source) => Regex.IsMatch(expression, $@"(?<![\w.]){source}\.");
 
     /// <summary>Strings of each strength, each way haruspex follows one.</summary>
     private static readonly string[] Strings =
     [
         "'x'", "N'x'", "NULL", "t.a", "t.k", "t.n", "t.d", "t.dd", "t.u", "t.u0", "t.un", "t.m", "t.ca", "t.ci", "t.id", "t.on_day", "t.v",
-        "t.a COLLATE Latin1_General_CS_AS", "'x' COLLATE Latin1_General_CI_AI", "t.d COLLATE DATABASE_DEFAULT", "vw.a", "vw.l", "vw.e", "vw.kx", "vu.u", "f.p", "f.a", "g.a", "g.d",
+        "t.a COLLATE Latin1_General_CS_AS", "'x' COLLATE Latin1_General_CI_AI", "t.d COLLATE DATABASE_DEFAULT", "vw.a", "vw.l", "te.e", "vk.kx", "vu.u", "f.p", "f.a", "g.a", "g.d",
         "dbo.scalar_of(t.a)", "UPPER(t.a)", "LEFT(t.k, 2)", "CAST(t.a AS nvarchar(9))", "CONVERT(varchar(9), t.k)", "CAST(t.id AS varchar(9))", "(t.a + 'x')", "('x' + t.n)", "ISNULL(t.a, t.k)", "ISNULL('x', t.k)",
         "NULLIF(t.a, 'x')", "COALESCE('x', t.k)", "CASE WHEN t.id = 1 THEN t.a ELSE 'x' END", "IIF(t.id = 1, 'x', 'y')", "CHOOSE(t.id, t.k, 'x')", "(SELECT TOP (1) i.k FROM dbo.t AS i)", "DB_NAME()",
         "FORMAT(t.id, t.a)", "REPLACE('x', t.k, 'y')", "TRIM(t.a)", "RTRIM(t.k)", "SUBSTRING(t.a, 1, 2)", "REVERSE(t.k)", "REPLICATE(t.a, 2)", "STUFF(t.a, 1, 1, 'x')", "CONCAT(t.a, 'x')", "QUOTENAME(t.k)",
@@ -108,15 +126,16 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
     {
         // Every pair at one level; at the others each string beside two, which is enough to see a level that differs.
         var beside = level == 170 ? Beside : ["t.a", "t.k"];
-        List<string> statements =
+        List<string> expressions =
         [
             .. from place in Places
                from one in Strings
                from other in beside
                from pair in new[] { (one, other), (other, one) }.Distinct()
-               select $"SELECT {string.Format(CultureInfo.InvariantCulture, place, pair.Item1, pair.Item2)} AS r{From.Trim('\n')};",
+               select string.Format(CultureInfo.InvariantCulture, place, pair.Item1, pair.Item2),
+            .. MayBeOne,
         ];
-        statements.AddRange(MayBeOne.Select(m => $"SELECT {m} AS r{From.Trim('\n')};"));
+        List<string> statements = [.. expressions.Select(e => $"SELECT {e} AS r{From(e)};")];
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync(Collation);
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
@@ -133,7 +152,7 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
             var said = warned.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}"));
             if (said == errors[i] || (said == "257 or 260" && errors[i] is "257" or "260"))
                 continue;
-            (said is null ? missed : wrong).Add($"{statements[i][..statements[i].IndexOf(" FROM dbo.t AS t CROSS", StringComparison.Ordinal)]} haruspex {said ?? "says nothing"}, SQL Server {errors[i] ?? "takes it"}");
+            (said is null ? missed : wrong).Add($"SELECT {expressions[i]} AS r haruspex {said ?? "says nothing"}, SQL Server {errors[i] ?? "takes it"}");
         }
 
         var unsaid = missed.Where(m => !RefusedModules.MayHaveNoKnownType(m) && !MayBeOne.Any(o => m.StartsWith($"SELECT {o} AS r", StringComparison.Ordinal)) && !NotSaid.Any(e => m.EndsWith($"SQL Server {e}", StringComparison.Ordinal)) && !(m.EndsWith("SQL Server 457", StringComparison.Ordinal) && MayMiss(m))).ToList();
@@ -205,10 +224,10 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
 
     /// <summary>
     /// Whether haruspex may say nothing of a refusal: a window function in a <c>WHERE</c> (4108), a column beside its group (8120), an aggregate over a window, what an <c>INSERT</c> stores, a
-    /// <c>UNION</c> whose first error depends on more than was observed, and a <c>CASE</c> of two columns before the string.
+    /// <c>UNION</c> whose first error depends on more than was observed, a <c>CASE</c> of two columns before the string, and anything over a scalar function, which may not be created.
     /// </summary>
     private static bool Unsaid(string reader, string value, string error) =>
-        error is "4108" or "8120" || value.StartsWith("MAX(", StringComparison.Ordinal) || reader.StartsWith("INSERT", StringComparison.Ordinal) || reader.Contains(" UNION SELECT", StringComparison.Ordinal)
+        error is "4108" or "8120" || reader.Contains("dbo.scalar_of(", StringComparison.Ordinal) || value.StartsWith("MAX(", StringComparison.Ordinal) || reader.StartsWith("INSERT", StringComparison.Ordinal) || reader.Contains(" UNION SELECT", StringComparison.Ordinal)
         || (error == "456" && reader.Contains(" INTERSECT SELECT ", StringComparison.Ordinal)) || reader.Contains("THEN t.a WHEN 2 THEN t.k", StringComparison.Ordinal);
 
     [Theory]
@@ -393,6 +412,25 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
         ["t.a", "t.k", "t.d", "t.n", "'x'", "N'x'", "t.a COLLATE Latin1_General_BIN", "'x' COLLATE Latin1_General_CS_AS", "CONCAT(t.a, t.k)", "(t.a + t.n)"];
 
     [Theory]
+    [InlineData("468", "SELECT 1 AS r FROM dbo.t AS t CROSS JOIN dbo.doubted AS o WHERE t.k = t.a;")]
+    [InlineData("468", "SELECT 1 AS r FROM dbo.t AS t CROSS JOIN dbo.doubted AS o WHERE t.k = o.e;")]
+    [InlineData("468", "SELECT 1 AS r FROM dbo.t AS t CROSS JOIN dbo.doubted_inline('x') AS o WHERE t.k = o.a;")]
+    [InlineData("468", "SELECT 1 AS r FROM dbo.t AS t CROSS JOIN dbo.doubted_table() AS o WHERE t.k = o.a;")]
+    [InlineData("451", "SELECT CONCAT(t.k, o.a) AS r FROM dbo.t AS t CROSS JOIN dbo.doubted AS o;")]
+    [InlineData("451", "SELECT CONCAT(t.k, o.a) AS r FROM dbo.t AS t CROSS JOIN dbo.doubted_table() AS o;")]
+    public async Task Nothing_is_said_of_collations_over_what_may_not_be_created(string error, string statement)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(Collation);
+        foreach (var batch in Schema.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        Assert.Equal(error, await RefusedModules.FirstError(session, $"CREATE PROCEDURE dbo.p0 AS {statement}", token));
+        Assert.Empty(RefusedModules.Warned(Schema, [$"CREATE PROCEDURE dbo.p0 AS {statement}"], 170));
+    }
+
+    [Theory]
     [InlineData(100)]
     [InlineData(160)]
     [InlineData(170)]
@@ -493,10 +531,9 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
     [InlineData(170)]
     public async Task A_module_is_refused_for_what_reads_a_string_without_a_collation_as_haruspex_warns(int level)
     {
-        var from = From.Trim('\n');
-        string Whole(string reader, string value) =>
-            reader.Contains("{1}", StringComparison.Ordinal) ? string.Format(CultureInfo.InvariantCulture, reader, value, from) + ";"
-            : string.Format(CultureInfo.InvariantCulture, reader, value) + from + (reader.Contains("FROM (SELECT", StringComparison.Ordinal) ? ") AS q" : reader.Contains("(SELECT TOP (1) {0}", StringComparison.Ordinal) ? ")" : "") + ";";
+        static string Whole(string reader, string value) =>
+            reader.Contains("{1}", StringComparison.Ordinal) ? string.Format(CultureInfo.InvariantCulture, reader, value, From(reader, value)) + ";"
+            : string.Format(CultureInfo.InvariantCulture, reader, value) + From(reader, value) + (reader.Contains("FROM (SELECT", StringComparison.Ordinal) ? ") AS q" : reader.Contains("(SELECT TOP (1) {0}", StringComparison.Ordinal) ? ")" : "") + ";";
         List<(string Reader, string Value, string Statement)> cases =
         [
             .. from reader in Read.Concat(ReadAfter)
@@ -528,7 +565,9 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
 
         Assert.True(wrong.Count == 0, $"{wrong.Count} of {cases.Count} are warned of wrongly at {level}:\n{string.Join('\n', wrong)}\nMISSED\n{string.Join('\n', missed.Select(m => $"{m.Key}: {string.Join(" | ", m.Value)}"))}");
         Assert.True(missed.Count == 0, $"{warned.Count} of {cases.Count} are warned of at {level}.\nMISSED\n{string.Join('\n', missed.Select(m => $"{m.Key}: {string.Join(" | ", m.Value)}"))}");
-        Assert.True(warned.Count >= 3_300, $"{warned.Count} are warned of at {level}.");
+
+        // 26 fewer than there would be if haruspex could be sure that the server creates dbo.scalar_of (docs/decisions/0260).
+        Assert.True(warned.Count >= 3_275, $"{warned.Count} are warned of at {level}.");
     }
 
     [Theory]

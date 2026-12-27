@@ -10,6 +10,24 @@ disagree about whether an object is there. Where the answer is no, it says what 
 project to be there. But the server defers a statement whose table it refused, for two primary keys say, and creates the procedure, which fails
 when it runs. HAR2110 said of it that "SQL Server refuses to create the procedure", which is untrue.
 
+HAR2109 had the same fault over views and functions. It counted one as created unless haruspex found it refused, and the server refuses one for dozens of errors that
+haruspex doesn't check: 90 of those tried, from a call with too many arguments (174) to a recursive CTE of two types (240).
+
+**What counts as created.** As [decision 0236](0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md) does with a table, a list says what is accepted, and any
+other form is a doubt.
+
+- A view or inline function counts where its query, its expressions and its options are all of forms seen to be created (`AcceptedQueries`, `AcceptedQuery`,
+  `AcceptedExpressions`), everything it names is surely there, its strings have one collation, its schema is there, its name is free and its script surely leaves it.
+- Views and inline functions more than 32 deep in each other don't count. The server creates 33 and more, but refuses a procedure over them for their number (217).
+- A name that the server takes only in brackets, `regexp_like` at 170 or one with a character past U+FFFF, is a doubt, in brackets or not where the text isn't at hand.
+- A scalar or multi-statement function never counts. Its body holds statements, and what each may not do in a function (443, 444, 455) would be a list of its own.
+  It costs true warnings, of which nothing is said now: a string without a collation given to a scalar function's parameter (456, 457, 4191), and a value of a type
+  that the parameter of either can't take (206, 257), and what either gives beside a value an operator can't take with it (206, 402, 8117).
+- A view with `OFFSET` or `WITH CHECK OPTION`, or one that combines binary columns with `UNION`, is created by the server but isn't on the list. A write through it that is refused for an error of its
+  own was warned of, and nothing is said of it now.
+- The forms are run on a server at 100, 160 and 170, and views and inline functions made at random of them at 100 and 170, from a seed that a failure names (`RefusedQueryObservationTests`). One that
+  haruspex is sure of and the server refuses fails the test.
+
 **What follows from it.**
 
 | What the server may not have created | What HAR2110 says of a module that also has the missing column |
@@ -26,13 +44,16 @@ Each object in doubt is named, not only the first the server binds. The first ma
 the server refused (`Any_of_several_names_the_server_did_not_create_may_decide`).
 
 **What it costs.** `CreatedModules` answers no wherever a form isn't on its list ([decision 0236](0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md)), so the
-longer message is also given over some sound tables. It is still true of them. A scalar or multi-statement function that names something that
-isn't there is created all the same, and gets the longer message too.
+longer message is also given over some sound tables and views, and over every scalar or multi-statement function. It is still true of them. A module with an error of its own over
+any of these loses the HAR2109 warning. It stays unknown to its readers, whose reason says that the server either refuses it or creates it and it fails.
+In the public projects counted, 94 of 184 views and 4 of 51 inline functions are of a listed form, and 69 and 3 of them are over tables and schemas that are sure too. No
+warning those projects have today is taken away.
 
 **Alternatives.**
 
-- *Look only for tables that are surely refused.* Each reason to refuse a table that isn't looked for would leave an untrue warning.
+- *Look only for tables and views that are surely refused.* Each reason to refuse one that isn't looked for would leave an untrue warning.
+- *Count no view or function at all.* It needs no list, but takes the warning from every module over a plain view.
 - *Say nothing over an object in doubt.* The column is missing whatever the server made of the table, and the reader should hear of it.
 
-**In the code:** `NotFoundColumns` and `CreatedModules` in `Haruspex.SqlServer.Inference`, and `Binder.TypesInDoubt` in `Haruspex.SqlServer.Semantics`.
-Tested by `ColumnNotFoundTests`, and observed in `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.
+**In the code:** `NotFoundColumns`, `CreatedModules` and `AcceptedQueries` in `Haruspex.SqlServer.Inference`, and `Binder.TypesInDoubt` in `Haruspex.SqlServer.Semantics`.
+Tested by `ColumnNotFoundTests` and `RefusedObjectTests`, and observed in `RefusedQueryObservationTests` and `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.

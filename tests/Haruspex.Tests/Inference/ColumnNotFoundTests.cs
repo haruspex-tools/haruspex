@@ -290,13 +290,25 @@ public partial class ColumnNotFoundTests
             Assert.Single(Warnings(Run($"CREATE PROCEDURE shop.p AS {body}"))).Message);
 
     [Theory]
-    // A scalar function of the project, and a method called on a column, which names no object: nothing to hedge for.
-    [InlineData("SELECT id FROM shop.orders WHERE shop.sf_ok(id) = 1 AND missing = 1;", "no table in scope has the column missing")]
+    // An inline function of the project, and a method called on a column, which names no object: nothing to hedge for.
+    [InlineData("SELECT o.id FROM shop.orders AS o CROSS JOIN shop.if_ok(1) AS f WHERE o.missing = 1;", "the table shop.orders has no column missing")]
     [InlineData("SELECT o.id FROM shop.orders AS o WHERE o.doc.value('(/a)[1]', 'int') = 1 AND o.missing = 1;", "the table shop.orders has no column missing")]
     public void A_function_the_project_defines_or_a_columns_method_is_no_reason_to_hedge(string body, string detail) =>
         Assert.Equal(
             $"SQL Server refuses to create the procedure shop.p: {detail} (error 207).",
-            Assert.Single(Warnings(Run("CREATE FUNCTION shop.sf_ok (@n int) RETURNS int AS BEGIN RETURN @n; END;", $"CREATE PROCEDURE shop.p AS {body}"))).Message);
+            Assert.Single(Warnings(Run("CREATE FUNCTION shop.if_ok (@n int) RETURNS TABLE AS RETURN SELECT @n AS n;", $"CREATE PROCEDURE shop.p AS {body}"))).Message);
+
+    [Fact]
+    public void A_scalar_function_the_project_defines_is_never_sure_to_be_there()
+    {
+        // SQL Server creates this one, but what a function's statements may not do isn't looked at (decision 0260), so both outcomes are given.
+        var run = Run("CREATE FUNCTION shop.sf_ok (@n int) RETURNS int AS BEGIN RETURN @n; END;", "CREATE PROCEDURE shop.p AS SELECT id FROM shop.orders WHERE shop.sf_ok(id) = 1 AND missing = 1;");
+
+        Assert.StartsWith(
+            "SQL Server refuses the procedure shop.p: no table in scope has the column missing (error 207). It does so at CREATE, or, if ",
+            Assert.Single(Warnings(run)).Message,
+            StringComparison.Ordinal);
+    }
 
     [Fact]
     public void A_function_that_calls_one_that_may_not_be_there_may_not_be_there_either()
@@ -344,17 +356,17 @@ public partial class ColumnNotFoundTests
             "SQL Server refuses to create the procedure shop.p: no table in scope has the column missing (error 207).",
             Assert.Single(Warnings(Run("CREATE TYPE shop.code FROM int NOT NULL;", "CREATE PROCEDURE shop.p AS SELECT id FROM shop.orders WHERE CAST(id AS shop.code) = 1 AND missing = 1;"))).Message);
 
-    [Fact]
-    public void A_view_sql_server_creates_is_no_reason_to_hedge_though_an_unknown_is_in_it()
+    [Theory]
+    // The server creates both views. JSON_QUERY isn't of the forms looked for in a view, so the second may not be there (decision 0260).
+    [InlineData("id + 1 AS j", "SQL Server refuses to create the procedure shop.p: the table shop.orders has no column missing (error 207).")]
+    [InlineData("JSON_QUERY(note, '$.a') AS j", "SQL Server refuses the procedure shop.p: the table shop.orders has no column missing (error 207). It does so at CREATE, or, if ")]
+    public void A_view_is_a_reason_to_hedge_only_where_its_form_is_not_known(string column, string warning)
     {
-        // JSON_QUERY's type is an unknown here, but SQL Server creates the view, and so refuses the procedure at CREATE.
         var run = Run(
-            "CREATE VIEW shop.vj AS SELECT id, JSON_QUERY(note, '$.a') AS j FROM shop.orders;\nGO\nCREATE PROCEDURE shop.q AS SELECT j FROM shop.vj;",
+            $"CREATE VIEW shop.vj AS SELECT id, {column} FROM shop.orders;",
             "CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN shop.vj AS v ON v.id = o.id WHERE o.missing = 1;");
-        Assert.NotEmpty(run.Expected().Unknowns);
-        Assert.Equal(
-            "SQL Server refuses to create the procedure shop.p: the table shop.orders has no column missing (error 207).",
-            Assert.Single(Warnings(run)).Message);
+
+        Assert.StartsWith(warning, Assert.Single(Warnings(run)).Message, StringComparison.Ordinal);
     }
 
     // ---- at a declared compatibility level -------------------------------------------------------------------------------

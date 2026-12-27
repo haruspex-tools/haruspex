@@ -216,7 +216,7 @@ found as the text is parsed, it stands where the subquery starts (`MisplacedSubq
 | `COALESCE`; `CASE` and `IIF`; `NULLIF` | nothing but `NULL` literals to give; the same; a `NULL` literal first | 4127, 8133, 4151 |
 | `NTILE` | any type but a whole number's, or a number below 1; a column of its own query | 4116, 4195 |
 | `STRING_AGG`'s separator | a type that isn't a string's; a variable of a `max` type; a column, or anything worked out from one or from a variable | 8116, 8734, 8733 |
-| `LEFT`, `RIGHT`, `SUBSTRING` | a length that is a negative whole number | 536 |
+| `LEFT`, `RIGHT`, `SUBSTRING` | a length that is a negative whole number, but of a `max` value, over which the module is created and fails at a row that isn't NULL | 536 |
 | `JSON_VALUE`, `JSON_QUERY` | a literal whose first character, JSON's white space aside, is neither `{` nor `[`, or that has none | 13609 |
 
 `COALESCE(NULL, CAST(NULL AS int))` and `COALESCE(NULL, (SELECT NULL))` are created, and so are `ISNULL`, `CHOOSE` and `CONCAT` of `NULL`s alone. `LEFT(n, -1.5)`, `LEFT(n, -@v)` and `SUBSTRING(n, -1, 1)` are created too.

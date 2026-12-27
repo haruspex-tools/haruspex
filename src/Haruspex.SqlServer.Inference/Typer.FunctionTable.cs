@@ -770,12 +770,15 @@ internal sealed partial class Typer
     /// <summary>
     /// The row of the built-in function an expression calls: a call without a schema by its name and form (with OVER a window
     /// function, else an aggregate or a scalar function), or the syntax ScriptDom gives a function of its own. Null for anything
-    /// else, and for a function the catalogue lacks.
+    /// else, for a function the catalogue lacks, and for a call by a name in brackets or quotes, which is none to SQL Server (102; observed:
+    /// <c>A_built_in_functions_name_in_brackets_or_quotes_is_refused</c>) and which ScriptDom reads without the syntax of its own.
     /// </summary>
     internal static FunctionTyping? TypingOf(ScalarExpression expression)
     {
         var function = expression switch
         {
+            FunctionCall { CallTarget: null, FunctionName.QuoteType: not QuoteType.NotQuoted } => null,
+
             // Syntax of its own, as the arms below it are.
             AIGenerateEmbeddingsFunctionCall => ScalarFunctions.AiGenerateEmbeddings,
             FunctionCall { CallTarget: null, OverClause: not null } call => F.Named(call.FunctionName.Value, FunctionForm.Window),
@@ -815,6 +818,9 @@ internal sealed partial class Typer
     /// </summary>
     private Value? Function(ScalarExpression expression, ReadScope scope)
     {
+        if (expression is FunctionCall { CallTarget: null, FunctionName: { QuoteType: not QuoteType.NotQuoted } name })
+            return NotModelled(expression, $"SQL Server refuses a call by a name in brackets or quotes without a schema (error 102); write {name.Value} without them.");
+
         // Over a path's steps, a rule of its own reads every function the server takes so (Typer.ShortestPath.cs).
         if (expression is FunctionCall { CallTarget: null } path && IsGraphPathAggregate(path))
             return PathAggregate(path, scope);

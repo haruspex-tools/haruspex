@@ -146,20 +146,11 @@ internal static class ModuleRefusals
             TableFunction { Redefinition: null, Body: SqlBody { Statements: var body } } table => [.. pass.Of(table.Returns, table.Parameters), .. pass.Of(body, none.WithDeclarations(binder.Declarations(table.Parameters, body, table.Returns)))],
             ScalarFunction { Redefinition: null, Body: SqlBody { Statements: var body } } scalar => pass.Of(body, none.WithDeclarations(binder.Declarations(scalar.Parameters, body))),
             Procedure { Redefinition: null, Body: SqlBody { Statements: var body } } procedure => pass.Of(body, none.WithDeclarations(binder.Declarations(procedure.Parameters, body))),
-            Trigger { Body: SqlBody { Statements: var body } } trigger => pass.Of(body, Rows(none.WithDeclarations(binder.Declarations([], body)), trigger)),
+            Trigger { Body: SqlBody { Statements: var body } } trigger => pass.Of(body, binder.WithChangedRows(trigger, none.WithDeclarations(binder.Declarations([], body)))),
             Table table => pass.Of(table),
             _ => [],
         };
         return ([.. defaults, .. held], pass.Unread);
-
-        // A trigger's inserted and deleted have its table's columns.
-        NameEnvironment Rows(NameEnvironment names, Trigger trigger)
-        {
-            if (summaries.Model.FindTable(trigger.Parent) is not { } parent)
-                return names;
-            Collections.EquatableArray<string> columns = [.. parent.Columns.Select(c => c.Name)];
-            return names.WithPseudo(new PseudoTable("inserted", columns) { Written = parent }).WithPseudo(new PseudoTable("deleted", columns) { Written = parent });
-        }
     }
 
     private static ExpressionsAtCreate Pass(Summaries summaries, Binder binder, SourceSpan span, bool inFunction, OperandType? returns)
