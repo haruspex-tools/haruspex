@@ -143,7 +143,9 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   `CREATE TABLE` and `ALTER TABLE … ADD`, as their actions fire the referencing table's triggers. A primary key or unique
   constraint `ALTER TABLE … ADD CONSTRAINT` adds, as AdventureWorks adds every key, is one of the table's keys
   (`AddedKey`), when the statement is a batch's and names the table with its schema: SQL Server enforces it as one the table
-  declares, and an unqualified name may mean another table. A CHECK it adds is not read, which only claims less. A procedure, function or view is the
+  declares, and an unqualified name may mean another table. A CHECK it adds is not read, which only claims less. What may have the
+  server scan a table for a key is kept on the table (`Table.KeyScan`, `KeyScans`): a columnstore index, or a view with a unique clustered index that names it, wherever a script creates it and though another disables or drops it, but not one a
+  package stores as disabled. A view that names another table too may have it scanned for its clustered key as well (`Table.ClusteredKeyScan`). A security policy on it is kept too, and which of its keys is clustered. A procedure, function or view is the
   definition that stands once its script has run, read in batch order (`ScriptDefinitions`): a stub created and then altered is
   its `ALTER`, one dropped and created again its last `CREATE` (decision 0080); one that two scripts define or change records the
   second as a `Redefinition`. A numbered procedure's number 1 is the procedure, and a definition of any other number is passed over with a

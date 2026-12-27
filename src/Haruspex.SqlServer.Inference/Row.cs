@@ -44,7 +44,13 @@ internal sealed record Row(EquatableArray<RowColumn> Columns, UnknownShape? Unli
     /// <summary>The note that a scan costs it the claim of one row at most (<see cref="RepeatedRows"/>), or null when none does.</summary>
     public Diagnostic? RepeatedBy { get; init; }
 
-    /// <summary>What from outside the query it looks up a row by a key with, so that it may repeat a row it is read for (<see cref="Cardinality.LookedUp(BoundQuery, ReadScope, bool, bool)"/>).</summary>
+    /// <summary>
+    /// The row as it is where the query is a plain lookup and a statement's own, or read by a name in one that is (<see cref="CountedAs.Plain"/>); null where the query
+    /// isn't plain, or reads nothing that a columnstore index or an indexed view may have scanned.
+    /// </summary>
+    public Row? AsPlain { get; init; }
+
+    /// <summary>What from outside the query it looks up a row by a key with, so that it may repeat a row it is read for (<see cref="Cardinality.LookedUp(BoundQuery, ReadScope, bool, bool, bool)"/>).</summary>
     public KeyedBy LookedUp { get; init; }
 
     /// <summary>The same where an <c>EXISTS</c> or <c>IN</c> reads it, so that a second match of a table it reads itself adds nothing.</summary>

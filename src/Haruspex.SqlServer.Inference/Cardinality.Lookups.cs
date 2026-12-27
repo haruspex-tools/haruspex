@@ -11,7 +11,7 @@ internal sealed partial class Cardinality
 {
     /// <summary>
     /// The first subquery or scalar function call of <paramref name="query"/> that may repeat its rows, or null: one that looks up a row by a key it compares with a column from
-    /// outside it (<see cref="LookedUp(BoundQuery, ReadScope, bool, bool)"/>). Where it is written doesn't matter, and neither does a GROUP BY, which the server drops over a key of the outer row
+    /// outside it (<see cref="LookedUp(BoundQuery, ReadScope, bool, bool, bool)"/>). Where it is written doesn't matter, and neither does a GROUP BY, which the server drops over a key of the outer row
     /// (observed: A_group_by_of_a_key_gives_the_group_twice_for_a_subquery_in_its_where). An aggregate over the whole query is computed, so what WHERE and FROM read is one row after
     /// it; that holds for the rows of this query alone, and not for a query that reads it for each of its own rows (observed: An_aggregate_that_runs_for_an_outer_row_gives_that_row_twice).
     /// </summary>
@@ -59,8 +59,9 @@ internal sealed partial class Cardinality
     /// <param name="scope">What the statement reads under, and what its CTEs hold.</param>
     /// <param name="isTest">Whether <c>EXISTS</c>, <c>IN</c>, <c>ANY</c> or <c>ALL</c> reads it.</param>
     /// <param name="isRelation">Whether it is read by a name, so that a condition elsewhere may fix a row of any table in it.</param>
-    internal KeyedBy LookedUp(BoundQuery query, ReadScope scope, bool isTest = false, bool isRelation = false) =>
-        new OutsideLookups(this, scope).Of(query, isTest, isRelation);
+    /// <param name="isPlain">Whether it is a plain lookup and a statement's own, or is read by a name in one that is (<see cref="CountedAs.Plain"/>).</param>
+    internal KeyedBy LookedUp(BoundQuery query, ReadScope scope, bool isTest = false, bool isRelation = false, bool isPlain = false) =>
+        new OutsideLookups(this, scope, isPlain).Of(query, isTest, isRelation);
 
     /// <summary>
     /// What a scalar function's body looks a row up with: the server inlines the body into the query, where it is as a subquery in its place (observed:

@@ -1,0 +1,17 @@
+// The runs of the silo fixture against SQL Server, found by the differential tests. tests/fixtures/README.md says what
+// each key means.
+{
+  // No session moves a row here, so each lookup returns one row or none. GuaranteeObservationTests.Scans.cs moves one.
+  "seedReachesEveryEdge": false,
+
+  "runs": [
+    { "name": "get_bin, a bin", "procedure": "silo.get_bin", "parameters": { "@label": "north" } },
+    { "name": "get_delivery, a delivery", "procedure": "silo.get_delivery", "parameters": { "@ticket": "D-1" } },
+    { "name": "get_delivery, none", "procedure": "silo.get_delivery", "parameters": { "@ticket": "D-9" } },
+    { "name": "get_delivery_and_count, a delivery", "procedure": "silo.get_delivery_and_count", "parameters": { "@ticket": "D-2" } },
+    { "name": "get_delivery_by_id, a delivery", "procedure": "silo.get_delivery_by_id", "parameters": { "@delivery_id": 3 } },
+    { "name": "get_sale, a sale", "procedure": "silo.get_sale", "parameters": { "@invoice": "S-1" } },
+    { "name": "get_sale_and_bin, both", "procedure": "silo.get_sale_and_bin", "parameters": { "@invoice": "S-2", "@bin_id": 1 } },
+    { "name": "get_first_sale_and_bin, both", "procedure": "silo.get_first_sale_and_bin", "parameters": { "@invoice": "S-2", "@bin_id": 2 } }
+  ]
+}

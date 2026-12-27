@@ -1,0 +1,157 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/get_delivery_by_id.sql": "c7cbd3589a529883376e1ea0d51aee59bc623e83b47f396215274c86c9a9052b",
+      "tables/delivery.sql": "8ad7cad8a56fb18ea3a15e8709915d6215664e87e8a8afaa4f955b565aae9533"
+    }
+  },
+  "objects": [
+    {
+      "id": "silo.get_delivery_by_id",
+      "name": "GetDeliveryById",
+      "kind": "procedure",
+      "at": "procedures/get_delivery_by_id.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@delivery_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "GetDeliveryByIdRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "at-most-one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "GetDeliveryByIdRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "silo.get_delivery_by_id",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "ticket",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "silo.delivery.ticket",
+              "sql": "varchar(20)",
+              "at": "tables/delivery.sql:5:5"
+            }
+          ]
+        },
+        {
+          "name": "tonnes",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "silo.delivery.tonnes",
+              "sql": "int",
+              "at": "tables/delivery.sql:7:5"
+            }
+          ]
+        },
+        {
+          "name": "bins",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "count-overflow",
+              "at": "procedures/get_delivery_by_id.sql:3:36"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

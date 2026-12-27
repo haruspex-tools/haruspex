@@ -1,0 +1,16 @@
+{
+  "procedure": "silo.get_delivery_by_id",
+  "runs": [
+    {
+      "run": "get_delivery_by_id, a delivery",
+      "results": [
+        {
+          "columns": [{ "name": "ticket", "type": "varchar(20)" }, { "name": "tonnes", "type": "int" }, { "name": "bins", "type": "int" }],
+          "rows": [
+            ["D-3", 9, 2]
+          ]
+        }
+      ]
+    }
+  ]
+}

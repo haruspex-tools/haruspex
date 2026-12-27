@@ -91,11 +91,18 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
                     keys.Add(new UniqueKey(PartName(part), PackageCreation.KeyColumns(part), ModelXml.TypeOf(part) == ModelXml.SqlPrimaryKeyConstraint, at)
                     {
                         DisabledAt = keysHold ? null : at,
+
+                        // A table's primary key is clustered unless it says it isn't; a unique constraint's says when it is (PackageCreation).
+                        IsClustered = ModelXml.Property(part, ModelXml.IsClustered) is { } clustered ? clustered == "True" : ModelXml.TypeOf(part) == ModelXml.SqlPrimaryKeyConstraint,
                     });
                     break;
                 case ModelXml.SqlIndex when ModelXml.IsTrue(part, ModelXml.IsUnique) && ModelXml.Property(part, ModelXml.FilterPredicate) is null:
                     // A filtered index is unique only among the rows its filter keeps.
-                    keys.Add(new UniqueKey(PartName(part), PackageCreation.KeyColumns(part), false, at) { DisabledAt = ModelXml.IsTrue(part, ModelXml.IsDisabled) ? at : null });
+                    keys.Add(new UniqueKey(PartName(part), PackageCreation.KeyColumns(part), false, at)
+                    {
+                        DisabledAt = ModelXml.IsTrue(part, ModelXml.IsDisabled) ? at : null,
+                        IsClustered = ModelXml.IsTrue(part, ModelXml.IsClustered),
+                    });
                     break;
                 case ModelXml.SqlFullTextIndex when ModelXml.References(part, ModelXml.KeyName).FirstOrDefault() is { } key:
                     // KeyName names the key index as schema and name for a constraint, and as schema, table and name for an index

@@ -223,6 +223,7 @@ public static class SyntaxReader
         {
             IgnoresDuplicates = IgnoresDuplicates(key.IndexOptions),
             DisabledAt = Enforced(key) ? null : span.At(key),
+            IsClustered = IsWrittenClustered(key) ?? key.IsPrimaryKey,
         };
     }
 
@@ -232,7 +233,16 @@ public static class SyntaxReader
         {
             IgnoresDuplicates = IgnoresDuplicates(key.IndexOptions),
             DisabledAt = Enforced(key) ? null : span.At(key),
+            IsClustered = IsWrittenClustered(key) ?? key.IsPrimaryKey,
         };
+
+    /// <summary>What a primary key or unique constraint says of being clustered; null when it says neither.</summary>
+    /// <param name="key">The constraint.</param>
+    public static bool? IsWrittenClustered(UniqueConstraintDefinition key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return key.IndexType?.IndexTypeKind is { } kind ? kind == IndexTypeKind.Clustered : key.Clustered;
+    }
 
     /// <summary>
     /// Whether the engine checks the key: not when it is declared <c>NOT ENFORCED</c>, Azure Synapse's and Fabric Warehouse's form,
@@ -251,6 +261,7 @@ public static class SyntaxReader
         (column is null ? KeyColumns(index.Columns) : [column]) is not { } columns ? null : new UniqueKey(index.Name?.Value, [.. columns], false, span.At(index))
         {
             IgnoresDuplicates = IgnoresDuplicates(index.IndexOptions),
+            IsClustered = index.IndexType?.IndexTypeKind == IndexTypeKind.Clustered,
         };
 
     /// <summary>
@@ -268,6 +279,7 @@ public static class SyntaxReader
         return KeyColumns(index.Columns) is not { } columns ? null : new UniqueKey(index.Name.Value, [.. columns], false, span.At(index))
         {
             IgnoresDuplicates = IgnoresDuplicates(index.IndexOptions),
+            IsClustered = index.Clustered == true,
         };
     }
 

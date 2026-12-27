@@ -77,6 +77,7 @@ foreach (var table in model.Tables)
   `ALTER FUNCTION`) and doesn't say which runs last, the model records a `Redefinition` rather than applying one. Within one
   script the order is the script's, so a procedure, function or view is the definition that stands once it has run. A CHECK
   constraint that a later `ALTER TABLE … NOCHECK CONSTRAINT` may disable records where (`CheckConstraint.DisabledAt`).
+  A table with a columnstore index, or one that an indexed view reads, says so (`Table.KeyScan`), since the server may scan it for a key, and whether that goes for its clustered key too (`Table.ClusteredKeyScan`).
 
 ## What it deliberately doesn't do
 

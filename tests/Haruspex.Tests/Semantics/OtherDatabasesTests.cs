@@ -44,6 +44,32 @@ public class OtherDatabasesTests
         Assert.Empty(doc.Unknowns);
     }
 
+    private static readonly string Keyed = TestPackage.Table("dbo", "entry", "id int", "code int") + TestPackage.Table("dbo", "part", "id int")
+        + TestPackage.Key("SqlPrimaryKeyConstraint", "dbo", "entry", "pk_entry", "id") + TestPackage.Key("SqlUniqueConstraint", "dbo", "entry", "uq_entry", "code");
+
+    private const string Columnstore = """<Element Type="SqlColumnStoreIndex" Name="[dbo].[entry].[cs]"><Relationship Name="IndexedObject"><Entry><References Name="[dbo].[entry]" /></Entry></Relationship></Element>""";
+    private const string Policy = """<Element Type="SqlSecurityPolicy" Name="[dbo].[guard]"><Relationship Name="Predicates"><Entry><Element Type="SqlSecurityPredicate"><Relationship Name="TargetObject"><Entry><References Name="[dbo].[entry]" /></Entry></Relationship></Element></Entry></Relationship></Element>""";
+
+    /// <summary>What a key bounds over a table the server may scan for it (docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md) is the same whichever database reads the table.</summary>
+    [Fact]
+    public void What_has_a_table_of_another_database_scanned_for_a_key_crosses()
+    {
+        const string byCode = "SELECT e.id, (SELECT 1) AS n FROM [$(Other)].dbo.entry AS e WHERE e.code = 7;";
+        const string byId = "SELECT e.id, (SELECT 1) AS n FROM [$(Other)].dbo.entry AS e WHERE e.id = 7;";
+        const string plain = "SELECT e.id FROM [$(Other)].dbo.entry AS e WHERE e.code = 7;";
+        var joined = TestPackage.View("dbo", "joined", "SELECT e.id, e.code FROM dbo.entry AS e JOIN dbo.part AS p ON p.id = e.id") + TestPackage.Key("SqlIndex", "dbo", "joined", "ix", "id", isClustered: true);
+        static IrCardinality Rows(string body, string more) => Assert.Single(Read(body, Keyed + more).Objects[0].Results!).Cardinality;
+
+        Assert.All([byCode, byId, plain], body => Assert.Equal(IrCardinality.AtMostOne, Rows(body, "")));
+
+        Assert.Equal(IrCardinality.Many, Rows(byCode, Columnstore));
+        Assert.Equal(IrCardinality.AtMostOne, Rows(byId, Columnstore));
+        Assert.Equal(IrCardinality.Many, Rows(byId, joined));
+
+        Assert.Equal(IrCardinality.AtMostOne, Rows(plain, Columnstore));
+        Assert.Equal(IrCardinality.Many, Rows(plain, Columnstore + Policy));
+    }
+
     [Theory]
     [InlineData("SqlServerDdlTrigger", true)]
     [InlineData("SqlDatabaseDdlTrigger", false)]

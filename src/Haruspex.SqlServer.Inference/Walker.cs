@@ -750,7 +750,7 @@ internal sealed partial class Walker
     private FlowState SetVariables(QuerySpecification query, FlowState state, ReadScope at, string? unknown = null)
     {
         var entered = typer.Enter(query, at);
-        var once = unknown is null && typer.Rows(query, entered) == IrCardinality.One;
+        var once = unknown is null && typer.Rows(query, entered, inFunction: !followsCalls) == IrCardinality.One;
         var scope = entered.Assigning(query);
         var before = state;
         var read = new List<KeyValuePair<LocalName, Value>>();
@@ -780,7 +780,7 @@ internal sealed partial class Walker
 
     /// <summary>Whether a SELECT that assigns always returns exactly one row, and so assigns exactly once (<see cref="SetVariables"/>).</summary>
     private bool OneRow(QuerySpecification query, ReadScope at) =>
-        typer.GroupedByAll(query) is null && typer.Rows(query, typer.Enter(query, at)) == IrCardinality.One;
+        typer.GroupedByAll(query) is null && typer.Rows(query, typer.Enter(query, at), inFunction: !followsCalls) == IrCardinality.One;
 
     // ---- the results ----------------------------------------------------------------------------------------------
 

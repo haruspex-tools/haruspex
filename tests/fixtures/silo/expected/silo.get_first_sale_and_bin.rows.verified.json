@@ -1,0 +1,16 @@
+{
+  "procedure": "silo.get_first_sale_and_bin",
+  "runs": [
+    {
+      "run": "get_first_sale_and_bin, both",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "tonnes", "type": "int" }, { "name": "label", "type": "varchar(20)" }],
+          "rows": [
+            [2, 7, "south"]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "procedure": "silo.get_delivery_and_count",
+  "runs": [
+    {
+      "run": "get_delivery_and_count, a delivery",
+      "results": [
+        {
+          "columns": [{ "name": "delivery_id", "type": "int" }, { "name": "tonnes", "type": "int" }, { "name": "bins", "type": "int" }],
+          "rows": [
+            [2, 15, 2]
+          ]
+        }
+      ]
+    }
+  ]
+}
