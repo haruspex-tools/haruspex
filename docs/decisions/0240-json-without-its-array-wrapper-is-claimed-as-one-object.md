@@ -18,7 +18,7 @@ That is why the warning speaks of each reader in words of its own.
 **What counts as one row.** What the result's cardinality counts, with four differences, each of which leaves a warning out and changes no
 claim:
 
-- A whole key compared with `=` gets no warning though the table is read `WITH (NOLOCK)` or at `READ UNCOMMITTED`, in the query itself or in one it reads. Such a read can return a
+- A whole key compared with `=` gets no warning though the table is read `WITH (NOLOCK)`, at `READ UNCOMMITTED` or `FOR SYSTEM_TIME AS OF`, in the query itself or in one it reads. Such a read can return a
   row twice, so the cardinality stays `many`, but the SQL already does what the warning would ask for.
 - The key may be compared with any expression that is one value for the whole query, such as `SCOPE_IDENTITY()` or `ISNULL(@id, 0)`, and with
   `IN (@id)`. The cardinality follows variables, literals and columns only. Either way the comparison has to leave the key as it is: a `varchar` key

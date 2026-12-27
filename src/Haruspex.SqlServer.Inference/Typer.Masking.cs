@@ -108,7 +108,7 @@ internal sealed partial class Typer
     {
         if (!summaries.AnyMask || Strip(operand) is Literal or DefaultLiteral)
             return null;
-        var reader = new Typer(model, source, search, summaries, parameters, ansiNullsOff, BodyReadUncommitted, uses: null, inComputedColumn, masksOnly: true);
+        var reader = new Typer(model, source, search, summaries, parameters, ansiNullsOff, BodyRead, uses: null, inComputedColumn, masksOnly: true);
         reader.Selected(operand, scope);
         return reader.masked.Last;
     }

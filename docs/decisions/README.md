@@ -216,6 +216,7 @@ no record was deleted to make them.
 | [0248](0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md) | 24 Dec 2026 | A name is claimed only where each catalog collation agrees |
 | [0249](0249-a-document-is-json-only-where-no-value-may-be-written-raw.md) | 24 Dec 2026 | A document is JSON only where no value may be written raw |
 | [0250](0250-advice-is-given-for-the-place-as-well-as-the-reason.md) | 24 Dec 2026 | Advice is given for the place as well as the reason |
+| [0251](0251-a-row-no-constraint-judged-keeps-its-columns-types.md) | 25 Dec 2026 | A row no constraint judged keeps its columns' types, and nothing a constraint proves |
 | [0252](0252-text-beside-a-value-of-the-type-json-is-json.md) | 25 Dec 2026 | Text beside a value of the type `json` is JSON |
 | [0253](0253-each-key-of-a-parameter-s-json-lists-its-reads.md) | 25 Dec 2026 | Each key of a parameter's JSON lists its reads |
 | [0254](0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md) | 26 Dec 2026 | A source gives its collation where what a caller sends is held in it |

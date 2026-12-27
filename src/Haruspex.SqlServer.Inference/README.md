@@ -2446,26 +2446,41 @@ collation, `A_derived_table_s_explicit_collation_compares_a_key_under_it`); or i
 from `WHERE`'s top-level conjuncts, or from a join's `ON` for the sources inside that join (the optional side, for an
 outer join, which then matches at most one row per kept row); never under `OR`. Tables are keyed, views by the rule
 in "Views" below, and a body's temporary tables and table variables by the keys they have where they are read ("A temporary
-table's keys" above), except a source read `FOR SYSTEM_TIME` `ALL`, `BETWEEN`, `FROM … TO` or `CONTAINED IN`, table or view,
-whose history rows repeat every key (`For_system_time_other_than_as_of_repeats_a_key_through_a_table_or_a_view`; `AS OF`
-returns one version of each row and keeps the claim, which is wrong where the history is older than the key,
-`A_history_row_may_break_a_trusted_check_and_share_a_unique_key`); such a source counts as fixed
-only when it is exactly one row (an aggregate without `GROUP BY`), never for an at-most-one bound, which may come from a key
-its own `WHERE` fixes and the history repeats; a derived table, CTE, `VALUES` list or view of at most one row (for an `APPLY`'s right side, at most one per
+table's keys" above), except a source read `FOR SYSTEM_TIME`, table or view ("History rows" below), of which a view counts as fixed only for a bound it has
+without a key (`TOP (1)`, an aggregate without `GROUP BY`); a derived table, CTE, `VALUES` list or view of at most one row (for an `APPLY`'s right side, at most one per
 outer row) counts as fixed already.
+
+**History rows** ([decision 0251](../../docs/decisions/0251-a-row-no-constraint-judged-keeps-its-columns-types.md)). A row read `FOR SYSTEM_TIME`, in
+any form, may be one the table held before its constraints were made, and SQL Server trusts them all the same
+(`A_history_row_may_break_a_trusted_check_and_share_a_unique_key`). So a column keeps its type, its length and `NOT NULL`, which the server
+holds the history to (`A_change_that_a_history_row_does_not_fit_is_refused`), and nothing else (`Cardinality.IsJudged`, `Cardinality.MayBeHistory`):
+
+- no fact of a `CHECK`;
+- no key. `ALL` and its kind return a row for each version (`For_system_time_other_than_as_of_repeats_a_key_through_a_table_or_a_view`), and `AS OF`
+  reads the current rows and then the history, so a row that moves between the two comes twice, by its primary key too
+  (`A_row_read_as_of_a_time_by_its_primary_key_can_be_returned_twice`). `TOP (1)` still bounds the rows;
+- of a computed column, only its type. The history holds what the definition of the time gave, which may be null where today's can't be,
+  unless the column is declared `PERSISTED NOT NULL` (`A_history_row_s_computed_column_and_foreign_key_are_of_its_own_time`).
+
+A foreign key proves nothing anywhere, so there is nothing of one to drop. What the query's own filter proves stays, since the filter judged the row
+that is read. On a view the clause reaches every table under it, through other views and inline functions (`RowsRead`, by which `ViewSummaries` keys its
+reads), but not a scalar function's (`For_system_time_reaches_every_table_under_a_view_and_not_a_scalar_functions`).
 
 **Read uncommitted** ([decision 0016](../../docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md)). Under read
 uncommitted a scan can return a row twice, or miss one, while pages split under it. So a source read with a `NOLOCK` or
 `READUNCOMMITTED` hint (`BoundSource.Uncommitted`; on a view the hint applies to every table under it), and every source of a
-statement after `SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED` on any path (`FlowState.ReadUncommitted`), is treated as
-history is: no key holds, and only a relation of exactly one row counts as fixed. It reaches inside what such a statement or
+statement after `SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED` on any path (`FlowState.ReadUncommitted`), has no key that
+holds, and only a relation of exactly one row counts as fixed. It reaches inside what such a statement or
 hint reads: a view, an inline function and a scalar function's body are read uncommitted there too (`ViewSummaries` keys its
-reads on it, and `Summaries.Function` asks a second `FunctionSummaries` that reads scalar bodies so), so a `FOR JSON` subquery inside one loses its
+reads on it, and `Summaries.Function` asks another `FunctionSummaries` that reads scalar bodies so), so a `FOR JSON` subquery inside one loses its
 `maxItems` as the same subquery written in the procedure does. A recursive scalar function read uncommitted gives its declared
 type only, since its named node is the committed reading's; that claims less. The duplicate a page split makes is not observed (it
-needs another session splitting pages during the scan); Microsoft documents it, and dropping the claim only claims less. A `CHECK`'s
-claim isn't dropped under read uncommitted, though such a read can return a row that the `CHECK` is about to refuse
-(`A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse`). The project's README lists each. What
+needs another session splitting pages during the scan); Microsoft documents it, and dropping the claim only claims less. Such a read
+can also return a row that a `CHECK` is about to refuse (`A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse`), so what a `CHECK`
+proves goes too, wherever the keys do ([decision 0251](../../docs/decisions/0251-a-row-no-constraint-judged-keeps-its-columns-types.md), `Cardinality.IsJudged`).
+A computed column is read as its table is, through a view too.
+`NOT NULL` stays, and so do the checks of a temporary table or a table variable, which only its session writes. Those of `inserted` and `deleted` go
+with the level, though they would hold (`A_write_waits_for_the_row_it_changes_and_gives_no_row_it_refuses`): no rule of their own is worth it. What
 is observed, in `ReadUncommittedObservationTests`, is how far the isolation level reaches
 (`A_procedures_isolation_level_holds_in_the_procedures_it_calls_and_ends_when_it_returns`): a procedure's callees run under it
 (`CallContext.ReadUncommitted`), and the caller's own level is back when the procedure that set another returns. A
@@ -2734,7 +2749,7 @@ haruspex assumes each view is bound against its tables as the project defines th
 ([decision 0047](../../docs/decisions/0047-a-star-is-bound-against-the-tables-the-project-defines.md)).
 
 **Keys pass through a view only when proved** (`Typer.ViewKeys`). A view that reads one table, with no join, `APPLY` or
-`GROUP BY`, and does not read it `FOR SYSTEM_TIME` other than `AS OF`, returns some of the table's rows, each once
+`GROUP BY`, and isn't read and doesn't read it `FOR SYSTEM_TIME`, returns some of the table's rows, each once
 (`A_view_over_one_table_returns_each_of_its_rows_at_most_once`);
 `WHERE` and `DISTINCT` only drop rows; `TOP` and `OFFSET` have the view read by a scan ("A scan that the source asks for" above). So each enforced key of the table whose columns the view selects whole, as
 bare columns without `COLLATE`, is a key of the view, compared in the base column's type (`Cardinality.InKeysType`). Left out, each

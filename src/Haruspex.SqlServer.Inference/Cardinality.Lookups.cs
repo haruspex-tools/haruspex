@@ -44,7 +44,7 @@ internal sealed partial class Cardinality
     private static bool IsByColumn(KeyedBy by, IEnumerable<ScalarExpression> arguments) => by == KeyedBy.Column || (by == KeyedBy.Variable && arguments.Any(ReadsColumn));
 
     /// <summary>Whether a statement read in <paramref name="scope"/> may read what isn't committed.</summary>
-    private bool ReadsUncommitted(ReadScope scope) => uncommittedReads || scope.State.ReadUncommitted;
+    private bool ReadsUncommitted(ReadScope scope) => read.MayRepeat || scope.State.ReadUncommitted;
 
     private static bool HasAnyAggregate(SelectElement element)
     {
@@ -80,7 +80,7 @@ internal sealed partial class Cardinality
         {
             ScalarFunction { Redefinition: null, Body: ClrBody } => KeyedBy.Nothing,
             ScalarFunction { Redefinition: null, Body: SqlBody { Statements: var statements } } function =>
-                new Typer(model, function.Span, SchemaSearch.Within(function), summaries, uncommittedReads: uncommitted, ansiNullsOff: function.AnsiNullsOff).BodyLookedUp(function, statements),
+                new Typer(model, function.Span, SchemaSearch.Within(function), summaries, read: new RowsRead(Uncommitted: uncommitted), ansiNullsOff: function.AnsiNullsOff).BodyLookedUp(function, statements),
             _ => KeyedBy.Column,
         });
     }

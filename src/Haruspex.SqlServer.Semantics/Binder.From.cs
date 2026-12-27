@@ -58,13 +58,14 @@ public sealed partial class Binder
                 AddJoined(adding, reference, optionalSideOf);
                 break;
             case NamedTableReference named:
-                // FOR SYSTEM_TIME other than AS OF reads history too, on a table or on a view (observed:
+                // FOR SYSTEM_TIME reads history too, on a table or on a view (observed:
                 // For_system_time_other_than_as_of_repeats_a_key_through_a_table_or_a_view).
                 // NOLOCK and READUNCOMMITTED read uncommitted rows, a scan of which can repeat a row
                 // (docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md).
                 adding.Sources.Add(new BoundSource(named.Alias?.Value ?? named.SchemaObject.BaseIdentifier.Value, Named(named, adding.Names), optional, named)
                 {
-                    History = named.TemporalClause is { TemporalClauseType: not TemporalClauseType.AsOf },
+                    History = named.TemporalClause is not null,
+                    HasVersions = named.TemporalClause is { TemporalClauseType: not TemporalClauseType.AsOf },
                     Uncommitted = Uncommitted(named),
                     Scan = adding.Scanned ? ScanHint.Any : ScanHint.Of(named.TableHints),
                     Exposed = named.Alias is null ? ExposedNameOf(named.SchemaObject, adding.Names) : null,

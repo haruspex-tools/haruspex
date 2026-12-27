@@ -91,7 +91,7 @@ IndexDefinition | INDEX in CREATE TABLE | within CreateTableStatement | | |
 
 [Statements about the session and its transactions]
 PredicateSetStatement | SET option ON or OFF | partly unsupported-statement | The callers' session | An option that changes no result (NOCOUNT, XACT_ABORT) is read; one that changes what a statement gives (ANSI_WARNINGS, ARITHABORT, …) isn't modelled. | SET NOCOUNT ON; SELECT 1 AS a; && SET ANSI_WARNINGS OFF; SELECT 1 AS a;
-SetTransactionIsolationLevelStatement | SET TRANSACTION ISOLATION LEVEL | modelled | The state | Changes no shape; under READ UNCOMMITTED a key may not hold, so key claims are dropped. | SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; SELECT id FROM dbo.toy;
+SetTransactionIsolationLevelStatement | SET TRANSACTION ISOLATION LEVEL | modelled | The state | Changes no shape; under READ UNCOMMITTED a key or a CHECK may not hold, so their claims are dropped. | SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; SELECT id FROM dbo.toy;
 BeginTransactionStatement | BEGIN TRANSACTION | no-effect | The state | Changes nothing here. | BEGIN TRANSACTION; SELECT 1 AS a; COMMIT;
 CommitTransactionStatement | COMMIT | no-effect | The state | Changes nothing here. | BEGIN TRANSACTION; COMMIT;
 SaveTransactionStatement | SAVE TRANSACTION | no-effect | The state | Changes nothing here. | BEGIN TRANSACTION; SAVE TRANSACTION s; COMMIT;
@@ -400,7 +400,7 @@ FromClause | FROM | modelled | Result sets are positional | Its sources, joined.
 WhereClause | WHERE | modelled | Refinement | Filters rows, and what it proves about a column (such as IS NOT NULL) holds after it. | SELECT price FROM dbo.toy WHERE price IS NOT NULL;
 GroupByClause | GROUP BY | partly unsupported-query | Aggregates and scalar subqueries | One row per group; GROUP BY ALL, whose groups include rows WHERE rejects with NULL aggregates, isn't modelled. | SELECT toy_id, SUM(qty) AS n FROM dbo.box GROUP BY toy_id; && SELECT toy_id, SUM(qty) AS n FROM dbo.box WHERE qty > 0 GROUP BY ALL toy_id;
 HavingClause | HAVING | modelled | Refinement | Filters groups. | SELECT toy_id FROM dbo.box GROUP BY toy_id HAVING SUM(qty) > 1;
-TemporalClause | FOR SYSTEM_TIME | modelled | How many rows (`Cardinality.cs`) | The table's columns, its hidden period columns left out of *; read at other than AS OF, its rows may repeat a key, so key claims are dropped. No read of it finds a row because another read of the table did. | SELECT id, amount FROM dbo.rate FOR SYSTEM_TIME ALL WHERE id = 1;
+TemporalClause | FOR SYSTEM_TIME | modelled | How many rows (`Cardinality.cs`) | The table's columns, its hidden period columns left out of *; its rows may be older than the table's constraints, so what a CHECK proves, every key and a computed column's expression are dropped; AS OF can meet a row twice. No read of it finds a row because another read of the table did. | SELECT id, amount FROM dbo.rate FOR SYSTEM_TIME ALL WHERE id = 1;
 ExpressionWithSortOrder | x ASC, x DESC | within OrderByClause | | |
 WindowDelimiter | UNBOUNDED PRECEDING, n PRECEDING, … | within WindowFrameClause | | |
 OrderByClause | ORDER BY | no-effect | | Orders rows, which changes no column. | SELECT id FROM dbo.toy ORDER BY name;
@@ -613,7 +613,7 @@ SubqueryComparisonPredicateType.Any | ANY, SOME | no-effect | | Proves nothing a
 SubqueryComparisonPredicateType.None | | not-parsed | | The parser writes a comparison with a subquery's value as a comparison, so a SubqueryComparisonPredicate is always ALL or ANY. | SELECT price FROM dbo.toy WHERE price = (SELECT MAX(qty) FROM dbo.box);
 
 [Hints]
-TableHint | WITH ( NOLOCK ), … | modelled | How many rows (`Cardinality.cs`) | Changes no column; NOLOCK reads uncommitted rows, so key claims are dropped. | SELECT id FROM dbo.toy WITH (NOLOCK);
+TableHint | WITH ( NOLOCK ), … | modelled | How many rows (`Cardinality.cs`) | Changes no column; NOLOCK reads uncommitted rows, so key claims are dropped, and what a CHECK proves. | SELECT id FROM dbo.toy WITH (NOLOCK);
 LiteralTableHint | WITH ( SPATIAL_WINDOW_MAX_CELLS = … ) | no-effect | | Changes no result. | SELECT id FROM dbo.toy WITH (SPATIAL_WINDOW_MAX_CELLS = 10);
 IndexTableHint | WITH ( INDEX ( … ) ), WITH ( INDEX = … ) | no-effect | | Changes no result. | SELECT id FROM dbo.toy WITH (INDEX (1));
 ForceSeekTableHint | WITH ( FORCESEEK ( … ) ) | no-effect | | Changes no result. | SELECT id FROM dbo.toy WITH (FORCESEEK (1 (id)));

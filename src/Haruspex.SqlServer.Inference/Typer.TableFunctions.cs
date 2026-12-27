@@ -17,7 +17,7 @@ internal sealed partial class Typer
     /// <param name="symbol">The call, bound: which function it names was resolved by binding.</param>
     /// <param name="scope">The scope its arguments are read in.</param>
     /// <param name="hinted">Whether a hint has the tables it reads scanned (<see cref="Cardinality.IsScanned"/>).</param>
-    private LocalRelationValues TableFunction(TableFunctionCall symbol, ReadScope scope, bool hinted)
+    private LocalRelationValues TableFunction(TableFunctionCall symbol, ReadScope scope, RowsRead hinted)
     {
         var call = symbol.Syntax;
         var at = At(call);
@@ -62,7 +62,7 @@ internal sealed partial class Typer
             var arguments = parameters.Select((p, i) => KeyValuePair.Create(
                 new LocalName(p.Name),
                 function is InlineFunction ? Projected(Argument(function, p, call.Parameters[i], scope), call.Parameters[i], scope) : Argument(function, p, call.Parameters[i], scope)));
-            return summaries.TableFunction(function, [.. arguments], ReadUncommitted(scope) || hinted, source);
+            return summaries.TableFunction(function, [.. arguments], ReadAs(scope).With(hinted), source);
         }
     }
 
@@ -193,6 +193,7 @@ internal sealed partial class Typer
                         AtLeastOne = r.AtLeastOne,
                         Keys = Keys(query, r, scope, ReferenceEquals(r, row) ? CountedAs.Claimed : CountedAs.Plain),
                         SoughtKeys = Keys(query, r, scope, CountedAs.Sought),
+                        CommittedKeys = Keys(query, r, scope, CountedAs.Committed),
                     })
                     : Unlisted(function.Name.ToString(), row, at);
             },
