@@ -9,7 +9,7 @@ namespace Haruspex.DifferentialTests;
 /// only a value a read certain to run fails on, or one no read keeps, so each rule below is one of those: what a read keeps, what it
 /// fails on, and when a read is certain to run. Observed on SQL Server 2025 RTM-CU10, at compatibility levels 160 and 170 alike.
 /// </summary>
-public class ParameterReadObservationTests(SqlServerFixture server)
+public partial class ParameterReadObservationTests(SqlServerFixture server)
 {
     /// <summary>The outcome of <paramref name="call"/> after <paramref name="setup"/>, as <see cref="CallOutcome.ToString"/> writes it.</summary>
     private async Task<string> Run(string call, params string[] setup) => (await ObservedCall.Run(server, setup, call)).ToString();

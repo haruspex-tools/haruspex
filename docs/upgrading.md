@@ -360,6 +360,10 @@ examples of what 0.1.0 does, not all of it:
 - **With a baseline, the count of unknowns** may be lower. An unknown inside a value that is unknown as a whole in the other database, or in the other of two
   objects at one path, was counted though the combined types have no such place. Where `check` prints or tests the count, expect the lower one: no unknown the types have is left out
   ([decision 0223](decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)).
+- **An array at a key that a `WITH` column of `vector(n)` reads**, as in `OPENJSON(@item) WITH (embedding vector(3))`, was refused, though SQL Server takes it.
+  From a string parameter the key now takes an array of n numbers or a string, and refuses a number or a boolean where the read is certain to run, since the call then fails.
+  From a `json` parameter it takes any value, but SQL Server 2025 RTM-CU10 fails on the array: make the parameter `nvarchar(max)`, or convert what `JSON_QUERY` gives
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 - **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
   refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there
   too, so a value of neither, with one's nested key and a value the key can't hold, was accepted before and is refused.
