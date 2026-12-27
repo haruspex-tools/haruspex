@@ -1292,7 +1292,10 @@ that defines a cursor returns nothing.
 which would make every procedure that writes a table of another database unknown, but haruspex warns, once per table: the
 CLI writes `file:line:column: warning HAR2101: … is written here but is not defined in the project, …`. The same goes for a table
 of another database, a synonym for an object outside the project, and a table a view reads that the project does not
-define. A trigger disabled by `DISABLE TRIGGER` is still counted, which only claims less.
+define. It goes for one that the project only alters or drops too
+(`A_write_to_a_table_that_the_project_only_alters_or_drops_fires_a_trigger_that_it_lacks`). What the project does have of
+such a table is followed: a trigger on it, and a foreign key with an action that references it, to the triggers of the key's own
+table (`A_key_to_a_table_that_the_project_lacks_reaches_the_triggers_of_its_own`). A trigger disabled by `DISABLE TRIGGER` is still counted, which only claims less.
 
 **DDL triggers.** Which event a statement raises is one answer, `DdlStatements.cs`, for every body: `CREATE`, `ALTER` and `DROP`
 of a permanent table or its index raise the event of that name, `SELECT … INTO` a permanent table raises `CREATE_TABLE`, and the

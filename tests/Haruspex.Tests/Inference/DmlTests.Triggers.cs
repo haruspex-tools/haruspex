@@ -540,4 +540,50 @@ public partial class DmlTests
         Assert.Single(inferred.Warnings, w => w.Message.Contains("dbo.audit_trail", StringComparison.Ordinal));
         Assert.Single(inferred.Warnings, w => w.Message.Contains("other_db.dbo.log", StringComparison.Ordinal));
     }
+
+    /// <summary>
+    /// A statement that only alters or drops a table doesn't define it, so the table may have a trigger that the project doesn't show (observed:
+    /// A_write_to_a_table_that_the_project_only_alters_or_drops_fires_a_trigger_that_it_lacks).
+    /// </summary>
+    [Theory]
+    [InlineData("ALTER TABLE dbo.trail ADD note int;")]
+    [InlineData("DROP TABLE IF EXISTS dbo.trail;")]
+    [InlineData("CREATE PROCEDURE dbo.other AS ALTER TABLE dbo.trail ADD note int;")]
+    [InlineData("CREATE PROCEDURE dbo.other AS DROP TABLE dbo.trail;")]
+    public void A_table_that_the_project_only_alters_or_drops_is_written_with_a_warning(string statement)
+    {
+        foreach (var (through, target) in new[] { ("", "dbo.trail"), ("CREATE VIEW dbo.through AS SELECT what FROM dbo.trail;", "dbo.through"), ("CREATE SYNONYM dbo.through FOR dbo.trail;", "dbo.through") })
+        {
+            var inferred = Infer(
+                ("change", statement),
+                ("through", through),
+                ("p", $"CREATE PROCEDURE dbo.p AS INSERT INTO {target} (what) VALUES (N'p'); SELECT 1 AS a;"));
+
+            Assert.Single(Results(inferred.Doc));
+            var warning = Assert.Single(inferred.Warnings);
+            Assert.StartsWith("dbo.trail is written here but is not defined in the project", warning.Message, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// The project shows the key and the trigger, so the write reaches them whether or not it shows the table that the key references (observed:
+    /// A_key_to_a_table_that_the_project_lacks_reaches_the_triggers_of_its_own).
+    /// </summary>
+    [Theory]
+    [InlineData("", "DELETE FROM dbo.trail;")]
+    [InlineData("ALTER TABLE dbo.trail ADD note int;", "DELETE FROM dbo.trail;")]
+    [InlineData("CREATE VIEW dbo.through AS SELECT id FROM dbo.trail;", "DELETE FROM dbo.through;")]
+    [InlineData("CREATE SYNONYM dbo.through FOR dbo.trail;", "DELETE FROM dbo.through;")]
+    [InlineData("ALTER TABLE dbo.trail ADD FOREIGN KEY (id) REFERENCES dbo.item (id) ON DELETE CASCADE;", "DELETE FROM dbo.item;")]
+    public void A_key_to_a_table_the_project_does_not_define_reaches_the_triggers_of_its_own(string also, string write)
+    {
+        IrDocument Written(string statement) => Doc(
+            ("child", "CREATE TABLE dbo.child (id int PRIMARY KEY, trail_id int NOT NULL REFERENCES dbo.trail (id) ON DELETE CASCADE);"),
+            ("trigger", "CREATE TRIGGER dbo.child_loud ON dbo.child AFTER DELETE AS SELECT N'child' AS what;"),
+            ("also", also),
+            ("p", $"CREATE PROCEDURE dbo.p AS {statement} SELECT 1 AS a;"));
+
+        Assert.Equal(IrUnknownReason.TriggerResults, ResultsUnknown(Written(write)).Reason);
+        Assert.Single(Results(Written("INSERT INTO dbo.trail (id) VALUES (1);")));
+    }
 }

@@ -199,6 +199,10 @@ examples of what 0.1.0 does, not all of it:
   - **The results of a procedure that writes to a name which a deployment script or a string that can't be read may change so that other triggers fire:** by a foreign key with an action, or by giving the name to a
     view or a synonym. So are those of one that writes `stock` in `arch` where a script drops `arch.stock`, since the write may go to `dbo.stock`. And so are those of one
     that writes to a table which only a string makes, where a trigger or such a key names it through a SQLCMD variable.
+  - **The results of a procedure that writes to a table the project doesn't define, where a foreign key with an action references that table.** The project has the key and the triggers of the key's own table,
+    and those may fire.
+- **A write to a table that the project only alters or drops** is warned of now ([HAR2101](diagnostics/HAR2101.md)). A database may have a trigger on it that the project doesn't show. Add the table's definition to
+  the source folder, or acknowledge the warning.
   - **An object that another script may change through a SQLCMD variable nothing sets.** Beside `ALTER VIEW [$(Schema)].stock`, the view `dbo.stock` is unknown now, since the deployment may give
     `Schema` the value `dbo`. Write the schema in the script, or set the variable there with `:setvar`
     ([HAR2003](diagnostics/HAR2003.md), [decision 0217](decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).

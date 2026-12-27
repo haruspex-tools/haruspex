@@ -156,8 +156,8 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
             }
         }
 
-        // A synonym, and a name the project gives nothing, has triggers only where another object takes the name.
-        if ((!isKnown || model.FindReadable(name) is Synonym) && visited.Add(new WriteVisit(name, events)))
+        // A synonym has triggers only where another object takes the name.
+        if (model.FindReadable(name) is Synonym && visited.Add(new WriteVisit(name, events)))
         {
             var remaining = events;
             if (FiresOn(name, isView: false, ref remaining, visited) is { } why)
@@ -182,14 +182,6 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         }
 
         var view = model.FindReadable(name) as View;
-        var table = model.FindTable(name) is not null || model.FindTableRedefinition(name) is not null;
-
-        if (view is null && !table)
-        {
-            Warn(name.ToString(), Subject(name), at);
-            return null;
-        }
-
         if (!visited.Add(new WriteVisit(name, events)))
             return null;
 
@@ -218,7 +210,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
 
         // Observed: A_cascading_delete_fires_the_triggers_of_the_referencing_table. ON DELETE SET NULL and ON UPDATE
         // actions update the referencing rows, CASCADE deletes or updates them: both events are counted for each.
-        if (table && (events & (DmlEvents.Delete | DmlEvents.Update)) != 0)
+        if (view is null && (events & (DmlEvents.Delete | DmlEvents.Update)) != 0)
         {
             foreach (var key in model.CascadingKeysTo(name))
             {
@@ -240,11 +232,19 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
             }
         }
 
+        // The triggers that the project has on a table it doesn't define, and those that its keys reach, are followed above. The table may have others
+        // (observed: A_write_to_a_table_that_the_project_only_alters_or_drops_fires_a_trigger_that_it_lacks).
+        if (!isKnown)
+            Warn(name.ToString(), Subject(name), at);
+
         return null;
     }
 
-    /// <summary>Whether the project says what a name is: a table, a view or a synonym.</summary>
-    private bool IsKnown(ObjectName name) => model.FindReadable(name) is not null || model.FindTable(name) is not null || model.FindTableRedefinition(name) is not null;
+    /// <summary>
+    /// Whether the project says what a name is: a table, a view or a synonym. A statement that only alters or drops it doesn't, so it may have triggers
+    /// that the project doesn't show.
+    /// </summary>
+    private bool IsKnown(ObjectName name) => model.FindReadable(name) is not null || model.FindTable(name) is not null;
 
     /// <summary>How writing a name fires a trigger on it that may return results, as words; null when it fires none.</summary>
     /// <param name="name">The name.</param>
