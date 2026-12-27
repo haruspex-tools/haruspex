@@ -238,6 +238,8 @@ examples of what 0.1.0 does, not all of it:
     can't promise a caller without `UNMASK`: a `char(20)` parameter's fixed length, or JSON that holds it. They claim no more than the mask now, with the same
     exception, and so does the name column of an `UNPIVOT` that lists a masked column, which was one of the listed names.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.
+  - **What a temporary table holds after `ALTER TABLE #a SWITCH TO #t`** in the procedure, one it calls or a trigger. The columns of `#t` were claimed to hold only what
+    was inserted there, such as always `1`, and not the rows that came from `#a`. They are unknown now. Write `INSERT #t SELECT … FROM #a` instead to have them typed.
   - **A view, a function, a procedure or a trigger that a script changes in a string it runs,** as `EXEC ('ALTER VIEW dbo.stock …')` does, **and a name that a script gives to an object of another
     kind,** by `DROP VIEW dbo.stock` and then `CREATE SYNONYM dbo.stock`. What reads it is unknown now. Keep one definition of each name in the folder.
   - **A name written without a schema that a script makes or drops in the procedure's own schema.** Where `arch.load` reads `stock`, a script's `DROP SYNONYM arch.stock` leaves the name to `dbo.stock`. What reads it is

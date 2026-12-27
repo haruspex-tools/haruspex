@@ -347,6 +347,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         {
             finder.Calls.Clear();
             next.Body.Statements.Accept(finder);
+            finder.Tables.UnionWith(OtherTemporaryUses.In(next.Body.Statements));
 
             // Only its EXECs are bound, which follow the caller's rule wherever they are written.
             var binder = new Binder(model, next.Span, SchemaSearch.Caller);

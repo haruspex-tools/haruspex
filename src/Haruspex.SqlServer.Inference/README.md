@@ -464,7 +464,10 @@ null (515), and the facets of both. Before any write the column holds no row and
   temporary table (167) and a table variable can't be truncated or altered.
 - **What isn't followed.** A temporary table the caller created holds rows haruspex can't see, and is the caller's
   (`caller-temp-table`), unless the walk followed the caller, which created it. A `ROLLBACK` undoes a temporary table's rows and
-  makes it unknown (above), but leaves a table variable's, so what it holds still holds.
+  makes it unknown (above), but leaves a table variable's, so what it holds still holds. `ALTER TABLE #a SWITCH TO #t` moves every row
+  of `#a` into `#t`, in the body, a procedure it calls or a trigger, so both are unknown after it
+  (`A_switch_moves_every_row_of_one_temporary_table_into_another`). So is any temporary table that a statement names in a place whose
+  effect on it isn't modelled (`OtherTemporaryUses`).
 
 ### A temporary table's keys
 
