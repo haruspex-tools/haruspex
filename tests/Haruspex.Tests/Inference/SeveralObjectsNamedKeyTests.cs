@@ -115,6 +115,39 @@ public class SeveralObjectsNamedKeyTests
     public void One_whose_key_is_of_an_optional_side_is_warned_of() =>
         Assert.Single(Warnings("SELECT d.m FROM (SELECT i.id, o.m FROM (SELECT MAX(l.n) AS m FROM shop.line AS l) AS o LEFT JOIN shop.item AS i ON i.qty > o.m) AS d WHERE d.id = @id"));
 
+    /// <summary>What an <c>APPLY</c> reads is one row, by its key or by its own query, for one row of the source it is read from, so a column it hands back doesn't fix that source.</summary>
+    [Theory]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT i.id, l.id AS lid FROM shop.item AS i) AS d WHERE d.id = @id AND l.id = d.lid")]
+    [InlineData("SELECT l.id FROM shop.line AS l OUTER APPLY (SELECT i.id, l.id AS lid FROM shop.item AS i) AS d WHERE d.id = @id AND l.id = d.lid")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT v.id, l.id AS lid FROM shop.v_view AS v) AS d WHERE d.id = @id AND l.id = d.lid")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT i.qty, MAX(l.id) AS lid, l.id AS own FROM shop.item AS i GROUP BY i.qty, l.id) AS d WHERE d.qty = @id AND l.id = d.lid AND d.own = l.id")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT i.id, id_of = l.id FROM shop.item AS i WHERE n > 0) AS d WHERE d.id = @id AND l.id = d.id_of")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT i.id, l.* FROM shop.item AS i) AS d (k, lid, item_id, n) WHERE d.k = @id AND l.id = d.lid")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY shop.same(l.id) AS d WHERE l.id = d.x")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT l.id AS x) AS d WHERE l.id = d.x")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT l.id AS x) AS d CROSS APPLY (SELECT d.x AS y) AS e WHERE l.id = e.y")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT i.id, n AS ln FROM shop.item AS i) AS d JOIN shop.line AS k ON k.id = l.id WHERE d.id = @id AND l.id = d.ln")]
+    public void An_outer_row_that_only_an_apply_column_fixes_is_warned_of(string query) => Assert.Single(Warnings(query));
+
+    [Theory]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT i.id, l.id AS lid FROM shop.item AS i) AS d WHERE d.id = @id AND l.id = @a")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY shop.same(l.id) AS d WHERE l.id = @id")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY shop.same(@id) AS d WHERE l.id = d.x")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT @id AS x) AS d WHERE l.id = d.x")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT i.id, i.qty FROM shop.item AS i) AS d WHERE d.id = @id AND l.id = d.qty")]
+    public void An_outer_row_that_something_else_fixes_is_not_warned_of(string query) => Assert.Empty(Warnings(query));
+
+    /// <summary>Under <c>AUTO</c> the outermost source has to be one row by itself, which a key that holds for each outer row doesn't make it.</summary>
+    [Theory]
+    [InlineData("SELECT d.id, d.lid, k.n FROM shop.line AS l CROSS APPLY (SELECT i.id, l.id AS lid FROM shop.item AS i) AS d JOIN shop.line AS k ON k.item_id = l.item_id WHERE d.id = @id", 1)]
+    [InlineData("SELECT d.id, d.qty, l.n FROM shop.line AS l CROSS APPLY (SELECT i.id, i.qty FROM shop.item AS i) AS d WHERE d.id = @id", 0)]
+    public void Auto_counts_what_an_apply_reads_by_each_outer_row(string query, int warnings)
+    {
+        var run = Read($"{query} FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;");
+        _ = run.Expected();
+        Assert.Equal(warnings, run.Diagnostics.Count(d => d.Code.ToString() == "HAR2111"));
+    }
+
     /// <summary>A key repeats through a table's history, whichever name is read by it.</summary>
     [Theory]
     [InlineData("SELECT v.qty FROM shop.v_aged FOR SYSTEM_TIME ALL AS v WHERE v.id = @id", 1)]

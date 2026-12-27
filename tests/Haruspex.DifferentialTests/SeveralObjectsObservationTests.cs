@@ -160,4 +160,17 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     [InlineData("SELECT l.id, i.id AS b FROM dbo.line AS l CROSS JOIN dbo.item AS i CROSS APPLY (SELECT i.id AS x) AS a WHERE i.id = a.x", "id = 1", 2)]
     public async Task A_key_passes_out_of_a_name_with_the_rows_it_keeps_apart(string query, string filter, int rows) =>
         Assert.Equal($"n: {rows}", (await ObservedCall.Run(server, Named, $"SELECT COUNT(*) AS n FROM ({query}) AS d WHERE d.{filter};", errorsAsMessages: false)).ToString());
+
+    /// <summary>One object is written for each line, though the applied row's key, or the one row it is, is compared: it is one for each line. An <c>APPLY</c> that reads nothing of the line gives the same row for each.</summary>
+    [Theory]
+    [InlineData("SELECT l.id FROM dbo.line AS l CROSS APPLY (SELECT i.id, l.id AS lid FROM dbo.item AS i) AS d WHERE d.id = 1 AND l.id = d.lid FOR JSON PATH", 5)]
+    [InlineData("SELECT l.id FROM dbo.line AS l OUTER APPLY (SELECT i.id, l.id AS lid FROM dbo.item AS i) AS d WHERE d.id = 1 AND l.id = d.lid FOR JSON PATH", 5)]
+    [InlineData("SELECT l.id FROM dbo.line AS l CROSS APPLY (SELECT i.id, l.* FROM dbo.item AS i) AS d (k, lid, item_id, n) WHERE d.k = 1 AND l.id = d.lid FOR JSON PATH", 5)]
+    [InlineData("SELECT l.id FROM dbo.line AS l CROSS APPLY (SELECT l.id AS x) AS d WHERE l.id = d.x FOR JSON PATH", 5)]
+    [InlineData("SELECT l.id FROM dbo.line AS l CROSS APPLY (SELECT i.id, n AS ln FROM dbo.item AS i) AS d JOIN dbo.line AS k ON k.id = l.id WHERE d.id = 1 AND l.id = d.ln FOR JSON PATH", 5)]
+    [InlineData("SELECT d.id, d.lid, k.n FROM dbo.line AS l CROSS APPLY (SELECT i.id, l.id AS lid FROM dbo.item AS i) AS d JOIN dbo.line AS k ON k.id = l.id WHERE d.id = 1 FOR JSON AUTO", 5)]
+    [InlineData("SELECT d.id, d.qty, l.n FROM dbo.line AS l CROSS APPLY (SELECT i.id, i.qty FROM dbo.item AS i) AS d WHERE d.id = 1 FOR JSON AUTO", 1)]
+    [InlineData("SELECT l.id FROM dbo.line AS l CROSS APPLY (SELECT 1 AS x) AS d WHERE l.id = d.x FOR JSON PATH", 1)]
+    public async Task A_key_or_a_row_that_an_apply_reads_is_one_for_each_outer_row_only(string query, int objects) =>
+        Assert.Equal($"n: {objects}", (await ObservedCall.Run(server, Named, $"SELECT COUNT(*) AS n FROM OPENJSON(({query}));", errorsAsMessages: false)).ToString());
 }

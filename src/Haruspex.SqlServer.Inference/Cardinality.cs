@@ -218,7 +218,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// </param>
     /// <param name="order">Given the sources in the order they were found fixed, each after those its key is compared with.</param>
     /// <param name="given">
-    /// A source to take as one row, to ask which others it leaves one row of (<see cref="KeysOut"/>). One that an <c>APPLY</c> reads is then fixed only once all to its left is (<see cref="LeftOf"/>).
+    /// A source to take as one row, to ask which others it leaves one row of (<see cref="KeysOut"/>).
     /// </param>
     private HashSet<BoundSource>? Fixed(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted, bool alone, List<BoundSource>? order = null, BoundSource? given = null)
     {
@@ -295,20 +295,21 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             }
         }
 
-        // One row of a relation that an APPLY reads waits for the rows it is read for.
+        // For the warning, what an APPLY reads waits for the rows it is read for, by its key as by a row of its own. Otherwise a column it hands back would fix the very source it came from.
         var waiting = new Dictionary<BoundSource, List<BoundSource>>(ReferenceEqualityComparer.Instance);
         var isOneForEach = new HashSet<BoundSource>(ReferenceEqualityComparer.Instance);
-        if (given is not null)
+        if (committed)
         {
             foreach (var source in scope.Bound.Sources.Where(s => IsApplied(s, query)))
             {
-                waiting[source] = LeftOf(source, query, scope);
+                waiting[source] = ReadBy(source, query, scope);
                 if (fixedSources.Remove(source))
                     isOneForEach.Add(source);
             }
-
-            fixedSources.Add(given);
         }
+
+        if (given is not null)
+            fixedSources.Add(given);
 
         order?.AddRange(scope.Bound.Sources.Where(fixedSources.Contains));
         var conditions = new List<Fixing>();

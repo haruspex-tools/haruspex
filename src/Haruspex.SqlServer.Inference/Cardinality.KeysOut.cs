@@ -87,15 +87,16 @@ internal sealed partial class Cardinality
     }
 
     /// <summary>
-    /// The sources to the left of each <c>APPLY</c> whose right side <paramref name="source"/> is in, which its rows may be read from. Until each of those is one row, one row
-    /// of it is one for each of theirs, and fixes nothing.
+    /// The sources that <paramref name="source"/>, on the right side of an <c>APPLY</c>, may be read from: those to its left whose columns that side names. Until each of them is one row, one row
+    /// of it is one for each of theirs, whether its key or its own query makes it one, and fixes nothing (observed: A_key_or_a_row_that_an_apply_reads_is_one_for_each_outer_row_only).
+    /// A name that the outer query can't tell counts as every one, and a side that names none is the same rows for each.
     /// </summary>
-    private static List<BoundSource> LeftOf(BoundSource source, QuerySpecification query, ReadScope scope)
+    private List<BoundSource> ReadBy(BoundSource source, QuerySpecification query, ReadScope scope)
     {
-        var left = new List<BoundSource>();
+        var read = new List<BoundSource>();
         foreach (var reference in query.FromClause?.TableReferences ?? [])
             Within(reference);
-        return left;
+        return read;
 
         void Within(TableReference reference)
         {
@@ -105,7 +106,7 @@ internal sealed partial class Cardinality
                     if (join is UnqualifiedJoin { UnqualifiedJoinType: UnqualifiedJoinType.CrossApply or UnqualifiedJoinType.OuterApply }
                         && Typer.Sources(join.SecondTableReference, scope).Contains(source))
                     {
-                        left.AddRange(Typer.Sources(join.FirstTableReference, scope));
+                        read.AddRange(Named(join.SecondTableReference, Typer.Sources(join.FirstTableReference, scope)));
                     }
 
                     Within(join.FirstTableReference);
@@ -116,5 +117,50 @@ internal sealed partial class Cardinality
                     break;
             }
         }
+
+        IEnumerable<BoundSource> Named(TableReference side, HashSet<BoundSource> left)
+        {
+            var names = new OuterNames();
+            side.Accept(names);
+            if (names.HasQualifiedStar)
+                return left;
+            var named = new HashSet<BoundSource>(ReferenceEqualityComparer.Instance);
+            foreach (var column in names.Columns)
+            {
+                switch (binder.Resolve(column, scope.Bound))
+                {
+                    case TableColumn table:
+                        named.Add(table.Source);
+                        break;
+                    case RelationColumn relation:
+                        named.Add(relation.Source);
+                        break;
+
+                    // No source of the outer query has it, so it is one of the side's own.
+                    case MissingColumn { Owner: null }:
+                        break;
+                    default:
+                        return left;
+                }
+            }
+
+            named.IntersectWith(left);
+            return named;
+        }
+    }
+
+    private sealed class OuterNames : TSqlFragmentVisitor
+    {
+        public List<ColumnReferenceExpression> Columns { get; } = [];
+
+        public bool HasQualifiedStar { get; private set; }
+
+        public override void Visit(ColumnReferenceExpression node)
+        {
+            if (node.ColumnType != ColumnType.Wildcard)
+                Columns.Add(node);
+        }
+
+        public override void Visit(SelectStarExpression node) => HasQualifiedStar |= node.Qualifier is not null;
     }
 }
