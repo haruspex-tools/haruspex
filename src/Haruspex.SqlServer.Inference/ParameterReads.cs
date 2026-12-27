@@ -666,6 +666,16 @@ internal static partial class ParameterReads
                 return;
             }
 
+            if (IsVector(column.Type) && VectorOf(column.Type) is null)
+            {
+                // Any value may be kept, and only what fails every strict column is known to fail.
+                node.KeepWhole(certain: false, column.Read);
+                node.Keep(Kinds.Null | Kinds.Scalars);
+                if (strict && !own)
+                    Strictly(node, Kinds.Missing);
+                return;
+            }
+
             node.Keep(Kinds.Null);
             var (keeps, fails) = Converted(column.Type, column.Collation, node);
             if (own)
@@ -681,19 +691,38 @@ internal static partial class ParameterReads
                     node.Converts.Add(new Conversion(resolved, Cause, Lenient: own && FromJson));
             }
 
+            // A vector is an array, which a strict path to one finds as a lax one does.
             if (strict)
-                Strictly(node, Kinds.Missing | Kinds.Object | Kinds.Array);
+                Strictly(node, IsVector(column.Type) ? Kinds.Missing : Kinds.Missing | Kinds.Object | Kinds.Array);
         }
+
+        private static bool IsVector(SqlType? type) => type is { Kind: SqlTypeKind.BuiltIn, Name: "vector" };
+
+        /// <summary>
+        /// The array a column of <c>vector(n)</c> takes from a string parameter: exactly n numbers, in <c>real</c>'s range (observed in
+        /// <c>A_vector_column_takes_an_array_of_its_dimensions_or_a_string_that_holds_one</c>). Null for any other type, for a base type that isn't modelled,
+        /// <c>float16</c>, and for a <c>json</c> parameter. From one SQL Server 2025 fails on the array it should take, gives <c>[]</c> for an object
+        /// without keys, and doesn't do the same each time for some values (observed in
+        /// <c>A_vector_column_of_a_json_parameter_fails_on_the_array_it_should_take</c>), so nothing is claimed of what it keeps.
+        /// </summary>
+        private ArrayShape? VectorOf(SqlType? type) =>
+            !FromJson && IsVector(type) && Typer.VectorParameterShape(SchemaRules.ResolveType(Model, type)?.Scalar, Model.CompatibilityLevel, At) is JsonTextShape { Content: ArrayShape array }
+                ? array
+                : null;
 
         /// <summary>
         /// What a column of <paramref name="type"/> at <c>'$'</c> keeps and fails on, where that differs from the same column at a key: an integer
         /// type under <c>bigint</c> loses a boolean of a <c>json</c> parameter's array rather than fail on it, and a <c>json</c> column keeps only the
         /// JSON a string holds (observed in <c>A_column_at_the_element_itself_of_a_json_parameter_loses_what_one_at_a_key_fails_on</c> and
-        /// <c>A_json_column_at_the_element_itself_keeps_no_plain_value_but_text_that_is_json</c>).
+        /// <c>A_json_column_at_the_element_itself_keeps_no_plain_value_but_text_that_is_json</c>). A vector's failure on an object is left unsaid
+        /// (observed in <c>A_vector_column_at_the_element_itself_fails_on_an_object_in_the_array_and_not_in_its_place</c>).
         /// </summary>
         private (Kinds Keeps, Kinds Fails) OfElement(BuiltInType? type, Kinds keeps, Kinds fails) => type?.Family switch
         {
             TypeFamily.Json => (Kinds.String, Kinds.None),
+
+            // It fails on an object in the array, and gives NULL for one in the array's place, whose keys other columns may read.
+            TypeFamily.Vector => (keeps, fails & ~Kinds.Object),
             TypeFamily.Integer when FromJson && type != BuiltInType.BigInt => (keeps, Kinds.None),
             _ => (keeps, fails),
         };
@@ -733,6 +762,10 @@ internal static partial class ParameterReads
                 case TypeFamily.Uuid:
                     node.Strings.Add(AnyString);
                     return (Kinds.String, Kinds.Number | Kinds.Boolean);
+                case TypeFamily.Vector when VectorOf(declared) is { } array:
+                    node.Strings.Add(AnyString);
+                    node.Vectors.Add((array, Certain));
+                    return (Kinds.String | Kinds.Array, Kinds.Number | Kinds.Boolean | Kinds.Object);
                 case TypeFamily.String:
                     // Every scalar converts as its text, cut to n without an error: a string longer is lost.
                     node.Strings.Add(StringOf(type));
@@ -786,6 +819,9 @@ internal static partial class ParameterReads
         public List<IrScalar> Strings { get; } = [];
 
         public List<IrScalar> Numbers { get; } = [];
+
+        /// <summary>The array each vector column here takes, and whether it is certain to run, which then fails on every other array.</summary>
+        public List<(ArrayShape Array, bool Certain)> Vectors { get; } = [];
 
         public IrNullReason? NullBecause { get; set; }
 
@@ -879,6 +915,7 @@ internal static partial class ParameterReads
             NullBecause ??= other.NullBecause;
             Strings.AddRange(other.Strings);
             Numbers.AddRange(other.Numbers);
+            Vectors.AddRange(other.Vectors.Select(v => (v.Array, v.Certain && failures)));
             if (other.Row is { } row)
                 (Row ??= new Node()).Absorb(row, failures, call);
             foreach (var (key, node) in other.Fields)
@@ -897,6 +934,7 @@ internal static partial class ParameterReads
             var merged = new Node { Keeps = a.Keeps | b.Keeps, Fails = a.Fails | b.Fails, MayFail = a.MayFail | b.MayFail, Whole = a.Whole || b.Whole, Taken = a.Taken || b.Taken, KeepsNames = a.KeepsNames || b.KeepsNames, ReturnsObject = Either(a.ReturnsObject, b.ReturnsObject), NullBecause = a.NullBecause ?? b.NullBecause };
             merged.Strings.AddRange([.. a.Strings, .. b.Strings]);
             merged.Numbers.AddRange([.. a.Numbers, .. b.Numbers]);
+            merged.Vectors.AddRange([.. a.Vectors, .. b.Vectors]);
             foreach (var read in a.Reads.Concat(b.Reads))
                 merged.ReadAs(read);
             merged.Converts.AddRange([.. a.Converts, .. b.Converts]);
@@ -982,15 +1020,27 @@ internal static partial class ParameterReads
         }
         if ((allowed & Kinds.Array) != 0)
         {
+            // A vector column certain to run takes one array alone, whatever another read keeps. Two of other lengths take none in common.
+            if (node.Vectors.Where(v => v.Certain).Select(v => v.Array).Distinct().ToList() is [var vector])
+            {
+                variants.Add(vector);
+                return variants;
+            }
+
             if (whole || (node.Taken && node.Row is null))
             {
                 variants.Add(new ArrayShape(new AnyJsonShape(), node.NullBecause is { } because ? [because] : []));
             }
-            else if (node.Row is { } row && Items(row) is { Count: > 0 } items)
+            else
             {
-                var item = items.Count == 1 ? items[0] : new UnionShape([.. items]);
-                var itemNull = (row.Fails & Kinds.Null) == 0 ? row.NullBecause : null;
-                variants.Add(new ArrayShape(item, itemNull is { } why ? [why] : []) { ItemsMayBeNonNull = itemNull is not null && (row.MayFail & Kinds.Null) != 0 });
+                if (node.Row is { } row && Items(row) is { Count: > 0 } items)
+                {
+                    var item = items.Count == 1 ? items[0] : new UnionShape([.. items]);
+                    var itemNull = (row.Fails & Kinds.Null) == 0 ? row.NullBecause : null;
+                    variants.Add(new ArrayShape(item, itemNull is { } why ? [why] : []) { ItemsMayBeNonNull = itemNull is not null && (row.MayFail & Kinds.Null) != 0 });
+                }
+
+                variants.AddRange(node.Vectors.Select(v => v.Array).Distinct());
             }
         }
 

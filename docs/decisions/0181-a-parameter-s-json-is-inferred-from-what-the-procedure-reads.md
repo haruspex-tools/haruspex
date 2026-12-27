@@ -116,6 +116,18 @@ The IR value `callee` of `IrNotInferredBecause` joins 0.49, which is still provi
     A `value` used only in another predicate or by another read (`JSON_VALUE(value, '$.id')`, `CROSS APPLY OPENJSON(value) WITH (…)`) is still
     taken to be returned whole, so a value those reads cut is accepted.
 
+13. **A column of `vector(n)`** takes a JSON array without `AS JSON`, as no other type does. Of a string parameter it keeps an array of exactly n numbers
+    in `real`'s range, a string, of which only one that holds such an array converts, and `null`. It fails on every other value, whatever the session's options
+    (observed at levels 130 to 170, `A_vector_column_takes_an_array_of_its_dimensions_or_a_string_that_holds_one`). So one certain to run
+    refuses an array of any other length, whatever another read keeps, and two of different lengths, which take no value in common, refuse neither's
+    array. At `'$'` it fails on an object in the array and gives NULL for one in the array's place (observed). The object's type is the
+    same in both places, so neither is refused.
+
+    Of a `json` parameter it keeps any value. SQL Server 2025 RTM-CU10 fails there on the very array the column should take (13612, observed,
+    `A_vector_column_of_a_json_parameter_fails_on_the_array_it_should_take`), reads `{}` as a vector of no items, and gives some values one error at
+    one call and another at the next. That isn't a rule to rest a refusal on. Only a strict path's failure on a missing key or `null` is claimed, as for
+    any column. `vector(n, float16)`, which needs the preview features and isn't modelled, keeps any value too.
+
 **The IR, 0.49, provisional.** `IrParameter.InferredContent` (`inferredContent`) holds the content, with its object types in
 `types`; `IrParameter.ContentNotInferred` (`contentNotInferred`) says why a parameter the body reads as JSON stays a string.
 Neither is ever beside `content` or the other. A document that holds either is labelled 0.49, every other as before, so only

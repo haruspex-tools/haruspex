@@ -206,6 +206,35 @@ public class DeclaredContradictionTests
             $"dbo.p's @p is declared to allow {witness}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '$.c') converts $.c to {column}, which fails on {fails}, and the declaration allows them there. Declare $.c as {suggestion}, or read it as a string type and convert it with TRY_CONVERT.",
             Only($"CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT c FROM OPENJSON(@p) WITH (c {column} '$.c');", $$"""{ "type": "object", "properties": { "c": { "type": {{type}} } } }"""));
 
+    /// <summary>
+    /// A vector column fails on every value but an array of its dimensions and a string that holds one. Beside it, a key that must be there is filled with
+    /// such an array, so that the value named fails where the message says and nowhere else.
+    /// </summary>
+    [Theory]
+    [InlineData("vector(2)", """{ "type": "array", "items": { "type": "number" } }""", "{\"c\":[]}", "an array that doesn't hold 2 numbers", 2)]
+    [InlineData("vector(2)", """{ "type": "array", "items": { "type": "number" }, "minItems": 1 }""", "{\"c\":[0]}", "an array that doesn't hold 2 numbers", 2)]
+    [InlineData("vector(1)", """{ "type": "array", "items": { "type": "number" }, "minItems": 1 }""", "{\"c\":[0,0]}", "an array that doesn't hold 1 number", 1)]
+    [InlineData("vector(2)", """{ "type": ["string", "boolean", "number", "object"] }""", "{\"c\":true}", "a boolean, a number, an object and a string that doesn't convert to vector(2)", 2)]
+    public void A_value_a_vector_column_can_t_convert_is_warned_of(string column, string schema, string witness, string fails, int n) =>
+        Assert.Equal(
+            $"dbo.p's @p is declared to allow {witness}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '$.c') converts $.c to {column}, which fails on {fails}, and the declaration allows them there. Declare $.c as \"array\" with \"items\": {{\"type\": \"number\"}}, \"minItems\": {n} and \"maxItems\": {n}, or read it as nvarchar(max) AS JSON and convert it with TRY_CONVERT.",
+            Only($"CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT c FROM OPENJSON(@p) WITH (c {column} '$.c');", $$"""{ "type": "object", "properties": { "c": {{schema}} } }"""));
+
+    [Theory]
+    [InlineData("nvarchar(max)", """{ "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }""")]
+    [InlineData("json", """{ "type": "array", "items": { "type": "number" } }""")]
+    public void A_vector_column_is_silent_of_an_array_it_takes_and_of_a_json_parameter(string parameter, string schema) =>
+        Assert.Empty(Refused(Run($"CREATE PROCEDURE dbo.p @p {parameter} AS SELECT c FROM OPENJSON(@p) WITH (c vector(2) '$.c');", $$"""{ "type": "object", "properties": { "c": {{schema}} } }""")));
+
+    [Fact]
+    public void A_value_named_for_another_key_holds_an_array_the_vector_column_takes() =>
+        // The declaration's own smallest array, [], would fail at c, not at d.
+        Assert.Contains(
+            Refused(Run(
+                "CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT c, d FROM OPENJSON(@p) WITH (c vector(2) '$.c', d int '$.d');",
+                """{ "type": "object", "properties": { "c": { "type": "array", "items": { "type": "number" } }, "d": { "type": "boolean" } }, "required": ["c", "d"] }""")),
+            m => m.StartsWith("dbo.p's @p is declared to allow {\"c\":[0,0],\"d\":true}, which the procedure fails on: ", StringComparison.Ordinal));
+
     [Fact]
     public void A_string_of_a_least_length_is_padded_with_a_letter_that_never_converts() =>
         Assert.StartsWith(
