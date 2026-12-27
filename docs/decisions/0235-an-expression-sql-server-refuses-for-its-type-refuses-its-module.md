@@ -49,7 +49,7 @@ type or the collation changes the answer:
 | `EDIT_DISTANCE`, `EDIT_DISTANCE_SIMILARITY`, `JARO_WINKLER_DISTANCE`, `JARO_WINKLER_SIMILARITY` | the first | `nchar`, `nvarchar` |
 | `GREATEST`, `LEAST` | any | `date`, `time`, `datetime2`, `datetimeoffset`, `uniqueidentifier` |
 | `LAG`, `LEAD` with a default | the value and the default | `date`, `time`, `datetime2`, `datetimeoffset`, `uniqueidentifier`, `xml`, `json`, `text`, `ntext`, `image` and, of the default, `datetime`, `smalldatetime` and `sql_variant` |
-| `FIRST_VALUE`, `LAST_VALUE`, `LAG`, `LEAD` | the value | the `NULL` literal, which `IGNORE NULLS` lets it take |
+| `FIRST_VALUE`, `LAST_VALUE`, `LAG`, `LEAD` with `IGNORE NULLS` | the value | the `NULL` literal, refused without the clause (8117) |
 | `JSON_MODIFY` | the value | `json` |
 | `PERCENTILE_CONT`, `PERCENTILE_DISC` | the fraction | everything but numbers and strings |
 | the percentiles | what they sort by | the `NULL` literal |
@@ -80,7 +80,7 @@ the server compares values (observed: `ComparedTypeObservationTests`, each type 
 **Left out, and still typed.** Each of these is refused by the server and not checked, so the rest of its module is typed though it can't be created:
 
 - a value whose type haruspex doesn't know exactly, which is not only a column of a type it doesn't model: an ODBC literal such as
-  `{d '2020-01-01'}`, `CHOOSE`, `GREATEST`, `ISNULL` of a `NULL` literal, a method of `xml`, `CURRENT_DATE`, and a subquery with `FOR XML` or `FOR JSON`;
+  `{d '2020-01-01'}`, `CHOOSE`, `GREATEST`, a method of `xml`, `CURRENT_DATE`, and a subquery with `FOR XML` or `FOR JSON`;
 - a `geography`, `geometry` or `hierarchyid`, converted or converted to: types haruspex doesn't model
   ([HAR2007](../diagnostics/HAR2007.md)). The style of a `NULL` converted to one is checked, since no project can have another type of these names (219);
 - a kind `ISJSON` doesn't have (155): only `VALUE`, `ARRAY`, `OBJECT` and `SCALAR` are its keywords, whatever columns there are;

@@ -97,6 +97,7 @@ internal sealed partial class Typer
     /// </summary>
     private static SentType? Sent(RowColumn column) => TypeSent(column) is not { } sent ? null : sent with
     {
+        Content = column.Content,
         Widths = column.Widths,
 
         // A set matched under a collation holds what equals its items too, such as a full-width letter, which takes more bytes.

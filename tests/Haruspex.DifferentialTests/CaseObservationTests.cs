@@ -84,6 +84,15 @@ public class CaseObservationTests(SqlServerFixture server)
                        NULLIF(2147483647, 2) AS l9, NULLIF((1), 2) AS l10, NULLIF(2147483648, 2) AS l11, (1) AS l12
                 FROM {Row}
                 """));
+
+        // A second argument of NULL changes nothing, and a sign before the literal is part of it, twice or more too.
+        Assert.Equal(
+            "n0 tinyint, n1 smallint, n2 smallint, n3 int, n4 tinyint, n5 int, n6 smallint, n7 int, n8 int",
+            await Describe($"""
+                SELECT NULLIF(255, NULL) AS n0, NULLIF(256, NULL) AS n1, NULLIF(-1, NULL) AS n2, NULLIF(32768, NULL) AS n3, NULLIF(-(-5), NULL) AS n4,
+                       NULLIF(-(-32768), i) AS n5, NULLIF(+(-5), i) AS n6, NULLIF(~5, NULL) AS n7, NULLIF(1 + 1, NULL) AS n8
+                FROM {Row}
+                """));
     }
 
     // ---- what is NULL ------------------------------------------------------------------------------------------------

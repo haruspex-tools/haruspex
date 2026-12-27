@@ -46,6 +46,10 @@ internal sealed partial class Typer
     private static ScalarType? StringOf(Value value) =>
         TypeOf(value) is { IsString: true } type ? type : null;
 
+    /// <summary>What <c>UPPER</c>, <c>LTRIM</c>, <c>LEFT</c> and the like take NULL for; <c>SUBSTRING</c> refuses it (observed:
+    /// <c>An_operator_and_a_function_of_null_have_the_types_the_server_gives</c>).</summary>
+    private static readonly ScalarType OfNull = ScalarType.CharacterString(national: false, varying: true, 1);
+
     /// <summary>
     /// <c>LTRIM</c>, <c>RTRIM</c> and <c>TRIM</c>: the string's length, varying (char becomes
     /// varchar), max staying max; with characters to trim, nvarchar if either is. NULL when an argument is (observed:
@@ -56,6 +60,8 @@ internal sealed partial class Typer
         var (values, unknown) = Arguments(characters is null ? [text] : [text, characters], Through(call, text, scope));
         if (unknown is not null)
             return unknown;
+        if (characters is null && IsNullLiteral(text))
+            return Typed(OfNull, values[0].NullableBecause, call);
         if (StringOf(values[0]) is not { } type || (characters is not null && StringOf(values[1]) is null))
             return NotModelled(call, "an argument that is not a string is not modelled.");
         var national = type.IsNational || (characters is not null && StringOf(values[1]) is { IsNational: true });
@@ -74,7 +80,7 @@ internal sealed partial class Typer
         var value = Expression(text, Through(call, text, scope));
         if (value.Shape is UnknownShape)
             return value;
-        if (StringOf(value) is not { } type)
+        if ((IsNullLiteral(text) ? OfNull : StringOf(value)) is not { } type)
             return NotModelled(call, "an argument that is not a string is not modelled.");
         return type.IsMax || type.IsNational
             ? Typed(ScalarType.CharacterString(type.IsNational, varying: true, type.Length), value.NullableBecause, call)
@@ -96,7 +102,7 @@ internal sealed partial class Typer
         var (values, unknown) = Arguments([text, .. others], Through(call, text, scope));
         if (unknown is not null)
             return unknown;
-        if ((StringOf(values[0]) ?? (TypeOf(values[0]) is { IsBinary: true } bytes ? bytes : null)) is not { } type)
+        if ((IsNullLiteral(text) && call is not FunctionCall ? OfNull : StringOf(values[0]) ?? (TypeOf(values[0]) is { IsBinary: true } bytes ? bytes : null)) is not { } type)
             return NotModelled(call, "a string function of a value that is not a string or binary is not modelled.");
 
         // SUBSTRING's start and length must be an integer or a decimal; LEFT's and RIGHT's length must convert to int implicitly.
@@ -105,7 +111,7 @@ internal sealed partial class Typer
         bool Read(ScalarType? t) => t is not null && (call is FunctionCall
             ? t.IsInteger || t.IsDecimal
             : ConversionChart.Of(t.Type, BuiltInType.Int) == ConversionKind.Implicit);
-        if (others.Select((e, i) => Strip(e) is NullLiteral || Read(TypeOf(values[i + 1]))).Any(ok => !ok))
+        if (others.Select((e, i) => IsNullLiteral(e) || Read(TypeOf(values[i + 1]))).Any(ok => !ok))
             return NotModelled(call, "SQL Server refuses a start or a length of this type.");
 
         long? literalLength = null;

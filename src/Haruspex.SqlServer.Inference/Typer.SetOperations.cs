@@ -164,6 +164,8 @@ internal sealed partial class Typer
                 Widths = rows.Select(r => r.Columns[c].Widths).Aggregate((all, one) => all.Meet(one)),
 
                 IsUntyped = rows.All(r => r.Columns[c].IsUntyped),
+                IsNullLiteral = rows.All(r => r.Columns[c].IsNullLiteral),
+                Content = rows.Any(r => r.Columns[c].Content == SentContent.Any) ? SentContent.Any : rows.Max(r => r.Columns[c].Content),
                 MayBeConstantNull = MayBeConstantNull(node, [.. rows.Select(r => r.Columns[c])]),
 
                 // A set operation takes its first query's names, so whether it has one, and what makes it have none, too.
@@ -235,7 +237,7 @@ internal sealed partial class Typer
     /// </remarks>
     private Value SetColumn(List<RowColumn> columns, SetNode node, SourceLocation at, bool atOnce = true, string column = "This set operation's column")
     {
-        var value = SetColumnUnmasked(columns, node, at, atOnce, column).MarkedAsEach([.. columns.Where(c => c.Expression is not { } e || Strip(e) is not NullLiteral).Select(c => c.Value)]);
+        var value = SetColumnUnmasked(columns, node, at, atOnce, column).MarkedAsEach([.. columns.Where(c => !c.IsNullLiteral).Select(c => c.Value)]);
         return columns.Select(c => c.Value.MaskedBy).FirstOrDefault(by => by is not null) is { } masked ? value.Masked(masked, at) : value;
     }
 
@@ -253,10 +255,9 @@ internal sealed partial class Typer
     /// <summary>One column of a set operation, as <see cref="SetColumn"/> gives it before any mask.</summary>
     private Value SetColumnUnmasked(List<RowColumn> columns, SetNode node, SourceLocation at, bool atOnce, string column)
     {
-        static bool IsNull(RowColumn c) => c.Expression is { } e && Strip(e) is NullLiteral;
-        var given = columns.Where(c => !IsNull(c)).ToList();
+        var given = columns.Where(c => !c.IsNullLiteral).ToList();
         if (given.Count == 0)
-            return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "Every query of this set operation gives NULL in this column.", at));
+            return columns[0].Value.WithNullableBecause(SetNulls(node, [.. columns.Select(c => c.Value.NullableBecause)]));
         if (given.Select(c => c.Value.AsOperand()).FirstOrDefault(v => v.Shape is UnknownShape) is { } unknown)
             return unknown;
 
@@ -272,7 +273,7 @@ internal sealed partial class Typer
         var ofJson = live ? Together(given.Select(c => OfTypeJson(c.Value))) : false;
         if (ofJson is true && HeldAsTypeJson([.. given.Select(c => (c.Expression ?? new NullLiteral(), HeldInJson(c.Value, ofJson)))], column, at) is { } held)
         {
-            var nulls = SetNulls(node, [.. columns.Select(c => IsNull(c) ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
+            var nulls = SetNulls(node, [.. columns.Select(c => c.IsNullLiteral ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
             return new Value(held, nulls, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
         }
 
@@ -288,7 +289,7 @@ internal sealed partial class Typer
                 + "json_query of a constant, and text in every row when one query's is built from a table's rows (observed); here neither is certain.", at));
         }
 
-        var output = node.Out.Select(i => columns[i]).Where(c => !IsNull(c)).ToList();
+        var output = node.Out.Select(i => columns[i]).Where(c => !c.IsNullLiteral).ToList();
         if (given.Any(c => IsJson(c.Value)))
         {
             var parts = output.Select(c => (c.Expression ?? new NullLiteral(), c.Value)).ToList();
@@ -296,7 +297,7 @@ internal sealed partial class Typer
             if (json && CombinedText([.. given.Select(c => (c.Expression ?? new NullLiteral(), c.Value))], at) is { } whole
                 && !MayChange(parts, whole.Type, OneCollation(given.Select(c => (c.Expression, c.HasPlainCollation, c.Origin is not null)))) && (atOnce || !MayBeCutInAStep(given)))
             {
-                var because = SetNulls(node, [.. columns.Select(c => IsNull(c) ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
+                var because = SetNulls(node, [.. columns.Select(c => c.IsNullLiteral ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
                 return new Value(JsonText(content, whole, at), because);
             }
 
@@ -311,7 +312,7 @@ internal sealed partial class Typer
         if (combined.Type is not { } type)
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{column}: {combined.Why}", at));
         var next = 0;
-        var reasons = SetNulls(node, [.. columns.Select(c => IsNull(c)
+        var reasons = SetNulls(node, [.. columns.Select(c => c.IsNullLiteral
             ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())]
             : NullReasons.Join(c.Value.NullableBecause, combined.Converted[next++]))]);
 

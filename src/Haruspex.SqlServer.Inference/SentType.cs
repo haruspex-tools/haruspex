@@ -13,7 +13,8 @@ namespace Haruspex.SqlServer.Inference;
 /// <c>A_constant_null_and_a_path_not_taken_fail_no_call_and_any_other_null_does</c>).
 /// </param>
 /// <param name="IsLeast">Whether it is the shortest string of several the column may be: <c>nvarchar(4000)</c> for JSON that may be <c>nvarchar(max)</c>.</param>
-internal sealed record SentType(ScalarType Type, bool MayBeConstantNull, bool IsLeast = false)
+/// <param name="Content">What is known of every value.</param>
+internal sealed record SentType(ScalarType Type, bool MayBeConstantNull, bool IsLeast = false, SentContent Content = SentContent.Any)
 {
     /// <summary>The width of a character of its string, by its collation (<c>Typer.CharacterWidths.cs</c>).</summary>
     public CharacterWidths Widths { get; init; } = CharacterWidths.Unknown;

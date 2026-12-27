@@ -64,7 +64,7 @@ internal sealed partial class Typer
         for (var i = 0; i < call.Parameters.Count; i++)
         {
             var read = reads[i];
-            if (Strip(call.Parameters[i]) is NullLiteral)
+            if (IsNullLiteral(call.Parameters[i]))
             {
                 if (!read.BareNull)
                     return NotModelled(call, "SQL Server refuses a bare NULL there (8116).");

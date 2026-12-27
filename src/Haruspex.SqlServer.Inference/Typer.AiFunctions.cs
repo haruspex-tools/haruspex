@@ -30,7 +30,7 @@ internal sealed partial class Typer
 
         if (symbol.Columns is not { } columns)
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: AI_GENERATE_CHUNKS with ENABLE_CHUNK_SET_ID is not modelled.", at));
-        if (Strip(reference.Source) is NullLiteral)
+        if (IsNullLiteral(reference.Source))
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: AI_GENERATE_CHUNKS of the NULL literal is not modelled.", at));
 
         var (values, unknown) = Arguments([reference.Source], scope);

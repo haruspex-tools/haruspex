@@ -75,7 +75,7 @@ internal sealed partial class Typer
     /// </summary>
     private bool? OfTypeJson(ScalarExpression expression, Value value, ReadScope scope)
     {
-        if (Strip(expression) is NullLiteral)
+        if (IsNullLiteral(expression))
             return false;
         if (OfTypeJson(value) is { } known)
             return known;

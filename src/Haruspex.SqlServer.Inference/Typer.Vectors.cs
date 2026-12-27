@@ -93,7 +93,7 @@ internal sealed partial class Typer
     {
         if (VectorShape(target, At(call)) is not { } shape)
             return NotModelled(call, $"a conversion to {target.Text} is not modelled.");
-        if (Strip(operand) is NullLiteral)
+        if (IsNullLiteral(operand))
             return new Value(shape, [new IrNullReason(IrNullRule.NullLiteral, At(operand).ToString())], IsLiveJson: true) { IsTypeJson = false };
 
         var value = Expression(operand, scope);
@@ -159,7 +159,7 @@ internal sealed partial class Typer
     /// </summary>
     private bool MayBeLeftOutOfJson(ScalarExpression expression, Value value, ReadScope scope)
     {
-        if (summaries.Session.OverflowIsAnError || value.IsLiveJson || value.Shape is JsonTextShape || Strip(expression) is NullLiteral)
+        if (summaries.Session.OverflowIsAnError || value.IsLiveJson || value.Shape is JsonTextShape || IsNullLiteral(expression))
             return false;
         var type = TypeOf(value) ?? (value.Shape is UnknownShape ? summaries.OperandTypes.Of(expression, scope.Bound, binder)?.Type : null);
         return type is null || type.IsApproximate || type.Type == BuiltInType.SqlVariant;
@@ -193,7 +193,7 @@ internal sealed partial class Typer
         var vectors = distance ? call.Parameters.Skip(1).ToList() : [call.Parameters[0]];
         string[] known = distance ? ["cosine", "euclidean", "dot"] : ["norm1", "norm2", "norminf"];
 
-        var bare = vectors.Where(v => Strip(v) is NullLiteral).ToList();
+        var bare = vectors.Where(v => IsNullLiteral(v)).ToList();
         var (values, unknown) = Arguments(vectors.Except(bare), scope);
         if (unknown is not null)
             return unknown;
@@ -207,7 +207,7 @@ internal sealed partial class Typer
 
         var because = NullReasons.Join(Reasons(values), [.. bare.Select(v => new IrNullReason(IrNullRule.NullLiteral, At(v).ToString()))]);
         string? literal = null;
-        if (Strip(named) is NullLiteral)
+        if (IsNullLiteral(named))
         {
             because = NullReasons.Join(because, [new IrNullReason(IrNullRule.NullLiteral, At(named).ToString())]);
         }

@@ -18,8 +18,8 @@ internal sealed partial class Typer
     /// converted to datetime (observed: Date_functions_are_typed_by_their_kind_and_dateadd_by_its_dates_type). A conversion that
     /// fails is an error, not NULL.
     /// </summary>
-    private static ScalarType? DateOperand(Value value, ScalarExpression expression) =>
-        value.IsLiveJson || Strip(expression) is NullLiteral ? null
+    private ScalarType? DateOperand(Value value, ScalarExpression expression) =>
+        value.IsLiveJson || IsNullLiteral(expression) ? null
             : TypeOf(value) is { } type && (type.IsDateOrTime || type.IsString || type.IsInteger) ? type : null;
 
     /// <summary>
@@ -71,7 +71,7 @@ internal sealed partial class Typer
         if (unknown is not null)
             return unknown;
         // The NULL literal as the number does not compile (error 8116), where a NULL variable gives NULL.
-        if (Strip(call.Parameters[1]) is NullLiteral || TypeOf(values[0]) is not { IsNumber: true } number)
+        if (IsNullLiteral(call.Parameters[1]) || TypeOf(values[0]) is not { IsNumber: true } number)
             return NotModelled(call, "a number of this type is not modelled.");
         var date = DateOperand(values[1], call.Parameters[2]);
         if (date is null)
@@ -148,7 +148,7 @@ internal sealed partial class Typer
         var (values, unknown) = Arguments(parts, scope);
         if (unknown is not null)
             return unknown;
-        if (values.Select((v, i) => Strip(parts[i]) is NullLiteral || (TypeOf(v) is { IsInteger: true } part && part.Type != BuiltInType.BigInt)).Any(ok => !ok))
+        if (values.Select((v, i) => IsNullLiteral(parts[i]) || (TypeOf(v) is { IsInteger: true } part && part.Type != BuiltInType.BigInt)).Any(ok => !ok))
             return NotModelled(call, "a part that is not an int is not modelled.");
         return Typed(type, Reasons(values), call);
     }
@@ -242,7 +242,7 @@ internal sealed partial class Typer
         var value = AnyLength(call.Parameters[0], scope);
         if (value.Shape is UnknownShape)
             return value;
-        var read = Strip(call.Parameters[0]) is NullLiteral
+        var read = IsNullLiteral(call.Parameters[0])
             || (TypeOf(value) is { } type && (type.IsString || type.IsNumber || type.IsBit || type.Type == BuiltInType.DateTime || type.Type == BuiltInType.SmallDateTime));
         if (!read)
             return NotModelled(call, "ISDATE of a value of this type is not modelled.");

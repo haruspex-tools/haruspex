@@ -269,7 +269,7 @@ internal sealed partial class Typer
 
     private bool IsSmallNullConstantAsWritten(ScalarExpression expression) => Strip(expression) switch
     {
-        NullLiteral => true,
+        NullLiteral or ColumnReferenceExpression => IsNullOrNullColumn(expression),
         CastCall cast => IsSmallNullConstant(cast.Parameter),
         ConvertCall { Style: null } convert => IsSmallNullConstant(convert.Parameter),
         TryCastCall cast => IsSmallNullConstant(cast.Parameter),
@@ -283,7 +283,7 @@ internal sealed partial class Typer
             (IsSmallNullConstant(add.FirstExpression) && IsNullOrLiteral(add.SecondExpression))
             || (IsNullOrLiteral(add.FirstExpression) && IsSmallNullConstant(add.SecondExpression)),
         FunctionCall { CallTarget: null, Parameters: [var value, var replacement] } call when BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) == ScalarFunctions.IsNull =>
-            Strip(value) is NullLiteral && Strip(replacement) is NullLiteral,
+            IsNullOrNullColumn(value) && IsNullOrNullColumn(replacement),
         _ => false,
     };
 
@@ -389,7 +389,8 @@ internal sealed partial class Typer
 
     private bool NeverFoldedAsWritten(ScalarExpression expression) => Strip(expression) switch
     {
-        ColumnReferenceExpression { ColumnType: ColumnType.Regular } or ScalarSubquery => true,
+        ColumnReferenceExpression { ColumnType: ColumnType.Regular } => !IsNullOrNullColumn(expression),
+        ScalarSubquery => true,
         VariableReference variable => InlinedAs(variable) == InlinedVariable.NeverFolded,
         BinaryExpression binary => NeverFolded(binary.FirstExpression) || NeverFolded(binary.SecondExpression),
         UnaryExpression unary => NeverFolded(unary.Expression),

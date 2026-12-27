@@ -231,6 +231,8 @@ internal sealed partial class Typer(
                         Operand = ReferenceEquals(scope.Sent, query) && value.Shape is not ScalarShape ? summaries.OperandTypes.Of(scalar.Expression, row.Bound, binder) : null,
                         MayBeConstantNull = (value.NullableBecause.Count > 0 || value.Why is not null) && MayBeConstantNull(scalar.Expression, row),
                         IsUntyped = IsUntyped(scalar.Expression, row),
+                        IsNullLiteral = IsNullLiteral(scalar.Expression),
+                        Content = ContentOf(scalar.Expression, value),
                         Widths = StringOf(value) is null ? CharacterWidths.Unknown : WidthsOf(scalar.Expression, row),
                         StaysAnExpression = NeverBecomesAColumn(scalar.Expression, c => Stored(binder.Resolve(c, row.Bound))),
                     });
@@ -552,6 +554,7 @@ internal sealed partial class Typer(
     /// </remarks>
     internal Value Selected(ScalarExpression expression, ReadScope scope)
     {
+        FindNullColumns(expression, scope);
         var before = masked.Count;
         masked.Open(expression);
         graphIds.Open();
@@ -565,6 +568,7 @@ internal sealed partial class Typer(
                 _ when !AcceptedNodes.Properties.ContainsKey(expression.GetType()) =>
                     Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The expression {Text(expression)} is not modelled yet.", At(expression))),
                 PrimaryExpression { Collation: not null } collated => Collated(collated, scope),
+                not (Literal or ColumnReferenceExpression or ParenthesisExpression) when IsNullLiteral(expression) => NullOf(expression),
                 _ => Uncollated(expression, scope),
             };
         }
@@ -624,13 +628,17 @@ internal sealed partial class Typer(
         BinaryLiteral literal => FromBinary(literal),
         RealLiteral literal => Typed(ScalarType.Of(BuiltInType.Float), [], literal),
         MoneyLiteral literal => Typed(ScalarType.Of(BuiltInType.Money), [], literal),
-        NullLiteral literal => Typed(ScalarType.Of(BuiltInType.Int), [new IrNullReason(IrNullRule.NullLiteral, At(literal).ToString())], literal),
+        NullLiteral literal => NullOf(literal),
         SearchedCaseExpression searched => Case(searched, scope),
         SimpleCaseExpression simple => Case(simple, scope),
         BinaryExpression binary => Binary(binary, scope),
         UnaryExpression unary => Unary(unary, scope),
         _ => Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The expression {Text(expression)} is not modelled yet.", At(expression))),
     };
+
+    /// <summary>The NULL literal's value where nothing else gives it a type: an <c>int</c>.</summary>
+    private Value NullOf(ScalarExpression expression) =>
+        Typed(ScalarType.Of(BuiltInType.Int), [new IrNullReason(IrNullRule.NullLiteral, At(expression).ToString())], expression);
 
     private Value Column(ColumnReferenceExpression column, ReadScope scope) => binder.Resolve(column, scope.Bound) switch
     {

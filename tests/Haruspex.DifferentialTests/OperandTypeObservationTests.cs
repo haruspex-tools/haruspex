@@ -30,6 +30,10 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
         GO
         CREATE FUNCTION dbo.lines(@d date) RETURNS TABLE AS RETURN SELECT @d AS due, i AS n FROM dbo.g;
         GO
+        CREATE VIEW dbo.hole AS SELECT NULL AS n;
+        GO
+        CREATE FUNCTION dbo.gap() RETURNS TABLE AS RETURN SELECT NULL AS n;
+        GO
         CREATE FUNCTION dbo.filled() RETURNS @r TABLE (dd date, x xml) AS BEGIN RETURN; END;
         GO
         """;
@@ -54,7 +58,7 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
 
         // Values taken together.
         "ISNULL(g.d, 0)", "ISNULL(g.v, g.nv)", "ISNULL(g.dd, NULL)", "ISNULL(g.dt, '2020-01-01')", "COALESCE(g.i, g.d)", "COALESCE(g.v, g.nv)", "COALESCE(g.v, g.nvm)", "COALESCE(NULL, g.dd)", "COALESCE(g.dd, g.dt)", "COALESCE(g.i, g.f)",
-        "CASE WHEN g.i = 1 THEN g.dd END", "CASE WHEN g.i = 1 THEN g.i ELSE g.d END", "CASE g.i WHEN 1 THEN NULL WHEN 2 THEN g.v ELSE g.nv END", "IIF(g.i = 1, g.dt2, g.dt)", "IIF(g.i = 1, NULL, g.g)", "NULLIF(g.d, 0)", "NULLIF(g.dd, g.dt)",
+        "CASE WHEN g.i = 1 THEN g.dd END", "CASE WHEN g.i = 1 THEN g.i ELSE g.d END", "CASE g.i WHEN 1 THEN NULL WHEN 2 THEN g.v ELSE g.nv END", "IIF(g.i = 1, g.dt2, g.dt)", "IIF(g.i = 1, NULL, g.g)", "NULLIF(g.d, 0)", "NULLIF(g.dd, g.dt)", "NULLIF(5, g.i)", "NULLIF(300, NULL)", "NULLIF(2147483648, g.i)",
         "CASE WHEN g.i = 1 THEN g.bt ELSE g.i END", "CASE WHEN g.i = 1 THEN g.v ELSE g.i END", "CASE WHEN g.i = 1 THEN g.v ELSE g.dt END", "CASE WHEN g.i = 1 THEN g.b ELSE g.b END", "COALESCE(g.m, g.d)", "COALESCE(g.t, g.v)", "COALESCE(g.x, NULL)",
 
         // Functions.
@@ -75,6 +79,44 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
         "(SELECT w.amount FROM dbo.w AS w)", "(SELECT w.due FROM dbo.w AS w)", "(SELECT w.label FROM dbo.w AS w)", "(SELECT w.at FROM dbo.w AS w)", "(SELECT ww.due FROM dbo.ww AS ww)", "(SELECT ww.x FROM dbo.ww AS ww)",
         "(SELECT l.due FROM dbo.lines('2020-01-01') AS l)", "(SELECT l.dd FROM dbo.filled() AS l)", "(SELECT e.a FROM (SELECT h.dd AS a FROM dbo.g AS h) AS e)", "(SELECT e.a FROM (VALUES (g.i), (g.d)) AS e (a))", "(SELECT e.b FROM (VALUES (1, g.dd), (2, g.dd)) AS e (a, b))",
         "(SELECT e.a FROM (SELECT h.v FROM dbo.g AS h UNION ALL SELECT h.nv FROM dbo.g AS h) AS e (a))", "(SELECT e.a FROM (SELECT h.dd AS a FROM dbo.g AS h UNION SELECT h.dt FROM dbo.g AS h) AS e)", "(SELECT e.a FROM (SELECT h.d + h.i AS a FROM dbo.g AS h) AS e)", "(SELECT e.dd FROM (SELECT h.* FROM dbo.g AS h) AS e)",
+    ];
+
+    /// <summary>Sources whose column <c>n</c> is only NULL, and is the NULL literal to what reads it.</summary>
+    private static readonly string[] Nulls =
+    [
+        "(SELECT NULL AS n) AS e", "(SELECT (NULL) AS n) AS e", "(SELECT -NULL AS n) AS e", "(SELECT -(+NULL) AS n) AS e", "(SELECT ~NULL AS n) AS e", "(SELECT NULL + NULL AS n) AS e", "(SELECT NULL * -NULL AS n) AS e", "(SELECT -NULL + NULL AS n) AS e",
+        "(SELECT NULL || NULL AS n) AS e", "(SELECT ISNULL(NULL, NULL) AS n) AS e", "(SELECT CHOOSE(1, NULL, NULL) AS n) AS e", "(SELECT GREATEST(NULL, NULL) AS n) AS e", "(SELECT LEAST(NULL, NULL) AS n) AS e",
+
+        // Over another such column.
+        "(SELECT d.n FROM (SELECT NULL AS n) AS d) AS e", "(SELECT d.* FROM (SELECT NULL AS n) AS d) AS e", "(SELECT ~d.n AS n FROM (SELECT NULL AS n) AS d) AS e", "(SELECT d.n - d.n AS n FROM (SELECT NULL AS n) AS d) AS e",
+        "(SELECT ISNULL(d.n, NULL) AS n FROM (SELECT NULL AS n) AS d) AS e", "(SELECT COALESCE(d.n, NULL) AS n FROM (SELECT NULL AS n) AS d) AS e", "(SELECT COALESCE(d.n, d.n + d.n) AS n FROM (SELECT NULL AS n) AS d) AS e",
+        "(SELECT NULLIF(d.n, 1) AS n FROM (SELECT NULL AS n) AS d) AS e", "(SELECT NULLIF(+d.n, 'a') AS n FROM (SELECT NULL AS n) AS d) AS e", "(SELECT CASE WHEN 1 = 1 THEN d.n END AS n FROM (SELECT NULL AS n) AS d) AS e",
+        "(SELECT CASE 1 WHEN 1 THEN NULL ELSE d.n END AS n FROM (SELECT NULL AS n) AS d) AS e", "(SELECT IIF(1 = 1, d.n, NULL) AS n FROM (SELECT NULL AS n) AS d) AS e",
+        "(SELECT TOP (1) NULL AS n FROM dbo.g) AS e", "(SELECT DISTINCT NULL AS n FROM dbo.g) AS e", "(SELECT d.n FROM (SELECT NULL AS n) AS d GROUP BY ROLLUP (d.n)) AS e", "(SELECT d.n FROM dbo.g AS h LEFT JOIN (SELECT NULL AS n) AS d ON 1 = 0) AS e",
+        "(SELECT d.n FROM dbo.g AS h OUTER APPLY (SELECT NULL AS n WHERE h.i = 1) AS d) AS e",
+
+        // Set operations, VALUES, PIVOT and UNPIVOT.
+        "(SELECT NULL AS n UNION ALL SELECT NULL) AS e", "(SELECT NULL AS n UNION SELECT -NULL) AS e", "(SELECT NULL AS n EXCEPT SELECT NULL) AS e", "(SELECT NULL AS n INTERSECT (SELECT NULL UNION ALL SELECT NULL)) AS e",
+        "(VALUES (NULL)) AS e (n)", "(VALUES (NULL), (NULL + NULL)) AS e (n)",
+        "(SELECT NULL AS n, i, bi FROM dbo.g) AS s PIVOT (MAX(bi) FOR i IN ([1], [2])) AS e", "(SELECT NULL AS n, i, twice FROM dbo.g) AS s UNPIVOT (val FOR col IN (i, twice)) AS e", "(SELECT NULL AS a, NULL AS b) AS s UNPIVOT (n FOR col IN (a, b)) AS e",
+    ];
+
+    /// <summary>Sources whose column <c>n</c> is NULL in every row and has a type all the same, an <c>int</c> where none is written.</summary>
+    private static readonly string[] TypedNulls =
+    [
+        "dbo.hole AS e", "dbo.gap() AS e", "(SELECT (SELECT NULL) AS n) AS e", "(SELECT -d.n AS n FROM (SELECT NULL AS n) AS d) AS e", "(SELECT -(d.n) AS n FROM (SELECT NULL AS n) AS d) AS e", "(SELECT -(NULL + NULL) AS n) AS e", "(SELECT -ISNULL(NULL, NULL) AS n) AS e",
+        "(SELECT -NULL * NULL AS n) AS e", "(SELECT ~(-d.n) AS n FROM (SELECT NULL AS n) AS d) AS e", "(SELECT CAST(NULL AS date) AS n) AS e", "(SELECT ISNULL(NULL, d.n) AS n FROM (SELECT CAST(NULL AS date) AS n) AS d) AS e",
+        "(SELECT COALESCE(d.n, 5) AS n FROM (SELECT NULL AS n) AS d) AS e", "(SELECT COALESCE(d.n, 'a') AS n FROM (SELECT NULL AS n) AS d) AS e", "(SELECT NULLIF(5, d.n) AS n FROM (SELECT NULL AS n) AS d) AS e", "(SELECT UPPER(NULL) AS n) AS e", "(SELECT ABS(NULL) AS n) AS e", "(SELECT CONCAT(NULL, NULL) AS n) AS e",
+        "(SELECT NULL AS n UNION ALL SELECT CAST(NULL AS date)) AS e", "(SELECT CAST(NULL AS date) AS n EXCEPT SELECT NULL) AS e", "(SELECT NULL AS n UNION ALL SELECT 'a' UNION ALL SELECT NULL) AS e", "(VALUES (NULL), (CAST(NULL AS date))) AS e (n)",
+    ];
+
+    /// <summary>What is done with a value, {0}, of a source, {1}, which the server checks by its type.</summary>
+    private static readonly string[] Uses =
+    [
+        "SELECT {0} & 1.5 AS z FROM {1}", "SELECT {0} & {0} AS z FROM {1}", "SELECT {0} + p.dd AS z FROM {1} CROSS JOIN dbo.probe AS p", "SELECT {0} + p.dt AS z FROM {1} CROSS JOIN dbo.probe AS p", "SELECT {0} % p.v AS z FROM {1} CROSS JOIN dbo.probe AS p", "SELECT {0} || p.x AS z FROM {1} CROSS JOIN dbo.probe AS p",
+        "SELECT 5 AS z FROM {1} CROSS JOIN dbo.probe AS p WHERE {0} = p.dd", "SELECT 5 AS z FROM {1} CROSS JOIN dbo.probe AS p WHERE {0} = p.x", "SELECT 5 AS z FROM {1} CROSS JOIN dbo.probe AS p WHERE p.dd BETWEEN {0} AND {0}", "SELECT 5 AS z FROM {1} CROSS JOIN dbo.probe AS p WHERE {0} IN (p.dd, NULL)", "SELECT 5 AS z FROM {1} CROSS JOIN dbo.probe AS p WHERE {0} LIKE p.v",
+        "SELECT CAST({0} AS date) AS z FROM {1}", "SELECT CAST({0} AS xml) AS z FROM {1}", "SELECT CONVERT(uniqueidentifier, {0}) AS z FROM {1}", "SELECT ISNULL({0}, p.dd) AS z FROM {1} CROSS JOIN dbo.probe AS p", "SELECT COALESCE({0}, p.x) AS z FROM {1} CROSS JOIN dbo.probe AS p", "SELECT IIF(1 = 1, {0}, p.dd) AS z FROM {1} CROSS JOIN dbo.probe AS p",
+        "INSERT INTO dbo.probe (dd) SELECT {0} FROM {1}", "INSERT INTO dbo.probe (x) SELECT {0} FROM {1}", "UPDATE p SET dd = {0} FROM dbo.probe AS p CROSS JOIN {1}", "SELECT {0} AS z FROM {1} UNION ALL SELECT p.dd FROM dbo.probe AS p", "SELECT {0} AS z FROM {1} ORDER BY {0}", "SELECT COUNT(*) AS z FROM {1} GROUP BY {0}", "SELECT DATEADD(day, 1, {0}) AS z FROM {1}",
     ];
 
     private static readonly string[] Signs = ["-", "~", "+"];
@@ -126,6 +168,21 @@ public partial class OperandTypeObservationTests(SqlServerFixture server)
         // LEN's type isn't followed, and is what makes the whole an int, which the server takes.
         string[] branches = ["CASE WHEN g.i = 1 THEN LEN(g.v) ELSE 'a' END & 'b'", "COALESCE(LEN(g.v), 'a') & 'b'", "IIF(g.i = 1, LEN(g.v), 'a') & 'b'", "CASE WHEN g.i = 1 THEN 'c' ELSE 'a' END & 'b'"];
         await CompareAsync([.. signs.Concat(bits).Concat(branches).Select(e => $"SELECT {e} AS z FROM dbo.g AS g")], s => s.Contains("MAX(", StringComparison.Ordinal) || s.Contains("MIN(", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_column_that_is_only_null_is_the_null_literal_to_what_reads_it_unless_something_gives_it_a_type()
+    {
+        List<string> statements = [.. Nulls.Concat(TypedNulls).SelectMany(f => Uses.Select(u => Over(u, f)))];
+
+        // A CTE's too, but a recursive one's has its anchor's type.
+        string[] ctes = ["WITH e AS (SELECT NULL AS n)", "WITH e (n) AS (SELECT NULL UNION ALL SELECT NULL)", "WITH d AS (SELECT NULL AS n), e AS (SELECT n FROM d)", "WITH e AS (SELECT NULL AS n, 1 AS i UNION ALL SELECT e.n, e.i + 1 FROM e WHERE e.i < 3)"];
+        statements.AddRange(ctes.SelectMany(c => Uses.Select(u => $"{c} {Over(u, "e")}")));
+
+        // Nothing is said over a PIVOT or an UNPIVOT, nor of what CONCAT gives.
+        await CompareAsync(statements, s => s.Contains("PIVOT", StringComparison.Ordinal) || s.Contains("CONCAT(", StringComparison.Ordinal));
+
+        static string Over(string use, string from) => string.Format(CultureInfo.InvariantCulture, use, "e.n", from);
     }
 
     /// <summary>Holds that haruspex warns of the statements the server refuses and no others, each with the server's error.</summary>
