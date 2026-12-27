@@ -135,7 +135,9 @@ internal static class FunctionPlanner
 
         // No type of the parameter's own would be known either while a script changes the procedure (decision 0261).
         var instead = parameter.Type is IrUnknownType { Reason: IrUnknownReason.Redefined }
-            ? "write the change into the procedure's CREATE."
+            ? "write the change into the procedure's CREATE" + (document.Source.Baseline is null
+                ? "."
+                : ". Where only a script of the baseline's changes the procedure, there is nothing to write: the type is known once this release is the baseline.")
             : "return the value in a result set instead, or give the parameter a type haruspex knows.";
         return MssqlCodes.OutputCannotBeReceived.At(null, untyped + (parameter.MayBeLeftOut
             ? $". {Without} If you need the value, {instead}"

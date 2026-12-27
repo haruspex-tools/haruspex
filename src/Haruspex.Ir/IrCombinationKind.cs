@@ -38,4 +38,13 @@ public enum IrCombinationKind
     /// arrives. Said once for the object, with the baseline's reason, so that results that can't be listed are never silent.
     /// </summary>
     ResultsUnlisted,
+
+    /// <summary>
+    /// Parameters whose types only the baseline leaves unknown, since a script of its own changes the procedure after its <c>CREATE</c>: the combined
+    /// ones are unknown too. Said once for the procedure, naming each.
+    /// </summary>
+    ParametersChangedInBaseline,
+
+    /// <summary>As <see cref="ParametersChangedInBaseline"/>, where the candidate's script changes the procedure and not the baseline's.</summary>
+    ParametersChangedInCandidate,
 }

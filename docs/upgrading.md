@@ -342,7 +342,8 @@ examples of what 0.1.0 does, not all of it:
 - **The parameters of a procedure that a script renames, moves, drops or alters after its `CREATE`** have no type, as its results already had none
   where another script altered it. The schemas take any value for them, and the function sends one as the type the driver picks for it. Before, both
   had the type in the `CREATE`, so a longer string could be cut with no error. Where such a procedure has an `OUTPUT` parameter without a default, it has no
-  function, with a warning ([HAR5206](diagnostics/HAR5206.md)). Write the change into the `CREATE`
+  function, with a warning ([HAR5206](diagnostics/HAR5206.md)). With a baseline, they have none where a script changes the procedure in either database, and where it is only one
+  of the two a warning says which ([HAR6048](diagnostics/HAR6048.md)). `check` with a baseline then fails on the procedure. Write the change into the `CREATE`
   ([decision 0261](decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).
 - **A query file's parameter passed to a procedure or a function that a script changes after its `CREATE`** takes no type from it. Before, it took the
   type in the `CREATE`. Where nothing else in the file decides the type, `generate` with the `mssql` output stops with
@@ -351,6 +352,9 @@ examples of what 0.1.0 does, not all of it:
   ```sql
   -- @param @height nvarchar(20)
   ```
+
+  With a baseline, a function changed in only one of the two databases leaves the query file out of the module, and `generate` fails
+  ([HAR6033](diagnostics/HAR6033.md)): the same line settles it for both.
 
   The same holds for one passed to a table-valued function of another database, or written without its schema where two schemas have a function of that name
   ([decision 0261](decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).

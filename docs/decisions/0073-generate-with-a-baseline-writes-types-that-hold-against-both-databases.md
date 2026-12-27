@@ -228,3 +228,7 @@ unknowns, as one anywhere else in the results is. So the count includes it, `"ch
 (`<bom.part_tree>.note`). The combined type may be named otherwise: another function's where the release renames it, or a result's own where the
 function no longer calls itself. The unknown, the baseline's or the release's, is listed for every procedure whose combined result holds the type, also where its own database
 lists it only for another procedure: the types that one procedure's results widen are the ones the others return. It is listed at each place in the combined document whose type takes its own, and at none that no combined result holds.
+
+**Amended** (27 Dec 2026, [decision 0261](0261-a-changed-procedure-s-parameters-have-no-type.md)). A parameter whose type only one of the two leaves unknown, since a script there changes the
+procedure after its `CREATE`, is unknown in the combined document, with a warning ([HAR6048](../diagnostics/HAR6048.md), its title now "Results, types or claims that don't hold of
+both databases"). One unknown in only one for any other reason is still unbridgeable.

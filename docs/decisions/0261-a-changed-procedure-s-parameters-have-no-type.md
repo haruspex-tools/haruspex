@@ -35,6 +35,12 @@ So a wrong type can store a wrong value and say nothing. A wrong name, count, de
 - A procedure with an `OUTPUT` parameter that has no default has no function, with a warning
   ([decision 0208](0208-an-output-parameter-that-can-t-be-received-is-left-out-where-it-has-a-default.md)). One with a default is left out of it.
 
+**With a baseline** ([decision 0073](0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md)), a script may change the procedure in only one of the two
+databases. The combined parameter is unknown, as in a document of that database alone, with a warning ([HAR6048](../diagnostics/HAR6048.md)) that names the parameter, the
+database and what to do. To refuse it (HAR6033) would take the function from a team that has written the change into the `CREATE`, as the reason advises, until that release is the
+baseline. The change is made in the source, not in the database: nothing need ship in two releases. `check` still refuses it, since the procedure can't be shown to take what the running
+application sends. A query file's parameter is refused, since its text can't be sent without a type, and the message gives the line to write.
+
 **Alternatives.**
 
 - *Say that the list of parameters isn't known, and write no function.* It would cover the names too, by a new part of the IR that every reader has
@@ -44,4 +50,4 @@ So a wrong type can store a wrong value and say nothing. A wrong name, count, de
 - *Leave a query file's parameter as it was.* It keeps a project running on a type that may be wrong in the same silent way: a function altered to
   take `nvarchar(3)` cuts what the file sends as `nvarchar(20)`.
 
-**In the code:** `Typer.Parameters` and `ParameterUses`. `ChangedParameterObservationTests` runs each call on SQL Server 2025.
+**In the code:** `Typer.Parameters`, `ParameterUses` and, with a baseline, `IrCombination`. `ChangedParameterObservationTests` runs each call on SQL Server 2025.

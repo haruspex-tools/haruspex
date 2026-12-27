@@ -204,6 +204,8 @@ internal static class CombinedTypes
                 => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the config file and takes each claim its procedure can; the others take effect once the baseline moves on to a release that makes them hold."),
             IrCombinationKind.ClaimsWidened => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. Its procedure can't take them, so they take effect once the baseline moves on to a release that makes them hold."),
             IrCombinationKind.ResultsUnlisted => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. They are known once the baseline lists them."),
+            IrCombinationKind.ParametersChangedInBaseline => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. The combined function takes any value there. The release has no such change, so there is nothing to write: this ends once this release is the baseline."),
+            IrCombinationKind.ParametersChangedInCandidate => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. The combined function takes any value there. Write the change into the procedure's CREATE."),
         };
 
         // A procedure only the baseline has is placed nowhere: its place is in the baseline's source, not the module's.
