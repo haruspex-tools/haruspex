@@ -193,6 +193,13 @@ internal sealed partial class Walker
                 continue;
             }
 
+            // A vector the call passes that isn't known to hold its type's numbers (CallContext.Unchecked).
+            if (context.Unchecked.TryGetValue(new VariableSlot(name), out var vector))
+            {
+                start.Add(new(name, Value.Unknown(vector)));
+                continue;
+            }
+
             start.Add(new(name, Value.Computed(variableShapes[name], because, live) with { Pieces = passed?.Pieces, IsLongJson = live && variableShapes[name] is UnknownShape, IsTypeJson = live ? variableShapes[name] is UnknownShape : null }));
         }
 
@@ -210,6 +217,12 @@ internal sealed partial class Walker
         var tableVariables = declarations.TableVariables.ToDictionary(t => new LocalName(t.Name), typer.TableVariableValues);
         names = NameEnvironment.Empty.WithDeclarations(declarations);
         var initial = FlowState.Start(start, declarations.Variables.Select(v => v.Name)).WithTemps(context.Temps).WithReadUncommitted(context.ReadUncommitted);
+
+        foreach (var (place, why) in context.Unchecked)
+        {
+            if (place is ColumnSlot column)
+                initial = initial.WithStored(column, Value.Unknown(why));
+        }
 
         // What each variable and table variable column of nvarchar(max) holds as JSON: nothing yet. A parameter is
         // the caller's, so it is not traced.
@@ -664,7 +677,8 @@ internal sealed partial class Walker
 
     /// <summary>
     /// Assigns a variable: its type stays its declared one, which the value is converted to, and it is null when the value
-    /// may be. An assignment that may not happen (a SELECT that may match no rows) joins with the value before.
+    /// may be. An assignment that may not happen (a SELECT that may match no rows) joins with the value before. A <c>vector(n)</c>
+    /// variable given a vector that isn't known to hold n is unknown (<see cref="Unchecked(Shape, Value)"/>).
     /// </summary>
     /// <param name="expression">The expression assigned, when there is one: a JSON literal is read for its content.</param>
     private FlowState Assign(FlowState state, LocalName name, Value value, bool definitely, SourceLocation at, ScalarExpression? expression = null)
@@ -677,7 +691,9 @@ internal sealed partial class Walker
         // which names the unknown's place: the IR lists the unknown where it reaches (decision 0223).
         summaries.Assigned.Record(value.Shape);
         var because = shape is UnknownShape unknown ? NullReasons.Join(value.NullableBecause, [new IrNullReason(IrNullRule.Unknown, unknown.At.ToString())]) : Converting(value, shape, at, summaries.Session, expression);
-        var assigned = Value.Computed(shape, because, old.IsLiveJson) with { IsLongJson = old.IsLongJson, Pieces = keepsText ? Kept(value, shape) : null };
+        var assigned = Unchecked(shape, value) is { } passed
+            ? Value.Unknown(passed)
+            : Value.Computed(shape, because, old.IsLiveJson || IsVector(shape)) with { IsLongJson = old.IsLongJson, Pieces = keepsText ? Kept(value, shape) : null };
         state = state.WithVariable(name, definitely ? assigned : Value.Join(old, assigned, at, name.Text));
         if (state.Json.TryGetValue(new VariableSlot(name), out var slot))
         {
@@ -871,16 +887,28 @@ internal sealed partial class Walker
 
         // What its nvarchar(max) columns hold as JSON is what its body writes to them: the body is walked as a
         // procedure's is, the return table a table variable, and its traced columns read as they stand where it returns. A body
-        // the walk cannot follow leaves them as declared.
+        // the walk cannot follow, or that the source lacks, leaves them as declared, but for a vector(n) column, which the body may have given
+        // a vector of another length.
         var walked = function.Body is SqlBody body ? Walk(function.Parameters, body.Statements, table) : null;
         if (walked is { Blocker: null, End: { } end })
         {
             var variable = new LocalName(table.Name);
-            values = [.. values.Select((v, i) => end.Json.TryGetValue(new ColumnSlot(variable, table.Columns[i].Name), out var slot) ? slot.Read(v) : v)];
+            values = [.. values.Select((v, i) => new ColumnSlot(variable, table.Columns[i].Name) is var key && end.Json.TryGetValue(key, out var slot) ? slot.Read(v)
+                : end.Stored.TryGetValue(key, out var stored) && Unchecked(v.Shape, stored) is { } why ? Value.Unknown(why)
+                : v)];
+        }
+        else if ((walked is { } stopped ? stopped.Blocker : NotInSource(function)) is { } unfollowed)
+        {
+            values = [.. values.Select(v => IsVector(v.Shape) ? Value.Unknown(unfollowed) : v)];
         }
 
         return new LocalRelationValues([.. table.Columns.Select(c => c.Name)], [.. values], null) { Keys = [.. keys], Widths = [.. table.Columns.Select(c => typer.DeclaredWidths(c, typer.DatabaseWidths))] };
     }
+
+    /// <summary>Why the body of <paramref name="function"/>, which holds no SQL, isn't followed.</summary>
+    private static UnknownShape NotInSource(TableFunction function) => function.Body is EncryptedBody
+        ? new(IrUnknownReason.EncryptedDefinition, $"{function.Name} is encrypted, and the source holds a placeholder, not its text: what its vector columns hold is not known.", function.Span.Start)
+        : new(IrUnknownReason.ExternalCode, $"{function.Name} is a CLR function: its rows come from .NET code, which is not in the project, so what its vector columns hold is not known.", function.Span.Start);
 
     private SourceLocation At(TSqlFragment fragment) => source.At(fragment);
 }

@@ -109,7 +109,10 @@ internal sealed partial class Walker
                     change.Collation?.Value);
                 var definition = new DeclaredTable(name.Text, source.Within(alter), [column], [], [], []);
                 var columns = table.Columns.ToList();
-                columns[i] = Filled(Fresh(definition, column, name, table.Columns[i].Identity, at));
+                var changed = Filled(Fresh(definition, column, name, table.Columns[i].Identity, at));
+
+                // A vector already there that isn't known to hold its type's numbers stays as it is.
+                columns[i] = Unchecked(changed.Value.Shape, table.Columns[i].Holds) is { } held ? changed with { Stored = Value.Unknown(held) } : changed;
                 return state.WithTemp(name, table.WithoutKeysOver(column.Name) with { Columns = [.. columns] });
             }
 

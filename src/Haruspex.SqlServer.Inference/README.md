@@ -2908,7 +2908,8 @@ bound like a derived table: its arguments read the enclosing queries' columns, a
   holds the argument's value, null exactly when the argument may be (and for `arithmetic-overflow` when it may not fit), and an
   argument of the parameter's own type keeps its facets. `DEFAULT` passes the parameter's default
   (`Default_passes_the_parameters_default`). An argument not modelled is any value of the parameter's type, or null
-  (`parameter`).
+  (`parameter`). A `json` parameter holds live JSON whatever the call passes
+  (`A_json_parameter_holds_json_whatever_the_argument_s_type`).
 - **An inline function** is read from its query with those values, as a view is (`Typer.ReadInline`): in its own file and with its
   own `ANSI_NULLS`, its parameters read as constants, so a key compared with one is fixed, and an argument never null stays
   never null where the body passes it through. It is read once per function and set of argument values
@@ -3907,6 +3908,25 @@ the array holds at most n items. The same holds wherever SQL Server converts a v
 returns `json` (`Typer.HeldInJson`, `A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json`). Any other conversion to or from a vector is refused, and stays unknown
 (`A_conversion_to_a_vector_is_an_error_for_text_that_is_not_one_and_null_under_try_cast`,
 `A_vector_converts_to_text_or_json_and_to_nothing_else`).
+
+One read gives a vector that may not hold its n numbers: a `vector(n)` column of `OPENJSON … WITH` over a document of the type `json`,
+which SQL Server may give an empty array, for `[]` or `{}`, or one of another length. So the column is unknown there, and wherever the document
+may be of that type (`Typer.OpenJsonColumn`). Over text it is n reals or NULL
+(`A_vector_column_takes_an_array_of_its_dimensions_or_a_string_that_holds_one`). The server puts a vector as it is in the next place of its type, and
+converts, and so checks, only text and `json`. So a place declared `vector(n)` is unknown once it is given a value of unknown shape that isn't
+surely JSON (`Typer.Unchecked`), for that value's reason:
+
+- **A variable**, by any assignment, and one a cursor's query reads, which holds what it did when the cursor was declared.
+- **A column of a temporary table or table variable**, by any write (`Typer.AsStored`, `Value.Held`), one whose values aren't read among them for a table
+  variable, and so of a multi-statement function's rows, whose column is unknown too where its body isn't followed.
+- **A callee's parameter**, by the call (`CallContext.Unchecked`), and the columns of a table-valued one; a function given a table variable that
+  holds such a vector is unknown as a whole.
+- **A variable passed `OUTPUT`**, by what the callee left in its parameter, and where the callee isn't followed, unless its parameter is of another type.
+- **A procedure's own `OUTPUT` parameter**, by what its body leaves in it, and where the body isn't followed to its end (`ProcedureCalls.Left`).
+
+A procedure's own parameter is n numbers on the way in, since its caller sends text, and so is a stored column, which
+[the project's README](../../README.md#what-it-guarantees-and-what-it-cant-see) assumes. The reasons are in
+[decision 0184](../../docs/decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md).
 
 A procedure's or query file's parameter of `vector(n)` is the same JSON text, and each of its items is held to the range the
 server keeps, ±340282356779733623858607532500980858880, the greatest double whose nearest `real` is finite: the server takes

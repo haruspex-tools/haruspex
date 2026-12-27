@@ -21,6 +21,13 @@ internal sealed record CallContext(EquatableMap<LocalName, TempTable> Temps, boo
     /// </summary>
     public EquatableMap<LocalName, Passed> Arguments { get; init; } = [];
 
+    /// <summary>
+    /// Why a <c>vector(n)</c> parameter, or such a column of a table-valued one, isn't known to hold n numbers, for each the call passes a
+    /// vector that isn't (<see cref="Typer.Unchecked(Shape, Value)"/>): SQL Server puts a vector there as it is. Empty for the outermost
+    /// procedure, whose caller sends text, which the server checks.
+    /// </summary>
+    public EquatableMap<JsonSlotKey, UnknownShape> Unchecked { get; init; } = [];
+
     /// <summary>The text a call passes a parameter.</summary>
     /// <param name="Pieces">What its text is made of when it is not NULL.</param>
     /// <param name="MayBeNull">Whether it may be NULL: a parameter's value is the argument's, so it is NULL only where the argument may be.</param>

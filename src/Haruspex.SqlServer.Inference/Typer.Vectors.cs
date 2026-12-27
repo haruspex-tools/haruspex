@@ -76,17 +76,59 @@ internal sealed partial class Typer
     /// reals. Only a vector has that shape here; any other value is not a vector, and SQL Server refuses it where a vector is read
     /// (8116, observed).
     /// </summary>
-    private static int? DimensionsOf(Value value) =>
-        value is { IsLiveJson: true, Shape: ArrayShape { Items: ScalarShape { BuiltIn: { } item }, ItemsNullableBecause.Count: 0, MinItems: { } n, MaxItems: { } m } }
+    private static int? DimensionsOf(Value value) => value.IsLiveJson ? DimensionsOf(value.Shape) : null;
+
+    /// <summary>The dimensions of a shape <see cref="VectorShape"/> made; null for any other.</summary>
+    internal static int? DimensionsOf(Shape shape) =>
+        shape is ArrayShape { Items: ScalarShape { BuiltIn: { } item }, ItemsNullableBecause.Count: 0, MinItems: { } n, MaxItems: { } m }
         && item == ScalarType.Of(BuiltInType.Real) && n == m
             ? n
             : null;
+
+    /// <summary>Whether <paramref name="declared"/>, the shape of a variable or a column as declared, is a vector's (<see cref="VectorShape"/>).</summary>
+    internal static bool IsVector(Shape declared) => DimensionsOf(declared) is not null;
+
+    /// <summary>
+    /// Why a place of <paramref name="declared"/> isn't known to hold what its type says once <paramref name="value"/> is put there; null where
+    /// it is. SQL Server checks text and <c>json</c> against a <c>vector(n)</c> as it converts them, so those make n reals or fail, and
+    /// so does a vector known to hold n. A vector whose items aren't known is put there as it is, whatever it holds
+    /// (docs/decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md), and any other unknown value may be one, but for one that is
+    /// surely JSON (<see cref="Value.IsSurelyJson"/>), which is converted.
+    /// </summary>
+    internal static UnknownShape? Unchecked(Shape declared, Value value) =>
+        IsVector(declared) && !value.IsSurelyJson ? value.Why : null;
+
+    /// <summary>
+    /// The <c>vector(n)</c> columns of the table variable <paramref name="table"/> that were given a vector not known to hold n
+    /// (<see cref="Unchecked(Shape, Value)"/>), each with why; none for a name that is no table variable.
+    /// </summary>
+    internal IEnumerable<(string Column, UnknownShape Why)> UncheckedColumns(LocalName table, ReadScope scope)
+    {
+        if (scope.Names.TableVariable(table) is not { Declaration: { } definition } || TableVariableValues(definition).Values is not { } values)
+            yield break;
+        foreach (var (column, declared) in definition.Columns.Zip(values))
+        {
+            if (scope.State.Stored.TryGetValue(new ColumnSlot(table, column.Name), out var stored) && Unchecked(declared.Shape, stored) is { } why)
+                yield return (column.Name, why);
+        }
+    }
+
+    /// <summary>
+    /// Why the rows of a table variable that <paramref name="arguments"/> passes a function of the project aren't known
+    /// (<see cref="UncheckedColumns"/>); null where each is as its type says. A function's body is read with its table's columns as declared.
+    /// </summary>
+    private UnknownShape? UncheckedRows(IEnumerable<ScalarExpression> arguments, ReadScope scope) =>
+        arguments.Select(Strip).OfType<VariableReference>()
+            .SelectMany(v => UncheckedColumns(Binder.Resolve(v, scope.Names).Name, scope))
+            .Select(c => c.Why)
+            .FirstOrDefault();
 
     /// <summary>
     /// <c>CAST</c>, <c>CONVERT</c> and their <c>TRY_</c> forms to <c>vector(n)</c>: the target's dimensions. Text and <c>json</c>
     /// convert; one that isn't a vector of n is an error under <c>CAST</c> and <c>CONVERT</c>, whatever the caller's options, and
     /// NULL under the <c>TRY_</c> forms (a number past <c>real</c>'s range is an error under both). A vector of n converts to
-    /// itself; one of other dimensions is an error under every form. Anything else is refused (529), and so is
+    /// itself; one of other dimensions is an error under every form. A value of unknown shape stays unknown, unless it is surely JSON, whose
+    /// text is checked whatever it holds: it may be a vector, which isn't checked again (<see cref="Unchecked(Shape, Value)"/>). Anything else is refused (529), and so is
     /// <c>vector(n, float16)</c> here (observed: A_conversion_to_a_vector_is_an_error_for_text_that_is_not_one_and_null_under_try_cast).
     /// </summary>
     private Value ToVector(ScalarType target, ScalarExpression operand, TSqlFragment call, ReadScope scope, bool attempt)
@@ -97,8 +139,13 @@ internal sealed partial class Typer
             return new Value(shape, [new IrNullReason(IrNullRule.NullLiteral, At(operand).ToString())], IsLiveJson: true) { IsTypeJson = false };
 
         var value = Expression(operand, scope);
-        if (value.Shape is UnknownShape)
-            return value;
+        if (value.Shape is UnknownShape read)
+        {
+            if (!value.IsSurelyJson)
+                return value;
+            summaries.Assigned.Record(read);
+        }
+
         if (DimensionsOf(value) is { } n)
         {
             return n == target.Precision
@@ -106,7 +153,7 @@ internal sealed partial class Typer
                 : NotModelled(call, $"SQL Server refuses to convert a vector of {n} dimensions to {target.Text} (42204).");
         }
 
-        if (!value.IsLiveJson && TypeOf(value) is not { IsString: true })
+        if (!value.IsSurelyJson && TypeOf(value) is not { IsString: true })
             return NotModelled(call, $"SQL Server converts only text, json and a vector to {target.Text}.");
         var because = attempt ? NullReasons.Join(value.NullableBecause, [new IrNullReason(IrNullRule.FailedConversion, At(call).ToString())]) : value.NullableBecause;
         return new Value(shape, because, IsLiveJson: true) { IsTypeJson = false };

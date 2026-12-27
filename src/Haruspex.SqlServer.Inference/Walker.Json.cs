@@ -102,7 +102,8 @@ internal sealed partial class Walker
     /// <summary>
     /// Rows written to a table variable: each column stores what they put in it, converted to its type (<see cref="Typer.AsStored"/>),
     /// or what it takes when they leave it out (<see cref="Omitted"/>), and each traced column joins with the JSON they put in it.
-    /// Rows whose values or columns are not read store the declaration in every column they may write.
+    /// Rows whose values or columns are not read store the declaration in every column they may write, but leave a <c>vector(n)</c> one unknown,
+    /// which may be given a vector of another length (<see cref="Unchecked(Shape, Value)"/>).
     /// </summary>
     /// <param name="how">How the statement writes it, when its values are not read.</param>
     /// <param name="received">Whether the rows are <c>INSERT … EXEC</c>'s (<see cref="Written"/>).</param>
@@ -126,7 +127,8 @@ internal sealed partial class Walker
                 continue;
             var key = new ColumnSlot(name, column.Name);
             var position = targets?.IndexOf(i) ?? -1;
-            var stored = targets is null || rows is null ? [declared[i]]
+            var stored = targets is null || rows is null
+                ? [IsVector(declared[i].Shape) ? Value.Unknown(Unsupported(IrUnknownReason.UnsupportedStatement, $"{key} is written {Text(at)} {how}, so it may hold a vector of another length than its type's.", at)) : declared[i]]
                 : position < 0 ? [Omitted(declared[i], column, column.IsIdentity, cutsPadding: false, state, at, key.ToString())]
                 : rows.Select((r, n) => typer.AsStored(r[position], expressions?[n][position], declared[i], cutsPadding: false, received, at));
             var held = stored.Aggregate(state.Stored.GetValueOrDefault(key), (all, value) => Value.JoinStored(all, value, at, key.ToString()));

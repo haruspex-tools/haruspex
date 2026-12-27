@@ -564,6 +564,11 @@ to check it where a query can.
   `OUTPUT … INTO` gives the row the statement proposed, `NULL` in a `NOT NULL` column included, and haruspex describes the one the
   table would store ([decision 0246](docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md)).
   `SELECT OBJECT_NAME(parent_id), name FROM sys.triggers WHERE is_instead_of_trigger = 1` lists each with its table.
+- **A stored `vector(n)` was written by something that checks its length.** Text, `json` and a parameter are checked on the way in. One read isn't:
+  `OPENJSON(@p) WITH (x vector(2) '$.x')`, where `@p` is of the type `json`, may give an array of another length than 2, which SQL Server then
+  stores in a `vector(2)` column, and the generated schema refuses the row. That read itself is unknown, but nothing tells which stored rows came from it. To avoid it, read
+  the document as text, `OPENJSON(CAST(@p AS nvarchar(max)))`, which checks it
+  ([decision 0184](docs/decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md)).
 - **No query reads 2^63 rows**, which is why a `SUM` of a decimal of at most 19 digits is claimed never to overflow
   ([the inference](src/Haruspex.SqlServer.Inference/README.md#sum-avg-and-the-statistical-aggregates)).
 

@@ -53,7 +53,7 @@ internal sealed partial class Walker
 
         if (end is null || NeverMatches(end.Results, declared, call, callee, at))
             return new Called(null, ResultTrack.None, null);
-        return new Called(Returned(state, end, own, at), declared, null);
+        return new Called(Returned(state, end, own, at), declared, null) { Left = end.Variables };
     }
 
     /// <summary>

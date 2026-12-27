@@ -436,6 +436,7 @@ internal sealed partial class Typer
 
         var names = new List<string>();
         var values = new List<Value>();
+        var ofJson = DocumentOfTypeJson(reference.Variable, Expression(reference.Variable, scope), scope);
         foreach (var item in reference.SchemaDeclarationItems)
         {
             var column = item.ColumnDefinition;
@@ -451,7 +452,7 @@ internal sealed partial class Typer
                 continue;
             }
 
-            values.Add(OpenJsonColumn(SyntaxReader.Type(column.DataType, search.Own), where));
+            values.Add(OpenJsonColumn(SyntaxReader.Type(column.DataType, search.Own), where, ofJson));
         }
 
         return new LocalRelationValues([.. names], [.. values], null) { Widths = OpenJsonWidths(reference, scope) };

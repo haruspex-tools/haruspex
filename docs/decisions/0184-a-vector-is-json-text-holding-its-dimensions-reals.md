@@ -31,6 +31,28 @@ converts to text, too long for the string an error under `CAST` and NULL under `
 left out with the caller's `ANSI_WARNINGS` and `ARITHABORT` off, so there the array holds at most n. Nothing else
 converts either way (529). `vector(n, float16)` needs `PREVIEW_FEATURES` on RTM-CU10 and stays unknown.
 
+*A vector SQL Server didn't check.* One read gives a `vector(n)` that may not hold n numbers: a column of `OPENJSON … WITH` over a
+document of the type `json`. For the document `{"x":[]}` or `{"x":{}}`, `OPENJSON(@p) WITH (x vector(2) '$.x')` gives `[]`, and the column may
+hold an array of another length too (seen on SQL Server 2025 RTM-CU10 and RTM-CU11, 17.0.5035.5 and 17.0.5065.9). No test in the
+repository runs that read, since the server doesn't do the same each time. So the column is unknown. Over a document held as text the
+server checks the column, which is n numbers or NULL (observed:
+`A_vector_column_takes_an_array_of_its_dimensions_or_a_string_that_holds_one`).
+
+SQL Server doesn't check a vector again where it goes next: not in a variable, an argument, `CAST` to the same `vector(n)`,
+`VECTOR_NORMALIZE`, a `CASE` or `FOR JSON`. So a place declared `vector(n)` is claimed to hold n numbers only where what is put there is text or
+JSON, which the server checks as it converts it, NULL, or a vector already known to hold n. Given a vector that isn't known to, or any other value whose
+type isn't, the place is unknown, for the reason that value is (`Typer.Unchecked`). That holds of a variable, a column of a temporary table, a table variable or a
+multi-statement function's table, a callee's parameter, a variable passed `OUTPUT`, and a procedure's own `OUTPUT` parameter. A call that isn't followed may
+give an `OUTPUT` variable any vector, and so may a body not followed to its end, or one the source lacks,
+give its parameter or its function's rows.
+
+- *A procedure's own `vector(n)` parameter keeps its claim.* The generated function sends text, which the server refuses unless it
+  holds n numbers (42204). Another procedure of the project may pass a vector that wasn't checked, but the rows then are that procedure's
+  results, and there the parameter is what the call passes.
+- *A stored column keeps its claim*, as an assumption the project's [README](../../README.md#what-it-guarantees-and-what-it-cant-see)
+  states. What writes a table's column checks its length, except where the value came from that one read: SQL Server refuses to store `[]`, but stores an
+  array of another length. Doubting every stored vector for it would leave the type with no claim at all.
+
 *`AI_GENERATE_CHUNKS`' columns are claimed never NULL*, though SQL Server's `sp_describe_first_result_set` says each may be.
 The describe says what the column's type allows, not what the function writes: a NULL or empty source gives no rows, and every
 other case observed, a source of spaces, one shorter than a chunk, a chunk of one character, surrogate pairs, each overlap from
@@ -48,6 +70,7 @@ negotiation was observed first.
   a string holding a JSON array in a rowset, and the array in JSON. Every reader, the schema, `IrFit`, `IrCombination` and
   `explain` would need a new case, and the version would move beside another in progress, all for a type no corpus uses yet.
   A later node can replace this shape at a minor version, since it would only add.
+- *Claim an array of any length* for a vector that wasn't checked. It would be true of each value seen, but nothing says it is of every one.
 - *Leave vectors unknown*, as before. `VECTOR_NORMALIZE` would stay unknown too, though everything about its value is known.
 
 **Reason.** The shape says exactly what the pinned driver hands over and what `FOR JSON` writes, with nodes every emitter and
