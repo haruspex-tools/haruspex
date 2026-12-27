@@ -405,7 +405,7 @@ internal sealed class SchemaDeclarations
     {
         var (enforcement, disables) = RenamedConstraints();
         var masks = meant.ByName(MaskChanges, m => m.Table);
-        var added = meant.ByName(AddedKeys, k => k.Table);
+        var added = meant.ByName([.. AddedKeys.Where(k => !ModuleTransactions.MayUndo(k, Names))], k => k.Table);
         var enforced = meant.ByName(enforcement, e => e.Table);
         var disabled = meant.ByName(disables, d => d.Table);
         var fullText = meant.ByName(FullTextKeys, k => k.Table);

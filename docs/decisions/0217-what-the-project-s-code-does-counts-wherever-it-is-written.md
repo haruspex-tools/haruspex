@@ -64,6 +64,47 @@ in an application's database: a body that builds the name of a table it then dro
   transaction, and one that runs it before the `COMMIT` of the validation, where any rolls one back. To doubt every `EXEC` would cost the ordinary script, which loads the
   rows through a procedure between the `NOCHECK` and the validation. SQL built at run time, as in `EXEC (@s)`, a module of another database, even one whose package the project references, a CLR module and one the project doesn't have are assumed
   to do none of this, as above. A module or a string that doesn't parse does what its words say, and one encrypted in an extract may do anything.
+- **A key that a script adds to a table counts only where the script surely leaves it (added 27 Dec 2026).** That holds of a primary key, a unique constraint and a
+  unique index alike, and an `ALTER TABLE` or a `CREATE UNIQUE INDEX` after its table is how AdventureWorks writes each of its keys. A script that runs without an error may still not
+  add one (observed: `SkippedKeyObservationTests`), so these don't count:
+  - one after a `RETURN`, `GOTO` or `THROW` in its batch, at any depth;
+  - one in a transaction that is rolled back, or that no statement of a batch's own commits. A `COMMIT` under an `IF` is none, so `IF @@ERROR <> 0 ROLLBACK ELSE COMMIT` costs that
+    key, and every key the script adds after it, though a script without an error commits it. No script of the corpora has the form. A key added before the transaction began stays;
+  - one after a `SET` that turns on `NOEXEC`, `FMTONLY` or a `SHOWPLAN`, in a block, a `TRY` or a loop too, until a batch's own statement turns it off. Under an `IF`, unless both its
+    arms have one, or in a `CATCH`, such a `SET` is a guard, and haruspex assumes that it didn't stop the script, as the README says: what it claims is of a script that ran to its end, and
+    a database where the guard stopped it wasn't deployed whole. The server skips the key there without an error. A `RETURN`, `GOTO` or `THROW` under an `IF` counts all the same.
+    That costs no key of the corpora, and to count the `SET` would cost AdventureWorks every key its script adds, since it has two such guards before them and turns neither off;
+  - one in a batch that is only parsed. `SET PARSEONLY` works when its batch is parsed, whether or not it is reached, so the last one written in a batch, under an `IF` that is
+    false or after a `RETURN` too, says whether the whole of that batch runs, what stands before it included, and those after it. An `OFF` ends it in the same way. One in a
+    string that `EXEC` runs is that string's alone, and SQL Server refuses one in a procedure;
+  - one that a procedure or a trigger may undo, as for a validation above, but for a module that the same script creates after the key, and after the `COMMIT` of its transaction.
+
+  That exception is what keeps AdventureWorks' keys: it writes rows before them, and creates its triggers and procedures after. The module's `CREATE` must be a plain one that
+  surely runs. That the `CREATE` would fail on a database that had the module isn't why it holds, since a script goes on after a failed
+  statement. It holds because on such a database the script's own key is there from the run before, and the older key stands when the second `ADD` fails. So a script
+  run twice was observed, with a module that leaves a transaction open or rolls one back
+  (`SkippedKeyObservationTests.A_script_run_again_with_a_module_it_creates_after_the_key`):
+
+  | The script, with its module created after the key | After one run | After two |
+  |---|---|---|
+  | creates the table and adds the key | key | key |
+  | the same, with a `DROP TABLE IF EXISTS` first | key | none |
+  | the same, with a `DROP CONSTRAINT IF EXISTS` first | key | none |
+  | creates the table and adds the key, on a database that had the table and the module and no key | none | none |
+
+  So there is no exception where any script of the project, in a body too, may drop, rename or move the key's own table, or drop a constraint or an index of it (`DROP_EXISTING`
+  does), nor where any of them may do so to the module or to the table or view its trigger is on, since a script may run
+  another's procedure before the `CREATE`. Nor is there one for a module whose `CREATE` a guard after the key may skip, as `IF OBJECT_ID(…) IS NOT NULL SET NOEXEC ON` does, or a `USE` after it may
+  send to another database. A guard or a `USE` before the key counts too where it may run again after it: in a loop, before a `GOTO` back, or in a batch with a `GO 2`. Names are compared by the project's collation. One without a schema may be of any schema.
+  A variable in a name, `sp_MSforeachtable`, a `DROP SCHEMA`, and an `sp_rename` whose old name isn't a literal may each mean any object. A
+  file that doesn't parse counts by its words outside its comments, and a script that runs a string that doesn't parse has no exception. A string that says `DROP`
+  counts too, since SQL built when the script runs may hold it: by the names in it where it parses, the last of which may go on where no `;` ends it, and otherwise as any object of the kind that the word after `DROP` says, a module only in the script itself. A `DROP DATABASE` takes the
+  modules with it. The order of a folder's scripts isn't known, so a module of another script always counts. The last row rests on the README's assumption that every script
+  deploys without an error: the module's `CREATE` fails there. So does a trigger that ran a procedure not yet created, so dropping the one of the two that does nothing to
+  a transaction itself costs no key.
+
+  One under an `IF` never counted, `IF NOT EXISTS (…)` over its own name among them. A `USE` changes nothing: a folder's scripts are read into one database, whichever they
+  switch to ([Sources](../../src/Haruspex.SqlServer.Sources/README.md), "One database").
 - **`sp_MSforeachtable` and `sp_MSforeachdb` (added 25 Dec 2026)** run each command written as a literal, and `?` in it, or the character
   `@replacechar` gives, may be any table. They only ever weaken: a table that `@whereand` leaves out is not checked again.
 - **A name through a SQLCMD variable that nothing sets (added 25 Dec 2026)** may be any that the rest of it allows. `ALTER TABLE
