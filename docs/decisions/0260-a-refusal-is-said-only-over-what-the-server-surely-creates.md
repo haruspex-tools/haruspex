@@ -51,6 +51,10 @@ of faults (`RefusedTable`, `RefusedType`), each observed.
 - The server goes through a table in stages, not in the text's order, so which of two faults it reports depends on their stages. The stages were
   taken from the 51 faults in `TableFaults`, in every pair one table can have, and `Of_two_faults_of_a_table_the_server_reports_the_one_listed_and_each_refuses_what_holds_it` holds them.
 - A stage that may hold a fault that isn't modelled ends the search. A length past its range is one (131), as it comes before all the others.
+- So does a computed column, `CHECK` or `DEFAULT` that isn't on the list of accepted forms and has no refusal known. Many are refused as the text is parsed, before every stage (`LEN(a, a)`, 174), so a
+  table with one is warned of only for another expression's fault. It costs true warnings beside a sound expression of a form that isn't listed, a call of a scalar function being one.
+- The schema is looked for (2760) before anything a sequence says and most of what an alias type does, and in a table before its row's size, its keys' sizes and its foreign keys. Where the project doesn't
+  create the schema, those are left unsaid.
 - A type the project lacks (2715), a foreign key to a table it lacks (1767) and a name that is taken (2714) are left unsaid: the fix is in another file, or the
   object may be created elsewhere, as [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) has it for a view over a refused one.
 - A table variable, and the table a function returns, is made before any name is resolved, so its fault refuses the module over a missing table too.

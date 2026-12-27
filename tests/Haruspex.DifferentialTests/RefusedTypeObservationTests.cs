@@ -77,6 +77,23 @@ public class RefusedTypeObservationTests(SqlServerFixture server)
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
     }
 
+    [Theory]
+    [MemberData(nameof(Levels))]
+    public async Task What_is_in_a_schema_that_is_not_there_is_refused_for_that_or_for_what_is_found_before_it(int level)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var isThere in new[] { false, true })
+        {
+            if (isThere)
+                Assert.Null(await RunAsync(session, "CREATE SCHEMA gone", token));
+            foreach (var (sql, own, isBefore) in SchemaFaults.All)
+                Assert.Equal($"{sql}: {(isThere || isBefore ? own : 2760)}", $"{sql}: {await RunAsync(session, sql, token)}");
+        }
+    }
+
     /// <summary>
     /// Every type and sequence haruspex takes as created is, among as many made at random as there are tables, and from the same seed
     /// (<see cref="RefusedTableObservationTests"/>).

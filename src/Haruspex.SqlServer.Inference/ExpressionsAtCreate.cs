@@ -214,9 +214,10 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         }
 
         var first = Ordered().FirstOrDefault();
+        var refused = found.Select(f => f.At.StartOffset).ToList();
         found.Clear();
         found.AddRange(before);
-        if (tables.First(table, at is DeclareTableVariableStatement, first, ofComputed) is { } why)
+        if (tables.First(table, at is DeclareTableVariableStatement, first, ofComputed, refused) is { } why)
             found.Add(first is not null && why.Why == first.Why.Why ? first with { Why = why } : new PlacedRefusal(at, offset, why));
     }
 

@@ -76,8 +76,8 @@ public partial class RefusedObjectTests
             var expected = cases[i].Reported is { IsUnsaid: false, Error: var error } ? error.ToString(CultureInfo.InvariantCulture) : "";
             var given = string.Join(", ", warned[string.Create(CultureInfo.InvariantCulture, $"dbo.t{i}")]);
 
-            // Beside a fault that is left unsaid, the other is named, or none.
-            if (given != expected && !(cases[i].Faults.Any(f => f.IsUnsaid) && (given.Length == 0 || cases[i].Faults.Any(f => f.Error.ToString(CultureInfo.InvariantCulture) == given))))
+            // Beside a fault that is left unsaid none is named, unless it is an expression's own.
+            if (given != expected && !(cases[i].Faults.Any(f => f.IsUnsaid) && (given.Length == 0 || cases[i].Faults.Any(f => f.IsOfAnExpression && f.Error.ToString(CultureInfo.InvariantCulture) == given))))
                 wrong.Add($"{tables[i]}: {(given.Length == 0 ? "nothing" : given)}, not {expected}");
         }
 
@@ -138,8 +138,34 @@ public partial class RefusedObjectTests
     [InlineData("CREATE TABLE dbo.q (k int NOT NULL PRIMARY KEY);\nGO\nCREATE TABLE dbo.t (a int, FOREIGN KEY (a, a) REFERENCES dbo.q (k));", null)]
     // What the server says of a key over a computed column isn't known, nor then of the next key.
     [InlineData("CREATE TABLE dbo.t (a int, x xml UNIQUE, c AS (a + 1), UNIQUE (c));", null)]
+    // An expression that isn't surely accepted may be refused first, for what isn't named, and one that is accepted may not.
+    [InlineData("CREATE TABLE dbo.t (a int PRIMARY KEY, b int PRIMARY KEY, c AS LEN(a, a));", null)]
+    [InlineData("CREATE TABLE dbo.t (a int IDENTITY DEFAULT dbo.no_such());", null)]
+    [InlineData("CREATE TABLE dbo.t (a rowversion DEFAULT SUM(1));", null)]
+    [InlineData("CREATE TABLE dbo.t (a int PRIMARY KEY, b int PRIMARY KEY, c AS (a + 1), d int DEFAULT 1 CHECK (d > 0));", "8110")]
+    [InlineData("CREATE TYPE dbo.t AS TABLE (a int PRIMARY KEY, b int PRIMARY KEY, c AS LEN(a, a));", null)]
+    [InlineData("CREATE PROCEDURE dbo.t AS DECLARE @r TABLE (a int PRIMARY KEY, b int PRIMARY KEY, c AS LEN(a, a));", null)]
+    [InlineData("CREATE PROCEDURE dbo.t AS DECLARE @r TABLE (a int PRIMARY KEY, b int PRIMARY KEY, c AS (a + 1), CHECK (a > 1));", "8110")]
+    [InlineData("CREATE FUNCTION dbo.t() RETURNS @r TABLE (a int PRIMARY KEY, b int PRIMARY KEY, CHECK (zz > 1)) AS BEGIN RETURN END;", null)]
+    [InlineData("CREATE FUNCTION dbo.t() RETURNS @r TABLE (a int PRIMARY KEY, b int PRIMARY KEY, CHECK (a > 1)) AS BEGIN RETURN END;", "8110")]
     public void A_table_is_warned_of_only_where_what_it_rests_on_is_as_written(string definitions, string? error) =>
         Assert.Equal(error is null ? [] : [error], Errors(definitions, "dbo.t"));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void What_is_in_a_schema_that_may_not_be_there_is_warned_of_only_for_what_is_found_before_it(bool isThere)
+    {
+        var wrong = new List<string>();
+        foreach (var (sql, own, isBefore) in SchemaFaults.All)
+        {
+            var named = string.Join(", ", Errors(isThere ? $"CREATE SCHEMA gone;\nGO\n{sql}" : sql, "gone.x"));
+            if (named != (isThere || isBefore ? own.ToString(CultureInfo.InvariantCulture) : ""))
+                wrong.Add($"{sql}: {named}");
+        }
+
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
 
     [Fact]
     public void A_type_named_as_one_of_the_systems_is_refused_for_what_it_is_of() =>

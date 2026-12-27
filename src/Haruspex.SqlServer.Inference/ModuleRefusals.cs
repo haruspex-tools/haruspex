@@ -191,7 +191,7 @@ internal static class ModuleRefusals
             new CollationRefusals(summaries.OperandCollations, summaries.OperandTypes, binder, summaries.Model),
             reads,
             summaries.Model.Names,
-            new DefinitionRefusals(summaries.Model, created),
+            new DefinitionRefusals(summaries.OperandTypes, binder, summaries.Model, created),
             [new OperatorRefusals(summaries.Model.CompatibilityLevel), new CastRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new ArgumentRefusals(summaries.OperandTypes, summaries.Model.CompatibilityLevel), new CallRefusals(binder, summaries.Model.CompatibilityLevel)]);
     }
 

@@ -75,6 +75,15 @@ public static class TableFaults
         new(1778, 11, "l6 bigint REFERENCES dbo.par (k)"),
         new(1753, 11, "l7 varchar(9) COLLATE Latin1_General_BIN2 REFERENCES dbo.word"),
         new(1757, 11, "l8 varchar(5) COLLATE Latin1_General_CI_AS REFERENCES dbo.word"),
+
+        // Expressions' own that haruspex doesn't look for, some found as the text is parsed and some in the stage of their place.
+        new(174, 1, "m1 AS LEN(k, k)") { IsUnsaid = true },
+        new(195, 1, "CHECK (NO_SUCH(k) = 1)") { IsUnsaid = true },
+        new(137, 1, "m2 int CHECK (m2 > @v)") { IsUnsaid = true },
+        new(131, 1, "m3 AS CAST(k AS varchar(9000))") { IsUnsaid = true },
+        new(207, 5, "m4 AS zz") { IsUnsaid = true },
+        new(207, 8, "m5 int CHECK (zz > 1)") { IsUnsaid = true },
+        new(243, 5, "m6 AS CAST(k AS no_such)") { IsUnsaid = true },
     ];
 
     /// <summary>

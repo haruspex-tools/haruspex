@@ -20,7 +20,8 @@ namespace Haruspex.SqlServer.Semantics;
 /// </para>
 /// <para>
 /// <b>What is said.</b> Only a fault that is sure. Where a stage may hold one that isn't modelled (a clause haruspex doesn't read, a type or a
-/// referenced table the project doesn't surely create), the stages after it are not looked at, since the server may report that one. An
+/// referenced table the project doesn't surely create), the stages after it are not looked at, since the server may report that one. A
+/// computed column, <c>CHECK</c> or <c>DEFAULT</c> that isn't surely accepted and has no refusal known may be refused as the text is parsed, before every stage, so then nothing but another expression's fault is said. An
 /// expression's own fault, which the caller finds, is given even so: the table is refused for it all the same.
 /// </para>
 /// </remarks>
@@ -82,11 +83,13 @@ public sealed class RefusedTable
     /// <param name="shown">What the refusal calls it: <c>it</c>, or <c>the table variable @t</c>.</param>
     /// <param name="expression">The first refusal of what its computed columns, <c>CHECK</c>s and <c>DEFAULT</c>s say, or null.</param>
     /// <param name="ofComputed">Whether that is a computed column's.</param>
+    /// <param name="mayHoldAnother">Whether another expression may be refused for what isn't modelled: many such are refused as the text is parsed, before every fault here.</param>
     /// <param name="created">Whether SQL Server surely creates a type or table it names, before it.</param>
-    public static ModuleRefusal? Of(DatabaseModel model, NameComparison names, ITable table, string shown, PlacedRefusal? expression, bool ofComputed, Func<SchemaObject, bool> created)
+    public static ModuleRefusal? Of(DatabaseModel model, NameComparison names, ITable table, string shown, PlacedRefusal? expression, bool ofComputed, Func<bool> mayHoldAnother, Func<SchemaObject, bool> created)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(mayHoldAnother);
         ArgumentNullException.ThrowIfNull(created);
         var creation = table switch
         {
@@ -97,7 +100,12 @@ public sealed class RefusedTable
         };
         if (creation is null || !ModuleRefusal.ObservedAt(model.CompatibilityLevel))
             return expression?.Why;
-        return new RefusedTable(model, names, table, shown, creation, expression, ofComputed, created).First() is { } first && (first.IsOther || first.Why is not null) ? first.Why : expression?.Why;
+        var first = new RefusedTable(model, names, table, shown, creation, expression, ofComputed, created).First();
+        if (first is { IsOther: true })
+            return null;
+        if (first?.Why is not { } why)
+            return expression?.Why;
+        return why != expression?.Why && mayHoldAnother() ? null : why;
     }
 
     private Fault? First() =>
@@ -362,10 +370,11 @@ public sealed class RefusedTable
     }
 
     /// <summary>
-    /// A name of the table's that something else has, or may have (2714): the table's own is refused before a row or key too long, and a key's as that key is made. Which
+    /// A schema that may not be there (2760), and a name of the table's that something else has, or may have (2714): the table's own is refused before a row or key too long, and a key's as that key is made. Which
     /// comes first isn't worked out, so nothing is said of what follows.
     /// </summary>
-    private Fault? Names() => table is Table permanent && !SurelyCreatedTable.HasFreeNames(model, permanent) ? Unsaid : null;
+    private Fault? Names() =>
+        (table is SchemaObject own && !SurelyCreatedTable.IsInASchemaThatIsThere(model, own, null)) || (table is Table permanent && !SurelyCreatedTable.HasFreeNames(model, permanent)) ? Unsaid : null;
 
     /// <summary>
     /// The least a row takes, over which the server refuses the table (1701), or the clustered key where a constraint makes one (1975). An index that is clustered is none

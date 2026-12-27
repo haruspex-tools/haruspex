@@ -40,7 +40,7 @@ public static class SurelyCreatedType
             return clause;
         if (TypeOf(model, sequence, created) is null)
             return "its type";
-        if (RefusedType.Of(model, sequence, created) is not null)
+        if (RefusedType.OfWhatItSays(model, sequence, created) is not null)
             return "its type or numbers";
         return SurelyCreatedTable.IsFree(model, sequence.Name, sequence) ? null : "a name something else has";
     }

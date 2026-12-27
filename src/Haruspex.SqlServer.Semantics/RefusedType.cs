@@ -22,45 +22,57 @@ public static class RefusedType
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(type);
 
-        // What the type is named doesn't matter: a name of the system's (219) is refused after what it is of.
+        // What the type is named doesn't matter: a name of the system's (219) is refused after what it is of. Its schema is looked for before (2760), but for the few that are found first.
+        var isInASchema = SurelyCreatedTable.IsInASchemaThatIsThere(model, type, null);
         if (!ModuleRefusal.ObservedAt(model.CompatibilityLevel) || type.BaseType is not { } written || BuiltInType.Of(written) is not { } builtIn)
             return null;
         if (builtIn.Family switch { TypeFamily.Xml => 15226, TypeFamily.Json => 13657, TypeFamily.RowVersion or TypeFamily.Clr => 222, _ => 0 } is > 0 and var error)
-            return written.Schema is not null ? null : NoAlias(error);
+            return written.Schema is not null || !isInASchema ? null : NoAlias(error);
         if (builtIn == BuiltInType.Float && RefusedTable.IsPastItsPrecision(written))
-            return Refused($"it is of {written}, whose precision is past the greatest", 2750, "give it at most 53");
+            return !isInASchema ? null : Refused($"it is of {written}, whose precision is past the greatest", 2750, "give it at most 53");
         if (ScalarType.Of(written) is not { } scalar)
             return null;
         if (scalar.Family == TypeFamily.Vector)
-            return SurelyCreatedTable.HasValidArguments(scalar) ? NoAlias(42212) : null;
+            return isInASchema && SurelyCreatedTable.HasValidArguments(scalar) ? NoAlias(42212) : null;
         if (!(scalar.IsString || scalar.IsBinary || scalar.IsDecimal) || scalar.IsMax)
             return null;
         if (scalar.IsDecimal)
         {
-            return RefusedTable.IsPastItsPrecision(written) || (scalar.Precision is > MostDecimalDigits and <= RefusedTable.MostObservedPrecision)
+            return (isInASchema || written.Arguments.Count > 1) && (RefusedTable.IsPastItsPrecision(written) || scalar.Precision is > MostDecimalDigits and <= RefusedTable.MostObservedPrecision)
                 ? Refused($"it is of {written}, whose precision is past the greatest", written.Arguments.Count > 1 ? 2717 : 2750, "give it at most 38 digits")
                 : null;
         }
 
         if (written.Arguments.Count == 0)
-            return Refused($"it is of {written} without a length", 2724, "give it one");
-        return scalar.Length <= builtIn.MostLength ? null
+            return !isInASchema ? null : Refused($"it is of {written} without a length", 2724, "give it one");
+        return scalar.Length <= builtIn.MostLength || (!isInASchema && scalar.Length <= MostBytes) ? null
             : Refused($"it is of {written}, whose length is past the greatest", scalar.Length > MostBytes ? 131 : 2717, string.Create(CultureInfo.InvariantCulture, $"give it at most {builtIn.MostLength}, or max"));
 
         ModuleRefusal NoAlias(int number) => Refused($"it is of {written}, which no alias type may be of", number, $"use {written} itself");
     }
 
-    /// <summary>The first refusal of <paramref name="sequence"/>, or null.</summary>
+    /// <summary>The first refusal of <paramref name="sequence"/>, or null. Its schema is looked for before anything it says (2760).</summary>
     /// <param name="model">The project's model.</param>
     /// <param name="sequence">One of its sequences.</param>
     /// <param name="created">Whether SQL Server surely creates the alias type it is of, before it.</param>
-    public static ModuleRefusal? Of(DatabaseModel model, Sequence sequence, Func<SchemaObject, bool> created)
+    public static ModuleRefusal? Of(DatabaseModel model, Sequence sequence, Func<SchemaObject, bool> created) =>
+        SurelyCreatedTable.IsInASchemaThatIsThere(model, sequence, null) ? OfWhatItSays(model, sequence, created) : null;
+
+    /// <summary>The first refusal of what <paramref name="sequence"/> says, wherever it is, or null.</summary>
+    /// <param name="model">The project's model.</param>
+    /// <param name="sequence">One of its sequences.</param>
+    /// <param name="created">Whether SQL Server surely creates the alias type it is of, before it.</param>
+    internal static ModuleRefusal? OfWhatItSays(DatabaseModel model, Sequence sequence, Func<SchemaObject, bool> created)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(sequence);
         ArgumentNullException.ThrowIfNull(created);
-        if (!ModuleRefusal.ObservedAt(model.CompatibilityLevel) || sequence.Creation is not { NotRead: null } creation || SurelyCreatedType.TypeOf(model, sequence, created) is not { } type)
+        if (!ModuleRefusal.ObservedAt(model.CompatibilityLevel) || sequence.Creation is not { NotRead: null } creation
+            || SurelyCreatedType.TypeOf(model, sequence, created) is not { } type)
+        {
             return null;
+        }
+
         if (SurelyCreatedType.Range(type) is not var (least, greatest))
             return Refused($"it is of {sequence.Type}", 11702, "make it an integer, or a decimal without a fraction");
         var from = creation.Least is { } low ? new BigInteger(low) : least;
