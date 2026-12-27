@@ -89,6 +89,15 @@ internal sealed partial class Typer
     }
 
     /// <summary>
+    /// Whether the document <c>OPENJSON</c> reads is of the type <c>json</c>, for what it gives a <c>vector(n)</c> column (<see cref="OpenJsonColumn"/>):
+    /// its own type where that is known exactly, or else what its value says, but null for JSON text that doesn't say what type holds it.
+    /// </summary>
+    private bool? DocumentOfTypeJson(ScalarExpression document, Value value, ReadScope scope) =>
+        !IsNullLiteral(document) && summaries.OperandTypes.Of(document, scope.Bound, binder) is { Type: { } type } ? type.Type == BuiltInType.Json
+        : value is { Shape: JsonTextShape, IsTypeJson: null } ? null
+        : OfTypeJson(document, value, scope);
+
+    /// <summary>
     /// Whether <c>json_query</c> gives a value of the type <c>json</c>, as its document is. A document read for what it holds
     /// (<see cref="JsonQueryArgument"/>) may be a CASE or a COALESCE whose type isn't known, which its value then doesn't say.
     /// </summary>

@@ -1,3 +1,4 @@
+using Haruspex.Collections;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Typing;
 using Haruspex.SqlServer.Model;
@@ -56,6 +57,9 @@ internal sealed partial class Typer
             if (call.Parameters.Count != parameters.Count)
                 return Fails(IrUnknownReason.UnsupportedSource, $"{function.Name} takes {parameters.Count} arguments.");
 
+            if (UncheckedRows(call.Parameters, scope) is { } rows)
+                return LocalRelationValues.Unknown(rows);
+
             // An inline function's parameter is its argument, which the server puts in its place, so what it may compute again
             // goes with it (Projected); any other function's parameter holds the value it was given.
             var arguments = parameters.Select((p, i) => KeyValuePair.Create(
@@ -72,11 +76,13 @@ internal sealed partial class Typer
     /// conversion may overflow or round to fewer places (<see cref="Converting"/>). <c>DEFAULT</c> passes the parameter's default (observed: Default_passes_the_parameters_default).
     /// An argument of the parameter's own type keeps its facts. One not modelled is any value of the type, or null
     /// (<c>parameter</c>), as a scalar function's parameter is. It holds the argument's mask whatever the conversion
-    /// (observed: An_inline_functions_parameter_holds_its_arguments_mask_whatever_it_is_converted_to).
+    /// (observed: An_inline_functions_parameter_holds_its_arguments_mask_whatever_it_is_converted_to). One of the type <c>json</c> holds live JSON
+    /// of that type, as any <c>json</c> value does.
     /// </summary>
     private Value Argument(Function function, Parameter parameter, ScalarExpression argument, ReadScope scope)
     {
         var declared = SqlTypes.ToConvertedShape(model, parameter.Type, parameter.At);
+        var json = SchemaRules.ResolveType(model, parameter.Type)?.Type == BuiltInType.Json;
         var any = Value.Computed(declared, [new IrNullReason(IrNullRule.Parameter, parameter.Name)]);
         if (declared is UnknownShape unknown)
             return MaskAlone(argument, scope) is { } alone ? Value.Unknown(unknown).Masked(alone, At(argument)) : Value.Unknown(unknown);
@@ -87,7 +93,8 @@ internal sealed partial class Typer
         if (Strip(argument) is not DefaultLiteral && summaries.DeclaredParameters.Content(parameter, function.Span) is { } content)
         {
             var passed = Expression(argument, scope);
-            return Holding(passed, Value.Computed(new JsonTextShape(content) { Text = declared as ScalarShape }, passed.Shape is UnknownShape ? any.NullableBecause : passed.NullableBecause));
+            var because = passed.Shape is UnknownShape ? any.NullableBecause : passed.NullableBecause;
+            return Holding(passed, json ? Live(content, because) : Value.Computed(new JsonTextShape(content) { Text = declared as ScalarShape }, because));
         }
 
         Value value;
@@ -95,7 +102,7 @@ internal sealed partial class Typer
         {
             // The default is read where the function is defined; a constant reads nothing there.
             if (parameter.Default is not { } fallback)
-                return any;
+                return OfItsType(any);
             value = Expression(fallback, ReadScope.Statement(NameEnvironment.Empty, scope.State));
         }
         else
@@ -104,14 +111,21 @@ internal sealed partial class Typer
         }
 
         if (value.Shape is UnknownShape || value.IsLiveJson)
-            return Holding(value, any);
+            return Holding(value, OfItsType(any));
         var target = (declared as ScalarShape)?.BuiltIn;
         if (TypeOf(value) is { } from && target is not null && from == target)
             return value;
         var fits = LiteralOf(argument) is ({ } literal, var negative) && target is not null
             ? Conversions.Fits(literal, target, negative)
             : null;
-        return Holding(value, Value.Computed(declared, Converting(value, declared, At(argument), summaries.Session, argument, fits: fits == true)));
+        return Holding(value, OfItsType(Value.Computed(declared, Converting(value, declared, At(argument), summaries.Session, argument, fits: fits == true))));
+
+        // A json value nests as JSON, and its shape is in the data, as a procedure's parameter's is.
+        Value OfItsType(Value held) => json
+            ? Live(new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"{parameter.Name} is a json parameter: its shape is in the data.", parameter.At), held.NullableBecause)
+            : held;
+
+        static Value Live(Shape content, EquatableArray<IrNullReason> because) => new(content, because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
 
         Value Holding(Value given, Value held) => given.MaskedBy is { } by ? held.Masked(by, At(argument)) : held;
     }

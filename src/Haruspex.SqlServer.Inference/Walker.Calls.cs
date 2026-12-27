@@ -43,7 +43,11 @@ internal sealed partial class Walker
     /// <param name="Received">The result sets the callee returned, in its order.</param>
     /// <param name="Unknowable">Why nothing is known of what the call did, when that is so; then the others are not set.</param>
     /// <param name="Unread">Under <c>INSERT … EXEC</c>, why some rows the callee sent into the table are not in <paramref name="Received"/>.</param>
-    private sealed record Called(FlowState? After, ResultTrack Received, UnknownShape? Unknowable, UnknownShape? Unread = null);
+    private sealed record Called(FlowState? After, ResultTrack Received, UnknownShape? Unknowable, UnknownShape? Unread = null)
+    {
+        /// <summary>The callee's variables as it left them, its <c>OUTPUT</c> parameters among them; empty where it wasn't followed to its end.</summary>
+        public EquatableMap<LocalName, Value> Left { get; init; } = [];
+    }
 
     /// <summary>
     /// <c>EXEC</c>: the callee's result sets arrive where it is called, in order (observed), and its writes to the caller's
@@ -64,7 +68,7 @@ internal sealed partial class Walker
 
             // Its result sets go into the caller's table, which so receives rows not known here.
             unread ??= why;
-            return Continue(Assigned(execute.ExecuteSpecification, Forgotten(state, why, At(execute))));
+            return Continue(Assigned(execute.ExecuteSpecification, Forgotten(state, why, At(execute)), called));
         }
 
         unread ??= called.Unread;
@@ -73,7 +77,7 @@ internal sealed partial class Walker
             return Outcome.Ends;
         if (called.Received.Positions.Count > 0)
             appended++;
-        return Continue(Assigned(execute.ExecuteSpecification, after.WithResults(after.Results.Then(called.Received))));
+        return Continue(Assigned(execute.ExecuteSpecification, after.WithResults(after.Results.Then(called.Received)), called));
     }
 
     /// <summary>
@@ -104,7 +108,7 @@ internal sealed partial class Walker
         var called = Call(execute, state, inserting: true);
         if (called.Unknowable is { } why)
         {
-            var forgotten = Assigned(execute, Forgotten(state, why, at));
+            var forgotten = Assigned(execute, Forgotten(state, why, at), called);
             if (written.Direct is { IsVariable: true } variable)
                 return Continue(TableVariableWritten(forgotten, variable, null, null, null, at, $"by a call whose result sets are not known: {why.Detail.TrimEnd('.')}"));
             return Continue(Output(insert, spec, null, null, insert.WithCtesAndXmlNamespaces, written, state, Triggered(forgotten, fired, at)));
@@ -112,7 +116,7 @@ internal sealed partial class Walker
 
         if (called.After is not { } after)
             return Outcome.Ends;
-        after = Assigned(execute, after);
+        after = Assigned(execute, after, called);
 
         // Rows the callee sent from a call it doesn't follow are not known: the table holds what it doesn't read.
         if (called.Unread is { } unread && written.Direct is { } filled)
@@ -235,7 +239,7 @@ internal sealed partial class Walker
         var (walked, name) = target switch
         {
             ProcedureCall { Procedure: var callee } when CaseVariantTemps(callee, state, at) is { } variants => (new Walked(null, [], variants, []), (ObjectName?)callee.Name),
-            ProcedureCall { Procedure: var callee } => (summaries.Follow(callee, new CallContext(temps, needEscapes, inserting, state.ReadUncommitted) { Arguments = Passed(execute, callee, state) }, at, source, context.Arguments), (ObjectName?)callee.Name),
+            ProcedureCall { Procedure: var callee } => (summaries.Follow(callee, new CallContext(temps, needEscapes, inserting, state.ReadUncommitted) { Arguments = Passed(execute, callee, state), Unchecked = UncheckedArguments(execute, callee, state) }, at, source, context.Arguments), (ObjectName?)callee.Name),
             UnknowableCall unknowable => (new Walked(null, [], new UnknownShape(Reason(unknowable.Kind), unknowable.Detail, at), []), unknowable.Name),
             SystemProcedureCall { Procedure: var system } => (SystemCalled(system, state, needEscapes, Text(execute), at), (ObjectName?)system.Name),
         };
@@ -288,13 +292,40 @@ internal sealed partial class Walker
             if (name is { } calledName && summaries.Declared(calledName) is var (declaredName, declaration))
             {
                 declaredUsed = Walked.Union(declaredUsed, [declaredName]);
-                return new Called(Returned(state, end, own, at), Declared(declaration, declaredName, at), null);
+                return new Called(Returned(state, end, own, at), Declared(declaration, declaredName, at), null) { Left = end.Variables };
             }
 
-            return new Called(Returned(state, end, own, at), end.Results, null, rows);
+            return new Called(Returned(state, end, own, at), end.Results, null, rows) { Left = end.Variables };
         }
 
-        return new Called(Returned(state, end, own, at), end.Results, null);
+        return new Called(Returned(state, end, own, at), end.Results, null) { Left = end.Variables };
+    }
+
+    /// <summary>
+    /// The <c>vector(n)</c> parameters of <paramref name="callee"/> that the call passes a vector not known to hold n numbers
+    /// (<see cref="CallContext.Unchecked"/>), and the columns of its table-valued ones that hold such a vector.
+    /// </summary>
+    private EquatableMap<JsonSlotKey, UnknownShape> UncheckedArguments(ExecuteSpecification execute, Procedure callee, FlowState state)
+    {
+        if (execute.ExecutableEntity is not ExecutableProcedureReference call)
+            return [];
+        var scope = Reading(state);
+        var found = new Dictionary<JsonSlotKey, UnknownShape>();
+        foreach (var (argument, parameter) in ProcedureArguments.Matched(call, callee))
+        {
+            var name = new LocalName(parameter.Name);
+            if (parameter.IsReadOnly && argument is VariableReference table)
+            {
+                foreach (var (column, held) in typer.UncheckedColumns(Resolved(table).Name, scope))
+                    found[new ColumnSlot(name, column)] = held;
+            }
+            else if (typer.DeclaredShape(parameter.Type, At(execute), name, out _) is var declared && IsVector(declared) && Unchecked(declared, typer.Expression(argument, scope)) is { } why)
+            {
+                found[new VariableSlot(name)] = why;
+            }
+        }
+
+        return found.ToEquatableMap(f => f.Key, f => f.Value);
     }
 
     /// <summary>
@@ -455,9 +486,13 @@ internal sealed partial class Walker
     /// <summary>
     /// The variables a call sets: its return code (<c>EXEC @rc = …</c>), never null after a call that succeeds (observed:
     /// RETURN NULL gives 0), and each argument passed <c>OUTPUT</c>, which holds what the callee set or what was passed in
-    /// (observed), so its declared type, and null as far as is known.
+    /// (observed), so its declared type, and null as far as is known. A <c>vector(n)</c> one holds the vector the callee left, as it is
+    /// (<see cref="Handed"/>).
     /// </summary>
-    private FlowState Assigned(ExecuteSpecification execute, FlowState state)
+    /// <param name="execute">The call.</param>
+    /// <param name="state">The state after it.</param>
+    /// <param name="called">What it gave.</param>
+    private FlowState Assigned(ExecuteSpecification execute, FlowState state, Called called)
     {
         var at = At(execute);
         if (execute.Variable is { } returned)
@@ -475,6 +510,7 @@ internal sealed partial class Walker
                 var variable = Resolved(output).Name;
                 var (value, surely) = rest is not null && ReferenceEquals(parameter, response)
                     ? RestResponse(execute, rest, variable, before)
+                    : Handed(execute, parameter, variable, called) is { } passed ? (Value.Unknown(passed), true)
                     : (Nulls(variable, [new IrNullReason(IrNullRule.Parameter, FragmentText.OneLine((TSqlFragment?)parameter.Variable ?? execute))]), true);
                 state = Assign(state, variable, value, definitely: surely, at);
             }
@@ -485,6 +521,26 @@ internal sealed partial class Walker
         // Assign keeps the variable's declared type, which the value is converted to; only why it may be null is taken.
         Value Nulls(LocalName name, EquatableArray<IrNullReason> because) =>
             Value.Computed(variableShapes.TryGetValue(name, out var shape) ? shape : new NeverShape(at), because);
+    }
+
+    /// <summary>
+    /// Why the <c>vector(n)</c> variable <paramref name="variable"/>, passed <c>OUTPUT</c>, isn't known to hold n numbers after the call; null
+    /// where it is, or is of another type. A parameter of any other type is converted on the way back, which checks it. A
+    /// vector comes back as the callee left it, which isn't known where the callee wasn't followed.
+    /// </summary>
+    private UnknownShape? Handed(ExecuteSpecification execute, ExecuteParameter argument, LocalName variable, Called called)
+    {
+        if (!variableShapes.TryGetValue(variable, out var shape) || !IsVector(shape))
+            return null;
+        var at = At(execute);
+        var parameter = binder.BindCall(execute) is ProcedureCall { Procedure: var callee } && execute.ExecutableEntity is ExecutableProcedureReference call
+            ? ProcedureArguments.Matched(call, callee).FirstOrDefault(m => ReferenceEquals(m.Value, argument.ParameterValue)).Parameter
+            : null;
+        if (parameter is not null && !IsVector(typer.DeclaredShape(parameter.Type, at, new LocalName(parameter.Name), out _)))
+            return null;
+        return parameter is not null && called.Left.TryGetValue(new LocalName(parameter.Name), out var left)
+            ? Unchecked(shape, left)
+            : Unsupported(IrUnknownReason.UnsupportedStatement, $"{variable} is passed OUTPUT to the call {Text(execute)}, which is not followed, so it may come back as a vector of another length than its type's.", at);
     }
 
     /// <summary>The result sets a declaration gives, as one path returning each in turn, from the call at <paramref name="at"/>.</summary>

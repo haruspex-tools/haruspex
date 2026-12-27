@@ -231,10 +231,28 @@ internal sealed partial class Typer
     /// by OPENJSON into a decimal"): a document's numbers may have any number of places. Into money it rounds unseen. One declared
     /// <c>json</c> parses the string it finds, so it is JSON and not text, though the column isn't <c>AS JSON</c>; a string that isn't a
     /// document is an error (13609; observed:
-    /// Openjson_parses_a_string_into_a_json_column_and_gives_null_for_null_an_object_or_an_array).
+    /// Openjson_parses_a_string_into_a_json_column_and_gives_null_for_null_an_object_or_an_array). A <c>vector(n)</c> read from text holds n
+    /// reals, or the call fails (observed: A_vector_column_takes_an_array_of_its_dimensions_or_a_string_that_holds_one). From the type
+    /// <c>json</c> SQL Server may give an empty array, or one of another length, so what it holds isn't known.
     /// </summary>
-    private Value OpenJsonColumn(SqlType? declared, SourceLocation where, IrNullReason? why = null)
+    /// <param name="declared">The column's declared type.</param>
+    /// <param name="where">Where the column is.</param>
+    /// <param name="ofJson">Whether the document is of the type <c>json</c>; null where that isn't known, when it may be.</param>
+    /// <param name="why">Why it may be NULL, where the document's shape says; null for any JSON null or nothing there.</param>
+    private Value OpenJsonColumn(SqlType? declared, SourceLocation where, bool? ofJson, IrNullReason? why = null)
     {
+        if (VectorShape(SchemaRules.ResolveType(model, declared)?.Scalar, where) is { } vector)
+        {
+            var n = DimensionsOf(vector);
+            return ofJson is false
+                ? new Value(vector, [why ?? new IrNullReason(IrNullRule.JsonNullOrAbsent, where.ToString())], IsLiveJson: true) { IsTypeJson = false }
+                : Value.Unknown(Unsupported(
+                    IrUnknownReason.JsonShapeUnknown,
+                    $"This vector({n}) column of OPENJSON is read from a document {(ofJson is true ? "of" : "that may be of")} the type json, from which SQL Server may give an empty array, or one of another length than {n}, "
+                    + "so what it holds is not known. Read from the document converted to nvarchar(max), it is checked.",
+                    where));
+        }
+
         var shape = Unpadded(SqlTypes.ToConvertedShape(model, declared, where));
         EquatableArray<IrNullReason> because =
         [
@@ -263,6 +281,7 @@ internal sealed partial class Typer
     {
         // A literal is text, and is not read as a value.
         bool? ofJson = false;
+        bool? vectorsOf = false;
         if (DocumentOf(reference.Variable, Read, out _) is not ({ } document, _))
             return null;
         if (reference.RowPattern is { } pattern)
@@ -291,12 +310,13 @@ internal sealed partial class Typer
             ];
         }
 
-        return [.. reference.SchemaDeclarationItems.Select(item => WithColumn(item, rows, ofJson))];
+        return [.. reference.SchemaDeclarationItems.Select(item => WithColumn(item, rows, ofJson, vectorsOf))];
 
         Value Read()
         {
             var value = Expression(reference.Variable, scope);
             ofJson = OfTypeJson(reference.Variable, value, scope);
+            vectorsOf = DocumentOfTypeJson(reference.Variable, value, scope);
             return value;
         }
     }
@@ -308,9 +328,10 @@ internal sealed partial class Typer
     /// Openjson_with_under_a_strict_path_errs_where_nothing_is_there_but_gives_null_for_null). A scalar column is typed by its
     /// declared SQL type, never by the JSON's: see <see cref="ScalarColumn"/>. <c>$ AS JSON</c> of an object that is the document's one
     /// row finds the object only in JSON of the type <c>json</c>, which <paramref name="ofJson"/> says, or null when not known; held as
-    /// text, nothing is there (observed: Openjson_gives_the_object_it_opens_as_json_only_from_the_type_json).
+    /// text, nothing is there (observed: Openjson_gives_the_object_it_opens_as_json_only_from_the_type_json). <paramref name="vectorsOf"/> says
+    /// it for a <c>vector(n)</c> column (<see cref="OpenJsonColumn"/>), and is null wherever the document's type isn't sure.
     /// </summary>
-    private Value WithColumn(SchemaDeclarationItemOpenjson item, List<DocumentRow> rows, bool? ofJson)
+    private Value WithColumn(SchemaDeclarationItemOpenjson item, List<DocumentRow> rows, bool? ofJson, bool? vectorsOf)
     {
         var column = item.ColumnDefinition;
         var where = At(column);
@@ -359,7 +380,7 @@ internal sealed partial class Typer
             return new Value(opened, given ? [] : [Because()], IsLiveJson: true) { IsLongJson = true, IsTypeJson = IsJson(column.DataType) };
         }
 
-        return ScalarColumn(SyntaxReader.Type(column.DataType, search.Own), found, path, where, Because);
+        return ScalarColumn(SyntaxReader.Type(column.DataType, search.Own), found, path, where, vectorsOf, Because);
     }
 
     /// <summary>
@@ -369,16 +390,16 @@ internal sealed partial class Typer
     /// declared type either keeps the value (<see cref="Converted"/>, which also keeps its facts) or fails with an error rather
     /// than NULL (<see cref="ConversionNull"/>). A conversion that can fail is a run-time error, not a type.
     /// </summary>
-    private Value ScalarColumn(SqlType? declared, JsonPathWalk.Found? found, JsonPath? path, SourceLocation where, Func<IrNullReason> because)
+    private Value ScalarColumn(SqlType? declared, JsonPathWalk.Found? found, JsonPath? path, SourceLocation where, bool? ofJson, Func<IrNullReason> because)
     {
         if (declared is null || found is null || path is null)
-            return OpenJsonColumn(declared, where);
+            return OpenJsonColumn(declared, where, ofJson);
         var present = found is { Shape: not null, MayBeNull: false } && (path.Strict || (!found.MayBeMissing && found.Variants.All(v => v is ScalarShape)));
         if (found.Shape is ScalarShape scalar && Converted(scalar, declared, where) is { } converted)
             return present ? converted : converted.WithNullableBecause([because()]);
         if (present && SqlTypes.Modelled(SchemaRules.ResolveType(model, declared)?.Scalar) is { } target && ConversionNull(target, where) is { } reasons)
             return Value.Computed(Unpadded(SqlTypes.ToConvertedShape(model, declared, where)), reasons);
-        return OpenJsonColumn(declared, where, because());
+        return OpenJsonColumn(declared, where, ofJson, because());
     }
 
     /// <summary>

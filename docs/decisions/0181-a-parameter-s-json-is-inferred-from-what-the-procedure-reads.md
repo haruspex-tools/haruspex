@@ -124,8 +124,8 @@ The IR value `callee` of `IrNotInferredBecause` joins 0.49, which is still provi
     same in both places, so neither is refused.
 
     Of a `json` parameter it keeps any value. SQL Server 2025 RTM-CU10 fails there on the very array the column should take (13612, observed,
-    `A_vector_column_of_a_json_parameter_fails_on_the_array_it_should_take`), reads `{}` as a vector of no items, and gives some values one error at
-    one call and another at the next. That isn't a rule to rest a refusal on. Only a strict path's failure on a missing key or `null` is claimed, as for
+    `A_vector_column_of_a_json_parameter_fails_on_the_array_it_should_take`). For another value, such as `{}`, it may give an empty array, or one of
+    another length, or fail. That isn't a rule to rest a refusal on. Only a strict path's failure on a missing key or `null` is claimed, as for
     any column. `vector(n, float16)`, which needs the preview features and isn't modelled, keeps any value too.
 
 **The IR, 0.49, provisional.** `IrParameter.InferredContent` (`inferredContent`) holds the content, with its object types in

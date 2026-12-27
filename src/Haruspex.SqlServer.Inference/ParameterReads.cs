@@ -701,9 +701,9 @@ internal static partial class ParameterReads
         /// <summary>
         /// The array a column of <c>vector(n)</c> takes from a string parameter: exactly n numbers, in <c>real</c>'s range (observed in
         /// <c>A_vector_column_takes_an_array_of_its_dimensions_or_a_string_that_holds_one</c>). Null for any other type, for a base type that isn't modelled,
-        /// <c>float16</c>, and for a <c>json</c> parameter. From one SQL Server 2025 fails on the array it should take, gives <c>[]</c> for an object
-        /// without keys, and doesn't do the same each time for some values (observed in
-        /// <c>A_vector_column_of_a_json_parameter_fails_on_the_array_it_should_take</c>), so nothing is claimed of what it keeps.
+        /// <c>float16</c>, and for a <c>json</c> parameter. From one SQL Server 2025 fails on the array it should take (observed in
+        /// <c>A_vector_column_of_a_json_parameter_fails_on_the_array_it_should_take</c>), and for another value may give an empty array, or one of
+        /// another length, or fail, so nothing is claimed of what it keeps.
         /// </summary>
         private ArrayShape? VectorOf(SqlType? type) =>
             !FromJson && IsVector(type) && Typer.VectorParameterShape(SchemaRules.ResolveType(Model, type)?.Scalar, Model.CompatibilityLevel, At) is JsonTextShape { Content: ArrayShape array }

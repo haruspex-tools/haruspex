@@ -25,6 +25,14 @@ internal sealed partial class Walker
     {
         if (value.Shape is UnknownShape)
             return value;
+
+        // A vector beside a column of its own type: the text or json written is checked against both, and a vector known to hold n is both's.
+        if (DimensionsOf(variableShapes.GetValueOrDefault(Resolved(set.Variable).Name, new NeverShape(at))) is { } n
+            && ColumnReceiving(Binder.WrittenColumn(set.Column), written, state).Type is { } stores && VectorShape(stores, at) is { } vector && DimensionsOf(vector) == n)
+        {
+            return value;
+        }
+
         var (column, held, why) = Receiving(set, written, state);
         switch (held)
         {

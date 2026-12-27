@@ -1028,6 +1028,10 @@ internal sealed partial class Typer(
         if (masksOnly)
             return IsColumnsMethod(call, scope) ? Value.Unknown(MaskOnly(at)) : ByNameAlone(model.FindFunction(callee), callee, at);
 
+        // Its body is read once for every call, with a table-valued parameter's columns as declared.
+        if (UncheckedRows(call.Parameters, scope) is { } rows)
+            return Value.Unknown(rows);
+
         // A function's body read in a statement that reads uncommitted reads its tables so too.
         var (result, why) = summaries.Function(callee, at, ReadUncommitted(scope), source);
         if (result is null)
