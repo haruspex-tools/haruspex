@@ -121,8 +121,8 @@ internal sealed partial class Walker
     /// <c>*</c> (<see cref="WrittenAsStar"/>) or fails the call; text that may not be XML; a type the callee's doesn't convert
     /// to without a <c>CAST</c> (11538), unless it may be a constant NULL, which converts to any; and <c>NOT NULL</c> over a
     /// column that may be null (11553). What becomes of each pair of types is <see cref="SentConversion"/>'s, and a type that
-    /// isn't known is warned of nothing. A value that is always NULL fits any type, and one always empty most
-    /// (<see cref="SentContent"/>). A date or time rounded to fewer fractional digits, a decimal to fewer places, and
+    /// isn't known is warned of nothing. A value that is always NULL or empty is never cut, and NULL
+    /// never fails to fit (<see cref="SentContent"/>). A date or time rounded to fewer fractional digits, a decimal to fewer places, and
     /// national text into a code page that lacks some of its characters are not warned of: each value still arrives, close to
     /// the callee's.
     /// </summary>

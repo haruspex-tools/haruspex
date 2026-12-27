@@ -2116,9 +2116,9 @@ argument; `UPPER`, `LOWER`, `LTRIM`, `RTRIM`, `TRIM`, `REVERSE`, `LEFT` and `RIG
 `FIRST_VALUE`, `LAST_VALUE`, `LAG` and `LEAD` with `IGNORE NULLS` take it for an `int` (`A_window_function_takes_null_only_where_it_ignores_nulls`). The other
 functions of strings and dates are unknown over it (`An_operator_and_a_function_of_null_have_the_types_the_server_gives`).
 
-**What is always `NULL` fits every type a result set is declared with**, so `HAR2104` says nothing of its type. What `CONCAT` makes of such values alone is the empty
-string, which fits every type but a decimal and a `uniqueidentifier` (8114;
-`A_value_that_is_always_null_fits_every_declared_type_and_an_empty_string_most`).
+**What is always `NULL` is never cut and never fails to fit the type a result set is declared with**, so `HAR2104` says neither of it. Only its type can be refused (11538), as that of
+`UPPER(NULL)` is for a `varbinary`. What `CONCAT` makes of such values alone is the empty string, which is never cut and fits no decimal and no `uniqueidentifier` (8114), nor a `json` (13609), of which nothing is said
+(`A_value_that_is_always_null_fits_each_type_it_converts_to_and_an_empty_string_most`).
 
 ## What the server folds
 

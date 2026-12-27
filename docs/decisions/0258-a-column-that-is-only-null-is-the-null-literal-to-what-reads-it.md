@@ -14,8 +14,9 @@ for what the server folds and what it refuses included. A column beside a group 
 - **A function of `NULL` is typed only where its type was observed:** those that take any number take it for a `float`, and those that change a string
   for a `varchar(1)`. The others stay unknown.
 - **`CONCAT` tells the two apart:** it counts one character for the column and none for a `NULL` written.
-- **What is always `NULL` fits every type a result set is declared with**, so [HAR2104](../diagnostics/HAR2104.md) says nothing of its type. The empty string `CONCAT` makes of
-  `NULL`s alone fits every type but a decimal and a `uniqueidentifier`.
+- **What is always `NULL` is never cut and never fails to fit the type a result set is declared with**, so [HAR2104](../diagnostics/HAR2104.md) says neither of it. Only its type can be
+  refused (11538), as that of `UPPER(NULL)` is for a `varbinary`. The empty string `CONCAT` makes of `NULL`s alone is never cut either. It fits no decimal and no `uniqueidentifier` (8114) and no `json`
+  (13609), and its type can be refused too. Nothing is said of the `json`.
 
 **Context.** The column was read as the `int` a result set sends it as. Over `(SELECT NULL AS n) AS d`, `ISNULL(d.n, 'abc')` was claimed an `int` where SQL Server returns
 `'abc'`, so the generated schema refused the row, and `ISNULL(d.n, 5.25)` was claimed an `int` where it returns 5.25. `ABS(NULL)` was claimed an `int` where it is a `float`.

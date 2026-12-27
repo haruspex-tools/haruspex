@@ -232,7 +232,7 @@ public partial class ResultSetGridTests(SqlServerFixture server)
     [InlineData("CONCAT(NULL, NULL)", true)]
     [InlineData("CONCAT(d.n, d.n, d.n)", true)]
     [InlineData("CONCAT_WS(',', NULL, NULL)", true)]
-    public async Task A_value_that_is_always_null_fits_every_declared_type_and_an_empty_string_most(string expression, bool isEmpty)
+    public async Task A_value_that_is_always_null_fits_each_type_it_converts_to_and_an_empty_string_most(string expression, bool isEmpty)
     {
         // An empty string is 0, 1900-01-01 or empty XML, but no decimal and no uniqueidentifier (8114). A refusal for the type alone (11538) isn't asked here.
         var token = TestContext.Current.CancellationToken;

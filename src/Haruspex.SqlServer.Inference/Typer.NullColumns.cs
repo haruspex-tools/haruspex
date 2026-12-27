@@ -79,7 +79,7 @@ internal sealed partial class Typer
 
     /// <summary>
     /// What is known of a column's every value: that it is NULL, as the NULL literal is and an operator or a function of it, or the empty string <c>CONCAT</c>
-    /// makes of NULLs alone (observed: <c>A_value_that_is_always_null_fits_every_declared_type_and_an_empty_string_most</c>).
+    /// makes of NULLs alone (observed: <c>A_value_that_is_always_null_fits_each_type_it_converts_to_and_an_empty_string_most</c>).
     /// </summary>
     /// <param name="expression">The column's expression.</param>
     /// <param name="value">Its value.</param>
