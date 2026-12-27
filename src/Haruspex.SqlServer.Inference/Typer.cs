@@ -232,6 +232,7 @@ internal sealed partial class Typer(
             {
                 Raced = rows != IrCardinality.One && cardinality.Guard(query, scope) is { Held: false, Found.At: var guard } ? guard : null,
                 CommittedRows = committed,
+                CommittedKeys = committed == IrCardinality.Many && query.ForClause is null ? cardinality.KeysOut(query, columns, scope) : [],
                 SoughtRows = sought,
                 KeylessRows = cardinality.Of(query, scope, ReadUncommitted(scope), CountedAs.Keyless),
                 KeylessRowsForEachRow = cardinality.Of(query, scope, ReadUncommitted(scope), CountedAs.KeylessForEachRow),

@@ -206,7 +206,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// keeps passed its ON, and an outer join matches at most one optional row per kept row when its ON fixes the optional
     /// side's key, and gives one null-extended row otherwise. Under OR nothing is fixed. Tables, views (ViewKeys), table
     /// variables (TableVariableValues) and temporary tables (TemporaryKeys) are keyed here, and a relation of at most one row is
-    /// fixed already; a CTE or a derived table of more rows has no key.</para>
+    /// fixed already; a CTE or a derived table of more rows has no key but for the warning (<see cref="KeysOut"/>).</para>
     /// </summary>
     /// <param name="query">The query.</param>
     /// <param name="scope">Its scope.</param>
@@ -217,7 +217,10 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <c>APPLY</c> reads then starts unfixed, since it is at most one row for each outer row only.
     /// </param>
     /// <param name="order">Given the sources in the order they were found fixed, each after those its key is compared with.</param>
-    private HashSet<BoundSource>? Fixed(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted, bool alone, List<BoundSource>? order = null)
+    /// <param name="given">
+    /// A source to take as one row, to ask which others it leaves one row of (<see cref="KeysOut"/>). One that an <c>APPLY</c> reads is then fixed only once all to its left is (<see cref="LeftOf"/>).
+    /// </param>
+    private HashSet<BoundSource>? Fixed(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted, bool alone, List<BoundSource>? order = null, BoundSource? given = null)
     {
         var (claimed, committed) = (counted is CountedAs.Claimed or CountedAs.Plain, counted == CountedAs.Committed);
         if (scope.Bound.Sources.Count == 0)
@@ -284,12 +287,27 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
                     fixedSources.Add(source);
                 }
 
-                keys[source] = claimed && IsRepeatedByApply(source, values) ? [] : [.. (claimed ? values.Keys : values.SoughtKeys).Select(k => k.Ordinals.Zip(k.Types, (o, t) => new KeyColumn(null, o, t)).ToList())];
+                keys[source] = claimed && IsRepeatedByApply(source, values) ? [] : [.. (claimed ? values.Keys : committed ? CommittedKeys(values) : values.SoughtKeys).Select(k => k.Ordinals.Zip(k.Types, (o, t) => new KeyColumn(null, o, t)).ToList())];
             }
             else
             {
                 return null;
             }
+        }
+
+        // One row of a relation that an APPLY reads waits for the rows it is read for.
+        var waiting = new Dictionary<BoundSource, List<BoundSource>>(ReferenceEqualityComparer.Instance);
+        var isOneForEach = new HashSet<BoundSource>(ReferenceEqualityComparer.Instance);
+        if (given is not null)
+        {
+            foreach (var source in scope.Bound.Sources.Where(s => IsApplied(s, query)))
+            {
+                waiting[source] = LeftOf(source, query, scope);
+                if (fixedSources.Remove(source))
+                    isOneForEach.Add(source);
+            }
+
+            fixedSources.Add(given);
         }
 
         order?.AddRange(scope.Bound.Sources.Where(fixedSources.Contains));
@@ -303,11 +321,11 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         do
         {
             progress = false;
-            foreach (var source in scope.Bound.Sources.Where(s => !fixedSources.Contains(s)))
+            foreach (var source in scope.Bound.Sources.Where(s => !fixedSources.Contains(s) && (!waiting.TryGetValue(s, out var left) || left.TrueForAll(fixedSources.Contains))))
             {
                 // A hint that names the key's own index keeps it here too: the keys of the others are gone already.
                 var mayScan = claimed && source.Scan?.Index is null && RowsMayMove(source, scope.State);
-                if (keys[source].Any(key => key.All(column => conditions.Any(c => Fixes(c, source, column, scope, fixedSources, committed) && !(mayScan && JoinsColumns(c.Condition, scope))))))
+                if (isOneForEach.Contains(source) || keys[source].Any(key => key.All(column => conditions.Any(c => Fixes(c, source, column, scope, fixedSources, committed) && !(mayScan && JoinsColumns(c.Condition, scope))))))
                 {
                     fixedSources.Add(source);
                     order?.Add(source);

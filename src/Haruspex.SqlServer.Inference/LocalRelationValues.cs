@@ -30,6 +30,9 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     /// </summary>
     public IrCardinality CommittedRows { get; init; } = IrCardinality.Many;
 
+    /// <summary>The keys that pass out of the query of a derived table, CTE, view or inline function (<see cref="Row.CommittedKeys"/>), for that warning alone.</summary>
+    public EquatableArray<RelationKey> CommittedKeys { get; init; } = [];
+
     /// <summary>How many rows it would have if the server sought every key (<see cref="Row.SoughtRows"/>), for the note HAR2112 alone.</summary>
     public IrCardinality SoughtRows { get; init; } = IrCardinality.Many;
 

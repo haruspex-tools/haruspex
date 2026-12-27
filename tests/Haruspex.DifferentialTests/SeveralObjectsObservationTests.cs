@@ -136,4 +136,28 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
         "CREATE TABLE dbo.parent (id int NOT NULL PRIMARY KEY); INSERT dbo.parent VALUES (1);",
         "CREATE TABLE dbo.child (id int NOT NULL PRIMARY KEY, parent_id int NOT NULL REFERENCES dbo.parent (id) ON DELETE CASCADE); INSERT dbo.child VALUES (1, 1);",
         "CREATE TRIGGER dbo.tr_child ON dbo.child AFTER INSERT, UPDATE, DELETE AS BEGIN SET NOCOUNT ON; INSERT #t (n) VALUES (9); END;");
+
+    // ---- a key fixed outside a name -----------------------------------------------------------------------------------
+
+    private static readonly string[] Named =
+    [
+        "CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY, qty int NOT NULL); INSERT dbo.item VALUES (1, 5), (2, 5);",
+        "CREATE TABLE dbo.line (id int NOT NULL PRIMARY KEY, item_id int NULL, n int NOT NULL); INSERT dbo.line VALUES (1, 1, 1), (2, 1, 2), (3, 2, 3), (4, NULL, 4), (5, NULL, 5);",
+    ];
+
+    [Theory]
+    [InlineData("SELECT l.id, i.qty FROM dbo.line AS l JOIN dbo.item AS i ON i.id = l.item_id", "id = 1", 1)]
+    [InlineData("SELECT l.id, i.qty FROM dbo.line AS l LEFT JOIN dbo.item AS i ON i.id = l.item_id", "id = 4", 1)]
+    [InlineData("SELECT l.item_id AS id, SUM(l.n) AS n FROM dbo.line AS l GROUP BY l.item_id", "id = 1", 1)]
+    [InlineData("SELECT l.item_id AS id, SUM(l.n) AS n FROM dbo.line AS l GROUP BY l.item_id", "id IS NULL", 1)]
+    [InlineData("SELECT i.id, x.n FROM dbo.item AS i CROSS APPLY (SELECT TOP (1) l.n FROM dbo.line AS l WHERE l.item_id = i.id ORDER BY l.n) AS x", "id = 1", 1)]
+    [InlineData("SELECT i.id, l.n FROM dbo.item AS i JOIN dbo.line AS l ON l.item_id = i.id", "id = 1", 2)]
+    [InlineData("SELECT i.id, l.n FROM dbo.line AS l LEFT JOIN dbo.item AS i ON i.id = l.item_id", "id IS NULL", 2)]
+    [InlineData("SELECT x.id, l.n FROM dbo.line AS l CROSS APPLY (SELECT i.id FROM dbo.item AS i WHERE i.qty > l.n) AS x", "id = 1", 4)]
+    [InlineData("SELECT x.id, l.n FROM dbo.line AS l CROSS APPLY (SELECT i.id, l.id AS line_id FROM dbo.item AS i) AS x WHERE l.id = x.line_id", "id = 1", 5)]
+    [InlineData("SELECT l.item_id AS id, SUM(l.n) AS n FROM dbo.line AS l GROUP BY ROLLUP (l.item_id)", "id IS NULL", 2)]
+    [InlineData("SELECT l.item_id AS id, SUM(l.n) AS n FROM dbo.line AS l GROUP BY l.item_id WITH ROLLUP", "id IS NULL", 2)]
+    [InlineData("SELECT l.id, i.id AS b FROM dbo.line AS l CROSS JOIN dbo.item AS i CROSS APPLY (SELECT i.id AS x) AS a WHERE i.id = a.x", "id = 1", 2)]
+    public async Task A_key_passes_out_of_a_name_with_the_rows_it_keeps_apart(string query, string filter, int rows) =>
+        Assert.Equal($"n: {rows}", (await ObservedCall.Run(server, Named, $"SELECT COUNT(*) AS n FROM ({query}) AS d WHERE d.{filter};", errorsAsMessages: false)).ToString());
 }

@@ -28,6 +28,9 @@ internal sealed record Row(EquatableArray<RowColumn> Columns, UnknownShape? Unli
         init;
     } = IrCardinality.Many;
 
+    /// <summary>The keys its rows have, for the same warning alone (<see cref="Cardinality.KeysOut"/>); none for a set operation, and none where it returns one row at most.</summary>
+    public EquatableArray<RelationKey> CommittedKeys { get; init; } = [];
+
     /// <summary>Whether a subquery or a function call may repeat its rows (<see cref="Cardinality.RepeatedBySubquery"/>), so that no key of what it reads is one of its own.</summary>
     public bool Repeated { get; init; }
 

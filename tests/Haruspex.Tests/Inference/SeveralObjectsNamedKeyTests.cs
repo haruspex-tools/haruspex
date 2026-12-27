@@ -1,0 +1,133 @@
+using Haruspex.Diagnostics;
+using Haruspex.Ir;
+
+namespace Haruspex.Tests.Inference;
+
+/// <summary>
+/// A derived table, CTE, view or inline function whose key is fixed outside it is read as one object, so HAR2111 isn't given for it. Its cardinality
+/// stays what it was: the keys serve the warning alone. What SQL Server returns for each form is observed in <c>SeveralObjectsObservationTests</c>.
+/// </summary>
+public class SeveralObjectsNamedKeyTests
+{
+    private const string Tables = """
+        CREATE TABLE shop.item (id int NOT NULL PRIMARY KEY, code varchar(9) NOT NULL UNIQUE, qty int NOT NULL);
+        GO
+        CREATE TABLE shop.line (id int NOT NULL PRIMARY KEY, item_id int NOT NULL, n int NOT NULL);
+        GO
+        CREATE TABLE shop.part (a int NOT NULL, b int NOT NULL, n int NOT NULL, PRIMARY KEY (a, b));
+        GO
+        CREATE TABLE shop.aged (id int NOT NULL PRIMARY KEY, qty int NOT NULL, f datetime2 GENERATED ALWAYS AS ROW START NOT NULL, t datetime2 GENERATED ALWAYS AS ROW END NOT NULL, PERIOD FOR SYSTEM_TIME (f, t)) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = shop.aged_before));
+        GO
+        CREATE VIEW shop.v_item AS SELECT i.id, i.qty FROM shop.item AS i;
+        GO
+        CREATE VIEW shop.v_view AS SELECT v.id, v.qty FROM shop.v_item AS v;
+        GO
+        CREATE VIEW shop.v_line AS SELECT l.id, l.n, i.qty FROM shop.line AS l JOIN shop.item AS i ON i.id = l.item_id;
+        GO
+        CREATE VIEW shop.v_group AS SELECT l.item_id, SUM(l.n) AS n FROM shop.line AS l GROUP BY l.item_id;
+        GO
+        CREATE VIEW shop.v_aged AS SELECT a.id, a.qty, i.code FROM shop.aged AS a JOIN shop.item AS i ON i.id = a.qty;
+        GO
+        CREATE FUNCTION shop.f_line (@n int) RETURNS TABLE AS RETURN SELECT l.id, i.qty FROM shop.line AS l JOIN shop.item AS i ON i.id = l.item_id WHERE l.n = @n;
+        GO
+        CREATE FUNCTION shop.f_sum (@i int) RETURNS TABLE AS RETURN SELECT SUM(l.n) AS n FROM shop.line AS l WHERE l.item_id = @i;
+        GO
+        CREATE FUNCTION shop.same (@i int) RETURNS TABLE AS RETURN SELECT @i AS x;
+        GO
+        """;
+
+    private static Outcome<IrDocument> Read(string query) =>
+        InferProcedure.Inferred("shop.p", [("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE shop.p @id int, @a int, @code varchar(9), @wide nvarchar(9) AS SET NOCOUNT ON; {query}")]);
+
+    private static List<Diagnostic> Warnings(string query)
+    {
+        var run = Read($"{query} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;");
+        _ = run.Expected();
+        return [.. run.Diagnostics.Where(d => d.Code.ToString() == "HAR2111")];
+    }
+
+    [Theory]
+    [InlineData("SELECT d.qty FROM (SELECT i.id, i.qty FROM shop.item AS i) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.qty FROM (SELECT * FROM shop.item) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.qty FROM (SELECT i.id, i.qty FROM shop.item AS i) AS d (k, qty) WHERE d.k = @id")]
+    [InlineData("SELECT d.qty FROM (SELECT i.code, i.qty FROM shop.item AS i WITH (NOLOCK)) AS d WHERE d.code = @code")]
+    [InlineData("SELECT d.n FROM (SELECT p.a, p.b, p.n FROM shop.part AS p) AS d WHERE d.a = @a AND d.b = @id")]
+    [InlineData("WITH c AS (SELECT i.id, i.qty FROM shop.item AS i) SELECT c.qty FROM c WHERE c.id = @id")]
+    [InlineData("WITH b AS (SELECT i.id, i.qty FROM shop.item AS i), c AS (SELECT b.id, b.qty FROM b WHERE b.qty > 1) SELECT c.qty FROM c WHERE c.id = @id")]
+    [InlineData("SELECT v.qty FROM shop.v_view AS v WHERE v.id = @id")]
+    [InlineData("SELECT f.id, f.qty FROM shop.f_line(@a) AS f WHERE f.id = @id")]
+    [InlineData("SELECT DISTINCT d.qty FROM (SELECT DISTINCT i.id, i.qty FROM shop.item AS i) AS d WHERE d.id = @id")]
+    public void One_filtered_by_its_tables_key_is_not_warned_of(string query) => Assert.Empty(Warnings(query));
+
+    [Theory]
+    [InlineData("SELECT v.qty FROM shop.v_line AS v WHERE v.id = @id")]
+    [InlineData("WITH c AS (SELECT l.id, l.n, i.qty FROM shop.line AS l JOIN shop.item AS i ON i.id = l.item_id) SELECT c.qty FROM c WHERE c.id = @id")]
+    [InlineData("SELECT d.qty FROM (SELECT l.id, i.qty FROM shop.line AS l LEFT JOIN shop.item AS i ON i.id = l.item_id) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.qty FROM (SELECT l.id, v.qty FROM shop.line AS l LEFT JOIN shop.v_view AS v ON v.id = l.item_id) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.n FROM (SELECT i.id, x.n FROM shop.item AS i CROSS APPLY shop.f_sum(i.id) AS x) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.n FROM (SELECT i.id, x.n FROM shop.item AS i OUTER APPLY (SELECT TOP (1) l.n FROM shop.line AS l WHERE l.item_id = i.id ORDER BY l.n) AS x) AS d WHERE d.id = @id")]
+    public void One_that_joins_one_row_to_each_of_the_keys_is_not_warned_of(string query) => Assert.Empty(Warnings(query));
+
+    [Theory]
+    [InlineData("SELECT v.n FROM shop.v_group AS v WHERE v.item_id = @id")]
+    [InlineData("SELECT i.id, v.n FROM shop.item AS i LEFT JOIN shop.v_group AS v ON v.item_id = i.id WHERE i.id = @id")]
+    [InlineData("SELECT i.id, d.n FROM shop.item AS i JOIN (SELECT l.item_id, COUNT(*) AS n FROM shop.line AS l GROUP BY l.item_id) AS d ON d.item_id = i.id WHERE i.id = @id")]
+    [InlineData("SELECT d.n FROM (SELECT l.item_id, l.n FROM shop.line AS l GROUP BY l.item_id, l.n) AS d WHERE d.item_id = @id AND d.n = @a")]
+    public void One_filtered_by_the_columns_it_groups_by_is_not_warned_of(string query) => Assert.Empty(Warnings(query));
+
+    [Theory]
+    [InlineData("SELECT d.qty FROM (SELECT i.id, i.qty FROM shop.item AS i) AS d")]
+    [InlineData("SELECT d.id FROM (SELECT i.id, i.qty FROM shop.item AS i) AS d WHERE d.qty = @id")]
+    [InlineData("SELECT d.n FROM (SELECT p.a, p.b, p.n FROM shop.part AS p) AS d WHERE d.a = @a")]
+    [InlineData("SELECT d.n FROM (SELECT p.a, p.n FROM shop.part AS p) AS d WHERE d.a = @a")]
+    [InlineData("SELECT d.qty FROM (SELECT i.id + 0 AS id, i.qty FROM shop.item AS i) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.qty FROM (SELECT i.id / 2 AS id, i.qty FROM shop.item AS i) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.qty FROM (SELECT i.code COLLATE Latin1_General_CI_AI AS code, i.qty FROM shop.item AS i) AS d WHERE d.code = @code")]
+    [InlineData("SELECT d.qty FROM (SELECT i.code, i.qty FROM shop.item AS i) AS d WHERE d.code = @wide")]
+    [InlineData("SELECT d.qty FROM (SELECT i.code, i.qty FROM shop.item AS i) AS d WHERE d.code = @id")]
+    [InlineData("SELECT d.qty FROM (SELECT i.id, i.qty FROM shop.item AS i) AS d WHERE d.id = @id OR d.qty = 1")]
+    [InlineData("SELECT d.qty FROM (SELECT i.id, i.qty FROM shop.item AS i UNION ALL SELECT i.id, i.qty FROM shop.item AS i) AS d WHERE d.id = @id")]
+    public void One_whose_key_is_not_fixed_or_not_selected_is_warned_of(string query) => Assert.Single(Warnings(query));
+
+    [Theory]
+    [InlineData("SELECT d.n FROM (SELECT i.id, l.n FROM shop.item AS i JOIN shop.line AS l ON l.item_id = i.id) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.n FROM (SELECT i.id, l.n FROM shop.item AS i LEFT JOIN shop.line AS l ON l.item_id = i.id) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.n FROM (SELECT i.id, l.n FROM shop.item AS i CROSS JOIN shop.line AS l) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.n FROM (SELECT i.id, l.n FROM shop.line AS l LEFT JOIN shop.item AS i ON i.id = l.item_id) AS d WHERE d.id IS NULL")]
+    [InlineData("SELECT d.n FROM (SELECT i.id, l.n FROM shop.line AS l FULL JOIN shop.item AS i ON i.id = l.item_id) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.n FROM (SELECT x.id, l.n FROM shop.line AS l CROSS APPLY (SELECT i.id FROM shop.item AS i WHERE i.qty = l.n) AS x) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.n FROM (SELECT i.id, x.n FROM shop.item AS i CROSS APPLY (SELECT l.n FROM shop.line AS l WHERE l.item_id = i.id) AS x) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.n FROM (SELECT x.id, l.n FROM shop.line AS l CROSS APPLY (SELECT i.id, l.id AS line_id FROM shop.item AS i) AS x WHERE l.id = x.line_id) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.n FROM (SELECT l.item_id, SUM(l.n) AS n FROM shop.line AS l GROUP BY ROLLUP (l.item_id)) AS d WHERE d.item_id IS NULL")]
+    [InlineData("SELECT d.n FROM (SELECT l.item_id, SUM(l.n) AS n FROM shop.line AS l GROUP BY l.item_id WITH ROLLUP) AS d WHERE d.item_id IS NULL")]
+    [InlineData("SELECT d.n FROM (SELECT l.item_id, SUM(l.n) AS n FROM shop.line AS l GROUP BY l.item_id WITH CUBE) AS d WHERE d.item_id IS NULL")]
+    [InlineData("SELECT d.n FROM (SELECT l.item_id, l.n FROM shop.line AS l GROUP BY l.item_id, l.n) AS d WHERE d.item_id = @id")]
+    [InlineData("SELECT d.n FROM (SELECT l.item_id / 2 AS item_id, SUM(l.n) AS n FROM shop.line AS l GROUP BY l.item_id) AS d WHERE d.item_id = @id")]
+    public void One_whose_rows_repeat_the_key_is_warned_of(string query) => Assert.Single(Warnings(query));
+
+    /// <summary>A row an <c>APPLY</c> reads for each outer row fixes nothing until the outer row is one: here it is the outer row's own column.</summary>
+    [Fact]
+    public void One_that_the_column_of_an_apply_would_fix_is_warned_of() =>
+        Assert.Single(Warnings("SELECT d.b FROM (SELECT l.id, i.id AS b FROM shop.line AS l CROSS JOIN shop.item AS i CROSS APPLY shop.same(i.id) AS x WHERE i.id = x.x) AS d WHERE d.id = @id"));
+
+    /// <summary>The key of an outer join's optional side is never taken, though here it is one row: each row the side is left out of has NULL in it.</summary>
+    [Fact]
+    public void One_whose_key_is_of_an_optional_side_is_warned_of() =>
+        Assert.Single(Warnings("SELECT d.m FROM (SELECT i.id, o.m FROM (SELECT MAX(l.n) AS m FROM shop.line AS l) AS o LEFT JOIN shop.item AS i ON i.qty > o.m) AS d WHERE d.id = @id"));
+
+    /// <summary>A key repeats through a table's history, whichever name is read by it.</summary>
+    [Theory]
+    [InlineData("SELECT v.qty FROM shop.v_aged FOR SYSTEM_TIME ALL AS v WHERE v.id = @id", 1)]
+    [InlineData("SELECT v.qty FROM shop.v_aged AS v WHERE v.id = @id", 0)]
+    [InlineData("SELECT d.qty FROM (SELECT a.id, a.qty FROM shop.aged FOR SYSTEM_TIME ALL AS a) AS d WHERE d.id = @id", 1)]
+    [InlineData("SELECT d.qty FROM (SELECT v.id, v.qty FROM shop.v_aged FOR SYSTEM_TIME ALL AS v) AS d WHERE d.id = @id", 1)]
+    [InlineData("SELECT d.qty FROM (SELECT l.id, a.qty FROM shop.line AS l JOIN shop.aged FOR SYSTEM_TIME ALL AS a ON a.id = l.item_id) AS d WHERE d.id = @id", 1)]
+    public void One_read_with_its_history_is_warned_of(string query, int warnings) => Assert.Equal(warnings, Warnings(query).Count);
+
+    [Theory]
+    [InlineData("SELECT d.qty FROM (SELECT i.id, i.qty FROM shop.item AS i) AS d WHERE d.id = @id;")]
+    [InlineData("SELECT v.qty FROM shop.v_line AS v WHERE v.id = @id;")]
+    [InlineData("SELECT v.n FROM shop.v_group AS v WHERE v.item_id = @id;")]
+    public void Its_rows_are_claimed_as_any_number_still(string query) =>
+        Assert.Equal(IrCardinality.Many, Assert.Single(Assert.Single(Read(query).Expected().Objects).Results!).Cardinality);
+}

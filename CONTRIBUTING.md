@@ -323,7 +323,7 @@ split into parts along the constructs it covers. The families today:
 | Names a body may change | `NameChangeTests`, `QueryFileChangeTests` | `BindingObservationTests` (`BindingObservationTests.NameChanges.cs`) | none | "Flow statements", [binding](docs/internals/03-binding.md) |
 | Query files | `QueryFileTests` | `QueryParameterObservationTests`, `QueryTextObservationTests` | the invented shop in `InferQuery.Shop` (`tests/Shared`) | "Query files", [decision 0059](docs/decisions/0059-a-query-file-s-parameters-are-typed-from-their-uses.md) |
 
-Sixteen classes are named otherwise, for what they cover across families: `ConstructTests` (queries, results and sources
+Seventeen classes are named otherwise, for what they cover across families: `ConstructTests` (queries, results and sources
 in general, with `FOR JSON`'s rules in `ForJsonObservationTests` and `tests/fixtures/orders`), `FactFlowTests` (facts a
 value carries through expressions), `ValueEqualityTests` (the laws equality of values and shapes keeps, over a generated
 sample), `LatticeLawTests` (the laws of each fact's lattice and of the join of values, over a generated sample), `FixedPointTests`
@@ -333,8 +333,9 @@ the server), `OpaqueSweepTests` (a value of no type haruspex models through ever
 running each claim on the server), `TypePairTests` (every type beside every other, in each construct that gives its values one type), `ConversionsTests` (the table of conversions as
 data, each row observed in `ConversionObservationTests`), `FunctionTableTests` (the table of built-in functions as data: a row
 for each function of the catalogue, each observed), `GuaranteeObservationTests` (what the README's assumptions and known gaps
-say SQL Server does), `SeveralObjectsTests` and `SeveralObjectsLocalTableTests` (the warning for `WITHOUT_ARRAY_WRAPPER`
-over several rows, and over a body's own table filled once, observed in `SeveralObjectsObservationTests`) and, in Semantics, `BuiltInTypeObservationTests` (the
+say SQL Server does), `SeveralObjectsTests`, `SeveralObjectsLocalTableTests` and `SeveralObjectsNamedKeyTests` (the warning for
+`WITHOUT_ARRAY_WRAPPER` over several rows, over a body's own table filled once, and over a name filtered by its key, observed in
+`SeveralObjectsObservationTests`) and, in Semantics, `BuiltInTypeObservationTests` (the
 catalogue of built-in types, row by row, against the server) and `SchemaFactsTests` (what types, alias types and CHECK constraints
 guarantee, observed in `CheckConstraintObservationTests` on `tests/fixtures/checks`). `OPENJSON` belongs to two families: as
 a source of rows with its `WITH` columns (`SetJoinTests.OpenJson.cs`), and reading JSON a procedure built and traced
