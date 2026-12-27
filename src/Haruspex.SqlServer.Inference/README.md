@@ -3170,6 +3170,20 @@ is one value for the whole query (`Cardinality.IsOneValue`). Under `AUTO` the qu
 row on its own (`Cardinality.IsOneRow`): its key is fixed whatever the other sources are, or it is a relation of one row that no `APPLY` reads, and
 it isn't an outer join's optional side.
 
+Two more facts serve this count alone, so that neither can reach a claim:
+
+- **Keys that pass out of a name** (`Row.CommittedKeys`, `Cardinality.KeysOut`), for a derived table, CTE, view or inline function that may return many rows. One kind is
+  a key of one of its sources, when taking that source as one row leaves one row at most of every other. The other is the columns of a plain `GROUP BY`. Each column has to be selected
+  unchanged. A source on an outer join's optional side gives none, nor one that an `APPLY` reads, nor one read `FOR SYSTEM_TIME`. What an `APPLY` reads fixes nothing until
+  every source to its left is one row, since it is one row for each of theirs
+  (observed: `A_key_passes_out_of_a_name_with_the_rows_it_keeps_apart`).
+- **How many rows a body's own table holds** (`HeldRows`), on `KnownTable` for a temporary table and in `FlowState.Inserted` for a table variable. It is none when the body creates it, one at
+  most after one `INSERT` of one row, and any number after a second, a loop or a write that isn't counted. It never goes down, since a `ROLLBACK` brings deleted rows back
+  (observed: `Rows_a_rollback_brings_back_are_beside_the_ones_inserted_after_it`). A trigger that the source doesn't have may insert into any `#table`.
+
+A filtered unique index counts for nothing here: another row can enter the filter during the read
+(observed: `A_filtered_unique_index_s_one_row_is_read_as_two_when_another_row_takes_its_place`).
+
 A result's warning waits for the walk, since `SET ROWCOUNT 1` bounds a result and no subquery. A walk that only finds the types of a query
 file's undeclared variables warns of nothing. What an `INSERT` or a `MERGE` writes to a permanent table is read for this warning only.
 

@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Globalization;
 using System.Xml.Linq;
+using Haruspex.DifferentialTests.Server;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
@@ -1298,5 +1299,41 @@ public partial class GuaranteeObservationTests
         string[] expected = [.. Each(nothing, loose), .. Each(rows, behind ? None : Ended), .. Each(range, held)];
         Assert.Equal(expected, await Looked([.. nothing, .. rows, .. range], waits: true, behind, versions));
         Assert.Equal(Each(committed, behind ? "id,qty: 3,30" : Once), await Looked(committed, waits: false, behind, versions));
+    }
+
+    /// <summary>
+    /// A filtered unique index allows one open loan for each key at any moment, but a read isn't one moment. While it waits between two rows, the first is closed and the second opened,
+    /// and it returns both. So a query that repeats the index's filter is still warned of (HAR2111).
+    /// </summary>
+    [Theory]
+    [InlineData(130, "", "id,qty: 1,1;50,50")]
+    [InlineData(170, "", "id,qty: 1,1;50,50")]
+    [InlineData(130, "TOP (1) ", "id,qty: 1,1")]
+    [InlineData(170, "TOP (1) ", "id,qty: 1,1")]
+    public async Task A_filtered_unique_index_s_one_row_is_read_as_two_when_another_row_takes_its_place(int level, string top, string returned)
+    {
+        await using var scratch = await server.ScratchAsync();
+        string[] setup =
+        [
+            "CREATE TABLE dbo.loan (id int NOT NULL PRIMARY KEY, k int NOT NULL, state varchar(10) NOT NULL, qty int NOT NULL, pad char(300) NOT NULL DEFAULT 'x');",
+            "CREATE UNIQUE INDEX ux_open ON dbo.loan (k) WHERE state = 'open';",
+            "INSERT dbo.loan (id, k, state, qty) SELECT value, IIF(value <= 60, 1, value), IIF(value = 1, 'open', 'done'), value FROM GENERATE_SERIES(1, 3000);",
+            $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};",
+            $"CREATE PROCEDURE dbo.look @k int AS SET NOCOUNT ON; SELECT {top}id, qty FROM dbo.loan WHERE k = @k AND state = 'open';",
+        ];
+        foreach (var statement in setup)
+            await scratch.ExecuteAsync(statement, Token);
+        await using var writer = await scratch.OpenAsync(Token);
+        await using var watcher = await scratch.OpenAsync(Token);
+        await Read(writer, "BEGIN TRAN; UPDATE dbo.loan SET state = 'gone', qty = 0 WHERE id = 30;");
+
+        var (reading, look) = await Start(scratch, "EXEC dbo.look 1;");
+        if (top.Length == 0)
+            await ScratchDatabase.BlockedByAsync(watcher, reading, await ScratchDatabase.SessionOfAsync(writer, Token), look, Token);
+        else
+            await look;
+        await Read(writer, "UPDATE dbo.loan SET state = 'done' WHERE id = 1; UPDATE dbo.loan SET state = 'open' WHERE id = 50; COMMIT;");
+
+        Assert.Equal(returned, await look);
     }
 }
