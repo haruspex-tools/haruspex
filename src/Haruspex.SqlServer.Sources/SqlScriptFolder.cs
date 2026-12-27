@@ -230,7 +230,7 @@ public static class SqlScriptFolder
     {
         foreach (var script in scripts)
         {
-            if (script.Parse(declarations.Diagnostics) is { } parsed)
+            if (script.Parse(declarations.Diagnostics, declarations.ModuleTransactions) is { } parsed)
                 new ScriptReader(script.Relative, declarations, script.Settings).Read(parsed);
         }
     }

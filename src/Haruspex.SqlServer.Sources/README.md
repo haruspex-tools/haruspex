@@ -172,7 +172,8 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   (`WeakeningStatements`, `DeploymentScripts`). So is one in dynamic SQL written as literals (`LiteralDynamicSql`), and in a command
   that `sp_MSforeachtable` or `sp_MSforeachdb` runs (`ForEachCommands`). One whose table is named through a SQLCMD variable that
   nothing sets counts for every table the rest of the name allows (`WrittenName`),
-  in dynamic SQL with or without brackets round it. A package's module text is its DDL triggers' too. A procedure, function or view a deployment script creates, alters or drops is
+  in dynamic SQL with or without brackets round it. A check that a script validates again counts only where no procedure or trigger read may undo that
+  without an error (`ModuleTransactions`). A package's module text is its DDL triggers' too. A procedure, function or view a deployment script creates, alters or drops is
   `redefined`.
 - **A DACPAC reads as its project's folder does.** For every fixture that builds as a project (all but the three
   `DacpacEquivalenceTests` lists, each with the build error that keeps it out), and for WideWorldImporters, the

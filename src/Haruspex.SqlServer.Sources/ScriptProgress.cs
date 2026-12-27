@@ -26,7 +26,12 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
     private readonly IReadOnlyList<(int Start, int End)> repeated = Repeated(outside);
 
     // Whether a pass may turn implicit transactions on for the next, whose validations then begin one, though they are written before the SET.
-    private readonly bool repeatsImplicit = outside.Any(s => BeginsImplicitly(s) && IsRepeated(s, Repeated(outside)));
+    private readonly bool repeatsImplicit = outside.Any(s => BeginsImplicitly(s) && IsIn(s, Repeated(outside)));
+
+    // The script's TRY blocks, which keep an error from its caller; and what the statements that may run more than once run.
+    private readonly IReadOnlyList<(int Start, int End)> tried = [.. outside.OfType<TryCatchStatement>().Select(t => (t.StartOffset, t.CatchStatements is { StartOffset: >= 0 } caught ? caught.StartOffset : t.StartOffset + t.FragmentLength))];
+    private ModuleRuns? runsRepeated;
+    private ModuleRuns runs;
 
     // What is validated in a transaction still open: its order, and the order it would run since were the transaction committed.
     private readonly List<(int Order, int Since)> uncommitted = [];
@@ -54,8 +59,10 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
         while (batch + 1 < batches.Count && batches[batch + 1] <= statement.StartOffset)
             (batch, sinceExit, mayHaveLeftOpen) = (batch + 1, 0, false);
 
+        Ran(RunsOf(statement));
+
         // A USE or a SET that is repeated may run after everything written after it too. An exit needs no such rule: what jumps back past a NOCHECK is one itself.
-        isRepeated = IsRepeated(statement, repeated);
+        isRepeated = IsIn(statement, repeated);
         var after = isRepeated ? int.MaxValue : Now;
         switch (statement)
         {
@@ -84,14 +91,33 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
         }
     }
 
+    /// <summary>Goes past a string that the script runs and that doesn't parse.</summary>
+    /// <param name="effects">What it may do to the script's transaction, by its words.</param>
+    public void PassUnread(TransactionEffects effects)
+    {
+        mayStayOpen |= (effects & (TransactionEffects.Begins | TransactionEffects.SetsImplicit)) != 0;
+        if (effects.HasFlag(TransactionEffects.RollsBack))
+            RollBack();
+    }
+
     /// <summary>Tells the script that runs this one, once every statement has been passed, of a transaction that may be left open.</summary>
     public void End() => caller?.mayStayOpen |= mayStayOpen || open > 0;
 
+    /// <summary>What a statement may run, which counts for each validation after it and for each not yet committed.</summary>
+    private void Ran(ModuleRuns ran)
+    {
+        runs |= ran;
+        foreach (var (order, _) in uncommitted.Where(u => (into.Enforcement[u.Order].Uncommitted | ran) != into.Enforcement[u.Order].Uncommitted))
+            into.Enforcement[order] = into.Enforcement[order] with { Uncommitted = into.Enforcement[order].Uncommitted | ran };
+    }
+
+    private ModuleRuns RunsOf(TSqlStatement statement) => ModuleTransactions.RunsOf(statement, IsIn(statement, tried));
+
     /// <summary>Whether it turns implicit transactions on: each statement after a commit then begins one again (<c>ANSI_DEFAULTS</c> turns them on too).</summary>
-    private static bool BeginsImplicitly(TSqlStatement statement) =>
+    public static bool BeginsImplicitly(TSqlStatement statement) =>
         statement is PredicateSetStatement { IsOn: true } set && (set.Options & (SetOptions.ImplicitTransactions | SetOptions.AnsiDefaults)) != 0;
 
-    private static bool IsRepeated(TSqlStatement statement, IReadOnlyList<(int Start, int End)> parts) =>
+    private static bool IsIn(TSqlStatement statement, IReadOnlyList<(int Start, int End)> parts) =>
         parts.Any(p => p.Start <= statement.StartOffset && statement.StartOffset < p.End);
 
     /// <summary>The parts of a script that may run more than once: each <c>WHILE</c>, and what is between a label and a <c>GOTO</c> back to it.</summary>
@@ -117,7 +143,15 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
         var mayBegin = mayStayOpen || (isRepeated && repeatsImplicit);
         if (open > 0 && !mayBegin)
             uncommitted.Add((Now, Since));
-        into.Enforcement.Add(validation with { CertainSince = mayBegin ? int.MaxValue : open > 0 ? Math.Max(Since, sinceTransaction) : Since });
+
+        // In a part that may run again, what is written after it may run before it too.
+        var ran = ModuleRuns.Validation | runs | (!isRepeated ? ModuleRuns.None : runsRepeated ??= outside.Where(s => IsIn(s, repeated)).Aggregate(ModuleRuns.None, (all, s) => all | RunsOf(s)));
+        into.Enforcement.Add(validation with
+        {
+            CertainSince = mayBegin ? int.MaxValue : open > 0 ? Math.Max(Since, sinceTransaction) : Since,
+            Before = ran,
+            Uncommitted = open == 0 ? ModuleRuns.None : isRepeated ? ran : ModuleRuns.Validation,
+        });
     }
 
     /// <summary>What was validated in the transaction stands, where nothing after it may have kept the commit from running.</summary>

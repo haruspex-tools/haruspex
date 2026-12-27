@@ -4,7 +4,7 @@ namespace Haruspex.SqlServer.Sources;
 
 /// <summary>
 /// The commands a call of <c>sp_MSforeachtable</c> or <c>sp_MSforeachdb</c> runs, for every table of the database or in every database of the server, when
-/// they are written as literals, each parsed (observed: Sp_msforeachtable_runs_each_of_its_commands). Neither procedure is documented, and both are in every
+/// they are written as literals (observed: Sp_msforeachtable_runs_each_of_its_commands). Neither procedure is documented, and both are in every
 /// SQL Server; a script that loads data uses the first to turn every constraint off.
 /// </summary>
 /// <remarks>
@@ -13,7 +13,7 @@ namespace Haruspex.SqlServer.Sources;
 /// here by a name that may be any table's (<see cref="WrittenName.AnyTable"/>), or by one database's, which counts as this one, as any database a statement names does.
 /// </para>
 /// <para>
-/// A command that isn't a literal isn't read, as no SQL built at run time is, nor is one that doesn't parse once its character is replaced.
+/// A command that isn't a literal isn't read, as no SQL built at run time is. One that doesn't parse once its character is replaced is read for its words alone (<see cref="ModuleTransactions.Said"/>).
 /// The server passes over an <c>@command3</c> given without an <c>@command2</c> (observed, as above). It is read here, which only claims less.
 /// </para>
 /// </remarks>
@@ -22,9 +22,9 @@ internal static class ForEachCommands
     private static readonly string[] OfTables = ["@command1", "@replacechar", "@command2", "@command3", "@whereand", "@precommand", "@postcommand"];
     private static readonly string[] OfDatabases = ["@command1", "@replacechar", "@command2", "@command3", "@precommand", "@postcommand"];
 
-    /// <summary>The commands <paramref name="statement"/> runs; none for any other statement.</summary>
+    /// <summary>The text of each command <paramref name="statement"/> runs, with its character replaced, whether or not it parses; none for any other statement.</summary>
     /// <param name="statement">The statement.</param>
-    public static IEnumerable<TSqlScript> Of(TSqlStatement statement)
+    public static IEnumerable<string> Of(TSqlStatement statement)
     {
         if (LiteralDynamicSql.Run(statement) is not ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name.BaseIdentifier.Value: { } called } call)
             return [];
@@ -36,7 +36,7 @@ internal static class ForEachCommands
         // One that isn't known leaves a command that names its tables itself to be read, as DEFAULT does every command.
         var character = LiteralDynamicSql.TextOf(given.GetValueOrDefault("@replacechar")) is { Length: > 0 } written ? written[..1] : "?";
         return given.Where(g => g.Key is not ("@replacechar" or "@whereand")).Select(g => LiteralDynamicSql.TextOf(g.Value)).OfType<string>()
-            .Select(c => LiteralDynamicSql.Parsed(c.Replace(character, ofTables ? WrittenName.AnyTable : "each_database", StringComparison.Ordinal))).OfType<TSqlScript>();
+            .Select(c => c.Replace(character, ofTables ? WrittenName.AnyTable : "each_database", StringComparison.Ordinal));
     }
 
     /// <summary>The arguments by the parameter each is for, given in the procedure's order or by name.</summary>
