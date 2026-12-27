@@ -21,15 +21,15 @@ namespace Haruspex.SqlServer.Sources;
 /// <param name="settings">The settings the script starts with (<see cref="ScriptSettings"/>).</param>
 internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptSettings settings)
 {
+    // The statements that add a key the script surely leaves.
+    private IReadOnlyDictionary<TSqlStatement, KeyRuns> keys = new Dictionary<TSqlStatement, KeyRuns>();
+
     /// <summary>
     /// Whether <c>ANSI_NULLS</c> is off at this point of the script. A procedure, function or view keeps the setting in force
     /// when it was created (observed), so a SET before its definition in the same file is the one it runs with. Another
     /// file's SET may run before it too, in an order the folder does not say; that is not followed, and the script starts with
     /// its own setting: a folder's with the default, on, a project's with the project's.
     /// </summary>
-    // The statements that add a key the script surely leaves.
-    private IReadOnlyDictionary<TSqlStatement, KeyRuns> keys = new Dictionary<TSqlStatement, KeyRuns>();
-
     private bool ansiNullsOff = !settings.AnsiNulls;
 
     /// <summary>The procedures this script defines, alters or drops, played in its order (<see cref="ScriptDefinitions{T}"/>).</summary>
