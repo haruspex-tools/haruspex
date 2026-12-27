@@ -660,4 +660,60 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
         Assert.Equal(["468", "457", "468", "468", "468", "457", null, "451", "451", "4191", "451", "4191", "446", "456"], errors);
         Assert.Equal(errors, definitions.Select((_, i) => warned.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.m{i}"))));
     }
+
+    /// <summary>
+    /// A column that is only NULL is the NULL literal beside two collations, and an <c>int</c>, which leaves nothing to conflict, once a view, an inline function, a scalar subquery or an
+    /// operator gives it a type (docs/decisions/0258-a-column-that-is-only-null-is-the-null-literal-to-what-reads-it.md).
+    /// </summary>
+    [Fact]
+    public async Task A_column_that_is_only_null_beside_two_collations_refuses_no_module_the_server_takes()
+    {
+        const string Tables = """
+            CREATE TABLE dbo.t (id int NOT NULL, a varchar(20) COLLATE Latin1_General_CI_AI NOT NULL, k varchar(20) COLLATE Latin1_General_CS_AS NULL);
+            GO
+            CREATE VIEW dbo.vn AS SELECT NULL AS n;
+            GO
+            CREATE FUNCTION dbo.fn() RETURNS TABLE AS RETURN SELECT NULL AS n;
+            """;
+        string[] sources =
+        [
+            "(SELECT NULL AS n) AS d", "(VALUES (NULL)) AS d (n)", "dbo.vn AS d", "dbo.fn() AS d", "(SELECT NULL AS n UNION ALL SELECT NULL) AS d", "(SELECT i.n FROM (SELECT NULL AS n) AS i) AS d", "c AS d",
+        ];
+        string[] values =
+        [
+            "d.n", "NULL", "(SELECT d.n)", "(SELECT NULL)", "ISNULL(d.n, 5)", "ISNULL(d.n, t.a)", "d.n + d.n", "d.n + 1", "d.n + t.a", "NULLIF(d.n, d.n)", "ABS(d.n)", "UPPER(d.n)", "LEFT(d.n, 1)", "CONCAT(d.n, d.n)",
+            "REPLACE(d.n, d.n, d.n)", "CAST(d.n AS varchar(9))", "CONVERT(varchar(9), ISNULL(d.n, 5))", "COALESCE(d.n, 5)", "COALESCE(d.n, t.a)", "IIF(t.id = 1, d.n, d.n)",
+        ];
+        string[] places =
+        [
+            "SELECT CASE t.id WHEN 1 THEN {0} WHEN 2 THEN t.a ELSE t.k END AS r{1}", "SELECT COALESCE({0}, t.a, t.k) AS r{1}", "SELECT GREATEST({0}, t.a, t.k) AS r{1}", "SELECT 1 AS r{1} WHERE {0} = t.k",
+            "SELECT 1 AS r{1} WHERE {0} IN (t.a, t.k)", "SELECT 1 AS r{1} WHERE {0} + t.a = t.k", "SELECT {0} AS r{1} UNION SELECT t.a FROM dbo.t AS t UNION SELECT t.k FROM dbo.t AS t",
+        ];
+        List<string> statements =
+        [
+            .. from source in sources
+               from value in values
+               from place in places
+               select (source == "c AS d" ? "WITH c AS (SELECT NULL AS n) " : "") + string.Format(CultureInfo.InvariantCulture, place, value, $" FROM dbo.t AS t CROSS JOIN {source}") + ";",
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(Collation);
+        foreach (var batch in Tables.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        var errors = await RefusedModules.EachStatement(session, statements, token);
+        var warned = RefusedModules.Warned(Tables, statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")), 170);
+
+        // What UPPER and LEFT make of an int isn't followed, so nothing is said of it.
+        var wrong = statements
+            .Select((s, i) => (Statement: s, Said: warned.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")), Error: errors[i]))
+            .Where(c => c.Said != c.Error && !(c.Said is null && (c.Statement.Contains("UPPER(", StringComparison.Ordinal) || c.Statement.Contains("LEFT(", StringComparison.Ordinal))))
+            .Select(c => $"{c.Statement} haruspex {c.Said ?? "says nothing"}, SQL Server {c.Error ?? "takes it"}")
+            .ToList();
+        Assert.True(wrong.Count == 0, $"Of {statements.Count}, {wrong.Count} are wrong:\n{string.Join('\n', wrong)}");
+        Assert.Contains("468", errors);
+        Assert.Contains("457", errors);
+        Assert.Contains(null, errors);
+    }
 }

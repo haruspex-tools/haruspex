@@ -383,6 +383,11 @@ internal sealed class OperandTypes(Summaries summaries)
     public bool MayBeOnlyNull(Resolution column, Binder binder) =>
         column is RelationColumn { Relation: DerivedTable or CommonTable or ValuesTable or PivotTable or UnpivotTable } && Column(column, binder) is not { Type: not null };
 
+    /// <summary>The type of the column a name resolves to; null where it isn't known.</summary>
+    /// <param name="column">What the column's name resolves to.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public OperandType? Of(Resolution column, Binder binder) => Column(column, binder);
+
     private OperandType? Column(Resolution column, Binder binder) => column switch
     {
         TableColumn { Table: var table, Column: var read } => Column(table, read, computed: true),

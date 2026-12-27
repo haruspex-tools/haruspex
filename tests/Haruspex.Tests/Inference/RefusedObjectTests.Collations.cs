@@ -383,6 +383,30 @@ public partial class RefusedObjectTests
         Assert.Contains("(error 468)", Assert.Single(Refusals(outcome)).Message, StringComparison.Ordinal);
     }
 
+    /// <summary>An int beside two strings makes an int of them, so no collations meet; a NULL beside them leaves them to.</summary>
+    [Theory]
+    [InlineData("v.n", "dbo.wn AS v", false)]
+    [InlineData("v.n", "dbo.wi() AS v", false)]
+    [InlineData("(SELECT v.n)", "(SELECT NULL AS n) AS v", false)]
+    [InlineData("(SELECT v.n)", "c AS v", false)]
+    [InlineData("ISNULL(v.n, 5)", "(SELECT NULL AS n) AS v", false)]
+    [InlineData("ISNULL(v.n, 5)", "(VALUES (NULL)) AS v (n)", false)]
+    [InlineData("v.n + 1", "(SELECT NULL AS n) AS v", false)]
+    [InlineData("v.n + v.n", "(SELECT NULL AS n) AS v", true)]
+    [InlineData("v.n", "(SELECT NULL AS n) AS v", true)]
+    [InlineData("ISNULL(v.n, w.a)", "(SELECT NULL AS n) AS v", true)]
+    [InlineData("ISNULL(v.n, w.a)", "dbo.wn AS v", false)]
+    public void A_column_that_is_only_null_is_a_string_beside_two_only_until_something_makes_it_an_int(string value, string source, bool refused)
+    {
+        const string Nulls = Collated + "\nGO\nCREATE VIEW dbo.wn AS SELECT NULL AS n;\nGO\nCREATE FUNCTION dbo.wi () RETURNS TABLE AS RETURN (SELECT NULL AS n);";
+        foreach (var place in new[] { "CASE w.id WHEN 1 THEN {0} WHEN 2 THEN w.a ELSE w.k END", "GREATEST({0}, w.a, w.k)" })
+        {
+            var body = (source == "c AS v" ? "WITH c AS (SELECT NULL AS n) " : "") + $"SELECT {place.Replace("{0}", value, StringComparison.Ordinal)} AS z FROM dbo.w AS w CROSS JOIN {source}";
+
+            Assert.Equal(refused ? 1 : 0, Refusals(InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Nulls).Outcome).Count);
+        }
+    }
+
     [Fact]
     public void Only_two_collations_that_are_named_conflict_where_the_database_s_is_not_known()
     {

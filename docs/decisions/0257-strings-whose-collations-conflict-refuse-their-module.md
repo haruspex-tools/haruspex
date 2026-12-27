@@ -82,3 +82,10 @@ either would give a warning for every module that compares such a column, and th
   would stop being equal.
 - *Warn only where both collations are named.* The database's is the one that most often conflicts, and where it comes from the config file the message
   says so.
+
+**Amended** (27 Dec 2026, [decision 0258](0258-a-column-that-is-only-null-is-the-null-literal-to-what-reads-it.md)). A value meets another's collation only where it is known to be a string. Every column
+that is only `NULL` was taken for one, though SQL Server makes it an `int` once a view, an inline function or a scalar subquery gives it a type or a number meets it, as in `ISNULL(d.n, 5)` and `d.n + 1`.
+Beside two strings, an `int` makes an `int` of them and nothing conflicts, so modules that the server creates were said to be refused, for each of the errors here. What an expression is made of still
+says which collation it has, and its type now says whether it has one: a number or a date has none, and nothing is said of a scalar subquery whose type isn't known where what it selects may be a
+`NULL`. A column that is still only `NULL`, or two of them added, counts for nothing, as the literal does (observed:
+`A_column_that_is_only_null_beside_two_collations_refuses_no_module_the_server_takes`).
