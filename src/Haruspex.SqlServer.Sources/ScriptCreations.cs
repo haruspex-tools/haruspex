@@ -273,8 +273,7 @@ internal sealed class ScriptCreations
 
         public override void Visit(ExecuteStatement node)
         {
-            if (NameChanges.Renamed(node) is { } renamed)
-                Renamed.Add(renamed);
+            Renamed.AddRange(NameChanges.Renamed(node));
             if (LiteralDynamicSql.Batch(node) is not { } text)
                 return;
 
@@ -296,6 +295,9 @@ internal sealed class ScriptCreations
 
             running = before;
         }
+
+        /// <summary>An <c>INSERT … EXEC sp_rename</c>.</summary>
+        public override void Visit(InsertStatement node) => Renamed.AddRange(NameChanges.Renamed(node));
 
         public override void Visit(AlterSchemaStatement node) => Renamed.Add(node.ObjectName.BaseIdentifier.Value);
 

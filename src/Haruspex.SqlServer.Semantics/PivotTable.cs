@@ -12,10 +12,12 @@ namespace Haruspex.SqlServer.Semantics;
 /// <param name="Input">The scope of its input: the sources of the table source or join it pivots, seen by it alone.</param>
 /// <param name="Read">The input's columns, as a star over it lists them, or why they can't be listed.</param>
 /// <param name="Grouping">The input's columns the operator groups by, in order: all but the aggregated and the <c>FOR</c> column.</param>
-/// <param name="Aggregated">The column the aggregate reads; null when the operator is refused.</param>
-/// <param name="For">The <c>FOR</c> column, whose values the <c>IN</c> names are converted to; null when the operator is refused.</param>
-/// <param name="Refused">Why SQL Server refuses the operator, with its error number; null when it doesn't.</param>
-/// <param name="Columns">The grouping columns' names, then the <c>IN</c> list's as written; null when refused or the input's columns can't be listed.</param>
+/// <param name="Aggregated">The column the aggregate reads; null when the operator is unresolved.</param>
+/// <param name="For">The <c>FOR</c> column, whose values the <c>IN</c> names are converted to; null when the operator is unresolved.</param>
+/// <param name="Unresolved">
+/// Why the operator isn't known, as a sentence: SQL Server refuses it, with its error number, or may, by how names compare. Null when it is known.
+/// </param>
+/// <param name="Columns">The grouping columns' names, then the <c>IN</c> list's as written; null when unresolved or the input's columns can't be listed.</param>
 public sealed record PivotTable(
     PivotedTableReference Syntax,
     QueryScope Input,
@@ -23,6 +25,6 @@ public sealed record PivotTable(
     EquatableArray<StarColumn> Grouping,
     StarColumn? Aggregated,
     StarColumn? For,
-    string? Refused,
+    string? Unresolved,
     EquatableArray<string>? Columns)
     : RelationSymbol(Syntax?.Alias?.Value ?? "", Columns);

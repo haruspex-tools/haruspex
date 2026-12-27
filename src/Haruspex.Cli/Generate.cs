@@ -1,5 +1,6 @@
 using Haruspex.Cli.Output;
 using Haruspex.Collections;
+using Haruspex.Config;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
 
@@ -30,6 +31,7 @@ internal static class Generate
             Succeeded<(Written Written, SinceLastRun Since)> { Value: var value } => Reported(request, run.Diagnostics, value.Written, value.Since),
             Failed<(Written Written, SinceLastRun Since)> failed => new ModuleReport(CommandName.Generate, request, failed.Diagnostics, ModuleRun.ExitCode(failed.Diagnostics))
             {
+                Said = OneStatement.Failed(failed.Diagnostics),
                 Out = (emitted as Succeeded<EmittedModule>)?.Value.Out,
             },
         };
@@ -46,12 +48,15 @@ internal static class Generate
         Diagnostic[] combining = module.Baseline is { } baseline ? [.. module.Combination, .. BaselineCheck.Shapes(module, baseline.Document, module.Document, baseline)] : [];
         var (kept, acknowledged) = Acknowledgements.Apply([.. found, .. combining], module.Config, sayUnused: request.Include.Count == 0);
         var failures = combining.Concat(written.Warnings).Where(d => d.IsError).ToList();
-        return new ModuleReport(CommandName.Generate, request, [.. kept, .. written.Warnings, .. written.Unknowns.Select(u => u.Note).OfType<Diagnostic>()], failures.Count == 0 ? HaruspexCli.ExitCodes.Success : ModuleRun.ExitCode(failures))
+        Diagnostic[] all = [.. kept, .. written.Warnings, .. written.Unknowns.Select(u => u.Note).OfType<Diagnostic>()];
+        return new ModuleReport(CommandName.Generate, request, [.. all], failures.Count == 0 ? HaruspexCli.ExitCodes.Success : ModuleRun.ExitCode(failures))
         {
+            Said = OneStatement.Generated(all, module, unchanged: failures.Count == 0 && since is SinceLastRun.Compared { Nothing: true } && written.Removed.Count == 0),
             Out = written.Module.Out,
             Baseline = module.Baseline?.Path,
-            JsonNotCompared = module.Baseline is { } known ? [.. BaselineCheck.JsonNotCompared(known.Document, module.Database)] : [],
+            JsonNotCompared = module.Baseline is { } known ? [.. BaselineCheck.JsonNotCompared(known.Document, module.Database, judged: false)] : [],
             Document = written.Module.Document,
+            FailsOnUnknowns = module.Config.CheckUnknowns == CheckUnknowns.Fail,
             Written = written.Paths,
             Removed = written.Removed,
             Modules = written.Module.Modules,

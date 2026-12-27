@@ -59,7 +59,6 @@ export const ThirstyPlantsRowSchema = z.object({
   name: z.string().max(60),
   /**
    * May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row).
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain queries/thirsty_plants.sql last_watered
    */
   last_watered: z.date().nullable(),

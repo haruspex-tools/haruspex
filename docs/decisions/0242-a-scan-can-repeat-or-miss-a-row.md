@@ -19,7 +19,8 @@ So what a key still bounds is a lookup by a variable or a literal.
 
 **Context.** [Decision 0016](0016-visible-read-uncommitted-drops-key-claims.md) took a repeated row to need read uncommitted. It doesn't. At `READ COMMITTED`, SQL Server's default, a
 scan of an index lets go of each row as it passes. When another session changes the column the index is ordered by, the row moves: ahead of the scan, and it is
-read again; behind it, and it is missed. Both are observed (`GuaranteeObservationTests`), and a lock that a guard holds on the row's key doesn't
+read again; behind it, and it is missed. When it gives the row's key to another row ahead of the scan, or deletes the row and inserts one there with its key, the scan returns two
+different rows for one key (`A_scan_returns_two_rows_for_a_key_that_another_session_gives_to_another_row`). All are observed (`GuaranteeObservationTests`), and a lock that a guard holds on the row's key doesn't
 prevent either, since the update changes nothing there.
 
 The optimiser picks such a scan by itself in the lookups above, over a small table with another index that covers the query. The server knows from the key that one row matches at most, so it

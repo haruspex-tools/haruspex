@@ -201,7 +201,7 @@ public partial class RefusedObjectTests
     }
 
     [Theory]
-    [InlineData("INSERT INTO @t (i, k, I) VALUES (1, 2, 3)", "the INSERT names the column I twice, which SQL Server refuses (error 264)")]
+    [InlineData("INSERT INTO @t (i, k, [i ]) VALUES (1, 2, 3)", "the INSERT names the column i  twice, which SQL Server refuses (error 264)")]
     [InlineData("INSERT INTO @t (i, i) SELECT @g, 1", "the INSERT's value for i converts datetime to int implicitly, which SQL Server refuses (error 257)")]
     [InlineData("INSERT INTO @t (i, i, k) VALUES (1, 2, @g)", "the INSERT names the column i twice, which SQL Server refuses (error 264)")]
     [InlineData("DELETE FROM @t OUTPUT 1, 2 INTO @t (i, i)", "the OUTPUT INTO names the column i twice, which SQL Server refuses (error 264)")]
@@ -253,12 +253,12 @@ public partial class RefusedObjectTests
     [InlineData("INSERT INTO #q (i, i) VALUES (1, 2)")]
     [InlineData("DELETE FROM #q OUTPUT 1, 2 INTO #q (i, i)")]
     [InlineData("MERGE #q AS t USING (SELECT 1 AS k) AS s ON t.i = s.k WHEN NOT MATCHED THEN INSERT (i, i) VALUES (1, 2);")]
-    public void A_temporary_table_s_column_named_twice_is_found_only_when_the_statement_runs_so_the_results_before_it_are_typed(string write)
+    public void A_temporary_table_s_column_named_twice_is_found_only_when_the_statement_runs_so_no_call_ends_well(string write)
     {
         var doc = InKind("procedure", "", $"CREATE TABLE #q (i int); SELECT 5 AS z; {write}", "Latin1_General_100_CI_AS", 170).Outcome.Expected();
 
         Assert.Empty(doc.Unknowns);
-        Assert.Single(IrNavigation.Results(doc));
+        Assert.Empty(IrNavigation.Results(doc));
     }
 
     [Theory]
@@ -271,12 +271,13 @@ public partial class RefusedObjectTests
     [InlineData("INSERT INTO @u (r\u00e9sum\u00e9, resume) VALUES (1, 2)", "the INSERT")]
     [InlineData("DELETE FROM @u OUTPUT 1, 2 INTO @u (r\u00e9sum\u00e9, resume)", "the OUTPUT INTO")]
     [InlineData("MERGE @u AS t USING (SELECT 1 AS k) AS s ON t.k = s.k WHEN NOT MATCHED THEN INSERT (r\u00e9sum\u00e9, resume) VALUES (1, 2);", "the MERGE's INSERT")]
-    public void Two_names_the_collation_may_take_for_one_leave_the_module_unknown_without_a_warning(string write, string what)
+    [InlineData("INSERT INTO @u (r\u00e9sum\u00e9, k, R\u00e9sum\u00e9) VALUES (1, 2, 3)", "the INSERT", "R\u00e9sum\u00e9")]
+    public void Two_names_the_collation_may_take_for_one_leave_the_module_unknown_without_a_warning(string write, string what, string second = "resume")
     {
         var (outcome, _) = InKind("procedure", "", $"DECLARE @u TABLE (k int, r\u00e9sum\u00e9 int, resume int); {write}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170);
         var doc = outcome.Expected();
 
         Assert.Empty(Refusals(outcome));
-        Assert.Contains($"{what} names r\u00e9sum\u00e9 and resume, which may be one column", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+        Assert.Contains($"{what} names r\u00e9sum\u00e9 and {second}, which may be one column, as the server's collation", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
     }
 }

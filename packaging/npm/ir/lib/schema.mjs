@@ -60,6 +60,10 @@ export const schema = /** @type {any} */ ({
      "minimum": 1,
      "maximum": 2147483647
     },
+    "collation": {
+     "type": "string",
+     "minLength": 1
+    },
     "session": {
      "type": "object",
      "minProperties": 1,
@@ -122,6 +126,10 @@ export const schema = /** @type {any} */ ({
        "type": "integer",
        "minimum": 1,
        "maximum": 2147483647
+      },
+      "collation": {
+       "type": "string",
+       "minLength": 1
       },
       "session": {
        "type": "object",
@@ -567,11 +575,25 @@ export const schema = /** @type {any} */ ({
             "type": "object",
             "not": {
              "type": "object",
-             "properties": {
-              "mayBeRequired": true
-             },
-             "required": [
-              "mayBeRequired"
+             "anyOf": [
+              {
+               "type": "object",
+               "properties": {
+                "mayBeRequired": true
+               },
+               "required": [
+                "mayBeRequired"
+               ]
+              },
+              {
+               "type": "object",
+               "properties": {
+                "reads": true
+               },
+               "required": [
+                "reads"
+               ]
+              }
              ]
             }
            }
@@ -708,11 +730,25 @@ export const schema = /** @type {any} */ ({
         "type": "object",
         "not": {
          "type": "object",
-         "properties": {
-          "compatibilityLevel": true
-         },
-         "required": [
-          "compatibilityLevel"
+         "anyOf": [
+          {
+           "type": "object",
+           "properties": {
+            "compatibilityLevel": true
+           },
+           "required": [
+            "compatibilityLevel"
+           ]
+          },
+          {
+           "type": "object",
+           "properties": {
+            "collation": true
+           },
+           "required": [
+            "collation"
+           ]
+          }
          ]
         },
         "properties": {
@@ -720,11 +756,25 @@ export const schema = /** @type {any} */ ({
           "type": "object",
           "not": {
            "type": "object",
-           "properties": {
-            "compatibilityLevel": true
-           },
-           "required": [
-            "compatibilityLevel"
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "compatibilityLevel": true
+             },
+             "required": [
+              "compatibilityLevel"
+             ]
+            },
+            {
+             "type": "object",
+             "properties": {
+              "collation": true
+             },
+             "required": [
+              "collation"
+             ]
+            }
            ]
           }
          }
@@ -877,11 +927,25 @@ export const schema = /** @type {any} */ ({
             "type": "object",
             "not": {
              "type": "object",
-             "properties": {
-              "mayBeRequired": true
-             },
-             "required": [
-              "mayBeRequired"
+             "anyOf": [
+              {
+               "type": "object",
+               "properties": {
+                "mayBeRequired": true
+               },
+               "required": [
+                "mayBeRequired"
+               ]
+              },
+              {
+               "type": "object",
+               "properties": {
+                "reads": true
+               },
+               "required": [
+                "reads"
+               ]
+              }
              ]
             }
            }
@@ -1018,11 +1082,25 @@ export const schema = /** @type {any} */ ({
         "type": "object",
         "not": {
          "type": "object",
-         "properties": {
-          "compatibilityLevel": true
-         },
-         "required": [
-          "compatibilityLevel"
+         "anyOf": [
+          {
+           "type": "object",
+           "properties": {
+            "compatibilityLevel": true
+           },
+           "required": [
+            "compatibilityLevel"
+           ]
+          },
+          {
+           "type": "object",
+           "properties": {
+            "collation": true
+           },
+           "required": [
+            "collation"
+           ]
+          }
          ]
         },
         "properties": {
@@ -1030,11 +1108,25 @@ export const schema = /** @type {any} */ ({
           "type": "object",
           "not": {
            "type": "object",
-           "properties": {
-            "compatibilityLevel": true
-           },
-           "required": [
-            "compatibilityLevel"
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "compatibilityLevel": true
+             },
+             "required": [
+              "compatibilityLevel"
+             ]
+            },
+            {
+             "type": "object",
+             "properties": {
+              "collation": true
+             },
+             "required": [
+              "collation"
+             ]
+            }
            ]
           }
          }
@@ -1153,11 +1245,25 @@ export const schema = /** @type {any} */ ({
             "type": "object",
             "not": {
              "type": "object",
-             "properties": {
-              "mayBeRequired": true
-             },
-             "required": [
-              "mayBeRequired"
+             "anyOf": [
+              {
+               "type": "object",
+               "properties": {
+                "mayBeRequired": true
+               },
+               "required": [
+                "mayBeRequired"
+               ]
+              },
+              {
+               "type": "object",
+               "properties": {
+                "reads": true
+               },
+               "required": [
+                "reads"
+               ]
+              }
              ]
             }
            }
@@ -1294,11 +1400,25 @@ export const schema = /** @type {any} */ ({
         "type": "object",
         "not": {
          "type": "object",
-         "properties": {
-          "compatibilityLevel": true
-         },
-         "required": [
-          "compatibilityLevel"
+         "anyOf": [
+          {
+           "type": "object",
+           "properties": {
+            "compatibilityLevel": true
+           },
+           "required": [
+            "compatibilityLevel"
+           ]
+          },
+          {
+           "type": "object",
+           "properties": {
+            "collation": true
+           },
+           "required": [
+            "collation"
+           ]
+          }
          ]
         },
         "properties": {
@@ -1306,11 +1426,25 @@ export const schema = /** @type {any} */ ({
           "type": "object",
           "not": {
            "type": "object",
-           "properties": {
-            "compatibilityLevel": true
-           },
-           "required": [
-            "compatibilityLevel"
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "compatibilityLevel": true
+             },
+             "required": [
+              "compatibilityLevel"
+             ]
+            },
+            {
+             "type": "object",
+             "properties": {
+              "collation": true
+             },
+             "required": [
+              "collation"
+             ]
+            }
            ]
           }
          }
@@ -1393,11 +1527,25 @@ export const schema = /** @type {any} */ ({
              "type": "object",
              "not": {
               "type": "object",
-              "properties": {
-               "mayBeRequired": true
-              },
-              "required": [
-               "mayBeRequired"
+              "anyOf": [
+               {
+                "type": "object",
+                "properties": {
+                 "mayBeRequired": true
+                },
+                "required": [
+                 "mayBeRequired"
+                ]
+               },
+               {
+                "type": "object",
+                "properties": {
+                 "reads": true
+                },
+                "required": [
+                 "reads"
+                ]
+               }
               ]
              }
             }
@@ -1534,11 +1682,25 @@ export const schema = /** @type {any} */ ({
          "type": "object",
          "not": {
           "type": "object",
-          "properties": {
-           "compatibilityLevel": true
-          },
-          "required": [
-           "compatibilityLevel"
+          "anyOf": [
+           {
+            "type": "object",
+            "properties": {
+             "compatibilityLevel": true
+            },
+            "required": [
+             "compatibilityLevel"
+            ]
+           },
+           {
+            "type": "object",
+            "properties": {
+             "collation": true
+            },
+            "required": [
+             "collation"
+            ]
+           }
           ]
          },
          "properties": {
@@ -1546,11 +1708,25 @@ export const schema = /** @type {any} */ ({
            "type": "object",
            "not": {
             "type": "object",
-            "properties": {
-             "compatibilityLevel": true
-            },
-            "required": [
-             "compatibilityLevel"
+            "anyOf": [
+             {
+              "type": "object",
+              "properties": {
+               "compatibilityLevel": true
+              },
+              "required": [
+               "compatibilityLevel"
+              ]
+             },
+             {
+              "type": "object",
+              "properties": {
+               "collation": true
+              },
+              "required": [
+               "collation"
+              ]
+             }
             ]
            }
           }
@@ -2816,6 +2992,13 @@ export const schema = /** @type {any} */ ({
     "nullableBecause": {
      "$ref": "#/$defs/reasons"
     },
+    "reads": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/keyRead"
+     },
+     "minItems": 1
+    },
     "from": {
      "$ref": "#/$defs/from"
     },
@@ -2929,6 +3112,99 @@ export const schema = /** @type {any} */ ({
     "$ref": "#/$defs/sourceColumn"
    },
    "minItems": 1
+  },
+  "keyRead": {
+   "type": "object",
+   "properties": {
+    "by": {
+     "enum": [
+      "with-column",
+      "json-value",
+      "object"
+     ]
+    },
+    "type": {
+     "$ref": "#/$defs/scalar"
+    },
+    "collation": {
+     "type": "string"
+    },
+    "certain": {
+     "const": true
+    }
+   },
+   "required": [
+    "by"
+   ],
+   "additionalProperties": false,
+   "anyOf": [
+    {
+     "type": "object",
+     "properties": {
+      "by": {
+       "const": "with-column"
+      }
+     },
+     "required": [
+      "by"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "by": {
+       "const": "json-value"
+      },
+      "type": true
+     },
+     "required": [
+      "by",
+      "type"
+     ],
+     "not": {
+      "type": "object",
+      "properties": {
+       "collation": true
+      },
+      "required": [
+       "collation"
+      ]
+     }
+    },
+    {
+     "type": "object",
+     "properties": {
+      "by": {
+       "const": "object"
+      }
+     },
+     "required": [
+      "by"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "type": true
+        },
+        "required": [
+         "type"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "collation": true
+        },
+        "required": [
+         "collation"
+        ]
+       }
+      ]
+     }
+    }
+   ]
   },
   "sourceColumn": {
    "type": "object",

@@ -28,4 +28,11 @@ public readonly record struct IrFitOptions
     /// (docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md).
     /// </summary>
     public bool BaselineInferred { get; init; }
+
+    /// <summary>
+    /// The code page a collation holds <c>char</c> and <c>varchar</c> text in, by the collation's name; null for a name that is no
+    /// collation's. The front end's to give, which has SQL Server's list of them, so that there is one copy of it. Left out, two collations
+    /// that aren't the same can't be shown to keep the same characters. Asked under <see cref="Content"/>.
+    /// </summary>
+    public Func<string, int?>? CodePage { get; init; }
 }

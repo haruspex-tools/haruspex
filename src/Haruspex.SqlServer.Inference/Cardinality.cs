@@ -77,6 +77,13 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     }
 
     /// <summary>
+    /// Whether the index a hint names is surely a key's. A name the database may take for another isn't enough: where case counts, <c>uq_stock</c> and <c>UQ_Stock</c> may be two indexes of a table.
+    /// </summary>
+    /// <param name="key">The key, whose index has its name.</param>
+    /// <param name="index">The name the hint writes.</param>
+    internal bool IsNamed(UniqueKey key, string index) => key.Name is { } name && model.Names.Compare(name, index) == NameMatch.Same;
+
+    /// <summary>
     /// TOP never adds rows. <c>TOP (0)</c> or <c>(1)</c>, without PERCENT or WITH TIES, keeps at most one; any TOP may keep
     /// none, unless it is a literal of one or more, which keeps a row that is always there (observed:
     /// Top_1_and_fetch_1_give_at_most_one_row_but_with_ties_gives_more).
@@ -247,7 +254,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             {
                 // A hint that names one index leaves the key that index is of, whose matches keep their place in it.
                 var index = claimed && RowsMayMove(source, scope.State) ? source.Scan?.Index : null;
-                keys[source] = [.. SchemaRules.EnforcedKeys(table).Where(k => index is null || (k.Name is { } name && NameComparison.Folds(name, index))).Select(k => k.Columns
+                keys[source] = [.. SchemaRules.EnforcedKeys(table).Where(k => index is null || IsNamed(k, index)).Select(k => k.Columns
                     .Select(c => new KeyColumn(c, -1, SchemaRules.ResolveType(model, table.Column(c)?.Type)?.Type)).ToList())];
             }
             else if (source.Target is RelationTarget && scope.Of(source) is { Why: null } values)

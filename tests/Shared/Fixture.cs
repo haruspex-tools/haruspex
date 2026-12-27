@@ -32,7 +32,7 @@ internal sealed class Fixture
         Folder = folder;
         Name = Path.GetFileName(folder);
         project = new(() => SqlProject.Load(Database, configRead?.OrDefault()?.Collation, configRead?.OrDefault()?.Descriptions));
-        ir = new(InferEveryProcedure);
+        ir = new(() => InferEveryProcedure(Project));
         queryIr = new(() => Queries is null ? null : InferQuery.Module(Folder, Database, QueryFolder));
         configRead = Config is { } config ? ConfigReader.Read(config) : null;
         IsProject = configRead?.OrDefault()?.Source is not null;
@@ -120,6 +120,13 @@ internal sealed class Fixture
     /// </summary>
     public IrDocument? QueryIr => queryIr.Value;
 
+    /// <summary>
+    /// The IR of every procedure as <see cref="Ir"/> is, but with <paramref name="collation"/> declared as the database's where the
+    /// fixture's config file declares none; what the file declares stands.
+    /// </summary>
+    public IrDocument IrDeclaring(string collation) =>
+        configRead?.OrDefault()?.Collation is not null ? Ir : InferEveryProcedure(SqlProject.Load(Database, collation, configRead?.OrDefault()?.Descriptions));
+
     /// <summary>The fixture with this name.</summary>
     public static Fixture Named(string name) =>
         All.SingleOrDefault(f => f.Name == name) ?? throw new ArgumentException($"There is no fixture {name} in {RepositoryPaths.Fixtures}.", nameof(name));
@@ -169,14 +176,14 @@ internal sealed class Fixture
             throw new InvalidOperationException($"The fixture {Name} lacks {string.Join(", ", missing)} (tests/fixtures/README.md says what each part is).");
     }
 
-    private IrDocument InferEveryProcedure()
+    private IrDocument InferEveryProcedure(SqlProject read)
     {
-        if (Project.Diagnostics.Count > 0)
-            throw new InvalidOperationException($"The fixture {Name} has diagnostics: {string.Join("; ", Project.Diagnostics)}");
+        if (read.Diagnostics.Count > 0)
+            throw new InvalidOperationException($"The fixture {Name} has diagnostics: {string.Join("; ", read.Diagnostics)}");
 
         if (configRead is null)
-            return Project.Infer(Project.Procedures).Expected();
-        var applied = Project.Infer(Project.Procedures, configRead.Expected());
+            return read.Infer(read.Procedures).Expected();
+        var applied = read.Infer(read.Procedures, configRead.Expected());
         return applied.Expected();
     }
 }

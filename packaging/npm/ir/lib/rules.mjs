@@ -33,6 +33,10 @@ const repeated = (names) => {
   return names.findIndex((name) => name !== undefined && (seen.has(name) || !seen.add(name)));
 };
 
+/** A value's JSON with each object's keys in order, so that two values are alike exactly when their texts are. @param {unknown} value */
+const inOrder = (value) =>
+  JSON.stringify(value, (_, part) => (part !== null && typeof part === "object" && !Array.isArray(part) ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1))) : part));
+
 /** @param {{ readonly builds?: readonly string[], readonly package?: string, readonly references?: IrDocument["source"]["references"] }} source @param {string} path */
 function builds(source, path) {
   for (const [i, name] of (source.builds ?? []).entries()) {
@@ -54,6 +58,10 @@ function namedOnce(document) {
   for (const [name, type] of Object.entries(document.types)) {
     const field = repeated(type.fields.map((f) => f.name));
     if (field >= 0) refuse(`$.types${pathKey(name)}.fields[${field}].name`, "is the name of an earlier field: a type's fields are named apart.");
+    for (const [i, { reads = [] }] of type.fields.entries()) {
+      const read = repeated(reads.map(({ certain: _, ...how }) => inOrder(how)));
+      if (read >= 0) refuse(`$.types${pathKey(name)}.fields[${i}].reads[${read}]`, 'is a read the list already gives: two alike but for "certain" are one, certain if either is.');
+    }
   }
 }
 
@@ -83,7 +91,11 @@ function namesResolve(document) {
     for (const [j, result] of (object.results ?? []).entries()) check(result.type, `$.objects[${i}].results[${j}].type`);
   }
   for (const [name, type] of Object.entries(document.types)) {
-    for (const [i, field] of type.fields.entries()) check(field.type, `$.types${pathKey(name)}.fields[${i}].type`);
+    for (const [i, field] of type.fields.entries()) {
+      const at = `$.types${pathKey(name)}.fields[${i}]`;
+      check(field.type, `${at}.type`);
+      for (const [j, read] of (field.reads ?? []).entries()) if (read.type !== undefined) check(read.type, `${at}.reads[${j}].type`);
+    }
   }
   for (const [key, type] of Object.entries(document.tableTypes ?? {})) {
     for (const [i, column] of type.columns.entries()) if (column.type !== undefined) check(column.type, `$.tableTypes${pathKey(key)}.columns[${i}].type`);

@@ -116,31 +116,31 @@ internal sealed partial class Walker
 
     /// <summary>
     /// Warns of a declared column that doesn't hold every value of the callee's it converts
-    /// (<see cref="InferenceCodes.NarrowerDeclaredColumn"/>): a string or binary value cut short; a number that may not fit, so it
-    /// is written <c>*</c> (<see cref="WrittenAsStar"/>) or fails the call; a type the callee's never converts to (11538); and
-    /// <c>NOT NULL</c> over a column that may be null (11553). A date or time rounded to fewer fractional digits, a decimal to
-    /// fewer places, and national text into a code page that lacks some of its characters are not warned of: each value still
-    /// arrives, close to the callee's.
+    /// (<see cref="InferenceCodes.NarrowerDeclaredColumn"/>): a string or binary value cut short, or a string that may be,
+    /// since its characters may take more bytes in the declared column's collation; a number that may not fit, so it is written
+    /// <c>*</c> (<see cref="WrittenAsStar"/>) or fails the call; text that may not be XML; a type the callee's doesn't convert
+    /// to without a <c>CAST</c> (11538), unless it may be a constant NULL, which converts to any; and <c>NOT NULL</c> over a
+    /// column that may be null (11553). What becomes of each pair of types is <see cref="SentConversion"/>'s, and a type that
+    /// isn't known is warned of nothing. A date or time rounded to fewer fractional digits, a decimal to fewer places, and
+    /// national text into a code page that lacks some of its characters are not warned of: each value still arrives, close to
+    /// the callee's.
     /// </summary>
     private void Narrowed(FieldShape declared, FieldShape returned, int set, int column, string call, string callee, SourceLocation at)
     {
         var to = (declared.Type as ScalarShape)?.BuiltIn;
-        var from = returned.Type switch
-        {
-            ScalarShape { BuiltIn: var type } => type,
-            JsonTextShape => new ScalarType(BuiltInType.NVarChar, -1),
-            _ => null,
-        };
-
         string? why = null;
-        if (to is not null && from is not null)
+        if (to is not null && returned.Sent is { Type: var from } sent)
         {
-            if (ConversionChart.Of(from.Type, to.Type) == ConversionKind.Refused)
-                why = $"{from.Text} never converts to it, so every call that returns a row there fails (11538)";
-            else if ((from.IsString || from.IsBinary) && (to.IsString || to.IsBinary))
-                why = !to.IsMax && (from.IsMax || to.Length < from.Length) ? $"a value of {from.Text} is cut short" : null;
-            else if (!Conversions.Converts(Operand.OfType(from), to))
-                why = $"a value of {from.Text} may not fit, so {(WrittenAsStar(from, to) ? "it is written *" : "the call fails (8114)")}";
+            if (SentConversion.IsRefused(from, to))
+                why = sent.MayBeConstantNull ? null : $"{from.Text} doesn't convert to it without a CAST, so a call that returns it as {from.Text} fails, even with no rows (11538)";
+            else if (SentConversion.Cuts(from, to))
+                why = $"a value of {sent.Text} is cut short";
+            else if (declared.Sent is { } holds && SentConversion.BytesThatCut(sent, holds) is { } bytes)
+                why = $"a value of {sent.Text} may be cut short, since a character may take {bytes} bytes in the declared column's collation";
+            else if (to.Type == BuiltInType.Xml && (from.IsString || from.IsBinary))
+                why = $"a value of {from.Text} may not be well-formed XML, which fails the call";
+            else if (SqlTypes.IsModelled(from.Type) && SentConversion.NotFitting(from, to) is { } error)
+                why = $"a value of {from.Text} may not fit, so {(WrittenAsStar(from, to) ? "it is written *" : $"the call fails ({error})")}";
         }
 
         if (why is null && declared.NullableBecause.Count == 0 && returned.NullableBecause.Count > 0)

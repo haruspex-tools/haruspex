@@ -76,6 +76,31 @@ public partial class MaskingTests
         Assert.NotEmpty(Field(doc, "seen").NullableBecause);
     }
 
+    // Observed in Isnull_is_masked_by_its_second_argument_even_where_the_first_is_json_never_null.
+    [Theory]
+    [InlineData("ISNULL(JSON_OBJECT('z': j.id), {0})")]
+    [InlineData("ISNULL(JSON_ARRAY(j.id), {0})")]
+    [InlineData("ISNULL((SELECT j.id FOR JSON PATH), {0})")]
+    [InlineData("ISNULL(CAST(JSON_OBJECT('z': j.id) AS nvarchar(max)), {0})")]
+    [InlineData("JSON_OBJECT('x': ISNULL(JSON_OBJECT('z': j.id), {0}))")]
+    [InlineData("JSON_ARRAY(ISNULL(j.p, {0}))")]
+    [InlineData("JSON_QUERY(ISNULL(JSON_OBJECT('z': j.id), {0}))")]
+    public void An_isnull_of_json_never_null_is_masked_by_its_second_argument(string expression)
+    {
+        Assert.Null(Content("j.masked", SessionOptions.NotKnown));
+        Assert.NotNull(Content("j.plain", SessionOptions.NotKnown));
+        Assert.NotNull(Content("j.masked", new SessionOptions(Unmask: true)));
+
+        IrType? Content(string second, SessionOptions session)
+        {
+            var doc = Procedure(
+                $"SELECT {string.Format(System.Globalization.CultureInfo.InvariantCulture, expression, second)} AS v FROM clinic.j AS j;",
+                session,
+                ("j.sql", "CREATE TABLE clinic.j (id int NOT NULL PRIMARY KEY, p json NOT NULL, masked varchar(9) MASKED WITH (FUNCTION = 'default()') NOT NULL, plain varchar(9) NOT NULL);"));
+            return (Field(doc, "v").Type as IrJsonText)?.Content;
+        }
+    }
+
     [Fact]
     public void A_mask_added_by_alter_column_masks_the_column_and_leaves_the_table_as_it_is()
     {

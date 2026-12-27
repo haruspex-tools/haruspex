@@ -61,7 +61,6 @@ public class ScannedReadTests
     [InlineData("FORCESCAN", false)]
     [InlineData("FORCESEEK(ix_qty (qty))", false)]
     [InlineData("INDEX(uq_stock)", true)]
-    [InlineData("INDEX(UQ_Stock)", true)]
     [InlineData("FORCESEEK(uq_stock (code))", true)]
     [InlineData("FORCESEEK, INDEX(uq_stock)", true)]
     [InlineData("FORCESEEK", true)]
@@ -72,6 +71,30 @@ public class ScannedReadTests
     [InlineData("FORCESCAN, SERIALIZABLE", true)]
     [InlineData("INDEX(ix_qty), READCOMMITTEDLOCK", false)]
     public void A_hint_on_the_table_that_scans_it_leaves_no_key(string hint, bool bounded) => Bounded(bounded, $"SELECT s.qty FROM dbo.stock AS s WITH ({hint}) WHERE s.code = @code;");
+
+    /// <summary>Where case counts, the index a hint names in another case is another index, here one that a scan reads.</summary>
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AS", "uq_stock", true)]
+    [InlineData("Latin1_General_100_CI_AS", "UQ_Stock", true)]
+    [InlineData("Latin1_General_100_CS_AS", "uq_stock", true)]
+    [InlineData("Latin1_General_100_CS_AS", "UQ_Stock", false)]
+    [InlineData(null, "uq_stock", true)]
+    [InlineData(null, "UQ_Stock", false)]
+    public void A_hint_names_a_key_s_index_only_as_the_collation_compares_the_two(string? collation, string index, bool bounded)
+    {
+        foreach (var body in new[]
+        {
+            "SELECT s.qty FROM dbo.stock AS s WITH (INDEX({0})) WHERE s.code = @code;",
+            "SELECT h.qty FROM dbo.hinted_here AS h WHERE h.code = @code;",
+            "SELECT p.id, (SELECT s.qty FROM dbo.stock AS s WITH (INDEX({0})) WHERE s.code = @code) AS qty FROM dbo.pick AS p WHERE p.id = 1;",
+            "SELECT p.id, s.qty FROM dbo.pick AS p LEFT JOIN dbo.stock AS s WITH (INDEX({0})) ON s.code = p.code WHERE p.id = 1;",
+        })
+        {
+            var document = InferProcedure.InferUnder(collation, "dbo.p", ("tables.sql", Tables), ("view.sql", $"CREATE VIEW dbo.hinted_here AS SELECT s.code, s.qty FROM dbo.stock AS s WITH (INDEX({index}));"), ("p.sql", "CREATE PROCEDURE dbo.p @code int AS\n" + body.Replace("{0}", index, StringComparison.Ordinal)));
+
+            Assert.True((bounded ? IrCardinality.AtMostOne : IrCardinality.Many) == document.Objects[0].Results![^1].Cardinality, body);
+        }
+    }
 
     [Theory]
     [InlineData("INNER HASH JOIN", "", false)]

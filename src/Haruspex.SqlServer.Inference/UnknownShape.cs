@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference;
 
@@ -19,4 +20,10 @@ internal sealed record UnknownShape(IrUnknownReason Reason, string Detail, Sourc
 
     /// <summary>Whether it is a document that isn't known to be JSON, so that its reason already says what to write instead.</summary>
     public bool IsWrittenRaw { get; init; }
+
+    /// <summary>
+    /// The system CLR type it is of, whose methods are known (<see cref="TypeMethods.Of"/>); null for any other. It is of the value of that type itself, and not of what an expression
+    /// makes of it, which gives the same shape as its reason (<see cref="Value.AsOperand"/>).
+    /// </summary>
+    public string? ClrType { get; init; }
 }

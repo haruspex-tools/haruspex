@@ -6,7 +6,7 @@ namespace Haruspex.SqlServer.Semantics;
 
 /// <summary>
 /// Why SQL Server surely refuses to create a view, function, procedure or trigger as the project writes it: the error it gives and
-/// what creates the object instead, each observed (<c>BindingObservationTests.RefusedObjects</c>). Such an object never exists, so
+/// what creates the object instead, each observed (<c>RefusedObjectObservationTests</c>). Such an object never exists, so
 /// what reads it is unknown, and the project is warned of it (decision 0225).
 /// </summary>
 /// <remarks>
@@ -44,6 +44,9 @@ public sealed record ModuleRefusal(string Why, string Remedy)
 
     /// <summary>Whether it is a <c>WITH</c> that names a CTE twice (239), which a module created all the same fails at.</summary>
     public bool RepeatsCte { get; init; }
+
+    /// <summary>Whether SQL Server refuses the module for it whatever tables and views the module names, there or not: it gives the error before it resolves them.</summary>
+    public bool OverMissingNames { get; init; }
 
     /// <summary>What a module the server creates all the same fails when it reaches: <c>its WITH</c>, or the statement.</summary>
     public string Reached => RepeatsCte ? "its WITH" : $"the statement at {Statement}";
@@ -171,6 +174,15 @@ public sealed record ModuleRefusal(string Why, string Remedy)
             : new($"{place} has {clause} on one query of a set operation, which SQL Server refuses (error 1086)", $"select that query's document as a value instead, SELECT (SELECT … {clause} …) AS document");
     }
 
+    /// <summary>What refuses a module, as SQL Server parses it, for a document where rows are taken (6819 for XML, 13602 for JSON, <see cref="Semantics.DocumentForRows"/>).</summary>
+    /// <param name="place">What has the clause, such as <c>a cursor's query</c>.</param>
+    /// <param name="xml">Whether it is <c>FOR XML</c>.</param>
+    public static ModuleRefusal DocumentForRows(string place, bool xml)
+    {
+        var clause = xml ? "FOR XML" : "FOR JSON";
+        return new($"it has {clause} on {place}, which SQL Server refuses (error {(xml ? 6819 : 13602)})", $"remove it, or select the document as a value instead, SELECT (SELECT … {clause} …) AS document");
+    }
+
     /// <summary>What refuses a module, as SQL Server parses it, for a <c>WITH</c> on a <c>SELECT</c> of values alone (422, <see cref="ConstantSelect"/>).</summary>
     /// <param name="name">The first CTE it defines.</param>
     public static ModuleRefusal UnreadCte(string name)
@@ -188,6 +200,12 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// <param name="place">What is wrong with where it stands, such as <c>closes a cursor's query</c>.</param>
     /// <param name="error">The error the server gives there.</param>
     public static ModuleRefusal Browse(string place, int error) => new($"its FOR BROWSE {place}, which SQL Server refuses (error {error})", "remove FOR BROWSE");
+
+    /// <summary>What refuses a module, as SQL Server parses it, for a subquery where none may be (<see cref="MisplacedSubquery"/>).</summary>
+    /// <param name="clause">What holds it, such as <c>PRINT</c>.</param>
+    /// <param name="error">The error the server gives there.</param>
+    /// <param name="remedy">What to write instead.</param>
+    public static ModuleRefusal Subquery(string clause, int error, string remedy) => new($"its {clause} has a subquery, which SQL Server refuses (error {error})", remedy);
 
     /// <summary>
     /// What refuses a module for a derived table or CTE, in the order SQL Server checks them (observed:
@@ -266,8 +284,10 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// A name as a message shows it: without the trailing spaces SQL Server ignores in it, as <see cref="CommonTables.Repeated"/>
     /// shows a CTE's, and in brackets where what is left starts or ends with white space, which would otherwise not be seen.
     /// </summary>
-    internal static string Shown(string name)
+    /// <param name="name">The name.</param>
+    public static string Shown(string name)
     {
+        ArgumentNullException.ThrowIfNull(name);
         var trimmed = name.TrimEnd(' ');
         return trimmed.Length > 0 && !char.IsWhiteSpace(trimmed[0]) && !char.IsWhiteSpace(trimmed[^1]) ? trimmed : $"[{trimmed.Replace("]", "]]", StringComparison.Ordinal)}]";
     }

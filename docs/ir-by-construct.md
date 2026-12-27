@@ -140,9 +140,9 @@ README):
   the inference reference, "Refinement". A `FOR JSON` subquery that is not null has at least one item,
   since over no rows it is NULL, not `[]`.
 - **Changes after a definition withdraw claims.** A table altered (other than by adding or checking
-  constraints) or dropped after its `CREATE TABLE` becomes unknown (`unsupported-source`), and a procedure
-  altered or dropped by another script than its definition has unknown results (`redefined`), because which
-  definition applies depends on the order scripts run. Within one script, the definition that stands is read. A CLR procedure's results are unknown (`external-code`).
+  constraints) or dropped after its `CREATE TABLE` becomes unknown (`redefined`), as does what a procedure, function or view
+  altered or dropped by another script than its definition returns, because haruspex doesn't apply the change, and which
+  script runs first isn't known. Within one script, the definition that stands is read. A CLR procedure's results are unknown (`external-code`).
 - **Live JSON versus JSON text.** A `FOR JSON` subquery with its array wrapper, a JSON constructor, `json_query`
   over any JSON, and a value of the native `json` type nest as JSON, in `FOR JSON` and in the constructors, also
   through a scalar subquery. Any other string is escaped as text, even one holding JSON: a `FOR JSON` subquery
@@ -213,7 +213,9 @@ What each constructor gives, every rule observed on SQL Server 2025 RTM-CU10 and
   same strings for `date`, `time(n)`, `datetime2(n)`, `datetimeoffset(n)`, `datetime`, `smalldatetime` and
   `uniqueidentifier`, `true`/`false` for `bit`, decimals and money with their scale, `bigint` in full, `char(n)`
   padded. A value keeps its facets while it passes through unchanged.
-- `RETURNING json` changes the value's SQL type (`json` rather than `nvarchar(max)`), not what is written.
+- A constructor is of the SQL type `json`, not `nvarchar(max)`, where it says `RETURNING json` or any value given to it is of that type.
+  That changes nothing of what is written, but it does change how a choice over the constructor nests
+  ("Expressions, table-valued functions and read-uncommitted", below).
 - **Availability:** `json_object` and `json_array` exist from SQL Server 2022, `json_arrayagg`, `json_objectagg` and
   the `json` type from SQL Server 2025 and Azure SQL. Since haruspex does not yet know the target's version, it types
   them whatever the target; a procedure using one the target lacks fails when it is created.
@@ -366,6 +368,9 @@ For the IR:
   sound but named the wrong cause. No seed can reach it, as for `arithmetic-overflow`.
 - A branch knows its condition: in `CASE WHEN x IS NULL THEN 0 ELSE x END` the `ELSE`'s `x` is never null, whatever made it
   nullable (a column, an outer join, a `ROLLUP`), so the `CASE` is not.
+- **A choice of the type `json`** (a `CASE`, `IIF`, `COALESCE` or `UNION ALL` with any result of that SQL type) is JSON where it nests, of what
+  its results hold, where each is JSON or NULL. Beside text that may not be JSON, or where a result only may be of the type, it is
+  unknown (`unsupported-expression`), and a `CHOOSE` is too. The two points below are about JSON held as text.
 - `COALESCE` over JSON is `json-text` wherever it nests, its `content` what the arguments hold (a fallback `'[]'` removes the
   array's `minItems`, `'{}'` adds the empty object as a variant of a `union`); `ISNULL` over JSON is JSON where it nests, with
   the same content, and never null with a literal fallback. A `CASE`, `IIF`, `CHOOSE` or `NULLIF` over live JSON is unknown

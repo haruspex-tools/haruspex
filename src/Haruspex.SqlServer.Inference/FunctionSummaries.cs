@@ -310,7 +310,8 @@ internal sealed class FunctionSummaries
             return HoldsAnyJson(resolved) ? declaredOnly with { Content = new NeverShape(at) } : declaredOnly;
 
         var parameters = function.Parameters.ToEquatableMap(p => new LocalName(p.Name), p => Parameter(p, nullOnNull, summaries.DeclaredParameters.Content(p, function.Span)));
-        var value = new Typer(model, function.Span, SchemaSearch.Within(function), summaries, parameters, function.AnsiNullsOff, uncommitted).Return(expression, function.Parameters);
+        var typer = new Typer(model, function.Span, SchemaSearch.Within(function), summaries, parameters, function.AnsiNullsOff, uncommitted);
+        var value = typer.HeldInJson(typer.Return(expression, function.Parameters), returnsJson);
 
         var content = !HoldsAnyJson(resolved) ? null : value switch
         {
@@ -341,13 +342,13 @@ internal sealed class FunctionSummaries
         if (content is not null)
         {
             return Typer.WithDefault(parameter, json
-                ? new Value(content, because, IsLiveJson: true) { IsLongJson = true }
+                ? new Value(content, because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true }
                 : Value.Computed(new JsonTextShape(content) { Text = SqlTypes.ToConvertedShape(model, type, at) as ScalarShape }, because));
         }
 
         // A json value nests as JSON (observed for variables and columns), and its shape is in the data.
         return json
-            ? new Value(new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"{parameter.Name} is a json parameter: its shape is in the data.", at), because, IsLiveJson: true) { IsLongJson = true }
+            ? new Value(new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"{parameter.Name} is a json parameter: its shape is in the data.", at), because, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true }
             : Value.Computed(SqlTypes.ToConvertedShape(model, type, at), because);
     }
 

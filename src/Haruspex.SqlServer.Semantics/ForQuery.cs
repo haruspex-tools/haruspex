@@ -5,9 +5,10 @@ namespace Haruspex.SqlServer.Semantics;
 
 /// <summary>A query that <c>FOR XML</c> or <c>FOR JSON</c> closes, whose text SQL Server checks as it creates the module.</summary>
 /// <param name="Syntax">The query the clause closes, as written.</param>
-/// <param name="Query">It without parentheses.</param>
+/// <param name="Query">It without parentheses, or the first query of a statement's own set operation (<paramref name="Combined"/>).</param>
 /// <param name="Relation">The derived table or CTE it is, such as <c>derived table j</c>; null for any other place.</param>
-public sealed record ForQuery(QueryExpression Syntax, QuerySpecification Query, string? Relation)
+/// <param name="Combined">Whether the clause closes a set operation, which only a statement's own can.</param>
+public sealed record ForQuery(QueryExpression Syntax, QuerySpecification Query, string? Relation, bool Combined)
 {
     /// <summary>The clause.</summary>
     public ForClause Clause => Syntax.ForClause;

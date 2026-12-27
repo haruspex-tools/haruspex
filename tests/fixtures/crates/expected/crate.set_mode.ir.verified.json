@@ -82,6 +82,23 @@
               "at": "procedures/set_mode.sql:4:30",
               "detail": "JSON_VALUE(@options, 'strict $.mode') reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "json-value",
+              "type": {
+                "kind": "string",
+                "sql": "nvarchar(4000)",
+                "maxLength": {
+                  "value": 4000,
+                  "unit": "utf16",
+                  "from": {
+                    "engine": "JSON_VALUE"
+                  }
+                }
+              },
+              "certain": true
+            }
           ]
         },
         {

@@ -25,7 +25,7 @@ internal sealed partial class Typer
         var type = SyntaxReader.Type(target);
         if (type is not { Kind: SqlTypeKind.BuiltIn } || ParsedInto(SchemaRules.ResolveType(model, type)?.Scalar) is not { } to)
             return NotModelled(call, "SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.");
-        var value = Expression(text, scope);
+        var value = AnyLength(text, scope);
         if (value.Shape is UnknownShape)
             return value;
         if (value.IsLiveJson)

@@ -190,12 +190,12 @@ internal sealed partial class Walker
             if (undecided?.ContainsKey(name) != true && summaries.DeclaredParameters.Content(parameter, source) is { } content)
             {
                 start.Add(new(name, WithDefault(parameter, live
-                    ? new Value(content, [.. because], IsLiveJson: true) { IsLongJson = true }
+                    ? new Value(content, [.. because], IsLiveJson: true) { IsLongJson = true, IsTypeJson = true }
                     : Value.Computed(new JsonTextShape(content) { Text = variableShapes[name] as ScalarShape }, because))));
                 continue;
             }
 
-            start.Add(new(name, Value.Computed(variableShapes[name], because, live) with { Pieces = passed?.Pieces, IsLongJson = live && variableShapes[name] is UnknownShape }));
+            start.Add(new(name, Value.Computed(variableShapes[name], because, live) with { Pieces = passed?.Pieces, IsLongJson = live && variableShapes[name] is UnknownShape, IsTypeJson = live ? variableShapes[name] is UnknownShape : null }));
         }
 
         body = statements;
@@ -206,7 +206,7 @@ internal sealed partial class Walker
             variableShapes[name] = typer.DeclaredShape(variable.Type, variable.At, name, out var live);
 
             // A variable holds NULL until it is assigned.
-            start.Add(new(name, Value.Computed(variableShapes[name], Because(IrNullRule.Variable, name, variableShapes[name]), live) with { IsLongJson = live && variableShapes[name] is UnknownShape }));
+            start.Add(new(name, Value.Computed(variableShapes[name], Because(IrNullRule.Variable, name, variableShapes[name]), live) with { IsLongJson = live && variableShapes[name] is UnknownShape, IsTypeJson = live ? variableShapes[name] is UnknownShape : null }));
         }
 
         var tableVariables = declarations.TableVariables.ToDictionary(t => new LocalName(t.Name), typer.TableVariableValues);
@@ -235,6 +235,11 @@ internal sealed partial class Walker
         // A variable set beside a column it can't hold, in a table resolved when the body is compiled, refuses the whole body; the
         // caller says so after the walk, as for a repeated CTE name (Walked.NotCreated).
         var refused = NotCreated(statements);
+
+        // A caller's temporary table, or in a query file any name, spelt another way that may be it.
+        if (SharedSpelling.In(parameters, statements, context.Temps.Select(t => t.Key)) is { } shared)
+            return new Walked(null, [], new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{shared.Why}, and {ResultSets} cannot be listed.", At(shared.At)), declaredUsed) { NotCreated = refused };
+
         var walked = Walk(statements.Statements, initial);
         if (blocker is not null)
             return new Walked(null, [], blocker, declaredUsed) { NotCreated = refused };
@@ -427,6 +432,14 @@ internal sealed partial class Walker
             case SelectStatement { Into: null } forJson when context.Inserting && ForOf(forJson.QueryExpression) is JsonForClause:
                 return Outcome.Ends;
             case InsertStatement { InsertSpecification.InsertSource: ExecuteInsertSource } when context.Inserting:
+                return Outcome.Ends;
+
+            // A SELECT that sets variables and ends in FOR XML or FOR JSON is created in a procedure, and every call of it fails, without reaching
+            // CATCH (6819). A scalar function's gives the variables their values as if it had none where the server writes the function into the query
+            // that calls it (both observed: A_select_that_sets_a_variable_with_a_for_clause_fails_each_call_but_of_an_inlined_function).
+            case SelectStatement { Into: null, QueryExpression: QuerySpecification { ForClause: XmlForClause or JsonForClause, SelectElements: [SelectSetVariable, ..] } } when followsCalls:
+                return Outcome.Ends;
+            case SelectStatement or CreateTableStatement when followsCalls && MakesTwice(statement):
                 return Outcome.Ends;
             case SelectStatement select:
                 return Continue(Select(select, state));
@@ -696,7 +709,7 @@ internal sealed partial class Walker
             return Assigning(Settled(select, state, Assigning, oneRow ? ReadsAnotherAssignment(query) : ReadsWhatItAssigns(select)));
         }
 
-        var result = typer.Result(select, Reading(state))!; // Never null: a SELECT that returns none (INTO, assignments) is read above.
+        var result = typer.Result(select, Reading(state), context.Inserting)!; // Never null: a SELECT that returns none (INTO, assignments) is read above.
         blocker ??= result.ResultsUnknown;
 
         // A row limit of 1 leaves at most one row, of a FOR JSON query's too, whose text then holds that one (observed:
@@ -852,7 +865,7 @@ internal sealed partial class Walker
             values = [.. values.Select((v, i) => end.Json.TryGetValue(new ColumnSlot(variable, table.Columns[i].Name), out var slot) ? slot.Read(v) : v)];
         }
 
-        return new LocalRelationValues([.. table.Columns.Select(c => c.Name)], [.. values], null) { Keys = [.. keys] };
+        return new LocalRelationValues([.. table.Columns.Select(c => c.Name)], [.. values], null) { Keys = [.. keys], Widths = [.. table.Columns.Select(c => typer.DeclaredWidths(c, typer.DatabaseWidths))] };
     }
 
     private SourceLocation At(TSqlFragment fragment) => source.At(fragment);

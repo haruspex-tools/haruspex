@@ -147,6 +147,10 @@ internal static class OpaqueSweep
         "DECLARE @t TABLE (e nvarchar(max) NOT NULL); INSERT @t SELECT {0} FROM dbo.g; SELECT e FROM @t",
         "DECLARE @v nvarchar(max) = (SELECT TOP (1) {0} FROM dbo.g ORDER BY id); SELECT @v AS e",
         "SELECT {0} AS e FROM dbo.g GROUP BY {0}",
+        "FIRST_VALUE({0}) OVER (ORDER BY id)",
+        "LAST_VALUE({0}) OVER (ORDER BY id)",
+        "LAG({0}) OVER (ORDER BY id)",
+        "LEAD({0}, 1, {0}) OVER (ORDER BY id)",
 
         // Converted to json.
         "CAST({0} AS json)",
@@ -166,7 +170,26 @@ internal static class OpaqueSweep
         "JSON_ARRAY({0}, 1)",
         "JSON_ARRAY(NULLIF(id, 1), {0} NULL ON NULL)",
         "JSON_OBJECT('a': {0} ABSENT ON NULL)",
+
+        // Text beside a value of the type json, which the server converts to json, or fails.
+        "COALESCE({0}, 'zz')",
+        "COALESCE(NULLIF(v10, 'ab'), {0})",
+        "CASE WHEN id = 1 THEN {0} ELSE 'zz' END",
+        "CASE WHEN id = 1 THEN 'zz' ELSE {0} END",
+        "IIF(id = 1, {0}, 'zz')",
+        "IIF(1 = 1, N'x', {0})",
+        "IIF(1 = 1, {0}, N'x')",
+        "IIF(1 = 2, {0}, N'x')",
+        "CHOOSE(id, {0}, 'zz')",
+        "CHOOSE(2, {0}, N'x')",
+        "SELECT {0} AS e FROM dbo.g UNION ALL SELECT 'zz'",
     ];
+
+    /// <summary>
+    /// The forms of <see cref="KeepJson"/> that give no row over any operand: each always takes its text, which isn't JSON, so converting it
+    /// to <c>json</c> is an error (13609).
+    /// </summary>
+    public static readonly string[] AlwaysAnError = ["IIF(1 = 1, N'x', {0})", "IIF(1 = 2, {0}, N'x')", "CHOOSE(2, {0}, N'x')"];
 
     /// <summary>What takes the operand, and the operand, with the statement that reads the two as the column <c>e</c>.</summary>
     public sealed record Use(string Taker, string Operand, string Body);

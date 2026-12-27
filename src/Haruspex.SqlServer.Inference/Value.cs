@@ -103,6 +103,8 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         ComputedAgain = original.ComputedAgain;
         IsGraphId = original.IsGraphId;
         IsLongJson = original.IsLongJson;
+        ShortestLength = original.ShortestLength;
+        IsTypeJson = original.IsTypeJson;
         Digits = IntDigits.Unknown;
         Pieces = null;
     }
@@ -127,7 +129,8 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     public EquatableArray<TextPiece>? Pieces { get; init; }
 
     /// <summary>
-    /// For a value read from a masked column, or computed from one, the column (<c>sales.customer.email</c>): a caller without
+    /// For a value read from a masked column, or computed from one, the column, as a message names it (<c>the masked column sales.customer.email</c>), or what can't be read and is
+    /// taken to be masked (<c>Typer.TakenAsMasked</c>): a caller without
     /// <c>UNMASK</c> receives the mask in its place, so it claims no more than <see cref="Masked"/> leaves. Null for any other
     /// value. A fact of its own, joined as either side's: a value of either a masked or an unmasked column may be the mask. Kept by
     /// <c>with</c>, so that a rule that forgets it can't drop it; <see cref="Typer.Expression"/> also masks whatever an expression
@@ -142,6 +145,13 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// stored. A fact of its own, joined as either side's, and kept by <c>with</c>, as <see cref="MaskedBy"/> is.
     /// </summary>
     public ComputedAgain? ComputedAgain { get; init; }
+
+    /// <summary>
+    /// For a string claimed as long as the widest character of a collation that isn't known makes it
+    /// (<c>Typer.ByCharacters</c>), the least length it may have; null for any other. Kept by <c>with</c>: it only holds back a
+    /// warning.
+    /// </summary>
+    public int? ShortestLength { get; init; }
 
     /// <summary>
     /// Whether it is a graph table's id, or computed from one (<c>Typer.GraphIds.cs</c>): JSON that <c>FOR JSON</c> nests as an
@@ -160,6 +170,15 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// </summary>
     public bool IsLongJson { get; init; }
 
+    /// <summary>
+    /// For JSON, whether its SQL type is <c>json</c>, and not a string or a vector: JSON of the type <c>json</c> nests as JSON
+    /// whatever it goes through, and one value of it makes a CASE, a COALESCE, a UNION ALL or a constructor of it <c>json</c> too
+    /// (observed: <c>A_constructor_given_a_json_value_is_json_and_any_other_is_nvarchar_max</c>). Null where no rule said, which claims
+    /// neither. Kept by <c>with</c>, and joined flat. Read through <see cref="Typer"/>'s <c>OfTypeJson</c>, since an unknown value that a rule
+    /// hands back may carry its operand's.
+    /// </summary>
+    public bool? IsTypeJson { get; init; }
+
     /// <summary>Whether it is masked (<see cref="MaskedBy"/>).</summary>
     public bool IsMasked => MaskedBy is not null;
 
@@ -171,7 +190,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// (observed: <c>Json_computed_from_a_masked_column_is_its_mask_and_not_json</c>); unknown JSON stays the unknown it is. Masking
     /// a masked value changes nothing.
     /// </summary>
-    /// <param name="by">The masked column.</param>
+    /// <param name="by">The masked column, as a message names it.</param>
     /// <param name="at">Where the value is read, for an unknown's location.</param>
     public Value Masked(string by, SourceLocation at)
     {
@@ -180,11 +199,12 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
             return Why is not null
                 ? this with { MaskedBy = MaskedBy ?? by, Digits = Digits }
                 : new Value(
-                    new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"This JSON is computed from the masked column {by}, so a caller without UNMASK receives its mask in its place, which is not JSON.", at),
+                    new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"This JSON is computed from {by}, so a caller without UNMASK receives its mask in its place, which is not JSON.", at),
                     NullableBecause,
                     IsLiveJson: true)
                 {
                     MaskedBy = by,
+                    IsTypeJson = IsTypeJson,
                     Digits = Digits,
                 };
         }
@@ -271,12 +291,14 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
             {
                 Digits = IntDigits.Join(a.Digits, b.Digits),
                 IsLongJson = live && a.IsLongJson && b.IsLongJson,
+                IsTypeJson = a.IsTypeJson == b.IsTypeJson ? a.IsTypeJson : null,
             }.MarkedAsEach([a, b]);
         }
 
         return new Value(shape, because, live, a.JsonWhy ?? b.JsonWhy ?? notJson)
         {
             IsLongJson = live && a.IsLongJson && b.IsLongJson,
+            IsTypeJson = a.IsTypeJson == b.IsTypeJson ? a.IsTypeJson : null,
             Digits = IntDigits.Join(a.Digits, b.Digits),
             Pieces = a.Pieces == b.Pieces ? a.Pieces : null,
         };
@@ -443,6 +465,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         && (a.ComputedAgain is null) == (b.ComputedAgain is null)
         && a.IsGraphId == b.IsGraphId
         && a.IsLongJson == b.IsLongJson
+        && a.IsTypeJson == b.IsTypeJson
         && (a.JsonWhy is null) == (b.JsonWhy is null)
         && a.Pieces == b.Pieces
         && a.IsNeverRaw == b.IsNeverRaw
@@ -461,7 +484,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     public static bool Below(Value a, Value b)
     {
         if (!NullReasons.Below(Explained(a), Explained(b)) || !IntDigits.Below(a.Digits, b.Digits) || (b.Pieces is not null && a.Pieces != b.Pieces)
-            || (a.IsMasked && !b.IsMasked) || (a.ComputedAgain is not null && b.ComputedAgain is null))
+            || (b.IsTypeJson is not null && a.IsTypeJson != b.IsTypeJson) || (a.IsMasked && !b.IsMasked) || (a.ComputedAgain is not null && b.ComputedAgain is null))
         {
             return false;
         }

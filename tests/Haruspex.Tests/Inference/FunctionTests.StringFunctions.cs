@@ -8,7 +8,7 @@ public partial class FunctionTests
     public void Trimming_and_case_keep_the_length_and_make_fixed_length_varying()
     {
         // Trimming_and_case_keep_the_strings_length_and_make_a_fixed_length_string_varying.
-        var doc = Procedure("""
+        var doc = NarrowProcedure("""
             SELECT LTRIM(s) AS a1, RTRIM(c) AS a2, TRIM(nc) AS a3, LTRIM(vm) AS a4, UPPER(c) AS a5, LOWER(nc) AS a6, UPPER(nm) AS a7,
                    TRIM('x' FROM s) AS a8, TRIM(N'x' FROM s) AS a9, TRIM(s FROM ns) AS a10, LTRIM(s, N'x') AS a11, UPPER('abc') AS a12, LOWER(status) AS a13
             FROM dbo.t;
@@ -35,7 +35,7 @@ public partial class FunctionTests
     public void Left_right_and_substring_are_as_long_as_a_literal_length_allows_and_null_when_an_argument_is()
     {
         // Left_right_and_substring_are_as_long_as_a_literal_length_allows.
-        var doc = Procedure("""
+        var doc = NarrowProcedure("""
             SELECT LEFT(s, 3) AS b1, LEFT(c, 2) AS b2, RIGHT(nc, n) AS b3, SUBSTRING(s, 9, 3) AS b4, SUBSTRING(s, 1, 20) AS b5, SUBSTRING(nm, 1, 2) AS b6,
                    LEFT(vm, 5) AS b7, LEFT(s, 0) AS b8, LEFT(s, v) AS b9, SUBSTRING(s, v, 2) AS b10, LEFT(s, (4)) AS b11,
                    LEFT(s, 1 + 1) AS b12, LEFT(s, 2.7) AS b13

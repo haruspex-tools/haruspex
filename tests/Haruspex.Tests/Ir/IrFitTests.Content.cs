@@ -375,6 +375,33 @@ public partial class IrFitTests
     }
 
     /// <summary>
+    /// The same where the procedure also reads the key as another type: a declared number or boolean that either read keeps is taken, and one that neither
+    /// does is undecided, as the generated schema refuses it.
+    /// </summary>
+    [Theory]
+    [InlineData("""{ "type": "boolean" }""", "int", 3)]
+    [InlineData("""{ "type": "boolean" }""", "bit", null)]
+    [InlineData("""{ "type": "number" }""", "int", 3)]
+    [InlineData("""{ "type": "number" }""", "float", null)]
+    [InlineData("""{ "type": "integer", "minimum": -100000, "maximum": 100000 }""", "int", null)]
+    [InlineData("""{ "type": "integer", "minimum": -100000, "maximum": 100000 }""", "smallint", 3)]
+    [InlineData("""{ "type": "integer", "minimum": -100000, "maximum": 100000 }""", "uniqueidentifier", 3)]
+    public void A_declared_number_or_boolean_the_procedure_now_reads_as_shorter_text_and_as_another_type_is_held_to_both(string declared, string other, int? limit)
+    {
+        var schema = $$"""{ "type": "object", "properties": { "speed": {{declared}} } }""";
+
+        var findings = Content(Quoted(schema), Crate($"""
+            CREATE PROCEDURE crate.quote @options nvarchar(max), @more bit = 0 AS
+            SELECT speed FROM OPENJSON(@options) WITH (speed varchar(3) '$.speed');
+            IF @more = 1 SELECT speed FROM OPENJSON(@options) WITH (speed {other} '$.speed');
+            """));
+
+        Assert.Equal(
+            limit is null ? [] : [$"ignored: crate.quote parameters[\"@options\"]<json>.speed: can't be shown either way to take what was sent | the procedure now reads it as text of at most {limit}, which cuts a longer number or boolean without an error"],
+            findings);
+    }
+
+    /// <summary>
     /// A strict read the baseline makes under <c>WHERE 1 = 1</c> isn't counted certain to run, so its key is optional, but marked
     /// as one a strict read may require, and a null row as one it may fail on: the baseline's procedure failed on a value without
     /// the key too (observed), so the candidate's requiring it is undecided, not refused, naming why.
@@ -393,6 +420,27 @@ public partial class IrFitTests
             "ignored: crate.count_lines parameters[\"@lines\"]<json>[]: can't be shown either way to take what was sent | a strict read the baseline's procedure makes would fail on a null item, where none is certain to run, so it isn't shown that it took one",
             findings);
         Assert.DoesNotContain(findings, f => f.StartsWith("refused:", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Null at a key the database now refuses it at, where the baseline reads the key strict and isn't certain to: undecided where that read may have failed on null
+    /// too, as a <c>WITH</c> column of a <c>json</c> parameter does and any path through the key, and refused where it gave NULL, as a string's column does.
+    /// </summary>
+    [Theory]
+    [InlineData("json", "json", "'strict $.sku'", "sku", true)]
+    [InlineData("nvarchar(max)", "json", "'strict $.sku'", "sku", false)]
+    [InlineData("nvarchar(max)", "nvarchar(max)", "'strict $.item.sku'", "item", true)]
+    [InlineData("json", "json", "'$.sku'", "sku", false)]
+    public void Null_at_a_key_is_undecided_only_where_the_baseline_s_strict_read_may_have_failed_on_it(string was, string now, string path, string key, bool undecided)
+    {
+        static string Lines(string type, string path, string filter) =>
+            $"CREATE PROCEDURE crate.count_lines @lines {type} AS SELECT sku FROM OPENJSON(@lines) WITH (sku varchar(20) {path}){filter};";
+
+        var findings = Content(Crate(Lines(was, path, " WHERE 1 = 1")), Crate(Lines(now, path.Replace("'$", "'strict $", StringComparison.Ordinal), "")));
+
+        var place = $"crate.count_lines parameters[\"@lines\"]<json>[].{key}: ";
+        Assert.True(undecided == findings.Any(f => f.StartsWith($"ignored: {place}can't be shown either way", StringComparison.Ordinal)), string.Join("\n", findings));
+        Assert.Equal(!undecided, findings.Any(f => f.StartsWith($"refused: {place}", StringComparison.Ordinal) && f.Contains(":null}", StringComparison.Ordinal)));
     }
 
     /// <summary>The same key read lax in the baseline: nothing marks it, so the strict read that is now certain is refused, as before.</summary>

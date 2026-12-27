@@ -157,6 +157,16 @@ public class ConfigReaderTests
     }
 
     [Fact]
+    public void The_catalog_s_collation_is_read_where_it_is_one_a_database_can_have()
+    {
+        Assert.All(CatalogCollations.Values, name => Assert.Equal(name, Read($$"""{ "catalogCollation": "{{name}}" }""").Expected().CatalogCollation));
+        Assert.Null(Read("{}").Expected().CatalogCollation);
+
+        var wrong = Read("""{ "catalogCollation": "Latin1_General_100_CS_AS" }""");
+        Assert.Contains("must be \"DATABASE_DEFAULT\" or \"SQL_Latin1_General_CP1_CI_AS\" or \"Latin1_General_100_CI_AS_KS_WS_SC\"", Assert.Single(wrong.Diagnostics).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_compatibility_level_is_read_where_it_is_one_the_server_supports()
     {
         Assert.Equal([100, 110, 120, 130, 140, 150, 160, 170], HaruspexConfig.CompatibilityLevels);
@@ -383,8 +393,8 @@ public class ConfigReaderTests
     {
         // The file as a whole, and its settings' types.
         { "[]", "haruspex.json:1:1: error HAR3005: must be an object." },
-        { """{ "colour": "red" }""", "haruspex.json:1:3: error HAR3004: colour: unknown setting \"colour\". The settings here are $schema, source, baseline, references, builds, collation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge." },
-        { """{ "include": ["sales.*"] }""", "haruspex.json:1:3: error HAR3004: include: unknown setting \"include\". The settings here are $schema, source, baseline, references, builds, collation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge." },
+        { """{ "colour": "red" }""", "haruspex.json:1:3: error HAR3004: colour: unknown setting \"colour\". The settings here are $schema, source, baseline, references, builds, collation, catalogCollation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge." },
+        { """{ "include": ["sales.*"] }""", "haruspex.json:1:3: error HAR3004: include: unknown setting \"include\". The settings here are $schema, source, baseline, references, builds, collation, catalogCollation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge." },
         { """{ "$schema": 1 }""", "haruspex.json:1:14: error HAR3005: $schema: must be a string." },
         { """{ "source": "" }""", "haruspex.json:1:13: error HAR3005: source: must not be empty." },
         { """{ "baseline": "" }""", "haruspex.json:1:15: error HAR3005: baseline: must not be empty." },

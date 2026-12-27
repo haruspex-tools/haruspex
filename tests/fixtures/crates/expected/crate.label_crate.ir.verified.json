@@ -102,6 +102,25 @@
               "at": "procedures/label_crate.sql:6:6",
               "detail": "OPENJSON(@label) WITH (label varchar(10) COLLATE Latin1_General_100_CI_AS_SC_... reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(10)",
+                "maxLength": {
+                  "value": 10,
+                  "unit": "bytes",
+                  "encoding": "utf-8",
+                  "from": {
+                    "type": "varchar(10)"
+                  }
+                }
+              },
+              "collation": "Latin1_General_100_CI_AS_SC_UTF8",
+              "certain": true
+            }
           ]
         }
       ]
@@ -144,6 +163,25 @@
               "rule": "parameter",
               "at": "procedures/label_crate.sql:6:6",
               "detail": "OPENJSON(@label) WITH (label varchar(10) COLLATE Latin1_General_100_CI_AS_SC_... reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(10)",
+                "maxLength": {
+                  "value": 10,
+                  "unit": "bytes",
+                  "encoding": "utf-8",
+                  "from": {
+                    "type": "varchar(10)"
+                  }
+                }
+              },
+              "collation": "Latin1_General_100_CI_AS_SC_UTF8",
+              "certain": true
             }
           ]
         }

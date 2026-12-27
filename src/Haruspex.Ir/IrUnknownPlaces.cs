@@ -1,3 +1,5 @@
+using Haruspex.Collections;
+
 namespace Haruspex.Ir;
 
 /// <summary>
@@ -39,26 +41,65 @@ public static class IrUnknownPlaces
         return reached.Count > 0 && reached.All(t => t is not IrUnknownType);
     }
 
+    /// <summary>Whether an unknown is of its object's results or of a place in them, and not of a parameter.</summary>
+    public static bool InResults(IrUnknown unknown)
+    {
+        ArgumentNullException.ThrowIfNull(unknown);
+        return InResults(unknown.Path);
+    }
+
+    /// <summary>Whether an unknown is in the type of a recursive function, which every object whose results reach it shares.</summary>
+    public static bool IsShared(IrUnknown unknown)
+    {
+        ArgumentNullException.ThrowIfNull(unknown);
+        return IsShared(unknown.Path);
+    }
+
+    /// <summary>
+    /// Whether a path is an object's results or a place in them, as an unknown's or a claim's path writes it. A place in the type of a
+    /// recursive function the results reach (<see cref="IrPathShared"/>) is one too.
+    /// </summary>
+    internal static bool InResults(string path) => path == "results" || path.StartsWith("results[", StringComparison.Ordinal) || IsShared(path);
+
+    /// <summary>Whether a path is in the type of a recursive function, which begins with the function's name and not with the results.</summary>
+    internal static bool IsShared(string path) => path.StartsWith('<');
+
+    /// <summary>
+    /// Whether what <paramref name="rest"/> reaches from <paramref name="type"/> rests on an unknown: a type there is unknown, or the reasons that it
+    /// may be null name one (decision 0223). False where the path reaches nothing.
+    /// </summary>
+    internal static bool RestsOnUnknown(IReadOnlyDictionary<string, IrObjectType> types, IrType type, IReadOnlyList<IrPathSegment> rest) =>
+        Places(types, type, [], rest).Any(p => p.Type is IrUnknownType || p.NullableBecause.Any(b => b.Rule == IrNullRule.Unknown));
+
     /// <summary>The types <paramref name="rest"/> reaches from <paramref name="type"/>: each variant of a union, which share a path.</summary>
-    private static List<IrType> At(IReadOnlyDictionary<string, IrObjectType> types, IrType type, List<IrPathSegment> rest)
+    internal static List<IrType> At(IReadOnlyDictionary<string, IrObjectType> types, IrType type, IReadOnlyList<IrPathSegment> rest) =>
+        [.. Places(types, type, [], rest).Select(p => p.Type)];
+
+    /// <summary>As <see cref="At"/>, each type with why a value there may be null.</summary>
+    private static IEnumerable<(IrType Type, EquatableArray<IrNullReason> NullableBecause)> Places(
+        IReadOnlyDictionary<string, IrObjectType> types, IrType type, EquatableArray<IrNullReason> because, IReadOnlyList<IrPathSegment> rest)
     {
         if (type is IrUnion union)
-            return [.. union.Variants.SelectMany(v => At(types, v, rest))];
+            return union.Variants.SelectMany(v => Places(types, v, because, rest));
         if (rest.Count == 0)
-            return [type];
+            return [(type, because)];
 
-        var next = rest[1..];
-        return (rest[0], type) switch
+        IrPathSegment[] next = [.. rest.Skip(1)];
+        return Step(types, type, because, rest[0]).SelectMany(p => Places(types, p.Type, p.NullableBecause, next));
+    }
+
+    /// <summary>What one segment reaches from <paramref name="type"/>, which isn't a union, with why a value there may be null.</summary>
+    internal static IEnumerable<(IrType Type, EquatableArray<IrNullReason> NullableBecause)> Step(
+        IReadOnlyDictionary<string, IrObjectType> types, IrType type, EquatableArray<IrNullReason> because, IrPathSegment segment) => (segment, type) switch
         {
-            (IrPathItems, IrArray array) => At(types, array.Items, next),
-            (IrPathValues, IrRecord record) => At(types, record.Values, next),
-            (IrPathJson, IrJsonText { Content: { } content }) => At(types, content, next),
-            (IrPathIndex { Index: var i }, IrTuple tuple) when i < tuple.Items.Count => At(types, tuple.Items[i].Type, next),
+            (IrPathItems, IrArray array) => [(array.Items, array.ItemsNullableBecause)],
+            (IrPathValues, IrRecord record) => [(record.Values, record.ValuesNullableBecause)],
+            (IrPathJson, IrJsonText { Content: { } content }) => [(content, because)],
+            (IrPathIndex { Index: var i }, IrTuple tuple) when i < tuple.Items.Count => [(tuple.Items[i].Type, tuple.Items[i].NullableBecause)],
             (IrPathKey { Key: var key }, IrRef reference) when types.TryGetValue(reference.Name, out var obj) =>
-                [.. obj.Fields.Where(f => f.Name == key).SelectMany(f => At(types, f.Type, next))],
+                obj.Fields.Where(f => f.Name == key).Select(f => (f.Type, f.NullableBecause)),
             (IrPathColumn { Position: var position }, IrRef reference) when types.TryGetValue(reference.Name, out var obj) && position <= obj.Fields.Count =>
-                At(types, obj.Fields[position - 1].Type, next),
+                [(obj.Fields[position - 1].Type, obj.Fields[position - 1].NullableBecause)],
             _ => [],
         };
-    }
 }

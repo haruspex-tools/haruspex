@@ -45,7 +45,7 @@ internal sealed partial class Typer
                 : InlinedVariable.MayFold;
         }
 
-        summaries.Inlined = given;
+        summaries.Inlined = new InlinedBody(given);
         try
         {
             return !NeverFolded(returned);
@@ -62,7 +62,7 @@ internal sealed partial class Typer
     /// </summary>
     private InlinedVariable InlinedAs(VariableReference variable) =>
         summaries.Inlined is not { } inlined ? InlinedVariable.NeverFolded
-        : inlined.TryGetValue(new LocalName(variable.Name), out var given) ? given
+        : inlined.Parameters.TryGetValue(new LocalName(variable.Name), out var given) ? given
         : InlinedVariable.MayFold;
 
     /// <summary>

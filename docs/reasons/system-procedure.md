@@ -8,7 +8,7 @@ A system procedure (`sp_…`, `xp_…`), whose results are SQL Server's own. A p
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, declare the results in the config file's `"results"`. For one value left unknown by it, override its type under `"paths"` in the config file, with `"type"` and `"import"`.
 
 ## What it rests on
 

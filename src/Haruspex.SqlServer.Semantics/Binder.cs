@@ -332,6 +332,10 @@ public sealed partial class Binder
                 case TableTarget { Table: var table }:
                     columns.AddRange(Starred(table).Select(c => Column(c.Column.Name, table.Columns.Select(t => t.Name), table.Name.ToString(), () => new TableColumn(source, table, c.Column))));
                     break;
+                case RelationTarget { Relation: OpenJsonCall { Columns: { } given } openJson }:
+                    // By position: two of one name are both given (observed: Openjson_gives_two_columns_of_one_name_and_a_name_reads_the_first).
+                    columns.AddRange(given.Select((name, i) => new StarColumn(name, new RelationColumn(source, openJson, i))));
+                    break;
                 case RelationTarget { Relation: PseudoTable { Written: { } written } pseudo }:
                     columns.AddRange(Starred(written).Select(c => Column(c.Column.Name, written.Columns.Select(t => t.Name), pseudo.Name, () => new RelationColumn(source, pseudo, c.Ordinal))));
                     break;

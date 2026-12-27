@@ -26,6 +26,10 @@ public class RedefinitionsTests
         [RedefiningStatement.CreateOrAlterFunction] = "CREATE OR ALTER FUNCTION",
         [RedefiningStatement.UnreadScript] = "a deployment script that can't be read",
         [RedefiningStatement.DropSynonym] = "DROP SYNONYM",
+        [RedefiningStatement.OtherSpelling] = "a statement that may make it again by another spelling of its name",
+        [RedefiningStatement.Rename] = "sp_rename",
+        [RedefiningStatement.Transfer] = "ALTER SCHEMA … TRANSFER",
+        [RedefiningStatement.ChangeOwner] = "sp_changeobjectowner",
     };
 
     public static TheoryData<RedefiningStatement> Statements { get; } = [.. Enum.GetValues<RedefiningStatement>()];

@@ -66,6 +66,7 @@ internal sealed partial class Typer
         return new Value(
             Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(call)}: what AI_GENERATE_EMBEDDINGS holds is its model's answer, which no schema here says.", At(call)),
             [new IrNullReason(IrNullRule.FunctionResult, At(call).ToString())],
-            IsLiveJson: true);
+            IsLiveJson: true)
+        { IsTypeJson = false };
     }
 }

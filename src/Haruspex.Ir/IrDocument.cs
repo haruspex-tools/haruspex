@@ -71,14 +71,14 @@ public sealed record IrDocument(
     /// <summary>
     /// Whether a parameter holds inferred content, or why it isn't inferred, or a number is whole or has a step, or a table type's column
     /// is JSON text, or a value may be null for a key it can't use, or a value or a result is unknown because the database refuses its SQL, or its
-    /// source's or baseline's compatibility level is declared (0.49).
+    /// source's or baseline's compatibility level is declared or collation is given (0.49).
     /// </summary>
     internal bool HoldsInferredContent => FirstInferredContent(this) is not null;
 
     /// <summary>
     /// The path of the first thing 0.49 added that the document holds, or null when it holds none: a parameter's inferred content or
-    /// why it isn't inferred, a key a strict read may require, a whole number, a step, a table type's column of JSON text, a declared
-    /// compatibility level, a reason a key may not be usable, or an unknown whose reason is a refusal.
+    /// why it isn't inferred, a key a strict read may require or whose reads are given, a whole number, a step, a table type's column of JSON text, a declared
+    /// compatibility level, a source's collation, a reason a key may not be usable, or an unknown whose reason is a refusal.
     /// </summary>
     internal static string? FirstInferredContent(IrDocument document)
     {
@@ -92,13 +92,16 @@ public sealed record IrDocument(
             }
         }
 
-        // A key a strict read may require is a key of inferred content, so it too is said only in a document labelled 0.49.
+        // A key a strict read may require, and one whose reads are given, is a key of inferred content, so each is said only in a document
+        // labelled 0.49.
         foreach (var (name, type) in document.Types)
         {
             for (var k = 0; k < type.Fields.Count; k++)
             {
                 if (type.Fields[k].MayBeRequired)
                     return $"$.types.{name}.fields[{k}].mayBeRequired";
+                if (type.Fields[k].Reads.Count > 0)
+                    return $"$.types.{name}.fields[{k}].reads";
             }
         }
 
@@ -123,6 +126,13 @@ public sealed record IrDocument(
             return "$.source.compatibilityLevel";
         if (document.Source.Baseline?.CompatibilityLevel is not null)
             return "$.source.baseline.compatibilityLevel";
+
+        // The database's collation (0.49), for the source or its baseline. Why:
+        // docs/decisions/0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md.
+        if (document.Source.Collation is not null)
+            return "$.source.collation";
+        if (document.Source.Baseline?.Collation is not null)
+            return "$.source.baseline.collation";
 
         // A null rule 0.49 added. Why: docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md and
         // docs/decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md.

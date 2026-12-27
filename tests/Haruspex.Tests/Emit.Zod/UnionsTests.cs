@@ -42,6 +42,7 @@ public class UnionsTests
         ["a maximum of code units over one of as many code points"] = (Units(5), Z("string").Then("max", new Number("5"))),
         ["a maximum of code units over an enum value of more, though as many code points"] = (Units(2), Z("enum", new ArrayLiteral([new Text("\U0001F600\U0001F600")]))),
         ["a maximum of code units over a string with no maximum"] = (Units(13), Z("string")),
+        ["a number over a boolean literal"] = (Z("number"), Z("literal", new ZodExpression.Boolean(true))),
         ["a number over a string"] = (Z("number"), Z("string")),
         ["an object over a different object"] = (new Name("ASchema"), new Name("BSchema")),
     };

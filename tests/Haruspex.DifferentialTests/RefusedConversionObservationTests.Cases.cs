@@ -37,6 +37,12 @@ public partial class RefusedConversionObservationTests
     /// <summary>Statements of a procedure and a trigger, after <see cref="Declared"/>.</summary>
     private static readonly string[] Statements =
     [
+        "UPDATE dbo.vw SET id = @g",
+        "INSERT INTO dbo.vw (id) VALUES (@g)",
+        "UPDATE q SET i = @g FROM (SELECT i FROM @t) AS q",
+        "WITH q AS (SELECT i FROM @t) UPDATE q SET i = @g",
+        "WITH q AS (SELECT i FROM @t) INSERT INTO q (i) VALUES (@g)",
+        "SELECT 1 AS z, 1 UNION ALL SELECT @d",
         "SELECT CHOOSE(@d, 1, 2) AS z",
         "UPDATE @t SET i = @g, j = @f % 2",
         "SELECT TRY_CAST(@d AS int) AS z",
@@ -198,7 +204,7 @@ public partial class RefusedConversionObservationTests
         // A column named twice in a list (264), in its place among them.
         "INSERT INTO @t (i, i) SELECT 1, @g",
         "INSERT INTO @t (i, i) SELECT @g, 1",
-        "INSERT INTO @t (i, [I ]) VALUES (1, 2)",
+        "INSERT INTO @t (i, [i ]) VALUES (1, 2)",
         "INSERT INTO @t (i, j, i) VALUES (1, @g, 2)",
         "INSERT INTO @t (i, i, j) VALUES (1, 2, @g)",
         "INSERT INTO @t (i, i) VALUES (1, 2), (@g, 3)",
@@ -341,9 +347,12 @@ public partial class RefusedConversionObservationTests
     /// <summary>
     /// Statements and definitions the server refuses and haruspex says nothing of (docs/decisions/0234, "Left out"): an error it doesn't check, which
     /// comes before the conversion's or in its place; a type or a table it doesn't know; and a name that isn't there, beside which no refusal is sure.
+    /// A column of a table variable named in two cases is refused by a server whose collation ignores case, and no source says it does
+    /// (docs/decisions/0248).
     /// </summary>
     private static readonly string[] Unsaid =
     [
+        "INSERT INTO @t (i, [I ]) VALUES (1, 2)",
         "INSERT INTO dbo.vw (id, id) VALUES (1, 2)",
         "INSERT INTO dbo.syn (id, id) VALUES (1, 2)",
         "WITH q AS (SELECT i FROM @t) INSERT INTO q (i, i) VALUES (1, 2)",
@@ -363,13 +372,10 @@ public partial class RefusedConversionObservationTests
         "SELECT CASE WHEN 1 = 1 THEN 1 WHEN 1 = 2 THEN @d ELSE CAST('/' AS hierarchyid) END AS z",
         "WITH c AS (SELECT 1 AS n UNION ALL SELECT GETDATE() FROM c) SELECT n FROM c",
         "WITH c AS (SELECT 1 AS n UNION ALL SELECT @d FROM c) SELECT n FROM c",
-        "SELECT 1 AS z, 1 UNION ALL SELECT @d",
         "INSERT INTO @t (i, x) SELECT @g",
         "INSERT INTO @t (i, lacking) SELECT @g, @g",
         "UPDATE @t SET i = @g, lacking = 1",
         "UPDATE @t SET lacking = 1, i = @g",
-        "UPDATE dbo.vw SET id = @g",
-        "INSERT INTO dbo.vw (id) VALUES (@g)",
         "INSERT INTO dbo.syn (id) VALUES (@g)",
         "SELECT dbo.f(@g, 1) AS z",
         "SELECT dbo.f() AS z",
@@ -382,9 +388,6 @@ public partial class RefusedConversionObservationTests
         "DECLARE @u TABLE (id int IDENTITY, i int, c AS (i + 1), r rowversion, d datetime);  INSERT INTO @u (r, i) VALUES (1, @g)",
         "DECLARE @u TABLE (id int IDENTITY, i int, c AS (i + 1), r rowversion, d datetime);  INSERT INTO @u (c) VALUES (@g)",
         "DECLARE @u TABLE (id int IDENTITY, i int, c AS (i + 1), r rowversion, d datetime);  INSERT INTO @u VALUES (@g, 1)",
-        "UPDATE q SET i = @g FROM (SELECT i FROM @t) AS q",
-        "WITH q AS (SELECT i FROM @t) UPDATE q SET i = @g",
-        "WITH q AS (SELECT i FROM @t) INSERT INTO q (i) VALUES (@g)",
         "WITH c AS (SELECT 1 AS n UNION ALL SELECT @d UNION ALL SELECT n FROM c) SELECT n FROM c",
         "WITH c AS (SELECT 1 AS n UNION ALL SELECT n FROM c UNION ALL SELECT @d) SELECT n FROM c",
         "MERGE @t AS t USING (SELECT 1 AS k, @g AS g, @f AS f) AS s ON t.k = s.k WHEN MATCHED THEN UPDATE SET lacking = 1, i = s.g;",

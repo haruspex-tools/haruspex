@@ -59,9 +59,9 @@ public class RefusalCheckTests(SqlServerFixture server)
         var results = await ProcedureRunner.RunBatchAsync(session, "EXEC qm.p;");
         var inferred = Inference.Infer(Text, Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N")));
 
-        Assert.Empty(ReturnedTypes.Differences(inferred.Ir!, inferred.Object!, results));
+        Assert.Empty(ReturnedTypes.Differences(inferred.Ir!, inferred.Object!, results, declared: true));
         var wrong = Falsified.WithType(inferred.Ir!, "nvarchar(40)", "nvarchar(39)");
-        var (_, message) = Assert.Single(ReturnedTypes.Differences(wrong, wrong.Objects.Single(), results));
+        var (_, message) = Assert.Single(ReturnedTypes.Differences(wrong, wrong.Objects.Single(), results, declared: true));
         Assert.Contains("results[1][].c1", message, StringComparison.Ordinal);
     }
 

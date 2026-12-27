@@ -15,8 +15,8 @@ documents and conversions it checks as it binds, so they take their place in dec
 **Context.** Each was typed: a procedure returned the row of a `SELECT` the server never compiles, a view its columns over a
 derived table with a `FOR BROWSE`, and only the refused document was unknown beside a procedure's other columns. A value stored where it can't be was seen by
 nothing, and `ISNULL(@n, @json)` was typed as its first argument. Observed on SQL
-Server 2025 at compatibility 100, 160 and 170 (`BindingObservationTests.RefusedParsed.cs`,
-`BindingObservationTests.RefusedDocuments.cs`, `RefusedConversionObservationTests`).
+Server 2025 at compatibility 100, 160 and 170 (`RefusedParseObservationTests.cs`,
+`RefusedDocumentObservationTests.cs`, `RefusedConversionObservationTests`).
 
 **A `SELECT` of values alone.** Not reading the CTE isn't what refuses the statement: `WITH c AS (…) SELECT 5 AS z WHERE 1 = 1`
 doesn't read it, and is created. The server refuses the statement (`Common table expression defined but not used`) when it needs no
@@ -71,7 +71,37 @@ at `CREATE`:
 
 A statement's own document is checked only when it runs: the server creates the procedure, and it fails there
 (`A_statement_s_own_document_is_checked_when_it_runs_and_a_view_s_at_create`). So nothing is warned of, and the result is unknown as
-before. `TYPE` is the exception: `FOR XML AUTO, TYPE` over no table is refused at `CREATE`.
+before. `TYPE` is the exception: a statement's own `FOR XML` with it is checked at `CREATE`, in every mode
+(`A_statement_s_own_document_is_checked_at_create_with_type`).
+
+**What a `FOR XML` writes its document from.** Where the server checks a document at `CREATE`, it checks its columns too
+(`DocumentRefusals`; observed: `RefusedXmlDocumentObservationTests`):
+
+| Mode | Refused | Error |
+|---|---|---|
+| `RAW`, `AUTO` | a column without a name, but for an `xml` one | 6809 |
+| the same | a name twice, compared exactly, but for `xml` columns | 6810 |
+| `RAW`, `EXPLICIT` | a `binary`, `varbinary` or `image` column without `BINARY BASE64` | 6829 |
+| `RAW('')` | any columns without `ELEMENTS`, since the rows have no element | 6864 |
+| `EXPLICIT` | fewer than three columns | 6801 |
+| `PATH` | an attribute after content of its element | 6852 |
+| the same | an attribute twice in one element | 6810 |
+| the same | an attribute of type `xml` | 6851 |
+| `PATH('')` | an attribute of the row, which has no element | 6864 |
+
+- `ELEMENTS` writes each column as an element, which may have any name or none, so 6809, 6810 and 6864 don't apply to `RAW` and `AUTO` with it.
+- The errors come after the query's own and before its relation's columns. `RAW` checks each column's name and type in the columns' order, then the row's
+  element, then the names for one given twice. `PATH` takes the columns one by one: an element stays open until a column of another one comes, and one opened again is a new one
+  (`XmlPathElements`).
+- In `AUTO` a second table's columns go to an element of their own, so a name given twice counts only over one table source or a set operation.
+  Nothing is said there of a binary column, nor of a name after one, since what the server refuses depends on the table's key.
+- Nothing is said where a column's name or type isn't known, as that of an `xml` method isn't here, or where a name isn't a plain XML name: the server has errors of its own for those.
+
+**A document where rows are taken.** `FOR XML` (6819) and `FOR JSON` (13602) on a cursor's query or a `SELECT INTO` are refused as the text is parsed, in the
+text's order with what else is, so over a missing table too (`DocumentForRows`; `A_document_for_a_cursor_or_a_select_into_is_refused`). A `SELECT` that sets
+variables is created with either, and every call of a procedure that has one fails, so the walk ends there. A scalar function with one is read as if the clause weren't
+there: it gives that value where the server writes the function into the query that calls it, and fails where it doesn't
+(`A_select_that_sets_a_variable_with_a_for_clause_fails_each_call_but_of_an_inlined_function`).
 
 `JsonPathKeys` decides the keys for the object inference types and for the refusal, so the two can't differ. `ForQueries` decides
 what is a table from the text alone. A rowset function the level lacks is a missing object, so nothing is said where the level lacks
@@ -101,10 +131,98 @@ always combined two at a time (`QueryChain`).
 taken as the string. Every place in the table's last row agrees on that. Nothing is said where a `vector` stands beside a string or a value of no known type,
 since how long the string is isn't modelled.
 
+A write through a view, a synonym, an inline function, a CTE or a derived table stores its values in the table underneath, whose columns the server checks them against
+(`WrittenColumns`; observed: `RefusedWriteObservationTests`). It does where every column the write names is a plain column of one table, whatever joins, `TOP` or
+expressions of its own the source has. Nothing is said of any other write: where it names an expression's column, or goes through a `DISTINCT`, a `GROUP BY` or a table's
+history, the server creates one through a view, an inline function or a CTE, which fails when it runs (4406, 4403), and refuses one through a derived table for that (4421, 4418).
+It refuses one that names columns of two tables too (4405, or 4420 through a derived table; observed: `What_can_not_be_written_through_fails_when_it_runs_and_through_a_derived_table_is_refused`). An `OUTPUT INTO` writes through
+a synonym for a table alone (330). A synonym counts as an object that may not be there ([decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md)), so a write
+through one is left unknown without a warning.
+
+Through a view, an inline function or a CTE that can't take the write, the server doesn't read what an `UPDATE` sets, its variables' values and its subqueries included, or the `OUTPUT` of any write: a value it
+would refuse there refuses nothing, and neither does a column named twice. It still reads the rest of the statement, and all that a `MERGE`'s `UPDATE` sets
+(observed at 100, 160 and 170: `What_an_update_sets_and_a_write_s_output_are_read_only_where_the_write_can_be_made_through_its_target`). So those two parts are checked only where the write surely can be made
+(`WrittenColumns.Reads`). Where it names columns, that takes plain columns of one table. A `DELETE` takes a query of one table, whose expressions' columns are no obstacle. An `UPDATE` that sets
+variables alone and a `MERGE` that only deletes take any query with a plain column in it, joined or not. Nothing is said of the two parts otherwise, or through a derived table that can't take the
+write or a multi-statement function (270), which are refused for that.
+
+A write to a temporary table that names one of its columns twice (264) is created, and each call that reaches it fails there, without reaching a `CATCH` of its own procedure. The call sends
+the results before it and then the error; one that misses the write, in a branch or a loop not taken or after a `RETURN`, ends well with all its results
+(`A_call_that_misses_a_write_naming_a_temporary_table_s_column_twice_ends_well_and_one_that_reaches_it_sends_what_came_before_it`). So the walk's path ends at the write: a procedure whose
+every call reaches it has no result set listed, since none of its calls ends well, though they send some. Names count as one only where they are written alike, as the
+collation that compares them is tempdb's.
+
 Nothing is said where a type isn't known exactly (`OperandTypes`), so a value typed for the rest of the module may still be one the server
 refuses. Nor is it where the server gives another error first, or none until the statement runs: an `INSERT` whose columns aren't all known (207) or aren't as
 many as its values (120, 213), the columns from one that can't be written on (271, 272, 273, 1077, 8102), a call with too few or too many arguments (313,
 8144), a recursive CTE's queries (240), an `EXEC`'s arguments, and a temporary table's columns.
+
+**What a clause says as a whole.** Some clauses are refused for what they say, whatever the types in them are otherwise taken for (`ClauseRefusals`,
+`GroupRefusals`, `CallRefusals` and `SortConstant`; observed at each level from 100 to 170: `RefusedClauseObservationTests`):
+
+| Clause | Refused | Error |
+|---|---|---|
+| `TOP`, `FETCH`, `OFFSET` | any type but `tinyint`, `smallint`, `int` and `bigint`, the `NULL` literal too | 1060, 10743 for `OFFSET` |
+| the same | a column of their own query, in a subquery of them too | 4115 |
+| `ORDER BY` | a position the select list doesn't have; any other constant; a variable | 108, 408, 1008 |
+| the `ORDER BY` of a window, of `WITHIN GROUP` and of `JSON_ARRAYAGG` | a whole number from 1; any other constant | 5308, 5309 |
+| `GROUP BY` | an item without a column of its own query; one with a subquery or an aggregate | 164, 144 |
+| the select list, `HAVING` and `ORDER BY` of a grouped query | a column of that query that no item has, outside every aggregate | 8120, 8121, 8127 |
+| `SELECT DISTINCT … ORDER BY` | a column or an expression that isn't selected | 145 |
+| the `ORDER BY` of a statement's own set operation | an expression | 104 |
+| a set operation | queries of different numbers of columns | 205 |
+| `SELECT … INTO` | a column without a name | 1038 |
+| a table variable, or the table a function returns | a name twice, spaces at its end aside | 2705 |
+
+- A `TOP` or an `OFFSET` is read outside its query. `TOP (g.a)` in a subquery is the outer query's `g.a` where there is one, though the subquery has a `g` of its own.
+- A `TOP … PERCENT` is converted to a `float`, so it takes `'5'` and `2.5` and refuses a date (257).
+- A `decimal` is refused by its type, but the server works a constant out first and takes one without a fraction: 5000000000, which is a `decimal` to it, `2.` and
+  `CEILING(2.5)`. So a `decimal` that isn't a variable or a literal counts only where its scale isn't zero. In a subquery the server doesn't work it out, so `(SELECT 2.)` is refused.
+- `ORDER BY 'a'` sorts by the column `a` where the select list has one. A string that may be a column's name says nothing, nor does one of spaces alone where a column has no name. An empty one is refused even there.
+- A constant is a literal, signed or in parentheses, or `NULL`. The server takes `1 + 1`, `CAST(1 AS int)` and `LEN('a')` for constants too, but not `UPPER('a')` or `ISNULL('a', 'b')`, and
+  no rule for it was found.
+- The columns of a table variable are read before anything the module names is looked for, so 2705 refuses it over a missing table too, but not over a missing type (2715).
+- A query is grouped where it has a `GROUP BY`, a `HAVING` or an aggregate of its own. An aggregate is of the innermost query that has a column in it, so `(SELECT h.k + SUM(g.a) FROM h)` groups
+  the query of `g`, and is created. What a correlated subquery reads counts, and a star in the select list does, but not under `EXISTS`.
+- The server works constants out before it looks at the groups, and never comes to a column that goes with them: `a` in `CASE WHEN 1 = 0 THEN a END`, `COALESCE(1, a)`,
+  `CASE WHEN a = NULL THEN 1 END` and a correlated `WHERE t.v = a AND 1 = 0`. So a column inside a condition, a `CASE`, an `IIF`, a `COALESCE` or a `NULLIF` counts only where everything that decides
+  whether it is reached reads a column, a variable or a subquery, and is compared with nothing that may be `NULL` already (`WorkedAway`). A `GROUPING` is worked out too where every grouping set has its column, and is taken so under a `ROLLUP` as well, where the server keeps it: a refusal missed there. It works `ISJSON(NULL, VALUE)` out as `NULL`. An `ISJSON` of any other text without a column is taken to be worked out as well, though the server keeps `ISJSON('{}', OBJECT)`: missed too. It keeps `a * 0`, `a + NULL` and `ISNULL(1, a)`, and
+  every column but those: `What_the_server_works_away_is_not_said_to_be_read` has each beside its nearest.
+- A column that an item has only inside an expression, `GROUP BY a + 1`, may be read as `a + 1` and not as `a`. Nothing is said of it.
+- An expression a `DISTINCT` or a set operation is sorted by counts only where it surely stays one (`ComputedExpression`). The server takes `CASE WHEN 1 = 1 THEN id END` and
+  `CASE id WHEN NULL THEN 1 ELSE id END` for the column `id`. Beside a selected expression, only a column that is neither selected nor inside one counts.
+- A derived table's, a CTE's, a subquery's and a view's set operation may be sorted by an expression.
+- With a `FOR` clause on the last query of an `INTERSECT`, a subquery counts the document as that query's one column, and a statement counts the query's own columns.
+- An `INSERT`, `UPDATE`, `DELETE` or `MERGE` gives 207 for a column in its `TOP`, which isn't checked.
+
+They come in the order the server binds a query: the `FROM`, the `WHERE`, the `GROUP BY`, the `HAVING`, the select list, the `ORDER BY`, and then `TOP` or
+`FETCH`, `OFFSET`, `DISTINCT` and `INTO`. Within a clause each is found after its item's own expression, in the text's order, and before what the item's type is compared as (305). Two come elsewhere:
+
+- Without a `GROUP BY` or a `HAVING`, the server finds a column outside every aggregate only at the first aggregate, `SUM(x)` in `SELECT a, SUM(x)`, once that one is found to be refused or not.
+- A column in a window's `PARTITION BY` or `ORDER BY` is found before the function's arguments are looked at, and one in those arguments before their types are.
+
+A set operation's widths come after both of its queries and before the types of its columns. A `UNION` then finds what it can't compare (5335) before what it can't convert (206), and an
+`INTERSECT` or an `EXCEPT` after, once for all of them that are combined with each other.
+
+**A subquery in a `PRINT` or an `OUTPUT`** is refused as the text is parsed (1046, 10705), whatever is in it and over a missing table too, so it comes before everything found as the module is bound. Among what is
+found as the text is parsed, it stands where the subquery starts (`MisplacedSubquery`).
+
+**What a call is written with.** These are refused for how they are written, after what is inside them:
+
+| Call | Refused | Error |
+|---|---|---|
+| `COALESCE`; `CASE` and `IIF`; `NULLIF` | nothing but `NULL` literals to give; the same; a `NULL` literal first | 4127, 8133, 4151 |
+| `NTILE` | any type but a whole number's, or a number below 1; a column of its own query | 4116, 4195 |
+| `STRING_AGG`'s separator | a type that isn't a string's; a variable of a `max` type; a column, or anything worked out from one or from a variable | 8116, 8734, 8733 |
+| `LEFT`, `RIGHT`, `SUBSTRING` | a length that is a negative whole number | 536 |
+| `JSON_VALUE`, `JSON_QUERY` | a literal whose first character, JSON's white space aside, is neither `{` nor `[`, or that has none | 13609 |
+
+`COALESCE(NULL, CAST(NULL AS int))` and `COALESCE(NULL, (SELECT NULL))` are created, and so are `ISNULL`, `CHOOSE` and `CONCAT` of `NULL`s alone. `LEFT(n, -1.5)`, `LEFT(n, -@v)` and `SUBSTRING(n, -1, 1)` are created too.
+
+The server runs `JSON_VALUE` and `JSON_QUERY` when it creates the module where both the text and the path are literals, and reads as far as the path needs: `JSON_VALUE('{"a":1', '$.a')` is created. Only a space, a tab and a line break may come before the
+brace. A byte order mark, a no-break space, a form feed and a zero-width space are refused. `JSON_MODIFY`, `ISJSON` and `OPENJSON` of the same text are created, and so is every one with a path in a variable or a column.
+Most other constants that fail are created too, and fail when the module runs: `CAST('a' AS int)`, `ABS('a')`, `CAST('' AS uniqueidentifier)` and `LOG('')`. A literal with a SQLCMD variable in it isn't the text a deployment sends, so nothing is said of it. Nor of one
+without `N` that starts outside ASCII: it is changed to the database's code page first, where an em space is a space.
 
 **The order of conversions.** One is found where its expression ends, among decision 0233's operators, but for what a write stores:
 
@@ -119,13 +237,14 @@ many as its values (120, 213), the columns from one that can't be written on (27
 since each can store a refused value too, and the server may give 264 first. Nothing is said where the server takes such a list or gives
 another error first (observed at 100, 160 and 170):
 
-- `DEFAULT VALUES`: an `INSERT`'s it takes; a `MERGE`'s it refuses with 264, which haruspex doesn't check;
+- `DEFAULT VALUES`: an `INSERT`'s it takes; a `MERGE`'s it refuses with 264, and that is warned of;
 - more or fewer columns than there are values (109, 110, 120, 121), and a star, whose width isn't followed here;
 - a column that isn't there (207);
 - a computed column or rowversion named before the second mention in an `INSERT` or `OUTPUT INTO` (271, 273); named after it, 264 comes first;
 - a table variable's identity column anywhere in the list (1077);
 - what wasn't observed: an identity column in an `OUTPUT INTO` or a `MERGE`, and a computed column or rowversion in a `MERGE`;
-- a table that isn't the project's or a table variable: a temporary table, whose names are read when the statement runs, a view, a synonym or a CTE.
+- a table that isn't the project's or a table variable: a temporary table, whose names are read when the statement runs, a view, a synonym or a CTE;
+- an `UPDATE` of an inline function, `UPDATE dbo.f() SET a = 1, a = 2`, though it is a `SET` and refused with 264.
 
 Where the collation may or may not take two names for one, the module is unknown without a warning.
 
@@ -134,16 +253,51 @@ Where the collation may or may not take two names for one, the module is unknown
 `A_module_with_a_refused_conversion_is_warned_of_with_the_server_s_first_error`), so an unknown level changes nothing but for a
 rowset function's. At a level outside those, nothing is said.
 
-**Left out.** `FOR XML` and `FOR JSON` on a cursor's query or a `SELECT INTO` (6819, 13602), `FOR XML EXPLICIT` over columns it can't
-read (6801), `FOR XML AUTO` with a column without a name (6809), `FOR XML RAW` with a name twice (6810) and an attribute after an
-element in `FOR XML PATH` (6852) are refused too, and aren't checked: a value or a view's own query with one is typed.
+**A gap in what a failing call lists.** SQL Server fails every call of a procedure that makes a temporary table with two columns of one name (2705), by `CREATE TABLE` or `SELECT … INTO`, before the call sends
+anything, even where the statement is never reached (observed at levels 100, 160 and 170: `A_temporary_table_made_with_a_column_twice_fails_every_call_before_it_sends_anything_reached_or_not`).
+The walk ends only the path that reaches the statement, so results may be listed for a procedure none of whose calls ends well. The same holds of a `SELECT` that sets variables and ends in
+`FOR XML` or `FOR JSON` (6819), above.
+
+Only the procedure that makes the table sends nothing. One that calls it without a `TRY` sends what comes before the call, the error, and then what comes after it; no result of the caller is listed, as for any call
+that ends in an error. A caller's `CATCH` runs, and its results are listed.
+
+Nor does anything say why no result is listed where such a path ends, for 2705 or for a temporary table's column that a write names twice (264): the module is created, so there is no warning, and no
+result is there to be unknown.
+
+**Left out.** `FOR XML EXPLICIT` with column names it can't read (6802, 6803, 6820, 6824), `FOR XML PATH` with a name that is no path (6846, 6849, 6850, 6854),
+a row's or a root's name that is no XML name (6850, 6861), a `geography` or `geometry` in either (6865), an `XMLSCHEMA` that has no place or no type for a column (6847, 6855, 6863), a binary column in `FOR XML AUTO` (6830, 6831), a name
+twice in `AUTO` over two tables whose columns stand in one element (6810), and `FOR XML AUTO` for a set operation over no table (6800) are refused too, and aren't
+checked: a value or a view's own query with one is typed.
+
+So are these, whose module is typed: a constant the server works out, as above (408, 5309); a constant it works out as `NULL`, `TOP (2 + NULL)` (1060); a number of rows that is negative or too large (127, 1031, 10742,
+10744); an aggregate or a window function in a `TOP` (162, 4108); a column twice in an `ORDER BY` (169); a separator worked out from literals alone, or by a call that isn't typed, such as `UPPER(',')` and
+  `REPLACE(@s, 'a', 'b')` (8733); a percentile below level 110 (10762), which comes before a column beside its group;
+  JSON worked out from literals, such as `'a' + 'b'` (13609), a path that isn't one (13607) and a `strict` path that finds nothing (13608), beside JSON in a literal; an aggregate over the columns of two queries (8124); a `GROUPING` of a column that isn't grouped by (8161); a number with a `COLLATE` in a `GROUP BY` (447); and a temporary table made in a
+function (2772).
+
+Where one of these stands beside a refusal that is checked, the warning names the one it checks, and the server may name another:
+
+- 121 for an `INSERT` of more columns than it lists, 194 or 199 for a `SELECT` that assigns to a variable beside an `INTO` or an `INSERT`, and 8161 for a `GROUPING` of a column that isn't grouped by, before what an `ORDER BY` or a column without a name is
+  refused for;
+- 4108 for a window function in a `WHERE` or a `HAVING`, before what is in that function, but after a column beside its group in the same clause (8121);
+- 4108 for a window function, and 147 for an aggregate, in the `WHERE` of a subquery, before a column that the subquery reads outside the groups of the query around it;
+- 140 for an `UPDATE()` outside a trigger, and 4109 for a window function inside a window, before a column beside its group;
+- 4195 before what an `NTILE`'s subquery reads outside its groups;
+- 13636 for a `NULLIF` of two values of the type `json`, before a column beside its group;
+- 414 for an `UPDATE` with a join in its `FROM`, of a view with an `INSTEAD OF` trigger, before a value it can't store;
+- 415 for a `DELETE` with a join in its `FROM`, through such a view, before what is refused in the rest of it;
+- 271 for a computed column written through another source, before what is refused in the `OUTPUT` or for a column named twice;
+- 345 for an `OUTPUT` that calls a scalar function of the project, before what is refused in that function's arguments;
+- 8102 for an `UPDATE` that sets an identity column, before what is refused in its `OUTPUT`;
+- 10753 for a `PERCENTILE_CONT` or a `PERCENTILE_DISC` without an `OVER`, before a column beside its group;
+- 130 for an `APPROX_PERCENTILE_CONT` or an `APPROX_PERCENTILE_DISC` whose percentile is an aggregate or a subquery, before that percentile's type or a constant it sorts by;
+- 243 or 8117 for a `PERCENTILE_DISC` whose percentile is of a type the server doesn't know or of a CLR type, before the `xml` it sorts by (305).
 
 **Conversions left out:**
 
 - *Which of several values a `MERGE` stores is refused first.* No order was found. For some values it is the last in the text, and for some the same
   one whichever is written first; and renaming a variable can change it (observed: `Which_of_two_values_a_merge_can_t_store_comes_first_follows_no_order_found`).
   The warning names the first in the text, and the server may name another; the module is refused either way.
-- *A write through a view, a CTE, a derived table or a synonym*, whose columns' types aren't followed to the table.
 - *CLR types*.
 - *The arguments of built-in functions other than those above* (8116, 257), `CHOOSE`'s index among them:
   [decision 0235](0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md) adds them.

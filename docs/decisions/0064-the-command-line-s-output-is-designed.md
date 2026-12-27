@@ -28,6 +28,16 @@
   `GITHUB_ACTIONS` is `true`. The machine formats hold every diagnostic, whatever the text's detail.
 - **No dependency.** The escape sequences, the JSON and the SARIF are written by the command itself.
 
+**Amended** (24 Dec 2026). Warnings and errors follow in full, but for two kinds the text says more briefly, since one cause was said
+once for each procedure it reaches, and a run that changed nothing said it all again:
+
+- **One statement, one warning.** The procedures whose results rest on one statement (HAR4204, and HAR6016 in `check`) are said in one
+  message, with the statement, the procedure it is in and those that call it. `check` doesn't say HAR4204 beside HAR6016.
+- **A run that changes nothing** doesn't repeat HAR4204. A line under its summary counts the procedures whose results are still
+  unknown, and says that `--verbose` gives why. A new one changes the IR, so it is always said in full.
+
+`--verbose` and the machine formats give each one, as before.
+
 **Context.** The command is run many times a day, by a developer after each change to the database and by CI on each push.
 It used to print every diagnostic, one note for each unknown, then one line. A database with many unknowns printed them all
 on every run, the same each time, so a new warning or a field that became nullable was hard to see among them. The maintainer asked,

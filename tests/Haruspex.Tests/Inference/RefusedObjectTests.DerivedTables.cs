@@ -9,7 +9,7 @@ namespace Haruspex.Tests.Inference;
 
 // A module whose derived table, CTE or VALUES list SQL Server refuses for its columns (8155, 8156, 8158, 8159, 10709), or that
 // holds a construct the declared compatibility level refuses at CREATE, never exists: what reads it is unknown, in every kind,
-// and the module is warned of where the refusal is sure (observed: BindingObservationTests.RefusedDerivedTables). Where it names
+// and the module is warned of where the refusal is sure (observed: RefusedDerivedTableObservationTests). Where it names
 // what the project lacks, a procedure, function, trigger or query file may be created and fail when it runs, and the reason
 // says so. Why: docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md.
 public partial class RefusedObjectTests

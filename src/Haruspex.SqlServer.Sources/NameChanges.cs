@@ -14,18 +14,18 @@ namespace Haruspex.SqlServer.Sources;
 /// <b>Which statements</b> (observed: NameChangeObservationTests). Every <c>DROP</c> of an object, a type or an XML schema collection
 /// takes its name away. <c>CREATE TABLE</c>, <c>SELECT … INTO</c>, <c>CREATE SYNONYM</c>, <c>CREATE SEQUENCE</c>, <c>CREATE TYPE</c> and
 /// <c>CREATE XML SCHEMA COLLECTION</c> make one, and so, in a deployment script, does a <c>CREATE</c> of a view, function or procedure,
-/// which a body can't hold. <c>ALTER SCHEMA … TRANSFER</c> takes the name from one schema and makes it in another, and <c>sp_rename</c>
-/// takes one name and makes another. A temporary table is no object of the database.
+/// which a body can't hold. <c>ALTER SCHEMA … TRANSFER</c> and <c>sp_changeobjectowner</c> take the name from one schema and make it in
+/// another, and <c>sp_rename</c> takes one name and makes another. A temporary table is no object of the database.
 /// </para>
 /// <para>
 /// <b>A name without a schema</b> in a body is the executing user's default schema's, which the project can't say, so it is recorded
 /// with none. In a deployment script it is <c>dbo</c>'s, the schema a database project deploys as, as everywhere else in its scripts.
 /// </para>
 /// <para>
-/// <b><c>sp_rename</c></b> is followed when its name and new name are literals. A column's rename changes its table. An index's leaves
-/// its key not known to be enforced, since a later disable may name it by its new name; so does the rename of a constraint, which the
-/// pass after reading finds by its old name (<see cref="SchemaDeclarations.ToModel"/>). An argument that isn't a literal is not followed,
-/// as dynamic SQL isn't.
+/// <b><c>sp_rename</c></b> is read by <see cref="Renaming"/>, which gives every reading its arguments allow. A column's rename changes its
+/// table (<see cref="ColumnRename"/>). An index's leaves its key not known to be enforced, since a later disable may name it by its new
+/// name; so does the rename of a constraint, which the pass after reading finds by its old name (<see cref="SchemaDeclarations.ToModel"/>).
+/// A name that isn't a literal may be any. In a body or a query file an old name that isn't one is not followed, as dynamic SQL isn't.
 /// </para>
 /// </remarks>
 internal static class NameChanges
@@ -35,13 +35,27 @@ internal static class NameChanges
     /// <param name="at">Where it is.</param>
     /// <param name="caller">Whether a name without a schema is the caller's (in a body) rather than <c>dbo</c>'s.</param>
     /// <param name="deployment">Whether it is in a deployment script, where a view, function or procedure may be created.</param>
+    /// <param name="timing">When it runs, beside the definitions.</param>
     /// <param name="into">What the source declares, which this adds to.</param>
-    public static void Read(TSqlStatement statement, SourceLocation at, bool caller, bool deployment, SchemaDeclarations into)
+    public static void Read(TSqlStatement statement, SourceLocation at, bool caller, bool deployment, RedefinitionTiming timing, SchemaDeclarations into)
     {
-        void Add(NameSet space, SchemaObjectName name, bool appears, string what, ObjectName? from = null)
+        into.NameChanges.AddRange(Of(statement, at, caller, deployment, timing));
+        ReadPart(statement, at, caller, timing, into);
+    }
+
+    /// <summary>What <paramref name="statement"/> may do to a name, in the order it does it: none for a statement that does nothing to one.</summary>
+    /// <param name="statement">The statement.</param>
+    /// <param name="at">Where it is.</param>
+    /// <param name="caller">Whether a name without a schema is the caller's rather than <c>dbo</c>'s.</param>
+    /// <param name="modules">Whether a view, function or procedure it creates counts.</param>
+    /// <param name="timing">When it runs, beside the definitions.</param>
+    public static IReadOnlyList<NameChange> Of(TSqlStatement statement, SourceLocation at, bool caller, bool modules, RedefinitionTiming timing)
+    {
+        var changes = new List<NameChange>();
+        void Add(NameSet space, SchemaObjectName name, bool appears, string what, RedefiningStatement? move = null)
         {
             if (Permanent(name))
-                into.NameChanges.Add(new NameChange(space, Schema(name, caller), name.BaseIdentifier.Value, appears, what, at, from));
+                changes.Add(new NameChange(space, Schema(name, caller), name.BaseIdentifier.Value, appears, what, at) { Move = move });
         }
 
         switch (statement)
@@ -74,13 +88,13 @@ internal static class NameChanges
             case CreateXmlSchemaCollectionStatement collection:
                 Add(NameSet.XmlSchemaCollections, collection.Name, appears: true, "CREATE XML SCHEMA COLLECTION");
                 break;
-            case ViewStatementBody { } view when deployment && view is not AlterViewStatement:
+            case ViewStatementBody { } view when modules && view is not AlterViewStatement:
                 Add(NameSet.Objects, view.SchemaObjectName, appears: true, view is CreateOrAlterViewStatement ? "CREATE OR ALTER VIEW" : "CREATE VIEW");
                 break;
-            case FunctionStatementBody function when deployment && function is not AlterFunctionStatement:
+            case FunctionStatementBody function when modules && function is not AlterFunctionStatement:
                 Add(NameSet.Objects, function.Name, appears: true, function is CreateOrAlterFunctionStatement ? "CREATE OR ALTER FUNCTION" : "CREATE FUNCTION");
                 break;
-            case ProcedureStatementBody procedure when deployment && procedure is not AlterProcedureStatement:
+            case ProcedureStatementBody procedure when modules && procedure is not AlterProcedureStatement:
                 Add(NameSet.Objects, procedure.ProcedureReference.Name, appears: true, procedure is CreateOrAlterProcedureStatement ? "CREATE OR ALTER PROCEDURE" : "CREATE PROCEDURE");
                 break;
             case AlterSchemaStatement transfer:
@@ -90,90 +104,86 @@ internal static class NameChanges
                     SecurityObjectKind.XmlSchemaCollection => NameSet.XmlSchemaCollections,
                     _ => NameSet.Objects,
                 };
-                Add(space, transfer.ObjectName, appears: false, "ALTER SCHEMA … TRANSFER");
+                Add(space, transfer.ObjectName, appears: false, "ALTER SCHEMA … TRANSFER", move: RedefiningStatement.Transfer);
                 if (Permanent(transfer.ObjectName))
                 {
-                    into.NameChanges.Add(new NameChange(
-                        space, transfer.Name.Value, transfer.ObjectName.BaseIdentifier.Value, Appears: true, "ALTER SCHEMA … TRANSFER", at, From(transfer.ObjectName, caller),
-                        FromAnySchema: caller && transfer.ObjectName.SchemaIdentifier is null));
+                    var from = From(transfer.ObjectName, caller);
+                    var isOfAny = caller && transfer.ObjectName.SchemaIdentifier is null;
+                    changes.Add(new NameChange(space, transfer.Name.Value, from.Name, Appears: true, "ALTER SCHEMA … TRANSFER", at, from, isOfAny) { Move = RedefiningStatement.Transfer });
                 }
 
                 break;
-            case ExecuteStatement { ExecuteSpecification.ExecutableEntity: ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called } rename }
-                when called.BaseIdentifier.Value.Equals("sp_rename", StringComparison.OrdinalIgnoreCase):
-                Rename(rename.Parameters, at, caller, into);
-                break;
         }
+
+        // An old name that isn't a literal may be of any object. In a script or a deployment script, which runs with the definitions, it
+        // counts as one of each; in code that runs at any time it isn't followed, as SQL built at run time isn't.
+        if (Renaming.Of(statement) is { } renaming && (renaming.Whole is not null || (renaming.Parts is null && timing != RedefinitionTiming.AnyTime)))
+        {
+            var old = renaming.Whole?.Name;
+            var schema = old is null ? null : renaming.Whole?.Schema ?? (caller ? null : "dbo");
+            var isOwner = renaming.Statement == RedefiningStatement.ChangeOwner;
+            var what = isOwner ? "sp_changeobjectowner" : "sp_rename";
+            ObjectName? from = old is null ? null : new ObjectName(schema ?? "dbo", old);
+            foreach (var set in Sets(renaming.Kinds))
+            {
+                changes.Add(new NameChange(set, schema, old, Appears: false, what, at) { Move = renaming.Statement });
+                changes.Add(new NameChange(set, isOwner ? renaming.New : schema, isOwner ? old : renaming.New, Appears: true, what, at, from, FromAnySchema: schema is null) { Move = renaming.Statement });
+            }
+        }
+
+        return [.. changes.Select(change => change with { Timing = timing })];
     }
 
-    /// <summary>
-    /// <c>sp_rename</c> with literal arguments (see the remarks). Its parameters are <c>@objname</c>, <c>@newname</c> and
-    /// <c>@objtype</c>, given in that order or by name.
-    /// </summary>
-    private static void Rename(IList<ExecuteParameter> parameters, SourceLocation at, bool caller, SchemaDeclarations into)
+    /// <summary>The sets of names a rename of <paramref name="kinds"/> may change.</summary>
+    private static IEnumerable<NameSet> Sets(RenamedKinds kinds)
     {
-        string[] names = ["@objname", "@newname", "@objtype"];
-        var given = new string?[3];
-        for (var i = 0; i < parameters.Count; i++)
-        {
-            var slot = parameters[i].Variable is { } named ? Array.FindIndex(names, n => n.Equals(named.Name, StringComparison.OrdinalIgnoreCase)) : i;
-            if (slot is < 0 or > 2 || parameters[i].ParameterValue is not StringLiteral literal)
-                return;
-            given[slot] = literal.Value;
-        }
+        if (kinds.HasFlag(RenamedKinds.Object))
+            yield return NameSet.Objects;
+        if (kinds.HasFlag(RenamedKinds.Type))
+            yield return NameSet.Types;
+    }
 
-        if (given[0] is not { } old || given[1] is not { } renamed || Parsed(old) is not { } parts)
+    /// <summary>Records the rename of a column or an index, which changes its table, if that is what <paramref name="statement"/> may be.</summary>
+    /// <param name="statement">The statement.</param>
+    /// <param name="at">Where it is.</param>
+    /// <param name="caller">Whether a name without a schema is the caller's rather than <c>dbo</c>'s.</param>
+    /// <param name="timing">When it runs, beside the definitions.</param>
+    /// <param name="into">What the source declares, which this adds to.</param>
+    public static void ReadPart(TSqlStatement statement, SourceLocation at, bool caller, RedefinitionTiming timing, SchemaDeclarations into)
+    {
+        if (Renaming.Of(statement) is not { } renaming)
             return;
-        var kind = given[2]?.Trim().ToUpperInvariant();
-        switch (kind)
+
+        // Any table's, where the name isn't a literal (as in Of).
+        if (renaming.Parts is null && timing != RedefinitionTiming.AnyTime)
         {
-            case null or "OBJECT" or "USERDATATYPE" when parts.Count <= 2:
-                var space = kind == "USERDATATYPE" ? NameSet.Types : NameSet.Objects;
-                var schema = parts.Count == 2 ? parts[0] : caller ? null : "dbo";
-                into.NameChanges.Add(new NameChange(space, schema, parts[^1], Appears: false, "sp_rename", at));
-                into.NameChanges.Add(new NameChange(space, schema, renamed, Appears: true, "sp_rename", at, new ObjectName(schema ?? "dbo", parts[^1]), FromAnySchema: schema is null));
-                break;
-            case "COLUMN" when parts.Count is 2 or 3:
-                var table = new ObjectName(parts.Count == 3 ? parts[0] : "dbo", parts[^2]);
-                into.TableChanges.TryAdd(table, new Redefinition(table, RedefiningStatement.AlterTable, at));
-                if (parts.Count == 2 && caller)
-                    into.AnySchemaTableChanges.Add(new Redefinition(table, RedefiningStatement.AlterTable, at));
-                break;
-            case "INDEX" when parts.Count is 2 or 3:
-                into.KeyDisables.Add(new KeyDisable(new ObjectName(parts.Count == 3 ? parts[0] : "dbo", parts[^2]), parts.Count == 3 || !caller, parts[^1], at));
-                break;
+            var any = new Redefinition(new ObjectName("dbo", ""), renaming.Statement, at) { Timing = timing, IsOfAny = true };
+            if (renaming.Kinds.HasFlag(RenamedKinds.Column))
+                into.ColumnRenames.Add(new ColumnRename(null, false, "", IsColumn: true, any));
+            if (renaming.Kinds.HasFlag(RenamedKinds.Index))
+                into.KeyDisables.Add(new KeyDisable(null, false, null, at));
         }
+
+        if (renaming.Part is not { } part)
+            return;
+        var table = new ObjectName(part.Schema ?? "dbo", part.Table);
+        var isQualified = part.Schema is not null || !caller;
+        if (renaming.Kinds.HasFlag(RenamedKinds.Column))
+            into.ColumnRenames.Add(new ColumnRename(table, isQualified, part.Name, renaming.Kinds == RenamedKinds.Column, new Redefinition(table, renaming.Statement, at) { Timing = timing }));
+        if (renaming.Kinds.HasFlag(RenamedKinds.Index))
+            into.KeyDisables.Add(new KeyDisable(table, isQualified, part.Name, at));
     }
 
     /// <summary>
-    /// The object a script's own <c>sp_rename</c> gives a new name, or changes a column or index of: its last name, since a schema may be
-    /// left out; empty when it isn't written as a literal, so may be any; null for another statement.
+    /// The objects a statement gives a new name or another owner, or may change a column or index of, each by its last name, since a schema
+    /// may be left out; an empty name when it isn't written as a literal, so may be any; none for another statement.
     /// </summary>
-    /// <param name="execute">The statement.</param>
-    public static string? Renamed(ExecuteStatement execute)
+    /// <param name="statement">The statement.</param>
+    public static IEnumerable<string> Renamed(TSqlStatement statement)
     {
-        ArgumentNullException.ThrowIfNull(execute);
-        if (execute.ExecuteSpecification?.ExecutableEntity is not ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called } rename
-            || !called.BaseIdentifier.Value.Equals("sp_rename", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        var named = rename.Parameters.FirstOrDefault(p => p.Variable is null || p.Variable.Name.Equals("@objname", StringComparison.OrdinalIgnoreCase));
-        var kind = rename.Parameters.FirstOrDefault(p => p.Variable is { } variable && variable.Name.Equals("@objtype", StringComparison.OrdinalIgnoreCase)) ?? rename.Parameters.ElementAtOrDefault(2);
-        if (named?.ParameterValue is not StringLiteral { Value: var text } || Parsed(text) is not { } parts || kind?.ParameterValue is not (null or StringLiteral))
-            return "";
-        var isOfTable = (kind?.ParameterValue as StringLiteral)?.Value.Trim().ToUpperInvariant() is "COLUMN" or "INDEX" or "STATISTICS";
-        return isOfTable && parts.Count > 1 ? parts[^2] : parts[^1];
-    }
-
-    /// <summary>The parts of a name written as a string, as the server reads one: one to three; null for one it can't read.</summary>
-    private static List<string>? Parsed(string text)
-    {
-        var parsed = new TSql170Parser(initialQuotedIdentifiers: true).ParseSchemaObjectName(new StringReader(text), out var errors);
-        if (errors.Count > 0 || parsed is null || parsed.ServerIdentifier is not null)
-            return null;
-        return [.. parsed.Identifiers.Select(i => i.Value)];
+        if (Renaming.Of(statement) is not { } renaming)
+            return [];
+        return renaming.Parts is null ? [""] : new[] { renaming.Whole?.Name, renaming.Part?.Table }.OfType<string>();
     }
 
     /// <summary>The schema a target names; for one written without, the caller's (null) in a body and <c>dbo</c> elsewhere.</summary>

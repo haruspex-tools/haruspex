@@ -224,7 +224,7 @@ internal sealed partial class Cardinality
 
         private bool NamesAFixedKey(BoundSource source, string index) =>
             source.Target is TableTarget { Table: var table }
-            && table.UniqueKeys.Any(k => k.Name is { } name && NameComparison.Folds(name, index) && k.Columns.All(c => columns.ContainsKey(Key(source, c))));
+            && table.UniqueKeys.Any(k => cardinality.IsNamed(k, index) && k.Columns.All(c => columns.ContainsKey(Key(source, c))));
 
         /// <summary>Whether it is made of values the query already has, and reads no table that a scan could meet a row of twice.</summary>
         private static bool HoldsNoRows(BoundSource source) =>

@@ -17,6 +17,7 @@ asymkeyproperty
 certencoded
 certprivatekey
 certproperty
+changeobjectowner
 changetable
 charindex
 checkident
@@ -111,6 +112,7 @@ msoledbsql
 namespaceuri
 nchar
 nestlevel
+newowner
 newsequentialid
 nocount
 nodetype
@@ -157,6 +159,7 @@ releaseapplock
 removedocument
 remserver
 repeatableread
+reparented
 replacer
 rolemember
 roundabort
@@ -447,3 +450,7 @@ subentity
 
 # A compiler of validators from TypeScript types (typia.io), which the plain types name
 typia
+
+# Options of SQL Server's FOR XML: ELEMENTS XSINIL writes a NULL as an element, and XMLSCHEMA the document's schema
+xmlschema
+xsinil

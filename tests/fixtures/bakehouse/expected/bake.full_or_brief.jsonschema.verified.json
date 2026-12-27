@@ -51,7 +51,7 @@
           "maximum": 2147483647
         },
         "sales": {
-          "description": "Left out when null: empty-subquery (procedures/full_or_brief.sql:9:9). May be null: it is a subquery, which is null when it returns no rows (empty-subquery). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain bake.full_or_brief '[].sales'",
+          "description": "Left out when null: empty-subquery (procedures/full_or_brief.sql:9:9). May be null: it is a subquery, which is null when it returns no rows (empty-subquery). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. Why: haruspex explain bake.full_or_brief '[].sales'",
           "type": "array",
           "items": {
             "$ref": "#/$defs/FullOrBriefSale"
@@ -74,7 +74,7 @@
           "maximum": 2147483647
         },
         "sales": {
-          "description": "Left out when null: empty-subquery (procedures/full_or_brief.sql:13:9). May be null: it is a subquery, which is null when it returns no rows (empty-subquery). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain bake.full_or_brief '[].sales'",
+          "description": "Left out when null: empty-subquery (procedures/full_or_brief.sql:13:9). May be null: it is a subquery, which is null when it returns no rows (empty-subquery). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. Why: haruspex explain bake.full_or_brief '[].sales'",
           "type": "array",
           "items": {
             "$ref": "#/$defs/FullOrBriefSale2"

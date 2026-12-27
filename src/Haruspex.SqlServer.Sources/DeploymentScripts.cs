@@ -191,11 +191,15 @@ internal static class DeploymentScripts
 
     /// <summary>How many of each thing a deployment script's statements record there were before it was read.</summary>
     /// <remarks>A class, not a record: it is never compared, and its sets wouldn't be by value.</remarks>
-    private sealed class Counts(int enforcement, int keyDisables, int periodDrops, int triggers, IReadOnlySet<ObjectName> tableChanges, IReadOnlySet<ObjectName> deployed)
+    private sealed class Counts(int enforcement, int keyDisables, int columnRenames, int nameChanges, int periodDrops, int triggers, IReadOnlySet<ObjectName> tableChanges, IReadOnlySet<ObjectName> deployed)
     {
         public int Enforcement { get; } = enforcement;
 
         public int KeyDisables { get; } = keyDisables;
+
+        public int ColumnRenames { get; } = columnRenames;
+
+        public int NameChanges { get; } = nameChanges;
 
         public int PeriodDrops { get; } = periodDrops;
 
@@ -206,7 +210,7 @@ internal static class DeploymentScripts
         public IReadOnlySet<ObjectName> Deployed { get; } = deployed;
 
         public static Counts Of(SchemaDeclarations into) =>
-            new(into.Enforcement.Count, into.KeyDisables.Count, into.PeriodDrops.Count, into.Triggers.Count, into.TableChanges.Keys.ToHashSet(), into.Deployed.Keys.ToHashSet());
+            new(into.Enforcement.Count, into.KeyDisables.Count, into.ColumnRenames.Count, into.NameChanges.Count, into.PeriodDrops.Count, into.Triggers.Count, into.TableChanges.Keys.ToHashSet(), into.Deployed.Keys.ToHashSet());
     }
 
     /// <summary>
@@ -218,7 +222,9 @@ internal static class DeploymentScripts
         new[]
         {
             into.Enforcement.Skip(before.Enforcement).Where(e => Unnamed(e.Table) || (e.Constraints?.Any(Unnamed) ?? false)).Select(e => (SourceLocation?)e.At).FirstOrDefault(),
-            into.KeyDisables.Skip(before.KeyDisables).Where(k => Unnamed(k.Table) || (k.Key is { } key && Unnamed(key))).Select(k => (SourceLocation?)k.At).FirstOrDefault(),
+            into.KeyDisables.Skip(before.KeyDisables).Where(k => (k.Table is { } table && Unnamed(table)) || (k.Key is { } key && Unnamed(key))).Select(k => (SourceLocation?)k.At).FirstOrDefault(),
+            into.ColumnRenames.Skip(before.ColumnRenames).Where(r => (r.Table is { } table && Unnamed(table)) || Unnamed(r.Column)).Select(r => (SourceLocation?)r.Change.At).FirstOrDefault(),
+            into.NameChanges.Skip(before.NameChanges).Where(c => c.Move is not null && ((c.Schema is { } schema && Unnamed(schema)) || (c.Name is { } name && Unnamed(name)))).Select(c => (SourceLocation?)c.At).FirstOrDefault(),
             into.PeriodDrops.Skip(before.PeriodDrops).Where(r => Unnamed(r.Name)).Select(r => (SourceLocation?)r.At).FirstOrDefault(),
             into.Triggers.Skip(before.Triggers).Where(t => Unnamed(t.Name) || Unnamed(t.Parent)).Select(t => (SourceLocation?)new SourceLocation(t.Span.File, t.Span.Line, t.Span.Column)).FirstOrDefault(),
             into.TableChanges.Where(c => !before.TableChanges.Contains(c.Key) && Unnamed(c.Key)).Select(c => (SourceLocation?)c.Value.At).FirstOrDefault(),
@@ -268,7 +274,8 @@ internal static class DeploymentScripts
     private static HashSet<string> Identifiers(TSql170Parser parser, string text, bool inStrings)
     {
         using var reader = new StringReader(text);
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Each as written: one in another case may be another name.
+        var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var token in parser.GetTokenStream(reader, out _))
         {
             if (token.TokenType == TSqlTokenType.Identifier)

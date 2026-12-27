@@ -195,12 +195,12 @@ public partial class RefusedObjectTests
     }
 
     [Theory]
-    // A cursor and a SELECT INTO refuse the clause itself (6819, 13602), which isn't checked.
-    [InlineData("DECLARE k CURSOR LOCAL FOR SELECT 1 AS a FOR XML AUTO, TYPE")]
-    [InlineData("DECLARE k CURSOR LOCAL FOR SELECT 1 AS a, 2 AS a FOR JSON PATH")]
-    [InlineData("SELECT 1 AS a INTO #q FOR XML AUTO, TYPE")]
-    public void A_document_where_the_clause_itself_is_refused_is_not_warned_of(string body) =>
-        Assert.Empty(Refusals(BodyIn("procedure", body, level: 170).Outcome));
+    // A cursor and a SELECT INTO refuse the clause itself, before what its document would be refused for.
+    [InlineData("DECLARE k CURSOR LOCAL FOR SELECT 1 AS a FOR XML AUTO, TYPE", 6819)]
+    [InlineData("DECLARE k CURSOR LOCAL FOR SELECT 1 AS a, 2 AS a FOR JSON PATH", 13602)]
+    [InlineData("SELECT 1 AS a INTO #q FOR XML AUTO, TYPE", 6819)]
+    public void A_document_where_the_clause_itself_is_refused_is_warned_of_for_that(string body, int error) =>
+        Assert.Contains($"(error {error})", Assert.Single(Refusals(BodyIn("procedure", body, level: 170).Outcome)).Message, StringComparison.Ordinal);
 
     [Theory]
     [InlineData("SELECT (SELECT id AS a, qty AS a FROM dbo.nowhere FOR JSON PATH) AS z", 13601)]

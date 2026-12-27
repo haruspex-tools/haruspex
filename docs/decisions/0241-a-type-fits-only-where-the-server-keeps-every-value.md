@@ -51,21 +51,42 @@ The other way round, each keeps every value and fits. So do two types that diffe
    key, and is set aside otherwise. One that is open and no longer lists a key the application reads is refused, since the key may still arrive, with a value of another type, unless the
    application takes any JSON there. An application whose own object is open keeps a key added, so that fits, under `strict` too.
 
+**What one read of a key keeps of another** (26 Dec 2026). The table above is of values converted from one type to another. A `WITH` column
+converts the key's text instead, so it has a table of its own (`IrSqlTypes.ReadTakes`), which the fit doesn't ask yet. A pair is in it only where no value tried was lost:
+
+| Read as | Keeps everything when read as |
+|---|---|
+| any type but text | `nvarchar(max)`; `varchar(max)`, but for `money`, `smallmoney` and bytes |
+| `tinyint`, `smallint`, `int` | a wider integer, `money`, or `smallmoney` for the first two |
+| `decimal` | a `decimal` of as many digits on either side of the point, `money` or `smallmoney` that hold as many |
+| `smallmoney`, `real` | `money`, `float` |
+| `time`, `datetime2`, `datetimeoffset` | the same of a finer fraction |
+| `smalldatetime` | `datetime` |
+| `varbinary` | a longer one, but not `max` |
+| text | text as long, not in a code page where it wasn't in one, nor of a fixed length where its own wasn't |
+
+- **An `int` isn't taken by a `decimal`**, which fails on the `""` that an `int` takes as 0, nor a `bit` by an `int`, which fails on `true`.
+- **No text of a limited length takes a type that isn't text.** An `int` reads `1` with any number of zeros before it.
+- **A `date` is taken by no other type but text.** It drops the time its text gives, and a `datetime2` rounds it: `2024-01-31T23:59:59.999Z`, the end of a day as JavaScript writes it, is
+  1 February as a `datetime2(0)`. A `datetime2(7)` does the same to a fraction of eight nines.
+- **No type but `datetimeoffset` is taken by one.** It fails on `0001-01-01T00:00:00+02:00`, which is before year 1 in UTC.
+- **A `datetime` or `smalldatetime` isn't taken by a `datetime2`**, which fails on `2024-01-31T10:20:30 PM` (241).
+- **`varbinary(max)` takes no other**, because from a parameter of the type `json` a read of `""` as one doesn't end (SQL Server 2025 CU10).
+- **A value the read rounds** may be rounded once more by a wider type, to another value than before.
+
 **Consequences.** Some safe changes are refused, since the IR doesn't say what would show them safe. A `varchar` in a UTF-8 collation holds
-every character, but the IR doesn't keep a parameter's collation. An application that sends only ASCII, or only whole numbers, loses nothing, but
+every character, but the fit doesn't ask which collation a parameter is in. An application that sends only ASCII, or only whole numbers, loses nothing, but
 its types don't say so. `IrReadersTests` lists each property of the IR that the fit or the comparison doesn't read, with the reason.
 
-**Known gaps.** The IR doesn't keep, beside a key of a parameter's JSON, which SQL type reads it. What a key takes is said as kinds, ranges and
-lengths, so a change between two types that say those alike fits though the server may change the value: a coarser date or time (`datetime2(7)` to
-`datetime2(0)`), a shorter `varbinary` (13613), Unicode text read into a `varchar(max)`, a `bigint` that becomes a `float` for a number sent as a string, and text or a date read
-into a type that converts it, which fails the call on what it can't convert (`varchar(50)` to `bit`, 245; `nvarchar(50)` to `varbinary(50)`, 13612). So wherever "fits" is said, the
-command names each procedure that reads a parameter's JSON on both sides and whose script changed, or may have. It isn't a warning: nothing is known to be wrong, and a
-warning at every edit would be passed over. A procedure whose own script is the same isn't named, though the alias type it reads a key into, or a procedure it
-passes the JSON to, may have changed in another script.
+**Known gaps.** `check --baseline` compares the types that read a key of a parameter's JSON
+([decision 0185](0185-a-baseline-s-json-content-is-judged-by-a-witness.md)), and not what a procedure does with a value once it is read, such as a `CAST` of
+`JSON_VALUE`. So where "fits" is said, it names each procedure that reads its JSON so and whose script changed, or may have. It isn't a warning: nothing is known to be
+wrong, and a warning at every edit would be passed over. `generate --baseline` judges no content, so it names each procedure that reads a parameter's JSON on both sides. A
+procedure whose own script is the same isn't named, though a procedure it passes the JSON to may have changed in another script.
 
-The IR doesn't keep the collation of a `varchar` parameter either, which is the database's. So where the database's collation changes, each still
-fits, and a character the new code page lacks arrives as another without an error: from `Latin1_General_CI_AS` to `Cyrillic_General_CI_AS`, `é` arrives as `e` or
-as `?`. A column of a table type keeps its collation, and a change of it is refused.
+A `varchar` parameter is in the database's collation. `check --baseline` judges a change of that once for the database
+([decision 0254](0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md)), and `generate --baseline` doesn't. A column of a table type keeps its
+collation, and a change of it is refused.
 
 **Alternatives.**
 - *Refuse any change of SQL type.* It refuses `real` to `float` and `decimal` to `numeric`, which lose nothing. A refusal blocks a deployment.
@@ -77,4 +98,4 @@ as `?`. A column of a table type keeps its collation, and a change of it is refu
 other of its kind, as a parameter, back from an `OUTPUT` parameter and through `FOR JSON`, and a pair fits exactly where every one arrives as it was.
 
 **In the code:** `IrSqlTypes`, `IrDateTimes`, `IrFit.Values.cs`, `IrFit.Beside.cs`, `IrFit.Content.cs`, `IrCombination.Scalars.cs`; `IrFitTests.SqlTypes.cs`, `IrFitTests.Unions.cs`,
-`IrCombinationTests.SqlTypes.cs`, `IrReadersTests`, `SqlTypeFitTests`, `CombinedTypesTests`.
+`IrCombinationTests.SqlTypes.cs`, `IrReadersTests`, `SqlTypeFitTests`, `KeyReadTypeObservationTests`, `CombinedTypesTests`.

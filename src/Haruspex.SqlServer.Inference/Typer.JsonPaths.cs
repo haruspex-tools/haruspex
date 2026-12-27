@@ -68,7 +68,21 @@ internal sealed partial class Typer
             { IsWrittenRaw = true });
         }
 
-        return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape.Stated(), value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true) { IsLongJson = true };
+        // Of the type json it may not write a number past its range: then a new key holds null and anything else is as it was.
+        var ofJson = OfTypeJson(call.Parameters[0], document, scope);
+        if (ofJson is not false && MayBeLeftOutOfJson(call.Parameters[2], value, scope))
+        {
+            return new Value(
+                Unsupported(
+                    IrUnknownReason.JsonShapeUnknown,
+                    $"{Text(call)} is, or may be, of the type json, which doesn't write a number past its range where the caller's ANSI_WARNINGS and ARITHABORT are off, so whether the value is written is not known. Convert the value to a decimal, or declare the options.",
+                    At(call)),
+                document.NullableBecause,
+                IsLiveJson: true)
+            { IsLongJson = true, IsTypeJson = ofJson };
+        }
+
+        return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape.Stated(), value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true) { IsLongJson = true, IsTypeJson = ofJson };
     }
 
     /// <summary>
@@ -85,7 +99,7 @@ internal sealed partial class Typer
         var document = Expression(call.Parameters[0], scope);
         if (document is { Shape: UnknownShape, IsLiveJson: false })
             return document;
-        if (!IsJsonTyped(call.Parameters[0], scope))
+        if (OfTypeJson(call.Parameters[0], document, scope) is not true)
             return NotModelled(call, "its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.");
         var (values, unknown) = Arguments(call.Parameters.Skip(1), scope);
         if (unknown is not null)
@@ -101,28 +115,6 @@ internal sealed partial class Typer
             ScalarType.Of(BuiltInType.Int),
             NullReasons.Join(document.NullableBecause, [new IrNullReason(IrNullRule.JsonNullOrAbsent, At(call).ToString()) { Detail = "NULL where the path finds nothing" }]),
             call);
-    }
-
-    /// <summary>
-    /// Whether an expression is of the type <c>json</c>: a table's column or a variable declared so, a constructor
-    /// <c>RETURNING json</c> or a conversion to it. Live JSON is not enough, since a FOR JSON subquery is <c>nvarchar(max)</c>.
-    /// Of anything else the type isn't known here (a derived table's column, json_query), so it claims nothing. This is the
-    /// type alone: a conversion of text that isn't live JSON is of the type json, but its value is unknown where it is typed.
-    /// </summary>
-    private bool IsJsonTyped(ScalarExpression expression, ReadScope scope)
-    {
-        var declared = Strip(expression) switch
-        {
-            ColumnReferenceExpression column => binder.Resolve(column, scope.Bound) is TableColumn { Column: { IsComputed: false, Type: var type } } ? type : null,
-            VariableReference variable => Binder.Resolve(variable, scope.Names) switch
-            {
-                ParameterVariable parameter => parameter.Parameter.Type,
-                LocalVariable local => local.Type,
-                _ => null,
-            },
-            _ => null,
-        };
-        return (declared is null ? LiveJsonType(expression) : SchemaRules.ResolveType(model, declared)?.Scalar)?.Type == BuiltInType.Json;
     }
 
     /// <summary>

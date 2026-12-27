@@ -460,6 +460,10 @@ public static class IrJsonWriter
         if (source.CompatibilityLevel is { } level)
             json.WriteNumber("compatibilityLevel", level);
 
+        // Left out when it isn't known or nothing needs it, which the rest of the document tells apart (IrDatabaseCollation).
+        if (source.Collation is { } collation)
+            json.WriteString("collation", collation);
+
         if (source.Session.Count > 0)
         {
             // Left out when nothing is declared: then every claim holds whatever the callers set.
@@ -669,6 +673,7 @@ public static class IrJsonWriter
             json.WriteBoolean("nullable", field.Nullable);
             if (field.Nullable)
                 WriteReasons(json, "nullableBecause", field.NullableBecause);
+            WriteReads(json, field.Reads);
             WriteFrom(json, field.From);
             if (field.Sides is { } sides)
             {
@@ -702,6 +707,32 @@ public static class IrJsonWriter
     {
         if (description is not null)
             json.WriteString("description", description);
+    }
+
+    /// <summary>How a key of a parameter's inferred JSON is read (0.49), left out where it isn't said, so that there is one way to say so.</summary>
+    private static void WriteReads(Utf8JsonWriter json, EquatableArray<IrKeyRead> reads)
+    {
+        if (reads.Count == 0)
+            return;
+        json.WriteStartArray("reads");
+        foreach (var read in reads)
+        {
+            json.WriteStartObject();
+            json.WriteString("by", IrWireNames.Of(read.By));
+            if (read.Type is { } type)
+            {
+                json.WritePropertyName("type");
+                WriteType(json, type);
+            }
+
+            if (read.Collation is { } collation)
+                json.WriteString("collation", collation);
+            if (read.Certain)
+                json.WriteBoolean("certain", true);
+            json.WriteEndObject();
+        }
+
+        json.WriteEndArray();
     }
 
     /// <summary>A field's source columns (0.25), left out when it has none, so that there is one way to say none.</summary>
