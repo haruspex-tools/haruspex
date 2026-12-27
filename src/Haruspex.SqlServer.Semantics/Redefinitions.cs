@@ -25,6 +25,8 @@ public static class Redefinitions
     public static string Why(string written, NameChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
+        if (change.IsNeeded)
+            return $"{written} may mean another object: the {change.Statement} at {change.At} needs {change.Schema}.{change.Name}, which the project doesn't define.";
         var what = change.Schema is null ? $"an object named {change.Name} in the executing user's default schema" : $"{change.Schema}.{change.Name}";
         return $"{written} may mean another object: the {change.Statement} at {change.At} may {(change.Appears ? "make" : "take away")} {what}, and it may run before or after this.";
     }

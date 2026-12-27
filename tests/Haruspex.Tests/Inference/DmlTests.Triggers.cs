@@ -586,4 +586,31 @@ public partial class DmlTests
         Assert.Equal(IrUnknownReason.TriggerResults, ResultsUnknown(Written(write)).Reason);
         Assert.Single(Results(Written("INSERT INTO dbo.trail (id) VALUES (1);")));
     }
+
+    /// <summary>The write is to <c>far.item</c>, which the statement needs and the project doesn't define, not to <c>dbo.item</c>.</summary>
+    [Fact]
+    public void A_write_without_a_schema_is_to_the_table_that_another_statement_needs()
+    {
+        static Inferred Written(params (string File, string Sql)[] also) =>
+            Infer([("far", "CREATE SCHEMA far;"), .. also, ("p", "CREATE PROCEDURE far.p AS DELETE FROM item; SELECT 1 AS a;")]);
+
+        Assert.Empty(Written().Warnings);
+
+        var altered = Written(("change", "ALTER TABLE far.item ADD note int;"));
+        Assert.StartsWith("far.item is written here but", Assert.Single(altered.Warnings).Message, StringComparison.Ordinal);
+        Assert.Single(Results(altered.Doc, "far.p"));
+
+        var referenced = Written(
+            ("child", "CREATE TABLE dbo.child (id int PRIMARY KEY, item_id int NOT NULL REFERENCES far.item (id) ON DELETE CASCADE);"),
+            ("trigger", "CREATE TRIGGER dbo.child_loud ON dbo.child AFTER DELETE AS SELECT N'child' AS what;"));
+        Assert.Equal(IrUnknownReason.TriggerResults, ResultsUnknown(referenced.Doc, "far.p").Reason);
+
+        // The project need define no table of the name at all.
+        var neither = Infer(
+            ("far", "CREATE SCHEMA far;"),
+            ("child", "CREATE TABLE dbo.child (id int PRIMARY KEY, bin_id int NOT NULL REFERENCES far.bin (id) ON DELETE CASCADE);"),
+            ("trigger", "CREATE TRIGGER dbo.child_loud ON dbo.child AFTER DELETE AS SELECT N'child' AS what;"),
+            ("p", "CREATE PROCEDURE far.p AS DELETE FROM bin; SELECT 1 AS a;"));
+        Assert.Equal(IrUnknownReason.TriggerResults, ResultsUnknown(neither.Doc, "far.p").Reason);
+    }
 }

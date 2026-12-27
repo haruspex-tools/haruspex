@@ -35,6 +35,29 @@ public partial class BindingObservationTests
                 [.. Everywhere, $"CREATE PROCEDURE obs_a.obs_make AS {make}", "CREATE PROCEDURE obs_a.obs_p AS SELECT who FROM obs_no_a;"],
                 "EXEC obs_a.obs_p; EXEC obs_a.obs_make; EXEC obs_a.obs_p;")).ToString());
 
+    /// <summary>
+    /// The statement runs only where <c>obs_a.obs_lacked</c> is there, and then the name means it. Without the table each is refused, but for a <c>DROP</c> with
+    /// <c>IF EXISTS</c>, after which the name is <c>dbo</c>'s.
+    /// </summary>
+    [Theory]
+    [InlineData("ALTER TABLE obs_a.obs_lacked ADD note int NULL;", "4902")]
+    [InlineData("CREATE INDEX obs_ix ON obs_a.obs_lacked (who);", "1088")]
+    [InlineData("CREATE TABLE dbo.obs_refers (who varchar(5) NOT NULL REFERENCES obs_a.obs_lacked (who));", "1767")]
+    [InlineData("EXEC ('CREATE TRIGGER obs_a.obs_quiet ON obs_a.obs_lacked AFTER INSERT AS RETURN');", "8197")]
+    [InlineData("DROP TABLE IF EXISTS obs_a.obs_lacked;", null)]
+    public async Task A_name_without_a_schema_is_the_table_that_another_statement_needs(string statement, string? refused)
+    {
+        string[] both = [.. Everywhere, "CREATE TABLE dbo.obs_lacked (who varchar(5) NOT NULL); INSERT INTO dbo.obs_lacked VALUES ('dbo');", "CREATE PROCEDURE obs_a.obs_p AS SELECT who FROM obs_lacked;"];
+        const string There = "CREATE TABLE obs_a.obs_lacked (who varchar(5) NOT NULL PRIMARY KEY); INSERT INTO obs_a.obs_lacked VALUES ('a');";
+
+        Assert.Equal(refused is null ? "who: dbo" : "who: a", (await Run([.. both, There, statement], "EXEC obs_a.obs_p;")).ToString());
+        var without = (await Run(both, statement + " EXEC obs_a.obs_p;")).ToString();
+        if (refused is null)
+            Assert.Equal("who: dbo", without);
+        else
+            Assert.Contains(refused, without, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("", "CREATE SYNONYM obs_new FOR obs_a.obs_t;", "obs_new", "dbo: s: dbo // obs_other: s: obs_b")]
     [InlineData("", "CREATE TABLE obs_new (who int NULL);", "obs_new", "dbo: s: dbo // obs_other: s: obs_b")]

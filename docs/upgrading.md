@@ -194,6 +194,8 @@ examples of what 0.1.0 does, not all of it:
     kind,** by `DROP VIEW dbo.stock` and then `CREATE SYNONYM dbo.stock`. What reads it is unknown now. Keep one definition of each name in the folder.
   - **A name written without a schema that a script makes or drops in the procedure's own schema.** Where `arch.load` reads `stock`, a script's `DROP SYNONYM arch.stock` leaves the name to `dbo.stock`. What reads it is
     unknown now. Write the schema.
+  - **A name written without a schema where the project shows, without defining it, that the procedure's own schema has the table.** Where `arch.load` reads `stock`, an `ALTER TABLE arch.stock`, an index or a trigger
+    on it or a foreign key to it means that `stock` isn't `dbo.stock`. Add the table's definition to the folder.
   - **A synonym, a sequence or a type that a deployment script or a string which can't be read names, and what the strings in either name** ([HAR1021](diagnostics/HAR1021.md)).
   - **The results of a procedure that writes to a table which a foreign key added by a string, a body or a deployment script reaches with an action.** The triggers of the key's own table may fire.
   - **The results of a procedure that writes to a name which a deployment script or a string that can't be read may change so that other triggers fire:** by a foreign key with an action, or by giving the name to a

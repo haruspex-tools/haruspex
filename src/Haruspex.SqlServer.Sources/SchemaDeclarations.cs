@@ -107,6 +107,12 @@ internal sealed class SchemaDeclarations
     /// <summary>Every statement that may make a name appear or take one away after the definitions, in the order read (<see cref="NameChange"/>).</summary>
     public List<NameChange> NameChanges { get; } = [];
 
+    /// <summary>
+    /// Each table or view that a statement fails without, with the first such statement (<see cref="Sources.NeededTables"/>): one of them that the source
+    /// doesn't define is in the database all the same.
+    /// </summary>
+    public Dictionary<ObjectName, NameChange> NeededTables { get; } = [];
+
     /// <summary>What the scripts' own statements may do to an object whose name is written otherwise, through a SQLCMD variable nothing sets.</summary>
     public VariableNames VariableNames { get; } = new();
 
@@ -164,7 +170,7 @@ internal sealed class SchemaDeclarations
     /// <summary>
     /// Whether nothing is declared: no definition, no change to one, nothing that may disable a constraint, and no error. Every
     /// record above counts, so a property added there must be added here too (<c>SchemaDeclarationsTests</c> lists them); a warning
-    /// alone leaves the declarations empty, since it changes nothing that is read. So do <see cref="TakenAway"/>, <see cref="OtherNames"/>,
+    /// alone leaves the declarations empty, since it changes nothing that is read. So do <see cref="TakenAway"/>, <see cref="OtherNames"/>, <see cref="NeededTables"/>,
     /// <see cref="DroppedSchemas"/>, <see cref="VariableNames"/> and <see cref="ModuleTransactions"/>, which only cast doubt on what the others hold.
     /// </summary>
     public bool IsEmpty =>
@@ -433,7 +439,8 @@ internal sealed class SchemaDeclarations
         T AsLeft<T>(T named)
             where T : SchemaObject => SchemaDeclarations.AsLeft(named, takenAway);
         List<NameChange> names = [.. NamesChanged()];
-        var made = Made(names);
+        var lacking = Lacking();
+        List<ObjectName> made = [.. Made(names).Union(lacking.Select(l => new ObjectName(l.Schema ?? "dbo", l.Name)))];
         return new(
             [.. TablesInEffect().Select(t => keysNotEnforced ? TargetPlatform.WithoutKeys(t) : t).Select(AsLeft)],
             UserTypes.Values.Select(AsLeft),
@@ -458,7 +465,7 @@ internal sealed class SchemaDeclarations
             OtherNames = [.. AddedConstraints, .. OtherNames],
             Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Contains(a.Name, StringComparer.OrdinalIgnoreCase) ? a with { Definition = null } : a)],
             DdlTriggers = DdlTriggers,
-            NameChanges = [.. names],
+            NameChanges = [.. names, .. lacking.Where(IsMistaken)],
             TriggersThroughVariable = [.. VariableNames.On(Triggers, [.. Tables.Keys, .. Views.Keys, .. made])],
             UnreadScripts = [.. UnreadDeployments.Select(u => u.Script)],
         };
@@ -485,6 +492,18 @@ internal sealed class SchemaDeclarations
     /// <summary>The schemas of the modules, each of which a name without one is looked for in first.</summary>
     private IEnumerable<string> ModuleSchemas() =>
         new[] { Procedures.Keys, Functions.Keys, Views.Keys, Triggers.Select(t => t.Name) }.SelectMany(n => n).Select(n => n.Schema).Distinct(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The tables and views that a statement needs and the source doesn't define, in the order read.</summary>
+    private List<NameChange> Lacking() =>
+        [.. NeededTables.Where(n => !Tables.ContainsKey(n.Key) && !Views.ContainsKey(n.Key)).Select(n => n.Value)];
+
+    /// <summary>
+    /// Whether a name without a schema would be taken for another object than the one that a statement needs: any of its name, since the last schema looked
+    /// in is <c>dbo</c>. One of <c>dbo</c> itself is what such a name is taken for, unless the source defines an object of the name in another schema.
+    /// </summary>
+    private bool IsMistaken(NameChange needed) =>
+        !NameComparison.Folds(needed.Schema ?? "dbo", "dbo")
+        || new IEnumerable<ObjectName>[] { Tables.Keys, Views.Keys, Synonyms.Keys, Functions.Keys }.Any(k => k.Any(n => NameComparison.Folds(n.Name, needed.Name)));
 
     /// <summary>The names that a statement gives an object and the source defines no table or view of, which a trigger or a key through a variable may be on too.</summary>
     private List<ObjectName> Made(IEnumerable<NameChange> names) =>

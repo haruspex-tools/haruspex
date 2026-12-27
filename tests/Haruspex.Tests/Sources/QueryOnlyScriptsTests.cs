@@ -148,7 +148,7 @@ public class QueryOnlyScriptsTests
     ];
 
     /// <summary>The records that only cast doubt on what the others hold, which aren't counted: a script of <c>SELECT … INTO</c> may be a query.</summary>
-    private static readonly string[] OnlyDoubts = ["DroppedSchemas", "ModuleTransactions", "OtherNames", "TakenAway", "VariableNames"];
+    private static readonly string[] OnlyDoubts = ["DroppedSchemas", "ModuleTransactions", "NeededTables", "OtherNames", "TakenAway", "VariableNames"];
 
     private static IEnumerable<string> RecordNames() =>
         typeof(SchemaDeclarations).GetProperties().Select(p => p.Name).Except([nameof(SchemaDeclarations.IsEmpty), .. OnlyDoubts]);

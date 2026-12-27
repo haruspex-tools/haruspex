@@ -168,6 +168,9 @@ internal static class WeakeningStatements
             ReadKeyDisables(statement, At(statement), into);
             var inBody = bodies.Holds(statement);
 
+            foreach (var needed in NeededTables.Of(statement, inBody || caller))
+                into.NeededTables.TryAdd(needed, new NameChange(NameSet.Objects, needed.Schema, needed.Name, true, FirstWords(statement), At(statement)) { IsNeeded = true });
+
             // A database script's own are read with its definitions.
             if (deployment || !topLevel.Contains(statement))
                 into.CascadingKeys.AddRange(CascadingKeys.Of(statement, file, inBody || caller).Select(k => k with { At = run?.At ?? k.At }));
@@ -496,6 +499,15 @@ internal static class WeakeningStatements
     }
 
     /// <summary>The table a statement names; in <c>dbo</c> when it is named without a schema, or with none between its dots (<c>stock..bin</c>).</summary>
+    /// <summary>What a statement that needs a table is, as T-SQL writes it, in capitals.</summary>
+    private static string FirstWords(TSqlStatement statement) => statement switch
+    {
+        CreateTableStatement => "CREATE TABLE",
+        AlterTableStatement => "ALTER TABLE",
+        TriggerStatementBody => "CREATE TRIGGER",
+        _ => "CREATE INDEX",
+    };
+
     private static ObjectName NameOf(SchemaObjectName table) => HasSchema(table) ? SyntaxReader.Name(table) : new ObjectName("dbo", table.BaseIdentifier.Value);
 
     private static bool HasSchema(SchemaObjectName name) => name.SchemaIdentifier is { Value.Length: > 0 };
