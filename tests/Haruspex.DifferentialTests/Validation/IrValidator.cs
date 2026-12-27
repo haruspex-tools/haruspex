@@ -421,14 +421,19 @@ public static partial class IrValidator
                     // A position several statements may fill (IR 0.6): a union of arrays, every row of one set from one
                     // statement, so the set must fit one variant whole, and the one it fits is the one it is checked against.
                     var before = violations.Count;
+                    var others = new List<IReadOnlyList<Violation>>();
                     foreach (var variant in union.Variants.Select(v => (IrRef)((IrArray)v).Items))
                     {
+                        if (violations.Count > before)
+                            others.Add(violations[before..]);
                         violations.RemoveRange(before, violations.Count - before);
                         Rows(document.Types[variant.Name].Fields, set, path);
                         if (violations.Count == before)
                             return;
                     }
 
+                    for (var i = before; i < violations.Count; i++)
+                        violations[i] = violations[i] with { OfOtherTypes = others };
                     return;
                 default:
                     throw new InvalidOperationException($"A rowset's type should be an array of rows, not {result.Type}.");

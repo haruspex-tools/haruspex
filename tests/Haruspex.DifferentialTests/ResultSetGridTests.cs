@@ -135,30 +135,6 @@ public partial class ResultSetGridTests(SqlServerFixture server)
     }
 
     [Theory]
-    [InlineData("varchar(20)", "Latin1_General_100_CI_AS", "varchar(20)", "Latin1_General_100_CI_AS", "é", 20)]
-    [InlineData("varchar(20)", "Latin1_General_100_CI_AS", "nvarchar(20)", "Japanese_CI_AS", "é", 20)]
-    [InlineData("nvarchar(20)", "Latin1_General_100_CI_AS", "nvarchar(20)", "Latin1_General_100_CI_AS_SC_UTF8", "あ", 20)]
-    [InlineData("nvarchar(20)", "Latin1_General_100_CI_AS", "varchar(20)", "Latin1_General_100_CI_AS", "あ", 20)]
-    [InlineData("nvarchar(20)", "Latin1_General_100_CI_AS", "varchar(20)", "Japanese_CI_AS", "あ", 10)]
-    [InlineData("nvarchar(20)", "Latin1_General_100_CI_AS", "varchar(20)", "Latin1_General_100_CI_AS_SC_UTF8", "あ", 6)]
-    [InlineData("varchar(20)", "Latin1_General_100_CI_AS", "varchar(20)", "Latin1_General_100_CI_AS_SC_UTF8", "é", 10)]
-    public async Task Text_through_a_type_as_long_as_its_own_is_cut_only_where_its_characters_take_more_bytes_in_the_declared_code_page(
-        string type, string collation, string declared, string into, string character, int kept)
-    {
-        // The last three are cut and not warned of (HAR2104's page says so). A character the code page lacks becomes another, whole.
-        var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync(Collation);
-        await using var session = await scratch.SessionAsync(token);
-        await Execute(session, $"CREATE TABLE dbo.g (x {type} COLLATE {collation} NOT NULL); INSERT INTO dbo.g VALUES (REPLICATE(N'{character}', 20));", token);
-        await Execute(session, "CREATE PROCEDURE dbo.sent AS SELECT g.x FROM dbo.g AS g;", token);
-
-        var (error, value) = await Read(session, $"EXEC dbo.sent WITH RESULT SETS ((x {declared} COLLATE {into}));", token);
-
-        Assert.Null(error);
-        Assert.Equal(kept, Assert.IsType<string>(value).Length);
-    }
-
-    [Theory]
     [InlineData("SELECT NULL AS x", true)]
     [InlineData("SELECT CAST(NULL AS int) AS x", true)]
     [InlineData("SELECT CAST(NULL AS int) AS x FROM dbo.g AS g", true)]

@@ -1,3 +1,4 @@
+using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Syntax;
@@ -142,10 +143,11 @@ internal static class WeakeningStatements
             if (!DroppedBeforeItsCreate(statement, defined, bodies))
                 ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), inBody || caller, timing, into);
 
-            ReadNames(statement, At, inBody || caller, isRead: inBody || deployment, timing, into);
+            ReadNames(statement, At, inBody || caller, isRead: inBody || deployment, timing, into, take => RemadeAfter(statement, take, written, At));
 
             // What may make a name mean another object: in a body or a query file, which run at any time, or in a deployment script,
-            // which runs after the definitions. A database script's own statements are played in its order by ScriptReader.
+            // which runs after the definitions. A database script's own statements are played in its order by ScriptReader, but for what they
+            // rename or move, which ReadNames records.
             if (inBody || deployment)
                 NameChanges.Read(statement, At(statement), caller: inBody || caller, deployment, timing, into);
             if (deployment)
@@ -162,7 +164,8 @@ internal static class WeakeningStatements
     /// <summary>
     /// Records every name a statement makes or takes away, wherever it is, a definition's own among them, and in dynamic SQL written as
     /// literals: what says whether an object may have been dropped and made again by another spelling of its name
-    /// (<see cref="Replacements"/>).
+    /// (<see cref="Replacements"/>). What a database script's own statements rename or move is recorded as a change of its name too
+    /// (<see cref="SchemaDeclarations.NameChanges"/>), and of its table where it is a part of one, since no other reader of them sees it.
     /// </summary>
     /// <param name="statement">The statement.</param>
     /// <param name="at">Where a part of the script is.</param>
@@ -170,20 +173,62 @@ internal static class WeakeningStatements
     /// <param name="isRead">Whether the dynamic SQL it runs is read as a script of its own, which records its names.</param>
     /// <param name="timing">When it runs, beside the definitions; what dynamic SQL it runs does, runs then too.</param>
     /// <param name="into">What the source declares, which this adds to.</param>
-    private static void ReadNames(TSqlStatement statement, Func<TSqlFragment, SourceLocation> at, bool caller, bool isRead, RedefinitionTiming timing, SchemaDeclarations into)
+    /// <param name="remade">Where the script then defines a name that the statement takes away; null when it doesn't.</param>
+    private static void ReadNames(
+        TSqlStatement statement, Func<TSqlFragment, SourceLocation> at, bool caller, bool isRead, RedefinitionTiming timing, SchemaDeclarations into, Func<NameChange, EquatableArray<SourceLocation>?> remade)
     {
         into.NamesWritten.AddRange(NameChanges.Of(statement, at(statement), caller, modules: true, timing));
-        if (statement is not ExecuteStatement execute)
-            return;
-        if (NameChanges.Renamed(execute) is "")
-            into.NamesNotRead.Add(at(execute));
-        if (isRead || LiteralDynamicSql.Batch(execute) is not { } dynamic)
+        if (!isRead)
+        {
+            foreach (var move in NameChanges.Of(statement, at(statement), caller: false, modules: true, timing).Where(c => c.Move is not null))
+            {
+                if (!move.Appears && remade(move) is { } definitions)
+                    into.SetAside.Add(new SetAside(move, definitions));
+                else
+                    into.NameChanges.Add(move);
+            }
+
+            NameChanges.ReadPart(statement, at(statement), caller: false, timing, into);
+        }
+
+        if (NameChanges.Renamed(statement).Contains(""))
+            into.NamesNotRead.Add(at(statement));
+        if (isRead || LiteralDynamicSql.Batch(statement) is not { } dynamic)
             return;
         var found = new Found();
         dynamic.Accept(found);
         foreach (var inner in found.Statements)
-            ReadNames(inner, at, caller: true, isRead: false, timing, into);
+            ReadNames(inner, at, caller: true, isRead: false, timing, into, _ => null);
     }
+
+    /// <summary>
+    /// Where the script defines the object whose name <paramref name="statement"/> takes away, when its first definition of the name is a
+    /// <c>CREATE</c> after the statement: the old object is set aside for the new one, as <c>DROP</c> does (<see cref="DroppedBeforeItsCreate"/>).
+    /// </summary>
+    /// <param name="statement">The rename or the transfer, at any depth but in a body.</param>
+    /// <param name="take">The name it takes away.</param>
+    /// <param name="written">The script's batches' own statements, in their order.</param>
+    /// <param name="at">Where a part of the script is.</param>
+    private static EquatableArray<SourceLocation>? RemadeAfter(TSqlStatement statement, NameChange take, List<TSqlStatement> written, Func<TSqlFragment, SourceLocation> at)
+    {
+        if (take is not { Space: NameSet.Objects, Schema: { } schema, Name: { } taken })
+            return null;
+        var name = new ObjectName(schema, taken);
+        var definitions = written.Where(s => Defined(s) is { } defined && SyntaxReader.Name(defined) == name).ToList();
+        return definitions is [not (AlterViewStatement or AlterFunctionStatement or AlterProcedureStatement), ..] && definitions[0].StartOffset > statement.StartOffset
+            ? [.. definitions.Select(at)]
+            : null;
+    }
+
+    /// <summary>The name of the table, view, function or procedure a statement defines; null for another statement.</summary>
+    private static SchemaObjectName? Defined(TSqlStatement statement) => statement switch
+    {
+        CreateTableStatement table => table.SchemaObjectName,
+        ViewStatementBody view => view.SchemaObjectName,
+        FunctionStatementBody function => function.Name,
+        ProcedureStatementBody procedure => procedure.ProcedureReference.Name,
+        _ => null,
+    };
 
     /// <summary>
     /// A deployment script's statement about a procedure, function or view: whatever it does (create, alter or drop), what the

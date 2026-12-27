@@ -34,7 +34,9 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
    transaction open, and each write form's calls and run errors. One broken claim is set aside
    ([`KnownDifferences`](KnownDifferences.cs)), as a limit the Inference README documents: a `FOR JSON … WITHOUT_ARRAY_WRAPPER` result the IR doesn't bound to one
    row is claimed as one object, and over several rows its text is several values, which no parser accepts; and the same
-   text in a column, from such a subquery, counted under a cause of its own since the README words the limit for a result.
+   text in a column, from such a subquery, counted under a cause of its own since the README words the limit for a result. It is set
+   aside only where haruspex warns of it, by [HAR2111](../../../docs/diagnostics/HAR2111.md), somewhere in the procedure: several objects without
+   a warning are a finding. A set that either of two statements may return is set aside when the text is all it breaks of one of them.
 6. **Shrinks** the first few failures ([`Shrinker`](Shrinker.cs)): the body first, then the data, then the schema's tables,
    constraints and columns ([`DatabaseSchema`](DatabaseSchema.cs)), keeping each change while
    the case still breaks the same claim at the same place. The finding's message is then the shrunk case's, not the first

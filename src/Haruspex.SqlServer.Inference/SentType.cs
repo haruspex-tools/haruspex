@@ -1,3 +1,4 @@
+using Haruspex.Collections;
 using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference;
@@ -15,6 +16,12 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="Content">What is known of every value.</param>
 internal sealed record SentType(ScalarType Type, bool MayBeConstantNull, bool IsLeast = false, SentContent Content = SentContent.Any)
 {
+    /// <summary>The width of a character of its string, by its collation (<c>Typer.CharacterWidths.cs</c>).</summary>
+    public CharacterWidths Widths { get; init; } = CharacterWidths.Unknown;
+
+    /// <summary>Every string it may be, where they are known exactly; null where they aren't.</summary>
+    public EquatableArray<string>? Values { get; init; }
+
     /// <summary>The type as a warning names it.</summary>
     public string Text => IsLeast ? $"{Type.Text} or longer" : Type.Text;
 }

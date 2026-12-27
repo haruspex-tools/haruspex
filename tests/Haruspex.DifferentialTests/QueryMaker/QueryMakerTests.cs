@@ -253,9 +253,59 @@ public class QueryMakerTests
         var several = new Validation.Violation("qm.p", "results[0]", "valid JSON", "{\"c1\":\"a\"},{\"c1\":\"b\"} (',' is invalid after a single JSON value. Expected end of data.)");
         var broken = several with { Value = "{\"c1\": (Expected a value.)" };
 
-        Assert.NotNull(KnownDifferences.Of(several, many.Object!));
-        Assert.Null(KnownDifferences.Of(several, one.Object!));
-        Assert.Null(KnownDifferences.Of(broken, many.Object!));
+        Assert.NotNull(KnownDifferences.Of(several, many));
+        Assert.Null(KnownDifferences.Of(several, one));
+        Assert.Null(KnownDifferences.Of(broken, many));
+    }
+
+    [Fact]
+    public void Several_values_of_json_are_a_finding_where_haruspex_does_not_warn_of_them()
+    {
+        var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N"));
+        var result = Inference.Infer("CREATE PROCEDURE qm.p AS SELECT s.name AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", Path.Combine(scratch, "result"));
+        var column = Inference.Infer("CREATE PROCEDURE qm.p AS SELECT (SELECT s.active AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS c1;", Path.Combine(scratch, "column"));
+        var ofResult = new Validation.Violation("qm.p", "results[0]", "valid JSON", "{\"c1\":\"a\"},{\"c1\":\"b\"} (',' is invalid after a single JSON value. Expected end of data.)");
+        var ofColumn = new Validation.Violation("qm.p", "results[0][0].c1", "a string holding JSON", "\"{\\\"c1\\\":false},{\\\"c1\\\":true}\"");
+
+        Assert.True(result.SeveralObjects);
+        Assert.NotNull(KnownDifferences.Of(ofResult, result));
+        Assert.Null(KnownDifferences.Of(ofResult, result with { SeveralObjects = false }));
+        Assert.True(column.SeveralObjects);
+        Assert.NotNull(KnownDifferences.Of(ofColumn, column));
+        Assert.Null(KnownDifferences.Of(ofColumn, column with { SeveralObjects = false }));
+    }
+
+    // A set one of two statements returns fits neither's columns, and the text of several objects is what breaks the claim of the
+    // one that returned it, whichever of the two the IR lists last.
+    [Theory]
+    [InlineData("SELECT (SELECT s.active AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS c1", "SELECT CAST(NULL AS time(0)) AS c1", true)]
+    [InlineData("SELECT CAST(NULL AS time(0)) AS c1", "SELECT (SELECT s.active AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS c1", true)]
+    [InlineData("SELECT (SELECT TOP (1) s.active AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS c1", "SELECT CAST(NULL AS time(0)) AS c1", false)]
+    [InlineData("SELECT CAST(1 AS int) AS c1", "SELECT CAST(NULL AS time(0)) AS c1", false)]
+    public void Several_objects_in_a_column_of_one_of_two_statements_are_set_aside_only_where_haruspex_warns(string first, string second, bool setAside)
+    {
+        var inferred = Inference.Infer(
+            $"CREATE PROCEDURE qm.p @p int AS IF @p = 1 {first}; ELSE {second};",
+            Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N")));
+
+        var violations = Validation.IrValidator.Validate(inferred.Ir!, "qm.p", [new(["c1"], [["{\"c1\":false},{\"c1\":true}"]])]).Violations;
+
+        Assert.NotEmpty(violations);
+        Assert.All(violations, v => Assert.Equal(setAside, KnownDifferences.Of(v, inferred) is not null));
+    }
+
+    [Fact]
+    public void Another_claim_broken_beside_several_objects_is_a_finding_in_a_column_of_one_of_two_statements()
+    {
+        const string Json = "(SELECT s.active AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS c1";
+        var inferred = Inference.Infer(
+            $"CREATE PROCEDURE qm.p @p int AS IF @p = 1 SELECT {Json}, 1 AS c2; ELSE SELECT CAST(NULL AS time(0)) AS c1, 2 AS c2;",
+            Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N")));
+
+        var violations = Validation.IrValidator.Validate(inferred.Ir!, "qm.p", [new(["c1", "c2"], [["{\"c1\":false},{\"c1\":true}", null]])]).Violations;
+
+        Assert.True(inferred.SeveralObjects);
+        Assert.Contains(violations, v => KnownDifferences.Of(v, inferred) is null);
     }
 
     [Theory]
@@ -276,7 +326,7 @@ public class QueryMakerTests
     public void Only_a_column_s_text_of_several_objects_is_set_aside_as_without_array_wrapper(string value, bool setAside)
     {
         var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N"));
-        var target = Inference.Infer("CREATE PROCEDURE qm.p AS SELECT (SELECT s.active AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS c1;", scratch).Object!;
+        var target = Inference.Infer("CREATE PROCEDURE qm.p AS SELECT (SELECT s.active AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS c1;", scratch);
         var violation = new Validation.Violation("qm.p", "results[0][0].c1", "a string holding JSON", value);
 
         Assert.Equal(setAside, KnownDifferences.Of(violation, target) is not null);
@@ -293,6 +343,6 @@ public class QueryMakerTests
         var violation = Assert.Single(Validation.IrValidator.Validate(inferred.Ir!, "qm.p", [new(["c1"], [[text]])]).Violations);
 
         Assert.EndsWith("...\"", violation.Value, StringComparison.Ordinal);
-        Assert.Equal(KnownDifferences.WithoutArrayWrapperColumn, KnownDifferences.Of(violation, inferred.Object!));
+        Assert.Equal(KnownDifferences.WithoutArrayWrapperColumn, KnownDifferences.Of(violation, inferred));
     }
 }

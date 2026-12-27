@@ -42,7 +42,10 @@ internal sealed partial class Typer
         var name = column.ColumnDefinition.ColumnIdentifier.Value;
         var at = At(column);
         var notNull = column.Nullable is { Nullable: false };
-        return new RowColumn(name, DeclaredValue(SyntaxReader.Type(column.ColumnDefinition.DataType, search.Own), notNull, name, position, at), at);
+        return new RowColumn(name, DeclaredValue(SyntaxReader.Type(column.ColumnDefinition.DataType, search.Own), notNull, name, position, at), at)
+        {
+            Widths = column.ColumnDefinition.Collation is { } own ? NamedWidths(own.Value) : DatabaseWidths,
+        };
     }
 
     /// <summary>
@@ -60,12 +63,18 @@ internal sealed partial class Typer
 
         if (Binder.Qualified(definition.Name) is not { } name)
             return Fails("a name without its schema, or in another database, is not modelled.");
-        ITable? table = definition.ResultSetType == ResultSetType.Object
+        var isObject = definition.ResultSetType == ResultSetType.Object;
+        if (isObject && model.FindTableRedefinition(name) is { } change)
+            return new([], new UnknownShape(IrUnknownReason.Redefined, $"Result set {position + 1} is declared {Text(definition)}: {Redefinitions.Why(change)}", change.At));
+        if (model.Replaced(isObject ? NameSet.Objects : NameSet.Types, name) is { } replaced)
+            return new([], new UnknownShape(IrUnknownReason.Redefined, $"Result set {position + 1} is declared {Text(definition)}: {Redefinitions.Why(name.ToString(), replaced)}", replaced.At));
+
+        ITable? table = isObject
             ? model.FindTable(name)
             : model.FindUserType(name) as TableType;
         if (table is null)
         {
-            return Fails(definition.ResultSetType == ResultSetType.Object
+            return Fails(isObject
                 ? "a view's or a function's columns, or those of an object the project doesn't define, are not modelled."
                 : "a type the project doesn't define as a table type is not modelled.");
         }
@@ -76,7 +85,8 @@ internal sealed partial class Typer
         return new Row([.. table.Columns.Select(c => new RowColumn(
             c.Name,
             DeclaredValue(c.Type, SchemaRules.IsNeverNull(model, table, c), c.Name, position, c.At),
-            at))], null);
+            at)
+        { Widths = DeclaredWidths(c, DatabaseWidths) })], null);
     }
 
     /// <summary>
@@ -85,9 +95,18 @@ internal sealed partial class Typer
     /// <c>json_query</c> over a shorter string <c>nvarchar(4000)</c> at least. A value of the type <c>json</c> and a vector are
     /// neither, whatever text a driver makes of them.
     /// </summary>
-    private static SentType? Sent(RowColumn column) => SentAsTyped(column) is { } sent ? sent with { Content = column.Content } : null;
+    private static SentType? Sent(RowColumn column) => TypeSent(column) is not { } sent ? null : sent with
+    {
+        Content = column.Content,
+        Widths = column.Widths,
 
-    private static SentType? SentAsTyped(RowColumn column)
+        // A set matched under a collation holds what equals its items too, such as a full-width letter, which takes more bytes.
+        Values = column.Value.Shape is ScalarShape { Type.Facets.Values: { Match: IrExactMatch, Items: var items } } && items.All(i => i.IsString)
+            ? [.. items.Select(i => i.Text)]
+            : null,
+    };
+
+    private static SentType? TypeSent(RowColumn column)
     {
         var value = column.Value;
         var constant = column.MayBeConstantNull;

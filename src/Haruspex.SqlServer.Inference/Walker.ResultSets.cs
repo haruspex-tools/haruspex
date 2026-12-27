@@ -116,14 +116,15 @@ internal sealed partial class Walker
 
     /// <summary>
     /// Warns of a declared column that doesn't hold every value of the callee's it converts
-    /// (<see cref="InferenceCodes.NarrowerDeclaredColumn"/>): a string or binary value cut short; a number that may not fit, so it
-    /// is written <c>*</c> (<see cref="WrittenAsStar"/>) or fails the call; text that may not be XML; a type the callee's doesn't
-    /// convert to without a <c>CAST</c> (11538), unless it may be a constant NULL, which converts to any; and <c>NOT NULL</c> over a
-    /// column that may be null (11553). What becomes of each pair of types is <see cref="SentConversion"/>'s, and a type that isn't
-    /// known is warned of nothing. A value that is always NULL fits any type, and one always empty most (<see cref="SentContent"/>). A date or time rounded to fewer
-    /// fractional digits, a decimal to fewer places, and national text into a code page that lacks some of its characters are not
-    /// warned of: each value still arrives, close to the callee's. Nor is text cut only because its characters take more bytes in the
-    /// declared column's code page.
+    /// (<see cref="InferenceCodes.NarrowerDeclaredColumn"/>): a string or binary value cut short, or a string that may be,
+    /// since its characters may take more bytes in the declared column's collation; a number that may not fit, so it is written
+    /// <c>*</c> (<see cref="WrittenAsStar"/>) or fails the call; text that may not be XML; a type the callee's doesn't convert
+    /// to without a <c>CAST</c> (11538), unless it may be a constant NULL, which converts to any; and <c>NOT NULL</c> over a
+    /// column that may be null (11553). What becomes of each pair of types is <see cref="SentConversion"/>'s, and a type that
+    /// isn't known is warned of nothing. A value that is always NULL fits any type, and one always empty most
+    /// (<see cref="SentContent"/>). A date or time rounded to fewer fractional digits, a decimal to fewer places, and
+    /// national text into a code page that lacks some of its characters are not warned of: each value still arrives, close to
+    /// the callee's.
     /// </summary>
     private void Narrowed(FieldShape declared, FieldShape returned, int set, int column, string call, string callee, SourceLocation at)
     {
@@ -137,6 +138,8 @@ internal sealed partial class Walker
                 why = null;
             else if (SentConversion.Cuts(from, to))
                 why = $"a value of {sent.Text} is cut short";
+            else if (declared.Sent is { } holds && SentConversion.BytesThatCut(sent, holds) is { } bytes)
+                why = $"a value of {sent.Text} may be cut short, since a character may take {bytes} bytes in the declared column's collation";
             else if (to.Type == BuiltInType.Xml && (from.IsString || from.IsBinary))
                 why = $"a value of {from.Text} may not be well-formed XML, which fails the call";
             else if (SqlTypes.IsModelled(from.Type) && SentConversion.NotFitting(from, to) is { } error)

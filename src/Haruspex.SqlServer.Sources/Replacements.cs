@@ -37,7 +37,10 @@ internal sealed class Replacements
         made = new(names);
         taken = new(names);
         foreach (var change in written)
-            (change.Appears ? made : taken).Add(change.Name, change);
+        {
+            if (change.Name is { } name)
+                (change.Appears ? made : taken).Add(name, change);
+        }
     }
 
     private NameComparison Names { get; }
@@ -60,7 +63,7 @@ internal sealed class Replacements
         bool MayBeIts(NameChange change) =>
             change.Space == space && (change.Schema is null || NameComparison.Folds(change.Schema, name.Schema) || Names.May(change.Schema, name.Schema));
         bool IsSpeltOtherwise(NameChange change) =>
-            !NameComparison.Folds(change.Name, name.Name) || (change.Schema is { } schema && !NameComparison.Folds(schema, name.Schema));
+            (change.Name is { } written && !NameComparison.Folds(written, name.Name)) || (change.Schema is { } schema && !NameComparison.Folds(schema, name.Schema));
 
         var drops = taken.MayBe(name.Name).Select(e => e.Value).Where(MayBeIts).ToList();
         if (drops.Count == 0 && notRead.Count == 0)

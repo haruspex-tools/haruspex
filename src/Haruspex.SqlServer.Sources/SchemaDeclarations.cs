@@ -101,6 +101,9 @@ internal sealed class SchemaDeclarations
     /// <summary>Every <c>ALTER TABLE … ALTER COLUMN … ADD MASKED</c> and <c>… DROP MASKED</c>, wherever it is, in the order read.</summary>
     public List<MaskChange> MaskChanges { get; } = [];
 
+    /// <summary>Every <c>sp_rename</c> that may rename a column, in the order read.</summary>
+    public List<ColumnRename> ColumnRenames { get; } = [];
+
     /// <summary>
     /// Every change to a table a body writes without a schema: the executing user's default schema decides which table it is, so it may
     /// be any of that name (<see cref="ToModel"/>). Each is also in <see cref="TableChanges"/> under <c>dbo</c>.
@@ -109,6 +112,9 @@ internal sealed class SchemaDeclarations
 
     /// <summary>Every statement that may make a name appear or take one away after the definitions, in the order read (<see cref="NameChange"/>).</summary>
     public List<NameChange> NameChanges { get; } = [];
+
+    /// <summary>Every object a script renames or moves before it creates another of the name, in the order read.</summary>
+    public List<SetAside> SetAside { get; } = [];
 
     /// <summary>
     /// Every name any statement makes or takes away, wherever it is, a definition's own among them, in the order read
@@ -184,7 +190,7 @@ internal sealed class SchemaDeclarations
         && Procedures.Count == 0 && ProcedureChanges.Count == 0 && OtherNumbers.Count == 0 && Functions.Count == 0 && FunctionChanges.Count == 0
         && Views.Count == 0 && Synonyms.Count == 0 && ConditionalSynonyms.Count == 0 && Triggers.Count == 0 && DdlTriggers.Count == 0
         && CascadingKeys.Count == 0 && Enforcement.Count == 0 && MaskChanges.Count == 0 && KeyDisables.Count == 0
-        && AnySchemaTableChanges.Count == 0 && NameChanges.Count == 0 && NamesWritten.Count == 0 && NamesNotRead.Count == 0
+        && ColumnRenames.Count == 0 && AnySchemaTableChanges.Count == 0 && NameChanges.Count == 0 && SetAside.Count == 0 && NamesWritten.Count == 0 && NamesNotRead.Count == 0
         && Deployed.Count == 0 && UnreadDeployments.Count == 0 && ExtendedProperties.Count == 0
         && XmlSchemaCollections.Count == 0 && XmlSchemaAdditions.Count == 0 && Sequences.Count == 0 && Schemas.Count == 0 && AddedConstraints.Count == 0
         && Assemblies.Count == 0 && AlteredAssemblies.Count == 0;
@@ -376,12 +382,19 @@ internal sealed class SchemaDeclarations
     /// </summary>
     private IEnumerable<Table> TablesInEffect(ObjectsMeant meant)
     {
-        Func<string, IEnumerable<T>> ByTable<T>(IEnumerable<T> all, Func<T, ObjectName> table)
+        Func<string, IEnumerable<T>> ByTable<T>(IEnumerable<T> all, Func<T, ObjectName?> table)
         {
             var byName = new NameMap<T>(Names);
+            var ofAny = new List<T>();
             foreach (var one in all)
-                byName.Add(table(one).Name, one);
-            return name => byName.MayBe(name).Select(e => e.Value);
+            {
+                if (table(one) is { } named)
+                    byName.Add(named.Name, one);
+                else
+                    ofAny.Add(one);
+            }
+
+            return name => ofAny.Concat(byName.MayBe(name).Select(e => e.Value));
         }
 
         var (enforcement, disables) = RenamedConstraints();
@@ -452,7 +465,16 @@ internal sealed class SchemaDeclarations
                 changed.TryAdd(table, why);
         }
 
-        Redefinition? Left(ObjectName module) => deployed(module) ?? replaced.Object(module);
+        List<NameChange> names = [.. NameChanges, .. SetAside.Where(s => s.IsDoubted(NamesWritten, Names)).Select(s => s.Taken), .. replaced.Changes];
+        var moved = new Moves(names, Names);
+        foreach (var table in Tables.Keys)
+        {
+            if (moved.Of(table) is { } why)
+                changed.TryAdd(table, why);
+        }
+
+        Redefinition? Left(ObjectName module) => deployed(module) ?? replaced.Object(module) ?? moved.Of(module);
+        Redefinition? Renamed(View view) => ColumnRenames.FirstOrDefault(r => r.May(view.Name, null, meant)) is { } renamed ? renamed.Change with { Name = view.Name } : null;
         var takenAway = new NameMap<bool>(Names);
         foreach (var name in TakenAway.Distinct(StringComparer.Ordinal))
             takenAway.Add(name, true);
@@ -462,10 +484,10 @@ internal sealed class SchemaDeclarations
             [.. TablesInEffect(meant).Select(t => keysNotEnforced ? TargetPlatform.WithoutKeys(t) : t).Select(AsLeft)],
             UserTypes.Values.Select(AsLeft),
             ProceduresInEffect()
-                .Select(p => p with { Redefinition = Timed(p, p.Redefinition ?? Left(p.Name)) }),
+                .Select(p => p with { Redefinition = Timed(p, p.Redefinition ?? Left(p.Name) ?? moved.Of(p)) }),
             DefinitionsInEffect.Modules(Functions, FunctionChanges, (function, why) => function with { Redefinition = why }, alterAloneStands: false, CreatedOrAltered.Where(c => c.Statement == RedefiningStatement.CreateOrAlterFunction), meant)
                 .Select(f => f with { Redefinition = Timed(f, f.Redefinition ?? Left(f.Name)) }).Select(AsLeft),
-            DefinitionsInEffect.Views(Views, meant).Select(v => v with { Redefinition = Timed(v, v.Redefinition ?? Left(v.Name)) }).Select(AsLeft),
+            DefinitionsInEffect.Views(Views, meant).Select(v => v with { Redefinition = Timed(v, v.Redefinition ?? Left(v.Name) ?? Renamed(v)) }).Select(AsLeft),
             SettleSynonyms(),
             Triggers,
             CascadingKeys,
@@ -484,7 +506,7 @@ internal sealed class SchemaDeclarations
             OtherNames = [.. AddedConstraints, .. OtherNames],
             Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Any(n => MayBe(n, a.Name)) || IsReplaced(a) ? a with { Definition = null } : a)],
             DdlTriggers = DdlTriggers,
-            NameChanges = [.. NameChanges, .. replaced.Changes],
+            NameChanges = [.. names],
             UnreadTriggers = [.. UnreadDeployments.Where(u => u.MayCreateTriggers).Select(u => new UnreadTriggers(u.TriggerNames is { } names ? [.. names.Order(StringComparer.Ordinal)] : null, u.At))],
         };
     }
@@ -509,7 +531,7 @@ internal sealed class SchemaDeclarations
     /// </summary>
     private bool IsReplaced(ClrAssembly assembly) =>
         Assemblies.Keys.Any(n => n != assembly.Name && Names.May(n, assembly.Name))
-        && NamesWritten.Any(c => c is { Appears: false, Statement: "DROP ASSEMBLY" } && MayBe(c.Name, assembly.Name));
+        && NamesWritten.Any(c => c is { Appears: false, Statement: "DROP ASSEMBLY", Name: { } dropped } && MayBe(dropped, assembly.Name));
 
     /// <summary>Which of the objects read a statement may be about, from the name it writes.</summary>
     private ObjectsMeant Meant() => new(Names, [.. Tables.Keys, .. Views.Keys, .. Synonyms.Keys, .. Functions.Keys, .. Procedures.Keys]);
@@ -519,7 +541,8 @@ internal sealed class SchemaDeclarations
 
     /// <summary>
     /// The first change of each table: one that names it, one whose name for it the database may take for the table's, or one a body
-    /// writes without a schema (<see cref="AnySchemaTableChanges"/>), which may be of a table of that name in any schema.
+    /// writes without a schema (<see cref="AnySchemaTableChanges"/>), which may be of a table of that name in any schema; or the rename of a
+    /// column of it (<see cref="ColumnRenames"/>).
     /// </summary>
     private Dictionary<ObjectName, Redefinition> TablesChangedAnywhere(ObjectsMeant meant)
     {
@@ -540,17 +563,24 @@ internal sealed class SchemaDeclarations
                 changed.TryAdd(table, change with { Name = table });
         }
 
+        foreach (var table in Tables.Values)
+        {
+            if (ColumnRenames.FirstOrDefault(r => r.May(table.Name, table.Columns.Select(c => c.Name), meant)) is { } renamed)
+                changed.TryAdd(table.Name, renamed.Change with { Name = table.Name });
+        }
+
         return changed;
     }
 
     /// <summary>
     /// The disables, with a check or a key that <c>sp_rename</c> may rename counted as one that may be disabled: a later
     /// <c>NOCHECK CONSTRAINT</c> or <c>ALTER INDEX … DISABLE</c> may name it by its new name, which no table declares
-    /// (<see cref="NameChanges"/>).
+    /// (<see cref="NamesWritten"/>, which holds a script's own renames too).
     /// </summary>
     private (List<Enforcement> Enforcement, List<KeyDisable> Disables) RenamedConstraints()
     {
-        var renamed = NameChanges.Where(c => c is { Space: NameSet.Objects, Appears: false, Statement: "sp_rename" }).ToList();
+        // One that may rename any object leaves nothing claimed of any table, its checks and keys included.
+        var renamed = NamesWritten.Where(c => c is { Space: NameSet.Objects, Appears: false, Move: RedefiningStatement.Rename, Name: not null }).ToList();
         if (renamed.Count == 0)
             return (Enforcement, KeyDisables);
         List<Enforcement> enforcement = [.. Enforcement];
@@ -559,9 +589,9 @@ internal sealed class SchemaDeclarations
         {
             foreach (var table in Tables.Values.Where(t => change.Schema is null || MayBe(change.Schema, t.Name.Schema)))
             {
-                foreach (var check in table.Checks.Select(c => c.Name).OfType<string>().Where(n => MayBe(change.Name, n)))
+                foreach (var check in table.Checks.Select(c => c.Name).OfType<string>().Where(n => change.Name is { } old && MayBe(old, n)))
                     enforcement.Add(new Enforcement(table.Name, true, false, [check], change.At, enforcement.Count, false));
-                foreach (var key in table.UniqueKeys.Where(k => k.Name is { } named && MayBe(change.Name, named)))
+                foreach (var key in table.UniqueKeys.Where(k => k.Name is { } named && change.Name is { } old && MayBe(old, named)))
                     disables.Add(new KeyDisable(table.Name, true, key.Name, change.At));
             }
         }

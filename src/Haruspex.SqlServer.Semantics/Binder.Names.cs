@@ -201,7 +201,7 @@ public sealed partial class Binder
         // sp_executesql is dynamic SQL, under any qualification. Any other sp_ or xp_ name may be one of SQL Server's own
         // procedures, which it runs instead of the database's whatever schema is written (observed), and which ones it has is
         // not known here; so even a procedure of the project with such a name is not followed.
-        if (own.Equals("sp_executesql", StringComparison.OrdinalIgnoreCase))
+        if (NameComparison.Server.May(own, "sp_executesql"))
             return new UnknowableCall(UnknowableCallKind.DynamicSql, null, $"{text} runs dynamic SQL, a string built when the procedure runs, so its result sets are not known.", at);
 
         // Any number but 1 is a procedure of its own, never the one its name alone means, and none is read (decision 0213). No name is

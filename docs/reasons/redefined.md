@@ -9,12 +9,23 @@ An object that a statement other than its definition may change, in a way harusp
 - a second definition, an `ALTER` or a `DROP` in another script, where the source doesn't say which script runs first;
 - an `ALTER TABLE` that changes a table's columns, in the script that creates the table, in another or in a deployment script;
 - a statement in a procedure's body or a query file, which may run at any time;
-- a statement that may give the object's name to another object, such as `sp_rename`;
+- an `sp_rename`, an `sp_changeobjectowner` or an `ALTER SCHEMA … TRANSFER`, in any script, of the object or a part of it, or that may give its name
+  to another object;
+- one of those in a script that takes the name from a variable, which may be the name of any object;
 - a deployment script that names the object and can't be read.
 
 A procedure or a view that one script creates and then alters is read as that script leaves it ([decision 0080](../decisions/0080-the-last-definition-in-a-script-stands.md)).
 
 ## What to do
+
+The reason names the statement and its place.
+
+If a script renames or moves something, write the new name or schema into the object's `CREATE` and take the statement out of the project. A
+rename isn't followed, because one may fail and the script go on ([decision 0255](../decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
+
+If every object of the project has this reason and it says that the statement *takes a name that isn't written as a literal*, that one line is the
+cause. Write the name in it as a literal, `EXEC sp_rename 'dbo.plant', 'plant_old'` for `EXEC sp_rename @old, @new`, and only what it names is
+unknown.
 
 To change it, keep one definition: write the change into the object's `CREATE`. Or, for one value, override its type under `"paths"` in the config file, with `"type"` and `"import"`; for all that a procedure returns, declare the results in the config file's `"results"`.
 
