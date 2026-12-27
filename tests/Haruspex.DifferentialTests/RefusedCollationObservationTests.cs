@@ -662,8 +662,8 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
     }
 
     /// <summary>
-    /// A column that is only NULL is the NULL literal beside two collations, and an <c>int</c>, which leaves nothing to conflict, once a view, an inline function, a scalar subquery or an
-    /// operator gives it a type (docs/decisions/0258-a-column-that-is-only-null-is-the-null-literal-to-what-reads-it.md).
+    /// A column that is only NULL is the NULL literal beside two collations, and an <c>int</c>, which leaves nothing to conflict, once a view, an inline function or a scalar subquery
+    /// gives it a type or a number meets it (docs/decisions/0258-a-column-that-is-only-null-is-the-null-literal-to-what-reads-it.md).
     /// </summary>
     [Fact]
     public async Task A_column_that_is_only_null_beside_two_collations_refuses_no_module_the_server_takes()
@@ -715,5 +715,67 @@ public class RefusedCollationObservationTests(SqlServerFixture server)
         Assert.Contains("468", errors);
         Assert.Contains("457", errors);
         Assert.Contains(null, errors);
+    }
+
+    /// <summary>
+    /// A value of another type beside two strings of different collations, and one whose type isn't known here, as a synonym's column or a system view's: nothing is said of a module that the
+    /// server creates, and nothing at all of a value whose type isn't known.
+    /// </summary>
+    [Theory]
+    [InlineData("t.i", false)]
+    [InlineData("t.al", false)]
+    [InlineData("t.u", false)]
+    [InlineData("t.vb", false)]
+    [InlineData("t.bt", false)]
+    [InlineData("t.x", false)]
+    [InlineData("t.sv", false)]
+    [InlineData("t.h", false)]
+    [InlineData("sy.i", true)]
+    [InlineData("sy.u", true)]
+    [InlineData("sy.vb", true)]
+    [InlineData("sy.a", true)]
+    [InlineData("o.object_id", true)]
+    [InlineData("o.name", true)]
+    public async Task What_is_no_string_or_has_no_known_type_beside_two_collations_refuses_no_module_the_server_takes(string value, bool unknown)
+    {
+        const string Tables = """
+            CREATE TYPE dbo.alias FROM int;
+            GO
+            CREATE TABLE dbo.t (
+                id int NOT NULL,
+                a varchar(20) COLLATE Latin1_General_CI_AI NOT NULL,
+                k varchar(20) COLLATE Latin1_General_CS_AS NULL,
+                i int NULL, al dbo.alias NULL, u uniqueidentifier NULL, vb varbinary(9) NULL, bt bit NULL, x xml NULL, sv sql_variant NULL, h hierarchyid NULL);
+            GO
+            CREATE SYNONYM dbo.sy FOR dbo.t;
+            """;
+        string[] made = ["{0}", "ISNULL({0}, {0})", "IIF(t.id = 1, NULL, {0})", "(SELECT {0})", "CHOOSE(t.id, {0}, {0})"];
+        string[] places =
+        [
+            "SELECT CASE t.id WHEN 1 THEN {0} WHEN 2 THEN t.a ELSE t.k END AS r{1}", "SELECT COALESCE({0}, t.a, t.k) AS r{1}", "SELECT GREATEST({0}, t.a, t.k) AS r{1}", "SELECT 1 AS r{1} WHERE {0} IN (t.a, t.k)",
+            "SELECT 1 AS r{1} WHERE {0} + t.a = t.k", "SELECT {0} AS r{1} UNION SELECT t.a FROM dbo.t AS t UNION SELECT t.k FROM dbo.t AS t",
+        ];
+        const string From = " FROM dbo.t AS t CROSS JOIN dbo.sy AS sy CROSS JOIN sys.objects AS o";
+        List<string> statements =
+        [
+            .. from form in made
+               from place in places
+               select string.Format(CultureInfo.InvariantCulture, place, string.Format(CultureInfo.InvariantCulture, form, value), From) + ";",
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(Collation);
+        foreach (var batch in Tables.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        var errors = await RefusedModules.EachStatement(session, statements, token);
+        var warned = RefusedModules.Warned(Tables, statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")), 170);
+
+        var wrong = statements
+            .Select((s, i) => (Statement: s, Said: warned.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")), Error: errors[i]))
+            .Where(c => c.Said is not null && (unknown || c.Said != c.Error))
+            .Select(c => $"{c.Statement} haruspex {c.Said}, SQL Server {c.Error ?? "takes it"}")
+            .ToList();
+        Assert.True(wrong.Count == 0, $"Of {statements.Count}, {wrong.Count} are wrong:\n{string.Join('\n', wrong)}");
     }
 }

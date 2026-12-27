@@ -407,6 +407,39 @@ public partial class RefusedObjectTests
         }
     }
 
+    /// <summary>One value that may be of any type leaves all it meets unknown, since beside a number two strings are no longer strings.</summary>
+    [Theory]
+    [InlineData("v.i")]
+    [InlineData("v.al")]
+    [InlineData("v.u")]
+    [InlineData("v.vb")]
+    [InlineData("v.bt")]
+    [InlineData("v.x")]
+    [InlineData("v.sv")]
+    [InlineData("v.h")]
+    [InlineData("sy.i")]
+    [InlineData("o.name")]
+    [InlineData("dbo.missing(1)")]
+    public void Two_collations_beside_what_is_no_string_or_has_no_known_type_are_not_said_to_conflict(string value)
+    {
+        const string Others = Collated + """
+
+            GO
+            CREATE TYPE dbo.alias FROM int;
+            GO
+            CREATE TABLE dbo.o (i int, al dbo.alias, u uniqueidentifier, vb varbinary(9), bt bit, x xml, sv sql_variant, h hierarchyid);
+            GO
+            CREATE SYNONYM dbo.sy FOR dbo.o;
+            """;
+        const string From = "FROM dbo.w AS w CROSS JOIN dbo.o AS v CROSS JOIN dbo.sy AS sy CROSS JOIN sys.objects AS o";
+        foreach (var place in new[] { "CASE w.id WHEN 1 THEN {0} WHEN 2 THEN w.a ELSE w.k END", "COALESCE({0}, w.a, w.k)", "CHOOSE(w.id, {0}, w.a, w.k)", "GREATEST({0}, w.a, w.k)" })
+        {
+            var body = $"SELECT {place.Replace("{0}", value, StringComparison.Ordinal)} AS z {From}";
+
+            Assert.DoesNotContain(Refusals(InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Others).Outcome), r => r.Message.Contains("collation", StringComparison.Ordinal));
+        }
+    }
+
     [Fact]
     public void Only_two_collations_that_are_named_conflict_where_the_database_s_is_not_known()
     {

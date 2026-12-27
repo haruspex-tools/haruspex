@@ -85,7 +85,9 @@ either would give a warning for every module that compares such a column, and th
 
 **Amended** (27 Dec 2026, [decision 0258](0258-a-column-that-is-only-null-is-the-null-literal-to-what-reads-it.md)). A value meets another's collation only where it is known to be a string. Every column
 that is only `NULL` was taken for one, though SQL Server makes it an `int` once a view, an inline function or a scalar subquery gives it a type or a number meets it, as in `ISNULL(d.n, 5)` and `d.n + 1`.
-Beside two strings, an `int` makes an `int` of them and nothing conflicts, so modules that the server creates were said to be refused, for each of the errors here. What an expression is made of still
-says which collation it has, and its type now says whether it has one: a number or a date has none, and nothing is said of a scalar subquery whose type isn't known where what it selects may be a
-`NULL`. A column that is still only `NULL`, or two of them added, counts for nothing, as the literal does (observed:
-`A_column_that_is_only_null_beside_two_collations_refuses_no_module_the_server_takes`).
+Beside two strings, an `int` makes an `int` of them and nothing conflicts, so modules that the server creates were said to be refused, for each of the errors here. A value whose
+type isn't known, and which nothing it is made of shows to be a string, leaves the whole expression out of the check. One that is shown to be a string counts as one without its type, as `UPPER` of a
+column does. Where the type is known, it has the last word: a number, a date, a `bit` or a `uniqueidentifier` has no collation, and an `xml`, a `varbinary` or a `sql_variant` leaves the expression
+out too. A scalar subquery whose type isn't known is left out where what it selects may be a `NULL` (observed, for each type:
+`What_is_no_string_or_has_no_known_type_beside_two_collations_refuses_no_module_the_server_takes`). A column that is still only `NULL`, or two of them added, counts for nothing, as the literal does
+(observed: `A_column_that_is_only_null_beside_two_collations_refuses_no_module_the_server_takes`).

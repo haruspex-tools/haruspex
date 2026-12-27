@@ -520,7 +520,8 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
 
     /// <summary>
     /// What was worked out from what a value is made of, by the type it has: a <c>NULL</c> is a string to what combines it, and an <c>int</c> once a view, an
-    /// inline function, a scalar subquery or an operator gives it a type (docs/decisions/0258). Null stays null: what isn't known isn't read from the type.
+    /// inline function or a scalar subquery gives it a type or a number meets it (docs/decisions/0258). Without a known type, it stays a string only where
+    /// what it is made of says so. Null stays null: what isn't known isn't read from the type, and leaves all it meets unknown (<see cref="CollationMeeting.Of"/>).
     /// </summary>
     private static StringCollation? AsTyped(StringCollation? made, OperandType? type) =>
         made is null || made.Strength == CollationStrength.NoString || type?.Type is not { } known || IsText(known) ? made : NoStringOf(type);
