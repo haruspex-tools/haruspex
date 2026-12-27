@@ -484,7 +484,7 @@ internal sealed class SchemaDeclarations
         }
 
         Redefinition? Left(Module module) => deployed(module.Name) ?? named(module) ?? replaced.Object(module.Name) ?? moved.Of(module.Name);
-        Redefinition? Renamed(View view) => ColumnRenames.FirstOrDefault(r => r.May(view.Name, null, meant)) is { } renamed ? renamed.Change with { Name = view.Name } : null;
+        Redefinition? Renamed(View view) => ColumnRenames.FirstOrDefault(r => r.May(view.Name, ColumnRename.Columns(view), meant))?.Of(view.Name);
         var taken = meant.ByName([.. TakenAway.Distinct(StringComparer.Ordinal)], t => t.Length == 0 ? null : new ObjectName("dbo", t));
         bool IsTaken(string name) => taken(name).Any(t => t.Length == 0 || MayBe(t, name));
         T AsLeft<T>(T named)
@@ -642,7 +642,7 @@ internal sealed class SchemaDeclarations
         foreach (var table in Tables.Values)
         {
             if (ColumnRenames.FirstOrDefault(r => r.May(table.Name, table.Columns.Select(c => c.Name), meant)) is { } renamed)
-                changed.TryAdd(table.Name, renamed.Change with { Name = table.Name });
+                changed.TryAdd(table.Name, renamed.Of(table.Name));
         }
 
         return changed;

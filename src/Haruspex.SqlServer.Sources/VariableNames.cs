@@ -112,11 +112,11 @@ internal sealed class VariableNames
             }
 
             foreach (var change in its.Where(c => !c.MayName(target.Name.Schema, target.Name.Name, comparison)))
-                yield return change with { Schema = target.Name.Schema, Name = target.Name.Name };
+                yield return On(change, target.Name);
             if (own.Count == 0 || !its.Concat(own).Any(c => c.Appears) || its.Concat(own).All(c => c.Appears))
                 continue;
             foreach (var change in own)
-                yield return change with { Schema = target.Name.Schema, Name = target.Name.Name };
+                yield return On(change, target.Name);
         }
 
         var names = objects.Select(o => (o.Space, o.Object.Name)).Concat(named.Select(n => (Space: NameSet.Objects, Name: n))).ToHashSet();
@@ -157,7 +157,7 @@ internal sealed class VariableNames
             foreach (var schema in schemas.Where(s => !names.Contains((space, name with { Schema = s }))))
             {
                 foreach (var change in madeThrough.Where(c => MayBeOf(c, space, name with { Schema = schema }, comparison)))
-                    yield return change with { Schema = schema, Name = name.Name };
+                    yield return On(change, name with { Schema = schema });
             }
         }
 
@@ -172,9 +172,13 @@ internal sealed class VariableNames
                 continue;
             }
 
-            yield return taken with { Schema = target.Name.Schema, Name = target.Name.Name };
+            yield return On(taken, target.Name);
         }
     }
+
+    /// <summary>A change as one of the object <paramref name="name"/>, which it may be of.</summary>
+    private static NameChange On(NameChange change, ObjectName name) =>
+        change with { Schema = name.Schema, Name = name.Name, IsThroughVariable = HoldsVariable(change) || WrittenName.HoldsVariable(name) };
 
     /// <summary>Those of <paramref name="all"/> without a variable, by a name that theirs may be.</summary>
     private static Func<string, IEnumerable<NameChange>> Plain(IEnumerable<NameChange> all, NameComparison names)

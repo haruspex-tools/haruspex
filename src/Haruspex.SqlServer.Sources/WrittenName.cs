@@ -28,13 +28,7 @@ internal static class WrittenName
     /// <param name="written">The part a statement writes.</param>
     /// <param name="name">The part of the object's own name.</param>
     /// <param name="names">How the database compares names.</param>
-    public static bool MayBe(string written, string name, NameComparison names) => (SqlcmdVariableReference.IsIn(written), SqlcmdVariableReference.IsIn(name)) switch
-    {
-        (true, true) => true,
-        (true, false) => Allows(written, name, names),
-        (false, true) => Allows(name, written, names),
-        _ => names.May(written, name),
-    };
+    public static bool MayBe(string written, string name, NameComparison names) => SqlcmdVariableReference.MayBe(written, name, names);
 
     /// <summary>
     /// Whether one part of a name, as written, is <paramref name="name"/> for a rule that rests on it: where the collation takes the two for one, and where they
@@ -49,30 +43,4 @@ internal static class WrittenName
         NameMatch.Different => false,
         _ => NameComparison.Folds(written, name),
     };
-
-    /// <summary>
-    /// Whether some value of the variables in <paramref name="pattern"/> may make it <paramref name="name"/>: whether each text around them may be a part of the name, in their order,
-    /// the first where it begins and the last where it ends.
-    /// </summary>
-    private static bool Allows(string pattern, string name, NameComparison names)
-    {
-        // The first place in the name where what follows a text already found may begin.
-        var from = 0;
-        var rest = pattern;
-        while (SqlcmdVariableReference.FirstIn(rest) is { } variable)
-        {
-            var at = rest.IndexOf(variable, StringComparison.Ordinal);
-            var text = rest[..at];
-            var ends = Enumerable.Range(from, name.Length - from + 1);
-            var found = text.Length == 0 ? from
-                : rest.Length == pattern.Length ? ends.Where(end => names.May(text, name[..end])).Select(end => (int?)end).FirstOrDefault()
-                : ends.Where(end => Enumerable.Range(from, end - from + 1).Any(start => names.May(text, name[start..end]))).Select(end => (int?)end).FirstOrDefault();
-            if (found is not { } end)
-                return false;
-            from = end;
-            rest = rest[(at + variable.Length)..];
-        }
-
-        return rest.Length == 0 || Enumerable.Range(from, name.Length - from + 1).Any(start => names.May(rest, name[start..]));
-    }
 }

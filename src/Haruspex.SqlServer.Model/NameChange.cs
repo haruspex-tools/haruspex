@@ -75,6 +75,12 @@ public sealed record NameChange(
     public bool IsUnfollowed { get; init; }
 
     /// <summary>
+    /// Whether <see cref="Name"/> is only one that the statement may mean: a SQLCMD variable that nothing sets is part of the name it writes, or of the object's, and the
+    /// deployment gives the value.
+    /// </summary>
+    public bool IsThroughVariable { get; init; }
+
+    /// <summary>
     /// Whether the statement makes nothing and needs the object, which the source doesn't define: <c>ALTER TABLE arch.stock</c> says that the
     /// database has one, so a name without a schema in a module of <c>arch</c> means it.
     /// </summary>

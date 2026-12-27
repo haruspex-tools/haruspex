@@ -40,7 +40,7 @@ internal sealed class Moves
         var named = Named(name);
         var replacing = NameChange.Replacing(named);
         return replacing is not null && (replacing.Move is null ? named.Find(c => c.Move is not null) : replacing) is { Move: { } statement } move
-            ? new Redefinition(name, statement, move.At) { Timing = move.Timing, IsOfAny = move.IsOfAny }
+            ? new Redefinition(name, statement, move.At) { Timing = move.Timing, IsOfAny = move.IsOfAny, IsThroughVariable = move.IsThroughVariable }
             : null;
     }
 
@@ -53,7 +53,7 @@ internal sealed class Moves
     {
         var named = Named(procedure.Name);
         return NameChange.Replacing(named) is not null && named.Find(c => !c.Appears && MayTakeProcedure(c)) is { } drop
-            ? new Redefinition(procedure.Name, drop.Move ?? RedefiningStatement.DropProcedure, drop.At) { Timing = drop.Timing, IsOfAny = drop.IsOfAny }
+            ? new Redefinition(procedure.Name, drop.Move ?? RedefiningStatement.DropProcedure, drop.At) { Timing = drop.Timing, IsOfAny = drop.IsOfAny, IsThroughVariable = drop.IsThroughVariable }
             : null;
     }
 

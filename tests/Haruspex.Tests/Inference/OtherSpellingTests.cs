@@ -29,8 +29,15 @@ public class OtherSpellingTests
     [InlineData("Latin1_General_100_CI_AI", OnCafe, "ALTER TABLE dbo.[café] NOCHECK CONSTRAINT ck;", ReadsCafe)]
     [InlineData("Latin1_General_100_CI_AI", OnCafe, "CREATE PROCEDURE dbo.q AS ALTER TABLE [café] NOCHECK CONSTRAINT ck;", ReadsCafe)]
     [InlineData("Latin1_General_100_CS_AS", Checked, "ALTER TABLE dbo.t NOCHECK CONSTRAINT cafe; ALTER TABLE dbo.t WITH CHECK CHECK CONSTRAINT CAFE;", ReadsT)]
+    // Either may be this database's table, so the check may be the one that no statement trusts again.
+    [InlineData("Latin1_General_100_CI_AS", Checked, "ALTER TABLE one.dbo.t NOCHECK CONSTRAINT cafe;\nGO\nALTER TABLE two.dbo.t WITH CHECK CHECK CONSTRAINT cafe;", ReadsT)]
     public void A_check_a_statement_may_name_another_way_claims_no_values(string? collation, params string[] scripts) =>
         Assert.DoesNotContain("'a'", Said(collation, scripts), StringComparison.Ordinal);
+
+    [Fact]
+    public void A_check_of_a_table_defined_through_a_variable_is_the_one_a_statement_names() =>
+        Assert.DoesNotContain("'a'", Said("Latin1_General_100_CI_AS", "CREATE TABLE dbo.[$(N)] (id int NOT NULL, k varchar(5) NOT NULL CONSTRAINT ck CHECK (k IN ('a','b')));",
+            "ALTER TABLE dbo.stock NOCHECK CONSTRAINT ck;", "CREATE PROCEDURE dbo.p AS SELECT k FROM dbo.[$(N)];"), StringComparison.Ordinal);
 
     [Theory]
     [InlineData("Latin1_General_100_CS_AS", Checked, "ALTER TABLE dbo.t NOCHECK CONSTRAINT CAFE;", ReadsT)]

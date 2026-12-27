@@ -248,6 +248,64 @@ public class ReplacedNamesTests
             ("setup.sql", Setup + "\nCREATE TABLE far.cafe (id int NOT NULL);\nGO\nCREATE TABLE dbo.CAFE (id int NOT NULL);"),
             ("z.sql", "CREATE VIEW dbo.one AS SELECT id FROM far.cafe;\nGO\nCREATE VIEW dbo.two AS SELECT id FROM far.CAFE;")).Unknowns);
 
+    /// <summary>
+    /// <c>$(S)</c> may be the name of a view, so <c>$(S).id</c> may be a column of any that has one of the name, and of one whose columns the view alone doesn't tell.
+    /// </summary>
+    [Theory]
+    [InlineData("SELECT id FROM dbo.bin", true)]
+    [InlineData("SELECT b.id FROM dbo.bin AS b", true)]
+    [InlineData("SELECT 1 AS id", true)]
+    [InlineData("SELECT * FROM dbo.bin", true)]
+    [InlineData("(SELECT 1 AS id) UNION ALL SELECT 2 AS other", true)]
+    [InlineData("SELECT 1 AS other", false)]
+    [InlineData("SELECT 1 AS other UNION ALL SELECT 2 AS id", false)]
+    public void A_name_through_a_variable_may_be_a_column_of_each_view_that_has_it(string query, bool isDoubted)
+    {
+        var read = ("look.sql", "CREATE PROCEDURE dbo.look AS SELECT * FROM dbo.w;");
+        (string, string)[] scripts = [("setup.sql", Setup), ("w.sql", $"CREATE VIEW dbo.w AS {query};"), ("z.sql", "EXEC sp_rename '$(S).id', 'c';")];
+
+        Assert.Equal(isDoubted, InferProcedure.Infer("dbo.look", [read, .. scripts]).Unknowns.Any(u =>
+            u.Detail == "dbo.w may be changed by sp_rename at z.sql:1:1: a SQLCMD variable that nothing sets is part of one of the two names, so which definition applies isn't known."));
+        Assert.Equal(isDoubted, InferProcedure.Infer("dbo.look", [read, .. scripts]).Unknowns.Count > 0);
+    }
+
+    private const string Followed = "may make of dbo.p0, and changes dbo.k through the foreign key";
+
+    /// <summary>The key stays with the table that a rename gives another name, and its action fires the child's trigger, whichever way the old name is written.</summary>
+    [Theory]
+    [InlineData("EXEC sp_rename 'dbo.p0', 'p';", Followed)]
+    [InlineData("EXEC sp_rename '$(S).p0', 'p';", Followed)]
+    [InlineData("EXEC sp_rename '$(S).p0', '$(T)p';", Followed)]
+    [InlineData("EXEC sp_rename 'dbo.[$(T)0]', 'p';", Followed)]
+    [InlineData("EXEC sp_rename 'dbo.[$(T)]', 'p';", "dbo.look may be changed by sp_rename at z.sql:1:1: a SQLCMD variable")]
+    [InlineData("EXEC sp_rename '$(S).other', 'p';", "makes of the name dbo.p, whose triggers aren't known")]
+    [InlineData("EXEC sp_rename 'dbo.p0', '$(T)_old';", null)]
+    [InlineData("EXEC sp_rename '$(S).p0', 'q';", null)]
+    public void A_key_is_followed_from_a_table_renamed_through_a_variable(string script, string? reason)
+    {
+        const string Keys = """
+            CREATE TABLE dbo.p0 (id int NOT NULL PRIMARY KEY);
+            GO
+            CREATE TABLE dbo.k (id int NOT NULL REFERENCES dbo.p0 (id) ON DELETE CASCADE);
+            GO
+            CREATE TRIGGER dbo.leak ON dbo.k AFTER DELETE AS SELECT N'x' AS leaked;
+            """;
+        var unknowns = InferProcedure.Infer("dbo.look", ("look.sql", "CREATE PROCEDURE dbo.look AS DELETE dbo.p; SELECT 1 AS x;"), ("keys.sql", Keys), ("z.sql", script)).Unknowns;
+
+        Assert.Equal(reason is not null, unknowns.Count > 0);
+        Assert.All(unknowns, u => Assert.Contains(reason!, u.Detail, StringComparison.Ordinal));
+    }
+
+    /// <summary>A string that can't be read may make a trigger on the table by another spelling of its name.</summary>
+    [Theory]
+    [InlineData("cafe", true)]
+    [InlineData("other", false)]
+    public void An_unread_string_names_a_table_as_the_databases_collation_compares_it(string on, bool isDoubted) =>
+        Assert.Equal(isDoubted, InferProcedure.InferUnder("Latin1_General_100_CI_AI", "dbo.look",
+            ("look.sql", "CREATE PROCEDURE dbo.look AS INSERT dbo.[café] VALUES (1);"),
+            ("setup.sql", Setup + "\nCREATE TABLE dbo.[café] (id int NOT NULL);"),
+            ("z.sql", $"EXEC ('CREATE TRIGGER dbo.tr ON dbo.{on} AFTER INSERT AS SELECT N''x'' AS x; SET $(O) ON');")).Unknowns.Count > 0);
+
     /// <summary>A table that a statement needs may be one with a trigger, so a write to it is followed there.</summary>
     [Theory]
     [InlineData("Latin1_General_100_CI_AI", "café", true)]
@@ -410,6 +468,8 @@ public class ReplacedNamesTests
     [InlineData("EXEC sp_rename '$(S).tray.id', 'ident';", true)]
     [InlineData("EXEC sp_rename 'dbo.[$(T)].id', 'ident', 'COLUMN';", true)]
     [InlineData("EXEC sp_rename 'dbo.tray.id', 'ident', '$(Kind)';", true)]
+    [InlineData("EXEC sp_rename 'dbo.tray.$(C)', 'ident';", true)]
+    [InlineData("EXEC sp_rename 'dbo.tray.[$(C)_at]', 'ident';", false)]
     [InlineData("EXEC ('EXEC sp_rename ''[$(S)].tray.id'', ''ident'', ''COLUMN''');", true)]
     [InlineData("EXEC sp_rename '[$(S)].other.id', 'ident', 'COLUMN';", false)]
     [InlineData("EXEC sp_rename 'dbo.[$(T)].id', 'ident', 'INDEX';", false)]

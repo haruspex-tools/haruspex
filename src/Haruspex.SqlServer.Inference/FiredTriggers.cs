@@ -155,7 +155,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         // synonym made again stands for (observed: A_synonym_made_again_through_a_variable_is_written_through_to_its_new_table).
         // A name the project gives nothing is what a statement makes of it.
         var isKnown = IsKnown(name);
-        List<NameChange> made = isKnown && model.Replaced(NameSet.Objects, name) is null ? [] : [.. model.NameChangesIn(NameSet.Objects).Where(c => c.Appears && c.MayName(name.Schema, name.Name, model.Names))];
+        List<NameChange> made = isKnown && model.Replaced(NameSet.Objects, name) is null ? [] : [.. model.NameChangesIn(NameSet.Objects).Where(c => c.Appears && MayName(c, name))];
         if (made.Count > 0 && visited.Add(new ReplacedVisit(name, events)))
         {
             // Of a view made so, or one that is moved here and that the project doesn't define, the tables underneath aren't known
@@ -323,7 +323,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         var left = new Queue<ObjectName>([name]);
         while (left.TryDequeue(out var one))
         {
-            foreach (var move in moves.Where(m => m.MayName(one.Schema, one.Name, model.Names)))
+            foreach (var move in moves.Where(m => MayName(m, one)))
             {
                 // Without a schema in a body, the old name may be of any schema a name here has.
                 foreach (var from in known.Where(k => IsFrom(move, k)).Where(followed.Add))
@@ -339,7 +339,14 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     }
 
     private bool IsFrom(NameChange move, ObjectName name) =>
-        move.From is not { } from || (model.Names.May(from.Name, name.Name) && (move.FromAnySchema || model.Names.May(from.Schema, name.Schema)));
+        move.From is not { } from || (MayBe(from.Name, name.Name) && (move.FromAnySchema || MayBe(from.Schema, name.Schema)));
+
+    /// <summary>Whether <paramref name="change"/> may be of <paramref name="name"/>, which nothing may declare: one that is declared has its changes through a variable by its own name already.</summary>
+    private bool MayName(NameChange change, ObjectName name) =>
+        (change.Name is not { } its || MayBe(its, name.Name)) && (change.Schema is not { } schema || MayBe(schema, name.Schema));
+
+    /// <summary>Whether two parts of a name may be one, by the database's collation or by some value of a SQLCMD variable in either.</summary>
+    private bool MayBe(string one, string another) => SqlcmdVariableReference.MayBe(one, another, model.Names);
 
     /// <summary>Why a trigger may return result sets, as words; null when every statement in it is known to return none.</summary>
     private string? Returns(ModuleBody trigger, SourceSpan span, SchemaSearch within, HashSet<Visit> visited) => trigger switch
