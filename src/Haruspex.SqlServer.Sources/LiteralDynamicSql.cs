@@ -1,3 +1,4 @@
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -18,9 +19,13 @@ internal static class LiteralDynamicSql
 {
     /// <summary>The batch <paramref name="statement"/> runs as dynamic SQL, parsed; null when it runs none, or none written as literals that parses.</summary>
     /// <param name="statement">The statement.</param>
-    public static TSqlScript? Batch(TSqlStatement statement)
+    /// <param name="surely">
+    /// Whether the call must surely be of <c>sp_executesql</c>, for what a claim rests on. Otherwise one whose name may be it counts, as
+    /// for a change that takes a claim away (<see cref="SystemNames"/>).
+    /// </param>
+    public static TSqlScript? Batch(TSqlStatement statement, bool surely = false)
     {
-        if (statement is not ExecuteStatement { ExecuteSpecification: { LinkedServer: null } execute } || Literals(execute.ExecutableEntity) is not { Count: > 0 } literals)
+        if (statement is not ExecuteStatement { ExecuteSpecification: { LinkedServer: null } execute } || Literals(execute.ExecutableEntity, surely ? NameComparison.Folds : SystemNames.May) is not { Count: > 0 } literals)
             return null;
         var first = literals[0];
         var quote = first.IsNational ? 2 : 1;
@@ -32,12 +37,12 @@ internal static class LiteralDynamicSql
     /// The literals the SQL is written as: every string of <c>EXEC (…)</c>, or the statement argument of <c>sp_executesql</c>, by
     /// position or as <c>@stmt</c>; null when any of it isn't a literal.
     /// </summary>
-    private static List<StringLiteral>? Literals(ExecutableEntity entity) => entity switch
+    private static List<StringLiteral>? Literals(ExecutableEntity entity, Func<string, string, bool> isNamed) => entity switch
     {
         ExecutableStringList list when list.Strings.All(s => s is StringLiteral) => [.. list.Strings.Cast<StringLiteral>()],
         ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } called } call
-            when called.BaseIdentifier.Value.Equals("sp_executesql", StringComparison.OrdinalIgnoreCase)
-            && call.Parameters.FirstOrDefault(p => p.Variable is null || p.Variable.Name.Equals("@stmt", StringComparison.OrdinalIgnoreCase)) is { ParameterValue: StringLiteral statement } =>
+            when isNamed(called.BaseIdentifier.Value, "sp_executesql")
+            && call.Parameters.FirstOrDefault(p => p.Variable is null || isNamed(p.Variable.Name, "@stmt")) is { ParameterValue: StringLiteral statement } =>
             [statement],
         _ => null,
     };

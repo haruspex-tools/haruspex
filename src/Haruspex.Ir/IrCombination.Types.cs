@@ -20,6 +20,12 @@ public static partial class IrCombination
         /// </summary>
         private readonly HashSet<string> adopted = new(StringComparer.Ordinal);
 
+        /// <summary>
+        /// Where a combined type holds each column of a type of the baseline's that it takes, both counted from one: columns without a name are
+        /// paired in order, so one may be at another place, and one only the baseline has is put after the rest.
+        /// </summary>
+        private readonly Dictionary<(string Combined, string Was), Dictionary<int, int>> positions = [];
+
         /// <summary>Where each pair of a combined type and a baseline's type was first met, for a possible rename found between them.</summary>
         private readonly Dictionary<(string Combined, string Baseline), (string Object, IrPathSegment[] Path)> met = [];
 
@@ -467,13 +473,23 @@ public static partial class IrCombination
 
             // Columns without a name are paired in order. Rows with different numbers of them, each some, are never paired
             // (UnnamedApart), so they pair up, or only one side has any, and those may be left out.
-            var oldUnnamed = new Queue<IrField>(before.Where(f => f.Unnamed));
+            var oldUnnamed = new Queue<(IrField Field, int Position)>(before.Select((f, i) => (f, i + 1)).Where(f => f.f.Unnamed));
+            var held = positions[(name, was)] = [];
             var paired = fields.Count(f => f.Claim.Unnamed) == oldUnnamed.Count;
             foreach (var (field, i) in fields.Select((f, i) => (f, i)))
             {
-                var (old, place) = field.Claim.Name is { } key
-                    ? (had.GetValueOrDefault(key), (IrPathSegment)new IrPathKey(key))
-                    : (paired ? oldUnnamed.Dequeue() : null, new IrPathColumn(i + 1));
+                IrField? old = null;
+                IrPathSegment place = new IrPathColumn(i + 1);
+                if (field.Claim.Name is { } key)
+                {
+                    (old, place) = (had.GetValueOrDefault(key), new IrPathKey(key));
+                }
+                else if (paired)
+                {
+                    (old, var position) = oldUnnamed.Dequeue();
+                    held[position] = i + 1;
+                }
+
                 if (old is null)
                 {
                     field.Claim = OneSided(field.Claim, baseline.Types[was].Open);
@@ -484,7 +500,12 @@ public static partial class IrCombination
                 field.Baseline.Add((was, old));
             }
 
-            fields.AddRange(before.Where(f => f.Name is { } key ? !has.Contains(key) : !paired).Select(f => new Widening(OneSided(f with { Type = Adopt(f.Type) }, open), null, (was, f))));
+            foreach (var (f, i) in before.Select((f, i) => (f, i)).Where(f => f.f.Name is { } key ? !has.Contains(key) : !paired))
+            {
+                fields.Add(new Widening(OneSided(f with { Type = Adopt(f.Type) }, open), null, (was, f)));
+                if (f.Unnamed)
+                    held[i + 1] = fields.Count;
+            }
 
             // What went and appeared is the candidate's own type against this one of the baseline's, not against the others.
             var mine = own?.Fields.Select(f => f.Name).OfType<string>().ToHashSet(StringComparer.Ordinal) ?? [];

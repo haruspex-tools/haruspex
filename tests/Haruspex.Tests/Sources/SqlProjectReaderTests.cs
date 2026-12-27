@@ -208,6 +208,10 @@ public partial class SqlProjectReaderTests
     [InlineData("ALTER TABLE [dbo].[$(Target)] ALTER COLUMN grade int NULL;\n")]
     [InlineData("ALTER TABLE dbo.ingot NOCHECK CONSTRAINT $(Check);\n")]
     [InlineData("ALTER PROCEDURE dbo.$(Lister) AS SELECT 1 AS one;\n")]
+    [InlineData("EXEC sp_rename 'dbo.$(Target)', 'ingot_old';\n")]
+    [InlineData("EXEC sp_rename 'dbo.ingot', '$(Target)';\n")]
+    [InlineData("EXEC sp_rename 'dbo.ingot.$(Column)', 'weight';\n")]
+    [InlineData("ALTER SCHEMA dbo TRANSFER $(Vault).ingot;\n")]
     public void A_deployment_script_that_names_an_object_through_a_variable_doubts_every_object(string post)
     {
         using var folder = new TempDirectory();
@@ -222,9 +226,32 @@ public partial class SqlProjectReaderTests
         var warning = Assert.Single(read.Diagnostics);
         Assert.Equal(SourceCodes.DeploymentScriptNotRead, warning.Code);
         Assert.Equal("deploy/post.sql:1:1", warning.At?.ToString());
-        Assert.Equal(RedefiningStatement.UnreadScript, read.Model.FindTableRedefinition(new ObjectName("dbo", "ingot"))?.Statement);
+        // A statement that names the ingot itself comes first.
+        Assert.Contains(read.Model.FindTableRedefinition(new ObjectName("dbo", "ingot"))?.Statement, new RedefiningStatement?[] { RedefiningStatement.UnreadScript, RedefiningStatement.Rename, RedefiningStatement.Transfer });
         Assert.Equal(RedefiningStatement.UnreadScript, read.Model.FindTableRedefinition(new ObjectName("dbo", "mould"))?.Statement);
         Assert.Equal(RedefiningStatement.UnreadScript, read.Model.FindProcedure(new ObjectName("dbo", "list"))!.Redefinition?.Statement);
+    }
+
+    [Fact]
+    public void A_deployment_script_that_renames_what_a_t_sql_variable_names_doubts_every_object()
+    {
+        using var folder = new TempDirectory();
+        var read = Read(
+            folder,
+            Sdk("<ItemGroup><PostDeploy Include=\"deploy\\post.sql\" /></ItemGroup>"),
+            ("p/ingot.sql", Ingot),
+            ("p/list.sql", Proc("list", "SELECT i.grade FROM dbo.ingot AS i;")),
+            ("p/deploy/post.sql", "DECLARE @old sysname = N'dbo.ingot';\nEXEC sp_rename @old, 'ingot_old';\n"));
+
+        Assert.Empty(read.Diagnostics);
+        var ingot = new ObjectName("dbo", "ingot");
+        Assert.Equal(
+            "dbo.ingot may be changed by sp_rename at deploy/post.sql:2:1, which takes a name that isn't written as a literal, in a script every deployment runs, and haruspex doesn't apply that change.",
+            read.Model.FindTableRedefinition(ingot) is { } change ? Redefinitions.Why(change) : null);
+        Assert.Equal(RedefiningStatement.Rename, read.Model.FindProcedure(new ObjectName("dbo", "list"))!.Redefinition?.Statement);
+        Assert.Equal(
+            "dbo.ingot may mean another object: the sp_rename at deploy/post.sql:2:1, which takes a name that isn't written as a literal, may take away any object, and haruspex doesn't apply that change.",
+            read.Model.Replaced(NameSet.Objects, ingot) is { } replaced ? Redefinitions.Why("dbo.ingot", replaced) : null);
     }
 
     [Fact]

@@ -459,7 +459,8 @@ to check it where a query can.
 - **DDL built at run time keeps the project's definitions true.** What the project's code does to its definitions counts wherever it
   is written: a body, a query file, a deployment script, and dynamic SQL written as literals. A `DROP`, `CREATE`, `sp_rename` or
   `NOCHECK` in a string built when the procedure runs has no text to read, so haruspex assumes it changes nothing a claim rests on
-  ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). A test framework that fakes
+  ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). It assumes the same of a body's
+  `sp_rename` whose old name is in a variable ([decision 0255](docs/decisions/0255-what-a-script-renames-is-doubted-not-followed.md)). A test framework that fakes
   a table, as tSQLt's FakeTable does, makes claims untrue for the length of a test.
 - **Views and inline functions are refreshed when they are deployed, and columns are deployed in their declared order**, as
   SqlPackage does ([decision 0047](docs/decisions/0047-a-star-is-bound-against-the-tables-the-project-defines.md)).

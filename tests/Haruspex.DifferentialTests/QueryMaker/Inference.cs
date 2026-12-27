@@ -1,6 +1,7 @@
 using Haruspex.Cli;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Inference;
 using Haruspex.SqlServer.Model;
 
 namespace Haruspex.DifferentialTests.QueryMaker;
@@ -38,7 +39,11 @@ internal static class Inference
                 return new Inferred(null, error.Code.ToString());
             return project.Infer(project.Procedures, new HaruspexConfig { File = "", Directory = folder, Session = declared ? Declared : SessionOptions.NotKnown }) switch
             {
-                Succeeded<IrDocument> succeeded => new Inferred(succeeded.Value, null) { Refusals = [.. succeeded.Diagnostics.Select(d => d.Message).Where(RefusalCheck.Says)] },
+                Succeeded<IrDocument> succeeded => new Inferred(succeeded.Value, null)
+                {
+                    Refusals = [.. succeeded.Diagnostics.Select(d => d.Message).Where(RefusalCheck.Says)],
+                    SeveralObjects = succeeded.Diagnostics.Any(d => d.Code == InferenceCodes.SeveralObjects),
+                },
                 Failed<IrDocument> failed => new Inferred(null, failed.Diagnostics.Count > 0 ? failed.Diagnostics[0].Code.ToString() : "failed"),
             };
         }

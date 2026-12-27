@@ -19,4 +19,7 @@ public sealed record Redefinition(ObjectName Name, RedefiningStatement Statement
 {
     /// <summary>When the statement runs beside the definition.</summary>
     public RedefinitionTiming Timing { get; init; }
+
+    /// <summary>Whether the statement takes a name that isn't written as a literal, so that the object may be another than the one it changes.</summary>
+    public bool IsOfAny { get; init; }
 }

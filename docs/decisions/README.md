@@ -217,6 +217,7 @@ no record was deleted to make them.
 | [0250](0250-advice-is-given-for-the-place-as-well-as-the-reason.md) | 24 Dec 2026 | Advice is given for the place as well as the reason |
 | [0252](0252-text-beside-a-value-of-the-type-json-is-json.md) | 25 Dec 2026 | Text beside a value of the type `json` is JSON |
 | [0253](0253-each-key-of-a-parameter-s-json-lists-its-reads.md) | 25 Dec 2026 | Each key of a parameter's JSON lists its reads |
+| [0255](0255-what-a-script-renames-is-doubted-not-followed.md) | 26 Dec 2026 | What a script renames is doubted, not followed |
 
 ## Writing a record
 

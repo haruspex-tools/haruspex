@@ -222,7 +222,7 @@ public class NameChangeTests
         // Observed: Columns_a_body_renames_swap_what_a_name_reads.
         var doc = Infer("CREATE TABLE loft.ant (v int NOT NULL, w varchar(5) NULL);", "EXEC sp_rename 'loft.ant.w', 'v', 'COLUMN'", "SELECT v FROM loft.ant");
 
-        Assert.Contains("loft.ant is changed by ALTER TABLE at q.sql:1:", Unknown(doc, "results[0][].v"), StringComparison.Ordinal);
+        Assert.Contains("loft.ant is changed by sp_rename at q.sql:1:", Unknown(doc, "results[0][].v"), StringComparison.Ordinal);
     }
 
     [Theory]

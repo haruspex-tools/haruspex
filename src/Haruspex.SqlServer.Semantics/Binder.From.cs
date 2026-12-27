@@ -503,6 +503,8 @@ public sealed partial class Binder
     {
         UnresolvedTarget Unresolved(BindingProblemKind kind, string detail) => new(new BindingProblem(kind, detail, at));
         var named = objectName with { Database = database };
+        if (Changed(other, objectName, database, at) is { } changed)
+            return changed;
         if (other.FindTable(objectName) is { } table)
         {
             return OtherDatabases.AsSeenHere(table, other, database) is { } seen
@@ -515,12 +517,22 @@ public sealed partial class Binder
             Synonym when through is { } here => Unresolved(BindingProblemKind.UnresolvedTable, $"The synonym {here} stands for {named}, which is a synonym too, and SQL Server refuses to read through a chain of synonyms (Msg 470)."),
             Synonym { For: { Database: null, Server: null, Schema: { } schema } target } when other.FindReadable(new ObjectName(schema, target.Name)) is Synonym =>
                 Unresolved(BindingProblemKind.UnresolvedTable, Chained(named, target)),
+            Synonym { For: { Database: null, Server: null, Schema: { } schema } target } when Changed(other, new ObjectName(schema, target.Name), database, at) is { } changedThere => changedThere,
             Synonym { For: { Database: null, Server: null, Schema: { } schema } target } => other.FindTable(new ObjectName(schema, target.Name)) is { } targetTable && OtherDatabases.AsSeenHere(targetTable, other, database) is { } seenThrough
                 ? new TableTarget(seenThrough)
                 : Unresolved(BindingProblemKind.UnsupportedSource, $"{named} is a synonym of {database} for {target}, which is not a table read across databases yet."),
             { } readable => Unresolved(BindingProblemKind.UnsupportedSource, $"{named} is a {SchemaNames.Kind(readable)} of the database {database}, which is not read across databases yet."),
             null => Unresolved(BindingProblemKind.UnresolvedTable, $"There is no table {objectName} in the database {database}."),
         };
+    }
+
+    /// <summary>Why a name of another database may not be what its model declares: a statement of its source changes the table, or gives the name to another object; null when none does.</summary>
+    private static UnresolvedTarget? Changed(DatabaseModel other, ObjectName objectName, string database, SourceLocation at)
+    {
+        var named = objectName with { Database = database };
+        return other.FindTableRedefinition(objectName) is { } change ? new(new BindingProblem(BindingProblemKind.TableRedefined, Redefinitions.Why(change with { Name = named }), change.At))
+            : other.Replaced(NameSet.Objects, objectName) is { } replaced ? new(new BindingProblem(BindingProblemKind.TableRedefined, Redefinitions.Why(named.ToString(), replaced), at))
+            : null;
     }
 
     /// <summary>

@@ -82,6 +82,7 @@ public class QueryOnlyScriptsTests
         { "CascadingKeys", "ALTER TABLE garden.water_log ADD FOREIGN KEY (plant_id) REFERENCES garden.plant (id) ON DELETE CASCADE;" },
         { "Enforcement", "ALTER TABLE garden.plant NOCHECK CONSTRAINT ck_height;" },
         { "MaskChanges", "ALTER TABLE garden.plant ALTER COLUMN name ADD MASKED WITH (FUNCTION = 'default()');" },
+        { "ColumnRenames", "EXEC sp_rename 'garden.plant.name', 'label', 'COLUMN';" },
         { "KeyDisables", "ALTER INDEX ix_plant ON garden.plant DISABLE;" },
         { "ExtendedProperties", "EXEC sp_addextendedproperty N'MS_Description', N'A plant.', N'SCHEMA', N'garden', N'TABLE', N'plant';" },
         { "XmlSchemaCollections", "CREATE XML SCHEMA COLLECTION garden.plant_schema AS N'<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>';" },
@@ -89,25 +90,26 @@ public class QueryOnlyScriptsTests
         { "Assemblies", "CREATE ASSEMBLY garden_clr FROM 0x4D5A;" },
         { "AlteredAssemblies", "ALTER ASSEMBLY garden_clr WITH PERMISSION_SET = SAFE;" },
         { "NamesWritten", "DROP SEQUENCE garden.tag;" },
-        { "NamesNotRead", "EXEC sp_rename @old, @new;" },
     };
 
     /// <summary>The records only a project's pre- or post-deployment script makes, which a folder's script never is.</summary>
     private static readonly string[] DeploymentOnly = ["Deployed", "UnreadDeployments"];
 
     /// <summary>
-    /// The records a folder's script makes only with others, since only a module's body makes them: each script makes its record
+    /// The records a folder's script makes only with others, since only a module's body makes them, or they say what the script does to an object it defines: each script makes its record
     /// and the procedure, and for a table written without a schema, its change under <c>dbo</c> too.
     /// </summary>
     public static TheoryData<string, string, string[]> WithOthers => new()
     {
         { "NameChanges", "CREATE PROCEDURE garden.p AS DROP VIEW garden.v;", ["NameChanges", "Procedures"] },
+        { "NamesNotRead", "CREATE PROCEDURE garden.p @old nvarchar(99), @new sysname AS EXEC sp_rename @old, @new;", ["NamesNotRead", "Procedures"] },
+        { "SetAside", "EXEC sp_rename 'garden.plant', 'plant_old', 'OBJECT';\nGO\nCREATE TABLE garden.plant (id int);", ["NameChanges", "SetAside", "Tables"] },
         { "AnySchemaTableChanges", "CREATE PROCEDURE garden.p AS ALTER TABLE plant ADD note nvarchar(20) NULL;", ["AnySchemaTableChanges", "Procedures", "TableChanges"] },
     };
 
     [Theory]
     [MemberData(nameof(WithOthers))]
-    public void A_record_only_a_body_makes_comes_with_its_procedure(string record, string sql, string[] records)
+    public void A_record_made_only_with_others_comes_with_them(string record, string sql, string[] records)
     {
         using var folder = new TempDirectory();
         folder.File("s.sql", sql);
@@ -176,8 +178,8 @@ public class QueryOnlyScriptsTests
 
         Assert.Equal(
             [
-                "AddedConstraints", "AddedKeys", "AlteredAssemblies", "AnySchemaTableChanges", "Assemblies", "CascadingKeys", "ConditionalSynonyms", "DdlTriggers", "Deployed", "Diagnostics", "Enforcement", "ExtendedProperties", "FullTextKeys", "FunctionChanges", "Functions",
-                "KeyDisables", "MaskChanges", "NameChanges", "NamesNotRead", "NamesWritten", "OtherNumbers", "PeriodDrops", "ProcedureChanges", "Procedures", "Schemas", "Sequences", "Synonyms", "TableChanges", "Tables", "Triggers",
+                "AddedConstraints", "AddedKeys", "AlteredAssemblies", "AnySchemaTableChanges", "Assemblies", "CascadingKeys", "ColumnRenames", "ConditionalSynonyms", "DdlTriggers", "Deployed", "Diagnostics", "Enforcement", "ExtendedProperties", "FullTextKeys", "FunctionChanges", "Functions",
+                "KeyDisables", "MaskChanges", "NameChanges", "NamesNotRead", "NamesWritten", "OtherNumbers", "PeriodDrops", "ProcedureChanges", "Procedures", "Schemas", "Sequences", "SetAside", "Synonyms", "TableChanges", "Tables", "Triggers",
                 "UnreadDeployments", "UserTypes", "Views", "XmlSchemaAdditions", "XmlSchemaCollections",
             ],
             records);

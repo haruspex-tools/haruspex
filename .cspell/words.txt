@@ -17,6 +17,7 @@ asymkeyproperty
 certencoded
 certprivatekey
 certproperty
+changeobjectowner
 changetable
 charindex
 checkident
@@ -109,6 +110,7 @@ msoledbsql
 namespaceuri
 nchar
 nestlevel
+newowner
 newsequentialid
 nocount
 nodetype

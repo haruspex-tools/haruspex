@@ -159,7 +159,7 @@ public partial class ParameterReadTests
         var key = Assert.Single(item.Fields, f => f.Presence == IrPresence.Always);
         Assert.Equal("n", key.Name);
         Assert.Equal([new(IrScalarKind.String, null, null), new(IrScalarKind.Number, null, null), new(IrScalarKind.Boolean, null, null)], Assert.IsType<IrUnion>(key.Type).Variants.Cast<IrScalar>());
-        Assert.True(key.Nullable);
+        Assert.Equal(type != "json", key.Nullable); // a null key fails it only from a json parameter
 
         // Not certain to run, it fails no call for certain, so every object and array is an item.
         var perhaps = Infer("IF @f = 1 SELECT * FROM OPENJSON(@p) WITH (j nvarchar(max) '$' AS JSON, s int 'strict $', n int 'strict $.n');", $"@p {type}, @f bit");
