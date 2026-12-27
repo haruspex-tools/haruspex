@@ -1,6 +1,7 @@
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Semantics;
 
@@ -15,7 +16,7 @@ namespace Haruspex.SqlServer.Semantics;
 /// <c>Where_several_refusals_apply_the_server_reports_one_first</c>, <c>Where_several_derived_tables_are_refused_the_server_reports_one_first</c>):
 /// first a body's own, a CTE named twice (239) and a CTE, derived table or <c>VALUES</c> list whose columns are not each named once
 /// (<see cref="OfDerived"/>, <see cref="OfValues"/>), and a document whose names or <c>FROM</c> it refuses (<see cref="OfJson"/>,
-/// <see cref="AutoWithoutTable"/>), in the order <see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal})"/> takes them (decision
+/// <see cref="AutoWithoutTable"/>), in the order <see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal}, IReadOnlySet{TSqlFragment})"/> takes them (decision
 /// 0232); then a view's or inline function's columns (<see cref="OfColumns"/>). Another refusal is added as one more check in its
 /// place in that order.
 /// </para>
@@ -36,7 +37,7 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     public static bool ObservedAt(int? level) => level is null or (>= 100 and <= 170);
 
     /// <summary>
-    /// Where the statement the refusal is in starts, for a body's own refusal (<see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal})"/>): a module
+    /// Where the statement the refusal is in starts, for a body's own refusal (<see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal}, IReadOnlySet{TSqlFragment})"/>): a module
     /// the server creates all the same, because a name in it waits until it runs, fails when it reaches that statement. Null for
     /// any other refusal.
     /// </summary>

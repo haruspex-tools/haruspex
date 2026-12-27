@@ -33,7 +33,10 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="callers">The procedures being walked, the outermost first (<see cref="ProcedureCalls"/>'s stack).</param>
 /// <param name="created">What the server surely creates.</param>
 /// <param name="bindings">The run's binders.</param>
-internal sealed partial class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<ObjectName>> callers, CreatedModules created, Bindings bindings)
+/// <param name="types">The types of expressions, which hold each statement's CTEs for <paramref name="stored"/>.</param>
+/// <param name="stored">What says whether the server reads what an <c>UPDATE</c> sets.</param>
+internal sealed partial class NotFoundColumns(
+    DatabaseModel model, Func<IReadOnlyList<ObjectName>> callers, CreatedModules created, Bindings bindings, OperandTypes types, WrittenColumns stored)
 {
     /// <summary>A column the server can't find, where it is read, and what decides when the server refuses it.</summary>
     /// <param name="Column">The binder's resolution: its detail and the error.</param>
@@ -43,6 +46,9 @@ internal sealed partial class NotFoundColumns(DatabaseModel model, Func<IReadOnl
     private sealed record Found(Unresolved Column, string Name, string? Temporary, string? Caller);
 
     private readonly Dictionary<(SourceLocation At, string? Caller), Found> found = [];
+
+    /// <summary>The <c>UPDATE</c>s whose <c>SET</c> the server may not read, so that a column it can't find there refuses nothing (<see cref="WrittenColumns.ReadsSet"/>).</summary>
+    private readonly HashSet<UpdateSpecification> unread = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The query file being walked, its path and statements, which is the outermost caller when it calls a procedure.</summary>
     public QueryFile? File { get; set; }
@@ -307,6 +313,7 @@ internal sealed partial class NotFoundColumns(DatabaseModel model, Func<IReadOnl
             case UpdateStatement { UpdateSpecification: var update } updating:
                 typer.WithCtes(updating.WithCtesAndXmlNamespaces, at, scope =>
                 {
+                    WithCtes(updating.WithCtesAndXmlNamespaces, at.Bound.Names, binder);
                     Update(update, scope.Names, binder);
                     return true;
                 }, _ => false);
@@ -321,7 +328,10 @@ internal sealed partial class NotFoundColumns(DatabaseModel model, Func<IReadOnl
         }
     }
 
-    /// <summary>The columns an <c>UPDATE</c> reads: its <c>WHERE</c>, its joins and the values it sets.</summary>
+    /// <summary>The names in force in a statement with its CTEs, whose queries <see cref="WrittenColumns"/> then finds.</summary>
+    private BoundWith WithCtes(WithCtesAndXmlNamespaces? with, NameEnvironment names, Binder binder) => types.Bind(with, names, binder);
+
+    /// <summary>The columns an <c>UPDATE</c> reads: its <c>WHERE</c>, its joins and the values it sets, which the server may not read. The statement's CTEs are in <paramref name="names"/>.</summary>
     private void Update(UpdateSpecification update, NameEnvironment names, Binder binder)
     {
         var bound = binder.BindUpdate(update, names).Scope;
@@ -331,6 +341,8 @@ internal sealed partial class NotFoundColumns(DatabaseModel model, Func<IReadOnl
             Joins(reference, checker, binder, bound);
         foreach (var set in update.SetClauses.OfType<AssignmentSetClause>())
             set.NewValue?.Accept(checker);
+        if (!stored.ReadsSet(update, names, binder))
+            unread.Add(update);
     }
 
     /// <summary>The columns a <c>DELETE</c> reads: its <c>WHERE</c> and its joins.</summary>
@@ -605,11 +617,13 @@ internal sealed partial class NotFoundColumns(DatabaseModel model, Func<IReadOnl
 
     /// <summary>
     /// Whether nothing is said of a statement: MERGE, a statement with APPLY, and a place inside OUTPUT, whose sources are not
-    /// followed with certainty here.
+    /// followed with certainty here, and one inside a SET the server may not read, which refuses nothing.
     /// </summary>
-    private static bool Silenced(TSqlFragment statement, SourceLocation at)
+    private bool Silenced(TSqlFragment statement, SourceLocation at)
     {
         if (statement is MergeStatement)
+            return true;
+        if (statement is UpdateStatement { UpdateSpecification: var update } && unread.Contains(update) && update.SetClauses.Any(s => Holds(s, at)))
             return true;
         var finder = new SilenceFinder(at);
         statement.Accept(finder);

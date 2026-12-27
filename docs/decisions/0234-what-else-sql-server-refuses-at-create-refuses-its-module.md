@@ -140,11 +140,16 @@ a synonym for a table alone (330). A synonym counts as an object that may not be
 through one is left unknown without a warning.
 
 Through a view, an inline function or a CTE that can't take the write, the server doesn't read what an `UPDATE` sets, its variables' values and its subqueries included, or the `OUTPUT` of any write: a value it
-would refuse there refuses nothing, and neither does a column named twice. It still reads the rest of the statement, and all that a `MERGE`'s `UPDATE` sets
+would refuse there refuses nothing, and neither does a column named twice, a derived table, a `VALUES` list or a document it refuses anywhere else
+([decision 0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)), or a column it can't find
+([decision 0230](0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md)). It still reads the rest of the statement, and all that a `MERGE`'s `UPDATE` sets
 (observed at 100, 160 and 170: `What_an_update_sets_and_a_write_s_output_are_read_only_where_the_write_can_be_made_through_its_target`). So those two parts are checked only where the write surely can be made
 (`WrittenColumns.Reads`). Where it names columns, that takes plain columns of one table. A `DELETE` takes a query of one table, whose expressions' columns are no obstacle. An `UPDATE` that sets
 variables alone and a `MERGE` that only deletes take any query with a plain column in it, joined or not. Nothing is said of the two parts otherwise, or through a derived table that can't take the
-write or a multi-statement function (270), which are refused for that.
+write, a table read `FOR SYSTEM_TIME` or a multi-statement function (270), which are refused for that.
+
+So some refusals are missed. The server reads the two parts through a view that is a `UNION ALL` or partitioned and through one an `INSTEAD OF UPDATE` trigger makes writable
+(`UnreadAssignmentObservationTests`), and HAR2109 and HAR2110 say nothing there.
 
 A write to a temporary table that names one of its columns twice (264) is created, and each call that reaches it fails there, without reaching a `CATCH` of its own procedure. The call sends
 the results before it and then the error; one that misses the write, in a branch or a loop not taken or after a `RETURN`, ends well with all its results

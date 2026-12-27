@@ -208,6 +208,23 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
         };
     }
 
+    /// <summary>
+    /// Whether a write is surely of a temporary table itself, by its name or an alias in its <c>FROM</c>. A CTE may have such a name, <c>#t</c>, and is then what is
+    /// written, whether or not there is a table of the name (observed: <c>UnreadAssignmentObservationTests</c>).
+    /// </summary>
+    /// <param name="target">The target as written.</param>
+    /// <param name="from">The write's FROM, if it has one.</param>
+    /// <param name="inForce">The names in force, the write's CTEs included.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static bool IsTemporary(TableReference target, FromClause? from, NameEnvironment inForce, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(inForce);
+        return Source(target, from, names) is NamedTableReference { SchemaObject: var name }
+            && Binder.Temporary(name) is not null
+            && inForce.Find(name.BaseIdentifier.Value, names) is not CommonTable
+            && inForce.MayBeCtes(name.BaseIdentifier.Value, names).Count == 0;
+    }
+
     /// <summary>The name a source's columns are qualified by: its alias, or its own name without one.</summary>
     public static string? Alias(TableReferenceWithAlias source) =>
         source is null ? throw new ArgumentNullException(nameof(source)) : source.Alias?.Value ?? source switch

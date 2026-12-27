@@ -31,10 +31,11 @@ public sealed partial class Binder
     /// <param name="function">A function of the model.</param>
     /// <param name="created">Whether SQL Server surely creates a view or function this one names, before it.</param>
     /// <param name="more">Refusals of its query or body found elsewhere, each in its place in the order.</param>
-    public FoundRefusal? Refused(Function function, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null)
+    /// <param name="unread">The clauses of its body the server doesn't read, whose derived tables and documents it refuses nothing for.</param>
+    public FoundRefusal? Refused(Function function, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null)
     {
         ArgumentNullException.ThrowIfNull(function);
-        return function.Redefinition is null ? Own(function).Decided(function, created, more) : null;
+        return function.Redefinition is null ? Own(function).Decided(function, created, more, unread) : null;
     }
 
     /// <summary>
@@ -44,13 +45,14 @@ public sealed partial class Binder
     /// <param name="procedure">A procedure of the model.</param>
     /// <param name="created">Whether SQL Server surely creates a view or function this one names, before it.</param>
     /// <param name="more">Refusals of its body found elsewhere, each in its place in the order.</param>
-    public FoundRefusal? Refused(Procedure procedure, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null)
+    /// <param name="unread">The clauses of its body the server doesn't read, whose derived tables and documents it refuses nothing for.</param>
+    public FoundRefusal? Refused(Procedure procedure, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null)
     {
         ArgumentNullException.ThrowIfNull(procedure);
         if (procedure is not { Redefinition: null, Body: SqlBody { Statements: var body } })
             return null;
         var own = Own(procedure);
-        return own.Found(own.FirstRefusal(body, own.Declarations(procedure.Parameters, body), more), body, null, created, of: procedure, more: more);
+        return own.Found(own.FirstRefusal(body, own.Declarations(procedure.Parameters, body), more, unread), body, null, created, of: procedure, more: more);
     }
 
     /// <summary>
@@ -60,13 +62,14 @@ public sealed partial class Binder
     /// <param name="trigger">A trigger of the model.</param>
     /// <param name="created">Whether SQL Server surely creates a view or function this one names, before it.</param>
     /// <param name="more">Refusals of its body found elsewhere, each in its place in the order.</param>
-    public FoundRefusal? Refused(Trigger trigger, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null)
+    /// <param name="unread">The clauses of its body the server doesn't read, whose derived tables and documents it refuses nothing for.</param>
+    public FoundRefusal? Refused(Trigger trigger, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null)
     {
         ArgumentNullException.ThrowIfNull(trigger);
         if (trigger.Body is not SqlBody { Statements: var body })
             return null;
         var own = Own(trigger);
-        return own.Found(own.FirstRefusal(body, own.Declarations([], body), more), body, trigger, created, more: more);
+        return own.Found(own.FirstRefusal(body, own.Declarations([], body), more, unread), body, trigger, created, more: more);
     }
 
     /// <summary>
@@ -77,10 +80,11 @@ public sealed partial class Binder
     /// <param name="file">A query file.</param>
     /// <param name="created">Whether SQL Server surely creates a view or function the file names.</param>
     /// <param name="more">Refusals of its text found elsewhere, each in its place in the order.</param>
-    public FoundRefusal? Refused(QueryFile file, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null)
+    /// <param name="unread">The clauses of its body the server doesn't read, whose derived tables and documents it refuses nothing for.</param>
+    public FoundRefusal? Refused(QueryFile file, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null)
     {
         ArgumentNullException.ThrowIfNull(file);
-        return Found(FirstRefusal(file.Statements, Declarations([], file.Statements), more), file.Statements, null, created, more: more);
+        return Found(FirstRefusal(file.Statements, Declarations([], file.Statements), more, unread), file.Statements, null, created, more: more);
     }
 
     /// <summary>
@@ -180,16 +184,16 @@ public sealed partial class Binder
         return Sure(ModuleRefusal.OfColumns(view.Columns, Bind(query, null, names).Names, Model.Names, view: true), select, created);
     }
 
-    private FoundRefusal? Decided(Function function, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more)
+    private FoundRefusal? Decided(Function function, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more, IReadOnlySet<TSqlFragment>? unread)
     {
         if (function is not InlineFunction inline)
         {
             return function switch
             {
                 TableFunction { Body: SqlBody { Statements: var table }, Returns: var returns } =>
-                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns), more), table, null, created, given: [.. returns.Columns.Select(c => c.Name)], of: function, more: more),
+                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns), more, unread), table, null, created, given: [.. returns.Columns.Select(c => c.Name)], of: function, more: more),
                 ScalarFunction { Body: SqlBody { Statements: var scalar } } =>
-                    Found(FirstRefusal(scalar, Declarations(function.Parameters, scalar), more), scalar, null, created, of: function, more: more),
+                    Found(FirstRefusal(scalar, Declarations(function.Parameters, scalar), more, unread), scalar, null, created, of: function, more: more),
                 _ => null,
             };
         }

@@ -36,12 +36,19 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
 {
     private readonly List<PlacedRefusal> found = [];
     private readonly HashSet<TSqlFragment> unread = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<TSqlFragment> skipped = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// The clauses of the <c>SET</c>s and the <c>OUTPUT INTO</c>s gone through that the server may not read, since their write is through what may not take it
     /// (<see cref="WrittenColumns.Reads"/>).
     /// </summary>
     public IReadOnlySet<TSqlFragment> Unread => unread;
+
+    /// <summary>
+    /// The clauses of <see cref="Unread"/>'s <c>SET</c>s whose target is surely known (<see cref="WrittenColumns.IsOfTheProject"/>). Through any other, a derived
+    /// table or document the server refuses may still refuse the module or fail the call, so its results aren't claimed.
+    /// </summary>
+    public IReadOnlySet<TSqlFragment> Skipped => skipped;
 
     /// <summary>What the checks find in a view's or inline function's query.</summary>
     /// <param name="select">The query.</param>
@@ -247,9 +254,16 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         Expressions(bound, update.WhereClause);
         Top(update.TopRowFilter, QueryScope.Empty(null, names), null);
         if (stored.Reads(update, update.FromClause, names, binder))
+        {
             Assignments(update.SetClauses, bound, update.Target, update.FromClause, update);
+        }
         else
+        {
             unread.UnionWith(update.SetClauses);
+            if (stored.IsOfTheProject(update, names, binder))
+                skipped.UnionWith(update.SetClauses);
+        }
+
         Output(update, update.FromClause, update.WhereClause?.SearchCondition, names);
     }
 

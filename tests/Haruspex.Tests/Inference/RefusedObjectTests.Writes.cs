@@ -127,6 +127,48 @@ public partial class RefusedObjectTests
     public void What_the_server_reads_of_a_write_through_another_source_refuses_the_module(string body, int error) =>
         Assert.Contains($"(error {error})", Assert.Single(Refusals(InKind("procedure", "", $"{body}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome)).Message, StringComparison.Ordinal);
 
+    /// <summary>What refuses a derived table, a <c>VALUES</c> list or a document wherever the server reads it, and the error.</summary>
+    public static TheoryData<string, int> Faults { get; } = new()
+    {
+        { "(SELECT 1 FROM (SELECT 1 + 1) AS x)", 8155 },
+        { "(SELECT 1 FROM (SELECT 1 AS c, 2 AS c) AS x)", 8156 },
+        { "(SELECT x.n FROM (SELECT 1, 2) AS x (n))", 8158 },
+        { "(SELECT MAX(v.n) FROM (VALUES (1), (2, 3)) AS v (n))", 10709 },
+        { "(SELECT o.id AS [n.m], o.z AS n FROM dbo.o AS o FOR JSON PATH)", 13601 },
+        { "(SELECT o.id + 1 FROM dbo.o AS o FOR JSON PATH)", 13605 },
+        { "(SELECT 1 AS n FOR JSON AUTO)", 13600 },
+        { "(SELECT 1 AS n FOR XML AUTO)", 6800 },
+    };
+
+    [Theory]
+    [MemberData(nameof(Faults))]
+    public void A_query_an_update_sets_a_column_or_variable_to_refuses_the_module_only_where_the_server_reads_it(string query, int error)
+    {
+        // A variable is set beside a plain column where the view's other column is an expression.
+        string[] read = [$"UPDATE dbo.kv SET bytes = {query}", $"UPDATE dbo.kv SET amount = 1, @v = {query}", $"UPDATE dbo.kj SET @v = {query}", $"UPDATE dbo.kd SET a = 1 WHERE a = {query}", $"UPDATE dbo.k SET a = {query}"];
+        string[] unread = [$"UPDATE dbo.kv SET half = {query}", $"UPDATE dbo.kd SET a = {query}", $"UPDATE dbo.kd SET @v = {query}", $"WITH q AS (SELECT DISTINCT a FROM dbo.k) UPDATE q SET a = {query}", $"UPDATE t SET a = {query} FROM dbo.kt FOR SYSTEM_TIME ALL AS t"];
+
+        Assert.All(read, s => Assert.Contains($"(error {error})", Assert.Single(Refused(s)), StringComparison.Ordinal));
+        Assert.All(unread, s => Assert.Empty(Refused(s)));
+
+        static List<string> Refused(string statement) =>
+            [.. Refusals(InKind("procedure", "", $"DECLARE @v nvarchar(max); {statement}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written).Outcome).Select(r => r.Message)];
+    }
+
+    /// <summary>Through a synonym the server refuses the module or creates it, by what the name stands for, so its results aren't claimed.</summary>
+    [Theory]
+    [InlineData("UPDATE dbo.ks SET a = {0}", false)]
+    [InlineData("CREATE TABLE #q (a int); UPDATE #q SET a = {0}", false)]
+    [InlineData("UPDATE dbo.kd SET a = {0}", true)]
+    public void A_refused_query_an_update_sets_leaves_the_results_unknown_where_its_target_is_not_sure(string update, bool claimed)
+    {
+        const string Refused = "(SELECT 1 FROM (SELECT 1 + 1) AS x)";
+        var (outcome, _) = InKind("procedure", "", $"{update.Replace("{0}", Refused, StringComparison.Ordinal)}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170, Written);
+
+        Assert.Empty(Refusals(outcome));
+        Assert.Equal(claimed, outcome.Expected().Objects[0].Results is { Count: 1 });
+    }
+
     /// <summary>A query file is refused as a procedure of the same text is, and has the reason instead of a warning.</summary>
     [Theory]
     [InlineData("UPDATE dbo.kv SET amount = 1, amount = 2", true)]

@@ -118,7 +118,7 @@ internal sealed partial class NotFoundColumns
             var with = statement.WithCtesAndXmlNamespaces;
             if (CommonTables.Repeated(with, collation) is not null)
                 return;
-            var bound = binder.BindWith(with, names);
+            var bound = columns.WithCtes(with, names, binder);
             foreach (var cte in bound.Ctes)
                 columns.Each(cte.Query, binder);
             body(bound.Names);
