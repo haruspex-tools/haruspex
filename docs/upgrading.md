@@ -215,7 +215,8 @@ examples of what 0.1.0 does, not all of it:
   - **A `vector(n)` that `OPENJSON … WITH` read from a document of the type `json`,** kept in a variable, a temporary table or an `OUTPUT` parameter, was
     claimed to hold n numbers, and SQL Server may give an empty array, or one of another length. It is unknown now. So is a vector that came from anything haruspex doesn't
     follow, such as a column `SELECT … INTO` made or an `OUTPUT` parameter of a procedure outside the project, and an `OUTPUT` parameter whose own procedure isn't followed to
-    its end, or a multi-statement function's column where its body isn't, as an encrypted one's isn't. A procedure with such an `OUTPUT` parameter has no function, or leaves the parameter out where it has a default ([HAR5206](diagnostics/HAR5206.md)). Read the document
+    its end, or a multi-statement function's column where its body isn't, as an encrypted one's isn't. So is `inserted.v` in the `OUTPUT` of a
+    statement that stores such a vector in the column `v`. A procedure with such an `OUTPUT` parameter has no function, or leaves the parameter out where it has a default ([HAR5206](diagnostics/HAR5206.md)). Read the document
     as text, `OPENJSON(CAST(@p AS nvarchar(max)))`, or convert the vector's own JSON, `CAST(JSON_QUERY(@p, '$.x') AS vector(3))`: both are checked, and both are typed
     ([decision 0184](decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md)).
   - **A `json` parameter of an inline function,** put inside other JSON there, as in `SELECT @doc AS doc FOR JSON PATH`, was a string that holds JSON, and SQL Server writes
