@@ -14,8 +14,6 @@ public static class TypeMethods
     /// <summary>The type <c>xml</c>, whose methods hide a function whatever their arguments.</summary>
     public const string Xml = "xml";
 
-    private static readonly HashSet<string> OfXml = new(StringComparer.Ordinal) { "value", "query", "exist" };
-
     private static readonly (string Name, int Arguments)[] OfBothSpatial =
     [
         ("AsGml", 0), ("AsTextZM", 0), ("BufferWithTolerance", 3), ("Filter", 1), ("InstanceOf", 1), ("IsValidDetailed", 0), ("MakeValid", 0), ("Reduce", 1),
@@ -53,5 +51,5 @@ public static class TypeMethods
     /// <param name="method">The name as written.</param>
     /// <param name="arguments">How many arguments the call gives.</param>
     public static bool Has(string? type, string method, int arguments) =>
-        type is not null && (type == Xml ? OfXml.Contains(method) : OfClr.TryGetValue(type, out var methods) && methods.Contains((method, arguments)));
+        type is not null && (type == Xml ? XmlMethods.Named(method) is XmlMethod.Value or XmlMethod.Query or XmlMethod.Exist : OfClr.TryGetValue(type, out var methods) && methods.Contains((method, arguments)));
 }

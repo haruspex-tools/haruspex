@@ -1,4 +1,5 @@
 using Haruspex.DifferentialTests.Server;
+using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
 
@@ -187,5 +188,90 @@ public class XmlObservationTests(SqlServerFixture server)
         string[] setup = [.. Patterns, "CREATE SCHEMA draft;", "CREATE FUNCTION draft.value(@a nvarchar(50), @b nvarchar(50)) RETURNS int AS BEGIN RETURN 42; END;"];
         Assert.Equal(327, (await Run("SELECT draft.value('(/draft/@shafts)[1]', 'int') AS v FROM dbo.obs_pattern;", setup)).Error);
         Assert.Equal("v: 4", (await Run("SELECT draft.value('(/draft/@shafts)[1]', 'int') AS v FROM dbo.obs_pattern WHERE id = 1;", Patterns)).ToString());
+    }
+
+    /// <summary>
+    /// A method's name is matched exactly, in lower case, in a database that tells case apart and in one that doesn't, and quoting it changes nothing. In any other spelling a call beside
+    /// a column alone is of the function in the schema of the column's name, found by the database's collation, and every other form is refused: 227, or 317 in FROM.
+    /// </summary>
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AS", true)]
+    [InlineData("Latin1_General_100_CS_AS", false)]
+    public async Task An_xml_method_s_name_is_matched_exactly_in_lower_case(string collation, bool ignoresCase)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(collation);
+        await scratch.ExecuteAsync("CREATE TABLE dbo.sheet (doc xml NOT NULL);", cancel);
+        await scratch.ExecuteAsync("INSERT dbo.sheet VALUES (N'<a>1</a>');", cancel);
+        await scratch.ExecuteAsync("CREATE SCHEMA doc", cancel);
+        await using var connection = await scratch.OpenAsync(cancel);
+        var wrong = new List<string>();
+        foreach (var (method, arguments, gives) in ((string, string, string)[])[("value", "'(/a)[1]', 'int'", "1"), ("query", "'/a'", "<a>1</a>"), ("exist", "'/a'", "True"), ("nodes", "'/a'", "! 227"), ("modify", "'delete /a'", "! 8137")])
+        {
+            var capital = char.ToUpperInvariant(method[0]) + method[1..];
+            var isValue = method is "value" or "query" or "exist";
+            foreach (var function in (string?[])[null, method, capital])
+            {
+                if (function is not null)
+                    await scratch.ExecuteAsync($"CREATE FUNCTION doc.[{function}] (@a varchar(20){(method == "value" ? ", @b varchar(20)" : "")}) RETURNS varchar(9) AS BEGIN RETURN 'function'; END", cancel);
+                foreach (var name in (string[])[method, capital, method.ToUpperInvariant()])
+                {
+                    var found = function is not null && (ignoresCase || function == name);
+                    var other = name == method ? gives : "! 227";
+                    var alone = found ? (isValue && name == method ? "! 327" : "function") : other;
+                    foreach (var written in (string[])[name, $"[{name}]"])
+                    {
+                        var call = $"{written}({arguments})";
+                        await Is(alone, $"SELECT doc.{call} FROM dbo.sheet");
+                        await Is(alone, $"SELECT doc.{call} FROM (SELECT doc FROM dbo.sheet) AS s");
+                        await Is(other, $"SELECT s.doc.{call} FROM dbo.sheet AS s");
+                        await Is(other, $"SELECT s.doc.{call} FROM (SELECT doc FROM dbo.sheet) AS s");
+                        await Is(other, $"SELECT (doc).{call} FROM dbo.sheet");
+                        await Is(other, $"DECLARE @x xml = N'<a>1</a>'; SELECT @x.{call}");
+                        if (method == "nodes")
+                        {
+                            var rows = name == method ? "rows" : "! 317";
+                            await Is(rows, $"SELECT 'rows' FROM dbo.sheet CROSS APPLY doc.{call} AS n(c)");
+                            await Is(rows, $"SELECT 'rows' FROM dbo.sheet AS s CROSS APPLY s.doc.{call} AS n(c)");
+                            await Is(rows, $"DECLARE @x xml = N'<a>1</a>'; SELECT 'rows' FROM @x.{call} AS n(c)");
+                        }
+
+                        if (method == "modify")
+                        {
+                            var done = name == method ? "done" : "! 227";
+                            await Is(done, $"BEGIN TRAN; UPDATE dbo.sheet SET doc.{call}; SELECT 'done'; ROLLBACK");
+                            await Is(done, $"DECLARE @x xml = N'<a>1</a>'; SET @x.{call}; SELECT 'done'");
+                        }
+                    }
+
+                    async Task Is(string expected, string sql)
+                    {
+                        await using var command = connection.CreateCommand();
+
+                        // Text of its own, or the server may run a plan from before the function was made.
+#pragma warning disable CA2100 // Every query is this class's own.
+                        command.CommandText = $"/* {function} */ {sql}";
+#pragma warning restore CA2100
+                        string answer;
+                        try
+                        {
+                            answer = $"{await command.ExecuteScalarAsync(cancel)}";
+                        }
+                        catch (SqlException e)
+                        {
+                            answer = $"! {e.Number}";
+                        }
+
+                        if (answer != expected)
+                            wrong.Add($"with {function ?? "no function"}, {sql}: {answer}, not {expected}");
+                    }
+                }
+
+                if (function is not null)
+                    await scratch.ExecuteAsync($"DROP FUNCTION doc.[{function}]", cancel);
+            }
+        }
+
+        Assert.Empty(wrong);
     }
 }
