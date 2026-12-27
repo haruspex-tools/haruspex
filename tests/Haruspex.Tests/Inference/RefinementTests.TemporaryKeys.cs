@@ -55,10 +55,10 @@ public partial class RefinementTests
     [InlineData("SELECT t.id FROM #t AS t WHERE t.n IS NULL AND t.id = @x;", IrCardinality.AtMostOne)]
     [InlineData("SELECT t.id FROM #t AS t WHERE t.id = @x AND t.n IS NULL;", IrCardinality.AtMostOne)]
     [InlineData("SELECT u.label FROM dbo.u AS u JOIN #t AS t ON t.id = u.t_id AND t.n = 1 WHERE u.id = @x;", IrCardinality.AtMostOne)]
-    [InlineData("SELECT t.n FROM #t AS t WITH (NOLOCK) WHERE t.id = @x AND t.n = @y;", IrCardinality.Many)]
+    [InlineData("SELECT t.n FROM #t AS t WITH (NOLOCK) WHERE t.id = @x AND t.n = @y;", IrCardinality.AtMostOne)]
     public void A_temporary_table_s_key_is_fixed_by_the_rules_of_a_table_s(string query, IrCardinality expected) =>
-        // As a table's: every column of the key, by = or IS NULL (A_unique_constraint_allows_one_null_only), never under OR, and no
-        // key under NOLOCK (decision 0016).
+        // As a table's: every column of the key, by = or IS NULL (A_unique_constraint_allows_one_null_only), never under OR. NOLOCK
+        // changes nothing, since no other session writes the table (decision 0016).
         Assert.Equal(expected, LastRows($"CREATE TABLE #t (id int NOT NULL, n int NULL, UNIQUE (id, n)); {TwoRows}", query));
 
     [Theory]

@@ -160,6 +160,38 @@ public class OneRowTableTests
     [InlineData("BEGIN TRANSACTION; ROLLBACK;")]
     public void One_that_something_else_may_write_has_any_number(string writes) => Assert.Equal(IrCardinality.Many, Rows($"{One} {writes} {OfTemporary}"));
 
+    /// <summary>
+    /// No other session writes a body's own table, so a read of it uncommitted, by a hint or the body's level, gives what any read does: one row at most, by its count or by a key of its own. A
+    /// table of the project beside it is read as it was, and so is one that filled it.
+    /// </summary>
+    [Theory]
+    [InlineData($"{One} SELECT t.n FROM #t AS t WITH (NOLOCK);", IrCardinality.AtMostOne)]
+    [InlineData($"SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; {One} {OfTemporary}", IrCardinality.AtMostOne)]
+    [InlineData($"SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; {OneVariable} {OfVariable}", IrCardinality.AtMostOne)]
+    [InlineData($"{One} WITH c AS (SELECT t.n FROM #t AS t) SELECT c.n FROM c WITH (NOLOCK);", IrCardinality.Many)] // A name read uncommitted gives one row only where it always has exactly one, whatever it reads.
+    [InlineData("SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; CREATE TABLE #t (n int NOT NULL PRIMARY KEY); INSERT #t (n) VALUES (1), (2); SELECT t.n FROM #t AS t WHERE t.n = @id;", IrCardinality.AtMostOne)]
+    [InlineData("DECLARE @t TABLE (n int NOT NULL PRIMARY KEY); INSERT @t (n) VALUES (1), (2); SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; SELECT t.n FROM @t AS t WHERE t.n = 2;", IrCardinality.AtMostOne)]
+    [InlineData($"{One} SELECT i.qty, t.n FROM shop.item AS i WITH (NOLOCK) CROSS JOIN #t AS t WHERE i.id = @id;", IrCardinality.Many)]
+    [InlineData($"SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; {One} SELECT i.qty, t.n FROM shop.item AS i CROSS JOIN #t AS t WHERE i.id = @id;", IrCardinality.Many)]
+    [InlineData($"SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; {Temporary} INSERT #t (n) SELECT i.qty FROM shop.item AS i WHERE i.id = @id; {OfTemporary}", IrCardinality.Many)]
+    [InlineData("SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; CREATE TABLE ##t (n int NOT NULL PRIMARY KEY); SELECT t.n FROM ##t AS t WHERE t.n = @id;", IrCardinality.Many)]
+    public void A_read_uncommitted_of_the_body_s_own_table_is_as_any_other(string body, IrCardinality rows) => Assert.Equal(rows, Rows(body));
+
+    /// <summary>A lookup inside a query, in the body's own table, repeats the row outside it no more under a hint that reads it uncommitted than with none.</summary>
+    [Theory]
+    [InlineData("SELECT i.qty FROM shop.item AS i CROSS APPLY (SELECT MAX(t.n) AS n FROM #t AS t{0} WHERE t.n = @id) AS d WHERE i.id = @id;")]
+    [InlineData("SELECT i.qty, (SELECT MAX(t.n) FROM #t AS t{0} WHERE t.n = @id) AS n FROM shop.item AS i WHERE i.id = @id;")]
+    [InlineData("SELECT i.qty FROM shop.item AS i WHERE i.id = @id AND EXISTS (SELECT 1 FROM #t AS t{0} WHERE t.n = @id);")]
+    [InlineData("SELECT d.n FROM (SELECT MAX(t.n) AS n FROM #t AS t{0} WHERE t.n = @id) AS d CROSS APPLY (SELECT i.qty FROM shop.item AS i WHERE i.id = @id) AS e;")]
+    public void A_lookup_in_the_body_s_own_table_counts_as_with_no_hint(string query)
+    {
+        const string Filled = "CREATE TABLE #t (n int NOT NULL PRIMARY KEY); INSERT #t (n) VALUES (1), (2);";
+        IrCardinality With(string hint) => Rows($"{Filled} {query.Replace("{0}", hint, StringComparison.Ordinal)}");
+
+        Assert.Equal(IrCardinality.AtMostOne, With(""));
+        Assert.Equal(IrCardinality.AtMostOne, With(" WITH (NOLOCK)"));
+    }
+
     /// <summary>A parameter holds what its caller put in it, and one procedure has many callers.</summary>
     [Fact]
     public void A_table_valued_parameter_has_any_number_even_to_a_callee_given_one_row()
