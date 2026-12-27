@@ -181,7 +181,8 @@ internal sealed partial class Cardinality
 
         public override void Visit(SelectStarExpression node) => MayBeAny |= node.Qualifier is not null;
 
-        // Any prefix can be bound to the namespace of sql:column(), so only the function's own name is looked for. An element of that name costs a warning at most.
-        public override void Visit(StringLiteral node) => MayBeAny |= node.Value.Contains(":column", StringComparison.Ordinal);
+        // Any prefix can be bound to the namespace of sql:column(), or none (declare default function namespace), so only the function's own name is
+        // looked for. An element of that name costs a warning at most.
+        public override void Visit(StringLiteral node) => MayBeAny |= node.Value.Contains("column", StringComparison.Ordinal);
     }
 }

@@ -199,6 +199,8 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT CAST(l.h.GetLevel() AS int) AS lid) AS d WHERE l.id = d.lid FOR JSON PATH", 3)]
     [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT TOP (1) o.k AS lid FROM dbo.own AS o WHERE o.y.exist('declare namespace q=\"urn:schemas-microsoft-com:xml-sql\"; /r[. = q:column(\"l.id\")]') = 1) AS d WHERE l.id = d.lid FOR JSON PATH", 3)]
     [InlineData("SELECT d.id, d.lid, l.s FROM dbo.doc AS l CROSS APPLY (SELECT i.id, l.x.value('(/r)[1]', 'int') AS lid FROM dbo.item AS i) AS d WHERE d.id = 1 FOR JSON AUTO", 3)]
+    [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT i.id, CAST('' AS xml).value('declare default function namespace \"urn:schemas-microsoft-com:xml-sql\"; column(\"l.id\")', 'int') AS lid FROM dbo.item AS i) AS d WHERE d.id = 1 AND l.id = d.lid FOR JSON PATH", 3)]
+    [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT TOP (1) o.id AS lid FROM dbo.doc AS o WHERE o.x.exist('declare default function namespace \"urn:schemas-microsoft-com:xml-sql\"; /r[. = column(\"l.id\")]') = 1) AS d WHERE l.id = d.lid FOR JSON PATH", 3)]
     public async Task A_row_that_an_apply_reads_by_a_method_of_the_outer_row_is_one_for_each(string query, int objects) =>
         Assert.Equal($"n: {objects}", (await ObservedCall.Run(server, Documents, $"SELECT COUNT(*) AS n FROM OPENJSON(({query}));", errorsAsMessages: false)).ToString());
 }

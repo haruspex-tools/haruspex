@@ -148,6 +148,8 @@ public class SeveralObjectsNamedKeyTests
     [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT CAST(l.g.Lat AS int) AS lid) AS d WHERE l.id = d.lid")]
     [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT CAST(g.Lat AS int) AS lid) AS d WHERE l.id = d.lid")]
     [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT CAST(l.h.GetLevel() AS int) AS lid) AS d WHERE l.id = d.lid")]
+    [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT i.id, CAST('' AS xml).value('declare default function namespace \"urn:schemas-microsoft-com:xml-sql\"; column(\"l.id\")', 'int') AS lid FROM shop.item AS i) AS d WHERE d.id = @id AND l.id = d.lid")]
+    [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT TOP (1) o.id AS lid FROM shop.doc AS o WHERE o.x.exist('declare default function namespace \"urn:schemas-microsoft-com:xml-sql\"; /r[. = column(\"l.id\")]') = 1) AS d WHERE l.id = d.lid")]
     public void An_outer_row_that_an_apply_names_by_a_method_is_warned_of(string query) => Assert.Single(Warnings(query));
 
     [Theory]
