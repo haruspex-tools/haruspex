@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -165,7 +166,7 @@ public class KeyReadTypeObservationTests(SqlServerFixture server)
     /// The values the one read keeps and the other fails on or keeps less of. Text keeps a value where it is the key's own text, as
     /// <c>nvarchar(max)</c> reads it; for any other pair, what the other keeps converted back must be what the one kept.
     /// </summary>
-    private static async Task<List<string>> LostAsync(SqlConnection connection, int from, int to)
+    private static async Task<List<string>> LostAsync(DbConnection connection, int from, int to)
     {
         var whole = Array.IndexOf(Types, "nvarchar(max)");
         string Back(string value) => Bytes($"TRY_CONVERT({Types[from]}, {value})", Types[from]);
@@ -204,7 +205,7 @@ public class KeyReadTypeObservationTests(SqlServerFixture server)
     /// <summary>A value's own bytes, which say more than <c>=</c> does.</summary>
     private static string Bytes(string value, string type) => type is "float" or "real" ? $"CAST(CONVERT(varchar(50), {value}, 3) AS varbinary(max))" : $"CAST({value} AS varbinary(max))";
 
-    private static async Task RunAsync(SqlConnection connection, string batch)
+    private static async Task RunAsync(DbConnection connection, string batch)
     {
         await using var command = connection.CreateCommand();
 #pragma warning disable CA2100 // As above.
