@@ -75,9 +75,12 @@ public class JoinedBatchObservationTests(SqlServerFixture server)
     public async Task What_follows_in_a_joined_batch_that_defines_no_module_runs_as_it_would_alone(string joined, string errors) =>
         Assert.Equal((errors, "name: b"), await Run(joined, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.k') AND name = N'b';"));
 
-    [Fact]
-    public async Task What_follows_a_return_in_a_joined_batch_does_not_run() =>
-        Assert.Equal(("", "name: "), await Run("IF 1 = 1 RETURN;\n\nALTER TABLE dbo.k ADD b int", "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.k') AND name = N'b';"));
+    [Theory]
+    [InlineData("IF 1 = 1 RETURN;\n\nALTER TABLE dbo.k ADD b int", "")]
+    [InlineData("IF 1 = 1 GOTO done; SELECT id FROM dbo.gadget\nGO;\nALTER TABLE dbo.k ADD b int;\ndone:", "")]
+    [InlineData("IF 1 = 1 THROW 50000, 'x', 1; SELECT id FROM dbo.gadget\nGO;\nALTER TABLE dbo.k ADD b int", "50000")]
+    public async Task What_a_return_a_goto_or_a_throw_skips_in_a_joined_batch_does_not_run(string joined, string errors) =>
+        Assert.Equal((errors, "name: "), await Run(joined, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.k') AND name = N'b';"));
 
     /// <summary>
     /// haruspex takes a joined batch that ScriptDom refuses for one the server refuses. The other way round, where ScriptDom takes what the server doesn't, costs a refusal only.

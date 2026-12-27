@@ -93,6 +93,8 @@ public class JoinedBatchTests
         { $"{Reads};\nGO /* c */ ;\nSELECT 2 AS two\nGO\n", 2, "takes what follows for more of what stands before" },
         { "EXEC dbo.other\nGO ;\nother\nGO\n", 2, "takes what follows for more of what stands before" },
         { "IF 1 = 1 RETURN;\nGO ;\nCREATE TABLE dbo.other (id int)\nGO\n", 2, "takes what follows for more of what stands before" },
+        { "IF 1 = 1 GOTO done; SELECT gadget_id FROM dbo.gadget\nGO;\nALTER TABLE dbo.gadget ADD note int;\ndone:\nGO\n", 2, "reads GO as the alias of the table before it, and takes what follows for more of what stands before" },
+        { "IF 1 = 1 THROW 50000, 'x', 1; SELECT gadget_id FROM dbo.gadget\nGO;\nALTER TABLE dbo.gadget ADD note int\nGO\n", 2, "reads GO as the alias of the table before it, and takes what follows for more of what stands before" },
         { "SELECT gadget_id FROM dbo.gadget\nGO;\nALTER TABLE dbo.gadget ADD note int\nGO 2\n", 2, "reads GO as the alias of the table before it, and runs the batches on both sides as often as the count after them says" },
         { $"SELECT 1 AS a\nGO\n{Reads}\nGO;\nSELECT 2 AS two\nGO\n", 4, "reads GO as the alias of the table before it, and takes what follows for more of what stands before" },
     };
@@ -129,7 +131,7 @@ public class JoinedBatchTests
     [InlineData("GO 2;")]
     [InlineData("GO [x]")]
     public void A_name_or_a_count_with_more_is_refused_in_a_project_s_script_too(string separator) =>
-        Assert.Contains(Project($"SELECT 1 AS a\n{separator}\nSELECT 2 AS b\n").Diagnostics, d => d.Code.ToString() == "HAR1001");
+        Assert.Contains(Project($"SELECT 1 AS a\n{separator}\nSELECT 2 AS b\n").Diagnostics, d => d.Code.ToString() == "HAR1001" && d.Message.Contains("neither a count nor a statement", StringComparison.Ordinal));
 
     [Theory]
     [InlineData("SELECT 1 AS a FROM dbo.gadget WHERE 1 = 1\nGO;\nSELECT 2 AS two\nGO\n", null)]

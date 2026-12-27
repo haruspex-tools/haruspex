@@ -17,7 +17,7 @@ namespace Haruspex.SqlServer.Sources;
 /// <para>
 /// <b>A batch that parses</b> has <c>GO</c> as a name, since a <c>;</c> ends its statement. An alias of a table changes nothing, nor does the name of a
 /// transaction that begins or is committed. After <c>RETURN</c> it is a column of nothing, which the server refuses. What else it may be changes what is made.
-/// So does whatever follows a module's definition, which becomes part of its body.
+/// So does whatever follows a module's definition, which becomes part of its body, and what a <c>RETURN</c>, a <c>GOTO</c> or a <c>THROW</c> before it may skip.
 /// </para>
 /// </remarks>
 internal static class JoinedBatches
@@ -61,7 +61,7 @@ internal static class JoinedBatches
                 var name = separator.IsText ? names.At.GetValueOrDefault(separator.Start, new Name("a name", ChangesWhat: true)) : default;
                 if (name.IsRefused)
                     return null;
-                var isJoined = last >= separator.End && (isModule || names.Returns.Any(r => r < separator.Start));
+                var isJoined = last >= separator.End && (isModule || names.Exits.Any(e => e < separator.Start));
                 var isWithin = !separator.IsText && statements.Any(s => s.StartOffset < separator.Start && separator.Start < s.StartOffset + s.FragmentLength);
                 if (name.ChangesWhat || isJoined || isWithin || isCounted)
                     return (separator, How(name.What, isJoined || isWithin, isCounted));
@@ -88,12 +88,12 @@ internal static class JoinedBatches
     /// <param name="IsRefused">Whether the server refuses the batch for it.</param>
     private readonly record struct Name(string? What, bool ChangesWhat = false, bool IsRefused = false);
 
-    /// <summary>What each name in a joined batch that may be a <c>GO</c> is, by its offset, and where each <c>RETURN</c> stands.</summary>
+    /// <summary>What each name in a joined batch that may be a <c>GO</c> is, by its offset, and where each <c>RETURN</c>, <c>GOTO</c> and <c>THROW</c> stands, which what follows may be skipped by (<see cref="ScriptProgress"/>).</summary>
     private sealed class Names(TSqlStatement first, bool isModule) : TSqlFragmentVisitor
     {
         public Dictionary<int, Name> At { get; } = [];
 
-        public List<int> Returns { get; } = [];
+        public List<int> Exits { get; } = [];
 
         private readonly List<(int Start, int End)> inserts = [];
         private bool makesATable;
@@ -119,10 +119,14 @@ internal static class JoinedBatches
 
         public override void Visit(ReturnStatement node)
         {
-            Returns.Add(node.StartOffset);
+            Exits.Add(node.StartOffset);
             if (node.Expression is ColumnReferenceExpression)
                 Add(node.Expression, new Name(null, IsRefused: true));
         }
+
+        public override void Visit(GoToStatement node) => Exits.Add(node.StartOffset);
+
+        public override void Visit(ThrowStatement node) => Exits.Add(node.StartOffset);
 
         private void Add(TSqlFragment? name, Name read)
         {

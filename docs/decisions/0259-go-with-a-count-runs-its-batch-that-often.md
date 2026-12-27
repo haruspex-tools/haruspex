@@ -8,7 +8,7 @@ project's and a deployment's. It takes the count out before ScriptDom sees the t
 - **A whole number, with or without a `--` comment after it, is a count.** `GO 1` is `GO`, and every greater number is read alike: the batch runs more than once.
 - **`GO 0` in a folder's or a project's script is refused**, with [HAR1001](../diagnostics/HAR1001.md) at the 0. The clients disagree about whether the batch runs.
 - **`GO;` is a separator**, with or without white space or a comment, unless a client that doesn't take it for one would then deploy something else. That case has a section below.
-- **A statement on the line of `GO`** starts the next batch in a project's script, since the build reads it so. In a folder's or a deployment's it is refused.
+- **A statement on the line of `GO`** starts the next batch in a project's script, since the build reads it so, if it starts with a keyword. In a folder's or a deployment's it is refused.
 - **Anything else is refused too**, `GO x` and `GO 2;` among them, and so is a variable that nothing in the script sets (`GO $(times)`). A `/* … */` comment alone stays accepted: `GO` followed by one
   ends the batch in every reading of it, where `x` was read as part of the next batch. Both versions of `sqlcmd` object to it, but the server's parser takes it, and to refuse it would stop the run for a script whose
   reading isn't in question.
@@ -23,10 +23,10 @@ batch, across every `GO;` between them. For `GO ;` the ODBC `sqlcmd` refuses the
 - **If the joined text doesn't parse, it is read as a separator.** The server refuses that batch, so that client deploys none of it, and what is deployed at all was deployed by one that reads a separator. Most scripts are of this kind: no name can stand after `END`,
   after a `WHERE` or after a table's columns, and a second `CREATE PROCEDURE` can't stand in a batch.
 - **If it parses, the server takes `GO` for a name, and what matters is what it names.** An alias of the last table changes nothing where nothing follows. Nor does the name of a transaction that begins or is
-  committed. A call of a procedure `GO`, where the line comes first in its batch, is an error that the rest of the batch runs past. After `RETURN` it is a column, which the server refuses (207).
+  committed. A call of a procedure `GO`, where the line comes first in its batch, is an error that the rest of the batch runs past, unless `XACT_ABORT` is on, which haruspex doesn't weigh in any batch. After `RETURN` it is a column, which the server refuses (207).
 - **Elsewhere the script is refused**, with HAR1001 at the `;`, or HAR1021 in a deployment script, and the message says what the server reads. `SELECT 1` and `GO;` at the end of a procedure name its column `GO`. `EXEC dbo.h` and
   `GO;` pass `'GO'` as an argument. And after `CREATE PROCEDURE … FROM dbo.gadget` and `GO;`, whatever follows is in the procedure's body, up to the next `GO`: a `SELECT` there is a second result set, and an `ALTER TABLE` runs at every call. The same goes for what
-  follows a dropped `GO ;`, for a batch after a `RETURN` that isn't in a module, and for a count after the last of them, which is then every part's.
+  follows a dropped `GO ;`, for a batch after a `RETURN`, a `GOTO` or a `THROW` outside a module, which may skip it, and for a count after the last of them, which is then every part's.
 
 It rests on ScriptDom taking whatever the server takes. If it refused a batch the server runs, haruspex would read a separator where the server read a name. Some 1,500 texts, a statement of nearly every kind and then `GO;`, were sent with `SET PARSEONLY ON`,
 and the server took none that ScriptDom refused. `JoinedBatchObservationTests` repeats that for a statement of each common kind.

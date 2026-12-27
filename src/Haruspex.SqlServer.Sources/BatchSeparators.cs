@@ -72,7 +72,7 @@ internal sealed record BatchSeparators(string Text, EquatableArray<CountedBatch>
                 var times = line is [_] or [_, { TokenType: TSqlTokenType.SingleLineComment }] ? Times(count, deployment) : null;
                 if (times is not { } read || (read.MayNotRun && !deployment))
                 {
-                    diagnostics.Add(new Diagnostic(SourceCodes.ParseError, Why(count, times is not null), new SourceLocation(file, count.Line, count.Column)));
+                    diagnostics.Add(new Diagnostic(SourceCodes.ParseError, Why(count, times is not null, use), new SourceLocation(file, count.Line, count.Column)));
                     refused = true;
                 }
                 else
@@ -137,9 +137,11 @@ internal sealed record BatchSeparators(string Text, EquatableArray<CountedBatch>
     private static string Why(SentSeparator at, string how, bool deployment) =>
         $"A project's build reads GO as a separator here, but {(at.IsText ? $"{(deployment ? "SqlPackage" : "sqlcmd")} sends a GO; on to the server" : "one version of sqlcmd drops the line for its ;")}, which then {how}. So the script isn't read. Delete the ;.";
 
-    private static string Why(TSqlParserToken count, bool isNone) => isNone
+    private static string Why(TSqlParserToken count, bool isNone, ScriptUse use) => isNone
         ? $"GO {count.Text} runs the batch before it once by one version of sqlcmd and not at all by another, so the script isn't read. Delete the batch, or the {count.Text}."
         : count.TokenType == TSqlTokenType.SqlCommandIdentifier
         ? $"{count.Text} after GO is a SQLCMD variable that nothing in the script sets, so how often the batch runs isn't known, and the script isn't read. Set it with :setvar, or write the number."
+        : use == ScriptUse.Project
+        ? $"What follows GO on its line, from {count.Text} on, is neither a count nor a statement that starts with a keyword, so the script isn't read. Write a count alone, and anything else on the next line."
         : $"What follows GO on its line, from {count.Text} on, isn't a count: only a whole number and a -- comment can. sqlcmd refuses the script, or reads it otherwise than the server's parser, so it isn't read.";
 }
