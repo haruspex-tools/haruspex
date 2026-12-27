@@ -275,7 +275,7 @@ internal sealed partial class Cardinality
             {
                 TableTarget => KeyedBy.Nothing,
                 RelationTarget { Relation: DerivedTable } => KeyedBy.Nothing, // Walked in its place.
-                RelationTarget { Relation: CommonTable cte } => statement.Named.TryGetValue(cte, out var values) ? By(values) : KeyedBy.Nothing, // None for the one being read, whose members are walked.
+                RelationTarget { Relation: CommonTable cte } => statement.Named.TryGetValue(cte, out var named) ? By(named.Under(HintOn(source, statement)).Values) : KeyedBy.Nothing, // None for the one being read, whose members are walked.
                 RelationTarget { Relation: ViewRelation { View: var view } } => By(cardinality.summaries.View(view, uncommitted, cardinality.source)),
 
                 // What it looks up by a parameter is by what this query gives it, which Reads counts.

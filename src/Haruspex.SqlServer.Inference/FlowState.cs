@@ -206,9 +206,16 @@ internal sealed record FlowState
         ? this
         : new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Transactions = 0, Found = [.. Found.Select(f => f.Raced)] });
 
-    /// <summary>This state with no row held any more, though it may still be there.</summary>
-    public FlowState WithNoRowHeld() =>
-        new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Found = [.. Found.Select(f => f.Raced)] });
+    /// <summary>This state for a CTE whose name has a hint; itself where the hint changes nothing.</summary>
+    public FlowState Under(NameHint hint)
+    {
+        var state = WithScans(Scans || hint.Scans);
+        if (hint.Uncommitted && !ReadUncommitted)
+            state = state.WithReadUncommitted(true);
+        return !hint.Any || !Found.Any(f => f.Held)
+            ? state
+            : new(Temps, Variables, Results, state.ReadUncommitted, Json, Stored, Unassigned, Possible, state.Session with { Found = [.. Found.Select(f => f.Raced)] });
+    }
 
     /// <summary>This state with a row an existence guard found.</summary>
     public FlowState WithFound(FoundRow found) =>

@@ -223,19 +223,13 @@ internal sealed partial class Typer
 
         var bound = binder.BindWith(with, at.Names);
         var scope = at.In(QueryScope.Empty(null, bound.Names));
-
-        // A hint on a CTE's name may have what it reads miss a row that a guard holds, so each is read a second time as if none were held (LocalRelationValues.Hinted).
-        var hinted = scope.State.Found.Any(f => f.Held) ? scope.WithNoRowHeld() : null;
         foreach (var cte in bound.Ctes)
         {
-            var values = Cte(cte, scope);
-            if (hinted is not null)
-            {
-                values = values with { Hinted = Cte(cte, hinted) };
-                hinted = hinted.Naming(cte.Symbol, values.Hinted);
-            }
-
-            scope = scope.Naming(cte.Symbol, values);
+            // Read here without a hint, and again for a hint on its name where a source has one (NamedRelation).
+            var before = scope;
+            var relation = new NamedRelation(hint => Cte(cte, before.Under(hint)));
+            _ = relation.Values;
+            scope = scope.Naming(cte.Symbol, relation);
         }
 
         return body(scope);
@@ -288,7 +282,7 @@ internal sealed partial class Typer
             anchor,
             values =>
             {
-                var pass = scope.Naming(symbol, current with { Values = values });
+                var pass = scope.Naming(symbol, new NamedRelation(current with { Values = values }));
                 var next = values.ToList();
                 foreach (var member in members.Skip(1).Cast<BoundSpecification>())
                 {

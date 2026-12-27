@@ -381,6 +381,10 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         (scope.State.Scans || (source.Scan is { } scan && (scan.Index is null || source.Target is not TableTarget)))
         && RowsMayMove(source, scope.State);
 
+    /// <summary>What a hint on <paramref name="source"/>, or on the statement, has every table under it read by.</summary>
+    internal static NameHint HintOn(BoundSource source, ReadScope scope) =>
+        new(source.Syntax is NamedTableReference { TableHints.Count: > 0 }, source.Uncommitted, IsScanned(source, scope));
+
     /// <summary>
     /// Whether nothing another session does moves a row a scan of <paramref name="source"/> has yet to end with: <c>HOLDLOCK</c> or
     /// <c>SERIALIZABLE</c> keeps the range read locked, as a body at <c>SERIALIZABLE</c> does, and one at <c>SNAPSHOT</c> reads what was committed when it

@@ -25,10 +25,7 @@ internal sealed partial class Typer
         foreach (var source in scope.Bound.Sources)
         {
             if (source.Target is RelationTarget { Relation: var relation })
-            {
-                var holds = Holding(relation, source.Uncommitted || Cardinality.IsScanned(source, scope), scope);
-                scope = scope.Attached(source, source.Syntax is NamedTableReference { TableHints.Count: > 0 } ? holds.Hinted ?? holds : holds);
-            }
+                scope = scope.Attached(source, Holding(relation, Cardinality.HintOn(source, scope), scope));
         }
 
         return scope;
@@ -47,18 +44,18 @@ internal sealed partial class Typer
 
     /// <summary>What a relation holds where it is read in <paramref name="scope"/>.</summary>
     /// <param name="relation">The relation.</param>
-    /// <param name="hinted">Whether it is read with a NOLOCK or READUNCOMMITTED hint, or by a scan a hint asks for, which reaches every table under a view or a function.</param>
+    /// <param name="hint">The hint it is read with, which reaches every table under a CTE, a view or a function.</param>
     /// <param name="scope">The scope it is read in.</param>
-    internal LocalRelationValues Holding(RelationSymbol relation, bool hinted, ReadScope scope) => relation switch
+    internal LocalRelationValues Holding(RelationSymbol relation, NameHint hint, ReadScope scope) => relation switch
     {
         CommonTable or PseudoTable => scope.Named.TryGetValue(relation, out var named)
-            ? named
+            ? named.Under(hint).Values
             : throw new InvalidOperationException($"{relation.Name} is bound, but nothing it holds was attached."),
         DerivedTable derived => Derived(derived, scope),
         ValuesTable values => ValuesList(values, scope.In(values.Rows)),
-        ViewRelation { View: var view } => summaries.View(view, hinted || ReadUncommitted(scope), source),
-        TableFunctionCall { Callee: KnownCallee { Function: InlineFunction } } call => TableFunction(call, scope.In(call.Arguments), hinted),
-        TableFunctionCall call => MaskedByArguments(call.Syntax.Parameters, scope.In(call.Arguments), TableFunction(call, scope.In(call.Arguments), hinted), call.Syntax),
+        ViewRelation { View: var view } => summaries.View(view, hint.Uncommitted || hint.Scans || ReadUncommitted(scope), source),
+        TableFunctionCall { Callee: KnownCallee { Function: InlineFunction } } call => TableFunction(call, scope.In(call.Arguments), hint.Uncommitted || hint.Scans),
+        TableFunctionCall call => MaskedByArguments(call.Syntax.Parameters, scope.In(call.Arguments), TableFunction(call, scope.In(call.Arguments), hint.Uncommitted || hint.Scans), call.Syntax),
         OpenJsonCall openJson => MaskedByArguments([openJson.Syntax.Variable, openJson.Syntax.RowPattern], scope.In(openJson.Arguments), OpenJsonRelation(openJson, scope.In(openJson.Arguments)), openJson.Syntax),
         OpenXmlCall openXml => OpenXmlRelation(openXml),
         SeriesCall series => MaskedByArguments(series.Syntax.Parameters, scope.In(series.Arguments), GenerateSeries(series, scope.In(series.Arguments)), series.Syntax),

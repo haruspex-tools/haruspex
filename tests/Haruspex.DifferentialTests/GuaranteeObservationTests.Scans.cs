@@ -403,6 +403,59 @@ public partial class GuaranteeObservationTests
         Assert.Equal(Each(scanned, Twice), await Looked(scanned, waits: true));
     }
 
+    private const string Looks = "(SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.code = @key FOR JSON PATH) AS r";
+
+    /// <summary>
+    /// <c>FORCESCAN</c> on a CTE's name reaches a lookup in its column's subquery too, there or through a second CTE, so its array has the row twice. With <c>HOLDLOCK</c> beside it the scan and the
+    /// move wait for each other and the server ends one of them, and an index named there is ignored.
+    /// </summary>
+    [Theory]
+    [InlineData(130)]
+    [InlineData(170)]
+    public async Task A_scan_hint_on_a_cte_s_name_reaches_a_lookup_in_its_columns(int level)
+    {
+        static string[] Bodies(string hint) =>
+        [
+            $"WITH c AS (SELECT {Looks}) SELECT c.r FROM c{hint}",
+            $"WITH c AS (SELECT {Looks} FROM dbo.other AS o WHERE o.id = 1) SELECT c.r FROM c{hint}",
+            $"WITH b AS (SELECT {Looks}), c AS (SELECT b.r FROM b) SELECT c.r FROM c{hint}",
+        ];
+        const string once = """r: [{"id":1,"qty":10}]""";
+        const string twice = """r: [{"id":1,"qty":10},{"id":1,"qty":99999}]""";
+        var setup = Kind("neither", level);
+        string[] sought = [.. Bodies(""), .. Bodies(" WITH (INDEX(ix_qty))"), .. Bodies(" WITH (HOLDLOCK)")];
+        var scanned = Bodies(" WITH (FORCESCAN)");
+        var held = Bodies(" WITH (FORCESCAN, HOLDLOCK)");
+
+        Assert.Equal(Each(sought, once), await Looked(sought, waits: false, setup: setup));
+        Assert.Equal(Each(scanned, twice), await Looked(scanned, waits: true, setup: setup));
+        Assert.Equal(Each(held, Ended), await Looked(held, waits: true, setup: setup));
+    }
+
+    /// <summary>
+    /// <c>NOLOCK</c> on a CTE's name has the subquery in its column read what another session has not committed. That such a read may give a row twice isn't seen here: it is documented, and
+    /// haruspex rests on that (docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md).
+    /// </summary>
+    [Theory]
+    [InlineData(130)]
+    [InlineData(170)]
+    public async Task Nolock_on_a_cte_s_name_reads_what_is_not_committed_in_its_columns(int level)
+    {
+        await using var scratch = await Stock(versions: false);
+        foreach (var statement in Kind("neither", level))
+            await scratch.ExecuteAsync(statement, Token);
+        await using var writer = await scratch.OpenAsync(Token);
+        await using var reader = await scratch.OpenAsync(Token);
+        await Read(writer, "BEGIN TRAN; UPDATE dbo.stock SET qty = 777 WHERE id = 1;");
+        const string look = $"SET LOCK_TIMEOUT 500; DECLARE @key int = 1; WITH c AS (SELECT {Looks}) SELECT c.r FROM c";
+
+        Assert.Equal("""r: [{"id":1,"qty":777}]""", await Read(reader, $"{look} WITH (NOLOCK);"));
+
+        // Without it the read waits for the other session: 1222 is a wait for a lock that ran out.
+        Assert.EndsWith("! 1222", await Read(reader, $"{look} WITH (ROWLOCK);"), StringComparison.Ordinal);
+        await Read(writer, "ROLLBACK;");
+    }
+
     /// <summary>Over a table that has a columnstore index or that an indexed view reads, a CTE's lookup is scanned in a query that is more than plain, as the lookup is written out.</summary>
     [Theory]
     [InlineData("columnstore")]

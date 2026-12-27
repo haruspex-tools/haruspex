@@ -134,7 +134,7 @@ internal sealed partial class Typer
             if (Again is not null || subqueries == 0)
                 return;
             if (scope is not null && Cte(scope.Names, node.Value) is { } cte && scope.Named.TryGetValue(cte, out var held))
-                Again = held.Values?.Select(v => v.ComputedAgain).FirstOrDefault(c => c is not null);
+                Again = held.Values.Values?.Select(v => v.ComputedAgain).FirstOrDefault(c => c is not null);
             else if (typer.summaries.ClrCallers.Named(node.Value) is { } reaches)
                 Again = new ComputedAgain(node.Value, typer.At(node), reaches);
         }

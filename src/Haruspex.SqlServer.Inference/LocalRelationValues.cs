@@ -25,12 +25,6 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     public bool AtLeastOne { get; init; }
 
     /// <summary>
-    /// What a CTE holds where it is read by its name with a table hint, if that differs: its query read as if no existence guard held a row (<see cref="FoundRow"/>). The hint reaches every
-    /// table the query reads, those of its columns' subqueries too, and may have a read there miss the row.
-    /// </summary>
-    public LocalRelationValues? Hinted { get; init; }
-
-    /// <summary>
     /// How many rows the query of a derived table, CTE, view or inline function returns were every row read committed
     /// (<see cref="Row.CommittedRows"/>), for the warning HAR2111 alone: no claim rests on it.
     /// </summary>

@@ -811,9 +811,11 @@ query in place, so a lookup through one is sought where the same lookup written 
 A table hint on the CTE's name reaches the tables its query reads, all but `INDEX`, of which the server took no notice there; it is read as a scan here, which only claims
 less. So one that scans or reads uncommitted leaves only a row that is always there, such as an
 aggregate's, and under any hint the row an existence guard holds may not be there in anything it reads, a subquery in one of its columns too: `READPAST` skips it while another
-session has it locked. So where a guard holds a row, each CTE is read a second time as if none were held (`LocalRelationValues.Hinted`), and a hint takes that reading. A hint that would do no
-harm loses the row too, which only claims less. Not read yet: a hint on the name that scans or reads uncommitted doesn't change what the CTE's columns hold, so a `FOR JSON` subquery that looks a row up there
-keeps its one item at most, though the server gave two under `FORCESCAN`.
+session has it locked. A hint that would do no harm loses the row too, which only claims less.
+So a CTE whose name has a hint is read again by what the hint does (`NameHint`), with the CTEs it reads: as if no guard held a row, and as a statement is that reads uncommitted or scans. Its columns
+then hold what they do with the hint on the tables. A `FOR JSON` subquery that looks a row up there has no most items under `FORCESCAN`, which gave two
+(`A_scan_hint_on_a_cte_s_name_reaches_a_lookup_in_its_columns`), nor under `NOLOCK`, which reads what isn't committed there (`Nolock_on_a_cte_s_name_reads_what_is_not_committed_in_its_columns`) and by decision 0016
+may meet a row twice, which wasn't seen. Each reading is made when a source first asks for it, and kept (`NamedRelation`).
 
 A **recursive CTE** is one anchor member and recursive members joined by `UNION ALL`. Its columns have exactly the
 anchor's types: a recursive member of any other type, length included, is refused (error 240,

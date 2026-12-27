@@ -23,7 +23,7 @@ internal sealed class ReadScope
         QueryScope bound,
         FlowState state,
         ImmutableDictionary<BoundSource, LocalRelationValues> sources,
-        ImmutableDictionary<RelationSymbol, LocalRelationValues> named,
+        ImmutableDictionary<RelationSymbol, NamedRelation> named,
         Facts facts,
         QuerySpecification? query,
         ImmutableList<QuerySpecification?> aggregating,
@@ -59,7 +59,7 @@ internal sealed class ReadScope
     public ImmutableDictionary<BoundSource, LocalRelationValues> Sources { get; }
 
     /// <summary>What each CTE of the statement and <c>inserted</c> and <c>deleted</c> hold, by symbol.</summary>
-    public ImmutableDictionary<RelationSymbol, LocalRelationValues> Named { get; }
+    public ImmutableDictionary<RelationSymbol, NamedRelation> Named { get; }
 
     /// <summary>What the filters of the queries and the conditions of the branches being read prove (<see cref="Inference.Facts"/>).</summary>
     public Facts Facts { get; }
@@ -121,7 +121,7 @@ internal sealed class ReadScope
         QueryScope.Empty(null, names),
         state,
         ImmutableDictionary.Create<BoundSource, LocalRelationValues>(ReferenceEqualityComparer.Instance),
-        ImmutableDictionary.Create<RelationSymbol, LocalRelationValues>(ReferenceEqualityComparer.Instance),
+        ImmutableDictionary.Create<RelationSymbol, NamedRelation>(ReferenceEqualityComparer.Instance),
         Facts.None,
         query: null,
         aggregating: [],
@@ -135,15 +135,16 @@ internal sealed class ReadScope
     /// <summary>The same values, state and facts in another bound scope: a nested query's, or the one its arguments are read in.</summary>
     public ReadScope In(QueryScope bound) => new(bound, State, Sources, Named, Facts, Query, Aggregating, FoldingMoot, WrittenAsJson, ReturnedAsRows, Output, Fetched, OnPathSteps);
 
-    /// <summary>This scope where no row that an existence guard found is held for a read (<see cref="FoundRow"/>).</summary>
-    public ReadScope WithNoRowHeld() => new(Bound, State.WithNoRowHeld(), Sources, Named, Facts, Query, Aggregating, FoldingMoot, WrittenAsJson, ReturnedAsRows, Output, Fetched, OnPathSteps);
+    /// <summary>This scope, before any source is attached, for a CTE whose name has a hint: every table it reads is read so, and so is every CTE before it.</summary>
+    public ReadScope Under(NameHint hint) => State.Under(hint) is var state && ReferenceEquals(state, State) ? this : new(
+        Bound, state, Sources, Named.SetItems(Named.Select(n => KeyValuePair.Create(n.Key, n.Value.Under(hint)))), Facts, Query, Aggregating, FoldingMoot, WrittenAsJson, ReturnedAsRows, Output, Fetched, OnPathSteps);
 
     /// <summary>This scope with what a source's relation holds attached.</summary>
     public ReadScope Attached(BoundSource source, LocalRelationValues values) =>
         new(Bound, State, Sources.SetItem(source, values), Named, Facts, Query, Aggregating, FoldingMoot, WrittenAsJson, ReturnedAsRows, Output, Fetched, OnPathSteps);
 
     /// <summary>This scope with what a CTE or a pseudo-table holds, for the rest of the statement.</summary>
-    public ReadScope Naming(RelationSymbol relation, LocalRelationValues values) =>
+    public ReadScope Naming(RelationSymbol relation, NamedRelation values) =>
         new(Bound, State, Sources, Named.SetItem(relation, values), Facts, Query, Aggregating, FoldingMoot, WrittenAsJson, ReturnedAsRows, Output, Fetched, OnPathSteps);
 
     /// <summary>This scope reading <paramref name="query"/>'s select list, with what its filters prove added.</summary>
