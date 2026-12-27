@@ -7,7 +7,7 @@ namespace Haruspex.SqlServer.Inference;
 
 // The values a call reads from its session or its database that take arguments or a name (IDENT_CURRENT, USER_NAME of an id,
 // GETANSINULL and NEXT VALUE FOR), XACT_STATE, whose values the engine fixes, and the calls of sql_variant. Each has the type the server fixes and is nullable unless it is never NULL in any state (decision 0146).
-// README.md in this folder ("Session values") gives the rules, observed in FunctionObservationTests.Session.cs.
+// docs/session-values.md gives the rules, observed in FunctionObservationTests.Session.cs.
 internal sealed partial class Typer
 {
     /// <summary>

@@ -48,4 +48,4 @@ stays unknown until a Windows server is observed. `@@SERVICENAME` stays unknown 
 
 **In the code:** the session rows of `Typer.FunctionTable.cs`, `Typer.Session.cs`, `IrNullRule.SessionState`;
 `FunctionTests.Session.cs`, `FunctionObservationTests.SessionAndServer.cs`, `tests/emit-check/src/login.mjs`; the rules in
-[the inference reference](../../src/Haruspex.SqlServer.Inference/README.md#session-values).
+[Session values](../session-values.md).
