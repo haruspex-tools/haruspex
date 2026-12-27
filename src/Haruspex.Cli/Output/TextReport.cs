@@ -332,7 +332,7 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
         if (module.Command == CommandName.Check)
         {
             var changes = module.Diagnostics.Count(d => d.Code == CliCodes.ClaimChanged);
-            var refused = module.Diagnostics.Count(d => d.Code == CliCodes.BaselineRefused && !d.Message.Contains(BaselineCheck.NothingToShip, StringComparison.Ordinal));
+            var refused = module.Diagnostics.Count(d => d.Code == CliCodes.BaselineRefused && !d.Message.Contains(BaselineCheck.NotShown, StringComparison.Ordinal));
             string?[] lines =
             [
                 changes == 0 ? null : $"haruspex: {Counted(changes, "change")} from the module in {Shown(module.Out ?? "")}. If {(changes == 1 ? "it is" : "they are")} meant, run haruspex generate and commit what it writes; if not, change back the SQL, or a file a declaration reads.",

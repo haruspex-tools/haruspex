@@ -89,9 +89,10 @@ public partial class GenerateBaselineTests
 
     /// <summary>The running application sends what the old type allows, or what no type limits, and neither can be shown to be taken.</summary>
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public void Check_still_refuses_a_procedure_a_script_changes_in_one_of_the_two(bool baseline, bool release)
+    [InlineData(true, false, "The release has no such change, so there is nothing to write or to ship first: this ends once this release is the baseline.")]
+    [InlineData(false, true, "Write the change into the procedure's CREATE, and the type is compared with the baseline's.")]
+    [InlineData(true, true, "Write the change into the procedure's CREATE, and this ends once that release is the baseline.")]
+    public void Check_still_refuses_a_procedure_a_script_changes_and_says_what_ends_it(bool baseline, bool release, string says)
     {
         using var folder = Project(Ids + Shelve, Ids + Shelve);
         Assert.Equal(0, ChangedIn(folder, baseline, release, Changed, "generate").ExitCode);
@@ -99,12 +100,17 @@ public partial class GenerateBaselineTests
         var (exitCode, _, error) = Run(folder, "check", "--baseline", "release/db");
 
         Assert.Equal(1, exitCode);
-        var refused = Assert.Single(error.Split('\n'), l => l.Contains("error HAR6026: shop.shelve parameters[\"@label\"]", StringComparison.Ordinal));
-        const string NothingToShip = "The release has no such change, so there is nothing to ship first: this ends once this release is the baseline.";
-        Assert.Equal(baseline, refused.Contains(NothingToShip, StringComparison.Ordinal));
-        Assert.Equal(baseline, refused.Contains("a script there changes the procedure after its CREATE (shop.shelve is changed by ALTER PROCEDURE at zz_changes.sql:1:1", StringComparison.Ordinal));
-        Assert.Equal(release, refused.Contains("ship a change it can take first", StringComparison.Ordinal));
-        Assert.Equal(release, error.Contains("Ship each in two steps", StringComparison.Ordinal));
+        string[] refused = [.. error.Split('\n').Where(l => l.Contains("error HAR6026: shop.shelve parameters", StringComparison.Ordinal))];
+        Assert.Equal(["@label", "@rows", "@seen"], refused.Select(l => l.Split('"')[1]));
+        Assert.All(refused, line =>
+        {
+            Assert.Contains(says, line, StringComparison.Ordinal);
+            Assert.Equal(baseline && release ? 2 : 1, line.Split("shop.shelve is changed by ALTER PROCEDURE at zz_changes.sql:1:1").Length - 1);
+        });
+
+        // The results the release no longer lists are a change of their own.
+        Assert.Equal(release && !baseline, error.Contains("haruspex: 1 change the application already running", StringComparison.Ordinal));
+        Assert.Equal(release && !baseline, error.Contains("Ship each in two steps", StringComparison.Ordinal));
     }
 
     /// <summary>A parameter the release takes away is a change of its own, whatever the baseline's script does.</summary>

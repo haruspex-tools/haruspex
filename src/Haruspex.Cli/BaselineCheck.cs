@@ -24,7 +24,8 @@ internal static class BaselineCheck
             .Where(f => !notChecked.ContainsKey(f.Change.Object));
         return
         [
-            .. findings.Select(f => InBaselineOnly(module, application, f) ?? Said(module, f)),
+            // An OUTPUT parameter's type is judged as it goes and as it comes back, which would say the same twice.
+            .. findings.Select(f => ChangedByScript(module, application, f) ?? Said(module, f)).Distinct(),
             .. Shapes(module, application, database, baseline),
             .. notChecked.Select(u => At(module, database.Objects.FirstOrDefault(o => o.Id == u.Key), CliCodes.QueryTextUnchecked, u.Value)),
         ];
@@ -61,27 +62,37 @@ internal static class BaselineCheck
         return notChecked;
     }
 
-    /// <summary>What ends a refusal that a script of the baseline's alone gives, so that the report's closing line doesn't say to ship it in two steps.</summary>
-    internal const string NothingToShip = "The release has no such change, so there is nothing to ship first: this ends once this release is the baseline.";
+    /// <summary>What a refusal says where a script changes the procedure, by which the report's closing line knows that it isn't a change to ship in two steps.</summary>
+    internal const string NotShown = "so the procedure can't be shown to take what the application already running sends.";
 
     /// <summary>
-    /// The refusal of a parameter whose type only the baseline leaves unknown, since a script there changes the procedure after its <c>CREATE</c>; null for any
-    /// other finding. The release is as it should be, and still can't be shown to take what the application already running sends.
+    /// The refusal of a parameter whose type either database leaves unknown, since a script there changes the procedure after its <c>CREATE</c>; null for any
+    /// other finding. It isn't a change to ship in two steps: the release writes it into the <c>CREATE</c>, or has nothing to write where only the baseline's script makes it.
     /// Why: docs/decisions/0261-a-changed-procedure-s-parameters-have-no-type.md.
     /// </summary>
-    private static Diagnostic? InBaselineOnly(EmittedModule module, IrDocument application, IrFitFinding finding)
+    private static Diagnostic? ChangedByScript(EmittedModule module, IrDocument application, IrFitFinding finding)
     {
-        if (finding is not { Verdict: IrFitVerdict.Refused, Change: { Kind: IrChangeKind.TypeChanged or IrChangeKind.TableTypeChanged, Object: var id, Path: var path } }
-            || application.Objects.FirstOrDefault(o => o.Id == id)?.Parameters.FirstOrDefault(p => IrPath.Render([new IrPathKey("parameters"), new IrPathKey(p.Name)]) == path)
-                is not { Type: IrUnknownType { Reason: IrUnknownReason.Redefined } } parameter)
-        {
+        if (finding is not { Verdict: IrFitVerdict.Refused, Change: { Kind: IrChangeKind.TypeChanged or IrChangeKind.TableTypeChanged or IrChangeKind.BecameUnknown, Object: var id, Path: var path } })
             return null;
-        }
 
-        var why = application.Unknowns.FirstOrDefault(u => u.Object == id && u.Path == $"parameters.{parameter.Name}") is { } unknown ? $" ({unknown.Detail.TrimEnd('.')})" : "";
-        return At(module, module.Database.Objects.FirstOrDefault(o => o.Id == id), CliCodes.BaselineRefused,
-            $"{id} {path}: its type isn't known in the baseline, since a script there changes the procedure after its CREATE{why}, so the procedure can't be shown to take what the application already running sends. "
-            + $"{NothingToShip} Until then, the check passes without the procedure in the selection.");
+        var said = (Changed(application), Changed(module.Database)) switch
+        {
+            (null, null) => null,
+            ({ } was, null) => $"its type isn't known in the baseline, since a script there changes the procedure after its CREATE ({was}), {NotShown} "
+                + "The release has no such change, so there is nothing to write or to ship first: this ends once this release is the baseline. Until then, the check passes without the procedure in the selection.",
+            (null, { } now) => $"its type isn't known in the release, since a script there changes the procedure after its CREATE ({now}), {NotShown} "
+                + "Write the change into the procedure's CREATE, and the type is compared with the baseline's.",
+            ({ } was, { } now) => $"its type isn't known in the baseline or in the release, since a script of each changes the procedure after its CREATE (the baseline: {was}; the release: {now}), {NotShown} "
+                + "Write the change into the procedure's CREATE, and this ends once that release is the baseline. Until then, the check passes without the procedure in the selection.",
+        };
+        return said is null ? null : At(module, module.Database.Objects.FirstOrDefault(o => o.Id == id), CliCodes.BaselineRefused, $"{id} {path}: {said}");
+
+        // What changes the procedure in one of the two, where that is why it doesn't know the parameter's type.
+        string? Changed(IrDocument document) =>
+            document.Objects.FirstOrDefault(o => o.Id == id)?.Parameters.FirstOrDefault(p => IrPath.Render([new IrPathKey("parameters"), new IrPathKey(p.Name)]) == path)
+                is { Type: IrUnknownType { Reason: IrUnknownReason.Redefined } } parameter
+                ? document.Unknowns.FirstOrDefault(u => u.Object == id && u.Path == $"parameters.{parameter.Name}")?.Detail.TrimEnd('.') ?? "it doesn't say which"
+                : null;
     }
 
     /// <summary>A finding as a diagnostic at its procedure: an error for a change the application would fail on, a warning for one it sets aside.</summary>

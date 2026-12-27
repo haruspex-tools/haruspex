@@ -39,7 +39,7 @@ So a wrong type can store a wrong value and say nothing. A wrong name, count, de
 databases. The combined parameter is unknown, as in a document of that database alone, with a warning ([HAR6048](../diagnostics/HAR6048.md)) that names the parameter, the
 database and what to do. To refuse it (HAR6033) would take the function from a team that has written the change into the `CREATE`, as the reason advises, until that release is the
 baseline. The change is made in the source, not in the database: nothing need ship in two releases. `check` still refuses it, since the procedure can't be shown to take what the running
-application sends. Where only the baseline's script changes it, the error says that there is nothing to ship first.
+application sends. The error says what ends that in each direction, and not to ship the change in two steps.
 
 A query file's parameter that only one of the two decides is refused (HAR6033), and the message gives the line to write. It differs from a procedure's in two ways:
 
