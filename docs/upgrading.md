@@ -195,7 +195,7 @@ examples of what 0.1.0 does, not all of it:
   - **A name written without a schema that a script makes or drops in the procedure's own schema.** Where `arch.load` reads `stock`, a script's `DROP SYNONYM arch.stock` leaves the name to `dbo.stock`. What reads it is
     unknown now. Write the schema.
   - **A name written without a schema where the project shows, without defining it, that the procedure's own schema has the table.** Where `arch.load` reads `stock`, an `ALTER TABLE arch.stock`, an index or a trigger
-    on it or a foreign key to it means that `stock` isn't `dbo.stock`. Add the table's definition to the folder.
+    on it, a foreign key to it, or a view or an inline function that reads it means that `stock` isn't `dbo.stock`. Add the table's definition to the folder.
   - **A synonym, a sequence or a type that a deployment script or a string which can't be read names, and what the strings in either name** ([HAR1021](diagnostics/HAR1021.md)).
   - **The results of a procedure that writes to a table which a foreign key added by a string, a body or a deployment script reaches with an action.** The triggers of the key's own table may fire.
   - **The results of a procedure that writes to a name which a deployment script or a string that can't be read may change so that other triggers fire:** by a foreign key with an action, or by giving the name to a
@@ -203,8 +203,6 @@ examples of what 0.1.0 does, not all of it:
     that writes to a table which only a string makes, where a trigger or such a key names it through a SQLCMD variable.
   - **The results of a procedure that writes to a table the project doesn't define, where a foreign key with an action references that table.** The project has the key and the triggers of the key's own table,
     and those may fire.
-- **A write to a table that the project only alters or drops** is warned of now ([HAR2101](diagnostics/HAR2101.md)). A database may have a trigger on it that the project doesn't show. Add the table's definition to
-  the source folder, or acknowledge the warning.
   - **An object that another script may change through a SQLCMD variable nothing sets.** Beside `ALTER VIEW [$(Schema)].stock`, the view `dbo.stock` is unknown now, since the deployment may give
     `Schema` the value `dbo`. Write the schema in the script, or set the variable there with `:setvar`
     ([HAR2003](diagnostics/HAR2003.md), [decision 0217](decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
@@ -246,6 +244,8 @@ examples of what 0.1.0 does, not all of it:
     fit a baseline, since its definition isn't known. Write `AS N'…'`.
   - **A literal continued on the next line**, with a backslash before the line break, held both. The server removes them, so its length, its set
     of values, and a description or a column's name written so, no longer have them.
+- **A write to a table that the project only alters or drops** is warned of now ([HAR2101](diagnostics/HAR2101.md)). A database may have a trigger on it that the project doesn't show. Add the table's definition to
+  the source folder, or acknowledge the warning.
 - **`OUTPUT inserted.… INTO` on a table with an `INSTEAD OF` trigger** was typed as the stored row, though SQL Server gives the row the statement
   proposed: a `NOT NULL` column may be null, and a value may break its `CHECK`. Every column of `inserted` is now nullable there and keeps only its
   type, or for an `UPDATE` the columns it sets and those computed. `ISNULL` over one is nullable too, as SQL Server drops it; `COALESCE` of the column itself isn't. An identity read this way is 0, not the new row's number. Read the row

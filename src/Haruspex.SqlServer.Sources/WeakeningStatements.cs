@@ -498,16 +498,24 @@ internal static class WeakeningStatements
         return named.Count > 0 ? named : [new ObjectName("dbo", name)];
     }
 
-    /// <summary>The table a statement names; in <c>dbo</c> when it is named without a schema, or with none between its dots (<c>stock..bin</c>).</summary>
     /// <summary>What a statement that needs a table is, as T-SQL writes it, in capitals.</summary>
     private static string FirstWords(TSqlStatement statement) => statement switch
     {
         CreateTableStatement => "CREATE TABLE",
         AlterTableStatement => "ALTER TABLE",
+        AlterTriggerStatement => "ALTER TRIGGER",
+        CreateOrAlterTriggerStatement => "CREATE OR ALTER TRIGGER",
         TriggerStatementBody => "CREATE TRIGGER",
+        AlterViewStatement => "ALTER VIEW",
+        CreateOrAlterViewStatement => "CREATE OR ALTER VIEW",
+        ViewStatementBody => "CREATE VIEW",
+        AlterFunctionStatement => "ALTER FUNCTION",
+        CreateOrAlterFunctionStatement => "CREATE OR ALTER FUNCTION",
+        FunctionStatementBody => "CREATE FUNCTION",
         _ => "CREATE INDEX",
     };
 
+    /// <summary>The table a statement names; in <c>dbo</c> when it is named without a schema, or with none between its dots (<c>stock..bin</c>).</summary>
     private static ObjectName NameOf(SchemaObjectName table) => HasSchema(table) ? SyntaxReader.Name(table) : new ObjectName("dbo", table.BaseIdentifier.Value);
 
     private static bool HasSchema(SchemaObjectName name) => name.SchemaIdentifier is { Value.Length: > 0 };

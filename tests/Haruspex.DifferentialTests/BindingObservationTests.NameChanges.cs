@@ -44,6 +44,8 @@ public partial class BindingObservationTests
     [InlineData("CREATE INDEX obs_ix ON obs_a.obs_lacked (who);", "1088")]
     [InlineData("CREATE TABLE dbo.obs_refers (who varchar(5) NOT NULL REFERENCES obs_a.obs_lacked (who));", "1767")]
     [InlineData("EXEC ('CREATE TRIGGER obs_a.obs_quiet ON obs_a.obs_lacked AFTER INSERT AS RETURN');", "8197")]
+    [InlineData("EXEC ('CREATE VIEW dbo.obs_reads AS SELECT who FROM obs_a.obs_lacked');", "208")]
+    [InlineData("EXEC ('CREATE FUNCTION dbo.obs_reads() RETURNS table AS RETURN SELECT who FROM obs_a.obs_lacked');", "208")]
     [InlineData("DROP TABLE IF EXISTS obs_a.obs_lacked;", null)]
     public async Task A_name_without_a_schema_is_the_table_that_another_statement_needs(string statement, string? refused)
     {

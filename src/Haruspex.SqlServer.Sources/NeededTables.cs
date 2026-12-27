@@ -5,11 +5,15 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Sources;
 
 /// <summary>
-/// The tables and views that a statement fails without: one it alters, puts an index or a trigger on, or references by a foreign key. Where the source defines
+/// The tables and views that a statement fails without: one it alters, puts an index or a trigger on, or references by a foreign key, and
+/// one that a view or an inline function it creates reads. Where the source defines
 /// none of the name, the statement still says that the database has it
 /// (<c>docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md</c>).
 /// </summary>
-/// <remarks>A <c>DROP</c> says nothing of the kind: with <c>IF EXISTS</c> it runs without the table, and after it there is none.</remarks>
+/// <remarks>
+/// A <c>DROP</c> says nothing of the kind: with <c>IF EXISTS</c> it runs without the table, and after it there is none. Nor does the body of any other module, which is created
+/// without the tables it reads. Other statements that fail without the table, such as <c>TRUNCATE TABLE</c> or a script's own <c>INSERT</c>, aren't counted, which the README says.
+/// </remarks>
 internal static class NeededTables
 {
     /// <summary>Each such name of this database.</summary>
@@ -25,12 +29,31 @@ internal static class NeededTables
             CreateIndexStatement index => [index.OnName],
             CreateColumnStoreIndexStatement index => [index.OnName],
             TriggerStatementBody { TriggerObject.Name: { } on } => [on],
+            ViewStatementBody view => ReadBy(view.SelectStatement),
+            FunctionStatementBody { ReturnType: SelectFunctionReturnType { SelectStatement: var select } } => ReadBy(select),
             _ => [],
         };
         return written.Where(n => n is { ServerIdentifier: null, DatabaseIdentifier: null } && !(caller && n.SchemaIdentifier is null)).Select(SyntaxReader.Name);
     }
 
+    /// <summary>
+    /// The tables that a query names with their schemas. A name without one may be a common table expression's, or <c>dbo</c>'s. A system view is in every database.
+    /// </summary>
+    private static IEnumerable<SchemaObjectName> ReadBy(SelectStatement? select)
+    {
+        var tables = new Tables();
+        select?.Accept(tables);
+        return tables.Found.Where(n => n.SchemaIdentifier is { Value: var schema } && !NameComparison.Folds(schema, "sys") && !NameComparison.Folds(schema, "INFORMATION_SCHEMA"));
+    }
+
     private static IEnumerable<SchemaObjectName> References(TableDefinition? definition) => definition is null
         ? []
         : definition.TableConstraints.Concat(definition.ColumnDefinitions.SelectMany(c => c.Constraints)).OfType<ForeignKeyConstraintDefinition>().Select(k => k.ReferenceTableName);
+
+    private sealed class Tables : TSqlFragmentVisitor
+    {
+        public List<SchemaObjectName> Found { get; } = [];
+
+        public override void Visit(NamedTableReference node) => Found.Add(node.SchemaObject);
+    }
 }

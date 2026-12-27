@@ -86,8 +86,10 @@ in an application's database: a body that builds the name of a table it then dro
   The reason names the statement and says that a variable is in one of the two names. The alternative was to say so with a new diagnostic. HAR2003 already says
   that the definition which applies isn't known, and the fix, to give the variable a value or write the name, is in its page.
 - **A table that a statement needs and the project doesn't define (added 27 Dec 2026)** is in the database all the same. `ALTER TABLE arch.stock`,
-  an index or a trigger on it and a foreign key that references it each fail without it. So `stock` in a module of `arch` means it, not `dbo.stock`, and what reads it is unknown
-  (observed: A_name_without_a_schema_is_the_table_that_another_statement_needs). A `DROP TABLE` doesn't count: with `IF EXISTS` it runs without the table. The alternative was to say in the README
+  an index or a trigger on it, a foreign key that references it, and a view or an inline function that reads it each fail without it. So `stock` in a module of `arch` means it, not `dbo.stock`, and what reads it is unknown
+  (observed: A_name_without_a_schema_is_the_table_that_another_statement_needs). A `DROP TABLE` doesn't count: with `IF EXISTS` it runs without the table.
+  Nor do the other statements that fail without it: `ALTER INDEX`, `DROP INDEX`, `CREATE STATISTICS`, `TRUNCATE TABLE`, `DISABLE TRIGGER`, `GRANT`, a script's own `INSERT`, `sp_rename` of a column and
+  `sp_addextendedproperty`. The README lists what counts. The alternative was to say in the README
   that a project defines each table it has. Here the project itself shows that it doesn't. Where nothing shows it, the name is still taken for `dbo`'s, and the README says so.
 - **A string with a SQLCMD variable where no name can go (added 26 Dec 2026)** is read with the variable as a number: `EXEC ('ALTER TABLE dbo.stock NOCHECK CONSTRAINT ALL; SET
   ROWCOUNT $(Rows)')` turns the checks off whatever `Rows` is. One that no such reading makes parse (`SET $(Option) ON`) does something unknown to

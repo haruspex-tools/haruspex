@@ -1,4 +1,6 @@
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Sources;
 
 namespace Haruspex.Tests.Sources;
 
@@ -26,6 +28,14 @@ public class ReplacedNamesTests
         CREATE TRIGGER dbo.quiet ON dbo.bin AFTER INSERT AS RETURN;
         GO
         """;
+
+    private static DatabaseModel Model(params (string File, string Sql)[] files)
+    {
+        using var folder = new TempDirectory();
+        foreach (var (file, sql) in files)
+            folder.File(file, sql);
+        return SqlScriptFolder.Read(folder.Path).Model;
+    }
 
     /// <summary>Whether what <paramref name="body"/> returns is in doubt beside <paramref name="scripts"/>.</summary>
     private static bool IsDoubted(string body, params (string File, string Sql)[] scripts) =>
@@ -151,6 +161,9 @@ public class ReplacedNamesTests
     [InlineData("ALTER TABLE dbo.tray ADD CONSTRAINT fk FOREIGN KEY (id) REFERENCES far.bin (id);")]
     [InlineData("CREATE PROCEDURE dbo.other AS ALTER TABLE far.bin ADD note int;")]
     [InlineData("EXEC ('ALTER TABLE far.bin ADD note int');")]
+    [InlineData("CREATE VIEW dbo.other AS SELECT id FROM far.bin;")]
+    [InlineData("CREATE VIEW dbo.other AS WITH c AS (SELECT id FROM dbo.tray WHERE id IN (SELECT id FROM far.bin)) SELECT id FROM c;")]
+    [InlineData("CREATE FUNCTION dbo.other() RETURNS table AS RETURN SELECT id FROM far.bin;")]
     public void A_name_without_a_schema_is_the_table_that_a_statement_needs(string script)
     {
         Assert.True(IsDoubtedInFar("SELECT id FROM bin;", script));
@@ -166,6 +179,27 @@ public class ReplacedNamesTests
     public void A_query_files_name_may_be_dbos_table_that_a_statement_needs(string script, bool isDoubted) =>
         Assert.Equal(isDoubted, InferQuery.Infer(Setup + "\nCREATE TABLE far.only (id int NOT NULL);\nGO\n" + script, "SELECT id FROM only;").Unknowns.Count > 0);
 
+    /// <summary>A caller's <c>only</c> is that table whatever the object of <c>far</c> is.</summary>
+    [Theory]
+    [InlineData("CREATE VIEW far.only AS SELECT id FROM dbo.bin;")]
+    [InlineData("CREATE SYNONYM far.only FOR dbo.bin;")]
+    [InlineData("CREATE FUNCTION far.only() RETURNS table AS RETURN SELECT id FROM dbo.bin;")]
+    public void A_query_files_name_may_be_dbos_table_whatever_another_schema_has_of_the_name(string definition)
+    {
+        static bool IsNeeded(string schema) =>
+            Model(("setup.sql", Setup), ("z.sql", schema)).NameChanges.Any(c => c is { IsNeeded: true, Schema: "dbo", Name: "only" });
+
+        Assert.True(IsNeeded(definition + "\nGO\nALTER TABLE dbo.only ADD note int;"));
+        Assert.False(IsNeeded("ALTER TABLE dbo.only ADD note int;"));
+    }
+
+    /// <summary>A system view is in every database, and one that the project gives the name through a synonym is defined.</summary>
+    [Theory]
+    [InlineData("SELECT name FROM objects;", "CREATE VIEW dbo.other AS SELECT name FROM sys.objects;")]
+    [InlineData("SELECT id FROM bin;", "CREATE SYNONYM far.bin FOR dbo.bin;\nGO\nCREATE VIEW dbo.other AS SELECT id FROM far.bin;")]
+    public void A_view_needs_nothing_that_the_database_or_the_project_has(string body, string script) =>
+        Assert.False(IsDoubtedInFar(body, "CREATE VIEW dbo.objects AS SELECT 1 AS name;\nGO\n" + script));
+
     /// <summary>None of these says that the database has <c>far.bin</c>.</summary>
     [Theory]
     [InlineData("DROP TABLE IF EXISTS far.bin;")]
@@ -174,6 +208,11 @@ public class ReplacedNamesTests
     [InlineData("CREATE INDEX ix ON elsewhere.far.bin (id);")]
     [InlineData("CREATE PROCEDURE dbo.other AS CREATE TABLE #bin (id int); ALTER TABLE #bin ADD note int;")]
     [InlineData("CREATE PROCEDURE far.other AS CREATE INDEX ix ON bin (id);")]
+    [InlineData("CREATE PROCEDURE dbo.other AS SELECT id FROM far.bin;")]
+    [InlineData("CREATE FUNCTION dbo.other() RETURNS @r table (id int) AS BEGIN INSERT @r SELECT id FROM far.bin; RETURN; END;")]
+    [InlineData("CREATE VIEW far.other AS SELECT id FROM bin;")]
+    [InlineData("CREATE VIEW dbo.other AS WITH bin AS (SELECT id FROM dbo.tray) SELECT id FROM bin;")]
+    [InlineData("CREATE VIEW dbo.other AS SELECT id FROM elsewhere.far.bin;")]
     public void A_name_without_a_schema_is_dbos_where_nothing_needs_another(string script) =>
         Assert.False(IsDoubtedInFar("SELECT id FROM bin;", script));
 
@@ -208,6 +247,8 @@ public class ReplacedNamesTests
 
     [Theory]
     [InlineData("far.look", "bin", "CREATE INDEX ix ON far.bin (id);", "bin may mean another object: the CREATE INDEX at z.sql:1:1 needs far.bin, which the project doesn't define.")]
+    [InlineData("far.look", "bin", "ALTER TRIGGER far.quiet ON far.bin AFTER INSERT AS RETURN;", "the ALTER TRIGGER at z.sql:1:1 needs far.bin")]
+    [InlineData("far.look", "bin", "CREATE OR ALTER VIEW dbo.other AS SELECT id FROM far.bin;", "the CREATE OR ALTER VIEW at z.sql:1:1 needs far.bin")]
     [InlineData("dbo.look", "lacked", "CREATE INDEX ix ON dbo.lacked (id);", "dbo.lacked")]
     public void The_reason_says_which_table_the_project_lacks(string procedure, string read, string script, string reason)
     {

@@ -493,9 +493,9 @@ internal sealed class SchemaDeclarations
     private IEnumerable<string> ModuleSchemas() =>
         new[] { Procedures.Keys, Functions.Keys, Views.Keys, Triggers.Select(t => t.Name) }.SelectMany(n => n).Select(n => n.Schema).Distinct(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The tables and views that a statement needs and the source doesn't define, in the order read.</summary>
+    /// <summary>The tables and views that a statement needs and the source defines no table, view or synonym for, in the order read.</summary>
     private List<NameChange> Lacking() =>
-        [.. NeededTables.Where(n => !Tables.ContainsKey(n.Key) && !Views.ContainsKey(n.Key)).Select(n => n.Value)];
+        [.. NeededTables.Where(n => !Tables.ContainsKey(n.Key) && !Views.ContainsKey(n.Key) && !Synonyms.ContainsKey(n.Key) && !ConditionalSynonyms.Exists(s => s.Name == n.Key)).Select(n => n.Value)];
 
     /// <summary>
     /// Whether a name without a schema would be taken for another object than the one that a statement needs: any of its name, since the last schema looked
