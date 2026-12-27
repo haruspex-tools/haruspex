@@ -353,8 +353,9 @@ examples of what 0.1.0 does, not all of it:
   -- @param @height nvarchar(20)
   ```
 
-  With a baseline, a function changed in only one of the two databases leaves the query file out of the module, and `generate` fails
-  ([HAR6033](diagnostics/HAR6033.md)): the same line settles it for both.
+  With a baseline, a query file passed to a procedure or a function changed in only one of the two databases is left out of the module, the rest is written and `generate` exits 1
+  ([HAR6033](diagnostics/HAR6033.md)) until the file has that line, which settles it for both. That is so without the `mssql` output too, where it exited 0. A changed procedure's own
+  parameters only give a warning, since no line in the project can give them a type; a query's text can't be sent without one.
 
   The same holds for one passed to a table-valued function of another database, or written without its schema where two schemas have a function of that name
   ([decision 0261](decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).

@@ -39,7 +39,16 @@ So a wrong type can store a wrong value and say nothing. A wrong name, count, de
 databases. The combined parameter is unknown, as in a document of that database alone, with a warning ([HAR6048](../diagnostics/HAR6048.md)) that names the parameter, the
 database and what to do. To refuse it (HAR6033) would take the function from a team that has written the change into the `CREATE`, as the reason advises, until that release is the
 baseline. The change is made in the source, not in the database: nothing need ship in two releases. `check` still refuses it, since the procedure can't be shown to take what the running
-application sends. A query file's parameter is refused, since its text can't be sent without a type, and the message gives the line to write.
+application sends.
+
+A query file's parameter that only one of the two decides is refused (HAR6033), and the message gives the line to write. It differs from a procedure's in two ways:
+
+- **It can't be sent without a type.** `sp_executesql` declares each parameter, so with the `mssql` output an unknown one stops the run and nothing is written
+  ([HAR5202](../diagnostics/HAR5202.md)). Refused, only that query is left out.
+- **The team can give it one**, by a line in the file that holds for both databases. Nothing in the project can give a changed procedure's parameter a type while the old release is the baseline.
+
+So `generate` exits 1 until the file declares the type. That holds for a project without the `mssql` output too, which exited 0 before: which queries a module holds
+doesn't depend on what else is written. Changed in both databases, the parameter is unknown in both and the run is as it is without a baseline.
 
 **Alternatives.**
 

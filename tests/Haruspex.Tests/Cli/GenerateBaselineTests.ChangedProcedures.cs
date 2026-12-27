@@ -102,30 +102,82 @@ public partial class GenerateBaselineTests
         Assert.Contains("error HAR6026: shop.shelve parameters[\"@label\"]", error, StringComparison.Ordinal);
     }
 
+    private const string Tall = "CREATE FUNCTION shop.tall(@h nvarchar(20)) RETURNS int AS BEGIN RETURN 1; END;\nGO\n";
+    private const string TallChanged = "ALTER FUNCTION shop.tall(@h nvarchar(3)) RETURNS int AS BEGIN RETURN 1; END;";
+    private const string IsTall = "SELECT 1 AS one WHERE shop.tall(@h) = 1;";
+
+    /// <summary>A project with a procedure, a query passed to the function, and one that isn't.</summary>
+    private static TempDirectory Queries(string emit)
+    {
+        var folder = Project(Tall + GetOrder, Tall + GetOrder, Edit(Edit(Config, "\"out\"", "\"queries\": \"sql\", \"out\""), "[\"zod\", \"mssql\"]", emit));
+        folder.File("sql/is_tall.sql", IsTall);
+        folder.File("sql/count_orders.sql", "SELECT COUNT(*) AS orders FROM shop.orders;");
+        return folder;
+    }
+
     /// <summary>A query's text can't be sent without a type, so one that only one database decides is left out, with what to write.</summary>
     [Theory]
     [InlineData(true, false, "the baseline's")]
     [InlineData(false, true, "the release's")]
     public void A_query_passed_to_a_function_a_script_changes_in_one_of_the_two_is_left_out_until_its_type_is_declared(bool baseline, bool release, string database)
     {
-        const string Tall = "CREATE FUNCTION shop.tall(@h nvarchar(20)) RETURNS int AS BEGIN RETURN 1; END;\nGO\n";
-        const string Query = "SELECT 1 AS one WHERE shop.tall(@h) = 1;";
-        using var folder = Project(Tall + GetOrder, Tall + GetOrder, Edit(Config, "\"out\"", "\"queries\": \"sql\", \"out\""));
-        folder.File("sql/is_tall.sql", Query);
-        const string Alter = "ALTER FUNCTION shop.tall(@h nvarchar(3)) RETURNS int AS BEGIN RETURN 1; END;";
+        using var folder = Queries("[\"zod\", \"mssql\"]");
 
-        var (exitCode, said) = ChangedIn(folder, baseline, release, Alter, "generate");
+        var (exitCode, said) = ChangedIn(folder, baseline, release, TallChanged, "generate");
 
         Assert.Equal(1, exitCode);
         var error = Assert.Single(said);
         Assert.Contains($"error HAR6033: sql/is_tall.sql parameters[\"@h\"]: its type isn't decided against {database} database: ", error, StringComparison.Ordinal);
         Assert.Contains("ALTER FUNCTION at zz_changes.sql:1:1", error, StringComparison.Ordinal);
         Assert.Contains("Declare it in the file: -- @param @h <type>.", error, StringComparison.Ordinal);
-        Assert.Contains("export async function getOrder(", Written(folder, HaruspexCli.MssqlFileName), StringComparison.Ordinal);
+        var left = Written(folder, HaruspexCli.MssqlFileName);
+        Assert.Contains("export async function getOrder(", left, StringComparison.Ordinal);
+        Assert.Contains("export async function countOrders(", left, StringComparison.Ordinal);
+        Assert.DoesNotContain("function isTall(", left, StringComparison.Ordinal);
 
-        folder.File("sql/is_tall.sql", "-- @param @h nvarchar(3)\n" + Query);
+        folder.File("sql/is_tall.sql", "-- @param @h nvarchar(3)\n" + IsTall);
         (exitCode, _, var output) = Run(folder, "generate", "--baseline", "release/db");
         Assert.Equal((0, ""), (exitCode, output));
+        var query = Assert.Single(IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Objects, o => o.Id == "sql/is_tall.sql");
+        Assert.Equal("nvarchar(3)", Assert.IsType<IrScalar>(Assert.Single(query.Parameters).Type).Sql);
         Assert.Contains("export async function isTall(", Written(folder, HaruspexCli.MssqlFileName), StringComparison.Ordinal);
+    }
+
+    /// <summary>Nor is it combined as unknown where no function sends it, so that what a module holds doesn't turn on what else is written.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void A_query_passed_to_a_function_a_script_changes_in_one_of_the_two_is_left_out_without_the_functions_too(bool baseline, bool release)
+    {
+        using var folder = Queries("[\"zod\"]");
+
+        var (exitCode, said) = ChangedIn(folder, baseline, release, TallChanged, "generate");
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("error HAR6033: sql/is_tall.sql", Assert.Single(said), StringComparison.Ordinal);
+        Assert.Contains("CountOrdersSchema", Written(folder, HaruspexCli.ZodFileName), StringComparison.Ordinal);
+        Assert.DoesNotContain("IsTall", Written(folder, HaruspexCli.ZodFileName), StringComparison.Ordinal);
+    }
+
+    /// <summary>Changed in both, neither decides the type, and the run is as it is without a baseline: the schemas are written, and the functions aren't.</summary>
+    [Fact]
+    public void A_query_passed_to_a_function_a_script_changes_in_both_is_as_it_is_without_a_baseline()
+    {
+        using var schemas = Queries("[\"zod\"]");
+        var (exitCode, said) = ChangedIn(schemas, baseline: true, release: true, TallChanged, "generate");
+        Assert.Equal(0, exitCode);
+        Assert.Empty(said);
+        var query = Assert.Single(IrJsonReader.Read(Written(schemas, HaruspexCli.IrFileName)).Objects, o => o.Id == "sql/is_tall.sql");
+        Assert.Equal(new IrUnknownType(IrUnknownReason.UndecidedParameter), Assert.Single(query.Parameters).Type);
+
+        using var functions = Queries("[\"zod\", \"mssql\"]");
+        (exitCode, said) = ChangedIn(functions, baseline: true, release: true, TallChanged, "generate");
+        Assert.Equal(2, exitCode);
+        Assert.Contains("error HAR5202: ", Assert.Single(said), StringComparison.Ordinal);
+        Assert.False(Directory.Exists(Path.Combine(functions.Path, "generated")));
+
+        functions.File("sql/is_tall.sql", "-- @param @h nvarchar(3)\n" + IsTall);
+        Assert.Equal(0, Run(functions, "generate", "--baseline", "release/db").ExitCode);
+        Assert.Contains("export async function isTall(", Written(functions, HaruspexCli.MssqlFileName), StringComparison.Ordinal);
     }
 }
