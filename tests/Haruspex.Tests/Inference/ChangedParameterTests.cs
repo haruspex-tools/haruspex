@@ -84,6 +84,9 @@ public class ChangedParameterTests
     [InlineData("SELECT t.n FROM taller(@a) AS t;", "DROP FUNCTION dbo.taller;", "DROP FUNCTION")]
     [InlineData("EXEC dbo.graft @a;", "ALTER PROCEDURE dbo.graft @h nvarchar(20) AS SELECT 1 AS n;", "ALTER PROCEDURE")]
     [InlineData("EXEC dbo.graft @h = @a;", "DROP PROCEDURE dbo.graft;", "DROP PROCEDURE")]
+    [InlineData("EXEC dbo.graft @h = @a;", "EXEC sp_rename 'dbo.graft', 'spare';", "sp_rename")]
+    [InlineData("EXEC graft @a;", "EXEC sp_rename 'dbo.graft', 'spare';", "sp_rename")]
+    [InlineData("EXEC dbo.graft @a;", "ALTER SCHEMA spare TRANSFER dbo.graft;", "ALTER SCHEMA … TRANSFER")]
     public void A_query_s_parameter_takes_no_type_from_a_changed_object_it_is_passed_to(string query, string change, string statement)
     {
         Assert.Equal(["@a int"], InferQuery.Infer(Callees, query).Parameters());
@@ -113,6 +116,17 @@ public class ChangedParameterTests
         dir.File("sql/q.sql", query);
 
         Assert.Equal([said], InferQuery.Module(dir.Path, Path.Combine(dir.Path, "db"), "sql").Parameters());
+    }
+
+    /// <summary>Another database's function isn't the project's of the same schema and name, nor is a table a function.</summary>
+    [Theory]
+    [InlineData("SELECT t.n FROM other.dbo.taller(@a) AS t;")]
+    [InlineData("SELECT t.n FROM loft.taller(@a) AS t;")]
+    public void A_query_s_parameter_takes_no_type_from_a_function_that_is_not_in_the_project(string query)
+    {
+        const string Loft = "CREATE SCHEMA loft;\nGO\nCREATE TABLE loft.taller (n int NOT NULL);\nGO\n";
+
+        Assert.Equal(["@a unknown"], InferQuery.Infer(Callees + Loft, query).Parameters());
     }
 
     /// <summary>Which of two functions a name without a schema means is the caller's, so neither gives the parameter its type.</summary>

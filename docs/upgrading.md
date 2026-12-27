@@ -352,7 +352,7 @@ examples of what 0.1.0 does, not all of it:
   -- @param @height nvarchar(20)
   ```
 
-  The same holds for one passed to a table-valued function written without its schema, where two schemas have a function of that name
+  The same holds for one passed to a table-valued function of another database, or written without its schema where two schemas have a function of that name
   ([decision 0261](decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).
 - **The columns of `WITH RESULT SETS (AS OBJECT …)` and `OPENXML … WITH` a table's name, and a table read from another database's project**, are unknown where a script or a body of
   the table's own project alters its columns by `ALTER TABLE`, renames it or changes it otherwise. Before, all were claimed from its `CREATE`. Write

@@ -266,7 +266,12 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
     /// <summary>The parameters an EXEC passes to a procedure of the project: each takes the type of the parameter it is passed to.</summary>
     private void Arguments(ExecuteSpecification execute, ReadScope at)
     {
-        if (binder.BindCall(execute) is not ProcedureCall { Procedure: var callee } || execute.ExecutableEntity is not ExecutableProcedureReference call)
+        if (execute.ExecutableEntity is not ExecutableProcedureReference call)
+            return;
+        var bound = binder.BindCall(execute);
+        if (bound is UnknowableCall { Change: { } change })
+            Doubted(FragmentText.OneLine(call.ProcedureReference), change, [.. call.Parameters.Select(p => p.ParameterValue)], at);
+        if (bound is not ProcedureCall { Procedure: var callee })
             return;
         foreach (var (value, target) in ProcedureArguments.Matched(call, callee))
         {
@@ -325,7 +330,7 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
             Add(parameter, type, $"passed to {target.Name} of {callee}");
     }
 
-    /// <summary>The parameters passed to a function whose name a statement may give to another object.</summary>
+    /// <summary>The parameters passed to a procedure or a function whose name a statement may give to another object.</summary>
     private void Doubted(string callee, NameChange change, IList<ScalarExpression> arguments, ReadScope scope)
     {
         foreach (var argument in arguments)

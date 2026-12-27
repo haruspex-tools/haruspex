@@ -230,7 +230,7 @@ public sealed partial class Binder
         {
             var objectName = SyntaxReader.Name(name);
             if (Model.Replaced(NameSet.Objects, objectName) is { } replaced)
-                return new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(objectName.ToString(), replaced)}", at);
+                return new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(objectName.ToString(), replaced)}", at) { Change = replaced };
             return Model.FindProcedure(objectName) is { } procedure
                 ? new ProcedureCall(procedure, at)
                 : new UnknowableCall(UnknowableCallKind.MissingProcedure, objectName, Missing(objectName, text), at);
@@ -241,7 +241,7 @@ public sealed partial class Binder
         // object of that name decides, whatever its kind (observed: An_exec_without_a_schema_runs_whatever_object_takes_the_name).
         return SchemaNames.Resolve(Readable().Concat(Model.Procedures), own, SchemaSearch.Caller, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
         {
-            ChangedName changed => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(own, changed.Changes[0])}", at),
+            ChangedName changed => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(own, changed.Changes[0])}", at) { Change = changed.Changes[0] },
             OneObject { Named: Procedure procedure } => new ProcedureCall(procedure, at),
             OneObject { Named: var found } => new UnknowableCall(UnknowableCallKind.MissingProcedure, found.Name, NotAProcedure(found, text), at),
             SeveralObjects several => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null,
