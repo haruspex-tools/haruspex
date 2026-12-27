@@ -214,6 +214,11 @@ public class DeclaredContradictionTests
     [InlineData("vector(2)", """{ "type": "array", "items": { "type": "number" } }""", "{\"c\":[]}", "an array that doesn't hold 2 numbers", 2)]
     [InlineData("vector(2)", """{ "type": "array", "items": { "type": "number" }, "minItems": 1 }""", "{\"c\":[0]}", "an array that doesn't hold 2 numbers", 2)]
     [InlineData("vector(1)", """{ "type": "array", "items": { "type": "number" }, "minItems": 1 }""", "{\"c\":[0,0]}", "an array that doesn't hold 1 number", 1)]
+    [InlineData("vector(2)", """{ "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }""", "{\"c\":[0,0,0]}", "an array that doesn't hold 2 numbers", 2)]
+    [InlineData("vector(3)", """{ "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }""", "{\"c\":[0,0]}", "an array that doesn't hold 3 numbers", 3)]
+    [InlineData("vector(2)", """{ "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 3 }""", "{\"c\":[0,0,0]}", "an array that doesn't hold 2 numbers", 2)]
+    [InlineData("vector(2)", """{ "type": "array", "items": { "type": "number", "enum": [1, 2] }, "minItems": 3 }""", "{\"c\":[1,1,1]}", "an array that doesn't hold 2 numbers", 2)]
+    [InlineData("vector(5)", """{ "type": "array", "items": { "type": ["number", "null"] }, "minItems": 5 }""", "{\"c\":[0,0,0,0,0,0]}", "an array that doesn't hold 5 numbers", 5)]
     [InlineData("vector(2)", """{ "type": ["string", "boolean", "number", "object"] }""", "{\"c\":true}", "a boolean, a number, an object and a string that doesn't convert to vector(2)", 2)]
     public void A_value_a_vector_column_can_t_convert_is_warned_of(string column, string schema, string witness, string fails, int n) =>
         Assert.Equal(
@@ -221,10 +226,26 @@ public class DeclaredContradictionTests
             Only($"CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT c FROM OPENJSON(@p) WITH (c {column} '$.c');", $$"""{ "type": "object", "properties": { "c": {{schema}} } }"""));
 
     [Theory]
-    [InlineData("nvarchar(max)", """{ "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }""")]
-    [InlineData("json", """{ "type": "array", "items": { "type": "number" } }""")]
-    public void A_vector_column_is_silent_of_an_array_it_takes_and_of_a_json_parameter(string parameter, string schema) =>
-        Assert.Empty(Refused(Run($"CREATE PROCEDURE dbo.p @p {parameter} AS SELECT c FROM OPENJSON(@p) WITH (c vector(2) '$.c');", $$"""{ "type": "object", "properties": { "c": {{schema}} } }""")));
+    [InlineData("nvarchar(max)", """{ "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }""", 2)]
+    [InlineData("nvarchar(max)", """{ "type": "array", "items": { "type": "number", "enum": [0.123456789] }, "minItems": 5 }""", 5)]
+    [InlineData("json", """{ "type": "array", "items": { "type": "number" } }""", 2)]
+    public void A_vector_column_is_silent_of_an_array_it_takes_and_of_a_json_parameter(string parameter, string schema, int n) =>
+        Assert.Empty(Refused(Run($"CREATE PROCEDURE dbo.p @p {parameter} AS SELECT c FROM OPENJSON(@p) WITH (c vector({n}) '$.c');", $$"""{ "type": "object", "properties": { "c": {{schema}} } }""")));
+
+    /// <summary>Each of two keys is declared too long, so neither can be filled with a value the procedure takes, and each is still warned of.</summary>
+    [Fact]
+    public void Two_vector_columns_declared_too_long_are_each_warned_of()
+    {
+        var zeros = $"[{string.Join(',', Enumerable.Repeat('0', 12))}]";
+        const string Declared = """{ "type": "array", "items": { "type": "number" }, "minItems": 12, "maxItems": 12 }""";
+        var found = Refused(Run(
+            "CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT c, d FROM OPENJSON(@p) WITH (c vector(8) '$.c', d vector(8) '$.d');",
+            $$"""{ "type": "object", "properties": { "c": {{Declared}}, "d": {{Declared}} }, "required": ["c", "d"] }""")).ToList();
+        Assert.Collection(
+            found,
+            m => Assert.StartsWith($"dbo.p's @p is declared to allow {{\"d\":{zeros},\"c\":{zeros}}}, which the procedure fails on: OPENJSON(@p) WITH (c vector(8) '$.c', d vector(8) '$.d') converts $.c to vector(8)", m, StringComparison.Ordinal),
+            m => Assert.StartsWith($"dbo.p's @p is declared to allow {{\"c\":{zeros},\"d\":{zeros}}}, which the procedure fails on: OPENJSON(@p) WITH (c vector(8) '$.c', d vector(8) '$.d') converts $.d to vector(8)", m, StringComparison.Ordinal));
+    }
 
     [Fact]
     public void A_value_named_for_another_key_holds_an_array_the_vector_column_takes() =>
