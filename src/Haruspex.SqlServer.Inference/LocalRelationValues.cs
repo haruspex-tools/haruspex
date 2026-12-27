@@ -40,6 +40,9 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
         init;
     } = IrCardinality.Many;
 
+    /// <summary>The same where an <c>APPLY</c> runs it for each row of another (<see cref="Row.KeylessRowsForEachRow"/>).</summary>
+    public IrCardinality KeylessRowsForEachRow { get; init; } = IrCardinality.Many;
+
     /// <summary>The keys it would have then, for that note alone: those a scan takes away, and <see cref="Keys"/>.</summary>
     public EquatableArray<RelationKey> SoughtKeys
     {

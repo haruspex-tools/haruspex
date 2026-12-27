@@ -170,6 +170,29 @@ public partial class GuaranteeObservationTests
         Assert.Equal(Each(once, Once), await Looked(once, waits: false, setup: setup));
     }
 
+    /// <summary>The server drops an aggregate over the row an <c>APPLY</c> looks up, and never a <c>TOP (1)</c>, over that aggregate either. LOOP, HASH and MERGE JOIN hints made no difference to that.</summary>
+    [Theory]
+    [InlineData(130)]
+    [InlineData(170)]
+    public async Task A_top_1_that_an_apply_runs_for_each_row_gives_one_row_where_an_aggregate_gives_it_twice(int level)
+    {
+        static string Applied(string apply) => $"SELECT p.id, x.qty{Outer} CROSS APPLY ({apply}) AS x WHERE p.id = 1";
+        const string by = "FROM dbo.stock AS s WHERE s.code = p.code";
+        string[] twice = [Applied($"SELECT MAX(s.qty) AS qty {by}")];
+        string[] once =
+        [
+            Applied($"SELECT TOP (1) s.qty {by}"),
+            Applied($"SELECT TOP (1) MAX(s.qty) AS qty {by}"),
+            Applied($"SELECT TOP (1) (SELECT MAX(s.qty) {by}) AS qty FROM dbo.pick AS k"),
+            Applied($"SELECT s.qty {by} ORDER BY s.qty OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY"),
+            Applied("SELECT f.qty FROM dbo.first_one AS f WITH (FORCESCAN) WHERE f.code = p.code"),
+        ];
+        string[] setup = [.. Kind("neither", level), "CREATE VIEW dbo.first_one AS SELECT TOP (1) s.id, s.code, s.qty FROM dbo.stock AS s WHERE s.code = 1;"];
+
+        Assert.Equal(Each(twice, Twice), await Looked(twice, waits: true, setup: setup));
+        Assert.Equal(Each(once, Once), await Looked(once, waits: false, setup: setup));
+    }
+
     [Fact]
     public async Task A_scalar_subquery_by_a_key_compared_with_a_column_returns_the_outer_row_twice()
     {

@@ -22,6 +22,12 @@ internal enum CountedAs
     Keyless,
 
     /// <summary>
+    /// As <see cref="Keyless"/>, for a query that an <c>APPLY</c> runs for each row of another by a key: the server drops an aggregate over the row it looks up, so an aggregate bounds nothing there. A
+    /// <c>TOP (1)</c> is never dropped, over an aggregate either (observed: A_top_1_that_an_apply_runs_for_each_row_gives_one_row_where_an_aggregate_gives_it_twice).
+    /// </summary>
+    KeylessForEachRow,
+
+    /// <summary>
     /// As though every row it read were committed too, so that a hint takes no key away: for the warning that a query may return
     /// several rows (<see cref="SeveralObjects"/>), which a key the SQL already writes answers.
     /// </summary>

@@ -48,6 +48,9 @@ internal sealed record Row(EquatableArray<RowColumn> Columns, UnknownShape? Unli
         init;
     } = IrCardinality.Many;
 
+    /// <summary>The same where an <c>APPLY</c> runs it for each row of another (<see cref="CountedAs.KeylessForEachRow"/>).</summary>
+    public IrCardinality KeylessRowsForEachRow { get; init; } = IrCardinality.Many;
+
     /// <summary>The note that a scan costs it the claim of one row at most (<see cref="RepeatedRows"/>), or null when none does.</summary>
     public Diagnostic? RepeatedBy { get; init; }
 

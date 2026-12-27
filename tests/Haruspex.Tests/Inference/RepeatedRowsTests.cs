@@ -16,6 +16,10 @@ public class RepeatedRowsTests
         GO
         CREATE VIEW dbo.first_one AS SELECT TOP (1) s.code, s.qty FROM dbo.stock AS s;
         GO
+        CREATE FUNCTION dbo.first_of (@code int) RETURNS TABLE AS RETURN SELECT f.qty FROM dbo.first_one AS f WITH (FORCESCAN) WHERE f.code = @code;
+        GO
+        CREATE FUNCTION dbo.largest (@code int) RETURNS TABLE AS RETURN SELECT (SELECT MAX(s.qty) FROM dbo.stock AS s WHERE s.code = @code) AS qty;
+        GO
         CREATE VIEW dbo.every AS SELECT s.code, s.qty FROM dbo.stock AS s;
         GO
         CREATE VIEW dbo.with_qty AS SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = l.ref) AS qty FROM dbo.link AS l;
@@ -86,6 +90,14 @@ public class RepeatedRowsTests
     [InlineData("SELECT f.qty FROM dbo.first_one AS f WITH (FORCESCAN);")]
     [InlineData("SELECT f.qty FROM dbo.first_one AS f WITH (FORCESCAN) WHERE f.code = @id;")]
     [InlineData("SELECT d.qty FROM (SELECT f.qty FROM dbo.first_one AS f WITH (FORCESCAN)) AS d;")]
+    [InlineData("SELECT l.id, x.qty FROM dbo.link AS l CROSS APPLY (SELECT f.qty FROM dbo.first_one AS f WITH (FORCESCAN) WHERE f.code = l.ref) AS x WHERE l.id = @id;")]
+    [InlineData("SELECT l.id, x.qty FROM dbo.link AS l OUTER APPLY (SELECT f.qty FROM dbo.first_one AS f WITH (FORCESCAN) WHERE f.code = l.ref) AS x WHERE l.id = @id;")]
+    [InlineData("SELECT l.id, x.qty FROM dbo.link AS l CROSS APPLY (SELECT TOP (1) s.qty FROM dbo.stock AS s WHERE s.code = l.ref) AS x WHERE l.id = @id;")]
+    [InlineData("SELECT l.id, x.qty FROM dbo.link AS l OUTER APPLY (SELECT s.qty FROM dbo.stock AS s WHERE s.code = l.ref ORDER BY s.qty OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY) AS x WHERE l.id = @id;")]
+    [InlineData("SELECT l.id, x.qty FROM dbo.link AS l CROSS APPLY (SELECT TOP (1) MAX(s.qty) AS qty FROM dbo.stock AS s WHERE s.code = l.ref HAVING COUNT(*) > 0) AS x WHERE l.id = @id;")]
+    [InlineData("SELECT l.id, x.qty FROM dbo.link AS l CROSS APPLY (SELECT TOP (1) (SELECT MAX(s.qty) FROM dbo.stock AS s WHERE s.code = l.ref) AS qty FROM dbo.link AS k) AS x WHERE l.id = @id;")]
+    [InlineData("SELECT l.id, x.qty FROM dbo.link AS l CROSS APPLY dbo.first_of(l.ref) AS x WHERE l.id = @id;")]
+    [InlineData("WITH b AS (SELECT s.qty AS n FROM dbo.stock AS s WHERE s.code = @id), c AS (SELECT (SELECT MAX(b.n) FROM b) AS n) SELECT x.n FROM c AS a OUTER APPLY (SELECT y.n FROM c AS y WHERE y.n = a.n) AS x;")]
     public void Rows_that_something_other_than_a_key_bounds_get_no_note(string body) => Assert.Empty(Notes(body));
 
     /// <summary>One side bounded that way leaves the note on the side a scan can repeat.</summary>
@@ -94,6 +106,10 @@ public class RepeatedRowsTests
     [InlineData("SELECT s.qty FROM dbo.first_one AS f WITH (FORCESCAN) LEFT JOIN\n dbo.stock AS s WITH (FORCESCAN)\nON s.code = @id;", "dbo.stock AS s WITH (FORCESCAN) | a hint has dbo.stock read by a scan")]
     [InlineData("WITH c AS (SELECT TOP (1) l.ref FROM dbo.link AS l) SELECT\n(SELECT s.qty FROM dbo.stock AS s WHERE s.code = c.ref)\nAS qty FROM c WITH (FORCESCAN);", "(SELECT s.qty FROM dbo.stock AS s WHERE s.code = c.ref) | this subquery's row may be looked up by a scan")]
     [InlineData("SELECT l.id, x.qty FROM dbo.link AS l CROSS APPLY\n(SELECT MAX(s.qty) AS qty FROM dbo.stock AS s WHERE s.code = l.ref HAVING COUNT(*) > 0) AS x\nWHERE l.id = @id;", "(SELECT MAX(s.qty) AS qty FROM dbo.stock AS s WHERE s.code = l.ref HAVING COUNT(*) > 0) AS x | x may be read by a scan here")]
+    [InlineData("SELECT l.id, x.qty FROM dbo.link AS l CROSS APPLY\n(SELECT s.qty FROM dbo.stock AS s WHERE s.code = l.ref) AS x\nWHERE l.id = @id;", "(SELECT s.qty FROM dbo.stock AS s WHERE s.code = l.ref) AS x | x may be read by a scan here")]
+    [InlineData("SELECT l.id, x.qty FROM dbo.link AS l CROSS APPLY\n(SELECT MAX(s.qty) AS qty FROM dbo.stock AS s WHERE s.code = l.ref) AS x\nWHERE l.id = @id;", "(SELECT MAX(s.qty) AS qty FROM dbo.stock AS s WHERE s.code = l.ref) AS x | x may be read by a scan here")]
+    [InlineData("SELECT l.id, x.qty FROM dbo.link AS l CROSS APPLY\n(SELECT (SELECT MAX(s.qty) FROM dbo.stock AS s WHERE s.code = l.ref) AS qty) AS x\nWHERE l.id = @id;", "(SELECT (SELECT MAX(s.qty) FROM dbo.stock AS s WHERE s.code = l.ref) AS qty) AS x | x may be read by a scan here")]
+    [InlineData("SELECT l.id, x.qty FROM dbo.link AS l CROSS APPLY\n dbo.largest(l.ref) AS x\nWHERE l.id = @id;", "dbo.largest(l.ref) AS x | x may be read by a scan here")]
     public void A_lookup_beside_rows_that_are_bounded_otherwise_keeps_its_note(string body, string note) => Assert.Equal([note], Notes(body));
 
     [Fact]

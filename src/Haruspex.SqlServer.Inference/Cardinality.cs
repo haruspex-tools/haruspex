@@ -40,8 +40,20 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <param name="whateverRepeats">Whether to leave out that a subquery may repeat a row, which takes none away (<see cref="Row.AtLeastOne"/>).</param>
     public IrCardinality Of(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted = CountedAs.Claimed, bool whateverRepeats = false)
     {
+        var rows = Unlimited(query, scope, readUncommitted, counted);
+        if (counted == CountedAs.KeylessForEachRow && rows != IrCardinality.Many && RepeatedBySubquery(query, scope, isForEachRow: true) is not null)
+            rows = IrCardinality.Many;
+        if (!whateverRepeats && counted is CountedAs.Claimed or CountedAs.Plain && rows != IrCardinality.Many && RepeatedBySubquery(query, scope) is not null)
+            rows = IrCardinality.Many;
+
+        return Limited(Limited(rows, query.TopRowFilter), query.OffsetClause);
+    }
+
+    /// <summary>How many rows <paramref name="query"/> has before its <c>TOP</c> or <c>OFFSET</c>, as <see cref="Of"/> counts them.</summary>
+    private IrCardinality Unlimited(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted)
+    {
         IrCardinality rows;
-        if (query.GroupByClause is null && (query.HavingClause is not null || HasAggregate(query, scope)))
+        if (counted != CountedAs.KeylessForEachRow && query.GroupByClause is null && (query.HavingClause is not null || HasAggregate(query, scope)))
         {
             // An aggregate query without GROUP BY returns exactly one row, over no rows too; HAVING may filter it out
             // (observed: An_aggregate_without_group_by_returns_exactly_one_row_even_over_no_rows,
@@ -54,7 +66,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             // No FROM: one row, which WHERE may filter out (A_scalar_subquery_of_an_aggregate_without_group_by_always_has_a_value_for_count).
             rows = query.WhereClause is null && query.HavingClause is null ? IrCardinality.One : IrCardinality.AtMostOne;
         }
-        else if (query.GroupByClause is null && AllOneRow(query, scope))
+        else if (counted != CountedAs.KeylessForEachRow && query.GroupByClause is null && AllOneRow(query, scope))
         {
             rows = query.WhereClause is null ? IrCardinality.One : IrCardinality.AtMostOne;
         }
@@ -70,10 +82,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
                 rows = IrCardinality.One;
         }
 
-        if (!whateverRepeats && counted is CountedAs.Claimed or CountedAs.Plain && rows != IrCardinality.Many && RepeatedBySubquery(query, scope) is not null)
-            rows = IrCardinality.Many;
-
-        return Limited(Limited(rows, query.TopRowFilter), query.OffsetClause);
+        return rows;
     }
 
     /// <summary>
@@ -243,14 +252,18 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
                 else if (source.Target is UnresolvedTarget)
                     return null;
             }
-            else if (counted == CountedAs.Keyless)
+            else if (counted is CountedAs.Keyless or CountedAs.KeylessForEachRow)
             {
                 keys[source] = [];
 
                 // The server drops an aggregate over a lookup that runs for each outer row, whose row then comes twice (observed:
                 // An_apply_by_a_key_compared_with_a_column_returns_the_outer_row_twice), so an aggregate doesn't bound such a relation.
-                if (source.Target is RelationTarget && scope.Of(source) is { Why: null, KeylessRows: not IrCardinality.Many } bounded && !(IsApplied(source, query) && IsRepeatedByApply(source, bounded)))
-                    fixedSources.Add(source);
+                if (source.Target is RelationTarget && scope.Of(source) is { Why: null } bounded)
+                {
+                    var isForEachRow = counted == CountedAs.KeylessForEachRow || (IsApplied(source, query) && IsRepeatedByApply(source, bounded));
+                    if ((isForEachRow ? bounded.KeylessRowsForEachRow : bounded.KeylessRows) != IrCardinality.Many)
+                        fixedSources.Add(source);
+                }
             }
             else if (source.Target is TableTarget { Table: var table })
             {

@@ -15,9 +15,12 @@ internal sealed partial class Cardinality
     /// (observed: A_group_by_of_a_key_gives_the_group_twice_for_a_subquery_in_its_where). An aggregate over the whole query is computed, so what WHERE and FROM read is one row after
     /// it; that holds for the rows of this query alone, and not for a query that reads it for each of its own rows (observed: An_aggregate_that_runs_for_an_outer_row_gives_that_row_twice).
     /// </summary>
-    internal TSqlFragment? RepeatedBySubquery(QuerySpecification query, ReadScope scope)
+    /// <param name="query">The query.</param>
+    /// <param name="scope">Its scope.</param>
+    /// <param name="isForEachRow">Whether a query reads it for each of its own rows, so that no aggregate stands for what its WHERE and FROM look up.</param>
+    internal TSqlFragment? RepeatedBySubquery(QuerySpecification query, ReadScope scope, bool isForEachRow = false)
     {
-        var whole = query.GroupByClause is null && query.SelectElements.Any(HasAnyAggregate);
+        var whole = !isForEachRow && query.GroupByClause is null && query.SelectElements.Any(HasAnyAggregate);
         var finder = new SubqueryFinder(whole);
         foreach (var element in query.SelectElements)
             element.Accept(finder);

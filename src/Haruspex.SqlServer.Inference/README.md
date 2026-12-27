@@ -2519,6 +2519,10 @@ moment. Each rule above, and each on hints, asks it.
 (`CountedAs.Sought`), and the note is given where the two counts differ, at the first source the scan leaves unfixed, or else at the subquery or the function call (`Cardinality.RepeatedBy`). A view and an inline
 function pass on the keys they would have too, so a scan inside one is noted where it is read. It names the columnstore index or the indexed view where that alone costs the bound. The walk drops the note where the rows go into a table, or `SET ROWCOUNT 1` bounds them.
 
+A source that is one row with no key to bound it gets no note, since no scan repeats that row: a `TOP (1)`, a `FETCH NEXT 1`, an aggregate or a query with no `FROM` inside the name (`CountedAs.Keyless`). Where an `APPLY` runs the
+query for each outer row, an aggregate doesn't count, since the server drops it over the row it looks up. A `TOP (1)` does (`CountedAs.KeylessForEachRow`, observed:
+`A_top_1_that_an_apply_runs_for_each_row_gives_one_row_where_an_aggregate_gives_it_twice`).
+
 The comparison must be the key's own equality: when SQL Server converts the key to the value's type, several rows can
 match. `'5'` and `'05'` both equal 5 (`A_comparison_that_converts_the_key_can_match_several_rows`), and a `varchar` key
 under a SQL collation compared with an `nvarchar` value is compared by Unicode rules, under which `'ss'` and `'ß'` are equal

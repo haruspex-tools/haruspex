@@ -304,6 +304,7 @@ internal sealed partial class Typer
                         CommittedRows = r.CommittedRows,
                         SoughtRows = r.SoughtRows,
                         KeylessRows = r.KeylessRows,
+                        KeylessRowsForEachRow = r.KeylessRowsForEachRow,
                         LookedUp = r.LookedUp,
                         LookedUpInTest = r.LookedUpInTest,
                         AtLeastOne = r.AtLeastOne,
