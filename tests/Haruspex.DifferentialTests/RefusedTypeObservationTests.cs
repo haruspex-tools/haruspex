@@ -53,6 +53,30 @@ public class RefusedTypeObservationTests(SqlServerFixture server)
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
     }
 
+    [Theory]
+    [MemberData(nameof(Levels))]
+    public async Task A_module_that_names_a_refused_type_is_refused_where_haruspex_says_so(int level)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+        await using var session = await scratch.SessionAsync(token);
+        Assert.Equal([null, "131", "2705", "8110"], [await RunAsync(session, RefusedTypeUses.Before[0], token), await RunAsync(session, RefusedTypeUses.Before[1], token), await RunAsync(session, RefusedTypeUses.Before[2], token), await RunAsync(session, RefusedTypeUses.Before[3], token)]);
+        var wrong = new List<string>();
+
+        // TRY_CONVERT is there from 110.
+        foreach (var use in RefusedTypeUses.All.Where(u => level > 100 || !u.Sql.Contains("TRY_CONVERT", StringComparison.Ordinal)))
+        {
+            await RunAsync(session, "BEGIN TRANSACTION;", token);
+            var error = await RunAsync(session, use.Sql, token);
+            if (error != use.Error?.ToString(CultureInfo.InvariantCulture))
+                wrong.Add($"{use.Sql}: {error ?? "created"}");
+            await RunAsync(session, "IF @@TRANCOUNT > 0 ROLLBACK;", token);
+        }
+
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
     /// <summary>
     /// Every type and sequence haruspex takes as created is, among as many made at random as there are tables, and from the same seed
     /// (<see cref="RefusedTableObservationTests"/>).

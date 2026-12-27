@@ -166,6 +166,45 @@ public partial class RefusedObjectTests
         Assert.NotNull(outcome.Expected().Objects[0].Results);
     }
 
+    [Fact]
+    public void A_module_that_names_a_refused_type_is_unknown_for_it_and_only_the_type_is_warned_of()
+    {
+        var wrong = new List<string>();
+        foreach (var use in RefusedTypeUses.All)
+        {
+            var outcome = Inferred("Latin1_General_100_CI_AS", $"{string.Join("\nGO\n", RefusedTypeUses.Before)}\nGO\n{use.Sql}", use.Read is { } read ? [read] : []);
+            var why = $"names the type dbo.{(use.Sql.Contains("dbo.rows_of", StringComparison.Ordinal) ? "rows_of" : "bad")}, which SQL Server refuses to create, so it refuses this too (error {(use.IsSaid ? $"{use.Error})" : "")}";
+            if (outcome.Expected().Unknowns.Any(u => u.Detail.Contains(why, StringComparison.Ordinal)) != use.IsSaid)
+                wrong.Add($"{use.Sql}: {string.Join(" | ", outcome.Expected().Unknowns.Select(u => u.Detail))}");
+            Assert.Equal(["dbo.bad", "dbo.rows_of", "dbo.twice"], Refusals(outcome).Select(w => w.Message.Split(':')[0]).Order());
+        }
+
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    [Theory]
+    [InlineData("DECLARE @x dbo.bad; SELECT 1 AS a", 2715)]
+    [InlineData("DECLARE @x dbo.bad; SELECT g.a FROM dbo.gone AS g", 2715)]
+    [InlineData("SELECT CAST(t.a AS dbo.bad) AS a FROM dbo.t AS t", 243)]
+    public void A_query_file_that_names_a_refused_type_is_unknown_for_it(string query, int error)
+    {
+        var outcome = InferQuery.Inferred(string.Join("\nGO\n", RefusedTypeUses.Before), query);
+
+        Assert.Contains(outcome.Expected().Unknowns, u => u.Detail.Contains($"names the type dbo.bad, which SQL Server refuses to create, so it refuses this too (error {error})", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_module_over_a_type_the_server_may_create_is_not_unknown_for_it()
+    {
+        // It may be refused for a name another type has, which is another file's fault, or never made by its script.
+        var skipped = "SET NOEXEC ON;\nGO\nCREATE TYPE dbo.kind FROM varchar(9000);\nGO\nSET NOEXEC OFF";
+        foreach (var type in new[] { skipped, "CREATE TYPE dbo.kind FROM varchar(20)", "IF 1 = 0 EXEC('x');\nGO\nCREATE TYPE dbo.kind FROM int NOT NULL" })
+        {
+            var outcome = Inferred("Latin1_General_100_CI_AS", $"{type};", "DECLARE @x dbo.kind; SELECT 1 AS a");
+            Assert.DoesNotContain(outcome.Expected().Unknowns, u => u.Detail.Contains("names the type", StringComparison.Ordinal));
+        }
+    }
+
     private static bool IsSaid(TableForm form) => form.Refused is { } error && Said.Contains(error) && !Unsaid.Contains(form.Sql);
 
     private static List<string> Errors(string definitions, string name) =>

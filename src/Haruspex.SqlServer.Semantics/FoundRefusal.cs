@@ -7,4 +7,8 @@ namespace Haruspex.SqlServer.Semantics;
 /// </summary>
 /// <param name="Why">The refusal.</param>
 /// <param name="Sure">Whether everything the definition names is the project's, so that this is the error SQL Server gives.</param>
-public sealed record FoundRefusal(ModuleRefusal Why, bool Sure);
+public sealed record FoundRefusal(ModuleRefusal Why, bool Sure)
+{
+    /// <summary>Whether it is only for another object of the project that the server refuses, which has the warning: correcting that one creates both.</summary>
+    public bool IsForAnother { get; init; }
+}

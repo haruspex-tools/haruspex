@@ -910,6 +910,11 @@ each other one, and `RefusedTypeObservationTests`;
 [decision 0260](../../docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)). A table variable's fault, and that of the table a function returns,
 refuses the module even over a missing table.
 
+A module that names a type of the project refused in either way is refused too, for that type and with no warning of its own (`FoundRefusal.IsForAnother`): wherever it declares
+something of the type (2715, `Binder.RefusedForADeclaredType`), and in a `CAST` or `CONVERT` where everything else it names is surely there (243,
+`Binder.RefusedForACastsType`; observed: `A_module_that_names_a_refused_type_is_refused_where_haruspex_says_so`). A view or function so refused is still read, for a column in it that
+the server can't find (`Typer.IsReadAllTheSame`).
+
 A derived table, CTE or `VALUES` list whose columns aren't each named once, or whose column list doesn't fit, refuses its module
 in every kind, as does a construct the declared level refuses at `CREATE`
 ([decision 0232](../../docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)): a column

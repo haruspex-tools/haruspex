@@ -37,7 +37,10 @@ internal static class ModuleRefusals
         var (expressions, unread) = Expressions(summaries, module, binder);
         IReadOnlyList<PlacedRefusal> placed = [.. writes.Where(w => !unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(model, Definition(module), module.Span)];
         bool Created(SchemaObject named) => summaries.Created.Before(named, module);
-        var found = Parsed(model, Definition(module), parsed, module is TableFunction { Returns: var returns } ? returns : module as ITable) ?? module switch
+        var text = Definition(module);
+        var found = Parsed(model, text, parsed, module is TableFunction { Returns: var returns } ? returns : module as ITable)
+            ?? (text is null ? null : binder.RefusedForADeclaredType(module, text, type => IsRefused(summaries, type)));
+        found ??= module switch
         {
             View view => binder.Refused(view, Created, [.. NotFound(model, Definition(view)), .. placed]),
             InlineFunction inline => binder.Refused(inline, Created, [.. NotFound(model, Definition(inline)), .. placed]),
@@ -49,6 +52,8 @@ internal static class ModuleRefusals
             Sequence sequence when RefusedType.Of(model, sequence, Created) is { } why => new FoundRefusal(why, Sure: true),
             _ => null,
         };
+        if (found is null && text is not null)
+            found = binder.RefusedForACastsType(module, text, Created, type => IsRefused(summaries, type));
         summaries.Refusals[module] = found;
         return found;
     }
@@ -66,10 +71,15 @@ internal static class ModuleRefusals
         var pass = Pass(summaries, binder, file.Span, summaries.Created.ForAFile, inFunction: false, returns: null);
         var expressions = pass.Of(file.Statements, NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters, file.Statements)));
         var found = Parsed(summaries.Model, file.Statements, parsed, table: null)
-            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span)]);
+            ?? binder.RefusedForADeclaredType(null, file.Statements, type => IsRefused(summaries, type))
+            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span)])
+            ?? binder.RefusedForACastsType(null, file.Statements, summaries.Created.ForAFile, type => IsRefused(summaries, type));
         summaries.Refusals[file] = found;
         return found;
     }
+
+    /// <summary>Whether SQL Server surely refuses to create <paramref name="type"/>, so that a module that names it is refused as well.</summary>
+    private static bool IsRefused(Summaries summaries, UserType type) => RefusedObjects.IsAsWritten(type) && Of(summaries, type) is { Sure: true };
 
     /// <summary>
     /// The first of what SQL Server refuses as it parses <paramref name="definition"/>, before anything is bound and in the text's

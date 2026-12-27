@@ -52,6 +52,10 @@ of faults (`RefusedTable`, `RefusedType`), each observed.
 - A type the project lacks (2715), a foreign key to a table it lacks (1767) and a name that is taken (2714) are left unsaid: the fix is in another file, or the
   object may be created elsewhere, as [decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md) has it for a view over a refused one.
 - A table variable, and the table a function returns, is made before any name is resolved, so its fault refuses the module over a missing table too.
+- A module that names a refused type is refused as well, so what it gives is unknown (`refused`), and only the type is warned of. SQL Server looks for the type of a parameter,
+  a variable, a table variable's column or a function's result before anything else (2715), so a missing table doesn't make that module wait. It looks for a `CAST`'s with
+  its statement (243), which waits where a table is missing, so that one counts only where everything else the module names is surely there. The types of a table the module
+  creates, a temporary one too, and of `RESULT SETS` refuse nothing until they are reached. All were observed (`A_module_that_names_a_refused_type_is_refused_where_haruspex_says_so`).
 - The columns of a refused table still type what reads it. The table's warning is what says that the project can't be deployed.
 
 **What it costs.** `CreatedModules` answers no wherever a form isn't on its list ([decision 0236](0236-a-warning-over-a-table-needs-the-server-to-surely-create-it.md)), so the
@@ -66,5 +70,5 @@ warning those projects have today is taken away.
 - *Count no view or function at all.* It needs no list, but takes the warning from every module over a plain view.
 - *Say nothing over an object in doubt.* The column is missing whatever the server made of the table, and the reader should hear of it.
 
-**In the code:** `NotFoundColumns`, `CreatedModules`, `AcceptedQueries` and `DefinitionRefusals` in `Haruspex.SqlServer.Inference`, and `Binder.TypesInDoubt`, `RefusedTable` and `RefusedType` in `Haruspex.SqlServer.Semantics`.
+**In the code:** `NotFoundColumns`, `CreatedModules`, `AcceptedQueries` and `DefinitionRefusals` in `Haruspex.SqlServer.Inference`, and `Binder.TypesInDoubt`, `Binder.RefusedForADeclaredType`, `RefusedTable` and `RefusedType` in `Haruspex.SqlServer.Semantics`.
 Tested by `ColumnNotFoundTests` and `RefusedObjectTests`, and observed in `RefusedQueryObservationTests`, `RefusedTableObservationTests`, `RefusedTypeObservationTests` and `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.
