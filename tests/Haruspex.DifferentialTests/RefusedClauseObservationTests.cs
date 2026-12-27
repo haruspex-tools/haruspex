@@ -167,6 +167,7 @@ public class RefusedClauseObservationTests(SqlServerFixture server)
         "NTILE(CAST(2 AS float)) OVER (ORDER BY g.id)", "NTILE($2) OVER (ORDER BY g.id)", "NTILE(@s) OVER (ORDER BY g.id)", "NTILE(@d) OVER (ORDER BY g.id)", "NTILE(0) OVER (ORDER BY 1)", "NTILE(2) OVER (ORDER BY 1)", "NTILE(@i) OVER (ORDER BY g.id)", "NTILE(@big) OVER (ORDER BY g.id)", "NTILE((SELECT 2)) OVER (ORDER BY g.id)", "NTILE(2) OVER (ORDER BY g.id)", "NTILE(CEILING(2.5)) OVER (ORDER BY g.id)",
         "LEFT(g.n, -1)", "LEFT(g.n, (-1))", "RIGHT(g.n, -1)", "SUBSTRING(g.n, 1, -1)", "LEFT(NULL, -1)", "LEFT(g.x, -1)", "SUBSTRING(g.x, 1, -1)", "SUBSTRING(g.a, 1, -1)",
         "LEFT(g.n, 0)", "LEFT(g.n, @i)", "LEFT(g.n, -@i)", "LEFT(g.n, -1.5)", "SUBSTRING(g.n, -1, 1)", "REPLICATE(g.n, -1)", "STUFF(g.n, 1, 0, 'a')", "SPACE(-1)", "LEFT(g.n, -5000000000)",
+        "LEFT(CAST(g.n AS nvarchar(max)), -1)", "RIGHT(CAST(g.n AS varchar(max)), -1)", "SUBSTRING(CAST(g.n AS nvarchar(max)), 1, -1)", "SUBSTRING(CAST(g.n AS varbinary(max)), 1, -1)", "SUBSTRING(CAST(g.n AS ntext), 1, -1)", "SUBSTRING(CAST(g.n AS varbinary(9)), 1, -1)",
     ];
 
     /// <summary>JSON written in the call, which the server reads when it creates the module; {0} is each start of it in turn, in a varchar and an nvarchar literal.</summary>
