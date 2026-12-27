@@ -36,14 +36,19 @@ public sealed partial class Binder
         return statement.Body?.VariableName is { } variable ? names.TableVariable(new LocalName(variable.Value))?.Declaration : null;
     }
 
-    /// <summary>The column of <paramref name="written"/> a <c>SET</c> assigns, whatever qualifies it, or null where it has none of that name.</summary>
+    /// <summary>
+    /// The column of <paramref name="written"/> a <c>SET</c> assigns, whatever qualifies it, or null where it has none of that name, or the name may be of a column's
+    /// property, whose type isn't the column's (<see cref="SetColumns"/>).
+    /// </summary>
     /// <param name="written">The table written.</param>
     /// <param name="column">The column as the <c>SET</c> names it.</param>
-    public static Column? AssignedColumn(ITable written, ColumnReferenceExpression column)
+    /// <param name="target">The name the target is known by, or null for a list of columns, which names no property.</param>
+    /// <param name="names">How names are compared.</param>
+    public static Column? AssignedColumn(ITable written, ColumnReferenceExpression column, string? target, NameComparison names)
     {
         ArgumentNullException.ThrowIfNull(written);
         ArgumentNullException.ThrowIfNull(column);
-        return column.MultiPartIdentifier?.Identifiers is [.., var name] ? written.Column(name.Value) : null;
+        return column.MultiPartIdentifier?.Identifiers is [.., var name] && (target is null || SetColumns.OfProperty(column, target, [.. written.Columns.Select(c => c.Name)], names) is null) ? written.Column(name.Value) : null;
     }
 
     /// <summary>

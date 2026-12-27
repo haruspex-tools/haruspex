@@ -53,7 +53,7 @@ internal sealed partial class Walker
         (target.Direct is { IsTemporary: true } && ListsWritten(spec).Any(l => NamedTwice(l, Comparing(target)) is { Match: NameMatch.Same }))
         || (spec.OutputIntoClause is { } into && DmlTarget.Local(into.IntoTable) is { IsTemporary: true } && NamedTwice(into.IntoTableColumns, Comparing(into.IntoTable, null, null)) is { Match: NameMatch.Same })
         || (spec is UpdateSpecification update && target.Direct is { IsTemporary: true }
-        && (SetTwice(update.SetClauses, Comparing(target)) is { Match: NameMatch.Same }
+        && (SetTwice(update.SetClauses, SetColumns.Of(update, Columns(state.Temp(target.Direct.Value) as KnownTable), model.Names), Comparing(target)) is { Match: NameMatch.Same }
             || update.SetClauses.OfType<AssignmentSetClause>().Any(s => s is { Variable: not null, Column: not null } && Receiving(s, target, state).Held is Refused)));
 
     /// <summary>The lists of columns a write stores values in; an <c>INSERT</c>'s <c>DEFAULT VALUES</c> stores none and takes one named twice, and a <c>MERGE</c>'s doesn't take it (264).</summary>
@@ -121,21 +121,25 @@ internal sealed partial class Walker
     /// The first column a SET list sets a second time, with the clause that set it first, and whether the names are surely one
     /// (<see cref="NameMatch.Same"/>) or may be under a collation not modelled (<see cref="NameMatch.Unsure"/>); null when no two
     /// clauses may set one column. <c>SET @v = c op= e</c> sets <c>c</c> as <c>c op= e</c> does (observed: 264 for
-    /// <c>SET @v = i += 1, i += 2</c>). A graph table's pseudo column has no name to compare, so a list that sets one says nothing here
-    /// (<see cref="NotCreated"/>).
+    /// <c>SET @v = i += 1, i += 2</c>), and a property or a method that changes a column sets it too (<see cref="SetColumns"/>). A list with a clause whose
+    /// column can't be said, such as a graph table's pseudo column, says nothing here (<see cref="NotCreated"/>).
     /// </summary>
-    private static (AssignmentSetClause First, AssignmentSetClause Second, NameMatch Match)? SetTwice(IEnumerable<SetClause> clauses, ColumnNames compared)
+    private static (SetClause First, SetClause Second, string Column, NameMatch Match)? SetTwice(IEnumerable<SetClause> clauses, SetColumns read, ColumnNames compared)
     {
-        var columns = clauses.OfType<AssignmentSetClause>().Where(s => s.Column is not null).ToList();
-        if (!columns.All(s => Binder.IsNamed(s.Column)))
-            return null;
+        var columns = new List<(SetClause Clause, string Name)>();
+        foreach (var clause in clauses.Where(s => s is not AssignmentSetClause { Column: null }))
+        {
+            if (read.Column(clause) is not { } name)
+                return null;
+            columns.Add((clause, name));
+        }
+
         for (var i = 1; i < columns.Count; i++)
         {
-            var name = Binder.WrittenColumn(columns[i].Column);
             for (var j = 0; j < i; j++)
             {
-                if (compared.Match(Binder.WrittenColumn(columns[j].Column), name) is var match and not NameMatch.Different)
-                    return (columns[j], columns[i], match);
+                if (compared.Match(columns[j].Name, columns[i].Name) is var match and not NameMatch.Different)
+                    return (columns[j].Clause, columns[i].Clause, columns[i].Name, match);
             }
         }
 
@@ -206,6 +210,21 @@ internal sealed partial class Walker
                 : "is a pseudo column the table the write names doesn't have"))
             .FirstOrDefault();
 
+    /// <summary>The columns the clauses of an <c>UPDATE</c> or a <c>MERGE</c> set, read as the server creates the module.</summary>
+    private SetColumns Setting(UpdateStatement update) =>
+        SetColumns.Of(update.UpdateSpecification, Columns(update.UpdateSpecification.Target, update.UpdateSpecification.FromClause, update.WithCtesAndXmlNamespaces), model.Names);
+
+    private SetColumns Setting(MergeStatement merge) =>
+        SetColumns.Of(merge.MergeSpecification, Columns(merge.MergeSpecification.Target, null, merge.WithCtesAndXmlNamespaces), model.Names);
+
+    private List<(string Name, ScalarType? Type)>? Columns(TableReference target, FromClause? from, WithCtesAndXmlNamespaces? with) =>
+        new WrittenColumns(summaries, summaries.OperandTypes).Named(target, from, summaries.OperandTypes.Bind(with, names, binder).Names, binder)?.Select(c => (c.Name, TypeOf(c.Column))).ToList();
+
+    private List<(string Name, ScalarType? Type)>? Columns(KnownTable? table) =>
+        table?.Columns.Select(c => (c.Name, c.Declaration?.Columns.FirstOrDefault(d => model.Names.Compare(d.Name, c.Name) == NameMatch.Same) is { } declared ? TypeOf(declared) : (c.Value.Shape as ScalarShape)?.BuiltIn)).ToList();
+
+    private ScalarType? TypeOf(Column? column) => column?.Type is { } type ? SchemaRules.ResolveType(model, type)?.Scalar ?? ScalarType.Of(type) : null;
+
     private ITable? Known(TableReference target, FromClause? from, WithCtesAndXmlNamespaces? with) =>
         with is { CommonTableExpressions.Count: > 0 } ? null : binder.WrittenTable(target, from, names);
 
@@ -256,7 +275,7 @@ internal sealed partial class Walker
     /// </summary>
     private bool Writable(ITable into, IList<ColumnReferenceExpression> columns, int second, Blocking blocking)
     {
-        var named = columns.Select(c => Binder.AssignedColumn(into, c)).ToList();
+        var named = columns.Select(c => Binder.AssignedColumn(into, c, target: null, model.Names)).ToList();
         if (named.Any(c => c is null || (c.IsIdentity && (into is DeclaredTable || blocking != Blocking.Insert))))
             return false;
         return !named.Take(blocking == Blocking.Merge ? named.Count : second).OfType<Column>()
@@ -292,9 +311,9 @@ internal sealed partial class Walker
     }
 
     /// <summary>The reason a SET list that sets one column twice gives, ending in <paramref name="refusal"/>.</summary>
-    private static string Twice((AssignmentSetClause First, AssignmentSetClause Second, NameMatch Match) twice, string by, string refusal) =>
+    private static string Twice((SetClause First, SetClause Second, string Column, NameMatch Match) twice, string by, string refusal) =>
         twice.Match == NameMatch.Same
-            ? $"{Text(twice.First)} and {Text(twice.Second)} both set the column {Binder.WrittenColumn(twice.Second.Column)}, which SQL Server refuses (error 264), so {refusal}."
+            ? $"{Text(twice.First)} and {Text(twice.Second)} both set the column {twice.Column}, which SQL Server refuses (error 264), so {refusal}."
             : $"{Text(twice.First)} and {Text(twice.Second)} may set one column, as {by} may take their names for one, which SQL Server refuses (error 264), so {refusal}.";
 
     /// <summary>
@@ -320,10 +339,10 @@ internal sealed partial class Walker
             var twice = write switch
             {
                 MergeStatement merge when !Temporary(merge.MergeSpecification.Target, merge.WithCtesAndXmlNamespaces) =>
-                    merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>().Select(u => SetTwice(u.SetClauses, compared)).FirstOrDefault(t => t is not null),
+                    merge.MergeSpecification.ActionClauses.Select(c => c.Action).OfType<UpdateMergeAction>().Select(u => SetTwice(u.SetClauses, Setting(merge), compared)).FirstOrDefault(t => t is not null),
                 UpdateStatement { UpdateSpecification: var spec } update
                     when DmlTarget.Of(spec.Target, spec.FromClause, update.WithCtesAndXmlNamespaces, collation) is { Unmodelled: null, Direct: not { IsTemporary: true } } =>
-                    SetTwice(spec.SetClauses, compared),
+                    SetTwice(spec.SetClauses, Setting(update), compared),
                 _ => null,
             };
             if (twice is { Match: NameMatch.Unsure } unsure)
@@ -393,7 +412,7 @@ internal sealed partial class Walker
 
                         foreach (var action in actions)
                         {
-                            if (SetTwice(action.SetClauses, Comparing(merge.MergeSpecification.Target, null, merge.WithCtesAndXmlNamespaces)) is { Match: NameMatch.Same } twice)
+                            if (SetTwice(action.SetClauses, Setting(merge), Comparing(merge.MergeSpecification.Target, null, merge.WithCtesAndXmlNamespaces)) is { Match: NameMatch.Same } twice)
                                 placed.Add(new PlacedRefusal(action, action.StartOffset, Twice(twice)));
                         }
                     }
@@ -403,7 +422,7 @@ internal sealed partial class Walker
                     var target = DmlTarget.Of(spec.Target, spec.FromClause, update.WithCtesAndXmlNamespaces, collation);
                     if (target.Unmodelled is not null || target.Direct is { IsTemporary: true } || spec.SetClauses.Count == 0)
                         continue;
-                    if (SetTwice(spec.SetClauses, Comparing(target)) is { Match: NameMatch.Same } doubled)
+                    if (SetTwice(spec.SetClauses, Setting(update), Comparing(target)) is { Match: NameMatch.Same } doubled)
                         placed.Add(new PlacedRefusal(doubled.Second, doubled.Second.StartOffset + doubled.Second.FragmentLength, Twice(doubled)) { StoredBy = spec });
                     foreach (var clause in spec.SetClauses.OfType<AssignmentSetClause>().Where(s => s is { Variable: not null, Column: not null }))
                     {
@@ -463,8 +482,8 @@ internal sealed partial class Walker
     }
 
     /// <summary>The refusal of a SET list that surely sets one column twice (264).</summary>
-    private static ModuleRefusal Twice((AssignmentSetClause First, AssignmentSetClause Second, NameMatch Match) twice) =>
-        new($"{Text(twice.First)} and {Text(twice.Second)} both set the column {Binder.WrittenColumn(twice.Second.Column)}, which SQL Server refuses (error 264)", "set each column once");
+    private static ModuleRefusal Twice((SetClause First, SetClause Second, string Column, NameMatch Match) twice) =>
+        new($"{Text(twice.First)} and {Text(twice.Second)} both set the column {twice.Column}, which SQL Server refuses (error 264)", "set each column once");
 
     /// <summary>
     /// The column's type, and whether the server accepts the variable beside it; with no type where the column's isn't known here
@@ -477,14 +496,14 @@ internal sealed partial class Walker
         if (variableShapes.GetValueOrDefault(variable) is not ScalarShape { BuiltIn: { } type })
             return (null, null, Unsupported(IrUnknownReason.UnsupportedExpression, $"The value {Text(set)} gives {variable} is not modelled: its type is not one a column's is compared with.", at));
         var name = Binder.WrittenColumn(set.Column);
-        var (column, collation) = ColumnReceiving(name, written, state);
+        var (column, collation) = ColumnReceiving(set.Column, name, written, state);
         return column is null
             ? (null, null, Unsupported(IrUnknownReason.UnsupportedExpression, $"The value {Text(set)} gives {variable} is not modelled: the type of the column {name} is not known here.", at))
             : (column, Check(type, variable.Text, column, name, collation, model.DefaultCollation), null);
     }
 
-    /// <summary>The type and collation of the column <paramref name="name"/> of the table written, where they are known.</summary>
-    private (ScalarType? Type, Collated Collation) ColumnReceiving(string name, DmlTarget written, FlowState? state)
+    /// <summary>The type and collation of the column <paramref name="name"/> of the table written, where they are known: not for a property of a column, beside which no variable is set (107).</summary>
+    private (ScalarType? Type, Collated Collation) ColumnReceiving(ColumnReferenceExpression set, string name, DmlTarget written, FlowState? state)
     {
         var unknown = new Collated(false, null);
         switch (written)
@@ -492,7 +511,7 @@ internal sealed partial class Walker
             // A temporary table's string column takes tempdb's collation, the server's, unless it is declared with another; one
             // SELECT … INTO made takes its query's, which is not followed (Inference README, "Collation").
             case { Direct: { IsTemporary: true } temporary } when state?.Temp(temporary) is KnownTable table:
-                var i = table.IndexOf(name);
+                var i = IsProperty(table.Columns.Select(c => c.Name)) ? -1 : table.IndexOf(name);
                 if (i < 0)
                     return (null, unknown);
                 var column = table.Columns[i];
@@ -506,9 +525,11 @@ internal sealed partial class Walker
                 return (null, unknown);
         }
 
+        bool IsProperty(IEnumerable<string> columns) => SetColumns.OfProperty(set, written.Known, [.. columns], model.Names) is not null;
+
         // A permanent table's or a table variable's column takes the database's collation unless it is declared with another.
         (ScalarType? Type, Collated Collation) Declared(IEnumerable<Column> columns, string name) =>
-            columns.FirstOrDefault(c => NameComparison.Folds(c.Name, name)) is { } column
+            !IsProperty(columns.Select(c => c.Name)) && columns.FirstOrDefault(c => NameComparison.Folds(c.Name, name)) is { } column
                 ? (SchemaRules.ResolveType(model, column.Type)?.Scalar, Collated.Declared(column.Collation, Collated.Database))
                 : (null, unknown);
     }

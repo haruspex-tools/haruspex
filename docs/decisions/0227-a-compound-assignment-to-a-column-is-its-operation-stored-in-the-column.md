@@ -33,7 +33,14 @@ the project doesn't give (a temporary table's string column has tempdb's collati
 - a SET list that sets one column twice is refused (264), in the plain form, the compound form and `SET @v = i += 1, i += 2`,
   qualified or not, in an UPDATE or a MERGE, at CREATE for a permanent table or a table variable and when the statement runs for
   a temporary table (`A_procedure_setting_a_column_twice_is_not_created`). Before this decision, `SET @v = i += 1, i += 2` was
-  unknown only because the compound form was, and `SET i = 1, i = 2` was typed.
+  unknown only because the compound form was, and `SET i = 1, i = 2` was typed;
+- a name of two parts in a SET is a column of the source its first part names, or else a property of the column of that name:
+  `SET g.STSrid = 1, h.STSrid = 2` sets two `geometry` columns once each and runs, and `SET g = NULL, g.STSrid = 2` sets one twice (264).
+  Where the first part names the target and one of its columns, `UPDATE f SET f.a = 1 FROM dbo.t AS f`, the last names the target's column `a`, whatever the type of `f`.
+  The server refuses only a name that both have (326), as `f.STSrid` where `f` is a `geometry` column and the table has a column of the property's name. Where it names
+  neither a source nor a column, or stands after an alias, as in `t.g.STSrid`, too (4104). `.WRITE` and `.modify` set their column, so one beside another write of
+  it is 264. A property or a method the column's type hasn't, or can't set, is refused for that first (4104, 227, 258, 6592, 6595). The same at 100, 160 and 170, for a table, a view, a CTE, a table variable, a temporary table and a MERGE (`SetColumnObservationTests`).
+  A column list ignores the first part: `INSERT dbo.t (g.a, h.a)` names `a` twice.
 
 Before this decision, haruspex made a wrong claim here. A probe found `UPDATE #t SET @v = d = x`, with `d decimal(2,0)` and a
 `decimal(3,0)` variable, typed not null under the default sessions, where the server returns NULL with ANSI_WARNINGS and ARITHABORT
@@ -59,12 +66,20 @@ so claims exactly what holds, through rules already observed for each operator a
 - Some forms the server refuses at CREATE are still typed, as they were before: an operation the server refuses in the plain
   form, after a RETURN, or in a MERGE (402, 206, 260, 8117). No call of a module that isn't created succeeds, so those claims are
   vacuous, not false; a warning at such a module would say so.
+- A CLR type of the project's own wasn't observed, so nothing is said of a list that sets a property of one. An XQuery `.modify` can't parse is refused
+  for that (2209) before a column set twice, which is named instead.
+- A property or a method is counted among the names that may not exist when the module is created (decision 0232), so a list that sets a column twice by one
+  mostly gives an unknown that says so, without HAR2109.
+- A name in a SET that the server refuses for another reason (326, 4104, 107 for a variable set beside a property, or a property or method its column's
+  type hasn't) isn't checked, and what such a module returns is typed. Nor is the rest of its list, so `SET a = 1, a = 2, n.b = 1` is typed too, though the server refuses it: which error it
+  gives, 264 or the other, depends on the statement, and a warning with the wrong one would be untrue. So is one that sets a column twice by a property where the first part also
+  names a source, or where the column's type isn't known, as a column `SELECT … INTO` made of a CLR type isn't.
 - Only procedures and query files were checked at first. [Decision
   0232](0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md) checks every module that can hold such a
   write, a multi-statement or scalar function and a trigger too, and warns of each where the refusal is sure (HAR2109).
 
-**In the code:** `Typer.AssignedValue` in `Haruspex.SqlServer.Inference`, which builds the operation on the target's column;
+**In the code:** `SetColumns` in `Haruspex.SqlServer.Semantics`, which says which column a clause sets; `Typer.AssignedValue` in `Haruspex.SqlServer.Inference`, which builds the operation on the target's column;
 `Walker.Set` and `Walker.Received`, which store it and give the variable the stored value; `ReceivingVariable`, which decides
 whether the server accepts the pair; `Walker.NotCreated`, which finds a refusal that `ProcedureCalls.NotCreated` applies with a
-repeated CTE name, and `Walker.FailsWhenRun`, which ends the path at one when it runs. Tested by `CompoundAssignmentTests` and
+repeated CTE name, and `Walker.FailsWhenRun`, which ends the path at one when it runs. Tested by `CompoundAssignmentTests`, `SetColumnObservationTests` and
 `UnknownCountTests`.
