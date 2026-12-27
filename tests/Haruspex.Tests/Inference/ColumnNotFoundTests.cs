@@ -10,7 +10,7 @@ namespace Haruspex.Tests.Inference;
 /// statement also names a table that may not be there. A column that reaches the output is HAR2009's unknown, and warned of no
 /// more. Each outcome is observed in <c>BindingObservationTests.ColumnsNotFound</c>.
 /// </summary>
-public class ColumnNotFoundTests
+public partial class ColumnNotFoundTests
 {
     private const string Tables = """
         CREATE TABLE shop.orders (id int NOT NULL PRIMARY KEY, qty int NOT NULL, note nvarchar(50) NULL, placed datetime2(0) NOT NULL, doc xml NULL);
@@ -221,7 +221,7 @@ public class ColumnNotFoundTests
     // A view whose missing column reaches a result through another procedure, so HAR2009 reports it and not HAR2110.
     [InlineData("CREATE VIEW shop.v AS SELECT id, missing FROM shop.orders;\nGO\nCREATE PROCEDURE shop.q AS SELECT missing FROM shop.v;\nGO\nCREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o JOIN shop.v AS v ON v.id = o.id WHERE o.missing = 1;", "shop.v, which SQL Server may not have created,")]
     // FROM is bound before the select list, so the temporary table is met before the subquery's table.
-    [InlineData("CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); SELECT (SELECT TOP (1) 1 FROM shop.nowhere) AS s, o.id FROM shop.orders AS o JOIN #t AS t ON t.n = o.id WHERE o.missing = 1; END;", "the temporary table #t")]
+    [InlineData("CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); SELECT (SELECT TOP (1) 1 FROM shop.nowhere) AS s, o.id FROM shop.orders AS o JOIN #t AS t ON t.n = o.id WHERE o.missing = 1; END;", "the temporary table #t or shop.nowhere, which the project doesn't define,")]
     public void A_statement_that_also_names_a_table_that_may_not_be_there_is_never_said_to_be_refused_at_create(string procedure, string names)
     {
         var warning = Warnings(Run(procedure)).Single(w => w.Message.Contains("shop.p", StringComparison.Ordinal));
@@ -241,16 +241,17 @@ public class ColumnNotFoundTests
             Assert.Single(Warnings(Run("CREATE FUNCTION shop.sf_ok (@n int) RETURNS int AS BEGIN RETURN @n; END;", $"CREATE PROCEDURE shop.p AS {body}"))).Message);
 
     [Fact]
-    public void A_function_that_calls_one_that_may_not_be_there_is_created_all_the_same()
+    public void A_function_that_calls_one_that_may_not_be_there_may_not_be_there_either()
     {
         // Two levels: shop.fa calls shop.sf_miss, which SQL Server refuses for its own column. A scalar function's call of one it
         // can't find waits until it runs, so shop.fa is created, and the statement calling it is refused at CREATE for its column
-        // (observed: A_function_naming_one_not_there_is_created_so_a_statement_calling_it_is_refused_at_create).
+        // (observed: A_function_naming_one_not_there_is_created_so_a_statement_calling_it_is_refused_at_create). CreatedModules
+        // doesn't count such a function as surely created, so both outcomes are given, one of which is that.
         var run = Run(
             "CREATE FUNCTION shop.sf_miss (@x int) RETURNS int AS BEGIN DECLARE @r int = 0; IF EXISTS (SELECT 1 FROM shop.orders WHERE missing = 1) SET @r = 1; RETURN @r; END;\nGO\nCREATE FUNCTION shop.fa (@x int) RETURNS int AS BEGIN RETURN shop.sf_miss(@x); END;",
             "CREATE PROCEDURE shop.p AS SELECT o.id FROM shop.orders AS o WHERE shop.fa(o.id) = 1 AND o.missing = 1;");
         Assert.Equal(
-            "SQL Server refuses to create the procedure shop.p: the table shop.orders has no column missing (error 207).",
+            HedgedFor("shop.fa, which SQL Server may not have created,"),
             Assert.Single(Warnings(run), w => w.Message.Contains("shop.p", StringComparison.Ordinal)).Message);
     }
 
@@ -390,10 +391,20 @@ public class ColumnNotFoundTests
 
     // ---- query files -----------------------------------------------------------------------------------------------------
 
+    /// <summary>The tables with their schema: a file is in none, so a table of one the project doesn't create may not be there for it.</summary>
+    private const string FileTables = "CREATE SCHEMA shop;\nGO\n" + InferQuery.Shop;
+
+    [Fact]
+    public void A_table_whose_schema_the_project_does_not_create_may_not_be_there_for_a_query_file() =>
+        Assert.Contains(
+            "before any of it runs, or, if it meets shop.orders, which SQL Server may not have created, first in the statement",
+            Assert.Single(Warnings(InferQuery.Inferred(InferQuery.Shop, "SELECT order_id FROM shop.orders WHERE missing = 1;"))).Message,
+            StringComparison.Ordinal);
+
     [Fact]
     public void A_query_file_is_refused_before_any_of_it_runs()
     {
-        var run = InferQuery.Inferred(InferQuery.Shop, "SELECT 1 AS one; SELECT order_id FROM shop.orders WHERE missing = 1;");
+        var run = InferQuery.Inferred(FileTables, "SELECT 1 AS one; SELECT order_id FROM shop.orders WHERE missing = 1;");
         var warning = Assert.Single(Warnings(run));
         Assert.Equal("SQL Server refuses the file queries/q.sql before any of it runs: no table in scope has the column missing (error 207).", warning.Message);
     }
@@ -411,7 +422,7 @@ public class ColumnNotFoundTests
     [Fact]
     public void A_query_file_statement_that_also_names_a_table_the_project_lacks_is_hedged()
     {
-        var run = InferQuery.Inferred(InferQuery.Shop, "SELECT o.order_id FROM shop.orders AS o JOIN shop.nowhere AS x ON x.id = o.order_id WHERE o.missing = 1;");
+        var run = InferQuery.Inferred(FileTables, "SELECT o.order_id FROM shop.orders AS o JOIN shop.nowhere AS x ON x.id = o.order_id WHERE o.missing = 1;");
         var warning = Assert.Single(Warnings(run));
         Assert.Equal(
             "SQL Server refuses the file queries/q.sql: the table shop.orders has no column missing (error 207). It does so before any of it runs, or, if it meets shop.nowhere, which the project doesn't define, first in the statement and can't find it, only when the statement runs.",
