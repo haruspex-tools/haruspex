@@ -12,10 +12,11 @@ namespace Haruspex.SqlServer.Inference;
 /// of a set operation (observed: <c>RefusedClauseObservationTests</c>). <see cref="ExpressionsAtCreate"/> gives it each query once its expressions have been gone through.
 /// </summary>
 /// <remarks>Nothing is said where a column of the clause isn't surely bound: the server refuses the name first, or takes it for another.</remarks>
+/// <param name="types">The types of its operands.</param>
 /// <param name="reads">The columns and aggregates its expressions read.</param>
 /// <param name="binder">The binder of the module.</param>
 /// <param name="model">The project's, for how names compare and its declared level.</param>
-internal sealed class GroupRefusals(ColumnReads reads, Binder binder, DatabaseModel model)
+internal sealed class GroupRefusals(OperandTypes types, ColumnReads reads, Binder binder, DatabaseModel model)
 {
     private readonly bool observed = ModuleRefusal.ObservedAt(model.CompatibilityLevel);
 
@@ -101,7 +102,9 @@ internal sealed class GroupRefusals(ColumnReads reads, Binder binder, DatabaseMo
 
     /// <summary>
     /// A column the select list, the <c>HAVING</c> or the <c>ORDER BY</c> reads outside every aggregate, where the query is grouped and no item it is
-    /// grouped by has it. One that an item has only inside an expression may be read as that expression is, so nothing is said of it.
+    /// grouped by has it. One that an item has only inside an expression may be read as that expression is, so nothing is said of it. Nor is anything of one that may be
+    /// only NULL, but where it stands alone: the server takes it inside most expressions, as it takes a <c>NULL</c> written, and refuses it
+    /// inside others (observed: <c>NullColumnObservationTests.A_column_that_is_only_null_is_refused_beside_a_group_where_it_stands_alone</c>).
     /// </summary>
     private void Ungrouped(BoundSpecification query, List<ExpressionGroupingSpecification> items, bool exists, List<PlacedRefusal> found)
     {
@@ -119,7 +122,7 @@ internal sealed class GroupRefusals(ColumnReads reads, Binder binder, DatabaseMo
         for (var i = 0; i < clauses.Count; i++)
         {
             var (at, clause) = clauses[i];
-            var ungrouped = Outside(query, at, exists).Where(c => !grouped.Any(g => ColumnReads.Same(g, c.To))).ToList();
+            var ungrouped = Outside(query, at, exists).Where(c => !grouped.Any(g => ColumnReads.Same(g, c.To)) && (StandsAlone(at, c.Column) || !types.MayBeOnlyNull(c.To, binder))).ToList();
             if (ungrouped.Count == 0)
                 continue;
 
@@ -142,6 +145,14 @@ internal sealed class GroupRefusals(ColumnReads reads, Binder binder, DatabaseMo
                 Before(found, at, ClauseRefusals.After(at), why);
         }
     }
+
+    /// <summary>Whether a column is all that an item of the select list or the <c>ORDER BY</c> is, or is a star's.</summary>
+    private static bool StandsAlone(TSqlFragment item, ColumnReferenceExpression? column) => column is null || ReferenceEquals(column, item switch
+    {
+        SelectScalarExpression selected => Bare(selected.Expression),
+        ExpressionWithSortOrder sorted => Bare(sorted.Expression),
+        _ => null,
+    });
 
     private static List<(TSqlFragment Call, OverClause Over)> Windows(TSqlFragment part)
     {

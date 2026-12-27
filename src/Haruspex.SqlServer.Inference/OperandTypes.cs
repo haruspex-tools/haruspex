@@ -352,6 +352,15 @@ internal sealed class OperandTypes(Summaries summaries)
         return columns;
     }
 
+    /// <summary>
+    /// Whether a column may be only NULL, so that the server takes it for the NULL literal (<see cref="BareNull"/>): one of a derived table, a CTE, a <c>VALUES</c> list, a
+    /// <c>PIVOT</c> or an <c>UNPIVOT</c> that is, or whose type isn't known.
+    /// </summary>
+    /// <param name="column">What the column's name resolves to.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public bool MayBeOnlyNull(Resolution column, Binder binder) =>
+        column is RelationColumn { Relation: DerivedTable or CommonTable or ValuesTable or PivotTable or UnpivotTable } && Column(column, binder) is not { Type: not null };
+
     private OperandType? Column(Resolution column, Binder binder) => column switch
     {
         TableColumn { Table: var table, Column: var read } => Column(table, read, computed: true),

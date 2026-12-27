@@ -4,7 +4,7 @@
 
 **Decision.** A column of a query that is only `NULL` has no type in SQL Server. What reads it through a derived table, a CTE, a `VALUES` list, a set
 operation, a `PIVOT` or an `UNPIVOT` takes it for the `NULL` literal, and so does haruspex: each rule for a `NULL` written holds for the column too, those
-for what the server folds and what it refuses included.
+for what the server folds and what it refuses included. A column beside a group is the exception (Consequences).
 
 - **`BareNull` says which expressions count.** It answers yes, no or not known, form by form, from what was observed. A form that wasn't is not known. The README's section
   "A column that is only `NULL`" lists them.
@@ -13,7 +13,7 @@ for what the server folds and what it refuses included.
 - **Beside a value with a type, `NULL` is of that type**, a string's or a binary value's of length 1. An operator then gives what it gives two such values.
 - **A function of `NULL` is typed only where its type was observed:** those that take any number take it for a `float`, and those that change a string
   for a `varchar(1)`. The others stay unknown.
-- **`CONCAT` alone tells the two apart:** it counts one character for the column and none for a `NULL` written.
+- **`CONCAT` tells the two apart:** it counts one character for the column and none for a `NULL` written.
 - **What is always `NULL` fits every type a result set is declared with**, so [HAR2104](../diagnostics/HAR2104.md) says nothing of its type. The empty string `CONCAT` makes of
   `NULL`s alone fits every type but a decimal and a `uniqueidentifier`.
 
@@ -31,3 +31,5 @@ and `OperandTypeObservationTests` compare haruspex's types and refusals with the
 
 **Consequences.** Such an expression changes type, or is typed where it was unknown. A module that uses such a column where SQL Server refuses a `NULL`
 written is refused, and named by [HAR2109](../diagnostics/HAR2109.md). Nothing is said of a refusal over a `PIVOT` or an `UNPIVOT`.
+Beside a group or an aggregate the column is refused where it stands alone, though a `NULL` written is taken there (8120, 8127), and nothing is said of it inside an expression
+([decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)).

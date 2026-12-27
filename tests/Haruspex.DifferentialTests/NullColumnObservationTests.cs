@@ -115,6 +115,63 @@ public partial class NullColumnObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task A_column_that_is_only_null_is_refused_beside_a_group_where_it_stands_alone()
+    {
+        string[] alone = ["d.n", "(d.n)", "+d.n"];
+        string[] inside =
+        [
+            "ISNULL(MAX(d.k), d.n)", "ISNULL(d.n, MAX(d.k))", "ISNULL(d.n, 'a')", "COALESCE(d.n, 'a')", "CONCAT(d.n, 'a')", "ABS(d.n)", "CAST(d.n AS int)", "NULLIF(d.n, 1)", "IIF(MAX(d.k) = 1, d.n, 5)", "UPPER(d.n)", "-d.n", "d.n + 1", "d.n + d.n",
+            "MAX(d.k) + d.n", "CASE WHEN d.n IS NULL THEN MAX(d.k) END", "MAX(MAX(d.k)) OVER (ORDER BY d.n)", "ROW_NUMBER() OVER (PARTITION BY d.n + 1 ORDER BY MAX(d.k))", "(SELECT d.n)", "(SELECT ISNULL(d.n, 1))", "(SELECT 1 WHERE d.n IS NULL)",
+        ];
+        string[] having = ["d.n IS NULL", "d.n = 1", "ISNULL(d.n, 1) = 1", "d.n IN (1, 2)", "d.n > d.n"];
+        string[] sources =
+        [
+            "(SELECT NULL AS n, 1 AS k) AS d", "(VALUES (NULL, 1), (NULL, 2)) AS d (n, k)", "(SELECT NULL AS n, 1 AS k UNION ALL SELECT NULL, 2) AS d", "(SELECT COALESCE(e.n, e.n) AS n, 1 AS k FROM (SELECT NULL AS n) AS e) AS d",
+            "(SELECT NULL AS n, 1 AS k, 1 AS a, 2 AS v) AS s PIVOT (MAX(v) FOR a IN ([1])) AS d",
+            "(SELECT CAST(NULL AS int) AS n, 1 AS k) AS d", "(SELECT 5 AS n, 1 AS k) AS d", "(SELECT NULL AS n, 1 AS k UNION ALL SELECT 5, 2) AS d", "(SELECT n, 1 AS k FROM dbo.hole) AS d",
+        ];
+        List<string> queries =
+        [
+            .. from source in sources
+               from grouped in (string[])["", " GROUP BY d.k"]
+               from query in (string[])
+               [
+                   .. alone.Concat(inside).Select(e => $"SELECT MAX(d.k) AS m, {e} AS x FROM {source}{grouped}"),
+                   $"SELECT d.*, MAX(d.k) AS m FROM {source}{grouped}",
+                   .. having.Select(c => $"SELECT MAX(d.k) AS m FROM {source}{grouped} HAVING {c}"),
+                   .. alone.Append("ISNULL(d.n, 1)").Select(e => $"SELECT MAX(d.k) AS m FROM {source}{grouped} ORDER BY {e}"),
+               ]
+               select query,
+        ];
+        await server.RequireAsync();
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        foreach (var module in Modules)
+            await scratch.ExecuteAsync(module, token);
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var level in Levels)
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
+            List<string> definitions = [.. queries.Select((q, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.g{i} AS {q};"))];
+            var errors = await RefusedModules.OnlyErrors(session, definitions, token);
+            var warned = RefusedModules.Warned(string.Join("\nGO\n", Modules), definitions, level);
+            for (var i = 0; i < queries.Count; i++)
+            {
+                var said = warned.FirstOrDefault(w => w.Key.EndsWith(string.Create(CultureInfo.InvariantCulture, $".g{i}"), StringComparison.Ordinal)).Value;
+                var isAlone = alone.Any(a => queries[i].Contains($", {a} AS x", StringComparison.Ordinal) || queries[i].EndsWith($"ORDER BY {a}", StringComparison.Ordinal));
+
+                // What is said is true, and the column alone is always refused, and said to be but over a PIVOT, of which nothing is said.
+                Assert.Equal((level, queries[i], said ?? errors[i]), (level, queries[i], errors[i]));
+                Assert.True(errors[i] is not null || !isAlone, queries[i]);
+                Assert.True(said is not null || !isAlone || queries[i].Contains(" PIVOT ", StringComparison.Ordinal), $"{queries[i]}: nothing is said, and SQL Server says {errors[i] ?? "nothing"}");
+            }
+
+            foreach (var i in Enumerable.Range(0, queries.Count).Where(i => errors[i] is null))
+                await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"DROP PROCEDURE dbo.g{i};"), token);
+        }
+    }
+
+    [Fact]
     public async Task What_is_never_null_over_a_column_that_is_only_null_has_a_value()
     {
         List<string> queries = [.. Expressions.Select(e => $"{Variables}SELECT {Of(e, "d.n")} AS x FROM {Sources[0]}")];

@@ -32,7 +32,6 @@ particular, unknown are:
 - a string or a binary value beside a number or a date under an arithmetic operator, whose result isn't modelled;
 - a `hierarchyid`, `geometry` or `geography`: haruspex doesn't model these types ([HAR2007](../diagnostics/HAR2007.md)), so though the table has their
   answers, no operand of one is refused yet;
-- what an operator gives of one `NULL` and a value with a type;
 - any column of a `PIVOT` or an `UNPIVOT`;
 - a sign inside a chain of products, `a * -b * c`, which the server reads as `a * -(b * c)`;
 - a column of a view or function that takes part in a cycle, so that the answer is the same whichever module is asked about first.

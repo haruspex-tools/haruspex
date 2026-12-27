@@ -123,6 +123,31 @@ public class NullColumnTests
         Assert.Equal(type, Typed($"SELECT ISNULL(d.n, 'abc') AS x FROM {source}"));
 
     [Theory]
+    [InlineData("MAX(d.k) AS x, d.n AS y FROM", "8120")]
+    [InlineData("(d.n) AS y FROM", "8120", " GROUP BY d.k")]
+    [InlineData("d.* FROM", "8120", " GROUP BY d.k")]
+    [InlineData("d.k FROM", "8127", " GROUP BY d.k ORDER BY d.n")]
+    [InlineData("ISNULL(MAX(d.k), d.n) AS x FROM", null)]
+    [InlineData("MAX(d.k) + d.n AS x FROM", null)]
+    [InlineData("CASE WHEN d.n IS NULL THEN MAX(d.k) END AS x FROM", null)]
+    [InlineData("MAX(d.k) AS x, d.n + d.n AS y FROM", null)]
+    [InlineData("d.k AS x, -d.n AS y FROM", null, " GROUP BY d.k")]
+    [InlineData("MAX(d.k) AS x FROM", null, " HAVING d.n IS NULL")]
+    [InlineData("d.k FROM", null, " GROUP BY d.k HAVING d.n IS NULL")]
+    public void A_column_that_is_only_null_is_refused_beside_a_group_where_it_stands_alone(string select, string? error, string after = "")
+    {
+        foreach (var (source, given) in ((string, bool)[])[("(SELECT NULL AS n, 1 AS k) AS d", false), ("(VALUES (NULL, 1), (NULL, 2)) AS d (n, k)", false), ("(SELECT CAST(NULL AS int) AS n, 1 AS k) AS d", true), ("(VALUES (NULL, 1), (5, 2)) AS d (n, k)", true)])
+        {
+            var outcome = InferProcedure.Inferred("dbo.p", ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT {select} {source}{after};"));
+            var refused = outcome.Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject).ToList();
+            if (error is null && !given)
+                Assert.Empty(refused);
+            else
+                Assert.Contains(error is null ? "(error 812" : $"(error {error})", Assert.Single(refused).Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
     // The server takes each, since something makes the column an int; over a column that is only NULL it refuses it (8117).
     [InlineData("SELECT SUM(d.n) AS x FROM dbo.hole AS d")]
     [InlineData("SELECT SUM(d.n) AS x FROM dbo.gap() AS d")]
