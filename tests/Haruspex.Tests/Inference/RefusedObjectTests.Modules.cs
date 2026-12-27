@@ -89,11 +89,11 @@ public partial class RefusedObjectTests
 
     // The server refuses the call for its name (102), whatever its arguments (observed: A_built_in_functions_name_in_brackets_or_quotes_is_refused).
     [Theory]
-    [InlineData("LEN(CAST('<a/>' AS xml))", true)]
-    [InlineData("[LEN](CAST('<a/>' AS xml))", false)]
-    [InlineData("\"LEN\"(CAST('<a/>' AS xml))", false)]
-    public void The_arguments_of_a_call_by_a_name_in_brackets_or_quotes_are_not_checked(string call, bool warned) =>
-        Assert.Equal(warned, Refusals(InKind("procedure", "", $"SELECT {call} AS z", "Latin1_General_100_CI_AS", 170, "").Outcome).Count > 0);
+    [InlineData("LEN(CAST('<a/>' AS xml))", 8116)]
+    [InlineData("[LEN](CAST('<a/>' AS xml))", 102)]
+    [InlineData("\"LEN\"(CAST('<a/>' AS xml))", 102)]
+    public void The_arguments_of_a_call_by_a_name_in_brackets_or_quotes_are_not_checked(string call, int error) =>
+        Assert.Contains($"(error {error})", Assert.Single(Refusals(InKind("procedure", "", $"SELECT {call} AS z", "Latin1_General_100_CI_AS", 170, "").Outcome)).Message, StringComparison.Ordinal);
 
     // At 170 regexp_like is a keyword, and a script without brackets around it isn't run (observed: A_name_that_is_a_keyword_at_170_is_none_without_brackets).
     [Theory]

@@ -196,6 +196,13 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// <param name="type">The literal's type.</param>
     public static ModuleRefusal SignedLiteral(string text, string type) => new($"{text} has an operand of {type}, which SQL Server refuses (error 403)", "convert it to a number, or write it as one");
 
+    /// <summary>What refuses a module, as SQL Server parses it, for a call by a name in brackets or quotes (<see cref="Semantics.BracketedCall"/>).</summary>
+    /// <param name="written">The name as it is written.</param>
+    /// <param name="name">The name.</param>
+    /// <param name="error">The error the server gives there.</param>
+    public static ModuleRefusal BracketedCall(string written, string name, int error) =>
+        new($"it calls {written} by a name in brackets or quotes without a schema, which SQL Server refuses (error {error})", $"write {name} without them, or with its schema if it is a function of the project");
+
     /// <summary>What refuses a module, as SQL Server parses it, for a <c>FOR BROWSE</c> (<see cref="BrowseClause"/>).</summary>
     /// <param name="place">What is wrong with where it stands, such as <c>closes a cursor's query</c>.</param>
     /// <param name="error">The error the server gives there.</param>

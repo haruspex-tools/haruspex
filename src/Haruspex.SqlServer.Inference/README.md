@@ -926,7 +926,8 @@ after what its query holds and before its relation's columns; a statement's own 
 writes its document from (6801, 6809, 6810, 6829, 6851, 6852, 6864; `XmlPathElements` for `PATH`, `RefusedXmlDocumentObservationTests`). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
 `FOR JSON` on a query of a set operation (1086, `SetOperationFor`), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`), a minus before a string, binary or ODBC literal
 (403, `SignedLiteral`), `FOR XML` or `FOR JSON` on a cursor's query or a `SELECT INTO` (6819 and 13602, `DocumentForRows`) and a
-`FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`), comes first, in
+`FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`) and a call by a name in brackets or
+quotes without a schema (102, 4145, 156 and 128, `BracketedCall`), comes first, in
 the text's order (`ModuleRefusals`;
 [decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)); such a refusal is sure whatever the
 definition names. `Binder.Refused` gives a

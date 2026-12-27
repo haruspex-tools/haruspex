@@ -187,6 +187,26 @@ public partial class RefusedObjectTests
     public void What_is_refused_as_it_is_parsed_is_named_in_the_text_s_order(string body, int error) =>
         Assert.Contains($"(error {error})", Assert.Single(Refusals(BodyIn("procedure", body, level: 160).Outcome)).Message, StringComparison.Ordinal);
 
+    [Fact]
+    public void A_call_by_a_name_in_brackets_or_quotes_is_refused_for_where_it_stands()
+    {
+        var wrong = new List<string>();
+        foreach (var (body, error) in BracketedCalls.All)
+        {
+            var said = Refusals(InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, "CREATE TABLE dbo.t (a int);\nGO\nCREATE FUNCTION dbo.f (@a varchar(9)) RETURNS int AS BEGIN RETURN 1; END;").Outcome);
+            if (error is null ? said.Count > 0 : said.Count != 1 || !said[0].Message.Contains($"(error {error})", StringComparison.Ordinal))
+                wrong.Add($"{body}: {string.Join(" | ", said.Select(s => s.Message))}");
+        }
+
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    [Fact]
+    public void A_call_by_a_name_in_brackets_is_named_in_the_warning() =>
+        Assert.Equal(
+            "dbo.p1: it calls [LEN] by a name in brackets or quotes without a schema, which SQL Server refuses (error 102), so the procedure cannot be created; write LEN without them, or with its schema if it is a function of the project.",
+            Assert.Single(Refusals(InKind("procedure", "", "SELECT [LEN]('a') AS a", "Latin1_General_100_CI_AS", 170).Outcome)).Message);
+
     [Theory]
     // Beside what is found as the text is parsed, in its order, and before what is found as the module is bound, wherever it stands.
     [InlineData("WITH c AS (SELECT 1 AS x) SELECT (-'a') AS y", 403)]

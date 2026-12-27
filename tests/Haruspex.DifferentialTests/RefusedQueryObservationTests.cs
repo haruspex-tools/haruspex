@@ -238,4 +238,28 @@ public class RefusedQueryObservationTests(SqlServerFixture server)
 
         Assert.Null(await RefusedModules.FirstError(session, "CREATE PROCEDURE dbo.p AS SELECT dbo.[LEFT]('a', 1) AS a", token));
     }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(110)]
+    [InlineData(170)]
+    public async Task A_call_by_a_name_in_brackets_is_refused_for_where_it_stands(int level)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+        await using var session = await scratch.SessionAsync(token);
+        Assert.Null(await RefusedModules.FirstError(session, "CREATE TABLE dbo.t (a int)", token));
+        Assert.Null(await RefusedModules.FirstError(session, "CREATE FUNCTION dbo.f (@a varchar(9)) RETURNS int AS BEGIN RETURN 1; END", token));
+        var wrong = new List<string>();
+        foreach (var (body, error) in BracketedCalls.All)
+        {
+            var given = await RefusedModules.FirstError(session, $"CREATE PROCEDURE dbo.p AS {body}", token);
+            if (given != error?.ToString(CultureInfo.InvariantCulture))
+                wrong.Add($"{body}: {given ?? "created"}");
+            await RefusedModules.FirstError(session, "DROP PROCEDURE IF EXISTS dbo.p", token);
+        }
+
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
 }

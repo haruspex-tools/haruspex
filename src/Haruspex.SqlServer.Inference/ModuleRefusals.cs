@@ -87,7 +87,7 @@ internal static class ModuleRefusals
     /// refuses (<see cref="Typer.RefusedAtCreate"/>), a MERGE that sets a variable beside a column (10723) or takes one action twice
     /// (10714) (<paramref name="merge"/>), FOR XML or FOR JSON on a query of a set operation (1086, <see cref="SetOperationFor.First"/>), a WITH on
     /// a SELECT of values alone (422, <see cref="ConstantSelect.First"/>), a minus before a string or binary literal (403, <see cref="SignedLiteral.First"/>), which
-    /// a table, or the one a function returns, may hold too (<paramref name="table"/>), a FOR BROWSE out of place (<see cref="BrowseClause.First"/>), FOR XML or FOR JSON
+    /// a table, or the one a function returns, may hold too (<paramref name="table"/>), a FOR BROWSE out of place (<see cref="BrowseClause.First"/>), a call by a name in brackets (<see cref="BracketedCall.First"/>), FOR XML or FOR JSON
     /// where rows are taken (6819, 13602, <see cref="DocumentForRows.First"/>) and a subquery in a PRINT or an OUTPUT (<see cref="MisplacedSubquery.First"/>).
     /// Sure whatever the definition names.
     /// </summary>
@@ -117,6 +117,8 @@ internal static class ModuleRefusals
                 found.Add((end, unread));
             if (definition is not null && BrowseClause.First(definition) is var (browse, clause))
                 found.Add((clause, browse));
+            if (definition is not null && BracketedCall.First(definition) is var (bracketed, called))
+                found.Add((called, bracketed));
             if (definition is not null && MisplacedSubquery.First(definition) is var (misplaced, start))
                 found.Add((start, misplaced));
         }
