@@ -83,11 +83,27 @@ either would give a warning for every module that compares such a column, and th
 - *Warn only where both collations are named.* The database's is the one that most often conflicts, and where it comes from the config file the message
   says so.
 
-**Amended** (27 Dec 2026, [decision 0258](0258-a-column-that-is-only-null-is-the-null-literal-to-what-reads-it.md)). A value meets another's collation only where it is known to be a string. Every column
-that is only `NULL` was taken for one, though SQL Server makes it an `int` once a view, an inline function or a scalar subquery gives it a type or a number meets it, as in `ISNULL(d.n, 5)` and `d.n + 1`.
-Beside two strings, an `int` makes an `int` of them and nothing conflicts, so modules that the server creates were said to be refused, for each of the errors here. A value whose
-type isn't known, and which nothing it is made of shows to be a string, leaves the whole expression out of the check. One that is shown to be a string counts as one without its type, as `UPPER` of a
-column does. Where the type is known, it has the last word: a number, a date, a `bit` or a `uniqueidentifier` has no collation, and an `xml`, a `varbinary` or a `sql_variant` leaves the expression
-out too. A scalar subquery whose type isn't known is left out where what it selects may be a `NULL` (observed, for each type:
-`What_is_no_string_or_has_no_known_type_beside_two_collations_refuses_no_module_the_server_takes`). A column that is still only `NULL`, or two of them added, counts for nothing, as the literal does
-(observed: `A_column_that_is_only_null_beside_two_collations_refuses_no_module_the_server_takes`).
+**Amended** (27 Dec 2026, [decision 0258](0258-a-column-that-is-only-null-is-the-null-literal-to-what-reads-it.md)). A value meets another's collation only where its type is known to be a string's.
+What it is made of, or the name of the function that gives it, says which collation it has, and no longer that it is a string. Beside two strings, an `int` makes an `int` of them and nothing conflicts, and
+a `json` makes a `json`, so taking either for a string had modules said to be refused that the server creates, for each of the errors here. It happened for a column that is only `NULL`, which SQL Server
+makes an `int` once a view, an inline function or a scalar subquery gives it a type or a number meets it, as in `ISNULL(d.n, 5)`; for `JSON_ARRAY(1 RETURNING json)`; and for `JSON_ARRAY` over a `json`.
+
+- **Where the type is known, it has the last word.** A number, a date, a `bit` or a `uniqueidentifier` has no collation, and an `xml`, a `varbinary` or a `sql_variant` leaves the whole expression out of
+  the check (observed, for each type: `What_is_no_string_or_has_no_known_type_beside_two_collations_refuses_no_module_the_server_takes`). A column that is still only `NULL`, or two of them added, counts for
+  nothing, as the literal does (observed: `A_column_that_is_only_null_beside_two_collations_refuses_no_module_the_server_takes`).
+- **Where it isn't known, a function on one list gives a string:** `OperandCollations.GiveText`, 32 functions such as `CONCAT`, `REPLACE` and `QUOTENAME`. The list comes from the server and not from what
+  the functions are documented to give. Each call in a sweep, with a value of each type for each argument in turn and with each clause, was made a view at levels 100, 130, 160 and 170, and every one the
+  server took has a column of a string type (observed: `A_function_said_to_give_a_string_whatever_it_is_given_gives_nothing_else`). A function that takes values of few kinds, as
+  `STRING_ESCAPE`, or no argument, as `HOST_NAME`, isn't on it.
+- **Anything else of unknown type leaves the whole expression out.** Nothing is said of what it meets.
+
+The sweep also sets each call beside two strings that conflict, for every function whose collation is followed, and no module that the server creates is said to be refused
+(observed: `Nothing_said_to_conflict_as_a_string_is_something_else_to_the_server`).
+
+No longer warned of, though the server refuses the module:
+
+- what a function gives whose type isn't known here and that isn't on the list: `JSON_VALUE`, `JSON_QUERY`, `JSON_MODIFY`, `STRING_ESCAPE`, `CHOOSE`, and `LAG` and `LEAD`;
+- what a function on the list gives where a `+`, a `CASE`, an `ISNULL`, a scalar subquery, a derived table or a common table expression gives it on, as in `CONCAT(t.a, 'x') + t.b`. The type of the whole isn't
+  known, though that of the call is.
+
+Of the statements of `A_module_is_refused_for_the_collations_of_two_strings_as_haruspex_warns`, 10,664 are warned of at level 170, and each of the tests has a floor so that the silence doesn't spread unseen.

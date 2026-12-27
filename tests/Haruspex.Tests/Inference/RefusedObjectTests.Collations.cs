@@ -150,14 +150,11 @@ public partial class RefusedObjectTests
     [InlineData("SELECT CONCAT(w.a, w.k) AS z FROM dbo.w AS w", "451")]
     [InlineData("SELECT w.a + w.n AS z FROM dbo.w AS w", "451")]
     [InlineData("SELECT w.a AS z FROM dbo.w AS w UNION ALL SELECT w.n FROM dbo.w AS w", "451")]
-    [InlineData("SELECT * FROM (SELECT CONCAT(w.a, w.k) AS c FROM dbo.w AS w) AS q", "451")]
     [InlineData("SELECT w.id FROM dbo.w AS w ORDER BY CONCAT(w.a, w.k)", "451")]
     [InlineData("SELECT COUNT(*) AS z FROM dbo.w AS w GROUP BY CONCAT(w.a, w.k)", "451")]
     [InlineData("SELECT CONCAT(w.a, w.k) AS z FROM dbo.w AS w WHERE w.a = w.k", "468")]
     [InlineData("SELECT CONCAT(w.a, w.k) AS z, UPPER(w.a + w.n) AS y FROM dbo.w AS w", "4191")]
     // What compares it or reads its characters.
-    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE JSON_VALUE(w.n, w.a) = 'x'", "4191")]
-    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a + STRING_ESCAPE(w.k, 'json') = 'x'", "4191")]
     [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE CONCAT(w.a, w.k) IS NULL", "4191")]
     [InlineData("SELECT LEN(CONCAT(w.a, w.k)) AS z FROM dbo.w AS w", "4191")]
     [InlineData("SELECT MAX(CONCAT(w.a, w.k)) AS z FROM dbo.w AS w", "4191")]
@@ -407,36 +404,47 @@ public partial class RefusedObjectTests
         }
     }
 
-    /// <summary>One value that may be of any type leaves all it meets unknown, since beside a number two strings are no longer strings.</summary>
+    /// <summary>The server refuses each, but what the string without a collation is read from has no type known here, so nothing is said of it.</summary>
     [Theory]
-    [InlineData("v.i")]
-    [InlineData("v.al")]
-    [InlineData("v.u")]
-    [InlineData("v.vb")]
-    [InlineData("v.bt")]
-    [InlineData("v.x")]
-    [InlineData("v.sv")]
-    [InlineData("v.h")]
-    [InlineData("sy.i")]
-    [InlineData("o.name")]
-    [InlineData("dbo.missing(1)")]
-    public void Two_collations_beside_what_is_no_string_or_has_no_known_type_are_not_said_to_conflict(string value)
+    [InlineData("SELECT * FROM (SELECT CONCAT(w.a, w.k) AS c FROM dbo.w AS w) AS q")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE JSON_VALUE(w.n, w.a) = 'x'")]
+    [InlineData("SELECT 1 AS z FROM dbo.w AS w WHERE w.a + STRING_ESCAPE(w.k, 'json') = 'x'")]
+    public void A_string_without_a_collation_whose_type_is_not_known_is_not_said_to_refuse_its_module(string body) =>
+        Assert.Empty(Refusals(InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Collated).Outcome));
+
+    /// <summary>One value that may be of any type leaves all it meets unknown, since beside a number two strings are no longer strings. A literal in its place has them conflict.</summary>
+    [Theory]
+    [InlineData("'x'", true)]
+    [InlineData("v.i", false)]
+    [InlineData("v.al", false)]
+    [InlineData("v.u", false)]
+    [InlineData("v.vb", false)]
+    [InlineData("v.bt", false)]
+    [InlineData("v.x", false)]
+    [InlineData("v.sv", false)]
+    [InlineData("v.h", false)]
+    [InlineData("p.other", false)]
+    [InlineData("dbo.missing(1)", false)]
+    [InlineData("JSON_ARRAY(1 RETURNING json)", false)]
+    [InlineData("JSON_ARRAY(v.js)", false)]
+    [InlineData("JSON_OBJECT('a': 1 RETURNING json)", false)]
+    [InlineData("JSON_VALUE(w.a, '$.a' RETURNING int)", false)]
+    public void Two_collations_beside_what_is_no_string_or_has_no_known_type_are_not_said_to_conflict(string value, bool conflict)
     {
         const string Others = Collated + """
 
             GO
             CREATE TYPE dbo.alias FROM int;
             GO
-            CREATE TABLE dbo.o (i int, al dbo.alias, u uniqueidentifier, vb varbinary(9), bt bit, x xml, sv sql_variant, h hierarchyid);
+            CREATE TABLE dbo.o (i int, al dbo.alias, u uniqueidentifier, vb varbinary(9), bt bit, x xml, sv sql_variant, h hierarchyid, js json);
             GO
-            CREATE SYNONYM dbo.sy FOR dbo.o;
+            CREATE TABLE dbo.p (other dbo.elsewhere);
             """;
-        const string From = "FROM dbo.w AS w CROSS JOIN dbo.o AS v CROSS JOIN dbo.sy AS sy CROSS JOIN sys.objects AS o";
         foreach (var place in new[] { "CASE w.id WHEN 1 THEN {0} WHEN 2 THEN w.a ELSE w.k END", "COALESCE({0}, w.a, w.k)", "CHOOSE(w.id, {0}, w.a, w.k)", "GREATEST({0}, w.a, w.k)" })
         {
-            var body = $"SELECT {place.Replace("{0}", value, StringComparison.Ordinal)} AS z {From}";
+            var body = $"SELECT {place.Replace("{0}", value, StringComparison.Ordinal)} AS z FROM dbo.w AS w CROSS JOIN {(value == "p.other" ? "dbo.p AS p" : "dbo.o AS v")}";
 
-            Assert.DoesNotContain(Refusals(InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Others).Outcome), r => r.Message.Contains("collation", StringComparison.Ordinal));
+            Assert.Equal(conflict, Refusals(InKind("procedure", "", body, "Latin1_General_100_CI_AS", 170, Others).Outcome).Any(r => r.Message.Contains("collation", StringComparison.Ordinal)));
         }
     }
 
