@@ -548,6 +548,11 @@ to check it where a query can.
 
 - **Another database whose DACPAC is given is deployed as that package declares it**
   ([decision 0042](docs/decisions/0042-a-table-of-another-database-is-read-as-its-package-declares-it.md)).
+- **The project defines each table, view, synonym, sequence and function that a name without a schema may mean.** In a module of `arch`, `stock` is `arch.stock` where the
+  database has it. Where the project defines only `dbo.stock`, haruspex reads that one. It doesn't where the project itself shows that there is an `arch.stock`: by an `ALTER TABLE` of it, a
+  `CREATE INDEX` or a trigger on it, a foreign key that references it, or a view or an inline function that reads it by that name. No other statement counts, though it fails without the table too, as
+  `TRUNCATE TABLE arch.stock` does ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). To list each name that is in `dbo` and in
+  another schema, run `SELECT name FROM sys.objects WHERE type IN ('U', 'V', 'SN', 'SO', 'IF', 'TF') GROUP BY name HAVING COUNT(*) > 1 AND MAX(IIF(schema_id = 1, 1, 0)) = 1`.
 - **No DDL trigger on the server returns results for a procedure's DDL**, unless the project has the trigger. A procedure that runs
   `ALTER TABLE … CHECK CONSTRAINT`, `CREATE TABLE`, `ALTER FULLTEXT INDEX` or `DROP LOGIN` fires the DDL triggers for it. The project's
   are read; one `ON ALL SERVER` that isn't in the project can't be seen, and what it returns would arrive among the procedure's results

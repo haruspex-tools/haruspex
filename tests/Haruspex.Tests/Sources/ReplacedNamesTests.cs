@@ -1,3 +1,7 @@
+using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Sources;
+
 namespace Haruspex.Tests.Sources;
 
 /// <summary>
@@ -24,6 +28,14 @@ public class ReplacedNamesTests
         CREATE TRIGGER dbo.quiet ON dbo.bin AFTER INSERT AS RETURN;
         GO
         """;
+
+    private static DatabaseModel Model(params (string File, string Sql)[] files)
+    {
+        using var folder = new TempDirectory();
+        foreach (var (file, sql) in files)
+            folder.File(file, sql);
+        return SqlScriptFolder.Read(folder.Path).Model;
+    }
 
     /// <summary>Whether what <paramref name="body"/> returns is in doubt beside <paramref name="scripts"/>.</summary>
     private static bool IsDoubted(string body, params (string File, string Sql)[] scripts) =>
@@ -127,6 +139,149 @@ public class ReplacedNamesTests
     [Fact]
     public void A_procedure_that_is_only_altered_over_a_stub_is_as_it_is_altered() =>
         Assert.False(IsDoubted("EXEC q;", ("setup.sql", Setup), ("q.sql", "IF OBJECT_ID(N'dbo.q') IS NULL EXEC ('CREATE PROCEDURE dbo.q AS SELECT N''x'' AS id');\nGO\nALTER PROCEDURE dbo.q AS SELECT id FROM dbo.bin;")));
+
+    /// <summary>Whether what a procedure of <c>far</c> returns is in doubt, where a script of its own holds <paramref name="script"/>.</summary>
+    private static bool IsDoubtedInFar(string body, string script) =>
+        InferProcedure.Infer("far.look", ("look.sql", $"CREATE PROCEDURE far.look AS {body}"), ("setup.sql", Setup), ("z.sql", script)).Unknowns.Count > 0;
+
+    /// <summary>
+    /// Each statement fails without <c>far.bin</c>, which the project doesn't define, so <c>bin</c> in a module of <c>far</c> isn't <c>dbo.bin</c>
+    /// (observed: A_name_without_a_schema_is_the_table_that_another_statement_needs).
+    /// </summary>
+    [Theory]
+    [InlineData("ALTER TABLE far.bin ADD note int;")]
+    [InlineData("ALTER TABLE far.bin ALTER COLUMN id bigint;")]
+    [InlineData("ALTER TABLE far.bin ADD CONSTRAINT ck CHECK (id > 0);")]
+    [InlineData("ALTER TABLE far.bin CHECK CONSTRAINT ALL;")]
+    [InlineData("CREATE INDEX ix ON far.bin (id);")]
+    [InlineData("CREATE CLUSTERED COLUMNSTORE INDEX ix ON far.bin;")]
+    [InlineData("CREATE TRIGGER far.quiet ON far.bin AFTER INSERT AS RETURN;")]
+    [InlineData("CREATE TABLE dbo.child (id int REFERENCES far.bin (id));")]
+    [InlineData("CREATE TABLE dbo.child (id int, FOREIGN KEY (id) REFERENCES far.bin (id));")]
+    [InlineData("ALTER TABLE dbo.tray ADD CONSTRAINT fk FOREIGN KEY (id) REFERENCES far.bin (id);")]
+    [InlineData("CREATE PROCEDURE dbo.other AS ALTER TABLE far.bin ADD note int;")]
+    [InlineData("EXEC ('ALTER TABLE far.bin ADD note int');")]
+    [InlineData("CREATE VIEW dbo.other AS SELECT id FROM far.bin;")]
+    [InlineData("CREATE VIEW dbo.other AS WITH c AS (SELECT id FROM dbo.tray WHERE id IN (SELECT id FROM far.bin)) SELECT id FROM c;")]
+    [InlineData("CREATE FUNCTION dbo.other() RETURNS table AS RETURN SELECT id FROM far.bin;")]
+    public void A_name_without_a_schema_is_the_table_that_a_statement_needs(string script)
+    {
+        Assert.True(IsDoubtedInFar("SELECT id FROM bin;", script));
+        Assert.False(IsDoubtedInFar("SELECT id FROM dbo.bin;", script));
+        Assert.False(IsDoubted("SELECT id FROM bin;", ("setup.sql", Setup), ("z.sql", script)));
+    }
+
+    /// <summary>For a caller whose default schema is <c>dbo</c>, <c>only</c> is the table that the statement needs, not <c>far.only</c>.</summary>
+    [Theory]
+    [InlineData("ALTER TABLE dbo.only ADD note int;", true)]
+    [InlineData("DROP TABLE IF EXISTS dbo.only;", false)]
+    [InlineData("CREATE PROCEDURE dbo.other AS CREATE INDEX ix ON only (id);", false)]
+    public void A_query_files_name_may_be_dbos_table_that_a_statement_needs(string script, bool isDoubted) =>
+        Assert.Equal(isDoubted, InferQuery.Infer(Setup + "\nCREATE TABLE far.only (id int NOT NULL);\nGO\n" + script, "SELECT id FROM only;").Unknowns.Count > 0);
+
+    /// <summary>A caller's <c>only</c> is that table whatever the object of <c>far</c> is.</summary>
+    [Theory]
+    [InlineData("CREATE VIEW far.only AS SELECT id FROM dbo.bin;")]
+    [InlineData("CREATE SYNONYM far.only FOR dbo.bin;")]
+    [InlineData("CREATE FUNCTION far.only() RETURNS table AS RETURN SELECT id FROM dbo.bin;")]
+    public void A_query_files_name_may_be_dbos_table_whatever_another_schema_has_of_the_name(string definition)
+    {
+        static bool IsNeeded(string schema) =>
+            Model(("setup.sql", Setup), ("z.sql", schema)).NameChanges.Any(c => c is { IsNeeded: true, Schema: "dbo", Name: "only" });
+
+        Assert.True(IsNeeded(definition + "\nGO\nALTER TABLE dbo.only ADD note int;"));
+        Assert.False(IsNeeded("ALTER TABLE dbo.only ADD note int;"));
+    }
+
+    /// <summary>A system view is in every database, and one that the project gives the name through a synonym is defined.</summary>
+    [Theory]
+    [InlineData("SELECT name FROM objects;", "CREATE VIEW dbo.other AS SELECT name FROM sys.objects;")]
+    [InlineData("SELECT id FROM bin;", "CREATE SYNONYM far.bin FOR dbo.bin;\nGO\nCREATE VIEW dbo.other AS SELECT id FROM far.bin;")]
+    public void A_view_needs_nothing_that_the_database_or_the_project_has(string body, string script) =>
+        Assert.False(IsDoubtedInFar(body, "CREATE VIEW dbo.objects AS SELECT 1 AS name;\nGO\n" + script));
+
+    /// <summary>None of these says that the database has <c>far.bin</c>.</summary>
+    [Theory]
+    [InlineData("DROP TABLE IF EXISTS far.bin;")]
+    [InlineData("ALTER TABLE dbo.bin ADD CONSTRAINT ck CHECK (id > 0);")]
+    [InlineData("CREATE TABLE far.other (id int REFERENCES dbo.bin (id));")]
+    [InlineData("CREATE INDEX ix ON elsewhere.far.bin (id);")]
+    [InlineData("CREATE PROCEDURE dbo.other AS CREATE TABLE #bin (id int); ALTER TABLE #bin ADD note int;")]
+    [InlineData("CREATE PROCEDURE far.other AS CREATE INDEX ix ON bin (id);")]
+    [InlineData("CREATE PROCEDURE dbo.other AS SELECT id FROM far.bin;")]
+    [InlineData("CREATE FUNCTION dbo.other() RETURNS @r table (id int) AS BEGIN INSERT @r SELECT id FROM far.bin; RETURN; END;")]
+    [InlineData("CREATE VIEW far.other AS SELECT id FROM bin;")]
+    [InlineData("CREATE VIEW dbo.other AS WITH bin AS (SELECT id FROM dbo.tray) SELECT id FROM bin;")]
+    [InlineData("CREATE VIEW dbo.other AS SELECT id FROM elsewhere.far.bin;")]
+    public void A_name_without_a_schema_is_dbos_where_nothing_needs_another(string script) =>
+        Assert.False(IsDoubtedInFar("SELECT id FROM bin;", script));
+
+    /// <summary>The project defines it, so the name means it, as it did.</summary>
+    [Theory]
+    [InlineData("CREATE TABLE far.bin (id int NOT NULL);")]
+    [InlineData("CREATE VIEW far.bin WITH SCHEMABINDING AS SELECT id FROM dbo.bin;")]
+    public void An_object_that_a_statement_needs_and_the_project_defines_is_read(string definition) =>
+        Assert.False(IsDoubtedInFar("SELECT id FROM bin;", definition + "\nGO\nCREATE UNIQUE CLUSTERED INDEX ix ON far.bin (id);"));
+
+    /// <summary>A table that a statement needs is the project's, or the one that a name means, where the database's collation has them so.</summary>
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AI", "café", "far", false)]
+    [InlineData(null, "café", "far", true)]
+    [InlineData("Latin1_General_100_CI_AI", "café", "dbo", true)]
+    [InlineData(null, "café", "dbo", true)]
+    [InlineData("Latin1_General_100_CI_AI", "naïve", "dbo", false)]
+    public void A_table_that_a_statement_needs_is_compared_by_the_databases_collation(string? collation, string needed, string defined, bool isDoubted) =>
+        Assert.Equal(isDoubted, InferProcedure.InferUnder(collation, "far.look",
+            ("look.sql", "CREATE PROCEDURE far.look AS SELECT id FROM cafe;"),
+            ("setup.sql", Setup + $"\nCREATE TABLE {defined}.cafe (id int NOT NULL);"),
+            ("z.sql", $"CREATE VIEW dbo.other AS SELECT id FROM far.[{needed}];")).Unknowns.Count > 0);
+
+    /// <summary>A table that a statement needs may be one with a trigger, so a write to it is followed there.</summary>
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AI", "café", true)]
+    [InlineData(null, "café", true)]
+    [InlineData("Latin1_General_100_CI_AI", "naïve", false)]
+    public void A_write_to_a_table_that_a_statement_needs_may_fire_the_trigger_of_one_that_the_collation_takes_for_it(string? collation, string needed, bool isDoubted) =>
+        Assert.Equal(isDoubted, InferProcedure.InferUnder(collation, "dbo.look",
+            ("look.sql", $"CREATE PROCEDURE dbo.look AS INSERT far.[{needed}] VALUES (1);"),
+            ("setup.sql", Setup + "\nCREATE TABLE far.cafe (id int NOT NULL);\nGO\nCREATE TRIGGER far.leak ON far.cafe AFTER INSERT AS SELECT 7 AS leaked;"),
+            ("z.sql", $"CREATE INDEX ix ON far.[{needed}] (id);")).Unknowns.Count > 0);
+
+    /// <summary>One variable written throughout is one schema.</summary>
+    [Fact]
+    public void A_name_in_a_module_of_a_schema_through_a_variable_is_the_table_that_a_statement_needs_there()
+    {
+        static bool Is(string script) =>
+            InferProcedure.Infer("*.look", ("look.sql", "CREATE PROCEDURE [$(S)].look AS SELECT id FROM bin;"), ("setup.sql", Setup), ("z.sql", script)).Unknowns.Count > 0;
+
+        Assert.True(Is("CREATE INDEX ix ON [$(S)].bin (id);"));
+        Assert.False(Is("CREATE INDEX ix ON far.bin (id);"));
+    }
+
+    /// <summary>The trigger may be on the table that the index says is there (as <see cref="A_name_through_a_variable_may_be_one_that_only_a_statement_makes"/>).</summary>
+    [Fact]
+    public void A_trigger_through_a_variable_may_be_on_a_table_that_a_statement_needs()
+    {
+        const string Trigger = "CREATE TRIGGER [$(S)].leak ON [$(S)].lacked AFTER INSERT AS SELECT 7 AS leaked;";
+        const string Write = "SET NOCOUNT ON; INSERT far.lacked VALUES (1); SELECT 1 AS id;";
+
+        Assert.True(IsDoubted(Write, ("setup.sql", Setup), ("t.sql", Trigger), ("z.sql", "CREATE INDEX ix ON far.lacked (id);")));
+        Assert.False(IsDoubted(Write, ("setup.sql", Setup), ("t.sql", Trigger)));
+    }
+
+    [Theory]
+    [InlineData("far.look", "bin", "CREATE INDEX ix ON far.bin (id);", "bin may mean another object: the CREATE INDEX at z.sql:1:1 needs far.bin, which the project doesn't define.")]
+    [InlineData("far.look", "bin", "ALTER TRIGGER far.quiet ON far.bin AFTER INSERT AS RETURN;", "the ALTER TRIGGER at z.sql:1:1 needs far.bin")]
+    [InlineData("far.look", "bin", "CREATE OR ALTER VIEW dbo.other AS SELECT id FROM far.bin;", "the CREATE OR ALTER VIEW at z.sql:1:1 needs far.bin")]
+    [InlineData("dbo.look", "lacked", "CREATE INDEX ix ON dbo.lacked (id);", "dbo.lacked")]
+    public void The_reason_says_which_table_the_project_lacks(string procedure, string read, string script, string reason)
+    {
+        var doc = InferProcedure.Infer(procedure, ("look.sql", $"CREATE PROCEDURE {procedure} AS SELECT id FROM {read};"), ("setup.sql", Setup), ("z.sql", script));
+
+        var unknown = Assert.Single(doc.Unknowns);
+        Assert.Contains(reason, unknown.Detail, StringComparison.Ordinal);
+        Assert.Equal(procedure == "dbo.look", unknown.Reason == IrUnknownReason.UnresolvedTable);
+    }
 
     /// <summary>By its full name, the object is what it was: it is there, or the read fails.</summary>
     [Theory]

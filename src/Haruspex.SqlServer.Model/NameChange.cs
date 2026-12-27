@@ -75,6 +75,12 @@ public sealed record NameChange(
     public bool IsUnfollowed { get; init; }
 
     /// <summary>
+    /// Whether the statement makes nothing and needs the object, which the source doesn't define: <c>ALTER TABLE arch.stock</c> says that the
+    /// database has one, so a name without a schema in a module of <c>arch</c> means it.
+    /// </summary>
+    public bool IsNeeded { get; init; }
+
+    /// <summary>
     /// Whether it may be of <paramref name="name"/> in <paramref name="schema"/> where names compare as <paramref name="names"/> does:
     /// unless the collation tells its name or its schema from them.
     /// </summary>
