@@ -24,13 +24,22 @@ public sealed record OpenXmlCall(OpenXmlTableReference Syntax, QueryScope Argume
 
     /// <summary>
     /// The table <c>WITH</c> names, when it is the project's and named with its schema; null otherwise. One named without a
-    /// schema is found by the caller's rules, which aren't read here, so it is left unknown.
+    /// schema is found by the caller's rules, which aren't read here, so it is left unknown, and so is one the source changes after its
+    /// <c>CREATE</c> or may put another in the place of (observed: RenamedObjectObservationTests).
     /// </summary>
     public static Table? TableOf(OpenXmlTableReference call, DatabaseModel model)
     {
         ArgumentNullException.ThrowIfNull(call);
         ArgumentNullException.ThrowIfNull(model);
-        return call.TableName is { SchemaIdentifier: not null, DatabaseIdentifier: null, ServerIdentifier: null } name ? model.FindTable(SyntaxReader.Name(name)) : null;
+        return Named(call) is { } name && model.FindTableRedefinition(name) is null && model.Replaced(NameSet.Objects, name) is null ? model.FindTable(name) : null;
+    }
+
+    /// <summary>The name <c>WITH</c> gives a table of this database by, with its schema; null when it gives none, or gives it otherwise.</summary>
+    /// <param name="call">The call.</param>
+    public static ObjectName? Named(OpenXmlTableReference call)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        return call.TableName is { SchemaIdentifier: not null, DatabaseIdentifier: null, ServerIdentifier: null } name ? SyntaxReader.Name(name) : null;
     }
 
     /// <summary>The columns a call gives, as <see cref="RelationSymbol.Columns"/> says.</summary>

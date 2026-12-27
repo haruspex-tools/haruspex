@@ -197,4 +197,46 @@ public partial class ParameterReadTests
         // A result's column has no such reads.
         Assert.Empty(Assert.Single(document.Types.Values.Except(rows)).Fields[0].Reads);
     }
+
+    /// <summary>
+    /// A strict column fails on a key that holds <c>null</c> where the parameter is of type <c>json</c>, whatever the column's type, and gives NULL for it from a
+    /// string (observed in <c>A_null_key_read_by_a_strict_column_fails_from_a_json_parameter_and_not_from_a_string</c>).
+    /// </summary>
+    [Theory]
+    [InlineData("int 'strict $.n'")]
+    [InlineData("nvarchar(max) 'strict $.n'")]
+    [InlineData("varbinary(10) 'strict $.n'")]
+    [InlineData("nvarchar(max) 'strict $.n' AS JSON")]
+    [InlineData("json 'strict $.n'")]
+    [InlineData("int 'strict $.k.n'")]
+    public void A_key_a_strict_column_of_a_json_parameter_reads_is_never_null(string column)
+    {
+        // The object itself and an item of an array may each have a type, which say the same of the key.
+        static (IrPresence Presence, bool Nullable, bool MayBeRequired) Key(IrDocument document) =>
+            Assert.Single(document.Types.Values.SelectMany(t => t.Fields).Where(f => f.Name == "n").Select(f => (f.Presence, f.Nullable, f.MayBeRequired)).Distinct());
+        var sql = $"SELECT a FROM OPENJSON(@p) WITH (a {column});";
+        var strict = Key(Infer(sql, "@p json"));
+        Assert.Equal((IrPresence.Always, false), (strict.Presence, strict.Nullable));
+
+        var text = Key(Infer(sql, "@p nvarchar(max)"));
+        Assert.Equal((IrPresence.Always, true), (text.Presence, text.Nullable));
+
+        var lax = Key(Infer(sql.Replace("strict", "lax", StringComparison.Ordinal), "@p json"));
+        Assert.Equal((IrPresence.Optional, true), (lax.Presence, lax.Nullable));
+
+        // Not certain to run, it fails no call for certain.
+        var perhaps = Key(Infer("IF @f = 1 " + sql, "@p json, @f bit"));
+        Assert.Equal((IrPresence.Optional, true, true), (perhaps.Presence, perhaps.Nullable, perhaps.MayBeRequired));
+    }
+
+    /// <summary>
+    /// A key a strict <c>JSON_VALUE</c> or <c>JSON_QUERY</c> of a <c>json</c> parameter reads may be null, as from a string, unless a strict column reads it too.
+    /// </summary>
+    [Fact]
+    public void A_key_only_a_strict_function_of_a_json_parameter_reads_may_be_null()
+    {
+        Assert.True(Field(Infer("SELECT JSON_VALUE(@p, 'strict $.n') AS a;", "@p json"), "n").Nullable);
+        Assert.True(Field(Infer("SELECT JSON_QUERY(@p, 'strict $.n') AS a;", "@p json"), "n").Nullable);
+        Assert.False(Field(Infer("SELECT JSON_VALUE(@p, 'strict $.n') AS a; SELECT a FROM OPENJSON(@p) WITH (a int 'strict $.n');", "@p json"), "n").Nullable);
+    }
 }

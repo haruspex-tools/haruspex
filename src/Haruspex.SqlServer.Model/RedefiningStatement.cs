@@ -62,4 +62,13 @@ public enum RedefiningStatement
     /// <c>DROP PROCEDURE dbo.[café]</c> and then <c>CREATE PROCEDURE dbo.[café]</c>, for <c>dbo.cafe</c>.
     /// </summary>
     OtherSpelling,
+
+    /// <summary><c>sp_rename</c>, of the object or of a column of it.</summary>
+    Rename,
+
+    /// <summary><c>ALTER SCHEMA … TRANSFER</c>.</summary>
+    Transfer,
+
+    /// <summary><c>sp_changeobjectowner</c>, which transfers the object to the schema it names.</summary>
+    ChangeOwner,
 }

@@ -9,12 +9,12 @@ namespace Haruspex.SqlServer.Sources;
 /// enforces nothing, and a dropped one is gone, so rows written meanwhile may share a key (observed:
 /// A_disabled_unique_index_allows_duplicates, A_dropped_key_holds_no_longer_and_its_primary_keys_columns_stay_not_null).
 /// </summary>
-/// <param name="Table">The table it names; in <c>dbo</c> when <paramref name="Qualified"/> is false.</param>
+/// <param name="Table">The table it names, null when it may be any; in <c>dbo</c> when <paramref name="Qualified"/> is false.</param>
 /// <param name="Qualified">Whether the table's name has its schema.</param>
 /// <param name="Key">The index or constraint named, or null for ALL.</param>
 /// <param name="At">Where it is.</param>
-internal sealed record KeyDisable(ObjectName Table, bool Qualified, string? Key, SourceLocation At)
+internal sealed record KeyDisable(ObjectName? Table, bool Qualified, string? Key, SourceLocation At)
 {
     /// <summary>Whether it may be about this table (<see cref="ObjectsMeant.May"/>).</summary>
-    public bool May(Table table, ObjectsMeant objects) => objects.May(Table, Qualified, table.Name);
+    public bool May(Table table, ObjectsMeant objects) => Table is not { } named || objects.May(named, Qualified, table.Name);
 }

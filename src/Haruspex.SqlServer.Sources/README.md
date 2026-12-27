@@ -209,8 +209,12 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   ALTER COLUMN`, `DROP TABLE`, a nested `CREATE TABLE`, a `SELECT … INTO`), is recorded as a `Redefinition`, not applied. Only a script's own procedures, functions and
   views are played in its order; an `ALTER PROCEDURE` or `ALTER VIEW` that no other script names stands
   ([decision 0080](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0080-the-last-definition-in-a-script-stands.md)).
-  What a script's own `EXEC sp_rename`, `ALTER SCHEMA … TRANSFER` or dynamic SQL does to a definition is not followed, so a claim
-  that rests on that definition may be wrong. It does count where it may make an object again by another spelling of its name
+  A script's own `sp_rename`, `sp_changeobjectowner` or `ALTER SCHEMA … TRANSFER` is such a change too, of what it renames or moves and of
+  any object that has the new name, unless the script renames an object aside and then creates the one of its name. One whose
+  old name is in a variable may be of any object, so nothing the source defines is claimed. What a script's other dynamic SQL does to a
+  definition is not followed, nor what a body renames by a name in a variable, so a claim that rests on that definition may be wrong.
+  Why: [decision 0255](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0255-what-a-script-renames-is-doubted-not-followed.md).
+  Either does count where it may make an object again by another spelling of its name
   ([decision 0248](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)).
   In a module's body, a query file or a deployment script such statements do count, dynamic SQL where its text is all literals
   ([decision 0217](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).

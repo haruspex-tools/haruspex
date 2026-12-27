@@ -1,3 +1,4 @@
+using System.Text;
 using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference.Typing;
@@ -33,8 +34,8 @@ internal static class SentConversion
 
     /// <summary>
     /// Whether the longest string or binary value of <paramref name="from"/> is cut short, by the lengths declared: two bytes make
-    /// one character of a national string. A character that takes more bytes in the declared column's code page may be cut too,
-    /// which isn't said.
+    /// one character of a national string. One whose characters take more bytes in the declared column's collation may be cut too
+    /// (<see cref="BytesThatCut"/>).
     /// </summary>
     public static bool Cuts(ScalarType from, ScalarType to)
     {
@@ -44,6 +45,39 @@ internal static class SentConversion
             return false;
         return from.IsMax || from.Length > (from.IsBinary && to.IsNational ? 2 * to.Length : to.Length);
     }
+
+    /// <summary>
+    /// The most bytes the declared column's collation takes for what one unit of length holds in the callee's, a UTF-16 unit or a
+    /// byte, where a string no longer than the declared column by the lengths alone may then be cut short; null where none may, or
+    /// where a collation that decides it isn't known.
+    /// </summary>
+    /// <param name="from">What the callee sends.</param>
+    /// <param name="to">What the declared column holds.</param>
+    public static int? BytesThatCut(SentType from, SentType to)
+    {
+        if (!from.Type.IsString || !to.Type.IsString || to.Type.IsNational || to.Type.IsMax)
+            return null;
+        var bytes = BytesFor(from.Type.IsNational, from.Widths.InVarChar, to.Widths.InVarChar);
+        if (bytes == 1 || from.Type.Length * bytes <= to.Type.Length)
+            return null;
+
+        // An ASCII character is one byte in every code page.
+        int Longest(string text) => bytes == 3 ? Encoding.UTF8.GetByteCount(text) : text.Sum(c => char.IsAscii(c) ? 1 : bytes);
+        return from.Values is { } values && values.All(v => Longest(v) <= to.Type.Length) ? null : bytes;
+    }
+
+    /// <summary>
+    /// The most bytes one unit takes, by the width of a character in each collation (<see cref="CharacterWidths.InVarChar"/>: 1
+    /// for a single-byte code page, 2 for a double-byte one, 8 for UTF-8, null for one not known), over every character (observed:
+    /// Each_code_page_takes_as_many_bytes_for_a_character_as_haruspex_allows). Between two double-byte pages it is said to be 1,
+    /// though a few characters of one take a byte there and two in another: the width doesn't say which page it is.
+    /// </summary>
+    private static int BytesFor(bool national, int? from, int? to) => (national, from, to) switch
+    {
+        (true, _, 8) or (false, 1 or 2, 8) => 3,
+        (true, _, 2) or (false, 1, 2) => 2,
+        _ => 1,
+    };
 
     /// <summary>
     /// The error some value fails the call with, unless it is written <c>*</c> in its place; null where every value fits. It is 8114,

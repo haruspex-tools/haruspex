@@ -24,8 +24,9 @@ refuses, which only moves the failure to the server.
    `decimal` and `money` a number in range at their scale, and any string; `float` and `real` any number or string; `bit`
    any scalar; date and time types any string, and a number (`20240131` converts); `uniqueidentifier` any string; a string
    type of n a string of at most n, any number and a boolean. A string where only some strings convert is kept with no pattern
-   for which: a pattern would have to match SQL Server's conversion exactly. `null` is kept wherever a value is read. A key no
-   read names is lost, so an object is closed.
+   for which: a pattern would have to match SQL Server's conversion exactly. `null` is kept wherever a value is read,
+   but a strict `WITH` column of a key fails on it where the parameter is of type `json`, whatever the column's type (observed: 13608). From a string that
+   column gives NULL, as `'strict $.n'` in `JSON_VALUE` and `JSON_QUERY` does from both. A key no read names is lost, so an object is closed.
 3. **Certain to run** is exactly this, and nothing is added to it by inference: a statement in the body's own list (`BEGIN …
    END` opened), not inside `IF`, `WHILE`, `TRY` or `CATCH`, with no `RETURN`, `GOTO`, `BREAK`, `CONTINUE`, `WAITFOR`,
    `SET ROWCOUNT`, or `SET NOEXEC` or `FMTONLY` on, before it; and in it, either `OPENJSON` as the only source of the statement's own query

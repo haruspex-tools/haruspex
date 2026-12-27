@@ -180,6 +180,8 @@ examples of what 0.1.0 does, not all of it:
 - **The warning of a declared result column that is too narrow** ([HAR2104](diagnostics/HAR2104.md)) says what SQL Server does with each pair of types. No type changes. It
   no longer says that JSON text is cut by a declared type as long as its own, or that a `money` or a `float` may not fit a string long enough for it.
   It is new where a call that returns such a column fails, rows or none: a `json`, `xml` or `sql_variant` value sent to a string, a string sent to a `varbinary`, or a date sent to a number (11538).
+  It is also new for text that a declared `char` or `varchar` may cut only because its characters take more bytes there, such as an `nvarchar(100)` sent to a
+  `varchar(100)`. A project whose database has a UTF-8, Japanese, Chinese or Korean collation may gain warnings. Text that is only ever ASCII isn't cut.
 - **Some claims were wrong, and are looser now.** The server could always give the value or the missing row, and the schema refused it. Code that
   relied on the claim may no longer compile.
   - **An expression over a `json` column, or over a column of a type haruspex doesn't model** (`text`, `ntext`, `image`, `sql_variant`, `hierarchyid`,
@@ -312,6 +314,13 @@ examples of what 0.1.0 does, not all of it:
   `1.0` where that branch didn't run. One that neither read keeps is refused now, in the generated function's types too for a boolean. A value that either keeps is
   accepted as before. To send a longer one, make the procedure's column long enough for it
   ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **A null at a key that a strict `WITH` column of a `json` parameter reads**, as in `OPENJSON(@order) WITH (qty int 'strict $.qty')`, was taken, and the call then
+  failed with error 13608. The key's type no longer allows null where that read is certain to run, and JSON declared to allow it is warned of (HAR2107). To let a caller send null, make the
+  path lax, which gives NULL for it. A string parameter is as before, since the same column gives NULL there
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+- **With a baseline, the count of unknowns** may be lower. An unknown inside a value that is unknown as a whole in the other database, or in the other of two
+  objects at one path, was counted though the combined types have no such place. Where `check` prints or tests the count, expect the lower one: no unknown the types have is left out
+  ([decision 0223](decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)).
 - **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
   refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there
   too, so a value of neither, with one's nested key and a value the key can't hold, was accepted before and is refused.
@@ -326,6 +335,14 @@ examples of what 0.1.0 does, not all of it:
   ignores accents, may be unknown now. The database may compare its names by another collation than its own, and most sources don't
   say. Give it as [`catalogCollation`](configuration.md#the-collation-of-the-databases-names-catalogcollation), or write the name
   as it is declared ([decision 0248](decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)).
+- **An object that a script renames or moves**, by `sp_rename`, `sp_changeobjectowner` or `ALTER SCHEMA … TRANSFER`, is unknown, and so is one
+  declared under the name it is given. Before, both were claimed from their `CREATE`, which was wrong once the script had run. Write the change into
+  the `CREATE`. Where the old name is in a variable, everything in the project is unknown: write it as a literal
+  ([decision 0255](decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
+- **The columns of `WITH RESULT SETS (AS OBJECT …)` and `OPENXML … WITH` a table's name, and a table read from another database's project**, are unknown where a script or a body of
+  the table's own project alters its columns by `ALTER TABLE`, renames it or changes it otherwise. Before, all were claimed from its `CREATE`. Write
+  the change into the `CREATE`. An `ALTER TABLE` that adds a check or a key leaves the claims as they were
+  ([decision 0255](decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
 - **A constraint, key, column, table or module that a script disables, masks, changes or drops by another spelling** (a space at the
   end, or an accent or a case the database's collation may ignore) loses the claim that rested on it. The script was taken for one
   about nothing.
