@@ -460,6 +460,10 @@ public static class IrJsonWriter
         if (source.CompatibilityLevel is { } level)
             json.WriteNumber("compatibilityLevel", level);
 
+        // Left out when it isn't known or nothing needs it, which the rest of the document tells apart (IrDatabaseCollation).
+        if (source.Collation is { } collation)
+            json.WriteString("collation", collation);
+
         if (source.Session.Count > 0)
         {
             // Left out when nothing is declared: then every claim holds whatever the callers set.

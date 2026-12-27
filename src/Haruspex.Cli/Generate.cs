@@ -54,7 +54,7 @@ internal static class Generate
             Said = OneStatement.Generated(all, module, unchanged: failures.Count == 0 && since is SinceLastRun.Compared { Nothing: true } && written.Removed.Count == 0),
             Out = written.Module.Out,
             Baseline = module.Baseline?.Path,
-            JsonNotCompared = module.Baseline is { } known ? [.. BaselineCheck.JsonNotCompared(known.Document, module.Database)] : [],
+            JsonNotCompared = module.Baseline is { } known ? [.. BaselineCheck.JsonNotCompared(known.Document, module.Database, judged: false)] : [],
             Document = written.Module.Document,
             FailsOnUnknowns = module.Config.CheckUnknowns == CheckUnknowns.Fail,
             Written = written.Paths,

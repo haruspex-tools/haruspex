@@ -705,7 +705,7 @@ public static class IrJsonReader
         return key;
     }
 
-    /// <summary>A source's own properties: its dialect, its package and references, the packages declared builds, the compatibility level declared and the callers' session.</summary>
+    /// <summary>A source's own properties: its dialect, its package and references, the packages declared builds, the compatibility level declared, the database's collation and the callers' session.</summary>
     private static IrSource DocumentSource(IrJsonObject json)
     {
         var source = new IrSource(json.String("dialect"))
@@ -714,6 +714,7 @@ public static class IrJsonReader
             Path = json.OptionalString("path"),
             Paths = Paths(json),
             CompatibilityLevel = CompatibilityLevel(json),
+            Collation = SourceCollation(json),
             Session = Session(json.OptionalObject("session")),
             Files = Files(json.OptionalObject("files")),
             Package = Package(json),
@@ -727,6 +728,13 @@ public static class IrJsonReader
     {
         0 => throw new IrFormatException(json.PathOf("compatibilityLevel"), "is 0, which is no compatibility level: one that isn't declared is left out."),
         var level => level,
+    };
+
+    /// <summary>The database's collation (0.49), left out when it isn't known or not needed, and never empty.</summary>
+    private static string? SourceCollation(IrJsonObject json) => json.OptionalString("collation") switch
+    {
+        "" => throw new IrFormatException(json.PathOf("collation"), "is empty: a collation that isn't known is left out."),
+        var collation => collation,
     };
 
     /// <summary>The build that wrote a source's claims (0.30): its version, never empty, and its commit when it knew it.</summary>

@@ -475,8 +475,9 @@ fail on is shipped in two steps (expand, then contract): first one it can take, 
 rest once it has been redeployed. A function whose return shape changes, one result becoming `{ result1, result2 }`, is a
 warning (HAR6028): the running application keeps its own functions, but each call changes when it is next built. A JSON
 parameter's content is judged too: a refusal names a value the running application may send that the database fails on
-or loses, and a key it no longer reads is a warning (HAR6049). `generate --baseline` judges a parameter's SQL type only.
-Neither sees the type each key of that JSON is read into, so where such a procedure may have changed, both name it beside "fits"
+or loses, by the type each key is read into too, and a key it no longer reads is a warning (HAR6049). A changed collation of the database is judged once,
+for the `char` and `varchar` text the application sends. `generate --baseline` judges a parameter's SQL type only. `check` doesn't see what
+a procedure does with a value of that JSON once it is read, nor `generate` the type it is read into, so where such a procedure may have changed, each names it beside "fits"
 ([HAR6049](diagnostics/HAR6049.md)).
 
 The baseline is given with `--baseline` or `"baseline"` in the config file, for one module at a time. It is read as a source is,

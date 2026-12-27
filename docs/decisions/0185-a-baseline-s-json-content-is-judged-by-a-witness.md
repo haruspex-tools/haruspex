@@ -49,6 +49,22 @@ warning, HAR6049. A refusal is never given without a witness.
    a narrowing the combined content already avoids. It doesn't judge content (`IrFitOptions.Content`), and its output is as it
    was.
 
+**Amended 26 Dec 2026: the type that reads a key is judged too.** Two types may take the same kinds of value and keep them differently: a time read into
+`datetime2(0)` where it was read into `datetime2(7)` is rounded without an error. The IR lists the reads of each key
+([decision 0253](0253-each-key-of-a-parameter-s-json-lists-its-reads.md)), so `check --baseline` compares the two lists, wherever the types say no more
+than that they are alike.
+
+- **It fits where that is proved:** each read is one the baseline had, or keeps everything each of the baseline's kept, and each of the baseline's is kept whole by some
+  read ([decision 0241](0241-a-type-fits-only-where-the-server-keeps-every-value.md) has the table). A read that has become certain to run is a new one, since a value it fails on now fails every call.
+- **Whole numbers a `real` holds, now read as one, fit too,** as they did. The text lost is of a sign and no digit, or a space after
+  the sign, such as `"-"`, which an `int` reads as 0, and `"- 5"`: a `real` fails on each.
+- **It is refused with a value that shows a loss.** Either a read certain to run fails on a value that none certain to run failed on before, or a value some
+  read kept whole is kept whole by none now. What a read does with a value is observed, for each type and each value a message may name.
+  A value that the types alone show is held to the reads too, where both sides list them: a `bit` takes a number, and fails on `0.5`, so `true` is named. The other keys of the
+  value are filled with what the baseline's reads kept, where such a value is found.
+- **Anything else is HAR6049.** So is a type that isn't known, and a list only one side gives. Where a value is lost that isn't written as one of its type, such
+  as `""`, which an `int` reads as 0 and a `decimal` fails on, the warning names it: no application is known to send it, and one that does fails now.
+
 **Consequences.** `IrFit` judges content only where asked; `check --baseline` asks. A narrowing of inferred content that loses a
 value is refused where before it fitted; a value set and an array's bounds are declared only, so no server observation shows
 them, and they are refused on the declaration. `BaselineFitTests` sends each witness through the baseline's generated function
@@ -72,12 +88,17 @@ HAR6049, naming the value, though the change may break the application:
   `OPENJSON` reads as no row beside one whose key a strict `WITH` path requires, no proof is found that the database takes it,
   though it may.
 
-- **Which SQL type reads a key.** The IR keeps the kinds, range and length a key takes, and not the type of the column that reads it, so a key
-  read into a coarser date or time, or a shorter `varbinary`, is not seen to change
-  ([decision 0241](0241-a-type-fits-only-where-the-server-keeps-every-value.md), which refuses a key read into a `real` and warns of one read into a
-  code page).
+- **What a procedure does with a value once it is read.** The IR says that `JSON_VALUE` reads a key, or that an object around it is kept whole, and
+  not what the value is converted to next: `CAST(JSON_VALUE(@p, '$.a') AS int)`, or a variable of `varchar(3)` it is stored in. So where the
+  script of a procedure that reads its JSON so has changed, or may have, `check` names it beside "fits".
+- **A key whose parameter's JSON is declared,** on either side, lists no reads, so the type that reads it isn't compared, and the procedure is named in the same way.
+- **An array's items that a column at `'$'` reads** list no reads either, so a type changed there fits, and the procedure is named.
+- **A read that is no longer certain to run** counts as keeping what it kept. `IF @a = 1` a `varchar(3)` read, then always a `varchar(50)` one, may become the same two under `IF` and `ELSE`: that fits,
+  though a call that runs the first alone now keeps `abc` of `abcdef`.
+- **A changed collation where text becomes `varchar` other than in a parameter or a key's `WITH` column:** at a column at `'$'`, in a `CAST`, or in JSON that is declared. The IR doesn't hold that such text is in
+  the database's collation, so it isn't compared, and `check` says nothing of it where the script is the same.
 
-A column that converts text takes some strings only, which the IR doesn't say. A string witness is written in the form most
+A column that converts text takes some strings only, which the IR doesn't say. Where the key lists its reads, a witness is one they kept. Elsewhere a string witness is written in the form most
 such columns take: digits where the place may hold a number but no boolean (a numeric column), a GUID where it takes only
 strings and the length allows (38 characters braced), and `x` otherwise. A filler may still fail a column that converts dates;
 the observation tests hold each witness of theirs to the baseline.
@@ -90,5 +111,5 @@ the observation tests hold each witness of theirs to the baseline.
 - *Judge content in `generate --baseline` too.* It would drop procedures whose combined content already takes both sides.
 - *Refuse where it can't be decided.* A refusal blocks a deployment; one that can't be shown would block safe ones.
 
-**In the code:** `IrFit.Content.cs` and `IrJsonValues` in the IR, `IrFitOptions.Content`; `BaselineCheck` in the CLI;
+**In the code:** `IrFit.Content.cs`, `IrFit.KeyReads.cs`, `IrReadWitnesses`, `IrSqlTypes.Reading` and `IrJsonValues` in the IR, `IrFitOptions.Content`; `BaselineCheck` in the CLI;
 [HAR6026](../diagnostics/HAR6026.md), [HAR6049](../diagnostics/HAR6049.md).

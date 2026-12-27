@@ -198,6 +198,9 @@ public static class IrClaimText
     /// <summary>The compatibility level declared: <c>120</c>, or <c>none declared</c>.</summary>
     public static string Level(int? level) => level is { } declared ? Count(declared) : "none declared";
 
+    /// <summary>A database's collation, by its name, or that it isn't known.</summary>
+    public static string Collation(string? collation) => collation ?? "one not known";
+
     /// <summary>A fold: how many characters it ignores and how many classes it has, or <c>none</c>.</summary>
     public static string Fold(IrFold? fold) => fold is null
         ? "none"

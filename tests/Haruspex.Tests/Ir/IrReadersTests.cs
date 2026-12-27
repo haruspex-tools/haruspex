@@ -41,8 +41,6 @@ public class IrReadersTests
 
     private const string OnlyParameters = "only a parameter has one, or only a parameter's JSON says it";
 
-    private const string Limit = "the fit takes a string's limit from the string itself, not from the reads it comes from";
-
     private const string OnlyResults = "only a result has one";
 
     /// <summary>
@@ -83,7 +81,7 @@ public class IrReadersTests
         (typeof(IrDeclarations), nameof(IrDeclarations.Parameters), InTheTypes, InTheTypes, null),
         (typeof(IrDeclarations), nameof(IrDeclarations.Functions), InTheTypes, InTheTypes, null),
         (typeof(IrDigits), nameof(IrDigits.From), Provenance, Provenance, Provenance),
-        (typeof(IrDocument), nameof(IrDocument.Source), Source, Source, null),
+        (typeof(IrDocument), nameof(IrDocument.Source), Source, null, null),
         (typeof(IrDocument), nameof(IrDocument.Unknowns), Unknown, null, WhyUnknown),
         (typeof(IrDocument), nameof(IrDocument.TableTypes), OnlyParameters, null, null),
         (typeof(IrDocument), nameof(IrDocument.XmlSchemaCollections), OnlyParameters, null, null),
@@ -101,7 +99,7 @@ public class IrReadersTests
         (typeof(IrFactSource), nameof(IrFactSource.Kind), Provenance, Provenance, Provenance),
         (typeof(IrFactSource), nameof(IrFactSource.Ref), Provenance, Provenance, Provenance),
         (typeof(IrField), nameof(IrField.MayBeRequired), OnlyParameters, null, null),
-        (typeof(IrField), nameof(IrField.Reads), OnlyParameters, Limit, null),
+        (typeof(IrField), nameof(IrField.Reads), OnlyParameters, null, null),
         (typeof(IrField), nameof(IrField.From), Provenance, Provenance, Provenance),
         (typeof(IrField), nameof(IrField.Sides), Provenance, Provenance, Provenance),
         (typeof(IrField), nameof(IrField.Description), Provenance, Provenance, Provenance),
@@ -116,10 +114,10 @@ public class IrReadersTests
         (typeof(IrFunctionDeclaration), nameof(IrFunctionDeclaration.Schema), InTheTypes, InTheTypes, null),
         (typeof(IrFunctionDeclaration), nameof(IrFunctionDeclaration.Pointer), InTheTypes, InTheTypes, null),
         (typeof(IrFunctionDeclaration), nameof(IrFunctionDeclaration.Files), InTheTypes, InTheTypes, null),
-        (typeof(IrKeyRead), nameof(IrKeyRead.By), OnlyParameters, Limit, null),
-        (typeof(IrKeyRead), nameof(IrKeyRead.Type), OnlyParameters, Limit, null),
-        (typeof(IrKeyRead), nameof(IrKeyRead.Collation), OnlyParameters, Limit, null),
-        (typeof(IrKeyRead), nameof(IrKeyRead.Certain), OnlyParameters, Limit, null),
+        (typeof(IrKeyRead), nameof(IrKeyRead.By), OnlyParameters, null, null),
+        (typeof(IrKeyRead), nameof(IrKeyRead.Type), OnlyParameters, null, null),
+        (typeof(IrKeyRead), nameof(IrKeyRead.Collation), OnlyParameters, null, null),
+        (typeof(IrKeyRead), nameof(IrKeyRead.Certain), OnlyParameters, null, null),
         (typeof(IrLength), nameof(IrLength.From), Provenance, Provenance, Provenance),
         (typeof(IrMinLength), nameof(IrMinLength.From), Provenance, Provenance, Provenance),
         (typeof(IrNullAccepted), nameof(IrNullAccepted.Because), Provenance, Provenance, Provenance),
@@ -183,6 +181,7 @@ public class IrReadersTests
         (typeof(IrSource), nameof(IrSource.References), Source, Source, Provenance),
         (typeof(IrSource), nameof(IrSource.Builds), Source, Source, null),
         (typeof(IrSource), nameof(IrSource.CompatibilityLevel), Source, Source, null),
+        (typeof(IrSource), nameof(IrSource.Collation), Source, null, null),
         (typeof(IrSource), nameof(IrSource.Path), Source, Source, Provenance),
         (typeof(IrSource), nameof(IrSource.Paths), Source, Source, null),
         (typeof(IrSource), nameof(IrSource.Files), Source, Source, Provenance),
@@ -265,7 +264,8 @@ public class IrReadersTests
     [Fact]
     public void Every_property_of_the_ir_is_read_by_the_fit_and_the_comparison_or_listed_with_the_reason_it_is_not()
     {
-        var results = Read(Fit(f => !f.Change.Path.StartsWith("parameters", StringComparison.Ordinal)));
+        // What is found of the whole document, a changed collation, is of what the parameters send.
+        var results = Read(Fit(f => f.Change.Object.Length > 0 && !f.Change.Path.StartsWith("parameters", StringComparison.Ordinal)));
         var parameters = Read(Fit(f => !f.Change.Path.StartsWith("results", StringComparison.Ordinal)));
         var comparison = Read([(one, other) => [.. IrComparison.Compare(one, other).Select(c => c.ToString())]]);
 
