@@ -110,6 +110,12 @@ internal sealed class SchemaDeclarations
     /// </summary>
     public List<Redefinition> AnySchemaTableChanges { get; } = [];
 
+    /// <summary>
+    /// The table changes whose table is written through a SQLCMD variable nothing sets, so that each may be of any table its name allows
+    /// (<see cref="WrittenName"/>): whether the name has its schema, and the tables that stand all the same, since the script creates them after it.
+    /// </summary>
+    public List<(Redefinition Change, bool Qualified, IReadOnlySet<ObjectName> Standing)> VariableTableChanges { get; } = [];
+
     /// <summary>Every statement that may make a name appear or take one away after the definitions, in the order read (<see cref="NameChange"/>).</summary>
     public List<NameChange> NameChanges { get; } = [];
 
@@ -193,7 +199,7 @@ internal sealed class SchemaDeclarations
         && Procedures.Count == 0 && ProcedureChanges.Count == 0 && OtherNumbers.Count == 0 && Functions.Count == 0 && FunctionChanges.Count == 0
         && Views.Count == 0 && Synonyms.Count == 0 && ConditionalSynonyms.Count == 0 && Triggers.Count == 0 && DdlTriggers.Count == 0
         && CascadingKeys.Count == 0 && Enforcement.Count == 0 && MaskChanges.Count == 0 && KeyDisables.Count == 0
-        && ColumnRenames.Count == 0 && AnySchemaTableChanges.Count == 0 && NameChanges.Count == 0 && SetAside.Count == 0 && NamesWritten.Count == 0 && NamesNotRead.Count == 0
+        && ColumnRenames.Count == 0 && AnySchemaTableChanges.Count == 0 && VariableTableChanges.Count == 0 && NameChanges.Count == 0 && SetAside.Count == 0 && NamesWritten.Count == 0 && NamesNotRead.Count == 0
         && Deployed.Count == 0 && UnreadDeployments.Count == 0 && ExtendedProperties.Count == 0
         && XmlSchemaCollections.Count == 0 && XmlSchemaAdditions.Count == 0 && Sequences.Count == 0 && Schemas.Count == 0 && AddedConstraints.Count == 0
         && Assemblies.Count == 0 && AlteredAssemblies.Count == 0;
@@ -385,27 +391,12 @@ internal sealed class SchemaDeclarations
     /// </summary>
     private IEnumerable<Table> TablesInEffect(ObjectsMeant meant)
     {
-        Func<string, IEnumerable<T>> ByTable<T>(IEnumerable<T> all, Func<T, ObjectName?> table)
-        {
-            var byName = new NameMap<T>(Names);
-            var ofAny = new List<T>();
-            foreach (var one in all)
-            {
-                if (table(one) is { } named)
-                    byName.Add(named.Name, one);
-                else
-                    ofAny.Add(one);
-            }
-
-            return name => ofAny.Concat(byName.MayBe(name).Select(e => e.Value));
-        }
-
         var (enforcement, disables) = RenamedConstraints();
-        var masks = ByTable(MaskChanges, m => m.Table);
-        var added = ByTable(AddedKeys, k => k.Table);
-        var enforced = ByTable(enforcement, e => e.Table);
-        var disabled = ByTable(disables, d => d.Table);
-        var fullText = ByTable(FullTextKeys, k => k.Table);
+        var masks = meant.ByName(MaskChanges, m => m.Table);
+        var added = meant.ByName(AddedKeys, k => k.Table);
+        var enforced = meant.ByName(enforcement, e => e.Table);
+        var disabled = meant.ByName(disables, d => d.Table);
+        var fullText = meant.ByName(FullTextKeys, k => k.Table);
         var scanned = KeyScans.Settle(meant, Tables.Keys, [.. TableChanges.Keys], Views.Keys);
         foreach (var table in Tables.Values)
         {
@@ -567,6 +558,19 @@ internal sealed class SchemaDeclarations
                 changed.TryAdd(table, change with { Name = table });
         }
 
+        foreach (var (change, qualified, standing) in VariableTableChanges)
+        {
+            foreach (var table in Tables.Keys.Where(t => !standing.Contains(t) && meant.May(change.Name, qualified, t)))
+                changed.TryAdd(table, change with { Name = table });
+        }
+
+        // A table defined through a variable may be the one a change names.
+        foreach (var table in Tables.Keys.Where(t => WrittenName.HoldsVariable(t) && !changed.ContainsKey(t)))
+        {
+            if (TableChanges.Values.FirstOrDefault(c => !WrittenName.HoldsVariable(c.Name) && meant.May(c.Name, true, table)) is { } change)
+                changed[table] = change with { Name = table };
+        }
+
         foreach (var table in Tables.Values)
         {
             if (ColumnRenames.FirstOrDefault(r => r.May(table.Name, table.Columns.Select(c => c.Name), meant)) is { } renamed)
@@ -594,7 +598,7 @@ internal sealed class SchemaDeclarations
             foreach (var table in Tables.Values.Where(t => change.Schema is null || MayBe(change.Schema, t.Name.Schema)))
             {
                 foreach (var check in table.Checks.Select(c => c.Name).OfType<string>().Where(n => change.Name is { } old && MayBe(old, n)))
-                    enforcement.Add(new Enforcement(table.Name, true, false, [check], change.At, enforcement.Count, false));
+                    enforcement.Add(new Enforcement(table.Name, true, false, [check], change.At, enforcement.Count, false, null));
                 foreach (var key in table.UniqueKeys.Where(k => k.Name is { } named && change.Name is { } old && MayBe(old, named)))
                     disables.Add(new KeyDisable(table.Name, true, key.Name, change.At));
             }

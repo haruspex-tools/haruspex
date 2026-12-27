@@ -50,6 +50,21 @@ public class OtherSpellingTests
     public void A_key_a_statement_may_name_another_way_gives_no_single_row(string? collation, string disable, bool atMostOne) =>
         Assert.Equal(atMostOne, Said(collation, Unique, disable, ReadsOne).StartsWith("AtMostOne", StringComparison.Ordinal));
 
+    /// <summary>The text around a variable in a name is compared as the collation compares names, as a whole name is.</summary>
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AI", "ALTER TABLE dbo.[$(P)fé] NOCHECK CONSTRAINT ck;", false)]
+    [InlineData("Latin1_General_100_CI_AI", "ALTER TABLE dbo.[$(P)á$(Q)É] NOCHECK CONSTRAINT ck;", false)]
+    [InlineData("Latin1_General_100_CI_AI", "ALTER TABLE dbo.[cá$(P)] NOCHECK CONSTRAINT ck;", false)]
+    [InlineData("Latin1_General_100_CI_AI", "ALTER TABLE dbo.[$(P)vé] NOCHECK CONSTRAINT ck;", true)]
+    [InlineData("Latin1_General_100_CS_AS", "ALTER TABLE dbo.cafe NOCHECK CONSTRAINT [$(P)k];", false)]
+    [InlineData("Latin1_General_100_CS_AS", "ALTER TABLE dbo.cafe NOCHECK CONSTRAINT [$(P)K];", true)]
+    [InlineData("Latin1_General_100_CS_AS", "ALTER TABLE dbo.cafe NOCHECK CONSTRAINT [C$(P)];", true)]
+    [InlineData("Latin1_General_100_CS_AS", "ALTER TABLE dbo.[c$(P)A$(Q)e] NOCHECK CONSTRAINT ck;", true)]
+    [InlineData("Latin1_General_100_CS_AS", "ALTER TABLE dbo.[c$(P)f$(Q)a$(R)e] NOCHECK CONSTRAINT ck;", true)]
+    [InlineData(null, "ALTER TABLE dbo.[$(P)FE] NOCHECK CONSTRAINT ck;", false)]
+    public void A_name_that_holds_a_variable_is_compared_as_the_collation_compares_the_rest_of_it(string? collation, string disable, bool keeps) =>
+        Assert.Equal(keeps, Said(collation, OnCafe, disable, ReadsCafe).Contains("'a'", StringComparison.Ordinal));
+
     [Theory]
     [InlineData("ALTER TABLE dbo.[café] ALTER COLUMN k varchar(5) NULL;", OnCafe, ReadsCafe)]
     [InlineData("ALTER PROCEDURE dbo.[café] AS SELECT CAST(NULL AS int) AS v;", "CREATE PROCEDURE dbo.cafe AS SELECT 1 AS v;", "CREATE PROCEDURE dbo.p AS EXEC dbo.cafe;")]

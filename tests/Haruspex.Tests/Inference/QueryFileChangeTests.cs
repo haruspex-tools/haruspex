@@ -41,6 +41,8 @@ public class QueryFileChangeTests
     [InlineData("ALTER TABLE loft.box NOCHECK CONSTRAINT ck_box_n;\nINSERT loft.box VALUES (42);")]
     [InlineData("ALTER TABLE box NOCHECK CONSTRAINT ALL;")]
     [InlineData("BULK INSERT loft.box FROM '/tmp/box.csv';")]
+    [InlineData("EXEC sp_MSforeachtable 'ALTER TABLE ? NOCHECK CONSTRAINT ALL';")]
+    [InlineData("EXEC ('ALTER TABLE loft.box NOCHECK CONSTRAINT ALL');")]
     [InlineData("INSERT loft.box WITH (IGNORE_CONSTRAINTS) (n) SELECT n FROM OPENROWSET(BULK '/tmp/box.csv', FORMATFILE = '/tmp/box.fmt') AS f;")]
     public void A_query_file_s_disable_or_bulk_load_leaves_a_procedure_no_check_bounds(string query)
     {

@@ -108,6 +108,7 @@ ltrim
 maxdop
 maxvalue
 minvalue
+msforeachdb
 msoledbsql
 namespaceuri
 nchar
@@ -142,6 +143,8 @@ parentid
 parsename
 parseonly
 patindex
+postcommand
+precommand
 preparedocument
 procoption
 publishingservername
@@ -160,6 +163,7 @@ removedocument
 remserver
 repeatableread
 reparented
+replacechar
 replacer
 rolemember
 roundabort
@@ -234,6 +238,7 @@ verifysignedbyasymkey
 verifysignedbycert
 virtualfilestats
 wansung
+whereand
 xact
 xjis
 xmlnamespaces

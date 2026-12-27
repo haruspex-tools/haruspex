@@ -97,7 +97,7 @@ public class QueryOnlyScriptsTests
 
     /// <summary>
     /// The records a folder's script makes only with others, since only a module's body makes them, or they say what the script does to an object it defines: each script makes its record
-    /// and the procedure, and for a table written without a schema, its change under <c>dbo</c> too.
+    /// and the procedure, and for a table written without a schema, or through a variable, its change under the name as written too.
     /// </summary>
     public static TheoryData<string, string, string[]> WithOthers => new()
     {
@@ -105,6 +105,7 @@ public class QueryOnlyScriptsTests
         { "NamesNotRead", "CREATE PROCEDURE garden.p @old nvarchar(99), @new sysname AS EXEC sp_rename @old, @new;", ["NamesNotRead", "Procedures"] },
         { "SetAside", "EXEC sp_rename 'garden.plant', 'plant_old', 'OBJECT';\nGO\nCREATE TABLE garden.plant (id int);", ["NameChanges", "SetAside", "Tables"] },
         { "AnySchemaTableChanges", "CREATE PROCEDURE garden.p AS ALTER TABLE plant ADD note nvarchar(20) NULL;", ["AnySchemaTableChanges", "Procedures", "TableChanges"] },
+        { "VariableTableChanges", "ALTER TABLE [$(Schema)].plant ADD note nvarchar(20) NULL;", ["TableChanges", "VariableTableChanges"] },
     };
 
     [Theory]
@@ -180,7 +181,7 @@ public class QueryOnlyScriptsTests
             [
                 "AddedConstraints", "AddedKeys", "AlteredAssemblies", "AnySchemaTableChanges", "Assemblies", "CascadingKeys", "ColumnRenames", "ConditionalSynonyms", "DdlTriggers", "Deployed", "Diagnostics", "Enforcement", "ExtendedProperties", "FullTextKeys", "FunctionChanges", "Functions",
                 "KeyDisables", "MaskChanges", "NameChanges", "NamesNotRead", "NamesWritten", "OtherNumbers", "PeriodDrops", "ProcedureChanges", "Procedures", "Schemas", "Sequences", "SetAside", "Synonyms", "TableChanges", "Tables", "Triggers",
-                "UnreadDeployments", "UserTypes", "Views", "XmlSchemaAdditions", "XmlSchemaCollections",
+                "UnreadDeployments", "UserTypes", "VariableTableChanges", "Views", "XmlSchemaAdditions", "XmlSchemaCollections",
             ],
             records);
     }

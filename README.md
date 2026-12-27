@@ -457,8 +457,8 @@ to check it where a query can.
   ([decision 0080](docs/decisions/0080-the-last-definition-in-a-script-stands.md)). A statement the server refuses leaves the
   definition that stood before it, and haruspex describes the one in the script.
 - **DDL built at run time keeps the project's definitions true.** What the project's code does to its definitions counts wherever it
-  is written: a body, a query file, a deployment script, and dynamic SQL written as literals. A `DROP`, `CREATE`, `sp_rename` or
-  `NOCHECK` in a string built when the procedure runs has no text to read, so haruspex assumes it changes nothing a claim rests on
+  is written: a body, a query file, a script, and dynamic SQL written as literals, the commands of `sp_MSforeachtable` included. A
+  `DROP`, `CREATE`, `sp_rename` or `NOCHECK` in a string built when the procedure runs has no text to read, so haruspex assumes it changes nothing a claim rests on
   ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). It assumes the same of a body's
   `sp_rename` whose old name is in a variable ([decision 0255](docs/decisions/0255-what-a-script-renames-is-doubted-not-followed.md)). A test framework that fakes
   a table, as tSQLt's FakeTable does, makes claims untrue for the length of a test.
@@ -581,11 +581,13 @@ to check it where a query can.
   the procedure itself, or a table that another session writes to. A value claimed never null is then NULL, and a result claimed to
   have exactly one row has none. A policy whose predicate looks up a value in a
   scalar subquery, by a key and a column of the table, can also give a row twice, by the same scan as such a subquery in the query itself.
-- **A constraint disabled through `sp_msforeachtable`**, or by dynamic SQL outside any procedure in a script, still counts. So does one
-  that dynamic SQL under an `IF` enables again, whether or not the `IF` runs it. The query of `sys.check_constraints` above lists each
-  one that SQL Server doesn't trust.
 - **A column encrypted with Always Encrypted** has the type it is declared with. A connection without column encryption, which is the
   `mssql` driver's default, reads it as `varbinary`.
+- **A script that turns a check off and validates it again** has the check's claims back, though a procedure the script runs, or a trigger its
+  statements fire, can undo the validation without an error. The procedure may turn `IMPLICIT_TRANSACTIONS` on, so that the script's own
+  `ALTER TABLE … WITH CHECK CHECK CONSTRAINT` waits for a `COMMIT` that never comes; or either may roll the script's transaction back and begin
+  another. SQL Server then doesn't trust the check, and a value can be outside the claimed set or range. The query above for constraints that
+  aren't trusted lists it ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
 - **A `FOR JSON` query that fails partway inside `TRY`**, where the `CATCH` doesn't throw, sends the JSON written before the error, and
   the call succeeds. The text doesn't parse, so the generated function throws and no wrong value arrives. `THROW` in the `CATCH`
   makes it an error of the call.

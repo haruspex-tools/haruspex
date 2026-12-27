@@ -169,7 +169,10 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
 - **Every statement that weakens a claim is read, wherever it is.** A `NOCHECK`, a bulk load without `CHECK_CONSTRAINTS`, a key
   disabled or dropped, and a table altered, dropped or created again, under `IF`, in a block or in a body, in a folder's
   script, in a package's module text, and in a project's or a package's pre- and post-deployment scripts
-  (`WeakeningStatements`, `DeploymentScripts`). A package's module text is its DDL triggers' too. A procedure, function or view a deployment script creates, alters or drops is
+  (`WeakeningStatements`, `DeploymentScripts`). So is one in dynamic SQL written as literals (`LiteralDynamicSql`), and in a command
+  that `sp_MSforeachtable` or `sp_MSforeachdb` runs (`ForEachCommands`). One whose table is named through a SQLCMD variable that
+  nothing sets counts for every table the rest of the name allows (`WrittenName`),
+  in dynamic SQL with or without brackets round it. A package's module text is its DDL triggers' too. A procedure, function or view a deployment script creates, alters or drops is
   `redefined`.
 - **A DACPAC reads as its project's folder does.** For every fixture that builds as a project (all but the three
   `DacpacEquivalenceTests` lists, each with the build error that keeps it out), and for WideWorldImporters, the
@@ -214,7 +217,7 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   A script's own `sp_rename`, `sp_changeobjectowner` or `ALTER SCHEMA … TRANSFER` is such a change too, of what it renames or moves and of
   any object that has the new name, unless the script renames an object aside and then creates the one of its name. One whose
   old name is in a variable may be of any object, so nothing the source defines is claimed. What a script's other dynamic SQL does to a
-  definition is not followed, nor what a body renames by a name in a variable, so a claim that rests on that definition may be wrong.
+  procedure, function or view is not followed, nor what a body renames by a name in a variable, so a claim that rests on that definition may be wrong.
   Why: [decision 0255](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0255-what-a-script-renames-is-doubted-not-followed.md).
   Either does count where it may make an object again by another spelling of its name
   ([decision 0248](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)).

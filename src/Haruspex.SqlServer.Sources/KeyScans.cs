@@ -79,18 +79,9 @@ internal sealed class KeyScans
     /// <param name="definedViews">The views the source defines, with or without their text.</param>
     public Func<Table, Table> Settle(ObjectsMeant meant, IReadOnlyCollection<ObjectName> tables, IReadOnlyCollection<ObjectName> otherTables, IReadOnlyCollection<ObjectName> definedViews)
     {
-        NameMap<ObjectName> ByName(IEnumerable<ObjectName> names)
-        {
-            var map = new NameMap<ObjectName>(meant.Names);
-            foreach (var name in names)
-                map.Add(name.Name, name);
-            return map;
-        }
-
-        IEnumerable<ObjectName> Named(NameMap<ObjectName> names, WrittenName written) => DeploymentScripts.IsUnnamed(written.Name)
-            ? names.Entries.Select(e => e.Value)
-            : names.MayBe(written.Name.Name).Select(e => e.Value).Where(n => written.MayBe(n, meant));
-        bool Names(NameMap<ObjectName> names, WrittenName written) => Named(names, written).Any(n => written.Is(n, meant));
+        Func<string, IEnumerable<ObjectName>> ByName(IReadOnlyCollection<ObjectName> names) => meant.ByName(names, n => n);
+        IEnumerable<ObjectName> Named(Func<string, IEnumerable<ObjectName>> names, WrittenName written) => names(written.Name.Name).Where(n => written.MayBe(n, meant));
+        bool Names(Func<string, IEnumerable<ObjectName>> names, WrittenName written) => Named(names, written).Any(n => written.Is(n, meant));
 
         var (known, changed, defined) = (ByName(tables), ByName(otherTables), ByName(definedViews));
         var (causes, clusteredCauses) = (new Dictionary<ObjectName, KeyScanCause>(), new Dictionary<ObjectName, KeyScanCause>());

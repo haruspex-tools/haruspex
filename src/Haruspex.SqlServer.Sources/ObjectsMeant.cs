@@ -1,4 +1,5 @@
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Syntax;
 
 namespace Haruspex.SqlServer.Sources;
 
@@ -32,10 +33,40 @@ internal sealed class ObjectsMeant(NameComparison names, IEnumerable<ObjectName>
     {
         if (qualified && written.Database is not null)
             return written == named;
+        if (WrittenName.HoldsVariable(written) || WrittenName.HoldsVariable(named))
+            return MayBe(written.Name, named.Name) && (!qualified || MayBe(written.Schema, named.Schema));
         if (qualified && !NameComparison.Folds(written.Schema, named.Schema) && !Names.May(written.Schema, named.Schema))
             return false;
         var there = new ObjectName(named.Schema, written.Name);
         return there == named || (Names.May(written.Name, named.Name) && !declared.Contains(there));
+    }
+
+    /// <summary>
+    /// Whether one part of a name as written, or a column's or a constraint's, may be <paramref name="name"/>: the database may take one for the other, or
+    /// some value of a SQLCMD variable in either makes them one (<see cref="WrittenName"/>).
+    /// </summary>
+    /// <param name="written">The part a statement writes.</param>
+    /// <param name="name">The part of the object's own name.</param>
+    public bool MayBe(string written, string name) => WrittenName.MayBe(written, name, Names);
+
+    /// <summary>
+    /// For a name, those of <paramref name="all"/> that write one it may be, or none that can be read. One that holds a variable may be any, on either side, so it is asked of all.
+    /// </summary>
+    /// <param name="all">What to look through, such as statements.</param>
+    /// <param name="name">The object each is about; null where that isn't known.</param>
+    public Func<string, IEnumerable<T>> ByName<T>(IReadOnlyCollection<T> all, Func<T, ObjectName?> name)
+    {
+        var byName = new NameMap<T>(Names);
+        var ofAny = new List<T>();
+        foreach (var one in all)
+        {
+            if (name(one) is { } named && !SqlcmdVariableReference.IsIn(named.Name))
+                byName.Add(named.Name, one);
+            else
+                ofAny.Add(one);
+        }
+
+        return named => SqlcmdVariableReference.IsIn(named) ? all : ofAny.Concat(byName.MayBe(named).Select(e => e.Value));
     }
 
     /// <summary>Whether the source declares an object of this name.</summary>

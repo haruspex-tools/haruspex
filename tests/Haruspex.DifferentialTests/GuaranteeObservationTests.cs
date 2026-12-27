@@ -200,6 +200,87 @@ public partial class GuaranteeObservationTests(SqlServerFixture server)
             await Read(session, "SELECT c.qty, k.is_disabled, k.is_not_trusted FROM dbo.crate AS c CROSS JOIN sys.check_constraints AS k WHERE k.name = 'ck_crate';"));
     }
 
+    [Theory]
+    [InlineData("EXEC sp_MSforeachtable @command1 = 'ALTER TABLE ? NOCHECK CONSTRAINT ALL';", true)]
+    [InlineData("EXEC sp_MSforeachtable 'PRINT ''#''', '#', 'ALTER TABLE # NOCHECK CONSTRAINT ALL';", true)]
+    [InlineData("EXEC sp_MSforeachtable @command1 = 'PRINT 1', @command2 = 'PRINT 2', @command3 = 'ALTER TABLE ? NOCHECK CONSTRAINT ALL';", true)]
+    [InlineData("EXEC sp_MSforeachtable @command1 = 'PRINT 1', @command3 = 'ALTER TABLE ? NOCHECK CONSTRAINT ALL';", false)]
+    [InlineData("EXEC sp_MSforeachtable @command1 = 'PRINT ''?''', @precommand = 'ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL';", true)]
+    [InlineData("EXEC sp_MSforeachtable @command1 = 'PRINT ''?''', @postcommand = 'ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL';", true)]
+    [InlineData("DECLARE @c nvarchar(400) = N'IF ''?'' = ''' + DB_NAME() + N''' EXEC (''USE [?]; ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL'')'; EXEC sp_MSforeachdb @c;", true)]
+    [InlineData("DECLARE @c nvarchar(400) = N'IF ''?'' = ''' + DB_NAME() + N''' ALTER TABLE [?]..crate NOCHECK CONSTRAINT ALL'; EXEC sp_MSforeachdb @c;", true)]
+    [InlineData("EXEC sp_MSforeachtable \"ALTER TABLE ? NOCHECK CONSTRAINT all\";", true)]
+    [InlineData("EXEC sp_MSforeachtable [ALTER TABLE ? NOCHECK CONSTRAINT all];", true)]
+    [InlineData("EXEC sp_MSforeachtable 'ALTER TABLE # NOCHECK CONSTRAINT ALL', @replacechar = \"#\";", true)]
+    [InlineData("EXEC sp_MSforeachtable 'ALTER TABLE ? NOCHECK CONSTRAINT ALL', DEFAULT;", true)]
+    [InlineData("CREATE TABLE #t (n int); INSERT #t EXEC sp_MSforeachtable 'ALTER TABLE ? NOCHECK CONSTRAINT ALL; SELECT 1';", true)]
+    public async Task Sp_msforeachtable_runs_each_of_its_commands(string load, bool disabled)
+    {
+        // A third command without a second doesn't run; haruspex reads it all the same, which only claims less.
+        // sp_MSforeachdb runs in every database of the server, so its command does nothing in any but this one.
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE TABLE dbo.crate (qty int NOT NULL CONSTRAINT ck_crate CHECK (qty BETWEEN 1 AND 5));", Token);
+        await scratch.ExecuteAsync(load, Token);
+        await using var session = await scratch.OpenAsync(Token);
+
+        Assert.Equal($"is_disabled: {disabled}", await Read(session, "SELECT is_disabled FROM sys.check_constraints;"));
+    }
+
+    [Theory]
+    [InlineData("EXEC ('ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL');", "True")]
+    [InlineData("EXEC sys.sp_executesql N'EXEC (''ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL'')';", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC ('ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL');", "False")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC ('IF 1 = 0 ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL');", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC ('RETURN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL');", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC ('GOTO past; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; past: PRINT 1');", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; IF 1 = 1 RETURN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; ROLLBACK;", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; SET NOEXEC ON; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; SET NOEXEC OFF;", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.crate; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; SET ANSI_DEFAULTS ON; SELECT qty FROM dbo.crate; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; SET NOCOUNT, NOEXEC ON; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; SET NOEXEC OFF;", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; SET FMTONLY ON; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; SET FMTONLY OFF;", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; DECLARE @i int = 0; WHILE @i < 2 BEGIN BEGIN TRAN; SET @i += 1; END; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; COMMIT;", "True")]
+    [InlineData("DECLARE @i int = 0; WHILE @i < 2 BEGIN IF @i = 1 BEGIN TRAN; IF @i = 0 ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; SET @i += 1; END; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
+    [InlineData("DECLARE @i int = 0; WHILE @i < 2 BEGIN IF @i = 1 RETURN; ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; SET @i += 1; END; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
+    [InlineData("SET IMPLICIT_TRANSACTIONS ON; ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; COMMIT; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; COMMIT;", "True")]
+    [InlineData("BEGIN TRAN; ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; INSERT dbo.crate VALUES (3); ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; COMMIT;", "False")]
+    [InlineData("DECLARE @i int = 0; again: ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; IF @@TRANCOUNT > 0 COMMIT; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; SET IMPLICIT_TRANSACTIONS ON; SET @i += 1; IF @i < 2 GOTO again;", "True")]
+    [InlineData("DECLARE @i int = 0; again: ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; IF @@TRANCOUNT > 0 COMMIT; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; SET ANSI_DEFAULTS ON; SET @i += 1; IF @i < 2 GOTO again;", "True")]
+    [InlineData("DECLARE @i int = 0; again: ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; IF @@TRANCOUNT > 0 COMMIT; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; SET @i += 1; IF @i < 2 GOTO again;", "False")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC ('SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.crate'); ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; EXEC ('ROLLBACK; BEGIN TRAN'); COMMIT;", "True")]
+    [InlineData("ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC ('BEGIN TRAN; INSERT dbo.crate VALUES (3); COMMIT'); ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False")]
+    [InlineData("EXEC sp_executesql \"ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL\";", "True")]
+    [InlineData("CREATE TABLE #t (n int); INSERT #t EXEC ('ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; SELECT 1');", "True")]
+    public async Task Dynamic_sql_disables_and_validates_a_check_as_the_same_statement_does(string script, string untrusted)
+    {
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE TABLE dbo.crate (qty int NOT NULL CONSTRAINT ck_crate CHECK (qty BETWEEN 1 AND 5));", Token);
+        await scratch.ExecuteAsync(script, Token);
+        await using var session = await scratch.OpenAsync(Token);
+
+        Assert.Equal($"is_not_trusted: {untrusted}", await Read(session, "SELECT is_not_trusted FROM sys.check_constraints;"));
+    }
+
+    [Theory]
+    [InlineData("CREATE PROCEDURE dbo.load AS SET IMPLICIT_TRANSACTIONS ON; SELECT qty FROM dbo.crate;", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "True")]
+    [InlineData("CREATE PROCEDURE dbo.load AS ROLLBACK; BEGIN TRAN;", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; EXEC dbo.load; COMMIT;", "True")]
+    [InlineData("CREATE PROCEDURE dbo.load AS ROLLBACK TRAN s;", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; SAVE TRAN s; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; EXEC dbo.load; COMMIT;", "True")]
+    [InlineData("CREATE TRIGGER dbo.changed ON dbo.tray AFTER UPDATE AS ROLLBACK; BEGIN TRAN;", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; BEGIN TRAN; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL; UPDATE dbo.tray SET id = 2; COMMIT;", "True")]
+    [InlineData("CREATE PROCEDURE dbo.load AS INSERT dbo.crate VALUES (3);", "ALTER TABLE dbo.crate NOCHECK CONSTRAINT ALL; EXEC dbo.load; ALTER TABLE dbo.crate WITH CHECK CHECK CONSTRAINT ALL;", "False")]
+    public async Task A_procedure_or_a_trigger_can_undo_what_a_script_validated(string module, string script, string untrusted)
+    {
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE TABLE dbo.crate (qty int NOT NULL CONSTRAINT ck_crate CHECK (qty BETWEEN 1 AND 5)); CREATE TABLE dbo.tray (id int NOT NULL); INSERT dbo.tray VALUES (1);", Token);
+        await scratch.ExecuteAsync(module, Token);
+        await scratch.ExecuteAsync(script, Token);
+        await using var session = await scratch.OpenAsync(Token);
+
+        Assert.Equal($"is_not_trusted: {untrusted}", await Read(session, "SELECT is_not_trusted FROM sys.check_constraints;"));
+    }
+
     [Fact]
     public async Task A_security_policy_hides_a_row_a_guard_holds_once_another_session_takes_the_grant_away()
     {
