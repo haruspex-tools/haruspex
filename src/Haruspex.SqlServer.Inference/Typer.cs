@@ -106,8 +106,21 @@ internal sealed partial class Typer(
     public Value Return(ScalarExpression expression, IReadOnlyList<Parameter> parameters)
     {
         var names = NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters));
-        return Expression(expression, ReadScope.Statement(names, FlowState.Start([])));
+        var scope = ReadScope.Statement(names, FlowState.Start([]));
+        var value = Expression(expression, scope);
+        return MayLoseRow(expression, scope) is { } lost && value.Shape is not UnknownShape ? value.WithNullableBecause([.. value.NullableBecause, lost]) : value;
     }
+
+    /// <summary>
+    /// Why an expression read with no FROM may give nothing at all, whatever it is written to give: a scalar subquery in it, or a function it calls,
+    /// may lose the row it is read for (<see cref="LostRows"/>). Null when none may.
+    /// </summary>
+    internal IrNullReason? MayLoseRow(TSqlFragment expression, ReadScope scope) => summaries.LostRows.In(expression, scope.Bound.Names) switch
+    {
+        null => null,
+        FunctionCall call => new IrNullReason(IrNullRule.FunctionResult, At(call).ToString()),
+        var subquery => new IrNullReason(IrNullRule.EmptySubquery, At(subquery).ToString()),
+    };
 
     /// <summary>
     /// A procedure's declared parameters and their types. One a script changes after its definition keeps their names, defaults and

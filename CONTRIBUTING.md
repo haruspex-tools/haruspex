@@ -261,7 +261,7 @@ split into parts along the constructs it covers. The families today:
 | Refinement | `RefinementTests` | `RefinementObservationTests` | `tests/fixtures/refine` | "Refinement" |
 | Writes | `DmlTests` | `DmlObservationTests`, `DdlTriggerObservationTests` | `tests/fixtures/dml` | "DML", "Triggers", "Cursors" |
 | APPLY and views | `ApplyViewTests` | `ApplyViewObservationTests` | `tests/fixtures/apply` | "APPLY", "Views" |
-| PIVOT and UNPIVOT | `PivotTests` | `PivotObservationTests` | `tests/fixtures/pivots` | "PIVOT and UNPIVOT" |
+| PIVOT and UNPIVOT | `PivotTests`, `LostRowTests` | `PivotObservationTests`, `LostRowObservationTests` | `tests/fixtures/pivots` | "PIVOT and UNPIVOT" |
 | Expressions | `ExpressionTests`, with `LineContinuationTests` in `tests/Haruspex.Tests/Syntax` | `ExpressionObservationTests`, `BitwiseGridTests`, `OperatorGroupingObservationTests`, `LineContinuationObservationTests` | `tests/fixtures/tabs` | "Expressions", "Literals" |
 | Numbers | `NumericTests` | `NumericObservationTests`, `ArithmeticGridTests` | `tests/fixtures/ledger` | "Decimal arithmetic", "Numeric functions" |
 | Compound assignments | `CompoundAssignmentTests` | `CompoundAssignmentObservationTests`, `ColumnCompoundAssignmentObservationTests` | `tests/fixtures/flow` | "A compound assignment", [decision 0224](docs/decisions/0224-a-compound-assignment-is-its-operation-converted-to-the-variable-s-type.md), [decision 0227](docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md) |
