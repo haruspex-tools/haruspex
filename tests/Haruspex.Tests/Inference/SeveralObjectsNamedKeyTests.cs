@@ -40,6 +40,18 @@ public class SeveralObjectsNamedKeyTests
         GO
         CREATE FUNCTION shop.twice (@i int) RETURNS int AS BEGIN RETURN @i * 2; END
         GO
+        CREATE FUNCTION shop.look (@i int) RETURNS int AS BEGIN RETURN (SELECT i.qty FROM shop.item AS i WHERE i.id = @i); END
+        GO
+        CREATE VIEW shop.v_top AS SELECT TOP (9) i.id, i.qty FROM shop.item AS i ORDER BY i.qty;
+        GO
+        CREATE VIEW shop.v_offset AS SELECT i.id, i.qty FROM shop.item AS i ORDER BY i.qty OFFSET 1 ROWS;
+        GO
+        CREATE VIEW shop.v_over AS SELECT i.id, i.qty, SUM(i.qty) OVER (ORDER BY i.qty) AS total FROM shop.item AS i;
+        GO
+        CREATE VIEW shop.v_indexed WITH SCHEMABINDING AS SELECT p.a, p.b, p.n FROM shop.part AS p;
+        GO
+        CREATE UNIQUE CLUSTERED INDEX ix_indexed ON shop.v_indexed (a, b);
+        GO
         CREATE FUNCTION shop.same (@i int) RETURNS TABLE AS RETURN SELECT @i AS x;
         GO
         """;
@@ -189,7 +201,7 @@ public class SeveralObjectsNamedKeyTests
     [InlineData("SELECT d.qty FROM (SELECT l.id, a.qty FROM shop.line AS l JOIN shop.aged FOR SYSTEM_TIME AS OF '2026-01-01' AS a ON a.id = l.item_id) AS d WHERE d.id = @id", 0)]
     public void One_read_with_its_history_is_warned_of(string query, int warnings) => Assert.Equal(warnings, Warnings(query).Count);
 
-    // A scan may read the row twice (docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md), but the key is compared already, inside a name as outside one. HAR2111's page says so.
+    // A scan may read the row twice (docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md), but the key is compared already, inside a name as outside one. HAR2111's page lists every form.
     [Theory]
     [InlineData("SELECT i.qty FROM shop.item AS i WITH (FORCESCAN) WHERE i.id = @id")]
     [InlineData("SELECT d.qty FROM (SELECT i.id, i.qty FROM shop.item AS i WITH (FORCESCAN)) AS d WHERE d.id = @id")]
@@ -198,6 +210,16 @@ public class SeveralObjectsNamedKeyTests
     [InlineData("SELECT s.qty FROM shop.stored AS s WHERE s.code = @a AND EXISTS (SELECT 1 FROM shop.item)")]
     [InlineData("SELECT d.qty FROM (SELECT s.code, s.qty FROM shop.stored AS s) AS d WHERE d.code = @a AND EXISTS (SELECT 1 FROM shop.item)")]
     [InlineData("SELECT d.qty, (SELECT i.qty FROM shop.item AS i WHERE i.id = d.qty) AS other FROM (SELECT i.id, i.qty FROM shop.item AS i) AS d WHERE d.id = @id")]
+    [InlineData("SELECT v.qty FROM shop.v_top AS v WHERE v.id = @id")]
+    [InlineData("SELECT v.qty FROM shop.v_offset AS v WHERE v.id = @id")]
+    [InlineData("SELECT v.total FROM shop.v_over AS v WHERE v.id = @id")]
+    [InlineData("SELECT v.n FROM shop.v_indexed AS v WITH (NOEXPAND) WHERE v.a = @a AND v.b = @id")]
+    [InlineData("SELECT p.n FROM shop.part AS p WHERE p.a = @a AND p.b = @id AND EXISTS (SELECT 1 FROM shop.item)")]
+    [InlineData("SELECT l.n, i.qty FROM shop.line AS l JOIN shop.item AS i ON i.id = l.item_id WHERE l.id = @id")]
+    [InlineData("SELECT l.n, d.qty FROM shop.line AS l CROSS APPLY (SELECT i.qty FROM shop.item AS i WHERE i.id = l.item_id) AS d WHERE l.id = @id")]
+    [InlineData("SELECT l.n, (SELECT i.qty FROM shop.item AS i WHERE i.id = l.item_id) AS qty FROM shop.line AS l WHERE l.id = @id")]
+    [InlineData("SELECT l.id, (SELECT i.qty FROM shop.item AS i WHERE i.id = l.item_id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS item FROM shop.line AS l WHERE l.id = @id")]
+    [InlineData("SELECT l.n, shop.look(l.item_id) AS qty FROM shop.line AS l WHERE l.id = @id")]
     public void One_that_a_scan_may_read_twice_by_its_key_is_not_warned_of(string query) => Assert.Empty(Warnings(query));
 
     [Theory]

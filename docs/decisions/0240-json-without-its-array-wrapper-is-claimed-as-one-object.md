@@ -20,8 +20,10 @@ claim:
 
 - A whole key compared with `=` gets no warning though the table is read `WITH (NOLOCK)`, at `READ UNCOMMITTED` or `FOR SYSTEM_TIME AS OF`, in the query itself or in one it reads. Such a read can return a
   row twice, so the cardinality stays `many`, but the SQL already does what the warning would ask for.
-- Nor does it where SQL Server may read the table by a scan, which can return the row twice too ([decision 0242](0242-a-scan-can-repeat-or-miss-a-row.md)): under a hint that scans, in a
-  join by the key, or over a table with a columnstore index or an indexed view. Otherwise every object built from a join would be warned of, though the keys are all compared.
+- Nor does it where SQL Server may read the table by a scan, which can return the row twice too ([decision 0242](0242-a-scan-can-repeat-or-miss-a-row.md)): under a hint that scans; in a
+  join or an `APPLY` by the key; in a subquery whose key is compared with a column of the query around it; for a call of a scalar function that reads a table; through a view or
+  another name that has `TOP`, `OFFSET` or a window function; and over a table with a columnstore index or an indexed view. The warning is for a query whose author may have forgotten
+  a key. Given for every join, it would teach people to ignore it. The README's assumptions say what a scan may do.
 - The key may be compared with any expression that is one value for the whole query, such as `SCOPE_IDENTITY()` or `ISNULL(@id, 0)`, and with
   `IN (@id)`. The cardinality follows variables, literals and columns only. Either way the comparison has to leave the key as it is: a `varchar` key
   compared with an `int` can match several rows. Where the expression's type isn't known, a string key isn't taken to be fixed and any other
