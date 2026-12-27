@@ -18,6 +18,8 @@ public class RepeatedRowsTests
         GO
         CREATE VIEW dbo.with_qty AS SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = l.ref) AS qty FROM dbo.link AS l;
         GO
+        CREATE FUNCTION dbo.found (@c int) RETURNS TABLE AS RETURN SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c;
+        GO
         CREATE FUNCTION dbo.qty_of (@c int) RETURNS int AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @c); END;
         GO
         CREATE PROCEDURE dbo.inner_one @id int AS SELECT l.id, s.qty FROM dbo.link AS l LEFT JOIN dbo.stock AS s ON s.code = l.ref WHERE l.id = @id;
@@ -56,6 +58,19 @@ public class RepeatedRowsTests
 
         Assert.Single(Reasons(cte));
         Assert.Equal(Reasons(derived), Reasons(cte));
+    }
+
+    /// <summary>A hint on a CTE's name that scans costs the one row whatever the CTE looks it up through, there or in a CTE before it.</summary>
+    [Theory]
+    [InlineData("WITH c AS (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id)")]
+    [InlineData("WITH c AS (SELECT e.qty FROM dbo.every AS e WHERE e.code = @id)")]
+    [InlineData("WITH c AS (SELECT f.qty FROM dbo.found(@id) AS f)")]
+    [InlineData("WITH b AS (SELECT f.qty FROM dbo.found(@id) AS f), c AS (SELECT b.qty FROM b)")]
+    public void A_scan_hint_on_a_ctes_name_gets_the_note_whatever_the_cte_reads(string with)
+    {
+        Assert.Equal(["c WITH (FORCESCAN); | a hint has c read by a scan"], Notes($"{with} SELECT c.qty FROM\nc WITH (FORCESCAN);"));
+        Assert.Empty(Notes($"{with} SELECT c.qty FROM c;"));
+        Assert.Empty(Notes($"{with} SELECT c.qty FROM c WITH (NOLOCK);"));
     }
 
     [Fact]

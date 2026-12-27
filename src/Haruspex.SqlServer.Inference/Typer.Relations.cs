@@ -227,12 +227,23 @@ internal sealed partial class Typer
         {
             // Read here without a hint, and again for a hint on its name where a source has one (NamedRelation).
             var before = scope;
-            var relation = new NamedRelation(hint => Cte(cte, before.Under(hint)));
+            var relation = new NamedRelation(hint => Hinted(cte, before, hint));
             _ = relation.Values;
             scope = scope.Naming(cte.Symbol, relation);
         }
 
         return body(scope);
+    }
+
+    /// <summary>
+    /// What a CTE holds where its name has a hint. One that is scanned keeps the count of rows it would have if every key were
+    /// sought, which no scan changes, so that HAR2112 can say what the scan costs: an inline function in it is read under a scan
+    /// as one read uncommitted is, which takes that count away too.
+    /// </summary>
+    private LocalRelationValues Hinted(BoundCommonTable cte, ReadScope before, NameHint hint)
+    {
+        var holds = Cte(cte, before.Under(hint));
+        return hint.Scans ? holds with { SoughtRows = Cte(cte, before.Under(hint with { Scans = false })).SoughtRows } : holds;
     }
 
     /// <param name="bound">The CTE, bound.</param>
