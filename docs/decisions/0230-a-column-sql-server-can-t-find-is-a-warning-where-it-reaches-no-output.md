@@ -48,7 +48,9 @@ trigger they are tables that aren't there. All were observed (`A_trigger_of_any_
 `Inserted_and_deleted_have_the_columns_of_the_triggers_table`,
 `A_trigger_whose_statement_first_names_a_table_not_there_is_created_and_fails_when_it_fires`). The names are bound without
 following the body, so all of it is checked, a statement after `RETURN` or a call too, but nothing is said over a temporary table,
-whose columns only a walk knows.
+whose columns only a walk knows. `UPDATE(column)` anywhere else, in a DDL trigger, a procedure or a function, refuses the module for
+itself, and a missing column isn't reported, so nothing is said there (observed:
+`Update_of_a_column_outside_a_triggers_table_refuses_the_module_for_itself`).
 
 **Context.** Decision 0223 counts an unknown only where a claim in the output rests on it, so a column the server can't find
 in a `WHERE` printed nothing: every claim held, but the SQL can't run as written, and most such procedures are never created.

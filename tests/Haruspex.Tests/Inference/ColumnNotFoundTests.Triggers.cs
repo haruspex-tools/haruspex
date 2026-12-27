@@ -140,4 +140,24 @@ public partial class ColumnNotFoundTests
             "if it meets shop.later, which SQL Server may not have created, first in the statement",
             Said("CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS DELETE shop.later WHERE missing = 1;\nGO\nCREATE TABLE shop.later (id int NOT NULL);", "CREATE PROCEDURE shop.p AS CREATE TABLE shop.fresh (id int);"),
             StringComparison.Ordinal);
+
+    [Theory]
+    // UPDATE(column) outside a trigger on a table or view refuses the module for itself, wherever the column stands.
+    [InlineData("CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS IF NOT UPDATE(n) OR UPDATE(missing) DELETE shop.orders WHERE missing = 1;")]
+    [InlineData("CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS BEGIN DELETE shop.orders WHERE missing = 1; IF UPDATE(n) RETURN; END;")]
+    [InlineData("CREATE PROCEDURE shop.p2 AS IF UPDATE(n) DELETE shop.orders WHERE missing = 1;")]
+    [InlineData("CREATE PROCEDURE shop.p2 AS BEGIN DELETE shop.orders WHERE missing = 1; IF UPDATE(n) RETURN; END;")]
+    public void A_module_that_asks_what_changed_outside_a_tables_trigger_gives_no_warning(string module) =>
+        Assert.Empty(Warnings(Run("CREATE SCHEMA shop;", module, "CREATE PROCEDURE shop.p AS CREATE TABLE shop.fresh (id int);")));
+
+    [Fact]
+    public void One_that_asks_it_in_a_tables_trigger_is_still_warned_of() =>
+        Assert.Equal(AtCreate("no table in scope has the column missing"), Said(Trigger("IF UPDATE(qty) DELETE shop.orders WHERE missing = 1;"), Fires));
+
+    [Fact]
+    public void A_function_that_asks_it_may_not_be_there() =>
+        Assert.Contains(
+            "if it meets shop.asks, which SQL Server may not have created",
+            Said("CREATE FUNCTION shop.asks() RETURNS int AS BEGIN IF UPDATE(n) RETURN 1; RETURN 0; END;", "CREATE PROCEDURE shop.p AS DELETE shop.orders WHERE shop.asks() = 1 AND missing = 1;"),
+            StringComparison.Ordinal);
 }

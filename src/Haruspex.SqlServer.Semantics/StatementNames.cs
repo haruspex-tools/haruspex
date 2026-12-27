@@ -70,6 +70,27 @@ public static class StatementNames
         return finder.Found;
     }
 
+    /// <summary>
+    /// Whether a fragment calls <c>UPDATE(column)</c>, which only a trigger on a table or view may. Any other module is refused for the call
+    /// alone (140, or 1097 in a DDL trigger), and a column it can't find isn't reported (observed:
+    /// <c>Update_of_a_column_outside_a_triggers_table_refuses_the_module_for_itself</c>).
+    /// </summary>
+    /// <param name="fragment">A module's body, or a query file.</param>
+    public static bool AsksWhatChanged(TSqlFragment fragment)
+    {
+        ArgumentNullException.ThrowIfNull(fragment);
+        var finder = new UpdateCallFinder();
+        fragment.Accept(finder);
+        return finder.Found;
+    }
+
+    private sealed class UpdateCallFinder : TSqlFragmentVisitor
+    {
+        public bool Found { get; private set; }
+
+        public override void Visit(UpdateCall node) => Found = true;
+    }
+
     private static IEnumerable<ObjectName> Candidates(string? given, string name, string? schema) =>
         (given is not null ? [given] : new[] { schema, "dbo" }.OfType<string>()).Select(c => new ObjectName(c, name));
 

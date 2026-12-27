@@ -107,4 +107,15 @@ public partial class BindingObservationTests
     // The trigger is refused for what it is on before its body is bound.
     public async Task A_trigger_on_a_table_not_there_or_after_a_write_to_a_view_is_refused_for_that(string on) =>
         Assert.Equal("! 8197", await NotFound(TriggerOf($"obs_shop.t ON {on}", "DELETE obs_shop.orders WHERE missing = 1;"), [RenamingView, .. NotCreatedBeside]));
+
+    [Theory]
+    [InlineData("CREATE PROCEDURE obs_shop.p AS IF UPDATE(n) DELETE obs_shop.orders WHERE missing = 1;", "! 140")]
+    [InlineData("CREATE PROCEDURE obs_shop.p AS BEGIN DELETE obs_shop.orders WHERE missing = 1; IF UPDATE(n) RETURN; END;", "! 140")]
+    [InlineData("CREATE FUNCTION obs_shop.f() RETURNS int AS BEGIN IF UPDATE(n) RETURN (SELECT MAX(missing) FROM obs_shop.orders); RETURN 1; END;", "! 140")]
+    [InlineData("IF UPDATE(n) DELETE obs_shop.orders WHERE missing = 1;", "! 140")]
+    [InlineData("CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS IF NOT UPDATE(n) OR UPDATE(missing) DELETE obs_shop.orders WHERE missing = 1;", "! 1097")]
+    [InlineData("CREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS BEGIN DELETE obs_shop.orders WHERE missing = 1; IF UPDATE(n) RETURN; END;", "! 1097")]
+    [InlineData("CREATE TRIGGER obs_shop.t ON obs_shop.orders AFTER DELETE AS IF UPDATE(qty) DELETE obs_shop.orders WHERE missing = 1;", "! 207")]
+    public async Task Update_of_a_column_outside_a_triggers_table_refuses_the_module_for_itself(string module, string error) =>
+        Assert.Equal(error, await NotFound(module));
 }

@@ -476,7 +476,7 @@ internal sealed partial class NotFoundColumns(DatabaseModel model, Func<IReadOnl
 
     /// <summary>
     /// The scalar and multi-statement functions SQL Server may not have created for a column it can't find, or for a type, XML
-    /// schema collection or linked server it can't find: one whose T-SQL body names a column or such an object. Their bodies are
+    /// schema collection or linked server it can't find, or for calling <c>UPDATE(column)</c>: one whose T-SQL body names a column or such an object, or makes that call. Their bodies are
     /// not all read here (a scalar function's only where it may return JSON), so a column of one is not known to be there; a
     /// function that names none is created, as far as columns go.
     /// </summary>
@@ -484,7 +484,7 @@ internal sealed partial class NotFoundColumns(DatabaseModel model, Func<IReadOnl
         model.Functions
             .Select(f => (f.Name, Body: f switch { ScalarFunction scalar => scalar.Body, TableFunction table => table.Body, _ => null }))
             .Where(f => f.Body is SqlBody { Statements: var body }
-                && (StatementNames.NamesColumn(body) || StatementNames.Refusing(body, model, f.Name.Schema) is not null || LevelRefuses(body)))
+                && (StatementNames.NamesColumn(body) || StatementNames.Refusing(body, model, f.Name.Schema) is not null || StatementNames.AsksWhatChanged(body) || LevelRefuses(body)))
             .Select(f => f.Name.ToString());
 
     private string? Warning(SourceLocation at, Found column, Owner owner, HashSet<string> refused)
@@ -496,6 +496,10 @@ internal sealed partial class NotFoundColumns(DatabaseModel model, Func<IReadOnl
         // A type, XML schema collection or linked server SQL Server can't find refuses the module for itself, and its error may
         // come first, in this statement or another: nothing is said.
         if (owner.Body is { } body && StatementNames.Refusing(body, model, SchemaOf(owner)) is not null)
+            return null;
+
+        // So does UPDATE(column) outside a trigger on a table or view.
+        if (owner is { Module: not Trigger, Body: { } asking } && StatementNames.AsksWhatChanged(asking))
             return null;
 
         // So does a construct the declared level refuses at CREATE with an error of its own, a syntax error among them (decision
