@@ -170,7 +170,7 @@ internal static partial class ParameterReads
                     Add(Category.Conversion, conversion.By, name, new Candidate($"a string that doesn't convert to {name}", "\"x\""));
                 if (Dimensions(conversion) is { } n)
                 {
-                    foreach (var other in new[] { "[]", n == 1 ? "[0,0]" : "[0]" })
+                    foreach (var other in (string[])["[]", n == 1 ? "[0,0]" : "[0]", .. OtherLengths(steps, n)])
                         Add(Category.Conversion, conversion.By, name, new Candidate($"an array that doesn't hold {Numbers(n)}", other));
                 }
 
@@ -207,6 +207,16 @@ internal static partial class ParameterReads
         /// <summary>The dimensions of the vector column a conversion is to, or null for a column of any other type.</summary>
         private static int? Dimensions(Conversion conversion) =>
             conversion.Type is { Type.Family: TypeFamily.Vector, Scalar.Precision: var n } ? n : null;
+
+        /// <summary>
+        /// For each array the declaration allows where <paramref name="steps"/> lead, the smallest that doesn't hold <paramref name="n"/>
+        /// items: its least length, or one more than n where that is n. A vector column fails on any other length, whatever the items.
+        /// </summary>
+        private IEnumerable<string> OtherLengths(List<Step> steps, int n) =>
+            Arrays(At(steps))
+                .Select(a => a with { MinItems = (a.MinItems ?? 0) == n ? n + 1 : a.MinItems })
+                .Select(a => Smallest(a, 0) is ArrayJson array && array.Items.Count != n ? Write(array) : null)
+                .OfType<string>();
 
         private static string Numbers(int n) => n == 1 ? "1 number" : string.Create(CultureInfo.InvariantCulture, $"{n} numbers");
 
@@ -523,19 +533,25 @@ internal static partial class ParameterReads
         /// <summary>Whether every object the declaration allows at the key's parent is closed and lacks the key.</summary>
         private bool Closed(List<Step> steps)
         {
+            var key = ((KeyStep)steps[^1]).Name;
+            var objects = Flat(At(steps[..^1])).Where(t => t is IrRef or IrRecord or IrAnyJson).ToList();
+            return objects.Count > 0 && objects.All(t => t is IrRef r && declared.Types.GetValueOrDefault(r.Name) is { Open: false } o && o.Fields.All(f => f.Name != key));
+        }
+
+        /// <summary>What the declaration allows where <paramref name="steps"/> lead; a row is an array's item, or the object itself.</summary>
+        private List<IrType> At(List<Step> steps)
+        {
             List<IrType> types = [declared.Content];
-            for (var i = 0; i < steps.Count - 1; i++)
+            foreach (var step in steps)
             {
-                types = steps[i] switch
+                types = step switch
                 {
                     KeyStep { Name: var key } => [.. Objects(types, key).SelectMany(o => o.Key)],
                     _ => [.. Arrays(types).Select(a => a.Items), .. types],
                 };
             }
 
-            var key2 = ((KeyStep)steps[^1]).Name;
-            var objects = Flat(types).Where(t => t is IrRef or IrRecord or IrAnyJson).ToList();
-            return objects.Count > 0 && objects.All(t => t is IrRef r && declared.Types.GetValueOrDefault(r.Name) is { Open: false } o && o.Fields.All(f => f.Name != key2));
+            return types;
         }
 
         private static IEnumerable<IrType> Flat(IEnumerable<IrType> types) =>
@@ -584,6 +600,9 @@ internal static partial class ParameterReads
             ];
             return tries.Where(t => Survives(node, t)).Select(t => new RawJson(t)).FirstOrDefault();
         }
+
+        /// <summary>The most short items an array is filled with: more than any vector holds (3,996), so one declared for another vector is written whole.</summary>
+        private const int MostItems = 4000;
 
         /// <summary>An array of <paramref name="n"/> zeros, which a vector of as many dimensions takes.</summary>
         private static string Zeros(int n) => $"[{string.Join(',', Enumerable.Repeat('0', n))}]";
@@ -641,7 +660,7 @@ internal static partial class ParameterReads
                 case IrArray array:
                     if ((array.MinItems ?? 0) == 0)
                         return new ArrayJson([]);
-                    return Smallest(array.Items, depth + 1) is { } item ? new ArrayJson([.. Enumerable.Repeat(item, Math.Min(array.MinItems ?? 0, 5))]) : null;
+                    return Smallest(array.Items, depth + 1) is { } item ? new ArrayJson([.. Enumerable.Repeat(item, Math.Min(array.MinItems ?? 0, item is RawJson { Text.Length: <= 8 } ? MostItems : 5))]) : null;
                 case IrUnion union:
                     return union.Variants.Select(v => Smallest(v, depth + 1)).FirstOrDefault(v => v is not null);
                 case IrRecord or IrAnyJson:

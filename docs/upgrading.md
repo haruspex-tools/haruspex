@@ -361,7 +361,7 @@ examples of what 0.1.0 does, not all of it:
   objects at one path, was counted though the combined types have no such place. Where `check` prints or tests the count, expect the lower one: no unknown the types have is left out
   ([decision 0223](decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)).
 - **An array at a key that a `WITH` column of `vector(n)` reads**, as in `OPENJSON(@item) WITH (embedding vector(3))`, was refused, though SQL Server takes it.
-  From a string parameter the key now takes an array of n numbers or a string, and refuses a number or a boolean where the read is certain to run, since the call then fails.
+  From a string parameter the key now takes an array of n numbers or a string. It refuses a number or a boolean, which the column fails on, unless the read may not run and another read keeps it.
   From a `json` parameter it takes any value, but SQL Server 2025 RTM-CU10 fails on the array: make the parameter `nvarchar(max)`, or convert what `JSON_QUERY` gives
   ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 - **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
