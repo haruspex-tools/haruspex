@@ -31,5 +31,6 @@ and `OperandTypeObservationTests` compare haruspex's types and refusals with the
 
 **Consequences.** Such an expression changes type, or is typed where it was unknown. A module that uses such a column where SQL Server refuses a `NULL`
 written is refused, and named by [HAR2109](../diagnostics/HAR2109.md). Nothing is said of a refusal over a `PIVOT` or an `UNPIVOT`.
-Beside a group or an aggregate the column is refused where it stands alone, though a `NULL` written is taken there (8120, 8127), and nothing is said of it inside an expression
+Beside a group or an aggregate the column is refused where it stands alone in the select list (8120), though a `NULL` written is taken there, and in the `ORDER BY` (8127), where a
+`NULL` written is refused too (408). Nothing is said of it inside an expression
 ([decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)).
