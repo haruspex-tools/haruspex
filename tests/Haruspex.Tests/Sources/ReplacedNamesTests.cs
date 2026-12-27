@@ -269,6 +269,38 @@ public class ReplacedNamesTests
         Assert.Equal(isDoubted, InferProcedure.Infer("dbo.look", [read, .. scripts]).Unknowns.Count > 0);
     }
 
+    /// <summary>
+    /// A trigger's call of a procedure that another statement defines again isn't followed into the body that the model kept, since another may run: one that returns
+    /// rows, or changes the caller's temporary table.
+    /// </summary>
+    [Theory]
+    [InlineData("ALTER PROCEDURE dbo.h AS SELECT N'x' AS x;", "EXEC dbo.h;", true)]
+    [InlineData("ALTER PROCEDURE dbo.h AS SELECT N'x' AS x;", "EXEC h;", true)]
+    [InlineData("ALTER PROCEDURE dbo.h AS SELECT N'x' AS x;", "EXEC dbo.calls;", true)]
+    [InlineData("EXEC ('ALTER PROCEDURE dbo.h AS SELECT N''x'' AS x');", "EXEC dbo.h;", true)]
+    [InlineData("DROP PROCEDURE dbo.h;\nGO\nEXEC ('CREATE PROCEDURE dbo.h AS SELECT N''x'' AS x');", "EXEC dbo.h;", true)]
+    [InlineData("CREATE PROCEDURE dbo.again AS EXEC ('DROP PROCEDURE dbo.h'); EXEC ('CREATE PROCEDURE dbo.h AS SELECT N''x'' AS x');", "EXEC dbo.h;", true)]
+    [InlineData("ALTER PROCEDURE dbo.h AS ALTER TABLE #t ALTER COLUMN x nvarchar(9);", "EXEC dbo.h;", true)]
+    [InlineData("ALTER PROCEDURE dbo.h AS ALTER TABLE #t ALTER COLUMN x nvarchar(9);", "EXEC dbo.h WITH RESULT SETS NONE;", true)]
+    [InlineData("ALTER PROCEDURE dbo.h AS ALTER TABLE #t ALTER COLUMN x nvarchar(9);", "EXEC dbo.calls WITH RESULT SETS NONE;", true)]
+    [InlineData("DROP PROCEDURE dbo.h;\nGO\nEXEC ('CREATE PROCEDURE dbo.h AS ALTER TABLE #t ALTER COLUMN x nvarchar(9)');", "EXEC dbo.h;", true)]
+    [InlineData("DROP PROCEDURE dbo.h;\nGO\nEXEC ('CREATE PROCEDURE dbo.h AS ALTER TABLE #t ALTER COLUMN x nvarchar(9)');", "DECLARE @r table (x int); INSERT @r EXEC dbo.h;", true)]
+    [InlineData("DROP PROCEDURE dbo.other;", "EXEC dbo.h;", false)]
+    [InlineData("DROP PROCEDURE dbo.other;", "EXEC dbo.calls WITH RESULT SETS NONE;", false)]
+    public void A_triggers_call_of_a_procedure_defined_again_is_not_followed(string script, string call, bool isDoubted) =>
+        Assert.Equal(isDoubted, IsDoubted(
+            "SET NOCOUNT ON; CREATE TABLE #t (x int NOT NULL); INSERT #t VALUES (1); INSERT dbo.w VALUES (1); SELECT x FROM #t;",
+            ("a.sql", $"""
+                CREATE TABLE dbo.w (id int NOT NULL);
+                GO
+                CREATE PROCEDURE dbo.h AS SET NOCOUNT ON; DECLARE @i int = 1;
+                GO
+                CREATE PROCEDURE dbo.calls AS EXEC dbo.h;
+                GO
+                CREATE TRIGGER dbo.fired ON dbo.w AFTER INSERT AS {call}
+                """),
+            ("b.sql", script)));
+
     private const string Followed = "may make of dbo.p0, and changes dbo.k through the foreign key";
 
     /// <summary>The key stays with the table that a rename gives another name, and its action fires the child's trigger, whichever way the old name is written.</summary>

@@ -469,6 +469,9 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     {
         switch (binder.BindCall(execute))
         {
+            // Which of its bodies runs isn't known, and the one that isn't kept may return results.
+            case ProcedureCall { Procedure: { Redefinition: { } redefinition } callee }:
+                return $"calls {callee.Name} at {at}, which is not followed: {Redefinitions.Why(redefinition)}";
             case ProcedureCall { Procedure: var callee }:
                 if (!visited.Add(new CallVisit(callee.Name)))
                     return null;

@@ -355,7 +355,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
             {
                 switch (binder.BindCall(call))
                 {
-                    case ProcedureCall { Procedure: { Body: SqlBody called } callee }:
+                    case ProcedureCall { Procedure: { Redefinition: null, Body: SqlBody called } callee }:
                         if (followed.Add(callee.Name))
                             reading.Enqueue((called, callee.Span));
                         break;
