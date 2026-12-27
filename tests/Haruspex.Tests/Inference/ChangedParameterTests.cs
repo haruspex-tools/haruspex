@@ -118,6 +118,19 @@ public class ChangedParameterTests
         Assert.Equal([said], InferQuery.Module(dir.Path, Path.Combine(dir.Path, "db"), "sql").Parameters());
     }
 
+    /// <summary>Nothing declares the new name, so only the statement that gives it can be the reason.</summary>
+    [Theory]
+    [InlineData("SELECT dbo.high(@a) AS one;", "tall")]
+    [InlineData("SELECT t.n FROM dbo.high(@a) AS t;", "taller")]
+    [InlineData("EXEC dbo.high @a;", "graft")]
+    public void A_query_s_parameter_passed_to_a_name_a_rename_gives_is_put_down_to_the_rename(string query, string renamed)
+    {
+        var document = InferQuery.Infer($"{Callees}EXEC sp_rename 'dbo.{renamed}', 'high';\nGO\n", query);
+
+        Assert.Equal(["@a unknown"], document.Parameters());
+        Assert.Contains("sp_rename at ", Assert.Single(document.Unknowns, u => u.Path == "parameters.@a").Detail, StringComparison.Ordinal);
+    }
+
     /// <summary>Another database's function isn't the project's of the same schema and name, nor is a table a function.</summary>
     [Theory]
     [InlineData("SELECT t.n FROM other.dbo.taller(@a) AS t;")]
