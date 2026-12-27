@@ -47,4 +47,16 @@ public partial class RefusedObjectTests
         Assert.Empty(Refusals(outcome));
         Assert.Null(Object(outcome.Expected(), reader).Results);
     }
+
+    [Theory]
+    [InlineData("DELETE stock FROM shop.stock WHERE EXISTS (SELECT 1 FROM (SELECT 1 + 1) AS x);", true)]
+    [InlineData("UPDATE stock SET qty = 1 FROM shop.stock WHERE EXISTS (SELECT 1 FROM (SELECT 1 + 1) AS x);", true)]
+    // A source with an alias isn't known by its own name.
+    [InlineData("DELETE stock FROM shop.stock AS s WHERE EXISTS (SELECT 1 FROM (SELECT 1 + 1) AS x);", false)]
+    public void One_whose_target_is_a_sources_own_name_in_another_schema_is_warned_of(string body, bool warned)
+    {
+        var (outcome, _) = BodyIn("procedure", body, more: "CREATE SCHEMA shop;\nGO\nCREATE TABLE shop.stock (id int NOT NULL, qty int NULL);");
+
+        Assert.Equal(warned, Refusals(outcome).Count > 0);
+    }
 }

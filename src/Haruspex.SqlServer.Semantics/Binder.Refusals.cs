@@ -296,8 +296,8 @@ public sealed partial class Binder
                 continue;
             }
 
-            // An UPDATE's or DELETE's target that names a source of its own FROM by its alias writes that source.
-            if (named.Targets.TryGetValue(table, out var from) && DmlTarget.IsAliasIn(from, table, Model.Names))
+            // An UPDATE's or DELETE's target that names a source of its own FROM writes that source.
+            if (named.Targets.TryGetValue(table, out var from) && DmlTarget.IsSourceOf(from, table, Model.Names))
                 continue;
 
             if (trigger is not null && IsOnePart(name) && name.BaseIdentifier.Value is var pseudo
@@ -447,7 +447,7 @@ public sealed partial class Binder
 
         public bool Unmodelled { get; private set; }
 
-        /// <summary>Each UPDATE's or DELETE's target, with its FROM, a source of which it may name by its alias.</summary>
+        /// <summary>Each UPDATE's or DELETE's target, with its FROM, a source of which it may name.</summary>
         public Dictionary<TableReference, FromClause?> Targets { get; } = new(ReferenceEqualityComparer.Instance);
 
         public override void Visit(UpdateSpecification node) => Targets[node.Target] = node.FromClause;

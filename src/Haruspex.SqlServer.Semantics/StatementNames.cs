@@ -17,7 +17,7 @@ public static class StatementNames
     /// among them, as SQL Server defers a statement that calls one it can't find (error 4121), as it does for a table. A call on a
     /// column (<c>o.doc.value(…)</c>, whose first part is a source's name or alias) calls a method, and names no object. A CTE's
     /// name is left out, and so is an INSERT's target, which the server binds after the rows it inserts, and an UPDATE's or DELETE's
-    /// target that is an alias of its own FROM. A name without a schema
+    /// target that is a source of its own FROM. A name without a schema
     /// is looked for in <paramref name="schema"/> and then in <c>dbo</c>. A built-in rowset function is among them too, as
     /// <see cref="WrittenObjectKind.BuiltIn"/>: a level that lacks it takes it for a function it can't find.
     /// </summary>
@@ -238,10 +238,10 @@ public static class StatementNames
 
         public override void Visit(DeleteSpecification node) => Target(node.Target, node.FromClause);
 
-        /// <summary>A target that is an alias names no object of its own. A MERGE's is never one.</summary>
+        /// <summary>A target that is a source of its write's FROM names no other object. A MERGE's is never one.</summary>
         private void Target(TableReference target, FromClause? from)
         {
-            if (DmlTarget.IsAliasIn(from, target, collation))
+            if (DmlTarget.IsSourceOf(from, target, collation))
                 targets.Add(target);
         }
 

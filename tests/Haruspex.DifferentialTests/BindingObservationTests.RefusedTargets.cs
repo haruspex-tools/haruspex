@@ -1,7 +1,7 @@
 namespace Haruspex.DifferentialTests;
 
-// Which aliases an UPDATE's or DELETE's target may be, by whether the server goes on to the error in the statement's WHERE (8155) or defers the
-// statement for a table that isn't there. HAR2109 and HAR2110 both follow it (DmlTarget.IsAliasIn).
+// Which sources an UPDATE's or DELETE's target may be, by whether the server goes on to the error in the statement's WHERE (8155) or defers the
+// statement for a table that isn't there. HAR2109 and HAR2110 both follow it (DmlTarget.IsSourceOf).
 public partial class BindingObservationTests
 {
     [Theory]
@@ -43,4 +43,21 @@ public partial class BindingObservationTests
         Assert.Equal("", await NotFound("SELECT 1 AS created WHERE 1 = 0;", procedure));
         Assert.Equal("! 208", await NotFound("EXEC obs_shop.p;", procedure));
     }
+
+    [Theory]
+    // A source without an alias is known by its own name, whatever its schema, though the procedure's schema and dbo have no such table.
+    [InlineData("UPDATE orders SET qty = 1 FROM obs_shop.orders WHERE missing = 1;", "! 207")]
+    [InlineData("DELETE orders FROM obs_shop.orders WHERE missing = 1;", "! 207")]
+    [InlineData("DELETE orders FROM obs_shop.lines AS l JOIN obs_shop.orders ON orders.missing = l.id;", "! 207")]
+    [InlineData("DELETE orders FROM (obs_shop.lines AS l CROSS JOIN obs_shop.orders) WHERE missing = 1;", "! 207")]
+    [InlineData("DELETE of_orders FROM obs_shop.of_orders() WHERE missing = 1;", "! 207")]
+    // With an alias it isn't, nor inside an APPLY's query, and a schema on the target looks for that object.
+    [InlineData("UPDATE orders SET qty = 1 FROM obs_shop.orders AS o WHERE missing = 1;", "")]
+    [InlineData("DELETE orders FROM obs_shop.orders AS o WHERE missing = 1;", "")]
+    [InlineData("DELETE orders FROM obs_shop.lines AS l CROSS APPLY (SELECT id FROM obs_shop.orders) AS d WHERE missing = 1;", "")]
+    [InlineData("DELETE dbo.orders FROM obs_shop.orders WHERE missing = 1;", "")]
+    public async Task A_target_that_is_a_source_s_own_name_is_that_source(string body, string created) =>
+        Assert.Equal(
+            created,
+            await NotFound($"CREATE PROCEDURE dbo.p AS {body}", "CREATE FUNCTION obs_shop.of_orders() RETURNS TABLE AS RETURN SELECT id, qty FROM obs_shop.orders;"));
 }

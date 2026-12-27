@@ -241,6 +241,34 @@ public partial class ColumnNotFoundTests
         Assert.Equal("SQL Server refuses to create the procedure shop.p: the table shop.orders has no column missing (error 207).", Assert.Single(Warnings(Run($"CREATE PROCEDURE shop.p AS {body}"))).Message);
 
     [Theory]
+    // Or its own name, where it has no alias, though the procedure's schema has no such table.
+    [InlineData("UPDATE orders SET qty = 1 FROM shop.orders WHERE orders.missing = 1;")]
+    [InlineData("DELETE orders FROM shop.orders WHERE orders.missing = 1;")]
+    [InlineData("DELETE orders FROM shop.lines AS l JOIN shop.orders ON orders.missing = l.id;")]
+    [InlineData("DELETE of_orders FROM shop.of_orders() CROSS JOIN shop.orders AS o WHERE o.missing = 1;")]
+    public void Nor_is_one_that_is_a_source_of_its_from_in_another_schema(string body) =>
+        Assert.Equal(
+            "SQL Server refuses to create the procedure dbo.p: the table shop.orders has no column missing (error 207).",
+            Assert.Single(Warnings(Run("CREATE SCHEMA shop;", "CREATE FUNCTION shop.of_orders() RETURNS TABLE AS RETURN SELECT id, qty FROM shop.orders;", $"CREATE PROCEDURE dbo.p AS {body}"))).Message);
+
+    [Theory]
+    // A source with an alias isn't known by its own name.
+    [InlineData("DELETE orders FROM shop.orders AS o WHERE o.missing = 1;")]
+    [InlineData("UPDATE orders SET qty = 1 FROM shop.orders AS o WHERE o.missing = 1;")]
+    public void One_that_is_the_name_of_a_source_with_an_alias_may_not_be_there(string body) =>
+        Assert.Contains(
+            "if it meets orders, which the project doesn't define, first",
+            Assert.Single(Warnings(Run("CREATE SCHEMA shop;", $"CREATE PROCEDURE dbo.p AS {body}"))).Message,
+            StringComparison.Ordinal);
+
+    [Fact]
+    public void So_a_statement_over_a_temporary_table_that_writes_a_source_by_its_own_name_fails_when_it_runs() =>
+        Assert.StartsWith(
+            "SQL Server refuses this statement of the procedure dbo.p when it runs: #h has no column missing (error 207).",
+            Assert.Single(Warnings(Run("CREATE SCHEMA shop;", "CREATE PROCEDURE dbo.p AS BEGIN CREATE TABLE #h (id int); DELETE orders FROM shop.orders JOIN #h AS h ON h.missing = orders.id; END;"))).Message,
+            StringComparison.Ordinal);
+
+    [Theory]
     [InlineData("UPDATE t SET n = 1 FROM #t AS t WHERE missing = 1;")]
     [InlineData("DELETE t FROM #t AS t WHERE missing = 1;")]
     [InlineData("DELETE t FROM shop.orders AS o JOIN #t AS t ON t.missing = o.id;")]
