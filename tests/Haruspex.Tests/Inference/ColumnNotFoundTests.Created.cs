@@ -107,6 +107,15 @@ public partial class ColumnNotFoundTests
             "SQL Server refuses to create the procedure shop.p: no table in scope has the column missing (error 207).",
             Said("CREATE TYPE shop.code FROM int NOT NULL;", $"CREATE PROCEDURE shop.p AS BEGIN {declares} SELECT id FROM shop.orders WHERE missing = 1; END;"));
 
+    [Theory]
+    // It is the type of the module's schema, not dbo's.
+    [InlineData("CREATE TYPE shop.code FROM int NOT NULL;\nGO\nCREATE TYPE dbo.code FROM varchar(9000);", ".")]
+    [InlineData("CREATE TYPE dbo.code FROM int NOT NULL;\nGO\nCREATE TYPE shop.code FROM varchar(9000);", ", or, if it meets code, which SQL Server may not have created, first and can't find it, for that.")]
+    public void A_type_named_without_its_schema_is_the_one_of_the_modules_schema(string types, string ends) =>
+        Assert.Equal(
+            $"SQL Server refuses to create the procedure shop.p: no table in scope has the column missing (error 207){ends}",
+            Said($"CREATE SCHEMA shop;\nGO\n{types}", "CREATE PROCEDURE shop.p AS BEGIN DECLARE @c code; SELECT id FROM shop.orders WHERE missing = 1; END;"));
+
     [Fact]
     public void A_query_file_that_names_a_type_the_server_refuses_without_its_schema_is_refused_for_the_column_or_for_that() =>
         Assert.Equal(
