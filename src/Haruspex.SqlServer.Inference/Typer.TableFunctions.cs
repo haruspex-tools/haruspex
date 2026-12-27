@@ -197,6 +197,7 @@ internal sealed partial class Typer
                     {
                         Rows = r.Rows,
                         CommittedRows = r.CommittedRows,
+                        CommittedKeys = r.CommittedKeys,
                         SoughtRows = r.SoughtRows,
                         KeylessRows = r.KeylessRows,
 
@@ -207,7 +208,6 @@ internal sealed partial class Typer
                         AtLeastOne = r.AtLeastOne,
                         Keys = Keys(query, r, scope, ReferenceEquals(r, row) ? CountedAs.Claimed : CountedAs.Plain),
                         SoughtKeys = Keys(query, r, scope, CountedAs.Sought),
-                        CommittedKeys = Keys(query, r, scope, CountedAs.Committed),
                     })
                     : Unlisted(function.Name.ToString(), row, at);
             },

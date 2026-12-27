@@ -88,7 +88,7 @@ internal sealed partial class Typer
 
         return state.Temp(name) switch
         {
-            KnownTable known => new LocalRelationValues([.. known.Columns.Select(c => c.Name)], [.. known.Columns.Select(c => c.Read)], null) { Widths = [.. known.Columns.Select(c => c.Widths)], Keys = [.. TemporaryKeys(known)] },
+            KnownTable known => new LocalRelationValues([.. known.Columns.Select(c => c.Name)], [.. known.Columns.Select(c => c.Read)], null) { Widths = [.. known.Columns.Select(c => c.Widths)], Keys = [.. TemporaryKeys(known)], CommittedRows = known.Held.AsRead() },
             UnknownTable unknown => LocalRelationValues.Unknown(unknown.Why),
             AbsentTable absent => LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.UnresolvedTable, $"{name} was dropped at {absent.At}, so it is not there to read.", absent.At)),
 
@@ -125,6 +125,7 @@ internal sealed partial class Typer
     private static LocalRelationValues AsWritten(LocalName name, LocalRelationValues declared, FlowState state, DeclaredTable table) =>
         declared is not { Names: { } columns, Values: { } values } ? declared : declared with
         {
+            CommittedRows = state.HeldBy(name).AsRead(),
             Values = [.. columns.Select((c, i) =>
             {
                 var key = new ColumnSlot(name, c);
@@ -342,6 +343,7 @@ internal sealed partial class Typer
                     {
                         Rows = r.Rows,
                         CommittedRows = r.CommittedRows,
+                        CommittedKeys = r.CommittedKeys,
                         SoughtRows = r.SoughtRows,
                         KeylessRows = r.KeylessRows,
                         KeylessRowsForEachRow = r.KeylessRowsForEachRow,
@@ -350,7 +352,6 @@ internal sealed partial class Typer
                         AtLeastOne = r.AtLeastOne,
                         Keys = Keys(query, r, scope, ReferenceEquals(r, row) ? CountedAs.Claimed : CountedAs.Plain),
                         SoughtKeys = Keys(query, r, scope, CountedAs.Sought),
-                        CommittedKeys = Keys(query, r, scope, CountedAs.Committed),
 
                         // The view's own description of a column replaces the one it keeps from the table underneath.
                         Descriptions = relation.Names is { } names
@@ -404,22 +405,16 @@ internal sealed partial class Typer
     /// <param name="query">The view's query.</param>
     /// <param name="row">Its row.</param>
     /// <param name="scope">Its scope.</param>
-    /// <param name="counted">
-    /// What to take the server to do with a key: for <see cref="CountedAs.Sought"/>, the keys it would have if no scan repeated a row; for <see cref="CountedAs.Committed"/>,
-    /// if every row were read committed too, and once <c>AS OF</c> a time.
-    /// </param>
+    /// <param name="counted">What to take the server to do with a key: for <see cref="CountedAs.Sought"/>, the keys it would have if no scan repeated a row.</param>
     private List<RelationKey> ViewKeys(QuerySpecification query, Row row, ReadScope scope, CountedAs counted)
     {
-        var committed = counted == CountedAs.Committed;
-        var sought = committed || counted == CountedAs.Sought;
+        var sought = counted == CountedAs.Sought;
 
-        // What reads a view FOR SYSTEM_TIME takes no key from it by its own rule (Cardinality.Fixed), for the advice too.
         // A view under a hint that scans is read as one read uncommitted is; what reads a view uncommitted takes no key from it, sought or not.
         if (query.GroupByClause is not null
-            || (!committed && BodyRead.History)
+            || BodyRead.History
             || (!sought && (MayRepeat(scope) || row.Repeated))
-            || row.Sources is not [{ Target: TableTarget { Table: var table }, Optional: null } source]
-            || (committed ? source.HasVersions : source.History || source.Uncommitted)
+            || row.Sources is not [{ Target: TableTarget { Table: var table }, Optional: null, History: false, Uncommitted: false } source]
             || (!sought && (Cardinality.IsScanned(source, scope) || (ReadInItsOwnOrder(query) && Cardinality.RowsMayMove(source, scope.State)))))
         {
             return [];

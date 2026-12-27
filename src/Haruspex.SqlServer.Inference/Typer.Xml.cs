@@ -181,7 +181,7 @@ internal sealed partial class Typer
     }
 
     /// <summary>A column reference of the parts of a method's target, placed where they are, so it binds and is located as written.</summary>
-    private static ColumnReferenceExpression? AsColumn(MultiPartIdentifier parts)
+    internal static ColumnReferenceExpression? AsColumn(MultiPartIdentifier parts)
     {
         if (parts.Identifiers.Count is < 1 or > 4)
             return null;

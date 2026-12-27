@@ -138,6 +138,7 @@ A few words have a fixed meaning everywhere in the documentation.
 | [Why a type is what it is](reasons/README.md) | Every reason the IR gives for a type, a null rule, an unknown reason or a cardinality, with a page each: what it means, and the test it rests on. |
 | [What each construct gives in the IR](ir-by-construct.md) | For each T-SQL construct, the null reasons, facets, unknown reasons and nodes it writes in the IR. |
 | [XML values](xml-values.md) | How `xml` values, their methods, `FOR XML`, `OPENXML` and schema collections are typed, and the observations each rule rests on. |
+| [JSON that may be several objects](json-of-several-objects.md) | When JSON without its array wrapper is warned of as more than one object, and how its rows are counted. |
 | [Session values](session-values.md) | How the values a call reads from its session, its database or its server are typed, and the observations each rule rests on. |
 | [JSON assembled as text](json-assembled-as-text.md) | How JSON that code builds by joining strings is typed, and where it is unknown. |
 | [What haruspex models](coverage.md) | Every T-SQL construct and built-in function, and what haruspex does with each; written by a test. |

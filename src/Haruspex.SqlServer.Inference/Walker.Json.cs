@@ -107,8 +107,10 @@ internal sealed partial class Walker
     /// </summary>
     /// <param name="how">How the statement writes it, when its values are not read.</param>
     /// <param name="received">Whether the rows are <c>INSERT … EXEC</c>'s (<see cref="Written"/>).</param>
-    private FlowState TableVariableWritten(FlowState state, LocalName name, List<int>? targets, IReadOnlyList<IReadOnlyList<Value>>? rows, IReadOnlyList<IReadOnlyList<ScalarExpression?>>? expressions, SourceLocation at, string how = "by a statement whose values are not read", bool received = false)
+    /// <param name="count">How many rows there are; any number when the statement doesn't count them.</param>
+    private FlowState TableVariableWritten(FlowState state, LocalName name, List<int>? targets, IReadOnlyList<IReadOnlyList<Value>>? rows, IReadOnlyList<IReadOnlyList<ScalarExpression?>>? expressions, SourceLocation at, string how = "by a statement whose values are not read", bool received = false, HeldRows count = HeldRows.Many)
     {
+        state = state.WithInserted(name, count);
         if (names.TableVariable(name) is not { Declaration: { } table, Columns: { } columns })
             return state;
         foreach (var (position, key) in TracedColumns(state, name, columns).ToList())
@@ -155,8 +157,8 @@ internal sealed partial class Walker
         var targets = spec.InsertSource is ValuesInsertSource { IsDefaultValues: true } ? [] : TableVariableTargets(name, spec.Columns);
         if (targets is null)
             return TableVariableWritten(state, name, null, null, null, at);
-        var rows = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, targets.Count, at, scope), why => [[.. targets.Select(_ => Value.Unknown(why))]]);
-        return TableVariableWritten(state, name, rows is null ? null : targets, rows, rows is null ? null : InsertedExpressions(spec.InsertSource, rows), at);
+        var (rows, count) = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, targets.Count, at, scope), why => ([[.. targets.Select(_ => Value.Unknown(why))]], HeldRows.Many));
+        return TableVariableWritten(state, name, rows is null ? null : targets, rows, rows is null ? null : InsertedExpressions(spec.InsertSource, rows), at, count: count);
     }
 
     /// <summary>

@@ -15,19 +15,33 @@ any schema is applied. Readers in SQL are the exception. `json_query` and `OPENJ
 error, and `json_value` reads the first alone. What they give is still an object of the claimed type, so the types hold, but rows are lost.
 That is why the warning speaks of each reader in words of its own.
 
-**What counts as one row.** What the result's cardinality counts, with four differences, each of which leaves a warning out and changes no
+**What counts as one row.** What the result's cardinality counts, with seven differences, each of which leaves a warning out and changes no
 claim:
 
 - A whole key compared with `=` gets no warning though the table is read `WITH (NOLOCK)`, at `READ UNCOMMITTED` or `FOR SYSTEM_TIME AS OF`, in the query itself or in one it reads. Such a read can return a
   row twice, so the cardinality stays `many`, but the SQL already does what the warning would ask for.
+- Nor does it where SQL Server may read the table by a scan, which can return the row twice too ([decision 0242](0242-a-scan-can-repeat-or-miss-a-row.md)): under a hint that scans; in a
+  join or an `APPLY` by the key; in a subquery whose key is compared with a column of the query around it; for a call of a scalar function that reads a table; through a view or
+  another name that has `TOP`, `OFFSET` or a window function; and over a table with a columnstore index or an indexed view. The warning is for a query whose author may have forgotten
+  a key. Given for every join, it would teach people to ignore it. The README's assumptions say what a scan may do.
 - The key may be compared with any expression that is one value for the whole query, such as `SCOPE_IDENTITY()` or `ISNULL(@id, 0)`, and with
   `IN (@id)`. The cardinality follows variables, literals and columns only. Either way the comparison has to leave the key as it is: a `varchar` key
   compared with an `int` can match several rows. Where the expression's type isn't known, a string key isn't taken to be fixed and any other
   is, so a warning can be missing for a `float`.
 - A CTE whose query returns one row at most is one row here. The cardinality of a query over a CTE is still `many`, which claims less.
+- A derived table, CTE, view or inline function has a key that a comparison outside it can fix: a key of one table inside it, where each row of
+  that table meets one row at most of the others, or the columns of a plain `GROUP BY`. The cardinality takes a key only through a view or
+  an inline function that reads one table.
+- A temporary table or table variable that one statement filled, with one row at most, is one row. The cardinality of a query over it is `many`
+  unless a key is fixed.
 - Under `AUTO` only the outermost table has to be one row, since the others' rows nest inside its object. That needs a column of another
   table in the select list: an expression over one nests nothing. The outermost table has to be one row for the
   whole result: a table on the optional side of an outer join, or one that `CROSS APPLY` reads for each outer row, gives several objects.
+
+**A filtered unique index is not one row.** A query that compares the index's columns and repeats its filter still gets the warning. The index
+allows one such row at a time, but a read isn't one moment. With no hint, a query returned two rows when one left the filter and another entered it
+during the read (observed: `A_filtered_unique_index_s_one_row_is_read_as_two_when_another_row_takes_its_place`). A read `WITH (NOLOCK)` can
+repeat a row too, and so can a scan, and neither gets a warning, but there a whole key is compared, which the warning would ask for. Here none is.
 
 **Where nothing is said.** Where the text is a part of an array: `'[' + @rows + ']'` is an array of every row. The literals before the text decide:
 an open `[` is an array, and an open `{`, a key's colon or no bracket at all isn't, so `N'{"item":' + @row + N'}'` is warned of. After a value

@@ -198,7 +198,7 @@ public sealed partial class Binder
             case SchemaObjectFunctionTableReference call:
             {
                 // x.nodes('path') AS t(c) is XML's, not a function: a function takes no column list (317), and nodes() needs one.
-                if (call.Columns.Count > 0 && XmlMethods.Named(call.SchemaObject.BaseIdentifier.Value) == XmlMethod.Nodes && NodesTarget(call.SchemaObject) is { } target)
+                if (XmlNodesCall.TargetOf(call) is { } target)
                     return (call.Alias?.Value, Nodes(adding, call, target, call.Parameters, call.Columns));
 
                 // sys.fn_my_permissions and the other system rowsets, the server's own with or without sys.
@@ -274,33 +274,6 @@ public sealed partial class Binder
     /// <summary>XML's <c>nodes()</c>, read in the scope beyond it, as any call in FROM is; one column, named by its column list.</summary>
     private static XmlNodesCall Nodes(Adding adding, TableReference call, ScalarExpression target, IList<ScalarExpression> path, IList<Identifier> columns) =>
         new(call, target, [.. path], QueryScope.Empty(adding.Outer, adding.Names), columns.Count == 1 ? [columns[0].Value] : null);
-
-    /// <summary>
-    /// The column <c>nodes()</c> is called on, made of the parts of the name before it (<c>x</c>, <c>o.x</c>, <c>dbo.o.x</c>),
-    /// placed where they are so that it binds and is located as written; null when there are none, or more than a column has.
-    /// </summary>
-    private static ColumnReferenceExpression? NodesTarget(SchemaObjectName name)
-    {
-        var parts = name.Identifiers.Take(name.Identifiers.Count - 1).ToList();
-        if (parts.Count is < 1 or > 3)
-            return null;
-        var identifier = new MultiPartIdentifier
-        {
-            FirstTokenIndex = parts[0].FirstTokenIndex,
-            LastTokenIndex = parts[^1].LastTokenIndex,
-            ScriptTokenStream = name.ScriptTokenStream,
-        };
-        foreach (var part in parts)
-            identifier.Identifiers.Add(part);
-        return new ColumnReferenceExpression
-        {
-            ColumnType = ColumnType.Regular,
-            MultiPartIdentifier = identifier,
-            FirstTokenIndex = identifier.FirstTokenIndex,
-            LastTokenIndex = identifier.LastTokenIndex,
-            ScriptTokenStream = name.ScriptTokenStream,
-        };
-    }
 
     /// <summary>A source's optional side, from the location of the outermost one it is inside and how it came about.</summary>
     private static OptionalSide? Optional(SourceLocation? optionalSideOf, OptionalSideKind side) =>
