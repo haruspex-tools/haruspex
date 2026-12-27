@@ -54,7 +54,7 @@ public static partial class IrFit
         /// difference is. Where the baseline's content is declared and the candidate's inferred (<c>notShown</c>), no witness is shown
         /// to run on the baseline, so each is said as undecided, not refused.
         /// </summary>
-        private sealed class ContentWalk(
+        private sealed partial class ContentWalk(
             ObjectWalk walk, IrPathSegment[] root, (IrType Type, IrDocument Document) given, (IrType Type, IrDocument Document) taken,
             bool notShown, bool declared, IrType givenSql, IrType takenSql)
         {
@@ -111,7 +111,7 @@ public static partial class IrFit
             public void Judge()
             {
                 var found = new Findings();
-                Judge(given.Type, taken.Type, new Place([], v => v, 0), found);
+                Judge(given.Type, taken.Type, new Place([], v => v, 0), found, [], []);
                 foreach (var f in found.Witnessed)
                     Say(f);
                 foreach (var (path, why) in found.Undecided)
@@ -152,13 +152,14 @@ public static partial class IrFit
 
             // ---- the walk --------------------------------------------------------------------------------------------------
 
-            private void Judge(IrType sent, IrType takes, Place place, Findings into)
+            private void Judge(IrType sent, IrType takes, Place place, Findings into, EquatableArray<IrKeyRead> readsBefore, EquatableArray<IrKeyRead> reads)
             {
-                var outer = converting;
+                var outer = (converting, wasRead, nowRead);
+                (wasRead, nowRead) = (readsBefore, reads);
                 converting = Flatten(sent).Any(v => v is IrScalar { Kind: IrScalarKind.Number }) && !Flatten(sent).Any(v => v is IrScalar { Kind: IrScalarKind.Boolean });
                 foreach (var variant in Expand(sent))
-                    One(variant, takes, place, into);
-                converting = outer;
+                    One(variant, takes, place, into, reads);
+                (converting, wasRead, nowRead) = outer;
             }
 
             /// <summary>
@@ -168,11 +169,11 @@ public static partial class IrFit
             /// </summary>
             private bool converting;
 
-            /// <summary>One variant of what is sent against everything the procedure takes at the place.</summary>
-            private void One(IrType sent, IrType takes, Place place, Findings into)
+            /// <summary>One variant of what is sent against everything the procedure takes at the place, whose value it reads as <paramref name="reads"/> say, where they are given.</summary>
+            private void One(IrType sent, IrType takes, Place place, Findings into, EquatableArray<IrKeyRead> reads)
             {
                 proving.Clear();
-                if (Included(sent, takes))
+                if (Included(sent, takes, reads))
                     return;
                 if (place.Depth > Deepest)
                 {
@@ -195,7 +196,7 @@ public static partial class IrFit
                 var trials = alike.Select(t =>
                 {
                     var trial = new Findings();
-                    Pair(sent, t, takes, place, trial, read);
+                    Pair(sent, t, takes, place, trial, read, reads);
                     return trial;
                 }).ToList();
                 if (trials.Any(t => t.Witnessed.Count > 0))
@@ -220,7 +221,7 @@ public static partial class IrFit
             private bool Kind(IrType sent, IrType takes, Place place, Findings into)
             {
                 var repair = Filler(takes, c);
-                foreach (var w in Candidates(sent, b).Where(w => Admits(w, sent, b) == IrJsonAnswer.Yes && Admits(w, takes, c) == IrJsonAnswer.No))
+                foreach (var w in Candidates(sent, b).Where(w => Admits(w, sent, b) == IrJsonAnswer.Yes && Admits(w, takes, c) == IrJsonAnswer.No && WasKept(w)))
                 {
                     if (Offer(into, Cause.Narrowed, IrChangeKind.TypeChanged, place.Path, Claim(sent), Claim(takes), place.Embed(w), repair is null ? null : place.Embed(repair), Shape(sent) is Form.Object or Form.Array ? Shape(sent) : Form.Other))
                         return true;
@@ -229,7 +230,7 @@ public static partial class IrFit
                 return false;
             }
 
-            private void Pair(IrType sent, IrType takes, IrType all, Place place, Findings into, IReadOnlySet<string> read)
+            private void Pair(IrType sent, IrType takes, IrType all, Place place, Findings into, IReadOnlySet<string> read, EquatableArray<IrKeyRead> reads)
             {
                 switch (sent, takes)
                 {
@@ -237,7 +238,7 @@ public static partial class IrFit
                         Arrays(s, t, place, into);
                         break;
                     case (IrScalar s, IrScalar t):
-                        Scalars(s, t, all, place, into);
+                        Scalars(s, t, all, place, into, reads);
                         break;
                     case (IrRef or IrRecord, IrRef or IrRecord):
                         Objects(sent, takes, place, into, read);
@@ -324,6 +325,15 @@ public static partial class IrFit
                     var nullable = bk[key] is { } h ? h.Nullable : bk.Other is not null && bk.OtherNullable;
                     if (!nullable)
                         continue;
+
+                    // A strict read of the baseline's may have failed on null too, where none is certain to run: any WITH column's of a json parameter, and
+                    // from a string one that goes on below the key or reads it as rows. A string's strict read of a plain value gives NULL (0181).
+                    if (bk[key] is { MayBeRequired: true } may && (givenSql is IrJsonText { Content: null } or IrScalar { Sql: "json" } || !(may.Type is IrScalar || (may.Type is IrUnion union && union.Variants.All(v => v is IrScalar)))))
+                    {
+                        into.Undecided.Add(([.. place.Path, new IrPathKey(key)], "a strict read the baseline's procedure makes may fail on null at the key, where none is certain to run, so it isn't shown that it took null"));
+                        continue;
+                    }
+
                     var others = entries.Where(e => e.Key != key).ToList();
                     var repair = Both(bk, ck, key);
                     Offer(into, Cause.Narrowed, IrChangeKind.BecameNonNull, [.. place.Path, new IrPathKey(key)], null, null,
@@ -352,13 +362,16 @@ public static partial class IrFit
                     if (sentThere is null || takenThere is null)
                         continue;
                     var others = entries.Where(e => e.Key != key).ToList();
-                    Judge(sentThere, takenThere, Inside(place, new IrPathKey(key), v => Object([.. others, (key, v)])), into);
+                    var inside = Inside(place, new IrPathKey(key), v => Object([.. others, (key, v)]));
+                    Judge(sentThere, takenThere, inside, into, bk[key]?.Reads ?? [], ck[key]?.Reads ?? []);
+                    if (bk[key] is { } was && ck[key] is { } now)
+                        Reads(was, now, inside, into);
                 }
 
                 if (bk.Other is { } anyOther && ck.Other is { } takenOther)
                 {
                     var key = Unused(bk, ck);
-                    Judge(anyOther, takenOther, Inside(place, new IrPathValues(), v => Object([.. entries, (key, v)])), into);
+                    Judge(anyOther, takenOther, Inside(place, new IrPathValues(), v => Object([.. entries, (key, v)])), into, [], []);
                 }
             }
 
@@ -375,14 +388,17 @@ public static partial class IrFit
                 }
             }
 
-            /// <summary>A value both sides admit at a key of an object, as each types it there; null where there is none.</summary>
+            /// <summary>A value both sides admit at a key of an object, as each types it there, and one the reads of both keep where there is one; null where there is none.</summary>
             private string? Both(Keys bk, Keys ck, string key)
             {
                 var (sent, sentNull) = bk[key] is { } h ? (h.Type, h.Nullable) : (bk.Other, bk.OtherNullable);
                 var (takes, takesNull) = ck[key] is { } t ? (t.Type, t.Nullable) : (ck.Other, ck.OtherNullable);
                 if (sent is null || takes is null)
                     return null;
-                return Common(sent, takes) ?? (sentNull && takesNull ? "null" : null);
+                var (was, now) = (bk[key]?.Reads ?? [], ck[key]?.Reads ?? []);
+                return Candidates(sent, b).Concat(Candidates(takes, c)).Concat(was.Count + now.Count == 0 ? [] : IrReadWitnesses.For([]))
+                        .FirstOrDefault(w => IsKept(was, w) && IsKept(now, w) && Admits(w, sent, b) == IrJsonAnswer.Yes && Admits(w, takes, c) == IrJsonAnswer.Yes)
+                    ?? Common(sent, takes) ?? (sentNull && takesNull ? "null" : null);
             }
 
             private void Arrays(IrArray sent, IrArray takes, Place place, Findings into)
@@ -412,20 +428,20 @@ public static partial class IrFit
                     Offer(into, Cause.Narrowed, IrChangeKind.BecameNonNull, [.. place.Path, new IrPathItems()], null, null, place.Embed(Of(count, "null")), repair);
 
                 if (most is null || most >= count)
-                    Judge(sent.Items, takes.Items, Inside(place, new IrPathItems(), v => Of(count, v)), into);
+                    Judge(sent.Items, takes.Items, Inside(place, new IrPathItems(), v => Of(count, v)), into, [], []);
             }
 
-            private void Scalars(IrScalar sent, IrScalar takes, IrType all, Place place, Findings into)
+            private void Scalars(IrScalar sent, IrScalar takes, IrType all, Place place, Findings into, EquatableArray<IrKeyRead> reads)
             {
-                if (Unkept(sent, takes) is { } why)
+                if (Unkept(sent, takes, reads) is { } why)
                     Unkept(why, sent, takes, all, place, into);
-                if (Cut(sent, all) is { } cut)
+                if (Cut(sent, all, reads) is { } cut)
                     into.Undecided.Add((place.Path, cut));
 
                 var repair = Common(sent, all) ?? Filler(all, c);
                 foreach (var w in Targets(sent, takes, converting).Concat(Candidates(sent, b)).Distinct(StringComparer.Ordinal))
                 {
-                    if (Admits(w, sent, b) != IrJsonAnswer.Yes || Admits(w, all, c) != IrJsonAnswer.No)
+                    if (Admits(w, sent, b) != IrJsonAnswer.Yes || Admits(w, all, c) != IrJsonAnswer.No || !WasKept(w))
                         continue;
                     var (kind, before, after) = Reason(w, sent, takes);
                     if (into.Witnessed.Any(f => f.Kind == kind && IrPath.Render(f.Path) == IrPath.Render(place.Path)))
@@ -436,15 +452,17 @@ public static partial class IrFit
 
             /// <summary>
             /// Why the type the procedure now reads a value into may keep it as another, where the two are alike in kind and in what their
-            /// facets say; null where it can't. Text sent through a parameter that itself holds a code page has lost already what one would lose.
+            /// facets say; null where it can't. Text sent through a parameter that itself holds
+            /// a code page has lost already what the same one would lose (<see cref="CameThroughCodePage"/>).
             /// </summary>
-            private string? Unkept(IrScalar sent, IrScalar takes)
+            private string? Unkept(IrScalar sent, IrScalar takes, EquatableArray<IrKeyRead> reads)
             {
                 if (sent.Kind != takes.Kind || declared)
                     return null;
                 if (takes.Kind == IrScalarKind.String)
                 {
-                    return IrSqlTypes.InCodePage(takes) == true && IrSqlTypes.InCodePage(sent) != true && !(givenSql is IrScalar parameter && IrSqlTypes.InCodePage(parameter) == true)
+                    return IrSqlTypes.InCodePage(takes) == true && IrSqlTypes.InCodePage(sent) != true
+                        && !(reads.Count == 0 ? CameThroughCodePage(null, takes.Facets?.Length is null) : reads.All(r => CameThroughCodePage(r.Collation, takes.Facets?.Length is null)))
                         && !(sent.Facets?.Values is { Match: IrExactMatch } values && values.Items.All(v => v.Text.All(char.IsAscii)))
                         ? "the procedure now reads it into a type that holds text in a code page, where a character outside it is changed without an error"
                         : null;
@@ -454,19 +472,20 @@ public static partial class IrFit
                     return null;
                 if (IsReal(takes))
                     return IsReal(sent) || WholeToReal(sent) ? null : "the procedure now reads it into a real, which rounds most numbers without an error";
-                return sent.Sql is not null && takes is { Sql: null, Format: null, Facets: null }
+                // Where the reads are given, they name it (Reads).
+                return !(ComparesReads && reads.Count > 0) && sent.Sql is not null && takes is { Sql: null, Format: null, Facets: null }
                     ? "the procedure now reads it into a type the IR doesn't name, which may keep a number as another"
                     : null;
             }
 
             /// <summary>
             /// Why the text the procedure reads at a place may be a number or a boolean cut short (<see cref="IrTextLimit"/>); null where it can't be, or
-            /// where the baseline's content is inferred too: the string beside it then says whether the limit is new.
+            /// where the baseline's content is inferred too, whose reads then say whether the limit is new.
             /// </summary>
-            private string? Cut(IrType sent, IrType takes) =>
-                notShown && takes is IrUnion union && IrTextLimit.Of(union) is { } limit && sent is IrScalar scalar && scalar.Kind switch
+            private string? Cut(IrType sent, IrType takes, EquatableArray<IrKeyRead> reads) =>
+                notShown && takes is IrUnion union && IrTextLimit.Of(union, reads) is { } limit && sent is IrScalar scalar && scalar.Kind switch
                 {
-                    IrScalarKind.Number => limit.CutsANumber && LongestText(scalar) > limit.Most,
+                    IrScalarKind.Number => limit.CutsANumber && LongestText(scalar) > limit.Most && !limit.Numbers.Any(n => ScalarIncluded(scalar, n, reads)),
                     IrScalarKind.Boolean => !limit.Keeps(true) || !limit.Keeps(false),
                     _ => false,
                 }
@@ -496,7 +515,7 @@ public static partial class IrFit
             private void Unkept(string why, IrScalar sent, IrScalar takes, IrType all, Place place, Findings into)
             {
                 if (IsReal(takes) && Flatten(all).OfType<IrScalar>().Where(t => t.Kind == IrScalarKind.Number).All(IsReal)
-                    && Rounded.FirstOrDefault(w => Admits(w, sent, b) == IrJsonAnswer.Yes) is { } rounded
+                    && Rounded.FirstOrDefault(w => Admits(w, sent, b) == IrJsonAnswer.Yes && WasKept(w)) is { } rounded
                     && place.Embed(rounded) is { } witness && Fits(witness) && Admits(witness, given.Type, b) == IrJsonAnswer.Yes)
                 {
                     into.Witnessed.Add(new Found(Cause.Narrowed, IrChangeKind.SqlTypeChanged, place.Path, sent.Sql ?? "any number", takes.Sql, witness));
@@ -638,7 +657,9 @@ public static partial class IrFit
                         var entries = new List<(string, string)>();
                         foreach (var field in named.Fields.Where(f => f.Name is not null && f.Presence == IrPresence.Always))
                         {
-                            var value = Candidates(field.Type, document, depth + 1).FirstOrDefault(w => Admits(w, field.Type, document) == IrJsonAnswer.Yes)
+                            var value = Candidates(field.Type, document, depth + 1).Concat(field.Reads.Count == 0 ? [] : IrReadWitnesses.For([]))
+                                    .FirstOrDefault(w => IsKept(field.Reads, w) && Admits(w, field.Type, document) == IrJsonAnswer.Yes)
+                                ?? Candidates(field.Type, document, depth + 1).FirstOrDefault(w => Admits(w, field.Type, document) == IrJsonAnswer.Yes)
                                 ?? (field.Nullable ? "null" : null);
                             if (value is null)
                                 yield break;
@@ -935,12 +956,12 @@ public static partial class IrFit
             /// Whether every value <paramref name="sent"/> admits is one <paramref name="takes"/> admits, shown from the types alone: a
             /// variant sent within one variant taken. False where it can't be shown, which the witness then decides.
             /// </summary>
-            private bool Included(IrType sent, IrType takes)
+            private bool Included(IrType sent, IrType takes, EquatableArray<IrKeyRead> reads)
             {
                 if (sent is IrUnion or IrAnyJson)
-                    return Expand(sent).All(v => Included(v, takes));
+                    return Expand(sent).All(v => Included(v, takes, reads));
                 if (takes is IrUnion union)
-                    return Cut(sent, union) is null && union.Variants.Any(v => Included(sent, v));
+                    return Cut(sent, union, reads) is null && union.Variants.Any(v => Included(sent, v, reads));
                 if (takes is IrAnyJson any)
                     return !any.ObjectOrArray || Shape(sent) is Form.Object or Form.Array;
                 if (Shape(sent) != Shape(takes))
@@ -953,9 +974,9 @@ public static partial class IrFit
                         return ObjectIncluded(KeysOf(sent, b), KeysOf(takes, c));
                     case (IrArray s, IrArray t):
                         return (s.MinItems ?? 0) >= (t.MinItems ?? 0) && (t.MaxItems is not { } most || s.MaxItems <= most)
-                            && (!s.ItemsNullable || t.ItemsNullable) && Included(s.Items, t.Items);
+                            && (!s.ItemsNullable || t.ItemsNullable) && Included(s.Items, t.Items, []);
                     case (IrScalar s, IrScalar t):
-                        return ScalarIncluded(s, t);
+                        return ScalarIncluded(s, t, reads);
                     default:
                         return sent == takes;
                 }
@@ -968,25 +989,25 @@ public static partial class IrFit
                     var held = sent[Named(field)];
                     if (field.Presence == IrPresence.Always && held is not { Presence: IrPresence.Always })
                         return false;
-                    if (held is null && sent.Other is { } other && !(Included(other, field.Type) && (!sent.OtherNullable || field.Nullable)))
+                    if (held is null && sent.Other is { } other && !(Included(other, field.Type, field.Reads) && (!sent.OtherNullable || field.Nullable)))
                         return false;
                 }
 
                 foreach (var field in sent.Fields)
                 {
-                    var (there, nullable) = takes[Named(field)] is { } t ? (t.Type, t.Nullable) : (takes.Other, takes.OtherNullable);
-                    if (there is null || !Included(field.Type, there) || (field.Nullable && !nullable))
+                    var (there, nullable, reads) = takes[Named(field)] is { } t ? (t.Type, t.Nullable, t.Reads) : (takes.Other, takes.OtherNullable, []);
+                    if (there is null || !Included(field.Type, there, reads) || (field.Nullable && !nullable) || (takes[Named(field)] is { } now && !ReadsIncluded(field, now)))
                         return false;
                 }
 
                 // A key the application sends that neither type lists is lost where the procedure's object is closed: no read names
                 // it, and none did, so nothing the application relied on is set aside.
-                return sent.Other is not { } anyOther || takes.Other is not { } takenOther || (Included(anyOther, takenOther) && (!sent.OtherNullable || takes.OtherNullable));
+                return sent.Other is not { } anyOther || takes.Other is not { } takenOther || (Included(anyOther, takenOther, []) && (!sent.OtherNullable || takes.OtherNullable));
             }
 
-            private bool ScalarIncluded(IrScalar sent, IrScalar takes)
+            private bool ScalarIncluded(IrScalar sent, IrScalar takes, EquatableArray<IrKeyRead> reads)
             {
-                if (Unkept(sent, takes) is not null)
+                if (Unkept(sent, takes, reads) is not null)
                     return false;
                 var was = sent.Facets ?? new IrFacets();
                 var now = takes.Facets ?? new IrFacets();
@@ -1004,7 +1025,7 @@ public static partial class IrFit
 
                 if (sent.Kind != IrScalarKind.Number)
                     return true;
-                if (IrIntegers.IsInteger(takes.Format) && !IrIntegers.IsInteger(sent.Format))
+                if (IrIntegers.IsInteger(takes.Format) && !IrIntegers.IsInteger(sent.Format) && was.Whole is null)
                     return false;
                 if (now.Whole is not null && was.Whole is null && !IrIntegers.IsInteger(sent.Format) && was.Digits is not { Scale: 0 })
                     return false;

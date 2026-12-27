@@ -5,7 +5,7 @@ namespace Haruspex.SqlServer.Model;
 /// <summary>
 /// A statement that may make an object of a name appear in a schema, or take one away, after the definitions the model holds: a
 /// <c>DROP</c>, a <c>CREATE</c> that isn't a definition of the model's, <c>ALTER SCHEMA … TRANSFER</c> or <c>sp_rename</c>, in a
-/// module's body, a query file or a deployment script. Each may run at any time, so a name it may affect means what the model says
+/// module's body, a query file or a deployment script, or a transfer or a rename in any script. Each may run at any time, so a name it may affect means what the model says
 /// only until it runs, or only after.
 /// </summary>
 /// <remarks>
@@ -22,23 +22,51 @@ namespace Haruspex.SqlServer.Model;
 /// </para>
 /// </remarks>
 /// <param name="Space">The set of names it is in.</param>
-/// <param name="Schema">The schema it names; null when written without one.</param>
-/// <param name="Name">The name, without its schema.</param>
+/// <param name="Schema">The schema it names; null when written without one, or not as a literal.</param>
+/// <param name="Name">The name, without its schema; null when it isn't written as a literal, so may be any.</param>
 /// <param name="Appears">Whether it may make an object of the name; otherwise it may take one away.</param>
 /// <param name="Statement">The statement as T-SQL writes it, in capitals: <c>DROP VIEW</c>, <c>ALTER SCHEMA … TRANSFER</c>.</param>
 /// <param name="At">Where the statement is.</param>
 /// <param name="From">
 /// For a name that appears by a move or a rename, the object it was: its triggers and its rows come with it. Written without a
 /// schema in a body, it is the caller's, and <paramref name="FromAnySchema"/> is set: the object may be that of any schema, and
-/// <c>dbo</c>'s is given here.
+/// <c>dbo</c>'s is given here. Null for one that moves or renames an object whose name isn't written as a literal, so may be any.
 /// </param>
 /// <param name="FromAnySchema">Whether <paramref name="From"/> was written without a schema in a body, so may be of any schema.</param>
 public sealed record NameChange(
-    NameSet Space, string? Schema, string Name, bool Appears, string Statement, SourceLocation At, ObjectName? From = null, bool FromAnySchema = false)
+    NameSet Space, string? Schema, string? Name, bool Appears, string Statement, SourceLocation At, ObjectName? From = null, bool FromAnySchema = false)
 {
-    /// <summary>Whether it may be of <paramref name="name"/> in <paramref name="schema"/>: its name, in that schema or written without one.</summary>
-    public bool Names(string schema, string name) =>
-        NameComparison.Folds(Name, name) && (Schema is null || NameComparison.Folds(Schema, schema));
+    /// <summary>When the statement runs beside the definitions.</summary>
+    public RedefinitionTiming Timing { get; init; }
+
+    /// <summary>The statement, when it renames or moves an object that is there already; null for one that makes or drops it.</summary>
+    public RedefiningStatement? Move { get; init; }
+
+    /// <summary>
+    /// The change that may put another object in the place of the one all of <paramref name="named"/> may name. A script or a deployment
+    /// script that renames or moves an object of the name, or gives another object the name, does so by itself, since it runs once and haruspex
+    /// doesn't apply it. Any other does where it may make an object of the name appear and another may take one away; one that gives an object a name that
+    /// isn't a literal can't give it back the name it takes. Null when none may.
+    /// </summary>
+    /// <param name="named">Every change that may be of one name of one schema, in the order read.</param>
+    public static NameChange? Replacing(IReadOnlyCollection<NameChange> named)
+    {
+        ArgumentNullException.ThrowIfNull(named);
+        return named.FirstOrDefault(c => c is { Move: not null, Timing: not RedefinitionTiming.AnyTime })
+            ?? named.FirstOrDefault(c => c.Appears && named.Any(t => !t.Appears && (c.Name is not null || t.At != c.At)));
+    }
+
+    /// <summary>Whether a name it gives isn't written as a literal, so that it may be of any object, or leave one anywhere.</summary>
+    public bool IsOfAny => Name is null || this is { Appears: true, Schema: null, Move: RedefiningStatement.ChangeOwner };
+
+    /// <summary>Whether its name may be <paramref name="name"/>, in some schema.</summary>
+    /// <param name="name">A name, without its schema.</param>
+    /// <param name="names">How the database compares names.</param>
+    public bool MayName(string name, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        return Name is null || names.Compare(Name, name) != NameMatch.Different;
+    }
 
     /// <summary>
     /// Whether it may be of <paramref name="name"/> in <paramref name="schema"/> where names compare as <paramref name="names"/> does:
@@ -47,6 +75,6 @@ public sealed record NameChange(
     public bool MayName(string schema, string name, NameComparison names)
     {
         ArgumentNullException.ThrowIfNull(names);
-        return names.Compare(Name, name) != NameMatch.Different && (Schema is null || names.Compare(Schema, schema) != NameMatch.Different);
+        return MayName(name, names) && (Schema is null || names.Compare(Schema, schema) != NameMatch.Different);
     }
 }

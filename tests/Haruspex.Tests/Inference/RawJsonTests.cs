@@ -54,13 +54,25 @@ public class RawJsonTests
         }
     }
 
-    /// <summary>The mixed forms whose document isn't known: all but those of a value of the type <c>json</c> already cast to text.</summary>
+    /// <summary>The mixed forms whose document isn't known: those of JSON held as text.</summary>
     public static TheoryData<string, string> MixedUnknown
     {
         get
         {
             var data = new TheoryData<string, string>();
-            foreach (var (kind, choice) in RawJson.MixedKinds.Where(m => m.Kind != "cast"))
+            foreach (var (kind, choice) in RawJson.MixedKinds.Where(m => m.Kind == "text"))
+                data.Add(kind, choice);
+            return data;
+        }
+    }
+
+    /// <summary>The mixed forms of a value of the type <c>json</c>, which other text beside it is converted to.</summary>
+    public static TheoryData<string, string> MixedTyped
+    {
+        get
+        {
+            var data = new TheoryData<string, string>();
+            foreach (var (kind, choice) in RawJson.MixedKinds.Where(m => m.Kind is "column" or "given" or "returning"))
                 data.Add(kind, choice);
             return data;
         }
@@ -89,6 +101,18 @@ public class RawJsonTests
     }
 
     [Theory]
+    [MemberData(nameof(MixedTyped))]
+    public void A_document_of_text_beside_a_value_of_the_type_json_is_json_and_the_unknown_says_that_other_text_fails(string kind, string choice)
+    {
+        var doc = Advised(RawJson.Beside(kind, choice, "none"));
+
+        Assert.IsType<IrRef>(Assert.IsType<IrJsonText>(Field(doc, "v").Type).Content);
+        var unknown = Assert.Single(doc.Unknowns);
+        Assert.Equal(IrUnknownReason.JsonShapeUnknown, unknown.Reason);
+        Assert.Contains("converts the text beside it to json, which fails where it isn't JSON (13609)", unknown.Detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("case")]
     [InlineData("iif")]
     [InlineData("choose")]
@@ -105,7 +129,7 @@ public class RawJsonTests
     [Fact]
     public void A_value_json_modify_writes_is_cast_inside_json_query_since_it_takes_none_of_the_type_json()
     {
-        var value = RawJson.Beside("column", "case", "none");
+        var value = RawJson.Beside("text", "case", "none");
         var unknown = Assert.Single(RawJson.InferProcedure("advised", $"CREATE PROCEDURE dbo.advised AS SELECT JSON_MODIFY(N'{{}}', '$.a', {value}) AS v {RawJson.Typed}").Unknowns);
 
         Assert.StartsWith(
@@ -115,8 +139,13 @@ public class RawJsonTests
     }
 
     [Fact]
-    public void A_cast_around_the_whole_is_told_to_make_a_string_inside_it() =>
-        Assert.StartsWith("CAST(CASE WHEN c.i = 2 THEN 'abc' ELSE t.j END AS nvarchar(max))" + Reason, Assert.Single(Advised($"CAST({RawJson.Beside("column", "case", "none")} AS nvarchar(max))").Unknowns).Detail, StringComparison.Ordinal);
+    public void A_cast_around_the_whole_is_told_to_make_a_string_inside_it()
+    {
+        var unknown = Assert.Single(Advised($"CAST({RawJson.Beside("text", "case", "none")} AS nvarchar(max))").Unknowns);
+
+        Assert.StartsWith("CAST(CASE WHEN c.i = 2 THEN 'abc'", unknown.Detail, StringComparison.Ordinal);
+        Assert.Contains(Reason, unknown.Detail, StringComparison.Ordinal);
+    }
 
     [Theory]
     [MemberData(nameof(Mixed))]

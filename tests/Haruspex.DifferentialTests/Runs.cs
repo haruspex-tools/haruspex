@@ -27,6 +27,13 @@ public static class Runs
     public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> EdgesNotReached { get; } =
         Files.ToDictionary(f => f.Fixture.Name, f => f.File.EdgesNotReached, StringComparer.Ordinal);
 
+    /// <summary>
+    /// The cases the IR allows that no run of a fixture can show, each with the reason (<c>casesNotReached</c>), by fixture. A key
+    /// is one case, as <c>Coverage.Missing</c> writes it, and excuses no other.
+    /// </summary>
+    public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> CasesNotReached { get; } =
+        Files.ToDictionary(f => f.Fixture.Name, f => f.File.CasesNotReached, StringComparer.Ordinal);
+
     /// <summary>Whether <paramref name="edge"/>, as <c>Coverage.MissingEdges</c> writes it, is one <paramref name="excuse"/> names.</summary>
     public static bool Excuses(string excuse, string edge)
     {

@@ -163,8 +163,24 @@ internal static class PackageReader
             On(ModelXml.IsArithAbortOn),
             On(ModelXml.IsConcatNullYieldsNullOn),
             On(ModelXml.IsNumericRoundAbortOn),
-            OnUnlessOff(ModelXml.IsQuotedIdentifierOn));
+            OnUnlessOff(ModelXml.IsQuotedIdentifierOn))
+        {
+            CatalogCollation = CatalogCollationOf(options),
+        };
     }
+
+    /// <summary>
+    /// The collation the database's names compare by, where the package says: contained (<c>1</c>), or one of the two values
+    /// <c>CATALOG_COLLATION</c> takes, as DacFx numbers them. Null otherwise, which says nothing: DacFx writes the option for Azure SQL
+    /// Database alone, and leaves it out of an extract of a database that has one of its own (observed, 24 Dec 2026).
+    /// </summary>
+    private static string? CatalogCollationOf(XElement options) => (ModelXml.Property(options, ModelXml.Containment), ModelXml.Property(options, ModelXml.CatalogCollation)) switch
+    {
+        ("1", _) => CatalogCollations.Contained,
+        (_, "0") => CatalogCollations.DatabaseDefault,
+        (_, "2") => CatalogCollations.Latin1,
+        _ => null,
+    };
 
     /// <summary>
     /// The modules, parsed in parallel (parsing is most of a large package's reading time) and added in the package's order,

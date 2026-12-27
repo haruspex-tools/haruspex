@@ -214,7 +214,8 @@ Unknowns by reason (--verbose lists each):
   1  HAR2013  JSON whose shape isn't visible
   1  results only a declaration can give, as the warnings say
 What each code means: https://haruspex.tools/diagnostics/
-haruspex.json: warning HAR4204: lib.find_books: its result sets are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (project.sql:11:1) Declare them in haruspex.json under procedures["lib.find_books"].results, as "none" or a JSON Schema, or declare the results of the procedure that runs it.
+haruspex check fails on 1 procedure, whose results are unknown: lib.find_books.
+haruspex.json: warning HAR4204: lib.find_books: its result sets are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (project.sql:11:1) Declare them in haruspex.json under procedures["lib.find_books"].results, as "none" or a JSON Schema.
 ```
 
 A success can still say things. It says first what it did, then what changed since the last run (this is the first, so it

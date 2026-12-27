@@ -62,6 +62,10 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9_]+$"
     },
+    "catalogCollation": {
+      "description": "The collation the database compares its names by (SELECT catalog_collation_type_desc FROM sys.databases WHERE name = DB_NAME()), for a source that doesn't record it: a folder of .sql files, and most packages and projects. A source that records its own wins. Without either, a name is taken for another only where the database's collation and SQL_Latin1_General_CP1_CI_AS both do, so it matters only where names are written in another case or without an accent, under a collation that ignores accents or tells case apart (docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md).",
+      "enum": ["DATABASE_DEFAULT", "SQL_Latin1_General_CP1_CI_AS", "Latin1_General_100_CI_AS_KS_WS_SC"]
+    },
     "compatibilityLevel": {
       "description": "The database's compatibility level (SELECT compatibility_level FROM sys.databases WHERE name = DB_NAME()), which decides what some functions and expressions give, for a source that doesn't record it: a folder of .sql files. A .dacpac records its own and a .sqlproj may give its own, which wins. Without either, haruspex claims only what holds at every level. It is your assumption, so change it when the database's level changes (docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md).",
       "enum": [100, 110, 120, 130, 140, 150, 160, 170]

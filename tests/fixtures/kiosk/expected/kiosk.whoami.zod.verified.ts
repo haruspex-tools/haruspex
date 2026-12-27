@@ -5,25 +5,25 @@ import { z } from 'zod'
 export const WhoamiRowSchema = z.object({
   /**
    * Not known (sqlcmd-variable); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: write the value in place of the variable, if every deployment gives the same. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain kiosk.whoami region
    */
   region: z.unknown(),
   /**
    * Not known (sqlcmd-variable); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: write the value in place of the variable, if every deployment gives the same. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain kiosk.whoami region_n
    */
   region_n: z.unknown(),
   /**
    * Not known (sqlcmd-variable); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: write the value in place of the variable, if every deployment gives the same. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain kiosk.whoami host
    */
   host: z.unknown(),
   /**
    * Not known (sqlcmd-variable); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: write the value in place of the variable, if every deployment gives the same. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain kiosk.whoami region_length
    */
   region_length: z.unknown(),

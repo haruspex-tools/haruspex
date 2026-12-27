@@ -26,31 +26,31 @@ export const MemberNamesResult1RowSchema = z.object({
   /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40. */
   name_unx: z.string().max(40),
   /**
-   * varchar(5) counts bytes and its collation isn't declared, so the length is at most 5.
-   * Its type is varchar(5), where gym.member.code is char(5): what it is computed with makes it another type.
+   * varchar(40) counts bytes and its collation isn't declared, so the length is at most 40.
+   * Its type is varchar(40), where gym.member.code is char(5): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.code_upper'
    */
-  code_upper: z.string().max(5),
+  code_upper: z.string().max(40),
   nickname_lower: z.string().max(20).nullable(),
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
-  plan_lower: z.string().max(10),
   /**
-   * varchar(3) counts bytes and its collation isn't declared, so the length is at most 3.
-   * Its type is varchar(3), where gym.member.name is varchar(40): what it is computed with makes it another type.
+   * varchar(80) counts bytes and its collation isn't declared, so the length is at most 80.
+   * Its type is varchar(80), where gym.member.plan_name is varchar(10): what it is computed with makes it another type.
+   * Why: haruspex explain gym.member_names '#1.plan_lower'
+   */
+  plan_lower: z.string().max(80),
+  /**
+   * varchar(24) counts bytes and its collation isn't declared, so the length is at most 24.
+   * Its type is varchar(24), where gym.member.name is varchar(40): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.name_start'
    */
-  name_start: z.string().max(3),
+  name_start: z.string().max(24),
   /**
-   * Its type is nvarchar(2), where gym.member.nickname is nvarchar(20): what it is computed with makes it another type.
+   * Its type is nvarchar(8), where gym.member.nickname is nvarchar(20): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.nickname_end'
    */
-  nickname_end: z.string().max(2).nullable(),
-  /**
-   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10.
-   * Its type is varchar(10), where gym.member.name is varchar(40): what it is computed with makes it another type.
-   * Why: haruspex explain gym.member_names '#1.name_rest'
-   */
-  name_rest: z.string().max(10),
+  nickname_end: z.string().max(8).nullable(),
+  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40. */
+  name_rest: z.string().max(40),
   prefs_start: z.string().nullable(),
   /**
    * Its type is int, where gym.member.code is char(5): what it is computed with makes it another type.
@@ -109,14 +109,18 @@ export type MemberNamesResult1Row = z.infer<typeof MemberNamesResult1RowSchema>
 
 export const MemberNamesResult2RowSchema = z.object({
   id: z.int32(),
-  /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40. */
-  shout: z.string().max(40),
   /**
-   * Its type is nvarchar(3), where gym.member.nickname is nvarchar(20): what it is computed with makes it another type.
+   * varchar(320) counts bytes and its collation isn't declared, so the length is at most 320.
+   * Its type is varchar(320), where gym.member.name is varchar(40): what it is computed with makes it another type.
+   * Why: haruspex explain gym.member_names '#2.shout'
+   */
+  shout: z.string().max(320),
+  /**
+   * Its type is nvarchar(12), where gym.member.nickname is nvarchar(20): what it is computed with makes it another type.
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain gym.member_names '#2.tail'
    */
-  tail: z.string().max(3).optional(),
+  tail: z.string().max(12).optional(),
   /**
    * Its type is nvarchar(4000), where gym.member.prefs is nvarchar(max): what it is computed with makes it another type.
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).

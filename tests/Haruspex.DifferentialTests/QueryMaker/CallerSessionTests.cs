@@ -23,6 +23,18 @@ public class CallerSessionTests
     }
 
     [Fact]
+    public void A_string_cut_by_characters_is_claimed_exactly_only_where_the_collation_is_declared()
+    {
+        static string? Claimed(bool declared) => Of("SELECT LEFT(CAST('abcdefgh' AS varchar(20)), 2) AS c1;", declared) is { Ir: { } ir } ? Assert.IsType<IrScalar>(ir.Types.Values.Single().Fields[0].Type).Sql : null;
+
+        Assert.Equal("varchar(2)", Claimed(declared: true));
+        Assert.Equal("varchar(16)", Claimed(declared: false));
+        Assert.True(ReturnedTypes.IsWidest("varchar(16)", "varchar(2)"));
+        Assert.False(ReturnedTypes.IsWidest("varchar(2)", "varchar(16)"));
+        Assert.False(ReturnedTypes.IsWidest("varchar(16)", "nvarchar(2)"));
+    }
+
+    [Fact]
     public void Both_kinds_of_schema_are_run_with_the_options_declared_and_some_batch_without()
     {
         var seeds = Enumerable.Range(1, 40).ToList();

@@ -8,6 +8,9 @@ internal sealed record Inferred(IrDocument? Ir, string? Refusal)
     /// <summary>The messages of the warnings that say SQL Server refuses to create the procedure (<see cref="RefusalCheck.Says"/>).</summary>
     public IReadOnlyList<string> Refusals { get; init; } = [];
 
+    /// <summary>Whether haruspex warns that JSON without its array wrapper may be several objects (HAR2111, decision 0240).</summary>
+    public bool SeveralObjects { get; init; }
+
     /// <summary>What haruspex threw instead of an answer, by its signature and its message, which is always a bug; otherwise null.</summary>
     public (string Signature, string Message)? Crash { get; init; }
 

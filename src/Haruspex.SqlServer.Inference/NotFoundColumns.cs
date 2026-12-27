@@ -25,12 +25,15 @@ namespace Haruspex.SqlServer.Inference;
 /// When the server refuses it follows its binding order, observed in <c>BindingObservationTests.ColumnsNotFound</c>: it binds a
 /// statement's names in order, and the first it can't find decides, a table deferring the statement to when it runs, a column
 /// refusing the module at CREATE. That order is not modelled, so a statement that also names a table which may not be there at
-/// CREATE is worded for both.
+/// CREATE is worded for both. A table, view or function of the project is there only where the server surely creates it, by the
+/// question HAR2109 asks (<see cref="CreatedModules"/>; decision 0260).
 /// </para>
 /// </remarks>
 /// <param name="model">The model whose bodies are read.</param>
 /// <param name="callers">The procedures being walked, the outermost first (<see cref="ProcedureCalls"/>'s stack).</param>
-internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<ObjectName>> callers)
+/// <param name="created">What the server surely creates.</param>
+/// <param name="bindings">The run's binders.</param>
+internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<ObjectName>> callers, CreatedModules created, Bindings bindings)
 {
     /// <summary>A column the server can't find, where it is read, and what decides when the server refuses it.</summary>
     /// <param name="Column">The binder's resolution: its detail and the error.</param>
@@ -225,7 +228,7 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
         // a column of the select list is not bound against the sources.
         foreach (var element in query.OrderByClause?.OrderByElements ?? [])
         {
-            if (!StatementNames.NamesSelectListColumn(query, element.Expression))
+            if (!StatementNames.NamesSelectListColumn(query, element.Expression, model.Names))
                 element.Accept(checker);
         }
     }
@@ -397,7 +400,8 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
     /// <param name="Statements">Its body's statements; null for a view or an inline function, which is a query.</param>
     /// <param name="Deferred">Whether a statement of it can be deferred to when it runs: false for a view or inline function.</param>
     /// <param name="Body">Its text: the statements, or a view's or inline function's query.</param>
-    private sealed record Owner(string Name, string Kind, SourceSpan Span, StatementList? Statements, bool Deferred, TSqlFragment? Body);
+    /// <param name="Module">The module, or null for a file.</param>
+    private sealed record Owner(string Name, string Kind, SourceSpan Span, StatementList? Statements, bool Deferred, TSqlFragment? Body, SchemaObject? Module);
 
     /// <summary>
     /// The warning for each place recorded that no unknown in <paramref name="document"/> already reports, in the order of the
@@ -484,19 +488,29 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
         if (owner.Body is { } held && LevelRefuses(held))
             return null;
 
+        // And a type of the project the server may not have created: the module is refused for it or for the column. One the
+        // project lacks, anywhere among them, says nothing, as above.
+        var doubted = owner.Body is { } text ? TypesInDoubt(owner, text) : [];
+        if (doubted.Any(t => t.Found is null))
+            return null;
+        List<Absent> types = [.. doubted.Select(t => new Absent(t.Name, NotCreated))];
+
         if (!owner.Deferred)
         {
             if (owner.Body is not SelectStatement query || Silenced(query, at))
                 return null;
 
             // Never deferred: refused at CREATE whatever it meets first, but for a name it can't find, met first, with that error.
-            return Absents(query, owner, refused).FirstOrDefault() is { } first
-                ? $"SQL Server refuses to create the {owner.Kind} {owner.Name}: {detail} (error {error}), or, if it meets {first} first and can't find it, for that."
-                : $"SQL Server refuses to create the {owner.Kind} {owner.Name}: {detail} (error {error}).";
+            List<Absent> others = [.. types, .. Absents(query, owner, refused)];
+            return others.Count > 0 ? RefusedForOneOf(others) : RefusedAtCreate();
         }
 
         if (owner.Statements is null || StatementAt(owner.Statements, at) is not { } statement || Silenced(statement, at))
             return null;
+
+        // Refused at CREATE for the type or for the column, unless the statement also waits: then which isn't said.
+        if (types.Count > 0)
+            return Absents(Bound(statement), owner, refused).Any() ? null : RefusedForOneOf(types);
 
         // A statement bound only when it runs fails for the first name it can't find then: one other than a temporary table may
         // come before the column, with an error of its own, so nothing is said.
@@ -507,16 +521,41 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
         if (column.Temporary is { } temporary)
             return $"SQL Server refuses this statement of the {owner.Kind} {owner.Name} when it runs: {temporary} has no column {column.Name} (error {error}). The {owner.Kind} creates {temporary} itself, so the statement is bound only when it runs.";
 
-        if (Absents(Bound(statement), owner, refused).FirstOrDefault() is { } absent)
+        // The first in the order may be there after all and a later one not, so each is named.
+        if (Absents(Bound(statement), owner, refused).ToList() is { Count: > 0 } absent)
         {
             var when = file ? "before any of it runs" : "at CREATE";
-            return $"SQL Server refuses the {owner.Kind} {owner.Name}: {detail} (error {error}). It does so {when}, or, if it meets {absent} first in the statement and can't find it, only when the statement runs.";
+            return $"SQL Server refuses the {owner.Kind} {owner.Name}: {detail} (error {error}). It does so {when}, or, if it meets {Listed(absent)} first in the statement and can't find it, only when the statement runs.";
         }
 
-        return file
-            ? $"SQL Server refuses the file {owner.Name} before any of it runs: {detail} (error {error})."
-            : $"SQL Server refuses to create the {owner.Kind} {owner.Name}: {detail} (error {error}).";
+        return RefusedAtCreate();
+
+        string Refuses() => file ? $"SQL Server refuses the file {owner.Name} before any of it runs" : $"SQL Server refuses to create the {owner.Kind} {owner.Name}";
+        string RefusedAtCreate() => $"{Refuses()}: {detail} (error {error}).";
+        string RefusedForOneOf(IReadOnlyList<Absent> others) => $"{Refuses()}: {detail} (error {error}), or, if it meets {Listed(others)} first and can't find it, for that.";
     }
+
+    /// <summary>An object that may not be there when the module is created, as a message names it.</summary>
+    /// <param name="Name">Its name, with what it is where that is the reason: <c>the synonym shop.lines</c>.</param>
+    /// <param name="Why">Why it may not be there, as a clause; null where the name says it.</param>
+    private readonly record struct Absent(string Name, string? Why);
+
+    /// <summary>Why an object of the project that the server doesn't surely create may not be there.</summary>
+    private const string NotCreated = "which SQL Server may not have created";
+
+    /// <summary>Each of <paramref name="absent"/> once, those with one reason together: <c>a, b or c, which SQL Server may not have created,</c>.</summary>
+    private static string Listed(IReadOnlyList<Absent> absent) =>
+        string.Join(" or ", absent.Distinct().GroupBy(a => a.Why, a => a.Name).Select(same =>
+            string.Join(", ", same.SkipLast(1)) is { Length: > 0 } before ? Because($"{before} or {same.Last()}", same.Key) : Because(same.Last(), same.Key)));
+
+    private static string Because(string names, string? why) => why is null ? names : $"{names}, {why},";
+
+    /// <summary>Whether the server surely creates <paramref name="named"/>, a table, view, function or type of the project, before <paramref name="owner"/>.</summary>
+    private bool IsThere(SchemaObject named, Owner owner) => owner.Module is { } module ? created.Before(named, module) : created.ForAFile(named);
+
+    /// <summary>The types that may refuse a module before its statements do (<see cref="Binder.TypesInDoubt"/>).</summary>
+    private IReadOnlyList<(string Name, UserType? Found)> TypesInDoubt(Owner owner, TSqlFragment text) =>
+        bindings.For(owner.Span, owner.Module is { } module ? SchemaSearch.Within(module) : SchemaSearch.Caller).TypesInDoubt(owner.Module, text, named => IsThere(named, owner));
 
     /// <summary>A sentence of the binder's as a clause: <c>The table …</c> and <c>No table …</c> start in lower case.</summary>
     private static string Lowered(string detail) =>
@@ -567,25 +606,26 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
     /// <summary>
     /// The objects a fragment names, in the order SQL Server binds them, that may not be there when the module is created, as a
     /// message names each: a temporary table, a synonym, a table or function the project doesn't define, a built-in rowset
-    /// function the declared level doesn't have, or a view or function SQL Server may not have created. Empty when every one is
-    /// there.
+    /// function the declared level doesn't have, or a table, view or function SQL Server may not have created. Empty when every one
+    /// is there.
     /// </summary>
-    private IEnumerable<string> Absents(TSqlFragment named, Owner owner, HashSet<string> refused, bool temporaries = true)
+    private IEnumerable<Absent> Absents(TSqlFragment named, Owner owner, HashSet<string> refused, bool temporaries = true)
     {
         foreach (var name in StatementNames.InBindingOrder(named, model, SchemaOf(owner)))
         {
-            var said = name switch
+            Absent? said = name switch
             {
-                { Kind: WrittenObjectKind.Temporary } => temporaries ? $"the temporary table {name.Written}" : null,
-                { Kind: WrittenObjectKind.Elsewhere or WrittenObjectKind.Missing } => $"{name.Written}, which the project doesn't define,",
+                { Kind: WrittenObjectKind.Temporary } => temporaries ? new Absent($"the temporary table {name.Written}", null) : null,
+                { Kind: WrittenObjectKind.Elsewhere or WrittenObjectKind.Missing } => new Absent(name.Written, "which the project doesn't define"),
                 { Kind: WrittenObjectKind.BuiltIn } when model.CompatibilityLevel is { } level && Typer.NotFoundAt(name.Written, level) =>
-                    $"{name.Written}, which compatibility level {level} doesn't have,",
-                { Found: Synonym } => $"the synonym {name.Written}",
-                { Found: View or Function } when refused.Contains(name.Found.Name.ToString()) => $"{name.Written}, which SQL Server may not have created,",
+                    new Absent(name.Written, $"which compatibility level {level} doesn't have"),
+                { Found: Synonym } => new Absent($"the synonym {name.Written}", null),
+                { Found: View or Function } when refused.Contains(name.Found.Name.ToString()) => new Absent(name.Written, NotCreated),
+                { Found: { } found } when !IsThere(found, owner) => new Absent(name.Written, NotCreated),
                 _ => null,
             };
-            if (said is not null)
-                yield return said;
+            if (said is { } absent)
+                yield return absent;
         }
     }
 
@@ -646,28 +686,28 @@ internal sealed class NotFoundColumns(DatabaseModel model, Func<IReadOnlyList<Ob
     private IEnumerable<Owner> Modules(IReadOnlyList<QueryFile> queries)
     {
         foreach (var procedure in model.Procedures)
-            yield return Of(procedure.Name, "procedure", procedure.Span, procedure.Body);
+            yield return Of(procedure, "procedure", procedure.Span, procedure.Body);
         foreach (var trigger in model.Triggers)
-            yield return Of(trigger.Name, "trigger", trigger.Span, trigger.Body);
+            yield return Of(trigger, "trigger", trigger.Span, trigger.Body);
         foreach (var function in model.Functions)
         {
             yield return function switch
             {
-                ScalarFunction scalar => Of(scalar.Name, "function", scalar.Span, scalar.Body),
-                TableFunction table => Of(table.Name, "function", table.Span, table.Body),
-                InlineFunction inline => new Owner(inline.Name.ToString(), "function", inline.Span, null, false, inline.Query),
+                ScalarFunction scalar => Of(scalar, "function", scalar.Span, scalar.Body),
+                TableFunction table => Of(table, "function", table.Span, table.Body),
+                InlineFunction inline => new Owner(inline.Name.ToString(), "function", inline.Span, null, false, inline.Query, inline),
             };
         }
 
         foreach (var view in model.Views)
-            yield return new Owner(view.Name.ToString(), "view", view.Span, null, false, view.Query);
+            yield return new Owner(view.Name.ToString(), "view", view.Span, null, false, view.Query, view);
         foreach (var query in queries)
-            yield return new Owner(query.Path, "file", query.Span, query.Statements, true, query.Statements);
+            yield return new Owner(query.Path, "file", query.Span, query.Statements, true, query.Statements, null);
         if (File is { } file && queries.Count == 0)
-            yield return new Owner(file.Path, "file", file.Span, file.Statements, true, file.Statements);
+            yield return new Owner(file.Path, "file", file.Span, file.Statements, true, file.Statements, null);
 
-        static Owner Of(ObjectName name, string kind, SourceSpan span, ModuleBody body) =>
-            new(name.ToString(), kind, span, (body as SqlBody)?.Statements, true, (body as SqlBody)?.Statements);
+        static Owner Of(SchemaObject module, string kind, SourceSpan span, ModuleBody body) =>
+            new(module.Name.ToString(), kind, span, (body as SqlBody)?.Statements, true, (body as SqlBody)?.Statements, module);
     }
 
     private static bool Within(SourceSpan span, SourceLocation at) =>

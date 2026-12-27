@@ -93,11 +93,18 @@ public sealed class DatabaseModel
     public string? DefaultCollation { get; init; }
 
     /// <summary>
+    /// The collation the database compares its names by, one of <see cref="CatalogCollations"/>'s, as its source records it
+    /// (<see cref="Settings"/>) or else as the config file declares it; null when neither says, and then a name is taken for another
+    /// only where each collation it may be does.
+    /// </summary>
+    public string? CatalogCollation { get; init; }
+
+    /// <summary>
     /// How SQL Server compares this database's names, the objects', schemas' and columns' and every alias's and CTE's in its
-    /// bodies: by <see cref="DefaultCollation"/>, or as a collation not known where nothing names it
+    /// bodies: by <see cref="CatalogCollation"/>, which may be <see cref="DefaultCollation"/> or another
     /// (docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md).
     /// </summary>
-    public NameComparison Names => field ??= NameComparison.For(DefaultCollation);
+    public NameComparison Names => field ??= NameComparison.Of(DefaultCollation, CatalogCollation);
 
     /// <summary>
     /// This model, with <paramref name="collation"/> as its <see cref="DefaultCollation"/> if its source records none: a folder of
@@ -106,6 +113,14 @@ public sealed class DatabaseModel
     public DatabaseModel WithDeclaredCollation(string? collation) => collation is null || DefaultCollation is not null
         ? this
         : With(Settings, collation, CompatibilityLevel, LevelIsDeclared);
+
+    /// <summary>
+    /// This model, with <paramref name="catalog"/> as its <see cref="CatalogCollation"/> if its source records none. A source that
+    /// records one keeps its own.
+    /// </summary>
+    public DatabaseModel WithDeclaredCatalogCollation(string? catalog) => catalog is null || CatalogCollation is not null
+        ? this
+        : With(Settings, DefaultCollation, CompatibilityLevel, LevelIsDeclared, catalog);
 
     /// <summary>
     /// The database's compatibility level, which decides what some functions and expressions give: the one its source records
@@ -143,13 +158,14 @@ public sealed class DatabaseModel
     /// </summary>
     public DatabaseModel WithSettings(DatabaseSettings settings) => With(settings, DefaultCollation, level: null, declared: false);
 
-    private DatabaseModel With(DatabaseSettings? settings, string? collation, int? level, bool declared) =>
+    private DatabaseModel With(DatabaseSettings? settings, string? collation, int? level, bool declared, string? catalog = null) =>
         new(Tables, UserTypes, Procedures, Functions, Views, Synonyms, Triggers, CascadingKeys, TableRedefinitions)
         {
             Settings = settings,
             Unread = Unread,
             Databases = Databases,
             DefaultCollation = collation,
+            CatalogCollation = catalog ?? CatalogCollation ?? settings?.CatalogCollation,
             CompatibilityLevel = level,
             LevelIsDeclared = declared,
             ExtendedProperties = ExtendedProperties,
@@ -273,15 +289,13 @@ public sealed class DatabaseModel
     /// <summary>
     /// The statement that may put another object in the place of <paramref name="name"/>, which a name written with its schema then
     /// reads: one that may make an object of the name appear, where another may take one away. Either alone can't: an object
-    /// taken away makes the read fail, and one made where the name is taken fails itself. Null when none may.
+    /// taken away makes the read fail, and one made where the name is taken fails itself. A script's rename or transfer of an object of the
+    /// name, or to it, counts by itself, since the definition the model holds may then be of neither. Null when none may.
     /// </summary>
     /// <param name="space">The set of names it is in.</param>
     /// <param name="name">The name, with its schema.</param>
-    public NameChange? Replaced(NameSet space, ObjectName name)
-    {
-        var named = NameChanges.Where(c => c.Space == space && c.Names(name.Schema, name.Name)).ToList();
-        return named.Any(c => !c.Appears) ? named.FirstOrDefault(c => c.Appears) : null;
-    }
+    public NameChange? Replaced(NameSet space, ObjectName name) =>
+        NameChange.Replacing([.. NameChanges.Where(c => c.Space == space && c.MayName(name.Schema, name.Name, Names))]);
 
     /// <summary>
     /// The other databases the source refers to and holds the schema of, by the name a three-part name in a body writes the
@@ -349,11 +363,31 @@ public sealed class DatabaseModel
     /// <summary>The statement that changes the table with this name after its definition, or null.</summary>
     public Redefinition? FindTableRedefinition(ObjectName name) => tableRedefinitions.GetValueOrDefault(name);
 
-    /// <summary>The DML triggers on this table or view, in source order.</summary>
-    public IEnumerable<Trigger> TriggersOn(ObjectName parent) => triggersOn[parent];
+    /// <summary>
+    /// The DML triggers on this table or view: those that name it, in source order, and then those that name none the model has, but
+    /// whose name for it the database may take for this one's (<see cref="MayBeNamed"/>).
+    /// </summary>
+    public IEnumerable<Trigger> TriggersOn(ObjectName parent) =>
+        triggersOn[parent].Concat((triggersElsewhere ??= [.. Triggers.Where(t => !IsTableOrView(t.Parent))]).Where(t => t.Parent != parent && MayBeNamed(t.Parent, parent)));
 
-    /// <summary>The foreign keys with actions that reference this table: deleting or updating its rows changes theirs.</summary>
-    public IEnumerable<CascadingKey> CascadingKeysTo(ObjectName referenced) => keysTo[referenced];
+    /// <summary>
+    /// The foreign keys with actions that reference this table: deleting or updating its rows changes theirs. One that names no table the
+    /// model has counts where its name may be this one's, as a trigger's does (<see cref="TriggersOn"/>).
+    /// </summary>
+    public IEnumerable<CascadingKey> CascadingKeysTo(ObjectName referenced) =>
+        keysTo[referenced].Concat((keysElsewhere ??= [.. CascadingKeys.Where(k => !IsTableOrView(k.Referenced))]).Where(k => k.Referenced != referenced && MayBeNamed(k.Referenced, referenced)));
+
+    private List<Trigger>? triggersElsewhere;
+    private List<CascadingKey>? keysElsewhere;
+
+    private bool IsTableOrView(ObjectName name) => FindTable(name) is not null || FindReadable(name) is not null;
+
+    /// <summary>
+    /// Whether the database may take <paramref name="written"/>, a name of this database written in a statement, for
+    /// <paramref name="declared"/>: unless the catalog's collation tells their names or their schemas apart.
+    /// </summary>
+    public bool MayBeNamed(ObjectName written, ObjectName declared) =>
+        written.Database is null && declared.Database is null && Names.May(written.Name, declared.Name) && Names.May(written.Schema, declared.Schema);
 
     private static T[] Keyed<T>(IEnumerable<T> objects, Dictionary<ObjectName, T> into)
         where T : SchemaObject

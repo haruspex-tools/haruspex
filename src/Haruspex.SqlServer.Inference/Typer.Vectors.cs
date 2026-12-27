@@ -129,8 +129,8 @@ internal sealed partial class Typer
     /// A vector converted to <c>json</c>: its items written as decimals, each as <c>numeric</c> with 10 places, so an item past that
     /// range overflows. By default that is an error (8115), under <c>TRY_CAST</c> too, and the array keeps its n items; with the
     /// caller's <c>ANSI_WARNINGS</c> and <c>ARITHABORT</c> off the item is left out, so the array holds at most n (observed:
-    /// A_vector_converts_to_text_or_json_and_to_nothing_else). <c>FOR JSON</c> and the constructors write a vector's own text, and
-    /// lose nothing.
+    /// A_vector_converts_to_text_or_json_and_to_nothing_else). <c>FOR JSON</c> and a constructor of <c>nvarchar(max)</c> write a vector's
+    /// own text, and lose nothing.
     /// </summary>
     private Value VectorToJson(Value vector)
     {
@@ -138,6 +138,40 @@ internal sealed partial class Typer
             return vector with { IsTypeJson = true, Digits = vector.Digits, Pieces = vector.Pieces };
         return new Value(array with { MinItems = null }, vector.NullableBecause, IsLiveJson: true) { IsTypeJson = true };
     }
+
+    /// <summary>
+    /// <paramref name="value"/> as something of the type <c>json</c> holds it: a vector is converted to <c>json</c> there as
+    /// <c>CAST</c> converts it (<see cref="VectorToJson"/>), whether a <c>json</c> value beside it, a constructor or a function's return type
+    /// makes it so (observed: A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json). Any other value is as it was.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="ofJson">Whether what holds it is of the type <c>json</c>; null where that isn't known, when it may be.</param>
+    internal Value HeldInJson(Value value, bool? ofJson) =>
+        ofJson is not false && DimensionsOf(value) is not null ? VectorToJson(value) with { IsTypeJson = value.IsTypeJson } : value;
+
+    /// <summary>
+    /// Whether something of the type <c>json</c> may leave out <paramref name="value"/>, or not write it: a <c>float</c> or a <c>real</c>,
+    /// which <c>json</c> writes as a decimal of 10 places, past that range, where the overflow isn't an error. A constructor leaves it out,
+    /// with its key in an object, under NULL ON NULL too; <c>JSON_MODIFY</c> writes <c>null</c> for it at a new key, and
+    /// changes nothing where the path finds a value. A <c>sql_variant</c> may hold one, and so may a value whose type isn't known (observed:
+    /// A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json,
+    /// Json_modify_of_the_type_json_does_not_write_a_number_past_its_range).
+    /// </summary>
+    private bool MayBeLeftOutOfJson(ScalarExpression expression, Value value, ReadScope scope)
+    {
+        if (summaries.Session.OverflowIsAnError || value.IsLiveJson || value.Shape is JsonTextShape || Strip(expression) is NullLiteral)
+            return false;
+        var type = TypeOf(value) ?? (value.Shape is UnknownShape ? summaries.OperandTypes.Of(expression, scope.Bound, binder)?.Type : null);
+        return type is null || type.IsApproximate || type.Type == BuiltInType.SqlVariant;
+    }
+
+    /// <summary>
+    /// Whether the constructor <paramref name="call"/> may leave out its value at <paramref name="i"/> (<see cref="MayBeLeftOutOfJson"/>). Such a
+    /// value isn't of the type <c>json</c> itself, so only RETURNING json or another of the values, of these <paramref name="types"/>,
+    /// makes the constructor of that type.
+    /// </summary>
+    private bool LeftOutOfJson(FunctionCall call, ScalarExpression expression, Value value, int i, List<bool?> types, ReadScope scope) =>
+        MayBeLeftOutOfJson(expression, value, scope) && BuiltOfTypeJson(call, types.Where((_, other) => other != i)) is not false;
 
     /// <summary>
     /// <c>VECTOR_DISTANCE(metric, a, b)</c>, <c>VECTOR_NORM(v, norm)</c> and <c>VECTOR_NORMALIZE(v, norm)</c>: a float, or for

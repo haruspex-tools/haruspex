@@ -54,7 +54,7 @@ internal sealed partial class Walker
         var json = !Traced(value) || column.IsComputed ? null
             : filled is { } at ? JsonSlot.Text(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{name}.{column.Name} is given values {Text(at)} that are not read.", at))
             : JsonSlot.Empty;
-        return new TempColumn(column.Name, value, definition, identity, json);
+        return new TempColumn(column.Name, value, definition, identity, json) { Widths = typer.DeclaredWidths(column, CharacterWidths.Unknown) };
     }
 
     /// <summary>
@@ -121,7 +121,8 @@ internal sealed partial class Walker
                     switch (element.TableElementType)
                     {
                         case TableElementType.Column:
-                            columns.RemoveAll(c => NameComparison.Folds(c.Name, element.Name.Value));
+                            if (columns.RemoveAll(c => NameComparison.Folds(c.Name, element.Name.Value)) == 0)
+                                return state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnresolvedColumn, $"{Text(alter)} drops {element.Name.Value}, which {name} does not have by that spelling.", at)));
                             table = table.WithoutKeysOver(element.Name.Value);
                             break;
                         case TableElementType.Constraint or TableElementType.NotSpecified:

@@ -30,20 +30,20 @@ export const OrderReportRowSchema = v.object({
   total_with_tax: v.pipe(v.number(), v.finite(), v.check((value) => isMultipleOf(value, 1n, -3), "Not a multiple of 0.001")),
   /**
    * Not known (json-shape-unknown); the IR's unknowns say why.
-   * To change it: type it in the config file with "type" and "import".
+   * To change it: override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain sales.order_report notes
    */
   notes: v.unknown(),
   /**
    * Not known (unresolved-column); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: correct the column's name, or qualify it with its table's alias. Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain sales.order_report nickname
    */
   nickname: v.unknown(),
   picture: v.nullable(v.instance(Buffer)),
   /**
    * Not known (unresolved-table); the IR's unknowns say why.
-   * To change it: declare the results in the config file's "results".
+   * To change it: add the table's definition to the source, or its package's folder to the config file's "references". Or override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain sales.order_report voucher_code
    */
   voucher_code: v.unknown(),

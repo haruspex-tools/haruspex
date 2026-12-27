@@ -47,6 +47,7 @@ public class IrWireNamesTests
     public void Reasons_not_inferred_keep_their_names_and_read_back()
     {
         Assert.Equal(["other-use", "isjson-test", "path-not-read", "callee"], Names<IrNotInferredBecause>(IrWireNames.Of));
+        Assert.Equal(["with-column", "json-value", "object"], Names<IrKeyReadBy>(IrWireNames.Of));
         Assert.All(Enum.GetValues<IrNotInferredBecause>(), because =>
         {
             Assert.True(IrWireNames.TryParse(IrWireNames.Of(because), out IrNotInferredBecause read));

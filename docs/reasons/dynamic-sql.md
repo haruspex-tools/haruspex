@@ -8,7 +8,7 @@ Dynamic SQL (`EXEC (@sql)`, `sp_executesql`): what it runs is a string built whe
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, declare the results in the config file's `"results"`. For one value left unknown by it, override its type under `"paths"` in the config file, with `"type"` and `"import"`.
 
 ## What it rests on
 

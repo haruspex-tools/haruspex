@@ -240,7 +240,7 @@ internal sealed partial class Typer
         if (value.IsLiveJson || value.Pieces is not { } pieces)
             return null;
         var assembled = JsonAssembly.Parse(pieces, At(read), out var built);
-        if (assembled is not null && built)
+        if (assembled is not null && built && !masksOnly)
             summaries.Assembled(At(Strip(read)), Strip(read), JsonAssembly.Aggregates(pieces));
         return assembled;
     }

@@ -258,6 +258,12 @@ anything, even where the statement is never reached (observed at levels 100, 160
 The walk ends only the path that reaches the statement, so results may be listed for a procedure none of whose calls ends well. The same holds of a `SELECT` that sets variables and ends in
 `FOR XML` or `FOR JSON` (6819), above.
 
+Only the procedure that makes the table sends nothing. One that calls it without a `TRY` sends what comes before the call, the error, and then what comes after it; no result of the caller is listed, as for any call
+that ends in an error. A caller's `CATCH` runs, and its results are listed.
+
+Nor does anything say why no result is listed where such a path ends, for 2705 or for a temporary table's column that a write names twice (264): the module is created, so there is no warning, and no
+result is there to be unknown.
+
 **Left out.** `FOR XML EXPLICIT` with column names it can't read (6802, 6803, 6820, 6824), `FOR XML PATH` with a name that is no path (6846, 6849, 6850, 6854),
 a row's or a root's name that is no XML name (6850, 6861), a `geography` or `geometry` in either (6865), an `XMLSCHEMA` that has no place or no type for a column (6847, 6855, 6863), a binary column in `FOR XML AUTO` (6830, 6831), a name
 twice in `AUTO` over two tables whose columns stand in one element (6810), and `FOR XML AUTO` for a set operation over no table (6800) are refused too, and aren't
@@ -279,6 +285,8 @@ Where one of these stands beside a refusal that is checked, the warning names th
 - 4195 before what an `NTILE`'s subquery reads outside its groups;
 - 13636 for a `NULLIF` of two values of the type `json`, before a column beside its group;
 - 414 for an `UPDATE` with a join in its `FROM`, of a view with an `INSTEAD OF` trigger, before a value it can't store;
+- 415 for a `DELETE` with a join in its `FROM`, through such a view, before what is refused in the rest of it;
+- 271 for a computed column written through another source, before what is refused in the `OUTPUT` or for a column named twice;
 - 345 for an `OUTPUT` that calls a scalar function of the project, before what is refused in that function's arguments;
 - 8102 for an `UPDATE` that sets an identity column, before what is refused in its `OUTPUT`;
 - 10753 for a `PERCENTILE_CONT` or a `PERCENTILE_DISC` without an `OVER`, before a column beside its group;

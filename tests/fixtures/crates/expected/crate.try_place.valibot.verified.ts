@@ -142,10 +142,10 @@ export const TryPlaceRowSchema = v.object({
 export type TryPlaceRow = v.InferOutput<typeof TryPlaceRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shaped899eb = noArray(v.strictObject({
+const shapea177fd = noArray(v.strictObject({
   sku: v.optional(v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite(), v.check((value) => String(value).length <= 20, "A number of more than 20 characters, which varchar(20) doesn't keep whole")), v.boolean()]))),
   qty: v.optional(v.nullable(v.union([v.string(), v.pipe(v.number(), v.integer(), v.minValue(-32768), v.maxValue(32767))]))),
-  /** Any JSON object or array. */
+  /** Any JSON object or array. The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type. */
   packing: v.optional(v.nullable(v.union([v.array(jsonValue), plainRecord(jsonValue)]))),
 }))
 
@@ -157,7 +157,7 @@ const shaped899eb = noArray(v.strictObject({
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain TryPlaceLines packing
  */
-export const TryPlaceLinesSchema = shaped899eb
+export const TryPlaceLinesSchema = shapea177fd
 export type TryPlaceLines = v.InferOutput<typeof TryPlaceLinesSchema>
 
 /**
@@ -168,7 +168,7 @@ export type TryPlaceLines = v.InferOutput<typeof TryPlaceLinesSchema>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain TryPlaceLines2 packing
  */
-export const TryPlaceLines2Schema = shaped899eb
+export const TryPlaceLines2Schema = shapea177fd
 export type TryPlaceLines2 = v.InferOutput<typeof TryPlaceLines2Schema>
 
 /** crate.try_place: its parameters, checked before anything is sent. */

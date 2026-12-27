@@ -255,7 +255,7 @@ split into parts along the constructs it covers. The families today:
 | Family | Unit tests | Observation tests | Fixture | Reference section |
 |---|---|---|---|---|
 | Statement flow | `StatementFlowTests` | `StatementFlowObservationTests` | `tests/fixtures/flow` | "The state", "Result sets are positional", "CTEs" |
-| Calls | `ExecTests` | `ExecObservationTests` | `tests/fixtures/calls` | "Calls" |
+| Calls | `ExecTests` | `ExecObservationTests`, `ResultSetGridTests` | `tests/fixtures/calls` | "Calls" |
 | Numbered procedures | `NumberedProcedureTests` | `NumberedProcedureObservationTests` | none | "Calls", [decision 0213](docs/decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md) |
 | Refinement | `RefinementTests` | `RefinementObservationTests` | `tests/fixtures/refine` | "Refinement" |
 | Writes | `DmlTests` | `DmlObservationTests`, `DdlTriggerObservationTests` | `tests/fixtures/dml` | "DML", "Triggers", "Cursors" |
@@ -268,6 +268,7 @@ split into parts along the constructs it covers. The families today:
 | CASE and its kin | `CaseTests` | `CaseObservationTests` | `tests/fixtures/cases` | "CASE, IIF, CHOOSE and NULLIF", "COALESCE and ISNULL over JSON" |
 | What the server folds | `FoldingTests`, `QueryLevelTests` | `FoldingObservationTests` | `tests/fixtures/folds` | "What the server folds" |
 | Built-in functions | `FunctionTests` | `FunctionObservationTests` | `tests/fixtures/funcs` | "Built-in functions", "Window functions" |
+| How long a string cut by characters is | `CharacterWidthTests` | `CutStringObservationTests` | `tests/fixtures/funcs` | "Lengths counted in characters", [decision 0243](docs/decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md) |
 | A call's clauses, and `COLLATE` | `FunctionTests` (`FunctionTests.Clauses.cs`), `ClauseTableTests` | `ClauseObservationTests` | `tests/fixtures/funcs` | "Clauses" |
 | Functions of a type haruspex has no scalar model of | `OpaqueFunctionTests` | `OpaqueFunctionObservationTests` | none | "Built-in functions", "Window functions" |
 | Table-valued functions | `TableFunctionTests` | `TableFunctionObservationTests` | `tests/fixtures/tabs` | "Table-valued functions" |
@@ -304,6 +305,8 @@ split into parts along the constructs it covers. The families today:
 | JSON in `varchar` text, through its code page | `CodePageReadTests`, `CodePageTextTests` | `CodePageObservationTests` | none | "JSON declared for a column", [decision 0145](docs/decisions/0145-varchar-json-is-read-through-its-code-page.md) |
 | A key a writer may escape, read by a path | `EscapedKeyTests`, `KeySpellingTests` | `EscapedKeyObservationTests` | none | "Paths into JSON", [decision 0147](docs/decisions/0147-a-key-a-writer-may-escape-may-be-missing-from-a-path.md) |
 | Read uncommitted | `ReadUncommittedTests` | `ReadUncommittedObservationTests` | `tests/fixtures/tabs` | [decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md) |
+| The type that reads a key of a parameter's JSON, compared with a baseline's | `IrFitTests` (`IrFitTests.KeyReads.cs`) | `KeyReadTypeObservationTests`, `KeyReadValueObservationTests`, `BaselineFitTests` (`BaselineFitTests.Content.cs`) | none | [decision 0185](docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md), [decision 0241](docs/decisions/0241-a-type-fits-only-where-the-server-keeps-every-value.md) |
+| The database's collation in the IR, compared with a baseline's | `IrDatabaseCollationTests`, `IrFitTests` (`IrFitTests.KeyReads.cs`) | none | none | [decision 0254](docs/decisions/0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md) |
 | The compatibility level | `SqlProjectReaderTests`, `DeclaredLevelTests`, `LevelRefusalTests` | `CompatibilityLevelObservationTests`, `LevelDifferenceObservationTests` | | "What a compatibility level refuses", [decision 0200](docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md), [decision 0201](docs/decisions/0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md), [decision 0231](docs/decisions/0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md) |
 | The callers' session | `SessionTests` | `SessionObservationTests` | `tests/fixtures/meters` | "The callers' session" |
 | Masked columns | `MaskingTests` | `MaskingObservationTests` | `tests/fixtures/fittings` | "Masked columns", [decision 0118](docs/decisions/0118-a-masked-column-claims-only-its-type-nullability-and-greatest-length.md) |
@@ -316,12 +319,14 @@ split into parts along the constructs it covers. The families today:
 | A literal's own value set, and sets converted through expressions | `LiteralValueSetTests` | `LiteralValueSetObservationTests` | `tests/fixtures/bazaar` | "Closed value sets through expressions", [decision 0229](docs/decisions/0229-a-literal-is-its-own-value-and-an-operand-s-set-is-converted-with-it.md) |
 | SQLCMD variables | `SqlcmdVariableTests` | `SqlcmdVariableObservationTests` | `tests/fixtures/kiosk` | [decision 0046](docs/decisions/0046-a-sqlcmd-variable-in-a-body-is-unknown.md) |
 | Result columns without a name | `UnnamedColumnTests` | `UnnamedColumnObservationTests`, with the driver's in `MssqlDriverObservationTests` (`MssqlDriverObservationTests.UnnamedColumns.cs`) | `tests/fixtures/tallies` | "A select list's names", [decision 0159](docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md) |
-| Columns SQL Server can't find | `ColumnNotFoundTests` | `BindingObservationTests` (`BindingObservationTests.ColumnsNotFound.cs`) | none | "Columns SQL Server can't find", [decision 0230](docs/decisions/0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md) |
+| Columns SQL Server can't find | `ColumnNotFoundTests` | `BindingObservationTests` (`BindingObservationTests.ColumnsNotFound.cs`) | none | "Columns SQL Server can't find", [decision 0230](docs/decisions/0230-a-column-sql-server-can-t-find-is-a-warning-where-it-reaches-no-output.md), [decision 0260](docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md) |
 | `SELECT *` | `SelectStarTests` | `SelectStarObservationTests` | `tests/fixtures/haberdashery` | "`SELECT *`", [decision 0047](docs/decisions/0047-a-star-is-bound-against-the-tables-the-project-defines.md) |
 | Parameters | `ParameterTests` | `ParameterObservationTests` | `tests/fixtures/till` | "Parameters" |
 | Descriptions | `DescriptionTests`, with `DescriptionFinderTests` and `ExtendedPropertyCallsTests` in `tests/Haruspex.Tests/Sources` | `DescriptionObservationTests` | `tests/fixtures/lectern` | "Descriptions", [decision 0128](docs/decisions/0128-a-column-s-description-reaches-the-fields-that-are-that-column.md) |
 | Binding | `BinderTests`, in `tests/Haruspex.Tests/Semantics` | `BindingObservationTests` | `tests/fixtures/scopes` | the Semantics README's "How data flows through it" |
+| The collation names are compared by | `NameComparisonTests`, `NameMapTests`, `OtherSpellingTests`, `ConstructTests` (`ConstructTests.Collations.cs`) | `NameCollationObservationTests`, `NameClaimObservationTests`, `RefusedNameObservationTests` | none | [decision 0220](docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md), [decision 0248](docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md) |
 | Names a body may change | `NameChangeTests`, `QueryFileChangeTests` | `BindingObservationTests` (`BindingObservationTests.NameChanges.cs`) | none | "Flow statements", [binding](docs/internals/03-binding.md) |
+| Objects a statement renames or moves | `RenamedObjectTests`, and `ObjectNameTextTests` in `tests/Haruspex.Tests/Sources` | `RenamedObjectObservationTests` | none | [binding](docs/internals/03-binding.md) |
 | Query files | `QueryFileTests` | `QueryParameterObservationTests`, `QueryTextObservationTests` | the invented shop in `InferQuery.Shop` (`tests/Shared`) | "Query files", [decision 0059](docs/decisions/0059-a-query-file-s-parameters-are-typed-from-their-uses.md) |
 
 Fifteen classes are named otherwise, for what they cover across families: `ConstructTests` (queries, results and sources

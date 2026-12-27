@@ -103,17 +103,30 @@ When no claim changed but an emitted file's text did (a comment written from a r
 names the file. An earlier IR of another version, or one that doesn't read, can't be compared: the run says why and gives the
 first run's summary.
 
-**A run that fails** writes nothing, gives each error in full, and closes with a line saying so:
+**A run that fails** writes nothing, gives each error in full, and closes with a line saying so. Warnings that results can only be
+declared are counted, not given, unless you ask with `--verbose`:
 
 ```text
 db/broken.sql:1:42: error HAR1001: Incorrect syntax near 'FROM'.
 haruspex: 1 error; nothing was written.
 ```
 
+**What `check` will fail on.** A selected procedure whose results are unknown and not declared fails `check`
+([HAR6016](diagnostics/HAR6016.md)) however often the module is written, so `generate` says so under its summary:
+
+```text
+haruspex check fails on 2 procedures, whose results are unknown: kennel.find_dogs and kennel.run_report.
+```
+
+Past five it gives the count, and `--verbose` names them. A run that changes nothing says only this of them, not each warning again
+([HAR4204](diagnostics/HAR4204.md)); `--verbose` says why each is unknown. With `"check": { "unknowns": "fail" }` in the config file it says that
+`check` fails on each unknown.
+
 **`check`** says the same, but writes nothing and compares with the files in the output folder: in CI, the ones committed. When it passes it is one line:
 `haruspex: 3 procedures, 2 unknowns (--verbose lists them). src/db is up to date.` When it fails, each change is an error at
 its procedure (HAR6014), or, for a value that became nullable, at its new reason's place (the column declared nullable, the
-outer join), and the closing line says what to do. A check that fails on unknowns
+outer join), and the closing line says what to do. It also fails on a selected procedure or query file whose results are unknown,
+which is an error of its own (HAR6016), and a second closing line says that committing the module doesn't change that. A check that fails on unknowns
 (`"check": { "unknowns": "fail" }`) lists them without being asked.
 
 **`--verbose`** adds every note to the default, each unknown grouped under the procedure or query file it is in:
@@ -128,6 +141,15 @@ db/procedures.sql:5:26: note HAR2009: kennel.get_dog results[0][].nickname: The 
 **Warnings acknowledged.** A warning the config file's `acknowledge` names, by its code and subject, is counted rather than
 said (`2 warnings acknowledged (--verbose lists them).`); `--verbose` lists each with why
 ([the configuration](configuration.md#warnings-acknowledged-acknowledge)).
+
+**Said once.** Where the results of several procedures are unknown because of one statement, since they call the procedure it is in,
+the text and the annotations in GitHub say one warning, or in `check` one error, with that statement and the procedures it reaches:
+
+```text
+haruspex.json: warning HAR4204: the result sets of 3 procedures are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (procedures.sql:2:1) It is in kennel.run_report, which kennel.daily and kennel.weekly reach through a call. Declare procedures["kennel.run_report"].results in haruspex.json, as "none" or a JSON Schema.
+```
+
+`--verbose`, `--format json` and `--format sarif` give one for each procedure.
 
 ## Options
 
@@ -158,7 +180,7 @@ said (`2 warnings acknowledged (--verbose lists them).`); `--verbose` lists each
 beside it), then a folder of `.sql` files. Hidden folders, `node_modules`, and `bin` and `obj` for anything but a DACPAC, are
 passed over. The folder is the deepest that holds every script a folder source takes something from: a script the folder reader
 passes over whole (queries, `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `EXEC`, `SET NOCOUNT`) changes nothing about the database, and
-any other (a definition, an `ALTER`, a `NOCHECK`, a bulk load, a `SELECT … INTO` a permanent table, one that doesn't parse) may,
+any other (a definition, an `ALTER`, a `DROP`, an `sp_rename`, a `NOCHECK`, a bulk load, a `SELECT … INTO` a permanent table, one that doesn't parse) may,
 so it is read. So the application's query files in a folder of their own, beside the database's, are not read as the database's
 scripts; init names such a folder, for you to add as [`queries`](configuration.md#query-files-queries) if that is what it holds. A query script in a folder that
 holds none of the database's scripts but has one further down, so that the folder can't be named, is named as itself: left out,
@@ -182,6 +204,8 @@ types every procedure of each schema that has one, and writes to `src/db`, or `g
   "$schema": "https://haruspex.tools/schemas/main/haruspex.schema.json",
   "source": "database",
   "out": "src/db",
+  // What to write: the schemas and their types. Add "mssql" for a function that calls each procedure through the mssql package.
+  "emit": ["zod"],
   // Which procedures to type, by schema: every one, to start. Narrow each "include" to those the application calls.
   "schemas": {
     "audit": { "include": ["*"] },
@@ -192,6 +216,14 @@ types every procedure of each schema that has one, and writes to `src/db`, or `g
   // "session": { "ansiWarnings": true, "arithAbort": true, "concatNullYieldsNull": true, "numericRoundAbort": false },
 }
 ```
+
+Two schemas can have procedures whose generated names are the same, since [a name leaves its schema
+out](configuration.md#naming). Init then gives one of the two a `prefix`, its own name, and says so: the schema with the most procedures
+keeps its names, or the first in ordinal order where they have as many. It names each pair no prefix settles, for you to
+name in `procedures` first. A schema that scripts write in two cases is one block, in the spelling most of its procedures use.
+
+When reading the source finds errors, init says them, writes the file and ends in 1. A script that doesn't parse can hide a schema, so
+correct the errors, remove `haruspex.json` and run init again. A single `.sql` file isn't a source: init asks for its folder, and ends in 2.
 
 The `session` line is written commented out, so nothing is assumed of the callers until you uncomment it: another caller, such
 as an agent job, may set less than the driver ([the callers' session](configuration.md#the-callers-session-session)).
@@ -325,6 +357,7 @@ shop.order_summary last_shipped: datetime (local), datetime2(0), nullable
   null empty-aggregate at procedures/order_summary.sql:11:8: it is an aggregate over rows that may be none, and null over none
     | max(l.shipped_at) AS last_shipped
   to change it: if the data rules it out, declare it in the config file with "nullable": false and why
+    in haruspex.json: procedures["shop.order_summary"].paths["[].last_shipped"]
   page nullable-column: https://haruspex.tools/reasons/nullable-column
   …
 ```
@@ -344,7 +377,7 @@ Run haruspex explain shop.order_summary <field> for a field in full.
 | Argument or option | What it is |
 |---|---|
 | `object` | The procedure, as `schema.name`, its parts in brackets or not and in any case (`[shop].[Order_Summary]`), two that differ only in case being refused; a query file, by its path; its generated name; or a generated type, by its name (a type a function owns, which several objects reach). |
-| `field` | The field's path in the object's results, as the config file's paths are written (`lines[].qty`; the `[]` may be left out). With several result sets, the set first: by its name (`summary.total`) or, when they have none, its place from 1 (`#2.total`). A parameter with its `@` (`@order_id`). Without it, the object's surprises. |
+| `field` | The field's path in the object's results, as the config file's paths are written (`lines[].qty`), but that the `[]` may be left out, a rowset's own `[]` always is, and a result set is named otherwise. With several result sets, the set comes first: by its name (`summary.total`) or, when they have none, its place from 1 (`#2.total`), where the config file writes `results[1]`. `explain` prints the config file's own path under a way out that is an entry there. A parameter with its `@` (`@order_id`). Without it, the object's surprises. |
 | `--ir` | The IR file. By default, `haruspex.ir.json` in the config file's output folder. |
 | `--config`, `-c` | The config file, which says where the IR and the SQL are. By default, found as `generate` finds it. |
 | `--json` | One JSON document for tools, below. |
@@ -376,8 +409,8 @@ has one, `nullable`, `presence`, whether it is a `surprise`, whether its type di
 A field named in full adds the config file's `override` when there is one, `sides`
 for a combined field (`baseline` and `candidate`, each with its `source`, or `null` where that database doesn't return the
 key, and for the baseline whether it says where its fields came from, `derived`) or `sameInBoth` where both give it alike, and
-its `waysOut`. Without a field, `fields`
-lists the surprises and `unknowns` the object's (`path`, `reason`, `detail`, `at`); a parameter gives `parameter` (`name`,
+its `waysOut`, with `configPath`, the place in the config file of the entry one of them names. Without a field, `fields`
+lists the surprises and `unknowns` the object's (`path`, `reason`, `detail`, `at`, `waysOut`, `configPath`); a parameter gives `parameter` (`name`,
 `value`, `sql`, `hasDefault`, `output`, `refusesNull`, and `refusedBy`, each with its `at`, `error` and `line` when at hand, and
 `defaultRefused` when its default is a NULL it refuses, or `acceptedBecause` as a field's `nullableBecause`, and
 `inferredContent`, the JSON inferred from what the body reads, in words, or `contentNotInferred`, its `because`, `detail`, `at`
@@ -442,8 +475,9 @@ fail on is shipped in two steps (expand, then contract): first one it can take, 
 rest once it has been redeployed. A function whose return shape changes, one result becoming `{ result1, result2 }`, is a
 warning (HAR6028): the running application keeps its own functions, but each call changes when it is next built. A JSON
 parameter's content is judged too: a refusal names a value the running application may send that the database fails on
-or loses, and a key it no longer reads is a warning (HAR6049). `generate --baseline` judges a parameter's SQL type only.
-Neither sees the type each key of that JSON is read into, so where such a procedure may have changed, both name it beside "fits"
+or loses, by the type each key is read into too, and a key it no longer reads is a warning (HAR6049). A changed collation of the database is judged once,
+for the `char` and `varchar` text the application sends. `generate --baseline` judges a parameter's SQL type only. `check` doesn't see what
+a procedure does with a value of that JSON once it is read, nor `generate` the type it is read into, so where such a procedure may have changed, each names it beside "fits"
 ([HAR6049](diagnostics/HAR6049.md)).
 
 The baseline is given with `--baseline` or `"baseline"` in the config file, for one module at a time. It is read as a source is,

@@ -26,6 +26,10 @@ public static class ConfigApplication
     /// <paramref name="document"/>, so that each declaration can be checked against what is inferred. Null when there are none.
     /// </param>
     /// <param name="queries">The query files inferred in <paramref name="document"/>, whose <c>-- @sets</c> comments name their sets; none when null.</param>
+    /// <param name="holder">
+    /// The procedure of the project whose text holds a place in the SQL (<c>path:line:column</c>), or null where none does, so that a
+    /// warning about a statement a call reaches names the procedure to declare. Null to name none.
+    /// </param>
     /// <returns>The document with the config applied and every name settled, with any warnings; or every problem found.</returns>
     public static Outcome<IrDocument> Apply(
         IrDocument document,
@@ -34,13 +38,14 @@ public static class ConfigApplication
         IReadOnlyCollection<ObjectName>? selectedByFile = null,
         string? outputDirectory = null,
         IrDocument? declaredDocument = null,
-        IReadOnlyList<QueryFile>? queries = null)
+        IReadOnlyList<QueryFile>? queries = null,
+        Func<string, ObjectName?>? holder = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(procedures);
         // A canonical set carries its fold, so an override that makes a set exact drops it, and declared results bring theirs.
-        return new ConfigApplying(document, config, procedures, selectedByFile, from => Import(from, config.Directory, outputDirectory), declaredDocument, queries ?? []).Apply();
+        return new ConfigApplying(document, config, procedures, selectedByFile, from => Import(from, config.Directory, outputDirectory), declaredDocument, queries ?? [], holder ?? (_ => null)).Apply();
     }
 
     /// <summary>

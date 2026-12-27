@@ -1,5 +1,6 @@
 using System.Globalization;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 
 namespace Haruspex.Tests.Ir;
 
@@ -117,7 +118,7 @@ public partial class IrFitTests
     [InlineData("smallint", "real", null)]
     [InlineData("decimal(5, 0)", "real", null)]
     [InlineData("real", "float", null)]
-    [InlineData("int", "bit", "ignored: a type the IR doesn't name")]
+    [InlineData("int", "bit", "refused: -1")]
     [InlineData("nvarchar(5)", "varchar(5)", "ignored: a code page")]
     [InlineData("varchar(5)", "nvarchar(5)", null)]
     public void A_key_of_a_parameter_s_json_read_into_another_type_is_refused_or_undecided_where_it_may_lose_a_value(string was, string now, string? says)
@@ -157,9 +158,13 @@ public partial class IrFitTests
     public void Text_a_parameter_of_a_code_page_already_holds_loses_nothing_more_in_a_column_of_one()
     {
         const string Read = "CREATE PROCEDURE crate.name @load varchar(max) AS SELECT COUNT(x.sku) AS n FROM OPENJSON(@load) WITH (sku {0} '$.sku') AS x;";
-        static IrDocument Name(string type) => Crate(string.Format(CultureInfo.InvariantCulture, Read, type));
+        static IrDocument Name(string type, string? collation) =>
+            Crate(string.Format(CultureInfo.InvariantCulture, Read, type)) is var read ? read with { Source = read.Source with { Collation = collation } } : throw new InvalidOperationException();
 
-        Assert.Empty(Content(Name("nvarchar(5)"), Name("varchar(5)")));
+        // With no collation known, the two code pages aren't shown to be one.
+        const string Latin = "Latin1_General_CI_AS";
+        Assert.Empty(IrFit.Of(Name("nvarchar(5)", Latin), Name("varchar(5)", Latin), new IrFitOptions { Content = true, BaselineInferred = true, CodePage = CollationCatalogue.CodePage }));
+        Assert.NotEmpty(Content(Name("nvarchar(5)", null), Name("varchar(5)", null)));
     }
 
     [Fact]

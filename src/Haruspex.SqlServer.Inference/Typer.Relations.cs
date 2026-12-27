@@ -46,6 +46,7 @@ internal sealed partial class Typer
         return new([.. definition.Columns.Select(c => c.Name)], [.. definition.Columns.Select(c => DeclaredValue(definition, c, named, temporary: false))], null)
         {
             Keys = [.. TableKeys(definition)],
+            Widths = [.. definition.Columns.Select(c => DeclaredWidths(c, DatabaseWidths))],
             From = definition.Type is { } type ? [.. type.Columns.Select(c => (EquatableArray<IrSourceColumn>)[TypeColumn(type, c)])] : null,
         };
     }
@@ -269,6 +270,9 @@ internal sealed partial class Typer
 
         // A recursive member's row is a value of the CTE too, so a column keeps a description only where every member's gives the same.
         var described = current.Descriptions?.ToList() ?? [];
+
+        // The server refuses a member's string of another collation than the anchor's, as it does one of another type, so the
+        // widths are the anchor's.
         var iteration = FixedPoint.Iterate(
             anchor,
             values =>
@@ -323,6 +327,8 @@ internal sealed partial class Typer
         {
             From = [.. row.Columns.Select(c => c.From)],
             Descriptions = [.. row.Columns.Select(c => c.Description)],
+            Widths = [.. row.Columns.Select(c => c.Widths)],
+            Untyped = [.. row.Columns.Select(c => c.IsUntyped)],
         };
     }
 
@@ -358,7 +364,7 @@ internal sealed partial class Typer
 
         // Reported where it is read, as a binding problem is; the detail names the statement that caused it.
         var value = values.Why is { } why
-            ? Value.Unknown(why with { At = at })
+            ? values.MaskedBy is { } by ? Value.Unknown(why with { At = at }).Masked(by, at) : Value.Unknown(why with { At = at })
             : ordinal >= 0 && values.Values is { } all ? all[ordinal]
             : throw new InvalidOperationException($"Binding could not list the columns of {Text(source.Syntax)}, whose values are known.");
         if (value.Shape is not UnknownShape && ordinal >= 0 && scope.Facts.Proved(source, new RelationColumnKey(ordinal)) != Facts.Proof.None)

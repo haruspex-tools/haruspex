@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using Haruspex.DifferentialTests.QueryMaker;
 using Microsoft.Data.SqlClient;
 using Testcontainers.MsSql;
 
@@ -82,7 +83,7 @@ internal static class QueryMakerServer
         {
             if (running is null)
             {
-                running = new RunDatabases(name => ExecuteOnMasterAsync(server, $"CREATE DATABASE [{name}];"), name => DropAsync(server, name));
+                running = new RunDatabases(name => ExecuteOnMasterAsync(server, $"CREATE DATABASE [{name}] COLLATE {Inference.Collation};"), name => DropAsync(server, name));
 #pragma warning disable CA2000 // Disposed at process exit, below: a registration that is collected ends its own.
                 var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ => running.StopOnExit());
 #pragma warning restore CA2000

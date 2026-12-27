@@ -9,7 +9,6 @@ export const PartsByNameNodeSchema = z.object({
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain PartsByNameNode parts
    */
   get parts() { return z.record(z.string(), z.union([PartsByNameNodeSchema, z.null()])).optional() },
@@ -20,7 +19,6 @@ export const PartsInAListNodeSchema = z.object({
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain PartsInAListNode parts
    */
   get parts() { return z.array(z.union([PartsInAListNodeSchema, z.null()])).min(1).optional() },
@@ -37,7 +35,6 @@ export const PartsOrNoteNodeSchema = z.object({
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain PartsOrNoteNode parts
    */
   get parts() { return z.record(z.string(), z.union([PartsOrNoteNodeSchema.extend({ note: z.never().optional() }), PartsOrNoteNodePartSchema.extend({ parts: z.never().optional() }), z.null()])).optional() },
@@ -49,7 +46,6 @@ export const RowsByNameNodeSchema = z.object({
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain RowsByNameNode parts
    */
   get parts() { return z.record(z.string(), z.union([z.array(RowsByNameNodeSchema).min(1), z.null()])).optional() },

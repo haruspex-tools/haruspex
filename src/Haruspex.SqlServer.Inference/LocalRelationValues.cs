@@ -1,5 +1,6 @@
 using Haruspex.Collections;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference;
 
@@ -16,6 +17,12 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     /// VALUES lists and views from their query (Cardinality.cs); any number for the others, which claims nothing.
     /// </summary>
     public IrCardinality Rows { get; init; } = IrCardinality.Many;
+
+    /// <summary>
+    /// Where the columns aren't known, the masked column one of them may be, or be computed from, as <see cref="Value.MaskedBy"/> names it; null
+    /// where none may.
+    /// </summary>
+    public string? MaskedBy { get; init; }
 
     /// <summary>
     /// Whether it always has a row: a query of exactly one row, or a VALUES list. On an OUTER APPLY's right side it is never
@@ -40,6 +47,18 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     /// that a query reading it unchanged keeps it; null where the relation keeps none.
     /// </summary>
     public EquatableArray<string?>? Descriptions { get; init; }
+
+    /// <summary>
+    /// For each column, the width of a character of its string, by its collation (<c>Typer.CharacterWidths.cs</c>); null where
+    /// the relation doesn't say, and then none is known.
+    /// </summary>
+    public EquatableArray<CharacterWidths>? Widths { get; init; }
+
+    /// <summary>
+    /// For each column, whether nothing gives it a type (<see cref="RowColumn.IsUntyped"/>), which only a derived table's, a CTE's and a
+    /// VALUES list's is asked of; null where the relation doesn't say.
+    /// </summary>
+    public EquatableArray<bool>? Untyped { get; init; }
 
     /// <summary>
     /// Its unique keys, which only a view (see <see cref="Typer"/>'s <c>ViewKeys</c>), a table variable (its <c>TableVariableValues</c>),

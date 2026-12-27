@@ -2,6 +2,9 @@
 
 **Date:** 15 Dec 2026
 
+**Amended by** [decision 0255](0255-what-a-script-renames-is-doubted-not-followed.md): a database script's own renames and transfers count too, and in a script or a deployment script so
+does an `sp_rename` whose arguments are variables.
+
 **Decision.** A statement that may make a project's definitions untrue counts wherever the project writes it: in a body, a query file or
 a deployment script, and in dynamic SQL whose text is all literals, which is parsed and read as the statements it runs, its names the
 caller's. Such statements are those that drop, create, transfer or rename an object or a type, disable or drop a key or a check, or load

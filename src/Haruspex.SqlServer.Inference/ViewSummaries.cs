@@ -66,9 +66,9 @@ internal sealed class ViewSummaries(DatabaseModel model)
         if (done.TryGetValue((view.Name, uncommitted), out var found))
             return found;
 
-        // A view created and altered, or defined twice, depends on the order the scripts run (Sources).
-        if (view.Redefinition is not null)
-            return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.UnresolvedTable, $"{view.Name} is defined more than once, and which definition applies depends on the order the scripts run.", Nowhere));
+        // A view changed after its definition, or defined twice (Sources).
+        if (view.Redefinition is { } change)
+            return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(change), Nowhere));
         if (!reading.Add(view.Name))
             return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Refused, $"{view.Name} reads itself through the views it reads, which SQL Server refuses.", Nowhere));
 

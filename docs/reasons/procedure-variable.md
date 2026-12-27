@@ -8,7 +8,7 @@ An unknown reason, `IrUnknownReason.ProcedureVariable` in the IR's model. A valu
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, declare the results in the config file's `"results"`. For one value left unknown by it, override its type under `"paths"` in the config file, with `"type"` and `"import"`.
 
 ## What it rests on
 

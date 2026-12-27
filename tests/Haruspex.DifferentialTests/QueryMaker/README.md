@@ -34,7 +34,9 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
    transaction open, and each write form's calls and run errors. One broken claim is set aside
    ([`KnownDifferences`](KnownDifferences.cs)), as a limit the Inference README documents: a `FOR JSON … WITHOUT_ARRAY_WRAPPER` result the IR doesn't bound to one
    row is claimed as one object, and over several rows its text is several values, which no parser accepts; and the same
-   text in a column, from such a subquery, counted under a cause of its own since the README words the limit for a result.
+   text in a column, from such a subquery, counted under a cause of its own since the README words the limit for a result. It is set
+   aside only where haruspex warns of it, by [HAR2111](../../../docs/diagnostics/HAR2111.md), somewhere in the procedure: several objects without
+   a warning are a finding. A set that either of two statements may return is set aside when the text is all it breaks of one of them.
 6. **Shrinks** the first few failures ([`Shrinker`](Shrinker.cs)): the body first, then the data, then the schema's tables,
    constraints and columns ([`DatabaseSchema`](DatabaseSchema.cs)), keeping each change while
    the case still breaks the same claim at the same place. The finding's message is then the shrunk case's, not the first
@@ -60,8 +62,9 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   as a claim of at most one row needs.
 - **The callers' options, declared.** With nothing declared, an overflow may be NULL, so nearly every sum may be NULL for that
   reason, and a second reason lost beside it shows in no value. Three batches in four declare the options their sessions set
-  ([`CallerSession`](CallerSession.cs)), so that a column has only its other reasons. The fourth declares nothing, as a project with no
-  config file does.
+  ([`CallerSession`](CallerSession.cs)), so that a column has only its other reasons, and the database's collation,
+  so that a string's length is held to the server's exactly. The fourth declares nothing, as a project with no config file does;
+  a string cut by characters may then be claimed longer than the server makes it, and only that.
 - **The columns a condition names are returned.** A condition is what lets haruspex claim more of a column, and a claim too many
   shows only in a value the query returns. So a select list often holds a column its `ON` or `WHERE` names, and families of types
   are chosen mostly from those the query has a column of.

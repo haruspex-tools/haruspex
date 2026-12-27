@@ -29,8 +29,9 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="groups">The check that is given each query and set operation, for which columns it reads.</param>
 /// <param name="documents">The check that is given each query, for the document a <c>FOR XML</c> writes from it.</param>
 /// <param name="reads">What notes the columns read, for the checks of a whole clause.</param>
+/// <param name="collation">How the database compares names.</param>
 /// <param name="checks">The other checks.</param>
-internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, ColumnReads reads, IReadOnlyList<ICreateCheck> checks)
+internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, ColumnReads reads, NameComparison collation, IReadOnlyList<ICreateCheck> checks)
 {
     private readonly List<PlacedRefusal> found = [];
     private readonly HashSet<TSqlFragment> unread = new(ReferenceEqualityComparer.Instance);
@@ -57,7 +58,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     public IReadOnlyList<PlacedRefusal> Of(DeclaredTable returned, IReadOnlyList<Parameter> parameters)
     {
         var after = parameters.Select(p => p.Default is { } value ? value.StartOffset + value.FragmentLength : 0).DefaultIfEmpty(0).Max();
-        clauses.Declared($"the table {returned.Name} it returns", [.. returned.Columns.Select(c => c.Name)], new StatementList(), after, found);
+        clauses.Declared($"the table {returned.Name} it returns", [.. returned.Columns.Select(c => c.Name)], collation, new StatementList(), after, found);
         return Of(returned);
     }
 
@@ -131,7 +132,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 break;
             case DeclareTableVariableStatement declare:
                 if (StatementNames.TableVariable(declare) is var (variable, columns))
-                    clauses.Declared($"the table variable {variable}", columns, declare, declare.StartOffset, found);
+                    clauses.Declared($"the table variable {variable}", columns, NameComparison.Server, declare, declare.StartOffset, found);
                 if (Binder.DeclaredBy(declare, names) is { } declared)
                     Definition(declared);
                 break;
@@ -394,7 +395,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                         .. specification.SelectElements,
 
                         // A name of the select list is that column, before any source's.
-                        .. (specification.OrderByClause?.OrderByElements ?? []).Where(e => !StatementNames.NamesSelectListColumn(specification, e.Expression)),
+                        .. (specification.OrderByClause?.OrderByElements ?? []).Where(e => !StatementNames.NamesSelectListColumn(specification, e.Expression, collation)),
                     ]);
                 groups.Query(whole, exists, found);
                 var around = QueryScope.Empty(bound.Parent, bound.Names);
@@ -422,7 +423,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         foreach (var item in set.Operation.OrderByClause?.OrderByElements ?? [])
         {
             clauses.Sorted(item, first, combined: true, found);
-            if (own && !StatementNames.NamesSelectListColumn(first.Query, item.Expression))
+            if (own && !StatementNames.NamesSelectListColumn(first.Query, item.Expression, collation))
             {
                 Expressions(first.Scope, item);
                 groups.Sorted(item, set, found);

@@ -8,7 +8,7 @@ A column that cannot be found, or is ambiguous, in the tables in scope.
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, correct the column's name, or qualify it with its table's alias. Or, for one value, override its type under `"paths"` in the config file, with `"type"` and `"import"`; for all that a procedure returns, declare the results in the config file's `"results"`.
 
 ## What it rests on
 

@@ -196,7 +196,7 @@ public sealed partial class Binder
                     return (call.Alias?.Value, Nodes(adding, call, target, call.Parameters, call.Columns));
 
                 // sys.fn_my_permissions and the other system rowsets, the server's own with or without sys.
-                if (SystemRowsetCall.Called(call.SchemaObject) is { } rowset)
+                if (SystemRowsetCall.Called(call.SchemaObject, Model.Names) is { } rowset)
                     return (call.Alias?.Value ?? call.SchemaObject.BaseIdentifier.Value, new SystemRowsetCall(call, QueryScope.Empty(adding.Outer, adding.Names), rowset));
 
                 // A table-valued function takes no table hints (a syntax error), so it is never read uncommitted by its own.
@@ -210,25 +210,26 @@ public sealed partial class Binder
             case InlineDerivedTable values:
             {
                 // SQL Server requires a name for every column (8155), the same number of values in every row (10709), and
-                // distinct names.
+                // distinct names (8156).
                 var names = values.Columns.Select(c => c.Value).ToList();
                 var listed = names.Count > 0 && values.RowValues.All(r => r.ColumnValues.Count == names.Count)
-                    && names.Distinct(NameComparison.Folded).Count() == names.Count;
+                    && NamePair.In(names, Model.Names) is null;
                 return (values.Alias?.Value, new ValuesTable(values, QueryScope.Empty(adding.Outer, adding.Names), listed ? [.. names] : null));
             }
 
             case OpenJsonTableReference openJson:
             {
-                List<string> names = openJson.SchemaDeclarationItems.Count == 0
+                // Two may have one name: SQL Server doesn't refuse them (FromSource says which a name reads).
+                EquatableArray<string> names = openJson.SchemaDeclarationItems.Count == 0
                     ? ["key", "value", "type"]
                     : [.. openJson.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
-                return (openJson.Alias?.Value, new OpenJsonCall(openJson, QueryScope.Empty(adding.Outer, adding.Names), names.Distinct(NameComparison.Folded).Count() == names.Count ? [.. names] : null));
+                return (openJson.Alias?.Value, new OpenJsonCall(openJson, QueryScope.Empty(adding.Outer, adding.Names), names));
             }
 
             case OpenXmlTableReference openXml:
             {
                 var table = OpenXmlCall.TableOf(openXml, Model);
-                return (openXml.Alias?.Value, new OpenXmlCall(openXml, QueryScope.Empty(adding.Outer, adding.Names), table, OpenXmlCall.ColumnsOf(openXml, table)));
+                return (openXml.Alias?.Value, new OpenXmlCall(openXml, QueryScope.Empty(adding.Outer, adding.Names), table, OpenXmlCall.ColumnsOf(openXml, table, Model.Names)));
             }
 
             case GlobalFunctionTableReference { Name.Value: var function } series
@@ -442,7 +443,7 @@ public sealed partial class Binder
             return new TableTarget(table);
 
         // The system's views (sys, INFORMATION_SCHEMA) are in every database; master.dacpac lists them.
-        if (SystemViews.IsSystemSchema(objectName.Schema) && Model.Databases.TryGetValue(SystemViews.Master, out var master) && master.FindReadable(objectName) is View system)
+        if (SystemViews.IsSystemSchema(objectName.Schema, Model.Names) && Model.Databases.TryGetValue(SystemViews.Master, out var master) && master.FindReadable(objectName) is View system)
             return new RelationTarget(new ViewRelation(system, system.Columns));
 
         return Unresolved(BindingProblemKind.UnresolvedTable, $"There is no table {objectName} in the project.{SchemaGaps.MayBeIn(Model)}");
@@ -502,6 +503,8 @@ public sealed partial class Binder
     {
         UnresolvedTarget Unresolved(BindingProblemKind kind, string detail) => new(new BindingProblem(kind, detail, at));
         var named = objectName with { Database = database };
+        if (Changed(other, objectName, database, at) is { } changed)
+            return changed;
         if (other.FindTable(objectName) is { } table)
         {
             return OtherDatabases.AsSeenHere(table, other, database) is { } seen
@@ -514,12 +517,22 @@ public sealed partial class Binder
             Synonym when through is { } here => Unresolved(BindingProblemKind.UnresolvedTable, $"The synonym {here} stands for {named}, which is a synonym too, and SQL Server refuses to read through a chain of synonyms (Msg 470)."),
             Synonym { For: { Database: null, Server: null, Schema: { } schema } target } when other.FindReadable(new ObjectName(schema, target.Name)) is Synonym =>
                 Unresolved(BindingProblemKind.UnresolvedTable, Chained(named, target)),
+            Synonym { For: { Database: null, Server: null, Schema: { } schema } target } when Changed(other, new ObjectName(schema, target.Name), database, at) is { } changedThere => changedThere,
             Synonym { For: { Database: null, Server: null, Schema: { } schema } target } => other.FindTable(new ObjectName(schema, target.Name)) is { } targetTable && OtherDatabases.AsSeenHere(targetTable, other, database) is { } seenThrough
                 ? new TableTarget(seenThrough)
                 : Unresolved(BindingProblemKind.UnsupportedSource, $"{named} is a synonym of {database} for {target}, which is not a table read across databases yet."),
             { } readable => Unresolved(BindingProblemKind.UnsupportedSource, $"{named} is a {SchemaNames.Kind(readable)} of the database {database}, which is not read across databases yet."),
             null => Unresolved(BindingProblemKind.UnresolvedTable, $"There is no table {objectName} in the database {database}."),
         };
+    }
+
+    /// <summary>Why a name of another database may not be what its model declares: a statement of its source changes the table, or gives the name to another object; null when none does.</summary>
+    private static UnresolvedTarget? Changed(DatabaseModel other, ObjectName objectName, string database, SourceLocation at)
+    {
+        var named = objectName with { Database = database };
+        return other.FindTableRedefinition(objectName) is { } change ? new(new BindingProblem(BindingProblemKind.TableRedefined, Redefinitions.Why(change with { Name = named }), change.At))
+            : other.Replaced(NameSet.Objects, objectName) is { } replaced ? new(new BindingProblem(BindingProblemKind.TableRedefined, Redefinitions.Why(named.ToString(), replaced), at))
+            : null;
     }
 
     /// <summary>
@@ -567,7 +580,7 @@ public sealed partial class Binder
 
         // Without a schema, fn_my_permissions and the other system rowsets are the server's, whatever the project defines
         // (observed: A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines).
-        if (SystemRowsetCall.Called(name) is not null)
+        if (SystemRowsetCall.Called(name, Model.Names) is not null)
             return new MissingCallee();
         // An object of any kind takes the name, not only a function, and a synonym is read through (observed:
         // A_call_in_from_without_a_schema_reads_whatever_object_takes_the_name).

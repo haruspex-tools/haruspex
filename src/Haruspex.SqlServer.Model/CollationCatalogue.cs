@@ -59,6 +59,16 @@ public static class CollationCatalogue
         return Has("SC") || (Has("140") && !Has("BIN") && !Has("BIN2"));
     }
 
+    /// <summary>Whether another collation differs from this one only in <c>_UTF8</c>, as <c>Greek_100_CI_AS_SC</c> does from
+    /// <c>Greek_100_CI_AS_SC_UTF8</c>.</summary>
+    /// <param name="name">The collation's name.</param>
+    public static bool HasUtf8Counterpart(string name)
+    {
+        const string Suffix = "_UTF8";
+        ArgumentNullException.ThrowIfNull(name);
+        return IsKnown(name) && IsKnown(name.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase) ? name[..^Suffix.Length] : name + Suffix);
+    }
+
     /// <summary>
     /// The code page <c>char</c> and <c>varchar</c> data is stored in under the collation, as <c>COLLATIONPROPERTY(name,
     /// 'CodePage')</c> gives it: <see cref="Utf8"/> for a <c>_UTF8</c> one, <see cref="UnicodeOnly"/> for one only Unicode data

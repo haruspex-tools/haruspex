@@ -3,7 +3,6 @@ using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Inference.Typing;
-using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -162,6 +161,10 @@ internal sealed partial class Typer
 
                 // So it describes a value of the set only where every query's column gives the same description.
                 Description = rows.Select(r => r.Columns[c].Description).Aggregate(CommonDescriptions.Same),
+                Widths = rows.Select(r => r.Columns[c].Widths).Aggregate((all, one) => all.Meet(one)),
+
+                IsUntyped = rows.All(r => r.Columns[c].IsUntyped),
+                MayBeConstantNull = MayBeConstantNull(node, [.. rows.Select(r => r.Columns[c])]),
 
                 // A set operation takes its first query's names, so whether it has one, and what makes it have none, too.
                 Unnamed = first.Unnamed,
@@ -204,6 +207,14 @@ internal sealed partial class Typer
             return left.Count == 0 || right.Count == 0 ? [] : left;
         return NullReasons.Join(left, right);
     }
+
+    /// <summary>
+    /// Whether a set operation's column may be a constant NULL: an INTERSECT or an EXCEPT gives its left query's column, and a UNION's
+    /// is a column of its own, never one. An INTERSECT's may be one where its right
+    /// query's is never null too: one of COUNT(*) leaves the left's a constant, though one of a literal doesn't (observed: <c>A_constant_null_and_a_path_not_taken_fail_no_call_and_any_other_null_does</c>).
+    /// </summary>
+    private static bool MayBeConstantNull(SetNode node, IReadOnlyList<RowColumn> columns) =>
+        node.Left is null ? columns[node.Out[0]].MayBeConstantNull : (node.Intersect || node.Right is null) && MayBeConstantNull(node.Left, columns);
 
     /// <summary>Whether every operator of the node is UNION or UNION ALL.</summary>
     private static bool OnlyUnions(SetNode node) =>
@@ -259,16 +270,16 @@ internal sealed partial class Typer
         // But where one query's is of the type json, so is the column, which is then JSON in every row (observed:
         // One_json_value_makes_a_case_a_coalesce_and_a_union_all_json_and_datalength_of_it_an_int).
         var ofJson = live ? Together(given.Select(c => OfTypeJson(c.Value))) : false;
-        if (ofJson is true && JsonContent(given.Select(c => (c.Expression ?? new NullLiteral(), c.Value))) is (true, var held))
+        if (ofJson is true && HeldAsTypeJson([.. given.Select(c => (c.Expression ?? new NullLiteral(), HeldInJson(c.Value, ofJson)))], column, at) is { } held)
         {
             var nulls = SetNulls(node, [.. columns.Select(c => IsNull(c) ? [new IrNullReason(IrNullRule.NullLiteral, c.At.ToString())] : c.Value.NullableBecause)]);
-            return new Value(held ?? Unsupported(IrUnknownReason.JsonShapeUnknown, $"{column} is of the type json, and what one query gives is not known.", at), nulls, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
+            return new Value(held, nulls, IsLiveJson: true) { IsLongJson = true, IsTypeJson = true };
         }
 
         if (ofJson is not false)
         {
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, "One query's JSON is, or may be, of the type json, which makes the whole column "
-                + "json, and another's may not be JSON, which that conversion refuses (13609, observed), so what it holds is not modelled.", at));
+                + "json and nest as JSON, and another's is not known to be of a type that converts to it, or its JSON to be of that type.", at));
         }
 
         if (live && !given.Any(c => c.JsonNeverFolded))
@@ -401,9 +412,7 @@ internal sealed partial class Typer
         if (TracedOpenJson(reference, scope, at) is { } traced)
         {
             List<string> columns = reference.SchemaDeclarationItems.Count == 0 ? ["key", "value", "type"] : [.. reference.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
-            return columns.Distinct(NameComparison.Folded).Count() != columns.Count
-                ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}: its column names are not distinct.", at))
-                : new LocalRelationValues([.. columns], [.. traced], null);
+            return new LocalRelationValues([.. columns], [.. traced], null) { Widths = OpenJsonWidths(reference, scope) };
         }
 
         if (reference.SchemaDeclarationItems.Count == 0)
@@ -420,7 +429,8 @@ internal sealed partial class Typer
                     Value.Computed(SqlTypes.ToConvertedShape(new ScalarType(BuiltInType.NVarChar, -1), at), [JsonValue(at)]),
                     Value.Computed(tinyint with { Type = tinyint.Type with { Facets = WithValues(tinyint.Type.Facets, type) } }, []),
                 ],
-                null);
+                null)
+            { Widths = OpenJsonWidths(reference, scope) };
         }
 
         var names = new List<string>();
@@ -443,8 +453,6 @@ internal sealed partial class Typer
             values.Add(OpenJsonColumn(SyntaxReader.Type(column.DataType, search.Own), where));
         }
 
-        if (names.Distinct(NameComparison.Folded).Count() != names.Count)
-            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, $"{name}: its column names are not distinct.", at));
-        return new LocalRelationValues([.. names], [.. values], null);
+        return new LocalRelationValues([.. names], [.. values], null) { Widths = OpenJsonWidths(reference, scope) };
     }
 }

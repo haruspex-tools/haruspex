@@ -152,7 +152,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         var defaulted = parts.Where(p => ModelXml.TypeOf(p) == ModelXml.SqlTableTypeDefaultConstraint)
             .SelectMany(p => ModelXml.References(p, ModelXml.ForColumn))
             .Select(r => ElementName.Last(ModelXml.Named(r)))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(NameComparison.Folded);
         var columns = new List<Column>();
         for (var i = 0; i < columnElements.Count; i++)
         {

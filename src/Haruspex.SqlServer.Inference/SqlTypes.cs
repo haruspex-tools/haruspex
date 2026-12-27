@@ -66,7 +66,7 @@ internal static class SqlTypes
 
     /// <summary>
     /// A procedure's parameter: its declared type, with that type's facts, in the database's default collation, which a parameter
-    /// takes as a column without <c>COLLATE</c> does.
+    /// takes as a column without <c>COLLATE</c> does; or in <paramref name="collation"/>, which a <c>WITH</c> column may write.
     /// </summary>
     /// <remarks>
     /// The facts are what SQL Server keeps of a value sent to the parameter: a string longer than <c>nvarchar(20)</c> is cut
@@ -76,9 +76,9 @@ internal static class SqlTypes
     /// body proves nothing about what a caller may send, so nothing narrower is claimed here. A <c>vector(n)</c> parameter takes
     /// the text of n numbers (<see cref="Typer.VectorParameterShape"/>).
     /// </remarks>
-    public static Shape ToParameterShape(DatabaseModel model, SqlType? type, SourceLocation at) =>
+    public static Shape ToParameterShape(DatabaseModel model, SqlType? type, SourceLocation at, string? collation = null) =>
         SchemaRules.ResolveType(model, type) is { } resolved
-            ? Typer.VectorParameterShape(resolved.Scalar, model.CompatibilityLevel, at) ?? ToShape(SchemaRules.TypeFacts(resolved, model.DefaultCollation), resolved, at, withFacets: true)
+            ? Typer.VectorParameterShape(resolved.Scalar, model.CompatibilityLevel, at) ?? ToShape(SchemaRules.TypeFacts(resolved, collation ?? model.DefaultCollation), resolved, at, withFacets: true)
             : Unsupported(type, at);
 
     /// <summary>A column's type, with every fact Semantics proved about its values.</summary>

@@ -153,11 +153,11 @@ internal sealed class GroupRefusals(ColumnReads reads, Binder binder, DatabaseMo
     private static bool Holds(TSqlFragment outer, TSqlFragment inner) => inner.StartOffset >= outer.StartOffset && End(inner) <= End(outer);
 
     /// <summary>What a query reads after it is grouped, in the order the server goes through it: the <c>HAVING</c>, each of the select list and each it is sorted by.</summary>
-    private static List<(TSqlFragment At, string Clause)> Clauses(QuerySpecification query) =>
+    private List<(TSqlFragment At, string Clause)> Clauses(QuerySpecification query) =>
     [
         .. query.HavingClause is { } having ? [(having, "HAVING")] : Array.Empty<(TSqlFragment, string)>(),
         .. query.SelectElements.Select(e => ((TSqlFragment)e, "select list")),
-        .. (query.OrderByClause?.OrderByElements ?? []).Where(e => !StatementNames.NamesSelectListColumn(query, e.Expression)).Select(e => ((TSqlFragment)e, "ORDER BY")),
+        .. (query.OrderByClause?.OrderByElements ?? []).Where(e => !StatementNames.NamesSelectListColumn(query, e.Expression, model.Names)).Select(e => ((TSqlFragment)e, "ORDER BY")),
     ];
 
     /// <summary>The query's own columns that <paramref name="part"/> surely reads (<see cref="WorkedAway"/>) outside every aggregate, in a subquery of it too.</summary>
@@ -188,7 +188,7 @@ internal sealed class GroupRefusals(ColumnReads reads, Binder binder, DatabaseMo
         foreach (var item in sorted)
         {
             var by = Bare(item.Expression);
-            if (StatementNames.NamesSelectListColumn(specification, by) || SortConstant.Of(by) is not null || !reads.AllBound(by))
+            if (StatementNames.NamesSelectListColumn(specification, by, model.Names) || SortConstant.Of(by) is not null || !reads.AllBound(by))
                 continue;
             var refused = by is ColumnReferenceExpression { Collation: null }
                 ? reads.In(by) is [{ To: var to }] && !columns.Any(c => ColumnReads.Same(c, to)) && !computed.SelectMany(reads.In).Any(r => ColumnReads.Same(r.To, to))
