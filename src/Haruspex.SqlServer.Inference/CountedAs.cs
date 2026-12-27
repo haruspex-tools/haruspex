@@ -16,6 +16,12 @@ internal enum CountedAs
     Sought,
 
     /// <summary>
+    /// As though a scan took every key away, so that only what no scan can repeat bounds it: a <c>TOP (1)</c> or an aggregate. The note isn't given for a source that is
+    /// one row this way.
+    /// </summary>
+    Keyless,
+
+    /// <summary>
     /// As though every row it read were committed too, so that a hint takes no key away: for the warning that a query may return
     /// several rows (<see cref="SeveralObjects"/>), which a key the SQL already writes answers.
     /// </summary>

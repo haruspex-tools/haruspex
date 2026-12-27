@@ -41,6 +41,13 @@ internal sealed record Row(EquatableArray<RowColumn> Columns, UnknownShape? Unli
     /// <summary>How many rows it would have if the server sought every key (<see cref="CountedAs.Sought"/>), for the note HAR2112 alone.</summary>
     public IrCardinality SoughtRows { get; init; } = IrCardinality.Many;
 
+    /// <summary>How many rows it has with no key to bound them (<see cref="CountedAs.Keyless"/>), for that note alone.</summary>
+    public IrCardinality KeylessRows
+    {
+        get => Rows == IrCardinality.One ? IrCardinality.One : field;
+        init;
+    } = IrCardinality.Many;
+
     /// <summary>The note that a scan costs it the claim of one row at most (<see cref="RepeatedRows"/>), or null when none does.</summary>
     public Diagnostic? RepeatedBy { get; init; }
 

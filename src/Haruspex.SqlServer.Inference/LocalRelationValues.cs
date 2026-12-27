@@ -33,6 +33,13 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     /// <summary>How many rows it would have if the server sought every key (<see cref="Row.SoughtRows"/>), for the note HAR2112 alone.</summary>
     public IrCardinality SoughtRows { get; init; } = IrCardinality.Many;
 
+    /// <summary>How many rows it has with no key to bound them (<see cref="Row.KeylessRows"/>), for that note alone.</summary>
+    public IrCardinality KeylessRows
+    {
+        get => Rows == IrCardinality.One ? IrCardinality.One : field;
+        init;
+    } = IrCardinality.Many;
+
     /// <summary>The keys it would have then, for that note alone: those a scan takes away, and <see cref="Keys"/>.</summary>
     public EquatableArray<RelationKey> SoughtKeys
     {

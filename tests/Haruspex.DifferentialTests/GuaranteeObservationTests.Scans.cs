@@ -433,6 +433,31 @@ public partial class GuaranteeObservationTests
     }
 
     /// <summary>
+    /// A <c>TOP (1)</c>, a <c>FETCH NEXT 1</c> or an aggregate with a <c>HAVING</c> inside a CTE or a view gives one row under a hint that scans, where the same lookup without it gives the row twice.
+    /// </summary>
+    [Theory]
+    [InlineData(130)]
+    [InlineData(170)]
+    public async Task What_bounds_the_rows_inside_a_name_gives_one_row_under_a_scan(int level)
+    {
+        static string Scanned(string query) => $"WITH c AS ({query}) SELECT c.id, c.qty FROM c WITH (FORCESCAN)";
+        const string from = "FROM dbo.stock AS s WHERE s.code = @key";
+        string[] setup = [.. Kind("neither", level), "CREATE VIEW dbo.first_one AS SELECT TOP (1) s.id, s.code, s.qty FROM dbo.stock AS s WHERE s.code = 1;"];
+        string[] twice = [Scanned($"SELECT s.id, s.qty {from}")];
+        string[] aggregated = [Scanned($"SELECT MAX(s.id) AS id, MAX(s.qty) AS qty {from} HAVING COUNT(*) > 0")];
+        string[] first =
+        [
+            Scanned($"SELECT TOP (1) s.id, s.qty {from}"),
+            Scanned($"SELECT s.id, s.qty {from} ORDER BY (SELECT NULL) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY"),
+            "SELECT f.id, f.qty FROM dbo.first_one AS f WITH (FORCESCAN) WHERE f.code = @key",
+        ];
+
+        Assert.Equal(Each(twice, Twice), await Looked(twice, waits: true, setup: setup));
+        Assert.Equal(Each(aggregated, "id,qty: 1,99999"), await Looked(aggregated, waits: true, setup: setup));
+        Assert.Equal(Each(first, Once), await Looked(first, waits: false, setup: setup));
+    }
+
+    /// <summary>
     /// <c>NOLOCK</c> on a CTE's name has the subquery in its column read what another session has not committed. That such a read may give a row twice isn't seen here: it is documented, and
     /// haruspex rests on that (docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md).
     /// </summary>

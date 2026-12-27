@@ -14,6 +14,8 @@ public class RepeatedRowsTests
         GO
         CREATE VIEW dbo.first_thousand AS SELECT TOP (1000) s.code, s.qty FROM dbo.stock AS s ORDER BY s.qty;
         GO
+        CREATE VIEW dbo.first_one AS SELECT TOP (1) s.code, s.qty FROM dbo.stock AS s;
+        GO
         CREATE VIEW dbo.every AS SELECT s.code, s.qty FROM dbo.stock AS s;
         GO
         CREATE VIEW dbo.with_qty AS SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = l.ref) AS qty FROM dbo.link AS l;
@@ -72,6 +74,27 @@ public class RepeatedRowsTests
         Assert.Empty(Notes($"{with} SELECT c.qty FROM c;"));
         Assert.Empty(Notes($"{with} SELECT c.qty FROM c WITH (NOLOCK);"));
     }
+
+    /// <summary>What bounds the rows inside the name is no key, so no scan repeats the row, whatever hint the name is read with.</summary>
+    [Theory]
+    [InlineData("WITH c AS (SELECT TOP (1) s.qty FROM dbo.stock AS s) SELECT c.qty FROM c WITH (FORCESCAN);")]
+    [InlineData("WITH c AS (SELECT TOP (1) s.qty FROM dbo.stock AS s WHERE s.code = @id) SELECT c.qty FROM c WITH (FORCESCAN);")]
+    [InlineData("WITH c AS (SELECT s.qty FROM dbo.stock AS s ORDER BY s.qty OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY) SELECT c.qty FROM c WITH (FORCESCAN);")]
+    [InlineData("WITH c AS (SELECT TOP (1) f.qty FROM dbo.found(@id) AS f) SELECT c.qty FROM c WITH (FORCESCAN);")]
+    [InlineData("WITH c AS (SELECT MAX(s.qty) AS qty FROM dbo.stock AS s HAVING COUNT(*) > 1) SELECT c.qty FROM c WITH (FORCESCAN);")]
+    [InlineData("WITH b AS (SELECT TOP (1) s.qty FROM dbo.stock AS s), c AS (SELECT b.qty FROM b WITH (FORCESCAN)) SELECT c.qty FROM c;")]
+    [InlineData("SELECT f.qty FROM dbo.first_one AS f WITH (FORCESCAN);")]
+    [InlineData("SELECT f.qty FROM dbo.first_one AS f WITH (FORCESCAN) WHERE f.code = @id;")]
+    [InlineData("SELECT d.qty FROM (SELECT f.qty FROM dbo.first_one AS f WITH (FORCESCAN)) AS d;")]
+    public void Rows_that_something_other_than_a_key_bounds_get_no_note(string body) => Assert.Empty(Notes(body));
+
+    /// <summary>One side bounded that way leaves the note on the side a scan can repeat.</summary>
+    [Theory]
+    [InlineData("WITH c AS (SELECT TOP (1) l.ref FROM dbo.link AS l) SELECT s.qty FROM c WITH (FORCESCAN) LEFT JOIN\n dbo.stock AS s WITH (FORCESCAN)\nON s.code = @id;", "dbo.stock AS s WITH (FORCESCAN) | a hint has dbo.stock read by a scan")]
+    [InlineData("SELECT s.qty FROM dbo.first_one AS f WITH (FORCESCAN) LEFT JOIN\n dbo.stock AS s WITH (FORCESCAN)\nON s.code = @id;", "dbo.stock AS s WITH (FORCESCAN) | a hint has dbo.stock read by a scan")]
+    [InlineData("WITH c AS (SELECT TOP (1) l.ref FROM dbo.link AS l) SELECT\n(SELECT s.qty FROM dbo.stock AS s WHERE s.code = c.ref)\nAS qty FROM c WITH (FORCESCAN);", "(SELECT s.qty FROM dbo.stock AS s WHERE s.code = c.ref) | this subquery's row may be looked up by a scan")]
+    [InlineData("SELECT l.id, x.qty FROM dbo.link AS l CROSS APPLY\n(SELECT MAX(s.qty) AS qty FROM dbo.stock AS s WHERE s.code = l.ref HAVING COUNT(*) > 0) AS x\nWHERE l.id = @id;", "(SELECT MAX(s.qty) AS qty FROM dbo.stock AS s WHERE s.code = l.ref HAVING COUNT(*) > 0) AS x | x may be read by a scan here")]
+    public void A_lookup_beside_rows_that_are_bounded_otherwise_keeps_its_note(string body, string note) => Assert.Equal([note], Notes(body));
 
     [Fact]
     public void Of_two_lookups_that_a_scan_may_repeat_the_first_is_named_once() =>

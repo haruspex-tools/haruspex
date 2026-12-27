@@ -243,6 +243,15 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
                 else if (source.Target is UnresolvedTarget)
                     return null;
             }
+            else if (counted == CountedAs.Keyless)
+            {
+                keys[source] = [];
+
+                // The server drops an aggregate over a lookup that runs for each outer row, whose row then comes twice (observed:
+                // An_apply_by_a_key_compared_with_a_column_returns_the_outer_row_twice), so an aggregate doesn't bound such a relation.
+                if (source.Target is RelationTarget && scope.Of(source) is { Why: null, KeylessRows: not IrCardinality.Many } bounded && !(IsApplied(source, query) && IsRepeatedByApply(source, bounded)))
+                    fixedSources.Add(source);
+            }
             else if (source.Target is TableTarget { Table: var table })
             {
                 // A hint that names one index leaves the key that index is of, whose matches keep their place in it.
@@ -300,14 +309,15 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
 
     /// <summary>
     /// What has <paramref name="query"/>, which returns one row at most when each key is sought, return any number: the first source that a scan leaves unfixed, or else a
-    /// subquery or function call that may repeat its rows. Null for neither. With what the source's table has that may have it scanned, where that alone takes the key away.
+    /// subquery or function call that may repeat its rows. A source that is one row with no key to bound it, as by a <c>TOP (1)</c> of its own, is none: no scan repeats its row. Null for neither. With what the source's table has that may have it scanned, where that alone takes the key away.
     /// </summary>
     public (BoundSource? Source, KeyScanCause? Because, TSqlFragment? Subquery) RepeatedBy(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted)
     {
         var sought = new List<BoundSource>();
         _ = Fixed(query, scope, readUncommitted, CountedAs.Sought, alone: false, sought);
         var claimed = Fixed(query, scope, readUncommitted, counted, alone: false);
-        if (sought.Find(s => claimed?.Contains(s) != true) is not { } source)
+        var keyless = Fixed(query, scope, readUncommitted, CountedAs.Keyless, alone: false);
+        if (sought.Find(s => claimed?.Contains(s) != true && keyless?.Contains(s) != true) is not { } source)
             return (null, null, RepeatedBySubquery(query, scope));
         var because = source.Target is TableTarget { Table: { KeyScan: not null } table } && Fixed(query, scope, readUncommitted, CountedAs.Plain, alone: false)?.Contains(source) == true
             ? table.ClusteredKeyScan ?? table.KeyScan
