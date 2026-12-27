@@ -160,4 +160,53 @@ public partial class ColumnNotFoundTests
             "if it meets shop.asks, which SQL Server may not have created",
             Said("CREATE FUNCTION shop.asks() RETURNS int AS BEGIN IF UPDATE(n) RETURN 1; RETURN 0; END;", "CREATE PROCEDURE shop.p AS DELETE shop.orders WHERE shop.asks() = 1 AND missing = 1;"),
             StringComparison.Ordinal);
+
+    [Theory]
+    // A DDL trigger's names without a schema are dbo's.
+    [InlineData("CREATE TYPE dbo.wide FROM varchar(9000);\nGO\nCREATE TYPE shop.wide FROM varchar(20);", "DECLARE @a wide; DELETE shop.orders WHERE missing = 1;", "if it meets wide, which SQL Server may not have created,")]
+    [InlineData("CREATE TYPE dbo.wide FROM varchar(20);\nGO\nCREATE TYPE shop.wide FROM varchar(9000);", "DECLARE @a wide; DELETE shop.orders WHERE missing = 1;", null)]
+    [InlineData("CREATE TABLE dbo.twice (id int NOT NULL PRIMARY KEY, n int NOT NULL, PRIMARY KEY (n));\nGO\nCREATE TABLE shop.twice (id int NOT NULL);", "DELETE shop.orders WHERE EXISTS (SELECT 1 FROM twice) AND missing = 1;", "if it meets twice, which SQL Server may not have created,")]
+    [InlineData("CREATE TABLE dbo.twice (id int NOT NULL);\nGO\nCREATE TABLE shop.twice (id int NOT NULL PRIMARY KEY, n int NOT NULL, PRIMARY KEY (n));", "DELETE shop.orders WHERE EXISTS (SELECT 1 FROM twice) AND missing = 1;", null)]
+    public void A_name_without_a_schema_in_a_ddl_trigger_is_dbos(string objects, string body, string? doubt)
+    {
+        var said = Said($"CREATE SCHEMA shop;\nGO\n{objects}\nGO\nCREATE TRIGGER made ON DATABASE FOR CREATE_TABLE AS BEGIN {body} END;", "CREATE PROCEDURE shop.p AS CREATE TABLE shop.fresh (id int);");
+        if (doubt is null)
+            Assert.Equal(AtCreate("no table in scope has the column missing", "made"), said);
+        else
+            Assert.Contains(doubt, said, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("UPDATE", "UPDATE shop.v SET qty = 1;")]
+    [InlineData("DELETE", "DELETE shop.v;")]
+    [InlineData("INSERT", "INSERT shop.v (id, qty) VALUES (1, 1);")]
+    public void A_trigger_on_a_view_that_lacks_a_column_is_refused_for_one_or_the_other_and_the_view_is_warned_of_too(string on, string fires)
+    {
+        const string view = "CREATE VIEW shop.v AS SELECT id, qty FROM shop.orders WHERE missing = 1;";
+        var said = Warnings(Run(view, Trigger("DELETE shop.orders WHERE missing = 1;", $"shop.v INSTEAD OF {on}"), $"CREATE PROCEDURE shop.p AS {fires}")).Select(w => w.Message);
+        Assert.Equal(
+            [
+                "SQL Server refuses to create the view shop.v: no table in scope has the column missing (error 207).",
+                "SQL Server refuses to create the trigger shop.t: no table in scope has the column missing (error 207), or, if it meets shop.v, which SQL Server may not have created, first and can't find it, for that.",
+            ],
+            said);
+    }
+
+    [Fact]
+    public void A_statement_of_a_trigger_that_names_a_cte_twice_gives_no_warning() =>
+        Assert.Empty(Warnings(Run(Trigger("WITH a AS (SELECT 1 AS n), a AS (SELECT 2 AS n) DELETE shop.orders WHERE missing = 1;"), Fires)));
+
+    [Theory]
+    // The rows of an OUTPUT aren't followed, in a procedure or a trigger.
+    [InlineData("DECLARE @t TABLE (n int); UPDATE shop.lines SET qty = 1 OUTPUT inserted.missing INTO @t;")]
+    [InlineData("DECLARE @t TABLE (n int); DELETE shop.lines OUTPUT deleted.missing INTO @t;")]
+    [InlineData("DECLARE @t TABLE (n int); INSERT shop.lines (id, order_id, qty) OUTPUT inserted.missing INTO @t VALUES (1, 1, 1);")]
+    [InlineData("UPDATE shop.lines SET qty = 1 OUTPUT (SELECT COUNT(inserted.missing) FROM shop.orders) AS n;")]
+    [InlineData("UPDATE shop.lines SET qty = 1 OUTPUT COUNT(inserted.missing) AS n;")]
+    [InlineData("UPDATE shop.lines SET qty = 1 OUTPUT CASE WHEN inserted.missing = 1 THEN 1 ELSE 2 END AS n;")]
+    public void A_column_of_an_outputs_rows_gives_no_warning(string body)
+    {
+        Assert.Empty(Warnings(Run($"CREATE PROCEDURE shop.p AS BEGIN {body} END;")));
+        Assert.Empty(Warnings(Run(Trigger(body), Fires)));
+    }
 }
