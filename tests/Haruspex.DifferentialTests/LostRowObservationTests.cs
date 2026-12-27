@@ -66,6 +66,30 @@ public class LostRowObservationTests(SqlServerFixture server)
         Assert.Equal("n: ", await Run("SELECT (SELECT u.q FROM (SELECT o.n FROM (SELECT 1 AS i) AS k LEFT JOIN dbo.obs_one AS o ON o.id = k.i) AS s UNPIVOT (q FOR w IN (n)) AS u) AS n;"));
     }
 
+    /// <summary>What the caller reads is known whatever the object gives, but not that there is a row: the object as it was created kept it. A <c>SET</c> runs a scalar function apart, which gives NULL.</summary>
+    [Theory]
+    [InlineData("SELECT v.q FROM dbo.obs_plain AS v", $"ALTER VIEW dbo.obs_plain AS {Lost};", "r: null")]
+    [InlineData("SELECT v.q FROM dbo.obs_plain AS v", "EXEC sp_rename 'dbo.obs_plain', 'obs_was'; EXEC sp_rename 'dbo.obs_view', 'obs_plain';", "r: null")]
+    [InlineData("SELECT v.q FROM dbo.obs_plain_inline() AS v", $"ALTER FUNCTION dbo.obs_plain_inline () RETURNS TABLE AS RETURN ({Lost});", "r: null")]
+    [InlineData("dbo.obs_plain_scalar()", $"ALTER FUNCTION dbo.obs_plain_scalar () RETURNS int AS BEGIN RETURN ({Lost}) END;", "r: 1")]
+    public async Task A_view_or_function_changed_to_an_unpivot_loses_the_row_that_reads_it(string read, string change, string left)
+    {
+        string[] before =
+        [
+            .. Setup,
+            "CREATE VIEW dbo.obs_plain AS SELECT 1 AS q;",
+            "CREATE FUNCTION dbo.obs_plain_inline () RETURNS TABLE AS RETURN (SELECT 1 AS q);",
+            "CREATE FUNCTION dbo.obs_plain_scalar () RETURNS int AS BEGIN RETURN 1 END;",
+        ];
+        var query = $"SELECT CASE WHEN ({read}) IS NULL THEN 1 ELSE 2 END AS b";
+        var set = $"DECLARE @r int; SET @r = CASE WHEN ({read}) IS NULL THEN 1 ELSE 2 END; SELECT @r AS r;";
+        Assert.Equal("b: 2", (await ObservedCall.Run(server, before, $"{query};")).ToString());
+        Assert.Equal("r: 2", (await ObservedCall.Run(server, before, set)).ToString());
+        Assert.Equal("b: ", (await ObservedCall.Run(server, [.. before, change], $"{query};")).ToString());
+        Assert.Equal("j: null", (await ObservedCall.Run(server, [.. before, change], $"SELECT ({query} FOR JSON PATH) AS j;")).ToString());
+        Assert.Equal(left, (await ObservedCall.Run(server, [.. before, change], set)).ToString());
+    }
+
     [Fact]
     public async Task An_aggregate_over_the_lost_row_keeps_the_row_that_reads_it()
     {

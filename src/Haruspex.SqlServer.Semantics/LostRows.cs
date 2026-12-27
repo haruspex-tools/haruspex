@@ -16,8 +16,10 @@ namespace Haruspex.SqlServer.Semantics;
 /// that matches when the object is another only claims less.
 /// </para>
 /// <para>
-/// A view or function the source doesn't hold is not taken to lose a row, nor is one that <c>sp_rename</c> or a schema's transfer gave the name it is
-/// read by: neither is found where it is read, so the value it gives is unknown there.
+/// An object not surely known is taken to lose a row too: one the source doesn't hold or doesn't give the text of, one of a database it doesn't hold,
+/// and one that a statement changes, renames or puts in another's place. The value it gives is unknown where it is read, but a <c>CASE</c> may still
+/// give a known one (observed: <c>A_view_or_function_changed_to_an_unpivot_loses_the_row_that_reads_it</c>). Those of <c>sys</c> and
+/// <c>INFORMATION_SCHEMA</c> are the server's own, and lose none.
 /// </para>
 /// </remarks>
 /// <param name="model">The model.</param>
@@ -32,7 +34,7 @@ public sealed class LostRows(DatabaseModel model)
     {
         ArgumentNullException.ThrowIfNull(fragment);
         ArgumentNullException.ThrowIfNull(names);
-        var reader = new Reader(modules.Value, names, []);
+        var reader = new Reader(modules.Value, model, names, []);
         fragment.Accept(reader);
         return reader.Found;
     }
@@ -45,7 +47,7 @@ public sealed class LostRows(DatabaseModel model)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(names);
-        var reader = new Reader(modules.Value, names, []);
+        var reader = new Reader(modules.Value, model, names, []);
         reader.Read(query, aggregates);
         return reader.Found is not null;
     }
@@ -53,41 +55,120 @@ public sealed class LostRows(DatabaseModel model)
     /// <summary>What each name in the source may mean, and which of the views, functions and synonyms may lose a row.</summary>
     private sealed class Modules
     {
-        private readonly NameMap<SchemaObject> readable;
-        private readonly NameMap<bool> losing;
+        private readonly Dictionary<DatabaseModel, NameMap<SchemaObject>> readable = new(ReferenceEqualityComparer.Instance);
+        private readonly List<NameMap<bool>> losing;
         private readonly HashSet<SchemaObject> reading = new(ReferenceEqualityComparer.Instance);
 
         public Modules(DatabaseModel model)
         {
-            Model = model;
-            readable = new(model.Names);
-            losing = new(model.Names);
-            foreach (var named in model.Tables.Concat(model.Readable))
-                readable.Add(named.Name.Name, named);
+
+            // By how each database compares names, as one's module may be read from another.
+            losing = [.. model.Databases.Values.Prepend(model).Select(d => new NameMap<bool>(d.Names))];
+            foreach (var database in model.Databases.Values.Prepend(model))
+            {
+                var named = readable[database] = new(database.Names);
+                foreach (var one in database.Tables.Concat(database.Readable))
+                    named.Add(one.Name.Name, one);
+            }
 
             // Until nothing more is added: a module loses a row where one it reads or calls does, and a synonym where what it stands for does.
-            var bodies = model.Databases.Values.Prepend(model).SelectMany(Bodies).ToList();
+            var bodies = model.Databases.Values.Prepend(model).SelectMany(d => Bodies(d).Select(b => (b.Name, b.Body, In: d))).ToList();
             var synonyms = model.Databases.Values.Prepend(model).SelectMany(d => d.Synonyms).ToList();
-            while (bodies.RemoveAll(b => Loses(b.Body) && Add(b.Name)) + synonyms.RemoveAll(s => Loses(s.For.Name) && Add(s.Name.Name)) > 0)
+            while (bodies.RemoveAll(b => Loses(b.Body, b.In) && Add(b.Name)) + synonyms.RemoveAll(s => Loses(s.For.Name) && Add(s.Name.Name)) > 0)
             {
             }
         }
 
-        public DatabaseModel Model { get; }
+        /// <summary>Whether what a name in FROM reads may lose a row.</summary>
+        /// <param name="name">The name.</param>
+        /// <param name="home">The database whose text writes it, which a name without a database is of.</param>
+        public bool Loses(SchemaObjectName name, DatabaseModel home) =>
+            Loses(name.BaseIdentifier.Value)
+            || !(IsServers(name, home) || IsKnown(home, name.ServerIdentifier?.Value, name.DatabaseIdentifier?.Value, name.SchemaIdentifier?.Value, name.BaseIdentifier.Value));
 
-        /// <summary>Whether a view, function or synonym of this name may lose a row.</summary>
-        public bool Loses(string name) => losing.Count > 0 && losing.MayBe(name).Any();
-
-        /// <summary>Whether everything a name in FROM may mean here surely reads a table's rows.</summary>
-        public bool IsGrounded(SchemaObjectName name)
+        /// <summary>Whether the scalar function a call names may lose a row; a method of a column loses none.</summary>
+        /// <param name="call">The call.</param>
+        /// <param name="home">The database whose text writes it.</param>
+        public bool Loses(FunctionCall call, DatabaseModel home)
         {
-            if (name.DatabaseIdentifier is not null)
+            if (call.CallTarget is not MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: { Count: > 0 } parts })
                 return false;
-            var may = readable.MayBe(name.BaseIdentifier.Value).ToList();
-            return may.Count > 0 && may.All(m => IsGrounded(m.Value));
+            var schema = parts[^1];
+            var callee = new ObjectName(schema.Value, call.FunctionName.Value);
+            if (Loses(callee.Name))
+                return true;
+            var database = parts.Count > 1 ? parts[^2].Value : null;
+            return !IsKnown(home, null, database, callee.Schema, callee.Name)
+                && !SystemViews.IsSystemSchema(callee.Schema, SystemViews.NamesIn(home, database))
+                && !((XmlMethods.Named(callee.Name) is not null || TypeMethods.Listed.Any(m => m.Method == callee.Name && m.Arguments == call.Parameters.Count)) && MayBeColumn(callee.Schema, home));
         }
 
-        private bool IsGrounded(SchemaObject named)
+        private bool Loses(string name) => losing.Any(l => l.Count > 0 && l.MayBe(name).Any());
+
+        /// <summary>
+        /// Whether what stands before a method's name is a column rather than a schema: it isn't <c>dbo</c>, nor a schema the source has an object of, where
+        /// the call may be of a function that the source doesn't hold. A column of such a name only claims less.
+        /// </summary>
+        private bool MayBeColumn(string qualifier, DatabaseModel home) =>
+            home.Names.Compare(qualifier, "dbo") == NameMatch.Different
+            && !(readable.GetValueOrDefault(home)?.Entries.Any(o => home.Names.Compare(o.Value.Name.Schema, qualifier) != NameMatch.Different) ?? false);
+
+        /// <summary>Whether a name in FROM is one of the server's own objects, a temporary table's, or that of the rows a write changes, none of which is a view or function of a project.</summary>
+        private bool IsServers(SchemaObjectName name, DatabaseModel home) => name switch
+        {
+            { BaseIdentifier.Value: ['#', ..] } => true,
+            { SchemaIdentifier: { } schema } => SystemViews.IsSystemSchema(schema.Value, SystemViews.NamesIn(home, name.DatabaseIdentifier?.Value))
+                || (XmlMethods.Named(name.BaseIdentifier.Value) is not null && MayBeColumn(schema.Value, home)),
+            _ => SystemRowsetCall.Called(name, home.Names) is not null || NameComparison.Folds(name.BaseIdentifier.Value, "inserted") || NameComparison.Folds(name.BaseIdentifier.Value, "deleted"),
+        };
+
+        /// <summary>
+        /// Whether a name surely means an object the source gives the definition of, and that no statement changes or puts another in the place of. Without a
+        /// schema, it does when every object of the name is one, and <c>dbo</c> has one.
+        /// </summary>
+        private bool IsKnown(DatabaseModel home, string? server, string? database, string? schema, string name)
+        {
+            var model = server is not null ? null : database is null ? home : home.Databases.GetValueOrDefault(database);
+            if (model is null || !readable.TryGetValue(model, out var objects))
+                return false;
+            var changed = schema is null
+                ? model.NameChangesIn(NameSet.Objects).Any(c => c.MayName(name, model.Names))
+                : model.Replaced(NameSet.Objects, new ObjectName(schema, name)) is not null;
+            if (changed)
+                return false;
+            var may = objects.MayBe(name).Select(m => m.Value).Where(o => schema is null || model.Names.Compare(o.Name.Schema, schema) != NameMatch.Different).ToList();
+            return may.Any(o => model.Names.Compare(o.Name.Name, name) == NameMatch.Same && model.Names.Compare(o.Name.Schema, schema ?? "dbo") == NameMatch.Same)
+                && may.All(o => IsDefined(o, model));
+        }
+
+        private bool IsDefined(SchemaObject named, DatabaseModel home)
+        {
+            // One that stands for itself is no object to read.
+            if (!reading.Add(named))
+                return false;
+            var defined = named switch
+            {
+                View view => view is { Redefinition: null, Query: not null },
+                InlineFunction inline => inline.Redefinition is null,
+                ScalarFunction scalar => scalar is { Redefinition: null, Body: SqlBody or ClrBody },
+                TableFunction table => table is { Redefinition: null, Body: SqlBody or ClrBody },
+                Synonym { For: var target } => IsKnown(home, target.Server, target.Database, target.Schema, target.Name),
+                _ => named is Table,
+            };
+            reading.Remove(named);
+            return defined;
+        }
+
+        /// <summary>Whether everything a name in FROM may mean here surely reads a table's rows.</summary>
+        public bool IsGrounded(SchemaObjectName name, DatabaseModel home)
+        {
+            if (name.DatabaseIdentifier is not null || !IsKnown(home, null, null, name.SchemaIdentifier?.Value, name.BaseIdentifier.Value))
+                return false;
+            var may = readable[home].MayBe(name.BaseIdentifier.Value).ToList();
+            return may.Count > 0 && may.All(m => IsGrounded(m.Value, home));
+        }
+
+        private bool IsGrounded(SchemaObject named, DatabaseModel home)
         {
             // One read inside itself is not a deployable view; nothing is claimed of it.
             if (!reading.Add(named))
@@ -95,25 +176,26 @@ public sealed class LostRows(DatabaseModel model)
             var grounded = named switch
             {
                 Table => true,
-                View { Redefinition: null, Query: { } query } => IsGrounded(query),
-                InlineFunction { Redefinition: null, Query: var query } => IsGrounded(query),
+                View { Redefinition: null, Query: { } query } => IsGrounded(query, home),
+                InlineFunction { Redefinition: null, Query: var query } => IsGrounded(query, home),
                 _ => false,
             };
             reading.Remove(named);
             return grounded;
         }
 
-        private bool IsGrounded(SelectStatement statement) => new Reader(this, NameEnvironment.Empty, CtesOf(statement)).IsGrounded(statement.QueryExpression);
+        private bool IsGrounded(SelectStatement statement, DatabaseModel home) => new Reader(this, home, NameEnvironment.Empty, CtesOf(statement)).IsGrounded(statement.QueryExpression);
 
         private bool Add(string name)
         {
-            losing.Add(name, true);
+            foreach (var names in losing)
+                names.Add(name, true);
             return true;
         }
 
-        private bool Loses(TSqlFragment body)
+        private bool Loses(TSqlFragment body, DatabaseModel home)
         {
-            var reader = new Reader(this, NameEnvironment.Empty, CtesOf(body));
+            var reader = new Reader(this, home, NameEnvironment.Empty, CtesOf(body));
             body.Accept(reader);
             return reader.Found is not null;
         }
@@ -145,13 +227,19 @@ public sealed class LostRows(DatabaseModel model)
 
     /// <summary>Reads one expression, query or body, keeping the first thing in it that may lose a row.</summary>
     /// <param name="modules">The source's views and functions.</param>
+    /// <param name="home">The database whose text it is.</param>
     /// <param name="names">The names in force, for a statement's CTEs.</param>
     /// <param name="ctes">A module's own CTEs.</param>
-    private sealed class Reader(Modules modules, NameEnvironment names, IReadOnlyList<CommonTableExpression> ctes) : TSqlFragmentVisitor
+    private sealed class Reader(Modules modules, DatabaseModel home, NameEnvironment names, IReadOnlyList<CommonTableExpression> ctes) : TSqlFragmentVisitor
     {
         private readonly HashSet<QueryExpression> reading = new(ReferenceEqualityComparer.Instance);
 
+        /// <summary>What a write changes, which may be an alias of its FROM's and gives no row.</summary>
+        private readonly HashSet<TableReference> targets = new(ReferenceEqualityComparer.Instance);
+
         public TSqlFragment? Found { get; private set; }
+
+        public override void Visit(UpdateDeleteSpecificationBase node) => targets.Add(node.Target);
 
         // A FOR JSON or FOR XML subquery is NULL over no row, and the row that reads it stays (observed: A_for_json_or_for_xml_subquery_of_a_lost_row_is_null).
         // So is one the server knows may give no row, whatever inside it is lost (A_subquery_that_reads_a_table_keeps_the_row_that_reads_it).
@@ -183,24 +271,21 @@ public sealed class LostRows(DatabaseModel model)
 
         public override void Visit(NamedTableReference node)
         {
-            if (Ctes(node.SchemaObject) is { Count: > 0 } may ? may.Any(Loses) : modules.Loses(node.SchemaObject.BaseIdentifier.Value))
+            if (Ctes(node.SchemaObject) is { Count: > 0 } may ? may.Any(Loses) : !targets.Contains(node) && modules.Loses(node.SchemaObject, home))
                 Found ??= node;
         }
 
         public override void Visit(SchemaObjectFunctionTableReference node)
         {
-            if (modules.Loses(node.SchemaObject.BaseIdentifier.Value))
+            if (modules.Loses(node.SchemaObject, home))
                 Found ??= node;
         }
 
         // The server inlines a scalar function's body into the query that calls it, from compatibility level 150.
         public override void Visit(FunctionCall call)
         {
-            if (call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: [.., var schema] }
-                && modules.Loses(new ObjectName(schema.Value, call.FunctionName.Value).Name))
-            {
+            if (modules.Loses(call, home))
                 Found ??= call;
-            }
         }
 
         /// <summary>Reads a query's own parts, but for an aggregate query's FROM and WHERE, whose rows it doesn't need.</summary>
@@ -242,8 +327,8 @@ public sealed class LostRows(DatabaseModel model)
         {
             VariableTableReference => true,
             NamedTableReference named when Binder.Temporary(named.SchemaObject) is not null => true,
-            NamedTableReference named => Ctes(named.SchemaObject) is { Count: > 0 } may ? may.All(IsGroundedOnce) : modules.IsGrounded(named.SchemaObject),
-            SchemaObjectFunctionTableReference call => modules.IsGrounded(call.SchemaObject),
+            NamedTableReference named => Ctes(named.SchemaObject) is { Count: > 0 } may ? may.All(IsGroundedOnce) : modules.IsGrounded(named.SchemaObject, home),
+            SchemaObjectFunctionTableReference call => modules.IsGrounded(call.SchemaObject, home),
             QueryDerivedTable derived => IsGrounded(derived.QueryExpression),
             JoinParenthesisTableReference parenthesis => IsGrounded(parenthesis.Join),
             PivotedTableReference pivoted => IsGrounded(pivoted.TableReference),
@@ -262,7 +347,7 @@ public sealed class LostRows(DatabaseModel model)
             // A recursive CTE reads itself: what it loses is found in the rest of it.
             if (!reading.Add(query))
                 return false;
-            var reader = new Reader(modules, names, ctes);
+            var reader = new Reader(modules, home, names, ctes);
             reader.reading.UnionWith(reading);
             query.Accept(reader);
             reading.Remove(query);
@@ -284,8 +369,8 @@ public sealed class LostRows(DatabaseModel model)
             if (name.SchemaIdentifier is not null || name.DatabaseIdentifier is not null)
                 return [];
             var written = name.BaseIdentifier.Value;
-            var own = ctes.Where(c => modules.Model.Names.May(c.ExpressionName.Value, written)).Select(c => c.QueryExpression);
-            var inForce = names.Find(written, modules.Model.Names) is CommonTable sure ? [sure] : names.MayBeCtes(written, modules.Model.Names);
+            var own = ctes.Where(c => home.Names.May(c.ExpressionName.Value, written)).Select(c => c.QueryExpression);
+            var inForce = names.Find(written, home.Names) is CommonTable sure ? [sure] : names.MayBeCtes(written, home.Names);
             return [.. own, .. inForce.Select(c => c.Definition.QueryExpression)];
         }
 
@@ -323,7 +408,7 @@ public sealed class LostRows(DatabaseModel model)
 
         private bool IsScalar(FunctionCall call) =>
             call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: [var schema] }
-            && modules.Model.FindFunction(new ObjectName(schema.Value, call.FunctionName.Value)) is ScalarFunction;
+            && home.FindFunction(new ObjectName(schema.Value, call.FunctionName.Value)) is ScalarFunction;
 
         private static bool IsAggregate(FunctionCall call) =>
             call is { CallTarget: null, OverClause: null, WithinGroupClause: not { HasGraphPath: true } }
@@ -339,7 +424,7 @@ public sealed class LostRows(DatabaseModel model)
                 : sources.Any(s => ColumnsOf(s).Any(c => Same(c, parts[0])));
         }
 
-        private bool Same(Identifier one, Identifier other) => modules.Model.Names.Compare(one.Value, other.Value) == NameMatch.Same;
+        private bool Same(Identifier one, Identifier other) => home.Names.Compare(one.Value, other.Value) == NameMatch.Same;
 
         private static IEnumerable<TableReference> Sources(TableReference reference) => reference switch
         {

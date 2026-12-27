@@ -1,4 +1,7 @@
+using Haruspex.Cli;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
+using Haruspex.Tests.Sources;
 using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
@@ -170,4 +173,141 @@ public class LostRowTests
 
         Assert.Equal(nullable, Field(doc, "r").NullableBecause.Count > 0);
     }
+
+    /// <summary>
+    /// What reads it is known whatever the view gives, but whether there is a row to read isn't: the object may be one of an <c>UNPIVOT</c>
+    /// (observed: <c>A_view_or_function_changed_to_an_unpivot_loses_the_row_that_reads_it</c>).
+    /// </summary>
+    [Theory]
+    [InlineData("SELECT v.q FROM dbo.one AS v", $"EXEC ('ALTER VIEW dbo.one AS {Lost}');")]
+    [InlineData("SELECT v.q FROM dbo.one AS v", $"DROP VIEW dbo.one; EXEC ('CREATE VIEW dbo.one AS {Lost}');")]
+    [InlineData("SELECT v.q FROM dbo.one AS v", "EXEC sp_rename 'dbo.one', 'was'; EXEC sp_rename 'dbo.k_values', 'one';")]
+    [InlineData("SELECT v.q FROM dbo.one_inline() AS v", $"EXEC ('ALTER FUNCTION dbo.one_inline () RETURNS TABLE AS RETURN ({Lost})');")]
+    [InlineData("dbo.plain()", $"EXEC ('ALTER FUNCTION dbo.plain () RETURNS int AS BEGIN RETURN ({Lost}) END');")]
+    [InlineData("SELECT v.q FROM dbo.k_new AS v", "EXEC sp_rename 'dbo.k_values', 'k_new';")]
+    [InlineData("SELECT v.q FROM dbo.k_new AS v", $"EXEC ('CREATE VIEW dbo.k_new AS {Lost}');")]
+    [InlineData("SELECT v.q FROM dbo.rows_of AS v", $"DROP TABLE dbo.rows_of; EXEC ('CREATE VIEW dbo.rows_of AS {Lost}');")]
+    [InlineData("SELECT v.q FROM dbo.rows_of AS v", "EXEC sp_rename 'dbo.rows_of', 'was'; EXEC sp_rename 'dbo.k_values', 'rows_of';")]
+    // Through a view or a synonym that isn't changed itself.
+    [InlineData("SELECT v.q FROM dbo.over_one AS v", $"EXEC ('ALTER VIEW dbo.one AS {Lost}');")]
+    [InlineData("SELECT v.q FROM dbo.other_one AS v", $"EXEC ('ALTER VIEW dbo.one AS {Lost}');")]
+    [InlineData("SELECT v.q FROM one AS v", $"EXEC ('ALTER VIEW dbo.one AS {Lost}');")]
+    // One the source doesn't hold.
+    [InlineData("SELECT v.q FROM dbo.elsewhere AS v", "")]
+    [InlineData("SELECT v.q FROM elsewhere AS v", "")]
+    [InlineData("SELECT v.q FROM dbo.elsewhere() AS v", "")]
+    [InlineData("dbo.elsewhere()", "")]
+    // Named as a method is, where what stands before it is a schema's name.
+    [InlineData("dbo.value()", "")]
+    [InlineData("dbo.ToString()", "")]
+    [InlineData("SELECT v.q FROM dbo.nodes() AS v", "")]
+    [InlineData("SELECT v.q FROM ledger.dbo.one AS v", "")]
+    [InlineData("SELECT v.q FROM far.ledger.dbo.one AS v", "")]
+    [InlineData("SELECT v.q FROM dbo.far_one AS v", "")]
+    public void One_that_reads_an_object_not_surely_known_may_be_lost(string read, string change)
+    {
+        var condition = $"CASE WHEN ({read}) IS NULL THEN 1 ELSE 2 END";
+        Assert.NotEmpty(Field(Changed($"SELECT (SELECT {condition} AS b FOR JSON PATH) AS r", change), "r").NullableBecause);
+        Assert.NotEmpty(Field(Changed($"DECLARE @r int; SET @r = {condition}; SELECT @r AS r", change), "r").NullableBecause);
+    }
+
+    /// <summary>An object known as it stands loses nothing, nor does one of the server's own or a method of a column.</summary>
+    [Theory]
+    [InlineData("SELECT v.q FROM dbo.one AS v", "")]
+    [InlineData("SELECT v.q FROM one AS v", "")]
+    [InlineData("SELECT v.q FROM dbo.one_inline() AS v", "")]
+    [InlineData("SELECT v.q FROM dbo.over_one AS v", "")]
+    [InlineData("SELECT v.q FROM dbo.other_one AS v", "")]
+    [InlineData("SELECT TOP (1) v.q FROM dbo.rows_of AS v", "")]
+    [InlineData("SELECT TOP (1) v.q FROM dbo.many() AS v", "")]
+    [InlineData("dbo.plain()", "")]
+    // A change of another object.
+    [InlineData("SELECT v.q FROM dbo.one AS v", $"EXEC ('ALTER VIEW dbo.over_one AS {Lost}');")]
+    [InlineData("SELECT TOP (1) o.name FROM sys.objects AS o", "")]
+    [InlineData("SELECT TOP (1) t.TABLE_NAME FROM INFORMATION_SCHEMA.TABLES AS t", "")]
+    [InlineData("SELECT x.c.value('.', 'int') FROM (SELECT CAST('<a/>' AS xml) AS c) AS x", "")]
+    [InlineData("SELECT TOP (1) n.c.value('.', 'int') FROM (SELECT CAST('<a/>' AS xml) AS c) AS x CROSS APPLY x.c.nodes('/a') AS n (c)", "")]
+    [InlineData("SELECT h.c.GetLevel() FROM (SELECT hierarchyid::GetRoot() AS c) AS h", "")]
+    [InlineData("SELECT TOP (1) t.n FROM #t AS t", "")]
+    public void One_that_reads_only_what_is_known_is_kept(string read, string change)
+    {
+        var condition = $"CASE WHEN ({read}) IS NULL THEN 1 ELSE 2 END";
+        Assert.Empty(Field(Changed($"CREATE TABLE #t (n int NULL); SELECT (SELECT {condition} AS b FOR JSON PATH) AS r", change), "r").NullableBecause);
+    }
+
+    /// <summary>A package lists an encrypted view or function without its text, which may be an <c>UNPIVOT</c>'s; an assembly's code is none.</summary>
+    [Theory]
+    [InlineData("SELECT v.q FROM dbo.kept AS v", "SqlView", true)]
+    [InlineData("SELECT v.q FROM dbo.kept() AS v", "SqlInlineTableValuedFunction", true)]
+    [InlineData("SELECT v.q FROM dbo.kept() AS v", "SqlMultiStatementTableValuedFunction", true)]
+    [InlineData("dbo.kept()", "SqlScalarFunction", true)]
+    [InlineData("dbo.kept()", "SqlScalarFunction", false)]
+    public void One_that_reads_a_packages_object_without_its_text_may_be_lost(string read, string type, bool encrypted)
+    {
+        const string assembly = """<Element Type="SqlClrFunctionImplementation"><Property Name="MethodName" Value="M" /><Property Name="ClassName" Value="C" /><Relationship Name="Assembly"><Entry><References Name="[Lib]" /></Entry></Relationship></Element>""";
+        using var dir = new TempDirectory();
+        var path = Path.Combine(dir.Path, "kept.dacpac");
+        TestPackage.Write(path, $"""
+            <Element Type="{type}" Name="[dbo].[kept]">{(encrypted ? """<Property Name="IsEncrypted" Value="True" />""" : "")}
+              <Relationship Name="Type"><Entry><Element Type="SqlTypeSpecifier"><Relationship Name="Type"><Entry><References ExternalSource="BuiltIns" Name="[int]" /></Entry></Relationship></Element></Entry></Relationship>
+              {(encrypted ? "" : $"""<Relationship Name="FunctionBody"><Entry>{assembly}</Entry></Relationship>""")}
+            </Element>
+            """ + TestPackage.Procedure("dbo", "p", $"SELECT (SELECT CASE WHEN ({read}) IS NULL THEN 1 ELSE 2 END AS b FOR JSON PATH) AS r;"));
+
+        Assert.Equal(encrypted, Field(SqlProject.LoadPackage(path, []).Infer([new ObjectName("dbo", "p")]).Expected(), "r").NullableBecause.Count > 0);
+    }
+
+    /// <summary>
+    /// A module of another database reads that database's objects by that database's rules, whatever this one has of the name: here its
+    /// <c>k</c> is encrypted, or its <c>w</c> reads a view of an <c>UNPIVOT</c> in another case than it is written.
+    /// </summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void Another_databases_view_is_read_with_that_databases_objects(bool encrypted, bool hasOwn)
+    {
+        using var dir = new TempDirectory();
+        const string kept = """<Element Type="SqlView" Name="[dbo].[k]"><Property Name="IsEncrypted" Value="True" /></Element>""";
+        TestPackage.Write(Path.Combine(dir.Path, "other.dacpac"), (encrypted ? kept : TestPackage.View("dbo", "k", "SELECT u.q FROM (SELECT CAST(NULL AS int) AS n) AS s UNPIVOT (q FOR w IN (n)) AS u"))
+            + TestPackage.View("dbo", "w", $"SELECT x.q FROM dbo.{(encrypted ? "k" : "K")} AS x"));
+        var path = Path.Combine(dir.Path, "app.dacpac");
+        TestPackage.Write(path, (hasOwn ? TestPackage.View("dbo", "k", "SELECT 1 AS q") : "")
+            + TestPackage.Procedure("dbo", "p", "SELECT (SELECT CASE WHEN (SELECT w.q FROM other.dbo.w AS w) IS NULL THEN 1 ELSE 2 END AS b FOR JSON PATH) AS r;"),
+            collation: "Latin1_General_BIN2", references: new TestPackage.Reference("other.dacpac", "other"));
+
+        Assert.NotEmpty(Field(SqlProject.LoadPackage(path, []).Infer([new ObjectName("dbo", "p")]).Expected(), "r").NullableBecause);
+    }
+
+    /// <summary>One that reads only what its own database defines is known, though this one has no object of the name.</summary>
+    [Fact]
+    public void Another_databases_view_of_known_objects_keeps_the_row()
+    {
+        using var dir = new TempDirectory();
+        TestPackage.Write(Path.Combine(dir.Path, "other.dacpac"), TestPackage.View("dbo", "k", "SELECT 1 AS q") + TestPackage.View("dbo", "w", "SELECT x.q FROM dbo.k AS x"));
+        var path = Path.Combine(dir.Path, "app.dacpac");
+        TestPackage.Write(path, TestPackage.Procedure("dbo", "p", "SELECT (SELECT CASE WHEN (SELECT w.q FROM other.dbo.w AS w) IS NULL THEN 1 ELSE 2 END AS b FOR JSON PATH) AS r;"),
+            references: new TestPackage.Reference("other.dacpac", "other"));
+
+        Assert.Empty(Field(SqlProject.LoadPackage(path, []).Infer([new ObjectName("dbo", "p")]).Expected(), "r").NullableBecause);
+    }
+
+    private static IrDocument Changed(string body, string change) => InferProcedure.Infer("dbo.p", ("t.sql", $"""
+        {Tables}
+        CREATE TABLE dbo.rows_of (q int NULL);
+        GO
+        CREATE VIEW dbo.one AS SELECT 1 AS q;
+        GO
+        CREATE VIEW dbo.over_one AS SELECT o.q FROM dbo.one AS o;
+        GO
+        CREATE SYNONYM dbo.other_one FOR dbo.one;
+        GO
+        CREATE SYNONYM dbo.far_one FOR ledger.dbo.one;
+        GO
+        CREATE FUNCTION dbo.one_inline () RETURNS TABLE AS RETURN (SELECT 1 AS q);
+        GO
+        CREATE FUNCTION dbo.many () RETURNS @r TABLE (q int NULL) AS BEGIN INSERT @r VALUES (1); DELETE d FROM @r AS d WHERE d.q = 2; RETURN END;
+        GO
+        """), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{body}"), ("z.sql", change.Length == 0 ? "SELECT 1 AS a;" : change));
 }

@@ -2784,7 +2784,9 @@ scalar subquery of it then loses the row that reads it instead of giving NULL (`
 like a fault of the server's. `LostRows`, in Semantics, says which expressions may do it and gives the observations. A query with one is at
 most one row where it would be exactly one, but an ungrouped aggregate loses nothing to its `FROM` or `WHERE`; a `FOR JSON` or `FOR XML`
 subquery over the lost row is NULL. A `SET` may leave its variable as it was, a declaration leaves NULL, and the `ELSE` arm of an `IF` whose
-condition may lose its row proves nothing. An input that surely reads a table is safe, as the server knows it may be empty.
+condition may lose its row proves nothing. An input that surely reads a table is safe, as the server knows it may be empty. An object not surely
+known, one that a statement changes, renames or replaces or that the source doesn't hold the text of, may be such an `UNPIVOT`, so it loses a row too
+(`A_view_or_function_changed_to_an_unpivot_loses_the_row_that_reads_it`).
 
 ## Views
 
