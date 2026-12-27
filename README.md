@@ -475,8 +475,8 @@ to check it where a query can.
   creates its table there, so another table than the one described may be the one a procedure reads.
 - **A SQLCMD variable's value stands in its place as one expression.** A value that ends the statement could turn it into any
   other ([decision 0046](docs/decisions/0046-a-sqlcmd-variable-in-a-body-is-unknown.md)). In a name it is a part of one name, such as a
-  schema's or a table's, and not `dbo.stock`. The one exception is `sp_rename` of a column or an index, by a variable that may
-  hold its table's name too
+  schema's or a table's, and not `dbo.stock`. The one exception is `sp_rename` of a column or an index, where a variable in
+  the last part of the name may hold the table's name too
   ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
 - **A DACPAC named in `builds` was built from a project**, so its primary keys and unique constraints are enforced. Without it,
   only a package Microsoft.Build.Sql or SSDT built keeps them: an extract can't say whether a constraint's index is disabled

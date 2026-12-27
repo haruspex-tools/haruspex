@@ -167,14 +167,14 @@ internal static class NameChanges
                 into.KeyDisables.Add(new KeyDisable(null, false, null, at));
         }
 
-        // One variable for the table's name and the column's: any table's, in the schema written before it (observed: One_variable_may_hold_the_table_s_name_and_the_column_s).
+        // One variable for the table's name and the column's: any table's, and any of its columns or keys (observed: One_variable_may_hold_the_table_s_name_and_the_column_s).
         if (renaming.PartThrough is { } through)
         {
-            var table = new ObjectName(through.Schema ?? WrittenName.AnySchema, through.Name);
+            var table = new ObjectName(through.Schema ?? WrittenName.AnySchema, through.Variable);
             if (renaming.Kinds.HasFlag(RenamedKinds.Column))
-                into.ColumnRenames.Add(new ColumnRename(table, true, through.Name, IsColumn: true, new Redefinition(table, renaming.Statement, at) { Timing = timing }));
+                into.ColumnRenames.Add(new ColumnRename(table, true, through.Variable, IsColumn: true, new Redefinition(table, renaming.Statement, at) { Timing = timing }));
             if (renaming.Kinds.HasFlag(RenamedKinds.Index))
-                into.KeyDisables.Add(new KeyDisable(table, true, through.Name, at));
+                into.KeyDisables.Add(new KeyDisable(table, true, null, at));
         }
 
         if (renaming.Part is not { } part)
@@ -196,7 +196,7 @@ internal static class NameChanges
     {
         if (Renaming.Of(statement) is not { } renaming)
             return [];
-        return renaming.Parts is null ? [""] : new[] { renaming.Whole?.Name, renaming.Part?.Table, renaming.PartThrough?.Name }.OfType<string>();
+        return renaming.Parts is null ? [""] : new[] { renaming.Whole?.Name, renaming.Part?.Table, renaming.PartThrough?.Variable }.OfType<string>();
     }
 
     /// <summary>The schema a target names; for one written without, the caller's (null) in a body and <c>dbo</c> elsewhere.</summary>

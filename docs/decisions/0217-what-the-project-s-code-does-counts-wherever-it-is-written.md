@@ -72,8 +72,8 @@ in an application's database: a body that builds the name of a table it then dro
   written, and a string that doesn't parse gets no message, as the same name in a statement of its own does (HAR1001). The alternative was to count it for every table whatever else is written, as a deployment script's is
   ([HAR1021](../diagnostics/HAR1021.md)). That loses the claims of tables the statement can't be about. It takes the
   value to be part of one name, as the README's assumption about a variable's value says. The one exception is `sp_rename` of a column or
-  an index by `'$(Column)'` or `'dbo.$(Column)'`: no value of one part names a column there, so the variable holds the table's name too, and
-  the rename counts for every table, or for each of that schema.
+  an index with a variable in the last part of its name, as `'$(Column)'`, `'dbo.$(Column)'` or `'$(Table)price'`: the value may hold the
+  table's name too, so the rename counts for every table. In `'$(Database).dbo.$(Column)'` the schema is written, and it counts for that schema's.
 - **So may every other object's (added 26 Dec 2026).** `ALTER VIEW [$(Schema)].stock` may change `dbo.stock`, and `ALTER VIEW dbo.stock` a view the
   project defines as `[$(Schema)].stock` (observed: A_statement_through_a_variable_changes_the_object_its_value_names). Two names written alike are
   one object, so a project that writes one variable throughout loses nothing.

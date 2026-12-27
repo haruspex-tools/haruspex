@@ -503,7 +503,13 @@ public class ReplacedNamesTests
     [InlineData("EXEC sp_rename 'dbo.tray.$(C)', 'ident';", true)]
     [InlineData("EXEC sp_rename '$(C)', 'ident', 'COLUMN';", true)]
     [InlineData("EXEC sp_rename 'dbo.$(C)', 'ident', 'COLUMN';", true)]
-    [InlineData("EXEC sp_rename 'far.$(C)', 'ident', 'COLUMN';", false)]
+    [InlineData("EXEC sp_rename 'shop.$(C)', 'ident', 'COLUMN';", true)]
+    [InlineData("EXEC sp_rename '$(T)id', 'ident', 'COLUMN';", true)]
+    [InlineData("EXEC sp_rename 'dbo.$(T)id', 'ident', 'COLUMN';", true)]
+    [InlineData("EXEC sp_rename 'tr$(C)', 'ident', 'COLUMN';", true)]
+    [InlineData("EXEC sp_rename '$(D).dbo.$(C)', 'ident', 'COLUMN';", true)]
+    [InlineData("EXEC sp_rename '$(D).far.$(C)', 'ident', 'COLUMN';", false)]
+    [InlineData("EXEC sp_rename 'dbo.other.$(C)', 'ident', 'COLUMN';", false)]
     [InlineData("EXEC sp_rename '$(C)', 'ident', 'INDEX';", false)]
     [InlineData("EXEC sp_rename 'dbo.tray.[$(C)_at]', 'ident';", false)]
     [InlineData("EXEC ('EXEC sp_rename ''[$(S)].tray.id'', ''ident'', ''COLUMN''');", true)]
@@ -511,6 +517,24 @@ public class ReplacedNamesTests
     [InlineData("EXEC sp_rename 'dbo.[$(T)].id', 'ident', 'INDEX';", false)]
     public void A_scripts_own_rename_of_a_column_is_read_by_either_spelling_of_its_table(string script, bool isDoubted) =>
         Assert.Equal(isDoubted, IsDoubted("SELECT id FROM dbo.tray;", ("setup.sql", Setup), ("z.sql", script)));
+
+    /// <summary>A key whose index a variable may name can be disabled by its new name, so a read by it may return more than one row.</summary>
+    [Theory]
+    [InlineData("$(I)", IrCardinality.Many)]
+    [InlineData("$(T)uq", IrCardinality.Many)]
+    [InlineData("st$(I)", IrCardinality.Many)]
+    [InlineData("$(D).dbo.$(I)", IrCardinality.Many)]
+    [InlineData("$(D).far.$(I)", IrCardinality.AtMostOne)]
+    public void A_key_renamed_through_a_variable_may_be_disabled_by_its_new_name(string written, IrCardinality expected)
+    {
+        var doc = InferProcedure.Infer(
+            "dbo.look",
+            ("look.sql", "CREATE PROCEDURE dbo.look @id int AS SELECT s.id FROM dbo.stock AS s WHERE s.id = @id;"),
+            ("setup.sql", "CREATE TABLE dbo.stock (id int NOT NULL CONSTRAINT uq UNIQUE);"),
+            ("z.sql", $"EXEC sp_rename '{written}', 'uq2', 'INDEX';\nGO\nALTER INDEX uq2 ON dbo.stock DISABLE;"));
+
+        Assert.Equal(expected, Assert.Single(Assert.Single(doc.Objects).Results!).Cardinality);
+    }
 
     /// <summary>A trigger's insert into the name fires nothing, and its delete the trigger that returns rows.</summary>
     [Theory]

@@ -48,11 +48,17 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
         (Kinds & (RenamedKinds.Column | RenamedKinds.Index)) != 0 && Parts is [.., { } table, { } name] ? (Parts.Count > 2 ? Parts[^3] : null, table, name) : null;
 
     /// <summary>
-    /// The end of the name of the column or index it renames, where that is a SQLCMD variable's and may hold the table's name too, as <c>dbo.t.x</c> for <c>$(Column)</c>, with what is
-    /// written before it, which is then the schema. Null for any other name, and where the kind lets it rename an object, which such a name is taken for.
+    /// The SQLCMD variable in the last part of a column's or an index's name, <c>$(Column)</c> in <c>'dbo.$(Column)'</c>, whose value may hold the table's name too, as <c>stock.price</c>
+    /// does. Null for any other name, and where the kind lets it rename an object, which such a name is taken for.
     /// </summary>
-    public (string? Schema, string Name)? PartThrough =>
-        (Kinds & (RenamedKinds.Object | RenamedKinds.Type)) == 0 && Parts is { Count: 1 or 2 } and [.., { } name] && SqlcmdVariableReference.IsIn(name) ? (Parts.Count > 1 ? Parts[0] : null, name) : null;
+    /// <remarks>
+    /// The schema is known only where two parts are written before the variable, since a name has at most four. One part may be the schema or the database, and text beside the variable,
+    /// as in <c>'$(Table)price'</c>, says nothing sure of the table.
+    /// </remarks>
+    public (string? Schema, string Variable)? PartThrough =>
+        (Kinds & (RenamedKinds.Object | RenamedKinds.Type)) == 0 && Parts is { Count: <= 3 } and [.., { } name] && SqlcmdVariableReference.FirstIn(name) is { } variable
+            ? (Parts.Count == 3 ? Parts[1] : null, variable)
+            : null;
 
     /// <summary>What <paramref name="statement"/> renames: an <c>EXEC</c>, or an <c>INSERT … EXEC</c>, of either procedure; null for any other, and for a call that can rename nothing.</summary>
     /// <param name="statement">The statement.</param>

@@ -100,6 +100,7 @@ public class RenamedObjectObservationTests(SqlServerFixture server)
     [Theory]
     [InlineData("$(Column)", "dbo.plant.v", "dbo.plant.b")]
     [InlineData("dbo.$(Column)", "plant.v", "plant.b")]
+    [InlineData("pl$(Column)", "ant.v", "ant.b")]
     public async Task One_variable_may_hold_the_table_s_name_and_the_column_s(string written, string first, string second)
     {
         var token = TestContext.Current.CancellationToken;
@@ -109,6 +110,25 @@ public class RenamedObjectObservationTests(SqlServerFixture server)
         await scratch.ExecuteAsync($"EXEC sp_rename '{written.Replace("$(Column)", second, StringComparison.Ordinal)}', 'v', 'COLUMN';", token);
 
         Assert.Equal("v: tall", await ReturnedAsync(scratch, "SELECT v FROM dbo.plant;", token));
+    }
+
+    /// <summary>The table's name may be a value with text after it, or have the database's written before it.</summary>
+    [Theory]
+    [InlineData("dbo.plant.", "")]
+    [InlineData("plant.", "dbo.")]
+    [InlineData("plant.", "{database}.dbo.")]
+    public async Task A_variable_may_hold_the_table_s_name_beside_other_text(string value, string before)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        var start = before.Replace("{database}", $"[{scratch.Name}]", StringComparison.Ordinal) + value;
+        await scratch.ExecuteAsync("CREATE TABLE dbo.plant (id int NOT NULL CONSTRAINT uq UNIQUE, v int NOT NULL, b nvarchar(9) NOT NULL); INSERT dbo.plant VALUES (1, 1, N'tall');", token);
+        await scratch.ExecuteAsync($"EXEC sp_rename '{start}v', 'z', 'COLUMN';", token);
+        await scratch.ExecuteAsync($"EXEC sp_rename '{start}b', 'v', 'COLUMN';", token);
+        await scratch.ExecuteAsync($"EXEC sp_rename '{start}uq', 'uq2', 'INDEX';", token);
+        await scratch.ExecuteAsync("ALTER INDEX uq2 ON dbo.plant DISABLE; INSERT dbo.plant VALUES (1, 2, N'wide');", token);
+
+        Assert.Equal("v: tall | v: wide", await ReturnedAsync(scratch, "SELECT v FROM dbo.plant WHERE id = 1 ORDER BY v;", token));
     }
 
     /// <summary>Runs a batch that may fail, as a script goes on after one that does.</summary>
