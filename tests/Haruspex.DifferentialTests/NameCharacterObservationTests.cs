@@ -55,12 +55,13 @@ public class NameCharacterObservationTests(SqlServerFixture server)
             WHILE @@FETCH_STATUS = 0
             BEGIN
                 -- Ranks rather than a join: some legacy collations refuse a hash join on a collated key. Each test is a statement
-                -- of its own: joined by OR they take minutes a collation.
+                -- of its own: joined by OR they take minutes a collation. The two over the ranks have MAXDOP 1, since a parallel plan of
+                -- either takes many times as long while other work keeps the processors busy. EXISTS is faster in parallel, busy or not.
                 SET @sql = N'DECLARE @top nvarchar(8) = REPLICATE((SELECT TOP (1) ch FROM #c ORDER BY ch COLLATE ' + @name + N' DESC), 8);
                     SELECT cp, kind, DENSE_RANK() OVER (ORDER BY v COLLATE ' + @name + N') AS k INTO #r
-                    FROM (SELECT cp, 0 AS kind, CAST(ch AS nvarchar(3)) AS v FROM #c UNION ALL SELECT NULL, 1, v FROM #s) AS u;
+                    FROM (SELECT cp, 0 AS kind, CAST(ch AS nvarchar(3)) AS v FROM #c UNION ALL SELECT NULL, 1, v FROM #s) AS u OPTION (MAXDOP 1);
                     INSERT INTO #found SELECT cp FROM #c WHERE ch COLLATE ' + @name + N' = N'''';
-                    INSERT INTO #found SELECT cp FROM #r WHERE kind = 0 AND k IN (SELECT k FROM #r WHERE kind = 1);
+                    INSERT INTO #found SELECT cp FROM #r WHERE kind = 0 AND k IN (SELECT k FROM #r WHERE kind = 1) OPTION (MAXDOP 1);
                     INSERT INTO #found SELECT cp FROM #c WHERE EXISTS (SELECT 1 FROM #a
                         WHERE (#a.cp BETWEEN 48 AND 57 OR #a.cp BETWEEN 65 AND 90 OR #a.cp BETWEEN 97 AND 122)
                         AND #c.ch COLLATE ' + @name + N' >= #a.ch AND #c.ch COLLATE ' + @name + N' <= #a.ch + @top);
