@@ -290,6 +290,8 @@ internal sealed partial class Walker
             uses?.Statement(statement, Reading(state), typer);
             summaries.NotFound.Statement(statement, Reading(state), typer, binder);
             var outcome = Statement(statement, state);
+            if (outcome.Next is { } next)
+                outcome = outcome with { Next = UsedOtherwise(statement, next) };
 
             // A built-in rowset function the declared level doesn't find defers the statement, which fails when it runs: a call ends
             // there, with nothing of the statement's own, and doesn't reach CATCH (observed:
@@ -313,6 +315,22 @@ internal sealed partial class Walker
         WhileStatement loop => loop.Predicate,
         _ => statement,
     };
+
+    /// <summary>
+    /// The state after a statement, without what was known of each temporary table it names in a place that isn't modelled (<see cref="OtherTemporaryUses"/>).
+    /// </summary>
+    private FlowState UsedOtherwise(TSqlStatement statement, FlowState state)
+    {
+        // The statements inside one are walked each on its own, and most bodies have no temporary table at all.
+        if (statement is BeginEndBlockStatement or BeginEndAtomicBlockStatement or TryCatchStatement || !state.Temps.Any(t => t.Value is KnownTable))
+            return state;
+        foreach (var name in OtherTemporaryUses.In(Own(statement)).Where(n => state.Temp(n) is KnownTable))
+        {
+            state = state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement, $"what {Text(statement)} does to it is not modelled yet.", At(statement))));
+        }
+
+        return state;
+    }
 
     private Outcome Statement(TSqlStatement statement, FlowState state)
     {
