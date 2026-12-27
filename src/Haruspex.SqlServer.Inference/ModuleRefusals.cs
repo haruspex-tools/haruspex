@@ -16,7 +16,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <c>What_a_level_refuses_is_refused_at_create_before_anything_else</c>), and is sure over a name the project lacks too, since the
 /// server parses before it resolves; so does a MERGE that takes one action twice (10714) or sets a variable beside a column (10723, observed:
 /// <c>Where_an_assignment_and_a_derived_table_are_refused_the_server_reports_one_first</c>). Then the definition's own refusals as
-/// binding finds them, with what its writes refuse in its place among them (<see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal})"/>,
+/// binding finds them, with what its writes refuse in its place among them (<see cref="Binder.Refused(Procedure, Func{SchemaObject, bool}, IReadOnlyList{PlacedRefusal}, IReadOnlySet{TSqlFragment})"/>,
 /// <see cref="Walker.RefusalsAtCreate"/>).
 /// </remarks>
 internal static class ModuleRefusals
@@ -33,16 +33,16 @@ internal static class ModuleRefusals
         var model = summaries.Model;
         var binder = summaries.Bindings.For(module.Span, SchemaSearch.Within(module));
         var (writes, parsed) = Writes(summaries, module);
-        var (expressions, unread) = Expressions(summaries, module, binder);
+        var (expressions, unread, skipped) = Expressions(summaries, module, binder);
         IReadOnlyList<PlacedRefusal> placed = [.. writes.Where(w => !unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(model, Definition(module), module.Span)];
         bool Created(SchemaObject named) => summaries.Created.Before(named, module);
         var found = Parsed(model, Definition(module), parsed, (module as TableFunction)?.Returns) ?? module switch
         {
             View view => binder.Refused(view, Created, [.. NotFound(model, Definition(view)), .. placed]),
             InlineFunction inline => binder.Refused(inline, Created, [.. NotFound(model, Definition(inline)), .. placed]),
-            Function function => binder.Refused(function, Created, placed),
-            Procedure procedure => binder.Refused(procedure, Created, placed),
-            Trigger trigger => binder.Refused(trigger, Created, placed),
+            Function function => binder.Refused(function, Created, placed, skipped),
+            Procedure procedure => binder.Refused(procedure, Created, placed, skipped),
+            Trigger trigger => binder.Refused(trigger, Created, placed, skipped),
             Table when placed is [var first, ..] => new FoundRefusal(first.Why, Sure: true),
             _ => null,
         };
@@ -63,7 +63,7 @@ internal static class ModuleRefusals
         var pass = Pass(summaries, binder, file.Span, inFunction: false, returns: null);
         var expressions = pass.Of(file.Statements, NameEnvironment.Empty.WithDeclarations(binder.Declarations(parameters, file.Statements)));
         var found = Parsed(summaries.Model, file.Statements, parsed, returns: null)
-            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span)]);
+            ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span)], pass.Skipped);
         summaries.Refusals[file] = found;
         return found;
     }
@@ -128,7 +128,7 @@ internal static class ModuleRefusals
     }
 
     /// <summary>What refuses a module for its expressions (<see cref="ExpressionsAtCreate"/>), wherever they stand in it, and what of its writes the server doesn't read.</summary>
-    private static (IReadOnlyList<PlacedRefusal> Placed, IReadOnlySet<TSqlFragment> Unread) Expressions(Summaries summaries, SchemaObject module, Binder binder)
+    private static (IReadOnlyList<PlacedRefusal> Placed, IReadOnlySet<TSqlFragment> Unread, IReadOnlySet<TSqlFragment> Skipped) Expressions(Summaries summaries, SchemaObject module, Binder binder)
     {
         var pass = Pass(summaries, binder, module.Span, inFunction: module is Function, returns: module switch
         {
@@ -150,7 +150,7 @@ internal static class ModuleRefusals
             Table table => pass.Of(table),
             _ => [],
         };
-        return ([.. defaults, .. held], pass.Unread);
+        return ([.. defaults, .. held], pass.Unread, pass.Skipped);
 
         // A trigger's inserted and deleted have its table's columns.
         NameEnvironment Rows(NameEnvironment names, Trigger trigger)

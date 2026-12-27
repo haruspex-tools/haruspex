@@ -33,7 +33,11 @@ public sealed partial class Binder
     /// <param name="definition">A view's or inline function's query, or a module's or query file's statements.</param>
     /// <param name="declarations">What the body declares, or null for none.</param>
     /// <param name="more">Refusals of the body found elsewhere, each in its place in the order.</param>
-    private ModuleRefusal? FirstRefusal(TSqlFragment definition, BodyDeclarations? declarations, IReadOnlyList<PlacedRefusal>? more = null)
+    /// <param name="unread">
+    /// The clauses of the body the server doesn't read, what an <c>UPDATE</c> sets through a target that can't take the write among them (observed:
+    /// <c>UnreadAssignmentObservationTests</c>): nothing inside one is checked.
+    /// </param>
+    private ModuleRefusal? FirstRefusal(TSqlFragment definition, BodyDeclarations? declarations, IReadOnlyList<PlacedRefusal>? more = null, IReadOnlySet<TSqlFragment>? unread = null)
     {
         var found = new Checked();
         definition.Accept(found);
@@ -61,19 +65,21 @@ public sealed partial class Binder
             }
         }
 
-        foreach (var derived in found.Derived)
+        bool IsRead(TSqlFragment fragment) => unread?.Any(u => Contains(u, fragment)) != true;
+
+        foreach (var derived in found.Derived.Where(IsRead))
             checks.Add((Key(derived, End(derived), found), () => Placed(Derived(derived, NamesAt(StatementOf(derived))), derived)));
 
-        foreach (var values in found.Values)
+        foreach (var values in found.Values.Where(IsRead))
         {
             var rows = values.RowValues.Select(r => r.ColumnValues.Count).ToList();
             checks.Add((Key(values, End(values), found), () => Placed(ModuleRefusal.OfValues(values.Alias?.Value ?? "", [.. values.Columns.Select(c => c.Value)], rows, Model.Names), values)));
         }
 
-        foreach (var json in ForQueries.Of(definition).Where(q => q.Clause is JsonForClause && ModuleRefusal.ObservedAt(Model.CompatibilityLevel)))
+        foreach (var json in ForQueries.Of(definition).Where(q => q.Clause is JsonForClause && ModuleRefusal.ObservedAt(Model.CompatibilityLevel) && IsRead(q.Syntax)))
             checks.Add((Key(json.Syntax, End(json.Syntax), found), () => Placed(JsonNames(json, NamesAt(StatementOf(json.Syntax))), json.Syntax)));
 
-        foreach (var placed in more ?? [])
+        foreach (var placed in (more ?? []).Where(p => IsRead(p.At)))
             checks.Add((Key(placed.At, placed.Offset, found, placed.StoredBy), () => Placed(placed.Why, placed.At)));
 
         // Refusals of one place keep the order they were given in: an inner expression's before one around it that ends there too.

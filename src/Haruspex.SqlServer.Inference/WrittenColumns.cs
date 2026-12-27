@@ -60,9 +60,14 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     {
         ArgumentNullException.ThrowIfNull(write);
         ArgumentNullException.ThrowIfNull(binder);
+        var target = DmlTarget.Source(write.Target, from, model.Names);
+
+        // Its FROM may read the table's history, which can't be written (4417, 4421).
+        if (target is NamedTableReference { TemporalClause: not null })
+            return false;
         if (binder.WrittenTable(write.Target, from, names) is not null)
             return true;
-        if (DmlTarget.Source(write.Target, from, model.Names) is not { } target)
+        if (target is null)
             return false;
 
         // A name of no object known leaves the statement to when it runs, which is the reader's question.
@@ -77,6 +82,35 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
             MergeSpecification merge => OfMerge(merge, names, binder) is not null && AnyPlain(target, names, binder),
             _ => OneTable(source, binder),
         };
+    }
+
+    /// <summary>
+    /// Whether the server surely reads what an <c>UPDATE</c> sets, as it creates the module or, for a temporary table, as the statement runs. Where the target
+    /// is no object of the project, or is named through a synonym, it may stand for a view that can't take the write, so it isn't sure
+    /// (observed: <c>UnreadAssignmentObservationTests</c>).
+    /// </summary>
+    /// <param name="update">The <c>UPDATE</c>.</param>
+    /// <param name="names">The names in force, its CTEs included.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public bool ReadsSet(UpdateSpecification update, NameEnvironment names, Binder binder)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        return DmlTarget.IsTemporary(update.Target, update.FromClause, names, model.Names) || (IsOfTheProject(update, names, binder) && Reads(update, update.FromClause, names, binder));
+    }
+
+    /// <summary>
+    /// Whether what an <c>UPDATE</c> writes is surely known: one of the project's objects by its own name, a table variable, a CTE or a derived table. A synonym,
+    /// a temporary table and a name the project lacks aren't.
+    /// </summary>
+    /// <param name="update">The <c>UPDATE</c>.</param>
+    /// <param name="names">The names in force, its CTEs included.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public bool IsOfTheProject(UpdateSpecification update, NameEnvironment names, Binder binder)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        return !DmlTarget.IsTemporary(update.Target, update.FromClause, names, model.Names)
+            && DmlTarget.Source(update.Target, update.FromClause, model.Names) is { } target
+            && Source(target, names, binder) is { Sources: [{ ThroughSynonym: false, Target: TableTarget or RelationTarget }] };
     }
 
     /// <summary>

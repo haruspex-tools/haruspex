@@ -805,7 +805,9 @@ source has, 209 for one two sources of the nearest scope have), and only over so
 of the project not named through a synonym, a view, a CTE, a derived table, a table variable or a temporary table. A name the
 collation may or may not match, a qualifier that names no source (it may be a property of a CLR type's column), a table-valued
 function, `OUTPUT` with its `inserted` and `deleted`, `MERGE` and `APPLY` get none, and so does a name with no qualifier that a
-caller's temporary table may have beside another source. A place reached by several walks is warned of once, and not at all
+caller's temporary table may have beside another source. What an `UPDATE` sets gets none either, unless its target surely can take the
+write (`WrittenColumns.ReadsSet`): through a `DISTINCT` view, for example, the server never reads the `SET`, and creates the module
+(`UnreadAssignmentObservationTests`). A place reached by several walks is warned of once, and not at all
 where an unknown already names it; a second such column in an expression whose first is an unknown is warned of.
 
 **A trigger's body** is read too, when a statement walked may fire it (`FiredTriggers`), though no walk follows one: nothing it

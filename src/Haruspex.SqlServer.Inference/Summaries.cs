@@ -45,7 +45,7 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public bool HoldsNullColumns { get; set; }
 
     /// <summary>The columns SQL Server can't find, wherever a walk binds them, which the warning HAR2110 reports (<see cref="NotFoundColumns"/>).</summary>
-    public NotFoundColumns NotFound => field ??= new(model, () => procedures.Walking, Created, Bindings);
+    public NotFoundColumns NotFound => field ??= new(model, () => procedures.Walking, Created, Bindings, OperandTypes, new WrittenColumns(this, OperandTypes));
 
     /// <summary>
     /// A module or a DDL trigger that runs as another user than its caller (<see cref="Module.RunsAsAnother"/>), of this database or

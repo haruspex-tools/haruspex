@@ -106,6 +106,7 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
   stands, so it isn't warned of.
 - `Walker.RefusalsAtCreate` (Inference) finds what refuses a body among its writes and places each in that order
   (`PlacedRefusal`). A temporary table's refused `SET` is still a call that fails when it reaches it, with no warning.
+  Nothing inside a `SET` the server doesn't read is checked ([decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)).
 - `Typer.NotFound` (Inference) finds each rowset function the level doesn't have. `ModuleRefusals` places each in a view's or
   inline function's order, and the walk ends a call at a statement that holds one (`Walker.Statement`).
 - `ModuleRefusals` (Inference) puts the level's refusal and a `MERGE`'s 10723 first, and every reader asks it: `RefusedObjects` for the warning, the

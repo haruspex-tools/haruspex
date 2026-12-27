@@ -52,6 +52,21 @@ whose columns only a walk knows. `UPDATE(column)` anywhere else, in a DDL trigge
 itself, and a missing column isn't reported, so nothing is said there (observed:
 `Update_of_a_column_outside_a_triggers_table_refuses_the_module_for_itself`).
 
+**What an `UPDATE` sets** (27 Dec 2026). The server reads the `SET` only where the target can take the write. Through a view, an inline function or a CTE that
+can't, a `DISTINCT` one for example, it creates the module and each call fails for the target (4403, 4406, 4426). Through a derived table
+that can't, or a table read `FOR SYSTEM_TIME`, it refuses the module for that (4418, 4421, 4417). A column it can't find in the `SET` has no
+part in either, so it is warned of only where the target surely can take the write, by the question HAR2109 asks (`WrittenColumns.ReadsSet`,
+[decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). The rest of the statement is read whatever the target is. A temporary table is one the write can be made to, as the statement
+runs. All of it was observed in `UnreadAssignmentObservationTests`, which also fails if one of these starts to be warned of. They are
+refused, or fail as they run, for the column, and nothing is said:
+
+- a `SET` through a view that is a `UNION ALL` or partitioned, or that an `INSTEAD OF UPDATE` trigger makes writable
+- one through a synonym, which may stand for a view that can't take the write
+- one through a CTE or a derived table of a temporary table, and one of a global temporary table, `##t`
+- one that sets a column its view, function, CTE or derived table hasn't, which the server can't find either
+- one of `inserted` or `deleted`, which the server refuses for that too (286)
+- a name with no qualifier, or one two sources have, where the target is itself an inline function's call.
+
 **Context.** Decision 0223 counts an unknown only where a claim in the output rests on it, so a column the server can't find
 in a `WHERE` printed nothing: every claim held, but the SQL can't run as written, and most such procedures are never created.
 The typer bound only the columns whose values it reads, so the clauses it never reads for a value were never bound at all.
@@ -83,4 +98,4 @@ is created, it says so.
 `CreatedModules` for what is surely there; `Binder.TypesInDoubt`, `Unresolved.Refusal`, `MissingColumn.Owner`, `StatementNames.InBindingOrder`, `StatementNames.Refusing` and
 `StatementNames.NamesColumn` in `Haruspex.SqlServer.Semantics`; `Typer.RefusedAtCreate` and `Typer.NotFoundAt` for a declared level; `RefusedObjects.Readable` for HAR2109's.
 Tested by `ColumnNotFoundTests`, and observed in `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`
-and `BindingObservationTests.ColumnsNotFoundInTriggers.cs`.
+and `BindingObservationTests.ColumnsNotFoundInTriggers.cs`, and in `UnreadAssignmentObservationTests`.
