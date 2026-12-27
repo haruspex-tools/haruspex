@@ -232,6 +232,36 @@ public partial class ColumnNotFoundTests
     }
 
     [Theory]
+    // A write's target that is an alias of its own FROM is the source of that alias, so it names no table that may not be there.
+    [InlineData("UPDATE t SET qty = 1 FROM shop.orders AS t WHERE t.missing = 1;")]
+    [InlineData("UPDATE t SET qty = 1 FROM shop.lines AS l JOIN shop.orders AS t ON t.id = l.order_id WHERE t.missing = 1;")]
+    [InlineData("DELETE t FROM shop.orders AS t WHERE t.missing = 1;")]
+    [InlineData("DELETE FROM t FROM shop.orders AS t WHERE t.missing = 1;")]
+    public void A_target_that_is_an_alias_of_its_from_is_no_reason_to_hedge(string body) =>
+        Assert.Equal("SQL Server refuses to create the procedure shop.p: the table shop.orders has no column missing (error 207).", Assert.Single(Warnings(Run($"CREATE PROCEDURE shop.p AS {body}"))).Message);
+
+    [Theory]
+    [InlineData("UPDATE t SET n = 1 FROM #t AS t WHERE missing = 1;")]
+    [InlineData("DELETE t FROM #t AS t WHERE missing = 1;")]
+    [InlineData("DELETE t FROM shop.orders AS o JOIN #t AS t ON t.missing = o.id;")]
+    public void So_where_the_alias_is_a_temporary_tables_the_statement_fails_when_it_runs(string body) =>
+        Assert.Equal(
+            "SQL Server refuses this statement of the procedure shop.p when it runs: #t has no column missing (error 207). The procedure creates #t itself, so the statement is bound only when it runs.",
+            Assert.Single(Warnings(Run($"CREATE PROCEDURE shop.p AS BEGIN CREATE TABLE #t (n int); {body} END;"))).Message);
+
+    [Theory]
+    // No source of its own FROM has the name: an alias inside a subquery isn't one, a name with a schema is never an alias.
+    [InlineData("UPDATE t SET qty = 1 FROM shop.orders AS o WHERE o.missing = 1;", "t")]
+    [InlineData("UPDATE t SET qty = 1 FROM shop.orders AS o WHERE o.missing = 1 AND EXISTS (SELECT 1 FROM shop.lines AS t);", "t")]
+    [InlineData("DELETE shop.t FROM shop.orders AS t WHERE t.missing = 1;", "shop.t")]
+    // It may be the alias or not, as the collation isn't known.
+    [InlineData("UPDATE T SET qty = 1 FROM shop.orders AS t WHERE t.missing = 1;", "T")]
+    public void A_target_that_is_no_alias_of_its_from_may_not_be_there(string body, string target) =>
+        Assert.Equal(
+            $"SQL Server refuses the procedure shop.p: the table shop.orders has no column missing (error 207). It does so at CREATE, or, if it meets {target}, which the project doesn't define, first in the statement and can't find it, only when the statement runs.",
+            Assert.Single(Warnings(Run($"CREATE PROCEDURE shop.p AS {body}"))).Message);
+
+    [Theory]
     // A scalar function of the project, and a method called on a column, which names no object: nothing to hedge for.
     [InlineData("SELECT id FROM shop.orders WHERE shop.sf_ok(id) = 1 AND missing = 1;", "no table in scope has the column missing")]
     [InlineData("SELECT o.id FROM shop.orders AS o WHERE o.doc.value('(/a)[1]', 'int') = 1 AND o.missing = 1;", "the table shop.orders has no column missing")]

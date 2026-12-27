@@ -16,7 +16,8 @@ public static class StatementNames
     /// and HAVING, then the select list. A table-valued function in FROM and a scalar function called <c>schema.name(…)</c> are
     /// among them, as SQL Server defers a statement that calls one it can't find (error 4121), as it does for a table. A call on a
     /// column (<c>o.doc.value(…)</c>, whose first part is a source's name or alias) calls a method, and names no object. A CTE's
-    /// name is left out, and so is an INSERT's target, which the server binds after the rows it inserts. A name without a schema
+    /// name is left out, and so is an INSERT's target, which the server binds after the rows it inserts, and an UPDATE's or DELETE's
+    /// target that is an alias of its own FROM. A name without a schema
     /// is looked for in <paramref name="schema"/> and then in <c>dbo</c>. A built-in rowset function is among them too, as
     /// <see cref="WrittenObjectKind.BuiltIn"/>: a level that lacks it takes it for a function it can't find.
     /// </summary>
@@ -29,7 +30,7 @@ public static class StatementNames
         ArgumentNullException.ThrowIfNull(model);
         var exposed = new ExposedFinder();
         fragment.Accept(exposed);
-        var finder = new NameFinder(exposed.Names);
+        var finder = new NameFinder(exposed.Names, model.Names);
         fragment.Accept(finder);
         return [.. finder.Ordered
             .Where(n => !(n.Database is null && n.Schema is null && finder.Ctes.Contains(n.Base)))
@@ -195,7 +196,7 @@ public static class StatementNames
         public override void Visit(NamedTableReference node) => Names.Add(node.SchemaObject.BaseIdentifier.Value);
     }
 
-    private sealed class NameFinder(HashSet<string> exposed) : TSqlFragmentVisitor
+    private sealed class NameFinder(HashSet<string> exposed, NameComparison collation) : TSqlFragmentVisitor
     {
         private readonly HashSet<TableReference> targets = new(ReferenceEqualityComparer.Instance);
         private readonly List<Written> names = [];
@@ -231,6 +232,23 @@ public static class StatementNames
         {
             if (node.Target is { } target)
                 targets.Add(target);
+        }
+
+        public override void Visit(UpdateSpecification node) => Target(node.Target, node.FromClause);
+
+        public override void Visit(DeleteSpecification node) => Target(node.Target, node.FromClause);
+
+        /// <summary>
+        /// A target that is the alias of a source in its write's own FROM names no object of its own (observed:
+        /// A_target_that_is_an_alias_of_its_from_names_no_table). A MERGE's names its table, whatever its USING is called.
+        /// </summary>
+        private void Target(TableReference target, FromClause? from)
+        {
+            if (target is NamedTableReference { SchemaObject: { Identifiers.Count: 1, BaseIdentifier.Value: var name } }
+                && DmlTarget.Sources(from?.TableReferences ?? []).Any(s => s.Alias is { Value: var alias } && collation.Compare(alias, name) == NameMatch.Same))
+            {
+                targets.Add(target);
+            }
         }
 
         public override void Visit(NamedTableReference node)

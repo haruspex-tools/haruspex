@@ -33,6 +33,8 @@ An object is *there* when the server has surely created it, not merely when the 
   (243, 2715, 6314, 7202), and the column's error may not be given at all, so nothing is said in that module. A type the project
   has and the server may not have created is named beside the column, as either refuses the module. A sequence, or
   a procedure called by `EXEC`, that isn't there changes nothing: the column is refused at CREATE.
+- An `UPDATE`'s or `DELETE`'s target that is an alias of its own `FROM` is the source of that alias, and names no object (observed by
+  `A_target_that_is_an_alias_of_its_from_names_no_table`). An alias inside a subquery isn't one, and a `MERGE`'s target is always a table's name.
 - At a compatibility level the project declares, a built-in rowset function the level doesn't have is not there either: the
   server takes it for an object it can't find (208), deferring a statement where it comes first. A construct the level refuses
   with an error of its own (102, 195, 319, 10753, 10762) refuses the module for itself, as a type that isn't there does, so
