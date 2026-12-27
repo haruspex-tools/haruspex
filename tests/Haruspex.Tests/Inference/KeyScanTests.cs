@@ -71,6 +71,8 @@ public class KeyScanTests
     [InlineData("SELECT s.qty FROM dbo.same AS s WHERE s.code = @id;")]
     [InlineData("SELECT o.qty FROM dbo.one(@id) AS o;")]
     [InlineData("SELECT d.qty FROM (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id) AS d WHERE d.qty > 0;")]
+    [InlineData("WITH c AS (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id) SELECT c.qty FROM c;")]
+    [InlineData("WITH b AS (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @id), c AS (SELECT b.qty FROM b) SELECT c.qty FROM c WHERE c.qty > 0;")]
     public void A_plain_lookup_keeps_its_bound(string body) => Are(IrCardinality.AtMostOne, IrCardinality.AtMostOne, body);
 
     [Theory]
@@ -100,6 +102,10 @@ public class KeyScanTests
     [InlineData("SELECT d.id FROM (SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id) AS d;")]
     [InlineData("SELECT e.id, (SELECT 1) AS n FROM dbo.every AS e WHERE e.code = @id;")]
     [InlineData("SELECT o.id FROM dbo.one(@id) AS o CROSS JOIN dbo.link AS l WHERE l.id = 1;")]
+    [InlineData("WITH c AS (SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id) SELECT c.id FROM c;")]
+    [InlineData("WITH c AS (SELECT s.id FROM dbo.stock AS s WHERE s.code = @id) SELECT c.id, (SELECT 1) AS n FROM c;")]
+    [InlineData("WITH c AS (SELECT s.id FROM dbo.stock AS s WHERE s.code = @id) SELECT c.id FROM c CROSS JOIN c AS d;")]
+    [InlineData("WITH c AS (SELECT s.id FROM dbo.stock AS s WHERE s.code = @id) SELECT c.id FROM c WITH (UPDLOCK);")]
     public void A_lookup_in_a_query_that_is_more_than_plain_bounds_nothing(string body) => Are(IrCardinality.Many, IrCardinality.AtMostOne, body);
 
     [Theory]
@@ -126,6 +132,8 @@ public class KeyScanTests
     [InlineData("SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WITH (INDEX(uq_stock)) WHERE s.code = @id;")]
     [InlineData("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE; SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id;")]
     [InlineData("SELECT TOP (1) s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id;")]
+    [InlineData("WITH c AS (SELECT TOP (1) s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id) SELECT c.id FROM c;")]
+    [InlineData("WITH c AS (SELECT s.id FROM dbo.stock AS s WITH (HOLDLOCK) WHERE s.code = @id) SELECT c.id, (SELECT 1) AS n FROM c;")]
     [InlineData("SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id ORDER BY s.id OFFSET 0 ROWS FETCH NEXT 1 ROW ONLY;")]
     public void Rows_that_are_held_the_key_s_own_index_and_the_first_row_alone_keep_the_bound(string body) => Are(IrCardinality.AtMostOne, IrCardinality.AtMostOne, body);
 
@@ -165,8 +173,18 @@ public class KeyScanTests
     [Theory]
     [InlineData("SELECT s.id FROM dbo.stock AS s WHERE s.code = @id;", IrCardinality.One)]
     [InlineData("SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id;", IrCardinality.Many)]
+    [InlineData("WITH c AS (SELECT s.id FROM dbo.stock AS s WHERE s.code = @id) SELECT c.id FROM c;", IrCardinality.AtMostOne)]
+    [InlineData("SELECT d.id FROM (SELECT s.id FROM dbo.stock AS s WHERE s.code = @id) AS d;", IrCardinality.AtMostOne)]
+    [InlineData("WITH c AS (SELECT s.id FROM dbo.stock AS s WHERE s.code = @id) SELECT c.id, (SELECT 1) AS n FROM c;", IrCardinality.Many)]
     [InlineData("SELECT TOP (1) s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id;", IrCardinality.AtMostOne)]
     public void After_a_guard_only_a_plain_lookup_is_exactly_one_row_since_a_scan_may_miss_it(string body, IrCardinality rows) => Are(rows, IrCardinality.One, Guarded(body));
+
+    /// <summary>A hint on the CTE's name that reads uncommitted or scans leaves the lookup no bound, in the row a plain lookup is counted by too.</summary>
+    [Theory]
+    [InlineData("NOLOCK")]
+    [InlineData("FORCESCAN")]
+    public void After_a_guard_a_plain_lookup_through_a_cte_whose_name_has_a_hint_that_scans_bounds_nothing(string hint) =>
+        Are(IrCardinality.Many, IrCardinality.Many, Guarded($"WITH c AS (SELECT s.id FROM dbo.stock AS s WHERE s.code = @id) SELECT c.id FROM c WITH ({hint});"));
 
     /// <summary>The parentheses' own OFFSET skips the row, in the row a plain lookup is counted by too.</summary>
     [Fact]

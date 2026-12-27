@@ -184,6 +184,10 @@ internal sealed partial class Typer
                         Rows = r.Rows,
                         CommittedRows = r.CommittedRows,
                         SoughtRows = r.SoughtRows,
+                        KeylessRows = r.KeylessRows,
+
+                        // Each call gives its own parameters, so what a query with no FROM looks up by one is looked up for each row it is called for.
+                        KeylessRowsForEachRow = r.LookedUp != KeyedBy.Nothing && query is QuerySpecification { FromClause: null, TopRowFilter: null } ? IrCardinality.Many : r.KeylessRowsForEachRow,
                         LookedUp = r.LookedUp,
                         LookedUpInTest = r.LookedUpInTest,
                         AtLeastOne = r.AtLeastOne,

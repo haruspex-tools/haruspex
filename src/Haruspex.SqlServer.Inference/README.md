@@ -830,6 +830,18 @@ A CTE is part of its statement's query: its columns' values pass through unchang
 (`Json_stored_in_a_temporary_table_is_text_but_json_through_a_cte_stays_json`). The CTEs of one `WITH` are defined in
 order, each seeing the ones before it; a CTE hides a table of its name read without a schema.
 
+A CTE has as many rows as its query, as a derived table has, however often the statement reads it (`A_cte_has_as_many_rows_as_its_query`): the server puts its
+query in place, so a lookup through one is sought where the same lookup written out is, and scanned where that is
+(`A_lookup_through_a_cte_is_the_lookup_written_out`, `A_lookup_through_a_cte_is_scanned_where_the_same_written_out_is`). A recursive CTE has any number.
+A table hint on the CTE's name reaches the tables its query reads, all but `INDEX`, of which the server took no notice there; it is read as a scan here, which only claims
+less. So one that scans or reads uncommitted leaves only a row that is always there, such as an
+aggregate's, and under any hint the row an existence guard holds may not be there in anything it reads, a subquery in one of its columns too: `READPAST` skips it while another
+session has it locked. A hint that would do no harm loses the row too, which only claims less.
+So a CTE whose name has a hint is read again by what the hint does (`NameHint`), with the CTEs it reads: as if no guard held a row, and as a statement is that reads uncommitted or scans. Its columns
+then hold what they do with the hint on the tables. A `FOR JSON` subquery that looks a row up there has no most items under `FORCESCAN`, which gave two
+(`A_scan_hint_on_a_cte_s_name_reaches_a_lookup_in_its_columns`), nor under `NOLOCK`, which reads what isn't committed there (`Nolock_on_a_cte_s_name_reads_what_is_not_committed_in_its_columns`) and by decision 0016
+may meet a row twice, which wasn't seen. Each reading is made when a source first asks for it, and kept (`NamedRelation`).
+
 A **recursive CTE** is one anchor member and recursive members joined by `UNION ALL`. Its columns have exactly the
 anchor's types: a recursive member of any other type, length included, is refused (error 240,
 `A_recursive_member_of_another_type_than_the_anchor_is_an_error`), while nullability may differ
@@ -2439,7 +2451,7 @@ whose history rows repeat every key (`For_system_time_other_than_as_of_repeats_a
 returns one version of each row and keeps the claim, which is wrong where the history is older than the key,
 `A_history_row_may_break_a_trusted_check_and_share_a_unique_key`); such a source counts as fixed
 only when it is exactly one row (an aggregate without `GROUP BY`), never for an at-most-one bound, which may come from a key
-its own `WHERE` fixes and the history repeats; a derived table, `VALUES` list or view of at most one row (for an `APPLY`'s right side, at most one per
+its own `WHERE` fixes and the history repeats; a derived table, CTE, `VALUES` list or view of at most one row (for an `APPLY`'s right side, at most one per
 outer row) counts as fixed already.
 
 **Read uncommitted** ([decision 0016](../../docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md)). Under read
@@ -2565,6 +2577,10 @@ moment. Each rule above, and each on hints, asks it.
 (`CountedAs.Sought`), and the note is given where the two counts differ, at the first source the scan leaves unfixed, or else at the subquery or the function call (`Cardinality.RepeatedBy`). A view and an inline
 function pass on the keys they would have too, so a scan inside one is noted where it is read. It names the columnstore index or the indexed view where that alone costs the bound. The walk drops the note where the rows go into a table, or `SET ROWCOUNT 1` bounds them.
 
+A source that is one row with no key to bound it gets no note, since no scan repeats that row: a `TOP (1)`, a `FETCH NEXT 1`, an aggregate or a query with no `FROM` inside the name (`CountedAs.Keyless`). Where an `APPLY` runs the
+query for each outer row, an aggregate doesn't count, since the server drops it over the row it looks up. A `TOP (1)` does (`CountedAs.KeylessForEachRow`, observed:
+`A_top_1_that_an_apply_runs_for_each_row_gives_one_row_where_an_aggregate_gives_it_twice`).
+
 The comparison must be the key's own equality: when SQL Server converts the key to the value's type, several rows can
 match. `'5'` and `'05'` both equal 5 (`A_comparison_that_converts_the_key_can_match_several_rows`), and a `varchar` key
 under a SQL collation compared with an `nvarchar` value is compared by Unicode rules, under which `'ss'` and `'ß'` are equal
@@ -2572,7 +2588,7 @@ under a SQL collation compared with an `nvarchar` value is compared by Unicode r
 type, a narrower integer or decimal, a `varchar` for an `nvarchar` key, or a string for a key that is not a string, and
 carry no `COLLATE` of its own (`Cardinality.InKeysType` lists them).
 
-Not modelled yet: keys of CTEs and derived tables (a derived table's at-most-one bound is); a key added to a permanent table by
+Not modelled yet: keys of CTEs and derived tables (the at-most-one bound of either is); a key added to a permanent table by
 a statement in a body or under `IF`, or naming its table without its schema, or with a database or server; `AVG`; refinement of `UPDATE … FROM` and
 `SELECT @v = …` by their filters. Each only claims less.
 
@@ -3254,8 +3270,7 @@ A value of unknown shape says nothing of its type here, since a rule may hand ba
 `FOR JSON … WITHOUT_ARRAY_WRAPPER` over a query not proved to return one row at most is claimed as one object and warned of, HAR2111
 ([decision 0240](../../docs/decisions/0240-json-without-its-array-wrapper-is-claimed-as-one-object.md)). `Cardinality.Of` counts a second time for
 it (`Row.CommittedRows`), and no claim rests on that count: every row read is taken as committed, a key may be compared with any expression that
-is one value for the whole query (`Cardinality.IsOneValue`), and a CTE's count is known, though the cardinality of a query over a CTE is still
-many. Under `AUTO` the query is one object (`Typer.IsOneObject`) when a column of a second source nests the rows and the outermost source is one
+is one value for the whole query (`Cardinality.IsOneValue`). Under `AUTO` the query is one object (`Typer.IsOneObject`) when a column of a second source nests the rows and the outermost source is one
 row on its own (`Cardinality.IsOneRow`): its key is fixed whatever the other sources are, or it is a relation of one row that no `APPLY` reads, and
 it isn't an outer join's optional side.
 

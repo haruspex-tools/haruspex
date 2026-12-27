@@ -225,8 +225,26 @@ internal sealed partial class Typer
         var bound = binder.BindWith(with, at.Names);
         var scope = at.In(QueryScope.Empty(null, bound.Names));
         foreach (var cte in bound.Ctes)
-            scope = scope.Naming(cte.Symbol, Cte(cte, scope));
+        {
+            // Read here without a hint, and again for a hint on its name where a source has one (NamedRelation).
+            var before = scope;
+            var relation = new NamedRelation(hint => Hinted(cte, before, hint));
+            _ = relation.Values;
+            scope = scope.Naming(cte.Symbol, relation);
+        }
+
         return body(scope);
+    }
+
+    /// <summary>
+    /// What a CTE holds where its name has a hint. One that is scanned keeps the count of rows it would have if every key were
+    /// sought, which no scan changes, so that HAR2112 can say what the scan costs: an inline function in it is read under a scan
+    /// as one read uncommitted is, which takes that count away too.
+    /// </summary>
+    private LocalRelationValues Hinted(BoundCommonTable cte, ReadScope before, NameHint hint)
+    {
+        var holds = Cte(cte, before.Under(hint));
+        return hint.Scans ? holds with { SoughtRows = Cte(cte, before.Under(hint with { Scans = false })).SoughtRows } : holds;
     }
 
     /// <param name="bound">The CTE, bound.</param>
@@ -242,7 +260,7 @@ internal sealed partial class Typer
         {
             var row = Query(bound.Query, scope);
             return ForXmlRelation(symbol, symbol.Definition.QueryExpression, symbol.Definition.Columns, row) ?? (Holds(symbol, row) is { } relation
-                ? WithPlain(row, r => relation with { CommittedRows = r.CommittedRows, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest })
+                ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, SoughtRows = r.SoughtRows, KeylessRows = r.KeylessRows, KeylessRowsForEachRow = r.KeylessRowsForEachRow, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
                 : Unlisted(name, row, at));
         }
 
@@ -279,7 +297,7 @@ internal sealed partial class Typer
             anchor,
             values =>
             {
-                var pass = scope.Naming(symbol, current with { Values = values });
+                var pass = scope.Naming(symbol, new NamedRelation(current with { Values = values }));
                 var next = values.ToList();
                 foreach (var member in members.Skip(1).Cast<BoundSpecification>())
                 {
@@ -405,7 +423,7 @@ internal sealed partial class Typer
         if (ForXmlRelation(derived, derived.Syntax.QueryExpression, derived.Syntax.Columns, row) is { } built)
             return built;
         return Holds(derived, row) is { } relation
-            ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, SoughtRows = r.SoughtRows, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
+            ? WithPlain(row, r => relation with { Rows = r.Rows, CommittedRows = r.CommittedRows, SoughtRows = r.SoughtRows, KeylessRows = r.KeylessRows, KeylessRowsForEachRow = r.KeylessRowsForEachRow, LookedUp = r.LookedUp, LookedUpInTest = r.LookedUpInTest, AtLeastOne = r.AtLeastOne })
             : Unlisted(name, row, at);
     }
 

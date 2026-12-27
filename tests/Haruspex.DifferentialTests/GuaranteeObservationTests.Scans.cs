@@ -192,6 +192,29 @@ public partial class GuaranteeObservationTests
         Assert.Equal(Each(once, Once), await Looked(once, waits: false, setup: setup));
     }
 
+    /// <summary>The server drops an aggregate over the row an <c>APPLY</c> looks up, and never a <c>TOP (1)</c>, over that aggregate either. LOOP, HASH and MERGE JOIN hints made no difference to that.</summary>
+    [Theory]
+    [InlineData(130)]
+    [InlineData(170)]
+    public async Task A_top_1_that_an_apply_runs_for_each_row_gives_one_row_where_an_aggregate_gives_it_twice(int level)
+    {
+        static string Applied(string apply) => $"SELECT p.id, x.qty{Outer} CROSS APPLY ({apply}) AS x WHERE p.id = 1";
+        const string by = "FROM dbo.stock AS s WHERE s.code = p.code";
+        string[] twice = [Applied($"SELECT MAX(s.qty) AS qty {by}")];
+        string[] once =
+        [
+            Applied($"SELECT TOP (1) s.qty {by}"),
+            Applied($"SELECT TOP (1) MAX(s.qty) AS qty {by}"),
+            Applied($"SELECT TOP (1) (SELECT MAX(s.qty) {by}) AS qty FROM dbo.pick AS k"),
+            Applied($"SELECT s.qty {by} ORDER BY s.qty OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY"),
+            Applied("SELECT f.qty FROM dbo.first_one AS f WITH (FORCESCAN) WHERE f.code = p.code"),
+        ];
+        string[] setup = [.. Kind("neither", level), "CREATE VIEW dbo.first_one AS SELECT TOP (1) s.id, s.code, s.qty FROM dbo.stock AS s WHERE s.code = 1;"];
+
+        Assert.Equal(Each(twice, Twice), await Looked(twice, waits: true, setup: setup));
+        Assert.Equal(Each(once, Once), await Looked(once, waits: false, setup: setup));
+    }
+
     [Fact]
     public async Task A_scalar_subquery_by_a_key_compared_with_a_column_returns_the_outer_row_twice()
     {
@@ -399,6 +422,122 @@ public partial class GuaranteeObservationTests
             "CREATE FUNCTION dbo.one (@code int) RETURNS TABLE AS RETURN SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.code = @code;");
 
         Assert.Equal(Each(bodies, Once), await Looked(bodies, waits: false, setup: setup));
+    }
+
+    /// <summary>A lookup through a CTE is read as the CTE's query put in place: by a seek, once or twice in one statement, unless <c>FORCESCAN</c> on the CTE's name has it scanned.</summary>
+    [Fact]
+    public async Task A_lookup_through_a_cte_is_the_lookup_written_out()
+    {
+        const string one = $"WITH c AS ({PlainLookup})";
+        string[] sought =
+        [
+            $"{one} SELECT c.id, c.qty FROM c",
+            $"WITH b AS ({PlainLookup}), c AS (SELECT b.id, b.qty FROM b) SELECT c.id, c.qty FROM c",
+            $"{one} SELECT c.id, c.qty FROM c CROSS JOIN c AS d",
+            $"{one} SELECT c.id, c.qty FROM c JOIN c AS d ON d.id = c.id",
+            $"{one} SELECT c.id, c.qty FROM c CROSS JOIN (SELECT TOP (1) p.id FROM dbo.pick AS p) AS o",
+            $"{one} SELECT c.id, c.qty FROM c WITH (READPAST)",
+            $"{one} SELECT c.id, c.qty FROM c WITH (ROWLOCK)",
+
+            // The server takes no notice of an index named there, which on the table itself has it scanned.
+            $"{one} SELECT c.id, c.qty FROM c WITH (INDEX(ix_qty))",
+        ];
+        string[] scanned = [$"{one} SELECT c.id, c.qty FROM c WITH (FORCESCAN)", $"WITH b AS ({PlainLookup}), c AS (SELECT b.id, b.qty FROM b) SELECT c.id, c.qty FROM c WITH (FORCESCAN)"];
+
+        Assert.Equal(Each(sought, Once), await Looked(sought, waits: false));
+        Assert.Equal(Each(scanned, Twice), await Looked(scanned, waits: true));
+    }
+
+    private const string Looks = "(SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.code = @key FOR JSON PATH) AS r";
+
+    /// <summary>
+    /// <c>FORCESCAN</c> on a CTE's name reaches a lookup in its column's subquery too, there or through a second CTE, so its array has the row twice. With <c>HOLDLOCK</c> beside it the scan and the
+    /// move wait for each other and the server ends one of them, and an index named there is ignored.
+    /// </summary>
+    [Theory]
+    [InlineData(130)]
+    [InlineData(170)]
+    public async Task A_scan_hint_on_a_cte_s_name_reaches_a_lookup_in_its_columns(int level)
+    {
+        static string[] Bodies(string hint) =>
+        [
+            $"WITH c AS (SELECT {Looks}) SELECT c.r FROM c{hint}",
+            $"WITH c AS (SELECT {Looks} FROM dbo.other AS o WHERE o.id = 1) SELECT c.r FROM c{hint}",
+            $"WITH b AS (SELECT {Looks}), c AS (SELECT b.r FROM b) SELECT c.r FROM c{hint}",
+        ];
+        const string once = """r: [{"id":1,"qty":10}]""";
+        const string twice = """r: [{"id":1,"qty":10},{"id":1,"qty":99999}]""";
+        var setup = Kind("neither", level);
+        string[] sought = [.. Bodies(""), .. Bodies(" WITH (INDEX(ix_qty))"), .. Bodies(" WITH (HOLDLOCK)")];
+        var scanned = Bodies(" WITH (FORCESCAN)");
+        var held = Bodies(" WITH (FORCESCAN, HOLDLOCK)");
+
+        Assert.Equal(Each(sought, once), await Looked(sought, waits: false, setup: setup));
+        Assert.Equal(Each(scanned, twice), await Looked(scanned, waits: true, setup: setup));
+        Assert.Equal(Each(held, Ended), await Looked(held, waits: true, setup: setup));
+    }
+
+    /// <summary>
+    /// A <c>TOP (1)</c>, a <c>FETCH NEXT 1</c> or an aggregate with a <c>HAVING</c> inside a CTE or a view gives one row under a hint that scans, where the same lookup without it gives the row twice.
+    /// </summary>
+    [Theory]
+    [InlineData(130)]
+    [InlineData(170)]
+    public async Task What_bounds_the_rows_inside_a_name_gives_one_row_under_a_scan(int level)
+    {
+        static string Scanned(string query) => $"WITH c AS ({query}) SELECT c.id, c.qty FROM c WITH (FORCESCAN)";
+        const string from = "FROM dbo.stock AS s WHERE s.code = @key";
+        string[] setup = [.. Kind("neither", level), "CREATE VIEW dbo.first_one AS SELECT TOP (1) s.id, s.code, s.qty FROM dbo.stock AS s WHERE s.code = 1;"];
+        string[] twice = [Scanned($"SELECT s.id, s.qty {from}")];
+        string[] aggregated = [Scanned($"SELECT MAX(s.id) AS id, MAX(s.qty) AS qty {from} HAVING COUNT(*) > 0")];
+        string[] first =
+        [
+            Scanned($"SELECT TOP (1) s.id, s.qty {from}"),
+            Scanned($"SELECT s.id, s.qty {from} ORDER BY (SELECT NULL) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY"),
+            "SELECT f.id, f.qty FROM dbo.first_one AS f WITH (FORCESCAN) WHERE f.code = @key",
+        ];
+
+        Assert.Equal(Each(twice, Twice), await Looked(twice, waits: true, setup: setup));
+        Assert.Equal(Each(aggregated, "id,qty: 1,99999"), await Looked(aggregated, waits: true, setup: setup));
+        Assert.Equal(Each(first, Once), await Looked(first, waits: false, setup: setup));
+    }
+
+    /// <summary>
+    /// <c>NOLOCK</c> on a CTE's name has the subquery in its column read what another session has not committed. That such a read may give a row twice isn't seen here: it is documented, and
+    /// haruspex rests on that (docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md).
+    /// </summary>
+    [Theory]
+    [InlineData(130)]
+    [InlineData(170)]
+    public async Task Nolock_on_a_cte_s_name_reads_what_is_not_committed_in_its_columns(int level)
+    {
+        await using var scratch = await Stock(versions: false);
+        foreach (var statement in Kind("neither", level))
+            await scratch.ExecuteAsync(statement, Token);
+        await using var writer = await scratch.OpenAsync(Token);
+        await using var reader = await scratch.OpenAsync(Token);
+        await Read(writer, "BEGIN TRAN; UPDATE dbo.stock SET qty = 777 WHERE id = 1;");
+        const string look = $"SET LOCK_TIMEOUT 500; DECLARE @key int = 1; WITH c AS (SELECT {Looks}) SELECT c.r FROM c";
+
+        Assert.Equal("""r: [{"id":1,"qty":777}]""", await Read(reader, $"{look} WITH (NOLOCK);"));
+
+        // Without it the read waits for the other session: 1222 is a wait for a lock that ran out.
+        Assert.EndsWith("! 1222", await Read(reader, $"{look} WITH (ROWLOCK);"), StringComparison.Ordinal);
+        await Read(writer, "ROLLBACK;");
+    }
+
+    /// <summary>Over a table that has a columnstore index or that an indexed view reads, a CTE's lookup is scanned in a query that is more than plain, as the lookup is written out.</summary>
+    [Theory]
+    [InlineData("columnstore")]
+    [InlineData("indexed view")]
+    public async Task A_lookup_through_a_cte_is_scanned_where_the_same_written_out_is(string kind)
+    {
+        const string one = $"WITH c AS ({PlainLookup})";
+        string[] plain = [$"{one} SELECT c.id, c.qty FROM c", $"WITH b AS ({PlainLookup}), c AS (SELECT b.id, b.qty FROM b) SELECT c.id, c.qty FROM c WHERE c.qty > 0"];
+        string[] more = [$"{one} SELECT c.id, c.qty FROM c WHERE (SELECT COUNT(*) FROM dbo.pick) > 0", $"WITH c AS ({MoreThanPlain}) SELECT c.id, c.qty FROM c"];
+
+        Assert.Equal(Each(plain, Once), await Looked(plain, waits: false, setup: Kind(kind, 170)));
+        Assert.Equal(Each(more, Twice), await Looked(more, waits: true, setup: Kind(kind, 170)));
     }
 
     [Theory]

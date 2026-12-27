@@ -40,8 +40,20 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <param name="whateverRepeats">Whether to leave out that a subquery may repeat a row, which takes none away (<see cref="Row.AtLeastOne"/>).</param>
     public IrCardinality Of(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted = CountedAs.Claimed, bool whateverRepeats = false)
     {
+        var rows = Unlimited(query, scope, readUncommitted, counted);
+        if (counted == CountedAs.KeylessForEachRow && rows != IrCardinality.Many && RepeatedBySubquery(query, scope, isForEachRow: true) is not null)
+            rows = IrCardinality.Many;
+        if (!whateverRepeats && counted is CountedAs.Claimed or CountedAs.Plain && rows != IrCardinality.Many && RepeatedBySubquery(query, scope) is not null)
+            rows = IrCardinality.Many;
+
+        return Limited(Limited(rows, query.TopRowFilter), query.OffsetClause);
+    }
+
+    /// <summary>How many rows <paramref name="query"/> has before its <c>TOP</c> or <c>OFFSET</c>, as <see cref="Of"/> counts them.</summary>
+    private IrCardinality Unlimited(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted)
+    {
         IrCardinality rows;
-        if (query.GroupByClause is null && (query.HavingClause is not null || HasAggregate(query, scope)))
+        if (counted != CountedAs.KeylessForEachRow && query.GroupByClause is null && (query.HavingClause is not null || HasAggregate(query, scope)))
         {
             // An aggregate query without GROUP BY returns exactly one row, over no rows too; HAVING may filter it out
             // (observed: An_aggregate_without_group_by_returns_exactly_one_row_even_over_no_rows,
@@ -54,7 +66,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
             // No FROM: one row, which WHERE may filter out (A_scalar_subquery_of_an_aggregate_without_group_by_always_has_a_value_for_count).
             rows = query.WhereClause is null && query.HavingClause is null ? IrCardinality.One : IrCardinality.AtMostOne;
         }
-        else if (query.GroupByClause is null && AllOneRow(query, scope))
+        else if (counted != CountedAs.KeylessForEachRow && query.GroupByClause is null && AllOneRow(query, scope))
         {
             rows = query.WhereClause is null ? IrCardinality.One : IrCardinality.AtMostOne;
         }
@@ -70,10 +82,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
                 rows = IrCardinality.One;
         }
 
-        if (!whateverRepeats && counted is CountedAs.Claimed or CountedAs.Plain && rows != IrCardinality.Many && RepeatedBySubquery(query, scope) is not null)
-            rows = IrCardinality.Many;
-
-        return Limited(Limited(rows, query.TopRowFilter), query.OffsetClause);
+        return rows;
     }
 
     /// <summary>
@@ -204,7 +213,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// keeps passed its ON, and an outer join matches at most one optional row per kept row when its ON fixes the optional
     /// side's key, and gives one null-extended row otherwise. Under OR nothing is fixed. Tables, views (ViewKeys), table
     /// variables (TableVariableValues) and temporary tables (TemporaryKeys) are keyed here, and a relation of at most one row is
-    /// fixed already; a CTE, or a derived table of more rows, has no key.</para>
+    /// fixed already; a CTE or a derived table of more rows has no key.</para>
     /// </summary>
     /// <param name="query">The query.</param>
     /// <param name="scope">Its scope.</param>
@@ -231,7 +240,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         // Each source's keys: a table's enforced ones, a view's (ViewKeys), a table variable's, a temporary table's as it stands. A
         // relation of at most one row is fixed from the start: it matches at most one row for each combination of the others' rows,
         // and for an APPLY's right side, read for each outer row, at most one for each (observed:
-        // Top_1_applied_gives_at_most_one_row_for_every_outer_row). A CTE has no key, and an unresolved source makes the answer many.
+        // Top_1_applied_gives_at_most_one_row_for_every_outer_row). A CTE's or a derived table's columns are no key, and an unresolved source makes the answer many.
         var fixedSources = new HashSet<BoundSource>(ReferenceEqualityComparer.Instance);
         var keys = new Dictionary<BoundSource, List<List<KeyColumn>>>(ReferenceEqualityComparer.Instance);
         foreach (var source in scope.Bound.Sources)
@@ -249,6 +258,19 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
                     fixedSources.Add(source);
                 else if (source.Target is UnresolvedTarget)
                     return null;
+            }
+            else if (counted is CountedAs.Keyless or CountedAs.KeylessForEachRow)
+            {
+                keys[source] = [];
+
+                // The server drops an aggregate over a lookup that runs for each outer row, whose row then comes twice (observed:
+                // An_apply_by_a_key_compared_with_a_column_returns_the_outer_row_twice), so an aggregate doesn't bound such a relation.
+                if (source.Target is RelationTarget && scope.Of(source) is { Why: null } bounded)
+                {
+                    var isForEachRow = counted == CountedAs.KeylessForEachRow || (IsApplied(source, query) && IsRepeatedByApply(source, bounded));
+                    if ((isForEachRow ? bounded.KeylessRowsForEachRow : bounded.KeylessRows) != IrCardinality.Many)
+                        fixedSources.Add(source);
+                }
             }
             else if (source.Target is TableTarget { Table: var table })
             {
@@ -307,14 +329,15 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
 
     /// <summary>
     /// What has <paramref name="query"/>, which returns one row at most when each key is sought, return any number: the first source that a scan leaves unfixed, or else a
-    /// subquery or function call that may repeat its rows. Null for neither. With what the source's table has that may have it scanned, where that alone takes the key away.
+    /// subquery or function call that may repeat its rows. A source that is one row with no key to bound it, as by a <c>TOP (1)</c> of its own, is none: no scan repeats its row. Null for neither. With what the source's table has that may have it scanned, where that alone takes the key away.
     /// </summary>
     public (BoundSource? Source, KeyScanCause? Because, TSqlFragment? Subquery) RepeatedBy(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted)
     {
         var sought = new List<BoundSource>();
         _ = Fixed(query, scope, readUncommitted, CountedAs.Sought, alone: false, sought);
         var claimed = Fixed(query, scope, readUncommitted, counted, alone: false);
-        if (sought.Find(s => claimed?.Contains(s) != true) is not { } source)
+        var keyless = Fixed(query, scope, readUncommitted, CountedAs.Keyless, alone: false);
+        if (sought.Find(s => claimed?.Contains(s) != true && keyless?.Contains(s) != true) is not { } source)
             return (null, null, RepeatedBySubquery(query, scope));
         var because = source.Target is TableTarget { Table: { KeyScan: not null } table } && Fixed(query, scope, readUncommitted, CountedAs.Plain, alone: false)?.Contains(source) == true
             ? table.ClusteredKeyScan ?? table.KeyScan
@@ -387,6 +410,10 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     internal static bool IsScanned(BoundSource source, ReadScope scope) =>
         (scope.State.Scans || (source.Scan is { } scan && (scan.Index is null || source.Target is not TableTarget)))
         && RowsMayMove(source, scope.State);
+
+    /// <summary>What a hint on <paramref name="source"/>, or on the statement, has every table under it read by.</summary>
+    internal static NameHint HintOn(BoundSource source, ReadScope scope) =>
+        new(source.Syntax is NamedTableReference { TableHints.Count: > 0 }, source.Uncommitted, IsScanned(source, scope));
 
     /// <summary>
     /// Whether nothing another session does moves a row a scan of <paramref name="source"/> has yet to end with: <c>HOLDLOCK</c> or

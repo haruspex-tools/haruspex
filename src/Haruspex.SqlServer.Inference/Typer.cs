@@ -250,6 +250,8 @@ internal sealed partial class Typer(
                 Raced = rows != IrCardinality.One && cardinality.Guard(query, scope) is { Held: false, Found.At: var guard } ? guard : null,
                 CommittedRows = committed,
                 SoughtRows = sought,
+                KeylessRows = cardinality.Of(query, scope, ReadUncommitted(scope), CountedAs.Keyless),
+                KeylessRowsForEachRow = cardinality.Of(query, scope, ReadUncommitted(scope), CountedAs.KeylessForEachRow),
                 RepeatedBy = sought != rows ? RepeatedRows.Note(cardinality.RepeatedBy(query, scope, ReadUncommitted(scope), counted), At) : null,
                 Repeated = cardinality.RepeatedBySubquery(query, scope) is not null,
                 AtLeastOne = cardinality.Of(query, scope, ReadUncommitted(scope), counted, whateverRepeats: true) == IrCardinality.One,

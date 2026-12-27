@@ -240,6 +240,8 @@ examples of what 0.1.0 does, not all of it:
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.
   - **A column compared in the `ON` of a join inside an `OUTER APPLY`, or on an outer join's optional side,** where the column's own table is outside that side, may be null.
   - **A row an existence guard found, read again** `FOR SYSTEM_TIME AS OF`, with `TABLESAMPLE` or with `READPAST`, may not be there.
+  - **The JSON in a column of a CTE that is read by its name with `FORCESCAN`, `NOLOCK` or another hint that scans or reads uncommitted.** A `FOR JSON` subquery there that looks a row up by a key may give it
+    twice, and its array is no longer held to one item. Put the hint on the tables that need it to keep the claim for the others.
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and
@@ -304,6 +306,9 @@ examples of what 0.1.0 does, not all of it:
   type, or for an `UPDATE` the columns it sets and those computed. `ISNULL` over one is nullable too, as SQL Server drops it; `COALESCE` of the column itself isn't. An identity read this way is 0, not the new row's number. Read the row
   from the table after the write to have its stored values
   ([decision 0246](decisions/0246-inserted-under-an-instead-of-trigger-is-the-row-proposed.md)).
+- **A query over a CTE that gives one row at most**, such as one of a lookup by a whole key or of an aggregate, is known to, as the same query over a derived table was. The function still returns an
+  array, and the Zod and Valibot modules refuse one of two rows, so a test double that gives more must give one. Where the CTE always has its row, a scalar subquery over it, a variable set from it or
+  a `FOR JSON` result of it is no longer typed as null for want of a row.
 - **A procedure is executed by its name with every part bracketed**, `request.execute('[sales].[get_order]')`, so a procedure whose name
   holds a space, a quote, a hyphen or a semicolon can be called, where the driver refused every call. A test double that matches the name
   it is given sees the brackets ([decision 0222](decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md)).

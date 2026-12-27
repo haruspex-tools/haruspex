@@ -53,7 +53,7 @@ internal sealed partial class Typer
         LocalRelationValues values;
         if (target.Direct is { } direct)
         {
-            values = statement.Names.Find(direct.Text, model.Names) is { } relation ? Holding(relation, hinted: false, statement) : LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnresolvedTable, $"{direct} is not declared.", at));
+            values = statement.Names.Find(direct.Text, model.Names) is { } relation ? Holding(relation, default, statement) : LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnresolvedTable, $"{direct} is not declared.", at));
         }
         else if (Written(target, statement) is Table table)
         {
@@ -186,7 +186,7 @@ internal sealed partial class Typer
         return WithCtes(with, at, statement =>
         {
             var output = binder.BindOutput(spec, clause, columns, from, where, statement.Names, inserted?.Names, deleted?.Names, written);
-            var scope = output.Pseudo.Aggregate(statement, (s, p) => (p.Name == "inserted" ? inserted : deleted) is { } values ? s.Naming(p, values) : s);
+            var scope = output.Pseudo.Aggregate(statement, (s, p) => (p.Name == "inserted" ? inserted : deleted) is { } values ? s.Naming(p, new NamedRelation(values)) : s);
 
             // Every source in the USING tree: a joined USING is null-extended as a whole.
             var reading = new OutputReading(mergeActions, output.Written, output.Unmatched, output.Unmatched.Count > 0 ? because : null);

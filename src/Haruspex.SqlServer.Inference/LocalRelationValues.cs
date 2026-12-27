@@ -14,8 +14,8 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     public static LocalRelationValues Unknown(UnknownShape why) => new(null, null, why) { LookedUp = KeyedBy.Column, LookedUpInTest = KeyedBy.Column };
 
     /// <summary>
-    /// How many rows it has where it is read (for an APPLY's right side, for each outer row): set for derived tables,
-    /// VALUES lists and views from their query (Cardinality.cs); any number for the others, which claims nothing.
+    /// How many rows it has where it is read (for an APPLY's right side, for each outer row): set for derived tables, CTEs,
+    /// VALUES lists and views from their query (Cardinality.cs); any number for the others, a recursive CTE included, which claims nothing.
     /// </summary>
     public IrCardinality Rows { get; init; } = IrCardinality.Many;
 
@@ -33,12 +33,22 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
 
     /// <summary>
     /// How many rows the query of a derived table, CTE, view or inline function returns were every row read committed
-    /// (<see cref="Row.CommittedRows"/>), for the warning HAR2111 alone: no claim rests on it, and <see cref="Rows"/> stays many for a CTE.
+    /// (<see cref="Row.CommittedRows"/>), for the warning HAR2111 alone: no claim rests on it.
     /// </summary>
     public IrCardinality CommittedRows { get; init; } = IrCardinality.Many;
 
     /// <summary>How many rows it would have if the server sought every key (<see cref="Row.SoughtRows"/>), for the note HAR2112 alone.</summary>
     public IrCardinality SoughtRows { get; init; } = IrCardinality.Many;
+
+    /// <summary>How many rows it has with no key to bound them (<see cref="Row.KeylessRows"/>), for that note alone.</summary>
+    public IrCardinality KeylessRows
+    {
+        get => Rows == IrCardinality.One ? IrCardinality.One : field;
+        init;
+    } = IrCardinality.Many;
+
+    /// <summary>The same where an <c>APPLY</c> runs it for each row of another (<see cref="Row.KeylessRowsForEachRow"/>).</summary>
+    public IrCardinality KeylessRowsForEachRow { get; init; } = IrCardinality.Many;
 
     /// <summary>The keys it would have then, for that note alone: those a scan takes away, and <see cref="Keys"/>.</summary>
     public EquatableArray<RelationKey> SoughtKeys

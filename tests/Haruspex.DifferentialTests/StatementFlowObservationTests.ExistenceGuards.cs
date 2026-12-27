@@ -212,6 +212,25 @@ public partial class StatementFlowObservationTests
         await First(rival, $"SET LOCK_TIMEOUT 5000; BEGIN TRAN; {other};");
         Assert.Null(await First(reader, $"SELECT v FROM dbo.obs_order {read} WHERE {where};"));
 
+        // A hint on a CTE's name reaches the table its query reads, through another CTE too.
+        Assert.Null(await First(reader, $"WITH c AS (SELECT v FROM dbo.obs_order WHERE {where}) SELECT v FROM c {read};"));
+        Assert.Null(await First(reader, $"WITH b AS (SELECT v FROM dbo.obs_order WHERE {where}), c AS (SELECT v FROM b) SELECT v FROM c {read};"));
+
+        // It reaches what the CTE's own columns read too.
+        foreach (var query in new[]
+        {
+            $"SELECT (SELECT v FROM dbo.obs_order WHERE {where}) AS v",
+            $"SELECT (SELECT v FROM dbo.obs_order WHERE {where} FOR JSON PATH) AS v",
+            $"SELECT x.v FROM (SELECT 1 AS n) AS o OUTER APPLY (SELECT v FROM dbo.obs_order WHERE {where}) AS x",
+        })
+        {
+            Assert.Equal(DBNull.Value, await First(reader, $"WITH c AS ({query}) SELECT v FROM c {read};"));
+            Assert.Equal(DBNull.Value, await First(reader, $"WITH b AS ({query}), c AS (SELECT v FROM b) SELECT v FROM c {read};"));
+        }
+
+        // An aggregate has its row all the same, of nothing.
+        Assert.Equal(DBNull.Value, await First(reader, $"WITH c AS (SELECT MAX(v) AS n FROM dbo.obs_order WHERE {where}) SELECT n FROM c {read};"));
+
         await First(rival, "ROLLBACK;");
         Assert.Equal(0, await First(reader, $"SELECT v FROM dbo.obs_order WHERE {where}; COMMIT;"));
     }
