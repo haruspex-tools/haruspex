@@ -7,7 +7,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <summary>
 /// Whether SQL Server surely creates a view, function, table, type or sequence of the project, and before the module that names it. Over one it doesn't,
 /// the error a module would be refused for may never be given: a view or inline function is refused for the missing name instead,
-/// and any other module is created, to fail when it runs (observed: <c>BindingObservationTests.RefusedReads</c>).
+/// and any other module is created, to fail when it runs (observed: <c>RefusedObjectObservationTests.Reads</c>).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -19,7 +19,7 @@ namespace Haruspex.SqlServer.Inference;
 /// A table is surely created where its schema is there, its columns, keys, foreign keys, names and clauses are all forms the server is
 /// seen to accept (<see cref="SurelyCreatedTable"/>), each table a foreign key references and each function and sequence its computed
 /// columns, <c>CHECK</c>s and <c>DEFAULT</c>s name is created before it, and what those say is of forms it accepts too
-/// (<see cref="AcceptedExpressions"/>; observed: <c>RefusedTableObservationTests</c>, <c>BindingObservationTests.RefusedReads</c>). Two tables whose foreign keys reference each other are both refused.
+/// (<see cref="AcceptedExpressions"/>; observed: <c>RefusedTableObservationTests</c>, <c>RefusedObjectObservationTests.Reads</c>). Two tables whose foreign keys reference each other are both refused.
 /// </para>
 /// <para>
 /// Two modules that name each other are created one before the other, and which is first isn't known; a function that calls itself

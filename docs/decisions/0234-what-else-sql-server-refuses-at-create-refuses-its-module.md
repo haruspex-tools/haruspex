@@ -15,8 +15,8 @@ documents and conversions it checks as it binds, so they take their place in dec
 **Context.** Each was typed: a procedure returned the row of a `SELECT` the server never compiles, a view its columns over a
 derived table with a `FOR BROWSE`, and only the refused document was unknown beside a procedure's other columns. A value stored where it can't be was seen by
 nothing, and `ISNULL(@n, @json)` was typed as its first argument. Observed on SQL
-Server 2025 at compatibility 100, 160 and 170 (`BindingObservationTests.RefusedParsed.cs`,
-`BindingObservationTests.RefusedDocuments.cs`, `RefusedConversionObservationTests`).
+Server 2025 at compatibility 100, 160 and 170 (`RefusedParseObservationTests.cs`,
+`RefusedDocumentObservationTests.cs`, `RefusedConversionObservationTests`).
 
 **A `SELECT` of values alone.** Not reading the CTE isn't what refuses the statement: `WITH c AS (…) SELECT 5 AS z WHERE 1 = 1`
 doesn't read it, and is created. The server refuses the statement (`Common table expression defined but not used`) when it needs no
@@ -75,7 +75,7 @@ before. `TYPE` is the exception: a statement's own `FOR XML` with it is checked 
 (`A_statement_s_own_document_is_checked_at_create_with_type`).
 
 **What a `FOR XML` writes its document from.** Where the server checks a document at `CREATE`, it checks its columns too
-(`DocumentRefusals`; observed: `RefusedDocumentObservationTests`):
+(`DocumentRefusals`; observed: `RefusedXmlDocumentObservationTests`):
 
 | Mode | Refused | Error |
 |---|---|---|

@@ -8,7 +8,7 @@ namespace Haruspex.SqlServer.Model;
 /// </summary>
 /// <remarks>
 /// <para>
-/// What was observed, on SQL Server 2025 (<c>BindingObservationTests.Collations.cs</c>):
+/// What was observed, on SQL Server 2025 (<c>NameComparisonObservationTests</c>, <c>NameCharacterObservationTests</c>):
 /// </para>
 /// <list type="bullet">
 /// <item>A name's trailing spaces (U+0020 alone) count for nothing under every collation, binary ones included; a leading space or

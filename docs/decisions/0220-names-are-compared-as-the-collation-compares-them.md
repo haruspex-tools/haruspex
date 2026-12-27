@@ -17,7 +17,7 @@ one way or the other, and says so.
 
 **Context.** Names were matched ignoring case everywhere, with trailing spaces counted except in `PIVOT`. On the test server that is
 SQL Server's rule only for a case-insensitive collation and names without trailing spaces (observed:
-`BindingObservationTests.Collations.cs`):
+`NameComparisonObservationTests.cs`):
 
 - Under `Latin1_General_100_CS_AS` and `Latin1_General_100_BIN2`, a column read in another case than its name is refused (207),
   and an outer scope's column of that case is read instead of an inner one in another case.

@@ -328,18 +328,18 @@ overrides:
     ignoreWords: [straße, strasse, côté, ｃard]
   - filename: "**/tests/Haruspex.Tests/Model/NameMapTests.cs"
     ignoreWords: [straße, strasse, cscs, ｉtem]
-  - filename: "**/tests/Haruspex.DifferentialTests/BindingObservationTests.Collations.cs"
+  - filename: "**/tests/Haruspex.DifferentialTests/NameComparisonObservationTests.cs"
     ignoreWords: [códe, strasse, straße, cscs, сafe, FFIX, dszc, glnty]
   - filename: "**/tests/Haruspex.Tests/Inference/ConstructTests.Collations.cs"
     ignoreWords: [códe]
-  # The accent table (written by BindingObservationTests from the server's answers) names every designator as SQL Server
+  # The accent table (written by NameComparisonObservationTests from the server's answers) names every designator as SQL Server
   # spells it, in quotes.
   - filename: "**/src/Haruspex.SqlServer.Model/NameComparison.Accents.g.cs"
     ignoreRegExpList: ["/\"[A-Za-z0-9_]+\"/g"]
   - filename: "**/tests/Haruspex.Tests/Model/NameComparisonTests.cs"
     ignoreWords: [cscs, ddzs, dzsdzs, sszs, straße, strasse, Größe, groesse, FFIX, сafe, ёлка, елка, нетx, άλφα, αλφα]
   # .NET's method for a string's canonical decomposition, from which the accent table's candidates are drawn.
-  - filename: "**/tests/Haruspex.DifferentialTests/BindingObservationTests.Accents.cs"
+  - filename: "**/tests/Haruspex.DifferentialTests/NameComparisonObservationTests.Accents.cs"
     ignoreRegExpList: ["/\\.Normalize\\(NormalizationForm\\.FormD\\)/g"]
     ignoreWords: [códe]
   - filename: "**/tests/Haruspex.DifferentialTests/CaseObservationTests.cs"

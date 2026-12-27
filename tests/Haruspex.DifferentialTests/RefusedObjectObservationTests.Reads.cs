@@ -3,7 +3,7 @@ namespace Haruspex.DifferentialTests;
 // What SQL Server does with a module that has an error of its own after it names a view or function that isn't there: one the server
 // refused, one over a missing table, itself, or one created later. It defers the statement and creates the module, so
 // HAR2109 says nothing of it (RefusedObjectTests.Reads).
-public partial class BindingObservationTests
+public partial class RefusedObjectObservationTests
 {
     /// <summary>A module that names <c>dbo.f</c> before its own error (8155), as a scalar function, a source or a view.</summary>
     private const string CallsFirst = "SELECT 5 AS z FROM dbo.item WHERE dbo.f() = 1 AND EXISTS (SELECT 1 FROM (SELECT 1) AS d)";
@@ -32,7 +32,7 @@ public partial class BindingObservationTests
     public async Task A_module_that_reads_one_the_server_does_not_create_is_created_and_fails_when_it_runs(int level, string definition, string? refused, string query, string outcome)
     {
         var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var scratch = await Server.ScratchAsync("Latin1_General_100_CI_AS");
         await scratch.ExecuteAsync(AtLevel(level), token);
         await scratch.ExecuteAsync("CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY);", token);
         await using var session = await scratch.SessionAsync(token);
@@ -45,7 +45,7 @@ public partial class BindingObservationTests
     public async Task A_function_that_calls_itself_or_one_created_after_it_is_created_whatever_its_error()
     {
         var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var scratch = await Server.ScratchAsync("Latin1_General_100_CI_AS");
         await scratch.ExecuteAsync("CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY);", token);
         await using var session = await scratch.SessionAsync(token);
         static string Calls(string name, string callee) =>
@@ -80,7 +80,7 @@ public partial class BindingObservationTests
     public async Task A_procedure_over_a_table_is_refused_only_where_the_server_creates_what_the_table_names(string definition, string columns, bool refused)
     {
         var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var scratch = await Server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
 
         _ = await Executed(session, definition, token);
@@ -92,7 +92,7 @@ public partial class BindingObservationTests
     public async Task A_function_over_a_table_whose_check_calls_it_is_created_before_the_table()
     {
         var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var scratch = await Server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
 
         Assert.Null(await Executed(session, "CREATE FUNCTION dbo.f(@a int) RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM dbo.t CROSS JOIN (SELECT 1) AS d); END;", token));
@@ -105,7 +105,7 @@ public partial class BindingObservationTests
     public async Task A_trigger_is_refused_for_its_table_before_its_body(string columns, string expected)
     {
         var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var scratch = await Server.ScratchAsync("Latin1_General_100_CI_AS");
         await using var session = await scratch.SessionAsync(token);
 
         _ = await Executed(session, $"CREATE TABLE dbo.t ({columns});", token);

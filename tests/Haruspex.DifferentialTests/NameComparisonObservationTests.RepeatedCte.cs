@@ -2,7 +2,7 @@ namespace Haruspex.DifferentialTests;
 
 // Two CTEs of one WITH whose names differ only in case or accents, in databases of several collations: refused (error 239) where
 // the collation takes them for one name, and two CTEs, each read by its own name, where it doesn't (CommonTables).
-public partial class BindingObservationTests
+public partial class NameComparisonObservationTests
 {
     private const string CaseOnly = "WITH a AS (SELECT 'lower' AS v), A AS (SELECT 'upper' AS v) ";
     private const string AccentOnly = "WITH a AS (SELECT 'plain' AS v), á AS (SELECT 'accented' AS v) ";

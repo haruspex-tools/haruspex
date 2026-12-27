@@ -859,7 +859,7 @@ or not anything reads it ([decision 0225](../../docs/decisions/0225-an-object-sq
 `RefusedObjects`). The refusals are `ModuleRefusal`'s checks, in the order the server reports them where several apply: a `WITH`
 that names a CTE twice in any body (239); then, for a view or inline function, a column list of another length than the query
 (8158, 8159), a name twice in it (8156), two columns of one name (4506) and a column without one (4511 in a view, 4514 in an
-inline function), each observed at compatibility 160 and 170 (`BindingObservationTests.RefusedObjects.cs`). The warning names the
+inline function), each observed at compatibility 160 and 170 (`RefusedObjectObservationTests.cs`). The warning names the
 error and what creates the object, and what reads a view or inline function refused for its columns takes the same reason
 (`Typer.NotCreated`). A pair of names the collation only may take for one is no sure refusal, and gets no warning.
 
@@ -882,11 +882,11 @@ A derived table, CTE or `VALUES` list whose columns aren't each named once, or w
 in every kind, as does a construct the declared level refuses at `CREATE`
 ([decision 0232](../../docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)): a column
 without a name (8155), a name twice (8156), a column list of another length (8158, 8159) and rows of different lengths (10709),
-observed at compatibility 160 and 170 (`BindingObservationTests.RefusedDerivedTables.cs`). A `FOR JSON` or `FOR XML AUTO` that is a value or a
+observed at compatibility 160 and 170 (`RefusedDerivedTableObservationTests.cs`). A `FOR JSON` or `FOR XML AUTO` that is a value or a
 relation, or a view's or inline function's own, is refused for its names (13605, 13603, 13601) or for reading no table (13600, 6800),
 after what its query holds and before its relation's columns; a statement's own is checked only when it runs, but for
-`FOR XML …, TYPE` (`ForQueries`, `BindingObservationTests.RefusedDocuments.cs`). In the same places `DocumentRefusals` checks the columns a `FOR XML`
-writes its document from (6801, 6809, 6810, 6829, 6851, 6852, 6864; `XmlPathElements` for `PATH`, `RefusedDocumentObservationTests`). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
+`FOR XML …, TYPE` (`ForQueries`, `RefusedDocumentObservationTests.cs`). In the same places `DocumentRefusals` checks the columns a `FOR XML`
+writes its document from (6801, 6809, 6810, 6829, 6851, 6852, 6864; `XmlPathElements` for `PATH`, `RefusedXmlDocumentObservationTests`). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
 `FOR JSON` on a query of a set operation (1086, `SetOperationFor`), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`), a minus before a string, binary or ODBC literal
 (403, `SignedLiteral`), `FOR XML` or `FOR JSON` on a cursor's query or a `SELECT INTO` (6819 and 13602, `DocumentForRows`) and a
 `FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`), comes first, in

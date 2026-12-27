@@ -2,7 +2,7 @@ namespace Haruspex.Tests.Inference;
 
 // A built-in rowset function the declared level doesn't have, wherever it stands: a view or inline function over it is never created
 // (208), so what reads it is unknown and it is warned of; in any other kind the statement fails when it runs, so a call ends there
-// (observed: BindingObservationTests.RefusedRowsets). Why: docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md.
+// (observed: RefusedObjectObservationTests.Rowsets). Why: docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md.
 public partial class RefusedObjectTests
 {
     private static readonly (string Query, int From, string Name)[] RowsetQueries =

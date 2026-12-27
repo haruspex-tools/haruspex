@@ -4,7 +4,7 @@ namespace Haruspex.DifferentialTests;
 // column in a MERGE, in every kind of module that can hold them and in a batch; the order it reports them in beside a derived
 // table's; and when it waits until the statement runs instead. The errors and the order of HAR2109 for them
 // (RefusedObjectTests.Assignments).
-public partial class BindingObservationTests
+public partial class RefusedObjectObservationTests
 {
     /// <summary>Each kind of module that can write a table variable, and a batch.</summary>
     public static TheoryData<string> WritingKinds { get; } = ["multi", "scalar", "procedure", "trigger", "batch"];
@@ -68,45 +68,4 @@ public partial class BindingObservationTests
     [InlineData("DECLARE @v decimal(5,2); UPDATE dbo.item SET @v = qty += 1; SELECT a FROM dbo.nowhere", "! 425")]
     public async Task An_assignment_after_a_missing_table_is_refused_for_that_or_fails_when_it_runs(string body, string outcome) =>
         Assert.Equal([$"{body}: {outcome}"], await EachBodyCreated(170, "procedure", [body]));
-
-    /// <summary>
-    /// What creating each of <paramref name="bodies"/> as a <paramref name="kind"/> (a view's or inline function's query for those) gives, in one database at
-    /// <paramref name="level"/>, as <see cref="EachCreated"/> gives it of a query.
-    /// </summary>
-    private async Task<List<string>> EachBodyCreated(int level, string kind, IEnumerable<string> bodies)
-    {
-        var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
-        await scratch.ExecuteAsync(AtLevel(level), token);
-        await scratch.ExecuteAsync("CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY, label nvarchar(10) NULL, qty int NOT NULL); INSERT INTO dbo.item VALUES (7, N'seven', 9); CREATE TABLE dbo.audit (id int NOT NULL);", token);
-        await using var session = await scratch.SessionAsync(token);
-        var outcomes = new List<string>();
-        var i = 0;
-        foreach (var body in bodies)
-        {
-            var name = $"dbo.m{++i}";
-            var (create, run) = kind switch
-            {
-                "view" => ($"CREATE VIEW {name} AS {body};", $"SELECT * FROM {name};"),
-                "inline" => ($"CREATE FUNCTION {name}() RETURNS TABLE AS RETURN {body};", $"SELECT * FROM {name}();"),
-                "multi" => ($"CREATE FUNCTION {name}() RETURNS @r TABLE (z int) AS BEGIN {body}; RETURN; END;", $"SELECT * FROM {name}();"),
-                "scalar" => ($"CREATE FUNCTION {name}() RETURNS int AS BEGIN {body}; RETURN 1; END;", $"SELECT {name}();"),
-                "procedure" => ($"CREATE PROCEDURE {name} AS {body};", $"EXEC {name};"),
-                "trigger" => ($"CREATE TRIGGER {name} ON dbo.audit AFTER INSERT AS {body};", "INSERT INTO dbo.audit VALUES (1);"),
-                _ => (null, $"{body};"),
-            };
-            var outcome = create is null ? null : await Executed(session, create, token);
-            if (outcome is null)
-            {
-                var ran = await Executed(session, run, token);
-                outcome = ran is null ? "" : create is null ? ran : $"run {ran}";
-                if (kind == "trigger" && create is not null)
-                    _ = await Executed(session, $"DROP TRIGGER {name};", token);
-            }
-
-            outcomes.Add($"{body}: {outcome}");
-        }
-
-        return outcomes;
-    }
 }

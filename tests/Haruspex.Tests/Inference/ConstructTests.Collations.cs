@@ -6,7 +6,7 @@ namespace Haruspex.Tests.Inference;
 // A name is taken for another only as the database's collation compares them (NameComparison, decision 0220): through scopes, in
 // the module's schema before dbo, a CTE before a table, an alias among a FROM's. Where the collation can't settle the two and
 // something further along may be meant instead, the reference is unknown. Each rule observed in
-// BindingObservationTests.Collations.cs.
+// NameComparisonObservationTests.cs.
 public partial class ConstructTests
 {
     /// <summary>An inner and an outer table whose columns differ only in case and type, and a table of one name in two schemas.</summary>

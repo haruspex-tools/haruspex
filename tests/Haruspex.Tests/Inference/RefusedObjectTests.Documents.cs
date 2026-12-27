@@ -1,7 +1,7 @@
 namespace Haruspex.Tests.Inference;
 
 // A document SQL Server refuses for the columns FOR XML writes it from, and FOR XML or FOR JSON on a query whose rows are taken: DocumentRefusals and
-// DocumentForRows (observed: RefusedDocumentObservationTests).
+// DocumentForRows (observed: RefusedXmlDocumentObservationTests).
 public partial class RefusedObjectTests
 {
     /// <summary>A document refused for its columns, and one for where it stands.</summary>

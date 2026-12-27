@@ -3,7 +3,7 @@ using Haruspex.Tests.Sources;
 namespace Haruspex.Tests.Inference;
 
 // A module that names a view or function SQL Server doesn't create, or not surely before it: the server then may defer the statement
-// that names it, so nothing says that the module is refused (observed: BindingObservationTests.RefusedReads).
+// that names it, so nothing says that the module is refused (observed: RefusedObjectObservationTests.Reads).
 public partial class RefusedObjectTests
 {
     /// <summary>Each view or function the server doesn't create, the level it is so at, a query that reads it, and the error warned of, if any.</summary>

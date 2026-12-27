@@ -7,7 +7,7 @@ namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
 /// What SQL Server refuses a module for because of the columns a <c>FOR XML</c> writes its document from, where it checks that at CREATE
-/// (<see cref="ForQueries"/>; observed: <c>RefusedDocumentObservationTests</c>). <see cref="ExpressionsAtCreate"/> gives it each query once
+/// (<see cref="ForQueries"/>; observed: <c>RefusedXmlDocumentObservationTests</c>). <see cref="ExpressionsAtCreate"/> gives it each query once
 /// all that it holds has been gone through.
 /// </summary>
 /// <remarks>
