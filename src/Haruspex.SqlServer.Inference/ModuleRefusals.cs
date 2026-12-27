@@ -89,11 +89,12 @@ internal static class ModuleRefusals
     /// a SELECT of values alone (422, <see cref="ConstantSelect.First"/>), a minus before a string or binary literal (403, <see cref="SignedLiteral.First"/>), which
     /// a table, or the one a function returns, may hold too (<paramref name="table"/>), a FOR BROWSE out of place (<see cref="BrowseClause.First"/>), a call by a name in brackets (<see cref="BracketedCall.First"/>), FOR XML or FOR JSON
     /// where rows are taken (6819, 13602, <see cref="DocumentForRows.First"/>) and a subquery in a PRINT or an OUTPUT (<see cref="MisplacedSubquery.First"/>).
-    /// Sure whatever the definition names.
+    /// Sure whatever the definition names, but for a call by a name in brackets that may be two statements.
     /// </summary>
     private static FoundRefusal? Parsed(DatabaseModel model, TSqlFragment? definition, PlacedRefusal? merge, ITable? table)
     {
         var found = new List<(int Offset, ModuleRefusal Why)>();
+        (FoundRefusal Found, int Offset)? bracketed = null;
         if (Level(model, definition) is { } level)
             found.Add(level);
         if (merge is not null)
@@ -117,13 +118,20 @@ internal static class ModuleRefusals
                 found.Add((end, unread));
             if (definition is not null && BrowseClause.First(definition) is var (browse, clause))
                 found.Add((clause, browse));
-            if (definition is not null && BracketedCall.First(definition) is var (bracketed, called))
-                found.Add((called, bracketed));
+            if (definition is not null && BracketedCall.First(definition, table as DeclaredTable, model.CompatibilityLevel) is { } call)
+            {
+                bracketed = call;
+                found.Add((call.Offset, call.Found.Why));
+            }
+
             if (definition is not null && MisplacedSubquery.First(definition) is var (misplaced, start))
                 found.Add((start, misplaced));
         }
 
-        return found.Count == 0 ? null : new FoundRefusal(found.MinBy(f => f.Offset).Why, Sure: true);
+        if (found.Count == 0)
+            return null;
+        var first = found.MinBy(f => f.Offset).Why;
+        return bracketed is { } possible && ReferenceEquals(first, possible.Found.Why) ? possible.Found : new FoundRefusal(first, Sure: true);
     }
 
     /// <summary>The <c>DEFAULT</c>s a table keeps beside its columns.</summary>

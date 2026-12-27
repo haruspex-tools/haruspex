@@ -1,3 +1,4 @@
+using System.Globalization;
 using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
@@ -199,6 +200,30 @@ public partial class RefusedObjectTests
         }
 
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    [Theory]
+    [InlineData(100, 325)]
+    [InlineData(110, 156)]
+    public void Before_try_convert_a_call_by_a_name_in_brackets_has_the_level_s_error(int level, int error) =>
+        Assert.Contains($"(error {error})", Assert.Single(Refusals(InKind("procedure", "", "SELECT [LEN](TRY_CONVERT(int, 1)) AS a", "Latin1_General_100_CI_AS", level).Outcome)).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public void A_function_whose_returned_table_calls_by_a_name_in_brackets_is_refused_for_that_before_its_body()
+    {
+        foreach (var (function, error) in BracketedCalls.Returned)
+            Assert.Equal([error.ToString(CultureInfo.InvariantCulture)], Errors(function, "dbo.p"));
+    }
+
+    [Fact]
+    public void A_name_in_brackets_before_a_subquery_that_may_be_another_statement_is_not_warned_of_and_leaves_the_module_unknown()
+    {
+        foreach (var (body, _) in BracketedCalls.Unsure)
+        {
+            var outcome = Inferred("Latin1_General_100_CI_AS", "CREATE TABLE dbo.t (a int);", body);
+            Assert.Empty(Refusals(outcome));
+            Assert.Contains(outcome.Expected().Unknowns, u => u.Detail.Contains("before a subquery in parentheses, which SQL Server either refuses or takes for a column and another statement; write ", StringComparison.Ordinal));
+        }
     }
 
     [Fact]

@@ -48,6 +48,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     private TriggerRefusal? Refused(Trigger trigger, ObjectName name) => ModuleRefusals.Of(summaries, trigger) switch
     {
         { Sure: true, Why: var sure } => new($"SQL Server refuses to create the project's trigger {trigger.Name} on {name} ({trigger.Span}): {sure.Why}", Sure: true),
+        { Why.Doubt: { } doubt } => new($"of the project's trigger {trigger.Name} on {name} ({trigger.Span}): {doubt}", Sure: false),
         { Why: var refused } => new($"the project's trigger {trigger.Name} on {name} ({trigger.Span}) is either refused by SQL Server or fails when it reaches {refused.Reached}: {refused.Why}", Sure: false),
         null => null,
     };

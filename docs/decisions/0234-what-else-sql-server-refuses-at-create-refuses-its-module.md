@@ -53,14 +53,18 @@ warning could name another error. Before `*`, `/` or `%` the sign is the product
 literal with a `COLLATE` included, it is an operator that doesn't take its operand (8117), and so it is before an ODBC time, `{t '10:00:00'}` (`SignedLiteral`, `RefusedOperatorObservationTests`).
 
 **A call by a name in brackets.** `[LEN]('a')` or `"LEN"('a')`, without a schema, is refused as the text is parsed, whatever has the name, over a missing table or beside any fault that is found later. The
-warning named that later fault, or there was none. The error depends on where the call stands (`BracketedCall`, observed: `A_call_by_a_name_in_brackets_is_refused_for_where_it_stands`):
+warning named that later fault, or there was none. The server takes the name for a column's, so where a statement may end there the parenthesis starts another. The error depends on where the call stands (`BracketedCall`, observed: `A_call_by_a_name_in_brackets_is_refused_for_where_it_stands`):
 
 | Where | Error |
 |---|---|
 | In a `PRINT` or a `DEFAULT` | 128 |
 | In the first value of a condition, `WHERE 1 + [LEN]('a') = 1`, unless a parenthesis stands right before the condition or around the value | 4145 |
-| Anywhere else, before a first argument that starts with a keyword, `[ISNULL](NULL, 1)` | 156 |
-| Anywhere else | 102 |
+| In what a `MERGE` sets or puts out, outside a parenthesis or a `CASE` | 10713 |
+| Where a statement may end, before a first argument that starts with a keyword, `SELECT [ISNULL](NULL, 1)` | 156, or 325 for `TRY_CONVERT` below 110 |
+| Anywhere else, as in a parenthesis, a `CASE` or what a `BETWEEN` starts from | 102 |
+
+Where a statement may end and the one argument is a subquery, the server may refuse nothing: `SELECT a FROM t WHERE a = [b]((SELECT 1))` is two statements to it. Nothing is warned of
+then, and what the module gives is unknown.
 
 A table's own definition with such a call is still left unsaid (decision 0260).
 

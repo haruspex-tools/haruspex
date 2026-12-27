@@ -1,3 +1,4 @@
+using System.Globalization;
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
@@ -48,6 +49,9 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// <summary>Whether SQL Server refuses the module for it whatever tables and views the module names, there or not: it gives the error before it resolves them.</summary>
     public bool OverMissingNames { get; init; }
 
+    /// <summary>What a reader of the module is told where the server may take its text as it doesn't read, so that nothing need be refused or fail; null for any other refusal.</summary>
+    public string? Doubt { get; init; }
+
     /// <summary>What a module the server creates all the same fails when it reaches: <c>its WITH</c>, or the statement.</summary>
     public string Reached => RepeatsCte ? "its WITH" : $"the statement at {Statement}";
 
@@ -66,7 +70,8 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// <param name="kind"><c>view</c>, <c>function</c>, <c>procedure</c>, or <c>file</c> for a query file.</param>
     /// <param name="resolvedAtCreate">Whether it is a view or inline function, whose names the server resolves at CREATE.</param>
     public string Either(string name, string kind, bool resolvedAtCreate) =>
-        resolvedAtCreate ? $"{name}: {Why}, if it doesn't first refuse a name the project doesn't create; either way the {kind} cannot be created; {Remedy}."
+        Doubt is { } doubt ? $"{name}: {doubt}; {Remedy}."
+        : resolvedAtCreate ? $"{name}: {Why}, if it doesn't first refuse a name the project doesn't create; either way the {kind} cannot be created; {Remedy}."
         : kind == "file" ? $"{name}: {Why}, but it also names something that may not exist, so SQL Server either refuses to run the file or fails when it reaches {Reached}; {Remedy}."
         : $"{name}: {Why}, but it also names something that may not exist when it is created, so SQL Server either refuses to create the {kind} or creates it and fails when it reaches {Reached}; {Remedy}.";
 
@@ -199,9 +204,15 @@ public sealed record ModuleRefusal(string Why, string Remedy)
     /// <summary>What refuses a module, as SQL Server parses it, for a call by a name in brackets or quotes (<see cref="Semantics.BracketedCall"/>).</summary>
     /// <param name="written">The name as it is written.</param>
     /// <param name="name">The name.</param>
-    /// <param name="error">The error the server gives there.</param>
-    public static ModuleRefusal BracketedCall(string written, string name, int error) =>
-        new($"it calls {written} by a name in brackets or quotes without a schema, which SQL Server refuses (error {error})", $"write {name} without them, or with its schema if it is a function of the project");
+    /// <param name="error">The error the server gives there; null where it may take the name for a column's, and the subquery after it for another statement.</param>
+    public static ModuleRefusal BracketedCall(string written, string name, int? error)
+    {
+        var what = $"it calls {written} by a name in brackets or quotes without a schema, which SQL Server refuses";
+        return new(error is { } number ? string.Create(CultureInfo.InvariantCulture, $"{what} (error {number})") : what, $"write {name} without them, or with its schema if it is a function of the project")
+        {
+            Doubt = error is null ? $"it has {written} before a subquery in parentheses, which SQL Server either refuses or takes for a column and another statement" : null,
+        };
+    }
 
     /// <summary>What refuses a module, as SQL Server parses it, for a <c>FOR BROWSE</c> (<see cref="BrowseClause"/>).</summary>
     /// <param name="place">What is wrong with where it stands, such as <c>closes a cursor's query</c>.</param>
