@@ -5,7 +5,7 @@ version 0.49, which reads 0.46, the format reset before haruspex's first release
 side says `optional`, labels it 0.48 only when it holds the definition of an `xml` schema collection or a CLR type, and labels it
 0.49, provisional until the maintainer settles it at the merge, only when a parameter's JSON is inferred or says why it isn't,
 a number is `whole` or has a `step`, a table type's column is JSON text, a reason's rule is `key-unusable` or `proposed-row`, an unknown's reason is `refused`, or a source's
-`compatibilityLevel` is given ("Changelog", below): what a document holds,
+`compatibilityLevel` or `collation` is given ("Changelog", below): what a document holds,
 what each part claims, and what a program that writes or reads one must do. *Must*,
 *must not* and *may* have their usual meanings. The format's JSON Schema, generated from the model, is
 [`schemas/ir`](../../schemas/ir/README.md), a file per version, each at an address that names it; the reasons behind the format are in the
@@ -201,6 +201,7 @@ of program handle one.
   `reason`;
 - must refuse a table type's column whose `type` is JSON text in a document labelled before 0.49, by the path of its `type`;
 - must refuse a source's `compatibilityLevel` that is no whole number above 0, and one in a document labelled before 0.49;
+- must refuse a source's `collation` that is empty, and one in a document labelled before 0.49;
 - must refuse a binary value with a `format`, or with any facet but `length` or `maxLength`, and a binary value's length in
   `utf16` or with an `encoding`;
 - must refuse an XML value with a `format` or with any facet;
@@ -430,6 +431,14 @@ such as `120`, for a source that doesn't record one, such as a folder of scripts
 out when none is declared, and when the source records its own level, which is used instead: a declared level that wasn't used isn't
 an assumption. A baseline has its own. A comparison reports it changing, at `source.compatibilityLevel` (or the baseline's)
 ([decision 0200](../../docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md)).
+
+`source.collation` (0.49) is the database's default collation, such as `Latin1_General_100_CI_AS`, whose code page decides which characters a
+`char` or `varchar` keeps. It is given only in a document that has such text a caller sends and the database holds in it: a parameter that is one, or
+a key of a parameter's inferred JSON whose `reads` have a `with-column` of one without a `collation` of its own. A table type's column gives its own.
+**In a document that has such text, a `collation` left out says that it isn't known**, and a program that compares two must not take it to be the same
+as another. In any other document nothing needs it, so leaving it out says nothing. A baseline gives its own, as its own document gave it. A
+comparison reports it changing where both documents need it, at `source.collation` (or the baseline's)
+([decision 0254](../../docs/decisions/0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md)).
 
 `source.paths` (0.32) lists the folders of a source read from several folders of scripts as one database, each by its name as
 found on disk, relative to the config file's folder, with `/`: in the case the disk has it, as each location and `files` name
@@ -1207,7 +1216,9 @@ and the null rule `proposed-row` on 24 Dec 2026, within 0.49 too, and a document
 and the unknown reason `refused` on 23 Dec 2026, within 0.49 too, and a document in which an unknown has it is labelled 0.49
 ("Unknowns and overrides", above; [decision 0247](../../docs/decisions/0247-a-refusal-is-an-unknown-reason-of-its-own.md));
 and a field's `reads` on 25 Dec 2026, within 0.49 too ("Parameters whose JSON is inferred", above; [decision
-0253](../../docs/decisions/0253-each-key-of-a-parameter-s-json-lists-its-reads.md)). What `refused` says was
+0253](../../docs/decisions/0253-each-key-of-a-parameter-s-json-lists-its-reads.md));
+and a source's `collation` on 26 Dec 2026, within 0.49 too, and a document whose source or baseline gives one is labelled 0.49
+("A document", above; [decision 0254](../../docs/decisions/0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md)). What `refused` says was
 `unsupported-query` or another reason of a form not modelled before
 ([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
 

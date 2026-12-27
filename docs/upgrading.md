@@ -198,8 +198,8 @@ examples of what 0.1.0 does, not all of it:
   - **A `CASE`, `IIF`, `COALESCE` or `UNION ALL` over JSON of the type `json`,** put inside other JSON, was a string where the server writes an
     object or an array: `JSON_OBJECT('x': CASE WHEN … THEN JSON_OBJECT('a': t.doc) END)`, where `doc` is a `json` column. A constructor given a
     `json` value is of that type too. The key is now what the results hold, so code that parsed the string reads the object instead.
-    Beside text that may not be JSON it is unknown, and so is `COALESCE(JSON_ARRAY(t.doc), N'none')` returned as a column. So is
-    `DATALENGTH` of such a choice, which was a `bigint` and is an `int`.
+    Beside text that may not be JSON it is JSON whose shape isn't known, since the server converts the text or fails, and so is
+    `COALESCE(JSON_ARRAY(t.doc), N'none')` returned as a column. `DATALENGTH` of such a choice was a `bigint`, and is an `int`.
   - **A number that a value of the type `json` can't hold.** SQL Server leaves out a `float`, a `real` or an item of a vector past the range
     of a decimal of 10 places where the caller's `ANSI_WARNINGS` and `ARITHABORT` are off, so `JSON_ARRAY(t.score, t.doc)`, where `score` is a `float`
     and `doc` a `json` column, may hold one item. It is now an array of one or two items, not a pair; the key of such a
@@ -212,6 +212,31 @@ examples of what 0.1.0 does, not all of it:
     Over an array, or an object of the type `json`, the claim was right and stays.
   - **A column declared `json` in `OPENJSON … WITH`, without `AS JSON`,** put inside other JSON, was a string where the server parses the string and
     writes the object or the array it holds. The key is unknown now, and so is `DATALENGTH` of the column.
+  - **`ISNULL` of JSON that is never NULL and a masked column.** SQL Server gives a caller without `UNMASK` the mask, so
+    `ISNULL(JSON_OBJECT('id': t.id), t.secret)` isn't JSON for them, and it was claimed to be. It is unknown now, unless the config file says the
+    callers hold `UNMASK`.
+  - **JSON that holds a call given a masked column whose value the claim doesn't rest on.** `(SELECT COUNT(t.secret) AS n FROM … FOR JSON PATH)` is the mask, not JSON, for a
+    caller without `UNMASK`. So is JSON that holds a user's function given one, `t.secret COLLATE …`, `FORMATMESSAGE` or a masked key of
+    `JSON_OBJECT` or `JSON_OBJECTAGG`. All were claimed to be JSON and are unknown now, with the same exception. A user's function given a masked column also
+    keeps only its type, whether it may be null and its greatest length.
+  - **JSON that holds what a method reads from a masked column.** `t.place.STAsText()`, `t.place.Lat` and `t.node.ToString()` as an argument of a call are masked now, and so are
+    `{fn EXTRACT(YEAR FROM t.born)}` and `t.doc.value('sql:column("secret")', 'int')`, with the same exception.
+  - **JSON that holds what haruspex can't find, in a project with a masked column.** The column of a table the project doesn't have may be masked, so
+    `JSON_OBJECT('n': COUNT(g.secret))` over a missing `g` is unknown now, and so is one that calls a missing function, or a view or function whose body names something missing,
+    a view or function of another database, or a computed column that calls a function reading a masked one. So is a call such as `MIS.value(…)` or `S.mis.value(…)`, a column's
+    method, where the column is `mis` or its source is `s` and haruspex can't tell that the database ignores case: give the database's `collation` in the config file, or write
+    both names as declared. The column of a temporary table or a table variable is named by the server's collation, so write that one as declared.
+    So too is `s.mis.value(…)` or `s.mis.STAsText()` where haruspex doesn't know that the type of `mis` has the method: a database `s` may have the function, and
+    `mis.value(…)` may be one of a schema `mis`. It knows the methods of `xml`, `geography`, `geometry` and `hierarchyid`, by their exact names. It doesn't know those of a CLR type of your
+    own, nor the type of a `geography`, `geometry` or `hierarchyid` column of a temporary table, or one that a `CAST` gives a derived table. A system view
+    written in another case, such as `SYS.objects`, is the same: a project may have a schema of that name where case tells names apart. In another
+    database, as in `held.SYS.objects`, that database's collation decides, and isn't known where the project doesn't refer to it. A `FOR JSON` result
+    that holds a value it can't find is unknown as a whole. Add the missing object to the project, or declare `"unmask": true`. A project without a masked column keeps every claim.
+  - **A column of another database's table, written in another case,** where that database's collation tells case apart and this one's doesn't. The old
+    version took `N` for the table's `n`. SQL Server refuses it, or reads an outer query's `N`, of its own type, and so does this version, with or without a masked column.
+  - **An inline function's parameter given a masked column of another type,** and what the function computes from it, claimed what the column
+    can't promise a caller without `UNMASK`: a `char(20)` parameter's fixed length, or JSON that holds it. They claim no more than the mask now, with the same
+    exception, and so does the name column of an `UNPIVOT` that lists a masked column, which was one of the listed names.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.
   - **A column compared in the `ON` of a join inside an `OUTER APPLY`, or on an outer join's optional side,** where the column's own table is outside that side, may be null.
   - **A row an existence guard found, read again** `FOR SYSTEM_TIME AS OF`, with `TABLESAMPLE` or with `READPAST`, may not be there.
@@ -265,6 +290,9 @@ examples of what 0.1.0 does, not all of it:
   - **An XML method's path without `N`** was followed in the schema collection as written, though SQL Server converts it as it does a JSON path:
     `'(/r/Ω)[1]'` was typed never null where the collection requires `Ω`, and SQL Server read `O`. Where the code page isn't known to hold the
     text, nothing is taken from the collection now. Write `N'(/r/Ω)[1]'`.
+  - **An XML method's name in another case**, as in `mis.Value('(/a)[1]', 'int')` over an `xml` column `mis`, was read as the method. SQL Server
+    knows `value`, `query`, `exist` and `nodes` in lower case only, whatever the database's collation, and calls the function `Value` in the schema `mis`. The result now has that
+    function's type. `t.mis.Value(…)` and `@x.Value(…)`, which SQL Server refuses, are unknown.
   - **An XML schema collection written without `N`**, by `CREATE` or `ALTER … ADD`, was read as written, though SQL Server converts it too: an
     enumeration of `Ω` gave `z.enum(["Ω", "ok"])` where SQL Server stores and returns `O`. Where the code page isn't known to hold the text, or
     its XML declaration names an encoding that may change the text, nothing is taken from it now, and a parameter typed by it doesn't
@@ -310,6 +338,13 @@ examples of what 0.1.0 does, not all of it:
   another way, so an edit elsewhere in the file could lose its type. It keeps the type now where both databases take the same JSON, so generated
   code takes an object there, or an array, and no longer a string of JSON: pass the value itself. A key that only one of the two lets be null
   still makes the parameter a string ([decision 0253](decisions/0253-each-key-of-a-parameter-s-json-lists-its-reads.md)).
+- **`check --baseline` compares the type each key of a parameter's JSON is read into**, where before it named the procedure beside "fits" and left the types to be compared by hand. So a
+  check that passed may fail ([HAR6026](diagnostics/HAR6026.md)), with a value that shows the loss: a time that `datetime2(0)` rounds where `datetime2(7)` kept it. A
+  type that can't be shown to keep as much is a warning ([HAR6049](diagnostics/HAR6049.md),
+  [decision 0185](decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md)).
+- **`check --baseline` compares the database's collation** where a parameter is `char` or `varchar`, or a `WITH` column reads a key of its JSON as one, and fails where the code page is another or a
+  UTF-8 one now counts a limited length in bytes. An IR an older haruspex wrote gives no collation, so against one the check warns once that it isn't known
+  ([decision 0254](decisions/0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md)).
 - **A number or a boolean at a key read as short text and as another type**, as `varchar(3)` and, in one branch, `int`, was taken whatever its length, and stored cut to `tru` or
   `1.0` where that branch didn't run. One that neither read keeps is refused now, in the generated function's types too for a boolean. A value that either keeps is
   accepted as before. To send a longer one, make the procedure's column long enough for it

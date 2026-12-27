@@ -385,7 +385,15 @@ internal sealed class SqlProject
         // Each script the locations point into is recorded with its hash, for explain to match a file against before it shows a line.
         var applied = inferred.Then(document => ConfigApplication.Apply(document, config, Procedures, selectedByFile, outputDirectory, declaredDocument, Queries,
                 at => SourceLocation.TryParse(at, out var place) ? ProcedureAt(place) : null))
-            .Select(document => document with { Source = document.Source with { Files = ScriptFiles.Of(document, folderOf) } });
+            .Select(document => document with
+            {
+                // The collation is given only where something a caller sends is held in it, which a comparison asks by the same rule.
+                Source = document.Source with
+                {
+                    Files = ScriptFiles.Of(document, folderOf),
+                    Collation = IrDatabaseCollation.IsNeeded(document) ? model.DefaultCollation : null,
+                },
+            });
         return annotationProblems.Count == 0 && resultsProblems.Count == 0
             ? applied
             : Outcome.Combine(new Succeeded<int>(0, [.. resultsProblems, .. annotationProblems]), applied).Select(both => both.Second);

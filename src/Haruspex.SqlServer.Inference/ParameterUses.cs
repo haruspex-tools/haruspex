@@ -286,7 +286,7 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
     /// </summary>
     private void Calls(TSqlFragment fragment, ReadScope scope)
     {
-        var calls = new CallFinder(fragment);
+        var calls = new CallFinder(fragment, model.Names);
         fragment.Accept(calls);
         foreach (var (name, arguments) in calls.Scalar)
         {
@@ -380,7 +380,7 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
     /// The calls of user functions in a fragment, with their arguments, but none inside a subquery or a nested statement: a
     /// scalar function's call (<c>shop.discount(@total, 0.1)</c>) and a table-valued function read as a source.
     /// </summary>
-    private sealed class CallFinder(TSqlFragment root) : TSqlFragmentVisitor
+    private sealed class CallFinder(TSqlFragment root, NameComparison names) : TSqlFragmentVisitor
     {
         public List<(ObjectName Name, IList<ScalarExpression> Arguments)> Scalar { get; } = [];
 
@@ -396,7 +396,7 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
         /// <summary>A table function's call; a system rowset's, the server's own however it is named, is none of the project's.</summary>
         public override void Visit(SchemaObjectFunctionTableReference node)
         {
-            if (SystemRowsetCall.Called(node.SchemaObject) is null)
+            if (SystemRowsetCall.Called(node.SchemaObject, names) is null)
                 Sources.Add((node.SchemaObject, node.Parameters));
         }
 

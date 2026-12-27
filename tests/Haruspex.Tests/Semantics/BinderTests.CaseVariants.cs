@@ -42,6 +42,27 @@ public partial class BinderTests
         Assert.All(columns, c => Assert.Equal(c.Name, Assert.IsType<TableColumn>(c.Column).Column.Name));
     }
 
+    // Each part is as the source and the column are declared, or nothing here says that the database takes it for them.
+    [Theory]
+    [InlineData("name", "dbo.t", true)]
+    [InlineData("NAME", "dbo.t", false)]
+    [InlineData("t.name", "dbo.t", true)]
+    [InlineData("T.name", "dbo.t", false)]
+    [InlineData("X.name", "dbo.t AS x", false)]
+    [InlineData("X.name", "(SELECT name FROM dbo.t) AS x", false)]
+    [InlineData("x.name", "(SELECT name FROM dbo.t) AS x", true)]
+    [InlineData("dbo.t.name", "dbo.t", true)]
+    [InlineData("DBO.t.name", "dbo.t", false)]
+    [InlineData("dbo.T.name", "dbo.t", false)]
+    [InlineData("dbo.t.NAME", "dbo.t", false)]
+    public void A_column_is_surely_the_one_named_only_where_every_part_of_its_name_is(string written, string source, bool surely)
+    {
+        var sample = new Sample($"SELECT {written} AS v FROM {source};");
+        var column = Columns(((QuerySpecification)((SelectStatement)sample.Statement).QueryExpression).SelectElements[0]).Single();
+
+        Assert.Equal(surely, DefinitionReads.IsSurely(sample.Resolve(written), column, sample.Model));
+    }
+
     [Theory]
     [InlineData("@Total int", "DECLARE @total varchar(10);", "@Total", "@Total|@total")]
     [InlineData("@Total int", "DECLARE @total varchar(10);", "@TOTAL", "@Total|@total")]

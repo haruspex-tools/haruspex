@@ -245,10 +245,19 @@ public sealed partial class Binder
 
     /// <summary>
     /// How a source's column names are compared: by the server's collation for a temporary table's or a table variable's, which
-    /// are tempdb's, and by the database's for every other (observed: A_name_the_database_decides_is_compared_by_its_collations_rules).
+    /// are tempdb's, and by the database's for every other (observed: A_name_the_database_decides_is_compared_by_its_collations_rules),
+    /// which is the other database's for a table of one (observed: Another_databases_columns_are_told_apart_by_its_own_collation).
     /// </summary>
-    private NameComparison NamesOf(BoundSource source) =>
-        source.Target is RelationTarget { Relation: TemporaryTable or TableVariable } ? NameComparison.Server : Model.Names;
+    /// <param name="source">The source.</param>
+    /// <param name="model">The project's model.</param>
+    internal static NameComparison NamesOf(BoundSource source, DatabaseModel model) => source.Target switch
+    {
+        RelationTarget { Relation: TemporaryTable or TableVariable } => NameComparison.Server,
+        TableTarget { Table.Name.Database: { } other } => SystemViews.NamesIn(model, other),
+        _ => model.Names,
+    };
+
+    private NameComparison NamesOf(BoundSource source) => NamesOf(source, Model);
 
     /// <summary>The names of a source's columns, in order; null when they aren't known.</summary>
     private static EquatableArray<string>? ColumnsOf(BoundSource source) => source.Target switch
@@ -420,6 +429,30 @@ public sealed partial class Binder
             FirstTokenIndex = column.FirstTokenIndex,
             LastTokenIndex = column.LastTokenIndex,
             ScriptTokenStream = column.ScriptTokenStream,
+        };
+    }
+
+    /// <summary>
+    /// The column a reference that is no column may be a property of, placed where it is written: <c>t.place</c> of <c>t.place.Lat</c>, which
+    /// the parser gives as a column with a part too many. Null when <paramref name="reference"/> is a column of <paramref name="scope"/>, or has one part.
+    /// </summary>
+    /// <param name="reference">The reference as written.</param>
+    /// <param name="scope">The scope of the query it is read in.</param>
+    public ColumnReferenceExpression? ColumnOfProperty(ColumnReferenceExpression reference, QueryScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        if (reference.MultiPartIdentifier is not { Identifiers.Count: > 1 } written || Resolve(reference, scope) is not Unresolved)
+            return null;
+        var parts = new MultiPartIdentifier();
+        foreach (var part in written.Identifiers.SkipLast(1))
+            parts.Identifiers.Add(part);
+        return new ColumnReferenceExpression
+        {
+            ColumnType = ColumnType.Regular,
+            MultiPartIdentifier = parts,
+            FirstTokenIndex = reference.FirstTokenIndex,
+            LastTokenIndex = reference.LastTokenIndex,
+            ScriptTokenStream = reference.ScriptTokenStream,
         };
     }
 }

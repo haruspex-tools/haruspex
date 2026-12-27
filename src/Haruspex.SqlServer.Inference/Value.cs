@@ -129,7 +129,8 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     public EquatableArray<TextPiece>? Pieces { get; init; }
 
     /// <summary>
-    /// For a value read from a masked column, or computed from one, the column (<c>sales.customer.email</c>): a caller without
+    /// For a value read from a masked column, or computed from one, the column, as a message names it (<c>the masked column sales.customer.email</c>), or what can't be read and is
+    /// taken to be masked (<c>Typer.TakenAsMasked</c>): a caller without
     /// <c>UNMASK</c> receives the mask in its place, so it claims no more than <see cref="Masked"/> leaves. Null for any other
     /// value. A fact of its own, joined as either side's: a value of either a masked or an unmasked column may be the mask. Kept by
     /// <c>with</c>, so that a rule that forgets it can't drop it; <see cref="Typer.Expression"/> also masks whatever an expression
@@ -189,7 +190,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// (observed: <c>Json_computed_from_a_masked_column_is_its_mask_and_not_json</c>); unknown JSON stays the unknown it is. Masking
     /// a masked value changes nothing.
     /// </summary>
-    /// <param name="by">The masked column.</param>
+    /// <param name="by">The masked column, as a message names it.</param>
     /// <param name="at">Where the value is read, for an unknown's location.</param>
     public Value Masked(string by, SourceLocation at)
     {
@@ -198,7 +199,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
             return Why is not null
                 ? this with { MaskedBy = MaskedBy ?? by, Digits = Digits }
                 : new Value(
-                    new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"This JSON is computed from the masked column {by}, so a caller without UNMASK receives its mask in its place, which is not JSON.", at),
+                    new UnknownShape(IrUnknownReason.JsonShapeUnknown, $"This JSON is computed from {by}, so a caller without UNMASK receives its mask in its place, which is not JSON.", at),
                     NullableBecause,
                     IsLiveJson: true)
                 {

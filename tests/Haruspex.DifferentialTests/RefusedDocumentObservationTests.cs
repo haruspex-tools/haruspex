@@ -1,10 +1,14 @@
+using Haruspex.DifferentialTests.Server;
+
 namespace Haruspex.DifferentialTests;
 
-// What SQL Server refuses at CREATE for a FOR XML AUTO or FOR JSON that is a value or a relation: AUTO over no table (6800, 13600), a
-// FOR JSON column without a name (13605) and PATH names that are no path (13603) or share a key (13601); that a statement's own
-// document is checked only when it runs; and the order beside other refusals. ForQueries, JsonPathKeys and HAR2109 for them
-// (RefusedObjectTests.ForClauses). Each at the lowest level that has what it uses, and at 160 and 170.
-public partial class BindingObservationTests
+/// <summary>
+/// What SQL Server refuses at CREATE for a FOR XML AUTO or FOR JSON that is a value or a relation: AUTO over no table (6800, 13600), a
+/// FOR JSON column without a name (13605) and PATH names that are no path (13603) or share a key (13601); that a statement's own
+/// document is checked only when it runs; and the order beside other refusals. ForQueries, JsonPathKeys and HAR2109 for them
+/// (RefusedObjectTests.ForClauses). Each at the lowest level that has what it uses, and at 160 and 170.
+/// </summary>
+public partial class RefusedDocumentObservationTests(SqlServerFixture server) : NewDatabaseObservations(server)
 {
     private static readonly int[] DocumentLevels = [100, 160, 170];
 

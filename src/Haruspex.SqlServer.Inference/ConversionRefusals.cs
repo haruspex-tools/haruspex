@@ -125,44 +125,47 @@ internal sealed class ConversionRefusals(OperandTypes types, Binder binder, int?
     /// </summary>
     /// <param name="values">What gives the values, which places the refusal.</param>
     /// <param name="given">Their types, in order, or null where they aren't known.</param>
-    /// <param name="into">The table written.</param>
-    /// <param name="columns">The columns named, or none for every one the table takes.</param>
+    /// <param name="written">The columns it stores them in (<see cref="WrittenColumns"/>), or null where they aren't known.</param>
+    /// <param name="columns">The columns named, or none.</param>
     /// <param name="source">What the values are of, such as <c>the INSERT's value</c>.</param>
     /// <param name="storedBy">The write, or null for an <c>OUTPUT INTO</c>, which comes after it.</param>
     /// <param name="found">What is found so far.</param>
-    public void Stored(TSqlFragment values, IReadOnlyList<OperandType?>? given, ITable? into, IList<ColumnReferenceExpression> columns, string source, DataModificationSpecification? storedBy, List<PlacedRefusal> found)
+    public void Stored(TSqlFragment values, IReadOnlyList<OperandType?>? given, IReadOnlyList<StoredColumn>? written, IList<ColumnReferenceExpression> columns, string source, DataModificationSpecification? storedBy, List<PlacedRefusal> found)
     {
-        if (into is null || given is null || Written(into, columns) is not { } written || written.Count != given.Count)
+        if (given is null || written is null || written.Count != given.Count)
             return;
-        var stored = Storable(written).TakeWhile(c => !c.IsIdentity || into is not DeclaredTable).Zip(given).ToList();
+        var stored = Storable(written).TakeWhile(c => !c.Column.IsIdentity || c.Table is not DeclaredTable).Zip(given).ToList();
         for (var i = 0; i < stored.Count; i++)
         {
             // Placed where the list names the column, so that one named again later (264, Walker.RefusalsAtCreate) comes after it.
             var ((column, value), offset) = (stored[i], End(i < columns.Count ? columns[i] : values));
-            if (Taken(values, $"{source} for {column.Name}", value, types.Of(into, column), found, storedBy, offset))
+            if (Taken(values, $"{source} for {column.Name}", value, types.Of(column.Table, column.Column), found, storedBy, offset))
                 return;
         }
     }
 
     /// <summary>Adds the refusal of the first of an UPDATE's or a MERGE's <c>SET</c> clauses whose column can't take its value, as an INSERT's columns are gone through.</summary>
     /// <param name="clauses">The clauses.</param>
-    /// <param name="into">The table written.</param>
+    /// <param name="written">The columns the clauses with both a column and a value set (<see cref="WrittenColumns"/>), or null where they aren't known.</param>
     /// <param name="scope">Where the values are read.</param>
     /// <param name="storedBy">The write.</param>
     /// <param name="found">What is found so far.</param>
-    public void Stored(IEnumerable<SetClause> clauses, ITable? into, CreateScope scope, DataModificationSpecification storedBy, List<PlacedRefusal> found)
+    public void Stored(IEnumerable<SetClause> clauses, IReadOnlyList<StoredColumn>? written, CreateScope scope, DataModificationSpecification storedBy, List<PlacedRefusal> found)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        var setting = clauses.OfType<AssignmentSetClause>().Where(c => c is { Column: not null, NewValue: not null }).ToList();
-        if (into is null || Written(into, [.. setting.Select(c => c.Column)]) is not { } written)
+        if (written is null)
             return;
-        foreach (var (column, clause) in Storable(written).TakeWhile(c => !c.IsIdentity).Zip(setting))
+        foreach (var (column, clause) in Storable(written).TakeWhile(c => !c.Column.IsIdentity).Zip(Setting(clauses)))
         {
-            var target = types.Of(into, column);
+            var target = types.Of(column.Table, column.Column);
             if (Taken(clause, Text(clause), Assigned(clause.AssignmentKind, target, scope.TypeOf(clause.NewValue), clause.Column, clause.NewValue, clause), target, found, storedBy))
                 return;
         }
     }
+
+    /// <summary>The clauses of a <c>SET</c> that store a value in a column.</summary>
+    /// <param name="clauses">The clauses.</param>
+    public static IReadOnlyList<AssignmentSetClause> Setting(IEnumerable<SetClause> clauses) => [.. clauses.OfType<AssignmentSetClause>().Where(c => c is { Column: not null, NewValue: not null })];
 
     /// <summary>Adds the refusal of a <c>SET</c> clause that sets a variable alone.</summary>
     /// <param name="clause">The clause.</param>
@@ -229,20 +232,11 @@ internal sealed class ConversionRefusals(OperandTypes types, Binder binder, int?
     private static ModuleRefusal Why(string what, ImplicitConversion refused, string remedy) =>
         new($"{what} converts {refused.From.Text} to {refused.To.Text} implicitly, which SQL Server refuses (error {refused.Error})", remedy);
 
-    /// <summary>The columns a write names, or those it writes where it names none; null where one isn't there, or which they are isn't known.</summary>
-    private static List<Column>? Written(ITable into, IList<ColumnReferenceExpression> columns)
-    {
-        if (columns.Count == 0)
-            return into.IsGraph || into.Columns.Any(c => c.IsHidden || c.IsColumnSet) ? null : [.. into.Columns.Where(c => !c.IsComputed && !c.IsIdentity)];
-        var written = columns.Select(c => Binder.AssignedColumn(into, c)).OfType<Column>().ToList();
-        return written.Count == columns.Count ? written : null;
-    }
-
     /// <summary>The columns up to the first the server refuses to write, or that it writes again.</summary>
-    private IEnumerable<Column> Storable(IEnumerable<Column> columns)
+    private IEnumerable<StoredColumn> Storable(IEnumerable<StoredColumn> columns)
     {
         var before = new HashSet<Column>(ReferenceEqualityComparer.Instance);
-        return columns.TakeWhile(c => !c.IsComputed && types.Of(c.Type)?.Type?.Type != BuiltInType.Timestamp && before.Add(c));
+        return columns.TakeWhile(c => !c.Column.IsComputed && types.Of(c.Column.Type)?.Type?.Type != BuiltInType.Timestamp && before.Add(c.Column));
     }
 
     private static int End(TSqlFragment fragment) => fragment.StartOffset + fragment.FragmentLength;

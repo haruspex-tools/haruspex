@@ -193,14 +193,43 @@ public class OtherSpellingTests
     [InlineData("Latin1_General_100_CS_AS", "[A]", "has columns named a and A, which SQL Server refuses if it takes the names for one")]
     [InlineData("Latin1_General_100_CI_AS", "[A]", "has columns named a and A, which SQL Server refuses if it takes the names for one")]
     [InlineData("Latin1_General_100_CS_AS", "[á]", "has columns named a and á, which SQL Server refuses if it takes the names for one")]
-    [InlineData("Latin1_General_100_CS_AS", "[a]", "has two columns named a, which SQL Server refuses (2705)")]
-    public void Select_into_a_temporary_table_is_refused_only_where_two_names_surely_are_one(string collation, string second, string why)
+    public void Select_into_a_temporary_table_is_unknown_where_two_names_may_be_one(string collation, string second, string why)
     {
         var document = InferProcedure.InferUnder(collation, "dbo.p", ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT 1 AS a, 2 AS {second} INTO #t; SELECT a FROM #t;"));
 
         var unknown = Assert.Single(document.Unknowns);
         Assert.Equal(IrUnknownReason.Refused, unknown.Reason);
         Assert.Contains(why, unknown.Detail, StringComparison.Ordinal);
+    }
+
+    /// <summary>Every call fails before it sends anything (observed: A_temporary_table_made_with_a_column_twice_fails_every_call_before_it_sends_anything_reached_or_not).</summary>
+    [Theory]
+    [InlineData("SELECT 1 AS a, 2 AS [a] INTO #t; SELECT a FROM #t;")]
+    [InlineData("CREATE TABLE #q (a int, a int); SELECT 5 AS z;")]
+    [InlineData("SELECT 4 AS y; CREATE TABLE #q (a int, a int); SELECT 5 AS z;")]
+    public void No_result_is_listed_where_a_temporary_table_is_made_with_two_names_that_surely_are_one(string body)
+    {
+        var document = InferProcedure.InferUnder("Latin1_General_100_CS_AS", "dbo.p", ("p.sql", $"CREATE PROCEDURE dbo.p AS {body}"));
+
+        Assert.Empty(document.Unknowns);
+        Assert.Equal(0, Assert.Single(document.Objects).Results?.Count);
+    }
+
+    [Fact]
+    public void A_caller_that_catches_a_temporary_table_made_with_a_column_twice_has_its_catch_s_result()
+    {
+        var document = InferProcedure.InferUnder("Latin1_General_100_CS_AS", "dbo.p", ("q.sql", "CREATE PROCEDURE dbo.q AS CREATE TABLE #q (a int, a int); SELECT 5 AS z;"), ("p.sql", "CREATE PROCEDURE dbo.p AS BEGIN TRY EXEC dbo.q; END TRY BEGIN CATCH SELECT 7 AS caught; END CATCH;"));
+
+        Assert.Equal("caught", Assert.Single(Fields(document)).Name);
+    }
+
+    /// <summary>The columns' own names differ, though both are written $node_id.</summary>
+    [Fact]
+    public void A_result_after_two_node_tables_ids_are_put_in_one_temporary_table_is_listed()
+    {
+        var document = InferProcedure.InferUnder("Latin1_General_100_CS_AS", "dbo.p", ("t.sql", "CREATE TABLE dbo.x (id int NOT NULL) AS NODE; CREATE TABLE dbo.y (id int NOT NULL) AS NODE;"), ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT x.$node_id, y.$node_id INTO #q FROM dbo.x AS x CROSS JOIN dbo.y AS y; SELECT 5 AS z;"));
+
+        Assert.Equal("z", Assert.Single(Fields(document)).Name);
     }
 
     [Theory]

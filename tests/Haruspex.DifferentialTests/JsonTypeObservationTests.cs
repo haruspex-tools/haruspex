@@ -183,6 +183,93 @@ public class JsonTypeObservationTests(SqlServerFixture server)
         }
     }
 
+    /// <summary>The choices of a <c>json</c> value and the column <c>o.v</c>, each way round where the server takes both.</summary>
+    private static readonly string[] Choices =
+    [
+        "CASE WHEN t.id < 2 THEN t.j ELSE o.v END", "CASE WHEN t.id < 2 THEN o.v ELSE t.j END", "IIF(t.id < 2, t.j, o.v)", "CHOOSE(t.id, t.j, o.v)", "CHOOSE(t.id, o.v, t.j)",
+        "COALESCE(t.jn, o.v)", "COALESCE(o.v, t.j)", "ISNULL(t.jn, o.v)", "ISNULL(CAST(NULL AS json), o.v)", "CASE WHEN 1 = 2 THEN t.j ELSE o.v END", "json_query(CASE WHEN t.id < 2 THEN t.j ELSE o.v END)",
+        "(SELECT STRING_AGG(CAST(d.v AS nvarchar(max)), N'') FROM (SELECT t.j AS v UNION ALL SELECT o.v) AS d)",
+    ];
+
+    /// <summary>The choices but the last, whose value is of a UNION ALL and is read as text.</summary>
+    private static IEnumerable<string> Expressions => Choices.SkipLast(1);
+
+    [Fact]
+    public async Task Text_of_any_type_or_a_vector_beside_json_is_converted_to_json_whichever_comes_first()
+    {
+        var (database, session) = await OpenAsync();
+        await using var both = database;
+        await using var open = session;
+        await Answer(session, "CREATE TYPE dbo.words FROM nvarchar(30);");
+        string[] types = ["char(30)", "varchar(30)", "varchar(max)", "nchar(30)", "nvarchar(30)", "nvarchar(max)", "dbo.words", "vector(2)"];
+        foreach (var (type, i) in types.Select((t, i) => (t, i)))
+            await Answer(session, $"CREATE TABLE dbo.o{i} (v {type} NULL); INSERT dbo.o{i} VALUES ('[1,2]');");
+
+        foreach (var level in Levels)
+        {
+            await Answer(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
+            foreach (var (type, i) in types.Select((t, i) => (t, i)))
+            {
+                string Made(string expression) => TypeOf(expression).Replace("FROM dbo.t AS t;", $"FROM dbo.t AS t CROSS JOIN dbo.o{i} AS o;", StringComparison.Ordinal);
+                foreach (var choice in Expressions.Concat(["(SELECT TOP (1) d.v FROM (SELECT t.j AS v UNION ALL SELECT o.v) AS d)", "(SELECT TOP (1) d.v FROM (SELECT o.v UNION ALL SELECT t.j) AS d)"]))
+                {
+                    // OPENJSON's type is 4 for an array and 5 for an object; 1 is a string, which JSON held as text would be.
+                    var kinds = await Answer(session, $"SELECT STRING_AGG(k.[type], ',') FROM dbo.t AS t CROSS JOIN dbo.o{i} AS o CROSS APPLY OPENJSON(CAST(json_object('x': {choice}) AS nvarchar(max))) AS k;");
+                    Assert.Equal((level, type, choice, true), (level, type, choice, kinds is "4,4" or "4,5" or "5,4" or "5,5"));
+                    Assert.Equal((level, type, choice, "json max"), (level, type, choice, await Answer(session, Made(choice))));
+                    Assert.Equal((level, type, choice, "int"), (level, type, choice, await Answer(session, Made($"DATALENGTH({choice})"))));
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Text_that_is_not_json_beside_json_is_an_error_whatever_reads_it_and_never_null()
+    {
+        var (database, session) = await OpenAsync();
+        await using var both = database;
+        await using var open = session;
+        string[] texts = ["N'zz'", "N''", "N'5'", "N'null'", "N'\"a\"'"];
+        foreach (var (text, i) in texts.Select((t, i) => (t, i)))
+            await Answer(session, $"CREATE TABLE dbo.o{i} (v nvarchar(max) NULL); INSERT dbo.o{i} VALUES ({text});");
+
+        string[] reads = ["{0}", "json_object('x': {0})", "(SELECT {0} AS x FOR JSON PATH)", "TRY_CAST({0} AS json)", "TRY_CAST({0} AS nvarchar(max))", "json_query({0})", "DATALENGTH({0})"];
+        foreach (var level in Levels)
+        {
+            await Answer(session, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};");
+            foreach (var options in (string[])["ON", "OFF"])
+            {
+                await Answer(session, $"SET ANSI_WARNINGS {options}; SET ARITHABORT {options};");
+                foreach (var (text, i) in texts.Select((t, i) => (t, i)))
+                {
+                    // One text is read in every way, and the others as they are.
+                    foreach (var value in Expressions.SelectMany(c => (i == 0 ? reads : reads[..1]).Select(r => r.Replace("{0}", c, StringComparison.Ordinal))).Append(Choices[^1]))
+                    {
+                        var error = await Record.ExceptionAsync(() => Answer(session, $"SELECT MAX(CAST(z.v AS nvarchar(max))) FROM (SELECT {value} AS v FROM dbo.t AS t CROSS JOIN dbo.o{i} AS o) AS z;"));
+                        Assert.Equal((level, options, text, value, 13609), (level, options, text, value, (error as SqlException)?.Number));
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Any_other_type_beside_json_is_refused_and_so_is_isnull_of_text_and_json()
+    {
+        var (database, session) = await OpenAsync();
+        await using var both = database;
+        await using var open = session;
+
+        foreach (var type in (string[])["int", "bit", "float", "date", "uniqueidentifier", "varbinary(30)", "varbinary(max)", "text", "ntext", "image", "xml", "sql_variant", "hierarchyid", "geography"])
+        {
+            await Answer(session, $"DROP TABLE IF EXISTS dbo.o; CREATE TABLE dbo.o (v {type} NULL);");
+            foreach (var choice in Choices)
+                Assert.Equal((type, choice, 206), (type, choice, (await Assert.ThrowsAsync<SqlException>(() => Answer(session, $"SELECT {choice} AS v FROM dbo.t AS t CROSS JOIN dbo.o AS o;"))).Number));
+        }
+
+        Assert.Equal(257, (await Assert.ThrowsAsync<SqlException>(() => Answer(session, "SELECT ISNULL(t.c, t.j) FROM dbo.t AS t;"))).Number);
+    }
+
     [Fact]
     public async Task A_path_to_an_item_that_closes_up_over_a_null_finds_the_one_after_it()
     {

@@ -247,7 +247,23 @@ the differential tests hold every fixture's IR to the masks (`tests/fixtures/fit
   (`Typer.MaskedIfFrom`), whatever rule typed it: `rating + 1`, `CAST(code AS char(6))`, `COUNT(rating)`, and a `CASE` that may
   give a masked value, in every branch (`An_expression_computed_from_a_masked_column_is_masked_as_a_whole`). A condition is read
   as a proof, not typed as a value, so what it chooses is not masked
-  (`A_condition_on_a_masked_column_leaves_the_value_it_chooses_unmasked`).
+  (`A_condition_on_a_masked_column_leaves_the_value_it_chooses_unmasked`). `COLLATE` keeps the mask
+  (`Collate_keeps_the_mask`).
+- **An argument its rule doesn't read** masks the result too, since the server masks a call for a mask on any argument: what
+  `COUNT` counts, the second argument of `ISNULL` over JSON never NULL, a key of `JSON_OBJECT` or `JSON_OBJECTAGG`, a function's argument, and any
+  argument of a call that isn't modelled (`A_call_is_masked_by_any_argument`). So does the value a method or a property is read from
+  (`A_method_or_property_is_masked_by_the_value_it_is_read_from_and_by_its_arguments`) and a column named by `sql:column` in the path of XML's `value()` or `query()`, wherever
+  it stands there; the server masks nothing for one in a predicate, so that claims less (`A_column_an_xml_method_s_path_names_masks_what_it_gives`). A kind of expression the rule doesn't name has
+  every expression beneath it for operands.
+- **What isn't found is taken to be masked** where the source has any masked column (`Typer.TakenAsMasked`): a column that can't be resolved, one of a relation whose columns
+  aren't known, a function that isn't there, a view or function whose body names a missing table or function, a subquery that isn't modelled, and a column that an
+  XQuery path names in any way but the plain one (`What_is_not_read_may_be_masked`). A temporary table, a table variable and the system's views are left out. What a definition reads is
+  proven to hold no mask, or taken to be masked (`DefinitionReads`, in Semantics). Where the source
+  has no masked column, it is taken to be missing none (decision 0118). Each is read for its mask alone, by a typer that records nothing and
+  enters no body (`Typer.UnreadMask`), so no warning, unknown or dependency comes of it. What only chooses, compares, orders or
+  partitions doesn't mask (`What_only_chooses_or_orders_does_not_mask_the_result`). A user's function the server inlines, from level 150, is masked only where its result comes
+  from the argument, and is taken to be masked at every level, which claims less
+  (`A_users_function_is_masked_by_its_argument_as_the_level_inlines_it`).
 - **A set operation's column** is masked in every row when one query's is (`A_set_operation_s_column_is_masked_when_one_query_s_is`).
 - **A view, a derived table, a CTE and a procedure's caller** pass a mask on, since the value carries it
   (`A_view_a_procedure_and_their_callers_pass_the_mask_on`).
@@ -257,7 +273,11 @@ the differential tests hold every fixture's IR to the masks (`tests/fixtures/fit
 - **A rowset function given a masked argument**, built-in (`STRING_SPLIT`, `OPENJSON`, `GENERATE_SERIES`) or multi-statement,
   returns every column of every row as its mask, a literal of its body and `STRING_SPLIT`'s ordinal included, so each is masked
   (`Typer.MaskedByArguments`; `A_rowset_function_given_a_masked_argument_returns_every_column_as_its_mask`). An inline function
-  is inlined, so only what its query computes from the argument is masked, which the parameter's value carries.
+  is inlined, so only what its query computes from the argument is masked, which the parameter's value carries, whatever type the
+  argument is converted to (`An_inline_functions_parameter_holds_its_arguments_mask_whatever_it_is_converted_to`).
+- **`UNPIVOT`'s value and name columns** are masked in every row when any column it lists is, though the name comes from no value
+  (`Unpivot_masks_its_value_and_its_name_when_one_listed_column_is_masked`). `PIVOT` masks what its aggregate computes, as any aggregate, and
+  not by the column it spreads (`Pivot_is_masked_by_what_it_aggregates_and_not_by_what_it_spreads`).
 - **JSON computed from a masked column** is its mask, which is not JSON, so it is unknown, and a rowset's column of it claims no
   text of JSON. A top-level `FOR JSON` that nests it, or any masked value of unknown shape (`json_query` of a masked string is
   one), is written with the mask in place, unquoted, so its text is not JSON and the procedure's results can't be listed
@@ -338,8 +358,11 @@ table's or a table variable's when the body is compiled, so the module is not cr
 anywhere in the body, reached or not, and warned of where that is sure (`Walker.RefusalsAtCreate`, in its place in the server's
 order through `ModuleRefusals`, "Objects the server refuses to create"); a
 temporary table's when the statement runs, so every call that reaches it fails there, and the walk's path ends at it
-(`Walker.FailsWhenRun`). A temporary table's string column has tempdb's collation or its query's, which the project doesn't give,
-so the variable is unknown unless the column is declared with the database's (`COLLATE DATABASE_DEFAULT`). A MERGE refuses both
+(`Walker.FailsWhenRun`), as it does where a list names a temporary table's column twice. A call that reaches the write sends the results before it and then the error, and one that misses it ends well, so
+no result is listed for a path that reaches it because no such call ends well, not because none is sent. The path ends too where
+a temporary table is made with two columns of one name (2705, `Walker.MakesTwice`), though the server fails every call of such a procedure, reached or not: decision
+0234 records the gap. A temporary table's string
+column has tempdb's collation or its query's, which the project doesn't give, so the variable is unknown unless the column is declared with the database's (`COLLATE DATABASE_DEFAULT`). A MERGE refuses both
 forms when it is compiled (10723). A SET list that sets one column twice is refused the same way (264), whichever form sets it
 (`Walker.SetTwice`; [decision
 0227](../../docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)), and so is a column
@@ -797,9 +820,10 @@ refuses the module at CREATE. So the warning says:
 | A column of a temporary table the module creates on every path before the statement | When the statement runs; never, if it never runs |
 | A column of a caller's temporary table, seen through one caller (the module creating it only after the statement, if at all) | When that caller calls it; a caller whose table has the column runs it |
 | A column of a temporary table the module creates before the statement only in a branch, or in a loop around it | Nothing is said: it may be the module's or a caller's |
-| A statement that also names a temporary table, a synonym, a table or function the project lacks, or a view or function SQL Server may not have created (one with a column it can't find, one HAR2109 says it refuses, one naming a table that may not be there, or a scalar or multi-statement function naming any column, whose body isn't all read; an unknown alone is no reason) | At CREATE, or when the statement runs: the order is not modelled, and a table outside the project may be there. The message names the first such table in the order the server binds them |
+| A statement that also names a temporary table, a synonym, a table or function the project lacks, a table SQL Server doesn't surely create (`CreatedModules`, [decision 0260](../../docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)), or a view or function it may not have created (one with a column it can't find, one HAR2109 says it refuses, one naming a table that may not be there, or a scalar or multi-statement function naming any column, whose body isn't all read; an unknown alone is no reason) | At CREATE, or when the statement runs: the order is not modelled, and a table outside the project may be there. The message names each such object, as any of them may be the one that isn't there |
 | A query file | Before any of it runs, as `sp_executesql` compiles it whole; a deferred statement when it runs |
 | A module that names a type, an XML schema collection or a linked server the project lacks, anywhere (`StatementNames.Refusing`) | Nothing is said: SQL Server refuses the module for that, and may not give the column's error |
+| A module that names a type of the project SQL Server doesn't surely create, anywhere (`Binder.TypesInDoubt`) | At CREATE, for the column or for that (2715). Nothing is said where the statement also names an object that may not be there |
 | A statement over a temporary table that also names another object that may not be there | Nothing is said: it may fail for that object when it runs |
 
 ## CTEs
@@ -838,7 +862,7 @@ or not anything reads it ([decision 0225](../../docs/decisions/0225-an-object-sq
 `RefusedObjects`). The refusals are `ModuleRefusal`'s checks, in the order the server reports them where several apply: a `WITH`
 that names a CTE twice in any body (239); then, for a view or inline function, a column list of another length than the query
 (8158, 8159), a name twice in it (8156), two columns of one name (4506) and a column without one (4511 in a view, 4514 in an
-inline function), each observed at compatibility 160 and 170 (`BindingObservationTests.RefusedObjects.cs`). The warning names the
+inline function), each observed at compatibility 160 and 170 (`RefusedObjectObservationTests.cs`). The warning names the
 error and what creates the object, and what reads a view or inline function refused for its columns takes the same reason
 (`Typer.NotCreated`). A pair of names the collation only may take for one is no sure refusal, and gets no warning.
 
@@ -861,12 +885,13 @@ A derived table, CTE or `VALUES` list whose columns aren't each named once, or w
 in every kind, as does a construct the declared level refuses at `CREATE`
 ([decision 0232](../../docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)): a column
 without a name (8155), a name twice (8156), a column list of another length (8158, 8159) and rows of different lengths (10709),
-observed at compatibility 160 and 170 (`BindingObservationTests.RefusedDerivedTables.cs`). A `FOR JSON` or `FOR XML AUTO` that is a value or a
+observed at compatibility 160 and 170 (`RefusedDerivedTableObservationTests.cs`). A `FOR JSON` or `FOR XML AUTO` that is a value or a
 relation, or a view's or inline function's own, is refused for its names (13605, 13603, 13601) or for reading no table (13600, 6800),
 after what its query holds and before its relation's columns; a statement's own is checked only when it runs, but for
-`FOR XML AUTO, TYPE` (`ForQueries`, `BindingObservationTests.RefusedDocuments.cs`). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
+`FOR XML …, TYPE` (`ForQueries`, `RefusedDocumentObservationTests.cs`). In the same places `DocumentRefusals` checks the columns a `FOR XML`
+writes its document from (6801, 6809, 6810, 6829, 6851, 6852, 6864; `XmlPathElements` for `PATH`, `RefusedXmlDocumentObservationTests`). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
 `FOR JSON` on a query of a set operation (1086, `SetOperationFor`), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`), a minus before a string, binary or ODBC literal
-(403, `SignedLiteral`) and a
+(403, `SignedLiteral`), `FOR XML` or `FOR JSON` on a cursor's query or a `SELECT INTO` (6819 and 13602, `DocumentForRows`) and a
 `FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`), comes first, in
 the text's order (`ModuleRefusals`;
 [decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)); such a refusal is sure whatever the
@@ -894,6 +919,10 @@ place, is held to the server's answer (`RefusedConversionObservationTests`).
 `CastRefusals` finds a `CAST` or `CONVERT` between types that don't convert (529), `ArgumentRefusals` a built-in function's argument of a type it
 doesn't take (8116 and others; `ArgumentTypes`), and `ComparedRefusals` a type such as `xml` in a `DISTINCT`, `ORDER BY` or set operation (421, 305 and others). [Decision 0235](../../docs/decisions/0235-an-expression-sql-server-refuses-for-its-type-refuses-its-module.md)
 lists where the table is silent and the known gaps, where a refused module is still typed: a type haruspex doesn't know, a constant that can't be converted and others.
+
+`CollationRefusals` finds two strings whose collations conflict where they are compared (468) or combined (457), and what reads a string left without one (451, 4191, 446, 456), from each string's collation and how
+firmly it holds to it (`OperandCollations`, `CollationMeeting`; [decision 0257](../../docs/decisions/0257-strings-whose-collations-conflict-refuse-their-module.md),
+observed: `RefusedCollationObservationTests`).
 
 `ClauseRefusals` is given whole clauses: a `TOP`, `OFFSET` or `FETCH` of anything but a whole number, or of a column of its own query (1060, 10743, 4115), an `ORDER BY` of a
 constant, a variable or a position that isn't there (408, 1008, 108), a `SELECT … INTO` with a column without a name (1038), and a table variable or a function's table with a
@@ -1932,8 +1961,8 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   (`Case_iif_choose_and_coalesce_over_json_are_text_unless_the_server_folds_them_to_one_branch`). Where it stands decides what
   folds ([decision 0179](../../docs/decisions/0179-a-case-over-json-is-typed-where-it-nests-as-one-thing-in-that-place.md);
   "What the server folds" below). That is JSON held as text: one result of the type `json` makes the whole `json` ("The type of JSON", below), so
-  a CASE or IIF with a result of that type is live JSON of what its results hold wherever it nests, where each is JSON or NULL, and unknown
-  where another may not be JSON, or where a result only may be of that type; returned as rows, or where only its text is read, it is text.
+  a CASE, IIF or CHOOSE with a result of that type is live JSON wherever it nests, of what its results hold where that is known, and a CASE or IIF is unknown
+  where a result only may be of that type; returned as rows, or where only its text is read, it is text where what it holds is known.
   Otherwise one with a result of `nvarchar(max)` JSON built here is typed in four places:
   - **Anywhere**, as JSON text of what its results hold, when every condition compares a table's stored column with a literal
     other than NULL, or tests one for NULL, and the last result is absent, NULL, a string literal or `json_query` of one.
@@ -2011,7 +2040,7 @@ JSON text keeps the type of the expression that gave it (`JsonTextShape.Text`), 
 Where one result of an expression is JSON, SQL Server may take the expression for JSON and write whatever text a row gives into a document
 as it is, with no error: `JSON_OBJECT('a': ISNULL(JSON_QUERY(c.j), 'abc'))` gives `{"a":abc}` (`RawJsonObservationTests`). The document isn't
 JSON then. That is JSON held as text; beside a value of the type `json` it converts the other text to `json`, which fails where
-it isn't JSON (13609). Whether a value of unknown type is the one or the other isn't told apart here, so the reason says what
+it isn't JSON (13609), so a value surely of that type is JSON ("The type of JSON", below). Whether any other value of unknown type is the one or the other isn't told apart here, so the reason says what
 holds for both: a string is written by a cast to `nvarchar(max)` and `+ ''` together, since the cast alone may leave JSON held
 as text as it was and `+ ''` alone is refused for `json` (402)
 (`The_advice_for_a_document_holds_for_json_held_as_text_and_for_the_type_json`). So a document is claimed as JSON only where no
@@ -2081,7 +2110,7 @@ observed in each position before it was typed (`CaseObservationTests`):
   (`Assigned_to_a_variable_coalesce_and_case_over_json_are_the_same_text_whether_or_not_the_server_folds_them`), so
   `DECLARE @ids nvarchar(max) = COALESCE((SELECT json_arrayagg(…) …), json_array())` holds the aggregate's array or the empty
   one ("JSON built here, traced" below).
-- **`ISNULL` keeps its first argument's JSON**: over live JSON it nests as JSON, and its fallback is written into the JSON as
+- **`ISNULL` keeps its first argument's JSON** where that is held as text (of the type `json`, it converts its fallback: "The type of JSON", below): over live JSON it nests as JSON, and its fallback is written into the JSON as
   it is, unchecked (`Isnull_writes_its_fallback_into_the_json_as_it_is`): `'[]'` the empty array (so the array may have no
   items), `'{}'` the empty object (a union), any other literal that is a JSON document its exact shape
   (`'[1]'` is `[1]`, observed in `Under_json_query_coalesce_case_and_isnull_with_a_json_literal_give_the_json_of_the_branch_taken`),
@@ -2653,7 +2682,8 @@ star) and everything the query proves of it: a `WHERE`, an outer join's optional
   them under one key by the rule it keys columns without a name by (`MssqlDriverObservationTests.UnnamedColumns.cs`): an array of
   both, unless the first is NULL, which the second then overwrites; names that differ in case stay two keys. So a rowset with a repeated name is `duplicate-column`, naming it.
   `FOR JSON` refuses them when the procedure runs (13601, `For_json_refuses_two_columns_of_one_name`), and a derived table, a
-  CTE, a `VALUES` list (8156), `OPENXML` (492) and `SELECT … INTO` (2705) refuse them too, so each of those is unknown.
+  CTE, a `VALUES` list (8156), `OPENXML` (492) and `SELECT … INTO` (2705) refuse them too, so each of those is unknown; in a
+  procedure, a temporary table whose select list writes the name twice ends the walk's path instead (`Walker.MakesTwice`).
   Whether `a` and `A` are one name is the database's collation's to say, and for a temporary table the server's
   (`NameCollationObservationTests`): where they surely are two, both are given; where it isn't known, the relation is unknown and
   the reason says so (`Typer.NotDistinct`). `OPENJSON … WITH` alone accepts two columns of one name: it gives both, and a name reads
@@ -3101,6 +3131,14 @@ rule does, which claims neither. No level from 130 to 170 differs, and SQL Serve
 | `LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE` | as their first argument is |
 | a vector, a graph table's id | no |
 
+So each of those with a result of the type `json` is live JSON of what all its results hold, joined (`Typer.OfOneTypeJson`), and NULL only where one of them is.
+A string of any type beside it, an alias of one or a vector is converted to `json`, whichever comes first
+(`Text_of_any_type_or_a_vector_beside_json_is_converted_to_json_whichever_comes_first`), and text that isn't JSON fails the call (13609): it is never
+NULL, under `TRY_CAST` or with `ANSI_WARNINGS` off, and never written as it is
+(`Text_that_is_not_json_beside_json_is_an_error_whatever_reads_it_and_never_null`). So beside text the whole is still JSON, and only what it holds is not known
+([decision 0252](../../docs/decisions/0252-text-beside-a-value-of-the-type-json-is-json.md)). Any other type is refused (206), and so is `ISNULL` of a string and `json` (257)
+(`Any_other_type_beside_json_is_refused_and_so_is_isnull_of_text_and_json`).
+
 `json_array` of the type `json` leaves out a `float`, a `real` or a `sql_variant` holding one past the range `json` writes, under
 `NULL ON NULL` too, with the caller's `ANSI_WARNINGS` and `ARITHABORT` off
 (`A_number_past_the_range_of_json_is_left_out_of_what_is_of_the_type_json`). So unless one of the two is declared on, an array given such a
@@ -3110,10 +3148,6 @@ value, or one whose type isn't known, is an array of the values' types and not a
 document it can't write out (13643, which may end the connection), and `json_value`, `json_query` and `json_path_exists` find no key after the number.
 `json_modify` that takes the number's key out gives the document without them. So each key after such a number may be left out too. That was observed
 by hand at levels 130 to 170 on a server used for nothing else, and no test runs it, since a test may share its server.
-
-So a CASE, an IIF, a COALESCE and a `UNION ALL` with a result of the type `json` are live JSON of what all their results hold, joined, where each result is
-JSON or NULL (`Typer.OfOneTypeJson`). Text beside it that may not be JSON is converted to `json` or fails (13609), which is not modelled yet, and nor is
-`CHOOSE`.
 
 A value of unknown shape says nothing of its type here, since a rule may hand back its operand's; its expression's own type is asked for instead
 (`OperandTypes`), and its document's for `json_query` and `json_modify`.
@@ -3868,7 +3902,9 @@ unit tests are `XmlTests`, `XmlExpressionTests` and `XmlSchemaTests`, and the fi
   (`p.spec.value(…)`); `spec.value(…)` is the column's method when `spec` is a column in scope, and the server refuses it as
   ambiguous (327) when a function `spec.value` exists too
   (`A_method_of_a_column_named_as_a_schema_with_a_function_of_that_name_is_refused_as_ambiguous`, `Typer.XmlMethodCall`). Both
-  arguments must be literals (`Xml_methods_take_only_literal_arguments`); a method's name is read through `XmlMethods`.
+  arguments must be literals (`Xml_methods_take_only_literal_arguments`). A method's name is read through `XmlMethods`, exactly and in lower case,
+  as the server matches it whatever the collation: `spec.Value(…)` is a call of the function `Value` in the schema `spec`, and the server refuses `p.spec.Value(…)`,
+  `@x.Value(…)` (227) and `p.spec.Nodes(…) AS n(c)` (317), so those are unknown (`An_xml_method_s_name_is_matched_exactly_in_lower_case`).
 
 ## Vectors
 
@@ -4155,7 +4191,8 @@ and a `WINDOW` clause no `OVER` names among them, refuses the module for itself,
   `hierarchyid`, `sql_variant`, `geography`, `geometry` or `vector` is `int` too, NULL only when that is, whatever it holds, and with no
   range, since it counts the form the server stores
   (`Datalength_is_an_int_over_every_type_without_a_scalar_model_and_null_only_when_its_argument_is`). Its type has to be known exactly
-  (`Typer.Opaque`): JSON held as `nvarchar(max)` gives a `bigint`, so of JSON built here it stays unknown, and so it does of a
+  (`Typer.Opaque`): JSON built here gives an `int` where it is surely of the type `json` ("The type of JSON", above;
+  `One_json_value_makes_a_case_a_coalesce_and_a_union_all_json_and_datalength_of_it_an_int`). Held as `nvarchar(max)` it gives a `bigint`, and is left unknown, and so is a
   `hierarchyid` or a spatial value read through anything but its own column or variable. An alias type is read as the type under it.
   One can be made over `text`, `ntext` and `sql_variant`, and over no other of these types
   (`Datalength_of_an_alias_type_is_an_int_as_of_the_type_under_it_and_only_four_of_these_types_take_one`).

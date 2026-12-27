@@ -4,7 +4,7 @@ namespace Haruspex.Tests.Model;
 
 /// <summary>
 /// Two names compare as the collation compares them, or are unsure where its rules aren't modelled; each rule observed in the
-/// differential tests' <c>BindingObservationTests.Collations.cs</c>.
+/// differential tests' <c>NameComparisonObservationTests.cs</c>.
 /// </summary>
 public class NameComparisonTests
 {
@@ -159,7 +159,7 @@ public class NameComparisonTests
     public void Under_a_collation_that_ignores_accents_a_letter_is_its_base_where_every_such_collation_of_its_designator_folds_it(string? collation, string a, string b, NameMatch match)
     {
         // Observed: The_letters_each_collation_that_ignores_accents_takes_for_their_base_are_the_table_s,
-        // A_letter_the_accent_table_folds_is_its_base_beside_other_characters_too and the binding rows of BindingObservationTests.Accents.cs.
+        // A_letter_the_accent_table_folds_is_its_base_beside_other_characters_too and the binding rows of NameComparisonObservationTests.Accents.cs.
         var names = NameComparison.For(collation);
 
         Assert.Equal(match, names.Compare(a, b));

@@ -81,6 +81,14 @@ export type IrDocument = {
      */
     readonly "compatibilityLevel"?: number;
     /**
+     * The database's default collation, such as Latin1_General_100_CI_AS (0.49), whose code page decides which
+     * characters a char or varchar keeps. Given only where a parameter is one, or a key of a parameter's JSON is read
+     * as one without a collation of its own. In a document that has one, leaving it out says that it isn't known; in
+     * any other, that nothing needs it.
+     * Wider than the format: the reader also checks `minLength`.
+     */
+    readonly "collation"?: string;
+    /**
      * The options the callers' sessions are declared to set, by the dialect's name for each: true for on, false for
      * off. Left out when none is declared.
      * Wider than the format: the reader also checks `minProperties`.
@@ -149,6 +157,14 @@ export type IrDocument = {
        * Wider than the format: the reader also checks `maximum`, `minimum`.
        */
       readonly "compatibilityLevel"?: number;
+      /**
+       * The database's default collation, such as Latin1_General_100_CI_AS (0.49), whose code page decides which
+       * characters a char or varchar keeps. Given only where a parameter is one, or a key of a parameter's JSON is read
+       * as one without a collation of its own. In a document that has one, leaving it out says that it isn't known; in
+       * any other, that nothing needs it.
+       * Wider than the format: the reader also checks `minLength`.
+       */
+      readonly "collation"?: string;
       /**
        * The options the callers' sessions are declared to set, by the dialect's name for each: true for on, false for
        * off. Left out when none is declared.

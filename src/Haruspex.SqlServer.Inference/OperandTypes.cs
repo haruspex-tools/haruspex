@@ -257,7 +257,9 @@ internal sealed class OperandTypes(Summaries summaries)
     // ---- columns -----------------------------------------------------------------------------------------------------------
 
     /// <summary>The types of the columns a query gives, in order; null where a star in it can't be expanded.</summary>
-    private IReadOnlyList<OperandType?>? Columns(BoundQuery query, Binder binder)
+    /// <param name="query">The query.</param>
+    /// <param name="binder">The binder of the module it is in.</param>
+    public IReadOnlyList<OperandType?>? Columns(BoundQuery query, Binder binder)
     {
         if (!queries.TryGetValue(query, out var known))
             queries[query] = known = Listed(query, binder);
@@ -282,6 +284,23 @@ internal sealed class OperandTypes(Summaries summaries)
     }
 
     /// <summary>
+    /// The types of the columns <paramref name="query"/> selects, whether or not a FOR clause closes it, which a document is written from; null where a star in it can't
+    /// be expanded, or a set operation's queries can't be combined. A document among them is an <c>xml</c> with <c>TYPE</c>, and else an <c>nvarchar(max)</c>.
+    /// </summary>
+    /// <param name="query">The query.</param>
+    /// <param name="binder">The binder of the module it is in.</param>
+    public IReadOnlyList<OperandType?>? Selected(BoundQuery query, Binder binder)
+    {
+        ArgumentNullException.ThrowIfNull(binder);
+        return query switch
+        {
+            BoundParenthesis parenthesis => Selected(parenthesis.Inner, binder),
+            BoundSpecification specification => Elements(specification, binder, nulls: true, documents: true),
+            _ => Given(query, binder),
+        };
+    }
+
+    /// <summary>
     /// What a query with <c>FOR XML</c> or <c>FOR JSON</c> gives: one column, an <c>nvarchar(max)</c>, or not known with <c>TYPE</c>, which gives an
     /// <c>xml</c> the server refuses beside another type with an error this doesn't tell apart (observed:
     /// <c>A_document_beside_an_intersect_is_compared_as_the_nvarchar_max_it_is</c>). Null for any other query.
@@ -303,14 +322,17 @@ internal sealed class OperandTypes(Summaries summaries)
         return binder.Star(star, scope) is ExpandedStar { Columns: var columns } ? [.. columns.Select(c => Column(c.Column, binder))] : null;
     }
 
-    /// <summary>The types of a select list's columns, a NULL literal's kept only with <paramref name="nulls"/>: one read as a column has a type, which isn't followed.</summary>
-    private List<OperandType?>? Elements(BoundSpecification query, Binder binder, bool nulls)
+    /// <summary>The types of a select list's columns, a NULL literal's kept only with <paramref name="nulls"/>: one read as a column has a type, which isn't followed; a document's only with <paramref name="documents"/>.</summary>
+    private List<OperandType?>? Elements(BoundSpecification query, Binder binder, bool nulls, bool documents = false)
     {
         var columns = new List<OperandType?>();
         foreach (var element in query.Query.SelectElements)
         {
             switch (element)
             {
+                case SelectScalarExpression { Expression: ScalarSubquery { QueryExpression: var inner } } when documents && ForClauses.Of(inner) is XmlForClause or JsonForClause:
+                    columns.Add(ForClauses.Of(inner) is XmlForClause xml && xml.Options.Any(o => o.OptionKind == XmlForClauseOptions.Type) ? new OperandType(ScalarType.Of(BuiltInType.Xml), false) : DocumentText);
+                    break;
                 case SelectScalarExpression scalar:
                     columns.Add(Of(scalar.Expression, query.Scope, binder) is { } type && (nulls || type.Type is not null) ? type : null);
                     break;
@@ -389,6 +411,10 @@ internal sealed class OperandTypes(Summaries summaries)
             reading.Remove(common.Definition);
         }
     }
+
+    /// <summary>The query of a CTE of a statement this has bound, or null.</summary>
+    /// <param name="common">The CTE.</param>
+    public BoundQuery? QueryOf(CommonTable common) => commonTables.GetValueOrDefault(common.Definition);
 
     /// <summary>The types of a view's or table-valued function's columns.</summary>
     private IReadOnlyList<OperandType?>? ColumnsOf(SchemaObject module)

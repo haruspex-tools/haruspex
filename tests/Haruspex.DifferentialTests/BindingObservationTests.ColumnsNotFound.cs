@@ -185,4 +185,69 @@ public partial class BindingObservationTests
     [InlineData("CREATE FUNCTION obs_shop.ta () RETURNS @t TABLE (id int) AS BEGIN INSERT @t SELECT n FROM obs_shop.no_such_tvf(); RETURN; END;", "SELECT o.id FROM obs_shop.ta() AS t JOIN obs_shop.orders AS o ON o.id = t.id WHERE o.missing = 1;")]
     public async Task A_function_naming_one_not_there_is_created_so_a_statement_calling_it_is_refused_at_create(string function, string body) =>
         Assert.Equal("! 207", await NotFound($"CREATE PROCEDURE obs_shop.p AS {body}", function));
+
+    /// <summary>A table SQL Server refuses for its two primary keys (8110), and a table type and an alias type it refuses (8110, 131).</summary>
+    private static readonly string[] NotCreatedBeside =
+    [
+        "BEGIN TRY EXEC (N'CREATE TABLE obs_shop.twice (id int NOT NULL PRIMARY KEY, n int NOT NULL, PRIMARY KEY (n));'); END TRY BEGIN CATCH IF ERROR_NUMBER() NOT IN (8110, 1750) THROW; END CATCH;",
+        "BEGIN TRY EXEC (N'CREATE TYPE obs_shop.pairs AS TABLE (id int NOT NULL PRIMARY KEY, n int NOT NULL, PRIMARY KEY (n));'); END TRY BEGIN CATCH IF ERROR_NUMBER() NOT IN (8110, 1750) THROW; END CATCH;",
+        "BEGIN TRY EXEC (N'CREATE TYPE obs_shop.wide FROM varchar(9000);'); END TRY BEGIN CATCH IF ERROR_NUMBER() <> 131 THROW; END CATCH;",
+    ];
+
+    [Theory]
+    // A table the server refuses is one that isn't there: met before the column it defers the statement, and met after it, or in
+    // another statement, it changes nothing.
+    [InlineData("SELECT t.id FROM obs_shop.twice AS t WHERE t.missing = 1;", "! 208")]
+    [InlineData("SELECT o.id FROM obs_shop.twice AS t JOIN obs_shop.orders AS o ON o.id = t.id WHERE o.missing = 1;", "! 208")]
+    [InlineData("UPDATE obs_shop.twice SET n = 1 WHERE missing = 1;", "! 208")]
+    [InlineData("DELETE FROM obs_shop.twice WHERE missing = 1;", "! 208")]
+    [InlineData("CREATE TABLE #t (n int); SELECT t.n FROM #t AS t JOIN obs_shop.twice AS w ON w.id = t.n WHERE t.missing = 1;", "! 208")]
+    [InlineData("SELECT o.id FROM obs_shop.orders AS o WHERE o.missing = 1 AND EXISTS (SELECT 1 FROM obs_shop.twice);", null)]
+    [InlineData("SELECT id FROM obs_shop.twice; SELECT id FROM obs_shop.orders WHERE missing = 1;", null)]
+    public async Task A_statement_that_first_names_a_table_the_server_refused_is_deferred(string body, string? run)
+    {
+        var procedure = $"CREATE PROCEDURE obs_shop.p AS {body}";
+        if (run is null)
+        {
+            Assert.Equal("! 207", await NotFound(procedure, NotCreatedBeside));
+            return;
+        }
+
+        Assert.Equal("", await NotFound("SELECT 1 AS created WHERE 1 = 0;", [.. NotCreatedBeside, procedure]));
+        Assert.Equal(run, await NotFound("EXEC obs_shop.p;", [.. NotCreatedBeside, procedure]));
+    }
+
+    [Theory]
+    // A view or inline function waits for nothing, so the first of the two names refuses it. A type refuses any module, in its
+    // declaration or in another statement. NotFoundColumns says it is one or the other.
+    [InlineData("CREATE VIEW obs_shop.v AS SELECT id FROM obs_shop.twice WHERE missing = 1;", "! 208")]
+    [InlineData("CREATE FUNCTION obs_shop.f () RETURNS TABLE AS RETURN SELECT id FROM obs_shop.twice WHERE missing = 1;", "! 208")]
+    [InlineData("CREATE VIEW obs_shop.v AS SELECT id FROM obs_shop.orders WHERE missing = 1 AND EXISTS (SELECT 1 FROM obs_shop.twice);", "! 207")]
+    [InlineData("CREATE PROCEDURE obs_shop.p AS SELECT id FROM obs_shop.orders WHERE missing = 1; DECLARE @t obs_shop.pairs;", "! 2715")]
+    [InlineData("CREATE PROCEDURE obs_shop.p AS DECLARE @w wide; SELECT id FROM obs_shop.orders WHERE missing = 1;", "! 2715")]
+    [InlineData("CREATE PROCEDURE obs_shop.p AS DECLARE @t TABLE (a wide); SELECT id FROM obs_shop.orders WHERE missing = 1;", "! 2715")]
+    [InlineData("CREATE PROCEDURE obs_shop.p @t obs_shop.pairs READONLY AS SELECT id FROM obs_shop.orders WHERE missing = 1;", "! 2715")]
+    [InlineData("CREATE PROCEDURE obs_shop.p @w obs_shop.wide AS SELECT id FROM obs_shop.orders WHERE missing = 1;", "! 2715")]
+    [InlineData("CREATE PROCEDURE obs_shop.p @w obs_shop.no_such_type AS SELECT id FROM obs_shop.orders WHERE missing = 1;", "! 2715")]
+    [InlineData("CREATE FUNCTION obs_shop.f (@w obs_shop.wide) RETURNS TABLE AS RETURN SELECT id FROM obs_shop.orders WHERE missing = 1;", "! 2715")]
+    [InlineData("CREATE PROCEDURE obs_shop.p AS SELECT id FROM obs_shop.orders WHERE CAST(id AS obs_shop.wide) = '1' AND missing = 1;", "! 243")]
+    public async Task A_module_may_be_refused_for_what_the_server_did_not_create_before_the_column(string definition, string error) =>
+        Assert.Equal(error, await NotFound(definition, NotCreatedBeside));
+
+    [Theory]
+    // Beside a sound table and table type, whose CHECKs haruspex doesn't know to be accepted, a later one the server refused decides, so
+    // NotFoundColumns names each.
+    [InlineData("CREATE VIEW obs_shop.p AS SELECT o.id FROM obs_shop.odd AS a JOIN obs_shop.twice AS b ON b.id = a.id JOIN obs_shop.orders AS o ON o.missing = a.id;", "! 208")]
+    [InlineData("CREATE PROCEDURE obs_shop.p AS SELECT o.id FROM obs_shop.odd AS a JOIN obs_shop.twice AS b ON b.id = a.id JOIN obs_shop.orders AS o ON o.missing = a.id;", "")]
+    [InlineData("CREATE PROCEDURE obs_shop.p @a obs_shop.odds READONLY, @b obs_shop.wide AS SELECT o.id FROM obs_shop.orders AS o WHERE o.missing = 1;", "! 2715")]
+    [InlineData("CREATE FUNCTION obs_shop.p (@a obs_shop.odds READONLY) RETURNS TABLE AS RETURN SELECT o.id FROM obs_shop.twice AS b JOIN obs_shop.orders AS o ON o.missing = b.id;", "! 208")]
+    // With none refused, the column does.
+    [InlineData("CREATE PROCEDURE obs_shop.p @a obs_shop.odds READONLY AS SELECT o.id FROM obs_shop.odd AS a JOIN obs_shop.orders AS o ON o.missing = a.id;", "! 207")]
+    public async Task Any_of_several_names_the_server_did_not_create_may_decide(string definition, string outcome) =>
+        Assert.Equal(outcome, await NotFound(definition,
+        [
+            .. NotCreatedBeside,
+            "CREATE TABLE obs_shop.odd (id int NOT NULL, v varchar(9) NOT NULL CHECK (SOUNDEX(v) = 'x'));",
+            "CREATE TYPE obs_shop.odds AS TABLE (id int NOT NULL, v varchar(9) NOT NULL CHECK (SOUNDEX(v) = 'x'));",
+        ]));
 }

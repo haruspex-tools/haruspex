@@ -75,7 +75,7 @@ internal sealed class GroupRefusals(ColumnReads reads, Binder binder, DatabaseMo
     private bool IsCollatedConstant(ExpressionGroupingSpecification item) => item.Expression is PrimaryExpression { Collation: not null } && reads.In(item.Expression).Count == 0;
 
     /// <summary>Whether a <c>WHERE</c> or a <c>HAVING</c> has a window function, which the server refuses before a column beside it (4108).</summary>
-    private static bool RefusesWindow(QuerySpecification query) =>
+    internal static bool RefusesWindow(QuerySpecification query) =>
         (query.WhereClause is { } where && Windows(where).Count > 0) || (query.HavingClause is { } having && Windows(having).Count > 0);
 
     /// <summary>Whether a call is a <c>GROUPING</c> or a <c>GROUPING_ID</c>.</summary>
@@ -143,7 +143,7 @@ internal sealed class GroupRefusals(ColumnReads reads, Binder binder, DatabaseMo
         }
     }
 
-    private static List<(TSqlFragment Call, OverClause Over)> Windows(TSqlFragment part)
+    internal static List<(TSqlFragment Call, OverClause Over)> Windows(TSqlFragment part)
     {
         var finder = new WindowCalls();
         part.Accept(finder);

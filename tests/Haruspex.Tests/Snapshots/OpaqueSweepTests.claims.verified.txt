@@ -782,9 +782,11 @@ CONCAT_WS(',', {0}, 'x')
     JSON_OBJECT('k': 1) -> nvarchar(max) string, never null
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> nvarchar(max) string, never null
 CHOOSE(id, {0}, {0})
+    j -> json text
     CAST(j AS nvarchar(max)) -> json text
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> json text
 IIF(id > 1, {0}, {0})
     j -> json text, never null
@@ -1248,6 +1250,7 @@ ISNULL({0}, 'zz')
     CAST(j AS nvarchar(max)) -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string, never null
     JSON_OBJECT('k': 1) -> json text of known content, never null
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> json text of known content, never null
@@ -1262,15 +1265,19 @@ ISNULL(NULLIF(v10, 'ab'), {0})
     JSON_OBJECT('k': 1) -> varchar(10) string {length<=10}
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> varchar(10) string {length<=10}
 COALESCE({0}, 'zz')
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string, never null
     JSON_OBJECT('k': 1) -> nvarchar(max) string, never null
 COALESCE(NULLIF(v10, 'ab'), {0})
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(10) string {length<=10}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 CASE WHEN id = 1 THEN {0} END
     j -> json text
@@ -1295,14 +1302,18 @@ CASE WHEN id = 1 THEN {0} ELSE {0} END
     JSON_OBJECT('k': 1) -> json text of known content, never null
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> json text of known content, never null
 CASE WHEN id = 1 THEN {0} ELSE 'zz' END
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 CASE WHEN id = 1 THEN 'zz' ELSE {0} END
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 CASE WHEN id = 1 THEN {0} ELSE NULL END
     j -> json text
@@ -1360,9 +1371,11 @@ CASE {0} WHEN {0} THEN 1 ELSE 2 END
     gm -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(sv AS nvarchar(400)) -> int number/int32 {[-2147483648 2147483647]}, never null
 IIF(id = 1, {0}, 'zz')
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 IIF(id = 1, {0}, NULL)
     j -> json text
@@ -1376,29 +1389,39 @@ IIF(id = 1, {0}, NULL)
     JSON_OBJECT('k': 1) -> json text of known content
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> json text of known content
 CHOOSE(id, {0}, 'zz')
+    j -> json text
     CAST(j AS nvarchar(max)) -> nvarchar(max) string
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 IIF(1 = 1, N'x', {0})
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string {}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(1) string {length<=1}, never null
     CAST(j AS varchar(5)) -> nvarchar(1) string {length<=1}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string {}, never null
 IIF(1 = 1, {0}, N'x')
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> nvarchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 IIF(1 = 2, {0}, N'x')
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string {}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(1) string {length<=1}, never null
     CAST(j AS varchar(5)) -> nvarchar(1) string {length<=1}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string {}, never null
 CHOOSE(2, {0}, N'x')
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> nvarchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 ISNULL(CAST(NULL AS nvarchar(max)), {0})
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
@@ -1729,9 +1752,11 @@ SELECT {0} AS e FROM dbo.g UNION ALL SELECT NULL
     CAST(jn AS nvarchar(max)) -> json text
     JSON_OBJECT('k': 1) -> json text of known content
 SELECT {0} AS e FROM dbo.g UNION ALL SELECT 'zz'
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 SELECT 'zz' AS e UNION SELECT {0} FROM dbo.g
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null

@@ -6,7 +6,7 @@ namespace Haruspex.DifferentialTests;
 // the pairs reading refuses (HAR1022, decision 0119), and which collation decides each. A table's columns and a schema's objects
 // follow the database's, so there such a pair is two names; a body's variables, temporary tables and table variables follow the
 // server's, so there it is refused as on any database of this server.
-public partial class BindingObservationTests
+public partial class NameComparisonObservationTests
 {
     private const string CaseSensitive = "Latin1_General_100_CS_AS";
 
@@ -14,7 +14,7 @@ public partial class BindingObservationTests
     private async Task<List<string>> OnCaseSensitive(string query, params string[] setup)
     {
         var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync(CaseSensitive);
+        await using var scratch = await Server.ScratchAsync(CaseSensitive);
         foreach (var batch in setup)
             await scratch.ExecuteAsync(batch, token);
         await using var connection = await scratch.OpenAsync(token);

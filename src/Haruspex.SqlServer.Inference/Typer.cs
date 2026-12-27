@@ -36,6 +36,9 @@ namespace Haruspex.SqlServer.Inference;
 /// Where a query file's walk with its parameters undeclared keeps what their uses say of their types (<see cref="ParameterUses"/>):
 /// each query read is handed to it in its scope. Null for every other read, which records nothing.
 /// </param>
+/// <param name="masksOnly">
+/// Whether it reads operands for their masks alone (<see cref="UnreadMask"/>): it records nothing and enters no view's or function's body.
+/// </param>
 internal sealed partial class Typer(
     DatabaseModel model,
     SourceSpan source,
@@ -45,8 +48,15 @@ internal sealed partial class Typer(
     bool ansiNullsOff = false,
     bool uncommittedReads = false,
     ParameterUses? uses = null,
-    bool inComputedColumn = false)
+    bool inComputedColumn = false,
+    bool masksOnly = false)
 {
+    /// <summary>
+    /// Whether what this typer reads is read for its masks alone (<see cref="UnreadMask"/>), so that nothing else may come of it: no
+    /// warning, no note, no declaration or body recorded as read.
+    /// </summary>
+    private readonly bool masksOnly = masksOnly;
+
     /// <summary>
     /// Whether this typer reads a computed column's expression (<see cref="ComputedColumn"/>), in which a computed column is one
     /// SQL Server refuses to read.
@@ -187,7 +197,8 @@ internal sealed partial class Typer(
             return new Row([], byAll);
         var scope = Attach(enclosing.In(bound.Scope));
         uses?.Specification(query, scope, this);
-        summaries.NotFound.Specification(query, scope.Bound, binder);
+        if (!masksOnly)
+            summaries.NotFound.Specification(query, scope.Bound, binder);
 
         // WHERE, the joins' ON and HAVING prove columns and aggregates non-null in the rows they keep (Typer.Refinement.cs), for
         // the select list and every subquery in it; GROUP BY is not read beyond what cardinality needs.
@@ -542,9 +553,11 @@ internal sealed partial class Typer(
     internal Value Selected(ScalarExpression expression, ReadScope scope)
     {
         var before = masked.Count;
+        masked.Open(expression);
         graphIds.Open();
         Value value;
         int ids;
+        IReadOnlyList<ScalarExpression> read;
         try
         {
             value = expression switch
@@ -558,8 +571,11 @@ internal sealed partial class Typer(
         finally
         {
             ids = graphIds.Close();
+            read = masked.Close();
         }
 
+        if (value.MaskedBy is null && masked.Count == before && UnreadMask(expression, read, scope) is { } by)
+            masked.Add(by);
         value = MarkedByForm(MaskedIfFrom(GraphGuarded(value, ids, expression), before, expression), expression, scope);
         if (value.IsGraphId)
             graphIds.Add();
@@ -577,12 +593,15 @@ internal sealed partial class Typer(
     private Value Collated(PrimaryExpression expression, ReadScope scope)
     {
         var value = Uncollated(expression, scope).AsOperand();
-        return value.Shape is UnknownShape ? value : TypeOf(value) switch
+        var collated = value.Shape is UnknownShape ? value : TypeOf(value) switch
         {
             { IsString: true, IsNational: true } => value,
             { IsString: true } type => Typed(type, value.NullableBecause, expression),
             _ => NotModelled(expression, "COLLATE of a value that is not a string is not modelled."),
         };
+
+        // A mask is the value's under any collation (observed: Collate_keeps_the_mask).
+        return value.MaskedBy is { } by ? collated.Masked(by, At(expression)) : collated;
     }
 
     /// <summary>An expression, its <c>COLLATE</c> read by <see cref="Collated"/>.</summary>
@@ -632,8 +651,14 @@ internal sealed partial class Typer(
     /// <summary>The unknown for a column that can't be bound, recorded for the warning HAR2110 where the server surely refuses it.</summary>
     private Value NotFound(Unresolved unbound, ColumnReferenceExpression column, ReadScope scope)
     {
-        summaries.NotFound.Record(unbound, column, scope.Bound);
-        return Value.Unknown(Unknown(unbound.Problem));
+        if (!masksOnly)
+            summaries.NotFound.Record(unbound, column, scope.Bound);
+        var value = Value.Unknown(Unknown(unbound.Problem));
+
+        // A column's property names no column, and the column it is read from is read for its mask (MaskingOperands).
+        return (unbound is MissingColumn && binder.ColumnOfProperty(column, scope.Bound) is not null) || (unbound is UnboundSource { Source: var system } && system.IsSystemView(model))
+            ? value
+            : TakenAsMasked(value, $"{Text(column)}, which isn't found", At(column));
     }
 
     /// <remarks>
@@ -700,7 +725,7 @@ internal sealed partial class Typer(
         // A vector column is live JSON of its declared dimensions (Typer.Vectors.cs).
         if (!column.IsComputed && VectorShape(SchemaRules.ResolveType(model, column.Type)?.Scalar, column.At) is { } vector)
             return new Value(vector, [.. because], IsLiveJson: true) { IsTypeJson = false };
-        if (computed is null && proposed is null && summaries.DeclaredColumns.Content(column, this.source) is { } content)
+        if (computed is null && proposed is null && !masksOnly && summaries.DeclaredColumns.Content(column, this.source) is { } content)
         {
             return json
                 ? new Value(content, [.. because], IsLiveJson: true) { IsLongJson = true, IsTypeJson = true }
@@ -751,7 +776,7 @@ internal sealed partial class Typer(
 
         var row = QueryScope.OfRow(source with { Optional = null }, scope.Bound.Names);
         // A computed column's expression names no table or type, and a function in it has its schema, so no search is needed.
-        var value = new Typer(model, table.Span, SchemaSearch.Caller, summaries, ansiNullsOff: table is Table { AnsiNullsOff: true }, inComputedColumn: true).Expression(expression, scope.In(row));
+        var value = new Typer(model, table.Span, SchemaSearch.Caller, summaries, ansiNullsOff: table is Table { AnsiNullsOff: true }, inComputedColumn: true, masksOnly: masksOnly).Expression(expression, scope.In(row));
         return value.IsLiveJson
             ? Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"{table.Name}.{column.Name} is a computed column holding JSON, which is not modelled for a column.", column.At))
             : value;
@@ -776,7 +801,11 @@ internal sealed partial class Typer(
     /// <param name="column">The column.</param>
     private Shape ColumnShape(ITable table, string named, Column column) => column.IsComputed
         ? new UnknownShape(IrUnknownReason.UnsupportedSqlType, $"{named}.{column.Name} is a computed column, which is not modelled yet.", column.At)
-        : SqlTypes.ToShape(SchemaRules.ColumnFacts(model, table, column), column.Type, column.At);
+        : SqlTypes.ToShape(SchemaRules.ColumnFacts(model, table, column), column.Type, column.At) switch
+        {
+            UnknownShape why when TypeMethods.Of(column.Type) is { } type => why with { ClrType = type },
+            var shape => shape,
+        };
 
     /// <summary>
     /// The IR's reason for a binding problem. A reference form the binder does not model is an unsupported expression.
@@ -810,9 +839,9 @@ internal sealed partial class Typer(
 
             // A row unknown as a whole (GROUP BY ALL) gives its own reason, as it does for a derived table (Holds).
             if (row is { Unlisted: { } whole, Columns: [] })
-                return Value.Unknown(whole);
+                return TakenAsMasked(Value.Unknown(whole), UnreadSubquery, at);
             if (row is not { Unlisted: null, Columns: [var only] })
-                return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"A subquery of other than one listed column is not modelled: {Text(subquery)}", at));
+                return TakenAsMasked(Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"A subquery of other than one listed column is not modelled: {Text(subquery)}", at)), UnreadSubquery, at);
             if (only.Value.Shape is UnknownShape)
                 return only.Value;
             // A scalar subquery is not folded: (SELECT 1) counts an int's 10 digits beside a decimal (observed:
@@ -826,7 +855,7 @@ internal sealed partial class Typer(
         if (ForOf(query) is XmlForClause xml)
             return ForXmlValue(subquery, xml, scope);
         if (ForOf(query) is not JsonForClause json)
-            return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"A subquery with this FOR clause is not modelled: {Text(subquery)}", at));
+            return TakenAsMasked(Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"A subquery with this FOR clause is not modelled: {Text(subquery)}", at)), UnreadSubquery, at);
 
         // A FOR JSON subquery is JSON that an enclosing FOR JSON or constructor embeds without escaping, but only with
         // its array wrapper: WITHOUT_ARRAY_WRAPPER makes it text, escaped as a string wherever it nests, until json_query
@@ -836,7 +865,7 @@ internal sealed partial class Typer(
         var shape = ForJson(forJson, json, subquery: true);
         if (shape is UnknownShape unknown)
             return Value.Unknown(unknown);
-        if (SeveralObjects.Clause(query) is { } unwrapped && forJson.Several == true)
+        if (!masksOnly && SeveralObjects.Clause(query) is { } unwrapped && forJson.Several == true)
             summaries.Several.Add(At(unwrapped));
         EquatableArray<IrNullReason> empty = forJson.Rows == IrCardinality.One ? [] : [Empty(forJson, at)];
         // Without its wrapper, the text of more than one row is several values, which brackets around it make an array of
@@ -988,10 +1017,18 @@ internal sealed partial class Typer(
         if (CallClauses.Of(call) != Clause.None)
             return Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"This form of call is not modelled: {Text(call)}", at));
 
+        if (masksOnly)
+            return IsColumnsMethod(call, scope) ? Value.Unknown(MaskOnly(at)) : ByNameAlone(model.FindFunction(callee), callee, at);
+
         // A function's body read in a statement that reads uncommitted reads its tables so too.
         var (result, why) = summaries.Function(callee, at, ReadUncommitted(scope), source);
         if (result is null)
-            return Value.Unknown(why!); // Never null: Find gives a return or why there is none.
+        {
+            var unknown = Value.Unknown(why!); // Never null: Find gives a return or why there is none.
+            return model.FindFunction(callee) is { } unread ? MaskedCall(unknown, unread, call)
+                : IsColumnsMethod(call, scope) ? unknown
+                : TakenAsMasked(unknown, $"{callee}, which isn't found", at);
+        }
 
         var because = new List<IrNullReason>(result.Content is null ? [new IrNullReason(IrNullRule.FunctionResult, at.ToString())] : result.NullableBecause);
 

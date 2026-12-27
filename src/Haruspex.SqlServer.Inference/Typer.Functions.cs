@@ -161,8 +161,8 @@ internal sealed partial class Typer
     /// <remarks>
     /// <c>DATALENGTH</c> takes a type haruspex has no scalar model of as well: int, NULL only when its argument is, whatever that
     /// holds, and with no range, since it counts the form the server stores (observed:
-    /// Datalength_is_an_int_over_every_type_without_a_scalar_model_and_null_only_when_its_argument_is). Its type is asked of
-    /// <see cref="OperandTypes"/>, since JSON of the type json gives an int and JSON held as nvarchar(max) a bigint.
+    /// Datalength_is_an_int_over_every_type_without_a_scalar_model_and_null_only_when_its_argument_is). Its type is what its
+    /// value says or <see cref="OperandTypes"/> does, since JSON of the type json gives an int and JSON held as nvarchar(max) a bigint.
     /// Both read a string of any length (<see cref="AnyLength"/>).
     /// </remarks>
     private Value Length(FunctionCall call, ScalarExpression argument, ReadScope scope, bool bytes)
@@ -185,7 +185,7 @@ internal sealed partial class Typer
     /// </summary>
     private BuiltInType? Opaque(ScalarExpression argument, Value given, ReadScope scope) =>
         (given.IsLiveJson || given.Shape is OpaqueShape)
-            && (summaries.OperandTypes.Of(argument, scope.Bound, binder)?.Type?.Type ?? DeclaredSystemType(argument, scope)) is { } type
+            && (OfTypeJson(given) is true ? BuiltInType.Json : summaries.OperandTypes.Of(argument, scope.Bound, binder)?.Type?.Type ?? DeclaredSystemType(argument, scope)) is { } type
             && type.IsAnyOf(BuiltInType.Json, BuiltInType.Text, BuiltInType.NText, BuiltInType.HierarchyId, BuiltInType.SqlVariant, BuiltInType.Geography, BuiltInType.Geometry, BuiltInType.Vector)
             ? type : null;
 

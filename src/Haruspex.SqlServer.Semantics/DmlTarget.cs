@@ -166,6 +166,27 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
         _ => null,
     };
 
+    /// <summary>
+    /// The one source a write's target is: that of its <c>FROM</c> it is the alias of, or the target itself; null where the database's collation only may take the
+    /// name for an alias, or takes it for two.
+    /// </summary>
+    /// <param name="target">The target as written.</param>
+    /// <param name="from">The write's FROM, if it has one.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static TableReference? Source(TableReference target, FromClause? from, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        if (from is null || target is not NamedTableReference { SchemaObject: { SchemaIdentifier: null, DatabaseIdentifier: null, ServerIdentifier: null, BaseIdentifier.Value: var one } })
+            return target;
+        var sources = Sources(from.TableReferences).Select(s => (Source: s, Match: Alias(s) is { } alias ? names.Compare(alias, one) : NameMatch.Different)).Where(s => s.Match != NameMatch.Different).ToList();
+        return sources switch
+        {
+            [] => target,
+            [(var only, NameMatch.Same)] => only,
+            _ => null,
+        };
+    }
+
     /// <summary>The name a source's columns are qualified by: its alias, or its own name without one.</summary>
     public static string? Alias(TableReferenceWithAlias source) =>
         source is null ? throw new ArgumentNullException(nameof(source)) : source.Alias?.Value ?? source switch

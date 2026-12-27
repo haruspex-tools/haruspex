@@ -56,7 +56,7 @@ public class OpaqueSweepGridTests(SqlServerFixture server)
         broken.RemoveWhere(b => b.Claim == jsonCanary || b.Claim == nullCanary);
         Assert.True(broken.Count == 0, $"{Number(broken.Count)} problems in {Number(claims.Count)} claims, {Number(ran)} of which gave a row:\n"
             + string.Join("\n", broken.Select(b => $"{b.Claim.Use.Taker} over {b.Claim.Use.Operand}, claimed {b.Claim.Claim}: {b.Problem}")));
-        Assert.Empty(OpaqueSweep.KeepJson.Except(json));
+        Assert.Equal(OpaqueSweep.AlwaysAnError.Order(StringComparer.Ordinal), OpaqueSweep.KeepJson.Except(json).Order(StringComparer.Ordinal));
         Assert.True(ran > claims.Count / 2, $"Only {Number(ran)} of {Number(claims.Count)} claims gave a row.");
     }
 

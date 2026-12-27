@@ -11073,7 +11073,7 @@ CHOOSE(id, bin4, bin4) -> binary(4) bytes null:out-of-range {length=4}
 CHOOSE(id, vb10, vb10) -> varbinary(10) bytes null:out-of-range {length<=10}
 CHOOSE(id, x, x) -> xml xml null:out-of-range
 CHOOSE(id, sv, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-CHOOSE(id, j, j) -> unknown unsupported-expression: CHOOSE(id, j, j): over JSON, CHOOSE nests as JSON in json_object, json_array and json_modify where the server folds its index: a literal at compatibility level 150 and above, and a parameter or a variable under OPTION (RECOMPILE) (observed); json_query around it makes it JSON wherever it nests.
+CHOOSE(id, j, j) -> unknown (no unknown recorded)
 CHOOSE(id, 1, 1) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
 CHOOSE(id, 12345, 12345) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
 CHOOSE(id, 2.50, 2.50) -> numeric(3,2) number/decimal null:out-of-range {digits=3,2 [-9.99 9.99]}

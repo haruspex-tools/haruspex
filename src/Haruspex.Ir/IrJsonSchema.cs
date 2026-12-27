@@ -121,10 +121,10 @@ public static class IrJsonSchema
         // of a null rule it added or an unknown that is refused exactly in a document labelled 0.49, a definition of a user's type in every one labelled 0.48 and in none before, and a side that says optional in every
         // one labelled 0.47 and in none labelled 0.46 (Labelled).
         ("allOf", new JsonArray(
-            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noNewNullRule"), Ref("noRefused"))))),
-            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noNewNullRule"), Ref("noRefused"))))),
-            Labelled(IrDocument.UserTypesVersion, Node(("allOf", new JsonArray(Node(("not", NoDefinitions())), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noNewNullRule"), Ref("noRefused"))))),
-            Labelled(IrDocument.CurrentVersion, Node(("not", Node(("allOf", new JsonArray(NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noNewNullRule"), Ref("noRefused"))))))))),
+            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoLevelOrCollation(), Ref("noNewNullRule"), Ref("noRefused"))))),
+            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoLevelOrCollation(), Ref("noNewNullRule"), Ref("noRefused"))))),
+            Labelled(IrDocument.UserTypesVersion, Node(("allOf", new JsonArray(Node(("not", NoDefinitions())), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoLevelOrCollation(), Ref("noNewNullRule"), Ref("noRefused"))))),
+            Labelled(IrDocument.CurrentVersion, Node(("not", Node(("allOf", new JsonArray(NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoLevelOrCollation(), Ref("noNewNullRule"), Ref("noRefused"))))))))),
         ("$defs", Definitions()));
 
     /// <summary>What a type node of the kind <paramref name="kind"/> must say of its property <paramref name="property"/>.</summary>
@@ -189,13 +189,14 @@ public static class IrJsonSchema
     }
 
     /// <summary>
-    /// A document whose source and baseline have no compatibility level declared: what a document labelled before 0.49 is
-    /// (docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md).
+    /// A document whose source and baseline have no compatibility level declared and give no collation: what a document labelled before 0.49 is
+    /// (docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md and
+    /// docs/decisions/0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md).
     /// </summary>
-    private static JsonObject NoDeclaredLevel()
+    private static JsonObject NoLevelOrCollation()
     {
-        var source = Lacking("compatibilityLevel");
-        source["properties"] = Node(("baseline", Lacking("compatibilityLevel")));
+        var source = Lacking("compatibilityLevel", "collation");
+        source["properties"] = Node(("baseline", Lacking("compatibilityLevel", "collation")));
         return Node(("type", "object"), ("properties", Node(("source", source))));
     }
 
@@ -277,6 +278,10 @@ public static class IrJsonSchema
                 ("type", "integer"),
                 ("minimum", 1),
                 ("maximum", int.MaxValue))),
+            ("collation", Node(
+                ("description", "The database's default collation, such as Latin1_General_100_CI_AS (0.49), whose code page decides which characters a char or varchar keeps. Given only where a parameter is one, or a key of a parameter's JSON is read as one without a collation of its own. In a document that has one, leaving it out says that it isn't known; in any other, that nothing needs it."),
+                ("type", "string"),
+                ("minLength", 1))),
             ("session", Node(
                 ("description", "The options the callers' sessions are declared to set, by the dialect's name for each: true for on, false for off. Left out when none is declared."),
                 ("type", "object"),

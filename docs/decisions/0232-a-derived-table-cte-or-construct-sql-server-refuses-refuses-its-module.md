@@ -13,7 +13,7 @@ query file is unknown with the same reasons and no warning.
 
 **Context.** Each was typed: a procedure returned the result set of a statement the server never compiles, a view its columns,
 a multi-statement function its declared table and a scalar function its declared type. Observed on SQL Server 2025 at
-compatibility 160 and 170 (`BindingObservationTests.RefusedDerivedTables.cs`), in a view, an inline, multi-statement and scalar
+compatibility 160 and 170 (`RefusedDerivedTableObservationTests.cs`), in a view, an inline, multi-statement and scalar
 function, a procedure, a trigger and a batch alike:
 
 | A derived table, CTE or `VALUES` list | Error |
@@ -34,7 +34,7 @@ A construct the level refuses at `CREATE` with an error of its own ([decision 02
 of module, over a missing table too.
 
 A write decision 0227 finds refused at `CREATE` refuses every kind of module that can hold it, a multi-statement or scalar
-function and a trigger as well as a procedure (observed: `BindingObservationTests.RefusedAssignments.cs`): a variable set beside
+function and a trigger as well as a procedure (observed: `RefusedObjectObservationTests.Assignments.cs`): a variable set beside
 a column of a permanent table or a table variable that it can't hold (425, 426, 4187, 549), a column set twice (264), and a
 variable set beside a column in a `MERGE` (10723), whatever the `MERGE` writes.
 

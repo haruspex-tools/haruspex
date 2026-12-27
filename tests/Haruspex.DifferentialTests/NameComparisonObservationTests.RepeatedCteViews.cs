@@ -6,7 +6,7 @@ namespace Haruspex.DifferentialTests;
 // a procedure that reads it is created and fails each time it runs (208), and a view or inline function over it is refused (208).
 // Under a collation that counts case, a and A are two CTEs and the view is created, reading the first. Binder.ViewColumns and
 // Binder.FunctionColumns list no columns for one the collation may take for one name.
-public partial class BindingObservationTests
+public partial class NameComparisonObservationTests
 {
     private const string WidgetTable = "CREATE TABLE dbo.widget (id int NOT NULL PRIMARY KEY, qty int NOT NULL); INSERT INTO dbo.widget VALUES (7, 9);";
 

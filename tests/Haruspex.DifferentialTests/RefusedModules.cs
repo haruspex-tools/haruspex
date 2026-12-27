@@ -23,7 +23,14 @@ internal static partial class RefusedModules
     /// <param name="schema">The project's other SQL.</param>
     /// <param name="definitions">The modules, each of <c>dbo</c>.</param>
     /// <param name="level">The compatibility level.</param>
-    public static Dictionary<string, string> Warned(string schema, IEnumerable<string> definitions, int level)
+    public static Dictionary<string, string> Warned(string schema, IEnumerable<string> definitions, int level) =>
+        Messages(schema, definitions, level).Select(m => Warning().Match(m)).ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
+
+    /// <summary>As <see cref="Warned"/>, each warning's message.</summary>
+    /// <param name="schema">What the modules read, in batches with <c>GO</c> between them.</param>
+    /// <param name="definitions">The modules' definitions.</param>
+    /// <param name="level">The compatibility level.</param>
+    public static IReadOnlyList<string> Messages(string schema, IEnumerable<string> definitions, int level)
     {
         var dir = Directory.CreateTempSubdirectory("haruspex-refused-");
         try
@@ -33,7 +40,7 @@ internal static partial class RefusedModules
             File.WriteAllText(Path.Join(dir.FullName, "asked.sql"), $"CREATE PROCEDURE {Asked} AS SELECT 1 AS one;");
             var project = SqlProject.Load(dir.FullName, "Latin1_General_100_CI_AS", compatibilityLevel: level);
             var outcome = project.Infer(project.Select([ObjectPattern.Parse(Asked)]).Procedures);
-            return outcome.Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject).Select(d => Warning().Match(d.Message)).ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
+            return [.. outcome.Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject).Select(d => d.Message)];
         }
         finally
         {
@@ -113,7 +120,7 @@ internal static partial class RefusedModules
 
     /// <summary>Asserts that the server's first error for each statement of a procedure is what haruspex warns of, and gives them.</summary>
     /// <param name="server">The server.</param>
-    /// <param name="schema">What the statements read.</param>
+    /// <param name="schema">What the statements read, in batches with <c>GO</c> between them.</param>
     /// <param name="statements">The statements, each a procedure's body.</param>
     /// <param name="level">The compatibility level.</param>
     /// <param name="least">How many of them the server must take at least.</param>
@@ -123,7 +130,8 @@ internal static partial class RefusedModules
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
-        await scratch.ExecuteAsync(schema, token);
+        foreach (var batch in schema.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
         await using var session = await scratch.SessionAsync(token);
 
         var warned = Warned(schema, statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")), level);
@@ -138,6 +146,6 @@ internal static partial class RefusedModules
         return errors;
     }
 
-    [GeneratedRegex(@"^(\w+\.\w+): .*\(error ([^)]*)\), so ")]
+    [GeneratedRegex(@"^(\w+\.\w+): .*\(error ([^)]*?)(?:, unless it finds another error first)?\), so ")]
     private static partial Regex Warning();
 }

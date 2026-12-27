@@ -80,10 +80,14 @@ public partial class JsonConstructorTests
 
     [Theory]
     [MemberData(nameof(OfTypeJson))]
-    public void The_length_of_json_of_the_type_json_is_never_claimed_to_be_a_bigint(string built)
+    public void The_length_of_json_of_the_type_json_is_an_int_null_only_where_it_is(string built)
     {
-        foreach (var choice in (string[])[$"CASE WHEN j.id < 3 THEN {built} END", $"coalesce({built}, N'[]')", built])
-            Assert.IsNotType<IrScalar>(Field(Built($"datalength({choice})"), "r").Type);
+        foreach (var choice in (string[])[$"CASE WHEN j.id < 3 THEN {built} END", $"coalesce({built}, N'[]')", $"coalesce({built}, j.note)", built])
+        {
+            var length = Field(Built($"datalength({choice})"), "r");
+            Assert.Equal((choice, "int"), (choice, Assert.IsType<IrScalar>(length.Type).Sql));
+            Assert.Equal((choice, string.Join(",", Rules(Field(Built(choice), "r").NullableBecause))), (choice, string.Join(",", Rules(length.NullableBecause))));
+        }
     }
 
     [Theory]
@@ -125,15 +129,104 @@ public partial class JsonConstructorTests
         }
     }
 
-    [Theory]
-    [InlineData("CASE WHEN j.id < 3 THEN j.body ELSE j.note END")]
-    [InlineData("CASE WHEN j.id < 3 THEN json_object('a': j.body) ELSE N'zz' END")]
-    [InlineData("coalesce(j.doc, j.note)")]
-    public void Text_that_may_not_be_json_beside_the_type_json_is_not_typed_and_nor_is_a_document_of_it(string choice)
+    /// <summary>Choices of a value of the type json and text that may not be JSON, with why each may be NULL.</summary>
+    public static TheoryData<string, IrNullRule?> BesideText => new()
     {
-        // The document claims less than it could: the text is converted to json, or fails (13609), so it is never written raw.
-        Assert.IsType<IrUnknownType>(Field(Built(choice), "r").Type);
-        Assert.IsType<IrUnknownType>(Field(Built($"json_object('x': {choice})"), "r").Type);
+        { "CASE WHEN j.id < 3 THEN j.body ELSE j.note END", null },
+        { "CASE WHEN j.id < 3 THEN j.note ELSE j.body END", null },
+        { "CASE WHEN j.id < 3 THEN j.note WHEN j.id < 5 THEN j.body END", IrNullRule.NoBranchMatched },
+        { "CASE WHEN j.id < 3 THEN json_object('a': j.body) ELSE N'zz' END", null },
+        { "CASE j.id WHEN 3 THEN j.doc ELSE j.note END", IrNullRule.NullableColumn },
+        { "iif(j.id < 3, j.body, cast(j.note AS varchar(20)))", null },
+        { "coalesce(j.doc, j.note)", null },
+        { "isnull(j.doc, j.note)", null },
+        { "isnull(json_query(j.doc), N'zz')", null },
+        { "choose(2, j.body, j.note)", null },
+        { "choose(j.id, j.note, j.body)", IrNullRule.OutOfRange },
+        { "choose(j.id, j.body, json_object('a': j.id))", IrNullRule.OutOfRange },
+    };
+
+    [Theory]
+    [MemberData(nameof(BesideText))]
+    public void Text_beside_the_type_json_is_json_of_unknown_content_wherever_it_goes(string choice, IrNullRule? rule)
+    {
+        foreach (var built in (string[])[$"json_object('x': {choice})", $"(SELECT {choice} AS x FOR JSON PATH)"])
+        {
+            var x = SubField(Built(built), "x");
+            Assert.Equal(IrUnknownReason.JsonShapeUnknown, Assert.IsType<IrUnknownType>(x.Type).Reason);
+            Assert.Equal(rule is { } only ? [only] : [], Rules(x.NullableBecause));
+        }
+
+        // The value itself is JSON, as a json column is, and so is what json_query and a cast to json make of it.
+        foreach (var read in (string[])[choice, $"json_query({choice})", $"cast({choice} AS json)", $"try_cast({choice} AS json)"])
+        {
+            var r = Field(Built(read), "r");
+            var column = Field(Built(read.Replace(choice, "j.body", StringComparison.Ordinal)), "r");
+            Assert.Equal((read, column.Type.GetType()), (read, r.Type.GetType()));
+        }
+    }
+
+    [Theory]
+    [InlineData("CASE WHEN j.id < 3 THEN j.body ELSE j.id END")]
+    [InlineData("coalesce(j.doc, j.id)")]
+    [InlineData("isnull(j.note, j.body)")]
+    [InlineData("CASE WHEN j.id < 3 THEN json_query(j.note) ELSE N'zz' END")]
+    [InlineData("isnull(json_query(j.note), N'zz')")]
+    public void Json_beside_what_does_not_convert_to_it_and_text_beside_json_held_as_text_are_not_claimed_to_be_json(string choice)
+    {
+        var doc = Built($"json_object('x': {choice})");
+        Assert.True(doc.Objects.All(o => o.Results is null) || Field(doc, "r").Type is IrUnknownType);
+    }
+
+    // Observed in Any_other_type_beside_json_is_refused_and_so_is_isnull_of_text_and_json.
+    [Theory]
+    [InlineData("j.id")]
+    [InlineData("0x01")]
+    [InlineData("CAST(j.id AS decimal(9,2))")]
+    [InlineData("CAST(j.id AS bit)")]
+    [InlineData("GETDATE()")]
+    [InlineData("NEWID()")]
+    [InlineData("CAST(j.note AS xml)")]
+    public void A_constructor_of_the_type_json_beside_what_does_not_convert_to_json_is_not_claimed_to_be_json(string other)
+    {
+        foreach (var from in (string[])[
+            $"(SELECT CASE WHEN j.id < 3 THEN json_object('a': j.body) ELSE {other} END AS v FROM dbo.j AS j) AS d",
+            $"(SELECT coalesce(json_object('a': j.body), {other}) AS v FROM dbo.j AS j) AS d",
+            $"(SELECT json_object('a': j.body) AS v FROM dbo.j AS j UNION ALL SELECT {other} FROM dbo.j AS j) AS d"])
+        {
+            var doc = Built($"(SELECT TOP (1) json_object('x': d.v) FROM {from})");
+            Assert.True(doc.Objects.All(o => o.Results is null) || Field(doc, "r").Type is IrUnknownType, from);
+        }
+    }
+
+    [Theory]
+    [InlineData("N'[]'", false)]
+    [InlineData("c.note", false)]
+    [InlineData("json_object('a': 1)", true)]
+    [InlineData("json_object('a': c.body)", true)]
+    public void A_union_with_json_that_may_be_of_the_type_json_is_claimed_to_be_neither_text_nor_json(string other, bool holderIsKnown)
+    {
+        // Beside plain text, not even the object that holds it is known to be JSON.
+        // What SELECT … INTO makes of a json column isn't tracked, so whether JSON built of it is of the type json isn't known.
+        foreach (var union in (string[])["UNION", "UNION ALL"])
+        {
+            var doc = InferProcedure.Infer("dbo.p", ("tables.sql", Tables), ("p.sql", $"""
+                CREATE PROCEDURE dbo.p AS
+                SELECT j.id, j.body, CAST(j.id AS nvarchar(20)) AS note INTO #c FROM dbo.j AS j;
+                SELECT json_object('x': d.v) AS r FROM (SELECT json_object('a': c.body) AS v FROM #c AS c {union} SELECT {other} FROM #c AS c) AS d;
+                """));
+            Assert.IsType<IrUnknownType>(holderIsKnown ? Sub(doc, "x") : Field(doc, "r").Type);
+        }
+    }
+
+    [Theory]
+    [InlineData("SELECT j.body AS v FROM dbo.j AS j UNION ALL SELECT j.note FROM dbo.j AS j")]
+    [InlineData("SELECT j.note AS v FROM dbo.j AS j UNION ALL SELECT json_object('a': j.body) FROM dbo.j AS j")]
+    public void A_union_all_of_json_and_text_is_json_of_unknown_content(string union)
+    {
+        var doc = Built($"(SELECT TOP (1) json_object('x': d.v) FROM ({union}) AS d)");
+        var x = SubField(doc, "x");
+        Assert.Equal((IrUnknownReason.JsonShapeUnknown, 0), (Assert.IsType<IrUnknownType>(x.Type).Reason, x.NullableBecause.Count));
     }
 
     [Fact]

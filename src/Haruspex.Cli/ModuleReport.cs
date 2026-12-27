@@ -46,6 +46,12 @@ internal sealed class ModuleReport(CommandName command, RunRequest request, Equa
     /// <summary>The procedures whose parameters' JSON the baseline was compared by less than everything that reads it (<see cref="BaselineCheck.JsonNotCompared"/>).</summary>
     public EquatableArray<string> JsonNotCompared { get; init; } = [];
 
+    /// <summary>
+    /// Whether <c>check</c> judged <c>char</c> or <c>varchar</c> text the application sends against a baseline without either's collation, so that the fit says nothing of the characters it
+    /// keeps (<see cref="IrFit.IsCollationUnknown"/>).
+    /// </summary>
+    public bool CollationNotCompared { get; init; }
+
     /// <summary>The module's IR, once inferred; null when the run failed before.</summary>
     public IrDocument? Document { get; init; }
 

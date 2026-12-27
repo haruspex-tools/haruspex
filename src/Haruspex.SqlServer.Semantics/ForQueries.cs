@@ -8,11 +8,12 @@ namespace Haruspex.SqlServer.Semantics;
 /// <remarks>
 /// The document of a statement's own query is checked only when the statement runs, so the module is created; that of any other
 /// query, a view's or inline function's own included, is a value or a relation, and is checked at CREATE. So is a statement's own with
-/// <c>FOR XML AUTO, TYPE</c>, for a missing table (observed: <c>An_auto_document_with_no_table_is_refused_at_create_unless_it_is_a_statement_s_own</c>).
+/// <c>FOR XML …, TYPE</c>, that of a set operation too (observed: <c>An_auto_document_with_no_table_is_refused_at_create_unless_it_is_a_statement_s_own</c>,
+/// <c>A_statement_s_own_document_is_checked_at_create_with_type</c>).
 /// </remarks>
 public static class ForQueries
 {
-    /// <summary>Those queries, in the order they start. A set operation is none of them: a clause on one of its queries refuses the module as the text is parsed, or is that query's alone (<see cref="SetOperationFor"/>), which is then here.</summary>
+    /// <summary>Those queries, in the order they start. A set operation is one of them only as a statement's own: elsewhere a clause on one of its queries refuses the module as the text is parsed, or is that query's alone (<see cref="SetOperationFor"/>), which is then here.</summary>
     /// <param name="definition">A module's statements, a view's or inline function's query, or a query file's statements.</param>
     public static IReadOnlyList<ForQuery> Of(TSqlFragment definition)
     {
@@ -76,7 +77,7 @@ public static class ForQueries
 
         public List<ForQuery> Found { get; } = [];
 
-        // A cursor's query can't have the clause at all (6819, 13602), which isn't checked; the parser takes none in an INSERT.
+        // A cursor's query and a SELECT INTO can't have the clause at all (DocumentForRows); the parser takes none in an INSERT.
         public override void Visit(CursorDefinition node)
         {
             if (node.Select is not null)
@@ -88,7 +89,7 @@ public static class ForQueries
             if (!statements || node.QueryExpression is null)
                 return;
             var checkedAtCreate = node.Into is null && !ofCursors.Contains(node)
-                && node.QueryExpression.ForClause is XmlForClause xml && IsAuto(xml) && xml.Options.Any(o => o.OptionKind == XmlForClauseOptions.Type);
+                && node.QueryExpression.ForClause is XmlForClause xml && xml.Options.Any(o => o.OptionKind == XmlForClauseOptions.Type);
             if (!checkedAtCreate)
                 ofStatements.Add(node.QueryExpression);
         }
@@ -102,10 +103,15 @@ public static class ForQueries
             if (node.ForClause is not (XmlForClause or JsonForClause) || ofStatements.Contains(node))
                 return;
             var query = node;
-            while (query is QueryParenthesisExpression parenthesis)
-                query = parenthesis.QueryExpression;
+            var combined = false;
+            while (query is QueryParenthesisExpression or BinaryQueryExpression)
+            {
+                combined |= query is BinaryQueryExpression;
+                query = query is BinaryQueryExpression set ? set.FirstQueryExpression : ((QueryParenthesisExpression)query).QueryExpression;
+            }
+
             if (query is QuerySpecification specification)
-                Found.Add(new ForQuery(node, specification, relations.GetValueOrDefault(node)));
+                Found.Add(new ForQuery(node, specification, relations.GetValueOrDefault(node), combined));
         }
     }
 }
