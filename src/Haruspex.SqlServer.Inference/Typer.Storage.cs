@@ -63,7 +63,7 @@ internal sealed partial class Typer
         var (values, unknown) = Arguments(call.Parameters, scope);
         if (unknown is not null)
             return unknown;
-        bool Converts(int i, BuiltInType to) => Strip(call.Parameters[i]) is NullLiteral
+        bool Converts(int i, BuiltInType to) => IsNullLiteral(call.Parameters[i])
             || (TypeOf(values[i]) is { } type && ConversionChart.Of(type.Type, to) == ConversionKind.Implicit);
         return Converts(0, BuiltInType.VarChar) && Converts(1, BuiltInType.VarBinary)
             ? Within(Typed(ScalarType.Of(BuiltInType.Int), [], call), 0, 1, "TEXTVALID")

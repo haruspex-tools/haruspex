@@ -292,6 +292,10 @@ examples of what 0.1.0 does, not all of it:
     `SELECT DATABASEPROPERTYEX(DB_NAME(), 'Collation')` gives. Only a collation whose characters are wider keeps a length
     longer than before, since SQL Server's is
     ([decision 0243](decisions/0243-a-string-cut-by-characters-is-as-long-as-its-collation-allows.md)).
+  - **A column that is only `NULL`** was read as an `int` through a derived table, a CTE or a `VALUES` list, so `ISNULL(d.n, 'abc')` over
+    `(SELECT NULL AS n) AS d` was claimed an `int`, and generated code refused the row. It is now a `varchar(3)`, as SQL Server returns it. `ABS`, `ROUND` and the
+    like of a `NULL` are now a `float`, and not an `int`. A module that uses such a column where SQL Server refuses a `NULL`, as in `SUM(d.n)`, is now said to be refused
+    ([decision 0258](decisions/0258-a-column-that-is-only-null-is-the-null-literal-to-what-reads-it.md)).
   - **JSON text that may take another collation** was still read as JSON, and is now a string too. A parameter, a variable or an expression
     combined with a `varchar` column takes the column's collation, whose code page may turn a character into a quotation mark. It happens
     unless both are known to be of the database's collation, which a column read through a view, a derived table or a subquery isn't. Declare
@@ -380,6 +384,10 @@ examples of what 0.1.0 does, not all of it:
 - **With a baseline, the count of unknowns** may be lower. An unknown inside a value that is unknown as a whole in the other database, or in the other of two
   objects at one path, was counted though the combined types have no such place. Where `check` prints or tests the count, expect the lower one: no unknown the types have is left out
   ([decision 0223](decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)).
+- **An array at a key that a `WITH` column of `vector(n)` reads**, as in `OPENJSON(@item) WITH (embedding vector(3))`, was refused, though SQL Server takes it.
+  From a string parameter the key now takes an array of n numbers or a string. It refuses a number or a boolean, which the column fails on, unless the read may not run and another read keeps it.
+  From a `json` parameter it takes any value, but SQL Server 2025 RTM-CU10 fails on the array: make the parameter `nvarchar(max)`, or convert what `JSON_QUERY` gives
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 - **A union of objects in the JSON Schema** says what the Zod module says of the same union. An object declared to hold any key no longer
   refuses the keys its sibling lists, so a value refused before is accepted. Two variants whose nested objects differ are told apart there
   too, so a value of neither, with one's nested key and a value the key can't hold, was accepted before and is refused.
@@ -398,6 +406,28 @@ examples of what 0.1.0 does, not all of it:
   declared under the name it is given. Before, both were claimed from their `CREATE`, which was wrong once the script had run. Write the change into
   the `CREATE`. Where the old name is in a variable, everything in the project is unknown: write it as a literal
   ([decision 0255](decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
+- **The parameters of a procedure that a script renames, moves, drops or alters after its `CREATE`** have no type, as its results already had none
+  where another script altered it. The schemas take any value for them, and the function sends one as the type the driver picks for it. Before, both
+  had the type in the `CREATE`, so a longer string could be cut with no error. Where such a procedure has an `OUTPUT` parameter without a default, it has no
+  function, with a warning ([HAR5206](diagnostics/HAR5206.md)). With a baseline, they have none where a script changes the procedure in either database, and where it is only one
+  of the two a warning says which ([HAR6048](diagnostics/HAR6048.md)). `check` with a baseline then fails on the procedure
+  ([HAR6026](diagnostics/HAR6026.md)). Write the change into the `CREATE`; where only the baseline's script makes it there is nothing to write. The check fails until a release
+  without such a script is the baseline
+  ([decision 0261](decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).
+- **A query file's parameter passed to a procedure or a function that a script changes after its `CREATE`** takes no type from it. Before, it took the
+  type in the `CREATE`. Where nothing else in the file decides the type, `generate` with the `mssql` output stops with
+  [HAR5202](diagnostics/HAR5202.md) and writes nothing. Write the change into the `CREATE`, or declare the type in the query file, on a line of its own:
+
+  ```sql
+  -- @param @height nvarchar(20)
+  ```
+
+  With a baseline, a query file passed to a procedure or a function changed in only one of the two databases is left out of the module, the rest is written and `generate` exits 1
+  ([HAR6033](diagnostics/HAR6033.md)) until the file has that line, which settles it for both. That is so without the `mssql` output too, where it exited 0. A changed procedure's own
+  parameters only give a warning, since no line in the project can give them a type; a query's text can't be sent without one.
+
+  The same holds for one passed to a table-valued function of another database, or written without its schema where two schemas have a function of that name
+  ([decision 0261](decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).
 - **The columns of `WITH RESULT SETS (AS OBJECT …)` and `OPENXML … WITH` a table's name, and a table read from another database's project**, are unknown where a script or a body of
   the table's own project alters its columns by `ALTER TABLE`, renames it or changes it otherwise. Before, all were claimed from its `CREATE`. Write
   the change into the `CREATE`. An `ALTER TABLE` that adds a check or a key leaves the claims as they were

@@ -446,7 +446,8 @@ other procedure; the run then fails. A key gone with another appeared is said as
 one database has is left out (HAR6035), and a function whose return shape changes is a warning (HAR6028). An entry of the config
 file the baseline's procedure can't take isn't applied to the baseline, and a claim that doesn't hold of it, because its results
 can't be listed or its value there is wider, is left out with a warning (HAR6048). The same warning says where results the source
-lists can't be listed because the baseline's can't, and where a value the source types is unknown in the baseline; the summary
+lists can't be listed because the baseline's can't, where a value the source types is unknown in the baseline, and where a
+script changes a procedure in only one of the two databases, so that its parameters have no type; the summary
 counts those unknowns as "unknown in the baseline only". A declaration the release's inference agrees with is kept where the
 baseline needs it to list its results ([HAR4202](diagnostics/HAR4202.md)). The IR written is the combined one, whose `source`
 names the baseline, and each module's header says it is combined. Without a baseline, `generate` writes what it always did.

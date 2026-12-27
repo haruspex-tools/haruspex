@@ -38,6 +38,12 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// <summary>The unknowns assigned to variables of a declared type anywhere in the document, which the IR lists where they reach (<see cref="AssignedUnknowns"/>).</summary>
     public AssignedUnknowns Assigned { get; } = new();
 
+    /// <summary>The columns read in expressions that are only NULL (<c>Typer.NullColumns.cs</c>), by where each is written.</summary>
+    public HashSet<ColumnReferenceExpression> NullColumns { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Whether a relation read so far has such a column, so that it is worth looking for one.</summary>
+    public bool HoldsNullColumns { get; set; }
+
     /// <summary>The columns SQL Server can't find, wherever a walk binds them, which the warning HAR2110 reports (<see cref="NotFoundColumns"/>).</summary>
     public NotFoundColumns NotFound => field ??= new(model, () => procedures.Walking, Created, Bindings);
 

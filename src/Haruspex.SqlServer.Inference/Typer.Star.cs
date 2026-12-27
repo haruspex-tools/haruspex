@@ -55,6 +55,7 @@ internal sealed partial class Typer
             Description = Described(relation, scope),
             MayBeConstantNull = MayBeConstantNull(relation, scope),
             IsUntyped = MayBeConstantNull(relation, scope),
+            IsNullLiteral = IsNullColumn(relation, scope),
             Widths = WidthsOf(relation, scope),
         },
         UnlistedColumn unlisted => new RowColumn(c.Name, FromLocal(unlisted.Source, -1, scope, at), at),

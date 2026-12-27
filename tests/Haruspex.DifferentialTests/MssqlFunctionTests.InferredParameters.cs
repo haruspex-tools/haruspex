@@ -103,6 +103,34 @@ public partial class MssqlFunctionTests
         Assert.All(responses.Skip(taken.Length), r => Assert.Equal("HaruspexParameterError", r.Error?.Name));
     }
 
+    /// <summary>
+    /// A key a <c>vector(2)</c> column reads takes an array of two numbers, or a string that holds one, and the server keeps each. What the server fails on is
+    /// refused before the call, but for a string that holds no such array.
+    /// </summary>
+    [Fact]
+    public async Task A_key_a_vector_column_reads_takes_an_array_of_its_dimensions_and_refuses_what_the_server_fails_on()
+    {
+        const string Near = """
+            CREATE PROCEDURE outlet.read_place @place nvarchar(max) AS
+            SELECT CAST(spot AS varchar(max)) AS spot, name FROM OPENJSON(@place) WITH (spot vector(2) '$.spot', name varchar(9) '$.name');
+            """;
+        object?[] taken = [new[] { 1.5, -200 }, "[1.5,-200]", new[] { 340282356779733623858607532500980858880d, 1e-50 }, null];
+        object[] refused = [new[] { 1.5 }, new[] { 1.5, 2, 3 }, Array.Empty<double>(), new object?[] { 1, null }, new object[] { "1", 2 }, new[] { 3.5e38, 1 }, 1, true, Params(), Params(("a", 1))];
+
+        var responses = await Run(Module(Near), [Near], [
+            .. taken.Select((v, i) => new GeneratedFunctions.Call($"taken {i}", "readPlace", Params(("place", Params(("spot", v), ("name", "a")))))),
+            .. refused.Select((v, i) => new GeneratedFunctions.Call($"refused {i}", "readPlace", Params(("place", Params(("spot", v)))), Db: "untouchable")),
+            new GeneratedFunctions.Call("a string of no array", "readPlace", Params(("place", Params(("spot", "x"))))),
+        ]);
+
+        Assert.All(responses.Take(taken.Length), r => Assert.Null(r.Error));
+        const string Kept = "[1.5000000e+000,-2.0000000e+002]";
+        Assert.Equal([Kept, Kept, "[3.4028235e+038,0.0000000e+000]", null], responses.Take(taken.Length).Select(r => r.Value!.Value[0].GetProperty("spot").GetString()));
+        Assert.All(responses.Skip(taken.Length).Take(refused.Length), r => Assert.Equal("HaruspexParameterError", r.Error?.Name));
+        Assert.NotNull(responses[^1].Error);
+        Assert.NotEqual("HaruspexParameterError", responses[^1].Error!.Name);
+    }
+
     /// <summary>A column <c>AS JSON</c> at <c>'$'</c> returns an item that is an object or an array, and loses a plain one, which is refused.</summary>
     [Theory]
     [InlineData("nvarchar(max)")]

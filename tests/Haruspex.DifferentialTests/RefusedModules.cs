@@ -146,6 +146,21 @@ internal static partial class RefusedModules
         return errors;
     }
 
+    /// <summary>
+    /// Whether <paramref name="statement"/> has a value whose type haruspex may not know, of which it says nothing though the server refuses it (docs/decisions/0257): what a function off its list
+    /// gives, or a call of one on it that a <c>+</c>, a <c>CASE</c> or the like, or a query, gives on.
+    /// </summary>
+    public static bool MayHaveNoKnownType(string statement) => OffTheList().IsMatch(statement) || (OnTheList().IsMatch(statement) && GivenOn().IsMatch(statement));
+
+    [GeneratedRegex(@"\b(CHOOSE|LAG|JSON_VALUE|JSON_QUERY|JSON_MODIFY|STRING_ESCAPE)\(")]
+    private static partial Regex OffTheList();
+
+    [GeneratedRegex(@"\b(CONCAT|CONCAT_WS|REPLACE|REPLICATE|SOUNDEX|STUFF|TRANSLATE|TRIM)\(")]
+    private static partial Regex OnTheList();
+
+    [GeneratedRegex(@" \+ |\b(CASE|ISNULL|COALESCE|IIF)\b|\(SELECT ")]
+    private static partial Regex GivenOn();
+
     [GeneratedRegex(@"^(\w+\.\w+): .*\(error ([^)]*?)(?:, unless it finds another error first)?\), so ")]
     private static partial Regex Warning();
 }

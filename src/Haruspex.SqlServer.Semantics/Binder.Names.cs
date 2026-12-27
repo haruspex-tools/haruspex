@@ -219,7 +219,7 @@ public sealed partial class Binder
         // sp_executesql is dynamic SQL, under any qualification. Any other sp_ or xp_ name may be one of SQL Server's own
         // procedures, which it runs instead of the database's whatever schema is written (observed), and which ones it has is
         // not known here; so even a procedure of the project with such a name is not followed.
-        if (NameComparison.Server.May(own, "sp_executesql"))
+        if (SystemNames.May(own, "sp_executesql"))
             return new UnknowableCall(UnknowableCallKind.DynamicSql, null, $"{text} runs dynamic SQL, a string built when the procedure runs, so its result sets are not known.", at);
 
         // Any number but 1 is a procedure of its own, never the one its name alone means, and none is read (decision 0213). No name is
@@ -251,7 +251,7 @@ public sealed partial class Binder
 
             // One that several statements define is unknown for that, which says more than that another object may have its name.
             if (!IsDefinedByOthers(procedure?.Redefinition) && Model.Replaced(NameSet.Objects, objectName) is { } replaced)
-                return new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(objectName.ToString(), replaced)}", at);
+                return new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(objectName.ToString(), replaced)}", at) { Change = replaced };
             return procedure is not null
                 ? new ProcedureCall(procedure, at)
                 : new UnknowableCall(UnknowableCallKind.MissingProcedure, objectName, Missing(objectName, text), at);
@@ -262,7 +262,7 @@ public sealed partial class Binder
         // object of that name decides, whatever its kind (observed: An_exec_without_a_schema_runs_whatever_object_takes_the_name).
         return SchemaNames.Resolve(Readable().Concat(Model.Procedures), own, SchemaSearch.Caller, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
         {
-            ChangedName changed => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(own, changed.Changes[0])}", at),
+            ChangedName changed => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(own, changed.Changes[0])}", at) { Change = changed.Changes[0] },
             OneObject { Named: Procedure procedure } => new ProcedureCall(procedure, at),
             OneObject { Named: var found } => new UnknowableCall(UnknowableCallKind.MissingProcedure, found.Name, NotAProcedure(found, text), at),
             SeveralObjects several => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null,

@@ -222,8 +222,10 @@ no record was deleted to make them.
 | [0254](0254-a-source-gives-its-collation-where-what-a-caller-sends-is-held-in-it.md) | 26 Dec 2026 | A source gives its collation where what a caller sends is held in it |
 | [0255](0255-what-a-script-renames-is-doubted-not-followed.md) | 26 Dec 2026 | What a script renames is doubted, not followed |
 | [0257](0257-strings-whose-collations-conflict-refuse-their-module.md) | 26 Dec 2026 | Strings whose collations conflict refuse their module |
+| [0258](0258-a-column-that-is-only-null-is-the-null-literal-to-what-reads-it.md) | 26 Dec 2026 | A column that is only `NULL` is the `NULL` literal to what reads it |
 | [0259](0259-go-with-a-count-runs-its-batch-that-often.md) | 26 Dec 2026 | `GO` with a count runs its batch that often |
 | [0260](0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md) | 26 Dec 2026 | A refusal is said only over what the server surely creates |
+| [0261](0261-a-changed-procedure-s-parameters-have-no-type.md) | 26 Dec 2026 | A changed procedure's parameters have no type |
 
 ## Writing a record
 

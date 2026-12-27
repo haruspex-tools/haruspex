@@ -191,8 +191,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
                 return new UnknownShape(IrUnknownReason.ExternalCode, $"{procedure.Name} is a CLR procedure: its results come from .NET code, which is not in the project.", procedure.Span.Start);
         }
 
-        // The parameters are still read from the definition the model kept, but which body runs depends on the order the
-        // scripts run, so the results are withdrawn.
+        // Which body runs depends on the order the scripts run, so the results are withdrawn, as the parameters' types are (Typer.Parameters).
         if (procedure.Redefinition is { } redefinition)
             return new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(redefinition), redefinition.At);
         return procedure.Body is SqlBody { Statements: var statements } && SharedSpelling.In(procedure.Parameters, statements, []) is { } shared

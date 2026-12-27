@@ -115,7 +115,7 @@ public partial class RefusedObjectTests
     public void A_value_beside_one_whose_type_is_not_known_is_not_said_to_be_refused()
     {
         // The three may be of a type both the others convert to, as a datetime is.
-        var (outcome, _) = InKind("procedure", "", $"{Variables}SELECT COALESCE(1, @d, q.a) AS z FROM (SELECT NULL AS a) AS q", "Latin1_General_100_CI_AS", 170);
+        var (outcome, _) = InKind("procedure", "", $"{Variables}SELECT COALESCE(1, @d, PARSENAME(N'a', 1)) AS z", "Latin1_General_100_CI_AS", 170);
 
         Assert.Empty(Refusals(outcome));
     }

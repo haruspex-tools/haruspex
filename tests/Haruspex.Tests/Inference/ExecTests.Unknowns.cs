@@ -11,6 +11,7 @@ public partial class ExecTests
     [InlineData("EXEC sp_executesql N'SELECT 1 AS a';")]
     [InlineData("EXEC sys.sp_executesql N'SELECT 1 AS a';")]
     [InlineData("DECLARE @rc int; EXEC @rc = dbo.sp_executesql N'SELECT 1 AS a';")]
+    [InlineData("EXEC \uFF53\uFF50\uFF3F\uFF45\uFF58\uFF45\uFF43\uFF55\uFF54\uFF45\uFF53\uFF51\uFF4C N'SELECT 1 AS a';")] // In full-width letters, which most server collations take for the plain ones.
     public void Dynamic_sql_makes_the_results_unknown(string call)
     {
         var why = ResultsUnknown(Infer(("p", $"CREATE PROCEDURE dbo.p AS SELECT t.id FROM dbo.t AS t; {call}")));
@@ -18,6 +19,18 @@ public partial class ExecTests
         Assert.Equal(IrUnknownReason.DynamicSql, why.Reason);
         Assert.Contains("dynamic SQL", why.Detail, StringComparison.Ordinal);
         Assert.StartsWith("p.sql:1:", why.At, StringComparison.Ordinal);
+    }
+
+    /// <summary>No collation takes it for <c>sp_executesql</c>, which is as long and which no list of the server's folds can compare it with.</summary>
+    [Fact]
+    public void A_procedure_named_in_as_many_full_width_letters_as_sp_executesql_is_followed()
+    {
+        const string Saplings = "\uFF54\uFF41\uFF4C\uFF4C\uFF3F\uFF53\uFF41\uFF50\uFF4C\uFF49\uFF4E\uFF47\uFF53";
+
+        var document = Infer("dbo.p", (Saplings, $"CREATE PROCEDURE dbo.{Saplings} AS SELECT 1 AS n;"), ("p", $"CREATE PROCEDURE dbo.p AS EXEC dbo.{Saplings};"));
+
+        Assert.Empty(document.Unknowns);
+        Assert.Equal("n", Assert.Single(IrNavigation.Fields(document, Assert.Single(document.Objects[0].Results!).Type)).Name);
     }
 
     [Fact]

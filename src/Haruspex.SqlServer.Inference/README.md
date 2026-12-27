@@ -119,6 +119,9 @@ parameter's type: a guard says what the procedure does with a value, not what a 
 to the caller is that a NULL argument fails every call, and then the parameter is refused NULL ("Parameters a guard refuses
 NULL").
 
+A procedure that a script changes after its `CREATE` keeps its parameters' names, defaults and `OUTPUT`, and no type
+([decision 0261](../../docs/decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).
+
 ### Table-valued parameters
 
 A `READONLY` parameter of a table type the project defines (`CREATE TYPE … AS TABLE`) is an array of the type's rows, and
@@ -176,7 +179,7 @@ applies there (`ParameterRules`), each observed in `QueryParameterObservationTes
 | arithmetic that is a whole select-list column or `ORDER BY` key, with a column or a literal | an integer, money or float the operand's (an integer under `&`, `\|`, `^` too); a decimal `decimal(38,19)`; a string under `+` `varchar(8000)` or `nvarchar(4000)`; a `datetime` or `smalldatetime` under `+` its own |
 | the count of `TOP`, `OFFSET` or `FETCH` | `bigint`; `TOP … PERCENT` `float` |
 | a value of `INSERT … VALUES` with its columns listed, or of `UPDATE … SET` | the column's |
-| an argument of a procedure (by name or place), a scalar function or a table-valued function of the project | the parameter's declared type |
+| an argument of a procedure (by name or place), a scalar function or a table-valued function of the project | the parameter's declared type; none where a script changes the object after its `CREATE` |
 
 Each operand of a use is a use of its own, so `@p IN ('a', 'bb')` or `@p BETWEEN 1 AND 2.5` decides nothing unless its operands
 give one type: the server combines them by rules not observed here (`varchar(8000)`, `decimal(38,19)`). Every other use decides
@@ -802,9 +805,16 @@ A warning is given only where the binder says the server surely refuses the name
 source has, 209 for one two sources of the nearest scope have), and only over sources whose columns are surely known: a table
 of the project not named through a synonym, a view, a CTE, a derived table, a table variable or a temporary table. A name the
 collation may or may not match, a qualifier that names no source (it may be a property of a CLR type's column), a table-valued
-function, `inserted` and `deleted`, `OUTPUT`, `MERGE` and `APPLY` get none, and so does a name with no qualifier that a
+function, `OUTPUT` with its `inserted` and `deleted`, `MERGE` and `APPLY` get none, and so does a name with no qualifier that a
 caller's temporary table may have beside another source. A place reached by several walks is warned of once, and not at all
 where an unknown already names it; a second such column in an expression whose first is an unknown is warned of.
+
+**A trigger's body** is read too, when a statement walked may fire it (`FiredTriggers`), though no walk follows one: nothing it
+does types a result. `NotFoundColumns` binds the names of each of its statements, reached or not, as the server does at CREATE.
+`inserted` and `deleted` have the columns of the trigger's table or view (`Binder.WithChangedRows`), and `UPDATE(column)` is
+looked for there. A DDL trigger has neither, so there each is a table the project lacks. The views and inline functions a trigger
+names are read the same way, as one with a column the server can't find isn't there. With no walk, a temporary table's columns
+aren't known, so nothing is said over one.
 
 **When the server refuses it** depends on deferred name resolution (`tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`): the server binds
 a statement's names in order, its CTEs, then FROM left to right, WHERE left to right, then the select list, an INSERT's rows
@@ -821,6 +831,8 @@ refuses the module at CREATE. So the warning says:
 | A statement that also names a temporary table, a synonym, a table or function the project lacks, a table SQL Server doesn't surely create (`CreatedModules`, [decision 0260](../../docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)), or a view or function it may not have created (one with a column it can't find, one HAR2109 says it refuses, one naming a table that may not be there, or a scalar or multi-statement function naming any column, whose body isn't all read; an unknown alone is no reason) | At CREATE, or when the statement runs: the order is not modelled, and a table outside the project may be there. The message names each such object, as any of them may be the one that isn't there |
 | A query file | Before any of it runs, as `sp_executesql` compiles it whole; a deferred statement when it runs |
 | A module that names a type, an XML schema collection or a linked server the project lacks, anywhere (`StatementNames.Refusing`) | Nothing is said: SQL Server refuses the module for that, and may not give the column's error |
+| A module with `UPDATE(column)` that isn't a trigger on a table or view (`StatementNames.AsksWhatChanged`) | Nothing is said: SQL Server refuses it for the call alone (140, or 1097 in a DDL trigger) |
+| A trigger on a table or view SQL Server doesn't surely create | At CREATE, for the column or for that (8197). Nothing is said where the project lacks the table, or an `AFTER` trigger is on a view |
 | A module that names a type of the project SQL Server doesn't surely create, anywhere (`Binder.TypesInDoubt`) | At CREATE, for the column or for that (2715). Nothing is said where the statement also names an object that may not be there |
 | A statement over a temporary table that also names another object that may not be there | Nothing is said: it may fail for that object when it runs |
 
@@ -916,8 +928,8 @@ with no warning.
 So does an operator that doesn't take its operands' types: `%` of a `float` (402), a `date` compared with an `int` (206), `xml` with
 `xml` (305) ([decision 0233](../../docs/decisions/0233-an-operator-the-server-refuses-refuses-its-module.md)). Which pairs, and with
 which error, is a table (`OperandPairs`) held to the server's over every built-in type and the `NULL` literal (`OperandPairGridTests`).
-A pair is refused only where both operands' types are known exactly (`OperandTypes`, observed: `OperandTypeObservationTests`), so an
-operator unknown for any other reason leaves the rest of the module typed. `ExpressionsAtCreate` gives each expression, clause and
+A pair is refused only where both operands' types are known exactly (`OperandTypes`, observed: `OperandTypeObservationTests`), a column that
+is only `NULL` being the `NULL` literal (`BareNull`), so an operator unknown for any other reason leaves the rest of the module typed. `ExpressionsAtCreate` gives each expression, clause and
 assignment of a module, with its scope, to the checks (`ICreateCheck`), of which `OperatorRefusals` is one.
 
 `ConversionRefusals` is another: a value of a type the server doesn't convert by itself, where a variable, a column, a parameter, a `RETURN` or `ISNULL`
@@ -2024,7 +2036,7 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
 - **`NULLIF(a, b)`** is `a`, unchanged, or NULL when `a` and `b` compare equal (`null-when-equal`): `a`'s type and facets, a CHECK set
   included. `a`'s type, except that an integer literal `a` is the smallest integer type that holds it, `tinyint` for `1`,
   `smallint` for `-1` or `1000` (`Nullif_is_its_first_arguments_type_but_an_integer_literal_is_the_smallest_integer_holding_it`;
-  everywhere else such a literal is `int`). With the `NULL` literal as `b` nothing is equal, and it is `a`. Of the `NULL`
+  everywhere else such a literal is `int`). With the `NULL` literal as `b` nothing is equal, and it is `a`, of the same type. Of the `NULL`
   literal it is error 4151, which is not modelled. Over JSON text it is that text or NULL, text wherever it nests
   (`Nullif_over_json_text_is_text_or_null_in_every_context`). Over live JSON it nests as text in FOR JSON but as JSON in
   `json_object`, which one shape can't say, so it is unknown.
@@ -2138,6 +2150,37 @@ observed in each position before it was typed (`CaseObservationTests`):
   as `COALESCE` (`Without_its_array_wrapper_the_subquery_is_text_in_coalesce_and_isnull_until_json_query`).
 - In a rowset each is `nvarchar(max)` text (`In_a_rowset_coalesce_and_isnull_over_json_are_nvarchar_max_text`), as any JSON is.
 
+## A column that is only `NULL`
+
+([Decision 0258](../../docs/decisions/0258-a-column-that-is-only-null-is-the-null-literal-to-what-reads-it.md).)
+SQL Server gives no type to a column of a query that is only `NULL`: what reads it takes it for the `NULL` literal, so over
+`(SELECT NULL AS n) AS d`, `ISNULL(d.n, 'abc')` is a `varchar(3)`. `BareNull` says which expressions are one, each observed at compatibility 100,
+130 and 170 (`A_column_that_is_only_null_is_the_null_literal_to_what_reads_it_unless_something_gives_it_a_type`):
+
+- `NULL`, in parentheses or signed, and `~` or an arithmetic operator of nothing but such values. A minus before such a column makes an `int`.
+- `ISNULL`, `CHOOSE`, `GREATEST` and `LEAST` of nothing else, and a `NULLIF` whose first argument is one.
+- `COALESCE`, `CASE` and `IIF` of nothing else. Where no value of one is a column, the server refuses it (4127, 8133), as it does a `NULLIF` (4151).
+- A column of a derived table, a CTE, a `VALUES` list or a set operation where every query or row gives one, and one that a star, a `PIVOT` or an
+  `UNPIVOT` passes on.
+
+A result set sends one as an `int` that is null. A view, an inline function, a scalar subquery and a recursive CTE give their column as an `int`, and
+every other function and any conversion gives a type.
+
+`Typer.NullColumns.cs` finds such columns as each expression is read, and each rule for a `NULL` written then holds for them, what folds included
+(`A_column_that_is_only_null_is_typed_as_the_null_literal_is`). One rule differs: `CONCAT` counts one character for the column and none for the
+literal, so `CONCAT(d.n, 'abc')` is a `varchar(4)`.
+
+**Beside a value with a type**, such a column or a `NULL` written is of that type, a string's or a binary value's of length 1, and an operator gives what it gives
+of two such values: `NULL * decimal(9,2)` is a `decimal(19,4)`, `d.n + 'abc'` a `varchar(4)`. A shift refuses it (8116), as every operator refuses the types it
+takes no two of. `ABS`, `CEILING`, `FLOOR`, `SIGN`, `RADIANS`, `DEGREES` and `ROUND`, of its length too, take it for a `float`, as `POWER` does for its first
+argument; `UPPER`, `LOWER`, `LTRIM`, `RTRIM`, `TRIM`, `REVERSE`, `LEFT` and `RIGHT` for a `varchar(1)`. An aggregate and a window function refuse it (8117), but
+`FIRST_VALUE`, `LAST_VALUE`, `LAG` and `LEAD` with `IGNORE NULLS` take it for an `int` (`A_window_function_takes_null_only_where_it_ignores_nulls`). The other
+functions of strings and dates are unknown over it (`An_operator_and_a_function_of_null_have_the_types_the_server_gives`).
+
+**What is always `NULL` is never cut and never fails to fit the type a result set is declared with**, so `HAR2104` says neither of it. Only its type can be refused (11538), as that of
+`UPPER(NULL)` is for a `varbinary`. What `CONCAT` makes of such values alone is the empty string, which is never cut and fits no decimal and no `uniqueidentifier` (8114), nor a `json` (13609), of which nothing is said
+(`A_value_that_is_always_null_fits_each_type_it_converts_to_and_an_empty_string_most`).
+
 ## What the server folds
 
 Constant folding is the compiler's rewriting of an expression whose value it can work out into that value. SQL Server does it
@@ -2149,8 +2192,8 @@ these are modelled. Each was observed at every compatibility level from 130 to 1
 
 **When it derives a type**, the server folds only expressions over literals
 (`Only_expressions_over_literals_are_folded_when_a_type_is_derived`): `21`, `NULLIF(21, 0)`, `IIF(1 = 1, 5, 70)`,
-`COALESCE(NULL, 21)`, each counting the digits of the literal it folds to. A column of any source, a derived table's, a CTE's,
-a view's or a one-row `VALUES` list's literal included, a variable, a parameter and a subquery are never folded, and
+`COALESCE(NULL, 21)`, each counting the digits of the literal it folds to. A column that is only `NULL` folds as `NULL` does (see "A column
+that is only `NULL`"). Any other column of any source, a derived table's, a CTE's, a view's or a one-row `VALUES` list's literal included, a variable, a parameter and a subquery are never folded, and
 `OPTION (RECOMPILE)` changes nothing. Nor are `ISNULL`, a `NULLIF` with an argument of those, a `COALESCE` whose first argument
 is one, or a `CASE` or `IIF` whose first condition is never constant. A condition is never constant when it is a comparison,
 `IS NULL`, `IN`, `LIKE` or `BETWEEN` over such a value and literals other than NULL, or `NOT`, `AND` and `OR` of such

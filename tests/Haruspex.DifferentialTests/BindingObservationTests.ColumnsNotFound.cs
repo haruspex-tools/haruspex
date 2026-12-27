@@ -186,6 +186,34 @@ public partial class BindingObservationTests
     public async Task A_function_naming_one_not_there_is_created_so_a_statement_calling_it_is_refused_at_create(string function, string body) =>
         Assert.Equal("! 207", await NotFound($"CREATE PROCEDURE obs_shop.p AS {body}", function));
 
+    [Theory]
+    // An UPDATE's or DELETE's target that is an alias of its own FROM is that source, whether or not a table has the name.
+    [InlineData("UPDATE t SET qty = 1 FROM obs_shop.orders AS t WHERE missing = 1;", null)]
+    [InlineData("UPDATE T SET qty = 1 FROM obs_shop.orders AS t WHERE missing = 1;", null)]
+    [InlineData("UPDATE lines SET qty = 1 FROM obs_shop.orders AS lines WHERE order_id = 1;", null)]
+    [InlineData("DELETE t FROM obs_shop.orders AS t WHERE missing = 1;", null)]
+    [InlineData("DELETE FROM t FROM obs_shop.orders AS t WHERE missing = 1;", null)]
+    [InlineData("BEGIN CREATE TABLE #t (n int); UPDATE t SET n = 1 FROM #t AS t WHERE missing = 1; END;", "! 207")]
+    [InlineData("BEGIN CREATE TABLE #t (n int); DELETE t FROM #t AS t WHERE missing = 1; END;", "! 207")]
+    // Any other target is a table's name, and one that isn't there defers the statement.
+    [InlineData("UPDATE t SET qty = 1 FROM obs_shop.orders AS o WHERE missing = 1;", "! 208")]
+    [InlineData("UPDATE t SET qty = missing FROM obs_shop.orders AS o WHERE EXISTS (SELECT 1 FROM obs_shop.lines AS t);", "! 208")]
+    [InlineData("DELETE obs_shop.t FROM obs_shop.orders AS t WHERE missing = 1;", "! 208")]
+    // A MERGE's target is never an alias of its USING.
+    [InlineData("MERGE t USING obs_shop.orders AS t ON t.missing = 1 WHEN MATCHED THEN DELETE;", "! 208")]
+    public async Task A_target_that_is_an_alias_of_its_from_names_no_table(string body, string? run)
+    {
+        var procedure = $"CREATE PROCEDURE obs_shop.p AS {body}";
+        if (run is null)
+        {
+            Assert.Equal("! 207", await NotFound(procedure));
+            return;
+        }
+
+        Assert.Equal("", await NotFound("SELECT 1 AS created WHERE 1 = 0;", procedure));
+        Assert.Equal(run, await NotFound("EXEC obs_shop.p;", procedure));
+    }
+
     /// <summary>A table SQL Server refuses for its two primary keys (8110), and a table type and an alias type it refuses (8110, 131).</summary>
     private static readonly string[] NotCreatedBeside =
     [

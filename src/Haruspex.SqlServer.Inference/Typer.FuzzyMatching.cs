@@ -37,14 +37,14 @@ internal sealed partial class Typer
         read = unknown is null ? values : null;
         if (unknown is not null)
             return unknown;
-        var strings = call.Parameters.Take(2).Zip(values, (p, v) => Strip(p) is NullLiteral ? null : StringOf(v) ?? ScalarType.Of(BuiltInType.Int)).ToList();
+        var strings = call.Parameters.Take(2).Zip(values, (p, v) => IsNullLiteral(p) ? null : StringOf(v) ?? ScalarType.Of(BuiltInType.Int)).ToList();
         if (strings.Any(s => s is { IsString: false } or { IsMax: true }) || strings.OfType<ScalarType>().Select(s => s.IsNational).Distinct().Count() > 1)
             return NotModelled(call, "SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.");
         if (values.Count < 3)
             return Typed(type, Reasons(values), call);
-        if (Strip(call.Parameters[2]) is not NullLiteral && IntegerOf(values[2]) is null)
+        if (!IsNullLiteral(call.Parameters[2]) && IntegerOf(values[2]) is null)
             return NotModelled(call, "SQL Server refuses a maximum distance that is not an integer.");
-        var wide = Strip(call.Parameters[2]) is not NullLiteral && !FitsInt(values[2], call.Parameters[2]);
+        var wide = !IsNullLiteral(call.Parameters[2]) && !FitsInt(values[2], call.Parameters[2]);
         return Typed(type, wide ? NullReasons.Join(Reasons(values), Overflow(call)) : Reasons(values), call);
     }
 

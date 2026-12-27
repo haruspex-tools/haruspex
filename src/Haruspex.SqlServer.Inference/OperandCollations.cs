@@ -90,6 +90,20 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
         ScalarFunctions.StringEscape, ScalarFunctions.JsonModify, ScalarFunctions.FormatMessage, ScalarFunctions.ParseName, ScalarFunctions.JsonValue, ScalarFunctions.JsonQuery, ScalarFunctions.JsonObject, ScalarFunctions.JsonArray,
     ];
 
+    /// <summary>
+    /// The functions known to give a string whatever they are given, so that one is a string where <see cref="OperandTypes"/> has no type for it: SQL Server gave a string for every call of
+    /// them it took, over each type, each clause and each level (observed: <c>CollationSweepObservationTests</c>, which has a call of each). Any other needs a type that is known, as
+    /// <c>JSON_ARRAY</c> does, which gives a <c>json</c> over one, and so does one the server takes few calls of, as <c>HOST_NAME</c> and <c>STRING_ESCAPE</c>.
+    /// </summary>
+    internal static IReadOnlySet<BuiltInFunction> GiveText { get; } = new HashSet<BuiltInFunction>
+    {
+        ScalarFunctions.Format, ScalarFunctions.DbName, ScalarFunctions.UserName, ScalarFunctions.SuserSname, ScalarFunctions.ObjectName, ScalarFunctions.SchemaName, ScalarFunctions.DateName,
+        ScalarFunctions.CharOf, ScalarFunctions.NcharOf, ScalarFunctions.Str, ScalarFunctions.Space, ScalarFunctions.FormatMessage, ScalarFunctions.ParseName,
+        ScalarFunctions.Upper, ScalarFunctions.Lower, ScalarFunctions.Left, ScalarFunctions.Right, ScalarFunctions.Reverse, ScalarFunctions.Replicate, ScalarFunctions.Soundex,
+        ScalarFunctions.Replace, ScalarFunctions.Translate, ScalarFunctions.Stuff, ScalarFunctions.Trim, ScalarFunctions.LTrim, ScalarFunctions.RTrim, ScalarFunctions.RegexpReplace, ScalarFunctions.RegexpSubstr,
+        AggregateFunctions.StringAgg, ScalarFunctions.Concat, ScalarFunctions.ConcatWithSeparator, ScalarFunctions.QuoteName,
+    };
+
     /// <summary>The functions that take a string without a collation and give one, so that the refusal is what reads theirs.</summary>
     private static readonly HashSet<BuiltInFunction> PassOn =
     [
@@ -161,7 +175,7 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
     /// <param name="scope">The scope they are read in.</param>
     /// <param name="binder">The binder of the module.</param>
     public CollationMeeting Chain(IEnumerable<ScalarExpression?> values, QueryScope scope, Binder binder) =>
-        Together([.. values.Where(v => v is not null && !IsNull(v)).Select(v => Of(v, scope, binder))]);
+        Together([.. values.Where(v => v is not null && !IsNull(v, scope, binder)).Select(v => Of(v, scope, binder))]);
 
     /// <summary>As <see cref="Chain"/>, of what a column has in each query of a chain (<see cref="QueryChain"/>).</summary>
     /// <param name="given">The collation of each.</param>
@@ -214,18 +228,23 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
     /// <summary>What a <c>COALESCE</c> gives: as a <c>CASE</c>, but nothing where a value it tests has no collation, which it is refused for. Each value is worked out once, since one may be deep.</summary>
     private StringCollation? Tested(IList<ScalarExpression> values, QueryScope scope, Binder binder)
     {
-        var given = values.Where(v => !IsNull(v)).Select(v => (Value: v, Collation: Of(v, scope, binder))).ToList();
+        var given = values.Where(v => !IsNull(v, scope, binder)).Select(v => (Value: v, Collation: Of(v, scope, binder))).ToList();
         return given.Any(g => IsNone(g.Collation) && !ReferenceEquals(g.Value, values[^1])) ? null : Combined(Together([.. given.Select(g => g.Collation)]));
     }
 
     /// <summary>What <c>+</c>, a <c>CASE</c> or a <c>UNION ALL</c> gives: a national string without a collation where columns of two meet, and nothing known where they are refused there.</summary>
     private static StringCollation? Combined(CollationMeeting met) => met.Conflict is not null && met.Result?.National != true ? null : met.Result;
 
-    private StringCollation? Uncollated(ScalarExpression? expression, QueryScope scope, Binder binder)
+    private StringCollation? Uncollated(ScalarExpression? expression, QueryScope scope, Binder binder) =>
+        expression is null || Made(expression, scope, binder) is not { } made ? null
+        : types.Of(expression, scope, binder) is { } type ? AsTyped(made, type)
+        : made.Strength != CollationStrength.NoString && Typer.TypingOf(expression)?.Function is { } function && GiveText.Contains(function) ? made
+        : null;
+
+    private StringCollation? Made(ScalarExpression expression, QueryScope scope, Binder binder)
     {
         return expression switch
         {
-            null => null,
             ParenthesisExpression inner => Of(inner.Expression, scope, binder),
             NullLiteral => StringCollation.Default(false),
             Literal or VariableReference => OfType(types.Of(expression, scope, binder)),
@@ -237,7 +256,7 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
             BinaryExpression { BinaryExpressionType: BinaryExpressionType.Add } sum => Combined(Together([Of(sum.FirstExpression, scope, binder), Of(sum.SecondExpression, scope, binder)])),
             ScalarSubquery subquery => ForClauses.Of(subquery.QueryExpression) switch
             {
-                null => Columns(binder.Bind(subquery.QueryExpression, scope, scope.Names), binder) is [var only] ? only : null,
+                null => Columns(binder.Bind(subquery.QueryExpression, scope, scope.Names), binder) is [{ } only] ? only : null,
                 JsonForClause => StringCollation.Default(true),
                 _ => null,
             },
@@ -267,7 +286,7 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
             return expression is FunctionCall { Parameters: var choices } ? Combined(Chain(choices.Skip(1), scope, binder)) : null;
         if (function == ScalarFunctions.IsNull)
         {
-            return expression is FunctionCall { Parameters: [var value, var instead] } && Of(IsNull(value) ? instead : value, scope, binder) is { } first
+            return expression is FunctionCall { Parameters: [var value, var instead] } && Of(IsNull(value, scope, binder) ? instead : value, scope, binder) is { } first
                 && first is not { Strength: CollationStrength.None, National: not true } ? first : null;
         }
 
@@ -313,7 +332,7 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
         if (!IsText(to))
             return OfType(new OperandType(to, false));
         var national = to.IsNational || to.Type == BuiltInType.NText;
-        if (IsNull(value) || (types.Of(value, scope, binder) is { Type: { } from } && !IsText(from)))
+        if (IsNull(value, scope, binder) || (types.Of(value, scope, binder) is { Type: { } from } && !IsText(from)))
             return StringCollation.Default(national);
         return Of(value, scope, binder) is { } given ? given.Strength == CollationStrength.NoString ? StringCollation.Default(national) : IsNone(given) && !national ? null : given with { National = national, WasNational = given.WasNational || given.National != false } : null;
     }
@@ -390,7 +409,9 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
         return lengths[0] == true ? false : lengths.Contains(null) ? null : lengths.Contains(true);
     }
 
-    private StringCollation? Column(Resolution column, Binder binder) => column switch
+    private StringCollation? Column(Resolution column, Binder binder) => MadeColumn(column, binder) is { } made && types.Of(column, binder) is { } type ? AsTyped(made, type) : null;
+
+    private StringCollation? MadeColumn(Resolution column, Binder binder) => column switch
     {
         TableColumn { Table: var table, Column: var read } => ReferenceEquals(model.FindTable(table.Name), table) && model.FindTableRedefinition(table.Name) is not null ? null : Column(table, read),
         RelationColumn { Relation: var relation, Ordinal: >= 0 and var ordinal } => relation switch
@@ -506,7 +527,18 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
             }
             : null;
 
-    private static bool IsNull(ScalarExpression? expression) => expression is NullLiteral || (expression is ParenthesisExpression { Collation: null } inner && IsNull(inner.Expression));
+    /// <summary>Whether a value is <c>NULL</c> as written, or a column that is only <c>NULL</c>, which the server takes for it (docs/decisions/0258).</summary>
+    private bool IsNull(ScalarExpression? expression, QueryScope scope, Binder binder) =>
+        expression is NullLiteral || (expression is ParenthesisExpression { Collation: null } inner && IsNull(inner.Expression, scope, binder))
+        || (expression is not null and not PrimaryExpression { Collation: not null } && types.Of(expression, scope, binder) == OperandType.Null);
+
+    /// <summary>
+    /// What was worked out from what a value is made of, by the type it has: a <c>NULL</c> is a string to what combines it, and an <c>int</c> once a view, an
+    /// inline function or a scalar subquery gives it a type or a number meets it (docs/decisions/0258). Without a known type it isn't known to be a string,
+    /// but for what the functions of <see cref="GiveText"/> give, and what isn't known leaves all it meets unknown (<see cref="CollationMeeting.Of"/>).
+    /// </summary>
+    private static StringCollation? AsTyped(StringCollation made, OperandType type) =>
+        made.Strength == CollationStrength.NoString || type.Type is not { } known || IsText(known) ? made : NoStringOf(type);
 
     private static IEnumerable<KeyValuePair<BuiltInFunction, CollationRule>> Each(CollationRule rule, params BuiltInFunction[] functions) =>
         functions.Select(f => KeyValuePair.Create(f, rule));

@@ -16,7 +16,8 @@ public static class StatementNames
     /// and HAVING, then the select list. A table-valued function in FROM and a scalar function called <c>schema.name(…)</c> are
     /// among them, as SQL Server defers a statement that calls one it can't find (error 4121), as it does for a table. A call on a
     /// column (<c>o.doc.value(…)</c>, whose first part is a source's name or alias) calls a method, and names no object. A CTE's
-    /// name is left out, and so is an INSERT's target, which the server binds after the rows it inserts. A name without a schema
+    /// name is left out, and so is an INSERT's target, which the server binds after the rows it inserts, and an UPDATE's or DELETE's
+    /// target that is a source of its own FROM. A name without a schema
     /// is looked for in <paramref name="schema"/> and then in <c>dbo</c>. A built-in rowset function is among them too, as
     /// <see cref="WrittenObjectKind.BuiltIn"/>: a level that lacks it takes it for a function it can't find.
     /// </summary>
@@ -29,7 +30,7 @@ public static class StatementNames
         ArgumentNullException.ThrowIfNull(model);
         var exposed = new ExposedFinder();
         fragment.Accept(exposed);
-        var finder = new NameFinder(exposed.Names);
+        var finder = new NameFinder(exposed.Names, model.Names);
         fragment.Accept(finder);
         return [.. finder.Ordered
             .Where(n => !(n.Database is null && n.Schema is null && finder.Ctes.Contains(n.Base)))
@@ -67,6 +68,27 @@ public static class StatementNames
         var finder = new ColumnFinder();
         fragment.Accept(finder);
         return finder.Found;
+    }
+
+    /// <summary>
+    /// Whether a fragment calls <c>UPDATE(column)</c>, which only a trigger on a table or view may. Any other module is refused for the call
+    /// alone (140, or 1097 in a DDL trigger), and a column it can't find isn't reported (observed:
+    /// <c>Update_of_a_column_outside_a_triggers_table_refuses_the_module_for_itself</c>).
+    /// </summary>
+    /// <param name="fragment">A module's body, or a query file.</param>
+    public static bool AsksWhatChanged(TSqlFragment fragment)
+    {
+        ArgumentNullException.ThrowIfNull(fragment);
+        var finder = new UpdateCallFinder();
+        fragment.Accept(finder);
+        return finder.Found;
+    }
+
+    private sealed class UpdateCallFinder : TSqlFragmentVisitor
+    {
+        public bool Found { get; private set; }
+
+        public override void Visit(UpdateCall node) => Found = true;
     }
 
     private static IEnumerable<ObjectName> Candidates(string? given, string name, string? schema) =>
@@ -195,7 +217,7 @@ public static class StatementNames
         public override void Visit(NamedTableReference node) => Names.Add(node.SchemaObject.BaseIdentifier.Value);
     }
 
-    private sealed class NameFinder(HashSet<string> exposed) : TSqlFragmentVisitor
+    private sealed class NameFinder(HashSet<string> exposed, NameComparison collation) : TSqlFragmentVisitor
     {
         private readonly HashSet<TableReference> targets = new(ReferenceEqualityComparer.Instance);
         private readonly List<Written> names = [];
@@ -230,6 +252,17 @@ public static class StatementNames
         public override void Visit(InsertSpecification node)
         {
             if (node.Target is { } target)
+                targets.Add(target);
+        }
+
+        public override void Visit(UpdateSpecification node) => Target(node.Target, node.FromClause);
+
+        public override void Visit(DeleteSpecification node) => Target(node.Target, node.FromClause);
+
+        /// <summary>A target that is a source of its write's FROM names no other object. A MERGE's is never one.</summary>
+        private void Target(TableReference target, FromClause? from)
+        {
+            if (DmlTarget.IsSourceOf(from, target, collation))
                 targets.Add(target);
         }
 

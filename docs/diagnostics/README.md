@@ -272,6 +272,6 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR6044](HAR6044.md) | error | Several sources name a project or a package |
 | [HAR6045](HAR6045.md) | error | A file haruspex would write breaks its schema |
 | [HAR6047](HAR6047.md) | warning | A deprecated name on the command line |
-| [HAR6048](HAR6048.md) | warning | Results or claims that don't hold of the baseline |
+| [HAR6048](HAR6048.md) | warning | Results, types or claims that don't hold of both databases |
 | [HAR6049](HAR6049.md) | warning | JSON a parameter's procedure sets aside or may not take |
 | [HAR6050](HAR6050.md) | warning | A compatibility level the package records otherwise |

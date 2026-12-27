@@ -277,6 +277,7 @@ public static partial class IrCombination
             var before = was.ToDictionary(p => p.Name, StringComparer.Ordinal);
             var after = now.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
             var combined = new List<IrParameter>();
+            var changedIn = new Dictionary<IrDocument, List<string>>(ReferenceEqualityComparer.Instance);
             var bridged = true;
             foreach (var parameter in now)
             {
@@ -288,7 +289,13 @@ public static partial class IrCombination
                     continue;
                 }
 
-                if (old.TableType is not null || parameter.TableType is not null)
+                // A type that only one of the two leaves out, since a script there changes the procedure after its CREATE, is unknown, as it is
+                // in a document of that database alone. A table type goes with it, and so does an OUTPUT parameter's own.
+                var changed = Changed(old.Type, parameter.Type);
+                if (changed is not null)
+                    changedIn[changed] = [.. changedIn.GetValueOrDefault(changed) ?? [], parameter.Name];
+
+                if (changed is null && (old.TableType is not null || parameter.TableType is not null))
                 {
                     if (TableValued(id, path, old, parameter) is { } tableValued)
                         combined.Add(tableValued with { HasDefault = old.HasDefault && parameter.HasDefault, Description = Same(old.Description, parameter.Description) });
@@ -297,17 +304,24 @@ public static partial class IrCombination
                     continue;
                 }
 
-                var (type, why) = Narrower(old.Type, parameter.Type);
+                var (type, why) = changed is null ? Narrower(old.Type, parameter.Type) : (new IrUnknownType(IrUnknownReason.Redefined), null);
                 if (type is null)
                 {
+                    if (Undecided(id, parameter.Name, old.Type, parameter.Type) is { } undecided)
+                    {
+                        bridged = Unbridgeable(id, path, undecided) is not null;
+                        continue;
+                    }
+
                     bridged = Unbridgeable(id, path, $"changed type from {Spelt(old.Type)} to {Spelt(parameter.Type)}, {why}: ship the change in two releases") is not null;
                     continue;
                 }
 
                 // An OUTPUT parameter is declared once, as one type, and its value both goes and comes back: sent, the narrower
                 // type is taken by both, but returned, the server converts each procedure's value to it, failing on one past its
-                // range (8114) and cutting a longer string short without an error. So only one of the same type in both is bridged.
-                if (old.IsOutput && parameter.IsOutput && old.Type != parameter.Type)
+                // range (8114) and cutting a longer string short without an error. So only one of the same type in both is bridged. One of
+                // no known type is neither: no function receives it (HAR5206).
+                if (type is not IrUnknownType && old.IsOutput && parameter.IsOutput && old.Type != parameter.Type)
                 {
                     bridged = Unbridgeable(id, path, $"changed the type of the OUTPUT parameter {parameter.Name} from {Spelt(old.Type)} to {Spelt(parameter.Type)}: it is declared as one type, which can't both send only what both take and hold what both give back, so ship the change in two releases") is not null;
                     continue;
@@ -347,8 +361,47 @@ public static partial class IrCombination
                 bridged = Unbridgeable(id, path, $"lost the parameter {gone.Name}, which the baseline's procedure requires: give it a default first, or ship the change in two releases") is not null;
             }
 
-            return bridged ? combined : null;
+            if (!bridged)
+                return null;
+            foreach (var (database, names) in changedIn)
+            {
+                var ofBaseline = ReferenceEquals(database, baseline);
+                findings.Add(new IrCombinationFinding(
+                    ofBaseline ? IrCombinationKind.ParametersChangedInBaseline : IrCombinationKind.ParametersChangedInCandidate, id,
+                    string.Join(", ", names.Select(n => IrPath.Render([new IrPathKey("parameters"), new IrPathKey(n)]))),
+                    $"{(names.Count == 1 ? "its type isn't" : "their types aren't")} known, since a script of {(ofBaseline ? "the baseline's" : "the release's")} changes the procedure after its CREATE ({Why(database, id, names[0])})"));
+            }
+
+            return combined;
         }
+
+        /// <summary>
+        /// The one of the two databases whose script changes the procedure after its <c>CREATE</c>, so that only that one leaves the type of a
+        /// parameter unknown; null where neither or both do, or the other's isn't known for another reason.
+        /// Why: docs/decisions/0261-a-changed-procedure-s-parameters-have-no-type.md.
+        /// </summary>
+        private IrDocument? Changed(IrType was, IrType now) => (was, now) switch
+        {
+            (IrUnknownType, IrUnknownType) => null,
+            (IrUnknownType { Reason: IrUnknownReason.Redefined }, _) => baseline,
+            (_, IrUnknownType { Reason: IrUnknownReason.Redefined }) => candidate,
+            _ => null,
+        };
+
+        /// <summary>
+        /// What to say of a query file's parameter whose type its uses decide against only one of the two databases; null for any other. It isn't
+        /// combined as unknown, as a procedure's is, since its text can't be sent without a type.
+        /// </summary>
+        private string? Undecided(string id, string name, IrType was, IrType now) => (was, now) switch
+        {
+            (IrUnknownType { Reason: IrUnknownReason.UndecidedParameter }, _) => $"its type isn't decided against the baseline's database: {Why(baseline, id, name)}",
+            (_, IrUnknownType { Reason: IrUnknownReason.UndecidedParameter }) => $"its type isn't decided against the release's database: {Why(candidate, id, name)}",
+            _ => null,
+        };
+
+        /// <summary>Why a document says that a parameter's type is unknown, without its full stop.</summary>
+        private static string Why(IrDocument document, string id, string parameter) =>
+            document.Unknowns.FirstOrDefault(u => u.Object == id && u.Path == $"parameters.{parameter}")?.Detail.TrimEnd('.') ?? "it doesn't say why";
 
         /// <summary>
         /// The result sets, matched by position as the functions read them, each widened; a trailing set only one database returns
@@ -453,11 +506,13 @@ public static partial class IrCombination
 
             // Results that can't be listed are unknown as a whole, and an unknown always says why (decision 0002): where only the
             // baseline's can't be listed, the combined object's can't either, and only the baseline's unknown says why. Either's
-            // unknowns inside a result have no result to sit in then, so only the whole one is kept.
+            // unknowns inside a result have no result to sit in then, so only the whole one is kept. A parameter only the baseline
+            // leaves unknown is unknown for the baseline's reason too.
             var own = Each(candidate, [], (name, holding) => holding.Contains(name),
                 (u, obj) => obj.Results is not null || u.Path == "results" || !IrUnknownPlaces.InResults(u.Path));
             var theirs = Each(baseline, own, (name, holding) => (adopted.Contains(name) && holding.Contains(name)) || Partners(name).Any(holding.Contains),
-                (u, obj) => obj.Results is { } results ? IrUnknownPlaces.InResults(u.Path) && !Past(results, u.Path) : u.Path == "results");
+                (u, obj) => obj.Parameters.Any(p => p.Type is IrUnknownType && u.Path == $"parameters.{p.Name}")
+                    || (obj.Results is { } results ? IrUnknownPlaces.InResults(u.Path) && !Past(results, u.Path) : u.Path == "results"));
             return [.. own, .. theirs];
 
             // The unknowns of one document in the combined one, but for those at a place already said: each in the combined types that

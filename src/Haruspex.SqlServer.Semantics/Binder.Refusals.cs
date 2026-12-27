@@ -296,8 +296,8 @@ public sealed partial class Binder
                 continue;
             }
 
-            // An UPDATE's or DELETE's target that names a source of its own FROM by its alias writes that source.
-            if (IsOnePart(name) && named.AliasTargets.TryGetValue(table, out var aliases) && aliases.Any(a => Model.Names.Compare(a, name.BaseIdentifier.Value) == NameMatch.Same))
+            // An UPDATE's or DELETE's target that names a source of its own FROM writes that source.
+            if (named.Targets.TryGetValue(table, out var from) && DmlTarget.IsSourceOf(from, table, Model.Names))
                 continue;
 
             if (trigger is not null && IsOnePart(name) && name.BaseIdentifier.Value is var pseudo
@@ -447,34 +447,12 @@ public sealed partial class Binder
 
         public bool Unmodelled { get; private set; }
 
-        /// <summary>Each UPDATE's or DELETE's one-part target, with the aliases its FROM gives, one of which it may name.</summary>
-        public Dictionary<NamedTableReference, List<string>> AliasTargets { get; } = new(ReferenceEqualityComparer.Instance);
+        /// <summary>Each UPDATE's or DELETE's target, with its FROM, a source of which it may name.</summary>
+        public Dictionary<TableReference, FromClause?> Targets { get; } = new(ReferenceEqualityComparer.Instance);
 
-        public override void Visit(UpdateSpecification node) => AliasTarget(node.Target, node.FromClause);
+        public override void Visit(UpdateSpecification node) => Targets[node.Target] = node.FromClause;
 
-        public override void Visit(DeleteSpecification node) => AliasTarget(node.Target, node.FromClause);
-
-        private void AliasTarget(TableReference target, FromClause? from)
-        {
-            if (target is NamedTableReference { SchemaObject.Identifiers.Count: 1 } named && from is not null)
-            {
-                var aliases = new Aliases();
-                from.Accept(aliases);
-                AliasTargets[named] = aliases.Found;
-            }
-        }
-
-        /// <summary>The aliases a FROM gives its sources.</summary>
-        private sealed class Aliases : TSqlFragmentVisitor
-        {
-            public List<string> Found { get; } = [];
-
-            public override void Visit(TableReferenceWithAlias node)
-            {
-                if (node.Alias is { Value: { } alias })
-                    Found.Add(alias);
-            }
-        }
+        public override void Visit(DeleteSpecification node) => Targets[node.Target] = node.FromClause;
 
         public override void Visit(TableReference node)
         {

@@ -1402,7 +1402,7 @@ export const GetOrderRowSchema = z.object({
 |---|---|---|
 | Combined | a key only one returns may be left out; nullable if either is; a length, range, digits or value set the larger; integers of two sizes the wider; a trailing result set only one returns may be missing; a value of another kind a union of both | a parameter only one has is left out while it has a default there; the narrower type of the two (two decimals meet at the fewer places each side of the point); a default only where both have one; `OUTPUT` only where both are |
 | An error, the procedure left out of the module (HAR6033) | rows that became JSON, or the reverse | a parameter added without a default; one removed that the baseline requires; types with no value in common, dates neither of which holds the other, or lengths counted in another unit; an `OUTPUT` parameter of another type, whose value comes back too |
-| A warning | a key gone and another appeared in the same row: perhaps a rename (HAR6034); a function whose return shape changes (HAR6028) | |
+| A warning | a key gone and another appeared in the same row: perhaps a rename (HAR6034); a function whose return shape changes (HAR6028) | the types of a procedure's parameters where a script changes it after its `CREATE` in only one of the two: any value is taken (HAR6048) |
 
 A procedure only one database has is left out with a warning (HAR6035), and so is the rest of the module written when one
 procedure can't be bridged: the run then fails. A query file is combined only when the baseline was read with its text as it

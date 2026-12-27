@@ -124,18 +124,24 @@ internal static class FunctionPlanner
         if ((parameter.IsJsonType ? "json" : parameter.Type is IrScalar { Kind: IrScalarKind.Xml } ? "xml" : null) is { } type)
         {
             var fails = $"{obj.Id} has {(type == "xml" ? "an" : "a")} {type} OUTPUT parameter, {parameter.Name}, which the mssql driver (12.7.14) can't receive: ";
-            var instead = $" the {type.ToUpperInvariant()} in a result set instead, or convert it to nvarchar(max) in the procedure.";
+            var other = $" the {type.ToUpperInvariant()} in a result set instead, or convert it to nvarchar(max) in the procedure.";
             return MssqlCodes.OutputCannotBeReceived.At(null, fails + (parameter.MayBeLeftOut
-                ? $"a call that gives it fails with error 257 however it is bound. {Without} If you need the value, return{instead}"
-                : $"the call fails with error 257 however it is bound, so the module has no function for it. Return{instead}"));
+                ? $"a call that gives it fails with error 257 however it is bound. {Without} If you need the value, return{other}"
+                : $"the call fails with error 257 however it is bound, so the module has no function for it. Return{other}"));
         }
 
         var detail = document.Unknowns.FirstOrDefault(u => u.Object == obj.Id && u.Path == "parameters." + parameter.Name)?.Detail.TrimEnd('.');
         var untyped = $"{obj.Id} has an OUTPUT parameter, {parameter.Name}, that no type of the mssql driver can be chosen for{(detail is null ? "" : $" ({detail})")}";
-        const string Instead = " the value in a result set instead, or give the parameter a type haruspex knows.";
+
+        // No type of the parameter's own would be known either while a script changes the procedure (decision 0261).
+        var instead = parameter.Type is IrUnknownType { Reason: IrUnknownReason.Redefined }
+            ? "write the change into the procedure's CREATE" + (document.Source.Baseline is null
+                ? "."
+                : ". Where only a script of the baseline's changes the procedure, there is nothing to write: the type is known once this release is the baseline.")
+            : "return the value in a result set instead, or give the parameter a type haruspex knows.";
         return MssqlCodes.OutputCannotBeReceived.At(null, untyped + (parameter.MayBeLeftOut
-            ? $". {Without} If you need the value, return{Instead}"
-            : $", so the module has no function for it. Return{Instead}"));
+            ? $". {Without} If you need the value, {instead}"
+            : $", so the module has no function for it. {char.ToUpperInvariant(instead[0])}{instead[1..]}"));
     }
 
     /// <summary>

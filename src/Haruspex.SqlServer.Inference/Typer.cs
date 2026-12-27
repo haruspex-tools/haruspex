@@ -113,8 +113,18 @@ internal sealed partial class Typer(
     /// <summary>What the body of <paramref name="function"/> looks a row up with (<see cref="Cardinality"/>).</summary>
     internal KeyedBy BodyLookedUp(ScalarFunction function, TSqlFragment statements) => cardinality.BodyLookedUp(function, statements);
 
-    /// <summary>A procedure's declared parameters and their types.</summary>
-    public static IReadOnlyList<ParameterShape> Parameters(DatabaseModel model, Procedure procedure) =>
+    /// <summary>
+    /// A procedure's declared parameters and their types. One a script changes after its definition keeps their names, defaults and
+    /// <c>OUTPUT</c>, which fail a call where they are wrong, but no type, which may not
+    /// (docs/decisions/0261-a-changed-procedure-s-parameters-have-no-type.md).
+    /// </summary>
+    public static IReadOnlyList<ParameterShape> Parameters(DatabaseModel model, Procedure procedure) => procedure.Redefinition is { } change
+        ? [.. procedure.Parameters.Select(p => new ParameterShape(
+            p.Name,
+            new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(change), change.At),
+            HasDefault: p.Default is not null || p.IsReadOnly,
+            IsOutput: p.IsOutput))]
+        :
     [
         .. procedure.Parameters.Select(p => TableTypes.Parameter(model, p) ?? WithUserType(model, p.Type, new ParameterShape(
             p.Name,
@@ -226,6 +236,8 @@ internal sealed partial class Typer(
                         Operand = ReferenceEquals(scope.Sent, query) && value.Shape is not ScalarShape ? summaries.OperandTypes.Of(scalar.Expression, row.Bound, binder) : null,
                         MayBeConstantNull = (value.NullableBecause.Count > 0 || value.Why is not null) && MayBeConstantNull(scalar.Expression, row),
                         IsUntyped = IsUntyped(scalar.Expression, row),
+                        IsNullLiteral = IsNullLiteral(scalar.Expression),
+                        Content = ContentOf(scalar.Expression, value),
                         Widths = StringOf(value) is null ? CharacterWidths.Unknown : WidthsOf(scalar.Expression, row),
                         StaysAnExpression = NeverBecomesAColumn(scalar.Expression, c => Stored(binder.Resolve(c, row.Bound))),
                     });
@@ -576,6 +588,7 @@ internal sealed partial class Typer(
     /// </remarks>
     internal Value Selected(ScalarExpression expression, ReadScope scope)
     {
+        FindNullColumns(expression, scope);
         var before = masked.Count;
         masked.Open(expression);
         graphIds.Open();
@@ -589,6 +602,7 @@ internal sealed partial class Typer(
                 _ when !AcceptedNodes.Properties.ContainsKey(expression.GetType()) =>
                     Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The expression {Text(expression)} is not modelled yet.", At(expression))),
                 PrimaryExpression { Collation: not null } collated => Collated(collated, scope),
+                not (Literal or ColumnReferenceExpression or ParenthesisExpression) when IsNullLiteral(expression) => NullOf(expression),
                 _ => Uncollated(expression, scope),
             };
         }
@@ -648,13 +662,17 @@ internal sealed partial class Typer(
         BinaryLiteral literal => FromBinary(literal),
         RealLiteral literal => Typed(ScalarType.Of(BuiltInType.Float), [], literal),
         MoneyLiteral literal => Typed(ScalarType.Of(BuiltInType.Money), [], literal),
-        NullLiteral literal => Typed(ScalarType.Of(BuiltInType.Int), [new IrNullReason(IrNullRule.NullLiteral, At(literal).ToString())], literal),
+        NullLiteral literal => NullOf(literal),
         SearchedCaseExpression searched => Case(searched, scope),
         SimpleCaseExpression simple => Case(simple, scope),
         BinaryExpression binary => Binary(binary, scope),
         UnaryExpression unary => Unary(unary, scope),
         _ => Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The expression {Text(expression)} is not modelled yet.", At(expression))),
     };
+
+    /// <summary>The NULL literal's value where nothing else gives it a type: an <c>int</c>.</summary>
+    private Value NullOf(ScalarExpression expression) =>
+        Typed(ScalarType.Of(BuiltInType.Int), [new IrNullReason(IrNullRule.NullLiteral, At(expression).ToString())], expression);
 
     private Value Column(ColumnReferenceExpression column, ReadScope scope) => binder.Resolve(column, scope.Bound) switch
     {

@@ -33,7 +33,7 @@ internal sealed partial class Typer
         var (values, unknown) = Arguments(call.Parameters, scope);
         if (unknown is not null)
             return unknown;
-        if (call.Parameters.Any(p => Strip(p) is NullLiteral)
+        if (call.Parameters.Any(p => IsNullLiteral(p))
             || TypeOf(values[0]) is not { } value || TypeOf(values[1]) is not { } offset || result(value, offset) is not { } type
             || (values.Count > 2 && TypeOf(values[2]) is not ({ IsInteger: true } or { IsBit: true })))
         {
@@ -53,7 +53,7 @@ internal sealed partial class Typer
         var value = Expression(call.Parameters[0], scope);
         if (value.Shape is UnknownShape)
             return value;
-        long? bits = Strip(call.Parameters[0]) is NullLiteral ? null : TypeOf(value) switch
+        long? bits = IsNullLiteral(call.Parameters[0]) ? null : TypeOf(value) switch
         {
             { IsBinary: true, IsMax: true } => 8L * BuiltInType.MostBytes,
             { IsBinary: true, Length: var bytes } => 8L * bytes,
@@ -97,7 +97,7 @@ internal sealed partial class Typer
         var value = Expression(call.Parameters[0], scope);
         if (value.Shape is UnknownShape)
             return value;
-        if (Strip(call.Parameters[0]) is NullLiteral || StringOf(value) is not { IsNational: false } type)
+        if (IsNullLiteral(call.Parameters[0]) || StringOf(value) is not { IsNational: false } type)
             return NotModelled(call, "BASE64_DECODE of a value that is not a char or a varchar is not modelled.");
         return Typed(ScalarType.ByteString(varying: true, type.IsMax ? -1 : BuiltInType.MostBytes), value.NullableBecause, call);
     }
@@ -113,7 +113,7 @@ internal sealed partial class Typer
         var value = Expression(call.Parameters[0], scope);
         if (value.Shape is UnknownShape)
             return value;
-        if (Strip(call.Parameters[0]) is NullLiteral || StringOf(value) is not { IsNational: false } type)
+        if (IsNullLiteral(call.Parameters[0]) || StringOf(value) is not { IsNational: false } type)
             return NotModelled(call, "SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.");
         var weights = ScalarType.ByteString(varying: true, type.IsMax ? -1 : Math.Min(2 * type.Length, BuiltInType.MostBytes));
         return Typed(weights, NullReasons.Join(value.NullableBecause, [OutOfRangeWhen(call, "NULL for a string whose collation has no tertiary weights")]), call);

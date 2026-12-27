@@ -25,7 +25,11 @@ internal sealed partial class Typer
         foreach (var source in scope.Bound.Sources)
         {
             if (source.Target is RelationTarget { Relation: var relation })
-                scope = scope.Attached(source, MaskedWhereUnknown(relation, Holding(relation, Cardinality.HintOn(source, scope), new RowsRead(source.Uncommitted, Cardinality.IsScanned(source, scope), source.History, source.HasVersions), scope)));
+            {
+                var holds = MaskedWhereUnknown(relation, Holding(relation, Cardinality.HintOn(source, scope), new RowsRead(source.Uncommitted, Cardinality.IsScanned(source, scope), source.History, source.HasVersions), scope));
+                summaries.HoldsNullColumns |= holds.NullLiterals?.Contains(true) == true;
+                scope = scope.Attached(source, holds);
+            }
         }
 
         return scope;
@@ -180,7 +184,7 @@ internal sealed partial class Typer
         for (var i = 0; i < names.Count; i++)
         {
             var column = rows.Select(r => r[i]).ToList();
-            var given = column.Where((_, r) => Strip(table.RowValues[r].ColumnValues[i]) is not NullLiteral).ToList();
+            var given = column.Where((_, r) => !IsNullLiteral(table.RowValues[r].ColumnValues[i])).ToList();
             if (Literals([.. table.RowValues.Select(r => r.ColumnValues[i])], at) is { } literals)
             {
                 values.Add(literals);
@@ -215,6 +219,7 @@ internal sealed partial class Typer
                     [.. column.Select((v, r) => new RowColumn(names[i], v, At(table.RowValues[r].ColumnValues[i]), Origin(table.RowValues[r].ColumnValues[i], scope), table.RowValues[r].ColumnValues[i])
                     {
                         HasPlainCollation = PlainCollation(table.RowValues[r].ColumnValues[i], scope),
+                        IsNullLiteral = IsNullLiteral(table.RowValues[r].ColumnValues[i]),
                     })],
                     UnionAll(column.Count),
                     at,
@@ -227,6 +232,7 @@ internal sealed partial class Typer
             AtLeastOne = true,
             Widths = [.. names.Select((_, i) => table.RowValues.Select(r => WidthsOf(r.ColumnValues[i], scope)).Aggregate((all, one) => all.Meet(one)))],
             Untyped = [.. names.Select((_, i) => table.RowValues.All(r => IsUntyped(r.ColumnValues[i], scope)))],
+            NullLiterals = [.. names.Select((_, i) => table.RowValues.All(r => IsNullLiteral(r.ColumnValues[i])))],
         };
     }
 

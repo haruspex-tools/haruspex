@@ -30,9 +30,9 @@ internal sealed partial class Typer
             return value;
         if (value.IsLiveJson)
             return NotModelled(call, "parsing JSON built here is not modelled.");
-        if (Strip(text) is NullLiteral || StringOf(value) is null)
+        if (IsNullLiteral(text) || StringOf(value) is null)
             return NotModelled(call, "SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.");
-        if (culture is not null && Strip(culture) is not NullLiteral)
+        if (culture is not null && !IsNullLiteral(culture))
         {
             var named = Expression(culture, scope);
             if (named.Shape is UnknownShape)
