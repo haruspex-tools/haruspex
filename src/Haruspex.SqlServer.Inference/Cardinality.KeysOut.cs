@@ -122,7 +122,7 @@ internal sealed partial class Cardinality
         {
             var names = new OuterNames();
             side.Accept(names);
-            if (names.HasQualifiedStar)
+            if (names.MayBeAny)
                 return left;
             var named = new HashSet<BoundSource>(ReferenceEqualityComparer.Instance);
             foreach (var column in names.Columns)
@@ -149,11 +149,16 @@ internal sealed partial class Cardinality
         }
     }
 
+    /// <summary>
+    /// The columns a query names, wherever the parser puts the name: a method's is its call target, and that of XML's <c>nodes()</c> is part of the
+    /// name of a function (observed: A_row_that_an_apply_reads_by_a_method_of_the_outer_row_is_one_for_each).
+    /// </summary>
     private sealed class OuterNames : TSqlFragmentVisitor
     {
         public List<ColumnReferenceExpression> Columns { get; } = [];
 
-        public bool HasQualifiedStar { get; private set; }
+        /// <summary>Whether it may name a column that isn't listed here: by a star, or by <c>sql:column()</c>, inside the text of an XQuery.</summary>
+        public bool MayBeAny { get; private set; }
 
         public override void Visit(ColumnReferenceExpression node)
         {
@@ -161,6 +166,22 @@ internal sealed partial class Cardinality
                 Columns.Add(node);
         }
 
-        public override void Visit(SelectStarExpression node) => HasQualifiedStar |= node.Qualifier is not null;
+        // The one part of dbo.f() is a schema, which no source has as a column.
+        public override void Visit(MultiPartIdentifierCallTarget node)
+        {
+            if (Typer.AsColumn(node.MultiPartIdentifier) is { } target)
+                Columns.Add(target);
+        }
+
+        public override void Visit(SchemaObjectFunctionTableReference node)
+        {
+            if (XmlNodesCall.TargetOf(node) is { } target)
+                Columns.Add(target);
+        }
+
+        public override void Visit(SelectStarExpression node) => MayBeAny |= node.Qualifier is not null;
+
+        // Any prefix can be bound to the namespace of sql:column(), so only the function's own name is looked for. An element of that name costs a warning at most.
+        public override void Visit(StringLiteral node) => MayBeAny |= node.Value.Contains(":column", StringComparison.Ordinal);
     }
 }

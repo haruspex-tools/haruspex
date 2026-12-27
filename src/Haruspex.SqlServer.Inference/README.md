@@ -3181,7 +3181,9 @@ Two more facts serve this count alone, so that neither can reach a claim:
   (observed: `Rows_a_rollback_brings_back_are_beside_the_ones_inserted_after_it`). A trigger that the source doesn't have may insert into any `#table`.
 
 In this count, what an `APPLY` reads fixes nothing until each source it names to its left is one row (`Cardinality.ReadBy`): its key, or the one row its query gives, holds for one row of theirs. A column it hands
-back would otherwise fix the source it came from (observed: `A_key_or_a_row_that_an_apply_reads_is_one_for_each_outer_row_only`).
+back would otherwise fix the source it came from (observed: `A_key_or_a_row_that_an_apply_reads_is_one_for_each_outer_row_only`). A source is
+named by a method called on its column too (`l.x.value(…)`, `l.x.nodes(…)`), and an XQuery with `sql:column()` in it may name any of them
+(observed: `A_row_that_an_apply_reads_by_a_method_of_the_outer_row_is_one_for_each`).
 
 A filtered unique index counts for nothing here: another row can enter the filter during the read
 (observed: `A_filtered_unique_index_s_one_row_is_read_as_two_when_another_row_takes_its_place`).

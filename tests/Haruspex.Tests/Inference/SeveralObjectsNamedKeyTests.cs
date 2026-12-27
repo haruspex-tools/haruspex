@@ -32,6 +32,12 @@ public class SeveralObjectsNamedKeyTests
         GO
         CREATE FUNCTION shop.f_sum (@i int) RETURNS TABLE AS RETURN SELECT SUM(l.n) AS n FROM shop.line AS l WHERE l.item_id = @i;
         GO
+        CREATE TABLE shop.doc (id int NOT NULL PRIMARY KEY, x xml NOT NULL, s int NOT NULL, g geography NOT NULL, h hierarchyid NOT NULL);
+        GO
+        CREATE TABLE shop.own (k int NOT NULL PRIMARY KEY, y xml NOT NULL);
+        GO
+        CREATE FUNCTION shop.twice (@i int) RETURNS int AS BEGIN RETURN @i * 2; END
+        GO
         CREATE FUNCTION shop.same (@i int) RETURNS TABLE AS RETURN SELECT @i AS x;
         GO
         """;
@@ -129,8 +135,25 @@ public class SeveralObjectsNamedKeyTests
     [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT i.id, n AS ln FROM shop.item AS i) AS d JOIN shop.line AS k ON k.id = l.id WHERE d.id = @id AND l.id = d.ln")]
     public void An_outer_row_that_only_an_apply_column_fixes_is_warned_of(string query) => Assert.Single(Warnings(query));
 
+    /// <summary>A method or a property of the outer row's column names that row, though the parser reads the name as no column.</summary>
+    [Theory]
+    [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT i.id, l.x.value('(/r)[1]', 'int') AS lid FROM shop.item AS i) AS d WHERE l.id = d.lid AND d.id = @id")]
+    [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT i.id, x.value('(/r)[1]', 'int') AS lid FROM shop.item AS i) AS d WHERE l.id = d.lid AND d.id = @id")]
+    [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT (SELECT l.x.value('(/r)[1]', 'int')) AS lid) AS d WHERE l.id = d.lid")]
+    [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT CAST(CAST(l.x.query('/r/text()') AS varchar(9)) AS int) AS lid) AS d WHERE l.id = d.lid")]
+    [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT TOP (1) i.id AS lid FROM shop.item AS i WHERE l.x.exist('/r[. = sql:column(\"i.id\")]') = 1) AS d WHERE l.id = d.lid")]
+    [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT TOP (1) n.c.value('.', 'int') AS lid FROM l.x.nodes('/r') AS n(c)) AS d WHERE l.id = d.lid")]
+    [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT l.x.query('/r') AS y) AS e CROSS APPLY (SELECT e.y.value('(/r)[1]', 'int') AS lid) AS d WHERE l.id = d.lid")]
+    [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT TOP (1) o.k AS lid FROM shop.own AS o WHERE o.y.exist('/r[. = sql:column(\"l.id\")]') = 1) AS d WHERE l.id = d.lid")]
+    [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT CAST(l.g.Lat AS int) AS lid) AS d WHERE l.id = d.lid")]
+    [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT CAST(g.Lat AS int) AS lid) AS d WHERE l.id = d.lid")]
+    [InlineData("SELECT l.id FROM shop.doc AS l CROSS APPLY (SELECT CAST(l.h.GetLevel() AS int) AS lid) AS d WHERE l.id = d.lid")]
+    public void An_outer_row_that_an_apply_names_by_a_method_is_warned_of(string query) => Assert.Single(Warnings(query));
+
     [Theory]
     [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT i.id, l.id AS lid FROM shop.item AS i) AS d WHERE d.id = @id AND l.id = @a")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT shop.twice(@id) AS x) AS d WHERE l.id = d.x")]
+    [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT TOP (1) o.k, o.y.value('(/r)[1]', 'int') AS x FROM shop.own AS o ORDER BY o.k) AS d WHERE l.id = d.x")]
     [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY shop.same(l.id) AS d WHERE l.id = @id")]
     [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY shop.same(@id) AS d WHERE l.id = d.x")]
     [InlineData("SELECT l.id FROM shop.line AS l CROSS APPLY (SELECT @id AS x) AS d WHERE l.id = d.x")]
@@ -141,6 +164,7 @@ public class SeveralObjectsNamedKeyTests
     [Theory]
     [InlineData("SELECT d.id, d.lid, k.n FROM shop.line AS l CROSS APPLY (SELECT i.id, l.id AS lid FROM shop.item AS i) AS d JOIN shop.line AS k ON k.item_id = l.item_id WHERE d.id = @id", 1)]
     [InlineData("SELECT d.id, d.qty, l.n FROM shop.line AS l CROSS APPLY (SELECT i.id, i.qty FROM shop.item AS i) AS d WHERE d.id = @id", 0)]
+    [InlineData("SELECT d.id, d.lid, l.s FROM shop.doc AS l CROSS APPLY (SELECT i.id, l.x.value('(/r)[1]', 'int') AS lid FROM shop.item AS i) AS d WHERE d.id = @id", 1)]
     public void Auto_counts_what_an_apply_reads_by_each_outer_row(string query, int warnings)
     {
         var run = Read($"{query} FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER;");

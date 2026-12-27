@@ -173,4 +173,32 @@ public class SeveralObjectsObservationTests(SqlServerFixture server)
     [InlineData("SELECT l.id FROM dbo.line AS l CROSS APPLY (SELECT 1 AS x) AS d WHERE l.id = d.x FOR JSON PATH", 1)]
     public async Task A_key_or_a_row_that_an_apply_reads_is_one_for_each_outer_row_only(string query, int objects) =>
         Assert.Equal($"n: {objects}", (await ObservedCall.Run(server, Named, $"SELECT COUNT(*) AS n FROM OPENJSON(({query}));", errorsAsMessages: false)).ToString());
+
+    private static readonly string[] Documents =
+    [
+        "CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY); INSERT dbo.item VALUES (1), (2), (3);",
+        "CREATE TABLE dbo.own (k int NOT NULL PRIMARY KEY, y xml NOT NULL); INSERT dbo.own VALUES (1, N'<r>1</r>'), (2, N'<r>2</r>'), (3, N'<r>3</r>');",
+        """
+        CREATE TABLE dbo.doc (id int NOT NULL PRIMARY KEY, x xml NOT NULL, s int NOT NULL, g geography NOT NULL, h hierarchyid NOT NULL);
+        INSERT dbo.doc VALUES (1, N'<r>1</r>', 1, geography::Point(1, 0, 4326), '/1/'), (2, N'<r>2</r>', 2, geography::Point(2, 0, 4326), '/1/1/'), (3, N'<r>3</r>', 3, geography::Point(3, 0, 4326), '/1/1/1/');
+        """,
+    ];
+
+    /// <summary>One object is written for each document, whose column an <c>APPLY</c> reads by a method, by a property or, in an XQuery, by <c>sql:column()</c>.</summary>
+    [Theory]
+    [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT i.id, l.x.value('(/r)[1]', 'int') AS lid FROM dbo.item AS i) AS d WHERE l.id = d.lid AND d.id = 1 FOR JSON PATH", 3)]
+    [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT i.id, x.value('(/r)[1]', 'int') AS lid FROM dbo.item AS i) AS d WHERE l.id = d.lid AND d.id = 1 FOR JSON PATH", 3)]
+    [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT (SELECT l.x.value('(/r)[1]', 'int')) AS lid) AS d WHERE l.id = d.lid FOR JSON PATH", 3)]
+    [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT CAST(CAST(l.x.query('/r/text()') AS varchar(9)) AS int) AS lid) AS d WHERE l.id = d.lid FOR JSON PATH", 3)]
+    [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT TOP (1) i.id AS lid FROM dbo.item AS i WHERE l.x.exist('/r[. = sql:column(\"i.id\")]') = 1) AS d WHERE l.id = d.lid FOR JSON PATH", 3)]
+    [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT TOP (1) n.c.value('.', 'int') AS lid FROM l.x.nodes('/r') AS n(c)) AS d WHERE l.id = d.lid FOR JSON PATH", 3)]
+    [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT l.x.query('/r') AS y) AS e CROSS APPLY (SELECT e.y.value('(/r)[1]', 'int') AS lid) AS d WHERE l.id = d.lid FOR JSON PATH", 3)]
+    [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT TOP (1) o.k AS lid FROM dbo.own AS o WHERE o.y.exist('/r[. = sql:column(\"l.id\")]') = 1) AS d WHERE l.id = d.lid FOR JSON PATH", 3)]
+    [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT CAST(l.g.Lat AS int) AS lid) AS d WHERE l.id = d.lid FOR JSON PATH", 3)]
+    [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT CAST(g.Lat AS int) AS lid) AS d WHERE l.id = d.lid FOR JSON PATH", 3)]
+    [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT CAST(l.h.GetLevel() AS int) AS lid) AS d WHERE l.id = d.lid FOR JSON PATH", 3)]
+    [InlineData("SELECT l.id FROM dbo.doc AS l CROSS APPLY (SELECT TOP (1) o.k AS lid FROM dbo.own AS o WHERE o.y.exist('declare namespace q=\"urn:schemas-microsoft-com:xml-sql\"; /r[. = q:column(\"l.id\")]') = 1) AS d WHERE l.id = d.lid FOR JSON PATH", 3)]
+    [InlineData("SELECT d.id, d.lid, l.s FROM dbo.doc AS l CROSS APPLY (SELECT i.id, l.x.value('(/r)[1]', 'int') AS lid FROM dbo.item AS i) AS d WHERE d.id = 1 FOR JSON AUTO", 3)]
+    public async Task A_row_that_an_apply_reads_by_a_method_of_the_outer_row_is_one_for_each(string query, int objects) =>
+        Assert.Equal($"n: {objects}", (await ObservedCall.Run(server, Documents, $"SELECT COUNT(*) AS n FROM OPENJSON(({query}));", errorsAsMessages: false)).ToString());
 }
