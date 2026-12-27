@@ -110,10 +110,8 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
                     fullText.Add(new FullTextKey(ElementName.Last(ModelXml.Named(key)), at));
                     break;
 
-                // One whose referenced table the package leaves out may be to any table.
-                case ModelXml.SqlForeignKeyConstraint when Cascades(part):
-                    var referenced = ModelXml.References(part, ModelXml.ForeignTable).Select(r => ElementName.ObjectOrNull(ModelXml.NameOf(r))).FirstOrDefault();
-                    cascading.Add(new CascadingKey(name, referenced ?? WrittenName.Any, at));
+                case ModelXml.SqlForeignKeyConstraint when Cascading(part, name, at) is { } key:
+                    cascading.Add(key);
                     break;
             }
         }
@@ -292,6 +290,13 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
 
     /// <summary>A constraint's or index's own name, or null for one declared without a name.</summary>
     private static string? PartName(XElement part) => ModelXml.NameOf(part) is { } name ? ElementName.Last(name) : null;
+
+    /// <summary>A foreign key that changes rows of its table; null for one without an action. One whose referenced table the package leaves out may be to any table.</summary>
+    /// <param name="key">The key.</param>
+    /// <param name="table">The table it is of, or <see cref="WrittenName.Any"/> where the package leaves that out.</param>
+    /// <param name="at">Where it is.</param>
+    public static CascadingKey? Cascading(XElement key, ObjectName table, SourceLocation at) =>
+        Cascades(key) ? new CascadingKey(table, ModelXml.References(key, ModelXml.ForeignTable).Select(r => ElementName.ObjectOrNull(ModelXml.NameOf(r))).FirstOrDefault() ?? WrittenName.Any, at) : null;
 
     /// <summary>Whether a foreign key has an action on delete or update, so that a change to its referenced table changes this one.</summary>
     private static bool Cascades(XElement key) =>
