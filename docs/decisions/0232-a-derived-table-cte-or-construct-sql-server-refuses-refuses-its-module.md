@@ -66,7 +66,9 @@ only when it runs: the server creates it, and it fails at the statement (observe
 another statement, does not defer it, and the server refuses it at `CREATE` as if none were missing (observed:
 `A_procedure_is_refused_for_a_derived_table_wherever_it_stands_unless_its_names_wait_until_it_runs`). An `UPDATE` that reads a
 missing table, in its `FROM` or in a subquery of its `WHERE`, is deferred the same way, and its refused `SET` is met only when it
-runs (observed: `An_assignment_after_a_missing_table_is_refused_for_that_or_fails_when_it_runs`).
+runs (observed: `An_assignment_after_a_missing_table_is_refused_for_that_or_fails_when_it_runs`). So is a write whose target
+isn't there. A target that is an alias of a source in the write's own `FROM` is that source; an alias further in, in a derived
+table, a CTE, what an `APPLY` reads or a subquery, isn't one it can name (observed: `An_alias_out_of_a_target_s_reach_leaves_it_a_table_not_there`).
 
 **A rowset function the level doesn't have**, `OPENJSON` and `STRING_SPLIT` below 130, `GENERATE_SERIES` below 160, and
 `REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE` below 170, is taken for an object that isn't there (208), wherever it stands: in

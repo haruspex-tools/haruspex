@@ -238,17 +238,11 @@ public static class StatementNames
 
         public override void Visit(DeleteSpecification node) => Target(node.Target, node.FromClause);
 
-        /// <summary>
-        /// A target that is the alias of a source in its write's own FROM names no object of its own (observed:
-        /// A_target_that_is_an_alias_of_its_from_names_no_table). A MERGE's names its table, whatever its USING is called.
-        /// </summary>
+        /// <summary>A target that is an alias names no object of its own. A MERGE's is never one.</summary>
         private void Target(TableReference target, FromClause? from)
         {
-            if (target is NamedTableReference { SchemaObject: { Identifiers.Count: 1, BaseIdentifier.Value: var name } }
-                && DmlTarget.Sources(from?.TableReferences ?? []).Any(s => s.Alias is { Value: var alias } && collation.Compare(alias, name) == NameMatch.Same))
-            {
+            if (DmlTarget.IsAliasIn(from, target, collation))
                 targets.Add(target);
-            }
         }
 
         public override void Visit(NamedTableReference node)

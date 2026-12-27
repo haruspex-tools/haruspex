@@ -151,6 +151,21 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
     }
 
     /// <summary>
+    /// Whether an <c>UPDATE</c>'s or <c>DELETE</c>'s target is surely the alias of a source of its own FROM, and so names no object itself. An
+    /// alias in a derived table, a CTE, what an <c>APPLY</c> reads or a subquery is out of its reach, and the server then looks for an object of the name
+    /// (observed: A_target_that_is_an_alias_of_its_from_names_no_table, An_alias_out_of_a_target_s_reach_leaves_it_a_table_not_there).
+    /// </summary>
+    /// <param name="from">The write's FROM, if it has one.</param>
+    /// <param name="target">The target as written.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static bool IsAliasIn(FromClause? from, TableReference target, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        return target is NamedTableReference { SchemaObject: { Identifiers.Count: 1, BaseIdentifier.Value: var one } }
+            && Sources(from?.TableReferences ?? []).Any(s => s.Alias is { Value: var alias } && names.Compare(alias, one) == NameMatch.Same);
+    }
+
+    /// <summary>
     /// The body's own table a reference names directly as a table, as written: <c>#t</c> (not a global <c>##t</c>) or
     /// <c>@t</c>, a name of one part; null for any other. <c>OUTPUT … INTO</c> names its table so.
     /// </summary>
