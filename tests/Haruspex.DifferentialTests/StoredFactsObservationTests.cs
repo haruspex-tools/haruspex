@@ -176,6 +176,44 @@ public class StoredFactsObservationTests(SqlServerFixture server)
         Assert.Equal("trigger_on_temp: 167 | truncate_variable: 102 | alter_variable: 102", await Run(Call));
     }
 
+    /// <summary>The rows go whole, whatever was in the table before, which must be empty (4905). Partition 1 is the whole of a table that isn't partitioned.</summary>
+    [Theory]
+    [InlineData("ALTER TABLE #a SWITCH TO #t;")]
+    [InlineData("ALTER TABLE #a SWITCH PARTITION 1 TO #t PARTITION 1;")]
+    [InlineData("ALTER TABLE #a SWITCH TO #t WITH (WAIT_AT_LOW_PRIORITY (MAX_DURATION = 0 MINUTES, ABORT_AFTER_WAIT = NONE));")]
+    [InlineData("ALTER TABLE tempdb..#a SWITCH TO tempdb.dbo.[#T];")]
+    [InlineData("EXEC dbo.switches;")]
+    [InlineData("INSERT dbo.fires VALUES (1);")]
+    public async Task A_switch_moves_every_row_of_one_temporary_table_into_another(string moves)
+    {
+        string[] setup =
+        [
+            "CREATE PROCEDURE dbo.switches AS ALTER TABLE #a SWITCH TO #t;",
+            "CREATE TABLE dbo.fires (n int NOT NULL);",
+            "CREATE TRIGGER dbo.fired ON dbo.fires AFTER INSERT AS SET NOCOUNT ON; ALTER TABLE #a SWITCH TO #t;",
+        ];
+
+        Assert.Equal("n: null;2 | n: ", await Run(
+            $"{Switched} INSERT #t VALUES (1); DELETE #t; {moves} SELECT t.n FROM #t AS t ORDER BY t.n; SELECT a.n FROM #a AS a;", setup));
+    }
+
+    private const string Switched = "SET NOCOUNT ON; CREATE TABLE #t (n int NULL); CREATE TABLE #a (n int NULL); INSERT #a VALUES (NULL), (2);";
+
+    /// <summary>So the only temporary table a <c>SWITCH</c> fills is the one it names: not itself (4955), one that has a row (4905) or one that a synonym stands for (1088, 4909). Nor does one move rows between a temporary table and a permanent one (1088, 608).</summary>
+    [Theory]
+    [InlineData("ALTER TABLE #a SWITCH TO #a;", 4955)]
+    [InlineData("INSERT #t VALUES (1); ALTER TABLE #a SWITCH TO #t;", 4905)]
+    [InlineData("ALTER TABLE #a SWITCH TO dbo.other;", 1088)]
+    [InlineData("ALTER TABLE dbo.one SWITCH TO #t;", 4909)]
+    [InlineData("ALTER TABLE #a SWITCH TO dbo.stored;", 1088)]
+    [InlineData("ALTER TABLE dbo.stored SWITCH TO #t;", 608)]
+    public async Task A_switch_to_the_same_table_to_one_with_rows_through_a_synonym_or_to_or_from_a_permanent_table_fails(string moves, int error)
+    {
+        string[] setup = ["CREATE SYNONYM dbo.one FOR tempdb..#a;", "CREATE SYNONYM dbo.other FOR tempdb..#t;", "CREATE TABLE dbo.stored (n int NULL);"];
+
+        Assert.Equal($" ! {error}", await Run($"{Switched} {moves}", setup));
+    }
+
     // ---- what haruspex infers, checked against what the procedures return ----------------------------------------------------
 
     private const string Orders = """
