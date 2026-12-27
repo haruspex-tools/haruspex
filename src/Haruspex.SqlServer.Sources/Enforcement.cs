@@ -21,7 +21,7 @@ internal sealed record Enforcement(ObjectName Table, bool Qualified, bool Valida
     /// </summary>
     public int CertainSince { get; init; }
 
-    /// <summary>For one that validates, what its script may have run before it that may leave a transaction open, itself included (<see cref="ModuleTransactions.MayUndo"/>).</summary>
+    /// <summary>For one that validates, what its script may have run before it that may leave a transaction open, itself included (<see cref="ModuleTransactions.MayUndo(ModuleRuns, ModuleRuns)"/>).</summary>
     public ModuleRuns Before { get; init; }
 
     /// <summary>For one that validates in a transaction of its script's own, what the script may have run since, itself included, before that was committed.</summary>

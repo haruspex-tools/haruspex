@@ -63,11 +63,12 @@ internal static class WeakeningStatements
     /// script a batch's <c>CREATE TABLE</c> is the table's definition, which <see cref="ScriptReader"/> reads.
     /// </param>
     /// <param name="counted">The batches whose <c>GO</c> gives a count other than 1; none for a script without separators.</param>
-    public static void Read(TSqlScript script, string file, SchemaDeclarations into, bool deployment, IReadOnlyList<CountedBatch> counted)
+    /// <returns>The statements that add a key the script surely leaves (<see cref="ScriptProgress.Keys"/>).</returns>
+    public static IReadOnlyDictionary<TSqlStatement, KeyRuns> Read(TSqlScript script, string file, SchemaDeclarations into, bool deployment, IReadOnlyList<CountedBatch> counted)
     {
         ArgumentNullException.ThrowIfNull(script);
         ArgumentNullException.ThrowIfNull(into);
-        Read(script, script.Batches.SelectMany(b => b.Statements), file, into, deployment, caller: false, counted);
+        return Read(script, script.Batches.SelectMany(b => b.Statements), file, into, deployment, caller: false, counted);
     }
 
     /// <summary>
@@ -100,7 +101,7 @@ internal static class WeakeningStatements
     /// <param name="run">How it is run, when it is the text of dynamic SQL; null for a script itself.</param>
     /// <param name="runs">What has been met of the script that runs it, when it is dynamic SQL that isn't in a body: the session and its transactions are the same.</param>
     /// <param name="module">The kind of module whose body runs it, when it is dynamic SQL in one.</param>
-    private static void Read(TSqlFragment root, IEnumerable<TSqlStatement> statements, string file, SchemaDeclarations into, bool deployment, bool caller, IReadOnlyList<CountedBatch> counted, DynamicRun? run = null, ScriptProgress? runs = null, ModuleKind? module = null)
+    private static IReadOnlyDictionary<TSqlStatement, KeyRuns> Read(TSqlFragment root, IEnumerable<TSqlStatement> statements, string file, SchemaDeclarations into, bool deployment, bool caller, IReadOnlyList<CountedBatch> counted, DynamicRun? run = null, ScriptProgress? runs = null, ModuleKind? module = null)
     {
         List<TSqlStatement> written = [.. statements];
         var batches = written.ToHashSet<object>(ReferenceEqualityComparer.Instance);
@@ -120,20 +121,34 @@ internal static class WeakeningStatements
         var bodies = new ModuleBodies([.. written.Where(s => s is ProcedureStatementBody or FunctionStatementBody or TriggerStatementBody)]);
 
         var progress = new ScriptProgress(into, root is TSqlScript { Batches: var all } ? [.. all.Select(b => b.StartOffset)] : [], batches, [.. found.Statements.Where(s => !bodies.Holds(s))], runs, counted);
-        foreach (var definition in written)
+        foreach (var text in found.Literals)
         {
-            if (Kind(definition) is { } created)
-                into.ModuleTransactions.Add(created, TransactionEffects.None);
+            var names = RemovedNames.In(text.Value);
+            if (names.Count > 0 && !found.Statements.Any(s => IsRead(s, text)))
+                into.ModuleTransactions.AddRemoved(names, file);
         }
 
+        // Where the script surely creates each module that is met, for the keys it adds before (ModuleTransactions).
+        var places = new Dictionary<TSqlStatement, ModulePlace>(ReferenceEqualityComparer.Instance);
         foreach (var statement in found.Statements)
         {
             // What a procedure or a trigger does to a transaction; a function's body can do none of it.
-            var around = bodies.Holds(statement) ? Kind(bodies.Around(statement)) : module;
+            var holder = bodies.Holds(statement) ? bodies.Around(statement) : null;
+            var around = holder is null ? module : Kind(holder);
             if (around is { } kind)
-                into.ModuleTransactions.Add(kind, ModuleTransactions.Of(statement));
-            if (!bodies.Holds(statement))
+                into.ModuleTransactions.Add(kind, ModuleTransactions.Of(statement), holder is not null && places.TryGetValue(holder, out var place) ? place : null);
+            if (holder is null)
                 progress.Pass(statement);
+            if (Kind(statement) is { } created)
+            {
+                if (run is null && !deployment && progress.IsRunning && statement is CreateProcedureStatement or CreateTriggerStatement)
+                    places[statement] = PlaceOf(statement, file, progress.DivertedAt);
+                into.ModuleTransactions.Add(created, TransactionEffects.None, places.TryGetValue(statement, out var own) ? own : null);
+            }
+
+            into.ModuleTransactions.AddRemoved(RemovedNames.Of(statement), file);
+            if (run is null && batches.Contains(statement) && statement is AlterTableAddTableElementStatement or CreateIndexStatement { Unique: true })
+                progress.AddKey(statement);
 
             switch (statement)
             {
@@ -228,7 +243,7 @@ internal static class WeakeningStatements
             {
                 if (LiteralDynamicSql.HoldsVariable(words))
                     ReadUnread(whole, At(statement), into);
-                into.ModuleTransactions.AddUnread(words);
+                into.ModuleTransactions.AddUnread(words, file);
                 if (around is { } runner)
                     into.ModuleTransactions.Add(runner, ModuleTransactions.Said(words));
                 else
@@ -237,6 +252,7 @@ internal static class WeakeningStatements
         }
 
         progress.End();
+        return progress.Keys;
     }
 
     /// <summary>
@@ -556,6 +572,17 @@ internal static class WeakeningStatements
         && bodies.Around(drop) is null
         && drop.Objects.All(o => defined.TryGetValue(SyntaxReader.Name(o), out var created) && created > offset);
 
+    /// <summary>Whether a string is in a statement that runs it as SQL that is read, so that its statements answer for it.</summary>
+    private static bool IsRead(TSqlStatement statement, StringLiteral text) =>
+        statement is ExecuteStatement && statement.StartOffset <= text.StartOffset && text.StartOffset < statement.StartOffset + statement.FragmentLength && LiteralDynamicSql.Batch(statement) is not null;
+
+    private static ModulePlace PlaceOf(TSqlStatement module, string file, int divertedAt) => module switch
+    {
+        CreateTriggerStatement { TriggerObject: { TriggerScope: TriggerScope.Normal, Name: var table } } trigger => new(file, trigger.StartOffset, RemovedNames.Written(trigger.Name), RemovedNames.Written(table), divertedAt),
+        CreateTriggerStatement trigger => new(file, trigger.StartOffset, RemovedNames.Written(trigger.Name), null, divertedAt),
+        _ => new(file, module.StartOffset, RemovedNames.Written(((ProcedureStatementBody)module).ProcedureReference.Name), null, divertedAt),
+    };
+
     /// <summary>The kind of module that a statement defines; null for a function, whose body does nothing to a transaction, and for any other statement.</summary>
     private static ModuleKind? Kind(TSqlStatement? definition) => definition switch
     {
@@ -608,6 +635,11 @@ internal static class WeakeningStatements
     {
         public List<TSqlStatement> Statements { get; } = [];
 
+        /// <summary>The strings, any of which SQL that is built when the script runs may hold.</summary>
+        public List<StringLiteral> Literals { get; } = [];
+
         public override void Visit(TSqlStatement node) => Statements.Add(node);
+
+        public override void Visit(StringLiteral node) => Literals.Add(node);
     }
 }

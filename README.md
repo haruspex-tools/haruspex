@@ -455,7 +455,11 @@ to check it where a query can.
   `SELECT name FROM sys.check_constraints WHERE is_not_trusted = 1` lists any such constraint.
 - **Every script deploys without an error**
   ([decision 0080](docs/decisions/0080-the-last-definition-in-a-script-stands.md)). A statement the server refuses leaves the
-  definition that stood before it, and haruspex describes the one in the script.
+  definition that stood before it, and haruspex describes the one in the script. The same goes for a `CREATE` that a script skips by a `RETURN` or a
+  `GOTO`, or rolls back. A database that already has a procedure or a trigger the script creates may run it before that `CREATE` fails, and it may
+  undo a key the script adds. A script's guard, a `SET NOEXEC ON` under an `IF` or in a `CATCH`, is
+  assumed not to have stopped it: a database where it did wasn't deployed whole. A `RETURN`, `GOTO` or `THROW` under an `IF` counts all the same, and
+  the keys the script adds after it in its batch are not claimed.
 - **DDL built at run time keeps the project's definitions true.** What the project's code does to its definitions counts wherever it
   is written: a body, a query file, a script, and dynamic SQL written as literals, the commands of `sp_MSforeachtable` included. A
   `DROP`, `CREATE`, `sp_rename` or `NOCHECK` in a string built when the procedure runs has no text to read, so haruspex assumes it changes nothing a claim rests on.

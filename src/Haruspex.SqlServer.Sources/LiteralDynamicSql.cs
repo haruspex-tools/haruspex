@@ -64,6 +64,18 @@ internal static partial class LiteralDynamicSql
     }
 
     /// <summary>
+    /// A text that doesn't parse, without its comments, which run nothing: the template of a post-deployment script has a variable in one. The whole text where its tokens can't be told.
+    /// A backslash, as the path of a file it includes has, is no token of T-SQL and would end them there, so it is read as a space.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    public static string WithoutComments(string text)
+    {
+        using var reader = new StringReader(text.Replace('\\', ' '));
+        var tokens = new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(reader, out var errors);
+        return errors.Count > 0 ? text : string.Concat(tokens.Select(t => t.TokenType is TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment ? " " : t.Text));
+    }
+
+    /// <summary>
     /// Every name in the tokens of <paramref name="text"/>, without its brackets or quotation marks, and in those of each string it holds, which it may run: <c>EXEC ('ALTER VIEW dbo.stock …')</c>,
     /// <c>sp_rename 'dbo.stock', …</c>. Each word of such a string counts, since what it is for isn't known.
     /// </summary>
