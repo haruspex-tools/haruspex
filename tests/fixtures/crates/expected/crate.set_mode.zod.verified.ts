@@ -85,7 +85,7 @@ export type SetModeRow = z.infer<typeof SetModeRowSchema>
 export const SetModeOptionsSchema = z.strictObject({
   mode: z.union([z.string().refine((value) => value.length <= 4000, { error: "More than 4000 UTF-16 code units, which JSON_VALUE reads as NULL" }), z.number(), z.boolean()]).nullable(),
   /**
-   * Any JSON object or array.
+   * Any JSON object or array. The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type.
    * May be left out: no read of a parameter's JSON certain to run requires the key.
    * Why: haruspex explain SetModeOptions limits
    */

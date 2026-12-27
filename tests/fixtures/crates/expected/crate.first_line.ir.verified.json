@@ -104,6 +104,22 @@
               "at": "procedures/first_line.sql:5:6",
               "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(20)",
+                "maxLength": {
+                  "value": 20,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(20)"
+                  }
+                }
+              }
+            }
           ]
         }
       ]
@@ -147,6 +163,22 @@
               "rule": "parameter",
               "at": "procedures/first_line.sql:5:6",
               "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(20)",
+                "maxLength": {
+                  "value": 20,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(20)"
+                  }
+                }
+              }
             }
           ]
         }

@@ -590,6 +590,14 @@ export type IrField = {
   /** Whether the value can be null. */
   readonly "nullable": boolean;
   readonly "nullableBecause"?: IrReasons;
+  /**
+   * For a key of a parameter's inferred JSON (0.49): each way the procedure reads its value as a scalar, no two
+   * alike, sorted by how, then by SQL type and then by collation. Left out for every other field and for a key read
+   * only as an object or an array. On a key that takes a scalar, a list left out means that the reads aren't given,
+   * never that there are none.
+   * Wider than the format: the reader also checks `minItems`.
+   */
+  readonly "reads"?: ReadonlyArray<IrKeyRead>;
   readonly "from"?: IrFrom;
   /**
    * In a document combining two databases (0.25), the field as each gave it; a side is left out where that database
@@ -804,6 +812,32 @@ export type IrReason = {
  * Wider than the format: the reader also checks `minItems`.
  */
 export type IrReasons = ReadonlyArray<IrReason>;
+
+/** One way the procedure reads a key of a parameter's inferred JSON (0.49). */
+export type IrKeyRead = {
+  /**
+   * with-column: a column of OPENJSON … WITH. json-value: JSON_VALUE, whose text of over 4,000 characters is NULL
+   * and isn't cut. object: a read that keeps an object around the key whole, so the key's value is returned as it
+   * was sent, converted to no type.
+   */
+  readonly "by": "with-column" | "json-value" | "object";
+  /**
+   * The scalar it is read as. Left out for a with-column whose type isn't known, which may keep any value; and for
+   * every object, which isn't that: it has no type because it keeps the value whole.
+   */
+  readonly "type"?: IrScalar;
+  /**
+   * The collation a with-column writes for its column (COLLATE), whose code page decides which characters a char or
+   * varchar keeps. Left out where it writes none: its text is then in the database's own.
+   */
+  readonly "collation"?: string;
+  /** The read is certain to run in every call that sends the key. Left out when false. */
+  readonly "certain"?: true;
+} & (
+  | { readonly "by": "with-column" }
+  | { readonly "by": "json-value"; readonly "type": IrScalar; readonly "collation"?: never }
+  | { readonly "by": "object"; readonly "type"?: never; readonly "collation"?: never }
+);
 
 /**
  * The table columns a value is read from, in the order the SQL first reads them (0.25). Left out when it reads

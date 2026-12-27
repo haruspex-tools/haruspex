@@ -248,11 +248,23 @@ public static partial class IrCombination
         /// documents. Only then is it kept. Inferred, it refuses only values that procedure is certain to fail on or to lose, and the
         /// combined function talks to either, so a value only one of them refuses may be one the other handles; without it, the
         /// parameter is the string it was before 0.49, which refuses nothing more. Why:
-        /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md.
+        /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md. Where only the reads of a key differ, the
+        /// content is kept and the key's reads aren't said (<see cref="IrField.Reads"/>). Where a null reason's place or words alone differ,
+        /// it is kept with the candidate's.
         /// </summary>
         private bool SameInferred(IrParameter was, IrParameter now) =>
-            now.InferredContent is { } content && content == was.InferredContent
-            && IrTypeGraph.Of(candidate).ReachableFrom([content]).All(name => baseline.Types.TryGetValue(name, out var type) && type == candidate.Types[name]);
+            now.InferredContent is { } content && was.InferredContent is { } before && ByClaim(content) == ByClaim(before)
+            && IrTypeGraph.Of(candidate).ReachableFrom([content]).All(name => baseline.Types.TryGetValue(name, out var type) && ByClaim(type) == ByClaim(candidate.Types[name]));
+
+        /// <summary>A type of inferred content by what it claims alone, without how its keys are read or where and why a value may be null.</summary>
+        private static IrObjectType ByClaim(IrObjectType type) =>
+            type with { Fields = [.. type.Fields.Select(f => f with { Type = ByClaim(f.Type), NullableBecause = Rules(f.NullableBecause), Reads = [] })] };
+
+        private static IrType ByClaim(IrType type) => IrTypeTree.MapReasons(type, Rules);
+
+        /// <summary>The rules by which a value may be null, each once, without the place or the words: a line that moves changes both.</summary>
+        private static EquatableArray<IrNullReason> Rules(EquatableArray<IrNullReason> reasons) =>
+            [.. reasons.Select(r => r.Rule).Distinct().Order().Select(rule => new IrNullReason(rule, ""))];
 
         /// <summary>
         /// The parameters the combined function sends: those both procedures have, each of the narrower type and with a default
@@ -466,37 +478,117 @@ public static partial class IrCombination
                     var shared = IrUnknownPlaces.IsShared(unknown.Path);
                     var moved = IrUnknownPlaces.InResults(unknown.Path) && IrPath.TryParse(unknown.Path, out var path, out _) ? Moved(unknown, path) : [];
                     return shared || moved.Count > 0 ? moved
-                        : kept.TryGetValue(unknown.Object, out var obj) && holds(unknown, obj) ? [unknown]
+                        : kept.TryGetValue(unknown.Object, out var obj) && holds(unknown, obj) ? [.. Remaining(unknown, obj).Select(at => unknown with { Path = at })]
                         : [];
+                }
+
+                // The unknown's place in the combined results, if it is still there and rests on one: where the other database's value is unknown as
+                // a whole, nothing is left inside it. Results that can't be listed, and a parameter, have no place to look at.
+                List<string> Remaining(IrUnknown unknown, IrObject obj)
+                {
+                    if (obj.Results is not { } results
+                        || !IrPath.TryParse(unknown.Path, out var path, out _)
+                        || path is not [IrPathKey { Key: "results" }, IrPathIndex { Index: var set }, ..])
+                    {
+                        return [unknown.Path];
+                    }
+
+                    return set < results.Count ? [.. Places(results[set].Type, Before(of, unknown.Object, set), [.. path.Skip(2)]).Select(rest => IrPath.Render([.. path.Take(2), .. rest]))] : [];
+                }
+
+                static List<IrType> Before(IrDocument document, string id, int set) =>
+                    document.Objects.FirstOrDefault(o => o.Id == id)?.Results is { } before && set < before.Count ? [before[set].Type] : [];
+
+                // Where the combined type holds the place that the path reaches in the unknown's own, if it rests on an unknown there. Where
+                // none of the unknown's own types says at that place that it does, what the combined one says isn't known to be complete, so being
+                // there is enough.
+                List<IReadOnlyList<IrPathSegment>> Places(IrType type, List<IrType> before, IReadOnlyList<IrPathSegment> path)
+                {
+                    var told = before.Any(b => IrUnknownPlaces.RestsOnUnknown(of.Types, b, path));
+                    return
+                    [
+                        .. Follow(of, types, type, [], before, path, [])
+                            .Where(p => !told || p.Type is IrUnknownType || p.NullableBecause.Any(b => b.Rule == IrNullRule.Unknown))
+                            .Select(p => p.Path)
+                            .DistinctBy(IrPath.Render),
+                    ];
                 }
 
                 // Where the renamed function's type, or the results' own, takes the unknown's, the place is in that type.
                 List<IrUnknown> Moved(IrUnknown unknown, IReadOnlyList<IrPathSegment> path)
                 {
                     // The object type that holds the place: the one whose own path is the longest start of it. A union's variants
-                    // share a path, so it may be several.
+                    // share a path, so it may be several, of which a combined type may take one that doesn't have the unknown.
                     var length = path.Count;
                     while (length > 0 && !Holding(length).Any())
                         length--;
                     var holding = Holding(length).ToHashSet(StringComparer.Ordinal);
                     IrPathSegment[] rest = [.. path.Skip(length)];
                     var starts = types
-                        .Where(t => takes(t.Key, holding) && IrUnknownPlaces.At(types, new IrRef(t.Key), rest).Count > 0)
-                        .Select(t => (t.Key, t.Value.Identity?.Path))
+                        .Where(t => takes(t.Key, holding))
+                        .SelectMany(t => Places(new IrRef(t.Key), [.. holding.Select(name => new IrRef(name))], rest).Select(place => (t.Key, Start: Start(t.Key), Place: place)))
                         .ToList();
                     return
                     [
                         .. from obj in reached
                            from start in starts
-                           where start.Path is not null && obj.Types.Contains(start.Key)
-                           select unknown with { Object = obj.Id, Path = IrPath.TryParse(start.Path, out var before, out _) ? IrPath.Render([.. before, .. rest]) : start.Path },
+                           where start.Start is not null && obj.Types.Contains(start.Key)
+                           select unknown with { Object = obj.Id, Path = IrPath.Render([.. start.Start, .. start.Place]) },
                     ];
+
+                    // Where a combined type is. One taken from the baseline as it is says where it is there, and what is on the way may have moved.
+                    IReadOnlyList<IrPathSegment>? Start(string name)
+                    {
+                        if (types[name].Identity is not { } identity || !IrPath.TryParse(identity.Path, out var at, out _))
+                            return null;
+                        return adopted.Contains(name) && at.OfType<IrPathColumn>().Any() && at is [IrPathKey { Key: "results" }, IrPathIndex { Index: var set }, ..]
+                            && identity.Object is { } owner && kept.TryGetValue(owner, out var obj) && obj.Results is { } results && set < results.Count
+                            && Follow(baseline, types, results[set].Type, [], Before(baseline, owner, set), [.. at.Skip(2)], []).FirstOrDefault().Path is { } moved
+                            ? [.. at.Take(2), .. moved]
+                            : at;
+                    }
 
                     // A recursive function's type is every object's, and another is its own object's alone.
                     IEnumerable<string> Holding(int first) =>
                         holders[IrPath.Render([.. path.Take(first)])].Where(t => t.Value.Identity is { } identity && (identity.Owner == IrTypeOwner.Function || identity.Object == unknown.Object)).Select(t => t.Key);
                 }
             }
+        }
+
+        /// <summary>
+        /// What a path of one database's document reaches in the combined types, from a combined type and the types that database has there: as
+        /// <see cref="IrUnknownPlaces.At"/> follows it, but for a column without a name, which is followed to where the combined row holds it.
+        /// </summary>
+        private IEnumerable<(IReadOnlyList<IrPathSegment> Path, IrType Type, EquatableArray<IrNullReason> NullableBecause)> Follow(
+            IrDocument of, Dictionary<string, IrObjectType> types, IrType type, EquatableArray<IrNullReason> because, List<IrType> before, IReadOnlyList<IrPathSegment> rest, IReadOnlyList<IrPathSegment> done)
+        {
+            if (type is IrUnion union)
+                return union.Variants.SelectMany(v => Follow(of, types, v, because, before, rest, done));
+            if (rest.Count == 0)
+                return [(done, type, because)];
+
+            // A path that names a column by its place is of the variants whose column there has no name.
+            before = [.. before.SelectMany(b => b is IrUnion several ? several.Variants : [b])];
+            List<(IrPathSegment To, IrType? From)> steps = [(rest[0], null)];
+            if (rest[0] is IrPathColumn { Position: var position } && type is IrRef { Name: var name })
+            {
+                var rows = before.OfType<IrRef>().Where(b => of.Types.TryGetValue(b.Name, out var row) && position <= row.Fields.Count && row.Fields[position - 1].Unnamed).ToList();
+                if (rows.Count > 0)
+                    steps = [.. rows.SelectMany(b => Held(name, b.Name, position).Select(p => ((IrPathSegment)new IrPathColumn(p), (IrType?)b)))];
+            }
+
+            return
+                from step in steps
+                let next = (step.From is { } one ? [one] : before).SelectMany(b => IrUnknownPlaces.Step(of.Types, b, [], rest[0])).Select(p => p.Type).ToList()
+                from place in IrUnknownPlaces.Step(types, type, because, step.To)
+                from found in Follow(of, types, place.Type, place.NullableBecause, next, [.. rest.Skip(1)], [.. done, step.To])
+                select found;
+
+            // The candidate's types, and the baseline's taken as they are, hold their columns where they had them.
+            IEnumerable<int> Held(string combined, string was, int position) =>
+                !ReferenceEquals(of, candidate) && positions.TryGetValue((combined, was), out var held) ? held.TryGetValue(position, out var now) ? [now] : []
+                : combined == was ? [position]
+                : [];
         }
 
         /// <summary>The names of the combined object types <paramref name="results"/> reach, at any depth.</summary>

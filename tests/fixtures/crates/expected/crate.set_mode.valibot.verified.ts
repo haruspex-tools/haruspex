@@ -121,7 +121,7 @@ export type SetModeRow = v.InferOutput<typeof SetModeRowSchema>
 export const SetModeOptionsSchema = v.strictObject({
   mode: v.nullable(v.union([v.pipe(v.string(), v.maxLength(4000)), v.pipe(v.number(), v.finite()), v.boolean()])),
   /**
-   * Any JSON object or array.
+   * Any JSON object or array. The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type.
    * May be left out: no read of a parameter's JSON certain to run requires the key.
    * Why: haruspex explain SetModeOptions limits
    */

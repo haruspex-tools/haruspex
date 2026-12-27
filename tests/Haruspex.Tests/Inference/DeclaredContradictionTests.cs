@@ -59,6 +59,85 @@ public class DeclaredContradictionTests
         Assert.All(run.Diagnostics.Where(d => d.Code.ToString() == "HAR2107"), d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
     }
 
+    /// <summary>
+    /// Nothing of what the other reads fail on is lost by a column at <c>'$'</c>, in the procedure or in one it calls, and one that takes every
+    /// element the declaration allows adds nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("CREATE PROCEDURE dbo.p @p nvarchar(max) AS EXEC dbo.q @p;\nGO\n")]
+    public void A_column_at_the_element_itself_leaves_the_other_reads_warnings_as_they_are(string caller)
+    {
+        const string Schema = """{ "type": "object", "properties": { "n": { "type": "string" }, "t": { "type": "string" }, "d": { "type": "number" }, "ids": { "type": "array", "items": { "type": ["integer", "null"] } } }, "required": ["n", "d", "ids"] }""";
+        string[] Warned(string ids) =>
+            [.. Run(caller + $"CREATE PROCEDURE dbo.{(caller.Length > 0 ? "q" : "p")} @p nvarchar(max) AS SELECT n, t, d FROM OPENJSON(@p) WITH (n int '$.n', t varchar(3) 'strict $.t', d decimal(5,2) '$.d'); {ids}", Schema)
+                .Diagnostics.Where(d => d.Code.ToString() is "HAR2107" or "HAR2108").Select(d => $"{d.Code} {d.Message}")];
+
+        var without = Warned("SELECT value FROM OPENJSON(@p, '$.ids');");
+
+        Assert.Contains(without, w => w.StartsWith("HAR2107", StringComparison.Ordinal));
+        Assert.Contains(without, w => w.StartsWith("HAR2108", StringComparison.Ordinal));
+        Assert.Equal(without, Warned("SELECT id FROM OPENJSON(@p, '$.ids') WITH (id varchar(9) '$');"));
+
+        // A null element of a string parameter's JSON is a row of NULL under strict too (observed), so nothing is said of it.
+        Assert.Equal(without, Warned("SELECT id FROM OPENJSON(@p, '$.ids') WITH (id varchar(9) 'strict $');"));
+    }
+
+    /// <summary>An item a column at <c>'$'</c> fails on is warned of as a key's value is: observed in <c>An_element_read_itself_and_by_a_key_is_a_plain_value_or_the_object</c>.</summary>
+    [Theory]
+    [InlineData("int '$'", """{ "type": "string" }""", "[\"x\"]")]
+    [InlineData("int '$'", """{ "type": "boolean" }""", "[true]")]
+    [InlineData("nvarchar(9) 'strict $'", """{ "type": "object" }""", "[{}]")]
+    [InlineData("nvarchar(9) '$'", """{ "type": ["string", "object"] }""", null)]
+    [InlineData("int '$'", """{ "type": "boolean" }""", null, "json")]
+    [InlineData("int '$'", """{ "type": "number" }""", null, "json")]
+    [InlineData("bit '$'", """{ "type": "number" }""", null, "json")]
+    [InlineData("int '$'", """{ "type": "string" }""", "[\"x\"]", "json")]
+    [InlineData("bigint '$'", """{ "type": "boolean" }""", "[true]", "json")]
+    [InlineData("bigint '$'", """{ "type": "number" }""", "[0.5]", "json")]
+    [InlineData("varbinary(9) 'strict $'", """{ "type": ["object", "number"] }""", null, "json")]
+    public void An_item_a_column_at_the_element_itself_fails_on_is_warned_of(string column, string items, string? witness, string type = "nvarchar(max)")
+    {
+        var warned = Refused(Run($"CREATE PROCEDURE dbo.p @p {type} AS SELECT c FROM OPENJSON(@p) WITH (c {column});", $$"""{ "type": "array", "items": {{items}} }"""));
+
+        if (witness is null)
+            Assert.Empty(warned);
+        else
+            Assert.StartsWith($"dbo.p's @p is declared to allow {witness}, which the procedure fails on", Assert.Single(warned), StringComparison.Ordinal);
+    }
+
+    /// <summary>A number a column at <c>'$'</c> changes is warned of as a key's value is.</summary>
+    [Fact]
+    public void An_item_a_column_at_the_element_itself_changes_is_warned_of()
+    {
+        var run = Run("CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT c FROM OPENJSON(@p) WITH (c decimal(5,2) '$');", """{ "type": "array", "items": { "type": "number" } }""");
+
+        Assert.Contains("is declared to allow [1.005], which the procedure changes", Assert.Single(run.Diagnostics, d => d.Code.ToString() == "HAR2108").Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Which reads of the elements themselves fail on a null one: observed in <c>A_null_element_read_itself_fails_only_as_json_of_a_json_parameter</c>.</summary>
+    [Theory]
+    [InlineData("nvarchar(max) 'strict $' AS JSON", true)]
+    [InlineData("json 'strict $'", true)]
+    [InlineData("json 'strict $' AS JSON", true)]
+    [InlineData("nvarchar(max) '$' AS JSON", false)]
+    [InlineData("int 'strict $'", false)]
+    [InlineData("nvarchar(max) 'strict $'", false)]
+    public void A_null_element_read_itself_is_warned_of_only_as_json_of_a_json_parameter(string column, bool fails)
+    {
+        const string Schema = """{ "type": "array", "items": { "type": ["object", "null"] } }""";
+        string Read(string name, string type) => $"CREATE PROCEDURE dbo.{name} @p {type} AS SELECT c FROM OPENJSON(@p) WITH (c {column});";
+
+        // An object fails a strict column of another type (observed), which is another warning.
+        int Nulls(string sql) => Refused(Run(sql, Schema)).Count(w => w.StartsWith("dbo.p's @p is declared to allow [null], which the procedure fails on", StringComparison.Ordinal));
+
+        Assert.Equal(0, Nulls(Read("p", "nvarchar(max)")));
+        Assert.Equal(fails ? 1 : 0, Nulls(Read("p", "json")));
+
+        // A string passed to a procedure's json parameter is read as json there.
+        Assert.Equal(fails ? 1 : 0, Nulls("CREATE PROCEDURE dbo.p @p nvarchar(max) AS EXEC dbo.q @p;\nGO\n" + Read("q", "json")));
+    }
+
     [Fact]
     public void The_declaration_still_wins_where_it_is_warned_of()
     {
@@ -475,4 +554,14 @@ public class DeclaredContradictionTests
     [InlineData("CREATE PROCEDURE dbo.p @p nvarchar(max) AS DECLARE @t nvarchar(max) = JSON_QUERY(@p, '$.t'); SELECT @t AS t;", """{ "type": "object", "properties": { "t": {} } }""")]
     public void Each_remedy_applied_is_silent(string sql, string schema) =>
         Assert.Empty(Refused(Run(sql, schema)));
+
+    /// <summary>A declared key that may be null is warned of where a strict column of a <c>json</c> parameter fails on it, and not from a string, which gives NULL.</summary>
+    [Fact]
+    public void A_null_a_strict_column_fails_on_is_warned_of_only_for_a_json_parameter()
+    {
+        const string Declared = """{ "type": "object", "properties": { "c": { "type": ["integer", "null"], "minimum": 0, "maximum": 9 } }, "required": ["c"] }""";
+        const string Body = "AS SELECT c FROM OPENJSON(@p) WITH (c int 'strict $.c');";
+        Assert.StartsWith("dbo.p's @p is declared to allow {\"c\":null}, which the procedure fails on:", Assert.Single(Refused(Run($"CREATE PROCEDURE dbo.p @p json {Body}", Declared))));
+        Assert.Empty(Refused(Run($"CREATE PROCEDURE dbo.p @p nvarchar(max) {Body}", Declared)));
+    }
 }

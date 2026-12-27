@@ -36,11 +36,12 @@ export interface MaybePlaceResult2Row {
 }
 
 /** A shape several types share, declared once; each is exported under its own name. */
-interface shape5b99df {
+interface shapecca0ae {
   /** In one of its forms: varchar(20): at most 20 UTF-16 code units. */
   sku?: string | number | boolean | null | undefined
   /** In one of its forms: smallint: a whole number, -32768 to 32767. */
   qty?: string | number | null | undefined
+  /** The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type. */
   packing?: Record<string, JsonValue> | JsonValue[] | null | undefined
 }
 
@@ -52,7 +53,7 @@ interface shape5b99df {
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain MaybePlaceLines packing
  */
-export type MaybePlaceLines = shape5b99df
+export type MaybePlaceLines = shapecca0ae
 
 /**
  * sku: May be left out: no read of a parameter's JSON certain to run requires the key.
@@ -62,7 +63,7 @@ export type MaybePlaceLines = shape5b99df
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain MaybePlaceLines2 packing
  */
-export type MaybePlaceLines2 = shape5b99df
+export type MaybePlaceLines2 = shapecca0ae
 
 /** crate.maybe_place: its parameters. Nothing here checks them. */
 export interface MaybePlaceParams {

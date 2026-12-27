@@ -162,7 +162,7 @@ internal static partial class Batch
                     nulls.Add(procedure.Name, ir, target, checkedCall.Seen);
                     foreach (var violation in checkedCall.Violations)
                     {
-                        if (KnownDifferences.Of(violation, target) is { } known)
+                        if (KnownDifferences.Of(violation, inferred[procedure.Name]) is { } known)
                             BatchReport.Count(report.SetAside, $"{known}; {Signature(violation)}");
                         else
                             Note(report, new Finding(Signature(violation), violation.ToString(), procedure, procedure.Body, set, arguments) { Declared = declared });
@@ -633,7 +633,8 @@ internal static partial class Batch
                 return difference.Signature is not null;
             }
 
-            var violation = IrValidator.Validate(ir, finding.Procedure.Name, results!).Violations.FirstOrDefault(v => SameClaim(Signature(v), finding.Signature));
+            var violation = IrValidator.Validate(ir, finding.Procedure.Name, results!).Violations
+                .FirstOrDefault(v => SameClaim(Signature(v), finding.Signature) && KnownDifferences.Of(v, inferred) is null);
             Message = violation is null ? Message : violation.ToString();
             return violation is not null;
         }

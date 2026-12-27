@@ -16,9 +16,10 @@ export interface ListPackedRow {
 }
 
 /** A shape several types share, declared once; each is exported under its own name. */
-interface shape64c12a {
+interface shape9e8166 {
   /** In one of its forms: varchar(20): at most 20 UTF-16 code units. */
   sku?: string | number | boolean | null | undefined
+  /** The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type. */
   packing?: Record<string, JsonValue> | JsonValue[] | null | undefined
 }
 
@@ -28,7 +29,7 @@ interface shape64c12a {
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain ListPackedLines packing
  */
-export type ListPackedLines = shape64c12a
+export type ListPackedLines = shape9e8166
 
 /**
  * sku: May be left out: no read of a parameter's JSON certain to run requires the key.
@@ -36,7 +37,7 @@ export type ListPackedLines = shape64c12a
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain ListPackedLines2 packing
  */
-export type ListPackedLines2 = shape64c12a
+export type ListPackedLines2 = shape9e8166
 
 /** crate.list_packed: its parameters. Nothing here checks them. */
 export interface ListPackedParams {

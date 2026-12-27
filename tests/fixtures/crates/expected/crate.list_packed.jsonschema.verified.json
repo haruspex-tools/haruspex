@@ -35,7 +35,7 @@
           ]
         },
         "packing": {
-          "description": "Any JSON object or array. May be null: parameter (functions/packed.sql:7:30). May be left out whatever its value. May be left out: no read of a parameter's JSON certain to run requires the key. Why: haruspex explain ListPackedLines packing",
+          "description": "Any JSON object or array. The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type. May be null: parameter (functions/packed.sql:7:30). May be left out whatever its value. May be left out: no read of a parameter's JSON certain to run requires the key. Why: haruspex explain ListPackedLines packing",
           "anyOf": [
             {
               "type": "object"
@@ -76,7 +76,7 @@
           ]
         },
         "packing": {
-          "description": "Any JSON object or array. May be null: parameter (functions/packed.sql:7:30). May be left out whatever its value. May be left out: no read of a parameter's JSON certain to run requires the key. Why: haruspex explain ListPackedLines2 packing",
+          "description": "Any JSON object or array. The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type. May be null: parameter (functions/packed.sql:7:30). May be left out whatever its value. May be left out: no read of a parameter's JSON certain to run requires the key. Why: haruspex explain ListPackedLines2 packing",
           "anyOf": [
             {
               "type": "object"

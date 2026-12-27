@@ -77,7 +77,7 @@ public sealed record IrDocument(
 
     /// <summary>
     /// The path of the first thing 0.49 added that the document holds, or null when it holds none: a parameter's inferred content or
-    /// why it isn't inferred, a key a strict read may require, a whole number, a step, a table type's column of JSON text, a declared
+    /// why it isn't inferred, a key a strict read may require or whose reads are given, a whole number, a step, a table type's column of JSON text, a declared
     /// compatibility level, a reason a key may not be usable, or an unknown whose reason is a refusal.
     /// </summary>
     internal static string? FirstInferredContent(IrDocument document)
@@ -92,13 +92,16 @@ public sealed record IrDocument(
             }
         }
 
-        // A key a strict read may require is a key of inferred content, so it too is said only in a document labelled 0.49.
+        // A key a strict read may require, and one whose reads are given, is a key of inferred content, so each is said only in a document
+        // labelled 0.49.
         foreach (var (name, type) in document.Types)
         {
             for (var k = 0; k < type.Fields.Count; k++)
             {
                 if (type.Fields[k].MayBeRequired)
                     return $"$.types.{name}.fields[{k}].mayBeRequired";
+                if (type.Fields[k].Reads.Count > 0)
+                    return $"$.types.{name}.fields[{k}].reads";
             }
         }
 
