@@ -67,7 +67,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
     /// <summary>What each write is through; the last five are created whatever is written, and fail when they run.</summary>
     private static readonly string[] Targets =
     [
-        "dbo.plain", "dbo.starred", "dbo.part", "dbo.nested", "dbo.named", "dbo.beside", "dbo.topped", "dbo.joined", "dbo.applied", "dbo.paired", "dbo.instead", "dbo.versioned",
+        "dbo.plain", "dbo.starred", "dbo.part", "dbo.nested", "dbo.named", "dbo.beside", "dbo.topped", "dbo.paged", "dbo.checked", "dbo.joined", "dbo.applied", "dbo.paired", "dbo.instead", "dbo.versioned",
         "dbo.history", "dbo.once", "dbo.grouped", "dbo.computed", "dbo.united",
     ];
 
@@ -85,23 +85,18 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         {
             $"UPDATE {t} SET a = {v}", $"INSERT {t} (a) VALUES ({v})", $"INSERT {t} (a) SELECT {v}", $"UPDATE q SET a = {v} FROM {t} AS q", $"DELETE dbo.k2 OUTPUT {v} INTO {t} (a)",
             $"MERGE {t} AS w USING dbo.k2 AS s ON s.id = w.a WHEN MATCHED THEN UPDATE SET a = {v} WHEN NOT MATCHED THEN INSERT (a) VALUES (1);", $"MERGE {t} AS w USING dbo.k2 AS s ON s.id = w.a WHEN NOT MATCHED THEN INSERT (a) VALUES ({v});",
-        }))], least: 110);
+        }))], least: 124);
 
     [Fact]
     public async Task Nothing_is_said_of_a_write_through_a_view_that_may_not_be_created()
     {
-        // The server creates each, but of a form that isn't on the list of those surely created (docs/decisions/0260).
-        string[] doubted = ["dbo.paged", "dbo.checked", "dbo.united_binary"];
+        // The server creates it, but of a form that isn't on the list of those surely created (docs/decisions/0260).
+        const string Doubted = "dbo.united_binary";
         string[] writes =
         [
-            .. doubted.SelectMany(t => new[]
-            {
-                $"UPDATE {t} SET a = 1 WHERE a = CAST(1 AS date)", $"UPDATE TOP (CAST(1 AS date)) {t} SET a = 1", $"INSERT {t} (a) VALUES (CAST(1 AS date))", $"DELETE {t} WHERE a = CAST(1 AS date)",
-                $"MERGE {t} AS q USING dbo.k2 AS s ON s.id = CAST(1 AS date) WHEN MATCHED THEN DELETE;",
-            }),
-
             // The server doesn't read what an UPDATE sets through a view of a UNION.
-            "UPDATE dbo.paged SET a = CAST(1 AS date)", "UPDATE dbo.checked SET a = CAST(1 AS date)",
+            $"UPDATE {Doubted} SET a = 1 WHERE a = CAST(1 AS date)", $"UPDATE TOP (CAST(1 AS date)) {Doubted} SET a = 1", $"INSERT {Doubted} (a) VALUES (CAST(1 AS date))", $"DELETE {Doubted} WHERE a = CAST(1 AS date)",
+            $"MERGE {Doubted} AS q USING dbo.k2 AS s ON s.id = CAST(1 AS date) WHEN MATCHED THEN DELETE;",
         ];
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");

@@ -23,8 +23,7 @@ other form is a doubt.
 - A scalar or multi-statement function never counts. Its body holds statements, and what each may not do in a function (443, 444, 455) would be a list of its own.
   It costs true warnings, of which nothing is said now: a string without a collation given to a scalar function's parameter (456, 457, 4191), and a value of a type
   that the parameter of either can't take (206, 257), and what either gives beside a value an operator can't take with it (206, 402, 8117).
-- A view with `OFFSET` or `WITH CHECK OPTION`, or one that combines binary columns with `UNION`, is created by the server but isn't on the list. A write through it that is refused for an error of its
-  own was warned of, and nothing is said of it now.
+- A view that combines binary columns with `UNION` is created by the server but isn't on the list. A write through it that is refused for an error of its own was warned of, and nothing is said of it now.
 - The forms are run on a server at 100, 160 and 170, and views and inline functions made at random of them at 100 and 170, from a seed that a failure names (`RefusedQueryObservationTests`). One that
   haruspex is sure of and the server refuses fails the test.
 
@@ -54,6 +53,10 @@ warning those projects have today is taken away.
 - *Look only for tables and views that are surely refused.* Each reason to refuse one that isn't looked for would leave an untrue warning.
 - *Count no view or function at all.* It needs no list, but takes the warning from every module over a plain view.
 - *Say nothing over an object in doubt.* The column is missing whatever the server made of the table, and the reader should hear of it.
+
+**Amended** (27 Dec 2026). A query with `OFFSET` and a view `WITH CHECK OPTION` were left off the list at first, which took the warning from a write through such a view that SQL Server refuses.
+Both are on it now. The server was seen to create a view `WITH CHECK OPTION` over every query tried that it creates without, one with `TOP`, an aggregate or `UNION` too. `OFFSET` and `FETCH` count where each is
+a whole number that an `int` holds, written out: a `TOP` beside them (10741), a number below zero (10742) and a `FETCH` of no rows (10744) are refused. The counts above were made before this.
 
 **In the code:** `NotFoundColumns`, `CreatedModules` and `AcceptedQueries` in `Haruspex.SqlServer.Inference`, and `Binder.TypesInDoubt` in `Haruspex.SqlServer.Semantics`.
 Tested by `ColumnNotFoundTests` and `RefusedObjectTests`, and observed in `RefusedQueryObservationTests` and `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.
