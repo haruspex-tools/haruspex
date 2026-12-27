@@ -99,7 +99,46 @@ public partial class GenerateBaselineTests
         var (exitCode, _, error) = Run(folder, "check", "--baseline", "release/db");
 
         Assert.Equal(1, exitCode);
-        Assert.Contains("error HAR6026: shop.shelve parameters[\"@label\"]", error, StringComparison.Ordinal);
+        var refused = Assert.Single(error.Split('\n'), l => l.Contains("error HAR6026: shop.shelve parameters[\"@label\"]", StringComparison.Ordinal));
+        const string NothingToShip = "The release has no such change, so there is nothing to ship first: this ends once this release is the baseline.";
+        Assert.Equal(baseline, refused.Contains(NothingToShip, StringComparison.Ordinal));
+        Assert.Equal(baseline, refused.Contains("a script there changes the procedure after its CREATE (shop.shelve is changed by ALTER PROCEDURE at zz_changes.sql:1:1", StringComparison.Ordinal));
+        Assert.Equal(release, refused.Contains("ship a change it can take first", StringComparison.Ordinal));
+        Assert.Equal(release, error.Contains("Ship each in two steps", StringComparison.Ordinal));
+    }
+
+    /// <summary>A parameter the release takes away is a change of its own, whatever the baseline's script does.</summary>
+    [Fact]
+    public void Check_says_to_ship_in_two_steps_a_parameter_gone_from_a_procedure_only_the_baseline_changes()
+    {
+        const string Two = "CREATE PROCEDURE shop.note_order @id int, @note nvarchar(20) AS\nSET NOCOUNT ON;";
+        using var folder = Project(Two, Edit(Two, ", @note nvarchar(20)", ""));
+        folder.File("release/db/zz_changes.sql", Edit(Two, "CREATE", "ALTER"));
+
+        var (_, _, error) = Run(folder, "check", "--baseline", "release/db");
+
+        Assert.Contains(error.Split('\n'), l => l.Contains("error HAR6026: shop.note_order parameters[\"@note\"]", StringComparison.Ordinal) && l.Contains("ship a change it can take first", StringComparison.Ordinal));
+        Assert.Contains("haruspex: 1 change the application already running", error, StringComparison.Ordinal);
+    }
+
+    /// <summary>Such a type isn't known with or without the change, so combining the two loses nothing.</summary>
+    [Theory]
+    [InlineData("@c cursor VARYING OUTPUT", true)]
+    [InlineData("@c cursor VARYING OUTPUT", false)]
+    [InlineData("@c geography OUTPUT", true)]
+    [InlineData("@c geography OUTPUT", false)]
+    [InlineData("@c sql_variant = NULL OUTPUT", true)]
+    [InlineData("@c sql_variant = NULL OUTPUT", false)]
+    public void An_output_parameter_of_a_type_not_known_either_way_is_combined_where_one_of_the_two_changes_the_procedure(string parameter, bool baseline)
+    {
+        var create = $"CREATE PROCEDURE shop.hand_over {parameter} AS\nSET NOCOUNT ON;";
+        using var folder = Project(create, create);
+
+        var (exitCode, said) = ChangedIn(folder, baseline, !baseline, Edit(create, "CREATE", "ALTER"), "generate");
+
+        Assert.Equal(0, exitCode);
+        Assert.DoesNotContain(said, l => l.Contains("HAR6033", StringComparison.Ordinal));
+        Assert.IsType<IrUnknownType>(Assert.Single(Assert.Single(IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Objects).Parameters).Type);
     }
 
     private const string Tall = "CREATE FUNCTION shop.tall(@h nvarchar(20)) RETURNS int AS BEGIN RETURN 1; END;\nGO\n";

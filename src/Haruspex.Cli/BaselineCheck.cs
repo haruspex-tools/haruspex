@@ -23,7 +23,7 @@ internal static class BaselineCheck
             .Where(f => !notChecked.ContainsKey(f.Change.Object));
         return
         [
-            .. findings.Select(f => Said(module, f)),
+            .. findings.Select(f => InBaselineOnly(module, application, f) ?? Said(module, f)),
             .. Shapes(module, application, database, baseline),
             .. notChecked.Select(u => At(module, database.Objects.FirstOrDefault(o => o.Id == u.Key), CliCodes.QueryTextUnchecked, u.Value)),
         ];
@@ -58,6 +58,29 @@ internal static class BaselineCheck
         }
 
         return notChecked;
+    }
+
+    /// <summary>What ends a refusal that a script of the baseline's alone gives, so that the report's closing line doesn't say to ship it in two steps.</summary>
+    internal const string NothingToShip = "The release has no such change, so there is nothing to ship first: this ends once this release is the baseline.";
+
+    /// <summary>
+    /// The refusal of a parameter whose type only the baseline leaves unknown, since a script there changes the procedure after its <c>CREATE</c>; null for any
+    /// other finding. The release is as it should be, and still can't be shown to take what the application already running sends.
+    /// Why: docs/decisions/0261-a-changed-procedure-s-parameters-have-no-type.md.
+    /// </summary>
+    private static Diagnostic? InBaselineOnly(EmittedModule module, IrDocument application, IrFitFinding finding)
+    {
+        if (finding is not { Verdict: IrFitVerdict.Refused, Change: { Kind: IrChangeKind.TypeChanged or IrChangeKind.TableTypeChanged, Object: var id, Path: var path } }
+            || application.Objects.FirstOrDefault(o => o.Id == id)?.Parameters.FirstOrDefault(p => IrPath.Render([new IrPathKey("parameters"), new IrPathKey(p.Name)]) == path)
+                is not { Type: IrUnknownType { Reason: IrUnknownReason.Redefined } } parameter)
+        {
+            return null;
+        }
+
+        var why = application.Unknowns.FirstOrDefault(u => u.Object == id && u.Path == $"parameters.{parameter.Name}") is { } unknown ? $" ({unknown.Detail.TrimEnd('.')})" : "";
+        return At(module, module.Database.Objects.FirstOrDefault(o => o.Id == id), CliCodes.BaselineRefused,
+            $"{id} {path}: its type isn't known in the baseline, since a script there changes the procedure after its CREATE{why}, so the procedure can't be shown to take what the application already running sends. "
+            + $"{NothingToShip} Until then, the check passes without the procedure in the selection.");
     }
 
     /// <summary>A finding as a diagnostic at its procedure: an error for a change the application would fail on, a warning for one it sets aside.</summary>

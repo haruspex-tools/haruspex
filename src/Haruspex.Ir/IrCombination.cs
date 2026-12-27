@@ -319,8 +319,9 @@ public static partial class IrCombination
 
                 // An OUTPUT parameter is declared once, as one type, and its value both goes and comes back: sent, the narrower
                 // type is taken by both, but returned, the server converts each procedure's value to it, failing on one past its
-                // range (8114) and cutting a longer string short without an error. So only one of the same type in both is bridged.
-                if (changed is null && old.IsOutput && parameter.IsOutput && old.Type != parameter.Type)
+                // range (8114) and cutting a longer string short without an error. So only one of the same type in both is bridged. One of
+                // no known type is neither: no function receives it (HAR5206).
+                if (type is not IrUnknownType && old.IsOutput && parameter.IsOutput && old.Type != parameter.Type)
                 {
                     bridged = Unbridgeable(id, path, $"changed the type of the OUTPUT parameter {parameter.Name} from {Spelt(old.Type)} to {Spelt(parameter.Type)}: it is declared as one type, which can't both send only what both take and hold what both give back, so ship the change in two releases") is not null;
                     continue;
