@@ -188,4 +188,27 @@ public class RefusedQueryObservationTests(SqlServerFixture server)
             return error.Errors[0].Number.ToString(CultureInfo.InvariantCulture);
         }
     }
+
+    /// <summary>What the typer says of such a call (<c>Typer.TypingOf</c>), whatever the function: with a schema before it the name may be a function of the project's.</summary>
+    [Theory]
+    [MemberData(nameof(Levels))]
+    public async Task A_built_in_functions_name_in_brackets_or_quotes_is_refused(int level)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+        await using var session = await scratch.SessionAsync(token);
+        string[] calls =
+        [
+            "LEFT|('a', 1)", "RIGHT|('a', 1)", "COALESCE|(1, 2)", "NULLIF|(1, 2)", "CONVERT|(1, 1)", "TRY_CONVERT|(1, 1)", "CAST|(1)", "TRY_CAST|(1)", "PARSE|('a')", "TRY_PARSE|('a')", "IIF|(1, 1, 2)",
+            "CURRENT_TIMESTAMP|()", "USER|()", "LEN|('a')", "COUNT|(1)", "GETDATE|()", "TRIM|('a')", "CONCAT|('a', 'b')", "no_such|(1)",
+        ];
+        foreach (var call in calls.Select(c => c.Split('|')))
+        {
+            Assert.Equal("102", await RefusedModules.FirstError(session, $"CREATE PROCEDURE dbo.p AS SELECT [{call[0]}]{call[1]} AS a", token));
+            Assert.Equal("102", await RefusedModules.FirstError(session, $"CREATE PROCEDURE dbo.p AS SELECT \"{call[0]}\"{call[1]} AS a", token));
+        }
+
+        Assert.Null(await RefusedModules.FirstError(session, "CREATE PROCEDURE dbo.p AS SELECT dbo.[LEFT]('a', 1) AS a", token));
+    }
 }
