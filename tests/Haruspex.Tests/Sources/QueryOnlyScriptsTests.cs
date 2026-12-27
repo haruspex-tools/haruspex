@@ -88,12 +88,13 @@ public class QueryOnlyScriptsTests
         { "XmlSchemaCollections", "CREATE XML SCHEMA COLLECTION garden.plant_schema AS N'<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>';" },
         { "XmlSchemaAdditions", "ALTER XML SCHEMA COLLECTION garden.plant_schema ADD N'<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>';" },
         { "Assemblies", "CREATE ASSEMBLY garden_clr FROM 0x4D5A;" },
+        { "UnreadDeployments", "EXEC ('SELECT p.id FROM garden.plant AS p; SET $(Option) ON');" },
         { "AlteredAssemblies", "ALTER ASSEMBLY garden_clr WITH PERMISSION_SET = SAFE;" },
         { "NamesWritten", "DROP SEQUENCE garden.tag;" },
     };
 
     /// <summary>The records only a project's pre- or post-deployment script makes, which a folder's script never is.</summary>
-    private static readonly string[] DeploymentOnly = ["Deployed", "UnreadDeployments"];
+    private static readonly string[] DeploymentOnly = ["Deployed"];
 
     /// <summary>
     /// The records a folder's script makes only with others, since only a module's body makes them, or they say what the script does to an object it defines: each script makes its record
@@ -162,7 +163,7 @@ public class QueryOnlyScriptsTests
     ];
 
     /// <summary>The records that only cast doubt on what the others hold, which aren't counted: a script of <c>SELECT … INTO</c> may be a query, and what a <c>CREATE OR ALTER</c> defines counts by itself.</summary>
-    private static readonly string[] OnlyDoubts = ["CreatedOrAltered", "DroppedSchemas", "KeyScans", "ModuleTransactions", "OtherNames", "TakenAway"];
+    private static readonly string[] OnlyDoubts = ["CreatedOrAltered", "DroppedSchemas", "KeyScans", "ModuleTransactions", "OtherNames", "TakenAway", "VariableNames"];
 
     private static IEnumerable<string> RecordNames() =>
         typeof(SchemaDeclarations).GetProperties().Select(p => p.Name).Except([nameof(SchemaDeclarations.IsEmpty), nameof(SchemaDeclarations.Names), .. OnlyDoubts]);

@@ -40,26 +40,142 @@ internal static partial class LiteralDynamicSql
 
     /// <summary>
     /// <paramref name="text"/> as the server parses it; null when it doesn't parse. A SQLCMD variable written in a name without brackets
-    /// (<c>ALTER TABLE $(Schema).stock</c>) is no T-SQL until a deployment gives its value, so text that doesn't parse is tried again with each such name in brackets.
+    /// (<c>ALTER TABLE $(Schema).stock</c>) is no T-SQL until a deployment gives its value, so text that doesn't parse is tried again with each such name in brackets,
+    /// and one where no name can go (<c>SET ROWCOUNT $(Rows)</c>) as a number.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="offset">Where its first character is in the file.</param>
     /// <param name="line">The line that character is on.</param>
     /// <param name="column">The column it is at.</param>
-    public static TSqlScript? Parsed(string text, int offset = 0, int line = 1, int column = 1)
-    {
-        return Parse(text) ?? (SqlcmdVariableReference.IsIn(text) ? Parse(NameWithVariable().Replace(text, m => m.Groups["name"].Success ? $"[{m.Value}]" : m.Value)) : null);
+    public static TSqlScript? Parsed(string text, int offset = 0, int line = 1, int column = 1) =>
+        Parse(text, offset, line, column, out _)
+            ?? (HoldsVariable(text) && Readable(text) is { Parses: true } readable ? Parse(readable.Text, offset, line, column, out _) : null);
 
-        TSqlScript? Parse(string sql)
+    /// <summary>
+    /// The names that <paramref name="text"/> holds, in the strings it holds too, where a SQLCMD variable keeps it from parsing whatever its place is read as (<c>SET $(Option) ON</c>), so that
+    /// what it does isn't known; null for any other text, which either parses or is refused by the server whatever a variable's value is.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    public static IReadOnlySet<string>? NamesUnread(string text)
+    {
+        if (!HoldsVariable(text) || Parse(text, 0, 1, 1, out _) is not null || Readable(text) is not { Parses: false } unread)
+            return null;
+        return NamesIn(unread.Text);
+    }
+
+    /// <summary>
+    /// Every name in the tokens of <paramref name="text"/>, without its brackets or quotation marks, and in those of each string it holds, which it may run: <c>EXEC ('ALTER VIEW dbo.stock …')</c>,
+    /// <c>sp_rename 'dbo.stock', …</c>. Each word of such a string counts, since what it is for isn't known.
+    /// </summary>
+    /// <param name="text">Text that can't be read as statements.</param>
+    public static HashSet<string> NamesIn(string text)
+    {
+        using var reader = new StringReader(text);
+        // Each as written: one in another case may be another name.
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var token in new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(reader, out _))
+        {
+            if (token.TokenType == TSqlTokenType.Identifier)
+            {
+                names.Add(token.Text);
+            }
+            else if (token.TokenType is TSqlTokenType.QuotedIdentifier or TSqlTokenType.AsciiStringOrQuotedIdentifier)
+            {
+                // With QUOTED_IDENTIFIER off it is a string where it is in quotation marks, and the name of an argument is its text either way.
+                // A name in brackets that Readable writes holds no space, so this ends.
+                var value = Identifier.DecodeIdentifier(token.Text, out _);
+                names.UnionWith(Parts(value));
+                if (value.Any(char.IsWhiteSpace))
+                    Inside(value);
+            }
+            else if (token.TokenType is TSqlTokenType.AsciiStringLiteral or TSqlTokenType.UnicodeStringLiteral)
+            {
+                // Its value is shorter than the text, so this ends.
+                var value = token.Text[(token.Text.IndexOf('\'', StringComparison.Ordinal) + 1)..^1].Replace("''", "'", StringComparison.Ordinal);
+                names.UnionWith(Parts(value));
+                Inside(value);
+            }
+        }
+
+        return names;
+
+        void Inside(string value)
+        {
+            names.UnionWith(Word().Matches(value).Select(m => m.Value));
+            names.UnionWith(NamesIn(HoldsVariable(value) ? Readable(value).Text : value));
+        }
+
+        // sp_rename 'dbo.stock level', …: the server takes a name in a string without its brackets, whatever it holds.
+        static IEnumerable<string> Parts(string value) => value.Split('.', StringSplitOptions.TrimEntries).Append(value);
+    }
+
+    /// <summary>A word of a string that may be a name: letters, digits and the signs a name may hold.</summary>
+    [GeneratedRegex(@"[\p{L}\p{Nd}_@#$]+", RegexOptions.CultureInvariant)]
+    private static partial Regex Word();
+
+    /// <summary>Whether <paramref name="text"/> holds a SQLCMD variable, as a script writes it or as a deployment script's is read (<see cref="DeploymentScripts.Unset"/>).</summary>
+    /// <param name="text">The text.</param>
+    public static bool HoldsVariable(string text) => SqlcmdVariableReference.IsIn(text) || text.Contains(DeploymentScripts.Unset, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// <paramref name="text"/> with each name that holds a variable in brackets, but for a variable at which it then doesn't parse, which is a number; and
+    /// whether that parses. A value stands in its place as one expression (<c>docs/decisions/0046-a-sqlcmd-variable-in-a-body-is-unknown.md</c>), so where no name can go it is a number or a string.
+    /// </summary>
+    private static (string Text, bool Parses) Readable(string text)
+    {
+        var names = NameWithVariable().Matches(text).Where(m => m.Groups["name"].Success).ToList();
+        var numbers = new HashSet<int>();
+        while (true)
+        {
+            var read = new System.Text.StringBuilder();
+            var places = new List<(int Start, int End)>();
+            var from = 0;
+            for (var i = 0; i < names.Count; i++)
+            {
+                read.Append(text, from, names[i].Index - from);
+                var start = read.Length;
+                read.Append(numbers.Contains(i) ? "1".PadRight(names[i].Length) : $"[{names[i].Value}]");
+                places.Add((start, read.Length));
+                from = names[i].Index + names[i].Length;
+            }
+
+            read.Append(text, from, text.Length - from);
+            if (Parse(read.ToString(), 0, 1, 1, out var errors) is not null)
+                return (read.ToString(), true);
+
+            // Each pass makes one more of them a number, so there are no more passes than names.
+            var at = places.FindIndex(p => errors.Count > 0 && errors[0].Offset >= p.Start && errors[0].Offset < p.End);
+            if (at < 0 || !WholeVariable(names[at].Value) || !numbers.Add(at))
+                return (read.ToString(), false);
+        }
+    }
+
+    /// <summary>Whether a name is one variable and nothing else, so that its value may be a number.</summary>
+    private static bool WholeVariable(string name) =>
+        name.Equals(DeploymentScripts.Unset, StringComparison.OrdinalIgnoreCase) || (SqlcmdVariableReference.At(name, 0) is { Success: true } whole && whole.Length == name.Length);
+
+    /// <summary>
+    /// The text parsed with <c>QUOTED_IDENTIFIER</c> on, and where it then doesn't parse, off: a string that is run takes the setting of what runs it
+    /// (observed: A_string_in_quotation_marks_in_a_string_is_run_with_the_setting_off).
+    /// </summary>
+    private static TSqlScript? Parse(string sql, int offset, int line, int column, out IList<ParseError> errors)
+    {
+        return With(quotedIdentifiers: true, out errors) ?? (sql.Contains('"', StringComparison.Ordinal) ? With(quotedIdentifiers: false, out _) : null);
+
+        TSqlScript? With(bool quotedIdentifiers, out IList<ParseError> found)
         {
             using var reader = new StringReader(sql);
-            return ServerReading.AsServer(new TSql170Parser(initialQuotedIdentifiers: true).Parse(reader, out var errors, offset, line, column)) is TSqlScript script && errors.Count == 0 ? script : null;
+            return ServerReading.AsServer(new TSql170Parser(quotedIdentifiers).Parse(reader, out found, offset, line, column)) is TSqlScript script && found.Count == 0 ? script : null;
         }
     }
 
     /// <summary>A name with a variable in it, as the group <c>name</c>; or a comment, a string or a name already in brackets or quotation marks, passed over whole.</summary>
-    [GeneratedRegex("""--[^\r\n]*|/\*.*?\*/|'[^']*'|"[^"]*"|\[[^\]]*\]|(?<name>(?>[\w@#]*(?:\$\([^\s"()$]+\)[\w@#]*)+))""", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    [GeneratedRegex("""--[^\r\n]*|/\*.*?\*/|'[^']*'|"[^"]*"|\[[^\]]*\]|(?<name>(?>[\w@#]*(?:\$\([^\s"()$]+\)[\w@#]*)+)|\b""" + DeploymentScripts.Unset + """\b)""", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
     private static partial Regex NameWithVariable();
+
+    /// <summary><paramref name="text"/> with each name that holds a SQLCMD variable in brackets, but for one already in them or in quotation marks.</summary>
+    /// <param name="text">The text.</param>
+    public static string InBrackets(string text) => NameWithVariable().Replace(text, m => m.Groups["name"].Success ? $"[{m.Value}]" : m.Value);
 
     /// <summary>What <paramref name="statement"/> runs on this server by an <c>EXEC</c>, its own or one whose rows an <c>INSERT</c> takes; null when it has none.</summary>
     /// <param name="statement">The statement.</param>

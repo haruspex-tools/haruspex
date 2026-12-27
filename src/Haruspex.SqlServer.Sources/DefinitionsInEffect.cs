@@ -97,7 +97,7 @@ internal static class DefinitionsInEffect
         var otherwise = objects.Otherwise(deployed.Where(d => !objects.Declares(d.Key)).Select(d => (d.Key, d.Value)));
         return name => deployed.TryGetValue(name, out var why) ? why
             : otherwise(name) is { } other ? other
-            : unread.FirstOrDefault(u => u.MayName(name, objects.Names)) is { } script ? new Redefinition(name, RedefiningStatement.UnreadScript, script.At)
+            : unread.FirstOrDefault(u => u.MayName(name, objects.Names)) is { } script ? script.Of(name)
             : null;
     }
 
@@ -115,7 +115,7 @@ internal static class DefinitionsInEffect
             if (table.Columns.Any(c => c.IsHidden) && periodDrops.FirstOrDefault(d => objects.May(d.Name, true, name)) is { } drop)
                 yield return drop with { Name = name };
             else if (unread.FirstOrDefault(u => u.MayName(name, objects.Names)) is { } script)
-                yield return new Redefinition(name, RedefiningStatement.UnreadScript, script.At);
+                yield return script.Of(name);
         }
     }
 }

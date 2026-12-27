@@ -21,7 +21,8 @@ was given, doesn't follow `SET ANSI_DEFAULTS`, and follows a `SET` in a body as 
 the tokens where each batch starts and the setting there, and parses each run of batches that start alike with that setting,
 from the run's own text, with ScriptDom told the offset, line and column the run starts at, so that every location is the script's own. Where
 ScriptDom would still read a `"…"` otherwise than the server does (after a `SET ANSI_DEFAULTS` in the same batch, or after a
-`SET` in a body), the script isn't read, with [HAR1001](../diagnostics/HAR1001.md) at the `"…"`.
+`SET` in a body), the script isn't read, with [HAR1001](../diagnostics/HAR1001.md) at the `"…"`. What follows a `GO` on its line is no part of a run: it is a count, a comment or an error
+([decision 0259](0259-go-with-a-count-runs-its-batch-that-often.md)).
 
 **Shifts** (21 Dec 2026). ScriptDom binds `<<` and `>>` before every other binary operator. The server binds them as it does `+`, `-`, `&`, `|`, `^` and
 `||`, from left to right after `*`, `/` and `%`: `8 - 1 << 2` is 28, not 4, and `tiny << 1 * big` is a `tinyint`, not a `bigint`. So

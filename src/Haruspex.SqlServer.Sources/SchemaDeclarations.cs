@@ -114,7 +114,7 @@ internal sealed class SchemaDeclarations
     public List<Redefinition> AnySchemaTableChanges { get; } = [];
 
     /// <summary>
-    /// The table changes whose table is written through a SQLCMD variable nothing sets, so that each may be of any table its name allows
+    /// The table changes that may be of a table whose name is written otherwise, since a SQLCMD variable nothing sets is part of either name
     /// (<see cref="WrittenName"/>): whether the name has its schema, and the tables that stand all the same, since the script creates them after it.
     /// </summary>
     public List<(Redefinition Change, bool Qualified, IReadOnlySet<ObjectName> Standing)> VariableTableChanges { get; } = [];
@@ -133,6 +133,9 @@ internal sealed class SchemaDeclarations
 
     /// <summary>Every <c>sp_rename</c> whose arguments aren't all literals, so that it may take any name away.</summary>
     public List<SourceLocation> NamesNotRead { get; } = [];
+
+    /// <summary>What the scripts' own statements may do to an object whose name is written otherwise, through a SQLCMD variable nothing sets.</summary>
+    public VariableNames VariableNames { get; } = new();
 
     /// <summary>Every <c>ALTER INDEX … DISABLE</c>, <c>ALTER TABLE … DROP CONSTRAINT</c> and <c>DROP INDEX</c>, wherever it is.</summary>
     public List<KeyDisable> KeyDisables { get; } = [];
@@ -193,8 +196,8 @@ internal sealed class SchemaDeclarations
     /// and no error. A script that only drops a type under another spelling counts, since without it the type's first definition would be
     /// claimed (<see cref="Replacements"/>). Every record above counts, so a property added there must be added here too
     /// (<c>SchemaDeclarationsTests</c> lists them); a warning alone leaves the declarations empty, since it changes nothing that is read. So
-    /// do <see cref="TakenAway"/>, <see cref="OtherNames"/>, <see cref="DroppedSchemas"/>, <see cref="CreatedOrAltered"/>, <see cref="KeyScans"/> and
-    /// <see cref="ModuleTransactions"/>, which only cast doubt on what the others hold.
+    /// do <see cref="TakenAway"/>, <see cref="OtherNames"/>, <see cref="DroppedSchemas"/>, <see cref="CreatedOrAltered"/>, <see cref="KeyScans"/>,
+    /// <see cref="VariableNames"/> and <see cref="ModuleTransactions"/>, which only cast doubt on what the others hold.
     /// </summary>
     public bool IsEmpty =>
         !Diagnostics.Any(d => d.IsError)
@@ -463,7 +466,9 @@ internal sealed class SchemaDeclarations
                 changed.TryAdd(table, why);
         }
 
-        List<NameChange> names = [.. NameChanges, .. SetAside.Where(s => s.IsDoubted(NamesWritten, Names)).Select(s => s.Taken), .. replaced.Changes];
+        List<NameChange> names = [.. NamesChanged([.. NameChanges, .. SetAside.Where(s => s.IsDoubted(NamesWritten, Names)).Select(s => s.Taken), .. replaced.Changes])];
+        var made = Made(names);
+        var named = VariableNames.Changes(Deployed.Values, Names);
         var moved = new Moves(names, Names);
         foreach (var table in Tables.Keys)
         {
@@ -471,24 +476,23 @@ internal sealed class SchemaDeclarations
                 changed.TryAdd(table, why);
         }
 
-        Redefinition? Left(ObjectName module) => deployed(module) ?? replaced.Object(module) ?? moved.Of(module);
+        Redefinition? Left(Module module) => deployed(module.Name) ?? named(module) ?? replaced.Object(module.Name) ?? moved.Of(module.Name);
         Redefinition? Renamed(View view) => ColumnRenames.FirstOrDefault(r => r.May(view.Name, null, meant)) is { } renamed ? renamed.Change with { Name = view.Name } : null;
-        var takenAway = new NameMap<bool>(Names);
-        foreach (var name in TakenAway.Distinct(StringComparer.Ordinal))
-            takenAway.Add(name, true);
+        var taken = meant.ByName([.. TakenAway.Distinct(StringComparer.Ordinal)], t => t.Length == 0 ? null : new ObjectName("dbo", t));
+        bool IsTaken(string name) => taken(name).Any(t => t.Length == 0 || MayBe(t, name));
         T AsLeft<T>(T named)
-            where T : SchemaObject => SchemaDeclarations.AsLeft(named, takenAway);
+            where T : SchemaObject => SchemaDeclarations.AsLeft(named, IsTaken);
         return new(
             [.. TablesInEffect(meant).Select(t => keysNotEnforced ? TargetPlatform.WithoutKeys(t) : t).Select(AsLeft)],
             UserTypes.Values.Select(AsLeft),
             ProceduresInEffect()
-                .Select(p => p with { Redefinition = Timed(p, p.Redefinition ?? Left(p.Name) ?? moved.Of(p)) }),
+                .Select(p => p with { Redefinition = Timed(p, p.Redefinition ?? Left(p) ?? moved.Of(p)) }),
             DefinitionsInEffect.Modules(Functions, FunctionChanges, (function, why) => function with { Redefinition = why }, alterAloneStands: false, CreatedOrAltered.Where(c => c.Statement == RedefiningStatement.CreateOrAlterFunction), meant)
-                .Select(f => f with { Redefinition = Timed(f, f.Redefinition ?? Left(f.Name)) }).Select(AsLeft),
-            DefinitionsInEffect.Views(Views, meant).Select(v => v with { Redefinition = Timed(v, v.Redefinition ?? Left(v.Name) ?? Renamed(v)) }).Select(AsLeft),
+                .Select(f => f with { Redefinition = Timed(f, f.Redefinition ?? Left(f)) }).Select(AsLeft),
+            DefinitionsInEffect.Views(Views, meant).Select(v => v with { Redefinition = Timed(v, v.Redefinition ?? Left(v) ?? Renamed(v)) }).Select(AsLeft),
             SettleSynonyms(),
             Triggers,
-            CascadingKeys,
+            VariableNames.Between(CascadingKeys, [.. Tables.Keys, .. made], Names),
             [.. changed.Values.Concat(DefinitionsInEffect.TablesChangedAfter(Tables, changed, PeriodDrops, UnreadDeployments, meant))
                 .Select(change => Timed(Tables.GetValueOrDefault(change.Name), change))])
         {
@@ -505,7 +509,8 @@ internal sealed class SchemaDeclarations
             Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Any(n => MayBe(n, a.Name)) || IsReplaced(a) ? a with { Definition = null } : a)],
             DdlTriggers = DdlTriggers,
             NameChanges = [.. names],
-            UnreadTriggers = [.. UnreadDeployments.Where(u => u.MayCreateTriggers).Select(u => new UnreadTriggers(u.TriggerNames is { } names ? [.. names.Order(StringComparer.Ordinal)] : null, u.At))],
+            TriggersThroughVariable = [.. VariableNames.On(Triggers, [.. Tables.Keys, .. Views.Keys, .. made], Names)],
+            UnreadScripts = [.. UnreadDeployments.Select(u => u.Script)],
         };
     }
 
@@ -514,10 +519,42 @@ internal sealed class SchemaDeclarations
     private static Redefinition? Timed(SchemaObject? defined, Redefinition? change) =>
         change is { Timing: RedefinitionTiming.AnotherScript } && defined?.Span.Start.File == change.At.File ? change with { Timing = RedefinitionTiming.SameScript } : change;
 
+    /// <summary>Every change of a name, with those that a script's own statements make together, or make through a variable (<see cref="Sources.VariableNames"/>).</summary>
+    /// <param name="found">Those that count by themselves.</param>
+    private IEnumerable<NameChange> NamesChanged(IReadOnlyList<NameChange> found) => VariableNames.Of(
+        found,
+        [
+            .. Tables.Values.Select(t => (NameSet.Objects, (SchemaObject)t)),
+            .. Procedures.Values.Select(p => (NameSet.Objects, (SchemaObject)p)),
+            .. Functions.Values.Select(f => (NameSet.Objects, (SchemaObject)f)),
+            .. DefinitionsInEffect.Views(Views, Meant()).Select(v => (NameSet.Objects, (SchemaObject)v)),
+            .. SettleSynonyms().Select(s => (NameSet.Objects, (SchemaObject)s)),
+            .. Sequences.Values.Select(s => (NameSet.Objects, (SchemaObject)s)),
+            .. UserTypes.Values.Select(t => (NameSet.Types, (SchemaObject)t)),
+            .. XmlSchemaCollections.Values.Select(c => (NameSet.XmlSchemaCollections, (SchemaObject)c)),
+        ],
+        // One that is only dropped is none (DefinitionsInEffect).
+        [.. ProceduresInEffect().Select(p => p.Name), .. FunctionChanges.Where(c => c.Value[0].Altered is not null).Select(c => c.Key)],
+        [.. ModuleSchemas()],
+        UnreadDeployments,
+        Names);
+
+    /// <summary>The schemas of the modules, each of which a name without one is looked for in first.</summary>
+    private IEnumerable<string> ModuleSchemas() =>
+        new[] { Procedures.Keys, Functions.Keys, Views.Keys, Triggers.Select(t => t.Name) }.SelectMany(n => n).Select(n => n.Schema).Distinct(StringComparer.Ordinal);
+
+    /// <summary>The names that a statement gives an object and the source defines no table or view of, which a trigger or a key through a variable may be on too.</summary>
+    private List<ObjectName> Made(IEnumerable<NameChange> names) =>
+        [
+            .. names.Where(c => c is { Appears: true, Space: NameSet.Objects, Name: not null })
+                .SelectMany(c => ModuleSchemas().Append("dbo").Append(c.Schema).OfType<string>().Where(s => c.Schema is null || s == c.Schema).Select(s => new ObjectName(s, c.Name ?? "")))
+                .Distinct().Where(n => !Tables.ContainsKey(n) && !Views.ContainsKey(n)),
+        ];
+
     /// <summary>The object, marked as one that may not stand where a script may take it away or rename it or a part of it.</summary>
-    private static T AsLeft<T>(T named, NameMap<bool> takenAway)
+    private static T AsLeft<T>(T named, Func<string, bool> isTaken)
         where T : SchemaObject =>
-        named.MayNotStand is null && (takenAway.Contains("") || takenAway.MayBe(named.Name.Name).Any()) ? named with { MayNotStand = "a statement that drops, moves or renames it" } : named;
+        named.MayNotStand is null && isTaken(named.Name.Name) ? named with { MayNotStand = "a statement that drops, moves or renames it" } : named;
 
     /// <summary>Every object whose name is in the one set a schema's tables, views, synonyms, functions, procedures and sequences share.</summary>
     private IEnumerable<SchemaObject> Declared() =>
@@ -534,8 +571,8 @@ internal sealed class SchemaDeclarations
     /// <summary>Which of the objects read a statement may be about, from the name it writes.</summary>
     private ObjectsMeant Meant() => new(Names, [.. Tables.Keys, .. Views.Keys, .. Synonyms.Keys, .. Functions.Keys, .. Procedures.Keys]);
 
-    /// <summary>Whether a name written may be a declared one: ignoring case, as every name here is found, or as the database's collation may take it.</summary>
-    private bool MayBe(string written, string declared) => NameComparison.Folds(written, declared) || Names.May(written, declared);
+    /// <summary>Whether a name written may be a declared one: ignoring case, as every name here is found, or as the database's collation or a SQLCMD variable in either may make them one.</summary>
+    private bool MayBe(string written, string declared) => NameComparison.Folds(written, declared) || WrittenName.MayBe(written, declared, Names);
 
     /// <summary>
     /// The first change of each table: one that names it, one whose name for it the database may take for the table's, or one a body
@@ -561,17 +598,18 @@ internal sealed class SchemaDeclarations
                 changed.TryAdd(table, change with { Name = table });
         }
 
+        // A table defined through a variable may be the one a change names, whatever name that is.
+        var throughVariable = Tables.Keys.Where(WrittenName.HoldsVariable).ToList();
         foreach (var (change, qualified, standing) in VariableTableChanges)
         {
-            foreach (var table in Tables.Keys.Where(t => !standing.Contains(t) && meant.May(change.Name, qualified, t)))
-                changed.TryAdd(table, change with { Name = table });
+            foreach (var table in (WrittenName.HoldsVariable(change.Name) ? Tables.Keys : (IEnumerable<ObjectName>)throughVariable).Where(t => !standing.Contains(t) && meant.May(change.Name, qualified, t)))
+                changed.TryAdd(table, change with { Name = table, IsThroughVariable = true });
         }
 
-        // A table defined through a variable may be the one a change names.
-        foreach (var table in Tables.Keys.Where(t => WrittenName.HoldsVariable(t) && !changed.ContainsKey(t)))
+        foreach (var table in throughVariable.Where(t => !changed.ContainsKey(t)))
         {
             if (TableChanges.Values.FirstOrDefault(c => !WrittenName.HoldsVariable(c.Name) && meant.May(c.Name, true, table)) is { } change)
-                changed[table] = change with { Name = table };
+                changed[table] = change with { Name = table, IsThroughVariable = true };
         }
 
         foreach (var table in Tables.Values)

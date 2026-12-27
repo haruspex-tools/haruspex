@@ -22,4 +22,10 @@ public sealed record Redefinition(ObjectName Name, RedefiningStatement Statement
 
     /// <summary>Whether the statement takes a name that isn't written as a literal, so that the object may be another than the one it changes.</summary>
     public bool IsOfAny { get; init; }
+
+    /// <summary>
+    /// Whether the statement may be about another object instead: a SQLCMD variable that nothing sets is part of the name it writes, or of the one the
+    /// object is defined by, and the deployment gives the value.
+    /// </summary>
+    public bool IsThroughVariable { get; init; }
 }

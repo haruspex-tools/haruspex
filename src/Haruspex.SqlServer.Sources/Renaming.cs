@@ -1,6 +1,7 @@
 using System.Text;
 using Haruspex.Collections;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Sources;
@@ -82,12 +83,12 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
     }
 
     /// <summary>
-    /// What an <c>@objtype</c> lets the call rename: each kind when it is left out, null or not a literal, and none when it isn't one or is
+    /// What an <c>@objtype</c> lets the call rename: each kind when it is left out, null or not a literal, or holds a SQLCMD variable, and none when it isn't one or is
     /// <c>DATABASE</c>. One with a character outside ASCII may be any: the server converts it to the parameter's <c>varchar</c>, which makes
     /// <c>COLUMN</c> of the word in full-width letters (observed: RenamedObjectObservationTests).
     /// </summary>
     private static RenamedKinds Kind(Argument kind) =>
-        kind.Text is not { } text ? RenamedKinds.Any
+        kind.Text is not { } text || SqlcmdVariableReference.IsIn(text) ? RenamedKinds.Any
         : text[..Math.Min(text.Length, KindLength)] is var read && !Ascii.IsValid(read) ? RenamedKinds.Any
         : read.TrimEnd(' ').ToUpperInvariant() switch
         {

@@ -123,7 +123,8 @@ public static class DescriptionFinder
             Schemas = model.Schemas,
             OtherNames = model.OtherNames,
             NameChanges = model.NameChanges,
-            UnreadTriggers = model.UnreadTriggers,
+            UnreadScripts = model.UnreadScripts,
+            TriggersThroughVariable = model.TriggersThroughVariable,
             Descriptions = descriptions,
         };
 

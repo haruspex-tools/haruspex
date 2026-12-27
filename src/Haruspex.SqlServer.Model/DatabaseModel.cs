@@ -177,8 +177,16 @@ public sealed class DatabaseModel
             Assemblies = Assemblies,
             DdlTriggers = DdlTriggers,
             NameChanges = NameChanges,
-            UnreadTriggers = UnreadTriggers,
+            UnreadScripts = UnreadScripts,
+            TriggersThroughVariable = TriggersThroughVariable,
         };
+
+    /// <summary>
+    /// The triggers that may be on another table or view than the one they write, since a SQLCMD variable nothing sets is part of either name: each once for every
+    /// such table or view, as its <see cref="Trigger.Parent"/>. What writes to one may fire them (<see cref="TriggersOn"/>). They aren't among <see cref="Triggers"/>, since
+    /// nothing of the trigger's own body may be judged by a table that it may not be on.
+    /// </summary>
+    public IReadOnlyList<Trigger> TriggersThroughVariable { get; init; } = [];
 
     /// <summary>The XML schema collections, in source order: what a typed <c>xml</c> column, variable or parameter is bound to.</summary>
     public IReadOnlyList<XmlSchemaCollection> XmlSchemaCollections
@@ -279,8 +287,8 @@ public sealed class DatabaseModel
     /// </summary>
     public EquatableArray<NameChange> NameChanges { get; init; } = [];
 
-    /// <summary>The deployment scripts that can't be read and may create triggers (<see cref="Model.UnreadTriggers"/>).</summary>
-    public EquatableArray<UnreadTriggers> UnreadTriggers { get; init; } = [];
+    /// <summary>The deployment scripts and strings that can't be read (<see cref="UnreadScript"/>).</summary>
+    public EquatableArray<UnreadScript> UnreadScripts { get; init; } = [];
 
     /// <summary>The statements of <see cref="NameChanges"/> in one set of names.</summary>
     /// <param name="set">The set.</param>
@@ -368,7 +376,7 @@ public sealed class DatabaseModel
     /// whose name for it the database may take for this one's (<see cref="MayBeNamed"/>).
     /// </summary>
     public IEnumerable<Trigger> TriggersOn(ObjectName parent) =>
-        triggersOn[parent].Concat((triggersElsewhere ??= [.. Triggers.Where(t => !IsTableOrView(t.Parent))]).Where(t => t.Parent != parent && MayBeNamed(t.Parent, parent)));
+        triggersOn[parent].Concat(TriggersThroughVariable.Where(t => t.Parent == parent)).Concat((triggersElsewhere ??= [.. Triggers.Where(t => !IsTableOrView(t.Parent))]).Where(t => t.Parent != parent && MayBeNamed(t.Parent, parent)));
 
     /// <summary>
     /// The foreign keys with actions that reference this table: deleting or updating its rows changes theirs. One that names no table the

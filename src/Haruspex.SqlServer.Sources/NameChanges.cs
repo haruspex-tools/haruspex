@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Sources;
@@ -52,10 +53,10 @@ internal static class NameChanges
     public static IReadOnlyList<NameChange> Of(TSqlStatement statement, SourceLocation at, bool caller, bool modules, RedefinitionTiming timing)
     {
         var changes = new List<NameChange>();
-        void Add(NameSet space, SchemaObjectName name, bool appears, string what, RedefiningStatement? move = null)
+        void Add(NameSet space, SchemaObjectName name, bool appears, string what, ObjectName? from = null, bool fromAnySchema = false, RedefiningStatement? move = null)
         {
             if (Permanent(name))
-                changes.Add(new NameChange(space, Schema(name, caller), name.BaseIdentifier.Value, appears, what, at) { Move = move });
+                changes.Add(new NameChange(space, Schema(name, caller), name.BaseIdentifier.Value, appears, what, at, from, fromAnySchema) { Move = move });
         }
 
         switch (statement)
@@ -77,7 +78,8 @@ internal static class NameChanges
                 Add(NameSet.Objects, made, appears: true, "SELECT … INTO");
                 break;
             case CreateSynonymStatement synonym:
-                Add(NameSet.Objects, synonym.Name, appears: true, "CREATE SYNONYM");
+                // What it stands for comes with it as an object that is moved does: a write through the name fires that object's triggers.
+                Add(NameSet.Objects, synonym.Name, appears: true, "CREATE SYNONYM", SyntaxReader.Name(synonym.ForName), synonym.ForName.SchemaIdentifier is null);
                 break;
             case CreateSequenceStatement sequence:
                 Add(NameSet.Objects, sequence.Name, appears: true, "CREATE SEQUENCE");
@@ -90,6 +92,7 @@ internal static class NameChanges
                 break;
             case ViewStatementBody { } view when modules && view is not AlterViewStatement:
                 Add(NameSet.Objects, view.SchemaObjectName, appears: true, view is CreateOrAlterViewStatement ? "CREATE OR ALTER VIEW" : "CREATE VIEW");
+                changes = [.. changes.Select(c => c with { IsUnfollowed = true })];
                 break;
             case FunctionStatementBody function when modules && function is not AlterFunctionStatement:
                 Add(NameSet.Objects, function.Name, appears: true, function is CreateOrAlterFunctionStatement ? "CREATE OR ALTER FUNCTION" : "CREATE FUNCTION");

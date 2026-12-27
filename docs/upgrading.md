@@ -238,6 +238,19 @@ examples of what 0.1.0 does, not all of it:
     can't promise a caller without `UNMASK`: a `char(20)` parameter's fixed length, or JSON that holds it. They claim no more than the mask now, with the same
     exception, and so does the name column of an `UNPIVOT` that lists a masked column, which was one of the listed names.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.
+  - **A view, a function, a procedure or a trigger that a script changes in a string it runs,** as `EXEC ('ALTER VIEW dbo.stock …')` does, **and a name that a script gives to an object of another
+    kind,** by `DROP VIEW dbo.stock` and then `CREATE SYNONYM dbo.stock`. What reads it is unknown now. Keep one definition of each name in the folder.
+  - **A name written without a schema that a script makes or drops in the procedure's own schema.** Where `arch.load` reads `stock`, a script's `DROP SYNONYM arch.stock` leaves the name to `dbo.stock`. What reads it is
+    unknown now. Write the schema.
+  - **A synonym, a sequence or a type that a deployment script or a string which can't be read names, and what the strings in either name** ([HAR1021](diagnostics/HAR1021.md)).
+  - **The results of a procedure that writes to a table which a foreign key added by a string, a body or a deployment script reaches with an action.** The triggers of the key's own table may fire.
+  - **The results of a procedure that writes to a name which a deployment script or a string that can't be read may change so that other triggers fire:** by a foreign key with an action, or by giving the name to a
+    view or a synonym. So are those of one that writes `stock` in `arch` where a script drops `arch.stock`, since the write may go to `dbo.stock`. And so are those of one
+    that writes to a table which only a string makes, where a trigger or such a key names it through a SQLCMD variable.
+  - **An object that another script may change through a SQLCMD variable nothing sets.** Beside `ALTER VIEW [$(Schema)].stock`, the view `dbo.stock` is unknown now, since the deployment may give
+    `Schema` the value `dbo`. Write the schema in the script, or set the variable there with `:setvar`
+    ([HAR2003](diagnostics/HAR2003.md), [decision 0217](decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
+    So is an object named in a string that is run and that such a variable keeps from being read, as in `EXEC ('ALTER TABLE dbo.stock …; SET $(Option) ON')`.
   - **A column compared in the `ON` of a join inside an `OUTER APPLY`, or on an outer join's optional side,** where the column's own table is outside that side, may be null.
   - **A row an existence guard found, read again** `FOR SYSTEM_TIME AS OF`, with `TABLESAMPLE` or with `READPAST`, may not be there.
   - **The JSON in a column of a CTE that is read by its name with `FORCESCAN`, `NOLOCK` or another hint that scans or reads uncommitted.** A `FOR JSON` subquery there that looks a row up by a key may give it
@@ -405,6 +418,9 @@ examples of what 0.1.0 does, not all of it:
   accented letter in a comment is enough. One run names every such file, and the error's page says how to convert many at once
   ([HAR1020](diagnostics/HAR1020.md), [decision 0244](decisions/0244-a-file-of-sql-is-decoded-strictly.md)). A file that holds a NUL character is refused
   too, and so is a DACPAC whose deployment script is in another encoding ([HAR1005](diagnostics/HAR1005.md)).
+- **What follows `GO` on its line** must be a count, a comment or nothing. `GO x`, `GO;` and the like were accepted, a name after `GO` as a call of a procedure in the next batch, and are an error now, as
+  both versions of `sqlcmd` report one. Move what follows to the next line. `GO 0` is an error too, since one version runs the batch and the other doesn't. `GO 2`, which stopped the run, is read
+  ([HAR1001](diagnostics/HAR1001.md), [decision 0259](decisions/0259-go-with-a-count-runs-its-batch-that-often.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

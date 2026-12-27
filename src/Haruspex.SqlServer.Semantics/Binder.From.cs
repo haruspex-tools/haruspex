@@ -432,7 +432,9 @@ public sealed partial class Binder
 
         if (Model.FindTableRedefinition(objectName) is { } change)
             return new UnresolvedTarget(Problem(BindingProblemKind.TableRedefined, Redefinitions.Why(change), change.At));
-        if (Model.Replaced(NameSet.Objects, objectName) is { } replaced)
+
+        // A view that several statements define is unknown for that, which says more than that another object may have its name.
+        if (!IsDefinedByOthers((Model.FindReadable(objectName) as View)?.Redefinition) && Model.Replaced(NameSet.Objects, objectName) is { } replaced)
             return Changed(objectName.ToString(), replaced);
 
         // A view is read from its definition, by whoever reads the body's values (it may say why it cannot be).

@@ -13,7 +13,8 @@ namespace Haruspex.SqlServer.Sources;
 /// <param name="own">The batches' own statements, which certainly run unless something stops them.</param>
 /// <param name="outside">Every statement that isn't in a module's body, in the order written.</param>
 /// <param name="caller">The script whose own statement runs this one as a string, in the same session; null for a script itself.</param>
-internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int> batches, IReadOnlySet<object> own, IReadOnlyList<TSqlStatement> outside, ScriptProgress? caller)
+/// <param name="counted">The batches whose <c>GO</c> gives a count other than 1.</param>
+internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int> batches, IReadOnlySet<object> own, IReadOnlyList<TSqlStatement> outside, ScriptProgress? caller, IReadOnlyList<CountedBatch> counted)
 {
     /// <summary>The options that change neither whether a later statement runs nor when it is committed. Any other counts as one that does.</summary>
     private const SetOptions Harmless = SetOptions.QuotedIdentifier | SetOptions.ConcatNullYieldsNull | SetOptions.CursorCloseOnCommit | SetOptions.ArithAbort | SetOptions.ArithIgnore
@@ -37,6 +38,11 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
     private readonly List<(int Order, int Since)> uncommitted = [];
     private int batch;
     private bool isRepeated;
+    private int openBeforeBatch;
+
+    // How many of the counted batches are over, and the one the statement is in, if it is in one.
+    private int passed;
+    private CountedBatch? count;
     private int sinceExit;
     private int sinceStop;
     private int sinceTransaction;
@@ -57,7 +63,15 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
     public void Pass(TSqlStatement statement)
     {
         while (batch + 1 < batches.Count && batches[batch + 1] <= statement.StartOffset)
-            (batch, sinceExit, mayHaveLeftOpen) = (batch + 1, 0, false);
+        {
+            // A batch run again begins again each transaction it leaves open, and one COMMIT ends one of them (observed: A_batch_run_twice_leaves_the_transactions_it_begins_open).
+            mayStayOpen |= count is { MayRepeat: true } && open > openBeforeBatch;
+            (batch, sinceExit, mayHaveLeftOpen, openBeforeBatch) = (batch + 1, 0, false, open);
+        }
+
+        while (passed < counted.Count && counted[passed].End <= statement.StartOffset)
+            passed++;
+        count = passed < counted.Count && counted[passed].Holds(statement.StartOffset) ? counted[passed] : null;
 
         Ran(RunsOf(statement));
 
@@ -82,7 +96,7 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
                 mayStayOpen |= isRepeated;
                 break;
             case CommitTransactionStatement:
-                if (own.Contains(statement) && !mayHaveLeftOpen && open > 0 && --open == 0)
+                if (own.Contains(statement) && count is not { MayNotRun: true } && !mayHaveLeftOpen && open > 0 && --open == 0)
                     Commit();
                 break;
             case RollbackTransactionStatement:
@@ -148,6 +162,8 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
         var ran = ModuleRuns.Validation | runs | (!isRepeated ? ModuleRuns.None : runsRepeated ??= outside.Where(s => IsIn(s, repeated)).Aggregate(ModuleRuns.None, (all, s) => all | RunsOf(s)));
         into.Enforcement.Add(validation with
         {
+            // In a batch that may run again, or not at all, it never counts: a transaction the first pass leaves open holds the second's, and an error in the second ends it before this.
+            TopLevel = validation.TopLevel && count is null,
             CertainSince = mayBegin ? int.MaxValue : open > 0 ? Math.Max(Since, sinceTransaction) : Since,
             Before = ran,
             Uncommitted = open == 0 ? ModuleRuns.None : isRepeated ? ran : ModuleRuns.Validation,

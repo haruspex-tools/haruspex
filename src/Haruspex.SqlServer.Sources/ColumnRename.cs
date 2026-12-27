@@ -21,5 +21,5 @@ internal sealed record ColumnRename(ObjectName? Table, bool Qualified, string Co
     /// <param name="columns">Its columns' names.</param>
     /// <param name="objects">Which object a name written may be.</param>
     public bool May(ObjectName name, IEnumerable<string>? columns, ObjectsMeant objects) =>
-        (Table is not { } table || objects.May(table, Qualified, name)) && (IsColumn || columns is null || columns.Any(c => NameComparison.Folds(Column, c) || objects.Names.May(Column, c)));
+        (Table is not { } table || objects.May(table, Qualified, name)) && (IsColumn || columns is null || columns.Any(c => NameComparison.Folds(Column, c) || objects.MayBe(Column, c)));
 }

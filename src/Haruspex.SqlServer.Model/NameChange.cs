@@ -28,7 +28,7 @@ namespace Haruspex.SqlServer.Model;
 /// <param name="Statement">The statement as T-SQL writes it, in capitals: <c>DROP VIEW</c>, <c>ALTER SCHEMA … TRANSFER</c>.</param>
 /// <param name="At">Where the statement is.</param>
 /// <param name="From">
-/// For a name that appears by a move or a rename, the object it was: its triggers and its rows come with it. Written without a
+/// For a name that appears by a move or a rename, the object it was: its triggers and its rows come with it. For a synonym, what it stands for. Written without a
 /// schema in a body, it is the caller's, and <paramref name="FromAnySchema"/> is set: the object may be that of any schema, and
 /// <c>dbo</c>'s is given here. Null for one that moves or renames an object whose name isn't written as a literal, so may be any.
 /// </param>
@@ -67,6 +67,12 @@ public sealed record NameChange(
         ArgumentNullException.ThrowIfNull(names);
         return Name is null || names.Compare(Name, name) != NameMatch.Different;
     }
+
+    /// <summary>
+    /// Whether what the name then stands for isn't known, so that a write through it can't be followed to the triggers it fires: a view, whose tables aren't
+    /// read, or what a statement that can't be read makes.
+    /// </summary>
+    public bool IsUnfollowed { get; init; }
 
     /// <summary>
     /// Whether it may be of <paramref name="name"/> in <paramref name="schema"/> where names compare as <paramref name="names"/> does:

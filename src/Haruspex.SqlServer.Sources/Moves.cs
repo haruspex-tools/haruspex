@@ -52,10 +52,14 @@ internal sealed class Moves
     public Redefinition? Of(Procedure procedure)
     {
         var named = Named(procedure.Name);
-        return NameChange.Replacing(named) is not null && named.Find(c => !c.Appears) is { } drop
+        return NameChange.Replacing(named) is not null && named.Find(c => !c.Appears && MayTakeProcedure(c)) is { } drop
             ? new Redefinition(procedure.Name, drop.Move ?? RedefiningStatement.DropProcedure, drop.At) { Timing = drop.Timing, IsOfAny = drop.IsOfAny }
             : null;
     }
+
+    /// <summary>Whether what a statement takes away may be a procedure: a <c>DROP</c> of another kind of object leaves one where it is.</summary>
+    private static bool MayTakeProcedure(NameChange change) =>
+        !change.Statement.StartsWith("DROP ", StringComparison.Ordinal) || change.Statement.StartsWith("DROP PROC", StringComparison.Ordinal);
 
     private List<NameChange> Named(ObjectName name) => [.. changes.MayBe(name.Name).Select(e => e.Value).Concat(ofAny).Where(c => c.MayName(name.Schema, name.Name, Names))];
 }

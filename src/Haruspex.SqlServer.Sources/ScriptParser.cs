@@ -44,7 +44,7 @@ internal static class ScriptParser
     /// <param name="file">Its path, which every location names.</param>
     /// <param name="quotedIdentifier">Whether <c>QUOTED_IDENTIFIER</c> is on where it starts.</param>
     /// <param name="diagnostics">Where each error is added.</param>
-    public static TSqlScript? Parse(string text, string file, bool quotedIdentifier, ICollection<Diagnostic> diagnostics)
+    public static ParsedScript? Parse(string text, string file, bool quotedIdentifier, ICollection<Diagnostic> diagnostics)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(diagnostics);
@@ -53,7 +53,10 @@ internal static class ScriptParser
         // there. A text that doesn't even split into tokens fails as one parse, whose errors say where.
         var tokens = new TSql170Parser(quotedIdentifier).GetTokenStream(new StringReader(text), out var tokenErrors);
         if (tokenErrors.Count > 0)
-            return Parsed(text, file, quotedIdentifier, Place.First, diagnostics);
+            return Parsed(text, file, quotedIdentifier, Place.First, diagnostics) is { } whole ? new ParsedScript(whole, []) : null;
+
+        if (BatchSeparators.Read(text, tokens, file, deployment: false, diagnostics) is not { } separators)
+            return null;
 
         var runs = new List<(Place Start, int End, bool QuotedIdentifier)>();
         var setting = quotedIdentifier;
@@ -61,6 +64,15 @@ internal static class ScriptParser
         {
             if (Followed(batch, setting, file, diagnostics) is not { } after)
                 return null;
+            if (after != setting && separators.Counted.Any(c => c.End == end) && ReadAgain(batch) is { } quoted)
+            {
+                diagnostics.Add(new Diagnostic(
+                    SourceCodes.ParseError,
+                    $"The server reads {quoted.Text} as {(setting ? "a name" : "a string")} the first time the batch runs and as {(setting ? "a string" : "a name")} the next, since a SET after it changes QUOTED_IDENTIFIER and the batch's GO has a count; so the script isn't read. Put the SET in a batch of its own.",
+                    new SourceLocation(file, quoted.Line, quoted.Column)));
+                return null;
+            }
+
             if (runs.Count > 0 && runs[^1].QuotedIdentifier == setting)
                 runs[^1] = runs[^1] with { End = end };
             else
@@ -69,13 +81,13 @@ internal static class ScriptParser
         }
 
         if (runs.Count <= 1)
-            return Parsed(text, file, quotedIdentifier, Place.First, diagnostics);
+            return Parsed(separators.Text, file, quotedIdentifier, Place.First, diagnostics) is { } one ? new ParsedScript(one, separators.Counted) : null;
 
         var script = new TSqlScript();
         var parsed = true;
         foreach (var (start, end, quoted) in runs)
         {
-            if (Parsed(text[start.Offset..end], file, quoted, start, diagnostics) is { } parsedRun)
+            if (Parsed(separators.Text[start.Offset..end], file, quoted, start, diagnostics) is { } parsedRun)
             {
                 foreach (var batch in parsedRun.Batches)
                     script.Batches.Add(batch);
@@ -86,7 +98,7 @@ internal static class ScriptParser
             }
         }
 
-        return parsed ? script : null;
+        return parsed ? new ParsedScript(script, separators.Counted) : null;
     }
 
     /// <summary>
@@ -105,7 +117,7 @@ internal static class ScriptParser
 
     /// <summary>
     /// The batches of a script as sqlcmd splits it at <c>GO</c>: where each starts and ends in the text, and its tokens. What
-    /// follows <c>GO</c> on its line (a count) is part of the separator.
+    /// follows <c>GO</c> on its line, a count or a comment, is part of the separator (<see cref="BatchSeparators"/>).
     /// </summary>
     private static IEnumerable<(Place Start, int End, List<TSqlParserToken> Tokens)> Batches(IList<TSqlParserToken> tokens, int length)
     {
@@ -173,6 +185,23 @@ internal static class ScriptParser
         }
 
         return server;
+    }
+
+    /// <summary>
+    /// The first <c>"…"</c> of a batch that stands before the first <c>SET</c> of <c>QUOTED_IDENTIFIER</c> in it, so that a batch run again after that
+    /// <c>SET</c> reads it otherwise (observed: A_batch_run_twice_reads_a_quoted_name_as_the_first_pass_left_the_setting); null when none does.
+    /// </summary>
+    private static TSqlParserToken? ReadAgain(List<TSqlParserToken> batch)
+    {
+        for (var i = 0; i < batch.Count; i++)
+        {
+            if (batch[i].TokenType == TSqlTokenType.AsciiStringOrQuotedIdentifier)
+                return batch[i];
+            if (Set(batch, i) is ({ } options, _) && (options.Contains("QUOTED_IDENTIFIER") || options.Contains("ANSI_DEFAULTS")))
+                return null;
+        }
+
+        return null;
     }
 
     /// <summary>

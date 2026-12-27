@@ -62,11 +62,12 @@ internal static class WeakeningStatements
     /// Whether it is a deployment script, whose own <c>CREATE TABLE</c> statements define nothing the model takes; in any other
     /// script a batch's <c>CREATE TABLE</c> is the table's definition, which <see cref="ScriptReader"/> reads.
     /// </param>
-    public static void Read(TSqlScript script, string file, SchemaDeclarations into, bool deployment)
+    /// <param name="counted">The batches whose <c>GO</c> gives a count other than 1; none for a script without separators.</param>
+    public static void Read(TSqlScript script, string file, SchemaDeclarations into, bool deployment, IReadOnlyList<CountedBatch> counted)
     {
         ArgumentNullException.ThrowIfNull(script);
         ArgumentNullException.ThrowIfNull(into);
-        Read(script, script.Batches.SelectMany(b => b.Statements), file, into, deployment, caller: false);
+        Read(script, script.Batches.SelectMany(b => b.Statements), file, into, deployment, caller: false, counted);
     }
 
     /// <summary>
@@ -83,7 +84,7 @@ internal static class WeakeningStatements
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(into);
-        Read(query.Statements, query.Statements.Statements, query.Path, into, deployment: true, caller: true);
+        Read(query.Statements, query.Statements.Statements, query.Path, into, deployment: true, caller: true, []);
     }
 
     /// <param name="root">The script, or a query file's statements, walked at any depth.</param>
@@ -95,10 +96,11 @@ internal static class WeakeningStatements
     /// Whether it runs as a user the source doesn't give, so that an object its own statements name without a schema may be one
     /// of that name in any schema, as one in a body may.
     /// </param>
+    /// <param name="counted">Its batches whose <c>GO</c> gives a count other than 1.</param>
     /// <param name="run">How it is run, when it is the text of dynamic SQL; null for a script itself.</param>
     /// <param name="runs">What has been met of the script that runs it, when it is dynamic SQL that isn't in a body: the session and its transactions are the same.</param>
     /// <param name="module">The kind of module whose body runs it, when it is dynamic SQL in one.</param>
-    private static void Read(TSqlFragment root, IEnumerable<TSqlStatement> statements, string file, SchemaDeclarations into, bool deployment, bool caller, DynamicRun? run = null, ScriptProgress? runs = null, ModuleKind? module = null)
+    private static void Read(TSqlFragment root, IEnumerable<TSqlStatement> statements, string file, SchemaDeclarations into, bool deployment, bool caller, IReadOnlyList<CountedBatch> counted, DynamicRun? run = null, ScriptProgress? runs = null, ModuleKind? module = null)
     {
         List<TSqlStatement> written = [.. statements];
         var batches = written.ToHashSet<object>(ReferenceEqualityComparer.Instance);
@@ -117,7 +119,7 @@ internal static class WeakeningStatements
             .ToEquatableMap(g => g.Key, g => g.Max(c => c.StartOffset));
         var bodies = new ModuleBodies([.. written.Where(s => s is ProcedureStatementBody or FunctionStatementBody or TriggerStatementBody)]);
 
-        var progress = new ScriptProgress(into, root is TSqlScript { Batches: var all } ? [.. all.Select(b => b.StartOffset)] : [], batches, [.. found.Statements.Where(s => !bodies.Holds(s))], runs);
+        var progress = new ScriptProgress(into, root is TSqlScript { Batches: var all } ? [.. all.Select(b => b.StartOffset)] : [], batches, [.. found.Statements.Where(s => !bodies.Holds(s))], runs, counted);
         foreach (var definition in written)
         {
             if (Kind(definition) is { } created)
@@ -167,12 +169,22 @@ internal static class WeakeningStatements
             into.KeyScans.Read(statement, file);
             var inBody = bodies.Holds(statement);
             var timing = inBody || caller ? RedefinitionTiming.AnyTime : deployment ? RedefinitionTiming.Deployment : RedefinitionTiming.AnotherScript;
+
+            // A database script's own are read with its definitions.
+            if (deployment || !topLevel.Contains(statement))
+                into.CascadingKeys.AddRange(CascadingKeys.Of(statement, file, inBody || caller).Select(k => k with { At = run?.At ?? k.At }));
             var offset = run?.Offset ?? statement.StartOffset;
             if (!DroppedBeforeItsCreate(statement, offset, defined, bodies))
             {
                 // A table this script creates after a DROP TABLE through a name that may be any stands, as one it drops by its own name does.
                 IReadOnlySet<ObjectName> standing = statement is DropTableStatement && !inBody ? defined.Where(d => d.Value > offset).Select(d => d.Key).ToHashSet() : [];
                 ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), inBody || caller, standing, timing, into);
+            }
+            else if (statement is DropTableStatement remade)
+            {
+                // It stands for its own name alone: another table may be the one dropped, where a variable is part of either name.
+                foreach (var table in remade.Objects.Select(NameOf))
+                    into.VariableTableChanges.Add((new Redefinition(table, RedefiningStatement.DropTable, At(statement)), true, defined.Where(d => d.Value > offset).Select(d => d.Key).ToHashSet()));
             }
 
             // What a script's own statement runs as a string is a statement of that script, in the names it makes and takes away too.
@@ -186,29 +198,33 @@ internal static class WeakeningStatements
             // rename or move, which ReadNames records.
             if (inBody || deployment)
                 NameChanges.Read(statement, At(statement), caller: inBody || caller, deployment, timing, into);
-            if (deployment)
-                ReadDeployedModule(statement, file, At(statement), caller && !inBody, timing, into);
+            else
+                into.VariableNames.AddRange(NameChanges.Of(statement, At(statement), caller, modules: true, timing));
+            if (deployment || (run is not null && !inBody))
+                ReadDeployedModule(statement, file, At(statement), caller && !inBody, isOwnString: !deployment, timing, into);
 
             // Dynamic SQL written as literals: a batch of its own. In a body or a deployment script it runs at any time, and its names are the caller's.
             var isCertain = certain.Contains(statement) && !LiteralDynamicSql.RunsElsewhere(statement);
             var after = inBody ? [] : defined;
             void ReadDynamic(TSqlScript dynamic, DynamicRun how) =>
-                Read(dynamic, dynamic.Batches.SelectMany(b => b.Statements), file, into, inBody || deployment, inBody || caller, how, inBody ? null : progress, around);
+                Read(dynamic, dynamic.Batches.SelectMany(b => b.Statements), file, into, inBody || deployment, inBody || caller, [], how, inBody ? null : progress, around);
             if (LiteralDynamicSql.Batch(statement) is { } dynamic)
                 ReadDynamic(dynamic, new DynamicRun(isCertain, after, run?.At, run?.Offset));
             else if (LiteralDynamicSql.Text(statement) is { } text)
-                ReadUnparsed(text);
+                ReadUnparsed(text, text);
             foreach (var command in ForEachCommands.Of(statement))
             {
                 if (LiteralDynamicSql.Parsed(command) is { } parsed)
                     ReadDynamic(parsed, new DynamicRun(isCertain, after, At(statement), offset));
                 else
-                    ReadUnparsed(command.Replace(WrittenName.AnyTable, "", StringComparison.Ordinal));
+                    ReadUnparsed(command, command.Replace(WrittenName.AnyTable, "", StringComparison.Ordinal));
             }
 
             // A string that doesn't parse, as one with a variable where no name can be, does to a transaction what its words say, and so does any module it creates.
-            void ReadUnparsed(string words)
+            void ReadUnparsed(string whole, string words)
             {
+                if (LiteralDynamicSql.HoldsVariable(words))
+                    ReadUnread(whole, At(statement), into);
                 into.ModuleTransactions.AddUnread(words);
                 if (around is { } runner)
                     into.ModuleTransactions.Add(runner, ModuleTransactions.Said(words));
@@ -284,6 +300,18 @@ internal static class WeakeningStatements
     };
 
     /// <summary>
+    /// A string that a SQLCMD variable keeps from parsing: every object it names is doubted, as an unread deployment script's are, and it may create a trigger on
+    /// any where it may say so. Any other string that doesn't parse is refused by the server whole, and does nothing.
+    /// </summary>
+    private static void ReadUnread(string text, SourceLocation at, SchemaDeclarations into)
+    {
+        if (LiteralDynamicSql.NamesUnread(text) is not { } names)
+            return;
+        var any = names.Any(DeploymentScripts.Unnamed);
+        into.UnreadDeployments.Add(new UnreadDeployment(any ? null : names, at, text) { IsString = true });
+    }
+
+    /// <summary>
     /// A deployment script's statement about a procedure, function or view: whatever it does (create, alter or drop), what the
     /// deployment leaves is not the definition the model has, which is recorded as its change (<see cref="SchemaDeclarations.Deployed"/>).
     /// A trigger it creates or alters is one more definition of it, as every definition a folder holds is. A number other than 1
@@ -296,9 +324,13 @@ internal static class WeakeningStatements
     /// Whether a module or a table it names without a schema may be one of that name in any schema (<see cref="ReadQuery"/>):
     /// each of the project's is then counted.
     /// </param>
+    /// <param name="isOwnString">
+    /// Whether a string that a database script's own statement runs holds it, which counts where the script runs it after the module's definition. A <c>CREATE</c> alone
+    /// doesn't: it makes the stub that an <c>ALTER</c> after it fills, or is refused; after a <c>DROP</c> it counts as any that makes a name does (<see cref="VariableNames"/>).
+    /// </param>
     /// <param name="timing">When it runs, beside the definitions.</param>
     /// <param name="into">What the source declares, which this adds to.</param>
-    private static void ReadDeployedModule(TSqlStatement statement, string file, SourceLocation at, bool caller, RedefinitionTiming timing, SchemaDeclarations into)
+    private static void ReadDeployedModule(TSqlStatement statement, string file, SourceLocation at, bool caller, bool isOwnString, RedefinitionTiming timing, SchemaDeclarations into)
     {
         switch (statement)
         {
@@ -353,11 +385,20 @@ internal static class WeakeningStatements
         void Deployed(SchemaObjectName module, RedefiningStatement kind)
         {
             var name = SyntaxReader.Name(module);
+            if (isOwnString)
+            {
+                if (kind is not (RedefiningStatement.CreateProcedure or RedefiningStatement.CreateFunction or RedefiningStatement.CreateView))
+                    into.VariableNames.Add(new Redefinition(name, kind, at), isString: true);
+                return;
+            }
+
             var names = caller && module.SchemaIdentifier is null
                 ? Named([.. into.Procedures.Keys, .. into.Functions.Keys, .. into.Views.Keys], name.Name, into.Names)
                 : [name];
             foreach (var each in names)
                 into.Deployed.TryAdd(each, new Redefinition(each, kind, at) { Timing = timing });
+            if (caller && module.SchemaIdentifier is null && WrittenName.HoldsVariable(name))
+                into.Deployed.TryAdd(name with { Schema = WrittenName.AnySchema }, new Redefinition(name with { Schema = WrittenName.AnySchema }, kind, at) { Timing = timing });
         }
     }
 

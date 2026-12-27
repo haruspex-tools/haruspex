@@ -9,7 +9,7 @@ namespace Haruspex.Tests.Sources;
 /// <summary>
 /// A deployment script haruspex can't read may create triggers, which may return result sets the caller receives (observed:
 /// DmlObservationTests and DdlTriggerObservationTests). It counts as a trigger of each kind where it may say TRIGGER, or its text
-/// isn't known (UnreadTriggers).
+/// isn't known (UnreadScript).
 /// </summary>
 public partial class SqlProjectReaderTests
 {
@@ -28,10 +28,11 @@ public partial class SqlProjectReaderTests
         using var folder = new TempDirectory();
         var read = WithPost(folder, post);
 
-        var unread = Assert.Single(read.Model.UnreadTriggers);
+        var unread = Assert.Single(read.Model.UnreadScripts);
+        Assert.True(unread.MayCreateTriggers);
         Assert.Equal("deploy/post.sql:1:1", unread.At.ToString());
-        Assert.True(unread.MayBeOn(new ObjectName("dbo", "ingot"), NameComparison.Of(null, null)));
-        Assert.False(unread.MayBeOn(new ObjectName("dbo", "mould"), NameComparison.Of(null, null)));
+        Assert.True(unread.MayName(new ObjectName("dbo", "ingot"), NameComparison.Of(null, null)));
+        Assert.False(unread.MayName(new ObjectName("dbo", "mould"), NameComparison.Of(null, null)));
     }
 
     [Fact]
@@ -40,8 +41,8 @@ public partial class SqlProjectReaderTests
         using var folder = new TempDirectory();
         var read = WithPost(folder, ":on error exit\nPRINT 'Ingot'; SELECT 1 AS INGOT;\nCREATE TRIGGER dbo.tr ON dbo.ingot AFTER INSERT AS SELECT 1 AS said;\n");
 
-        var unread = Assert.Single(read.Model.UnreadTriggers);
-        Assert.True(unread.MayBeOn(new ObjectName("dbo", "ingot"), NameComparison.Of("Latin1_General_100_CS_AS", CatalogCollations.DatabaseDefault)));
+        var unread = Assert.Single(read.Model.UnreadScripts);
+        Assert.True(unread.MayName(new ObjectName("dbo", "ingot"), NameComparison.Of("Latin1_General_100_CS_AS", CatalogCollations.DatabaseDefault)));
     }
 
     [Theory]
@@ -54,8 +55,25 @@ public partial class SqlProjectReaderTests
         using var folder = new TempDirectory();
         var read = WithPost(folder, post);
 
-        var unread = Assert.Single(read.Model.UnreadTriggers);
-        Assert.True(unread.MayBeOn(new ObjectName("dbo", "mould"), NameComparison.Of(null, null)));
+        var unread = Assert.Single(read.Model.UnreadScripts);
+        Assert.True(unread.MayCreateTriggers);
+        Assert.True(unread.MayName(new ObjectName("dbo", "mould"), NameComparison.Of(null, null)));
+    }
+
+    /// <summary>What such a script says is what it may do to a write: here of a table whose rows a key passes on, or of a name it gives to another object.</summary>
+    [Theory]
+    [InlineData("ALTER TABLE dbo.mould ADD FOREIGN KEY (id) REFERENCES dbo.ingot (id) ON DELETE CASCADE;", "DELETE dbo.ingot;", true)]
+    [InlineData("ALTER TABLE dbo.mould ADD FOREIGN KEY (id) REFERENCES dbo.ingot (id) ON DELETE CASCADE;", "INSERT dbo.ingot (id, grade) VALUES (1, 2);", false)]
+    [InlineData("EXEC (N'CREATE SYNONYM dbo.cast_1 FOR dbo.mould');", "INSERT dbo.cast_1 VALUES (1);", true)]
+    [InlineData("UPDATE STATISTICS dbo.mould; UPDATE STATISTICS dbo.ingot;", "DELETE dbo.ingot;", false)]
+    public void An_unread_deployment_script_may_bring_a_write_to_another_tables_trigger(string post, string write, bool isDoubted)
+    {
+        using var folder = new TempDirectory();
+        var read = WithPost(
+            folder, $":on error exit\n{post}\n", ("p/leak.sql", "CREATE TRIGGER dbo.leak ON dbo.mould AFTER INSERT, DELETE, UPDATE AS SELECT 7 AS leaked;"),
+            ("p/p.sql", $"CREATE PROCEDURE dbo.p AS SET NOCOUNT ON; {write} SELECT 1 AS one;"));
+
+        Assert.Equal(isDoubted, SqlProject.LoadProject(Path.Combine(folder.Path, "p", "p.sqlproj"), read).Infer([new ObjectName("dbo", "p")]).Expected().Unknowns.Count > 0);
     }
 
     [Fact]
@@ -65,7 +83,7 @@ public partial class SqlProjectReaderTests
         var read = WithPost(folder, ":on error exit\nALTER TABLE dbo.ingot ALTER COLUMN grade int NULL;\n");
 
         Assert.Single(read.Diagnostics, d => d.Code == SourceCodes.DeploymentScriptNotRead);
-        Assert.Empty(read.Model.UnreadTriggers);
+        Assert.False(Assert.Single(read.Model.UnreadScripts).MayCreateTriggers);
     }
 
     [Theory]
