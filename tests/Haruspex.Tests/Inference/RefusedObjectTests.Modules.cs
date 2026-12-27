@@ -9,13 +9,34 @@ public partial class RefusedObjectTests
 
     [Theory]
     [MemberData(nameof(ModuleFormsRead))]
-    public void A_procedure_is_warned_of_only_where_the_server_surely_creates_the_view_or_function_it_reads(string sql)
+    public void A_procedure_is_warned_of_only_where_the_server_surely_creates_the_view_or_function_it_reads(string sql) => AssertWarnedOnlyOverACreatedModule(sql, "Latin1_General_100_CI_AS");
+
+    // Which collation the database has makes no difference to one whose strings all have it (observed: Views_over_strings_of_the_database_s_collation_are_created_whatever_it_is).
+    [Theory]
+    [MemberData(nameof(ModuleFormsRead))]
+    public void So_it_is_where_nothing_names_the_database_s_collation(string sql) => AssertWarnedOnlyOverACreatedModule(sql, null);
+
+    // Beside a column whose COLLATE names one, whether the two differ depends on the database's.
+    [Theory]
+    [InlineData("SELECT t.s AS k FROM dbo.t AS t WHERE t.s = t.s", true)]
+    [InlineData("SELECT t.s AS k FROM dbo.t AS t UNION SELECT m.b FROM dbo.mix AS m", true)]
+    [InlineData("SELECT t.s AS k FROM dbo.t AS t JOIN dbo.co AS c ON c.a = t.s", false)]
+    [InlineData("SELECT t.s AS k FROM dbo.t AS t EXCEPT SELECT c.a FROM dbo.co AS c", false)]
+    public void Where_nothing_names_it_a_view_is_there_only_if_all_its_strings_have_it(string query, bool warned)
+    {
+        var definitions = string.Join("\nGO\n", [.. ModuleForms.Before, $"CREATE VIEW dbo.v AS {query}"]);
+        var (outcome, reader) = InKind("procedure", "", "SELECT 5 AS z FROM dbo.v AS q CROSS JOIN (SELECT 1) AS d", null, 170, definitions);
+
+        Assert.Equal(warned, Refusals(outcome).Any(w => w.Message.StartsWith(reader + ": ", StringComparison.Ordinal)));
+    }
+
+    private static void AssertWarnedOnlyOverACreatedModule(string sql, string? collation)
     {
         var form = ModuleForms.All.Single(f => f.Sql == sql);
         Assert.False(form is { IsSure: true, Refused: not null });
         var query = form.Reader["CREATE PROCEDURE dbo.p AS ".Length..];
 
-        var (outcome, reader) = InKind("procedure", "", query, "Latin1_General_100_CI_AS", 170, string.Join("\nGO\n", [.. ModuleForms.Before, sql]));
+        var (outcome, reader) = InKind("procedure", "", query, collation, 170, string.Join("\nGO\n", [.. ModuleForms.Before, sql]));
 
         Assert.Equal(form.IsSure, Refusals(outcome).Any(w => w.Message.StartsWith(reader + ": ", StringComparison.Ordinal)));
     }

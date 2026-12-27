@@ -87,6 +87,33 @@ public class RefusedQueryObservationTests(SqlServerFixture server)
     }
 
     [Theory]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS")]
+    [InlineData("Latin1_General_CS_AS")]
+    [InlineData("Latin1_General_100_CI_AS_SC_UTF8")]
+    [InlineData("Latin1_General_100_BIN2_UTF8")]
+    [InlineData("Turkish_100_CI_AI")]
+    [InlineData("Japanese_BIN")]
+    public async Task Views_over_strings_of_the_database_s_collation_are_created_whatever_it_is(string collation)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync(collation);
+        await using var session = await scratch.SessionAsync(token);
+        foreach (var before in ModuleForms.Before)
+            Assert.Null(await RunAsync(session, before, token));
+        var wrong = new List<string>();
+        foreach (var form in ModuleForms.All.Where(f => f.IsSure))
+        {
+            if (await RunAsync(session, form.Sql, token) is { } refused)
+                wrong.Add($"{form}: {refused}");
+            if (await RunAsync(session, form.Reader, token) is var module && module != ItsOwnError)
+                wrong.Add($"a procedure over {form}: {module ?? "created"}");
+            await RunAsync(session, "DROP PROCEDURE IF EXISTS dbo.p; DROP VIEW IF EXISTS dbo.v; DROP FUNCTION IF EXISTS dbo.v;", token);
+        }
+
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    [Theory]
     [InlineData("CREATE VIEW dbo.v AS SELECT 1 AS k", "BEGIN TRANSACTION;", "ROLLBACK;")]
     [InlineData("CREATE VIEW dbo.v AS SELECT 1 AS k", "SET NOEXEC ON;", "SET NOEXEC OFF;")]
     [InlineData("CREATE VIEW dbo.v AS SELECT 1 AS k", "SELECT 1 AS one;", "EXEC sp_rename 'dbo.v', 'w';")]
