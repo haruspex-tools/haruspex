@@ -96,10 +96,10 @@ export const PlaceOrderRowSchema = z.object({
 export type PlaceOrderRow = z.infer<typeof PlaceOrderRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapeea13d6 = z.strictObject({
+const shape147177 = z.strictObject({
   sku: z.union([z.string().refine((value) => value.length <= 20, { error: "More than 20 UTF-16 code units, which varchar(20) would cut short" }), z.number().refine((value) => String(value).length <= 20, { error: "A number of more than 20 characters, which varchar(20) doesn't keep whole" }), z.boolean()]).nullable(),
   qty: z.union([z.string(), z.int().min(-32768).max(32767)]).nullable().optional(),
-  /** Any JSON object or array. */
+  /** Any JSON object or array. The procedure's reads don't say what it holds: declare the parameter's JSON to give it a type. */
   packing: z.union([z.record(z.string(), z.json()), z.array(z.json())]).nullable().optional(),
 })
 
@@ -109,7 +109,7 @@ const shapeea13d6 = z.strictObject({
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain PlaceOrderOrder packing
  */
-export const PlaceOrderOrderSchema = shapeea13d6
+export const PlaceOrderOrderSchema = shape147177
 export type PlaceOrderOrder = z.infer<typeof PlaceOrderOrderSchema>
 
 export const PlaceOrderOrder2Schema = z.strictObject({
@@ -122,7 +122,7 @@ export type PlaceOrderOrder2 = z.infer<typeof PlaceOrderOrder2Schema>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain PlaceOrderOrder3 packing
  */
-export const PlaceOrderOrder3Schema = shapeea13d6
+export const PlaceOrderOrder3Schema = shape147177
 export type PlaceOrderOrder3 = z.infer<typeof PlaceOrderOrder3Schema>
 
 /** crate.place_order: its parameters, checked before anything is sent. */

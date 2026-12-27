@@ -50,7 +50,7 @@ public sealed partial class Binder
         if (procedure is not { Redefinition: null, Body: SqlBody { Statements: var body } })
             return null;
         var own = Own(procedure);
-        return own.Found(own.FirstRefusal(body, own.Declarations(procedure.Parameters, body), more), body, null, created, of: procedure);
+        return own.Found(own.FirstRefusal(body, own.Declarations(procedure.Parameters, body), more), body, null, created, of: procedure, more: more);
     }
 
     /// <summary>
@@ -66,7 +66,7 @@ public sealed partial class Binder
         if (trigger.Body is not SqlBody { Statements: var body })
             return null;
         var own = Own(trigger);
-        return own.Found(own.FirstRefusal(body, own.Declarations([], body), more), body, trigger, created);
+        return own.Found(own.FirstRefusal(body, own.Declarations([], body), more), body, trigger, created, more: more);
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public sealed partial class Binder
     public FoundRefusal? Refused(QueryFile file, Func<SchemaObject, bool> created, IReadOnlyList<PlacedRefusal>? more = null)
     {
         ArgumentNullException.ThrowIfNull(file);
-        return Found(FirstRefusal(file.Statements, Declarations([], file.Statements), more), file.Statements, null, created);
+        return Found(FirstRefusal(file.Statements, Declarations([], file.Statements), more), file.Statements, null, created, more: more);
     }
 
     /// <summary>
@@ -104,6 +104,33 @@ public sealed partial class Binder
             _ => true,
         };
     }
+
+    /// <summary>
+    /// The types for which SQL Server may refuse a module or file at CREATE (2715) before it gives any error of its statements: those a
+    /// declaration or the text names, whichever statement holds them, that aren't surely there.
+    /// </summary>
+    /// <param name="module">The module, or null for a query file.</param>
+    /// <param name="text">Its body, a view's or inline function's query, or the file's statements.</param>
+    /// <param name="created">Whether SQL Server surely creates a type it names, before it.</param>
+    /// <returns>Each type's name, and the project's type of that name, if there is one.</returns>
+    public IReadOnlyList<(string Name, UserType? Found)> TypesInDoubt(SchemaObject? module, TSqlFragment text, Func<SchemaObject, bool> created)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(created);
+        var named = new NamesWritten();
+        text.Accept(named);
+        return
+        [
+            .. (module is null ? [] : TypesOf(module).OfType<SqlType>()).Where(t => !TypesCreated([t], created))
+                .Select(t => (t.Schema is { } schema ? $"{schema}.{t.Name}" : t.Name, SchemaRules.FindUserType(Model, t))),
+            .. named.Types.Select(t => (Name: t.ToString(), Found: Model.FindUserType(t))).Where(t => t.Found is null || !created(t.Found)),
+            .. named.OnePartTypes.Select(t => (Name: t, Found: OnePartType(t))).Where(t => t.Found is null || !created(t.Found)),
+        ];
+    }
+
+    /// <summary>The type of the project a name without a schema stands for here; null where there is none, or which isn't decided.</summary>
+    private UserType? OnePartType(string name) =>
+        SchemaNames.Resolve(Model.UserTypes, name, search, Model.NameChangesIn(NameSet.Types), Model.Names) is OneObject { Named: UserType one } ? one : null;
 
     /// <summary>The project's views, functions and tables that <paramref name="module"/>, a view, function or table of the project, names.</summary>
     /// <param name="module">A view, function or table of the model.</param>
@@ -160,9 +187,9 @@ public sealed partial class Binder
             return function switch
             {
                 TableFunction { Body: SqlBody { Statements: var table }, Returns: var returns } =>
-                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns), more), table, null, created, given: [.. returns.Columns.Select(c => c.Name)], of: function),
+                    Found(FirstRefusal(table, Declarations(function.Parameters, table, returns), more), table, null, created, given: [.. returns.Columns.Select(c => c.Name)], of: function, more: more),
                 ScalarFunction { Body: SqlBody { Statements: var scalar } } =>
-                    Found(FirstRefusal(scalar, Declarations(function.Parameters, scalar), more), scalar, null, created, of: function),
+                    Found(FirstRefusal(scalar, Declarations(function.Parameters, scalar), more), scalar, null, created, of: function, more: more),
                 _ => null,
             };
         }
@@ -182,9 +209,28 @@ public sealed partial class Binder
     /// the order, which the caller gives with the definition's other refusals, so any other is read with its own columns.
     /// Elsewhere such a function defers its statement, so one counts as a name that may be missing.
     /// </summary>
-    /// <remarks>A multi-statement function's RETURNS table is declared outside its body, so its columns are <paramref name="given"/>.</remarks>
-    private FoundRefusal? Found(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, Func<SchemaObject, bool> created, bool rowsetsFound = false, IReadOnlyList<string>? given = null, SchemaObject? of = null) =>
-        refused is null ? null : new FoundRefusal(refused, (of is null || TypesCreated(TypesOf(of), created)) && NamesOnlyTheProject(definition, trigger, created, rowsetsFound, given));
+    /// <remarks>
+    /// A multi-statement function's RETURNS table is declared outside its body, so its columns are <paramref name="given"/>. Where a name may be missing, one of
+    /// <paramref name="more"/> that the server gives whatever is there (<see cref="ModuleRefusal.OverMissingNames"/>) is sure all the same, unless a type is
+    /// missing, which it looks for first (2715).
+    /// </remarks>
+    private FoundRefusal? Found(ModuleRefusal? refused, TSqlFragment definition, Trigger? trigger, Func<SchemaObject, bool> created, bool rowsetsFound = false, IReadOnlyList<string>? given = null, SchemaObject? of = null, IReadOnlyList<PlacedRefusal>? more = null)
+    {
+        if (refused is null)
+            return null;
+        var types = of is null || TypesCreated(TypesOf(of), created);
+        if (types && NamesOnlyTheProject(definition, trigger, created, rowsetsFound, given))
+            return new FoundRefusal(refused, true);
+        if (types && more?.FirstOrDefault(p => p.Why.OverMissingNames) is { Why: var always })
+        {
+            var named = new NamesWritten();
+            definition.Accept(named);
+            if (named.Types.All(t => Model.FindUserType(t) is { } type && created(type)))
+                return new FoundRefusal(always, true);
+        }
+
+        return new FoundRefusal(refused, false);
+    }
 
     /// <summary>
     /// <paramref name="refused"/>, when the error it names is the one SQL Server surely gives: only when everything the definition
@@ -250,8 +296,8 @@ public sealed partial class Binder
                 continue;
             }
 
-            // An UPDATE's or DELETE's target that names a source of its own FROM by its alias writes that source.
-            if (IsOnePart(name) && named.AliasTargets.TryGetValue(table, out var aliases) && aliases.Any(a => Model.Names.Compare(a, name.BaseIdentifier.Value) == NameMatch.Same))
+            // An UPDATE's or DELETE's target that names a source of its own FROM writes that source.
+            if (named.Targets.TryGetValue(table, out var from) && DmlTarget.IsSourceOf(from, table, Model.Names))
                 continue;
 
             if (trigger is not null && IsOnePart(name) && name.BaseIdentifier.Value is var pseudo
@@ -388,6 +434,9 @@ public sealed partial class Binder
 
         public List<ObjectName> Types { get; } = [];
 
+        /// <summary>The types named without a schema, which <see cref="Unmodelled"/> counts too.</summary>
+        public List<string> OnePartTypes { get; } = [];
+
         public List<ObjectName> Sequences { get; } = [];
 
         public List<string> Ctes { get; } = [];
@@ -398,34 +447,12 @@ public sealed partial class Binder
 
         public bool Unmodelled { get; private set; }
 
-        /// <summary>Each UPDATE's or DELETE's one-part target, with the aliases its FROM gives, one of which it may name.</summary>
-        public Dictionary<NamedTableReference, List<string>> AliasTargets { get; } = new(ReferenceEqualityComparer.Instance);
+        /// <summary>Each UPDATE's or DELETE's target, with its FROM, a source of which it may name.</summary>
+        public Dictionary<TableReference, FromClause?> Targets { get; } = new(ReferenceEqualityComparer.Instance);
 
-        public override void Visit(UpdateSpecification node) => AliasTarget(node.Target, node.FromClause);
+        public override void Visit(UpdateSpecification node) => Targets[node.Target] = node.FromClause;
 
-        public override void Visit(DeleteSpecification node) => AliasTarget(node.Target, node.FromClause);
-
-        private void AliasTarget(TableReference target, FromClause? from)
-        {
-            if (target is NamedTableReference { SchemaObject.Identifiers.Count: 1 } named && from is not null)
-            {
-                var aliases = new Aliases();
-                from.Accept(aliases);
-                AliasTargets[named] = aliases.Found;
-            }
-        }
-
-        /// <summary>The aliases a FROM gives its sources.</summary>
-        private sealed class Aliases : TSqlFragmentVisitor
-        {
-            public List<string> Found { get; } = [];
-
-            public override void Visit(TableReferenceWithAlias node)
-            {
-                if (node.Alias is { Value: { } alias })
-                    Found.Add(alias);
-            }
-        }
+        public override void Visit(DeleteSpecification node) => Targets[node.Target] = node.FromClause;
 
         public override void Visit(TableReference node)
         {
@@ -510,9 +537,14 @@ public sealed partial class Binder
         public override void Visit(UserDataTypeReference node)
         {
             if (node.Name is { SchemaIdentifier.Value: var schema, BaseIdentifier.Value: var type })
+            {
                 Types.Add(new ObjectName(schema, type));
+            }
             else if (!SystemTypes.Contains(node.Name.BaseIdentifier.Value))
+            {
+                OnePartTypes.Add(node.Name.BaseIdentifier.Value);
                 Unmodelled = true;
+            }
         }
 
         public override void Visit(NextValueForExpression node)

@@ -1,0 +1,191 @@
+using Haruspex.SqlServer.Model;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
+
+namespace Haruspex.SqlServer.Sources;
+
+/// <summary>
+/// What may keep a script's own statement from running, from standing, or from running in the same database as one before it, met in the order
+/// the script is written: so that a check it validates is trusted again only where the server certainly has it so (<see cref="Enforcement.CertainSince"/>;
+/// observed: Dynamic_sql_disables_and_validates_a_check_as_the_same_statement_does).
+/// </summary>
+/// <param name="into">What the source declares, whose <see cref="SchemaDeclarations.Enforcement"/> gives the order.</param>
+/// <param name="batches">Where each batch starts, in order; none for a text of one.</param>
+/// <param name="own">The batches' own statements, which certainly run unless something stops them.</param>
+/// <param name="outside">Every statement that isn't in a module's body, in the order written.</param>
+/// <param name="caller">The script whose own statement runs this one as a string, in the same session; null for a script itself.</param>
+/// <param name="counted">The batches whose <c>GO</c> gives a count other than 1.</param>
+internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int> batches, IReadOnlySet<object> own, IReadOnlyList<TSqlStatement> outside, ScriptProgress? caller, IReadOnlyList<CountedBatch> counted)
+{
+    /// <summary>The options that change neither whether a later statement runs nor when it is committed. Any other counts as one that does.</summary>
+    private const SetOptions Harmless = SetOptions.QuotedIdentifier | SetOptions.ConcatNullYieldsNull | SetOptions.CursorCloseOnCommit | SetOptions.ArithAbort | SetOptions.ArithIgnore
+        | SetOptions.NoCount | SetOptions.NumericRoundAbort | SetOptions.AnsiNullDfltOff | SetOptions.AnsiNullDfltOn | SetOptions.AnsiNulls | SetOptions.AnsiPadding
+        | SetOptions.AnsiWarnings | SetOptions.ForcePlan | SetOptions.RemoteProcTransactions | SetOptions.XactAbort;
+
+    private readonly int first = into.Enforcement.Count;
+
+    // Where each part of the script that may run more than once starts and ends.
+    private readonly IReadOnlyList<(int Start, int End)> repeated = Repeated(outside);
+
+    // Whether a pass may turn implicit transactions on for the next, whose validations then begin one, though they are written before the SET.
+    private readonly bool repeatsImplicit = outside.Any(s => BeginsImplicitly(s) && IsIn(s, Repeated(outside)));
+
+    // The script's TRY blocks, which keep an error from its caller; and what the statements that may run more than once run.
+    private readonly IReadOnlyList<(int Start, int End)> tried = [.. outside.OfType<TryCatchStatement>().Select(t => (t.StartOffset, t.CatchStatements is { StartOffset: >= 0 } caught ? caught.StartOffset : t.StartOffset + t.FragmentLength))];
+    private ModuleRuns? runsRepeated;
+    private ModuleRuns runs;
+
+    // What is validated in a transaction still open: its order, and the order it would run since were the transaction committed.
+    private readonly List<(int Order, int Since)> uncommitted = [];
+    private int batch;
+    private bool isRepeated;
+    private int openBeforeBatch;
+
+    // How many of the counted batches are over, and the one the statement is in, if it is in one.
+    private int passed;
+    private CountedBatch? count;
+    private int sinceExit;
+    private int sinceStop;
+    private int sinceTransaction;
+    private int open;
+
+    // Whether a transaction may be open that no COMMIT is known to end.
+    private bool mayStayOpen;
+
+    // Whether the batch may have ended since a transaction began, so that a COMMIT after that may not run.
+    private bool mayHaveLeftOpen;
+
+    private int Now => into.Enforcement.Count;
+
+    private int Since => Math.Max(sinceExit, sinceStop);
+
+    /// <summary>Goes past a statement that isn't in a module's body.</summary>
+    /// <param name="statement">The statement, the next in the order written, at any depth.</param>
+    public void Pass(TSqlStatement statement)
+    {
+        while (batch + 1 < batches.Count && batches[batch + 1] <= statement.StartOffset)
+        {
+            // A batch run again begins again each transaction it leaves open, and one COMMIT ends one of them (observed: A_batch_run_twice_leaves_the_transactions_it_begins_open).
+            mayStayOpen |= count is { MayRepeat: true } && open > openBeforeBatch;
+            (batch, sinceExit, mayHaveLeftOpen, openBeforeBatch) = (batch + 1, 0, false, open);
+        }
+
+        while (passed < counted.Count && counted[passed].End <= statement.StartOffset)
+            passed++;
+        count = passed < counted.Count && counted[passed].Holds(statement.StartOffset) ? counted[passed] : null;
+
+        Ran(RunsOf(statement));
+
+        // A USE or a SET that is repeated may run after everything written after it too. An exit needs no such rule: what jumps back past a NOCHECK is one itself.
+        isRepeated = IsIn(statement, repeated);
+        var after = isRepeated ? int.MaxValue : Now;
+        switch (statement)
+        {
+            case ReturnStatement or GoToStatement or ThrowStatement:
+                sinceExit = Now;
+                mayHaveLeftOpen |= open > 0;
+                break;
+            case UseStatement:
+                sinceStop = after;
+                break;
+            case PredicateSetStatement set when (set.Options & ~Harmless) != 0:
+                sinceStop = after;
+                mayStayOpen |= BeginsImplicitly(set);
+                break;
+            case BeginTransactionStatement:
+                (open, sinceTransaction) = (open + 1, Now);
+                mayStayOpen |= isRepeated;
+                break;
+            case CommitTransactionStatement:
+                if (own.Contains(statement) && count is not { MayNotRun: true } && !mayHaveLeftOpen && open > 0 && --open == 0)
+                    Commit();
+                break;
+            case RollbackTransactionStatement:
+                RollBack();
+                break;
+        }
+    }
+
+    /// <summary>Goes past a string that the script runs and that doesn't parse.</summary>
+    /// <param name="effects">What it may do to the script's transaction, by its words.</param>
+    public void PassUnread(TransactionEffects effects)
+    {
+        mayStayOpen |= (effects & (TransactionEffects.Begins | TransactionEffects.SetsImplicit)) != 0;
+        if (effects.HasFlag(TransactionEffects.RollsBack))
+            RollBack();
+    }
+
+    /// <summary>Tells the script that runs this one, once every statement has been passed, of a transaction that may be left open.</summary>
+    public void End() => caller?.mayStayOpen |= mayStayOpen || open > 0;
+
+    /// <summary>What a statement may run, which counts for each validation after it and for each not yet committed.</summary>
+    private void Ran(ModuleRuns ran)
+    {
+        runs |= ran;
+        foreach (var (order, _) in uncommitted.Where(u => (into.Enforcement[u.Order].Uncommitted | ran) != into.Enforcement[u.Order].Uncommitted))
+            into.Enforcement[order] = into.Enforcement[order] with { Uncommitted = into.Enforcement[order].Uncommitted | ran };
+    }
+
+    private ModuleRuns RunsOf(TSqlStatement statement) => ModuleTransactions.RunsOf(statement, IsIn(statement, tried));
+
+    /// <summary>Whether it turns implicit transactions on: each statement after a commit then begins one again (<c>ANSI_DEFAULTS</c> turns them on too).</summary>
+    public static bool BeginsImplicitly(TSqlStatement statement) =>
+        statement is PredicateSetStatement { IsOn: true } set && (set.Options & (SetOptions.ImplicitTransactions | SetOptions.AnsiDefaults)) != 0;
+
+    private static bool IsIn(TSqlStatement statement, IReadOnlyList<(int Start, int End)> parts) =>
+        parts.Any(p => p.Start <= statement.StartOffset && statement.StartOffset < p.End);
+
+    /// <summary>The parts of a script that may run more than once: each <c>WHILE</c>, and what is between a label and a <c>GOTO</c> back to it.</summary>
+    private static List<(int Start, int End)> Repeated(IReadOnlyList<TSqlStatement> statements)
+    {
+        List<(int Start, int End)> parts = [.. statements.OfType<WhileStatement>().Select(w => (w.StartOffset, w.StartOffset + w.FragmentLength))];
+        var labels = statements.OfType<LabelStatement>().ToList();
+        foreach (var jump in statements.OfType<GoToStatement>())
+        {
+            // A label after the jump gives a part with nothing in it.
+            parts.AddRange(labels
+                .Where(l => NameComparison.Server.May(l.Value.TrimEnd(':'), jump.LabelName.Value))
+                .Select(l => (l.StartOffset, jump.StartOffset)));
+        }
+
+        return parts;
+    }
+
+    /// <summary>Records the enforcement a statement validates by, once <see cref="Pass"/> has gone past the statement.</summary>
+    /// <param name="validation">The enforcement.</param>
+    public void Validate(Enforcement validation)
+    {
+        var mayBegin = mayStayOpen || (isRepeated && repeatsImplicit);
+        if (open > 0 && !mayBegin)
+            uncommitted.Add((Now, Since));
+
+        // In a part that may run again, what is written after it may run before it too.
+        var ran = ModuleRuns.Validation | runs | (!isRepeated ? ModuleRuns.None : runsRepeated ??= outside.Where(s => IsIn(s, repeated)).Aggregate(ModuleRuns.None, (all, s) => all | RunsOf(s)));
+        into.Enforcement.Add(validation with
+        {
+            // In a batch that may run again, or not at all, it never counts: a transaction the first pass leaves open holds the second's, and an error in the second ends it before this.
+            TopLevel = validation.TopLevel && count is null,
+            CertainSince = mayBegin ? int.MaxValue : open > 0 ? Math.Max(Since, sinceTransaction) : Since,
+            Before = ran,
+            Uncommitted = open == 0 ? ModuleRuns.None : isRepeated ? ran : ModuleRuns.Validation,
+        });
+    }
+
+    /// <summary>What was validated in the transaction stands, where nothing after it may have kept the commit from running.</summary>
+    private void Commit()
+    {
+        foreach (var (order, since) in uncommitted.Where(u => !mayStayOpen && Since <= u.Order))
+            into.Enforcement[order] = into.Enforcement[order] with { CertainSince = since };
+        uncommitted.Clear();
+    }
+
+    /// <summary>What the script, and any that runs it, validated before a <c>ROLLBACK</c>, which may undo it, restores nothing.</summary>
+    private void RollBack()
+    {
+        caller?.RollBack();
+        for (var i = first; i < into.Enforcement.Count; i++)
+        {
+            if (into.Enforcement[i].Validates)
+                into.Enforcement[i] = into.Enforcement[i] with { TopLevel = false };
+        }
+    }
+}

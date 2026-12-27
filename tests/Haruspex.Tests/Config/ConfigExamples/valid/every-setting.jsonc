@@ -6,6 +6,7 @@
   "references": ["."],
   "builds": ["Shop.dacpac", "Ledger.DACPAC"],
   "collation": "Latin1_General_100_CI_AS",
+  "catalogCollation": "DATABASE_DEFAULT",
   "compatibilityLevel": 150,
   "queries": ["sql", "reports/**/*.sql"],
   "out": "generated",

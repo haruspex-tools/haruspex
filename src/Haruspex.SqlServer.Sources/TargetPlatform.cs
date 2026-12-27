@@ -16,6 +16,9 @@ internal static partial class TargetPlatform
     /// </summary>
     public static bool IsSqlServer(string dsp) => SqlServer().IsMatch(dsp);
 
+    /// <summary>Whether <paramref name="dsp"/> names Azure SQL Database.</summary>
+    public static bool IsAzure(string dsp) => dsp.EndsWith(".SqlAzureV12DatabaseSchemaProvider", StringComparison.Ordinal);
+
     /// <summary>
     /// <paramref name="table"/> as a platform other than SQL Server holds it: no key holds, each kept with its own place as where it
     /// stops (<see cref="UniqueKey.DisabledAt"/>), and no column is proved non-null by the primary key. A warehouse checks no key: a

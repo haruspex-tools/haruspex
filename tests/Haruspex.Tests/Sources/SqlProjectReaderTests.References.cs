@@ -1,5 +1,6 @@
 using Haruspex.Cli;
 using Haruspex.Diagnostics;
+using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Sources;
 using Haruspex.SqlServer.Sources.Projects;
@@ -57,6 +58,38 @@ public partial class SqlProjectReaderTests
     {
         folder.File("vault/vault.sqlproj", Sdk(items, Dsp + "<DefaultCollation>Latin1_General_100_CS_AS</DefaultCollation>"));
         folder.File("vault/entry.sql", "CREATE TABLE books.entry (entry_id int NOT NULL, memo varchar(20) NULL);");
+    }
+
+    public static TheoryData<string> ChangesElsewhere => [.. ChangedElsewhere.All.Keys];
+
+    /// <summary>The server's answers are observed by <c>RenamedObjectObservationTests</c>.</summary>
+    [Theory]
+    [MemberData(nameof(ChangesElsewhere))]
+    public void A_table_that_another_database_s_project_changes_is_unknown_here(string name)
+    {
+        var one = ChangedElsewhere.All[name];
+        using var folder = new TempDirectory();
+        VaultProject(folder);
+        folder.File("vault/entry.sql", ChangedElsewhere.Tables[0]);
+        folder.File("vault/page.sql", ChangedElsewhere.Tables[1]);
+        folder.File("vault/line.sql", ChangedElsewhere.Tables[2]);
+        folder.File("vault/later.sql", one.Change);
+        folder.File("p/a.sql", "CREATE PROCEDURE dbo.a AS SELECT entry_id FROM [$(VaultDb)].books.entry;");
+        folder.File("p/s.sql", "CREATE SYNONYM dbo.entries FOR [$(VaultDb)].books.entry;");
+        folder.File("p/b.sql", "CREATE PROCEDURE dbo.b AS SELECT entry_id FROM dbo.entries;");
+        folder.File("p/c.sql", "CREATE PROCEDURE dbo.c AS SELECT entry_id FROM [$(VaultDb)].books.line;");
+
+        var document = SqlProject.LoadProject(folder.File("p/p.sqlproj", Sdk(Vault)), []).Infer([new ObjectName("dbo", "a"), new ObjectName("dbo", "b"), new ObjectName("dbo", "c")]).Expected();
+
+        if (one.Named is not { } named)
+        {
+            Assert.Empty(document.Unknowns);
+            return;
+        }
+
+        Assert.Equal(
+            ["dbo.a", "dbo.b", "dbo.c"],
+            document.Unknowns.Where(u => u.Reason == IrUnknownReason.Redefined && u.Detail.Contains($"{named} at ../vault/later.sql:1:", StringComparison.Ordinal)).Select(u => u.Object.ToString()).Order(StringComparer.Ordinal));
     }
 
     [Fact]

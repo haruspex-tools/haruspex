@@ -1,0 +1,55 @@
+using Haruspex.SqlServer.Model;
+
+namespace Haruspex.SqlServer.Semantics;
+
+/// <summary>
+/// The methods that a column of each type has, by which SQL Server tells a call such as <c>doc.value('/a', 'int')</c> from one of the function <c>value</c> in the schema <c>doc</c>.
+/// </summary>
+/// <remarks>
+/// It takes the call for a method, and refuses it as ambiguous (327) where the function exists too, only where the type has a method of that exact name and, for a system CLR type, of as
+/// many arguments. It calls the function otherwise. Observed, for each listed here: <c>A_method_hides_a_function_only_by_its_exact_name_and_arguments</c>. One left out only claims less.
+/// </remarks>
+public static class TypeMethods
+{
+    /// <summary>The type <c>xml</c>, whose methods hide a function whatever their arguments.</summary>
+    public const string Xml = "xml";
+
+    private static readonly (string Name, int Arguments)[] OfBothSpatial =
+    [
+        ("AsGml", 0), ("AsTextZM", 0), ("BufferWithTolerance", 3), ("Filter", 1), ("InstanceOf", 1), ("IsValidDetailed", 0), ("MakeValid", 0), ("Reduce", 1),
+        ("STArea", 0), ("STAsBinary", 0), ("STAsText", 0), ("STBuffer", 1), ("STContains", 1), ("STConvexHull", 0), ("STDifference", 1), ("STDimension", 0), ("STDisjoint", 1),
+        ("STDistance", 1), ("STEndPoint", 0), ("STEquals", 1), ("STGeometryN", 1), ("STGeometryType", 0), ("STIntersection", 1), ("STIntersects", 1), ("STIsClosed", 0),
+        ("STIsEmpty", 0), ("STIsValid", 0), ("STLength", 0), ("STNumGeometries", 0), ("STNumPoints", 0), ("STOverlaps", 1), ("STPointN", 1), ("STStartPoint", 0),
+        ("STSymDifference", 1), ("STUnion", 1), ("STWithin", 1), ("ToString", 0),
+    ];
+
+    private static readonly Dictionary<string, HashSet<(string Name, int Arguments)>> OfClr = new(NameComparison.Folded)
+    {
+        ["geography"] = [.. OfBothSpatial, ("EnvelopeAngle", 0), ("NumRings", 0), ("ReorientObject", 0), ("RingN", 1)],
+        ["geometry"] =
+        [
+            .. OfBothSpatial, ("STBoundary", 0), ("STCentroid", 0), ("STCrosses", 1), ("STEnvelope", 0), ("STExteriorRing", 0), ("STInteriorRingN", 1), ("STIsRing", 0),
+            ("STIsSimple", 0), ("STNumInteriorRing", 0), ("STPointOnSurface", 0), ("STRelate", 2), ("STTouches", 1),
+        ],
+        ["hierarchyid"] = [("GetAncestor", 1), ("GetDescendant", 2), ("GetLevel", 0), ("GetReparentedValue", 2), ("IsDescendantOf", 1), ("ToString", 0)],
+    };
+
+    /// <summary>Each method listed of a system CLR type, with how many arguments it takes.</summary>
+    public static IEnumerable<(string Type, string Method, int Arguments)> Listed => OfClr.SelectMany(t => t.Value.Select(m => (t.Key, m.Name, m.Arguments)));
+
+    /// <summary>The type whose methods are known that a column is of; null for one that has none, and for a CLR type of the project's, whose methods the source doesn't give.</summary>
+    /// <param name="type">The type as declared; null where there is none.</param>
+    public static string? Of(SqlType? type) => type switch
+    {
+        { Kind: SqlTypeKind.Xml } => Xml,
+        { Kind: SqlTypeKind.Named, Name: var name } when OfClr.ContainsKey(name) => name,
+        _ => null,
+    };
+
+    /// <summary>Whether a call of this name and number of arguments on a column of the type is surely a method's.</summary>
+    /// <param name="type">What <see cref="Of"/> gives; null for a type whose methods aren't known.</param>
+    /// <param name="method">The name as written.</param>
+    /// <param name="arguments">How many arguments the call gives.</param>
+    public static bool Has(string? type, string method, int arguments) =>
+        type is not null && (type == Xml ? XmlMethods.Named(method) is XmlMethod.Value or XmlMethod.Query or XmlMethod.Exist : OfClr.TryGetValue(type, out var methods) && methods.Contains((method, arguments)));
+}

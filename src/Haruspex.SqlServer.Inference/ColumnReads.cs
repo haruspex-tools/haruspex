@@ -1,0 +1,126 @@
+using Haruspex.SqlServer.Semantics;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
+
+namespace Haruspex.SqlServer.Inference;
+
+/// <summary>
+/// The columns a module's expressions read, each with what it binds to where it stands, as <see cref="ExpressionsAtCreate"/> comes to them:
+/// a refusal of a whole clause rests on which columns it reads, in its subqueries too.
+/// </summary>
+/// <param name="types">The types of expressions, for which function a call calls.</param>
+/// <param name="binder">The binder of the module.</param>
+internal sealed class ColumnReads(OperandTypes types, Binder binder) : ICreateCheck
+{
+    /// <summary>In the order they are written, which is not quite the order they are come to.</summary>
+    private readonly List<(ColumnReferenceExpression Column, Resolution To)> read = [];
+
+    private readonly List<(FunctionCall Call, QueryScope Scope)> aggregates = [];
+
+    /// <summary>The calls whose columns aren't read row by row, or may not be: an aggregate's, a <c>GROUPING</c>'s, and a call's that isn't known to be of a scalar function.</summary>
+    private readonly List<FunctionCall> taking = [];
+
+    /// <inheritdoc/>
+    public void Check(TSqlFragment node, CreateScope scope, List<PlacedRefusal> found)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        if (node is ColumnReferenceExpression { ColumnType: ColumnType.Regular } column)
+            read.Insert(From(column.StartOffset), (column, binder.Resolve(column, scope.Bound)));
+        if (node is not FunctionCall call)
+            return;
+        var aggregate = Typer.IsAggregate(call);
+        if (aggregate)
+            aggregates.Add((call, scope.Bound));
+        if (aggregate || Typer.IsGraphPathAggregate(call) || (call.CallTarget is MultiPartIdentifierCallTarget && types.Called(call) is null))
+            taking.Add(call);
+    }
+
+    /// <summary>The columns read inside <paramref name="fragment"/>, in the order they are written, and what each binds to.</summary>
+    /// <param name="fragment">A clause or an expression that has been gone through.</param>
+    public IReadOnlyList<(ColumnReferenceExpression Column, Resolution To)> In(TSqlFragment fragment)
+    {
+        ArgumentNullException.ThrowIfNull(fragment);
+        return read[From(fragment.StartOffset)..From(fragment.StartOffset + fragment.FragmentLength)];
+    }
+
+    /// <summary>Whether every column inside <paramref name="fragment"/> is surely one of a source where it stands.</summary>
+    /// <param name="fragment">A clause or an expression that has been gone through.</param>
+    public bool AllBound(TSqlFragment fragment) => In(fragment).All(r => SourceOf(r.To) is not null) && !Parts.Of(fragment).OtherColumns;
+
+    /// <summary>Whether a column is inside an aggregate, or a call that may be one.</summary>
+    /// <param name="column">A column that is read.</param>
+    public bool IsTaken(ColumnReferenceExpression column) => taking.Any(c => Holds(c, column));
+
+    /// <summary>
+    /// The aggregates inside <paramref name="part"/> that are over the rows of <paramref name="query"/>, in its subqueries too: an aggregate is of the innermost query that has a column
+    /// in it, or of the one it stands in where it has none (observed: <c>RefusedClauseObservationTests</c>).
+    /// </summary>
+    /// <param name="part">A part of the query that has been gone through.</param>
+    /// <param name="query">The query's scope.</param>
+    public IEnumerable<FunctionCall> AggregatesIn(TSqlFragment part, QueryScope query) => aggregates.Where(a => Holds(part, a.Call) && ReferenceEquals(Over(a.Call, a.Scope), query)).Select(a => a.Call);
+
+    /// <summary>
+    /// Whether an aggregate inside <paramref name="part"/> is refused for itself, or may be: one over a subquery (130), over columns of two queries (8124), or of a query around
+    /// this one, which not every clause may hold (147).
+    /// </summary>
+    /// <param name="part">A part of the query that has been gone through.</param>
+    /// <param name="query">The query's scope.</param>
+    public bool HasOddAggregate(TSqlFragment part, QueryScope query)
+    {
+        var around = new HashSet<QueryScope>(ReferenceEqualityComparer.Instance);
+        for (var scope = query.Parent; scope is not null; scope = scope.Parent)
+            around.Add(scope);
+        return aggregates.Any(a => Holds(part, a.Call)
+            && (Over(a.Call, a.Scope) is not { } of || around.Contains(of) || Parts.Of(a.Call).Subqueries.Count > 0 || !In(a.Call).All(r => SourceOf(r.To) is { } source && of.Sources.Contains(source))));
+    }
+
+    private QueryScope? Over(FunctionCall call, QueryScope stands)
+    {
+        var sources = In(call).Select(r => SourceOf(r.To)).ToList();
+        if (sources.Count == 0)
+            return stands;
+        for (var scope = stands; scope is not null && !sources.Contains(null); scope = scope.Parent)
+        {
+            if (scope.Sources.Any(sources.Contains))
+                return scope;
+        }
+
+        return null;
+    }
+
+    private static bool Holds(TSqlFragment outer, TSqlFragment inner) => inner.StartOffset >= outer.StartOffset && inner.StartOffset < outer.StartOffset + outer.FragmentLength;
+
+    /// <summary>Whether two names are of one column of one source.</summary>
+    /// <param name="one">What one binds to.</param>
+    /// <param name="other">What the other does.</param>
+    public static bool Same(Resolution one, Resolution other) => (one, other) switch
+    {
+        (TableColumn a, TableColumn b) => ReferenceEquals(a.Source, b.Source) && ReferenceEquals(a.Column, b.Column),
+        (RelationColumn a, RelationColumn b) => ReferenceEquals(a.Source, b.Source) && a.Ordinal == b.Ordinal,
+        _ => false,
+    };
+
+    /// <summary>The index of the first column read at <paramref name="offset"/> or after it.</summary>
+    private int From(int offset)
+    {
+        var (low, high) = (0, read.Count);
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (read[middle].Column.StartOffset < offset)
+                low = middle + 1;
+            else
+                high = middle;
+        }
+
+        return low;
+    }
+
+    /// <summary>The source of a query a column is read from, or null where that isn't sure.</summary>
+    /// <param name="column">What the column binds to.</param>
+    public static BoundSource? SourceOf(Resolution column) => column switch
+    {
+        TableColumn { Source: var source } => source,
+        RelationColumn { Source: var source, Ordinal: >= 0 } => source,
+        _ => null,
+    };
+}

@@ -2,6 +2,9 @@
 
 **Date:** 15 Dec 2026
 
+**Amended by** [decision 0255](0255-what-a-script-renames-is-doubted-not-followed.md): a database script's own renames and transfers count too, and in a script or a deployment script so
+does an `sp_rename` whose arguments are variables.
+
 **Decision.** A statement that may make a project's definitions untrue counts wherever the project writes it: in a body, a query file or
 a deployment script, and in dynamic SQL whose text is all literals, which is parsed and read as the statements it runs, its names the
 caller's. Such statements are those that drop, create, transfer or rename an object or a type, disable or drop a key or a check, or load
@@ -23,6 +26,81 @@ in an application's database: a body that builds the name of a table it then dro
   rename falls back to `dbo`. So it may be in any schema, and is counted in each.
 - A database script's own top-level statements are the deployment, not something that runs later: its `DROP … ; CREATE` and its stub made by
   `EXEC` and then altered record nothing.
+- **What such a script does to another definition by its plain name (added 26 Dec 2026)** counts in two cases that its own `ALTER` or `DROP` doesn't cover.
+  - *A string that it runs* and that alters or drops a view, a function or a procedure, or makes a trigger. A string that only creates one is a stub, or is refused.
+  - *A name that passes to another object:* tables, views, synonyms, procedures, functions and sequences share one set of names, so after `DROP VIEW dbo.stock` a `CREATE SYNONYM dbo.stock` reads another object without an error (observed:
+    A_name_that_a_script_gives_to_an_object_of_another_kind_reads_that_object). It takes a statement that takes the name away, by a drop, a rename or a transfer, and one that makes it again.
+
+  - *A name written without a schema* needs only one of the two. A procedure of `arch` that reads `stock` finds `arch.stock` before `dbo.stock`, so a `DROP SYNONYM arch.stock` leaves it
+    `dbo`'s, and a string that creates `arch.stock` takes it from `dbo`'s (observed: A_name_without_a_schema_reads_what_a_script_leaves_in_the_modules_own_schema).
+
+  A write through a name that a view may take is unknown where the project doesn't define that view, since the triggers of the tables underneath fire
+  (observed: A_write_to_a_name_that_a_script_gives_to_a_view_fires_the_triggers_underneath). A foreign key with an action counts wherever it is added, as a trigger does (observed: A_foreign_key_a_string_adds_fires_the_triggers_of_its_table).
+
+  Nothing that a script does before the definition in the same script counts, so a stub that an `ALTER` fills and a `DROP` before a `CREATE` cost nothing.
+- **Dynamic SQL that such a script runs itself (added 25 Dec 2026)** defines nothing, as above, but what it does to a table counts: a check
+  it turns off, a load past the checks, a key it drops, a column it alters. It never turns a check on again: the text may return
+  before it does, or run in another database, and so may the batch that runs it. Its text may be in quotation marks or brackets, which the
+  parser takes for a name, and an `INSERT … EXEC` runs it too. This costs a script that validates through a string what the check proves, a deployment script's
+  included, where it counted before. Write the `ALTER TABLE … WITH CHECK CHECK CONSTRAINT` in the script itself instead.
+- **A script's own statement turns a check on again only where it certainly runs, on the same database's table (added 25 Dec 2026).** So not after a `USE`, or a `SET` of an option
+  that may stop what follows (`NOEXEC`, `FMTONLY`, a `SHOWPLAN`), that comes between it and the `NOCHECK`; nor after a `RETURN`, `GOTO` or `THROW` between them in its own batch; nor before a `ROLLBACK`; nor in a
+  transaction begun between them that no statement of a batch's own commits; nor after one
+  begun in a loop, by a `WHILE` or a `GOTO` back, since each pass may begin another; nor in a loop that also turns `IMPLICIT_TRANSACTIONS` or `ANSI_DEFAULTS` on, wherever it does; nor after a string the script runs leaves a transaction open, or before one that rolls back; nor after such a `USE` or `SET` in a loop, though it is written before the `NOCHECK`; nor where the two name different databases, the one a procedure is called in included (`stock.sys.sp_executesql`).
+- **Nor does a validation count where a procedure or a trigger of the project may undo it without an error (added 26 Dec 2026).** One that leaves a
+  transaction open keeps the script's own statement from being committed, and one that rolls back takes away what isn't committed yet (observed:
+  A_procedure_or_a_trigger_can_undo_what_a_script_validated). Two questions are asked of the whole project: whether any of its modules may do the one, and whether any may do
+  the other. They are asked only where the script runs something that may lead to one:
+  - An `EXEC` may lead to a procedure that turns `IMPLICIT_TRANSACTIONS` or `ANSI_DEFAULTS` on. One that leaves its own `BEGIN TRAN` open, or fails before its
+    `COMMIT`, raises an error (266, or its own), and every script is assumed to deploy without one ([decision 0080](0080-the-last-definition-in-a-script-stands.md)).
+    So a `BEGIN TRAN` counts only where the `EXEC` is inside the script's `TRY`, which keeps the error from the caller.
+  - A write may fire a trigger on a table. The validation itself, an `ALTER TABLE`, may fire one on the database, so where the project has one that is always asked. A trigger
+    that leaves a transaction open raises nothing, so its `BEGIN TRAN` always counts. One kind may fire the other, so what a trigger may do is asked of both kinds, and
+    of every procedure where a trigger runs any.
+  - A `ROLLBACK` counts only from the validation to the script's own `COMMIT`.
+
+  No call is followed by its name: a synonym, a variable, a cascade, a view's `INSTEAD OF` trigger or a trigger inside a trigger can hide it, and each one missed would
+  be a wrong claim. That costs two scripts their claims though the procedure they run is harmless: one that runs it inside `TRY` before the validation, where any module begins a
+  transaction, and one that runs it before the `COMMIT` of the validation, where any rolls one back. To doubt every `EXEC` would cost the ordinary script, which loads the
+  rows through a procedure between the `NOCHECK` and the validation. SQL built at run time, as in `EXEC (@s)`, a module of another database, even one whose package the project references, a CLR module and one the project doesn't have are assumed
+  to do none of this, as above. A module or a string that doesn't parse does what its words say, and one encrypted in an extract may do anything.
+- **`sp_MSforeachtable` and `sp_MSforeachdb` (added 25 Dec 2026)** run each command written as a literal, and `?` in it, or the character
+  `@replacechar` gives, may be any table. They only ever weaken: a table that `@whereand` leaves out is not checked again.
+- **A name through a SQLCMD variable that nothing sets (added 25 Dec 2026)** may be any that the rest of it allows. `ALTER TABLE
+  [$(Schema)].stock` counts for every table called `stock`, `dbo.[$(Prefix)_stock]` for each of `dbo`'s whose name ends in `_stock`, and
+  `[$(Schema)].[$(Table)]` for them all. In a string, a name such as `$(Schema).stock` is read as if it were in brackets: the parser refuses it as
+  written, and a string that doesn't parse gets no message, as the same name in a statement of its own does (HAR1001). The alternative was to count it for every table whatever else is written, as a deployment script's is
+  ([HAR1021](../diagnostics/HAR1021.md)). That loses the claims of tables the statement can't be about. It takes the
+  value to be part of one name, as the README's assumption about a variable's value says. The one exception is `sp_rename` of a column or
+  an index with a variable in the last part of its name, as `'$(Column)'`, `'dbo.$(Column)'` or `'$(Table)price'`: the value may hold the
+  table's name too, so the rename counts for every table. In `'$(Database).dbo.$(Column)'` the schema is written, and it counts for that schema's.
+- **So may every other object's (added 26 Dec 2026).** `ALTER VIEW [$(Schema)].stock` may change `dbo.stock`, and `ALTER VIEW dbo.stock` a view the
+  project defines as `[$(Schema)].stock` (observed: A_statement_through_a_variable_changes_the_object_its_value_names). Two names written alike are
+  one object, so a project that writes one variable throughout loses nothing.
+  - A procedure, a function or a view is doubted by an `ALTER`, a `CREATE OR ALTER` or a `DROP` of its kind that may be about it. A `CREATE` alone isn't
+    counted: the server refuses it where the object is there. Nor is a `DROP` that its script runs before the object's own `CREATE`.
+  - A synonym, a sequence, a type or an XML schema collection is doubted where such statements may both take it away and make it again, by the rule above for a name with its schema.
+  - A trigger is on each table or view that its own may be, and a foreign key that changes rows is between each two tables that its own may be. A table that only a string makes is one of them
+    (observed: A_trigger_through_a_variable_may_be_on_a_table_that_only_a_string_makes). A `DROP TRIGGER` never counts,
+    since it would only claim more.
+  - An argument of `sp_rename` may be written as a name, `[dbo.stock]` or `"dbo.stock"`, whose text is the name it means (observed: A_rename_s_arguments_may_be_written_as_names).
+  - A view made as `[$(Schema)].stock` may be in the schema of a procedure that reads `stock`, and so be what it reads in place of `dbo.stock`.
+  - A write through a synonym that may be made again may fire the triggers of the table it is then for.
+  - An object, a check, a key or a column that `sp_rename` names through a variable may be any that the name allows, with the variable in brackets or without them.
+
+  The reason names the statement and says that a variable is in one of the two names. The alternative was to say so with a new diagnostic. HAR2003 already says
+  that the definition which applies isn't known, and the fix, to give the variable a value or write the name, is in its page.
+- **A table that a statement needs and the project doesn't define (added 27 Dec 2026)** is in the database all the same. `ALTER TABLE arch.stock`,
+  an index or a trigger on it, a foreign key that references it, and a view or an inline function that reads it each fail without it. So `stock` in a module of `arch` means it, not `dbo.stock`, and what reads it is unknown
+  (observed: A_name_without_a_schema_is_the_table_that_another_statement_needs). A `DROP TABLE` doesn't count: with `IF EXISTS` it runs without the table.
+  Nor do the other statements that fail without it: `ALTER INDEX`, `DROP INDEX`, `CREATE STATISTICS`, `TRUNCATE TABLE`, `DISABLE TRIGGER`, `GRANT`, a script's own `INSERT`, `sp_rename` of a column and
+  `sp_addextendedproperty`. The README lists what counts. The alternative was to say in the README
+  that a project defines each table it has. Here the project itself shows that it doesn't. Where nothing shows it, the name is still taken for `dbo`'s, and the README says so.
+- **A string with a SQLCMD variable where no name can go (added 26 Dec 2026)** is read with the variable as a number: `EXEC ('ALTER TABLE dbo.stock NOCHECK CONSTRAINT ALL; SET
+  ROWCOUNT $(Rows)')` turns the checks off whatever `Rows` is. One that no such reading makes parse (`SET $(Option) ON`) does something unknown to
+  every object and type it names, in a string that it holds too (`EXEC (''ALTER VIEW dbo.stock …'')`, `sp_rename ''dbo.stock''`), as a deployment script that can't be read does, and may create a trigger if it says `TRIGGER`. Either may also add a foreign key with an action between two tables it names, if it says `REFERENCES`, and give a name that is written to a view or a synonym of a table with a trigger, if it says `VIEW`, `SYNONYM`, `sp_rename` or `TRANSFER` (observed: A_string_that_can_t_be_read_may_add_a_foreign_key_with_an_action). Both were passed over
+  before, though the server runs them (observed: A_string_with_a_variable_where_no_name_can_go_runs). A variable that is a whole part of a name there may be any of them, a schema's as in `$(Schema).stock` too, since a table can stand before the dot (`DROP INDEX $(Table).ix`). A string that is a variable alone, `EXEC ('$(Command)')`, names
+  nothing and is assumed to do nothing that a claim rests on, as `EXEC (@s)` is. One that doesn't parse and has no variable is refused by the server whole (observed: A_string_that_can_t_be_parsed_is_refused_whole).
 - A deployment script that can't be read may hold any of these and any trigger; it counts as a trigger only where it may say `TRIGGER`,
   for the same reason as above: only DDL built at run time could create one without the word.
 - A test framework that fakes a table at run time, as tSQLt's FakeTable does with a renamed table and a copy with nullable columns and no
@@ -40,5 +118,6 @@ in an application's database: a body that builds the name of a table it then dro
 - *Doubt every name, with or without a schema, wherever a body builds dynamic SQL.* It would catch the faked table, and leave every claim
   that rests on a definition unknown in any project that holds a test framework or a maintenance tool.
 
-**In the code:** `WeakeningStatements`, the one walk that reads these statements; `NameChanges`; `LiteralDynamicSql`; `NameChange`;
-`ChangedName`; `UnreadTriggers`.
+**In the code:** `WeakeningStatements`, the one walk that reads these statements; `NameChanges`; `LiteralDynamicSql`;
+`ForEachCommands`; `ModuleTransactions`; `WrittenName`; `VariableNames`; `NameChange`; `NeededTables`;
+`ChangedName`; `UnreadScript`.

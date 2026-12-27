@@ -43,6 +43,6 @@ internal static class RepeatedRows
     };
 
     private static string Message(string why) =>
-        $"The query looks up one row by its key and may return it twice: {why}, which meets a row again when another session moves it. So it is typed as returning any number of rows. "
+        $"The query looks up one row by its key and may return two: {why}, which finds a second when another session moves the row or gives its key to another. So it is typed as returning any number of rows. "
         + "SELECT TOP (1) returns one at most. So does WITH (HOLDLOCK) on the table looked up, which keeps other sessions from changing any row the scan read until the transaction ends.";
 }

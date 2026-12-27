@@ -2,6 +2,7 @@ using Haruspex.Config;
 using Haruspex.Diagnostics;
 using Haruspex.Emit.Mssql;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 
 namespace Haruspex.Cli;
 
@@ -19,11 +20,12 @@ internal static class BaselineCheck
         var application = baseline.Document;
         var database = module.Database;
         var notChecked = NotChecked(application, database, baseline.IsIr);
-        var findings = IrFit.Of(application, database, new IrFitOptions { StrictObjects = module.Config.Objects == ObjectsPolicy.Strict, Content = true, BaselineInferred = !baseline.IsIr })
+        var findings = IrFit.Of(application, database, new IrFitOptions { StrictObjects = module.Config.Objects == ObjectsPolicy.Strict, Content = true, BaselineInferred = !baseline.IsIr, CodePage = CollationCatalogue.CodePage })
             .Where(f => !notChecked.ContainsKey(f.Change.Object));
         return
         [
-            .. findings.Select(f => Said(module, f)),
+            // An OUTPUT parameter's type is judged as it goes and as it comes back, which would say the same twice.
+            .. findings.Select(f => ChangedByScript(module, application, f) ?? Said(module, f)).Distinct(),
             .. Shapes(module, application, database, baseline),
             .. notChecked.Select(u => At(module, database.Objects.FirstOrDefault(o => o.Id == u.Key), CliCodes.QueryTextUnchecked, u.Value)),
         ];
@@ -60,6 +62,39 @@ internal static class BaselineCheck
         return notChecked;
     }
 
+    /// <summary>What a refusal says where a script changes the procedure, by which the report's closing line knows that it isn't a change to ship in two steps.</summary>
+    internal const string NotShown = "so the procedure can't be shown to take what the application already running sends.";
+
+    /// <summary>
+    /// The refusal of a parameter whose type either database leaves unknown, since a script there changes the procedure after its <c>CREATE</c>; null for any
+    /// other finding. It isn't a change to ship in two steps: the release writes it into the <c>CREATE</c>, or has nothing to write where only the baseline's script makes it.
+    /// Why: docs/decisions/0261-a-changed-procedure-s-parameters-have-no-type.md.
+    /// </summary>
+    private static Diagnostic? ChangedByScript(EmittedModule module, IrDocument application, IrFitFinding finding)
+    {
+        if (finding is not { Verdict: IrFitVerdict.Refused, Change: { Kind: IrChangeKind.TypeChanged or IrChangeKind.TableTypeChanged or IrChangeKind.BecameUnknown, Object: var id, Path: var path } })
+            return null;
+
+        var said = (Changed(application), Changed(module.Database)) switch
+        {
+            (null, null) => null,
+            ({ } was, null) => $"its type isn't known in the baseline, since a script there changes the procedure after its CREATE ({was}), {NotShown} "
+                + "The release has no such change, so there is nothing to write or to ship first: this ends once this release is the baseline. Until then, the check passes without the procedure in the selection.",
+            (null, { } now) => $"its type isn't known in the release, since a script there changes the procedure after its CREATE ({now}), {NotShown} "
+                + "Write the change into the procedure's CREATE, and the type is compared with the baseline's.",
+            ({ } was, { } now) => $"its type isn't known in the baseline or in the release, since a script of each changes the procedure after its CREATE (the baseline: {was}; the release: {now}), {NotShown} "
+                + "Write the change into the procedure's CREATE, and this ends once that release is the baseline. Until then, the check passes without the procedure in the selection.",
+        };
+        return said is null ? null : At(module, module.Database.Objects.FirstOrDefault(o => o.Id == id), CliCodes.BaselineRefused, $"{id} {path}: {said}");
+
+        // What changes the procedure in one of the two, where that is why it doesn't know the parameter's type.
+        string? Changed(IrDocument document) =>
+            document.Objects.FirstOrDefault(o => o.Id == id)?.Parameters.FirstOrDefault(p => IrPath.Render([new IrPathKey("parameters"), new IrPathKey(p.Name)]) == path)
+                is { Type: IrUnknownType { Reason: IrUnknownReason.Redefined } } parameter
+                ? document.Unknowns.FirstOrDefault(u => u.Object == id && u.Path == $"parameters.{parameter.Name}")?.Detail.TrimEnd('.') ?? "it doesn't say which"
+                : null;
+    }
+
     /// <summary>A finding as a diagnostic at its procedure: an error for a change the application would fail on, a warning for one it sets aside.</summary>
     private static Diagnostic Said(EmittedModule module, IrFitFinding finding)
     {
@@ -71,6 +106,9 @@ internal static class BaselineCheck
                 : "Nothing fails: the application already running sends it until it is redeployed";
             return At(module, obj, CliCodes.BaselineContentNotRefused, $"{finding.Change}, and {finding.Why}. {then}.");
         }
+
+        if (finding.Verdict == IrFitVerdict.Ignored && finding.Change.Kind == IrChangeKind.CollationChanged)
+            return At(module, obj, CliCodes.BaselineContentNotRefused, $"{finding.Change}, and {finding.Why}. It isn't refused: make sure the database keeps what the application already running sends.");
 
         return finding.Verdict == IrFitVerdict.Refused
             ? At(module, obj, CliCodes.BaselineRefused, $"{finding.Change}, and {finding.Why}. The application already running, built against the baseline, would fail: ship a change it can take first, and this one once it is redeployed.{ExplainPointer.Of(module, finding.Change)}")
@@ -118,22 +156,46 @@ internal static class BaselineCheck
 
     /// <summary>
     /// The procedures a fit says less of than it seems to: each reads the JSON of a parameter in both documents, and its own script changed between them.
-    /// The IR holds what a key of that JSON takes and not which SQL type reads it, so one now read into a coarser date or a shorter binary is no change
-    /// to it (docs/decisions/0241-a-type-fits-only-where-the-server-keeps-every-value.md). A script is compared by the hash both sources give; where one gives none, as a package does, whether
-    /// it changed isn't known, and the procedure is among them. One that only passes the JSON on to a procedure that changed isn't found.
+    /// <c>generate</c> doesn't compare the types that read a key, so it names each. <c>check</c> does (<paramref name="judged"/>), and names one only where the
+    /// IR doesn't hold all that reads the JSON: a value of <c>JSON_VALUE</c> or of <c>OPENJSON</c> with no <c>WITH</c> is converted after it is read, declared
+    /// content lists no reads, and neither do the items of an array (docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md). A script is compared by the hash
+    /// both sources give; where one gives none, as a package does, whether it changed isn't known, and the procedure is among them. One that only passes the JSON on to a
+    /// procedure that changed isn't found.
     /// </summary>
-    public static IReadOnlyList<string> JsonNotCompared(IrDocument application, IrDocument database)
+    public static IReadOnlyList<string> JsonNotCompared(IrDocument application, IrDocument database, bool judged)
     {
         var known = application.Objects.ToDictionary(o => o.Id, StringComparer.Ordinal);
+        var (before, after) = (IrTypeGraph.Of(application), IrTypeGraph.Of(database));
         return [.. database.Objects
             .Where(o => known.TryGetValue(o.Id, out var was) && !Unchanged(was, o)
-                && o.Parameters.Any(p => p.JsonContent is not null && was.Parameters.Any(q => q.Name == p.Name && q.JsonContent is not null)))
+                && o.Parameters.Any(p => p.JsonContent is not null && was.Parameters.Any(q => q.Name == p.Name && q.JsonContent is not null
+                    && !(judged && ReadByColumnsAlone(application, before, q) && ReadByColumnsAlone(database, after, p)))))
             .Select(o => o.Id)
             .Order(StringComparer.Ordinal)];
 
-        bool Unchanged(IrObject was, IrObject now) => Script(application, was) is { } before && before == Script(database, now);
+        bool Unchanged(IrObject was, IrObject now) => Script(application, was) is { } old && old == Script(database, now);
 
         static string? Script(IrDocument document, IrObject obj) => SourceLocation.TryParse(obj.At, out var at) ? document.Source.Files.GetValueOrDefault(at.File) : null;
+    }
+
+    /// <summary>Whether every value a procedure reads of a parameter's JSON is read by a <c>WITH</c> column of a type the IR gives.</summary>
+    private static bool ReadByColumnsAlone(IrDocument document, IrTypeGraph graph, IrParameter parameter)
+    {
+        if (parameter.Content is not null || parameter.JsonContent is not { } content)
+            return false;
+        return !Values(content).Any()
+            && graph.ReachableFrom([content]).SelectMany(name => document.Types[name].Fields).All(f => f.Reads.Count > 0
+                ? f.Reads.All(r => r is { By: IrKeyReadBy.WithColumn, Type: not null })
+                : !Values(f.Type).Any());
+
+        // What is read as a value, or kept as JSON, at a type itself and not under a key of its own.
+        static IEnumerable<IrType> Values(IrType type) => type switch
+        {
+            IrRef => [],
+            IrUnion union => union.Variants.SelectMany(Values),
+            IrArray array => Values(array.Items),
+            _ => [type],
+        };
     }
 
     /// <summary>A diagnostic at the object's place in the SQL, under the folder it was read from; with no place when there is none.</summary>

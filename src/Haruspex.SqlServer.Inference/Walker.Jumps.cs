@@ -12,13 +12,10 @@ internal sealed partial class Walker
     private BodyLabels labels = BodyLabels.None;
 
     /// <summary>
-    /// For each label a GOTO jumps forward to, the states it jumps with, joined, until the walk reaches the label. A label is
-    /// matched ignoring case, as the server matches it on a database of any collation (observed:
-    /// A_goto_jumps_forward_or_back_out_of_blocks_and_into_them_but_not_into_try). It follows the server's collation, so on a
-    /// server whose collation is case-sensitive two labels may differ only in case: a GOTO that names either is not followed
-    /// (<see cref="BodyLabels.Unfollowed"/>).
+    /// For each label a GOTO jumps forward to, the states it jumps with, joined, until the walk reaches the label. A GOTO that may
+    /// name either of two labels, by how the server's collation compares names, is not followed (<see cref="BodyLabels.Unfollowed"/>).
     /// </summary>
-    private readonly Dictionary<string, FlowState> jumps = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<LabelStatement, FlowState> jumps = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// <c>GOTO</c>: no path goes on to the next statement, and the state it jumps with joins the paths at its label. Only a jump
@@ -36,14 +33,14 @@ internal sealed partial class Walker
             return Outcome.Ends;
         }
 
-        var name = jump.LabelName.Value;
-        jumps[name] = FlowState.Join(state, jumps.GetValueOrDefault(name), at);
+        if (labels.Of(jump) is { } label)
+            jumps[label] = FlowState.Join(state, jumps.GetValueOrDefault(label), at);
         return Outcome.Ends;
     }
 
     /// <summary>The state at a label: the one from the statement before it joined with those that jumped to it.</summary>
     private FlowState? Landed(LabelStatement label, FlowState? state) =>
-        jumps.Remove(BodyLabels.Name(label), out var jumped) ? FlowState.Join(state, jumped, At(label)) : state;
+        jumps.Remove(label, out var jumped) ? FlowState.Join(state, jumped, At(label)) : state;
 
     /// <summary>
     /// <c>EXECUTE AS</c>: the statements after it run with another user's permissions until <c>REVERT</c> or the procedure

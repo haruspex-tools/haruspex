@@ -151,6 +151,27 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
     }
 
     /// <summary>
+    /// Whether an <c>UPDATE</c>'s or <c>DELETE</c>'s target is surely a source of its own FROM, by its alias, or by its own name where it has none
+    /// (<c>DELETE t FROM s.t</c>), and so names no other object. A source with an alias is not known by its own name, and one in a derived
+    /// table, a CTE, what an <c>APPLY</c> reads or a subquery is out of the target's reach: the server then looks for an object of the name (observed:
+    /// A_target_that_is_an_alias_of_its_from_names_no_table, A_target_that_is_a_source_s_own_name_is_that_source,
+    /// An_alias_out_of_a_target_s_reach_leaves_it_a_table_not_there).
+    /// </summary>
+    /// <param name="from">The write's FROM, if it has one.</param>
+    /// <param name="target">The target as written.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static bool IsSourceOf(FromClause? from, TableReference target, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        return target is NamedTableReference { SchemaObject: { Identifiers.Count: 1, BaseIdentifier.Value: var one } }
+            && Sources(from?.TableReferences ?? []).Any(s => Known(s) is { } known && names.Compare(known, one) == NameMatch.Same);
+
+        // A function's call is known by the function's name too.
+        static string? Known(TableReferenceWithAlias source) =>
+            Alias(source) ?? (source as SchemaObjectFunctionTableReference)?.SchemaObject.BaseIdentifier.Value;
+    }
+
+    /// <summary>
     /// The body's own table a reference names directly as a table, as written: <c>#t</c> (not a global <c>##t</c>) or
     /// <c>@t</c>, a name of one part; null for any other. <c>OUTPUT … INTO</c> names its table so.
     /// </summary>
@@ -165,6 +186,27 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
         VariableTableReference { Variable.Name: var name } => new LocalName(name),
         _ => null,
     };
+
+    /// <summary>
+    /// The one source a write's target is: that of its <c>FROM</c> it is the alias of, or the target itself; null where the database's collation only may take the
+    /// name for an alias, or takes it for two.
+    /// </summary>
+    /// <param name="target">The target as written.</param>
+    /// <param name="from">The write's FROM, if it has one.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static TableReference? Source(TableReference target, FromClause? from, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        if (from is null || target is not NamedTableReference { SchemaObject: { SchemaIdentifier: null, DatabaseIdentifier: null, ServerIdentifier: null, BaseIdentifier.Value: var one } })
+            return target;
+        var sources = Sources(from.TableReferences).Select(s => (Source: s, Match: Alias(s) is { } alias ? names.Compare(alias, one) : NameMatch.Different)).Where(s => s.Match != NameMatch.Different).ToList();
+        return sources switch
+        {
+            [] => target,
+            [(var only, NameMatch.Same)] => only,
+            _ => null,
+        };
+    }
 
     /// <summary>The name a source's columns are qualified by: its alias, or its own name without one.</summary>
     public static string? Alias(TableReferenceWithAlias source) =>

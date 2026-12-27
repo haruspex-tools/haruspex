@@ -75,7 +75,7 @@ public partial class StatementFlowTests
 
     [Theory]
     [InlineData("again:\nSET @x = @x - 1;\nIF @x > 0 GOTO again;", "GOTO again jumps back, making a loop, which is not followed")]
-    [InlineData("GOTO nowhere;", "GOTO nowhere names 0 labels of the body, not one")]
+    [InlineData("GOTO nowhere;", "GOTO nowhere names no label of the body")]
     [InlineData("GOTO inside;\nIF @x = 1 BEGIN inside: SET @x = 2; END", "GOTO inside jumps into a block it is not in, which is not followed")]
     [InlineData("GOTO inside;\nBEGIN TRY inside: SET @x = 2; END TRY BEGIN CATCH END CATCH", "GOTO inside jumps into a block it is not in, which is not followed")]
     [InlineData("GOTO inside;\nWHILE @x > 0 BEGIN inside: SET @x = @x - 1; END", "GOTO inside jumps into a block it is not in, which is not followed")]
@@ -410,8 +410,8 @@ public partial class StatementFlowTests
             ("p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT t.id FROM dbo.t AS t;"),
         ];
 
-        Assert.Equal(IrUnknownReason.UnsupportedSource, Assert.Single(InferProcedure.Infer("dbo.make", files).Unknowns).Reason);
-        Assert.Equal(IrUnknownReason.UnsupportedSource, Assert.Single(InferProcedure.Infer("dbo.p", files).Unknowns).Reason);
+        Assert.Equal(IrUnknownReason.Redefined, Assert.Single(InferProcedure.Infer("dbo.make", files).Unknowns).Reason);
+        Assert.Equal(IrUnknownReason.Redefined, Assert.Single(InferProcedure.Infer("dbo.p", files).Unknowns).Reason);
     }
 
     [Theory]

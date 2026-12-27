@@ -26,7 +26,7 @@ internal static class SchemaCreations
     /// <summary>The schemas created in dynamic SQL, which <c>CREATE SCHEMA</c> needs anywhere but alone in a batch (111, 156), and as no other user.</summary>
     private static IEnumerable<string> Of(IList<TSqlStatement> statements) =>
         statements.Where(s => s is ExecuteStatement { ExecuteSpecification.ExecuteContext: null })
-            .Select(s => LiteralDynamicSql.Batch(s) is { Batches: [{ Statements: [CreateSchemaStatement created] }] } ? Created(created) : null)
+            .Select(s => LiteralDynamicSql.Batch(s, surely: true) is { Batches: [{ Statements: [CreateSchemaStatement created] }] } ? Created(created) : null)
             .OfType<string>();
 
     private static string? Created(CreateSchemaStatement statement) =>

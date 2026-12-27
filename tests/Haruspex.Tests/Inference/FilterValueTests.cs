@@ -138,7 +138,7 @@ public class FilterValueTests
     [InlineData("status", "WHERE o.status <> 'open'")]
     [InlineData("status", "WHERE o.status NOT IN ('open', 'shut')")]
     [InlineData("status", "WHERE NOT (o.status = 'open')")]
-    [InlineData("status", "WHERE o.status = o.state")]
+    [InlineData("status", "WHERE o.status = o.state COLLATE Latin1_General_BIN2")]
     [InlineData("status", "WHERE o.status = 'open' OR o.qty = 1")]
     [InlineData("status", "WHERE o.status LIKE 'open'")]
     [InlineData("status", "WHERE UPPER(o.status) = 'OPEN'")]

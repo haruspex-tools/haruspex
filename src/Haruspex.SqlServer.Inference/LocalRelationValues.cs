@@ -1,5 +1,6 @@
 using Haruspex.Collections;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference;
 
@@ -19,6 +20,12 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     public IrCardinality Rows { get; init; } = IrCardinality.Many;
 
     /// <summary>
+    /// Where the columns aren't known, the masked column one of them may be, or be computed from, as <see cref="Value.MaskedBy"/> names it; null
+    /// where none may.
+    /// </summary>
+    public string? MaskedBy { get; init; }
+
+    /// <summary>
     /// Whether it always has a row: a query of exactly one row, or a VALUES list. On an OUTER APPLY's right side it is never
     /// null-extended (observed: An_ungrouped_aggregate_applied_gives_one_row_for_every_outer_row).
     /// </summary>
@@ -29,9 +36,6 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     /// (<see cref="Row.CommittedRows"/>), or a temporary table or table variable holds where it is read (<see cref="HeldRows"/>), for the warning HAR2111 alone: no claim rests on it.
     /// </summary>
     public IrCardinality CommittedRows { get; init; } = IrCardinality.Many;
-
-    /// <summary>The keys that pass out of the query of a derived table, CTE, view or inline function (<see cref="Row.CommittedKeys"/>), for that warning alone.</summary>
-    public EquatableArray<RelationKey> CommittedKeys { get; init; } = [];
 
     /// <summary>How many rows it would have if the server sought every key (<see cref="Row.SoughtRows"/>), for the note HAR2112 alone.</summary>
     public IrCardinality SoughtRows { get; init; } = IrCardinality.Many;
@@ -50,6 +54,16 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     public EquatableArray<RelationKey> SoughtKeys
     {
         get => field.Count == 0 ? Keys : field;
+        init;
+    } = [];
+
+    /// <summary>
+    /// The keys it would have were every row read committed too, for the warning HAR2111 alone: those that pass out of the query of a derived table, CTE, view or inline
+    /// function (<see cref="Row.CommittedKeys"/>), whatever <c>NOLOCK</c>, <c>AS OF</c> or a scan takes away; for any other, <see cref="SoughtKeys"/>.
+    /// </summary>
+    public EquatableArray<RelationKey> CommittedKeys
+    {
+        get => field.Count == 0 ? SoughtKeys : field;
         init;
     } = [];
 
@@ -73,6 +87,21 @@ internal sealed record LocalRelationValues(EquatableArray<string>? Names, Equata
     /// that a query reading it unchanged keeps it; null where the relation keeps none.
     /// </summary>
     public EquatableArray<string?>? Descriptions { get; init; }
+
+    /// <summary>
+    /// For each column, the width of a character of its string, by its collation (<c>Typer.CharacterWidths.cs</c>); null where
+    /// the relation doesn't say, and then none is known.
+    /// </summary>
+    public EquatableArray<CharacterWidths>? Widths { get; init; }
+
+    /// <summary>
+    /// For each column, whether nothing gives it a type (<see cref="RowColumn.IsUntyped"/>), which only a derived table's, a CTE's and a
+    /// VALUES list's is asked of; null where the relation doesn't say.
+    /// </summary>
+    public EquatableArray<bool>? Untyped { get; init; }
+
+    /// <summary>For each column, whether it is only NULL (<see cref="RowColumn.IsNullLiteral"/>); null where the relation says of none.</summary>
+    public EquatableArray<bool>? NullLiterals { get; init; }
 
     /// <summary>
     /// Its unique keys, which only a view (see <see cref="Typer"/>'s <c>ViewKeys</c>), a table variable (its <c>TableVariableValues</c>),

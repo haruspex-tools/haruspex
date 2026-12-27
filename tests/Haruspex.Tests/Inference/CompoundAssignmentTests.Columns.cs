@@ -312,13 +312,13 @@ public partial class CompoundAssignmentTests
     [Fact]
     public void A_procedure_setting_two_columns_that_may_be_one_is_not_taken_to_be_created()
     {
-        // A table variable's names are resolved at CREATE under the database's collation, which may take them for one: the
+        // A table variable's names are resolved at CREATE under the server's collation, which may take them for one: the
         // procedure may not be created, so its results are unknown.
         var doc = Procedure(new(AnsiWarnings: true), "DECLARE @t TABLE (r\u00e9sum\u00e9 int NULL, resume int NULL);\nSELECT 1 AS first;\nUPDATE @t SET r\u00e9sum\u00e9 = 1, resume = 2;");
 
         Assert.Null(doc.Objects[0].Results);
         var results = Assert.Single(doc.Unknowns, u => u.Path == "results");
-        Assert.Contains("may set one column, as the database's collation", results.Detail, StringComparison.Ordinal);
+        Assert.Contains("may set one column, as the server's collation", results.Detail, StringComparison.Ordinal);
         Assert.Contains("which SQL Server refuses (error 264), so the procedure cannot be created", results.Detail, StringComparison.Ordinal);
     }
 

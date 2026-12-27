@@ -21,6 +21,10 @@ internal sealed class KeyScans
     private readonly List<ViewText> views = [];
     private readonly List<(WrittenName On, ObjectName Policy)> policies = [];
 
+    /// <summary>What a package lists of a table it doesn't say, which may be any: the first index that would have one scanned, and the first policy.</summary>
+    private KeyScanCause? unplacedIndex;
+    private ObjectName? unplacedPolicy;
+
     /// <summary>Records what <paramref name="statement"/> makes, if it is one of these.</summary>
     /// <param name="statement">A statement at any depth of a script.</param>
     /// <param name="file">Its file.</param>
@@ -54,36 +58,56 @@ internal sealed class KeyScans
     }
 
     /// <summary>Records an index a package lists of a table or a view.</summary>
-    /// <param name="on">The table or view.</param>
+    /// <param name="on">The table or view; null where the package doesn't say, so that it may be any.</param>
     /// <param name="name">The index's name.</param>
     /// <param name="isClustered">Whether it is clustered.</param>
     /// <param name="isColumnstore">Whether it is a columnstore index.</param>
     /// <param name="isUnique">Whether it is unique.</param>
     /// <param name="at">Where it is listed.</param>
-    public void AddIndex(ObjectName on, string name, bool isClustered, bool isColumnstore, bool isUnique, SourceLocation at) =>
-        indexes.Add(new WrittenIndex(new WrittenName(on), name, isClustered, isColumnstore, isUnique, at));
+    public void AddIndex(ObjectName? on, string name, bool isClustered, bool isColumnstore, bool isUnique, SourceLocation at)
+    {
+        if (on is { } of)
+            indexes.Add(new WrittenIndex(new WrittenName(of), name, isClustered, isColumnstore, isUnique, at));
+        else if (isColumnstore)
+            unplacedIndex ??= new KeyScanCause(KeyScanKind.Columnstore, name);
+        else if (isClustered && isUnique)
+            unplacedIndex ??= new KeyScanCause(KeyScanKind.UnreadIndexedView, name);
+    }
 
     /// <summary>Records a table that a package's security policy filters.</summary>
-    /// <param name="on">The table.</param>
+    /// <param name="on">The table; null where the package doesn't say, so that it may be any.</param>
     /// <param name="policy">The policy.</param>
-    public void AddPolicy(ObjectName on, ObjectName policy) => policies.Add((new WrittenName(on), policy));
+    public void AddPolicy(ObjectName? on, ObjectName policy)
+    {
+        if (on is { } of)
+            policies.Add((new WrittenName(of), policy));
+        else
+            unplacedPolicy ??= policy;
+    }
 
     /// <summary>What gives each table its cause, its policy and which of its keys is clustered, from everything read.</summary>
+    /// <remarks>
+    /// A name written may be a table's that is spelt otherwise, where the database's collation takes the two for one, or isn't known to tell them apart (<see cref="ObjectsMeant"/>).
+    /// Every table it may be loses the claim. That the name is a table's, and so not that of a view the source doesn't define, is taken only from one that <c>Is</c> says it is.
+    /// </remarks>
+    /// <param name="meant">Which objects a written name may be.</param>
     /// <param name="tables">The tables the source defines.</param>
     /// <param name="otherTables">Tables that scripts make or change, which may have no definition.</param>
     /// <param name="definedViews">The views the source defines, with or without their text.</param>
-    public Func<Table, Table> Settle(IReadOnlyCollection<ObjectName> tables, IReadOnlyCollection<ObjectName> otherTables, IReadOnlyCollection<ObjectName> definedViews)
+    public Func<Table, Table> Settle(ObjectsMeant meant, IReadOnlyCollection<ObjectName> tables, IReadOnlyCollection<ObjectName> otherTables, IReadOnlyCollection<ObjectName> definedViews)
     {
-        ILookup<string, ObjectName> ByName(IEnumerable<ObjectName> names) => names.ToLookup(n => n.Name, NameComparison.Folded);
-        IEnumerable<ObjectName> Named(ILookup<string, ObjectName> names, WrittenName written) =>
-            DeploymentScripts.IsUnnamed(written.Name) ? names.SelectMany(n => n) : names[written.Name.Name].Where(written.MayBe);
+        Func<string, IEnumerable<ObjectName>> ByName(IReadOnlyCollection<ObjectName> names) => meant.ByName(names, n => n);
+        IEnumerable<ObjectName> Named(Func<string, IEnumerable<ObjectName>> names, WrittenName written) => names(written.Name.Name).Where(n => written.MayBe(n, meant));
+        bool Names(Func<string, IEnumerable<ObjectName>> names, WrittenName written) => Named(names, written).Any(n => written.Is(n, meant));
 
         var (known, changed, defined) = (ByName(tables), ByName(otherTables), ByName(definedViews));
         var (causes, clusteredCauses) = (new Dictionary<ObjectName, KeyScanCause>(), new Dictionary<ObjectName, KeyScanCause>());
-        KeyScanCause? everywhere = null;
+        var viewsNamed = meant.ByName(views, v => v.Name.Name);
+        var everywhere = unplacedIndex;
         foreach (var index in indexes)
         {
-            var reading = views.FindAll(v => index.On.MayBe(v.Name));
+            var reading = (DeploymentScripts.IsUnnamed(index.On.Name) ? views : viewsNamed(index.On.Name.Name)).Where(v => index.On.MayBe(v.Name, meant)).ToList();
+            var isRead = reading.Any(v => index.On.Is(v.Name.Name, meant));
             foreach (var view in reading)
             {
                 var cause = new KeyScanCause(KeyScanKind.IndexedView, view.Name.Name.ToString());
@@ -106,9 +130,9 @@ internal sealed class KeyScans
 
             // A view without its text, or an object the source doesn't define that is given what makes a view an indexed one: which tables it reads can't be told. One in
             // another database reads that database's tables.
-            var isTextless = reading.Count == 0 && Named(defined, index.On).Any();
+            var isTextless = !isRead && Named(defined, index.On).Any();
             var mayBeAView = index is { IsClustered: true, IsUnique: true, IsColumnstore: false, On.IsElsewhere: false }
-                && reading.Count == 0 && !Named(known, index.On).Any() && !Named(changed, index.On).Any();
+                && !isRead && !Names(known, index.On) && !Names(changed, index.On);
             if (isTextless || mayBeAView)
                 everywhere ??= new KeyScanCause(KeyScanKind.UnreadIndexedView, index.On.Name.ToString());
         }
@@ -119,7 +143,7 @@ internal sealed class KeyScans
         {
             KeyScan = causes.GetValueOrDefault(table.Name) ?? everywhere,
             ClusteredKeyScan = clusteredCauses.GetValueOrDefault(table.Name) ?? everywhere,
-            SecurityPolicy = filtered[table.Name].Select(p => (ObjectName?)p).FirstOrDefault(),
+            SecurityPolicy = filtered[table.Name].Select(p => (ObjectName?)p).FirstOrDefault() ?? unplacedPolicy,
 
             // Of two clustered indexes only one can stand, and a primary key that says neither is made nonclustered beside another, so a key counts as clustered only where it is the
             // one clustered index written (observed: A_primary_key_that_says_neither_is_clustered_unless_the_table_has_another_clustered_index).
@@ -171,11 +195,16 @@ internal sealed class KeyScans
         {
         }
 
-        public bool MayBe(ObjectName other) =>
-            DeploymentScripts.IsUnnamed(Name)
-            || (IsQualified ? Name == other : NameComparison.Folds(Name.Name, other.Name));
+        public bool MayBe(ObjectName other, ObjectsMeant meant) => DeploymentScripts.IsUnnamed(Name) || meant.May(Name, IsQualified, other);
 
-        public bool MayBe(WrittenName other) => MayBe(other.Name) || (!other.IsQualified && other.MayBe(Name));
+        public bool MayBe(WrittenName other, ObjectsMeant meant) => MayBe(other.Name, meant) || (!other.IsQualified && other.MayBe(Name, meant));
+
+        /// <summary>
+        /// Whether the name is taken for <paramref name="other"/>'s, or for that of an object of its name in another schema where this one is written without any. Two that differ
+        /// only in case are taken for one unless the collation is known to tell them apart (<see cref="Sources.WrittenName.Is"/>).
+        /// </summary>
+        public bool Is(ObjectName other, ObjectsMeant meant) => DeploymentScripts.IsUnnamed(Name)
+            || (Sources.WrittenName.Is(Name.Name, other.Name, meant.Names) && (!IsQualified || Sources.WrittenName.Is(Name.Schema, other.Schema, meant.Names)));
     }
 
     private sealed record WrittenIndex(WrittenName On, string Name, bool IsClustered, bool IsColumnstore, bool IsUnique, SourceLocation At);

@@ -20,7 +20,6 @@ public partial class RefusedObjectTests
     [InlineData("MERGE @t AS t USING (SELECT 1 AS k) AS s ON t.k = s.k WHEN NOT MATCHED THEN INSERT (i) VALUES (@g); SELECT 5 AS z", "the MERGE's value for i converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.")]
     [InlineData("DELETE FROM @t OUTPUT deleted.d INTO @t (i); SELECT 5 AS z", "the OUTPUT's value for i converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.")]
     [InlineData("RETURN @g", "RETURN @g converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.")]
-    [InlineData("SELECT dbo.half(@g) AS z", "dbo.half's argument @g for @x converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.")]
     [InlineData("SELECT h.z FROM dbo.halves(@d) AS h", "dbo.halves's argument @d for @x converts date to int implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; give it a value of a type that converts to int.")]
     [InlineData("SELECT ISNULL(@n, @g) AS z", "ISNULL(@n, @g) converts datetime to int implicitly, which SQL Server refuses (error 257), so the procedure cannot be created; convert the value to int with CAST or CONVERT.")]
     [InlineData("SELECT CASE WHEN @n = 1 THEN 1 ELSE @d END AS z", "CASE WHEN @n = 1 THEN 1 ELSE @d END converts int to date implicitly, which SQL Server refuses (error 206), so the procedure cannot be created; convert its values to one type.")]
@@ -103,6 +102,8 @@ public partial class RefusedObjectTests
     [InlineData("DECLARE @u TABLE (id int IDENTITY, i int); INSERT INTO @u (id, i) VALUES (1, @g)")]
     [InlineData("DECLARE @u TABLE (r rowversion, i int); INSERT INTO @u (r, i) VALUES (1, @g)")]
     [InlineData("SELECT dbo.half(@g, 1) AS z")]
+    // The function isn't surely created (decision 0260), and then the procedure is.
+    [InlineData("SELECT dbo.half(@g) AS z")]
     [InlineData("WITH c AS (SELECT 1 AS z UNION ALL SELECT @d FROM c) SELECT c.z FROM c")]
     public void A_conversion_after_another_error_isn_t_named_for_it(string body)
     {
@@ -115,7 +116,7 @@ public partial class RefusedObjectTests
     public void A_value_beside_one_whose_type_is_not_known_is_not_said_to_be_refused()
     {
         // The three may be of a type both the others convert to, as a datetime is.
-        var (outcome, _) = InKind("procedure", "", $"{Variables}SELECT COALESCE(1, @d, q.a) AS z FROM (SELECT NULL AS a) AS q", "Latin1_General_100_CI_AS", 170);
+        var (outcome, _) = InKind("procedure", "", $"{Variables}SELECT COALESCE(1, @d, PARSENAME(N'a', 1)) AS z", "Latin1_General_100_CI_AS", 170);
 
         Assert.Empty(Refusals(outcome));
     }
@@ -201,7 +202,7 @@ public partial class RefusedObjectTests
     }
 
     [Theory]
-    [InlineData("INSERT INTO @t (i, k, I) VALUES (1, 2, 3)", "the INSERT names the column I twice, which SQL Server refuses (error 264)")]
+    [InlineData("INSERT INTO @t (i, k, [i ]) VALUES (1, 2, 3)", "the INSERT names the column i  twice, which SQL Server refuses (error 264)")]
     [InlineData("INSERT INTO @t (i, i) SELECT @g, 1", "the INSERT's value for i converts datetime to int implicitly, which SQL Server refuses (error 257)")]
     [InlineData("INSERT INTO @t (i, i, k) VALUES (1, 2, @g)", "the INSERT names the column i twice, which SQL Server refuses (error 264)")]
     [InlineData("DELETE FROM @t OUTPUT 1, 2 INTO @t (i, i)", "the OUTPUT INTO names the column i twice, which SQL Server refuses (error 264)")]
@@ -253,12 +254,12 @@ public partial class RefusedObjectTests
     [InlineData("INSERT INTO #q (i, i) VALUES (1, 2)")]
     [InlineData("DELETE FROM #q OUTPUT 1, 2 INTO #q (i, i)")]
     [InlineData("MERGE #q AS t USING (SELECT 1 AS k) AS s ON t.i = s.k WHEN NOT MATCHED THEN INSERT (i, i) VALUES (1, 2);")]
-    public void A_temporary_table_s_column_named_twice_is_found_only_when_the_statement_runs_so_the_results_before_it_are_typed(string write)
+    public void A_temporary_table_s_column_named_twice_is_found_only_when_the_statement_runs_so_no_call_ends_well(string write)
     {
         var doc = InKind("procedure", "", $"CREATE TABLE #q (i int); SELECT 5 AS z; {write}", "Latin1_General_100_CI_AS", 170).Outcome.Expected();
 
         Assert.Empty(doc.Unknowns);
-        Assert.Single(IrNavigation.Results(doc));
+        Assert.Empty(IrNavigation.Results(doc));
     }
 
     [Theory]
@@ -271,12 +272,13 @@ public partial class RefusedObjectTests
     [InlineData("INSERT INTO @u (r\u00e9sum\u00e9, resume) VALUES (1, 2)", "the INSERT")]
     [InlineData("DELETE FROM @u OUTPUT 1, 2 INTO @u (r\u00e9sum\u00e9, resume)", "the OUTPUT INTO")]
     [InlineData("MERGE @u AS t USING (SELECT 1 AS k) AS s ON t.k = s.k WHEN NOT MATCHED THEN INSERT (r\u00e9sum\u00e9, resume) VALUES (1, 2);", "the MERGE's INSERT")]
-    public void Two_names_the_collation_may_take_for_one_leave_the_module_unknown_without_a_warning(string write, string what)
+    [InlineData("INSERT INTO @u (r\u00e9sum\u00e9, k, R\u00e9sum\u00e9) VALUES (1, 2, 3)", "the INSERT", "R\u00e9sum\u00e9")]
+    public void Two_names_the_collation_may_take_for_one_leave_the_module_unknown_without_a_warning(string write, string what, string second = "resume")
     {
         var (outcome, _) = InKind("procedure", "", $"DECLARE @u TABLE (k int, r\u00e9sum\u00e9 int, resume int); {write}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170);
         var doc = outcome.Expected();
 
         Assert.Empty(Refusals(outcome));
-        Assert.Contains($"{what} names r\u00e9sum\u00e9 and resume, which may be one column", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+        Assert.Contains($"{what} names r\u00e9sum\u00e9 and {second}, which may be one column, as the server's collation", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
     }
 }

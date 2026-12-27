@@ -1,5 +1,4 @@
 using Haruspex.Collections;
-using Haruspex.SqlServer.Model;
 
 namespace Haruspex.SqlServer.Semantics;
 
@@ -28,25 +27,10 @@ public abstract record RelationSymbol
 
     /// <summary>
     /// Its columns' names in order, or null when binding can't list them (a query whose <c>SELECT *</c> can't be expanded, a column
-    /// without a name, two of one name, a temporary table whose columns the walk doesn't know); then any column may be one
+    /// without a name, two of one name or that may be, a temporary table whose columns the walk doesn't know); then any column may be one
     /// of its.
     /// </summary>
     public EquatableArray<string>? Columns { get; }
-
-    /// <summary>The position of the column with this name, ignoring case and trailing spaces (<see cref="NameComparison.Folded"/>); -1 when there is none or the columns are not known.</summary>
-    /// <param name="column">The column's name.</param>
-    public int IndexOf(string column)
-    {
-        if (Columns is null)
-            return -1;
-        for (var i = 0; i < Columns.Count; i++)
-        {
-            if (NameComparison.Folds(Columns[i], column))
-                return i;
-        }
-
-        return -1;
-    }
 
     /// <summary>The relation's name.</summary>
     public sealed override string ToString() => Name;

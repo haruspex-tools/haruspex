@@ -25,9 +25,9 @@ The choice is made per kind of callee, by asking what a call can pass in that ch
 
 | Callee | Summarised | Keyed by | Why |
 |---|---|---|---|
-| View | once per document | the view, and whether it is read uncommitted | A view takes no arguments. Read uncommitted withdraws its keys' claims, so it is a second reading. |
-| Table-valued function | once per set of arguments | the function, the shape of each argument, and read uncommitted | An inline function is a view with parameters; what an argument is known to be (never null, a set of values) flows into its rows. |
-| Scalar function | once per document | the function, and read uncommitted | Its result must hold for every call, so each parameter is assumed nullable (unless `RETURNS NULL ON NULL INPUT` says the body never sees a null). |
+| View | once per document | the view, and how it is read: uncommitted, by a scan, `FOR SYSTEM_TIME` | A view takes no arguments. Each way of reading it withdraws claims, so each is another reading. |
+| Table-valued function | once per set of arguments | the function, the shape of each argument, and how it is read, as for a view | An inline function is a view with parameters; what an argument is known to be (never null, a set of values) flows into its rows. |
+| Scalar function | once per document | the function, and whether it is read uncommitted or by a scan | Its result must hold for every call, so each parameter is assumed nullable (unless `RETURNS NULL ON NULL INPUT` says the body never sees a null). |
 | Trigger | not as a shape | the write or the DDL statement that fires it | Two things matter: whether it may return a result set, which makes the procedure's results unknown, and whether it may change or roll back the procedure's temporary tables. |
 | Procedure | once per call context | the callee, the caller's temporary tables at the call, and flags such as read uncommitted | A callee reads and writes its caller's temporary tables, so the same procedure called from two places can return different shapes. |
 
@@ -176,7 +176,6 @@ export const SubcategoriesNodeSchema = z.object({
   /**
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain SubcategoriesNode children
    */
   get children() { return z.array(SubcategoriesNodeSchema).min(1).optional() },

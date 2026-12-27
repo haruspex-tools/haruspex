@@ -24,11 +24,11 @@ internal sealed partial class Typer
 
     /// <summary>
     /// Whether the server never folds <paramref name="expression"/> to a constant when it derives a type: a column of any
-    /// source (a derived table's literal column too), a variable or parameter, or a subquery (observed:
+    /// source (a derived table's literal column too, but not one that is only NULL), a variable or parameter, or a subquery (observed:
     /// <c>Only_expressions_over_literals_are_folded_when_a_type_is_derived</c>). Anything else may be.
     /// </summary>
-    private static bool NeverConstant(ScalarExpression expression) =>
-        Strip(expression) is ColumnReferenceExpression { ColumnType: ColumnType.Regular } or VariableReference or ScalarSubquery;
+    private bool NeverConstant(ScalarExpression expression) =>
+        Strip(expression) is ColumnReferenceExpression { ColumnType: ColumnType.Regular } or VariableReference or ScalarSubquery && !IsNullOrNullColumn(expression);
 
     /// <summary>
     /// Whether the server never folds <paramref name="condition"/> to TRUE or FALSE when it derives a type: a comparison,
@@ -37,7 +37,7 @@ internal sealed partial class Typer
     /// <c>A_condition_on_a_column_is_never_folded_but_one_with_a_constant_or_null_may_be</c>). A comparison with NULL, and
     /// <c>OR 1 = 1</c>, are folded.
     /// </summary>
-    private static bool NeverConstant(BooleanExpression condition) => condition switch
+    private bool NeverConstant(BooleanExpression condition) => condition switch
     {
         BooleanParenthesisExpression parenthesis => NeverConstant(parenthesis.Expression),
         BooleanNotExpression not => NeverConstant(not.Expression),
@@ -50,11 +50,11 @@ internal sealed partial class Typer
         _ => false,
     };
 
-    private static bool Operands(ScalarExpression first, ScalarExpression second) =>
+    private bool Operands(ScalarExpression first, ScalarExpression second) =>
         NotNullOperand(first) && NotNullOperand(second) && (NeverConstant(first) || NeverConstant(second));
 
     /// <summary>A value never constant, or a literal other than NULL: an operand that can't make a condition fold.</summary>
-    private static bool NotNullOperand(ScalarExpression expression) =>
+    private bool NotNullOperand(ScalarExpression expression) =>
         NeverConstant(expression) || (LiteralOf(expression) is ({ } literal, _) && literal is not NullLiteral);
 
     /// <summary>
@@ -62,7 +62,7 @@ internal sealed partial class Typer
     /// constant, so which result is taken is known only per row (observed:
     /// <c>Only_expressions_over_literals_are_folded_when_a_type_is_derived</c>; a later constant condition doesn't fold it).
     /// </summary>
-    private static bool NeverFoldsToOneResult(TSqlFragment at) => at switch
+    private bool NeverFoldsToOneResult(TSqlFragment at) => at switch
     {
         SearchedCaseExpression searched => NeverConstant(searched.WhenClauses[0].WhenExpression),
         SimpleCaseExpression simple => NeverConstant(simple.InputExpression),
@@ -108,7 +108,7 @@ internal sealed partial class Typer
     /// Whether <paramref name="expression"/> is a NULLIF over an integer literal that the server may fold in arithmetic but
     /// <see cref="Folded"/> can't work out: its second argument is not a literal or such a NULLIF, yet may be constant.
     /// </summary>
-    private static bool NullIfMayFold(ScalarExpression expression) =>
+    private bool NullIfMayFold(ScalarExpression expression) =>
         Strip(expression) is NullIfExpression nullIf && FoldedNullIfDigits(expression) is null && LiteralRooted(nullIf.FirstExpression)
         && !NeverConstant(nullIf.SecondExpression);
 
@@ -149,7 +149,10 @@ internal sealed partial class Typer
     private static bool IsMaxString(DataTypeReference type) =>
         type is SqlDataTypeReference { SqlDataTypeOption: SqlDataTypeOption.NVarChar or SqlDataTypeOption.VarChar, Parameters: [MaxLiteral] };
 
-    /// <summary><c>json_object</c> or <c>json_array</c>, not <c>RETURNING json</c>: JSON of type <c>nvarchar(max)</c>.</summary>
+    /// <summary>
+    /// <c>json_object</c> or <c>json_array</c>, not <c>RETURNING json</c>: JSON of type <c>nvarchar(max)</c>, but where a value given to it is
+    /// of the type <c>json</c> (<see cref="Value.IsTypeJson"/>), which the rules that ask this rule out first.
+    /// </summary>
     private static bool IsTextConstructor(FunctionCall call) =>
         call.CallTarget is null && call.ReturnType is not { Count: > 0 }
         && BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) is { } scalar
@@ -241,10 +244,10 @@ internal sealed partial class Typer
             : null;
     }
 
-    /// <summary>Whether <paramref name="result"/>, which is JSON or the NULL literal, may be JSON of a type shorter than <c>nvarchar(max)</c>.</summary>
+    /// <summary>Whether <paramref name="result"/>, which is JSON not of the type <c>json</c> or the NULL literal, may be JSON of a type shorter than <c>nvarchar(max)</c>.</summary>
     private bool MayBeShort(ScalarExpression result, ReadScope scope) =>
-        Strip(result) is not NullLiteral && !MaxJson(result, scope) && !IsJsonTyped(result, scope)
-        && !(LiveJsonType(result) is { IsMax: true } type && type.Type == BuiltInType.NVarChar);
+        !IsNullLiteral(result) && !MaxJson(result, scope)
+        && !(ConvertedTo(result) is { IsMax: true } type && type.Type == BuiltInType.NVarChar);
 
     /// <summary>
     /// Whether the plan never folds a CASE to one result: every condition compares a stored column with a literal other than NULL, or tests
@@ -412,9 +415,9 @@ internal sealed partial class Typer
     /// Whether the last result of a CASE, IIF or COALESCE is absent, NULL, a string literal or <c>json_query</c> of one, so
     /// that <c>json_object</c> nests it as text: where the last is JSON built here, it nests as JSON (observed for both).
     /// </summary>
-    private static bool LastResultConstant(ScalarExpression? last) => last is null || Strip(last) switch
+    private bool LastResultConstant(ScalarExpression? last) => last is null || IsNullLiteral(last) || Strip(last) switch
     {
-        NullLiteral or StringLiteral => true,
+        StringLiteral => true,
         FunctionCall { CallTarget: null, Parameters: [var inner], WithArrayWrapper: false } call =>
             BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) == ScalarFunctions.JsonQuery && LiteralOf(inner) is ({ } and StringLiteral, false),
         _ => false,

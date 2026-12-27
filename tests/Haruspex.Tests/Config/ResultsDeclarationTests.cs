@@ -394,7 +394,7 @@ public class ResultsDeclarationTests
 
         Assert.IsType<Succeeded<IrDocument>>(run.Applied);
         Assert.Equal(
-            ["haruspex.json: warning HAR4204: rpt.search: its result sets are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (procedures.sql:3:1) Declare them in haruspex.json under procedures[\"rpt.search\"].results, as \"none\" or a JSON Schema, or declare the results of the procedure that runs it."],
+            ["haruspex.json: warning HAR4204: rpt.search: its result sets are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (procedures.sql:3:1) Declare them in haruspex.json under procedures[\"rpt.search\"].results, as \"none\" or a JSON Schema."],
             run.Problems);
     }
 }

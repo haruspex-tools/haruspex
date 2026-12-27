@@ -98,6 +98,23 @@
               "at": "functions/line_count.sql:6:45",
               "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') reads JSON null as NULL."
             }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(20)",
+                "maxLength": {
+                  "value": 20,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(20)"
+                  }
+                }
+              },
+              "certain": true
+            }
           ]
         }
       ]
@@ -148,6 +165,23 @@
               "rule": "parameter",
               "at": "functions/line_count.sql:6:45",
               "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') reads JSON null as NULL."
+            }
+          ],
+          "reads": [
+            {
+              "by": "with-column",
+              "type": {
+                "kind": "string",
+                "sql": "varchar(20)",
+                "maxLength": {
+                  "value": 20,
+                  "unit": "bytes",
+                  "from": {
+                    "type": "varchar(20)"
+                  }
+                }
+              },
+              "certain": true
             }
           ]
         }

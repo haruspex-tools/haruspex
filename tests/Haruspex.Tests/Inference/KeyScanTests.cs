@@ -225,7 +225,7 @@ public class KeyScanTests
     public void The_note_names_what_has_the_table_scanned(string index, string why)
     {
         string? Note(string body) => InferProcedure.Inferred("dbo.p", [("tables.sql", Tables(index)), ("p.sql", $"CREATE PROCEDURE dbo.p @id int AS {body}")]).Diagnostics
-            .Where(d => d.Code.ToString() == "HAR2112" && d.At is SourceLocation { File: "p.sql" }).Select(d => d.Message.Split(": ")[1].Split(", which meets")[0]).SingleOrDefault();
+            .Where(d => d.Code.ToString() == "HAR2112" && d.At is SourceLocation { File: "p.sql" }).Select(d => d.Message.Split(": ")[1].Split(", which finds")[0]).SingleOrDefault();
 
         Assert.Equal(why, Note("SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.code = @id;"));
         Assert.Equal(Paired.Contains(index) ? why : null, Note("SELECT s.id, (SELECT 1) AS n FROM dbo.stock AS s WHERE s.id = @id;"));

@@ -30,6 +30,9 @@ public sealed record View(ObjectName Name, SourceSpan Span, EquatableArray<strin
     /// </summary>
     public bool IsEncrypted { get; init; }
 
+    /// <summary>What it was created <c>WITH</c>.</summary>
+    public ModuleOptions Options { get; init; }
+
     /// <summary>
     /// The second definition of a view that two scripts define (created in one and altered in another, or created in both), or
     /// the drop that may not run between two definitions in one script, so that which definition applies depends on an order

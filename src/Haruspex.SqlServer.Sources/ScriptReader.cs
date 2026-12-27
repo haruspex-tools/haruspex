@@ -13,9 +13,8 @@ namespace Haruspex.SqlServer.Sources;
 /// </summary>
 /// <remarks>
 /// Every other statement is passed over. Most cannot change a table's columns or a procedure's body (indexes, permissions,
-/// data). Those that can only do so through code that is not run here, such as <c>EXEC sp_rename</c> or dynamic SQL, are a
-/// known limit: a database project defines its objects declaratively, and such scripts belong in deployment, not in the
-/// project.
+/// data). What a script renames or moves is recorded beside this (<see cref="WeakeningStatements"/>). What its dynamic SQL does otherwise is
+/// a known limit: a database project defines its objects declaratively, and such scripts belong in deployment, not in the project.
 /// </remarks>
 /// <param name="file">The script's path relative to the folder, which every location in it names.</param>
 /// <param name="into">What the folder's scripts declare, which this script adds to.</param>
@@ -55,17 +54,24 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     /// Reads the script's statements, in order, and every statement at any depth that weakens a claim
     /// (<see cref="WeakeningStatements"/>).
     /// </summary>
-    public void Read(TSqlScript script)
+    public void Read(ParsedScript parsed)
     {
-        ArgumentNullException.ThrowIfNull(script);
-        WeakeningStatements.Read(script, file, into, deployment: false);
+        ArgumentNullException.ThrowIfNull(parsed);
+        var script = parsed.Script;
+        WeakeningStatements.Read(script, file, into, deployment: false, parsed.Counted);
         creations = new ScriptCreations(script);
         into.TakenAway.AddRange(creations.TakenAway);
         into.OtherNames.AddRange(creations.OtherNames);
         into.DroppedSchemas.AddRange(creations.DroppedSchemas);
         into.Schemas.AddRange(creations.Schemas.Select(s => new CreatedSchema(s, creations.IsGuarded ? file : null)));
-        foreach (var statement in script.Batches.SelectMany(b => b.Statements))
-            Read(statement);
+        foreach (var batch in script.Batches)
+        {
+            var before = ansiNullsOff;
+            foreach (var statement in batch.Statements)
+                Read(statement);
+            if (ansiNullsOff != before && parsed.Counted.Any(c => c.Holds(batch.StartOffset)))
+                ReadAgain(batch, before);
+        }
 
         // The script has run: what it leaves of each procedure, function and view is settled against the other scripts' later.
         into.Settle(procedures.Outcomes, into.Procedures, into.ProcedureChanges);
@@ -73,6 +79,25 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         into.Settle(views.Outcomes);
         SettleSynonyms();
     }
+
+    /// <summary>
+    /// Reports a table that a batch whose <c>GO</c> has a count creates before the <c>SET</c> that changes <c>ANSI_NULLS</c>: dropped and created again,
+    /// it has the other setting (observed: A_table_made_again_by_a_batch_run_twice_has_the_setting_the_first_pass_left), so which it is left with isn't said.
+    /// </summary>
+    private void ReadAgain(TSqlBatch batch, bool wasOff)
+    {
+        var table = batch.Statements.TakeWhile(s => !SetsAnsiNulls(s)).OfType<CreateTableStatement>().FirstOrDefault(t => !t.SchemaObjectName.BaseIdentifier.Value.StartsWith('#'));
+        if (table is not null)
+        {
+            into.Diagnostics.Add(new Diagnostic(
+                SourceCodes.ParseError,
+                $"{SyntaxReader.Name(table.SchemaObjectName)} is created with ANSI_NULLS {(wasOff ? "OFF" : "ON")} the first time the batch runs and {(wasOff ? "ON" : "OFF")} the next, since a SET after it changes that and the batch's GO has a count; so the script isn't read. Put the SET in a batch of its own.",
+                At(table)));
+        }
+    }
+
+    private static bool SetsAnsiNulls(TSqlStatement statement) =>
+        statement is PredicateSetStatement set && (set.Options & (SetOptions.AnsiNulls | SetOptions.AnsiDefaults)) != 0;
 
     /// <summary>
     /// What the script leaves of each synonym it names. One it creates is defined, and a second from another script is reported,
@@ -101,7 +126,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     {
         switch (statement)
         {
-            case PredicateSetStatement set when (set.Options & (SetOptions.AnsiNulls | SetOptions.AnsiDefaults)) != 0:
+            case PredicateSetStatement set when SetsAnsiNulls(set):
                 // ANSI_DEFAULTS ON sets ANSI_NULLS on, and OFF off, as SET ANSI_NULLS does.
                 ansiNullsOff = !set.IsOn;
                 break;
@@ -167,17 +192,21 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             case CreateProcedureStatement or CreateOrAlterProcedureStatement:
                 var procedure = ModuleReader.Procedure((ProcedureStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff };
                 procedures.Create(procedure.Name, procedure, At(statement), statement is CreateOrAlterProcedureStatement);
+                if (statement is CreateOrAlterProcedureStatement)
+                    into.CreatedOrAltered.Add(Changed(procedure.Name, RedefiningStatement.CreateOrAlterProcedure, statement));
                 break;
             case AlterProcedureStatement alter:
                 var altered = ModuleReader.Procedure(alter, file) with { AnsiNullsOff = ansiNullsOff };
                 procedures.Alter(altered.Name, altered, At(alter), Changed(altered.Name, RedefiningStatement.AlterProcedure, alter));
                 break;
             case CreateFunctionStatement or CreateOrAlterFunctionStatement:
-                var function = ModuleReader.Function((FunctionStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff };
+                var function = ModuleReader.Function((FunctionStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff, MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true };
                 functions.Create(function.Name, function, At(statement), statement is CreateOrAlterFunctionStatement);
+                if (statement is CreateOrAlterFunctionStatement)
+                    into.CreatedOrAltered.Add(Changed(function.Name, RedefiningStatement.CreateOrAlterFunction, statement));
                 break;
             case AlterFunctionStatement alter:
-                var alteredFunction = ModuleReader.Function(alter, file) with { AnsiNullsOff = ansiNullsOff };
+                var alteredFunction = ModuleReader.Function(alter, file) with { AnsiNullsOff = ansiNullsOff, MayNotStand = creations?.Doubt(alter), IsGuarded = creations?.IsGuarded == true };
                 functions.Alter(alteredFunction.Name, alteredFunction, At(alter), Changed(alteredFunction.Name, RedefiningStatement.AlterFunction, alter));
                 break;
             case DropProcedureStatement or DropFunctionStatement or DropViewStatement or DropSynonymStatement:
@@ -342,7 +371,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         // Its computed columns compare with NULL by the setting in force when it is created, as a module's body does.
         var table = read with { AnsiNullsOff = ansiNullsOff, Creation = TableCreationReader.Read(statement), MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(statement) };
         into.Define(into.Tables, name, table, At(statement));
-        ReadCascadingKeys(name, statement.Definition);
+        into.CascadingKeys.AddRange(CascadingKeys.Of(statement, file, caller: false));
     }
 
     /// <summary>
@@ -351,7 +380,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     /// </summary>
     private void ReadView(ViewStatementBody statement)
     {
-        var view = ModuleReader.View(statement, file) with { AnsiNullsOff = ansiNullsOff };
+        var view = ModuleReader.View(statement, file) with { AnsiNullsOff = ansiNullsOff, MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true };
         var kind = statement switch
         {
             AlterViewStatement => RedefiningStatement.AlterView,
@@ -363,6 +392,8 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             views.Alter(view.Name, definition, At(statement), Changed(view.Name, kind, statement));
         else
             views.Create(view.Name, definition, At(statement), kind == RedefiningStatement.CreateOrAlterView);
+        if (kind == RedefiningStatement.CreateOrAlterView)
+            Changed(view.Name, kind, statement);
     }
 
     private void ReadAliasType(CreateTypeUddtStatement alias, SqlType baseType)
@@ -383,7 +414,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         var name = SyntaxReader.Name(statement.SchemaObjectName);
         if (statement is not AlterTableAddTableElementStatement add)
             return;
-        ReadCascadingKeys(name, add.Definition);
+        into.CascadingKeys.AddRange(CascadingKeys.Of(add, file, caller: false));
         into.AddedConstraints.AddRange(TableCreationReader.ConstraintNames(add.Definition).Select(n => new ObjectName(name.Schema, n)));
         if (add.Definition.ColumnDefinitions.Count == 0 && NamesThisDatabasesTable(statement.SchemaObjectName))
         {
@@ -402,29 +433,13 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     private static bool NamesThisDatabasesTable(SchemaObjectName name) =>
         name is { SchemaIdentifier: not null, DatabaseIdentifier: null, ServerIdentifier: null } && !name.BaseIdentifier.Value.StartsWith('#');
 
-    /// <summary>
-    /// The foreign keys of a table definition (of <c>CREATE TABLE</c> or <c>ALTER TABLE … ADD</c>) that have an <c>ON DELETE</c>
-    /// or <c>ON UPDATE</c> action: a change to the referenced table's rows changes this table's, and fires its triggers.
-    /// </summary>
-    private void ReadCascadingKeys(ObjectName table, TableDefinition? definition)
+    /// <summary>A change of a module or a synonym, recorded for every module that its name may mean through a variable too.</summary>
+    private Redefinition Changed(ObjectName name, RedefiningStatement statement, TSqlFragment at)
     {
-        if (definition is null)
-            return;
-        var keys = definition.TableConstraints.OfType<ForeignKeyConstraintDefinition>()
-            .Concat(definition.ColumnDefinitions.SelectMany(c => c.Constraints.OfType<ForeignKeyConstraintDefinition>()));
-        foreach (var key in keys)
-        {
-            if (key.DeleteAction is DeleteUpdateAction.NotSpecified or DeleteUpdateAction.NoAction
-                && key.UpdateAction is DeleteUpdateAction.NotSpecified or DeleteUpdateAction.NoAction)
-            {
-                continue;
-            }
-
-            into.CascadingKeys.Add(new CascadingKey(table, SyntaxReader.Name(key.ReferenceTableName), At(key)));
-        }
+        var change = new Redefinition(name, statement, At(at));
+        into.VariableNames.Add(change);
+        return change;
     }
-
-    private Redefinition Changed(ObjectName name, RedefiningStatement statement, TSqlFragment at) => new(name, statement, At(at));
 
     /// <summary>Where a fragment of this script starts.</summary>
     private SourceLocation At(TSqlFragment fragment) => SyntaxReader.Span(file, fragment).Start;

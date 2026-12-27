@@ -111,12 +111,13 @@ internal static class PackageReader
                 case ModelXml.SqlColumnStoreIndex:
                     ReadKeyScan(element, isColumnstore: true, package.Name, into);
                     break;
-                case ModelXml.SqlIndex when !defined.IsTable(ElementName.Object(Owner(element))):
+                case ModelXml.SqlIndex when IndexedObject(element) is not { } on || !defined.IsTable(on):
                     ReadKeyScan(element, isColumnstore: false, package.Name, into);
                     break;
                 case ModelXml.SqlSecurityPolicy:
-                    foreach (var target in ModelXml.Elements(element, ModelXml.Predicates).SelectMany(p => ModelXml.References(p, ModelXml.TargetObject)))
-                        into.KeyScans.AddPolicy(ElementName.Object(ModelXml.Named(target)), ElementName.Object(ModelXml.Named(element)));
+                    // A predicate whose table the package leaves empty may be of any.
+                    foreach (var predicate in ModelXml.Elements(element, ModelXml.Predicates))
+                        into.KeyScans.AddPolicy(ModelXml.References(predicate, ModelXml.TargetObject).Select(t => ElementName.ObjectOrNull(ModelXml.NameOf(t))).FirstOrDefault(), ElementName.Object(ModelXml.Named(element)));
                     break;
                 case ModelXml.SqlExtendedProperty:
                     if (PackageProperties.Read(element, package.Name, defined) is { } property)
@@ -173,8 +174,24 @@ internal static class PackageReader
             On(ModelXml.IsArithAbortOn),
             On(ModelXml.IsConcatNullYieldsNullOn),
             On(ModelXml.IsNumericRoundAbortOn),
-            OnUnlessOff(ModelXml.IsQuotedIdentifierOn));
+            OnUnlessOff(ModelXml.IsQuotedIdentifierOn))
+        {
+            CatalogCollation = CatalogCollationOf(options),
+        };
     }
+
+    /// <summary>
+    /// The collation the database's names compare by, where the package says: contained (<c>1</c>), or one of the two values
+    /// <c>CATALOG_COLLATION</c> takes, as DacFx numbers them. Null otherwise, which says nothing: DacFx writes the option for Azure SQL
+    /// Database alone, and leaves it out of an extract of a database that has one of its own (observed, 24 Dec 2026).
+    /// </summary>
+    private static string? CatalogCollationOf(XElement options) => (ModelXml.Property(options, ModelXml.Containment), ModelXml.Property(options, ModelXml.CatalogCollation)) switch
+    {
+        ("1", _) => CatalogCollations.Contained,
+        (_, "0") => CatalogCollations.DatabaseDefault,
+        (_, "2") => CatalogCollations.Latin1,
+        _ => null,
+    };
 
     /// <summary>
     /// The modules, parsed in parallel (parsing is most of a large package's reading time) and added in the package's order,
@@ -208,7 +225,9 @@ internal static class PackageReader
         {
             into.Diagnostics.AddRange(diagnostics);
             if (parsed is not null)
-                WeakeningStatements.Read(parsed, file, into, deployment: false);
+                WeakeningStatements.Read(parsed, file, into, deployment: false, []);
+            else if (ModelXml.TypeOf(element) switch { ModelXml.SqlProcedure => ModuleKind.Procedure, ModelXml.SqlDmlTrigger => ModuleKind.TableTrigger, _ => (ModuleKind?)null } is { } unread)
+                Unread(element, unread, into);
             if (other is not null)
             {
                 into.OtherNumbers.Add(other);
@@ -255,9 +274,19 @@ internal static class PackageReader
             if (ModuleTextReader.ReadDdlTrigger(element, file, into.Diagnostics, out var parsed) is { } trigger)
                 into.DdlTriggers.Add(trigger);
             if (parsed is not null)
-                WeakeningStatements.Read(parsed, file, into, deployment: false);
+                WeakeningStatements.Read(parsed, file, into, deployment: false, []);
+            else
+                Unread(element, ModuleKind.DatabaseTrigger, into);
         }
     }
+
+    /// <summary>
+    /// The table or view an index is of: what its relationship names, or, where the package leaves that empty, as a package of Microsoft's
+    /// <c>msdb</c> does, the first two parts of the index's own name. Null when neither says, so that it may be any.
+    /// </summary>
+    /// <remarks>A table's keys are read by the relationship alone (<see cref="Owner"/>), since a package that leaves it empty leaves the index's columns empty too.</remarks>
+    private static ObjectName? IndexedObject(XElement index) =>
+        ElementName.ObjectOrNull(Owner(index)) ?? (ModelXml.NameOf(index) is { } name && ElementName.Parts(name).Count > 2 ? ElementName.Object(name) : null);
 
     /// <summary>
     /// A columnstore index, or an index of a view (<see cref="KeyScans"/>). One the package marks as disabled is passed over: the server reads neither
@@ -267,14 +296,25 @@ internal static class PackageReader
     {
         if (ModelXml.IsTrue(index, ModelXml.IsDisabled))
             return;
-        var on = ElementName.Object(Owner(index));
+        var on = IndexedObject(index);
+        var name = ModelXml.Named(index);
         into.KeyScans.AddIndex(
             on,
-            ElementName.Last(ModelXml.Named(index)),
+            ElementName.Last(name),
             ModelXml.IsTrue(index, ModelXml.IsClustered),
             isColumnstore,
             ModelXml.IsTrue(index, ModelXml.IsUnique),
-            PackageLocation.Whole(PackageLocation.File(package, on), 1).Start);
+            PackageLocation.Whole(on is { } of ? PackageLocation.File(package, of) : package + "/" + name, 1).Start);
+    }
+
+    /// <summary>
+    /// What a procedure or a trigger that wasn't parsed may do to a transaction: what its text has the words for, or, where an extract has no text for one
+    /// that is encrypted, anything. One that isn't T-SQL (a CLR module) is assumed to do none of it, as is every module the source doesn't have.
+    /// </summary>
+    private static void Unread(XElement element, ModuleKind kind, SchemaDeclarations into)
+    {
+        var text = ModuleTextReader.Text(element);
+        into.ModuleTransactions.Add(kind, text is not null || ModelXml.IsTrue(element, ModelXml.IsEncrypted) ? ModuleTransactions.Said(text) : TransactionEffects.None);
     }
 
     /// <summary>The names of the package's elements of one type.</summary>

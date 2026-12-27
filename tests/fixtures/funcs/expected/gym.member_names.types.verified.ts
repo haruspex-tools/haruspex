@@ -24,26 +24,26 @@ export interface MemberNamesResult1Row {
   nickname_trimmed: string | null
   name_unx: string
   /**
-   * Its type is varchar(5), where gym.member.code is char(5): what it is computed with makes it another type.
+   * Its type is varchar(40), where gym.member.code is char(5): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.code_upper'
    */
   code_upper: string
   nickname_lower: string | null
+  /**
+   * Its type is varchar(80), where gym.member.plan_name is varchar(10): what it is computed with makes it another type.
+   * Why: haruspex explain gym.member_names '#1.plan_lower'
+   */
   plan_lower: string
   /**
-   * Its type is varchar(3), where gym.member.name is varchar(40): what it is computed with makes it another type.
+   * Its type is varchar(24), where gym.member.name is varchar(40): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.name_start'
    */
   name_start: string
   /**
-   * Its type is nvarchar(2), where gym.member.nickname is nvarchar(20): what it is computed with makes it another type.
+   * Its type is nvarchar(8), where gym.member.nickname is nvarchar(20): what it is computed with makes it another type.
    * Why: haruspex explain gym.member_names '#1.nickname_end'
    */
   nickname_end: string | null
-  /**
-   * Its type is varchar(10), where gym.member.name is varchar(40): what it is computed with makes it another type.
-   * Why: haruspex explain gym.member_names '#1.name_rest'
-   */
   name_rest: string
   prefs_start: string | null
   /**
@@ -102,9 +102,13 @@ export interface MemberNamesResult1Row {
 
 export interface MemberNamesResult2Row {
   id: number
+  /**
+   * Its type is varchar(320), where gym.member.name is varchar(40): what it is computed with makes it another type.
+   * Why: haruspex explain gym.member_names '#2.shout'
+   */
   shout: string
   /**
-   * Its type is nvarchar(3), where gym.member.nickname is nvarchar(20): what it is computed with makes it another type.
+   * Its type is nvarchar(12), where gym.member.nickname is nvarchar(20): what it is computed with makes it another type.
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain gym.member_names '#2.tail'
    */

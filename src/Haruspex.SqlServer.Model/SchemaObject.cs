@@ -37,8 +37,8 @@ public abstract record SchemaObject
 
     /// <summary>
     /// Why the statement that creates it may not run or may not leave it there, for what stands around it in its script (another
-    /// statement of its batch, a transaction, a rename), in a few words; null where nothing there stops it. Only a table's, type's or
-    /// sequence's is looked for.
+    /// statement of its batch, a transaction, a rename), in a few words; null where nothing there stops it. A procedure's or trigger's isn't
+    /// looked for.
     /// </summary>
     public string? MayNotStand { get; init; }
 
@@ -51,7 +51,7 @@ public abstract record SchemaObject
     /// <summary>
     /// Whether its script may stop for good before it, by a <c>SET NOEXEC ON</c> under a condition, an install script's guard: what the same
     /// script defines isn't created then either, so only what another file defines may be created without it. As <see cref="MayNotStand"/>,
-    /// only a table's, type's or sequence's is looked for.
+    /// a procedure's or trigger's isn't looked for.
     /// </summary>
     public bool IsGuarded { get; init; }
 

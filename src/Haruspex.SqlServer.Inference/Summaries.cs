@@ -38,8 +38,14 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// <summary>The unknowns assigned to variables of a declared type anywhere in the document, which the IR lists where they reach (<see cref="AssignedUnknowns"/>).</summary>
     public AssignedUnknowns Assigned { get; } = new();
 
+    /// <summary>The columns read in expressions that are only NULL (<c>Typer.NullColumns.cs</c>), by where each is written.</summary>
+    public HashSet<ColumnReferenceExpression> NullColumns { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Whether a relation read so far has such a column, so that it is worth looking for one.</summary>
+    public bool HoldsNullColumns { get; set; }
+
     /// <summary>The columns SQL Server can't find, wherever a walk binds them, which the warning HAR2110 reports (<see cref="NotFoundColumns"/>).</summary>
-    public NotFoundColumns NotFound => field ??= new(model, () => procedures.Walking);
+    public NotFoundColumns NotFound => field ??= new(model, () => procedures.Walking, Created, Bindings);
 
     /// <summary>
     /// A module or a DDL trigger that runs as another user than its caller (<see cref="Module.RunsAsAnother"/>), of this database or
@@ -62,10 +68,19 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// </summary>
     public bool MasksApply => !Session.MasksAreLifted || RunsAsAnother is not null;
 
+    /// <summary>Which expressions may lose the row they are read for.</summary>
+    public LostRows LostRows { get; } = new(model);
+
     private readonly MaskedReaders maskedReaders = new(model);
 
     /// <summary>A masked column the scalar function <paramref name="function"/> may read (<see cref="MaskedReaders"/>); null when none.</summary>
     public string? ReadsMasked(Function function) => maskedReaders.Of(function);
+
+    /// <summary>A masked column the view <paramref name="view"/> may read (<see cref="MaskedReaders"/>); null when none.</summary>
+    public string? ReadsMasked(View view) => maskedReaders.Of(view);
+
+    /// <summary>Whether any value may be masked: masks apply (<see cref="MasksApply"/>), and a table has a masked column.</summary>
+    public bool AnyMask => MasksApply && maskedReaders.Any;
 
     /// <summary>Which functions, views, tables and synonyms may reach a CLR scalar function's call (<see cref="Inference.ClrCallers"/>).</summary>
     public ClrCallers ClrCallers { get; } = new(model);
@@ -73,8 +88,10 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// <summary>The level each query is optimised at, which its hints may set apart from the database's.</summary>
     public QueryLevels Levels { get; } = new(model, queries);
 
-    private readonly FunctionSummaries functions = new(model, uncommitted: false);
-    private readonly FunctionSummaries uncommittedFunctions = new(model, uncommitted: true);
+    private readonly FunctionSummaries functions = new(model, default);
+
+    /// <summary>The scalar functions read in any other way than committed, by the way.</summary>
+    private readonly Dictionary<RowsRead, FunctionSummaries> otherwiseRead = [];
     private readonly ViewSummaries views = new(model);
     private readonly ProcedureCalls procedures = new(model, declarations);
 
@@ -112,16 +129,29 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public Dictionary<object, FoundRefusal?> Refusals { get; } = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
-    /// What each parameter is of the scalar function whose body the typer is reading as the server inlines it, by name
-    /// (<c>Typer.InlinedFunctions.cs</c>); null while it reads none.
+    /// The scalar function's body the typer is reading as the server inlines it (<c>Typer.InlinedFunctions.cs</c>); null while it reads
+    /// none.
     /// </summary>
-    public IReadOnlyDictionary<LocalName, InlinedVariable>? Inlined { get; set; }
+    public InlinedBody? Inlined { get; set; }
+
+    private readonly FoldingAnswers folding = new();
+    private readonly FoldingAnswers foldingAnsiNullsOff = new();
+
+    /// <summary>
+    /// What is worked out of the folding of the expressions being read: the inlined body's own while one is read, and otherwise the
+    /// document's, apart for bodies created with <c>ANSI_NULLS</c> off, under which a constant decides less.
+    /// </summary>
+    /// <param name="ansiNullsOff">Whether the body read was created with <c>ANSI_NULLS</c> off.</param>
+    public FoldingAnswers Folding(bool ansiNullsOff) => Inlined?.Folding ?? (ansiNullsOff ? foldingAnsiNullsOff : folding);
 
     /// <summary>Which views and functions SQL Server surely creates, which a refusal of what reads them waits on.</summary>
     public CreatedModules Created => field ??= new(this);
 
     /// <summary>The types SQL Server gives expressions as it creates a module, where they are known exactly.</summary>
     public OperandTypes OperandTypes => field ??= new(this);
+
+    /// <summary>The collations of expressions when a module is created, beside their types.</summary>
+    public OperandCollations OperandCollations => field ??= new(this, OperandTypes);
 
     private readonly Dictionary<SourceLocation, Diagnostic> jsonText = [];
 
@@ -160,15 +190,20 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public IReadOnlyDictionary<ObjectName, ObjectShape> Nodes => functions.Nodes;
 
     /// <summary>
-    /// What a call of the scalar function <paramref name="name"/> returns, or why it is not known; read uncommitted, the
-    /// keys of what its body reads don't hold, and a recursive one gives its declared type only.
+    /// What a call of the scalar function <paramref name="name"/> returns, or why it is not known; read uncommitted or by
+    /// a scan, the keys of what its body reads don't hold, and a recursive one gives its declared type only.
     /// </summary>
+    /// <param name="read">How its body reads its tables where it is called.</param>
     /// <param name="reader">The body that calls it, which reaches the function's.</param>
-    public FunctionSummaries.OneOf Function(ObjectName name, SourceLocation at, bool uncommitted, SourceSpan reader)
+    public FunctionSummaries.OneOf Function(ObjectName name, SourceLocation at, RowsRead read, SourceSpan reader)
     {
         if (model.FindFunction(name) is { } function)
             Reads.Reached(reader, function.Span);
-        return (uncommitted ? uncommittedFunctions : functions).Find(name, at, this);
+        if (read == default)
+            return functions.Find(name, at, this);
+        if (!otherwiseRead.TryGetValue(read, out var found))
+            otherwiseRead[read] = found = new FunctionSummaries(model, read);
+        return found.Find(name, at, this);
     }
 
     private readonly Dictionary<(ObjectName Name, bool Uncommitted), KeyedBy> lookedUp = [];
@@ -184,19 +219,21 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     }
 
     /// <summary>What a view holds, read once per way of reading it.</summary>
+    /// <param name="read">How it is read.</param>
     /// <param name="reader">The body that reads it, which reaches the view's.</param>
-    public LocalRelationValues View(View view, bool uncommitted, SourceSpan reader)
+    public LocalRelationValues View(View view, RowsRead read, SourceSpan reader)
     {
         Reads.Reached(reader, view.Span);
-        return views.Read(view, uncommitted, this);
+        return views.Read(view, read, this);
     }
 
     /// <summary>What a call of a table-valued function holds, with its parameters holding <paramref name="arguments"/>.</summary>
+    /// <param name="read">How it is read.</param>
     /// <param name="reader">The body that calls it, which reaches the function's.</param>
-    public LocalRelationValues TableFunction(Function function, EquatableMap<LocalName, Value> arguments, bool uncommitted, SourceSpan reader)
+    public LocalRelationValues TableFunction(Function function, EquatableMap<LocalName, Value> arguments, RowsRead read, SourceSpan reader)
     {
         Reads.Reached(reader, function.Span);
-        return views.Function(function, arguments, uncommitted, this);
+        return views.Function(function, arguments, read, this);
     }
 
     /// <summary>One procedure's results, as the outermost call.</summary>

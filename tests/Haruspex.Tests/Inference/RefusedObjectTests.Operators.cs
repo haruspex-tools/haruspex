@@ -14,6 +14,9 @@ public partial class RefusedObjectTests
     [InlineData("SELECT 5 AS z FROM dbo.w AS w WHERE w.d = 1", "w.d = 1 compares date with int, which SQL Server refuses (error 206), so the procedure cannot be created; convert one of them to a type the comparison takes beside the other.")]
     [InlineData("SELECT 5 AS z FROM dbo.w AS w WHERE w.x = w.x", "w.x = w.x compares xml with xml, which SQL Server refuses (error 305), so the procedure cannot be created; convert both to types the comparison takes.")]
     [InlineData("SELECT 5 AS z FROM dbo.w AS w WHERE w.x LIKE 'a'", "w.x LIKE 'a' has operands of xml and varchar, which SQL Server refuses (error 8116), so the procedure cannot be created; convert one of them to a type `LIKE` takes beside the other.")]
+    [InlineData("SELECT d.n & 1.5 AS z FROM (VALUES (NULL)) AS d (n)", "d.n & 1.5 has operands of NULL and numeric, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `&` takes beside the other.")]
+    [InlineData("SELECT d.n & d.n AS z FROM (SELECT NULL AS n UNION ALL SELECT ISNULL(NULL, NULL)) AS d", "d.n & d.n has operands of NULL and NULL, which SQL Server refuses (error 402), so the procedure cannot be created; convert one of them to a type `&` takes beside the other.")]
+    [InlineData("WITH d AS (SELECT NULL AS n) SELECT 5 AS z FROM d CROSS JOIN dbo.w AS w WHERE COALESCE(d.n, d.n) = w.x", "COALESCE(d.n, d.n) = w.x compares NULL with xml, which SQL Server refuses (error 305), so the procedure cannot be created; convert one of them to a type the comparison takes beside the other.")]
     [InlineData("DECLARE @v date; SET @v += 1; SELECT 5 AS z", "SET @v += 1 has operands of date and int, which SQL Server refuses (error 206), so the procedure cannot be created; write it without `+=`.")]
     [InlineData("DECLARE @v int; SET @v &= 1.5; SELECT 5 AS z", "SET @v &= 1.5 has operands of int and numeric, which SQL Server refuses (error 402), so the procedure cannot be created; convert the value to a type `&` takes beside int.")]
     [InlineData("DECLARE @v xml; SET @v += 1; SELECT 5 AS z", "SET @v += 1 has operands of xml and int, which SQL Server refuses (error 206), so the procedure cannot be created; write it without `+=`.")]
@@ -33,6 +36,11 @@ public partial class RefusedObjectTests
     [InlineData(180, "w.bt + w.bt", "402")]
     [InlineData(null, "w.bt + w.bt", "402, or 8117 at compatibility level 100")]
     [InlineData(null, "w.f % 2", "402")]
+    // At 100 the server takes a datetime and a date added, so with no level known nothing is said.
+    [InlineData(100, "CAST(w.d AS datetime) + w.d", null)]
+    [InlineData(110, "CAST(w.d AS datetime) + w.d", "402")]
+    [InlineData(170, "w.d + CAST(w.d AS datetime)", "402")]
+    [InlineData(null, "CAST(w.d AS datetime) + w.d", null)]
     // Below 100 nothing was observed.
     [InlineData(90, "w.f % 2", null)]
     public void What_an_operator_is_refused_with_is_the_level_s(int? level, string expression, string? error)
@@ -48,14 +56,14 @@ public partial class RefusedObjectTests
     [Theory]
     // An operand's type that isn't known exactly: a string beside a number, a sign inside a product, which the server groups
     // otherwise than the parser, a function not listed, a column that isn't there, a CASE with a
-    // branch of unknown type, a bit under MAX, which is refused itself, and a column of nothing but NULL, which
-    // the server's operators take as they take NULL.
+    // branch of unknown type, and a bit under MAX, which is refused itself. A column that is only NULL is the NULL literal, which `+` and
+    // ISNULL take, and with a minus before it is an int.
     [InlineData("SELECT ('1' * 2) % w.f AS z FROM dbo.w AS w")]
     [InlineData("SELECT w.id * -w.f * 2 % 2 AS z FROM dbo.w AS w")]
     [InlineData("SELECT d.n + d.n AS z FROM (SELECT NULL AS n) AS d")]
-    [InlineData("SELECT d.n & 1.5 AS z FROM (VALUES (NULL)) AS d (n)")]
-    [InlineData("SELECT d.n & 1.5 AS z FROM (SELECT NULL AS n UNION ALL SELECT NULL) AS d")]
-    [InlineData("WITH d AS (SELECT NULL AS n) SELECT d.n & 1.5 AS z FROM d")]
+    [InlineData("SELECT d.n & 1 AS z FROM (VALUES (NULL)) AS d (n)")]
+    [InlineData("SELECT ISNULL(d.n, w.d) AS z FROM (SELECT NULL AS n UNION ALL SELECT NULL) AS d CROSS JOIN dbo.w AS w")]
+    [InlineData("SELECT d.n & d.n AS z FROM (SELECT -e.n AS n FROM (SELECT NULL AS n) AS e) AS d")]
     [InlineData("SELECT PARSENAME(N'a', 1) + w.x AS z FROM dbo.w AS w")]
     [InlineData("SELECT w.f % PARSENAME(N'a', 1) AS z FROM dbo.w AS w")]
     [InlineData("SELECT w.missing % w.f AS z FROM dbo.w AS w")]

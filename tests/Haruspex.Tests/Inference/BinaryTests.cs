@@ -350,7 +350,7 @@ public partial class BinaryTests
     [InlineData("RIGHT(thumbnail, 2)", "string varchar(2)")]
     [InlineData("LEFT(original, 3)", "string varchar(max)")]
     public void A_part_of_a_binary_value_is_varbinary_by_substring_and_varchar_by_left_or_right(string expression, string type) =>
-        Assert.Equal(type, Typed(Procedure($"SELECT {expression} AS v FROM shop.product_image;"), "v"));
+        Assert.Equal(type, Typed(InferProcedure.InferUnder("Latin1_General_100_CI_AS", "shop.p", ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE shop.p AS SELECT {expression} AS v FROM shop.product_image;")), "v"));
 
     [Theory]
     [InlineData("SUBSTRING(row_version, 1, 2)")]

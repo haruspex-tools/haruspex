@@ -169,7 +169,11 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
 - **Every statement that weakens a claim is read, wherever it is.** A `NOCHECK`, a bulk load without `CHECK_CONSTRAINTS`, a key
   disabled or dropped, and a table altered, dropped or created again, under `IF`, in a block or in a body, in a folder's
   script, in a package's module text, and in a project's or a package's pre- and post-deployment scripts
-  (`WeakeningStatements`, `DeploymentScripts`). A package's module text is its DDL triggers' too. A procedure, function or view a deployment script creates, alters or drops is
+  (`WeakeningStatements`, `DeploymentScripts`). So is one in dynamic SQL written as literals (`LiteralDynamicSql`), and in a command
+  that `sp_MSforeachtable` or `sp_MSforeachdb` runs (`ForEachCommands`). One whose table is named through a SQLCMD variable that
+  nothing sets counts for every table the rest of the name allows (`WrittenName`),
+  in dynamic SQL with or without brackets round it. A check that a script validates again counts only where no procedure or trigger read may undo that
+  without an error (`ModuleTransactions`). A package's module text is its DDL triggers' too. A procedure, function or view a deployment script creates, alters or drops is
   `redefined`.
 - **A DACPAC reads as its project's folder does.** For every fixture that builds as a project (all but the three
   `DacpacEquivalenceTests` lists, each with the build error that keeps it out), and for WideWorldImporters, the
@@ -210,8 +214,16 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   its definition in another script (`ALTER PROCEDURE`, `DROP PROCEDURE`), or that changes a table anywhere (`ALTER TABLE …
   ALTER COLUMN`, `DROP TABLE`, a nested `CREATE TABLE`, a `SELECT … INTO`), is recorded as a `Redefinition`, not applied. Only a script's own procedures, functions and
   views are played in its order; an `ALTER PROCEDURE` or `ALTER VIEW` that no other script names stands
-  ([decision 0080](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0080-the-last-definition-in-a-script-stands.md)). Changes made only through code that would have to run, such as `EXEC sp_rename` or dynamic
-  SQL, are not seen.
+  ([decision 0080](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0080-the-last-definition-in-a-script-stands.md)).
+  A script's own `sp_rename`, `sp_changeobjectowner` or `ALTER SCHEMA … TRANSFER` is such a change too, of what it renames or moves and of
+  any object that has the new name, unless the script renames an object aside and then creates the one of its name. One whose
+  old name is in a variable may be of any object, so nothing the source defines is claimed. What a script's other dynamic SQL does to a
+  procedure, function or view is not followed, nor what a body renames by a name in a variable, so a claim that rests on that definition may be wrong.
+  Why: [decision 0255](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0255-what-a-script-renames-is-doubted-not-followed.md).
+  Either does count where it may make an object again by another spelling of its name
+  ([decision 0248](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0248-a-name-is-claimed-only-where-each-catalog-collation-agrees.md)).
+  In a module's body, a query file or a deployment script such statements do count, dynamic SQL where its text is all literals
+  ([decision 0217](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
 - **No name resolution or typing.** What a reference in a body points to, and what type an expression has, are questions
   for a semantic layer over the model.
 

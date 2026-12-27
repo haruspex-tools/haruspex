@@ -82,9 +82,9 @@ public partial class DacpacReaderTests
         Assert.Empty(read.Diagnostics);
         Assert.Equal(new SourceLocation("smelter.dacpac/postdeploy.sql", 1, 1), Assert.Single(read.Model.FindTable(Ingot)!.Checks).DisabledAt);
         Assert.Equal(
-            new Redefinition(new ObjectName("dbo", "list_ingots"), RedefiningStatement.AlterProcedure, new SourceLocation("smelter.dacpac/postdeploy.sql", 3, 1)),
+            new Redefinition(new ObjectName("dbo", "list_ingots"), RedefiningStatement.AlterProcedure, new SourceLocation("smelter.dacpac/postdeploy.sql", 3, 1)) { Timing = RedefinitionTiming.Deployment },
             read.Model.FindProcedure(new ObjectName("dbo", "list_ingots"))!.Redefinition);
-        Assert.Equal(new Redefinition(Mould, RedefiningStatement.DropTable, new SourceLocation("smelter.dacpac/predeploy.sql", 1, 1)), read.Model.FindTableRedefinition(Mould));
+        Assert.Equal(new Redefinition(Mould, RedefiningStatement.DropTable, new SourceLocation("smelter.dacpac/predeploy.sql", 1, 1)) { Timing = RedefinitionTiming.Deployment }, read.Model.FindTableRedefinition(Mould));
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public partial class DacpacReaderTests
         Assert.Equal("orchard.dacpac/[grove].[load_crates]", Assert.Single(crate.UniqueKeys, k => k.Name == "ux_crate_tag").DisabledAt?.File);
         Assert.Equal(new SourceLocation("orchard.dacpac/postdeploy.sql", 5, 1), Assert.Single(tree.Checks).DisabledAt);
         Assert.Equal(
-            new Redefinition(new ObjectName("grove", "count_trees"), RedefiningStatement.AlterProcedure, new SourceLocation("orchard.dacpac/postdeploy.sql", 11, 1)),
+            new Redefinition(new ObjectName("grove", "count_trees"), RedefiningStatement.AlterProcedure, new SourceLocation("orchard.dacpac/postdeploy.sql", 11, 1)) { Timing = RedefinitionTiming.Deployment },
             read.Model.FindProcedure(new ObjectName("grove", "count_trees"))!.Redefinition);
     }
 
@@ -449,6 +449,28 @@ public partial class DacpacReaderTests
 
         Assert.Equal(new DatabaseSettings("SQL_Latin1_General_CP1_CI_AS", 170, true, true, true, true, true, true, false, true), on);
         Assert.Equal(new DatabaseSettings("Japanese_CI_AS_KS_WS", 150, false, false, false, false, false, false, false, false), off);
+    }
+
+    [Theory]
+    // As DacFx writes them: the catalog's for Azure SQL Database alone, the containment for either.
+    [InlineData("", null)]
+    [InlineData("""<Property Name="CatalogCollation" Value="0" />""", "DATABASE_DEFAULT")]
+    [InlineData("""<Property Name="CatalogCollation" Value="2" />""", "SQL_Latin1_General_CP1_CI_AS")]
+    [InlineData("""<Property Name="CatalogCollation" Value="7" />""", null)]
+    [InlineData("""<Property Name="Containment" Value="1" />""", "Latin1_General_100_CI_AS_KS_WS_SC")]
+    public void The_catalog_s_collation_is_read_where_the_package_writes_it_and_isn_t_known_elsewhere(string written, string? catalog)
+    {
+        using var dir = new TempDirectory();
+        var path = Path.Combine(dir.Path, "app.dacpac");
+        TestPackage.Write(path, TestPackage.Procedure("dbo", "p", "SELECT 1 AS one;"), "Latin1_General_100_CS_AS", written);
+
+        var model = DacpacReader.Read(path).Model;
+
+        Assert.Equal(catalog, model.CatalogCollation);
+        Assert.Equal(catalog, model.Settings!.CatalogCollation);
+        Assert.Equal("Latin1_General_100_CS_AS", model.DefaultCollation);
+        // Its own, where it records one; the config file's where it doesn't.
+        Assert.Equal(catalog ?? "DATABASE_DEFAULT", model.WithDeclaredCatalogCollation("DATABASE_DEFAULT").CatalogCollation);
     }
 
     [Fact]

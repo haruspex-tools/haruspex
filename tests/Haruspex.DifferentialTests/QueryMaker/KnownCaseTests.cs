@@ -117,7 +117,7 @@ public class KnownCaseTests(SqlServerFixture server)
     [Fact]
     public async Task Every_open_case_still_fails_and_every_fixed_one_passes()
     {
-        await using var scratch = await server.ScratchAsync();
+        await using var scratch = await server.ScratchAsync(Inference.Collation);
         await using var session = await scratch.SessionAsync(TestContext.Current.CancellationToken);
         var wrong = new List<string>();
         foreach (var known in KnownCase.All)
@@ -133,7 +133,7 @@ public class KnownCaseTests(SqlServerFixture server)
     public async Task An_open_case_that_starts_passing_and_a_fixed_one_that_fails_are_both_reported()
     {
         // The case is typed rightly, so as an open case it passes; with the NULL reasons taken out of the IR it fails.
-        await using var scratch = await server.ScratchAsync();
+        await using var scratch = await server.ScratchAsync(Inference.Collation);
         await using var session = await scratch.SessionAsync(TestContext.Current.CancellationToken);
         var open = KnownCase.Parse("left-join", Open);
         var closed = KnownCase.Parse("left-join", Open.Replace("status: open", "status: fixed", StringComparison.Ordinal));

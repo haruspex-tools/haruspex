@@ -31,6 +31,10 @@ internal sealed partial class Typer
         if (XmlMethods.Named(call.FunctionName.Value) is not { } method)
             return null;
 
+        // Beside a column alone, nodes() outside FROM is a function's call (observed: An_xml_method_s_name_is_matched_exactly_in_lower_case).
+        if (method == XmlMethod.Nodes && call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier.Count: 1 })
+            return null;
+
         var target = call.CallTarget switch
         {
             ExpressionCallTarget expression => expression.Expression,

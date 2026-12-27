@@ -4,7 +4,8 @@ An unknown reason, `IrUnknownReason.UndecidedParameter` in the IR's model. A val
 
 ## What it means
 
-A query file's parameter whose type its uses don't decide: nothing in the file says what it is, or two uses say different things. A declaration in the file decides it instead.
+A query file's parameter whose type its uses don't decide: nothing in the file says what it is, or two uses say different things. One passed to a procedure or a function that a script changes after its `CREATE` takes no type from it, and the
+reason names the change ([decision 0261](../decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)). A declaration in the file decides it instead.
 
 ## What to do
 

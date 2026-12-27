@@ -21,13 +21,13 @@ namespace Haruspex.SqlServer.Inference;
 /// </remarks>
 /// <param name="model">The model whose tables' keys and column types are read.</param>
 /// <param name="binder">The binder of the body being read, which says which source a column reads.</param>
-/// <param name="summaries">What the types of expressions are read from, for the warning's count alone, and what each view and function it reads looks up.</param>
+/// <param name="summaries">What the types of expressions are read from, for the warning's count alone, what each view and function it reads looks up, and which expressions may lose a row.</param>
 /// <param name="source">The body being read, which reaches the views and functions asked for what they look up.</param>
-/// <param name="uncommittedReads">Whether the whole body is read uncommitted where it is used.</param>
-internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Summaries summaries, SourceSpan source, bool uncommittedReads)
+/// <param name="read">How the whole body reads its tables where it is used.</param>
+internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Summaries summaries, SourceSpan source, RowsRead read)
 {
     private readonly SourceSpan source = source;
-    private readonly bool uncommittedReads = uncommittedReads;
+    private readonly RowsRead read = read;
     private readonly Summaries summaries = summaries;
     private readonly DatabaseModel model = model;
     private readonly Binder binder = binder;
@@ -46,7 +46,10 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         if (!whateverRepeats && counted is CountedAs.Claimed or CountedAs.Plain && rows != IrCardinality.Many && RepeatedBySubquery(query, scope) is not null)
             rows = IrCardinality.Many;
 
-        return Limited(Limited(rows, query.TopRowFilter), query.OffsetClause);
+        rows = Limited(Limited(rows, query.TopRowFilter), query.OffsetClause);
+
+        // A row that is always there may still be lost to a scalar subquery of an UNPIVOT (LostRows).
+        return rows == IrCardinality.One && summaries.LostRows.From(query, query.GroupByClause is null && HasAggregate(query, scope), scope.Bound.Names) ? IrCardinality.AtMostOne : rows;
     }
 
     /// <summary>How many rows <paramref name="query"/> has before its <c>TOP</c> or <c>OFFSET</c>, as <see cref="Of"/> counts them.</summary>
@@ -84,6 +87,13 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
 
         return rows;
     }
+
+    /// <summary>
+    /// Whether the index a hint names is surely a key's. A name the database may take for another isn't enough: where case counts, <c>uq_stock</c> and <c>UQ_Stock</c> may be two indexes of a table.
+    /// </summary>
+    /// <param name="key">The key, whose index has its name.</param>
+    /// <param name="index">The name the hint writes.</param>
+    internal bool IsNamed(UniqueKey key, string index) => key.Name is { } name && model.Names.Compare(name, index) == NameMatch.Same;
 
     /// <summary>
     /// TOP never adds rows. <c>TOP (0)</c> or <c>(1)</c>, without PERCENT or WITH TIES, keeps at most one; any TOP may keep
@@ -241,19 +251,24 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         var keys = new Dictionary<BoundSource, List<List<KeyColumn>>>(ReferenceEqualityComparer.Instance);
         foreach (var source in scope.Bound.Sources)
         {
-            if (source.History || (!committed && (source.Uncommitted || readUncommitted)) || (claimed && IsScanned(source, scope)))
+            // For the warning alone, a lookup AS OF by a whole key is one row, though a race may repeat it: advice to compare a key would be no use.
+            if ((committed ? source.HasVersions || read.Versions : MayBeHistory(source)) || (!committed && (source.Uncommitted || readUncommitted)) || (claimed && IsScanned(source, scope)))
             {
                 // Read uncommitted (a NOLOCK or READUNCOMMITTED hint, or the procedure's isolation level), a scan can return a
                 // row twice, so no key holds either; the same rule as history.
-                // History rows repeat every key. A relation of exactly one row (an ungrouped aggregate, no FROM) stays one,
-                // since its aggregate is applied over the history; one of at most one row may owe its bound to a key its
-                // WHERE fixes, which the history repeats (FOR SYSTEM_TIME on a view applies to every temporal table under
-                // it), so it bounds nothing here. TOP (1) would still bound it, but the cardinality does not say why.
+                // History rows repeat every key, and AS OF may give a row twice by one too (MayBeHistory). A view was read as its
+                // reader reads it, so the rows it has under FOR SYSTEM_TIME stand: a TOP (1) bounds them and a key in its WHERE
+                // doesn't. Read uncommitted, only one of exactly one row (an ungrouped aggregate, no FROM) stays so.
                 keys[source] = [];
-                if ((!alone || !IsApplied(source, query)) && source.Target is RelationTarget && scope.Of(source) is { Why: null, Rows: IrCardinality.One })
+                if ((!alone || !IsApplied(source, query)) && source.Target is RelationTarget && scope.Of(source) is { Why: null, Rows: var rows }
+                    && (rows == IrCardinality.One || (rows == IrCardinality.AtMostOne && source.History && !source.Uncommitted && !readUncommitted && !IsScanned(source, scope))))
+                {
                     fixedSources.Add(source);
+                }
                 else if (source.Target is UnresolvedTarget)
+                {
                     return null;
+                }
             }
             else if (counted is CountedAs.Keyless or CountedAs.KeylessForEachRow)
             {
@@ -273,7 +288,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
                 // A hint that names one index leaves the key that index is of, whose matches keep their place in it.
                 var index = claimed && RowsMayMove(source, scope.State) ? source.Scan?.Index : null;
                 keys[source] = [.. SchemaRules.EnforcedKeys(table)
-                    .Where(k => index is null || (k.Name is { } name && NameComparison.Folds(name, index)))
+                    .Where(k => index is null || IsNamed(k, index))
                     .Where(k => !claimed || !MayBeScannedForAKey(source, k, counted == CountedAs.Plain, scope.State))
                     .Select(k => k.Columns
                     .Select(c => new KeyColumn(c, -1, SchemaRules.ResolveType(model, table.Column(c)?.Type)?.Type)).ToList())];
@@ -287,7 +302,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
                     fixedSources.Add(source);
                 }
 
-                keys[source] = claimed && IsRepeatedByApply(source, values) ? [] : [.. (claimed ? values.Keys : committed ? CommittedKeys(values) : values.SoughtKeys).Select(k => k.Ordinals.Zip(k.Types, (o, t) => new KeyColumn(null, o, t)).ToList())];
+                keys[source] = claimed && IsRepeatedByApply(source, values) ? [] : [.. (claimed ? values.Keys : committed ? values.CommittedKeys : values.SoughtKeys).Select(k => k.Ordinals.Zip(k.Types, (o, t) => new KeyColumn(null, o, t)).ToList())];
             }
             else
             {
@@ -384,6 +399,30 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     internal static bool RowsMayMove(BoundSource source, FlowState state) => !source.IsTheSessionsOwn && !HoldsWhatItReads(source, state);
 
     /// <summary>
+    /// Whether a row read of <paramref name="source"/> may be one its table held once: under <c>FOR SYSTEM_TIME</c>, in any form, its own or that of what reads
+    /// the view it is in. Its constraints judged only the rows that were current when they were made or since, so a history row is of the columns'
+    /// types and <c>NOT NULL</c>, and nothing else of the schema holds (observed: A_history_row_may_break_a_trusted_check_and_share_a_unique_key,
+    /// A_history_row_s_computed_column_and_foreign_key_are_of_its_own_time). <c>AS OF</c> gives one version of a row, but reads the current rows and then the history, so
+    /// a row that moves between the two is met twice, by its primary key too (observed: A_row_read_as_of_a_time_by_its_primary_key_can_be_returned_twice).
+    /// </summary>
+    internal bool MayBeHistory(BoundSource source) => source.History || read.History;
+
+    /// <summary>
+    /// Whether its table's <c>CHECK</c> constraints judged each row a read of <paramref name="source"/> returns, so that what they prove holds of it. Every fact a
+    /// constraint gives a column asks this, and nothing else decides it.
+    /// </summary>
+    /// <remarks>
+    /// A row read uncommitted may be one that its writer has put in the table and a <c>CHECK</c> is about to refuse (observed:
+    /// A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse). A row that the statement itself writes is locked and judged before it is
+    /// given (observed: A_write_waits_for_the_row_it_changes_and_gives_no_row_it_refuses), but <c>inserted</c> and <c>deleted</c> have no rule of their own here, which only claims less. A scan that a hint asks for meets only judged rows, twice or not.
+    /// A temporary table and a table variable aren't asked about: only their session writes them, so it reads none half written.
+    /// </remarks>
+    /// <param name="source">The source, a table.</param>
+    /// <param name="state">What the statement reads under.</param>
+    internal bool IsJudged(BoundSource source, FlowState state) =>
+        !MayBeHistory(source) && !(source.Uncommitted || read.Uncommitted || state.ReadUncommitted);
+
+    /// <summary>
     /// Whether SQL Server may scan <paramref name="source"/> for a row it looks up by <paramref name="key"/>, though the key is compared with a variable or a literal and no hint asks for it: over a table that
     /// has a columnstore index or that an indexed view reads (<see cref="Table.KeyScan"/>), it was seen to for any key but the clustered one (observed:
     /// A_columnstore_index_or_an_indexed_view_has_a_key_compared_with_a_variable_scanned), and for that one too where the view reads another table (<see cref="Table.ClusteredKeyScan"/>,
@@ -394,12 +433,12 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <param name="key">The key.</param>
     /// <param name="isPlain">Whether the query is a plain lookup and a statement's own, or is read by a name in one that is (<see cref="CountedAs.Plain"/>).</param>
     /// <param name="state">What the statement reads under.</param>
-    internal static bool MayBeScannedForAKey(BoundSource source, UniqueKey key, bool isPlain, FlowState state) =>
+    internal bool MayBeScannedForAKey(BoundSource source, UniqueKey key, bool isPlain, FlowState state) =>
         !isPlain
         && source.Target is TableTarget { Table: var table }
         && (key.IsClustered ? table.ClusteredKeyScan : table.KeyScan) is not null
         && RowsMayMove(source, state)
-        && !(source.Scan?.Index is { } index && key.Name is { } name && NameComparison.Folds(name, index));
+        && !(source.Scan?.Index is { } index && IsNamed(key, index));
 
     /// <summary>
     /// Whether <paramref name="query"/> is a plain lookup (<see cref="PlainLookup"/>) for which that makes a difference: over a table SQL Server may scan for a key, or over a

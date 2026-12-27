@@ -207,12 +207,12 @@
           "name": "code_upper",
           "type": {
             "kind": "string",
-            "sql": "varchar(5)",
+            "sql": "varchar(40)",
             "maxLength": {
-              "value": 5,
+              "value": 40,
               "unit": "bytes",
               "from": {
-                "type": "varchar(5)"
+                "type": "varchar(40)"
               }
             }
           },
@@ -259,12 +259,12 @@
           "name": "plan_lower",
           "type": {
             "kind": "string",
-            "sql": "varchar(10)",
+            "sql": "varchar(80)",
             "maxLength": {
-              "value": 10,
+              "value": 80,
               "unit": "bytes",
               "from": {
-                "type": "varchar(10)"
+                "type": "varchar(80)"
               }
             }
           },
@@ -282,12 +282,12 @@
           "name": "name_start",
           "type": {
             "kind": "string",
-            "sql": "varchar(3)",
+            "sql": "varchar(24)",
             "maxLength": {
-              "value": 3,
+              "value": 24,
               "unit": "bytes",
               "from": {
-                "type": "varchar(3)"
+                "type": "varchar(24)"
               }
             }
           },
@@ -305,12 +305,12 @@
           "name": "nickname_end",
           "type": {
             "kind": "string",
-            "sql": "nvarchar(2)",
+            "sql": "nvarchar(8)",
             "maxLength": {
-              "value": 2,
+              "value": 8,
               "unit": "utf16",
               "from": {
-                "type": "nvarchar(2)"
+                "type": "nvarchar(8)"
               }
             }
           },
@@ -334,12 +334,12 @@
           "name": "name_rest",
           "type": {
             "kind": "string",
-            "sql": "varchar(10)",
+            "sql": "varchar(40)",
             "maxLength": {
-              "value": 10,
+              "value": 40,
               "unit": "bytes",
               "from": {
-                "type": "varchar(10)"
+                "type": "varchar(40)"
               }
             }
           },
@@ -709,12 +709,12 @@
           "name": "shout",
           "type": {
             "kind": "string",
-            "sql": "varchar(40)",
+            "sql": "varchar(320)",
             "maxLength": {
-              "value": 40,
+              "value": 320,
               "unit": "bytes",
               "from": {
-                "type": "varchar(40)"
+                "type": "varchar(320)"
               }
             }
           },
@@ -732,12 +732,12 @@
           "name": "tail",
           "type": {
             "kind": "string",
-            "sql": "nvarchar(3)",
+            "sql": "nvarchar(12)",
             "maxLength": {
-              "value": 3,
+              "value": 12,
               "unit": "utf16",
               "from": {
-                "type": "nvarchar(3)"
+                "type": "nvarchar(12)"
               }
             }
           },

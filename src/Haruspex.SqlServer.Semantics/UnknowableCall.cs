@@ -12,4 +12,8 @@ namespace Haruspex.SqlServer.Semantics;
 /// </param>
 /// <param name="Detail">A sentence saying what was found.</param>
 /// <param name="At">Where the <c>EXEC</c> is.</param>
-public sealed record UnknowableCall(UnknowableCallKind Kind, ObjectName? Name, string Detail, SourceLocation At) : CallTarget(At);
+public sealed record UnknowableCall(UnknowableCallKind Kind, ObjectName? Name, string Detail, SourceLocation At) : CallTarget(At)
+{
+    /// <summary>The statement that may give the name to another object, where that is why the call can't be followed; null otherwise.</summary>
+    public NameChange? Change { get; init; }
+}

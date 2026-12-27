@@ -13,7 +13,7 @@ query file is unknown with the same reasons and no warning.
 
 **Context.** Each was typed: a procedure returned the result set of a statement the server never compiles, a view its columns,
 a multi-statement function its declared table and a scalar function its declared type. Observed on SQL Server 2025 at
-compatibility 160 and 170 (`BindingObservationTests.RefusedDerivedTables.cs`), in a view, an inline, multi-statement and scalar
+compatibility 160 and 170 (`RefusedDerivedTableObservationTests.cs`), in a view, an inline, multi-statement and scalar
 function, a procedure, a trigger and a batch alike:
 
 | A derived table, CTE or `VALUES` list | Error |
@@ -34,7 +34,7 @@ A construct the level refuses at `CREATE` with an error of its own ([decision 02
 of module, over a missing table too.
 
 A write decision 0227 finds refused at `CREATE` refuses every kind of module that can hold it, a multi-statement or scalar
-function and a trigger as well as a procedure (observed: `BindingObservationTests.RefusedAssignments.cs`): a variable set beside
+function and a trigger as well as a procedure (observed: `RefusedObjectObservationTests.Assignments.cs`): a variable set beside
 a column of a permanent table or a table variable that it can't hold (425, 426, 4187, 549), a column set twice (264), and a
 variable set beside a column in a `MERGE` (10723), whatever the `MERGE` writes.
 
@@ -66,7 +66,9 @@ only when it runs: the server creates it, and it fails at the statement (observe
 another statement, does not defer it, and the server refuses it at `CREATE` as if none were missing (observed:
 `A_procedure_is_refused_for_a_derived_table_wherever_it_stands_unless_its_names_wait_until_it_runs`). An `UPDATE` that reads a
 missing table, in its `FROM` or in a subquery of its `WHERE`, is deferred the same way, and its refused `SET` is met only when it
-runs (observed: `An_assignment_after_a_missing_table_is_refused_for_that_or_fails_when_it_runs`).
+runs (observed: `An_assignment_after_a_missing_table_is_refused_for_that_or_fails_when_it_runs`). So is a write whose target
+isn't there. A target that is an alias of a source in the write's own `FROM`, or the own name of one without an alias, is that source; an alias further in, in a derived
+table, a CTE, what an `APPLY` reads or a subquery, isn't one it can name (observed: `An_alias_out_of_a_target_s_reach_leaves_it_a_table_not_there`).
 
 **A rowset function the level doesn't have**, `OPENJSON` and `STRING_SPLIT` below 130, `GENERATE_SERIES` below 160, and
 `REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE` below 170, is taken for an object that isn't there (208), wherever it stands: in

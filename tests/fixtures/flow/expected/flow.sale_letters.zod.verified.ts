@@ -7,8 +7,12 @@
 import { z } from 'zod'
 
 export const SaleLettersRowSchema = z.object({
-  /** varchar(12) counts bytes and its collation isn't declared, so the length is at most 12. */
-  letters: z.string().max(12),
+  /**
+   * varchar(12) counts bytes and its collation isn't declared, so the length is at most 12.
+   * May be null: it rests on a value whose type is unknown, so nothing is proved of it (unknown).
+   * Why: haruspex explain flow.sale_letters letters
+   */
+  letters: z.string().max(12).nullable(),
   notes: z.string().nullable(),
   /**
    * May be null: it is, or may be, the NULL literal (null-literal).

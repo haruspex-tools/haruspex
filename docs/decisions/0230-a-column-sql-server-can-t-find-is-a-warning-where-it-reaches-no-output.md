@@ -14,15 +14,15 @@ a second such column in the same expression, which no unknown names, is warned o
 
 An object is *there* when the server has surely created it, not merely when the project defines it:
 
-- A table, a user-defined type or a sequence of the project is there.
+- A table of the project is there only where SQL Server surely creates it, by the question HAR2109 asks
+  ([decision 0260](0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)).
 - A view or an inline function is there only if nothing haruspex finds says the server refuses it (no HAR2109, no column it
   can't find) and every object it names is there in turn, found by repeating the check over the modules until nothing more changes. Neither is ever deferred, so
   one that names an object that isn't there is refused itself (a view calling a function that isn't there: 4121, observed by
   `A_view_calling_a_function_not_there_before_the_column_is_refused_for_the_function`).
-- A scalar or multi-statement function is there unless the server refuses it for itself: HAR2109, a column its T-SQL body
-  names (its body is not all read here, so any column counts), or a type, XML schema collection or linked server the project
-  lacks. What it names in turn does not count: such a function is created though a function or table it names isn't there,
-  the name waiting until it runs. Observed by
+- A scalar or multi-statement function is there unless HAR2109 is given of it, its T-SQL body names a column (it isn't all read
+  here, so any column counts), or something it names isn't surely there. That last says less than is so: such a function is
+  created though a function or table it names isn't there, the name waiting until it runs. Observed by
   `A_function_naming_one_not_there_is_created_so_a_statement_calling_it_is_refused_at_create`: a scalar function calling a
   function that isn't there, a scalar function reading a table that isn't there, and a multi-statement function reading a
   table-valued function that isn't there are each created, and a statement calling one before a column the server can't find
@@ -30,13 +30,27 @@ An object is *there* when the server has surely created it, not merely when the 
 - Anything else is not surely there: a temporary table, a synonym (its target may differ), and an object the project doesn't
   define, in another database or not. A scalar or table-valued function that isn't there defers a statement met first as a
   table does (4121, 208). A type, an XML schema collection or a linked server that isn't there refuses the module for itself
-  (243, 2715, 6314, 7202), and the column's error may not be given at all, so nothing is said in that module. A sequence, or
+  (243, 2715, 6314, 7202), and the column's error may not be given at all, so nothing is said in that module. A type the project
+  has and the server may not have created is named beside the column, as either refuses the module. A sequence, or
   a procedure called by `EXEC`, that isn't there changes nothing: the column is refused at CREATE.
+- An `UPDATE`'s or `DELETE`'s target that is an alias of its own `FROM` is the source of that alias, and names no object (observed by
+  `A_target_that_is_an_alias_of_its_from_names_no_table`). So is one that is the own name of a source without an alias, whatever
+  schema that is in: `DELETE t FROM s.t` (observed by `A_target_that_is_a_source_s_own_name_is_that_source`). An alias inside a subquery isn't one, and a `MERGE`'s target is always a table's name.
 - At a compatibility level the project declares, a built-in rowset function the level doesn't have is not there either: the
   server takes it for an object it can't find (208), deferring a statement where it comes first. A construct the level refuses
   with an error of its own (102, 195, 319, 10753, 10762) refuses the module for itself, as a type that isn't there does, so
   nothing is said in that module. Where no level is declared, neither applies
   ([decision 0231](0231-a-construct-a-compatibility-level-refuses-is-unknown-at-a-level-known-to-refuse-it.md)).
+
+**Triggers** (27 Dec 2026). A trigger is checked where a statement haruspex reads may fire it, as a view is where a statement
+reads it. The server binds its body as a procedure's, and `inserted` and `deleted` have the columns of its table or view; in a DDL
+trigger they are tables that aren't there. All were observed (`A_trigger_of_any_kind_naming_a_column_its_table_lacks_is_refused_at_create`,
+`Inserted_and_deleted_have_the_columns_of_the_triggers_table`,
+`A_trigger_whose_statement_first_names_a_table_not_there_is_created_and_fails_when_it_fires`). The names are bound without
+following the body, so all of it is checked, a statement after `RETURN` or a call too, but nothing is said over a temporary table,
+whose columns only a walk knows. `UPDATE(column)` anywhere else, in a DDL trigger, a procedure or a function, refuses the module for
+itself, and a missing column isn't reported, so nothing is said there (observed:
+`Update_of_a_column_outside_a_triggers_table_refuses_the_module_for_itself`).
 
 **Context.** Decision 0223 counts an unknown only where a claim in the output rests on it, so a column the server can't find
 in a `WHERE` printed nothing: every claim held, but the SQL can't run as written, and most such procedures are never created.
@@ -54,14 +68,19 @@ and a deferred one that never runs fails nothing.
 - *Modelling the binding order*, to say "at CREATE" or "when it runs" for a statement that also names a table which may not be
   there. It needs the server's order for every form of statement, each observed, and the table may be there after all, when it
   is outside the project. Saying both is true without it; the order is left for later.
+- *Following a trigger's body as a procedure's.* A walk stops at a statement it doesn't model and never reaches what comes after
+  `RETURN`, and it types results that nothing reads.
+- *Checking every trigger of the project, as HAR2109 does.* HAR2110 is given of the bodies haruspex reads, and a view nothing
+  reads isn't checked either.
 - *Binding the skipped clauses by typing them.* Typing changes values and facts; a pass that binds only names changes no claim.
 
 **Reason.** The warning tells the reader what the server does with SQL haruspex can see is wrong, without changing what is
 claimed of the output, and it says no more than is certain: where the server's choice depends on what is there when the module
 is created, it says so.
 
-**In the code:** `NotFoundColumns` in `Haruspex.SqlServer.Inference`, fed by `Typer.Column` and by its own coverage pass from
-`Typer.Query`, `Typer.Enter` and `Walker.Walk`, which finds the views and functions that may not be there;
-`Unresolved.Refusal`, `MissingColumn.Owner`, `StatementNames.InBindingOrder`, `StatementNames.Refusing` and
+**In the code:** `NotFoundColumns` in `Haruspex.SqlServer.Inference`, fed by `Typer.Column`, by its own coverage pass from
+`Typer.Query`, `Typer.Enter` and `Walker.Walk`, and by `FiredTriggers` with each trigger, whose names `Binder.WithChangedRows` gives, which finds the views and functions that may not be there;
+`CreatedModules` for what is surely there; `Binder.TypesInDoubt`, `Unresolved.Refusal`, `MissingColumn.Owner`, `StatementNames.InBindingOrder`, `StatementNames.Refusing` and
 `StatementNames.NamesColumn` in `Haruspex.SqlServer.Semantics`; `Typer.RefusedAtCreate` and `Typer.NotFoundAt` for a declared level; `RefusedObjects.Readable` for HAR2109's.
-Tested by `ColumnNotFoundTests`, and observed in `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.
+Tested by `ColumnNotFoundTests`, and observed in `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`
+and `BindingObservationTests.ColumnsNotFoundInTriggers.cs`.

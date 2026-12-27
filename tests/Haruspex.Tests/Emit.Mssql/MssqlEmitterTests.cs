@@ -210,6 +210,20 @@ public partial class MssqlEmitterTests
         Assert.Equal(("HAR5206", DiagnosticSeverity.Warning), (warning.Code.ToString(), warning.Severity));
     }
 
+    /// <summary>Another type wouldn't be known either while a script changes the procedure, so the advice is to put the change in its CREATE.</summary>
+    [Theory]
+    [InlineData(false, ", so the module has no function for it. Write the change into the procedure's CREATE.")]
+    [InlineData(true, ". It has a default, so the function leaves it out: it takes no value for it, the default applies, and what the procedure sets it to doesn't come back. If you need the value, write the change into the procedure's CREATE.")]
+    public void An_output_parameter_of_a_changed_procedure_is_put_down_to_the_change(bool hasDefault, string said)
+    {
+        var emitted = MssqlEmitter.Emit(Document(
+            Procedure("Pick", [Parameter("@any", new IrUnknownType(IrUnknownReason.Redefined), hasDefault: hasDefault, output: true)], Rows),
+            Procedure("Count", [Parameter("@n", Int, output: true)], Rows)));
+
+        var warning = Assert.Single(Assert.IsType<Succeeded<string>>(emitted).Diagnostics);
+        Assert.Equal("shop.Pick has an OUTPUT parameter, @any, that no type of the mssql driver can be chosen for" + said, warning.Message);
+    }
+
     private const string LeavesOut = "It has a default, so the function leaves it out: it takes no value for it, the default applies, and what the procedure sets it to doesn't come back. If you need the value, return";
 
     [Fact]

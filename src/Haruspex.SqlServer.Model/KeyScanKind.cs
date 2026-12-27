@@ -9,6 +9,6 @@ public enum KeyScanKind
     /// <summary>A view with an index, whose text names the table.</summary>
     IndexedView,
 
-    /// <summary>An indexed view, or what may be one, whose text the source doesn't hold, so that it may read any table.</summary>
+    /// <summary>An indexed view, or what may be one, whose text the source doesn't hold, so that it may read any table; or an index that may be of such a view, since a package doesn't say what it is of.</summary>
     UnreadIndexedView,
 }

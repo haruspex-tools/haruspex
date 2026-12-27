@@ -45,7 +45,7 @@ internal sealed partial class Typer
         // as text under a filter, a join or TOP, so the plan decides (observed:
         // A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_in_any_query_with_a_from_but_not_in_json_modify).
         var value = Expression(call.Parameters[2], scope);
-        var isNull = Strip(call.Parameters[2]) is NullLiteral;
+        var isNull = IsNullLiteral(call.Parameters[2]);
         var written = isNull || value.IsLiveJson || value.Shape is UnknownShape
             || TypeOf(value) is { IsString: true } or { IsInteger: true } or { IsDecimal: true } or { IsApproximate: true } or { IsBit: true };
         if (!written)
@@ -58,7 +58,7 @@ internal sealed partial class Typer
 
         // It reads the document only as far as its path takes it, and gives the rest back as it is, with no error (observed:
         // A_value_that_may_be_json_is_written_into_a_document_as_it_is, the forms whose name has modify_text).
-        if (!document.IsSurelyJson && document.Shape is not JsonTextShape && Strip(call.Parameters[0]) is not NullLiteral && DocumentOf(call.Parameters[0], () => document, out _) is null)
+        if (!document.IsSurelyJson && document.Shape is not JsonTextShape && !IsNullLiteral(call.Parameters[0]) && DocumentOf(call.Parameters[0], () => document, out _) is null)
         {
             return Value.Unknown(new UnknownShape(
                 IrUnknownReason.JsonShapeUnknown,
@@ -68,7 +68,21 @@ internal sealed partial class Typer
             { IsWrittenRaw = true });
         }
 
-        return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape.Stated(), value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true) { IsLongJson = true };
+        // Of the type json it may not write a number past its range: then a new key holds null and anything else is as it was.
+        var ofJson = OfTypeJson(call.Parameters[0], document, scope);
+        if (ofJson is not false && MayBeLeftOutOfJson(call.Parameters[2], value, scope))
+        {
+            return new Value(
+                Unsupported(
+                    IrUnknownReason.JsonShapeUnknown,
+                    $"{Text(call)} is, or may be, of the type json, which doesn't write a number past its range where the caller's ANSI_WARNINGS and ARITHABORT are off, so whether the value is written is not known. Convert the value to a decimal, or declare the options.",
+                    At(call)),
+                document.NullableBecause,
+                IsLiveJson: true)
+            { IsLongJson = true, IsTypeJson = ofJson };
+        }
+
+        return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape.Stated(), value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true) { IsLongJson = true, IsTypeJson = ofJson };
     }
 
     /// <summary>
@@ -85,12 +99,12 @@ internal sealed partial class Typer
         var document = Expression(call.Parameters[0], scope);
         if (document is { Shape: UnknownShape, IsLiveJson: false })
             return document;
-        if (!IsJsonTyped(call.Parameters[0], scope))
+        if (OfTypeJson(call.Parameters[0], document, scope) is not true)
             return NotModelled(call, "its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.");
         var (values, unknown) = Arguments(call.Parameters.Skip(1), scope);
         if (unknown is not null)
             return unknown;
-        bool IsNull(int i) => Strip(call.Parameters[i]) is NullLiteral;
+        bool IsNull(int i) => IsNullLiteral(call.Parameters[i]);
         if (IsNull(1) || TypeOf(values[0]) is not ({ IsString: true } or { IsInteger: true } or { IsDecimal: true } or { IsBit: true }))
             return NotModelled(call, "SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.");
         if (call.Parameters.Count > 2 && (IsNull(2) || StringOf(values[1]) is null))
@@ -101,28 +115,6 @@ internal sealed partial class Typer
             ScalarType.Of(BuiltInType.Int),
             NullReasons.Join(document.NullableBecause, [new IrNullReason(IrNullRule.JsonNullOrAbsent, At(call).ToString()) { Detail = "NULL where the path finds nothing" }]),
             call);
-    }
-
-    /// <summary>
-    /// Whether an expression is of the type <c>json</c>: a table's column or a variable declared so, a constructor
-    /// <c>RETURNING json</c> or a conversion to it. Live JSON is not enough, since a FOR JSON subquery is <c>nvarchar(max)</c>.
-    /// Of anything else the type isn't known here (a derived table's column, json_query), so it claims nothing. This is the
-    /// type alone: a conversion of text that isn't live JSON is of the type json, but its value is unknown where it is typed.
-    /// </summary>
-    private bool IsJsonTyped(ScalarExpression expression, ReadScope scope)
-    {
-        var declared = Strip(expression) switch
-        {
-            ColumnReferenceExpression column => binder.Resolve(column, scope.Bound) is TableColumn { Column: { IsComputed: false, Type: var type } } ? type : null,
-            VariableReference variable => Binder.Resolve(variable, scope.Names) switch
-            {
-                ParameterVariable parameter => parameter.Parameter.Type,
-                LocalVariable local => local.Type,
-                _ => null,
-            },
-            _ => null,
-        };
-        return (declared is null ? LiveJsonType(expression) : SchemaRules.ResolveType(model, declared)?.Scalar)?.Type == BuiltInType.Json;
     }
 
     /// <summary>
@@ -171,9 +163,9 @@ internal sealed partial class Typer
             return Value.Unknown(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(call)} has a path that may not be the one written: {other}.", At(call)));
         if (path.Shape is UnknownShape)
             return path;
-        if (!document.IsLiveJson && !surelyJson && Strip(call.Parameters[0]) is not NullLiteral && StringOf(document) is null)
+        if (!document.IsLiveJson && !surelyJson && !IsNullLiteral(call.Parameters[0]) && StringOf(document) is null)
             return NotModelled(call, "a document that is not a string or JSON is not modelled, and SQL Server refuses one.");
-        if (Strip(call.Parameters[1]) is NullLiteral || StringOf(path) is null)
+        if (IsNullLiteral(call.Parameters[1]) || StringOf(path) is null)
             return NotModelled(call, "a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.");
 
         // A literal path is read as JSON_VALUE's is (JsonPath.Parse), after JSON_MODIFY's append; one it doesn't read the server

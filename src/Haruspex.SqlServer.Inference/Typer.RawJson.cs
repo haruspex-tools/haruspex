@@ -106,8 +106,8 @@ internal sealed partial class Typer
     private Value MarkedAsIsNull(Value value, FunctionCall call, Value first, Func<Value> second, ReadScope scope)
     {
         var (a, b) = (call.Parameters[0], call.Parameters[1]);
-        if (!first.IsNeverRaw || Strip(b) is NullLiteral || !MayBeItsSecond(a, first, scope) || second().IsNeverRaw)
-            return value.Marked(first.IsNeverRaw, first.IsSurelyJson && (Strip(b) is NullLiteral || IsShortJsonLiteral(b, null)));
+        if (!first.IsNeverRaw || IsNullLiteral(b) || !MayBeItsSecond(a, first, scope) || second().IsNeverRaw)
+            return value.Marked(first.IsNeverRaw, first.IsSurelyJson && (IsNullLiteral(b) || IsShortJsonLiteral(b, null)));
         return value.Why is null && !TextEitherWay(call, scope)
             ? NotModelled(call, "SQL Server writes it into JSON as a string, or as its second argument is written where the plan finds the first to be NULL.")
             : value.Marked(neverRaw: false, surelyJson: false);

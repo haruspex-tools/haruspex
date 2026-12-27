@@ -229,8 +229,8 @@ internal sealed partial class Cardinality
         private bool MayScanForAKey(BoundSource source) =>
             source.Target is TableTarget { Table: var table }
             && !(source.Scan?.Index is { } index && NamesAFixedKey(source, index))
-            && table.UniqueKeys.Any(k => MayBeScannedForAKey(source, k, isPlain, statement.State))
-            && !SchemaRules.EnforcedKeys(table).Any(k => k.IsClustered && !MayBeScannedForAKey(source, k, isPlain, statement.State) && IsSoughtBy(source, table, k));
+            && table.UniqueKeys.Any(k => cardinality.MayBeScannedForAKey(source, k, isPlain, statement.State))
+            && !SchemaRules.EnforcedKeys(table).Any(k => k.IsClustered && !cardinality.MayBeScannedForAKey(source, k, isPlain, statement.State) && IsSoughtBy(source, table, k));
 
         /// <summary>
         /// Whether the query's own <c>WHERE</c> compares each column of a key with a variable or a literal of the key's type. Not a list, nor the <c>ON</c> of an outer join, which may leave
@@ -254,7 +254,7 @@ internal sealed partial class Cardinality
 
         private bool NamesAFixedKey(BoundSource source, string index) =>
             source.Target is TableTarget { Table: var table }
-            && table.UniqueKeys.Any(k => k.Name is { } name && NameComparison.Folds(name, index) && k.Columns.All(c => columns.ContainsKey(Key(source, c))));
+            && table.UniqueKeys.Any(k => cardinality.IsNamed(k, index) && k.Columns.All(c => columns.ContainsKey(Key(source, c))));
 
         /// <summary>Whether it is made of values the query already has, and reads no table that a scan could meet a row of twice.</summary>
         private static bool HoldsNoRows(BoundSource source) =>
@@ -263,8 +263,8 @@ internal sealed partial class Cardinality
         /// <summary>What a relation's own query looks up, whatever it is given; what can't be told is by a column.</summary>
         private KeyedBy Holds(BoundSource source, bool isTest)
         {
-            // As Typer.Attach reads it: a hint on a view reaches every table under it.
-            var uncommitted = IsUncommitted(source) || IsScanned(source, statement);
+            // As Typer.Attach reads it: a hint on a view reaches every table under it. History changes nothing here, since what it reads has no key by the source's own rule.
+            var how = cardinality.read.With(new RowsRead(source.Uncommitted || statement.State.ReadUncommitted, IsScanned(source, statement), source.History, source.HasVersions));
             KeyedBy By(LocalRelationValues values)
             {
                 var read = isPlain ? values.AsPlain ?? values : values;
@@ -276,11 +276,11 @@ internal sealed partial class Cardinality
                 TableTarget => KeyedBy.Nothing,
                 RelationTarget { Relation: DerivedTable } => KeyedBy.Nothing, // Walked in its place.
                 RelationTarget { Relation: CommonTable cte } => statement.Named.TryGetValue(cte, out var named) ? By(named.Under(HintOn(source, statement)).Values) : KeyedBy.Nothing, // None for the one being read, whose members are walked.
-                RelationTarget { Relation: ViewRelation { View: var view } } => By(cardinality.summaries.View(view, uncommitted, cardinality.source)),
+                RelationTarget { Relation: ViewRelation { View: var view } } => By(cardinality.summaries.View(view, how, cardinality.source)),
 
                 // What it looks up by a parameter is by what this query gives it, which Reads counts.
                 RelationTarget { Relation: TableFunctionCall { Callee: KnownCallee { Function: InlineFunction { Redefinition: null } inline } } } =>
-                    By(cardinality.summaries.TableFunction(inline, [], uncommitted, cardinality.source)) == KeyedBy.Column ? KeyedBy.Column : KeyedBy.Nothing,
+                    By(cardinality.summaries.TableFunction(inline, [], how, cardinality.source)) == KeyedBy.Column ? KeyedBy.Column : KeyedBy.Nothing,
                 RelationTarget { Relation: TableFunctionCall { Callee: KnownCallee { Function: TableFunction { Redefinition: null } } } } => KeyedBy.Nothing, // Its rows are kept in a table of its own.
                 _ => KeyedBy.Column,
             };

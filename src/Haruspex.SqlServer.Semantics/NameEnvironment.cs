@@ -5,13 +5,13 @@ using Haruspex.SqlServer.Model;
 namespace Haruspex.SqlServer.Semantics;
 
 /// <summary>
-/// The names a body has defined at one statement: <c>inserted</c> and <c>deleted</c> in an <c>OUTPUT</c>, the CTEs of the
+/// The names a body has defined at one statement: <c>inserted</c> and <c>deleted</c>, in an <c>OUTPUT</c> or a trigger, the CTEs of the
 /// statement's <c>WITH</c>, what the body declares (its parameters, variables and table variables), and the temporary tables
 /// with the columns the walk knows them to have there. Immutable, and compared by value, so that a statement
 /// read again with the same names (on a loop's next pass, on another branch) is bound once (<see cref="Binder"/>).
 /// </summary>
 /// <remarks>
-/// A name is looked for in that order: <c>inserted</c> and <c>deleted</c>, then a CTE, which hides a table of its name until
+/// A name is looked for in that order: <c>inserted</c> and <c>deleted</c>, where no CTE added later has the name, then a CTE, which hides a table of its name until
 /// its statement ends; then <c>@t</c> among the table variables and <c>#t</c> among the temporary tables. Any other name falls
 /// through to the schema's objects.
 /// </remarks>
@@ -71,12 +71,15 @@ public sealed class NameEnvironment : IEquatable<NameEnvironment>
         return new(pseudo, ctes, tableVariables, ImmutableDictionary.CreateRange(columns.Select(c => KeyValuePair.Create(c.Key, (EquatableArray<string>)[.. c.Value])))) { Declarations = Declarations };
     }
 
-    /// <summary>These names with a CTE added, hiding any table of its name.</summary>
+    /// <summary>
+    /// These names with a CTE added, hiding any table of its name, a trigger's <c>inserted</c> or <c>deleted</c> too (observed:
+    /// A_cte_of_the_name_hides_a_triggers_rows). An <c>OUTPUT</c>'s are added after the CTEs, and hide one of theirs.
+    /// </summary>
     /// <param name="cte">The CTE.</param>
     public NameEnvironment WithCte(CommonTable cte)
     {
         ArgumentNullException.ThrowIfNull(cte);
-        return new(pseudo, ctes.SetItem(cte.Name, cte), tableVariables, temporaryColumns) { Declarations = Declarations };
+        return new(pseudo.Remove(cte.Name), ctes.SetItem(cte.Name, cte), tableVariables, temporaryColumns) { Declarations = Declarations };
     }
 
     /// <summary>These names with <c>inserted</c> or <c>deleted</c> added, for a write's <c>OUTPUT</c>.</summary>

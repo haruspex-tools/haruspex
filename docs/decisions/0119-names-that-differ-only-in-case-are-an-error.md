@@ -44,4 +44,4 @@ it are unknown, naming both (`Walker.CaseVariantTemps`). A callee that only read
 the read fails, so no type it is given is wrong.
 
 **In the code:** `CaseVariants`, `SchemaDeclarations.Twice`, `Walker.CaseVariantTemps`; tests in `CaseVariantsTests`,
-`SqlProjectTests`, `ConstructTests.CaseVariants.cs` and `BindingObservationTests`.
+`SqlProjectTests`, `ConstructTests.CaseVariants.cs`, `BindingObservationTests` and `NameComparisonObservationTests`.

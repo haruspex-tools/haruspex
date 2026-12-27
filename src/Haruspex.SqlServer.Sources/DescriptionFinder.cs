@@ -112,6 +112,7 @@ public static class DescriptionFinder
             Unread = model.Unread,
             Databases = model.Databases,
             DefaultCollation = model.DefaultCollation,
+            CatalogCollation = model.CatalogCollation,
             CompatibilityLevel = model.CompatibilityLevel,
             LevelIsDeclared = model.LevelIsDeclared,
             ExtendedProperties = model.ExtendedProperties,
@@ -122,7 +123,8 @@ public static class DescriptionFinder
             Schemas = model.Schemas,
             OtherNames = model.OtherNames,
             NameChanges = model.NameChanges,
-            UnreadTriggers = model.UnreadTriggers,
+            UnreadScripts = model.UnreadScripts,
+            TriggersThroughVariable = model.TriggersThroughVariable,
             Descriptions = descriptions,
         };
 
@@ -155,7 +157,7 @@ public static class DescriptionFinder
     private static bool Defines(DatabaseModel model, Target target) => target.Kind switch
     {
         ObjectKind.Table => model.FindTable(target.Object) is { } table
-            && (target.Part is not { } column || table.Columns.Any(c => c.Name.Equals(column, StringComparison.OrdinalIgnoreCase))),
+            && (target.Part is not { } column || table.Columns.Any(c => NameComparison.Folds(c.Name, column))),
         ObjectKind.View => model.Views.FirstOrDefault(v => v.Name.Equals(target.Object)) is { } view
             && (target.Part is not { } column || view.Columns.Count == 0 || view.Columns.Contains(column, StringComparer.OrdinalIgnoreCase)),
         _ => model.FindProcedure(target.Object) is { } procedure
@@ -200,8 +202,8 @@ public static class DescriptionFinder
         public static TargetComparer Instance { get; } = new();
 
         public bool Equals(Target x, Target y) =>
-            x.Object.Equals(y.Object) && x.Kind == y.Kind && StringComparer.OrdinalIgnoreCase.Equals(x.Part, y.Part);
+            x.Object.Equals(y.Object) && x.Kind == y.Kind && NameComparison.Folded.Equals(x.Part, y.Part);
 
-        public int GetHashCode(Target obj) => HashCode.Combine(obj.Object, obj.Kind, StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Part ?? ""));
+        public int GetHashCode(Target obj) => HashCode.Combine(obj.Object, obj.Kind, NameComparison.Folded.GetHashCode(obj.Part ?? ""));
     }
 }

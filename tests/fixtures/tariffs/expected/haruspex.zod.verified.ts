@@ -23,7 +23,7 @@ const shape35466d = z.object({
 })
 
 /**
- * body: To change it: type it in the config file with "type" and "import".
+ * body: To change it: override its type under "paths" in the config file, with "type" and "import".
  * body: Why: haruspex explain billing.call_api body
  */
 export const CallApiRowSchema = shape35466d
@@ -129,7 +129,7 @@ export const LinkedPageRowSchema = z.object({
   http_code: z.string().max(4000),
   /**
    * Not known (json-shape-unknown); the IR's unknowns say why.
-   * To change it: type it in the config file with "type" and "import".
+   * To change it: override its type under "paths" in the config file, with "type" and "import".
    * Why: haruspex explain billing.linked_page body
    */
   body: z.unknown(),
@@ -147,7 +147,7 @@ export const LinkedPageSchema = z.array(LinkedPageRowSchema).length(1, { error: 
 export type LinkedPage = z.infer<typeof LinkedPageSchema>
 
 /**
- * body: To change it: type it in the config file with "type" and "import".
+ * body: To change it: override its type under "paths" in the config file, with "type" and "import".
  * body: Why: haruspex explain billing.list_invoices body
  */
 export const ListInvoicesRowSchema = shape35466d

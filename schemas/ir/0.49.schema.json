@@ -72,6 +72,11 @@
           "minimum": 1,
           "maximum": 2147483647
         },
+        "collation": {
+          "description": "The database's default collation, such as Latin1_General_100_CI_AS (0.49), whose code page decides which characters a char or varchar keeps. Given only where a parameter is one, or a key of a parameter's JSON is read as one without a collation of its own. In a document that has one, leaving it out says that it isn't known; in any other, that nothing needs it.",
+          "type": "string",
+          "minLength": 1
+        },
         "session": {
           "description": "The options the callers' sessions are declared to set, by the dialect's name for each: true for on, false for off. Left out when none is declared.",
           "type": "object",
@@ -147,6 +152,11 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 2147483647
+            },
+            "collation": {
+              "description": "The database's default collation, such as Latin1_General_100_CI_AS (0.49), whose code page decides which characters a char or varchar keeps. Given only where a parameter is one, or a key of a parameter's JSON is read as one without a collation of its own. In a document that has one, leaving it out says that it isn't known; in any other, that nothing needs it.",
+              "type": "string",
+              "minLength": 1
             },
             "session": {
               "description": "The options the callers' sessions are declared to set, by the dialect's name for each: true for on, false for off. Left out when none is declared.",
@@ -601,11 +611,25 @@
                         "type": "object",
                         "not": {
                           "type": "object",
-                          "properties": {
-                            "mayBeRequired": true
-                          },
-                          "required": [
-                            "mayBeRequired"
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "mayBeRequired": true
+                              },
+                              "required": [
+                                "mayBeRequired"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "reads": true
+                              },
+                              "required": [
+                                "reads"
+                              ]
+                            }
                           ]
                         }
                       }
@@ -742,11 +766,25 @@
                 "type": "object",
                 "not": {
                   "type": "object",
-                  "properties": {
-                    "compatibilityLevel": true
-                  },
-                  "required": [
-                    "compatibilityLevel"
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "compatibilityLevel": true
+                      },
+                      "required": [
+                        "compatibilityLevel"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "collation": true
+                      },
+                      "required": [
+                        "collation"
+                      ]
+                    }
                   ]
                 },
                 "properties": {
@@ -754,11 +792,25 @@
                     "type": "object",
                     "not": {
                       "type": "object",
-                      "properties": {
-                        "compatibilityLevel": true
-                      },
-                      "required": [
-                        "compatibilityLevel"
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "compatibilityLevel": true
+                          },
+                          "required": [
+                            "compatibilityLevel"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "collation": true
+                          },
+                          "required": [
+                            "collation"
+                          ]
+                        }
                       ]
                     }
                   }
@@ -911,11 +963,25 @@
                         "type": "object",
                         "not": {
                           "type": "object",
-                          "properties": {
-                            "mayBeRequired": true
-                          },
-                          "required": [
-                            "mayBeRequired"
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "mayBeRequired": true
+                              },
+                              "required": [
+                                "mayBeRequired"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "reads": true
+                              },
+                              "required": [
+                                "reads"
+                              ]
+                            }
                           ]
                         }
                       }
@@ -1052,11 +1118,25 @@
                 "type": "object",
                 "not": {
                   "type": "object",
-                  "properties": {
-                    "compatibilityLevel": true
-                  },
-                  "required": [
-                    "compatibilityLevel"
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "compatibilityLevel": true
+                      },
+                      "required": [
+                        "compatibilityLevel"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "collation": true
+                      },
+                      "required": [
+                        "collation"
+                      ]
+                    }
                   ]
                 },
                 "properties": {
@@ -1064,11 +1144,25 @@
                     "type": "object",
                     "not": {
                       "type": "object",
-                      "properties": {
-                        "compatibilityLevel": true
-                      },
-                      "required": [
-                        "compatibilityLevel"
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "compatibilityLevel": true
+                          },
+                          "required": [
+                            "compatibilityLevel"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "collation": true
+                          },
+                          "required": [
+                            "collation"
+                          ]
+                        }
                       ]
                     }
                   }
@@ -1187,11 +1281,25 @@
                         "type": "object",
                         "not": {
                           "type": "object",
-                          "properties": {
-                            "mayBeRequired": true
-                          },
-                          "required": [
-                            "mayBeRequired"
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "mayBeRequired": true
+                              },
+                              "required": [
+                                "mayBeRequired"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "reads": true
+                              },
+                              "required": [
+                                "reads"
+                              ]
+                            }
                           ]
                         }
                       }
@@ -1328,11 +1436,25 @@
                 "type": "object",
                 "not": {
                   "type": "object",
-                  "properties": {
-                    "compatibilityLevel": true
-                  },
-                  "required": [
-                    "compatibilityLevel"
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "compatibilityLevel": true
+                      },
+                      "required": [
+                        "compatibilityLevel"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "collation": true
+                      },
+                      "required": [
+                        "collation"
+                      ]
+                    }
                   ]
                 },
                 "properties": {
@@ -1340,11 +1462,25 @@
                     "type": "object",
                     "not": {
                       "type": "object",
-                      "properties": {
-                        "compatibilityLevel": true
-                      },
-                      "required": [
-                        "compatibilityLevel"
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "compatibilityLevel": true
+                          },
+                          "required": [
+                            "compatibilityLevel"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "collation": true
+                          },
+                          "required": [
+                            "collation"
+                          ]
+                        }
                       ]
                     }
                   }
@@ -1427,11 +1563,25 @@
                           "type": "object",
                           "not": {
                             "type": "object",
-                            "properties": {
-                              "mayBeRequired": true
-                            },
-                            "required": [
-                              "mayBeRequired"
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "mayBeRequired": true
+                                },
+                                "required": [
+                                  "mayBeRequired"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "reads": true
+                                },
+                                "required": [
+                                  "reads"
+                                ]
+                              }
                             ]
                           }
                         }
@@ -1568,11 +1718,25 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "compatibilityLevel": true
-                    },
-                    "required": [
-                      "compatibilityLevel"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "compatibilityLevel": true
+                        },
+                        "required": [
+                          "compatibilityLevel"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "collation": true
+                        },
+                        "required": [
+                          "collation"
+                        ]
+                      }
                     ]
                   },
                   "properties": {
@@ -1580,11 +1744,25 @@
                       "type": "object",
                       "not": {
                         "type": "object",
-                        "properties": {
-                          "compatibilityLevel": true
-                        },
-                        "required": [
-                          "compatibilityLevel"
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "compatibilityLevel": true
+                            },
+                            "required": [
+                              "compatibilityLevel"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "collation": true
+                            },
+                            "required": [
+                              "collation"
+                            ]
+                          }
                         ]
                       }
                     }
@@ -2954,6 +3132,14 @@
         "nullableBecause": {
           "$ref": "#/$defs/reasons"
         },
+        "reads": {
+          "description": "For a key of a parameter's inferred JSON (0.49): each way the procedure reads its value as a scalar, no two alike, sorted by how, then by SQL type and then by collation. Left out for every other field and for a key read only as an object or an array. On a key that takes a scalar, a list left out means that the reads aren't given, never that there are none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/keyRead"
+          },
+          "minItems": 1
+        },
         "from": {
           "$ref": "#/$defs/from"
         },
@@ -3069,6 +3255,104 @@
         "$ref": "#/$defs/sourceColumn"
       },
       "minItems": 1
+    },
+    "keyRead": {
+      "description": "One way the procedure reads a key of a parameter's inferred JSON (0.49).",
+      "type": "object",
+      "properties": {
+        "by": {
+          "description": "with-column: a column of OPENJSON … WITH. json-value: JSON_VALUE, whose text of over 4,000 characters is NULL and isn't cut. object: a read that keeps an object around the key whole, so the key's value is returned as it was sent, converted to no type.",
+          "enum": [
+            "with-column",
+            "json-value",
+            "object"
+          ]
+        },
+        "type": {
+          "description": "The scalar it is read as. Left out for a with-column whose type isn't known, which may keep any value; and for every object, which isn't that: it has no type because it keeps the value whole.",
+          "$ref": "#/$defs/scalar"
+        },
+        "collation": {
+          "description": "The collation a with-column writes for its column (COLLATE), whose code page decides which characters a char or varchar keeps. Left out where it writes none: its text is then in the database's own.",
+          "type": "string"
+        },
+        "certain": {
+          "description": "The read is certain to run in every call that sends the key. Left out when false.",
+          "const": true
+        }
+      },
+      "required": [
+        "by"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "by": {
+              "const": "with-column"
+            }
+          },
+          "required": [
+            "by"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "by": {
+              "const": "json-value"
+            },
+            "type": true
+          },
+          "required": [
+            "by",
+            "type"
+          ],
+          "not": {
+            "type": "object",
+            "properties": {
+              "collation": true
+            },
+            "required": [
+              "collation"
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "by": {
+              "const": "object"
+            }
+          },
+          "required": [
+            "by"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": true
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "collation": true
+                },
+                "required": [
+                  "collation"
+                ]
+              }
+            ]
+          }
+        }
+      ]
     },
     "sourceColumn": {
       "description": "A table column a value is read from (0.25).",

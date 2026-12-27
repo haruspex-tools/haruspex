@@ -24,11 +24,11 @@ internal static class TestPackage
     /// <param name="elements">The <c>Element</c>s of its model, as XML.</param>
     /// <param name="collation">The database's default collation, in its <c>SqlDatabaseOptions</c>; none when null.</param>
     /// <param name="references">Its database references.</param>
-    public static void Write(string path, string elements, string? collation = "SQL_Latin1_General_CP1_CI_AS", params Reference[] references)
+    public static void Write(string path, string elements, string? collation = "SQL_Latin1_General_CP1_CI_AS", string settings = "", params Reference[] references)
     {
         var header = string.Concat(references.Select(r =>
             $"""<CustomData Category="Reference" Type="SqlSchema"><Metadata Name="FileName" Value="{r.Recorded ?? $@"C:\build\{r.Package}"}" /><Metadata Name="LogicalName" Value="{r.Package}" />{(r.Database is null ? "" : $"""<Metadata Name="ExternalParts" Value="{(r.Server is null ? "" : $"[{r.Server}].")}[{r.Database}]" />""")}</CustomData>"""));
-        var options = collation is null ? "" : $"""<Element Type="SqlDatabaseOptions"><Property Name="Collation" Value="{collation}" /></Element>""";
+        var options = collation is null ? "" : $"""<Element Type="SqlDatabaseOptions"><Property Name="Collation" Value="{collation}" />{settings}</Element>""";
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
         using (var origin = new StreamWriter(zip.CreateEntry("Origin.xml").Open(), new UTF8Encoding(false)))
         {

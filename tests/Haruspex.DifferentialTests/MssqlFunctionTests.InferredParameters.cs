@@ -51,6 +51,155 @@ public partial class MssqlFunctionTests
     }
 
     [Fact]
+    public async Task A_list_of_plain_values_is_taken_and_the_other_keys_keep_their_types()
+    {
+        const string Tagged = """
+            CREATE PROCEDURE outlet.read_tags @item nvarchar(max) AS
+            SET NOCOUNT ON;
+            SELECT tag FROM OPENJSON(@item, '$.tags') WITH (tag varchar(20) '$');
+            SELECT name FROM OPENJSON(@item) WITH (name varchar(20) '$.name');
+            """;
+        const string Ids = "CREATE PROCEDURE outlet.read_ids @ids nvarchar(max) AS SELECT id FROM OPENJSON(@ids) WITH (id int '$');";
+
+        var responses = await Run(Module(Tagged, Ids), [Tagged, Ids],
+            new GeneratedFunctions.Call("a list", "readIds", Params(("ids", Enumerable.Range(1, 2)))),
+            new GeneratedFunctions.Call("a key's list", "readTags", Params(("item", Params(("name", "a"), ("tags", "x y".Split(' ')))))),
+            new GeneratedFunctions.Call("a scalar in the list's place", "readTags", Params(("item", Params(("tags", "x")))), Db: "untouchable"),
+            new GeneratedFunctions.Call("a name that is an object", "readTags", Params(("item", Params(("name", Params())))), Db: "untouchable"));
+
+        Assert.All(responses.Take(2), r => Assert.Null(r.Error));
+        Assert.Equal([1, 2], responses[0].Value!.Value.EnumerateArray().Select(r => r.GetProperty("id").GetInt32()));
+        Assert.Contains("\"tag\":\"x\"", responses[1].Value!.Value.GetRawText().Replace(" ", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.All(responses.Skip(2), r => Assert.Equal("HaruspexParameterError", r.Error?.Name));
+    }
+
+    /// <summary>An array whose items are read themselves and by a key takes plain values and the object the key's column describes, and no more.</summary>
+    [Theory]
+    [InlineData("nvarchar(max)")]
+    [InlineData("json")]
+    public async Task A_list_read_itself_and_by_a_key_takes_plain_values_and_the_object_and_refuses_what_is_lost(string type)
+    {
+        var parts = $"CREATE PROCEDURE outlet.read_parts @parts {type} AS SELECT id, n FROM OPENJSON(@parts) WITH (id int '$', n varchar(3) '$.n');";
+        static Dictionary<string, object?> Named(string n) => Params(("n", n));
+        object[] taken = [new object[] { 1, 2 }, new object?[] { 1, Named("abc"), null }, Named("abc")];
+        object[] refused =
+        [
+            new object[] { Named("abcdef") },
+            new object[] { Params(("n", "abc"), ("z", 1)) },
+            new object[] { 1, new object[] { 2 } },
+            new object[] { true },
+            Named("abcdef"),
+            Params(("n", "abc"), ("z", 1)),
+        ];
+
+        var responses = await Run(Module(parts), [parts], [
+            .. taken.Select((p, i) => new GeneratedFunctions.Call($"taken {i}", "readParts", Params(("parts", p)))),
+            .. refused.Select((p, i) => new GeneratedFunctions.Call($"refused {i}", "readParts", Params(("parts", p)), Db: "untouchable")),
+        ]);
+
+        Assert.All(responses.Take(taken.Length), r => Assert.Null(r.Error));
+        Assert.Equal([1, 2], responses[0].Value!.Value.EnumerateArray().Select(r => r.GetProperty("id").GetInt32()));
+        Assert.Equal("abc", responses[1].Value!.Value[1].GetProperty("n").GetString());
+        Assert.All(responses.Skip(taken.Length), r => Assert.Equal("HaruspexParameterError", r.Error?.Name));
+    }
+
+    /// <summary>
+    /// A key a <c>vector(2)</c> column reads takes an array of two numbers, or a string that holds one, and the server keeps each. What the server fails on is
+    /// refused before the call, but for a string that holds no such array.
+    /// </summary>
+    [Fact]
+    public async Task A_key_a_vector_column_reads_takes_an_array_of_its_dimensions_and_refuses_what_the_server_fails_on()
+    {
+        const string Near = """
+            CREATE PROCEDURE outlet.read_place @place nvarchar(max) AS
+            SELECT CAST(spot AS varchar(max)) AS spot, name FROM OPENJSON(@place) WITH (spot vector(2) '$.spot', name varchar(9) '$.name');
+            """;
+        object?[] taken = [new[] { 1.5, -200 }, "[1.5,-200]", new[] { 340282356779733623858607532500980858880d, 1e-50 }, null];
+        object[] refused = [new[] { 1.5 }, new[] { 1.5, 2, 3 }, Array.Empty<double>(), new object?[] { 1, null }, new object[] { "1", 2 }, new[] { 3.5e38, 1 }, 1, true, Params(), Params(("a", 1))];
+
+        var responses = await Run(Module(Near), [Near], [
+            .. taken.Select((v, i) => new GeneratedFunctions.Call($"taken {i}", "readPlace", Params(("place", Params(("spot", v), ("name", "a")))))),
+            .. refused.Select((v, i) => new GeneratedFunctions.Call($"refused {i}", "readPlace", Params(("place", Params(("spot", v)))), Db: "untouchable")),
+            new GeneratedFunctions.Call("a string of no array", "readPlace", Params(("place", Params(("spot", "x"))))),
+        ]);
+
+        Assert.All(responses.Take(taken.Length), r => Assert.Null(r.Error));
+        const string Kept = "[1.5000000e+000,-2.0000000e+002]";
+        Assert.Equal([Kept, Kept, "[3.4028235e+038,0.0000000e+000]", null], responses.Take(taken.Length).Select(r => r.Value!.Value[0].GetProperty("spot").GetString()));
+        Assert.All(responses.Skip(taken.Length).Take(refused.Length), r => Assert.Equal("HaruspexParameterError", r.Error?.Name));
+        Assert.NotNull(responses[^1].Error);
+        Assert.NotEqual("HaruspexParameterError", responses[^1].Error!.Name);
+    }
+
+    /// <summary>A column <c>AS JSON</c> at <c>'$'</c> returns an item that is an object or an array, and loses a plain one, which is refused.</summary>
+    [Theory]
+    [InlineData("nvarchar(max)")]
+    [InlineData("json")]
+    public async Task A_list_read_as_json_and_by_a_key_takes_objects_and_arrays_and_refuses_plain_values(string type)
+    {
+        var parts = $"CREATE PROCEDURE outlet.read_parts @parts {type} AS SELECT c, n FROM OPENJSON(@parts) WITH (c nvarchar(max) '$' AS JSON, n int '$.n');";
+
+        var responses = await Run(Module(parts), [parts],
+            new GeneratedFunctions.Call("an array and an object", "readParts", Params(("parts", new object[] { new object[] { 1 }, Params(("z", 1)) }))),
+            new GeneratedFunctions.Call("plain values", "readParts", Params(("parts", new object[] { 1, "s" })), Db: "untouchable"));
+
+        Assert.Null(responses[0].Error);
+        Assert.Equal(["[1]", "{\"z\":1}"], responses[0].Value!.Value.EnumerateArray().Select(r => r.GetProperty("c").GetRawText().Replace("\\\"", "\"", StringComparison.Ordinal).Trim('"')));
+        Assert.Equal("HaruspexParameterError", responses[1].Error?.Name);
+    }
+
+    [Fact]
+    public async Task A_key_of_an_object_kept_whole_is_taken_as_any_json_and_kept_as_it_was_sent()
+    {
+        const string Log = """
+            CREATE PROCEDURE outlet.log_event @event nvarchar(max) AS
+            SELECT kind, qty, JSON_QUERY(@event) AS whole FROM OPENJSON(@event) WITH (kind varchar(3) '$.kind', qty int '$.qty');
+            """;
+
+        var responses = await Run(Module(Log), [Log],
+            new GeneratedFunctions.Call("a longer string", "logEvent", Params(("event", Params(("kind", "received"))))),
+            new GeneratedFunctions.Call("an object", "logEvent", Params(("event", Params(("kind", Params(("name", "received"))), ("qty", Enumerable.Range(1, 1)))))),
+            new GeneratedFunctions.Call("a boolean the int column fails on", "logEvent", Params(("event", Params(("qty", true)))), Db: "untouchable"));
+
+        Assert.All(responses.Take(2), r => Assert.Null(r.Error));
+        Assert.Contains("received", responses[0].Value!.Value.GetRawText(), StringComparison.Ordinal);
+        Assert.Contains("received", responses[1].Value!.Value.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal("HaruspexParameterError", responses[2].Error?.Name);
+    }
+
+    /// <summary>
+    /// A procedure that first tests that its list isn't empty stores a label cut to its column, as one that doesn't test it does, so the longer label is
+    /// refused before it is sent.
+    /// </summary>
+    [Fact]
+    public async Task A_list_tested_for_a_row_before_it_is_stored_still_refuses_what_its_columns_cut()
+    {
+        const string AddLabels = """
+            CREATE PROCEDURE outlet.add_labels @labels nvarchar(max) AS
+            BEGIN
+              IF NOT EXISTS (SELECT NULL FROM OPENJSON(@labels)) RETURN;
+              DECLARE @kept TABLE (id int NOT NULL, label nvarchar(5) NOT NULL);
+              INSERT @kept (id, label) SELECT c.id, c.label FROM OPENJSON(@labels) WITH (id int, label nvarchar(5)) AS c;
+              SELECT id, label FROM @kept;
+            END
+            """;
+        static object[] Labels(string label) => [Params(("id", 1), ("label", label))];
+
+        var responses = await Run(Module(AddLabels), [AddLabels],
+            new GeneratedFunctions.Call("a label that fits", "addLabels", Params(("labels", Labels("abcde")))),
+            new GeneratedFunctions.Call("a longer label", "addLabels", Params(("labels", Labels("abcdefg"))), Db: "untouchable"));
+
+        Assert.Null(responses[0].Error);
+        Assert.Contains("abcde", responses[0].Value!.Value.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal("HaruspexParameterError", responses[1].Error?.Name);
+
+        // Sent as it is, the server cuts it without an error.
+        var sent = await ObservedCall.Run(server, [Schema, AddLabels], "EXEC outlet.add_labels N'[{\"id\":1,\"label\":\"abcdefg\"}]';");
+        Assert.Contains("abcde", sent.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("abcdef", sent.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_strict_read_under_top_requires_nothing_and_the_server_agrees()
     {
         const string FirstSku = """
@@ -178,4 +327,109 @@ public partial class MssqlFunctionTests
         Assert.Equal(["-12", "true", "false"], rows[0].EnumerateObject().Select(p => p.Value.GetString()));
         Assert.Equal(["1.5", "1234", "-1234"], rows[1].EnumerateObject().Select(p => p.Value.GetString()));
     }
+
+    /// <summary>
+    /// A key read as text of three characters, and as an <c>int</c> only in one branch: what neither read keeps is refused before it is sent, though the
+    /// server takes each and stores it cut (<c>A_key_read_as_text_and_perhaps_as_another_type_is_cut_without_an_error</c>).
+    /// </summary>
+    [Fact]
+    public async Task A_value_no_read_of_a_key_keeps_is_refused_where_another_type_reads_it_too()
+    {
+        const string MarkCrate = """
+            CREATE PROCEDURE outlet.mark_crate @mark nvarchar(max), @numbered bit = 0 AS
+            SELECT code FROM OPENJSON(@mark) WITH (code varchar(3) '$.code');
+            IF @numbered = 1 SELECT number FROM OPENJSON(@mark) WITH (number int '$.code');
+            """;
+
+        var responses = await Run(Module(MarkCrate), [MarkCrate],
+            new GeneratedFunctions.Call("a boolean", "markCrate", Params(("mark", Params(("code", true)))), Db: "untouchable"),
+            new GeneratedFunctions.Call("a longer fraction", "markCrate", Params(("mark", Params(("code", 1.005)))), Db: "untouchable"),
+            new GeneratedFunctions.Call("past an int", "markCrate", Params(("mark", Params(("code", 12345678901)))), Db: "untouchable"),
+            new GeneratedFunctions.Call("an int", "markCrate", Params(("mark", Params(("code", 1234567))), ("numbered", true))),
+            new GeneratedFunctions.Call("three characters", "markCrate", Params(("mark", Params(("code", 1.5))))));
+
+        Assert.All(responses.Take(3), r => Assert.Equal("HaruspexParameterError", r.Error?.Name));
+        Assert.All(responses.Skip(3), r => Assert.Null(r.Error));
+        Assert.Contains("1234567", responses[3].Value!.Value.GetRawText(), StringComparison.Ordinal);
+        Assert.Contains("1.5", responses[4].Value!.Value.GetRawText(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Each pair of column types that reads one key, the first certain to run and the second only where a flag says so, and each value: the
+    /// function refuses it only where the certain read fails on it, or neither read gives it back whole, as the server shows. Where every read
+    /// is text of a length, a whole number or a <c>uniqueidentifier</c>, and one is text, it refuses every value neither keeps.
+    /// </summary>
+    [Fact]
+    public async Task A_number_or_boolean_is_refused_only_where_no_read_of_its_key_keeps_it()
+    {
+        string[] types = ["varchar", "varchar(3)", "nvarchar(4)", "char(5)", "nvarchar(10)", "tinyint", "int", "bigint", "decimal(5,2)", "money", "float", "real", "bit", "date", "uniqueidentifier", "varbinary(20)", "xml"];
+        string[] exact = ["varchar", "varchar(3)", "nvarchar(4)", "char(5)", "nvarchar(10)", "tinyint", "int", "bigint", "uniqueidentifier"];
+        object[] values = [true, false, 1, 12, -12, 300, 1234, 1234567, 12345678901, 0.5, 1.5, 1.005];
+        var token = TestContext.Current.CancellationToken;
+        var pairs = (from first in types from second in types where first != second select (First: first, Second: second)).ToList();
+        string[] procedures =
+        [
+            .. pairs.Select((p, i) => $"""
+                CREATE PROCEDURE outlet.read_{i} @p nvarchar(max), @more bit = 0 AS
+                SELECT a FROM OPENJSON(@p) WITH (a {p.First} '$.a');
+                IF @more = 1 SELECT a FROM OPENJSON(@p) WITH (a {p.Second} '$.a');
+                """),
+        ];
+
+        // The function's refusal needs no server: a connection it touches says that it accepted the value.
+        var responses = await Run(Module(procedures), [],
+            [.. from i in Enumerable.Range(0, pairs.Count) from value in values select new GeneratedFunctions.Call($"{i} {Json(value)}", $"read{i}", Params(("p", Params(("a", value)))), Db: "untouchable")]);
+        var refused = responses.Where(r => r.Error?.Name == "HaruspexParameterError").Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
+
+        // What each type keeps, as the server gives it back: null where it fails.
+        await using var scratch = await server.ScratchAsync();
+        await using var session = await scratch.SessionAsync(token);
+        var kept = new Dictionary<(string Type, string Value), bool?>();
+        foreach (var type in types)
+        {
+            foreach (var value in values.Select(Json))
+            {
+#pragma warning disable CA2100 // The test's own SQL.
+                await using var command = session.Command($"SELECT CASE WHEN {Whole(type, value)} THEN 1 ELSE 0 END AS a FROM OPENJSON(N'{{\"a\":{value}}}') WITH (a {type} '$.a');");
+#pragma warning restore CA2100
+                var outcome = await ObservedCall.Read(command, errorsAsMessages: false, token);
+                kept[(type, value)] = outcome.Error is null ? outcome.Sets[0] == "a: 1" : null;
+            }
+        }
+
+        var wrong = new List<string>();
+        foreach (var ((first, second), i) in pairs.Select((p, i) => (p, i)))
+        {
+            foreach (var value in values.Select(Json))
+            {
+                var some = kept[(first, value)] is { } mine && (mine || kept[(second, value)] == true);
+                var none = kept[(first, value)] != true && kept[(second, value)] != true;
+                var says = refused.Contains($"{i} {value}");
+                if (says && some)
+                    wrong.Add($"{first} and {second}: {value} is refused, though a read keeps it");
+                if (!says && none && exact.Contains(first) && exact.Contains(second) && (first + second).Contains("char", StringComparison.Ordinal))
+                    wrong.Add($"{first} and {second}: {value} is accepted, though no read keeps it");
+            }
+        }
+
+        Assert.Equal(pairs.Count * values.Length, responses.Count);
+        Assert.Contains(kept.Values, k => k is null);
+        Assert.Empty(wrong);
+    }
+
+    private static string Json(object value) => System.Text.Json.JsonSerializer.Serialize(value);
+
+    /// <summary>
+    /// The condition that column <c>a</c> of <paramref name="type"/> holds <paramref name="value"/>, a boolean or a number, whole: as its text, as an equal
+    /// number, or as the bit that says it. No read of a number as bytes or a date is one that gives it back.
+    /// </summary>
+    private static string Whole(string type, string value) => type switch
+    {
+        "xml" => $"CONVERT(nvarchar(max), a) = N'{value}'",
+        "bit" => value switch { "true" => "a = 1", "false" => "a = 0", _ => $"CONVERT(decimal(20, 4), a) = {value}" },
+        "varbinary(20)" or "date" or "uniqueidentifier" => "a IS NULL",
+        _ when type.Contains("char", StringComparison.Ordinal) => $"RTRIM(a) = N'{value}'",
+        "float" or "real" => value is "true" or "false" ? "a IS NULL" : $"a = CONVERT({type}, {value})",
+        _ => value is "true" or "false" ? "a IS NULL" : $"a = CONVERT(decimal(20, 4), {value})",
+    };
 }

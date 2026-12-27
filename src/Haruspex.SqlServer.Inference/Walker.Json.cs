@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using static Haruspex.SqlServer.Inference.Typer;
@@ -143,7 +144,7 @@ internal sealed partial class Walker
     {
         if (names.TableVariable(name)?.Declaration is not { } table)
             return null;
-        var i = table.Columns.ToList().FindIndex(c => c.Name.Equals(column, StringComparison.OrdinalIgnoreCase));
+        var i = table.Columns.ToList().FindIndex(c => NameComparison.Folds(c.Name, column));
         return i < 0 || typer.TableVariableValues(table).Values is not { } values ? null : values[i];
     }
 

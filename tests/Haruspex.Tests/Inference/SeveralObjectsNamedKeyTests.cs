@@ -14,6 +14,8 @@ public class SeveralObjectsNamedKeyTests
         GO
         CREATE TABLE shop.line (id int NOT NULL PRIMARY KEY, item_id int NOT NULL, n int NOT NULL);
         GO
+        CREATE TABLE shop.stored (code int NOT NULL PRIMARY KEY NONCLUSTERED, qty int NOT NULL, INDEX cci CLUSTERED COLUMNSTORE);
+        GO
         CREATE TABLE shop.part (a int NOT NULL, b int NOT NULL, n int NOT NULL, PRIMARY KEY (a, b));
         GO
         CREATE TABLE shop.aged (id int NOT NULL PRIMARY KEY, qty int NOT NULL, f datetime2 GENERATED ALWAYS AS ROW START NOT NULL, t datetime2 GENERATED ALWAYS AS ROW END NOT NULL, PERIOD FOR SYSTEM_TIME (f, t)) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = shop.aged_before));
@@ -181,7 +183,29 @@ public class SeveralObjectsNamedKeyTests
     [InlineData("SELECT d.qty FROM (SELECT a.id, a.qty FROM shop.aged FOR SYSTEM_TIME ALL AS a) AS d WHERE d.id = @id", 1)]
     [InlineData("SELECT d.qty FROM (SELECT v.id, v.qty FROM shop.v_aged FOR SYSTEM_TIME ALL AS v) AS d WHERE d.id = @id", 1)]
     [InlineData("SELECT d.qty FROM (SELECT l.id, a.qty FROM shop.line AS l JOIN shop.aged FOR SYSTEM_TIME ALL AS a ON a.id = l.item_id) AS d WHERE d.id = @id", 1)]
+    [InlineData("SELECT v.qty FROM shop.v_aged FOR SYSTEM_TIME AS OF '2026-01-01' AS v WHERE v.id = @id", 0)]
+    [InlineData("SELECT d.qty FROM (SELECT a.id, a.qty FROM shop.aged FOR SYSTEM_TIME AS OF '2026-01-01' AS a) AS d WHERE d.id = @id", 0)]
+    [InlineData("SELECT d.qty FROM (SELECT v.id, v.qty FROM shop.v_aged FOR SYSTEM_TIME AS OF '2026-01-01' AS v) AS d WHERE d.id = @id", 0)]
+    [InlineData("SELECT d.qty FROM (SELECT l.id, a.qty FROM shop.line AS l JOIN shop.aged FOR SYSTEM_TIME AS OF '2026-01-01' AS a ON a.id = l.item_id) AS d WHERE d.id = @id", 0)]
     public void One_read_with_its_history_is_warned_of(string query, int warnings) => Assert.Equal(warnings, Warnings(query).Count);
+
+    // A scan may read the row twice (docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md), but the key is compared already, inside a name as outside one. HAR2111's page says so.
+    [Theory]
+    [InlineData("SELECT i.qty FROM shop.item AS i WITH (FORCESCAN) WHERE i.id = @id")]
+    [InlineData("SELECT d.qty FROM (SELECT i.id, i.qty FROM shop.item AS i WITH (FORCESCAN)) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.qty FROM (SELECT TOP (9) i.id, i.qty FROM shop.item AS i ORDER BY i.qty) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.qty FROM (SELECT l.id, i.qty FROM shop.line AS l INNER HASH JOIN shop.item AS i ON i.id = l.item_id) AS d WHERE d.id = @id")]
+    [InlineData("SELECT s.qty FROM shop.stored AS s WHERE s.code = @a AND EXISTS (SELECT 1 FROM shop.item)")]
+    [InlineData("SELECT d.qty FROM (SELECT s.code, s.qty FROM shop.stored AS s) AS d WHERE d.code = @a AND EXISTS (SELECT 1 FROM shop.item)")]
+    [InlineData("SELECT d.qty, (SELECT i.qty FROM shop.item AS i WHERE i.id = d.qty) AS other FROM (SELECT i.id, i.qty FROM shop.item AS i) AS d WHERE d.id = @id")]
+    public void One_that_a_scan_may_read_twice_by_its_key_is_not_warned_of(string query) => Assert.Empty(Warnings(query));
+
+    [Theory]
+    [InlineData("SELECT d.qty FROM (SELECT i.id, i.qty FROM shop.item AS i WITH (FORCESCAN)) AS d WHERE d.qty = @id")]
+    [InlineData("SELECT d.v FROM (SELECT u.a AS id, u.v FROM shop.part AS p UNPIVOT (v FOR c IN (b, n)) AS u) AS d WHERE d.id = @id")]
+    [InlineData("SELECT d.v FROM (SELECT u.id, u.v FROM (SELECT i.id, i.qty, i.qty AS other FROM shop.item AS i) AS s UNPIVOT (v FOR c IN (qty, other)) AS u) AS d WHERE d.id = @id")]
+    [InlineData("SELECT u.id, u.v FROM (SELECT i.id, i.qty, i.qty AS other FROM shop.item AS i) AS s UNPIVOT (v FOR c IN (qty, other)) AS u WHERE u.id = @id")]
+    public void One_that_no_key_makes_one_row_is_warned_of_whatever_scans_it(string query) => Assert.Single(Warnings(query));
 
     [Theory]
     [InlineData("SELECT d.qty FROM (SELECT i.id, i.qty FROM shop.item AS i) AS d WHERE d.id = @id;")]

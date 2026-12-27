@@ -1,3 +1,4 @@
+using Haruspex.Ir;
 using Haruspex.SqlServer.Inference;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Sources;
@@ -49,4 +50,23 @@ public partial class ParameterReadTests
     [InlineData("IF @f = 1 EXEC dbo.q @p;", null)]
     public void A_callee_s_column_is_recorded_only_where_the_call_is_certain(string body, string? type) =>
         Assert.Equal(type is null ? [] : [type], Converts(Tree(body, "\nGO\nCREATE PROCEDURE dbo.q @lines nvarchar(max) AS SELECT qty FROM OPENJSON(@lines) WITH (qty smallint '$.qty');"), "qty"));
+
+    /// <summary>A string column written with no length keeps one character, whatever the type; <c>max</c>, <c>text</c> and <c>sysname</c> say their own.</summary>
+    [Theory]
+    [InlineData("varchar", 1)]
+    [InlineData("nvarchar", 1)]
+    [InlineData("char", 1)]
+    [InlineData("nchar", 1)]
+    [InlineData("varchar(3)", 3)]
+    [InlineData("varchar(max)", null)]
+    [InlineData("text", null)]
+    [InlineData("ntext", null)]
+    [InlineData("sysname", 128)]
+    public void A_string_column_with_no_length_keeps_one_character(string type, int? length)
+    {
+        var field = Field(Infer($"SELECT c FROM OPENJSON(@p) WITH (c {type} '$.code');"), "code");
+
+        var text = Assert.Single(Assert.IsType<IrUnion>(field.Type).Variants.OfType<IrScalar>(), s => s.Kind == IrScalarKind.String);
+        Assert.Equal(length, text.Facets?.Length?.Value);
+    }
 }

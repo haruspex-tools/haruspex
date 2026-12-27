@@ -86,6 +86,8 @@ public partial class JsonTracingTests
     [InlineData("SET @x = @x + N'';", "@x")]
     [InlineData("SELECT @x = o.notes FROM sales.[order] AS o WHERE o.order_id = @id;", "o.notes")]
     [InlineData("SET @x = '';", "not valid JSON")]
+    [InlineData("SET @x = '1';", "bare JSON scalar")]
+    [InlineData("SET @x = 'null';", "bare JSON scalar")]
     public void An_assignment_that_may_not_be_json_built_here_makes_its_content_unknown_naming_it(string assignment, string named)
     {
         var doc = Infer($"""

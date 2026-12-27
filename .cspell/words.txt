@@ -17,6 +17,7 @@ asymkeyproperty
 certencoded
 certprivatekey
 certproperty
+changeobjectowner
 changetable
 charindex
 checkident
@@ -107,10 +108,12 @@ ltrim
 maxdop
 maxvalue
 minvalue
+msforeachdb
 msoledbsql
 namespaceuri
 nchar
 nestlevel
+newowner
 newsequentialid
 nocount
 nodetype
@@ -140,6 +143,8 @@ parentid
 parsename
 parseonly
 patindex
+postcommand
+precommand
 preparedocument
 procoption
 publishingservername
@@ -157,6 +162,8 @@ releaseapplock
 removedocument
 remserver
 repeatableread
+reparented
+replacechar
 replacer
 rolemember
 roundabort
@@ -231,6 +238,7 @@ verifysignedbyasymkey
 verifysignedbycert
 virtualfilestats
 wansung
+whereand
 xact
 xjis
 xmlnamespaces
@@ -447,3 +455,7 @@ subentity
 
 # A compiler of validators from TypeScript types (typia.io), which the plain types name
 typia
+
+# Options of SQL Server's FOR XML: ELEMENTS XSINIL writes a NULL as an element, and XMLSCHEMA the document's schema
+xmlschema
+xsinil

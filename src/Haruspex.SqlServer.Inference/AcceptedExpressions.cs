@@ -6,20 +6,22 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
-/// Whether SQL Server surely accepts what a table's computed columns, <c>CHECK</c>s and <c>DEFAULT</c>s say, as it creates the table. As
-/// <see cref="SurelyCreatedTable"/> does with the rest of the definition, it holds a list of forms seen to be accepted, and any other is a
-/// doubt: literals, columns, operators over types they take, the usual comparisons, the project's scalar functions and a few built-in ones
-/// (<see cref="Functions"/>). That what they name is there is <see cref="CreatedModules"/>'s question.
+/// Whether SQL Server surely accepts an expression as it creates the table, view or function that holds it. As
+/// <see cref="SurelyCreatedTable"/> does with the rest of a table, it holds a list of forms seen to be accepted, and any other is a
+/// doubt: literals, columns, operators over types they take, the usual comparisons and a few built-in functions
+/// (<see cref="Functions"/>). What depends on where the expression stands is asked of its place. That what it names is there is <see cref="CreatedModules"/>'s question.
 /// </summary>
 /// <remarks>
-/// The forms are observed one by one, and expressions made at random of them are accepted on a server (<c>RefusedTableObservationTests</c>).
-/// Where a value's type isn't known (<see cref="OperandTypes"/>), what takes it is a doubt.
+/// The forms are observed one by one, and expressions made at random of them are accepted on a server (<c>RefusedTableObservationTests</c>, <c>RefusedQueryObservationTests</c>).
+/// Where a value's type isn't known (<see cref="OperandTypes"/>), what takes it is a doubt. A scalar function of the project is a doubt too: whether the server
+/// creates it depends on its whole body, which isn't read.
 /// </remarks>
 /// <param name="types">The types of expressions.</param>
 /// <param name="model">The project's model.</param>
-/// <param name="binder">The binder of the table's own text.</param>
-/// <param name="table">A table of the project, or a table type, whose expressions may call no function of the project (2785) and draw from no sequence (11719).</param>
-internal sealed class AcceptedExpressions(OperandTypes types, DatabaseModel model, Binder binder, ITable table)
+/// <param name="binder">The binder of the text that holds the expression.</param>
+/// <param name="scope">The scope it is read in.</param>
+/// <param name="place">Where it stands.</param>
+internal sealed class AcceptedExpressions(OperandTypes types, DatabaseModel model, Binder binder, QueryScope scope, IExpressionPlace place)
 {
     private const int LongestLiteral = 4000;
     private const int MostDigits = 38;
@@ -80,65 +82,11 @@ internal sealed class AcceptedExpressions(OperandTypes types, DatabaseModel mode
     /// <summary>The parts of a date a call may name. One the date has none of, an hour of a <c>date</c>, is refused only as a row is read.</summary>
     private static readonly string[] Parts = ["year", "quarter", "month", "week", "day", "hour", "minute", "second"];
 
-    private readonly QueryScope row = QueryScope.OfRow(new BoundSource(null, table is Table permanent ? new TableTarget(permanent) : new RelationTarget(new TableVariable(((TableType)table).As("@type"))), null, new NamedTableReference()), NameEnvironment.Empty);
-
-    /// <summary>What may be read here: in a <c>CHECK</c> on a column that column alone, in a <c>DEFAULT</c> none, and elsewhere every column but a computed one.</summary>
-    private Func<Column, bool> mayRead = _ => false;
-
-    /// <summary>What may be refused, in a few words; null where the server surely accepts every expression of the table.</summary>
-    public string? Doubt()
-    {
-        mayRead = c => !c.IsComputed;
-        foreach (var column in table.Columns.Where(c => c.IsComputed))
-        {
-            if (column.ComputedExpression is not { } computed || !IsAccepted(computed) || IsNull(computed) || !HasOneCollation(computed) || !NestsFewEnough(computed))
-                return $"the computed column {column.Name}";
-        }
-
-        foreach (var check in table.Checks)
-        {
-            mayRead = c => !c.IsComputed && (check.Column is null || model.Names.Compare(c.Name, check.Column) == NameMatch.Same) && IsChecked(c);
-            if (!IsAccepted(check.Expression) || !HasOneCollation(check.Expression) || !NestsFewEnough(check.Expression))
-                return "a CHECK";
-        }
-
-        mayRead = _ => false;
-        return Defaults.FirstOrDefault(d => !IsAcceptedDefault(d) || !NestsFewEnough(d.Expression)) is { } refused ? $"the DEFAULT of {refused.Column}" : null;
-    }
-
-    /// <summary>Whether a <c>CHECK</c> may read a column: one of <c>text</c>, <c>ntext</c>, <c>image</c> or <c>vector</c> it may not, whatever it asks of it (1760).</summary>
-    private bool IsChecked(Column column) => types.Of(table, column) is { Type.Family: not (TypeFamily.LargeObject or TypeFamily.Vector) };
-
-    /// <summary>
-    /// Whether an expression may name a column: in a table type, none of a CLR type, such as <c>hierarchyid</c>, whatever it
-    /// asks of it (2785); in a table, any.
-    /// </summary>
-    private bool MayName(Column? column) => table is Table || types.Of(table, column) is { Type.Family: not TypeFamily.Clr };
-
-    private IReadOnlyList<ColumnDefault> Defaults => table is TableType type ? type.Defaults : ((Table)table).Defaults;
-
-    private bool IsAcceptedDefault(ColumnDefault given)
-    {
-        var value = given.Expression;
-        while (value is ParenthesisExpression inner)
-            value = inner.Expression;
-        if (types.Of(table, table.Column(given.Column)) is not { Type: { } type } column || type.Family == TypeFamily.Vector)
-            return false;
-        return value switch
-        {
-            NextValueForExpression { OverClause: null } next => table is Table && type.IsNumber && model.FindSequence(Syntax.SyntaxReader.Name(next.SequenceName)) is not null,
-
-            // Taken only as the whole of a DEFAULT, of a uniqueidentifier (302, 206).
-            FunctionCall { Parameters.Count: 0 } call when Typer.TypingOf(call)?.Function == ScalarFunctions.NewSequentialId => IsBare(call) && type.Family == TypeFamily.Uuid,
-            _ => IsAccepted(value) && TypeOf(value) is { } from && ImplicitConversion.Refused(from, column) is null,
-        };
-    }
-
     /// <summary>
     /// Whether no more than ten of <c>CASE</c>, <c>IIF</c>, <c>NULLIF</c> and <c>COALESCE</c>, which are one to the server, stand in each other (125), and
     /// what it says isn't so deep that the server may not compile it, or what reads it (191).
     /// </summary>
-    private static bool NestsFewEnough(TSqlFragment expression)
+    public static bool NestsFewEnough(TSqlFragment expression)
     {
         var depth = new Depth();
         expression.Accept(depth);
@@ -181,7 +129,9 @@ internal sealed class AcceptedExpressions(OperandTypes types, DatabaseModel mode
 
     // ---- conditions --------------------------------------------------------------------------------------------------------
 
-    private bool IsAccepted(BooleanExpression? condition) => condition switch
+    /// <summary>Whether the server surely accepts a condition.</summary>
+    /// <param name="condition">The condition.</param>
+    public bool IsAccepted(BooleanExpression? condition) => condition switch
     {
         BooleanParenthesisExpression inner => IsAccepted(inner.Expression),
         BooleanNotExpression not => IsAccepted(not.Expression),
@@ -190,6 +140,9 @@ internal sealed class AcceptedExpressions(OperandTypes types, DatabaseModel mode
         BooleanComparisonExpression compared => GroupOf(compared.ComparisonType) is { } op && Takes(op, compared.FirstExpression, compared.SecondExpression),
         BooleanTernaryExpression between => Takes(PairOperator.Order, between.FirstExpression, between.SecondExpression) && Takes(PairOperator.Order, between.FirstExpression, between.ThirdExpression),
         InPredicate { Subquery: null, Values: { Count: > 0 } values } listed => values.All(v => Takes(PairOperator.Equality, listed.Expression, v)),
+        InPredicate { Subquery: { } subquery } listed => IsAccepted(listed.Expression) && place.IsAccepted(subquery, scope, ofOneColumn: true) && TypeOf(listed.Expression) is { } value
+            && TypeOf(subquery) is { Type: not null } among && Take(PairOperator.Equality, value, among),
+        ExistsPredicate { Subquery: { } subquery } => place.IsAccepted(subquery, scope, ofOneColumn: false),
         LikePredicate { OdbcEscape: false } like => Takes(PairOperator.Like, like.FirstExpression, like.SecondExpression) && like.EscapeExpression is null or StringLiteral { Value.Length: 1 },
         _ => false,
     };
@@ -204,13 +157,17 @@ internal sealed class AcceptedExpressions(OperandTypes types, DatabaseModel mode
 
     // ---- values ------------------------------------------------------------------------------------------------------------
 
-    private bool IsAccepted(ScalarExpression? expression) => expression switch
+    /// <summary>Whether the server surely accepts a value.</summary>
+    /// <param name="expression">The value.</param>
+    public bool IsAccepted(ScalarExpression? expression) => expression switch
     {
         PrimaryExpression { Collation: not null } => false,
         ParenthesisExpression inner => IsAccepted(inner.Expression),
         Literal literal => IsAccepted(literal),
         ColumnReferenceExpression { ColumnType: ColumnType.Regular } column =>
-            Read(column) is { } read && mayRead(read) && MayName(read),
+            place.MayRead(column, scope, binder.Resolve(column, scope)),
+        VariableReference variable => Binder.Resolve(variable, scope.Names) is ParameterVariable && TypeOf(variable) is { } type && IsPlain(type),
+        ScalarSubquery subquery => place.IsAccepted(subquery, scope, ofOneColumn: true),
         UnaryExpression { Expression: var operand } sign => IsAccepted(operand) && OperandPairs.Accepts(sign.UnaryExpressionType, TypeOf(operand)?.Type, model.CompatibilityLevel) && TypeOf(operand) is { Type: not null },
         BinaryExpression binary => IsAccepted(binary),
         CastCall cast => IsConverted(cast.Parameter, cast),
@@ -224,10 +181,9 @@ internal sealed class AcceptedExpressions(OperandTypes types, DatabaseModel mode
         LeftFunctionCall left => IsCalled(ScalarFunctions.Left, left.Parameters),
         RightFunctionCall right => IsCalled(ScalarFunctions.Right, right.Parameters),
         ParameterlessCall { ParameterlessCallType: ParameterlessCallType.CurrentTimestamp or ParameterlessCallType.CurrentUser or ParameterlessCallType.SystemUser or ParameterlessCallType.SessionUser or ParameterlessCallType.User } => true,
-        FunctionCall call when !IsBare(call) => false,
-        FunctionCall { CallTarget: null } call => Typer.TypingOf(call)?.Function is { } function && (IsOfADate(function, call.Parameters) || IsCalled(function, call.Parameters)),
-        FunctionCall call => table is Table && types.Called(call) is { } called && called.Parameters.Count == call.Parameters.Count
-            && call.Parameters.Zip(called.Parameters).All(p => IsAccepted(p.First) && Converts(TypeOf(p.First), types.Of(p.Second.Type))),
+
+        // In brackets or quotes it is no built-in function's name (102, 4145, 128).
+        FunctionCall { CallTarget: null, FunctionName.QuoteType: QuoteType.NotQuoted } call => place.IsAccepted(call, this) ?? (IsBare(call) && Typer.TypingOf(call)?.Function is { } function && (IsOfADate(function, call.Parameters) || IsCalled(function, call.Parameters))),
         _ => false,
     };
 
@@ -281,10 +237,14 @@ internal sealed class AcceptedExpressions(OperandTypes types, DatabaseModel mode
 
     private bool Take(PairOperator op, OperandType left, OperandType right) => OperandPairs.Accepts(op, left.Type, right.Type, model.CompatibilityLevel);
 
-    private static bool Converts(OperandType? value, OperandType? target) => value is not null && target is { Type: not null } && ImplicitConversion.Refused(value, target) is null;
+    /// <summary>Whether the server converts a value to a type where nothing asks it to.</summary>
+    /// <param name="value">The value's type.</param>
+    /// <param name="target">The type it is stored in.</param>
+    public static bool Converts(OperandType? value, OperandType? target) => value is not null && target is { Type: not null } && ImplicitConversion.Refused(value, target) is null;
 
     /// <summary>A value's type, or null where it isn't known: <see cref="OperandTypes"/>', and that of a call that counts, which is an <c>int</c>, or a <c>bigint</c> over a <c>max</c> value.</summary>
-    private OperandType? TypeOf(ScalarExpression expression) => expression switch
+    /// <param name="expression">The value.</param>
+    public OperandType? TypeOf(ScalarExpression expression) => expression switch
     {
         ParenthesisExpression inner => TypeOf(inner.Expression),
         BinaryExpression binary when !OperandTypes.SignsWithin(binary) => OperandTypes.Result(binary.BinaryExpressionType, TypeOf(OperandTypes.Unsigned(binary)), TypeOf(binary.SecondExpression)),
@@ -292,33 +252,13 @@ internal sealed class AcceptedExpressions(OperandTypes types, DatabaseModel mode
             call.Parameters.Select(TypeOf).ToList() is var given && given.All(g => g?.Type is not null)
                 ? new OperandType(ScalarType.Of(function != ScalarFunctions.IsJson && given.Any(g => g?.Type is { IsMax: true }) ? BuiltInType.BigInt : BuiltInType.Int), false)
                 : null,
-        _ => types.Of(expression, row, binder),
+        _ => types.Of(expression, scope, binder),
     };
 
-    /// <summary>
-    /// Whether every string column an expression reads has one collation: values of two that differ may not be compared, joined or
-    /// given to a function together (468, 457, 451, 4191).
-    /// </summary>
-    private bool HasOneCollation(TSqlFragment? expression)
-    {
-        var read = new ColumnsRead();
-        expression?.Accept(read);
-        return read.Columns.Select(Read).OfType<Column>().Where(c => types.Of(table, c) is { Type.IsString: true })
-            .Select(c => c.Collation).Distinct(StringComparer.OrdinalIgnoreCase).Count() <= 1;
-    }
-
-    /// <summary>The table's column a reference reads, or null.</summary>
-    private Column? Read(ColumnReferenceExpression column) => binder.Resolve(column, row) switch
-    {
-        TableColumn { Column: var read } => read,
-        RelationColumn { Relation: TableVariable, Ordinal: >= 0 and var ordinal } => table.Columns.ElementAtOrDefault(ordinal),
-        _ => null,
-    };
-
-    private static bool IsNull(ScalarExpression? expression) => expression is NullLiteral || (expression is ParenthesisExpression inner && IsNull(inner.Expression));
+    internal static bool IsNull(ScalarExpression? expression) => expression is NullLiteral || (expression is ParenthesisExpression inner && IsNull(inner.Expression));
 
     /// <summary>Whether a call has none of the clauses a call may have, such as <c>DISTINCT</c>, <c>OVER</c> or <c>IGNORE NULLS</c>.</summary>
-    private static bool IsBare(FunctionCall call) => CallClauses.Of(call) == Clause.None && call.OverClause is null && call.UniqueRowFilter == UniqueRowFilter.NotSpecified;
+    internal static bool IsBare(FunctionCall call) => CallClauses.Of(call) == Clause.None && call.OverClause is null && call.UniqueRowFilter == UniqueRowFilter.NotSpecified;
 
     // ---- types -------------------------------------------------------------------------------------------------------------
 
@@ -330,21 +270,13 @@ internal sealed class AcceptedExpressions(OperandTypes types, DatabaseModel mode
 
     private static bool OneDate(IReadOnlyList<OperandType> arguments) => arguments is [var date] && IsDate(date);
 
-    private static bool IsDate(OperandType type) => type.Type is { IsDateOrTime: true } date && date.Type != BuiltInType.Time;
+    internal static bool IsDate(OperandType type) => type.Type is { IsDateOrTime: true } date && date.Type != BuiltInType.Time;
 
-    private static bool IsPlain(OperandType type) => type.Type is { } plain && Plain.Contains(plain.Family);
+    internal static bool IsPlain(OperandType type) => type.Type is { } plain && Plain.Contains(plain.Family);
 
-    private static bool IsText(OperandType type) => type.Type is { IsString: true };
+    internal static bool IsText(OperandType type) => type.Type is { IsString: true };
 
-    private static bool IsNumber(OperandType type) => type.Type is { IsNumber: true };
+    internal static bool IsNumber(OperandType type) => type.Type is { IsNumber: true };
 
-    private static bool IsInteger(OperandType type) => type.Type is { IsInteger: true };
-
-    /// <summary>The columns an expression names.</summary>
-    private sealed class ColumnsRead : TSqlFragmentVisitor
-    {
-        public List<ColumnReferenceExpression> Columns { get; } = [];
-
-        public override void Visit(ColumnReferenceExpression node) => Columns.Add(node);
-    }
+    internal static bool IsInteger(OperandType type) => type.Type is { IsInteger: true };
 }

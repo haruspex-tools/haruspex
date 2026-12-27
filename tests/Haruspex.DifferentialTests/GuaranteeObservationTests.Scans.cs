@@ -51,6 +51,28 @@ public partial class GuaranteeObservationTests
         Assert.Equal(Each(bodies, Twice), await Looked(bodies, waits: true));
     }
 
+    /// <summary>
+    /// The scan has passed row 1, whose <c>code</c> is 1, when another session hands that key to a row further along the index. The first of the two rows is
+    /// all that <c>TOP (1)</c> returns.
+    /// </summary>
+    [Theory]
+    [InlineData("SET code = -1 WHERE id = 1; UPDATE dbo.stock SET code = 1 WHERE id = 5", "5,50")]
+    [InlineData("SET qty = 10 WHERE id = 1; DELETE dbo.stock WHERE id = 1; INSERT INTO dbo.stock (id, code, qty) VALUES (99999, 1, 99999)", "99999,99999")]
+    public async Task A_scan_returns_two_rows_for_a_key_that_another_session_gives_to_another_row(string write, string other)
+    {
+        // TOP (1) stops at row 1, before the row that the scan would wait for.
+        Assert.Equal($"{Once};{other}", await Returned("SELECT s.id, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = 1", waits: true));
+        Assert.Equal($"{Once};{other}", await Returned("SELECT s.id, s.qty FROM dbo.pick AS p LEFT JOIN dbo.stock AS s ON s.code = p.code WHERE p.id = 1", waits: true));
+        Assert.Equal(Once, await Returned("SELECT TOP (1) s.id, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = 1", waits: false));
+
+        async Task<string> Returned(string lookup, bool waits)
+        {
+            await using var scratch = await Stock(versions: false);
+            await scratch.ExecuteAsync($"CREATE PROCEDURE dbo.look AS SET NOCOUNT ON; {lookup};", Token);
+            return await MovedDuring(scratch, waits, move: write);
+        }
+    }
+
     [Fact]
     public async Task A_hint_on_a_join_or_the_statement_that_scans_returns_a_row_twice()
     {

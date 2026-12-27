@@ -44,13 +44,16 @@ internal sealed partial class Typer
                 [.. named.Select(c => c.Column is { } column
                     ? FromColumn(new TableColumn(source, table, column), statement, proposed?.Invoke(column) == true ? because : null)
                     : Value.Unknown(NotWritten(pseudo, c.Name, table, at)))],
-                null);
+                null)
+            {
+                Widths = [.. named.Select(c => c.Column is { } column ? DeclaredWidths(column, DatabaseWidths) : CharacterWidths.Unknown)],
+            };
         }
 
         LocalRelationValues values;
         if (target.Direct is { } direct)
         {
-            values = statement.Names.Find(direct.Text, model.Names) is { } relation ? Holding(relation, default, statement) : LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnresolvedTable, $"{direct} is not declared.", at));
+            values = statement.Names.Find(direct.Text, model.Names) is { } relation ? Holding(relation, default, default, statement) : LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnresolvedTable, $"{direct} is not declared.", at));
         }
         else if (Written(target, statement) is Table table)
         {
@@ -62,6 +65,10 @@ internal sealed partial class Typer
             // the CTE's projection, whose WHERE held before the write and may not after it. A row an outer join null-extends has
             // no row of the table to write, so the join never makes them null.
             values = Of(underneath, written.Columns.Select(c => (c.Name, c.Column)));
+        }
+        else if (target.Named is { } renamed && binder.ResolveWritten(renamed) is [var name] && model.FindTableRedefinition(name) is { } change)
+        {
+            values = LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Redefined, $"The OUTPUT at {at} of a write to {Text(renamed)}: {Redefinitions.Why(change)}", change.At));
         }
         else
         {

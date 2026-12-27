@@ -8,7 +8,7 @@ A procedure that is not in the project: in another database, on a linked server,
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, declare the results in the config file's `"results"`. For one value left unknown by it, override its type under `"paths"` in the config file, with `"type"` and `"import"`.
 
 ## What it rests on
 

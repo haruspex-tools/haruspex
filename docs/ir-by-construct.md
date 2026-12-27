@@ -62,13 +62,21 @@ added `WITH NOCHECK` never checked the rows already there, so neither guarantees
 when it names a constraint the table doesn't declare, it may mean an unnamed one by its generated name. A disabled
 constraint counts again only when `WITH CHECK CHECK CONSTRAINT`, which validates every row, follows it in the same
 script as a statement of its own, naming the table with its schema (across scripts the order isn't known, and inside
-a body it may not run).
+a body it may not run), and nothing the script runs may undo it: a procedure or a trigger of the project that leaves a transaction
+open or rolls one back ([decision 0217](decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)).
+
+**Why a bound or a set isn't there.** No message reports a constraint that is turned off, or a validation that doesn't count, and none reports a SQLCMD variable that
+nothing sets in a folder's script: a facet it would have given is only absent. Look in the scripts for `NOCHECK`, `BULK INSERT` and
+`IGNORE_CONSTRAINTS`, in strings too. A statement whose table is written `[$(Schema)].stock` counts for every table called `stock`; write
+the schema, or set the variable with `:setvar` in the script, and it counts for that one alone. A table altered so gives
+[HAR2006](diagnostics/HAR2006.md) or [HAR2003](diagnostics/HAR2003.md) at each read, and in a deployment script the variable is
+[HAR1021](diagnostics/HAR1021.md).
 
 **The facts are about the project, not about a live database.** They hold for a database deployed from the project
 and not changed since. A database can drift from its project, for example through a constraint disabled by hand on
 the server, a column altered outside a deployment, rows written while a constraint was off, or a NOCHECK run from
 dynamic SQL built at run time (`EXEC` of a variable), whose text isn't visible. Static analysis can't see any of that. Dynamic SQL
-written as literals in a body, a query file or a deployment script is read as the statements it runs, its names the caller's
+written as literals is read as the statements it runs, in a body, a query file or a deployment script with its names the caller's
 (`LiteralDynamicSql`; observed: `An_exec_or_dynamic_sql_in_a_procedure_follows_the_caller`), and DDL built at run time is assumed
 to keep the definitions true ([decision 0217](decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). Comparing a deployed database with its project is a job for a schema-compare or a later haruspex check,
 not for these facts.
@@ -140,9 +148,9 @@ README):
   the inference reference, "Refinement". A `FOR JSON` subquery that is not null has at least one item,
   since over no rows it is NULL, not `[]`.
 - **Changes after a definition withdraw claims.** A table altered (other than by adding or checking
-  constraints) or dropped after its `CREATE TABLE` becomes unknown (`unsupported-source`), and a procedure
-  altered or dropped by another script than its definition has unknown results (`redefined`), because which
-  definition applies depends on the order scripts run. Within one script, the definition that stands is read. A CLR procedure's results are unknown (`external-code`).
+  constraints) or dropped after its `CREATE TABLE` becomes unknown (`redefined`), as does what a procedure, function or view
+  altered or dropped by another script than its definition returns, because haruspex doesn't apply the change, and which
+  script runs first isn't known. Within one script, the definition that stands is read. A CLR procedure's results are unknown (`external-code`).
 - **Live JSON versus JSON text.** A `FOR JSON` subquery with its array wrapper, a JSON constructor, `json_query`
   over any JSON, and a value of the native `json` type nest as JSON, in `FOR JSON` and in the constructors, also
   through a scalar subquery. Any other string is escaped as text, even one holding JSON: a `FOR JSON` subquery
@@ -213,7 +221,9 @@ What each constructor gives, every rule observed on SQL Server 2025 RTM-CU10 and
   same strings for `date`, `time(n)`, `datetime2(n)`, `datetimeoffset(n)`, `datetime`, `smalldatetime` and
   `uniqueidentifier`, `true`/`false` for `bit`, decimals and money with their scale, `bigint` in full, `char(n)`
   padded. A value keeps its facets while it passes through unchanged.
-- `RETURNING json` changes the value's SQL type (`json` rather than `nvarchar(max)`), not what is written.
+- A constructor is of the SQL type `json`, not `nvarchar(max)`, where it says `RETURNING json` or any value given to it is of that type.
+  That changes nothing of what is written, but it does change how a choice over the constructor nests
+  ("Expressions, table-valued functions and read-uncommitted", below).
 - **Availability:** `json_object` and `json_array` exist from SQL Server 2022, `json_arrayagg`, `json_objectagg` and
   the `json` type from SQL Server 2025 and Azure SQL. Since haruspex does not yet know the target's version, it types
   them whatever the target; a procedure using one the target lacks fails when it is created.
@@ -342,9 +352,11 @@ rules, each observed, are in the inference reference ("Expressions", "Table-valu
   its reasons through the body, and one not modelled is `parameter`. A result may be `at-most-one` through a function's key or
   its one row per call.
 - A `NOLOCK` or `READUNCOMMITTED` hint, or `READ UNCOMMITTED` set in the procedure or a caller, removes the keys of what it
-  reads, so a result once `at-most-one` by a key is `many`. So does a hint that has a table scanned, such as `INDEX(…)` or `HASH JOIN`, and a join, an `APPLY`, a subquery or a scalar function
+  reads, so a result once `at-most-one` by a key is `many`, and what a `CHECK` proves of it. A hint that has a table scanned, such as `INDEX(…)` or `HASH JOIN`, removes the keys alone, and so does a join, an `APPLY`, a subquery or a scalar function
   that looks a row up by a key it compares with a column, itself or in a view or a function it reads (HAR2112 says where). A `FOR JSON` subquery that does has no `maxItems` instead. An isolation level the outermost caller sets is not seen: the
   IR assumes it does not read uncommitted.
+- `FOR SYSTEM_TIME`, in any form, `AS OF` included, removes the keys of what it reads, and leaves its columns their type, length and `NOT NULL` alone: a history
+  row may be older than a `CHECK`, a key or a computed column's expression. Put `TOP (1)` in a lookup `AS OF` for `at-most-one`.
 
 ## CASE, IIF, CHOOSE, NULLIF and COALESCE over JSON
 
@@ -366,6 +378,9 @@ For the IR:
   sound but named the wrong cause. No seed can reach it, as for `arithmetic-overflow`.
 - A branch knows its condition: in `CASE WHEN x IS NULL THEN 0 ELSE x END` the `ELSE`'s `x` is never null, whatever made it
   nullable (a column, an outer join, a `ROLLUP`), so the `CASE` is not.
+- **A choice of the type `json`** (a `CASE`, `IIF`, `COALESCE` or `UNION ALL` with any result of that SQL type) is JSON where it nests, of what
+  its results hold, where each is JSON or NULL. Beside text that may not be JSON, or where a result only may be of the type, it is
+  unknown (`unsupported-expression`), and a `CHOOSE` is too. The two points below are about JSON held as text.
 - `COALESCE` over JSON is `json-text` wherever it nests, its `content` what the arguments hold (a fallback `'[]'` removes the
   array's `minItems`, `'{}'` adds the empty object as a variant of a `union`); `ISNULL` over JSON is JSON where it nests, with
   the same content, and never null with a literal fallback. A `CASE`, `IIF`, `CHOOSE` or `NULLIF` over live JSON is unknown

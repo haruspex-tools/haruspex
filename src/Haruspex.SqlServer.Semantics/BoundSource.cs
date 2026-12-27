@@ -1,3 +1,4 @@
+using Haruspex.SqlServer.Model;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Semantics;
@@ -10,15 +11,19 @@ namespace Haruspex.SqlServer.Semantics;
 public sealed record BoundSource(string? Alias, SourceTarget Target, OptionalSide? Optional, TableReference Syntax)
 {
     /// <summary>
-    /// Whether it is read <c>FOR SYSTEM_TIME</c> <c>ALL</c>, <c>BETWEEN</c>, <c>FROM … TO</c> or <c>CONTAINED IN</c>, which returns
-    /// a system-versioned table's history rows too, one per version of a key; so no key of it holds. <c>AS OF</c> returns one
-    /// version, and is not history.
+    /// Whether it is read <c>FOR SYSTEM_TIME</c>, in any form, which returns a system-versioned table's history rows too. On a view it
+    /// applies to every table under it. No constraint of the table judged such a row, so none proves anything of it, and no key holds:
+    /// <c>ALL</c> and its kind return one row per version of a key, and <c>AS OF</c> can meet a row in both the table and its history.
     /// </summary>
     public bool History { get; init; }
 
+    /// <summary>Whether that is in a form other than <c>AS OF</c>, which returns a row for each version of a key, so that a lookup by a whole key is a list.</summary>
+    public bool HasVersions { get; init; }
+
     /// <summary>
     /// Whether it is read with a <c>NOLOCK</c> or <c>READUNCOMMITTED</c> hint, which on a view applies to every table under it. A
-    /// scan under read-uncommitted can return a row twice, or miss one, while pages split, so no key of it holds.
+    /// scan under read-uncommitted can return a row twice, or miss one, while pages split, so no key of it holds; and it can return a
+    /// row that a <c>CHECK</c> is about to refuse, so none proves anything of it.
     /// </summary>
     public bool Uncommitted { get; init; }
 
@@ -45,6 +50,12 @@ public sealed record BoundSource(string? Alias, SourceTarget Target, OptionalSid
     /// A_synonym_without_an_alias_is_keyed_by_its_target_as_the_synonym_writes_it).
     /// </summary>
     public bool NamesSynonym { get; init; }
+
+    /// <summary>Whether it is written as one of the system's views (<c>sys.objects</c>, <c>INFORMATION_SCHEMA.TABLES</c>), which the project may not hold and no column of which is masked.</summary>
+    /// <param name="model">The project's model.</param>
+    public bool IsSystemView(DatabaseModel model) =>
+        Syntax is NamedTableReference { SchemaObject: { ServerIdentifier: null, SchemaIdentifier.Value: { } schema } name }
+        && SystemViews.IsSystemSchema(schema, SystemViews.NamesIn(model, name.DatabaseIdentifier?.Value));
 
     /// <summary>
     /// Whether it is read through a synonym, with an alias or without. SQL Server checks a column against the synonym's target

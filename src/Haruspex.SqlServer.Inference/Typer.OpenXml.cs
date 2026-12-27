@@ -41,12 +41,22 @@ internal sealed partial class Typer
         var at = At(reference);
         LocalRelationValues Fails(string detail) => LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{symbol.Name}: {detail}", at));
 
+        if (OpenXmlCall.Named(reference) is { } written)
+        {
+            if (model.FindTableRedefinition(written) is { } change)
+                return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Redefined, $"{symbol.Name} takes its columns from {written}: {Redefinitions.Why(change)}", change.At));
+            if (model.Replaced(NameSet.Objects, written) is { } replaced)
+                return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Redefined, $"{symbol.Name} takes its columns from {written}: {Redefinitions.Why(written.ToString(), replaced)}", replaced.At));
+        }
+
         if (reference.TableName is not null && symbol.Table is not { } table)
             return Fails("OPENXML WITH a table's name is read only for a table of the project named with its schema.");
         if (reference.TableName is null && reference.SchemaDeclarationItems.Count == 0)
             return Fails("OPENXML without WITH gives the edge table, a row for each node of the document and its parts, which is not modelled.");
+        if (symbol.Table is null && NotDistinct(symbol.Name, [.. reference.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)], 492, at) is { } shared)
+            return LocalRelationValues.Unknown(shared);
         if (symbol.Columns is not { } names)
-            return Fails("its column names are not distinct.");
+            throw new InvalidOperationException($"Binding could not list the columns of {Text(reference)}, whose names are distinct.");
 
         // What the path finds is text, converted to the column's type as CAST converts it (observed). NULL where it finds none,
         // at the call (the rule's at, as for value()).

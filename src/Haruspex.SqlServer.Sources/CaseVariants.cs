@@ -10,7 +10,8 @@ namespace Haruspex.SqlServer.Sources;
 /// <c>docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md</c>).
 /// </summary>
 /// <remarks>
-/// Every layer above matches names without case (<c>ObjectName</c>, <c>LocalName</c>, <c>Table.Column</c>). That is an
+/// In the namespaces below every layer above looks a name up ignoring case and trailing spaces (<c>ObjectName</c>, <c>LocalName</c>,
+/// <c>Table.Column</c>); any other name is compared as the collation compares it (<see cref="NameComparison"/>). That is an
 /// assumption, not SQL Server's rule: a database's collation decides how its columns and objects are compared, and the
 /// server's how variables and temporary tables are. Where names are compared without case, two such names can't be made (Msg
 /// 2705, 134, 2714), so matching without case gives what matching by case gives for any script that deploys. Two such names
@@ -44,16 +45,19 @@ internal static class CaseVariants
         var source = new SourceSpan(file, 1, 1, 1, 1);
         var found = new Collector();
         statements.Accept(found);
-        var declared = parameters.Select(p => p.Name).Concat(found.Variables.Select(v => v.Value)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var declared = parameters.Select(p => p.Name).Concat(found.Variables.Select(v => v.Value)).ToHashSet(NameComparison.Folded);
         var used = found.Uses.Where(u => !declared.Contains(u.Name)).Select(u => (u.Name, source.At(u)));
         return [.. Body(file, source, parameters, statements, null), .. Pairs(used, names => $"{file} uses the parameters {names}")];
     }
+
+    /// <summary>What a pair's message says of it, here and in HAR1002's (<see cref="SchemaDeclarations.Twice"/>).</summary>
+    internal const string Alike = "whose names differ only in case: haruspex looks up a name of this kind ignoring case, so it can't tell them apart";
 
     private static IEnumerable<Diagnostic> Of(DatabaseModel model)
     {
         // A schema's tables, views, synonyms, functions and procedures share one namespace (Msg 2714 for a second of either case).
         IEnumerable<SchemaObject> objects = [.. model.Tables, .. model.Views, .. model.Synonyms, .. model.Functions, .. model.Procedures];
-        foreach (var found in Pairs(objects.Order(InSourceOrder.Instance).Select(o => (o.Name.ToString(), o.Span.Start)), names => $"The project defines {names}"))
+        foreach (var found in Pairs(objects.Order(InSourceOrder.Instance).Select(o => (o.Name.ToString(), o.Span.Start, $"{o.Name.Schema.TrimEnd(' ')}.{o.Name.Name}")), names => $"The project defines {names}"))
             yield return found;
 
         foreach (var table in model.Tables)
@@ -134,21 +138,25 @@ internal static class CaseVariants
 
     /// <summary>
     /// One error for each name written in more than one case, naming each spelling where it is first written, and placed at the
-    /// second spelling's. One spelling written twice is no pair: the server refuses or accepts that whatever its collation.
+    /// second spelling's. One spelling written twice, or with spaces after it, is no pair: the server refuses or accepts that whatever its collation.
     /// </summary>
     /// <param name="names">The namespace's names, in the order written.</param>
     /// <param name="says">The message's start, given the spellings and their places.</param>
-    private static IEnumerable<Diagnostic> Pairs(IEnumerable<(string Name, SourceLocation At)> names, Func<string, string> says)
+    private static IEnumerable<Diagnostic> Pairs(IEnumerable<(string Name, SourceLocation At)> names, Func<string, string> says) =>
+        Pairs(names.Select(n => (n.Name, n.At, n.Name)), says);
+
+    /// <summary>The same, for names a message writes otherwise than they compare: an object's, whose parts it may bracket.</summary>
+    private static IEnumerable<Diagnostic> Pairs(IEnumerable<(string Name, SourceLocation At, string Compared)> names, Func<string, string> says)
     {
-        foreach (var same in names.GroupBy(n => n.Name, StringComparer.OrdinalIgnoreCase))
+        foreach (var same in names.GroupBy(n => n.Compared, NameComparison.Folded))
         {
-            if (same.DistinctBy(n => n.Name, StringComparer.Ordinal).ToList() is not { Count: > 1 } spellings)
+            if (same.DistinctBy(n => n.Compared.TrimEnd(' '), StringComparer.Ordinal).ToList() is not { Count: > 1 } spellings)
                 continue;
             var listed = spellings.Select(s => $"{s.Name} ({s.At})").ToList();
             var listing = string.Join(", ", listed[..^1]) + " and " + listed[^1];
             yield return SourceCodes.CaseVariants.At(
                 spellings[1].At,
-                $"{says(listing)}, whose names differ only in case: haruspex matches names without case, so it can't tell them apart.");
+                $"{says(listing)}, {Alike}.");
         }
     }
 

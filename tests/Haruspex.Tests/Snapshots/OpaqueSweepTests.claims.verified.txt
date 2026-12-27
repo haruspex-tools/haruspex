@@ -108,27 +108,27 @@ TRIM('x' FROM {0})
 UPPER({0})
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
-    CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    CAST(j AS varchar(5)) -> varchar(40) string {length<=40}, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 LOWER({0})
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
-    CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    CAST(j AS varchar(5)) -> varchar(40) string {length<=40}, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 SUBSTRING({0}, 1, 2)
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
-    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(2) string {length<=2}, never null
-    CAST(j AS varchar(5)) -> varchar(2) string {length<=2}, never null
+    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(8) string {length<=8}, never null
+    CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 LEFT({0}, 2)
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
-    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(2) string {length<=2}, never null
-    CAST(j AS varchar(5)) -> varchar(2) string {length<=2}, never null
+    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(8) string {length<=8}, never null
+    CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 RIGHT({0}, 2)
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
-    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(2) string {length<=2}, never null
-    CAST(j AS varchar(5)) -> varchar(2) string {length<=2}, never null
+    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(8) string {length<=8}, never null
+    CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 LEN({0})
     CAST(j AS nvarchar(max)) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
@@ -136,11 +136,19 @@ LEN({0})
     CAST(j AS varchar(5)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(jn AS nvarchar(max)) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
 DATALENGTH({0})
+    j -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(j AS nvarchar(max)) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(j AS varchar(5)) -> int number/int32 {[-2147483648 2147483647]}, never null
+    jn -> int number/int32 {[-2147483648 2147483647]}
     CAST(jn AS nvarchar(max)) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
+    tx -> int number/int32 {[-2147483648 2147483647]}, never null
+    ntx -> int number/int32 {[-2147483648 2147483647]}, never null
     img -> int number/int32 {[-2147483648 2147483647]}, never null
+    h -> int number/int32 {[-2147483648 2147483647]}, never null
+    sv -> int number/int32 {[-2147483648 2147483647]}, never null
+    g -> int number/int32 {[-2147483648 2147483647]}, never null
+    gm -> int number/int32 {[-2147483648 2147483647]}, never null
 REPLACE({0}, 'a', 'b')
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(4000) string {length<=4000}, never null
@@ -241,17 +249,17 @@ REVERSE({0})
 STUFF({0}, 1, 1, 'x')
     CAST(j AS nvarchar(max)) -> nvarchar(max) string
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}
-    CAST(j AS varchar(5)) -> varchar(5) string {length<=5}
+    CAST(j AS varchar(5)) -> varchar(6) string {length<=6}
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 STUFF('abc', 2, 1, {0})
     CAST(j AS nvarchar(max)) -> nvarchar(max) string
-    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(402) string {length<=402}
-    CAST(j AS varchar(5)) -> varchar(7) string {length<=7}
+    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(403) string {length<=403}
+    CAST(j AS varchar(5)) -> varchar(8) string {length<=8}
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 STUFF({0}, 2, 5, N'xyz')
     CAST(j AS nvarchar(max)) -> nvarchar(max) string
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(398) string {length<=398}
-    CAST(j AS varchar(5)) -> nvarchar(4) string {length<=4}
+    CAST(j AS varchar(5)) -> nvarchar(8) string {length<=8}
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 STUFF({0}, id, 1, 'x')
     CAST(j AS nvarchar(max)) -> nvarchar(max) string
@@ -650,16 +658,22 @@ CHECKSUM({0})
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(j AS varchar(5)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(jn AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
+    h -> int number/int32 {[-2147483648 2147483647]}, never null
+    sv -> int number/int32 {[-2147483648 2147483647]}, never null
 CHECKSUM({0}, id)
     CAST(j AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(j AS varchar(5)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(jn AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
+    h -> int number/int32 {[-2147483648 2147483647]}, never null
+    sv -> int number/int32 {[-2147483648 2147483647]}, never null
 BINARY_CHECKSUM({0})
     CAST(j AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(j AS varchar(5)) -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(jn AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}, never null
+    h -> int number/int32 {[-2147483648 2147483647]}, never null
+    sv -> int number/int32 {[-2147483648 2147483647]}, never null
 ISNUMERIC({0})
     CAST(j AS nvarchar(max)) -> int number/int32 {[0 1]}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> int number/int32 {[0 1]}, never null
@@ -768,9 +782,11 @@ CONCAT_WS(',', {0}, 'x')
     JSON_OBJECT('k': 1) -> nvarchar(max) string, never null
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> nvarchar(max) string, never null
 CHOOSE(id, {0}, {0})
+    j -> json text
     CAST(j AS nvarchar(max)) -> json text
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> json text
 IIF(id > 1, {0}, {0})
     j -> json text, never null
@@ -789,9 +805,11 @@ NULLIF({0}, {0})
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}
     CAST(jn AS nvarchar(max)) -> json text
 COALESCE({0}, NULL)
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> json text
 TRY_CAST({0} AS int)
     CAST(j AS nvarchar(max)) -> int number/int32 {[-2147483648 2147483647]}
@@ -947,20 +965,28 @@ MAX({0}) OVER (PARTITION BY id)
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
 FIRST_VALUE({0}) OVER (ORDER BY id)
+    j -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     img -> image bytes, never null
 LAST_VALUE({0}) OVER (ORDER BY id)
+    j -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     img -> image bytes, never null
 LAG({0}) OVER (ORDER BY id)
+    j -> json text
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}
+    jn -> json text
     img -> image bytes
 LEAD({0}, 1, {0}) OVER (ORDER BY id)
+    j -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     img -> image bytes, never null
 PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY {0}) OVER ()
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
@@ -1224,6 +1250,7 @@ ISNULL({0}, 'zz')
     CAST(j AS nvarchar(max)) -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string, never null
     JSON_OBJECT('k': 1) -> json text of known content, never null
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> json text of known content, never null
@@ -1238,15 +1265,19 @@ ISNULL(NULLIF(v10, 'ab'), {0})
     JSON_OBJECT('k': 1) -> varchar(10) string {length<=10}
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> varchar(10) string {length<=10}
 COALESCE({0}, 'zz')
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string, never null
     JSON_OBJECT('k': 1) -> nvarchar(max) string, never null
 COALESCE(NULLIF(v10, 'ab'), {0})
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(10) string {length<=10}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 CASE WHEN id = 1 THEN {0} END
     j -> json text
@@ -1271,14 +1302,18 @@ CASE WHEN id = 1 THEN {0} ELSE {0} END
     JSON_OBJECT('k': 1) -> json text of known content, never null
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> json text of known content, never null
 CASE WHEN id = 1 THEN {0} ELSE 'zz' END
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 CASE WHEN id = 1 THEN 'zz' ELSE {0} END
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 CASE WHEN id = 1 THEN {0} ELSE NULL END
     j -> json text
@@ -1336,9 +1371,11 @@ CASE {0} WHEN {0} THEN 1 ELSE 2 END
     gm -> int number/int32 {[-2147483648 2147483647]}, never null
     CAST(sv AS nvarchar(400)) -> int number/int32 {[-2147483648 2147483647]}, never null
 IIF(id = 1, {0}, 'zz')
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 IIF(id = 1, {0}, NULL)
     j -> json text
@@ -1352,29 +1389,39 @@ IIF(id = 1, {0}, NULL)
     JSON_OBJECT('k': 1) -> json text of known content
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> json text of known content
 CHOOSE(id, {0}, 'zz')
+    j -> json text
     CAST(j AS nvarchar(max)) -> nvarchar(max) string
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 IIF(1 = 1, N'x', {0})
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string {}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(1) string {length<=1}, never null
     CAST(j AS varchar(5)) -> nvarchar(1) string {length<=1}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string {}, never null
 IIF(1 = 1, {0}, N'x')
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> nvarchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 IIF(1 = 2, {0}, N'x')
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string {}, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(1) string {length<=1}, never null
     CAST(j AS varchar(5)) -> nvarchar(1) string {length<=1}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string {}, never null
 CHOOSE(2, {0}, N'x')
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> nvarchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 ISNULL(CAST(NULL AS nvarchar(max)), {0})
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
@@ -1429,13 +1476,13 @@ CONCAT({0}, NULL)
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> nvarchar(max) string, never null
 SUBSTRING({0}, 1, 5)
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
-    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(5) string {length<=5}, never null
+    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(20) string {length<=20}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 STUFF(N'xax', 1, 1, {0})
     CAST(j AS nvarchar(max)) -> nvarchar(max) string
-    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(402) string {length<=402}
-    CAST(j AS varchar(5)) -> nvarchar(7) string {length<=7}
+    CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(403) string {length<=403}
+    CAST(j AS varchar(5)) -> nvarchar(8) string {length<=8}
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 LAG({0}, 1, N'x') OVER (ORDER BY id)
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
@@ -1689,21 +1736,27 @@ SELECT d.e FROM dbo.g AS a LEFT JOIN (SELECT id, {0} AS e FROM dbo.g WHERE id = 
     CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> json text of known content
     img -> image bytes
 SELECT {0} AS e FROM dbo.g UNION ALL SELECT {0} FROM dbo.g
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> json text, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> json text
     JSON_OBJECT('k': 1) -> json text of known content, never null
 SELECT {0} AS e FROM dbo.g UNION ALL SELECT NULL
+    j -> json text
     CAST(j AS nvarchar(max)) -> json text
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> json text
     JSON_OBJECT('k': 1) -> json text of known content
 SELECT {0} AS e FROM dbo.g UNION ALL SELECT 'zz'
+    j -> json text, never null
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
     CAST(CAST(j AS nvarchar(max)) AS nvarchar(400)) -> nvarchar(400) string {length<=400}, never null
     CAST(j AS varchar(5)) -> varchar(5) string {length<=5}, never null
+    jn -> json text
     CAST(jn AS nvarchar(max)) -> nvarchar(max) string
 SELECT 'zz' AS e UNION SELECT {0} FROM dbo.g
     CAST(j AS nvarchar(max)) -> nvarchar(max) string, never null
@@ -1816,8 +1869,6 @@ SELECT {0} AS e FROM dbo.g GROUP BY {0}
     JSON_MODIFY(JSON_QUERY(c), '$.b', 1) -> json text
     JSON_MODIFY(JSON_QUERY(cn), '$.b', N'') -> json text
     CAST(jn AS nvarchar(max)) -> json text
-    JSON_OBJECT('k': 1) -> json text of known content, never null
-    CAST(JSON_OBJECT('k': 1) AS nvarchar(max)) -> json text of known content, never null
     h -> unknown, never null
     sv -> unknown, never null
     g -> unknown, never null

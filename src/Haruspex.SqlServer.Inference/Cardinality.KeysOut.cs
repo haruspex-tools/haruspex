@@ -16,7 +16,7 @@ internal sealed partial class Cardinality
     /// key does. Two rows that shared the key would be of one row of the source, and that has one match (observed: A_key_passes_out_of_a_name_with_the_rows_it_keeps_apart).</item>
     /// </list>
     /// <para>A source that an outer join may leave out gives none, since each row it is left out of has NULL in every column of it. Nor does one that an <c>APPLY</c> reads,
-    /// whose key holds among the rows for one outer row only, nor one read <c>FOR SYSTEM_TIME</c>, whose history repeats each key. <c>TOP</c>, <c>DISTINCT</c> and <c>WHERE</c> only drop rows.</para>
+    /// whose key holds among the rows for one outer row only, nor one read <c>FOR SYSTEM_TIME</c> with more than one version of a row, which repeats each key; <c>AS OF</c> gives one. <c>TOP</c>, <c>DISTINCT</c> and <c>WHERE</c> only drop rows.</para>
     /// </summary>
     /// <param name="query">The query.</param>
     /// <param name="columns">Its columns, as read.</param>
@@ -32,7 +32,7 @@ internal sealed partial class Cardinality
         }
 
         var keys = new List<RelationKey>();
-        foreach (var source in scope.Bound.Sources.Where(s => s.Optional is null && !s.History && !IsApplied(s, query)))
+        foreach (var source in scope.Bound.Sources.Where(s => s.Optional is null && !s.HasVersions && !IsApplied(s, query)))
         {
             var found = KeysOf(source, scope).Select(k => Selected(k, columns, scope)).OfType<RelationKey>().ToList();
             if (found.Count > 0 && Fixed(query, scope, readUncommitted: false, CountedAs.Committed, alone: false, given: source)?.Count == scope.Bound.Sources.Count)
@@ -47,13 +47,10 @@ internal sealed partial class Cardinality
     {
         TableTarget { Table: var table } => SchemaRules.EnforcedKeys(table)
             .Select(k => k.Columns.Select(c => table.Column(c) is { } column ? (Resolution?)new TableColumn(source, table, column) : null).ToList()),
-        RelationTarget { Relation: var relation } when scope.Of(source) is { Why: null } values => CommittedKeys(values)
+        RelationTarget { Relation: var relation } when scope.Of(source) is { Why: null } values => values.CommittedKeys
             .Select(k => k.Ordinals.Select(o => (Resolution?)new RelationColumn(source, relation, o)).ToList()),
         _ => [],
     };
-
-    /// <summary>The keys of a relation for a count of its rows as committed: those that pass out of its query, and those a view has with no scan to take them away.</summary>
-    private static IEnumerable<RelationKey> CommittedKeys(LocalRelationValues values) => values.CommittedKeys.Concat(values.SoughtKeys).Distinct();
 
     /// <summary>The key of the query's own columns that <paramref name="key"/> is, or null when one of its columns isn't selected unchanged, or is of a type not known.</summary>
     private RelationKey? Selected(IReadOnlyList<Resolution?> key, IReadOnlyList<RowColumn> columns, ReadScope scope)

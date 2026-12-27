@@ -46,17 +46,17 @@ internal sealed partial class Typer
         if (call.Searched is not TableTarget { Table: var table })
             return Untyped($"{Text(call.Syntax.TableName)} is not a table of this database, whose full-text key could be read.");
 
-        var named = table.FullTextKeys.Select(k => k.Index).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (named is not [var index])
+        var named = table.FullTextKeys.Select(k => k.Index).Distinct(StringComparer.Ordinal).ToList();
+        if (named is not [var index, ..] || named.Exists(n => !model.Names.May(index, n)))
         {
             return Untyped(named.Count == 0
                 ? $"the project creates no full-text index on {table.Name}, so its key isn't known."
                 : $"the project creates the full-text index on {table.Name} more than once, with the keys {string.Join(" and ", named)}, so which stands isn't known.");
         }
 
-        // An index's name is compared ignoring case, as a table's column is (Table.Column); two keys of one name, which only a
-        // case-sensitive database can have, leave it unknown.
-        var keys = table.UniqueKeys.Where(k => index.Equals(k.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+        // The server creates the full-text index only on a key it finds, so the one key whose name may be this is it. Two that may be leave it
+        // unknown.
+        var keys = table.UniqueKeys.Where(k => k.Name is { } name && model.Names.May(index, name)).ToList();
         if (keys is not [{ Columns: [var name], DisabledAt: null }])
         {
             return Untyped(keys.Count switch
@@ -64,7 +64,7 @@ internal sealed partial class Typer
                 0 => $"{table.Name} has no unique index, unique constraint or primary key named {index} in the project, which its full-text index names as its key.",
                 1 when keys[0].DisabledAt is { } disabled => $"{table.Name}'s key index {index} may be dropped or rebuilt at {disabled}.",
                 1 => $"{table.Name}'s key index {index} has more than one column, which a full-text key can't have.",
-                _ => $"{table.Name} has more than one key named {index}.",
+                _ => $"{table.Name} has more than one key that may be the one named {index}, by how {model.Names.Describe} compares names.",
             });
         }
 

@@ -18,7 +18,7 @@ internal static class CliCodes
     public static DiagnosticCode NoSource { get; } = new(6003, DiagnosticSeverity.Error, "No source is given");
 
     /// <summary>The folder of SQL files, the project file or the DACPAC named doesn't exist.</summary>
-    public static DiagnosticCode SourceNotFound { get; } = new(6004, DiagnosticSeverity.Error, "The source isn't there");
+    public static DiagnosticCode SourceNotFound { get; } = new(6004, DiagnosticSeverity.Error, "The source isn't there, or isn't a source");
 
     /// <summary>
     /// The command line's sources, several, name a project file or a DACPAC, each a whole database of its own: a list names folders
@@ -151,9 +151,10 @@ internal static class CliCodes
     /// Results or claims declared of them that the combined module can't keep: only the baseline's results can't be listed, or the
     /// baseline's value at a claim's place is wider than the claim. Either way the baseline's procedure can't take the claim, or it
     /// is an IR file written before it; and where nothing is declared, the results the release lists can't be listed in the
-    /// module. Said so that none is dropped silently.
+    /// module. So are the types of a procedure's parameters, where a script changes the procedure in only one of the two databases. Said so
+    /// that none is dropped silently.
     /// </summary>
-    public static DiagnosticCode ClaimsOutOfEffect { get; } = new(6048, DiagnosticSeverity.Warning, "Results or claims that don't hold of the baseline");
+    public static DiagnosticCode ClaimsOutOfEffect { get; } = new(6048, DiagnosticSeverity.Warning, "Results, types or claims that don't hold of both databases");
 
     /// <summary>A combined IR given as the database to combine with, which describes an application, not a database.</summary>
     public static DiagnosticCode BaselineCombined { get; } = new(6036, DiagnosticSeverity.Error, "A combined IR given as a database");

@@ -27,7 +27,8 @@ public class IrKeyUnusableTests
         Assert.Equal(
             "it encrypts, decrypts or signs with a key that may not be usable: not open in the session, or not the key, passphrase, password or authenticator its bytes need",
             IrReasons.Text(IrNullRule.KeyUnusable));
-        Assert.Null(IrReasons.WayOut(IrNullRule.KeyUnusable));
+        var document = Document(Unusable);
+        Assert.Empty(IrWaysOut.Of(document, "PRow", document.Types["PRow"].Fields[0]));
     }
 
     [Fact]

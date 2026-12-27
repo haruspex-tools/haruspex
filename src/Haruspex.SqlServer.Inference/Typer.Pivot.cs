@@ -35,13 +35,13 @@ internal sealed partial class Typer
     {
         var syntax = pivot.Syntax;
         var at = At(syntax);
-        if (pivot.Refused is { } refused)
-            return Refuses(pivot.Name, "PIVOT", refused, at);
+        if (pivot.Unresolved is { } why)
+            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, why, at));
         var input = Attach(scope.In(pivot.Input)).Operating();
         if (Unread(pivot.Read, input, at) is { } unread)
             return LocalRelationValues.Unknown(unread);
         if (pivot is not { Columns: { } names, Aggregated: not null, For: { } over })
-            throw new InvalidOperationException($"The PIVOT {pivot.Name} is neither refused nor listed.");
+            throw new InvalidOperationException($"The PIVOT {pivot.Name} is neither unresolved nor listed.");
 
         var aggregate = syntax.AggregateFunctionIdentifier.Identifiers;
         var function = aggregate is [var one] ? BuiltInFunctions.Named(one.Value, FunctionForm.Aggregate) : null;
@@ -73,6 +73,8 @@ internal sealed partial class Typer
             Rows = grouping.Count == 0 ? IrCardinality.AtMostOne : IrCardinality.Many,
             From = [.. grouping.Select(g => g.From), .. Enumerable.Repeat(from, count)],
             Descriptions = [.. grouping.Select(g => g.Description), .. Enumerable.Repeat<string?>(null, count)],
+            NullLiterals = [.. grouping.Select(g => g.IsNullLiteral)],
+            Widths = [.. grouping.Select(g => g.Widths), .. Enumerable.Repeat(StringOf(cell) is null ? CharacterWidths.Unknown : WidthsOf(call, input), count)],
         };
     }
 
@@ -125,18 +127,20 @@ internal sealed partial class Typer
     /// (8167, observed: Unpivot_refuses_columns_of_different_types_even_of_one_family). The name column is
     /// <c>nvarchar(128)</c>, never null, and one of the <c>IN</c> columns' names as the input declares them, whatever their case in
     /// the <c>IN</c> list (observed: Unpivot_names_each_value_by_its_column_as_the_input_declares_it). No key is kept.
+    /// The value and the name are masked in every row when any <c>IN</c> column is, and the kept columns only by their own masks
+    /// (observed: Unpivot_masks_its_value_and_its_name_when_one_listed_column_is_masked).
     /// </summary>
     private LocalRelationValues Unpivot(UnpivotTable unpivot, ReadScope scope)
     {
         var syntax = unpivot.Syntax;
         var at = At(syntax);
-        if (unpivot.Refused is { } refused)
-            return Refuses(unpivot.Name, "UNPIVOT", refused, at);
+        if (unpivot.Unresolved is { } why)
+            return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, why, at));
         var input = Attach(scope.In(unpivot.Input)).Operating();
         if (Unread(unpivot.Read, input, at) is { } unread)
             return LocalRelationValues.Unknown(unread);
         if (unpivot.Columns is not { } names)
-            throw new InvalidOperationException($"The UNPIVOT {unpivot.Name} is neither refused nor listed.");
+            throw new InvalidOperationException($"The UNPIVOT {unpivot.Name} is neither unresolved nor listed.");
 
         var kept = unpivot.Kept.Select(c => Read(c, input, at)).ToList();
         var listed = unpivot.Listed.Select(c => Read(c, input, at)).ToList();
@@ -145,11 +149,15 @@ internal sealed partial class Typer
 
         var value = ListedValue(unpivot, listed, at);
         var name = NameColumn(unpivot.Listed, at);
+        if (listed.Select(c => c.Value.MaskedBy).FirstOrDefault(m => m is not null) is { } by)
+            (value, name) = (value.Masked(by, at), name.Masked(by, at));
 
         return new LocalRelationValues(names, [.. kept.Select(c => c.Value), value, name], null)
         {
             From = [.. kept.Select(c => c.From), [.. listed.SelectMany(c => c.From).Distinct()], []],
             Descriptions = [.. kept.Select(c => c.Description), null, null],
+            NullLiterals = [.. kept.Select(c => c.IsNullLiteral), listed.All(c => c.IsNullLiteral)],
+            Widths = [.. kept.Select(c => c.Widths), listed.Select(c => c.Widths).Aggregate((all, one) => all.Meet(one)), CharacterWidths.Unknown],
         };
     }
 

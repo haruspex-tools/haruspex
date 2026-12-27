@@ -65,11 +65,11 @@ public partial class JsonTracingTests
     {
         var doc = Infer("""
             DECLARE @t TABLE (id int NOT NULL, lines nvarchar(max) NULL);
-            DELETE FROM sales.[order] OUTPUT deleted.order_id, (SELECT l.sku, l.qty FROM sales.order_line AS l WHERE l.order_id = deleted.order_id FOR JSON PATH) INTO @t;
+            DELETE FROM sales.[order] OUTPUT deleted.order_id, json_object('sku': N'x', 'qty': 1) INTO @t;
             SELECT json_query(t.lines) AS lines FROM @t AS t FOR JSON PATH;
             """);
 
-        AssertLines(doc, Field(doc, "lines").Type);
+        Assert.Equal(["sku", "qty"], Fields(doc, Field(doc, "lines").Type).Select(f => f.Name));
     }
 
     [Fact]

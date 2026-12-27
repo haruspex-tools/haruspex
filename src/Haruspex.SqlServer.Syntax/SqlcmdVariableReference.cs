@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Haruspex.SqlServer.Model;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Syntax;
@@ -27,6 +28,50 @@ public static partial class SqlcmdVariableReference
 
     /// <summary>Whether <paramref name="literal"/> is a string literal holding a reference, so that its written text is not its value.</summary>
     public static bool IsIn(Literal literal) => literal is StringLiteral { Value: var text } && IsIn(text);
+
+    /// <summary>Whether one part of a name, as written, may be <paramref name="name"/>: the database may take one for the other, or some value of a variable in either makes them one.</summary>
+    /// <param name="written">The part a statement writes.</param>
+    /// <param name="name">The part of the object's own name.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static bool MayBe(string written, string name, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(written);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(names);
+        return (IsIn(written), IsIn(name)) switch
+        {
+            (true, true) => true,
+            (true, false) => Allows(written, name, names),
+            (false, true) => Allows(name, written, names),
+            _ => names.May(written, name),
+        };
+    }
+
+    /// <summary>
+    /// Whether some value of the variables in <paramref name="pattern"/> may make it <paramref name="name"/>: whether each text around them may be a part of the name, in their order,
+    /// the first where it begins and the last where it ends.
+    /// </summary>
+    private static bool Allows(string pattern, string name, NameComparison names)
+    {
+        // The first place in the name where what follows a text already found may begin.
+        var from = 0;
+        var rest = pattern;
+        while (FirstIn(rest) is { } variable)
+        {
+            var at = rest.IndexOf(variable, StringComparison.Ordinal);
+            var text = rest[..at];
+            var ends = Enumerable.Range(from, name.Length - from + 1);
+            var found = text.Length == 0 ? from
+                : rest.Length == pattern.Length ? ends.Where(end => names.May(text, name[..end])).Select(end => (int?)end).FirstOrDefault()
+                : ends.Where(end => Enumerable.Range(from, end - from + 1).Any(start => names.May(text, name[start..end]))).Select(end => (int?)end).FirstOrDefault();
+            if (found is not { } end)
+                return false;
+            from = end;
+            rest = rest[(at + variable.Length)..];
+        }
+
+        return rest.Length == 0 || Enumerable.Range(from, name.Length - from + 1).Any(start => names.May(rest, name[start..]));
+    }
 
     /// <summary>The reference starting exactly at <paramref name="start"/> in <paramref name="text"/>, with the variable's name as the group <c>name</c>.</summary>
     public static Match At(string text, int start)

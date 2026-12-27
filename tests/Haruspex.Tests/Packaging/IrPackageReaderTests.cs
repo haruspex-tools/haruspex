@@ -57,6 +57,12 @@ public class IrPackageReaderTests
         ["a parameter of a table type the document lacks, whose rows it doesn't give"] = json => json["objects"]![0]!["parameters"]!.AsArray().Add(
             JsonNode.Parse("""{ "name": "@stray", "type": { "kind": "unknown", "reason": "unsupported-sql-type" }, "tableType": "sales.nowhere", "hasDefault": false, "output": false }""")),
         ["a CLR type on a value of a type that is modelled"] = json => Parameter(json, p => p["clrType"] is not null)["type"] = JsonNode.Parse("""{ "kind": "boolean" }"""),
+        ["a read of a key as a type whose set names a fold the document lacks"] = json =>
+        {
+            var set = json["types"]!["OrderRow"]!["fields"]![2]!["type"]!["values"]!.DeepClone();
+            set["fold"] = "nowhere";
+            json["types"]!["GetOrderItemsJson"]!["fields"]![0]!["reads"]![0]!["type"]!["values"] = set;
+        },
         ["a CLR type on a table-valued parameter"] = json => Parameter(json, p => p["tableType"] is not null)["clrType"] = "geo.point",
     };
 

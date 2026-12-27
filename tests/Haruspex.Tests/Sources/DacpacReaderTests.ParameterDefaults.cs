@@ -72,6 +72,27 @@ public partial class DacpacReaderTests
         Assert.Equal("upside", Assert.IsType<StringLiteral>(Assert.Single(procedure!.Parameters).Default).Value);
     }
 
+    [Theory]
+    [InlineData("""<Property Name="IsNullable" Value="False" />""", true)]
+    [InlineData("""<Property Name="IsNullable" Value="True" />""", false)]
+    [InlineData("", false)]
+    public void A_parameter_of_a_module_without_text_is_not_null_only_where_its_element_says_so(string property, bool isNotNull)
+    {
+        using var folder = new TempDirectory();
+        var path = Path.Combine(folder.Path, "sealed.dacpac");
+        TestPackage.Write(path, $"""
+            <Element Type="SqlProcedure" Name="[dbo].[sealed]"><Property Name="IsAnsiNullsOn" Value="True" /><Property Name="IsEncrypted" Value="True" />
+              <Relationship Name="Parameters"><Entry><Element Type="SqlSubroutineParameter" Name="[dbo].[sealed].[@x]">{property}
+                <Relationship Name="Type"><Entry><Element Type="SqlTypeSpecifier"><Relationship Name="Type"><Entry><References ExternalSource="BuiltIns" Name="[int]" /></Entry></Relationship></Element></Entry></Relationship>
+              </Element></Entry></Relationship>
+            </Element>
+            """);
+
+        var procedure = DacpacReader.Read(path).Model.FindProcedure(new ObjectName("dbo", "sealed"));
+
+        Assert.Equal(isNotNull, Assert.Single(procedure!.Parameters).IsNotNull);
+    }
+
     [Fact]
     public void A_procedure_whose_body_the_package_lacks_says_nothing_of_its_null_default()
     {

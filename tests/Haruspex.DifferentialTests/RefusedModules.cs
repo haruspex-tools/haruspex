@@ -23,7 +23,14 @@ internal static partial class RefusedModules
     /// <param name="schema">The project's other SQL.</param>
     /// <param name="definitions">The modules, each of <c>dbo</c>.</param>
     /// <param name="level">The compatibility level.</param>
-    public static Dictionary<string, string> Warned(string schema, IEnumerable<string> definitions, int level)
+    public static Dictionary<string, string> Warned(string schema, IEnumerable<string> definitions, int level) =>
+        Messages(schema, definitions, level).Select(m => Warning().Match(m)).ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
+
+    /// <summary>As <see cref="Warned"/>, each warning's message.</summary>
+    /// <param name="schema">What the modules read, in batches with <c>GO</c> between them.</param>
+    /// <param name="definitions">The modules' definitions.</param>
+    /// <param name="level">The compatibility level.</param>
+    public static IReadOnlyList<string> Messages(string schema, IEnumerable<string> definitions, int level)
     {
         var dir = Directory.CreateTempSubdirectory("haruspex-refused-");
         try
@@ -33,7 +40,7 @@ internal static partial class RefusedModules
             File.WriteAllText(Path.Join(dir.FullName, "asked.sql"), $"CREATE PROCEDURE {Asked} AS SELECT 1 AS one;");
             var project = SqlProject.Load(dir.FullName, "Latin1_General_100_CI_AS", compatibilityLevel: level);
             var outcome = project.Infer(project.Select([ObjectPattern.Parse(Asked)]).Procedures);
-            return outcome.Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject).Select(d => Warning().Match(d.Message)).ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
+            return [.. outcome.Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject).Select(d => d.Message)];
         }
         finally
         {
@@ -111,6 +118,49 @@ internal static partial class RefusedModules
         return errors;
     }
 
-    [GeneratedRegex(@"^(\w+\.\w+): .*\(error ([^)]*)\), so ")]
+    /// <summary>Asserts that the server's first error for each statement of a procedure is what haruspex warns of, and gives them.</summary>
+    /// <param name="server">The server.</param>
+    /// <param name="schema">What the statements read, in batches with <c>GO</c> between them.</param>
+    /// <param name="statements">The statements, each a procedure's body.</param>
+    /// <param name="level">The compatibility level.</param>
+    /// <param name="least">How many of them the server must take at least.</param>
+    /// <param name="unchecked">Errors haruspex doesn't look for, so that it says nothing.</param>
+    public static async Task<IReadOnlyList<string?>> Compared(SqlServerFixture server, string schema, IReadOnlyList<string> statements, int level, int least, params string[] @unchecked)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
+        foreach (var batch in schema.Split("\nGO\n"))
+            await scratch.ExecuteAsync(batch, token);
+        await using var session = await scratch.SessionAsync(token);
+
+        var warned = Warned(schema, statements.Select((s, i) => string.Create(CultureInfo.InvariantCulture, $"CREATE PROCEDURE dbo.p{i} AS {s}")), level);
+        var errors = new List<string?>();
+        foreach (var statement in statements)
+            errors.Add(await FirstError(session, $"CREATE OR ALTER PROCEDURE dbo.many AS {statement}", token));
+        var differences = statements.Select((s, i) => (Statement: s, Said: warned.GetValueOrDefault(string.Create(CultureInfo.InvariantCulture, $"dbo.p{i}")), Error: errors[i]))
+            .Where(c => c.Said != (@unchecked.Contains(c.Error) ? null : c.Error) && !(c.Said == "206 or 5335" && c.Error is "206" or "5335"))
+            .Select(c => $"{c.Statement} haruspex {c.Said ?? "says nothing"}, SQL Server {c.Error ?? "takes it"}").ToList();
+        Assert.True(differences.Count == 0, $"{differences.Count} of {statements.Count} differ at {level}:\n" + string.Join("\n", differences));
+        Assert.True(errors.Count(e => e is null) >= least, "The server refused more statements than it should.");
+        return errors;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="statement"/> has a value whose type haruspex may not know, of which it says nothing though the server refuses it (docs/decisions/0257): what a function off its list
+    /// gives, or a call of one on it that a <c>+</c>, a <c>CASE</c> or the like, or a query, gives on.
+    /// </summary>
+    public static bool MayHaveNoKnownType(string statement) => OffTheList().IsMatch(statement) || (OnTheList().IsMatch(statement) && GivenOn().IsMatch(statement));
+
+    [GeneratedRegex(@"\b(CHOOSE|LAG|JSON_VALUE|JSON_QUERY|JSON_MODIFY|STRING_ESCAPE)\(")]
+    private static partial Regex OffTheList();
+
+    [GeneratedRegex(@"\b(CONCAT|CONCAT_WS|REPLACE|REPLICATE|SOUNDEX|STUFF|TRANSLATE|TRIM)\(")]
+    private static partial Regex OnTheList();
+
+    [GeneratedRegex(@" \+ |\b(CASE|ISNULL|COALESCE|IIF)\b|\(SELECT ")]
+    private static partial Regex GivenOn();
+
+    [GeneratedRegex(@"^(\w+\.\w+): .*\(error ([^)]*?)(?:, unless it finds another error first)?\), so ")]
     private static partial Regex Warning();
 }

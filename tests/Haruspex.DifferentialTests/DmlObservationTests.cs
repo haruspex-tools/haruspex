@@ -293,6 +293,36 @@ public partial class DmlObservationTests(SqlServerFixture server)
         Assert.Equal("what: child", (await Run(setup, "DELETE FROM dbo.obs_item WHERE id = 1;")).ToString());
     }
 
+    /// <summary>The rows are what a caller gets where a project holds the second statement alone of the table, and so can't show its trigger.</summary>
+    [Theory]
+    [InlineData("ALTER TABLE dbo.obs_item ADD note int NULL;")]
+    [InlineData("CREATE PROCEDURE dbo.obs_drops AS DROP TABLE dbo.obs_item;")]
+    [InlineData("DROP TABLE IF EXISTS dbo.obs_item_2;")]
+    public async Task A_write_to_a_table_that_the_project_only_alters_or_drops_fires_a_trigger_that_it_lacks(string only)
+    {
+        string[] setup = [Item, "CREATE TRIGGER dbo.obs_item_loud ON dbo.obs_item AFTER INSERT AS SELECT N'unseen' AS what;", only];
+
+        Assert.Equal("what: unseen", (await Run(setup, "INSERT INTO dbo.obs_item (id) VALUES (1);")).ToString());
+    }
+
+    /// <summary>The project may hold the key's own table and its trigger, and not <c>dbo.obs_item</c>. Through a view or a synonym, and by way of a second key, it is the same.</summary>
+    [Theory]
+    [InlineData("CREATE VIEW dbo.obs_through AS SELECT id FROM dbo.obs_item;", "DELETE FROM dbo.obs_through WHERE id = 1;")]
+    [InlineData("CREATE SYNONYM dbo.obs_through FOR dbo.obs_item;", "DELETE FROM dbo.obs_through WHERE id = 1;")]
+    [InlineData("CREATE TABLE dbo.obs_top (id int PRIMARY KEY); INSERT INTO dbo.obs_top SELECT id FROM dbo.obs_item; ALTER TABLE dbo.obs_item ADD FOREIGN KEY (id) REFERENCES dbo.obs_top (id) ON DELETE CASCADE;", "DELETE FROM dbo.obs_top WHERE id = 1;")]
+    public async Task A_key_to_a_table_that_the_project_lacks_reaches_the_triggers_of_its_own(string also, string write)
+    {
+        string[] setup = [
+            Item, Seed,
+            "CREATE TABLE dbo.obs_child (id int PRIMARY KEY, item_id int NOT NULL REFERENCES dbo.obs_item (id) ON DELETE CASCADE);",
+            "INSERT INTO dbo.obs_child VALUES (10, 1);",
+            "CREATE TRIGGER dbo.obs_child_loud ON dbo.obs_child AFTER DELETE AS SELECT N'child' AS what;",
+            also,
+        ];
+
+        Assert.Equal("what: child", (await Run(setup, write)).ToString());
+    }
+
     [Fact]
     public async Task A_triggers_own_dml_fires_other_triggers_whose_results_reach_the_client()
     {

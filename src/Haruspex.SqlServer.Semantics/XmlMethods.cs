@@ -7,16 +7,21 @@ namespace Haruspex.SqlServer.Semantics;
 /// </summary>
 public static class XmlMethods
 {
-    /// <summary>The method of this name, in any case; null for any other. The one place a method's name is compared.</summary>
+    /// <summary>
+    /// The method of this exact name, in lower case; null for any other. SQL Server matches it so whatever the database's collation (observed:
+    /// <c>An_xml_method_s_name_is_matched_exactly_in_lower_case</c>): beside a column, <c>doc.Value(…)</c> is a call of the function in the schema <c>doc</c>, and it refuses the rest.
+    /// The one place a method's name is compared.
+    /// </summary>
     public static XmlMethod? Named(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        foreach (var method in Enum.GetValues<XmlMethod>())
+        return name switch
         {
-            if (method.ToString().Equals(name, StringComparison.OrdinalIgnoreCase))
-                return method;
-        }
-
-        return null;
+            "value" => XmlMethod.Value,
+            "exist" => XmlMethod.Exist,
+            "query" => XmlMethod.Query,
+            "nodes" => XmlMethod.Nodes,
+            _ => null,
+        };
     }
 }

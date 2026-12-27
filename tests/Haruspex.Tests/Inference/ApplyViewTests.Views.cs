@@ -125,7 +125,7 @@ public partial class ApplyViewTests
     }
 
     [Theory]
-    [InlineData("CREATE VIEW dbo.w AS SELECT t.id FROM dbo.t AS t;\nGO\nIF @@SERVERNAME = N'x' DROP VIEW dbo.w;\nGO\nCREATE VIEW dbo.w AS SELECT u.id FROM dbo.u AS u;", IrUnknownReason.UnresolvedTable)]
+    [InlineData("CREATE VIEW dbo.w AS SELECT t.id FROM dbo.t AS t;\nGO\nIF @@SERVERNAME = N'x' DROP VIEW dbo.w;\nGO\nCREATE VIEW dbo.w AS SELECT u.id FROM dbo.u AS u;", IrUnknownReason.Redefined)]
     [InlineData("CREATE VIEW dbo.w AS SELECT y.id FROM dbo.y AS y;\nGO\nCREATE VIEW dbo.y AS SELECT w.id FROM dbo.w AS w;", IrUnknownReason.Refused)]
     public void A_view_that_cannot_be_read_is_unknown(string views, IrUnknownReason reason) =>
         Assert.Equal(reason, Unknown(Procedure("SELECT x.id FROM dbo.w AS x;", views: views), "results[0][].id").Reason);
@@ -165,6 +165,8 @@ public partial class ApplyViewTests
         GO
         CREATE VIEW dbo.h_one AS SELECT h.id, h.name FROM dbo.h AS h WHERE h.id = 1;
         GO
+        CREATE VIEW dbo.h_top AS SELECT TOP (1) h.id, h.name FROM dbo.h AS h ORDER BY h.id;
+        GO
         CREATE VIEW dbo.h_count AS SELECT COUNT_BIG(*) AS id, MAX(h.name) AS name FROM dbo.h AS h;
         GO
         """;
@@ -174,18 +176,22 @@ public partial class ApplyViewTests
     [InlineData("dbo.h FOR SYSTEM_TIME BETWEEN '2020-01-01' AND '2021-01-01' AS x", IrCardinality.Many)]
     [InlineData("dbo.h FOR SYSTEM_TIME FROM '2020-01-01' TO '2021-01-01' AS x", IrCardinality.Many)]
     [InlineData("dbo.h FOR SYSTEM_TIME CONTAINED IN ('2020-01-01', '2021-01-01') AS x", IrCardinality.Many)]
-    [InlineData("dbo.h FOR SYSTEM_TIME AS OF '2020-01-01' AS x", IrCardinality.AtMostOne)]
+    [InlineData("dbo.h FOR SYSTEM_TIME AS OF '2020-01-01' AS x", IrCardinality.Many)]
     [InlineData("dbo.h AS x", IrCardinality.AtMostOne)]
     [InlineData("dbo.h_all AS x", IrCardinality.Many)]
     [InlineData("dbo.h_now FOR SYSTEM_TIME ALL AS x", IrCardinality.Many)]
-    [InlineData("dbo.h_now FOR SYSTEM_TIME AS OF '2020-01-01' AS x", IrCardinality.AtMostOne)]
+    [InlineData("dbo.h_now FOR SYSTEM_TIME AS OF '2020-01-01' AS x", IrCardinality.Many)]
     [InlineData("dbo.h_now AS x", IrCardinality.AtMostOne)]
     [InlineData("(SELECT 1 AS id) AS k CROSS APPLY (SELECT o.name FROM dbo.h_one AS o) AS x", IrCardinality.AtMostOne)]
     [InlineData("(SELECT 1 AS id) AS k CROSS APPLY (SELECT o.name FROM dbo.h_one FOR SYSTEM_TIME ALL AS o) AS x", IrCardinality.Many)]
     [InlineData("(SELECT 1 AS id) AS k CROSS APPLY (SELECT c.name FROM dbo.h_count FOR SYSTEM_TIME ALL AS c) AS x", IrCardinality.AtMostOne)]
+    [InlineData("(SELECT 1 AS id) AS k CROSS APPLY (SELECT o.name FROM dbo.h_one FOR SYSTEM_TIME AS OF '2020-01-01' AS o) AS x", IrCardinality.Many)]
+    [InlineData("(SELECT 1 AS id) AS k CROSS APPLY (SELECT o.name FROM dbo.h_top FOR SYSTEM_TIME AS OF '2020-01-01' AS o) AS x", IrCardinality.AtMostOne)]
+    [InlineData("(SELECT 1 AS id) AS k CROSS APPLY (SELECT o.name FROM dbo.h_top FOR SYSTEM_TIME ALL AS o) AS x", IrCardinality.AtMostOne)]
     public void A_key_does_not_hold_over_history(string from, IrCardinality expected)
     {
-        // For_system_time_other_than_as_of_repeats_a_key_through_a_table_or_a_view.
+        // For_system_time_other_than_as_of_repeats_a_key_through_a_table_or_a_view,
+        // A_row_read_as_of_a_time_by_its_primary_key_can_be_returned_twice.
         // A view of at most one row because its WHERE fixes a key repeats that row once per version under history; one of
         // exactly one row (an ungrouped aggregate) stays one. Where the filter names k, the outer source is fixed already.
         var where = from.StartsWith("(SELECT", StringComparison.Ordinal) ? "k.id = @id" : "x.id = @id";

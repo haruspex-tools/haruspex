@@ -29,6 +29,8 @@ internal sealed partial class Typer
 
     private const string Trims = "Trimming_and_case_keep_the_strings_length_and_make_a_fixed_length_string_varying";
 
+    private const string CutByCharacters = "Each_function_that_counts_characters_allows_for_the_widest_of_the_collation";
+
     private const string Parts = "Left_right_and_substring_are_as_long_as_a_literal_length_allows";
 
     private const string Lengths = "Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces";
@@ -363,11 +365,11 @@ internal sealed partial class Typer
 
         // TRIM(chars FROM s) is given as (chars, s).
         Typing(ScalarFunctions.Trim, (1, 2), "the string's length, varying", [], [Trims, "Trim_from_one_side_keeps_the_strings_type_and_when_it_is_null"], (a, e, s) => Call(e).Parameters.Count == 2 ? a.Trim(Call(e), Call(e).Parameters[1], Call(e).Parameters[0], s) : a.Trim(Call(e), Call(e).Parameters[0], null, s), reads: Clause.TrimSide),
-        Typing(ScalarFunctions.Upper, (1, 1), "the string's length, varying", [], [Trims], (a, e, s) => a.Trim(Call(e), Call(e).Parameters[0], null, s)),
-        Typing(ScalarFunctions.Lower, (1, 1), "the string's length, varying", [], [Trims], (a, e, s) => a.Trim(Call(e), Call(e).Parameters[0], null, s)),
-        Typing(ScalarFunctions.Substring, (3, 3), "the string varying, as long as a literal length allows", [ArithmeticOverflow], [Parts, WideStarts], (a, e, s) => a.Part(e, Call(e).Parameters[0], [Call(e).Parameters[1], Call(e).Parameters[2]], Call(e).Parameters[2], s)),
-        Typing(ScalarFunctions.Left, (2, 2), "the string varying, as long as a literal length allows", [ArithmeticOverflow], [Parts, WideStarts], (a, e, s) => a.Part(e, ((LeftFunctionCall)e).Parameters[0], [((LeftFunctionCall)e).Parameters[1]], ((LeftFunctionCall)e).Parameters[1], s), otherForms: OtherForms.ExpressionNotModelled),
-        Typing(ScalarFunctions.Right, (2, 2), "the string varying, as long as a literal length allows", [ArithmeticOverflow], [Parts, WideStarts], (a, e, s) => a.Part(e, ((RightFunctionCall)e).Parameters[0], [((RightFunctionCall)e).Parameters[1]], ((RightFunctionCall)e).Parameters[1], s), otherForms: OtherForms.ExpressionNotModelled),
+        Typing(ScalarFunctions.Upper, (1, 1), "varying, as long as the string, or for varchar as its collation's widest characters may make it", [], [Trims, CutByCharacters], (a, e, s) => a.Cased(Call(e), s)),
+        Typing(ScalarFunctions.Lower, (1, 1), "varying, as long as the string, or for varchar as its collation's widest characters may make it", [], [Trims, CutByCharacters], (a, e, s) => a.Cased(Call(e), s)),
+        Typing(ScalarFunctions.Substring, (3, 3), "the string varying, as long as a literal length in its collation's widest characters allows", [ArithmeticOverflow], [Parts, CutByCharacters, WideStarts], (a, e, s) => a.Part(e, Call(e).Parameters[0], [Call(e).Parameters[1], Call(e).Parameters[2]], Call(e).Parameters[2], s)),
+        Typing(ScalarFunctions.Left, (2, 2), "the string varying, as long as a literal length in its collation's widest characters allows", [ArithmeticOverflow], [Parts, CutByCharacters, WideStarts], (a, e, s) => a.Part(e, ((LeftFunctionCall)e).Parameters[0], [((LeftFunctionCall)e).Parameters[1]], ((LeftFunctionCall)e).Parameters[1], s), otherForms: OtherForms.ExpressionNotModelled),
+        Typing(ScalarFunctions.Right, (2, 2), "the string varying, as long as a literal length in its collation's widest characters allows", [ArithmeticOverflow], [Parts, CutByCharacters, WideStarts], (a, e, s) => a.Part(e, ((RightFunctionCall)e).Parameters[0], [((RightFunctionCall)e).Parameters[1]], ((RightFunctionCall)e).Parameters[1], s), otherForms: OtherForms.ExpressionNotModelled),
         Typing(ScalarFunctions.Len, (1, 1), "int, bigint over max", [], [Lengths], (a, e, s) => a.Length(Call(e), Call(e).Parameters[0], s, bytes: false)),
         Typing(ScalarFunctions.DataLength, (1, 1), "int, bigint over max", [], [Lengths], (a, e, s) => a.Length(Call(e), Call(e).Parameters[0], s, bytes: true)),
         Typing(ScalarFunctions.Replace, (3, 3), "varchar(8000) or nvarchar(4000), max when the string is", [], ["Replace_widens_to_8000_bytes_unless_its_string_is_max"], (a, e, s) => a.Replace(Call(e), s)),
@@ -385,7 +387,7 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.Replicate, (2, 2), "the string varying, as long as a literal count allows up to 8000 bytes", [OutOfRange], [Counts], (a, e, s) => a.Replicate(Call(e), s)),
         Typing(ScalarFunctions.Space, (1, 1), "varchar of a literal count up to 8000, or 8000", [OutOfRange], [Counts], (a, e, s) => a.Space(Call(e), s)),
         Typing(ScalarFunctions.Reverse, (1, 1), "the string's length, varying", [], ["Reverse_keeps_the_strings_length_and_makes_it_varying"], (a, e, s) => a.Trim(Call(e), Call(e).Parameters[0], null, s)),
-        Typing(ScalarFunctions.Stuff, (4, 4), "varying, as long as both strings less a literal length, or 8000 bytes", [OutOfRange], ["Stuff_is_as_long_as_its_strings_less_a_literal_length_and_null_for_a_start_or_length_it_cannot_use"], (a, e, s) => a.Stuff(Call(e), s)),
+        Typing(ScalarFunctions.Stuff, (4, 4), "varying, as long as both strings less a literal length, or 8000 bytes", [OutOfRange], ["Stuff_is_as_long_as_its_strings_less_a_literal_length_and_null_for_a_start_or_length_it_cannot_use", CutByCharacters], (a, e, s) => a.Stuff(Call(e), s)),
         Typing(ScalarFunctions.QuoteName, (1, 2), "nvarchar(258)", [OutOfRange], ["Quotename_is_nvarchar_258_and_null_past_128_characters_or_for_a_quote_it_cannot_use"], (a, e, s) => a.QuoteName(Call(e), s)),
         Typing(ScalarFunctions.Str, (1, 3), "varchar(10), or of a literal length, or 8000", [OutOfRange], ["Str_is_varchar_of_its_literal_length_10_by_default_and_null_for_a_length_it_cannot_use"], (a, e, s) => a.Str(Call(e), s)),
         Typing(ScalarFunctions.Translate, (3, 3), "varchar(8000) or nvarchar(4000), max when the string is", [], [Fixed], (a, e, s) => a.Translate(Call(e), s)),
@@ -768,12 +770,15 @@ internal sealed partial class Typer
     /// <summary>
     /// The row of the built-in function an expression calls: a call without a schema by its name and form (with OVER a window
     /// function, else an aggregate or a scalar function), or the syntax ScriptDom gives a function of its own. Null for anything
-    /// else, and for a function the catalogue lacks.
+    /// else, for a function the catalogue lacks, and for a call by a name in brackets or quotes, which is none to SQL Server (102; observed:
+    /// <c>A_built_in_functions_name_in_brackets_or_quotes_is_refused</c>) and which ScriptDom reads without the syntax of its own.
     /// </summary>
     internal static FunctionTyping? TypingOf(ScalarExpression expression)
     {
         var function = expression switch
         {
+            FunctionCall { CallTarget: null, FunctionName.QuoteType: not QuoteType.NotQuoted } => null,
+
             // Syntax of its own, as the arms below it are.
             AIGenerateEmbeddingsFunctionCall => ScalarFunctions.AiGenerateEmbeddings,
             FunctionCall { CallTarget: null, OverClause: not null } call => F.Named(call.FunctionName.Value, FunctionForm.Window),
@@ -813,6 +818,9 @@ internal sealed partial class Typer
     /// </summary>
     private Value? Function(ScalarExpression expression, ReadScope scope)
     {
+        if (expression is FunctionCall { CallTarget: null, FunctionName: { QuoteType: not QuoteType.NotQuoted } name })
+            return NotModelled(expression, $"SQL Server refuses a call by a name in brackets or quotes without a schema (error 102); write {name.Value} without them.");
+
         // Over a path's steps, a rule of its own reads every function the server takes so (Typer.ShortestPath.cs).
         if (expression is FunctionCall { CallTarget: null } path && IsGraphPathAggregate(path))
             return PathAggregate(path, scope);

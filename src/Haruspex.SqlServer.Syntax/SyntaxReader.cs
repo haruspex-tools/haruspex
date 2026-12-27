@@ -146,7 +146,7 @@ public static class SyntaxReader
             .Concat(definition.ColumnDefinitions
                 .Where(c => c.Constraints.OfType<UniqueConstraintDefinition>().Any(u => u.IsPrimaryKey && Enforced(u)))
                 .Select(c => c.ColumnIdentifier.Value))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Distinct(NameComparison.Folded)
             .ToList();
 
         var columns = new List<Column>();

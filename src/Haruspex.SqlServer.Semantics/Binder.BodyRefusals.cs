@@ -97,7 +97,7 @@ public sealed partial class Binder
     /// not observed, nothing is said of its columns, whose error may come after.
     /// </summary>
     private ModuleRefusal? OfRelation(string relation, string name, IList<Identifier> columns, BoundQuery query) =>
-        ForClauses.Of(query.Syntax) is JsonForClause && (Known(query, query.Names) is null || !ModuleRefusal.ObservedAt(Model.CompatibilityLevel))
+        ForClauses.Of(query.Syntax) is JsonForClause && (KnownNames(query) is null || !ModuleRefusal.ObservedAt(Model.CompatibilityLevel))
             ? null
             : ModuleRefusal.OfDerived(relation, name, [.. columns.Select(c => c.Value)], Known(query, query.RelationNames), Model.Names);
 
@@ -112,9 +112,19 @@ public sealed partial class Binder
         if (auto && ForQueries.NoTables(json.Query) is not null)
             return null;
         var query = Bind(json.Query, null, names);
-        return Known(query, query.Names) is { } keys && !keys.Any(k => k is not null && SqlcmdVariableReference.FirstIn(k) is not null)
+        return KnownNames(query) is { } keys && !keys.Any(k => k is not null && SqlcmdVariableReference.FirstIn(k) is not null)
             ? ModuleRefusal.OfJson(json.Shown(At(json.Syntax)), keys, auto)
             : null;
+    }
+
+    /// <summary>
+    /// The names of a query's columns, null for one without a name; null altogether where one of them isn't known, as a star's that can't be expanded.
+    /// </summary>
+    /// <param name="query">The query, or a set operation, whose names are its first query's.</param>
+    public static EquatableArray<string?>? KnownNames(BoundQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return Known(query, query.Names);
     }
 
     /// <summary>
@@ -167,6 +177,9 @@ public sealed partial class Binder
             QuerySpecification query when query.SelectElements.Any(In) => 6,
             QuerySpecification query when In(query.OrderByClause) => 7,
             QuerySpecification => 8,
+
+            // The number of rows a FETCH gives is checked before the OFFSET's, which is written first (observed: RefusedClauseObservationTests).
+            OffsetClause clause => In(clause.FetchExpression) ? 1 : 2,
             UpdateSpecification update when In(update.FromClause) => 1,
             UpdateSpecification update when In(update.WhereClause) => 2,
             UpdateSpecification update when In(update.TopRowFilter) => 3,
@@ -237,6 +250,8 @@ public sealed partial class Binder
         public override void Visit(TSqlStatement node) => Statements.Add(node);
 
         public override void Visit(QuerySpecification node) => Clauses.Add(node);
+
+        public override void Visit(OffsetClause node) => Clauses.Add(node);
 
         public override void Visit(UpdateSpecification node) => Clauses.Add(node);
 

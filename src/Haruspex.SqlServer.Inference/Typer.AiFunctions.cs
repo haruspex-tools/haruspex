@@ -30,7 +30,7 @@ internal sealed partial class Typer
 
         if (symbol.Columns is not { } columns)
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: AI_GENERATE_CHUNKS with ENABLE_CHUNK_SET_ID is not modelled.", at));
-        if (Strip(reference.Source) is NullLiteral)
+        if (IsNullLiteral(reference.Source))
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: AI_GENERATE_CHUNKS of the NULL literal is not modelled.", at));
 
         var (values, unknown) = Arguments([reference.Source], scope);
@@ -66,6 +66,7 @@ internal sealed partial class Typer
         return new Value(
             Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(call)}: what AI_GENERATE_EMBEDDINGS holds is its model's answer, which no schema here says.", At(call)),
             [new IrNullReason(IrNullRule.FunctionResult, At(call).ToString())],
-            IsLiveJson: true);
+            IsLiveJson: true)
+        { IsTypeJson = false };
     }
 }

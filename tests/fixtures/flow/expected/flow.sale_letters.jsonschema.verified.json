@@ -17,8 +17,11 @@
       "type": "object",
       "properties": {
         "letters": {
-          "description": "SQL type varchar(12). varchar(12) counts bytes and its collation isn't declared, so the length is at most 12 code points.",
-          "type": "string",
+          "description": "SQL type varchar(12). varchar(12) counts bytes and its collation isn't declared, so the length is at most 12 code points. May be null: unknown (procedures/sale_letters.sql:11:20). May be null: it rests on a value whose type is unknown, so nothing is proved of it (unknown). Why: haruspex explain flow.sale_letters letters",
+          "type": [
+            "string",
+            "null"
+          ],
           "maxLength": 12
         },
         "notes": {

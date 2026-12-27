@@ -1,5 +1,7 @@
 using System.Data.Common;
+using System.Diagnostics;
 using System.Globalization;
+using Haruspex.DifferentialTests.Server;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
@@ -106,6 +108,36 @@ public partial class FoldingObservationTests
             changed);
     }
 
+    /// <summary>
+    /// The id Query Store gives <paramref name="query"/>, once it has recorded it. It may not have after the query's first run (seen once in a full run,
+    /// whose hint was then refused for a NULL id), so the query is run again until it has.
+    /// </summary>
+    private static async Task<long> Recorded(ScratchDatabase scratch, DbConnection connection, string query)
+    {
+        // The whole text, which is stored without its last semicolon: Query Store records this look too, and a pattern would find the look itself.
+        var look = $"""
+            SELECT CAST(MAX(q.query_id) AS varchar(20)) FROM sys.query_store_query AS q
+            JOIN sys.query_store_query_text AS x ON x.query_text_id = q.query_text_id
+            WHERE q.object_id = 0 AND x.query_sql_text = N'{query.TrimEnd(';').Replace("'", "''", StringComparison.Ordinal)}';
+            """;
+        var token = TestContext.Current.CancellationToken;
+        var clock = Stopwatch.StartNew();
+        while (true)
+        {
+            await scratch.ExecuteAsync("EXEC sys.sp_query_store_flush_db;", token);
+            if (long.TryParse(await Given(connection, look), CultureInfo.InvariantCulture, out var id))
+                return id;
+            if (clock.Elapsed > TimeSpan.FromSeconds(30))
+            {
+                var state = await Given(connection, "SELECT CONCAT('actual_state_desc ', actual_state_desc, ', readonly_reason ', readonly_reason) FROM sys.database_query_store_options;");
+                Assert.Fail($"Query Store never recorded the query in {clock.Elapsed.TotalSeconds:F0} s ({state}): {query}");
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100), token);
+            await Given(connection, query);
+        }
+    }
+
     [Theory]
     [InlineData(170, 140, NotNull, "text", "json", "json")]
     [InlineData(140, 170, Inlined, "order", "order", "o")]
@@ -127,14 +159,8 @@ public partial class FoldingObservationTests
         Assert.Equal($"{plain} {plain}", $"{await Given(connection, query)} {await Given(connection, "EXEC dbo.guided;")}");
 
         await scratch.ExecuteAsync($"EXEC sp_create_plan_guide @name = N'guide', @stmt = N'{query.Replace("'", "''", StringComparison.Ordinal)}', @type = N'OBJECT', @module_or_batch = N'dbo.guided', @params = NULL, @hints = {hints};", token);
-        await scratch.ExecuteAsync($"""
-            EXEC sys.sp_query_store_flush_db;
-            DECLARE @id bigint = (
-                SELECT MAX(q.query_id) FROM sys.query_store_query AS q
-                JOIN sys.query_store_query_text AS x ON x.query_text_id = q.query_text_id
-                WHERE q.object_id = 0 AND x.query_sql_text LIKE N'SELECT%AS stored FROM dbo.t AS t%');
-            EXEC sys.sp_query_store_set_hints @query_id = @id, @query_hints = {hints};
-            """, token);
+        var id = await Recorded(scratch, connection, query);
+        await scratch.ExecuteAsync($"EXEC sys.sp_query_store_set_hints @query_id = {id.ToString(CultureInfo.InvariantCulture)}, @query_hints = {hints};", token);
         Assert.Equal($"{stored} {guided}", $"{await Given(connection, query)} {await Given(connection, "EXEC dbo.guided;")}");
 
         // The server took the stored hint, once and without a failure.

@@ -41,6 +41,44 @@ public class KeyScansTests
     public void A_columnstore_index_declared_in_its_table_counts(string index) =>
         Assert.Equal(new KeyScanCause(KeyScanKind.Columnstore, "cs"), Read($"CREATE TABLE dbo.bolt (id int NOT NULL PRIMARY KEY NONCLUSTERED, {index});").KeyScan);
 
+    /// <summary>
+    /// Under a collation that ignores accents <c>dbo.cafe</c> is the table, and under one not known it may be. There a unique clustered index on it may be
+    /// one of a view that the project doesn't define too, whose tables can't be told.
+    /// </summary>
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AI", null)]
+    [InlineData(null, "dbo.cafe")]
+    public void An_index_on_a_name_that_the_collation_may_take_for_the_tables_counts(string? collation, string? undefined)
+    {
+        Assert.Equal(new KeyScanCause(KeyScanKind.Columnstore, "cs"), Scan("CREATE COLUMNSTORE INDEX cs ON dbo.cafe (qty);"));
+        Assert.Equal(undefined is null ? null : new KeyScanCause(KeyScanKind.UnreadIndexedView, undefined), Scan("CREATE UNIQUE CLUSTERED INDEX ix ON dbo.cafe (qty);"));
+        Assert.Equal(new KeyScanCause(KeyScanKind.IndexedView, "dbo.meals"), Scan("CREATE VIEW dbo.meals WITH SCHEMABINDING AS SELECT c.code FROM dbo.cafe AS c;GO;CREATE UNIQUE CLUSTERED INDEX ix ON dbo.meals (code);"));
+
+        KeyScanCause? Scan(string sql)
+        {
+            using var folder = new TempDirectory();
+            folder.File("schema.sql", ("CREATE TABLE dbo.[café] (id int NOT NULL PRIMARY KEY, code int NOT NULL, qty int NOT NULL);GO;" + sql).Replace("GO;", "\nGO\n", StringComparison.Ordinal));
+            return Assert.Single(SqlScriptFolder.Read(folder.Path, collation: collation, catalogCollation: collation is null ? null : "DATABASE_DEFAULT").Model.Tables).KeyScan;
+        }
+    }
+
+    /// <summary>
+    /// Where case counts, a table <c>dbo.bolt</c> and a view <c>dbo.Bolt</c> can stand side by side, so the index may be of a view that the project doesn't define. Where it isn't known
+    /// to count, the name is taken for the table's.
+    /// </summary>
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", true)]
+    [InlineData("Latin1_General_100_CI_AS", false)]
+    [InlineData(null, false)]
+    public void An_index_on_a_tables_name_in_another_case_is_of_another_object_where_case_counts(string? collation, bool isAnother)
+    {
+        using var folder = new TempDirectory();
+        folder.File("schema.sql", Bolt + "GO\nCREATE UNIQUE CLUSTERED INDEX ix ON dbo.Bolt (qty);");
+        var model = SqlScriptFolder.Read(folder.Path, collation: collation, catalogCollation: collation is null ? null : "DATABASE_DEFAULT").Model;
+
+        Assert.All(model.Tables, t => Assert.Equal(isAnother ? new KeyScanCause(KeyScanKind.UnreadIndexedView, "dbo.Bolt") : null, t.KeyScan));
+    }
+
     [Theory]
     [InlineData("CREATE INDEX ix ON dbo.bolt (qty);")]
     [InlineData("CREATE UNIQUE CLUSTERED INDEX ix ON dbo.bolt (qty);")]
@@ -159,6 +197,46 @@ public class KeyScansTests
         Assert.Equal([KeyScanKind.Columnstore, null], Kinds(Index("SqlColumnStoreIndex", "[dbo].[bolt]", "cs")));
         Assert.Equal([null, null], Kinds(Index("SqlColumnStoreIndex", "[dbo].[bolt]", "cs", "IsDisabled")));
         Assert.Equal([null, null], Kinds(Index("SqlIndex", "[dbo].[bolt]", "ix", "IsClustered", "IsUnique")));
+    }
+
+    /// <summary>An index whose relationships the package leaves empty, as a package of Microsoft's <c>msdb</c> does.</summary>
+    private static string Empty(string type, string name, params string[] properties) =>
+        $"""<Element Type="{type}" Name="{name}">{string.Concat(properties.Select(p => $"""<Property Name="{p}" Value="True" />"""))}<Relationship Name="IndexedObject"><Entry /></Relationship></Element>""";
+
+    /// <summary>The index's own name says what it is of, and where that has no table's name either, it may be any table's or view's.</summary>
+    [Fact]
+    public void A_package_s_index_whose_table_is_left_empty_is_read_by_its_own_name()
+    {
+        var view = TestPackage.View("dbo", "bolts", "SELECT b.code FROM dbo.bolt AS b");
+
+        Assert.Equal([null, null], Kinds(Empty("SqlIndex", "[dbo].[bolt].[ix]", "IsClustered", "IsUnique")));
+        Assert.Equal([KeyScanKind.IndexedView, null], Kinds(view + Empty("SqlIndex", "[dbo].[bolts].[ix]", "IsClustered", "IsUnique")));
+        Assert.Equal([KeyScanKind.Columnstore, null], Kinds(Empty("SqlColumnStoreIndex", "[dbo].[bolt].[cs]")));
+
+        Assert.Equal([KeyScanKind.UnreadIndexedView, KeyScanKind.UnreadIndexedView], Kinds(Empty("SqlIndex", "[dbo].[ix]", "IsClustered", "IsUnique")));
+        Assert.Equal([KeyScanKind.Columnstore, KeyScanKind.Columnstore], Kinds(Empty("SqlColumnStoreIndex", "[dbo].[cs]")));
+
+        // A view's first index is clustered and unique, so one that isn't both comes with another that is.
+        Assert.Equal([null, null], Kinds(Empty("SqlIndex", "[dbo].[ix]", "IsUnique")));
+        Assert.Equal([null, null], Kinds(Empty("SqlColumnStoreIndex", "[dbo].[cs]", "IsDisabled")));
+    }
+
+    /// <summary>Its columns are left empty too, so a unique one is no key: one of no column would say that the table has one row.</summary>
+    [Fact]
+    public void A_package_s_unique_index_whose_table_is_left_empty_is_no_key() =>
+        Assert.Empty(Package(Empty("SqlIndex", "[dbo].[bolt].[ix]", "IsUnique")).FindTable(new ObjectName("dbo", "bolt"))!.UniqueKeys);
+
+    [Theory]
+    [InlineData("""<Relationship Name="TargetObject"><Entry><References Name="[dbo].[bolt]" /></Entry></Relationship>""", false)]
+    [InlineData("""<Relationship Name="TargetObject"><Entry /></Relationship>""", true)]
+    [InlineData("""<Relationship Name="TargetObject"><Entry><References /></Entry></Relationship>""", true)]
+    [InlineData("", true)]
+    public void A_package_s_security_policy_whose_table_is_left_empty_may_filter_any(string target, bool any)
+    {
+        var model = Package($"""<Element Type="SqlSecurityPolicy" Name="[dbo].[guard]"><Relationship Name="Predicates"><Entry><Element Type="SqlSecurityPredicate">{target}</Element></Entry></Relationship></Element>""");
+
+        Assert.Equal(new ObjectName("dbo", "guard"), model.FindTable(new ObjectName("dbo", "bolt"))!.SecurityPolicy);
+        Assert.Equal(any ? new ObjectName("dbo", "guard") : null, model.FindTable(new ObjectName("dbo", "nut"))!.SecurityPolicy);
     }
 
     [Fact]

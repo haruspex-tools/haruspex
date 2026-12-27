@@ -1,14 +1,36 @@
 # The unknown reason `redefined`
 
-An unknown reason, `IrUnknownReason.Redefined` in the IR's model. A value or a result is unknown because the object is defined more than once, so which definition applies depends on order.
+An unknown reason, `IrUnknownReason.Redefined` in the IR's model. A value or a result is unknown because the object is defined more than once, or another statement changes it or what its name means.
 
 ## What it means
 
-An object defined more than once by statements whose order decides which applies, and which the source doesn't put in an order, such as a CREATE in one script and an ALTER PROCEDURE or a DROP in another. Within one script the order is the script's, and the definition that stands is the last that runs ([decision 0080](../decisions/0080-the-last-definition-in-a-script-stands.md)).
+An object that a statement other than its definition may change, in a way haruspex doesn't apply:
+
+- a second definition, an `ALTER` or a `DROP` in another script, where the source doesn't say which script runs first;
+- an `ALTER TABLE` that changes a table's columns, in the script that creates the table, in another or in a deployment script;
+- a statement in a procedure's body or a query file, which may run at any time;
+- an `sp_rename`, an `sp_changeobjectowner` or an `ALTER SCHEMA … TRANSFER`, in any script, of the object or a part of it, or that may give its name
+  to another object;
+- one of those in a script that takes the name from a variable, which may be the name of any object;
+- a deployment script that names the object and can't be read.
+
+A procedure or a view that one script creates and then alters is read as that script leaves it ([decision 0080](../decisions/0080-the-last-definition-in-a-script-stands.md)).
+
+The parameters of such a procedure have this reason too. Their names, defaults and `OUTPUT` are still those of its `CREATE`, since SQL Server refuses a call
+where one of those is wrong ([decision 0261](../decisions/0261-a-changed-procedure-s-parameters-have-no-type.md)).
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+The reason names the statement and its place.
+
+If a script renames or moves something, write the new name or schema into the object's `CREATE` and take the statement out of the project. A
+rename isn't followed, because one may fail and the script go on ([decision 0255](../decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
+
+If every object of the project has this reason and it says that the statement *takes a name that isn't written as a literal*, that one line is the
+cause. Write the name in it as a literal, `EXEC sp_rename 'dbo.plant', 'plant_old'` for `EXEC sp_rename @old, @new`, and only what it names is
+unknown.
+
+To change it, keep one definition: write the change into the object's `CREATE`. Or, for one value, override its type under `"paths"` in the config file, with `"type"` and `"import"`; for all that a procedure returns, declare the results in the config file's `"results"`.
 
 ## What it rests on
 

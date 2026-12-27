@@ -25,7 +25,11 @@ internal sealed partial class Typer
         foreach (var source in scope.Bound.Sources)
         {
             if (source.Target is RelationTarget { Relation: var relation })
-                scope = scope.Attached(source, Holding(relation, Cardinality.HintOn(source, scope), scope));
+            {
+                var holds = MaskedWhereUnknown(relation, Holding(relation, Cardinality.HintOn(source, scope), new RowsRead(source.Uncommitted, Cardinality.IsScanned(source, scope), source.History, source.HasVersions), scope));
+                summaries.HoldsNullColumns |= holds.NullLiterals?.Contains(true) == true;
+                scope = scope.Attached(source, holds);
+            }
         }
 
         return scope;
@@ -38,24 +42,28 @@ internal sealed partial class Typer
     internal ReadScope Enter(QuerySpecification query, ReadScope at)
     {
         var scope = ((BoundSpecification)binder.Bind(query, null, at.Names)).Scope;
-        summaries.NotFound.Specification(query, scope, binder);
+        if (!masksOnly)
+            summaries.NotFound.Specification(query, scope, binder);
         return Attach(at.In(scope));
     }
 
     /// <summary>What a relation holds where it is read in <paramref name="scope"/>.</summary>
     /// <param name="relation">The relation.</param>
-    /// <param name="hint">The hint it is read with, which reaches every table under a CTE, a view or a function.</param>
+    /// <param name="hint">The hint a CTE's name is read with, which reaches every table under it.</param>
+    /// <param name="hinted">How its hints and its <c>FOR SYSTEM_TIME</c> have it read, which reaches every table under a view or an inline function.</param>
     /// <param name="scope">The scope it is read in.</param>
-    internal LocalRelationValues Holding(RelationSymbol relation, NameHint hint, ReadScope scope) => relation switch
+    internal LocalRelationValues Holding(RelationSymbol relation, NameHint hint, RowsRead hinted, ReadScope scope) => relation switch
     {
         CommonTable or PseudoTable => scope.Named.TryGetValue(relation, out var named)
             ? named.Under(hint).Values
             : throw new InvalidOperationException($"{relation.Name} is bound, but nothing it holds was attached."),
         DerivedTable derived => Derived(derived, scope),
         ValuesTable values => ValuesList(values, scope.In(values.Rows)),
-        ViewRelation { View: var view } => summaries.View(view, hint.Uncommitted || hint.Scans || ReadUncommitted(scope), source),
-        TableFunctionCall { Callee: KnownCallee { Function: InlineFunction } } call => TableFunction(call, scope.In(call.Arguments), hint.Uncommitted || hint.Scans),
-        TableFunctionCall call => MaskedByArguments(call.Syntax.Parameters, scope.In(call.Arguments), TableFunction(call, scope.In(call.Arguments), hint.Uncommitted || hint.Scans), call.Syntax),
+        ViewRelation { View: var masking } when masksOnly => LocalRelationValues.Unknown(MaskOnly(masking.Span.Start)),
+        TableFunctionCall masking when masksOnly => ByNameAlone(masking, scope.In(masking.Arguments)),
+        ViewRelation { View: var view } => summaries.View(view, ReadAs(scope).With(hinted), source),
+        TableFunctionCall { Callee: KnownCallee { Function: InlineFunction } } call => TableFunction(call, scope.In(call.Arguments), hinted),
+        TableFunctionCall call => MaskedByArguments(call.Syntax.Parameters, scope.In(call.Arguments), TableFunction(call, scope.In(call.Arguments), hinted), call.Syntax),
         OpenJsonCall openJson => MaskedByArguments([openJson.Syntax.Variable, openJson.Syntax.RowPattern], scope.In(openJson.Arguments), OpenJsonRelation(openJson, scope.In(openJson.Arguments)), openJson.Syntax),
         OpenXmlCall openXml => OpenXmlRelation(openXml),
         SeriesCall series => MaskedByArguments(series.Syntax.Parameters, scope.In(series.Arguments), GenerateSeries(series, scope.In(series.Arguments)), series.Syntax),
@@ -80,7 +88,7 @@ internal sealed partial class Typer
 
         return state.Temp(name) switch
         {
-            KnownTable known => new LocalRelationValues([.. known.Columns.Select(c => c.Name)], [.. known.Columns.Select(c => c.Read)], null) { Keys = [.. TemporaryKeys(known)], CommittedRows = known.Held.AsRead() },
+            KnownTable known => new LocalRelationValues([.. known.Columns.Select(c => c.Name)], [.. known.Columns.Select(c => c.Read)], null) { Widths = [.. known.Columns.Select(c => c.Widths)], Keys = [.. TemporaryKeys(known)], CommittedRows = known.Held.AsRead() },
             UnknownTable unknown => LocalRelationValues.Unknown(unknown.Why),
             AbsentTable absent => LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.UnresolvedTable, $"{name} was dropped at {absent.At}, so it is not there to read.", absent.At)),
 
@@ -167,8 +175,8 @@ internal sealed partial class Typer
         if (table.Columns.Count == 0 || table.RowValues.Any(r => r.ColumnValues.Count != table.Columns.Count))
             return Refuses("a VALUES list needs a name for each column and as many values in each row.");
         var names = table.Columns.Select(c => c.Value).ToList();
-        if (names.Distinct(NameComparison.Folded).Count() != names.Count)
-            return Refuses("its column names are not distinct.");
+        if (NotDistinct(name, names, 8156, at) is { } shared)
+            return LocalRelationValues.Unknown(shared);
 
         // Its rows are read with no FROM of their own: an enclosing query's columns, or an APPLY's left input's.
         // Each is a select list's column, so it carries what the server may compute again (Projected).
@@ -177,7 +185,7 @@ internal sealed partial class Typer
         for (var i = 0; i < names.Count; i++)
         {
             var column = rows.Select(r => r[i]).ToList();
-            var given = column.Where((_, r) => Strip(table.RowValues[r].ColumnValues[i]) is not NullLiteral).ToList();
+            var given = column.Where((_, r) => !IsNullLiteral(table.RowValues[r].ColumnValues[i])).ToList();
             if (Literals([.. table.RowValues.Select(r => r.ColumnValues[i])], at) is { } literals)
             {
                 values.Add(literals);
@@ -212,16 +220,22 @@ internal sealed partial class Typer
                     [.. column.Select((v, r) => new RowColumn(names[i], v, At(table.RowValues[r].ColumnValues[i]), Origin(table.RowValues[r].ColumnValues[i], scope), table.RowValues[r].ColumnValues[i])
                     {
                         HasPlainCollation = PlainCollation(table.RowValues[r].ColumnValues[i], scope),
+                        IsNullLiteral = IsNullLiteral(table.RowValues[r].ColumnValues[i]),
                     })],
                     UnionAll(column.Count),
                     at,
                     column: $"{name}.{names[i]}"));
         }
 
+        // A row whose expression may lose it is left out, and the others stay (observed: A_values_list_loses_the_row_alone).
+        var kept = table.RowValues.Any(r => MayLoseRow(r, scope) is null);
         return new LocalRelationValues([.. names], [.. values], null)
         {
-            Rows = rows.Count == 1 ? IrCardinality.One : IrCardinality.Many,
-            AtLeastOne = true,
+            Rows = rows.Count > 1 ? IrCardinality.Many : kept ? IrCardinality.One : IrCardinality.AtMostOne,
+            AtLeastOne = kept,
+            Widths = [.. names.Select((_, i) => table.RowValues.Select(r => WidthsOf(r.ColumnValues[i], scope)).Aggregate((all, one) => all.Meet(one)))],
+            Untyped = [.. names.Select((_, i) => table.RowValues.All(r => IsUntyped(r.ColumnValues[i], scope)))],
+            NullLiterals = [.. names.Select((_, i) => table.RowValues.All(r => IsNullLiteral(r.ColumnValues[i])))],
         };
     }
 
@@ -251,6 +265,32 @@ internal sealed partial class Typer
             new Value(SqlTypes.ToConvertedShape(type, at), []),
             new IrValueSet([.. items], IrValueMatch.Exact, [new IrFactSource(IrFactSourceKind.Expression, at.ToString())]));
     }
+
+    /// <summary>
+    /// Why the columns of a <c>VALUES</c> list (8156) or <c>OPENXML</c> (492) aren't read: two have one name, which SQL Server refuses,
+    /// or may have one, by how the database compares names (observed: NameCollationObservationTests). Null where each name is surely distinct, as <c>a</c>
+    /// and <c>A</c> are under a collation that tells case apart.
+    /// </summary>
+    private UnknownShape? NotDistinct(string relation, IReadOnlyList<string> names, int error, Diagnostics.SourceLocation at) => NotDistinct(relation, names, model.Names, error, at);
+
+    /// <summary>Why a relation whose names must each be given once is unknown; null where each is surely distinct.</summary>
+    /// <param name="relation">What has the names, to begin the sentence.</param>
+    /// <param name="names">The names, in order.</param>
+    /// <param name="compared">How SQL Server compares them.</param>
+    /// <param name="error">The error it gives for two of one name.</param>
+    /// <param name="at">Where the relation is.</param>
+    internal static UnknownShape? NotDistinct(string relation, IReadOnlyList<string> names, NameComparison compared, int error, Diagnostics.SourceLocation at) => NamePair.In(names, compared) switch
+    {
+        null => null,
+        { IsOne: true } one => Unsupported(IrUnknownReason.Refused, $"{relation} has two columns named {one.Second}, which SQL Server refuses ({error}).", at),
+        { } two => Unsupported(
+            IrUnknownReason.Refused,
+            $"{relation} has columns named {two.First} and {two.Second}, which SQL Server refuses if it takes the names for one: which depends on how {compared.Describe} compares names, which haruspex can't tell."
+                + (compared.DiffersOnlyInCase(two.First, two.Second) && !ReferenceEquals(compared, NameComparison.Server)
+                    ? " The config file's collation and catalogCollation can settle it."
+                    : ""),
+            at),
+    };
 
     // ---- views --------------------------------------------------------------------------------------------------------
 
@@ -372,7 +412,8 @@ internal sealed partial class Typer
 
         // A view under a hint that scans is read as one read uncommitted is; what reads a view uncommitted takes no key from it, sought or not.
         if (query.GroupByClause is not null
-            || (!sought && (ReadUncommitted(scope) || row.Repeated))
+            || BodyRead.History
+            || (!sought && (MayRepeat(scope) || row.Repeated))
             || row.Sources is not [{ Target: TableTarget { Table: var table }, Optional: null, History: false, Uncommitted: false } source]
             || (!sought && (Cardinality.IsScanned(source, scope) || (ReadInItsOwnOrder(query) && Cardinality.RowsMayMove(source, scope.State)))))
         {
@@ -380,8 +421,8 @@ internal sealed partial class Typer
         }
 
         var keys = new List<RelationKey>();
-        foreach (var key in SchemaRules.EnforcedKeys(table).Where(k => sought || source.Scan?.Index is not { } index || !Cardinality.RowsMayMove(source, scope.State) || (k.Name is { } name && NameComparison.Folds(name, index)))
-            .Where(k => sought || !Cardinality.MayBeScannedForAKey(source, k, counted == CountedAs.Plain, scope.State)))
+        foreach (var key in SchemaRules.EnforcedKeys(table).Where(k => sought || source.Scan?.Index is not { } index || !Cardinality.RowsMayMove(source, scope.State) || cardinality.IsNamed(k, index))
+            .Where(k => sought || !cardinality.MayBeScannedForAKey(source, k, counted == CountedAs.Plain, scope.State)))
         {
             var ordinals = new List<int>();
             var types = new List<BuiltInType>();

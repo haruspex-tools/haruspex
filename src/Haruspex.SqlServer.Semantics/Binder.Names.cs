@@ -106,7 +106,7 @@ public sealed partial class Binder
         // By the caller's rule, a function is read, never written: every table, view or synonym of the name may be what is
         // written. In a module's definition the name means its schema's object, or dbo's, whatever it is, a function included.
         var objects = searched.Own is null ? Readable().Where(o => o is not Function) : Readable();
-        return SchemaNames.Resolve(objects, name, searched, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
+        List<ObjectName> meant = SchemaNames.Resolve(objects, name, searched, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
         {
             OneObject one => [one.Named.Name],
             SeveralObjects several => [.. several.Candidates.Select(c => c.Name)],
@@ -114,15 +114,22 @@ public sealed partial class Binder
             NoObject none => [none.InDbo],
             ChangedName changed => [.. MayMean(changed, name, searched, Readable())],
         };
+
+        // A trigger on a name of the module's schema says that something makes a table or a view of it, though the project defines none
+        // (observed: A_write_without_a_schema_fires_the_trigger_of_a_table_that_a_string_which_can_t_be_read_makes).
+        if (searched.Own is { } own && new ObjectName(own, name) is var mine && !meant.Contains(mine) && Model.TriggersOn(mine).Any())
+            meant.Add(mine);
+        return meant;
     }
 
     /// <summary>
     /// Every object a name a statement may change may then mean, for a write to follow to its triggers: what it finds now, each
     /// object a change may make of the name, in its schema or, written without one, in the module's or <c>dbo</c>, and the object
     /// a move or a rename brings, whose triggers come with it: written without a schema in a body, that is the caller's, so each
-    /// object of <paramref name="objects"/> of its name.
+    /// object of <paramref name="objects"/> of its name. One taken away from a module's schema leaves the name to <c>dbo</c>'s
+    /// (observed: A_write_without_a_schema_fires_the_triggers_of_what_a_script_leaves).
     /// </summary>
-    private static IEnumerable<ObjectName> MayMean(ChangedName changed, string name, SchemaSearch searched, IEnumerable<SchemaObject> objects)
+    private IEnumerable<ObjectName> MayMean(ChangedName changed, string name, SchemaSearch searched, IEnumerable<SchemaObject> objects)
     {
         var each = changed.Found.Select(f => f.Name);
         foreach (var change in changed.Changes.Where(c => c.Appears))
@@ -134,6 +141,13 @@ public sealed partial class Binder
                 if (change.FromAnySchema)
                     each = each.Concat(objects.Where(o => NameComparison.Folds(o.Name.Name, from.Name)).Select(o => o.Name));
             }
+        }
+
+        if (searched.Own is { } own && !NameComparison.Folds(own, "dbo") && changed.Changes.Any(c => !c.Appears))
+        {
+            each = each.Concat(objects.Select(o => o.Name).Where(n => NameComparison.Folds(n.Schema, "dbo") && Model.Names.Compare(n.Name, name) != NameMatch.Different));
+            if (Model.NameChangesIn(NameSet.Objects).Any(c => c.Appears && c.MayName("dbo", name, Model.Names)))
+                each = each.Append(new ObjectName("dbo", name));
         }
 
         return each.Distinct();
@@ -164,6 +178,10 @@ public sealed partial class Binder
 
     /// <summary>Every object a FROM clause could read: the tables, and the views, synonyms and functions.</summary>
     private IEnumerable<SchemaObject> Readable() => Model.Tables.Cast<SchemaObject>().Concat(Model.Readable);
+
+    /// <summary>Whether another statement that defines, alters or drops a module is what leaves it unknown, and not one that gives its name to another object.</summary>
+    private static bool IsDefinedByOthers(Redefinition? redefinition) =>
+        redefinition is { Statement: not (RedefiningStatement.OtherSpelling or RedefiningStatement.Rename or RedefiningStatement.Transfer or RedefiningStatement.ChangeOwner) };
 
     // ---- EXEC ---------------------------------------------------------------------------------------------------------
 
@@ -201,7 +219,7 @@ public sealed partial class Binder
         // sp_executesql is dynamic SQL, under any qualification. Any other sp_ or xp_ name may be one of SQL Server's own
         // procedures, which it runs instead of the database's whatever schema is written (observed), and which ones it has is
         // not known here; so even a procedure of the project with such a name is not followed.
-        if (own.Equals("sp_executesql", StringComparison.OrdinalIgnoreCase))
+        if (SystemNames.May(own, "sp_executesql"))
             return new UnknowableCall(UnknowableCallKind.DynamicSql, null, $"{text} runs dynamic SQL, a string built when the procedure runs, so its result sets are not known.", at);
 
         // Any number but 1 is a procedure of its own, never the one its name alone means, and none is read (decision 0213). No name is
@@ -229,9 +247,12 @@ public sealed partial class Binder
         if (name.SchemaIdentifier is not null)
         {
             var objectName = SyntaxReader.Name(name);
-            if (Model.Replaced(NameSet.Objects, objectName) is { } replaced)
-                return new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(objectName.ToString(), replaced)}", at);
-            return Model.FindProcedure(objectName) is { } procedure
+            var procedure = Model.FindProcedure(objectName);
+
+            // One that several statements define is unknown for that, which says more than that another object may have its name.
+            if (!IsDefinedByOthers(procedure?.Redefinition) && Model.Replaced(NameSet.Objects, objectName) is { } replaced)
+                return new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(objectName.ToString(), replaced)}", at) { Change = replaced };
+            return procedure is not null
                 ? new ProcedureCall(procedure, at)
                 : new UnknowableCall(UnknowableCallKind.MissingProcedure, objectName, Missing(objectName, text), at);
         }
@@ -241,7 +262,7 @@ public sealed partial class Binder
         // object of that name decides, whatever its kind (observed: An_exec_without_a_schema_runs_whatever_object_takes_the_name).
         return SchemaNames.Resolve(Readable().Concat(Model.Procedures), own, SchemaSearch.Caller, Model.NameChangesIn(NameSet.Objects), Model.Names) switch
         {
-            ChangedName changed => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(own, changed.Changes[0])}", at),
+            ChangedName changed => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(own, changed.Changes[0])}", at) { Change = changed.Changes[0] },
             OneObject { Named: Procedure procedure } => new ProcedureCall(procedure, at),
             OneObject { Named: var found } => new UnknowableCall(UnknowableCallKind.MissingProcedure, found.Name, NotAProcedure(found, text), at),
             SeveralObjects several => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null,

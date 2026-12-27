@@ -1,3 +1,4 @@
+using System.Globalization;
 using Haruspex.DifferentialTests.Validation;
 using Haruspex.Ir;
 
@@ -9,12 +10,18 @@ namespace Haruspex.DifferentialTests.QueryMaker;
 /// </summary>
 internal static class ReturnedTypes
 {
-    public static IEnumerable<(string Signature, string Message)> Differences(IrDocument ir, IrObject target, IReadOnlyList<ObservedResultSet> results)
+    /// <summary>Each column whose two types differ.</summary>
+    /// <param name="ir">The document.</param>
+    /// <param name="target">The procedure's object in it.</param>
+    /// <param name="results">What the call returned.</param>
+    /// <param name="declared">Whether haruspex was told of the database's collation
+    /// (<see cref="Inference.Collation"/>).</param>
+    public static IEnumerable<(string Signature, string Message)> Differences(IrDocument ir, IrObject target, IReadOnlyList<ObservedResultSet> results, bool declared)
     {
         foreach (var (path, sql, observed) in Columns(ir, target, results))
         {
             var (ours, theirs) = (Plain(sql), Plain(observed));
-            if (ours == theirs)
+            if (ours == theirs || (!declared && IsWidest(ours, theirs)))
                 continue;
             var (ourName, theirName) = (ours.Split('(')[0], theirs.Split('(')[0]);
             yield return (
@@ -42,6 +49,16 @@ internal static class ReturnedTypes
             }
         }
     }
+
+    /// <summary>
+    /// Whether haruspex claims a string longer than SQL Server makes it, as it does for one cut by characters whose collation
+    /// it isn't told (decision 0243). Told of it, it claims the length exactly, so a longer one is then a finding.
+    /// </summary>
+    /// <param name="ours">The IR's type.</param>
+    /// <param name="theirs">The server's.</param>
+    public static bool IsWidest(string ours, string theirs) =>
+        ours.Split('(', ')') is ["varchar" or "nvarchar", var claimed, _] && theirs.Split('(', ')') is [var name, var made, _] && ours.StartsWith(name + "(", StringComparison.Ordinal)
+        && int.TryParse(claimed, CultureInfo.InvariantCulture, out var longest) && int.TryParse(made, CultureInfo.InvariantCulture, out var length) && longest > length;
 
     // The driver reports numeric as decimal, which are one type under two names.
     private static string Plain(string type)

@@ -175,7 +175,10 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         return Assumed(callee, context, at);
     }
 
-    /// <summary>Why a procedure cannot be walked at all: a CLR procedure, an encrypted one whose text the source lacks, or one changed after its definition.</summary>
+    /// <summary>
+    /// Why a procedure cannot be walked at all: a CLR procedure, an encrypted one whose text the source lacks, one changed after its definition, or
+    /// one that names a variable or temporary table two ways that may be one (<see cref="SharedSpelling"/>).
+    /// </summary>
     private static UnknownShape? Unwalkable(Procedure procedure)
     {
         switch (procedure.Body)
@@ -188,9 +191,12 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
                 return new UnknownShape(IrUnknownReason.ExternalCode, $"{procedure.Name} is a CLR procedure: its results come from .NET code, which is not in the project.", procedure.Span.Start);
         }
 
-        // The parameters are still read from the definition the model kept, but which body runs depends on the order the
-        // scripts run, so the results are withdrawn.
-        return procedure.Redefinition is { } redefinition ? new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(redefinition), redefinition.At) : null;
+        // Which body runs depends on the order the scripts run, so the results are withdrawn, as the parameters' types are (Typer.Parameters).
+        if (procedure.Redefinition is { } redefinition)
+            return new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(redefinition), redefinition.At);
+        return procedure.Body is SqlBody { Statements: var statements } && SharedSpelling.In(procedure.Parameters, statements, []) is { } shared
+            ? new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{shared.Why}, and the procedure's result sets cannot be listed.", procedure.Span.At(shared.At))
+            : null;
     }
 
     private Walked Run(Procedure procedure, CallContext context, Summaries summaries)
@@ -348,7 +354,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
             {
                 switch (binder.BindCall(call))
                 {
-                    case ProcedureCall { Procedure: { Body: SqlBody called } callee }:
+                    case ProcedureCall { Procedure: { Redefinition: null, Body: SqlBody called } callee }:
                         if (followed.Add(callee.Name))
                             reading.Enqueue((called, callee.Span));
                         break;

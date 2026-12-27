@@ -210,6 +210,12 @@ public enum IrChangeKind
     CompatibilityLevelChanged,
 
     /// <summary>
+    /// The database's collation changed, or became or is no longer known (0.49), where both documents have text a caller sends that is held in it
+    /// (<see cref="IrDatabaseCollation"/>): other characters of it may be kept.
+    /// </summary>
+    CollationChanged,
+
+    /// <summary>
     /// A folder is now read as part of the source, or no longer is (0.32): the database is made of other scripts. Compared only where
     /// either document's source was read from several folders.
     /// </summary>
@@ -260,4 +266,10 @@ public enum IrChangeKind
     /// (<see cref="IrArray.ItemsMayBeNonNull"/>). Reported only where an item may be null in both documents.
     /// </summary>
     ItemsMayBeNonNullChanged,
+
+    /// <summary>
+    /// A key of a parameter's JSON is read another way (<see cref="IrField.Reads"/>): as another SQL type, by another function, or by a read
+    /// that is certain to run in only one of the documents. Reported only where the key's type didn't change.
+    /// </summary>
+    ReadsChanged,
 }

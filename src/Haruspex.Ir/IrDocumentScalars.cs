@@ -2,7 +2,7 @@ namespace Haruspex.Ir;
 
 /// <summary>
 /// Every type node a document holds, with the JSON path of the node in the document's file: in a parameter, a result, a named type's
-/// field and a table type's column, nested ones included: where the reader finds every reference and value set it checks names
+/// field and the reads of one, and a table type's column, nested ones included: where the reader finds every reference and value set it checks names
 /// something in the document.
 /// </summary>
 internal static class IrDocumentScalars
@@ -40,12 +40,17 @@ internal static class IrDocumentScalars
             }
         }
 
-        foreach (var (name, type) in document.Types.OrderBy(t => t.Key, StringComparer.Ordinal))
+        foreach (var (name, obj) in document.Types.OrderBy(t => t.Key, StringComparer.Ordinal))
         {
-            foreach (var (field, i) in type.Fields.Select((f, i) => (f, i)))
+            foreach (var (field, i) in obj.Fields.Select((f, i) => (f, i)))
             {
                 foreach (var node in Within(field.Type, $"$.types{IrPath.Key(name)}.fields[{i}].type"))
                     yield return node;
+                foreach (var (read, k) in field.Reads.Select((r, k) => (r, k)))
+                {
+                    if (read.Type is { } type)
+                        yield return ($"$.types{IrPath.Key(name)}.fields[{i}].reads[{k}].type", type);
+                }
             }
         }
 

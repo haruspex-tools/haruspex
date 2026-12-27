@@ -252,16 +252,24 @@ internal sealed partial class Typer
     /// <c>A_null_of_a_max_type_is_no_null_constant</c>,
     /// <c>A_null_added_to_a_string_is_the_string_where_concat_null_yields_null_is_off_and_to_a_number_is_null</c>).
     /// </summary>
-    private bool IsNullConstant(ScalarExpression expression)
+    private bool IsNullConstant(ScalarExpression expression) => summaries.Folding(ansiNullsOff).NullConstant(expression, IsNullConstantAsWritten);
+
+    private bool IsNullConstantAsWritten(ScalarExpression expression)
     {
+        // The large types are looked for last, since that reads everything the expression holds.
+        if (!IsSmallNullConstant(expression))
+            return false;
         var finder = new LargeTypeFinder();
         expression.Accept(finder);
-        return !finder.Found && IsSmallNullConstant(expression);
+        return !finder.Found;
     }
 
-    private bool IsSmallNullConstant(ScalarExpression expression) => Strip(expression) switch
+    private bool IsSmallNullConstant(ScalarExpression expression) =>
+        summaries.Folding(ansiNullsOff).SmallNullConstant(expression, IsSmallNullConstantAsWritten);
+
+    private bool IsSmallNullConstantAsWritten(ScalarExpression expression) => Strip(expression) switch
     {
-        NullLiteral => true,
+        NullLiteral or ColumnReferenceExpression => IsNullOrNullColumn(expression),
         CastCall cast => IsSmallNullConstant(cast.Parameter),
         ConvertCall { Style: null } convert => IsSmallNullConstant(convert.Parameter),
         TryCastCall cast => IsSmallNullConstant(cast.Parameter),
@@ -275,7 +283,7 @@ internal sealed partial class Typer
             (IsSmallNullConstant(add.FirstExpression) && IsNullOrLiteral(add.SecondExpression))
             || (IsNullOrLiteral(add.FirstExpression) && IsSmallNullConstant(add.SecondExpression)),
         FunctionCall { CallTarget: null, Parameters: [var value, var replacement] } call when BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) == ScalarFunctions.IsNull =>
-            Strip(value) is NullLiteral && Strip(replacement) is NullLiteral,
+            IsNullOrNullColumn(value) && IsNullOrNullColumn(replacement),
         _ => false,
     };
 
@@ -377,9 +385,12 @@ internal sealed partial class Typer
     /// only where what it returns isn't (<see cref="MayFoldInlined"/>). Wider than <see cref="NeverConstant(ScalarExpression)"/>,
     /// which an int's digits rest on.
     /// </summary>
-    private bool NeverFolded(ScalarExpression expression) => Strip(expression) switch
+    private bool NeverFolded(ScalarExpression expression) => summaries.Folding(ansiNullsOff).NeverFolded(expression, NeverFoldedAsWritten);
+
+    private bool NeverFoldedAsWritten(ScalarExpression expression) => Strip(expression) switch
     {
-        ColumnReferenceExpression { ColumnType: ColumnType.Regular } or ScalarSubquery => true,
+        ColumnReferenceExpression { ColumnType: ColumnType.Regular } => !IsNullOrNullColumn(expression),
+        ScalarSubquery => true,
         VariableReference variable => InlinedAs(variable) == InlinedVariable.NeverFolded,
         BinaryExpression binary => NeverFolded(binary.FirstExpression) || NeverFolded(binary.SecondExpression),
         UnaryExpression unary => NeverFolded(unary.Expression),
@@ -524,14 +535,30 @@ internal sealed partial class Typer
     {
         public List<ColumnReferenceExpression> Columns { get; } = [];
 
-        public bool Collated { get; private set; }
+        /// <summary>Every collation a <c>COLLATE</c> names.</summary>
+        public List<string> Collations { get; } = [];
+
+        public bool Collated => Collations.Count > 0;
 
         public bool HoldsQuery { get; private set; }
+
+        /// <summary>The parts of a date among <see cref="Columns"/> (<c>month</c>), which are written as a column is.</summary>
+        public List<ColumnReferenceExpression> DateParts { get; } = [];
+
+        public override void Visit(FunctionCall node)
+        {
+            if (node.Parameters is [ColumnReferenceExpression part, ..] && BuiltInFunctions.Named(node.FunctionName.Value, FunctionForm.Scalar) is { } function && TakePart.Contains(function))
+                DateParts.Add(part);
+        }
 
         public override void Visit(ColumnReferenceExpression node) => Columns.Add(node);
 
         public override void Visit(QueryExpression node) => HoldsQuery = true;
 
-        public override void Visit(PrimaryExpression node) => Collated |= node.Collation is not null;
+        public override void Visit(PrimaryExpression node)
+        {
+            if (node.Collation is { } collation)
+                Collations.Add(collation.Value);
+        }
     }
 }

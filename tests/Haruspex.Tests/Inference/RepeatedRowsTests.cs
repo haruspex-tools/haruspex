@@ -40,7 +40,7 @@ public class RepeatedRowsTests
         return [.. InferProcedure.Inferred("dbo.p", [("tables.sql", Tables), ("p.sql", text)]).Diagnostics
             .Where(d => d.Code.ToString() == "HAR2112" && d.At is SourceLocation { File: "p.sql" })
             .Select(d => (d.Message, At: (SourceLocation)d.At!))
-            .Select(d => $"{lines[d.At.Line - 1][(d.At.Column - 1)..]} | {d.Message.Split(": ")[1].Split(", which meets")[0]}")];
+            .Select(d => $"{lines[d.At.Line - 1][(d.At.Column - 1)..]} | {d.Message.Split(": ")[1].Split(", which finds")[0]}")];
     }
 
     [Theory]
