@@ -140,7 +140,7 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   DML triggers are read from `CREATE`, `CREATE OR ALTER` and `ALTER TRIGGER`, every definition kept, since
   which applies depends on the order the scripts run. Triggers on the database and the server (`DdlTrigger`) are read the same way,
   with the events each fires for of those haruspex follows (`DdlEventTypes`); a package gives each event by its number, a group as the events in it. Foreign keys with an `ON DELETE` or `ON UPDATE` action are read from
-  `CREATE TABLE` and `ALTER TABLE … ADD`, as their actions fire the referencing table's triggers. A primary key or unique
+  `CREATE TABLE` and `ALTER TABLE … ADD`, as their actions fire the referencing table's triggers. One whose referenced table a package leaves out is read as a key to every table. A primary key or unique
   constraint `ALTER TABLE … ADD CONSTRAINT` adds, as AdventureWorks adds every key, is one of the table's keys
   (`AddedKey`), when the statement is a batch's and names the table with its schema: SQL Server enforces it as one the table
   declares, and an unqualified name may mean another table. A CHECK it adds is not read, which only claims less. What may have the

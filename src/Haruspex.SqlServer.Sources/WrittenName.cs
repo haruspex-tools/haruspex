@@ -17,6 +17,9 @@ internal static class WrittenName
     /// <summary>A name that may be any table's: what stands for each table in a command that is run for every one (<see cref="ForEachCommands"/>).</summary>
     public const string AnyTable = "[$(EachTable)].[$(EachTable)]";
 
+    /// <summary>A name that may be any table's and is no table's own: that of one a package leaves out.</summary>
+    public static ObjectName Any { get; } = new(AnySchema, "$(EachTable)");
+
     /// <summary>What stands for the schema of a name written without one, which may be the caller's.</summary>
     public const string AnySchema = "$(EachSchema)";
 

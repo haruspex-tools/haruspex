@@ -109,8 +109,11 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
                     // (observed: glossary.dacpac); its last part is the name either way.
                     fullText.Add(new FullTextKey(ElementName.Last(ModelXml.Named(key)), at));
                     break;
-                case ModelXml.SqlForeignKeyConstraint when Cascades(part) && ModelXml.References(part, ModelXml.ForeignTable).FirstOrDefault() is { } referenced:
-                    cascading.Add(new CascadingKey(name, ElementName.Object(ModelXml.Named(referenced)), at));
+
+                // One whose referenced table the package leaves out may be to any table.
+                case ModelXml.SqlForeignKeyConstraint when Cascades(part):
+                    var referenced = ModelXml.References(part, ModelXml.ForeignTable).Select(r => ElementName.ObjectOrNull(ModelXml.NameOf(r))).FirstOrDefault();
+                    cascading.Add(new CascadingKey(name, referenced ?? WrittenName.Any, at));
                     break;
             }
         }
