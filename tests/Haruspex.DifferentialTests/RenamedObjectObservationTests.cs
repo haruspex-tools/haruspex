@@ -96,6 +96,21 @@ public class RenamedObjectObservationTests(SqlServerFixture server)
             await ReturnedAsync(scratch, "SELECT name FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.plant') AND index_id > 0 ORDER BY name; SELECT name FROM sys.key_constraints;", token));
     }
 
+    /// <summary>The value of <c>$(Column)</c> stands in its place before the server reads the name, so it may have the table's name in it. Two such renames give a read another column's values.</summary>
+    [Theory]
+    [InlineData("$(Column)", "dbo.plant.v", "dbo.plant.b")]
+    [InlineData("dbo.$(Column)", "plant.v", "plant.b")]
+    public async Task One_variable_may_hold_the_table_s_name_and_the_column_s(string written, string first, string second)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE TABLE dbo.plant (v int NOT NULL, b nvarchar(9) NOT NULL); INSERT dbo.plant VALUES (1, N'tall');", token);
+        await scratch.ExecuteAsync($"EXEC sp_rename '{written.Replace("$(Column)", first, StringComparison.Ordinal)}', 'z', 'COLUMN';", token);
+        await scratch.ExecuteAsync($"EXEC sp_rename '{written.Replace("$(Column)", second, StringComparison.Ordinal)}', 'v', 'COLUMN';", token);
+
+        Assert.Equal("v: tall", await ReturnedAsync(scratch, "SELECT v FROM dbo.plant;", token));
+    }
+
     /// <summary>Runs a batch that may fail, as a script goes on after one that does.</summary>
     private static async Task AttemptAsync(ScratchDatabase scratch, string batch, CancellationToken token)
     {

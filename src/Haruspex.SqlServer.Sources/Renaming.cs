@@ -47,6 +47,13 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
     public (string? Schema, string Table, string Name)? Part =>
         (Kinds & (RenamedKinds.Column | RenamedKinds.Index)) != 0 && Parts is [.., { } table, { } name] ? (Parts.Count > 2 ? Parts[^3] : null, table, name) : null;
 
+    /// <summary>
+    /// The end of the name of the column or index it renames, where that is a SQLCMD variable's and may hold the table's name too, as <c>dbo.t.x</c> for <c>$(Column)</c>, with what is
+    /// written before it, which is then the schema. Null for any other name, and where the kind lets it rename an object, which such a name is taken for.
+    /// </summary>
+    public (string? Schema, string Name)? PartThrough =>
+        (Kinds & (RenamedKinds.Object | RenamedKinds.Type)) == 0 && Parts is { Count: 1 or 2 } and [.., { } name] && SqlcmdVariableReference.IsIn(name) ? (Parts.Count > 1 ? Parts[0] : null, name) : null;
+
     /// <summary>What <paramref name="statement"/> renames: an <c>EXEC</c>, or an <c>INSERT … EXEC</c>, of either procedure; null for any other, and for a call that can rename nothing.</summary>
     /// <param name="statement">The statement.</param>
     public static Renaming? Of(TSqlStatement statement)
@@ -62,7 +69,7 @@ internal sealed record Renaming(RedefiningStatement Statement, EquatableArray<st
         if (SystemNames.May(called.BaseIdentifier.Value, "sp_rename"))
         {
             return Arguments(parameters, RenameParameters) is [var old, var renamed, var kind] && Kind(kind) is var kinds and not RenamedKinds.None
-                ? Read(RedefiningStatement.Rename, old, renamed, kinds) is { } rename && (rename.Parts is null || rename.Whole is not null || rename.Part is not null) ? rename : null
+                ? Read(RedefiningStatement.Rename, old, renamed, kinds) is { } rename && (rename.Parts is null || rename.Whole is not null || rename.Part is not null || rename.PartThrough is not null) ? rename : null
                 : null;
         }
 
