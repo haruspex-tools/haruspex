@@ -346,7 +346,7 @@ the server), `OpaqueSweepTests` (a value of no type haruspex models through ever
 running each claim on the server), `TypePairTests` (every type beside every other, in each construct that gives its values one type), `ConversionsTests` (the table of conversions as
 data, each row observed in `ConversionObservationTests`), `FunctionTableTests` (the table of built-in functions as data: a row
 for each function of the catalogue, each observed), `GuaranteeObservationTests` (what the README's assumptions and known gaps
-say SQL Server does), `SeveralObjectsTests`, `SeveralObjectsLocalTableTests` and `SeveralObjectsNamedKeyTests` (the warning for
+say SQL Server does), `SeveralObjectsTests`, `SeveralObjectsLocalTableTests`, `HeldRowsTests` and `SeveralObjectsNamedKeyTests` (the warning for
 `WITHOUT_ARRAY_WRAPPER` over several rows, over a body's own table filled once, and over a name filtered by its key, observed in
 `SeveralObjectsObservationTests`) and, in Semantics, `BuiltInTypeObservationTests` (the
 catalogue of built-in types, row by row, against the server) and `SchemaFactsTests` (what types, alias types and CHECK constraints
