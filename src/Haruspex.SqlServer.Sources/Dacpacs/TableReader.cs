@@ -87,8 +87,8 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
                 case ModelXml.SqlCheckConstraint when Check(part, owners, at) is { } check:
                     checks.Add(check);
                     break;
-                case ModelXml.SqlPrimaryKeyConstraint or ModelXml.SqlUniqueConstraint:
-                    keys.Add(new UniqueKey(PartName(part), PackageCreation.KeyColumns(part), ModelXml.TypeOf(part) == ModelXml.SqlPrimaryKeyConstraint, at)
+                case ModelXml.SqlPrimaryKeyConstraint or ModelXml.SqlUniqueConstraint when PackageCreation.KeyColumns(part) is { } on:
+                    keys.Add(new UniqueKey(PartName(part), on, ModelXml.TypeOf(part) == ModelXml.SqlPrimaryKeyConstraint, at)
                     {
                         DisabledAt = keysHold ? null : at,
 
@@ -96,9 +96,9 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
                         IsClustered = ModelXml.Property(part, ModelXml.IsClustered) is { } clustered ? clustered == "True" : ModelXml.TypeOf(part) == ModelXml.SqlPrimaryKeyConstraint,
                     });
                     break;
-                case ModelXml.SqlIndex when ModelXml.IsTrue(part, ModelXml.IsUnique) && ModelXml.Property(part, ModelXml.FilterPredicate) is null:
+                case ModelXml.SqlIndex when ModelXml.IsTrue(part, ModelXml.IsUnique) && ModelXml.Property(part, ModelXml.FilterPredicate) is null && PackageCreation.KeyColumns(part) is { } on:
                     // A filtered index is unique only among the rows its filter keeps.
-                    keys.Add(new UniqueKey(PartName(part), PackageCreation.KeyColumns(part), false, at)
+                    keys.Add(new UniqueKey(PartName(part), on, false, at)
                     {
                         DisabledAt = ModelXml.IsTrue(part, ModelXml.IsDisabled) ? at : null,
                         IsClustered = ModelXml.IsTrue(part, ModelXml.IsClustered),
@@ -179,9 +179,10 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
                 case ModelXml.SqlTableTypeCheckConstraint when Check(part, owners, at, trusted: true) is { } check:
                     checks.Add(check);
                     break;
-                case ModelXml.SqlTableTypePrimaryKeyConstraint or ModelXml.SqlTableTypeUniqueConstraint:
-                case ModelXml.SqlTableTypeIndex when ModelXml.IsTrue(part, ModelXml.IsUnique) && ModelXml.Property(part, ModelXml.FilterPredicate) is null:
-                    keys.Add(new UniqueKey(PartName(part), PackageCreation.KeyColumns(part), ModelXml.TypeOf(part) == ModelXml.SqlTableTypePrimaryKeyConstraint, at)
+                case ModelXml.SqlTableTypePrimaryKeyConstraint or ModelXml.SqlTableTypeUniqueConstraint or ModelXml.SqlTableTypeIndex
+                    when (ModelXml.TypeOf(part) != ModelXml.SqlTableTypeIndex || (ModelXml.IsTrue(part, ModelXml.IsUnique) && ModelXml.Property(part, ModelXml.FilterPredicate) is null))
+                        && PackageCreation.KeyColumns(part) is { } on:
+                    keys.Add(new UniqueKey(PartName(part), on, ModelXml.TypeOf(part) == ModelXml.SqlTableTypePrimaryKeyConstraint, at)
                     {
                         IgnoresDuplicates = ModelXml.IsTrue(part, ModelXml.DoIgnoreDuplicateKey),
                     });
