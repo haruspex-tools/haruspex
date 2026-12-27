@@ -246,7 +246,7 @@ internal sealed partial class Walker
         if (rows is null)
             return state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement, "The insert's values do not match its columns one to one.", at)));
 
-        return state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(spec.InsertSource, rows)) with { Held = table.Held.Plus(count) });
+        return state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(spec.InsertSource, rows)) with { Held = table.Held.Plus(count.Limited(spec.TopRowFilter)) });
     }
 
     /// <summary>

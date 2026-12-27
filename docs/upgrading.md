@@ -334,6 +334,9 @@ examples of what 0.1.0 does, not all of it:
 - **A query over a CTE that gives one row at most**, such as one of a lookup by a whole key or of an aggregate, is known to, as the same query over a derived table was. The function still returns an
   array, and the Zod and Valibot modules refuse one of two rows, so a test double that gives more must give one. Where the CTE always has its row, a scalar subquery over it, a variable set from it or
   a `FOR JSON` result of it is no longer typed as null for want of a row.
+- **A read of a temporary table or a table variable that one statement filled with one row at most**, such as one row of `VALUES`, an aggregate or a lookup by a whole key, is known to give one row
+  at most. The function still returns an array, and the Zod and Valibot modules refuse one of two rows, so a test double that gives more must give one. A join from such a table by another table's key
+  gets the note [HAR2112](diagnostics/HAR2112.md), since a scan is all that keeps it from one row ([decision 0262](decisions/0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md)).
 - **A procedure is executed by its name with every part bracketed**, `request.execute('[sales].[get_order]')`, so a procedure whose name
   holds a space, a quote, a hyphen or a semicolon can be called, where the driver refused every call. A test double that matches the name
   it is given sees the brackets ([decision 0222](decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md)).

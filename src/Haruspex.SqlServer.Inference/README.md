@@ -469,6 +469,14 @@ null (515), and the facets of both. Before any write the column holds no row and
   (`A_switch_moves_every_row_of_one_temporary_table_into_another`). So is any temporary table that a statement names in a place whose
   effect on it isn't modelled (`OtherTemporaryUses`).
 
+### How many rows a body's own table has
+
+A temporary table the body creates, or a table variable it declares, has one row at most while one statement at most has inserted into it, and that inserts one row at most whatever a scan
+does (`HeldRows`, on `KnownTable.Held` and in `FlowState.Inserted`; [decision 0262](../../docs/decisions/0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md), observed in
+`OneRowTableObservationTests`). A second insert makes it any number, and so does any write that isn't an `INSERT` of rows the walk counts. No `DELETE` takes a row off. A lookup that a scan may
+meet twice is a level of its own, which the claim takes as any number and the warning HAR2111 as one row
+([JSON of several objects](../../docs/json-of-several-objects.md)). Exactly one is never claimed.
+
 ### A temporary table's keys
 
 A temporary table has the keys SQL Server enforces on it at that point, and a query over it uses them as it uses a table's

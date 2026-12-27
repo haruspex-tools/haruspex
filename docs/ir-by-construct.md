@@ -132,7 +132,8 @@ README):
   the query returns when it runs; whether the result set may be missing is `missingBecause`. `one` is an aggregate query
   without `GROUP BY` or `HAVING`, or a query with no `FROM` and no filter; `at-most-one` adds `TOP (1)`, `FETCH NEXT 1`, and
   a filter that fixes every column of a primary key or unique constraint with `=` in the key's own type (or `IS NULL`: a
-  key holds one NULL at most); `many` claims nothing. A generated client can return one row, or a row or null, rather
+  key holds one NULL at most), and a read of a body's own temporary table or table variable that one statement filled with one row at most
+  ([decision 0262](decisions/0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md)); `many` claims nothing. A generated client can return one row, or a row or null, rather
   than a list. Emitters bound an array result by it: a rowset that may be missing reads as `[]`, so only from above, and a
   `FOR JSON` array, which reads as `null` when there is no row, from one item up. A `FOR JSON` query that always returns exactly one row is never absent (observed).
 - **`WITHOUT_ARRAY_WRAPPER` is claimed as one object** even where the query is not proved to return at most one row

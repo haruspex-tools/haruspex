@@ -535,6 +535,8 @@ to check it where a query can.
 - **No caller reads uncommitted data.** A `NOLOCK` hint, or a level the procedure sets itself, is seen, and drops the claims that
   rest on a key or a `CHECK`; the level a caller sets is not
   ([decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md)).
+- **No other batch on the same connection writes a query file's temporary table while the file runs.** With MARS (multiple active result sets) on, two batches can run at once
+  in one session and share its `#t`, so what is claimed of its columns and of how many rows it has could be untrue. The generated functions don't turn it on.
 - **The caller's session sends each result whole, and no other.** `SET TEXTSIZE 10` cuts a `varchar(max)` value, or JSON in a column,
   to 10 bytes without an error. `SET FMTONLY ON` sends every result with no rows, even one of exactly one row, and `SET NOEXEC ON`
   sends none at all. `SET STATISTICS XML ON` adds a result set, the plan, after each query's own.

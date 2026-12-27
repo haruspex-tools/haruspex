@@ -430,7 +430,7 @@ internal sealed partial class Walker
             }
         }
 
-        // A trigger that the source doesn't have may insert into any of them. Only the count of rows, which no claim rests on, takes that in.
+        // A trigger that the source doesn't have may insert into any of them. Only the count of rows takes that in.
         if (fired.Unseen)
             state = state.WithAnyRows();
         if (fired.EndsTransaction)

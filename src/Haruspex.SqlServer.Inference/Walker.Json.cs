@@ -156,7 +156,7 @@ internal sealed partial class Walker
         if (targets is null)
             return TableVariableWritten(state, name, null, null, null, at);
         var (rows, count) = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, targets.Count, at, scope), why => ([[.. targets.Select(_ => Value.Unknown(why))]], HeldRows.Many));
-        return TableVariableWritten(state, name, rows is null ? null : targets, rows, rows is null ? null : InsertedExpressions(spec.InsertSource, rows), at, count: count);
+        return TableVariableWritten(state, name, rows is null ? null : targets, rows, rows is null ? null : InsertedExpressions(spec.InsertSource, rows), at, count: count.Limited(spec.TopRowFilter));
     }
 
     /// <summary>
