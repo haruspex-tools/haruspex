@@ -68,7 +68,7 @@ So **no session that writes shares a database with any other session**:
   run beside the others: they have no key and no ciphertext, and leave no failed decryption in the server's record.
 - **A test that loses its connection fails with the server's record of it** (`Server/ServerRecordAttribute.cs`): the
   connections the server ended in the last two minutes, and why. It isn't run again.
-- `No_test_opens_a_connection_of_its_own` fails if a file outside the fixture names `SqlConnection`,
+- `No_test_opens_a_connection_of_its_own`, in the unit project's architecture tests (`DifferentialConnectionTests`), fails if a file outside the fixture names `SqlConnection`,
   `SqlClientFactory` or `DbProviderFactories`. It is there to catch a mistake, not to stop someone set on
   going around it.
 - A test that holds as many write sessions as there are rooms and asks for another waits on itself; a wait over two
