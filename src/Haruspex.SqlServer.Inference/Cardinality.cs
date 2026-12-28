@@ -36,14 +36,14 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// <param name="query">The query.</param>
     /// <param name="scope">Its scope, with what each of its sources holds attached.</param>
     /// <param name="readUncommitted">Whether the statement may read uncommitted rows, so that no key holds (<see cref="Fixed"/>).</param>
-    /// <param name="counted">What to take the server to do with a key; a claim rests on <see cref="CountedAs.Claimed"/>, or on <see cref="CountedAs.Plain"/> for a statement's own plain lookup.</param>
+    /// <param name="counted">What to take the server to do with a key; a claim rests on <see cref="CountedAs.Claimed"/>, or on <see cref="CountedAs.Plain"/> or <see cref="CountedAs.Statement"/> for a statement's own query.</param>
     /// <param name="whateverRepeats">Whether to leave out that a subquery may repeat a row, which takes none away (<see cref="Row.AtLeastOne"/>).</param>
     public IrCardinality Of(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted = CountedAs.Claimed, bool whateverRepeats = false)
     {
         var rows = Unlimited(query, scope, readUncommitted, counted);
         if (counted == CountedAs.KeylessForEachRow && rows != IrCardinality.Many && RepeatedBySubquery(query, scope, isForEachRow: true) is not null)
             rows = IrCardinality.Many;
-        if (!whateverRepeats && counted is CountedAs.Claimed or CountedAs.Plain && rows != IrCardinality.Many && RepeatedBySubquery(query, scope) is not null)
+        if (!whateverRepeats && counted is CountedAs.Claimed or CountedAs.Plain or CountedAs.Statement && rows != IrCardinality.Many && RepeatedBySubquery(query, scope, isStatement: counted == CountedAs.Statement) is not null)
             rows = IrCardinality.Many;
 
         rows = Limited(Limited(rows, query.TopRowFilter), query.OffsetClause);
@@ -232,7 +232,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
     /// </param>
     private HashSet<BoundSource>? Fixed(QuerySpecification query, ReadScope scope, bool readUncommitted, CountedAs counted, bool alone, List<BoundSource>? order = null, BoundSource? given = null)
     {
-        var (claimed, committed) = (counted is CountedAs.Claimed or CountedAs.Plain, counted == CountedAs.Committed);
+        var (claimed, committed) = (counted is CountedAs.Claimed or CountedAs.Plain or CountedAs.Statement, counted == CountedAs.Committed);
         if (scope.Bound.Sources.Count == 0)
             return null;
 
@@ -366,7 +366,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         var claimed = Fixed(query, scope, readUncommitted, counted, alone: false);
         var keyless = Fixed(query, scope, readUncommitted, CountedAs.Keyless, alone: false);
         if (sought.Find(s => claimed?.Contains(s) != true && keyless?.Contains(s) != true) is not { } source)
-            return (null, null, RepeatedBySubquery(query, scope));
+            return (null, null, RepeatedBySubquery(query, scope, isStatement: counted == CountedAs.Statement));
         var because = source.Target is TableTarget { Table: { KeyScan: not null } table } && Fixed(query, scope, readUncommitted, CountedAs.Plain, alone: false)?.Contains(source) == true
             ? table.ClusteredKeyScan ?? table.KeyScan
             : null;

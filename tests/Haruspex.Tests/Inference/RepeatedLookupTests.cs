@@ -249,6 +249,73 @@ public class RepeatedLookupTests
     public void What_was_seen_to_give_an_outer_row_once_keeps_its_bound(string value) =>
         Bounded(true, $"SELECT l.id, {value} AS v FROM dbo.link AS l WHERE l.id = @id;", Functions);
 
+    private const string Joined = "FROM dbo.first_by(@id) AS s";
+
+    /// <summary>A lookup that a scan may repeat, under one aggregate in a subquery of a query with no FROM: no outer row's key can make the aggregate needless.</summary>
+    [Theory]
+    [InlineData($"(SELECT MAX(s.qty) {Joined})")]
+    [InlineData($"(SELECT COUNT(*) {Joined})")]
+    [InlineData($"((SELECT COUNT_BIG(s.qty) {Joined}))")]
+    [InlineData($"(SELECT ISNULL(MAX(s.qty), 0) {Joined})")]
+    [InlineData($"ISNULL((SELECT STRING_AGG(CONVERT(varchar(12), s.qty), ',') {Joined}), '')")]
+    [InlineData($"CASE WHEN (SELECT MIN(s.qty) {Joined}) IS NOT NULL THEN 1 ELSE 0 END")]
+    [InlineData($"(SELECT APPROX_COUNT_DISTINCT(s.qty) {Joined}) + 1")]
+    [InlineData("(SELECT SUM(s.qty) FROM dbo.link AS k JOIN dbo.first_by(@id) AS s ON s.qty = k.n)")]
+    [InlineData("(SELECT MAX(s.qty) FROM (SELECT MAX(k.ref) AS ref FROM dbo.link AS k) AS m LEFT JOIN dbo.stock AS s WITH (INDEX(ix_qty)) ON s.code = m.ref)")]
+    [InlineData("(SELECT MAX(s.qty) FROM dbo.link AS k JOIN dbo.stock AS s WITH (FORCESCAN) ON s.code = k.ref WHERE k.id = @id)")]
+    [InlineData($"(SELECT MAX(1) WHERE {OverAll} > 0)")]
+    [InlineData($"(SELECT MAX(u.v) FROM (SELECT {OverAll} AS a, {OverAll} AS b FROM dbo.link AS l) AS d UNPIVOT (v FOR n IN (a, b)) AS u)")]
+    public void An_aggregate_in_a_query_with_no_from_keeps_its_one_row(string value)
+    {
+        Assert.Equal(IrCardinality.One, Rows($"SELECT {value} AS v;", FirstBy));
+        Assert.Equal(IrCardinality.One, Rows($"SELECT {value} AS v FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", FirstBy));
+        Assert.Equal(IrCardinality.Many, Rows($"SELECT {value} AS v, {OverAll} AS w;", FirstBy));
+        Assert.Equal(IrCardinality.Many, Rows($"SELECT k.id, {value} AS v FROM dbo.link AS k WHERE k.id = 1;", FirstBy));
+        Assert.Equal(IrCardinality.Many, Rows($"SELECT d.v FROM (SELECT {value} AS v) AS d;", FirstBy));
+    }
+
+    private const string OverAll = $"(SELECT s.qty {Joined})";
+    private const string FirstBy = "CREATE FUNCTION dbo.first_by (@i int) RETURNS TABLE AS RETURN SELECT TOP (5) s.qty FROM dbo.link AS k JOIN dbo.stock AS s ON s.code = k.ref WHERE k.id = @i ORDER BY s.qty;";
+
+    [Theory]
+    [InlineData($"SELECT 1 AS one WHERE (SELECT MAX(s.qty) {Joined}) > 0;", IrCardinality.AtMostOne)]
+    [InlineData($"SELECT 1 AS one WHERE (SELECT COUNT(*) {Joined}) > 0;", IrCardinality.Many)]
+    [InlineData($"SELECT 1 AS one WHERE (SELECT COUNT_BIG(*) {Joined}) = 1;", IrCardinality.Many)]
+    [InlineData($"SELECT CASE WHEN (SELECT COUNT(*) {Joined}) > 0 THEN 1 END AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT ISNULL((SELECT COUNT(*) {Joined}), 0) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT CASE WHEN COUNT(*) > 0 THEN 1 ELSE 0 END {Joined}) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT s.qty {Joined}) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT MAX(s.qty) {Joined} GROUP BY s.qty) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT MAX(s.qty) {Joined} GROUP BY ()) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT MAX(s.qty) {Joined} HAVING MAX(s.qty) > 0) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT TOP (5) MAX(l.n) FROM dbo.link AS l ORDER BY {OverAll}) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT TOP (5) MAX(l.n) FROM dbo.link AS l ORDER BY ISNULL({OverAll}, 0)) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT 1 AS one WHERE (SELECT TOP (5) MAX(l.n) FROM dbo.link AS l ORDER BY {OverAll}) IS NOT NULL;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT MAX(l.n) FROM dbo.link AS l ORDER BY {OverAll} OFFSET 0 ROWS) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT MAX(l.n) FROM dbo.link AS l ORDER BY {OverAll} OFFSET 0 ROWS FETCH NEXT 5 ROWS ONLY) AS v;", IrCardinality.Many)]
+    [InlineData("SELECT (SELECT TOP (5) MAX(l.n) FROM dbo.link AS l ORDER BY dbo.of_its_own()) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT TOP (5) MAX(s.qty) {Joined}) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT MAX(s.qty) {Joined} ORDER BY MAX(s.qty) OFFSET 0 ROWS) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT TOP (1) MAX(l.n) FROM dbo.link AS l ORDER BY {OverAll}) AS v;", IrCardinality.One)]
+    [InlineData($"SELECT (SELECT MAX(s.qty) OVER () {Joined}) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT MAX(l.n) + {OverAll} FROM dbo.link AS l) AS v;", IrCardinality.Many)]
+    [InlineData("SELECT (SELECT MAX(l.n) + dbo.of_its_own() FROM dbo.link AS l) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT (SELECT MAX(s.qty) {Joined})) AS v;", IrCardinality.Many)]
+    [InlineData($"SELECT (SELECT MAX(s.qty) {Joined} UNION ALL SELECT 1 WHERE 1 = 0) AS v;", IrCardinality.Many)]
+    [InlineData("SELECT l.id, x.v FROM dbo.link AS l CROSS APPLY (SELECT (SELECT MAX(s.qty) FROM dbo.stock AS s WHERE s.code = l.ref) AS v) AS x WHERE l.id = @id;", IrCardinality.Many)]
+    [InlineData("SELECT l.id, x.v FROM dbo.link AS l CROSS APPLY dbo.most(l.ref) AS x WHERE l.id = @id;", IrCardinality.Many)]
+    [InlineData("SELECT x.v FROM dbo.most(@id) AS x;", IrCardinality.One)]
+    [InlineData("SELECT x.v FROM dbo.most_joined(@id) AS x;", IrCardinality.Many)]
+    public void Only_an_aggregate_that_the_server_has_to_compute_does(string body, IrCardinality rows) =>
+        Assert.Equal(rows, Rows(
+            body,
+            [
+                .. Functions, FirstBy,
+                "CREATE FUNCTION dbo.of_its_own () RETURNS int AS BEGIN RETURN (SELECT s.qty FROM dbo.link AS k JOIN dbo.stock AS s ON s.code = k.ref WHERE k.id = 1); END;",
+                "CREATE FUNCTION dbo.most (@c int) RETURNS TABLE AS RETURN SELECT (SELECT MAX(s.qty) FROM dbo.stock AS s WHERE s.code = @c) AS v;",
+                "CREATE FUNCTION dbo.most_joined (@c int) RETURNS TABLE AS RETURN SELECT (SELECT MAX(s.qty) FROM dbo.first_by(@c) AS s) AS v;",
+            ]));
+
     private static readonly string[] Functions =
     [
         $"CREATE FUNCTION dbo.qty_of (@c int) RETURNS int AS BEGIN RETURN {InAFunction}; END;",

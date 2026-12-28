@@ -1,6 +1,6 @@
 namespace Haruspex.SqlServer.Inference;
 
-/// <summary>What a count of a query's rows takes the server to do with a key (<see cref="Cardinality.Of"/>). Only <see cref="Claimed"/> is ever claimed, and <see cref="Plain"/> of a statement's own query.</summary>
+/// <summary>What a count of a query's rows takes the server to do with a key (<see cref="Cardinality.Of"/>). Only <see cref="Claimed"/> is ever claimed, and <see cref="Plain"/> and <see cref="Statement"/> of a statement's own query.</summary>
 internal enum CountedAs
 {
     /// <summary>As it may: a key bounds nothing where it may be read uncommitted, or by a scan.</summary>
@@ -11,6 +11,12 @@ internal enum CountedAs
     /// what that reads through a name. The rest is as for <see cref="Claimed"/>.
     /// </summary>
     Plain,
+
+    /// <summary>
+    /// As it may for a statement's own query, which no other reads: one with no FROM isn't repeated by an aggregate in a scalar subquery, whatever that reads (<see cref="Cardinality.IsOneAggregate"/>).
+    /// The rest is as for <see cref="Claimed"/>.
+    /// </summary>
+    Statement,
 
     /// <summary>As though it sought every key, for the note that a scan costs the claim (<see cref="RepeatedRows"/>).</summary>
     Sought,
