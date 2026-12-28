@@ -159,12 +159,17 @@ public sealed partial class Binder
     /// <param name="text">Its body, a view's or inline function's query, or the file's statements.</param>
     /// <param name="created">Whether SQL Server surely creates what it names, before it.</param>
     /// <param name="refused">Whether SQL Server surely refuses to create a type of the project.</param>
-    public FoundRefusal? RefusedForACastsType(SchemaObject? module, TSqlFragment text, Func<SchemaObject, bool> created, Func<UserType, bool> refused)
+    /// <param name="unread">
+    /// The clauses the server may not read, since their write is through what may not take it: it creates the module whatever type a <c>CAST</c> there is to (observed:
+    /// <c>A_module_that_names_a_refused_type_is_refused_where_haruspex_says_so</c>).
+    /// </param>
+    public FoundRefusal? RefusedForACastsType(SchemaObject? module, TSqlFragment text, Func<SchemaObject, bool> created, Func<UserType, bool> refused, IReadOnlyCollection<TSqlFragment> unread)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(created);
         ArgumentNullException.ThrowIfNull(refused);
-        var written = new TypesWritten();
+        ArgumentNullException.ThrowIfNull(unread);
+        var written = new TypesWritten { Unread = unread };
         text.Accept(written);
         return written.Cast.Select(TypeNamed).OfType<UserType>().FirstOrDefault(refused) is { } type
             && NamesOnlyTheProject(text, module as Trigger, named => (named is UserType other && refused(other)) || created(named), rowsetsFound: module is View or InlineFunction,

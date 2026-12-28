@@ -34,8 +34,8 @@ internal static class ModuleRefusals
         var model = summaries.Model;
         var binder = summaries.Bindings.For(module.Span, SchemaSearch.Within(module));
         var (writes, parsed) = Writes(summaries, module);
-        var (expressions, unread, skipped) = Expressions(summaries, module, binder);
-        IReadOnlyList<PlacedRefusal> placed = [.. writes.Where(w => !unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(model, Definition(module), module.Span)];
+        var (expressions, pass) = Expressions(summaries, module, binder);
+        IReadOnlyList<PlacedRefusal> placed = [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(model, Definition(module), module.Span)];
         bool Created(SchemaObject named) => summaries.Created.Before(named, module);
         var text = Definition(module);
         var found = Parsed(model, text, parsed, module is TableFunction { Returns: var returns } ? returns : module as ITable)
@@ -44,16 +44,16 @@ internal static class ModuleRefusals
         {
             View view => binder.Refused(view, Created, [.. NotFound(model, Definition(view)), .. placed]),
             InlineFunction inline => binder.Refused(inline, Created, [.. NotFound(model, Definition(inline)), .. placed]),
-            Function function => binder.Refused(function, Created, placed, skipped),
-            Procedure procedure => binder.Refused(procedure, Created, placed, skipped),
-            Trigger trigger => binder.Refused(trigger, Created, placed, skipped),
+            Function function => binder.Refused(function, Created, placed, pass.Skipped),
+            Procedure procedure => binder.Refused(procedure, Created, placed, pass.Skipped),
+            Trigger trigger => binder.Refused(trigger, Created, placed, pass.Skipped),
             Table or TableType when placed is [var first, ..] => new FoundRefusal(first.Why, Sure: true),
             AliasType alias when RefusedType.Of(model, alias) is { } why => new FoundRefusal(why, Sure: true),
             Sequence sequence when RefusedType.Of(model, sequence, Created) is { } why => new FoundRefusal(why, Sure: true),
             _ => null,
         };
         if (found is null && text is not null)
-            found = binder.RefusedForACastsType(module, text, Created, type => IsRefused(summaries, type));
+            found = binder.RefusedForACastsType(module, text, Created, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs]);
         summaries.Refusals[module] = found;
         return found;
     }
@@ -73,7 +73,7 @@ internal static class ModuleRefusals
         var found = Parsed(summaries.Model, file.Statements, parsed, table: null)
             ?? binder.RefusedForADeclaredType(null, file.Statements, type => IsRefused(summaries, type))
             ?? binder.Refused(file, summaries.Created.ForAFile, [.. writes.Where(w => !pass.Unread.Contains(w.At)), .. expressions, .. AutoWithoutTable(summaries.Model, file.Statements, file.Span)], pass.Skipped)
-            ?? binder.RefusedForACastsType(null, file.Statements, summaries.Created.ForAFile, type => IsRefused(summaries, type));
+            ?? binder.RefusedForACastsType(null, file.Statements, summaries.Created.ForAFile, type => IsRefused(summaries, type), [.. pass.Unread, .. pass.UnreadOutputs]);
         summaries.Refusals[file] = found;
         return found;
     }
@@ -158,8 +158,8 @@ internal static class ModuleRefusals
             : ([], null);
     }
 
-    /// <summary>What refuses a module for its expressions (<see cref="ExpressionsAtCreate"/>), wherever they stand in it, and what of its writes the server doesn't read.</summary>
-    private static (IReadOnlyList<PlacedRefusal> Placed, IReadOnlySet<TSqlFragment> Unread, IReadOnlySet<TSqlFragment> Skipped) Expressions(Summaries summaries, SchemaObject module, Binder binder)
+    /// <summary>What refuses a module for its expressions (<see cref="ExpressionsAtCreate"/>), wherever they stand in it, and the pass, which knows what of its writes the server doesn't read.</summary>
+    private static (IReadOnlyList<PlacedRefusal> Placed, ExpressionsAtCreate Pass) Expressions(Summaries summaries, SchemaObject module, Binder binder)
     {
         var pass = Pass(summaries, binder, module.Span, named => summaries.Created.Before(named, module), inFunction: module is Function, returns: module switch
         {
@@ -181,7 +181,7 @@ internal static class ModuleRefusals
             ITable table => pass.Of(table),
             _ => [],
         };
-        return ([.. defaults, .. held], pass.Unread, pass.Skipped);
+        return ([.. defaults, .. held], pass);
     }
 
     private static ExpressionsAtCreate Pass(Summaries summaries, Binder binder, SourceSpan span, Func<SchemaObject, bool> created, bool inFunction, OperandType? returns)

@@ -13,6 +13,7 @@ public static class RefusedTypeUses
         "CREATE TYPE dbo.bad FROM varchar(9000)",
         "CREATE TYPE dbo.rows_of AS TABLE (a int, a int)",
         "CREATE TABLE dbo.twice (a int PRIMARY KEY, b int PRIMARY KEY)",
+        "CREATE VIEW dbo.once AS SELECT DISTINCT a FROM dbo.t",
     ];
 
     /// <summary>Each module.</summary>
@@ -44,9 +45,28 @@ public static class RefusedTypeUses
         new(243, "CREATE FUNCTION dbo.p() RETURNS TABLE AS RETURN SELECT CAST(1 AS dbo.bad) AS a", "SELECT q.a FROM dbo.p() AS q"),
         new(243, "CREATE VIEW dbo.p AS SELECT CAST(1 AS dbo.bad) AS a", "SELECT q.a FROM dbo.p AS q"),
 
+        new(243, "CREATE PROCEDURE dbo.p AS UPDATE dbo.t SET a = CAST(1 AS dbo.bad)"),
+        new(243, "CREATE PROCEDURE dbo.p AS UPDATE dbo.t SET a = 1 OUTPUT CAST(1 AS dbo.bad) AS a"),
+        new(243, "CREATE PROCEDURE dbo.p AS UPDATE dbo.once SET a = 1 WHERE a = CAST(1 AS dbo.bad)"),
+        new(243, "CREATE PROCEDURE dbo.p AS UPDATE dbo.once SET a = CAST(1 AS dbo.bad); SELECT CAST(1 AS dbo.bad) AS a"),
+        new(243, "CREATE PROCEDURE dbo.p AS INSERT dbo.once (a) VALUES (CAST(1 AS dbo.bad))"),
+        new(243, "CREATE PROCEDURE dbo.p AS DELETE TOP (CAST(1 AS dbo.bad)) dbo.once"),
+        new(243, "CREATE PROCEDURE dbo.p AS MERGE dbo.once AS w USING dbo.t AS s ON s.a = 1 WHEN MATCHED THEN UPDATE SET a = CAST(1 AS dbo.bad);"),
+
         // Refused too, but another name may be missing, which could have made the module wait.
         new(243, "CREATE PROCEDURE dbo.p AS SELECT g.a FROM dbo.gone AS g; SELECT CAST(1 AS dbo.bad) AS b") { IsSaid = false },
         new(208, "CREATE VIEW dbo.p AS SELECT CAST(1 AS dbo.bad) AS a FROM dbo.gone", "SELECT q.a FROM dbo.p AS q") { IsSaid = false },
+
+        // Created: the server doesn't read what is written through a view that takes no write, and each call fails for the view (4403).
+        new(null, "CREATE PROCEDURE dbo.p AS UPDATE dbo.once SET a = CAST(1 AS dbo.bad); SELECT 1 AS a") { IsSaid = false },
+        new(null, "CREATE PROCEDURE dbo.p AS DECLARE @i int; UPDATE dbo.once SET @i = CONVERT(dbo.bad, 1); SELECT 1 AS a") { IsSaid = false },
+        new(null, "CREATE PROCEDURE dbo.p AS UPDATE dbo.once SET a = (SELECT MAX(CAST(t.a AS dbo.bad)) FROM dbo.t AS t); SELECT 1 AS a") { IsSaid = false },
+        new(null, "CREATE PROCEDURE dbo.p AS WITH q AS (SELECT DISTINCT a FROM dbo.t) UPDATE q SET a = CAST(1 AS dbo.bad); SELECT 1 AS a") { IsSaid = false },
+        new(null, "CREATE PROCEDURE dbo.p AS UPDATE dbo.once SET a = 1 OUTPUT CAST(1 AS dbo.bad) AS a") { IsSaid = false },
+        new(null, "CREATE PROCEDURE dbo.p AS DELETE dbo.once OUTPUT CAST(1 AS dbo.bad) AS a") { IsSaid = false },
+        new(null, "CREATE PROCEDURE dbo.p AS INSERT dbo.once (a) OUTPUT CAST(1 AS dbo.bad) AS a VALUES (1)") { IsSaid = false },
+        new(null, "CREATE PROCEDURE dbo.p AS MERGE dbo.once AS w USING dbo.t AS s ON s.a = 1 WHEN MATCHED THEN UPDATE SET a = 1 OUTPUT CAST(1 AS dbo.bad) AS a;") { IsSaid = false },
+        new(null, "CREATE PROCEDURE dbo.p AS DECLARE @r TABLE (a int); DELETE dbo.once OUTPUT CAST(1 AS dbo.bad) INTO @r (a); SELECT 1 AS a") { IsSaid = false },
 
         // Created: the server looks for the type when the statement runs.
         new(null, "CREATE PROCEDURE dbo.p AS SELECT CAST(g.a AS dbo.bad) AS a FROM dbo.gone AS g") { IsSaid = false },

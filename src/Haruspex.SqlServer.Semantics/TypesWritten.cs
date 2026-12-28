@@ -8,6 +8,9 @@ namespace Haruspex.SqlServer.Semantics;
 /// </summary>
 internal sealed class TypesWritten : TSqlFragmentVisitor
 {
+    /// <summary>The clauses of an <c>UPDATE</c>'s <c>SET</c> and the <c>OUTPUT</c>s to pass over.</summary>
+    public IReadOnlyCollection<TSqlFragment> Unread { get; init; } = [];
+
     /// <summary>Those of the variables and the table variables' columns.</summary>
     public List<SchemaObjectName> Declared { get; } = [];
 
@@ -16,6 +19,30 @@ internal sealed class TypesWritten : TSqlFragmentVisitor
 
     public override void ExplicitVisit(CreateTableStatement node)
     {
+    }
+
+    public override void ExplicitVisit(AssignmentSetClause node)
+    {
+        if (IsRead(node))
+            base.ExplicitVisit(node);
+    }
+
+    public override void ExplicitVisit(FunctionCallSetClause node)
+    {
+        if (IsRead(node))
+            base.ExplicitVisit(node);
+    }
+
+    public override void ExplicitVisit(OutputClause node)
+    {
+        if (IsRead(node))
+            base.ExplicitVisit(node);
+    }
+
+    public override void ExplicitVisit(OutputIntoClause node)
+    {
+        if (IsRead(node))
+            base.ExplicitVisit(node);
     }
 
     public override void Visit(DeclareVariableElement node) => Add(Declared, node.DataType);
@@ -33,6 +60,8 @@ internal sealed class TypesWritten : TSqlFragmentVisitor
     public override void Visit(ConvertCall node) => Add(Cast, node.DataType);
 
     public override void Visit(TryConvertCall node) => Add(Cast, node.DataType);
+
+    private bool IsRead(TSqlFragment clause) => !Unread.Contains(clause, ReferenceEqualityComparer.Instance);
 
     private static void Add(List<SchemaObjectName> to, DataTypeReference? type)
     {

@@ -38,6 +38,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     private readonly List<PlacedRefusal> found = [];
     private readonly HashSet<TSqlFragment> unread = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<TSqlFragment> skipped = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<TSqlFragment> outputs = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// The clauses of the <c>SET</c>s and the <c>OUTPUT INTO</c>s gone through that the server may not read, since their write is through what may not take it
@@ -50,6 +51,9 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     /// table or document the server refuses may still refuse the module or fail the call, so its results aren't claimed.
     /// </summary>
     public IReadOnlySet<TSqlFragment> Skipped => skipped;
+
+    /// <summary>The <c>OUTPUT</c>s, without <c>INTO</c>, that the server may not read, as it may not those of <see cref="Unread"/>.</summary>
+    public IReadOnlySet<TSqlFragment> UnreadOutputs => outputs;
 
     /// <summary>What the checks find in a view's or inline function's query.</summary>
     /// <param name="select">The query.</param>
@@ -356,6 +360,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         {
             if (write.OutputIntoClause is { } unheeded)
                 unread.Add(unheeded);
+            if (write.OutputClause is { } output)
+                outputs.Add(output);
             return;
         }
 

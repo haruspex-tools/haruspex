@@ -61,7 +61,7 @@ public class RefusedTypeObservationTests(SqlServerFixture server)
         await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
         await using var session = await scratch.SessionAsync(token);
-        Assert.Equal([null, "131", "2705", "8110"], [await RunAsync(session, RefusedTypeUses.Before[0], token), await RunAsync(session, RefusedTypeUses.Before[1], token), await RunAsync(session, RefusedTypeUses.Before[2], token), await RunAsync(session, RefusedTypeUses.Before[3], token)]);
+        Assert.Equal([null, "131", "2705", "8110", null], [await RunAsync(session, RefusedTypeUses.Before[0], token), await RunAsync(session, RefusedTypeUses.Before[1], token), await RunAsync(session, RefusedTypeUses.Before[2], token), await RunAsync(session, RefusedTypeUses.Before[3], token), await RunAsync(session, RefusedTypeUses.Before[4], token)]);
         var wrong = new List<string>();
 
         // TRY_CONVERT is there from 110.

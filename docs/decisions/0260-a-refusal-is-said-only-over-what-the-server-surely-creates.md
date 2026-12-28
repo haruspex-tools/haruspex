@@ -59,7 +59,7 @@ of faults (`RefusedTable`, `RefusedType`), each observed.
 - A table variable, and the table a function returns, is made before any name is resolved, so its fault refuses the module over a missing table too.
 - A module that names a refused type is refused as well, so what it gives is unknown (`refused`), and only the type is warned of. SQL Server looks for the type of a parameter,
   a variable, a table variable's column or a function's result before anything else (2715), so a missing table doesn't make that module wait. It looks for a `CAST`'s with
-  its statement (243), which waits where a table is missing, so that one counts only where everything else the module names is surely there. The types of a table the module
+  its statement (243), which waits where a table is missing, so that one counts only where everything else the module names is surely there, and not in a `SET` or an `OUTPUT` through what takes no write, which the server doesn't read. The types of a table the module
   creates, a temporary one too, and of `RESULT SETS` refuse nothing until they are reached. All were observed (`A_module_that_names_a_refused_type_is_refused_where_haruspex_says_so`).
 - The columns of a refused table still type what reads it. The table's warning is what says that the project can't be deployed.
 
