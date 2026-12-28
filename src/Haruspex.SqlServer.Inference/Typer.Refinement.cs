@@ -555,8 +555,8 @@ internal sealed partial class Typer
         if (TypeOf(argument) is { } xml && xml.Type == BuiltInType.Xml)
             return NotModelled(call, $"SQL Server refuses {name} of xml.");
         return ProvedAggregate(call, scope)
-            ? argument.WithNullableBecause([])
-            : argument.WithNullableBecause([.. argument.NullableBecause, .. Aggregate(call, scope)]);
+            ? argument.PickedFromRows([])
+            : argument.PickedFromRows([.. argument.NullableBecause, .. Aggregate(call, scope)]);
     }
 
     /// <summary>An aggregate, or a form of one, that is not modelled.</summary>

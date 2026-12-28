@@ -95,7 +95,10 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// <c>LAST_VALUE</c> over a path: the last step's value, with its type, its facts and its reasons. An id stays one (observed
+    /// <c>LAST_VALUE</c> over a path: the last step's value, with its type, its facts and its reasons, and even the digits of
+    /// what it folds to (observed:
+    /// A_graph_paths_last_value_counts_the_digits_of_what_its_argument_folds_to_but_min_and_max_their_types).
+    /// An id stays one (observed
     /// to nest as its object under <c>FOR JSON</c>); any other JSON, or a value that is not a scalar, is not modelled.
     /// </summary>
     private Value LastStep(FunctionCall call, ReadScope scope)

@@ -70,6 +70,40 @@ public partial class FoldingTests
         Assert.Equal("decimal(38,28) precision-loss", Typed(Procedure("SELECT s.frac AS v FROM dbo.sale AS s UNION ALL SELECT IIF(s.id > 0, 1, 2) FROM dbo.sale AS s;")));
     }
 
+    // What_an_aggregate_or_a_window_picks_counts_its_types_digits_though_every_row_has_one_literal.
+    [Theory]
+    [InlineData("MAX(3)")]
+    [InlineData("MIN(3)")]
+    [InlineData("MAX(DISTINCT 3)")]
+    [InlineData("MAX(-70000)")]
+    [InlineData("-MAX(3)")]
+    [InlineData("MAX(NULLIF(70000, 4))")]
+    [InlineData("MAX(IIF(1 = 1, 3, 4))")]
+    [InlineData("MAX(3) OVER ()")]
+    [InlineData("MIN(3) OVER (PARTITION BY s.id)")]
+    [InlineData("FIRST_VALUE(3) OVER (ORDER BY s.id)")]
+    [InlineData("LAST_VALUE(3) OVER (ORDER BY s.id)")]
+    [InlineData("LAG(3, 0) OVER (ORDER BY s.id)")]
+    [InlineData("LEAD(3) OVER (ORDER BY s.id)")]
+    [InlineData("LAG(3, 1, 4) OVER (ORDER BY s.id)")]
+    [InlineData("PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY l.three) OVER ()")]
+    [InlineData("APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY l.three)")]
+    [InlineData("MAX(l.three)")]
+    [InlineData("LAG(l.three, 0) OVER (ORDER BY s.id)")]
+    public void What_an_aggregate_or_a_window_picks_counts_its_types_digits(string picked)
+    {
+        const string From = "FROM dbo.sale AS s CROSS JOIN (SELECT 3 AS three) AS l";
+        var price = picked.Contains("OVER", StringComparison.Ordinal) ? "s.price" : "MAX(s.price)";
+        Assert.StartsWith("decimal(20,13)", Typed(Procedure($"SELECT {price} / {picked} AS v {From};")), StringComparison.Ordinal);
+        Assert.StartsWith("decimal(38,28)", Typed(Procedure($"SELECT s.frac AS v FROM dbo.sale AS s UNION ALL SELECT {picked} {From};")), StringComparison.Ordinal);
+        Assert.StartsWith("decimal(38,28)", Typed(Procedure($"SELECT s.frac AS v FROM dbo.sale AS s UNION ALL SELECT w.v FROM (SELECT {picked} AS v {From}) AS w;")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_greatest_of_one_literal_divides_to_the_scale_the_server_gives() =>
+        // numeric(7,6), which it was before, refuses the .333333333333 the server returns.
+        Assert.StartsWith("numeric(13,12)", Typed(Procedure("SELECT 1.0 / MAX(3) AS v;")), StringComparison.Ordinal);
+
     [Fact]
     public void A_derived_tables_literal_counts_its_types_digits_inside_an_expression()
     {
