@@ -26,9 +26,9 @@ internal static class FolderLink
         if (!OperatingSystem.IsWindows())
             Assert.Skip("a junction is Windows's own kind of link");
 
-        // .NET makes no junction, so cmd's mklink does.
+        // .NET makes no junction, so cmd's mklink does. It reads a forward slash as the start of a switch, and a full path has none on Windows.
         var start = new ProcessStartInfo("cmd.exe") { RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in new[] { "/c", "mklink", "/J", link, target })
+        foreach (var argument in new[] { "/c", "mklink", "/J", Path.GetFullPath(link), Path.GetFullPath(target) })
             start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("cmd.exe did not start");
         var said = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
