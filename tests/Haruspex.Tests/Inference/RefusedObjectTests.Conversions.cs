@@ -190,13 +190,13 @@ public partial class RefusedObjectTests
     [Fact]
     public void A_table_whose_default_its_column_cannot_take_is_not_there_for_a_module_to_be_surely_refused_over()
     {
-        // The INSERT waits until it runs where dbo.q isn't there, so the procedure may be created.
+        // The INSERT waits until it runs where dbo.q isn't there, so the procedure may be created, and the table is what is warned of.
         const string insert = "INSERT INTO dbo.q (i) VALUES (GETDATE()); SELECT 5 AS z";
         foreach (var (table, warned) in new[] { ("CREATE TABLE dbo.q (i int, d date DEFAULT 1);", false), ("CREATE TABLE dbo.q (i int, d datetime DEFAULT 1);", true) })
         {
             var (outcome, _) = InKind("procedure", "", insert, "Latin1_General_100_CI_AS", 170, table);
 
-            Assert.Equal(warned ? 1 : 0, Refusals(outcome).Count);
+            Assert.Equal(warned, !Assert.Single(Refusals(outcome)).Message.StartsWith("dbo.q: ", StringComparison.Ordinal));
             Assert.Null(outcome.Expected().Objects[0].Results);
         }
     }
@@ -275,7 +275,7 @@ public partial class RefusedObjectTests
     [InlineData("INSERT INTO @u (r\u00e9sum\u00e9, k, R\u00e9sum\u00e9) VALUES (1, 2, 3)", "the INSERT", "R\u00e9sum\u00e9")]
     public void Two_names_the_collation_may_take_for_one_leave_the_module_unknown_without_a_warning(string write, string what, string second = "resume")
     {
-        var (outcome, _) = InKind("procedure", "", $"DECLARE @u TABLE (k int, r\u00e9sum\u00e9 int, resume int); {write}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170);
+        var (outcome, _) = InKind("procedure", "", $"DECLARE @u TABLE (k int, r\u00e9sum\u00e9 int{(second == "resume" ? ", resume int" : "")}); {write}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170);
         var doc = outcome.Expected();
 
         Assert.Empty(Refusals(outcome));

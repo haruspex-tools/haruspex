@@ -25,6 +25,12 @@ public partial class UnreadAssignmentObservationTests(SqlServerFixture server)
         GO
         CREATE TABLE dbo.high (id int NOT NULL PRIMARY KEY CHECK (id >= 10), a int NULL, b int NULL);
         GO
+        CREATE TABLE dbo.doc (id int NOT NULL PRIMARY KEY, big nvarchar(max) NULL, tags xml NULL, a int NULL);
+        GO
+        CREATE VIEW dbo.doc_plain AS SELECT id, big, tags, a FROM dbo.doc;
+        GO
+        CREATE VIEW dbo.doc_checked AS SELECT TOP (5) id, big, tags, a FROM dbo.doc ORDER BY id WITH CHECK OPTION;
+        GO
         CREATE VIEW dbo.plain AS SELECT id, a, b FROM dbo.k;
         GO
         CREATE VIEW dbo.topped AS SELECT TOP (5) id, a, b FROM dbo.k ORDER BY id;
@@ -34,6 +40,18 @@ public partial class UnreadAssignmentObservationTests(SqlServerFixture server)
         CREATE VIEW dbo.joined AS SELECT k.a, k.b, o.z FROM dbo.k AS k JOIN dbo.o AS o ON o.id = k.id;
         GO
         CREATE VIEW dbo.checked AS SELECT a, b FROM dbo.k WHERE a > 0 WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.checked_top AS SELECT TOP (5) id, a, b FROM dbo.k ORDER BY id WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.checked_page AS SELECT id, a, b FROM dbo.k ORDER BY id OFFSET 0 ROWS WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.checked_over_top AS SELECT id, a, b FROM dbo.topped WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.over_checked_top AS SELECT id, a, b FROM dbo.checked_over_top;
+        GO
+        CREATE VIEW dbo.checked_beside_top AS SELECT id, a, b FROM dbo.k WHERE id IN (SELECT t.id FROM dbo.topped AS t) WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.top_over_checked AS SELECT TOP (5) a, b FROM dbo.checked ORDER BY a;
         GO
         CREATE VIEW dbo.beside AS SELECT b, a + 1 AS e FROM dbo.k;
         GO
@@ -99,7 +117,7 @@ public partial class UnreadAssignmentObservationTests(SqlServerFixture server)
         {
             "UPDATE dbo.k SET {0}", "UPDATE t SET {0} FROM dbo.k AS t", "UPDATE dbo.ver SET {0}", "DECLARE @t TABLE (id int, a int, b int); UPDATE @t SET {0}",
             "UPDATE dbo.plain SET {0}", "UPDATE t SET {0} FROM dbo.plain AS t JOIN dbo.o AS o ON o.id = t.id", "UPDATE dbo.topped SET {0}", "UPDATE dbo.paged SET {0}", "UPDATE dbo.joined SET {0}",
-            "UPDATE dbo.checked SET {0}", "WITH q AS (SELECT a, b FROM dbo.plain_of()) UPDATE q SET {0}", "WITH q AS (SELECT a, b FROM dbo.plain) UPDATE q SET {0}", "WITH #z AS (SELECT a, b FROM dbo.k) UPDATE #z SET {0}", "UPDATE q SET {0} FROM (SELECT a, b FROM dbo.k) AS q",
+            "UPDATE dbo.checked SET {0}", "UPDATE dbo.top_over_checked SET {0}", "WITH q AS (SELECT a, b FROM dbo.plain_of()) UPDATE q SET {0}", "WITH q AS (SELECT a, b FROM dbo.plain) UPDATE q SET {0}", "WITH #z AS (SELECT a, b FROM dbo.k) UPDATE #z SET {0}", "UPDATE q SET {0} FROM (SELECT a, b FROM dbo.k) AS q",
         }.Select(t => (t, "a", Outcome.Refused, Outcome.Refused, Outcome.Refused)),
         ("UPDATE dbo.beside SET {0}", "e", Outcome.Unread, Outcome.Refused, Outcome.Refused),
         ("WITH q AS (SELECT b, a + 1 AS e FROM dbo.k) UPDATE q SET {0}", "e", Outcome.Unread, Outcome.Refused, Outcome.Refused),
@@ -108,6 +126,7 @@ public partial class UnreadAssignmentObservationTests(SqlServerFixture server)
             "UPDATE dbo.once SET {0}", "UPDATE t SET {0} FROM dbo.once AS t JOIN dbo.o AS o ON o.id = t.a", "UPDATE dbo.over_once SET {0}", "UPDATE dbo.grouped SET {0}", "UPDATE dbo.totalled SET {0}",
             "UPDATE dbo.united SET {0}", "UPDATE dbo.excepted SET {0}", "UPDATE dbo.history SET {0}", "UPDATE dbo.listed SET {0}", "UPDATE t SET {0} FROM dbo.once_of() AS t",
             "WITH q AS (SELECT DISTINCT a, b FROM dbo.k) UPDATE q SET {0}", "WITH q AS (SELECT a, b FROM dbo.k UNION ALL SELECT a, b FROM dbo.ver) UPDATE q SET {0}",
+            "UPDATE dbo.checked_top SET {0}", "UPDATE dbo.checked_page SET {0}", "UPDATE t SET {0} FROM dbo.checked_over_top AS t", "UPDATE dbo.over_checked_top SET {0}", "UPDATE dbo.checked_beside_top SET {0}",
             // A CTE named as a temporary table is, whether or not there is one.
             "WITH #z AS (SELECT DISTINCT a, b FROM dbo.k) UPDATE #z SET {0}", "CREATE TABLE #z (a int, b int); WITH #z AS (SELECT DISTINCT a, b FROM dbo.k) UPDATE t SET {0} FROM #z AS t",
             // What it stands for can't take the write, or may not.
@@ -169,6 +188,36 @@ public partial class UnreadAssignmentObservationTests(SqlServerFixture server)
         await Compared(cases, 170);
     }
 
+    /// <summary>
+    /// A method in a <c>SET</c> changes its column, so what the server goes by is where that column comes from, and not the first source in the <c>FROM</c>.
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(170)]
+    public async Task A_method_that_changes_a_column_counts_as_setting_it(int level)
+    {
+        const string Write = "big.WRITE(N'a', 0, 1)";
+        const string Modify = "tags.modify('delete /a')";
+        (string Update, string Method, Outcome Outcome)[] targets =
+        [
+            .. new[] { Write, Modify }.SelectMany(m => new[]
+            {
+                ("UPDATE dbo.doc SET {0}", m, Outcome.Refused), ("UPDATE dbo.doc_plain SET {0}", m, Outcome.Refused), ("UPDATE dbo.doc_checked SET {0}", m, Outcome.Unread),
+                ("WITH q AS (SELECT d.big, d.tags, d.a FROM (SELECT DISTINCT a FROM dbo.k) AS k JOIN dbo.doc AS d ON d.id = k.a) UPDATE q SET {0}", m, Outcome.Refused),
+                ("WITH q AS (SELECT d.big, d.tags, k.a FROM dbo.k AS k JOIN (SELECT id, big, tags FROM dbo.doc UNION ALL SELECT id, big, tags FROM dbo.doc) AS d ON d.id = k.id) UPDATE q SET {0}", m, Outcome.Unread),
+                ("WITH q AS (SELECT d.big, d.tags, k.a FROM dbo.k AS k JOIN dbo.doc_checked AS d ON d.id = k.id) UPDATE q SET {0}", m, Outcome.Unread),
+            }),
+            ("WITH q AS (SELECT d.big + N'a' AS big, d.a FROM dbo.doc AS d) UPDATE q SET {0}", Write, Outcome.Unread),
+            ("WITH q AS (SELECT d.big, k.a FROM dbo.k AS k JOIN (SELECT DISTINCT id, big FROM dbo.doc) AS d ON d.id = k.id) UPDATE q SET {0}", Write, Outcome.Unread),
+        ];
+        await Compared(
+            [
+                .. targets.SelectMany(t => Faults.Take(3).SelectMany(f => new[] { $"{t.Method}, @v = {f.Value}", $"@v = {f.Value}, {t.Method}" }
+                    .Select(set => new Case($"DECLARE @v nvarchar(max); {string.Format(CultureInfo.InvariantCulture, t.Update, set)};", f.Error, t.Outcome)))),
+            ],
+            level);
+    }
+
     /// <summary>The level counts only where it hasn't the function that is the target: there the statement waits until it runs.</summary>
     [Theory]
     [InlineData(100, false)]
@@ -225,7 +274,7 @@ public partial class UnreadAssignmentObservationTests(SqlServerFixture server)
             var expected = outcome switch
             {
                 Outcome.Refused => refused == fault && warned == fault,
-                Outcome.Unread => refused is null && failed is "4403" or "4406" or "4426" or "208" && warned is null,
+                Outcome.Unread => refused is null && failed is "4403" or "4406" or "4426" or "4427" or "208" && warned is null,
                 Outcome.RefusedForTheTarget => refused is "4417" or "4418" or "4421" && warned is null,
                 Outcome.Missed => refused == fault && warned is null,
                 Outcome.AsItRuns => refused is null && failed == fault && warned == (fault is "207" or "209" ? fault : null),

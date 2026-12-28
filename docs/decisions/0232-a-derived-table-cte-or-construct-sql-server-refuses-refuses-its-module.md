@@ -35,7 +35,7 @@ of module, over a missing table too.
 
 A write decision 0227 finds refused at `CREATE` refuses every kind of module that can hold it, a multi-statement or scalar
 function and a trigger as well as a procedure (observed: `RefusedObjectObservationTests.Assignments.cs`): a variable set beside
-a column of a permanent table or a table variable that it can't hold (425, 426, 4187, 549), a column set twice (264), and a
+a column of a permanent table or a table variable that it can't hold (425, 426, 4187, 549, 42204), a column set twice (264), and a
 variable set beside a column in a `MERGE` (10723), whatever the `MERGE` writes.
 
 **The order.** Where several apply, the server reports one, observed by
@@ -103,7 +103,11 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
   table is declared outside its body, and its columns count among the names the function gives, so writing it by its column list
   names nothing missing. It is conservative here too: a
   procedure whose missing name doesn't defer the statement is refused all the same, but haruspex doesn't tell where each name
-  stands, so it isn't warned of.
+  stands, so it isn't warned of. One kind of name is told apart: a scalar function that another statement calls. The server gives the error of a variable
+  set beside a column it can't hold, or of a column named twice, whether the function is there, is missing or is called wrongly (observed:
+  `A_refused_assignment_is_refused_whether_or_not_a_function_another_statement_calls_is_there`). So that is warned of
+  (`ModuleRefusal.OverMissingFunctions`), unless the write itself calls a function, or a table variable's declaration does, or a CTE or a
+  `MERGE` before the write does: the server refuses a wrong call there (8144, 313, 206) and then gives no later error.
 - `Walker.RefusalsAtCreate` (Inference) finds what refuses a body among its writes and places each in that order
   (`PlacedRefusal`). A temporary table's refused `SET` is still a call that fails when it reaches it, with no warning.
   Nothing inside a `SET` the server doesn't read is checked ([decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)).

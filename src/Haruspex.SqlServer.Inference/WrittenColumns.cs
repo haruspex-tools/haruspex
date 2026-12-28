@@ -8,8 +8,8 @@ namespace Haruspex.SqlServer.Inference;
 /// <summary>
 /// The columns a write stores its values in, of the table it names or, through a view, an inline function, a CTE or a derived table, of the one
 /// underneath. The server checks a value against the table's column as it creates the module where every column the write names there is a plain column of one
-/// table; where one names an expression's column, or goes through a <c>DISTINCT</c>, a <c>GROUP BY</c> or a table's history, it creates
-/// one through a view, an inline function or a CTE, which fails when it runs (4406, 4403), and refuses one through a derived table for that (4421, 4418), as it does
+/// table; where one names an expression's column, or goes through a <c>DISTINCT</c>, a <c>GROUP BY</c>, a table's history or
+/// a view <c>WITH CHECK OPTION</c> over a <c>TOP</c>, it creates one through a view, an inline function or a CTE, which fails when it runs (4406, 4403, 4427), and refuses one through a derived table for that (4421, 4418), as it does
 /// one that names columns of two tables (4405, 4420). It checks a write through a synonym too, but a module that names one is not
 /// warned of (docs/decisions/0225). All observed: <c>RefusedWriteObservationTests</c>.
 /// </summary>
@@ -23,27 +23,44 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     /// <summary>The views and inline functions whose rows are those of one table.</summary>
     private readonly HashSet<SchemaObject> oneTable = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>The views and inline functions the server writes through where no column is named (<see cref="TakesWrites(BoundSource, Binder)"/>).</summary>
+    private readonly HashSet<SchemaObject> writable = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>The columns a write names, or those it writes where it names none; null where one isn't there, or which they are isn't known.</summary>
     /// <param name="target">What it writes.</param>
     /// <param name="from">Its <c>FROM</c>, whose alias the target may be.</param>
     /// <param name="columns">The columns it names, or none.</param>
     /// <param name="names">The names in force, its CTEs included.</param>
     /// <param name="binder">The binder of the module.</param>
-    public IReadOnlyList<StoredColumn>? Of(TableReference target, FromClause? from, IList<ColumnReferenceExpression> columns, NameEnvironment names, Binder binder)
+    /// <param name="known">For a <c>SET</c>, the name the target is known by; null for a list of columns.</param>
+    public IReadOnlyList<StoredColumn>? Of(TableReference target, FromClause? from, IList<ColumnReferenceExpression> columns, NameEnvironment names, Binder binder, string? known = null)
     {
         ArgumentNullException.ThrowIfNull(binder);
-        return binder.WrittenTable(target, from, names) is { } table ? OfTable(table, columns) : Through(target, from, columns, names, binder);
+        return binder.WrittenTable(target, from, names) is { } table ? OfTable(table, columns, known) : Through(target, from, columns, names, binder, stored: true, known);
+    }
+
+    /// <summary>
+    /// Every column of what a write writes, by the name it has there, with the table's column it is, null for an expression's; or null where which they are isn't known.
+    /// </summary>
+    /// <param name="target">What it writes.</param>
+    /// <param name="from">Its <c>FROM</c>, whose alias the target may be.</param>
+    /// <param name="names">The names in force, its CTEs included.</param>
+    /// <param name="binder">The binder of the module.</param>
+    public IReadOnlyList<(string Name, Column? Column)>? Named(TableReference target, FromClause? from, NameEnvironment names, Binder binder)
+    {
+        ArgumentNullException.ThrowIfNull(binder);
+        return binder.WrittenTable(target, from, names) is { } table ? [.. table.Columns.Select(c => (c.Name, (Column?)c))] : Exposed(target, from, names, binder)?.ConvertAll(c => (c.Name, c.Plain?.Column));
     }
 
     /// <summary>The columns an <c>OUTPUT INTO</c> names, as <see cref="Of"/> gives a write's, but only of a table: through a view it is refused for that (330).</summary>
     /// <param name="into">The clause.</param>
     /// <param name="names">The names in force.</param>
     /// <param name="binder">The binder of the module.</param>
-    public static IReadOnlyList<StoredColumn>? OfOutput(OutputIntoClause into, NameEnvironment names, Binder binder)
+    public IReadOnlyList<StoredColumn>? OfOutput(OutputIntoClause into, NameEnvironment names, Binder binder)
     {
         ArgumentNullException.ThrowIfNull(into);
         ArgumentNullException.ThrowIfNull(binder);
-        return binder.WrittenTable(into.IntoTable, null, names) is { } table ? OfTable(table, into.IntoTableColumns) : null;
+        return binder.WrittenTable(into.IntoTable, null, names) is { } table ? OfTable(table, into.IntoTableColumns, known: null) : null;
     }
 
     /// <summary>
@@ -75,11 +92,11 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
             return true;
         return write switch
         {
-            UpdateSpecification { SetClauses: var clauses } => ConversionRefusals.Setting(clauses).Select(c => c.Column).ToList() is { Count: > 0 } set
-                ? Through(write.Target, from, set, names, binder) is not null
+            UpdateSpecification { SetClauses: var clauses } => Changed(clauses) is { Count: > 0 } changed
+                ? Through(write.Target, from, changed, names, binder, stored: false, DmlTarget.KnownAs(write, model.Names)) is not null
                 : AnyPlain(target, names, binder),
-            InsertSpecification insert => Through(write.Target, from, insert.Columns, names, binder) is not null,
-            MergeSpecification merge => OfMerge(merge, names, binder) is not null && AnyPlain(target, names, binder),
+            InsertSpecification insert => Through(write.Target, from, insert.Columns, names, binder, stored: true, known: null) is not null,
+            MergeSpecification merge => OfMerge(merge, names, binder, stored: false) is { } columns && (columns.Count > 0 || AnyPlain(target, names, binder)),
             _ => OneTable(source, binder),
         };
     }
@@ -120,17 +137,20 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     /// <param name="merge">The write.</param>
     /// <param name="names">The names in force, its CTEs included.</param>
     /// <param name="binder">The binder of the module.</param>
-    public IReadOnlyList<StoredColumn>? OfMerge(MergeSpecification merge, NameEnvironment names, Binder binder)
+    public IReadOnlyList<StoredColumn>? OfMerge(MergeSpecification merge, NameEnvironment names, Binder binder) => OfMerge(merge, names, binder, stored: true);
+
+    private List<StoredColumn>? OfMerge(MergeSpecification merge, NameEnvironment names, Binder binder, bool stored)
     {
         ArgumentNullException.ThrowIfNull(merge);
         ArgumentNullException.ThrowIfNull(binder);
+        var known = DmlTarget.KnownAs(merge, model.Names);
         var named = new List<ColumnReferenceExpression>();
         foreach (var action in merge.ActionClauses.Select(c => c.Action))
         {
             var columns = Named(action);
             if (columns is null || (columns.Count == 0 && action is UpdateMergeAction))
                 continue;
-            if (Through(merge.Target, null, columns, names, binder) is not { } stored || stored.Select(c => c.Column).Distinct(ReferenceEqualityComparer.Instance).Count() != stored.Count)
+            if (Through(merge.Target, null, columns, names, binder, stored, known) is not { } found || found.Select(c => c.Column).Distinct(ReferenceEqualityComparer.Instance).Count() != found.Count)
                 return null;
             named.AddRange(columns);
         }
@@ -139,12 +159,13 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
             return [];
 
         // Two actions may store one column by one name, and not by two names a view gives it.
-        return Through(merge.Target, null, named, names, binder) is { } all && all.GroupBy(c => c.Column, ReferenceEqualityComparer.Instance).All(g => g.Select(c => c.Name).Distinct(StringComparer.Ordinal).Count() == 1)
+        return Through(merge.Target, null, named, names, binder, stored, known) is { } all && all.GroupBy(c => c.Column, ReferenceEqualityComparer.Instance).All(g => g.Select(c => c.Name).Distinct(StringComparer.Ordinal).Count() == 1)
             ? all
             : null;
 
-        static IList<ColumnReferenceExpression>? Named(MergeAction action) => action switch
+        IList<ColumnReferenceExpression>? Named(MergeAction action) => action switch
         {
+            UpdateMergeAction update when !stored => Changed(update.SetClauses),
             UpdateMergeAction update => [.. ConversionRefusals.Setting(update.SetClauses).Select(c => c.Column)],
             InsertMergeAction insert => insert.Columns,
             _ => null,
@@ -152,11 +173,26 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     }
 
     /// <summary>
-    /// Whether a source has a plain column of a table, so that it is a query of a form the server writes through. That is enough where no column is named: an <c>UPDATE</c> that
+    /// The columns a <c>SET</c> changes: those it stores a value in, and those a method changes in place, <c>c.WRITE(…)</c> or <c>x.modify(…)</c>, which the server follows to
+    /// their table as it does the others (observed: <c>UnreadAssignmentObservationTests</c>).
+    /// </summary>
+    private static List<ColumnReferenceExpression> Changed(IEnumerable<SetClause> clauses)
+    {
+        var all = clauses.ToList();
+        return
+        [
+            .. ConversionRefusals.Setting(all).Select(c => c.Column),
+            .. all.OfType<FunctionCallSetClause>().Select(Binder.MutatedColumn).OfType<string>()
+                .Select(name => new ColumnReferenceExpression { MultiPartIdentifier = new MultiPartIdentifier { Identifiers = { new Identifier { Value = name } } } }),
+        ];
+    }
+
+    /// <summary>
+    /// Whether a source has a plain column of a table, and is written through as far as its first table. That is enough where no column is named: an <c>UPDATE</c> that
     /// sets variables alone, and a <c>MERGE</c> that only deletes, which the server refuses for a join (4405) after it has read the <c>OUTPUT</c>.
     /// </summary>
     private bool AnyPlain(TableReference target, NameEnvironment names, Binder binder) =>
-        Source(target, names, binder) is { } read && binder.Star(new SelectStarExpression(), read) is ExpandedStar { Columns: var all } && all.Any(c => Follow(c.Column, binder) is not null);
+        Source(target, names, binder) is { Sources: [var source, ..] } read && TakesWrites(source, binder) && binder.Star(new SelectStarExpression(), read) is ExpandedStar { Columns: var all } && all.Any(c => Follow(c.Column, binder) is { TakesNoWrite: false });
 
     /// <summary>
     /// Whether a source reads one table and no other, so that its rows can be deleted: a column that is an expression's is no obstacle, and a join is one. A
@@ -175,20 +211,47 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
     private bool OneTable(BoundQuery query, Binder binder) =>
         Written(query) is { Scope.Sources: [var only] } && Selected(query, binder) is { } columns && columns.Any(c => c is not null) && OneTable(only, binder);
 
-    private static List<StoredColumn>? OfTable(ITable table, IList<ColumnReferenceExpression> columns)
+    /// <summary>
+    /// Whether the server writes through a source where the write names no column. It asks this of the first source in the <c>FROM</c>, as written and whatever the
+    /// join, and so on down: one behind a <c>DISTINCT</c>, a <c>GROUP BY</c>, a <c>UNION</c> or a checked <c>TOP</c> takes no write (4403, 4426, 4427), whatever stands beside it.
+    /// A <c>VALUES</c> is no obstacle there (observed: <c>RefusedWriteObservationTests</c>).
+    /// </summary>
+    private bool TakesWrites(BoundSource source, Binder binder) => source switch
+    {
+        { Target: TableTarget, Syntax: not NamedTableReference { TemporalClause: not null } } or { Target: RelationTarget { Relation: TableVariable or ValuesTable } } => true,
+        { Target: RelationTarget { Relation: DerivedTable derived } } => TakesWrites(derived.Query, binder),
+        { Target: RelationTarget { Relation: CommonTable { IsRecursive: false } common } } => types.QueryOf(common) is { } query && TakesWrites(query, binder),
+        { Target: RelationTarget { Relation: ViewRelation { View: var view } } } => ColumnsOf(view) is not null && writable.Contains(view),
+        { Target: RelationTarget { Relation: TableFunctionCall { Callee: KnownCallee { Function: InlineFunction function } } } } => ColumnsOf(function) is not null && writable.Contains(function),
+        _ => false,
+    };
+
+    /// <summary>One that selects no plain column and calls a function, in its <c>ORDER BY</c> if not in what it selects, may be of an aggregate, so it counts as one that takes none.</summary>
+    private bool TakesWrites(BoundQuery query, Binder binder) =>
+        Written(query) is { Scope.Sources: [var first, ..], Query: var written } && Selected(query, binder) is { } columns
+        && (columns.Any(c => c is not null) || !Calls.In(written)) && TakesWrites(first, binder);
+
+    private List<StoredColumn>? OfTable(ITable table, IList<ColumnReferenceExpression> columns, string? known)
     {
         if (columns.Count == 0)
             return table.IsGraph || table.Columns.Any(c => c.IsHidden || c.IsColumnSet) ? null : [.. table.Columns.Where(c => !c.IsComputed && !c.IsIdentity).Select(c => new StoredColumn(c.Name, table, c))];
-        var written = columns.Select(c => Binder.AssignedColumn(table, c)).OfType<Column>().ToList();
+        var written = columns.Select(c => Binder.AssignedColumn(table, c, known, model.Names)).OfType<Column>().ToList();
         return written.Count == columns.Count ? [.. written.Select(c => new StoredColumn(c.Name, table, c))] : null;
     }
 
-    private List<StoredColumn>? Through(TableReference target, FromClause? from, IList<ColumnReferenceExpression> columns, NameEnvironment names, Binder binder)
+    /// <summary>The columns of what a write writes through, or null where it can't be read.</summary>
+    private List<(string Name, Plain? Plain)>? Exposed(TableReference target, FromClause? from, NameEnvironment names, Binder binder) =>
+        DmlTarget.Source(target, from, model.Names) is { } source && Source(source, names, binder) is { } read && binder.Star(new SelectStarExpression(), read) is ExpandedStar { Columns: var all }
+            ? [.. all.Select(c => (c.Name, Follow(c.Column, binder)))]
+            : null;
+
+    /// <param name="stored">Whether the columns are asked for the values stored in them: a property's value isn't, so a list that sets one gives none.</param>
+    /// <param name="known">For a <c>SET</c>, the name the target is known by; null for a list of columns.</param>
+    private List<StoredColumn>? Through(TableReference target, FromClause? from, IList<ColumnReferenceExpression> columns, NameEnvironment names, Binder binder, bool stored, string? known)
     {
-        if (DmlTarget.Source(target, from, model.Names) is not { } source || Source(source, names, binder) is not { } read || binder.Star(new SelectStarExpression(), read) is not ExpandedStar { Columns: var all })
+        if (Exposed(target, from, names, binder) is not { } plain)
             return null;
 
-        var plain = all.Select(c => (c.Name, Plain: Follow(c.Column, binder))).ToList();
         var named = new List<(string Name, Plain? Plain)>();
         if (columns.Count == 0)
         {
@@ -199,8 +262,12 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         {
             if (!columns.All(Binder.IsNamed))
                 return null;
-            foreach (var name in columns.Select(Binder.WrittenColumn))
+            foreach (var column in columns)
             {
+                var property = known is null ? null : SetColumns.OfProperty(column, known, [.. plain.Select(p => p.Name)], model.Names);
+                if (stored && property is not null)
+                    return null;
+                var name = property?.Value ?? Binder.WrittenColumn(column);
                 if (plain.Where(c => model.Names.Compare(c.Name, name) != NameMatch.Different).ToList() is not [var only] || model.Names.Compare(only.Name, name) != NameMatch.Same)
                     return null;
                 named.Add(only);
@@ -208,17 +275,17 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         }
 
         // One table read twice is two sources, so that a write of both is refused as one of two tables is.
-        var stored = new List<StoredColumn>();
+        var found = new List<StoredColumn>();
         Plain? first = null;
         foreach (var (name, column) in named)
         {
             first ??= column;
-            if (column is null || first is null || !column.Path.SequenceEqual(first.Path, ReferenceEqualityComparer.Instance))
+            if (column is null or { TakesNoWrite: true } || first is null || !column.Path.SequenceEqual(first.Path, ReferenceEqualityComparer.Instance))
                 return null;
-            stored.Add(new StoredColumn(name, column.Table, column.Column));
+            found.Add(new StoredColumn(name, column.Table, column.Column));
         }
 
-        return stored;
+        return found;
     }
 
     /// <summary>The scope a source is read in alone.</summary>
@@ -302,12 +369,74 @@ internal sealed class WrittenColumns(Summaries summaries, OperandTypes types)
         };
         if (query is not null && OneTable(query, binder))
             oneTable.Add(module);
-        return columnsOf[module] = query is null ? null : Selected(query, binder);
+        var columns = query is null ? null : Selected(query, binder);
+        if (columns is not null && module is View { Options.IsChecked: true } && MayHoldTop(module, new(ReferenceEqualityComparer.Instance)))
+            columns = [.. columns.Select(c => c is null ? null : c with { TakesNoWrite = true })];
+        else if (query is not null && TakesWrites(query, binder))
+            writable.Add(module);
+        return columnsOf[module] = columns;
 
         BoundQuery? Bound(SelectStatement select, NameEnvironment names) =>
             select.QueryExpression is { } query ? binder.Bind(query, null, types.Bind(select.WithCtesAndXmlNamespaces, names, binder).Names) : null;
     }
 
-    /// <summary>A table's column, and the sources on the way down to it, outermost first.</summary>
-    private sealed record Plain(ITable Table, Column Column, EquatableArray<BoundSource> Path);
+    /// <summary>
+    /// Whether a <c>TOP</c> or an <c>OFFSET</c> stands in a view or function, in a subquery of it or in one it names. The server writes through no view
+    /// <c>WITH CHECK OPTION</c> where one does (4427; observed: <c>RefusedWriteObservationTests</c>). One that names what isn't followed, such as a synonym, may.
+    /// </summary>
+    private bool MayHoldTop(SchemaObject module, HashSet<SchemaObject> seen)
+    {
+        TSqlFragment? definition = module switch
+        {
+            View view => view.Query,
+            InlineFunction inline => inline.Query,
+            TableFunction { Body: SqlBody { Statements: var table } } => table,
+            ScalarFunction { Body: SqlBody { Statements: var scalar } } => scalar,
+            _ => null,
+        };
+        if (definition is null || !seen.Add(module))
+            return false;
+        var binder = summaries.Bindings.For(module.Span, SchemaSearch.Within(module));
+        return Tops.In(definition) || !binder.NamesOnlyTheProject(module, _ => true) || binder.ModulesNamed(module).Any(m => MayHoldTop(m, seen));
+    }
+
+    /// <summary>Finds a function's call, which may be an aggregate's.</summary>
+    private sealed class Calls : TSqlFragmentVisitor
+    {
+        private bool found;
+
+        public static bool In(QuerySpecification query)
+        {
+            var finder = new Calls();
+            foreach (var element in query.SelectElements)
+                element.Accept(finder);
+            query.OrderByClause?.Accept(finder);
+            return finder.found;
+        }
+
+        public override void Visit(FunctionCall node) => found = true;
+    }
+
+    /// <summary>Finds a <c>TOP</c> or an <c>OFFSET</c>.</summary>
+    private sealed class Tops : TSqlFragmentVisitor
+    {
+        private bool found;
+
+        public static bool In(TSqlFragment text)
+        {
+            var finder = new Tops();
+            text.Accept(finder);
+            return finder.found;
+        }
+
+        public override void Visit(TopRowFilter node) => found = true;
+
+        public override void Visit(OffsetClause node) => found = true;
+    }
+
+    /// <summary>
+    /// A table's column, and the sources on the way down to it, outermost first. One takes no write where a view <c>WITH CHECK OPTION</c> over a <c>TOP</c> is on the
+    /// way, though the rows can still be deleted.
+    /// </summary>
+    private sealed record Plain(ITable Table, Column Column, EquatableArray<BoundSource> Path, bool TakesNoWrite = false);
 }

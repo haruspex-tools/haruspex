@@ -216,7 +216,7 @@ public partial class FunctionObservationTests
         }
         finally
         {
-            await scratch.ExecuteAsync($"IF USER_ID(N'{login}') IS NOT NULL DROP USER {login}; IF SUSER_ID(N'{login}') IS NOT NULL DROP LOGIN {login};", token);
+            await scratch.DropLoginAsync(login);
         }
     }
 

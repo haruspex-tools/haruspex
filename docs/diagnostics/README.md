@@ -105,6 +105,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR2110](HAR2110.md) | warning | A column SQL Server can't find that no unknown reports |
 | [HAR2111](HAR2111.md) | warning | JSON without its array wrapper that may be several objects |
 | [HAR2112](HAR2112.md) | note | A result whose row a scan may return twice |
+| [HAR2113](HAR2113.md) | warning | A statement that fails whenever it runs |
 
 ## Reading the config file
 

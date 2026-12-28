@@ -45,7 +45,7 @@ internal sealed class AcceptedQuery(AcceptedQueries queries, BoundSpecification 
     public bool IsAccepted()
     {
         var written = query.Query;
-        return written is { OffsetClause: null, ForClause: null, WindowClause: null } && IsLiteral(written.TopRowFilter) && AreAccepted(written.FromClause)
+        return written is { ForClause: null, WindowClause: null } && IsLiteral(written.TopRowFilter) && IsPaged(written) && AreAccepted(written.FromClause)
             && (written.WhereClause is null or { Cursor: null, SearchCondition: not null }) && (written.WhereClause is null || Within(scope).IsAccepted(written.WhereClause.SearchCondition))
             && IsGrouped(written) && IsSelected(written) && IsSorted(written);
     }
@@ -55,6 +55,14 @@ internal sealed class AcceptedQuery(AcceptedQueries queries, BoundSpecification 
 
     /// <summary>Whether a <c>TOP</c> is of a whole number, written out.</summary>
     private static bool IsLiteral(TopRowFilter? top) => top is null || (top is { Percent: false, WithTies: false } && Inner(top.Expression) is IntegerLiteral);
+
+    /// <summary>
+    /// Whether <c>OFFSET</c> and <c>FETCH</c>, if the query has them, are of whole numbers an <c>int</c> holds, written out, with no <c>TOP</c> (10741). A <c>FETCH</c> takes one row or
+    /// more (10744).
+    /// </summary>
+    private static bool IsPaged(QuerySpecification written) => written.OffsetClause is not { } page
+        || (written is { TopRowFilter: null, OrderByClause: not null } && !page.WithApproximate && Inner(page.OffsetExpression) is IntegerLiteral
+            && (page.FetchExpression is null || (Inner(page.FetchExpression) is IntegerLiteral { Value: var rows } && rows.Any(c => c != '0'))));
 
     private static ScalarExpression Inner(ScalarExpression expression) => expression is ParenthesisExpression inner ? Inner(inner.Expression) : expression;
 
@@ -151,13 +159,13 @@ internal sealed class AcceptedQuery(AcceptedQueries queries, BoundSpecification 
     }
 
     /// <summary>
-    /// Whether <c>ORDER BY</c> stands with a <c>TOP</c> (1033) and is of columns, none of them twice (169), and with a <c>DISTINCT</c> all of them the select list's (145).
+    /// Whether <c>ORDER BY</c> stands with a <c>TOP</c> or an <c>OFFSET</c> (1033) and is of columns, none of them twice (169), and with a <c>DISTINCT</c> all of them the select list's (145).
     /// </summary>
     private bool IsSorted(QuerySpecification written)
     {
         if (written.OrderByClause is not { OrderByElements: var items })
             return true;
-        if (written.TopRowFilter is null)
+        if (written is { TopRowFilter: null, OffsetClause: null })
             return false;
         var sorted = new List<ColumnRead>();
         foreach (var item in items)

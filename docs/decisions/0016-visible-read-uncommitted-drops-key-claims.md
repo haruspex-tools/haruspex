@@ -6,6 +6,9 @@
 `READ UNCOMMITTED`, proves nothing by its keys: a lookup by key there may return more than one row. An isolation level set by
 the *caller* is not visible, and haruspex assumes it is not read uncommitted. The documentation says so.
 
+A body's own temporary table or table variable is read as at any other level, by its keys and by how many rows it has: no other session writes it, so nothing moves its rows while a scan reads
+them. A global temporary table isn't one.
+
 **Context.** Under read uncommitted a scan can return a row twice while pages split under it, so a key no longer proves "at
 most one row". What a `CHECK` proves goes by the same reads
 ([decision 0251](0251-a-row-no-constraint-judged-keeps-its-columns-types.md)). Microsoft documents the repeated row; it is not observed, since it needs another session splitting pages during the

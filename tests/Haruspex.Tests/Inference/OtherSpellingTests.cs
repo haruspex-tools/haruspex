@@ -274,7 +274,7 @@ public class OtherSpellingTests
     [InlineData("ALTER INDEX strasse ON #t DISABLE; ALTER INDEX strasse ON #t REBUILD;", true)]
     [InlineData("ALTER INDEX other ON #t DISABLE;", true)]
     public void A_temporary_table_s_key_holds_until_a_statement_may_name_it(string change, bool atMostOne) =>
-        Assert.Equal(atMostOne, Said("Latin1_General_100_CI_AS", $"CREATE PROCEDURE dbo.p AS CREATE TABLE #t (id int NOT NULL, v int NOT NULL); CREATE UNIQUE INDEX strasse ON #t (id); {change} SELECT v FROM #t WHERE id = 1;")
+        Assert.Equal(atMostOne, Said("Latin1_General_100_CI_AS", $"CREATE PROCEDURE dbo.p AS CREATE TABLE #t (id int NOT NULL, v int NOT NULL); INSERT #t (id, v) VALUES (1, 1), (2, 2); CREATE UNIQUE INDEX strasse ON #t (id); {change} SELECT v FROM #t WHERE id = 1;")
             .StartsWith("AtMostOne", StringComparison.Ordinal));
 
     [Theory]

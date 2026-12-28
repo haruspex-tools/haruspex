@@ -48,6 +48,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     private TriggerRefusal? Refused(Trigger trigger, ObjectName name) => ModuleRefusals.Of(summaries, trigger) switch
     {
         { Sure: true, Why: var sure } => new($"SQL Server refuses to create the project's trigger {trigger.Name} on {name} ({trigger.Span}): {sure.Why}", Sure: true),
+        { Why.Doubt: { } doubt } => new($"of the project's trigger {trigger.Name} on {name} ({trigger.Span}): {doubt}", Sure: false),
         { Why: var refused } => new($"the project's trigger {trigger.Name} on {name} ({trigger.Span}) is either refused by SQL Server or fails when it reaches {refused.Reached}: {refused.Why}", Sure: false),
         null => null,
     };
@@ -152,6 +153,11 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         // (observed: A_string_that_can_t_be_read_may_give_a_written_name_to_a_table_with_a_trigger).
         if (model.UnreadScripts.FirstOrDefault(u => u.MayGiveNames && u.MayName(name, model.Names)) is { } giving)
             return $"may write what {giving.What} at {giving.At}, which can't be read, makes of the name {name}, whose triggers aren't known";
+
+        // A name that may be either of two leaves their triggers and the keys to them in doubt too
+        // (observed: NameClaimObservationTests, "a trigger on a table named as neither of two").
+        if (model.Replaced(NameSet.Objects, name) is { Respelling: { } respelling })
+            return $"writes {name}, whose triggers aren't known: {respelling.Why.TrimEnd('.')}";
 
         // Where a statement may put another object in the name's place, the write may fire the triggers of the one a rename or a move brings, or of what a
         // synonym made again stands for (observed: A_synonym_made_again_through_a_variable_is_written_through_to_its_new_table).
@@ -279,6 +285,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         var events = remaining;
         var fires = model.TriggersOn(name).Where(t => (t.Events & events) != 0).ToList();
         fires.ForEach(summaries.NotFound.Fired);
+        fires.ForEach(summaries.Failing.Read);
         foreach (var trigger in fires)
         {
             var refused = Refused(trigger, name);

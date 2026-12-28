@@ -210,31 +210,6 @@ internal sealed class ClauseRefusals(OperandTypes types, Binder binder, ColumnRe
         }
     }
 
-    /// <summary>
-    /// A table variable, or the table a function returns, with two columns of one name. The server makes it before it resolves anything the module names, so it
-    /// refuses the module for this over a missing table too (observed). A table variable's columns are compared by the server's collation, and those of the table a
-    /// function returns by that and the database's: two that either takes for one are refused (observed: <c>NameCollationObservationTests</c>).
-    /// </summary>
-    /// <param name="shown">What the table is, as a message names it.</param>
-    /// <param name="columns">Its columns' names.</param>
-    /// <param name="compared">How they are compared: <see cref="NameComparison.Server"/> for a table variable's.</param>
-    /// <param name="at">Its declaration; for the one a function returns, which isn't in the body, a fragment that is nowhere in it.</param>
-    /// <param name="offset">Where it is checked: before what its columns hold.</param>
-    /// <param name="found">What is found so far.</param>
-    public void Declared(string shown, IReadOnlyList<string> columns, NameComparison compared, TSqlFragment at, int offset, List<PlacedRefusal> found)
-    {
-        ArgumentNullException.ThrowIfNull(columns);
-        ArgumentNullException.ThrowIfNull(compared);
-        for (var i = 1; observed && i < columns.Count; i++)
-        {
-            if (columns.Take(i).Any(c => compared.Is(c, columns[i])))
-            {
-                found.Add(new PlacedRefusal(at, offset, new ModuleRefusal($"{shown} names the column {columns[i]} twice, which SQL Server refuses (error 2705)", "give one of the two another name") { OverMissingNames = true }));
-                return;
-            }
-        }
-    }
-
     /// <summary>Where a set operation is combined: past its two queries, and before an <c>ORDER BY</c> of its own.</summary>
     /// <param name="set">The operation.</param>
     public static int Combined(BoundSetOperation set)

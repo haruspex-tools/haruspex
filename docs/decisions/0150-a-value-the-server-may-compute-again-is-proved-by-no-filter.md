@@ -65,6 +65,45 @@ call with only constant arguments, and an indexed computed column or an indexed 
 that means another object only marks more. On both vendored corpora and every fetched one (19 documents, 1,481 objects, tSQLt's
 114 among them), no result changed: none filters a column a CLR scalar function computes.
 
+**A function the source doesn't hold** may be a CLR one, so a value it computes is marked too: one called with its database's
+name, by a synonym of another database's function, or missing from the project. The server was observed to compute a marked CLR
+function again when it is called with its database's name or by a synonym
+(`A_clr_function_or_aggregate_called_with_its_databases_name_is_as_one_called_without_it`). Its name says nothing: `rep.query(i.id)`
+is a method's call only where `rep` is a column of a type that has it (`A_clr_function_or_aggregate_named_as_a_method_is_as_any_other`).
+
+So does a T-SQL function that calls one, by its name, a synonym, a view, an inline function or another function, by a computed column (which can call only its own database's), or
+whose own body can't be read, which may call one (`A_function_that_calls_a_clr_function_of_another_database_is_computed_again`). So does one that reads a view, an inline
+function or a table that the source doesn't hold, by its name or a synonym, as a table may have a computed column over a CLR function; a table of a
+referenced database with no computed column keeps the claim. The reason names what
+couldn't be read. A function the server supplies in `sys` counts as none of these: the server's own CLR functions there aren't marked
+deterministic, and nobody can make another (`The_servers_own_clr_functions_are_not_marked_deterministic`).
+
+**A value read straight from a view, table or function the source doesn't hold** is marked too, with no function between: one missing from the project, in another
+database, on a linked server or behind a synonym, read by name, through `SELECT *`, a derived table, a CTE, a view, a pivot's input or a subquery. A subquery that reads a referenced database's table with such a computed column is marked too. Any of them may compute the column by a CLR
+function, and each kind but a missing one was observed to let NULLs through a filter (`A_clr_functions_value_read_from_another_database_is_computed_again`,
+`A_value_from_another_server_is_computed_again_unless_its_query_is_sent_as_text`); the server doesn't know what the project is missing, so one of this database stands for it. The
+claims lost are those whose type doesn't come from the source, such as `CASE WHEN r.g = 1 THEN 1 END`, since a column of unknown type is claimed nothing of.
+
+- **What keeps its claim:** a value computed only from what the source holds, whatever is joined to it; `ISNULL`, which reads the value once; a referenced database's table with no computed column; and
+  `OPENQUERY` or `OPENROWSET` with a query sent as text, whose rows come back once (0 NULLs in the same observation), as a file's do.
+- **Persisted is no exception.** A persisted column, indexed or not, let no NULL through where it was the table's only column of its expression
+  (`A_persisted_columns_value_and_one_read_once_were_not_computed_again`), and did where another column of the same expression, not persisted, stood beside it
+  (`A_filter_proves_nothing_of_a_computed_column_over_a_marked_clr_function_persisted_or_not`). A table that isn't held doesn't say which it is.
+- **`TOP` is no exception either:** ordered by the key, it let NULLs through.
+- **Not observed:** `OPENDATASOURCE`, which didn't connect in the test server (7302). It names another server's object as four parts do, so it is marked.
+- **The alternative** was to state an assumption, that nothing outside the project computes a column by a CLR function. It would have kept every claim and left untrue ones. No corpus lost a claim to the rule.
+- **One gap is known: a test of an aggregate.** Where the query groups by a unique key, each group is one row, and the server may compute an aggregate's argument again after a test of the aggregate.
+  The test is still taken as proof, so `SELECT MAX(dbo.f(i.id)) AS v … GROUP BY i.id HAVING MAX(dbo.f(i.id)) IS NOT NULL` is claimed never null, and so is
+  `CASE WHEN MAX(dbo.f(i.id)) IS NOT NULL THEN MAX(dbo.f(i.id)) ELSE 0 END` with no `HAVING`. The reviewer observed NULLs in both, over a CLR function the source holds, and in the first over a view, table and inline
+  function of another database. Grouped by a column that isn't unique, one form let none through. A `PIVOT` grouped by a key let none through either, and keeps its claim.
+- **How to get the claim back:** add the missing function, view or table to the source. For one in another database that isn't enough: haruspex reads no
+  function's or view's body from a referenced database, so one there loses the claim though the reference holds its body
+  and it calls no CLR function. That is a known loss.
+- **Also lost:** a call of `master.dbo` counts as any other database's, and a method of a spatial or `hierarchyid` column read through a
+  derived table counts as a function's, since that column's type isn't known there. In a function's body, so does any method in an
+  `INSERT … SELECT` or an `UPDATE`, whose queries aren't bound there, an `xml` method of a column that comes through one CTE into another, and `t.doc.nodes('/a')`
+  where `doc` is a column of a derived table or a CTE, which the reason then names as a function.
+
 **Notes.** A persisted computed column with an index on it, and an indexed view read `WITH (NOEXPAND)`, held in every run: the
 plan read what the index stored. Both are marked all the same, as the computed column and the view are without an index or the
 hint: whether a plan reads the index is the server's choice, which haruspex can't see, and the view read without the hint
@@ -74,4 +113,5 @@ marked as a derived table is, as a plan that varies is not a rule. The constant-
 for the same reason.
 
 **In the code:** `Typer.EvaluationsOf`, `Typer.Projected` and `Typer.Proved` (`Typer.ComputedAgain.cs`); `ClrCallers`;
-`Value.ComputedAgain`; `TempColumn.Read`; `ComputedAgainTests` and `ComputedAgainObservationTests`.
+`Value.ComputedAgain`; `TempColumn.Read`; `Typer.UnreadAt`; `DefinitionReads.UnprovenSource`; `ComputedAgainTests`, `UnreadCalleeTests`,
+`UnreadSourceTests` and `ComputedAgainObservationTests`.

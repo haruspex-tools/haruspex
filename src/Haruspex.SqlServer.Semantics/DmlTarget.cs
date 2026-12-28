@@ -22,6 +22,9 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
     /// </summary>
     public SchemaObjectName? Named { get; init; }
 
+    /// <summary>The name the write's columns are qualified by (<see cref="KnownAs(TableReference, FromClause?, NameComparison)"/>), but for a <c>MERGE</c>'s alias.</summary>
+    public string? Known { get; init; }
+
     /// <summary>
     /// The target of a write: <paramref name="target"/> as written, an alias of a source in <paramref name="from"/>
     /// (<c>UPDATE x … FROM t AS x</c>), or a CTE of <paramref name="with"/>.
@@ -48,7 +51,7 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
             unmodelled = $"A write whose WITH names the CTE {repeated.ExpressionName.Value} after one whose name it may share is not modelled.";
         var ctes = with?.CommonTableExpressions.ToList() ?? [];
         Resolve(target, aliases: true, []);
-        return new DmlTarget([.. objects], [.. temps], direct, unmodelled) { Named = objects.Count == 1 && temps.Count == 0 && direct is null ? namedObject : null };
+        return new DmlTarget([.. objects], [.. temps], direct, unmodelled) { Named = objects.Count == 1 && temps.Count == 0 && direct is null ? namedObject : null, Known = KnownAs(target, from, names) };
 
         // The CTEs a name surely means, or else every one it may mean, and whether it may mean none of them.
         (List<CommonTableExpression> Ctes, bool OrNone) CtesNamed(string one)
@@ -206,6 +209,22 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
             [(var only, NameMatch.Same)] => only,
             _ => null,
         };
+    }
+
+    /// <summary>The name a write's target is known by in it: the alias it has there, or its own name without one; null where it has none, or which it is isn't sure.</summary>
+    /// <param name="target">The target as written.</param>
+    /// <param name="from">The write's FROM, if it has one.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static string? KnownAs(TableReference target, FromClause? from, NameComparison names) =>
+        Source(target, from, names) is TableReferenceWithAlias source ? Alias(source) : null;
+
+    /// <summary>The name a write's target is known by in it, a <c>MERGE</c>'s alias included.</summary>
+    /// <param name="write">The write.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static string? KnownAs(DataModificationSpecification write, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        return write is MergeSpecification { TableAlias.Value: var alias } ? alias : KnownAs(write.Target, (write as UpdateSpecification)?.FromClause, names);
     }
 
     /// <summary>

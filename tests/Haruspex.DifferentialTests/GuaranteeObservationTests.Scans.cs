@@ -73,6 +73,50 @@ public partial class GuaranteeObservationTests
         }
     }
 
+    /// <summary>The three ways that a body fills a table of its own with <paramref name="query"/>'s <c>id</c> and <c>qty</c>, each followed by a read of it.</summary>
+    private static string[] Filling(string query) =>
+    [
+        $"CREATE TABLE #t (id int, qty int); INSERT #t (id, qty) {query}; SELECT t.id, t.qty FROM #t AS t",
+        $"DECLARE @t TABLE (id int, qty int); INSERT @t (id, qty) {query}; SELECT t.id, t.qty FROM @t AS t",
+        $"SELECT x.id, x.qty INTO #t FROM ({query}) AS x; SELECT t.id, t.qty FROM #t AS t",
+    ];
+
+    /// <summary>A body's own table keeps what the query that filled it met, so a lookup that a scan meets twice leaves two rows there, and so does an outer join by a column.</summary>
+    [Fact]
+    public async Task A_lookup_that_meets_its_row_twice_leaves_two_rows_in_the_table()
+    {
+        string[] bodies =
+        [
+            .. Filling("SELECT s.id, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = 1"),
+            .. Filling("SELECT s.id, s.qty FROM dbo.pick AS p LEFT JOIN dbo.stock AS s ON s.code = p.code WHERE p.id = 1"),
+        ];
+
+        Assert.Equal(Each(bodies, Twice), await Looked(bodies, waits: true));
+    }
+
+    /// <summary>A plain lookup by a key, and <c>TOP (1)</c> even over a scan, leave one row.</summary>
+    [Fact]
+    public async Task A_lookup_that_is_sought_or_top_1_leaves_one_row_in_the_table()
+    {
+        string[] bodies =
+        [
+            .. Filling("SELECT s.id, s.qty FROM dbo.stock AS s WHERE s.code = @key"),
+            .. Filling("SELECT TOP (1) s.id, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = 1"),
+            "CREATE TABLE #t (id int, qty int); INSERT TOP (1) #t (id, qty) SELECT s.id, s.qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = 1; SELECT t.id, t.qty FROM #t AS t",
+        ];
+
+        Assert.Equal(Each(bodies, Once), await Looked(bodies, waits: false));
+    }
+
+    /// <summary>An aggregate over a scan that meets its row twice counts it twice, and leaves one row.</summary>
+    [Fact]
+    public async Task An_aggregate_over_a_row_met_twice_leaves_one_row_in_the_table()
+    {
+        var bodies = Filling("SELECT COUNT(*) AS id, MAX(s.qty) AS qty FROM dbo.stock AS s WITH (INDEX(ix_qty)) WHERE s.code = 1");
+
+        Assert.Equal(Each(bodies, "id,qty: 2,99999"), await Looked(bodies, waits: true));
+    }
+
     [Fact]
     public async Task A_hint_on_a_join_or_the_statement_that_scans_returns_a_row_twice()
     {
@@ -807,6 +851,44 @@ public partial class GuaranteeObservationTests
 
         Assert.Equal(Each(twice, Same), await Looked(twice, waits: true, setup: setup));
         Assert.Equal(Each(once, Once), await Looked(once, waits: false, setup: setup));
+    }
+
+    /// <summary>
+    /// The server inlines the function where the call names its database too, the caller's own or another. The function and the table it looks up are in one database, whose table the other
+    /// session writes. Called by a synonym, it isn't inlined, and reads the row on its own.
+    /// </summary>
+    [Theory]
+    [InlineData(160, false)]
+    [InlineData(170, false)]
+    [InlineData(160, true)]
+    [InlineData(170, true)]
+    public async Task A_scalar_function_called_with_a_databases_name_gives_the_callers_row_twice(int level, bool another)
+    {
+        const string body = "(@code int) RETURNS int {0} AS BEGIN RETURN (SELECT s.qty FROM dbo.stock AS s WHERE s.code = @code); END;";
+        await using var holds = await Stock(versions: false);
+        await using var other = another ? await Stock(versions: false) : null;
+        var calls = other ?? holds;
+        string[] functions =
+        [
+            $"CREATE FUNCTION dbo.qty_by {body.Replace("{0}", "", StringComparison.Ordinal)}",
+            $"CREATE FUNCTION dbo.qty_apart {body.Replace("{0}", "WITH INLINE = OFF", StringComparison.Ordinal)}",
+        ];
+        foreach (var statement in At(level, functions))
+            await holds.ExecuteAsync(statement, Token);
+        foreach (var statement in other is null ? [] : At(level))
+            await calls.ExecuteAsync(statement, Token);
+        await calls.ExecuteAsync($"CREATE SYNONYM dbo.qty_named FOR [{holds.Name}].dbo.qty_by;", Token);
+
+        Assert.Equal(Same, await Returned($"[{holds.Name}].dbo.qty_by(p.code) > 0", waits: true));
+        Assert.Equal(Once, await Returned("dbo.qty_named(p.code) > 0", waits: false));
+        Assert.Equal(Once, await Returned($"[{holds.Name}].dbo.qty_apart(p.code) > 0", waits: false));
+
+        async Task<string> Returned(string condition, bool waits)
+        {
+            await holds.ExecuteAsync("UPDATE dbo.stock SET qty = id * 10 WHERE id <= 3;", Token);
+            await calls.ExecuteAsync($"CREATE OR ALTER PROCEDURE dbo.look AS SET NOCOUNT ON; SET XACT_ABORT ON; {JoinedOn(condition)};", Token);
+            return await MovedDuring(holds, waits, $"EXEC [{calls.Name}].dbo.look;");
+        }
     }
 
     [Theory]

@@ -123,6 +123,21 @@ internal sealed partial class Walker
     /// <summary>The procedure's statements, while it is walked.</summary>
     private StatementList? body;
 
+    /// <summary>What ended a path under <c>INSERT … EXEC</c>, itself or in a call.</summary>
+    private InsertingRefusals refusedInserting;
+
+    /// <summary>Whether the last statement walked ended its path so, and whether any path ended for something else.</summary>
+    private bool endsInserting;
+    private bool endsOtherwise;
+
+    /// <summary>A path that ends for what <c>INSERT … EXEC</c> refuses.</summary>
+    private Outcome Refused(InsertingRefusals why)
+    {
+        refusedInserting |= why;
+        endsInserting = true;
+        return Outcome.Ends;
+    }
+
     /// <summary>For each TRY being walked, innermost on top, every state an error inside it can reach its CATCH with.</summary>
     private readonly Stack<List<FlowState>> catchEntries = new();
 
@@ -137,6 +152,9 @@ internal sealed partial class Walker
 
     /// <summary>Each scalar variable's declared type, from every DECLARE in the body.</summary>
     private readonly Dictionary<LocalName, Shape> variableShapes = [];
+
+    /// <summary>Each parameter's and variable's declared type, where it is one that can be read (<see cref="TypeOf(SqlType)"/>): a <c>json</c>'s or a <c>vector</c>'s too, whose shape doesn't say it.</summary>
+    private readonly Dictionary<LocalName, ScalarType> variableTypes = [];
     private readonly DatabaseModel model;
 
     /// <summary>
@@ -175,6 +193,7 @@ internal sealed partial class Walker
         {
             var name = new LocalName(parameter.Name);
             var live = false;
+            Typed(name, parameter.Type);
             variableShapes[name] = undecided?.GetValueOrDefault(name) ?? typer.DeclaredShape(parameter.Type, parameter.At, name, out live);
 
             // Its text, and whether it may be NULL, when the call passed known text to a procedure that calls a REST endpoint
@@ -209,6 +228,7 @@ internal sealed partial class Walker
         {
             var name = variable.Name;
             variableShapes[name] = typer.DeclaredShape(variable.Type, variable.At, name, out var live);
+            Typed(name, variable.Type);
 
             // A variable holds NULL until it is assigned.
             start.Add(new(name, Value.Computed(variableShapes[name], Because(IrNullRule.Variable, name, variableShapes[name]), live) with { IsLongJson = live && variableShapes[name] is UnknownShape, IsTypeJson = live ? variableShapes[name] is UnknownShape : null }));
@@ -251,7 +271,7 @@ internal sealed partial class Walker
         var refused = NotCreated(statements);
 
         // A caller's temporary table, or in a query file any name, spelt another way that may be it.
-        if (SharedSpelling.In(parameters, statements, context.Temps.Select(t => t.Key)) is { } shared)
+        if (SharedSpelling.In(parameters, statements, context.Temps.Select(t => t.Key), context.Temps.Select(t => t.Value).OfType<KnownTable>().SelectMany(t => t.Columns.Select(c => c.Name))) is { } shared)
             return new Walked(null, [], new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{shared.Why}, and {ResultSets} cannot be listed.", At(shared.At)), declaredUsed) { NotCreated = refused };
 
         var walked = Walk(statements.Statements, initial);
@@ -264,7 +284,7 @@ internal sealed partial class Walker
         // An error after the last statement's results were sent leaves with all of them.
         if (end is not null)
             escapes?.Add(end);
-        return new Walked(end, escapes is null ? [] : [.. escapes], null, declaredUsed) { Unread = unread, NotCreated = refused };
+        return new Walked(end, escapes is null ? [] : [.. escapes], null, declaredUsed) { Unread = unread, NotCreated = refused, RefusedInserting = end is null && !endsOtherwise ? refusedInserting : InsertingRefusals.None };
     }
 
     // ---- statements ---------------------------------------------------------------------------------------------
@@ -306,6 +326,13 @@ internal sealed partial class Walker
             uses?.Statement(statement, Reading(state), typer);
             summaries.NotFound.Statement(statement, Reading(state), typer, binder);
             var outcome = Statement(statement, state);
+            if (outcome.Next is { } next)
+                outcome = outcome with { Next = UsedOtherwise(statement, next) };
+
+            // A path that ends here for anything but what INSERT … EXEC refuses, but for one that returns: then the callee may fail for that instead.
+            if (outcome is { Next: null, Breaks: null, Continues: null } && !endsInserting && statement is not (IfStatement or WhileStatement or BeginEndBlockStatement or BeginEndAtomicBlockStatement or TryCatchStatement))
+                endsOtherwise = true;
+            endsInserting = false;
 
             // A built-in rowset function the declared level doesn't find defers the statement, which fails when it runs: a call ends
             // there, with nothing of the statement's own, and doesn't reach CATCH (observed:
@@ -313,7 +340,11 @@ internal sealed partial class Walker
             // The statement is still read, for what is warned of in it. A block's statements are each walked; an IF's or WHILE's
             // own text is its condition.
             if (statement is not (BeginEndBlockStatement or BeginEndAtomicBlockStatement or TryCatchStatement) && NotFound(Own(statement), model).Count > 0)
+            {
                 outcome = Outcome.Ends;
+                endsOtherwise = true;
+            }
+
             breaks = FlowState.Join(breaks, outcome.Breaks, At(statement));
             continues = FlowState.Join(continues, outcome.Continues, At(statement));
             state = outcome.Next?.WithScans(false);
@@ -323,12 +354,28 @@ internal sealed partial class Walker
     }
 
     /// <summary>The text a statement runs itself, not its inner statements': an IF's or WHILE's condition, or the whole statement.</summary>
-    private static TSqlFragment Own(TSqlStatement statement) => statement switch
+    internal static TSqlFragment Own(TSqlStatement statement) => statement switch
     {
         IfStatement branch => branch.Predicate,
         WhileStatement loop => loop.Predicate,
         _ => statement,
     };
+
+    /// <summary>
+    /// The state after a statement, without what was known of each temporary table it names in a place that isn't modelled (<see cref="OtherTemporaryUses"/>).
+    /// </summary>
+    private FlowState UsedOtherwise(TSqlStatement statement, FlowState state)
+    {
+        // The statements inside one are walked each on its own, and most bodies have no temporary table at all.
+        if (statement is BeginEndBlockStatement or BeginEndAtomicBlockStatement or TryCatchStatement || !state.Temps.Any(t => t.Value is KnownTable))
+            return state;
+        foreach (var name in OtherTemporaryUses.In(Own(statement)).Where(n => state.Temp(n) is KnownTable))
+        {
+            state = state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement, $"what {Text(statement)} does to it is not modelled yet.", At(statement))));
+        }
+
+        return state;
+    }
 
     private Outcome Statement(TSqlStatement statement, FlowState state)
     {
@@ -442,11 +489,11 @@ internal sealed partial class Walker
                 return Try(attempt, state);
 
             // Under INSERT … EXEC a FOR JSON query fails when it runs (13602), and so does another INSERT … EXEC (8164), both
-            // observed: the path ends there.
-            case SelectStatement { Into: null } forJson when context.Inserting && ForOf(forJson.QueryExpression) is JsonForClause:
-                return Outcome.Ends;
+            // observed: the path ends there. One that sets variables fails for that first (6819), below.
+            case SelectStatement { Into: null, QueryExpression: not QuerySpecification { SelectElements: [SelectSetVariable, ..] } } forJson when context.Inserting && ForOf(forJson.QueryExpression) is JsonForClause:
+                return Refused(InsertingRefusals.ForJson);
             case InsertStatement { InsertSpecification.InsertSource: ExecuteInsertSource } when context.Inserting:
-                return Outcome.Ends;
+                return Refused(InsertingRefusals.Nested);
 
             // A SELECT that sets variables and ends in FOR XML or FOR JSON is created in a procedure, and every call of it fails, without reaching
             // CATCH (6819). A scalar function's gives the variables their values as if it had none where the server writes the function into the query
@@ -881,7 +928,8 @@ internal sealed partial class Walker
     {
         ArgumentNullException.ThrowIfNull(function);
         var name = function.Name.ToString();
-        if (function.Body is SqlBody { Statements: var statements } && typer.NotCreated(function, statements, resolvedAtCreate: false) is { } refused)
+        var refused = function.Body is SqlBody { Statements: var statements } ? typer.NotCreated(function, statements, resolvedAtCreate: false) : null;
+        if (refused is not null && !typer.IsReadAllTheSame(function))
             return refused;
 
         var table = function.Returns;
@@ -893,6 +941,8 @@ internal sealed partial class Walker
         // the walk cannot follow, or that the source lacks, leaves them as declared, but for a vector(n) column, which the body may have given
         // a vector of another length.
         var walked = function.Body is SqlBody body ? Walk(function.Parameters, body.Statements, table) : null;
+        if (refused is not null)
+            return refused;
         if (walked is { Blocker: null, End: { } end })
         {
             var variable = new LocalName(table.Name);

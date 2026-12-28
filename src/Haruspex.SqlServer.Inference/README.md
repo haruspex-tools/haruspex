@@ -352,19 +352,20 @@ every place a write is read: a column `SELECT … INTO` made, a declared column'
 the column stores (`Walker.Received`), not the value converted to the variable's type alone: under ANSI_WARNINGS and ARITHABORT
 off, `200` stored in a `decimal(2,0)` column is NULL in the column and in a `decimal(3,0)` variable. The server accepts the pair
 only where the variable's type holds every value of the column's, so the value reaches it unchanged (`ReceivingVariable`): another
-base type is refused (425), a shorter string or binary type (426), fewer integer digits, places or fractional seconds (4187), and
+base type is refused (425), `json`, `vector`, `xml`, `sql_variant` and the CLR types among them, a vector of another number of dimensions (42204), a shorter string or binary type (426), fewer integer digits, places or fractional seconds (4187), and
 a string column of another collation than the database's (549). When depends on when the table's name is resolved: a permanent
 table's or a table variable's when the body is compiled, so the module is not created and what reads it is unknown, found
 anywhere in the body, reached or not, and warned of where that is sure (`Walker.RefusalsAtCreate`, in its place in the server's
-order through `ModuleRefusals`, "Objects the server refuses to create"); a
+order through `ModuleRefusals`, "Objects the server refuses to create"), a scalar function that another statement calls being no doubt (`ModuleRefusal.OverMissingFunctions`); a
 temporary table's when the statement runs, so every call that reaches it fails there, and the walk's path ends at it
 (`Walker.FailsWhenRun`), as it does where a list names a temporary table's column twice. A call that reaches the write sends the results before it and then the error, and one that misses it ends well, so
 no result is listed for a path that reaches it because no such call ends well, not because none is sent. The path ends too where
-a temporary table is made with two columns of one name (2705, `Walker.MakesTwice`), though the server fails every call of such a procedure, reached or not: decision
-0234 records the gap. A temporary table's string
+a temporary table is made with two columns of one name (2705, `Walker.MakesTwice`), though the server may fail every call of such a procedure, reached or not: decision
+0234 records the gap. `FailingStatements` warns of each such statement, and of others that fail whenever they run, HAR2113 ([decision
+0263](../../docs/decisions/0263-a-statement-that-always-fails-is-warned-of.md)). A temporary table's string
 column has tempdb's collation or its query's, which the project doesn't give, so the variable is unknown unless the column is declared with the database's (`COLLATE DATABASE_DEFAULT`). A MERGE refuses both
-forms when it is compiled (10723). A SET list that sets one column twice is refused the same way (264), whichever form sets it
-(`Walker.SetTwice`; [decision
+forms when it is compiled (10723). A SET list that sets one column twice is refused the same way (264), whichever form sets it,
+a property of the column (`g.STSrid`) and its `.WRITE` or `.modify` included (`SetColumns`, `Walker.SetTwice`; [decision
 0227](../../docs/decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)), and so is a column
 list that names one twice (`Walker.NamedTwice`; [decision
 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). For a table a write surely names, one of the project's or a table variable, a graph pseudo column of the
@@ -464,7 +465,18 @@ null (515), and the facets of both. Before any write the column holds no row and
   temporary table (167) and a table variable can't be truncated or altered.
 - **What isn't followed.** A temporary table the caller created holds rows haruspex can't see, and is the caller's
   (`caller-temp-table`), unless the walk followed the caller, which created it. A `ROLLBACK` undoes a temporary table's rows and
-  makes it unknown (above), but leaves a table variable's, so what it holds still holds.
+  makes it unknown (above), but leaves a table variable's, so what it holds still holds. `ALTER TABLE #a SWITCH TO #t` moves every row
+  of `#a` into `#t`, in the body, a procedure it calls or a trigger, so both are unknown after it
+  (`A_switch_moves_every_row_of_one_temporary_table_into_another`). So is any temporary table that a statement names in a place whose
+  effect on it isn't modelled (`OtherTemporaryUses`).
+
+### How many rows a body's own table has
+
+A temporary table the body creates, or a table variable it declares, has one row at most while one statement at most has inserted into it, and that inserts one row at most whatever a scan
+does (`HeldRows`, on `KnownTable.Held` and in `FlowState.Inserted`; [decision 0262](../../docs/decisions/0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md), observed in
+`OneRowTableObservationTests`). A second insert makes it any number, and so does any write that isn't an `INSERT` of rows the walk counts. No `DELETE` takes a row off. A lookup that a scan may
+meet twice is a level of its own, which the claim takes as any number and the warning HAR2111 as one row
+([JSON of several objects](../../docs/json-of-several-objects.md)). Exactly one is never claimed.
 
 ### A temporary table's keys
 
@@ -804,7 +816,7 @@ of an unqualified call the catalogue lacks, is bound either: which is a keyword 
 A warning is given only where the binder says the server surely refuses the name (`Unresolved.Refusal`: 207 for a column no
 source has, 209 for one two sources of the nearest scope have), and only over sources whose columns are surely known: a table
 of the project not named through a synonym, a view, a CTE, a derived table, a table variable or a temporary table. A name the
-collation may or may not match, a qualifier that names no source (it may be a property of a CLR type's column), a table-valued
+collation may or may not match, a qualifier that names no source (it may be a property of a CLR type's column), or one that names a source and may be such a column as well (`Binder.FromNamed`), a table-valued
 function, `OUTPUT` with its `inserted` and `deleted`, `MERGE` and `APPLY` get none, and so does a name with no qualifier that a
 caller's temporary table may have beside another source. What an `UPDATE` sets gets none either, unless its target surely can take the
 write (`WrittenColumns.ReadsSet`): through a `DISTINCT` view, for example, the server never reads the `SET`, and creates the module
@@ -881,7 +893,7 @@ runs. Two names the collation may take for one are unknown in the same way, with
 
 ## Objects the server refuses to create
 
-A view, function, procedure or trigger that SQL Server surely refuses to create gets a warning at its `CREATE`, HAR2109, whether
+A view, function, procedure, trigger, table, type or sequence that SQL Server surely refuses to create gets a warning at its `CREATE`, HAR2109, whether
 or not anything reads it ([decision 0225](../../docs/decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md),
 `RefusedObjects`). The refusals are `ModuleRefusal`'s checks, in the order the server reports them where several apply: a `WITH`
 that names a CTE twice in any body (239); then, for a view or inline function, a column list of another length than the query
@@ -906,6 +918,17 @@ Types, sequences and a package's tables are held to the same
 a scalar or multi-statement function is always a doubt ([decision 0260](../../docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)). Columns are checked by name, against every source the definition reads
 and every name it gives, not scope by scope.
 
+A table, table type or table variable is refused for its own definition by `RefusedTable`, which goes through it in the server's stages and stops at the
+first that may hold a fault it doesn't model, and an alias type or sequence by `RefusedType` (observed: `RefusedTableObservationTests`, each fault alone and with
+each other one, and `RefusedTypeObservationTests`;
+[decision 0260](../../docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)). A table variable's fault, and that of the table a function returns,
+refuses the module even over a missing table.
+
+A module that names a type of the project refused in either way is refused too, for that type and with no warning of its own (`FoundRefusal.IsForAnother`): wherever it declares
+something of the type (2715, `Binder.RefusedForADeclaredType`), and in a `CAST` or `CONVERT` where everything else it names is surely there (243,
+`Binder.RefusedForACastsType`; observed: `A_module_that_names_a_refused_type_is_refused_where_haruspex_says_so`). A view or function so refused is still read, for a column in it that
+the server can't find (`Typer.IsReadAllTheSame`).
+
 A derived table, CTE or `VALUES` list whose columns aren't each named once, or whose column list doesn't fit, refuses its module
 in every kind, as does a construct the declared level refuses at `CREATE`
 ([decision 0232](../../docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)): a column
@@ -917,7 +940,8 @@ after what its query holds and before its relation's columns; a statement's own 
 writes its document from (6801, 6809, 6810, 6829, 6851, 6852, 6864; `XmlPathElements` for `PATH`, `RefusedXmlDocumentObservationTests`). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
 `FOR JSON` on a query of a set operation (1086, `SetOperationFor`), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`), a minus before a string, binary or ODBC literal
 (403, `SignedLiteral`), `FOR XML` or `FOR JSON` on a cursor's query or a `SELECT INTO` (6819 and 13602, `DocumentForRows`) and a
-`FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`), comes first, in
+`FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`) and a call by a name in brackets or
+quotes without a schema (102, 4145, 156, 128, 325 and 10713, `BracketedCall`), comes first, in
 the text's order (`ModuleRefusals`;
 [decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)); such a refusal is sure whatever the
 definition names. `Binder.Refused` gives a
@@ -2401,7 +2425,7 @@ compared by reference, since one table read twice is two sources.
   inside its aggregates, over the rows kept, so `WHERE` and `ON` facts about them hold; an enclosing query's column is read
   as it is, so no `WHERE` or `ON` fact about it is kept (nor a row fact). `HAVING` filters the one row, so its facts are
   kept. Whether a query aggregates errs towards yes: `HAVING`, a built-in aggregate in its select list or `ORDER BY`, or a
-  call of a function the project does not show to be scalar (it may be a CLR aggregate).
+  call of a function the project does not show to be scalar, with its database's name or not (it may be a CLR aggregate).
 - `ROLLUP`, `CUBE` and `GROUPING SETS` (and `WITH ROLLUP`, `WITH CUBE`) add super-aggregate rows in which the rolled-up
   columns are NULL (`Rollup_cube_and_grouping_sets_add_rows_whose_grouped_columns_are_null`). Every column of such a query's
   own sources read outside its aggregates gets `subtotal-row`, which no filter removes, and the query returns many rows.
@@ -2531,7 +2555,8 @@ type only, since its named node is the committed reading's; that claims less. Th
 needs another session splitting pages during the scan); Microsoft documents it, and dropping the claim only claims less. Such a read
 can also return a row that a `CHECK` is about to refuse (`A_read_of_uncommitted_data_sees_a_row_its_check_is_about_to_refuse`), so what a `CHECK`
 proves goes too, wherever the keys do ([decision 0251](../../docs/decisions/0251-a-row-no-constraint-judged-keeps-its-columns-types.md), `Cardinality.IsJudged`).
-A computed column is read as its table is, through a view too.
+A computed column is read as its table is, through a view too. The body's own `#t` or `@t` keeps its keys and its count, since no other session writes it
+(`A_read_at_any_level_gives_the_one_row`); under a CTE's or derived table's name that is read uncommitted, it doesn't.
 `NOT NULL` stays, and so do the checks of a temporary table or a table variable, which only its session writes. Those of `inserted` and `deleted` go
 with the level, though they would hold (`A_write_waits_for_the_row_it_changes_and_gives_no_row_it_refuses`): no rule of their own is worth it. What
 is observed, in `ReadUncommittedObservationTests`, is how far the isolation level reaches
@@ -2969,7 +2994,7 @@ assembly is never read. Each rule is observed in `ClrFunctionObservationTests`, 
   WHERE x.v IS NOT NULL` returns NULL about half the time from a method that answers NULL at random
   (`A_filter_proves_nothing_of_a_column_a_marked_clr_function_computes`). The attribute is in the assembly, not the SQL, so every
   CLR scalar function's call counts, and so does a T-SQL scalar function's whose body reaches one through the functions, views and tables
-  it names (`ClrCallers`): the server copies one it may inline or calls deterministic
+  it names (`ClrCallers`), or calls a function the source doesn't hold, which may be one (`ClrCallers.Unread`), or reads a view, function or table it doesn't hold, which may call one (`DefinitionReads.UnprovenSource`), as may a column read straight from one (`Typer.UnreadAt`): the server copies one it may inline or calls deterministic
   (`A_filter_proves_nothing_of_a_t_sql_scalar_function_that_calls_a_marked_clr_function`). So does a table's computed column over
   one, persisted or not (`A_filter_proves_nothing_of_a_computed_column_over_a_marked_clr_function_persisted_or_not`), though one
   declared `PERSISTED NOT NULL` is never null, since what was stored is read
@@ -3907,6 +3932,8 @@ surely JSON (`Typer.Unchecked`), for that value's reason:
 - **A variable**, by any assignment, and one a cursor's query reads, which holds what it did when the cursor was declared.
 - **A column of a temporary table or table variable**, by any write (`Typer.AsStored`, `Value.Held`), one whose values aren't read among them for a table
   variable, and so of a multi-statement function's rows, whose column is unknown too where its body isn't followed.
+- **A column of `inserted`**, in the `OUTPUT` of the statement that writes it (`Walker.GivenBack`), by whichever name a CTE
+  or derived table gives that column.
 - **A callee's parameter**, by the call (`CallContext.Unchecked`), and the columns of a table-valued one; a function given a table variable that
   holds such a vector is unknown as a whole.
 - **A variable passed `OUTPUT`**, by what the callee left in its parameter, and where the callee isn't followed, unless its parameter is of another type.

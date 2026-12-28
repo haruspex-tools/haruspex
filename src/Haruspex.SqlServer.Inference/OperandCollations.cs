@@ -15,8 +15,15 @@ namespace Haruspex.SqlServer.Inference;
 /// </remarks>
 /// <param name="summaries">The run's summaries, whose bindings are shared.</param>
 /// <param name="types">The types of expressions, which hold each statement's CTEs.</param>
-internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
+/// <param name="takesAnyDatabase">
+/// Whether a column of the database's collation has one where nothing names it, <see cref="Unnamed"/>: enough for what asks only whether strings have the same one, as
+/// <see cref="AcceptedQueries"/> does, and no name to report.
+/// </param>
+internal sealed class OperandCollations(Summaries summaries, OperandTypes types, bool takesAnyDatabase = false)
 {
+    /// <summary>What stands for the name of the database's collation where nothing gives it. No collation has it, so it differs from every one a column or <c>COLLATE</c> names.</summary>
+    private const string Unnamed = "?";
+
     private static readonly Dictionary<BuiltInFunction, CollationRule> Rules = new(
     [
         .. Each(
@@ -503,7 +510,8 @@ internal sealed class OperandCollations(Summaries summaries, OperandTypes types)
         : OfDatabase(own.National);
 
     private StringCollation? OfDatabase(bool? national) =>
-        model.DefaultCollation is { } own && CollationCatalogue.IsKnown(own) ? new(CollationStrength.Column, own, national, OfDatabase: true) : null;
+        model.DefaultCollation is { } own && CollationCatalogue.IsKnown(own) ? new(CollationStrength.Column, own, national, OfDatabase: true)
+        : model.DefaultCollation is null && takesAnyDatabase ? new(CollationStrength.Column, Unnamed, national, OfDatabase: true) : null;
 
     private StringCollation? Named(CollationStrength strength, string name, bool? national) =>
         string.Equals(name, "DATABASE_DEFAULT", StringComparison.OrdinalIgnoreCase) ? OfDatabase(national) is { } own ? own with { Strength = strength } : null

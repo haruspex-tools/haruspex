@@ -429,6 +429,9 @@ internal sealed partial class NotFoundColumns(
     /// <param name="Module">The module, or null for a file or a DDL trigger, which is in no schema.</param>
     private sealed record Owner(string Name, string Kind, SourceSpan Span, StatementList? Statements, bool Deferred, TSqlFragment? Body, SchemaObject? Module);
 
+    /// <summary>The modules a warning given says SQL Server refuses to create.</summary>
+    public HashSet<string> SaidRefused { get; } = new(StringComparer.Ordinal);
+
     /// <summary>
     /// The warning for each place recorded that no unknown in <paramref name="document"/> already reports, in the order of the
     /// files and the positions in them.
@@ -570,7 +573,13 @@ internal sealed partial class NotFoundColumns(
 
         return RefusedAtCreate();
 
-        string Refuses() => file ? $"SQL Server refuses the file {owner.Name} before any of it runs" : $"SQL Server refuses to create the {owner.Kind} {owner.Name}";
+        string Refuses()
+        {
+            SaidRefused.Add(owner.Name);
+            return Refused();
+        }
+
+        string Refused() => file ? $"SQL Server refuses the file {owner.Name} before any of it runs" : $"SQL Server refuses to create the {owner.Kind} {owner.Name}";
         string RefusedAtCreate() => $"{Refuses()}: {detail} (error {error}).";
         string RefusedForOneOf(IReadOnlyList<Absent> others) => $"{Refuses()}: {detail} (error {error}), or, if it meets {Listed(others)} first and can't find it, for that.";
     }

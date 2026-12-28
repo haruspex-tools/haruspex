@@ -26,6 +26,7 @@ hold a writer still to make it happen. So the documentation gives no frequency.
 - **What haruspex can't read**, which may have a `NOLOCK` inside: an object the project doesn't have, a system view, a rowset it doesn't know.
 - **A table with a security policy, and anything that reads it.** The server adds the policy's predicate to every read of the table, and haruspex doesn't follow which function that is, so what it reads isn't known.
 - **A view or a table-valued function of another database, and a table of one that has a computed column.** A synonym there for one of these is the same. What they read isn't followed.
+- **A scalar function called with a database's name**, `far.dbo.f(p.code)`, and anything that calls one. Which database that is isn't known, so neither is what the function reads.
 - `PIVOT`, `UNPIVOT`, a full-text function, and a global temporary table read with an index hint.
 
 Everything else that decision 0242 gives up comes back, the shapes that were never seen to go wrong among them, and with it "exactly one row" after a guard that holds the row, and a value that is then never null.

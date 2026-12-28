@@ -44,11 +44,19 @@ internal sealed class ModuleTransactions
     /// <param name="place">Where a script surely creates it by a plain <c>CREATE</c>; null for any other.</param>
     public void Add(ModuleKind kind, TransactionEffects effects, ModulePlace? place = null)
     {
+        AddOwn(effects);
         if (modules.Count > 0 && modules[^1] is var last && last.Place == place && last.Kind == kind)
             modules[^1] = last with { Effects = last.Effects | effects };
         else
             modules.Add((place, kind, effects));
     }
+
+    /// <summary>Records what a statement does wherever it is, in a script's own batches too.</summary>
+    /// <param name="effects">What it does, of which only <see cref="TransactionEffects.SetsError"/> is asked of more than the script itself.</param>
+    public void AddOwn(TransactionEffects effects) => MaySetError |= effects.HasFlag(TransactionEffects.SetsError);
+
+    /// <summary>Whether anything of the project may set <c>@@ERROR</c> without an error, so that a transaction whose end rests on it may not have been committed.</summary>
+    private bool MaySetError { get; set; }
 
     /// <summary>Records what a script takes away, wherever it does: the table of a key that a script added before, or a module of its own.</summary>
     /// <param name="names">The names, as <see cref="RemovedNames"/> gives them.</param>
@@ -61,6 +69,7 @@ internal sealed class ModuleTransactions
     public void AddUnread(string? text, string? runner = null)
     {
         var run = text is null ? null : LiteralDynamicSql.WithoutComments(text);
+        AddOwn(Said(text is null ? null : run));
         unreadModules.AddRange(Created(text));
         unreadWithoutComments.AddRange(Created(run));
         AddRemoved(RemovedNames.InUnread(run), runner);
@@ -86,7 +95,8 @@ internal sealed class ModuleTransactions
         (May(text, "IMPLICIT_TRANSACTIONS") || May(text, "ANSI_DEFAULTS") ? TransactionEffects.SetsImplicit : TransactionEffects.None)
         | (May(text, "TRAN") ? TransactionEffects.Begins : TransactionEffects.None)
         | (May(text, "ROLLBACK") ? TransactionEffects.RollsBack : TransactionEffects.None)
-        | (May(text, "EXEC") ? TransactionEffects.RunsProcedure : TransactionEffects.None);
+        | (May(text, "EXEC") ? TransactionEffects.RunsProcedure : TransactionEffects.None)
+        | (May(text, "SETERROR") || (May(text, "CATCH") && (May(text, "RETURN") || May(text, "GOTO") || May(text, "BREAK"))) ? TransactionEffects.SetsError : TransactionEffects.None);
 
     /// <summary>Whether a text may say a word: a SQLCMD variable in it may stand for any.</summary>
     private static bool May(string? text, string word) =>
@@ -99,15 +109,29 @@ internal sealed class ModuleTransactions
         BeginTransactionStatement => TransactionEffects.Begins,
         RollbackTransactionStatement => TransactionEffects.RollsBack,
         PredicateSetStatement set when ScriptProgress.BeginsImplicitly(set) => TransactionEffects.SetsImplicit,
+        _ when TransactionGuards.SetsError(statement) || TransactionGuards.LeavesError(statement) => TransactionEffects.SetsError,
         _ when LiteralDynamicSql.Run(statement) is not null => TransactionEffects.RunsProcedure,
         _ => TransactionEffects.None,
     };
+
+    /// <summary>
+    /// Whether a statement runs a procedure or a string that may run the project's code. The procedures that write extended properties, which a schema comparison puts in the
+    /// transaction with the definitions, run none of it but a trigger on the database, which every definition may fire anyway. SQL Server runs its own procedure of such a
+    /// name, whatever the project has.
+    /// </summary>
+    /// <param name="statement">The statement.</param>
+    public static bool RunsProjectCode(TSqlStatement statement) =>
+        LiteralDynamicSql.Run(statement) is { } run
+        && run is not ExecutableProcedureReference
+        {
+            ProcedureReference.ProcedureReference.Name: { ServerIdentifier: null, DatabaseIdentifier: null, SchemaIdentifier: null or { Value: "sys" }, BaseIdentifier.Value: "sp_addextendedproperty" or "sp_updateextendedproperty" or "sp_dropextendedproperty" },
+        };
 
     /// <summary>What a statement of a script may run.</summary>
     /// <param name="statement">The statement; one that holds others answers for itself alone.</param>
     /// <param name="isTried">Whether it is inside the script's <c>TRY</c>.</param>
     public static ModuleRuns RunsOf(TSqlStatement statement, bool isTried) =>
-        (LiteralDynamicSql.Run(statement) is null ? ModuleRuns.None : isTried ? ModuleRuns.Procedure | ModuleRuns.TriedProcedure : ModuleRuns.Procedure)
+        (!RunsProjectCode(statement) ? ModuleRuns.None : isTried ? ModuleRuns.Procedure | ModuleRuns.TriedProcedure : ModuleRuns.Procedure)
         | (statement is DataModificationStatement or BulkInsertBase ? ModuleRuns.Write : ModuleRuns.None);
 
     /// <summary>Whether a procedure or a trigger of the project may undo a validation without an error.</summary>
@@ -115,12 +139,21 @@ internal sealed class ModuleTransactions
     /// <param name="uncommitted">What the script may have run since, itself included, while it wasn't committed.</param>
     public bool MayUndo(ModuleRuns before, ModuleRuns uncommitted) => MayUndo(before, uncommitted, [.. modules, .. unreadModules]);
 
+    /// <summary>
+    /// Whether a procedure or a trigger of the project may undo a definition that a script makes in a transaction, or after something that may leave one open, without an error.
+    /// Nothing the script creates is left out, as it is for a key: an <c>ALTER</c> finds the module it creates there when it is run again.
+    /// </summary>
+    /// <param name="runs">What the script may have run around the definition.</param>
+    public bool MayUndo(KeyRuns runs) => (runs.RestsOnError && MaySetError) || MayUndo(runs.Before, runs.Uncommitted);
+
     /// <summary>Whether a procedure or a trigger of the project may undo a key without an error, which one that its script creates afterwards can't.</summary>
     /// <param name="key">The key.</param>
     /// <param name="names">How the database compares names.</param>
     public bool MayUndo(AddedKey key, NameComparison names)
     {
-        var (before, uncommitted, added, until) = key.Runs;
+        var (before, uncommitted, added, until, restsOnError) = key.Runs;
+        if (restsOnError && MaySetError)
+            return true;
         if (!MayUndo(before, uncommitted))
             return false;
         var file = key.Key.At.File;

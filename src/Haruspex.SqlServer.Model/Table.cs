@@ -82,7 +82,8 @@ public sealed record Table(
     /// <summary>
     /// The column with this name, ignoring case, or null. Ignoring case is an assumption, which a table whose columns differ only in
     /// case would break: reading refuses one (HAR1022, decision 0119), and the binder reads either column of a pair it is given as
-    /// unknown (decision 0107).
+    /// unknown (decision 0107). Two that some change of case makes one are both read as declared; a name written as neither leaves the
+    /// table unknown (decision 0265).
     /// </summary>
     public Column? Column(string name) =>
         Columns.FirstOrDefault(c => NameComparison.Folds(c.Name, name));

@@ -72,7 +72,7 @@ internal sealed partial class Walker
                 null,
                 identity[i])
             { Widths = c.Widths });
-            return new KnownTable(name, [.. columns]) { Held = row.CommittedRows.AsHeld() };
+            return new KnownTable(name, [.. columns]) { Held = row.AsHeld() };
         }, why => Unknown(name, why));
         return state.WithTemp(name, table);
     }
@@ -246,7 +246,7 @@ internal sealed partial class Walker
         if (rows is null)
             return state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement, "The insert's values do not match its columns one to one.", at)));
 
-        return state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(spec.InsertSource, rows)) with { Held = table.Held.Plus(count) });
+        return state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(spec.InsertSource, rows)) with { Held = table.Held.Plus(count.Limited(spec.TopRowFilter)) });
     }
 
     /// <summary>
@@ -389,7 +389,7 @@ internal sealed partial class Walker
                 var row = typer.Outermost(query, scope);
                 if (row.Unlisted is { } unlisted)
                     return ([[.. Enumerable.Range(0, count).Select(_ => Value.Unknown(unlisted))]], HeldRows.Many);
-                return (row.Columns.Count == count ? [[.. row.Columns.Select(c => c.Value)]] : null, row.CommittedRows.AsHeld());
+                return (row.Columns.Count == count ? [[.. row.Columns.Select(c => c.Value)]] : null, row.AsHeld());
             default:
                 return ([[.. Enumerable.Range(0, count).Select(_ => Value.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, "This insert's source is not modelled yet.", at)))]], HeldRows.Many);
         }
@@ -406,7 +406,7 @@ internal sealed partial class Walker
         var target = written.Direct;
 
         return typer.WithCtes(update.WithCtesAndXmlNamespaces, Reading(state), statement =>
-            Set(spec.SetClauses, written, typer.Attach(statement.In(binder.BindUpdate(spec, statement.Names).Scope)), state, At(update), Binder.WrittenSource(spec.Target, null, alone: spec.FromClause is null)),
+            Set(spec.SetClauses, written, typer.Attach(statement.In(binder.BindUpdate(spec, statement.Names).Scope)), state, At(update), Binder.WrittenSource(spec.Target, null, alone: spec.FromClause is null), DmlTarget.KnownAs(spec, model.Names)),
             why => Unread(spec.SetClauses, target, why, state, At(update)));
     }
 
@@ -421,7 +421,8 @@ internal sealed partial class Walker
     /// <param name="state">The state before them.</param>
     /// <param name="at">Where the statement is.</param>
     /// <param name="source">The name the scope knows the target by, for a compound assignment's column (<see cref="Binder.WrittenSource"/>).</param>
-    private FlowState Set(IEnumerable<SetClause> clauses, DmlTarget written, ReadScope scope, FlowState state, SourceLocation at, IList<Identifier>? source)
+    /// <param name="known">The name the target is known by, which tells a column's property from a column (<see cref="SetColumns"/>).</param>
+    private FlowState Set(IEnumerable<SetClause> clauses, DmlTarget written, ReadScope scope, FlowState state, SourceLocation at, IList<Identifier>? source, string? known)
     {
         var target = written.Direct;
         var table = target is { IsTemporary: true } temporary ? state.Temp(temporary) as KnownTable : null;
@@ -467,6 +468,10 @@ internal sealed partial class Walker
                     ? Assign(state, Resolved(variable).Name, value, definitely: false, At(set), assigned)
                     : Assign(state, Resolved(variable).Name, Received(set, value, assigned, written, state, At(set)), definitely: false, At(set));
             }
+
+            // A property of a column changes no more of it than its value: its type stands, and a NULL's can't be set (5302).
+            if (set.Column is { } property && SetColumns.OfProperty(property, known, [.. target is { IsVariable: true } declaring ? names.TableVariable(declaring)?.Declaration?.Columns.Select(c => c.Name) ?? [] : columns?.Select(c => c.Name) ?? []], model.Names) is not null)
+                continue;
 
             if (set.Column is not null && Binder.IsNamed(set.Column) && target is { IsVariable: true } tableVariable && new ColumnSlot(tableVariable, Binder.WrittenColumn(set.Column)) is var key)
             {
@@ -537,7 +542,7 @@ internal sealed partial class Walker
             {
                 after = clause.Action switch
                 {
-                    UpdateMergeAction update => Set(update.SetClauses, written, scope, after, at, Binder.WrittenSource(spec.Target, spec.TableAlias, alone: false)),
+                    UpdateMergeAction update => Set(update.SetClauses, written, scope, after, at, Binder.WrittenSource(spec.Target, spec.TableAlias, alone: false), DmlTarget.KnownAs(spec, model.Names)),
                     InsertMergeAction insert => Inserted(insert, written, scope, after, at),
                     _ => after,
                 };

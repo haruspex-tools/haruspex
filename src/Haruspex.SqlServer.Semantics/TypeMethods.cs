@@ -1,4 +1,5 @@
 using Haruspex.SqlServer.Model;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Semantics;
 
@@ -13,6 +14,26 @@ public static class TypeMethods
 {
     /// <summary>The type <c>xml</c>, whose methods hide a function whatever their arguments.</summary>
     public const string Xml = "xml";
+
+    /// <summary>
+    /// Whether <paramref name="call"/> is a method a <c>SET</c> changes a column of this type by: <c>.WRITE</c> in any case, of a string or binary column of max length, or
+    /// <c>.modify</c> as written, of an <c>xml</c> or <c>json</c> one. Any other, or one with another number of arguments, is refused for that (258, 227, 313, 6506; observed: <c>SetColumnObservationTests</c>).
+    /// </summary>
+    /// <param name="call">The call, whose target is the column.</param>
+    /// <param name="type">The column's type, or null where it isn't known.</param>
+    public static bool Changes(FunctionCall call, ScalarType? type)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        return type switch
+        {
+            { Length: -1, Type: var text } when text.IsAnyOf(BuiltInType.NVarChar, BuiltInType.VarChar, BuiltInType.VarBinary) => call.Parameters.Count == 3 && Name(call).Equals("WRITE", StringComparison.OrdinalIgnoreCase),
+            { Type: var document } when document == BuiltInType.Xml => call.Parameters.Count == 1 && Name(call) == "modify",
+            { Type: var document } when document == BuiltInType.Json => call.Parameters.Count == 2 && Name(call) == "modify",
+            _ => false,
+        };
+    }
+
+    private static string Name(FunctionCall call) => call.FunctionName is { Value: var name } ? name : "";
 
     private static readonly (string Name, int Arguments)[] OfBothSpatial =
     [

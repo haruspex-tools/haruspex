@@ -9,13 +9,34 @@ public partial class RefusedObjectTests
 
     [Theory]
     [MemberData(nameof(ModuleFormsRead))]
-    public void A_procedure_is_warned_of_only_where_the_server_surely_creates_the_view_or_function_it_reads(string sql)
+    public void A_procedure_is_warned_of_only_where_the_server_surely_creates_the_view_or_function_it_reads(string sql) => AssertWarnedOnlyOverACreatedModule(sql, "Latin1_General_100_CI_AS");
+
+    // Which collation the database has makes no difference to one whose strings all have it (observed: Views_over_strings_of_the_database_s_collation_are_created_whatever_it_is).
+    [Theory]
+    [MemberData(nameof(ModuleFormsRead))]
+    public void So_it_is_where_nothing_names_the_database_s_collation(string sql) => AssertWarnedOnlyOverACreatedModule(sql, null);
+
+    // Beside a column whose COLLATE names one, whether the two differ depends on the database's.
+    [Theory]
+    [InlineData("SELECT t.s AS k FROM dbo.t AS t WHERE t.s = t.s", true)]
+    [InlineData("SELECT t.s AS k FROM dbo.t AS t UNION SELECT m.b FROM dbo.mix AS m", true)]
+    [InlineData("SELECT t.s AS k FROM dbo.t AS t JOIN dbo.co AS c ON c.a = t.s", false)]
+    [InlineData("SELECT t.s AS k FROM dbo.t AS t EXCEPT SELECT c.a FROM dbo.co AS c", false)]
+    public void Where_nothing_names_it_a_view_is_there_only_if_all_its_strings_have_it(string query, bool warned)
+    {
+        var definitions = string.Join("\nGO\n", [.. ModuleForms.Before, $"CREATE VIEW dbo.v AS {query}"]);
+        var (outcome, reader) = InKind("procedure", "", "SELECT 5 AS z FROM dbo.v AS q CROSS JOIN (SELECT 1) AS d", null, 170, definitions);
+
+        Assert.Equal(warned, Refusals(outcome).Any(w => w.Message.StartsWith(reader + ": ", StringComparison.Ordinal)));
+    }
+
+    private static void AssertWarnedOnlyOverACreatedModule(string sql, string? collation)
     {
         var form = ModuleForms.All.Single(f => f.Sql == sql);
         Assert.False(form is { IsSure: true, Refused: not null });
         var query = form.Reader["CREATE PROCEDURE dbo.p AS ".Length..];
 
-        var (outcome, reader) = InKind("procedure", "", query, "Latin1_General_100_CI_AS", 170, string.Join("\nGO\n", [.. ModuleForms.Before, sql]));
+        var (outcome, reader) = InKind("procedure", "", query, collation, 170, string.Join("\nGO\n", [.. ModuleForms.Before, sql]));
 
         Assert.Equal(form.IsSure, Refusals(outcome).Any(w => w.Message.StartsWith(reader + ": ", StringComparison.Ordinal)));
     }
@@ -53,6 +74,26 @@ public partial class RefusedObjectTests
 
         Assert.Equal(warned, IsWarned($"CREATE TABLE dbo.a (k int NOT NULL);\nGO\n{definitions}", name));
     }
+
+    // A name of the view's own that the server takes only in brackets is a doubt, in brackets too: what reads a package has no text to tell by.
+    [Theory]
+    [InlineData("dbo.[v \u00E9]", true)]
+    [InlineData("dbo.[v\U0001D49C]", false)]
+    [InlineData("[s\U0001D49C].v", false)]
+    public void A_procedure_over_a_view_whose_own_name_or_schema_is_in_doubt_is_not_warned_of(string name, bool warned)
+    {
+        var schema = name.StartsWith("dbo", StringComparison.Ordinal) ? "" : $"CREATE SCHEMA {name[..^2]};\nGO\n";
+
+        Assert.Equal(warned, IsWarned($"CREATE TABLE dbo.a (k int NOT NULL);\nGO\n{schema}CREATE VIEW {name} AS SELECT k FROM dbo.a;", name));
+    }
+
+    // The server refuses the call for its name (102), whatever its arguments (observed: A_built_in_functions_name_in_brackets_or_quotes_is_refused).
+    [Theory]
+    [InlineData("LEN(CAST('<a/>' AS xml))", 8116)]
+    [InlineData("[LEN](CAST('<a/>' AS xml))", 102)]
+    [InlineData("\"LEN\"(CAST('<a/>' AS xml))", 102)]
+    public void The_arguments_of_a_call_by_a_name_in_brackets_or_quotes_are_not_checked(string call, int error) =>
+        Assert.Contains($"(error {error})", Assert.Single(Refusals(InKind("procedure", "", $"SELECT {call} AS z", "Latin1_General_100_CI_AS", 170, "").Outcome)).Message, StringComparison.Ordinal);
 
     // At 170 regexp_like is a keyword, and a script without brackets around it isn't run (observed: A_name_that_is_a_keyword_at_170_is_none_without_brackets).
     [Theory]

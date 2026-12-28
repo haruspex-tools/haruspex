@@ -15,7 +15,8 @@ namespace Haruspex.SqlServer.Sources;
 /// assumption, not SQL Server's rule: a database's collation decides how its columns and objects are compared, and the
 /// server's how variables and temporary tables are. Where names are compared without case, two such names can't be made (Msg
 /// 2705, 134, 2714), so matching without case gives what matching by case gives for any script that deploys. Two such names
-/// in one namespace are the one case where it doesn't, so this check is what the assumption rests on, made once where each
+/// in one namespace are one case where it doesn't, and two that differ by an accent or a letter too are the other, which
+/// <see cref="Spellings"/> finds. So this check is what the assumption rests on, made once where each
 /// namespace is read rather than at each comparison: a table's and a table type's columns, a schema's objects, and in each body
 /// its parameters and variables, its temporary tables, and the columns of each table it declares. An object of one kind named
 /// twice is HAR1002, reported where it is read, so the model holds one of them and the objects' namespace here finds a pair

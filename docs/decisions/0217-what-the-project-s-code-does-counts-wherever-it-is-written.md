@@ -68,8 +68,7 @@ in an application's database: a body that builds the name of a table it then dro
   unique index alike, and an `ALTER TABLE` or a `CREATE UNIQUE INDEX` after its table is how AdventureWorks writes each of its keys. A script that runs without an error may still not
   add one (observed: `SkippedKeyObservationTests`), so these don't count:
   - one after a `RETURN`, `GOTO` or `THROW` in its batch, at any depth;
-  - one in a transaction that is rolled back, or that no statement of a batch's own commits. A `COMMIT` under an `IF` is none, so `IF @@ERROR <> 0 ROLLBACK ELSE COMMIT` costs that
-    key, and every key the script adds after it, though a script without an error commits it. No script of the corpora has the form. A key added before the transaction began stays;
+  - one in a transaction that is rolled back, or that no statement that surely runs commits. A key added before the transaction began stays;
   - one after a `SET` that turns on `NOEXEC`, `FMTONLY` or a `SHOWPLAN`, in a block, a `TRY` or a loop too, until a batch's own statement turns it off. Under an `IF`, unless both its
     arms have one, or in a `CATCH`, such a `SET` is a guard, and haruspex assumes that it didn't stop the script, as the README says: what it claims is of a script that ran to its end, and
     a database where the guard stopped it wasn't deployed whole. The server skips the key there without an error. A `RETURN`, `GOTO` or `THROW` under an `IF` counts all the same.
@@ -105,6 +104,27 @@ in an application's database: a body that builds the name of a table it then dro
 
   One under an `IF` never counted, `IF NOT EXISTS (…)` over its own name among them. A `USE` changes nothing: a folder's scripts are read into one database, whichever they
   switch to ([Sources](../../src/Haruspex.SqlServer.Sources/README.md), "One database").
+- **A `COMMIT` or a `ROLLBACK` under a guard counts by what the guard surely is (added 28 Dec 2026),** for a key. Before, a `COMMIT` under an `IF` was none, which cost a script that ends in
+  `IF @@ERROR <> 0 ROLLBACK ELSE COMMIT` its keys. A guard is known where it tests only these:
+  - *`@@TRANCOUNT`,* which is 1 or more while a transaction is open. So `IF @@TRANCOUNT > 0 COMMIT` commits, one level: after two `BEGIN TRAN`, one of them leaves the
+    transaction open. `WHILE @@TRANCOUNT > 0 COMMIT` ends every level, as a `ROLLBACK` does. One that is true at some depths alone, as `@@TRANCOUNT > 1`, says nothing.
+  - *`@@ERROR`,* which is 0 in a script that raises no error. The README's assumption covers that: "**Every script deploys without an error** … A statement the server
+    refuses leaves the definition that stood before it, and haruspex describes the one in the script." So `IF @@ERROR <> 0 ROLLBACK` isn't taken, and its `ELSE` is. The assumption doesn't cover
+    `RAISERROR … WITH SETERROR`, which sets `@@ERROR` with a message that is no error, in a procedure or in a trigger that nothing names too. So where anything of the project has one, no guard on `@@ERROR` counts.
+    Nor does the assumption cover an error that a `CATCH` keeps to itself. In that `CATCH`, `@@ERROR` is the error's number, so a guard on it there says nothing. After it `@@ERROR` is 0 again, unless
+    the `CATCH` is left at once by a `RETURN` without a value, a `GOTO` or a `BREAK`, before anything that sets it to 0. A declaration without a value, a label, a string or a procedure that does nothing, `LINENO`, and a `SET` that works when its batch is parsed, as `SET QUOTED_IDENTIFIER`, don't. Then the number stays, for the next batch and
+    for the caller of a procedure too, so such a `CATCH` anywhere in the project counts as `SETERROR` does. A `ROLLBACK`, an `IF`, a `PRINT`, a query or a write before the exit sets it to 0. A statement that haruspex doesn't know to do so is taken not to.
+  - *`XACT_STATE()`,* which is 1 in such a transaction, and anything but 0 in any. An error that a `CATCH` keeps to itself may leave it at -1 until the batch ends, and the
+    assumption doesn't cover that either. So in such a `CATCH`, and after a `TRY` or an `EXEC` in its batch, only a test that is the same for 1 and -1 counts. In a loop, or before a `GOTO` back, that goes for a test written before the `TRY` too.
+
+  A guard that tests anything else beside them, a variable, a query or a temporary table of errors, says nothing. A `COMMIT` in a `TRY` counts, and the `ROLLBACK` in its `CATCH` doesn't, where the `CATCH` surely raises an error of its own, by `THROW` or a
+  `RAISERROR` whose severity is written as 11 or more: a script without an error didn't come there. That holds only where no `TRY` around it may keep that error. Where a `CATCH` may keep the error to itself, no error says that it ran, so both are in doubt. After a `THROW` or such a `RAISERROR` that
+  surely runs, the script isn't one without an error, so nothing after it commits a key for certain, a plain `COMMIT` included.
+
+  All of it was observed (`GuardedCommitObservationTests`). Twelve ways were found in which a script commits a key that wasn't claimed. Seven are claimed now. Two raise error 266, a
+  string that begins the transaction and one that commits it, so they stay in doubt. So do the other three, though they raise none: a transaction that `IMPLICIT_TRANSACTIONS`
+  begins, a `ROLLBACK` to a savepoint, and SqlPackage's script, whose guards read a temporary table. A check validated in
+  a transaction keeps the stricter rule above.
 - **`sp_MSforeachtable` and `sp_MSforeachdb` (added 25 Dec 2026)** run each command written as a literal, and `?` in it, or the character
   `@replacechar` gives, may be any table. They only ever weaken: a table that `@whereand` leaves out is not checked again.
 - **A name through a SQLCMD variable that nothing sets (added 25 Dec 2026)** may be any that the rest of it allows. `ALTER TABLE
@@ -160,5 +180,5 @@ in an application's database: a body that builds the name of a table it then dro
   that rests on a definition unknown in any project that holds a test framework or a maintenance tool.
 
 **In the code:** `WeakeningStatements`, the one walk that reads these statements; `NameChanges`; `LiteralDynamicSql`;
-`ForEachCommands`; `ModuleTransactions`; `WrittenName`; `VariableNames`; `NameChange`; `NeededTables`;
+`ForEachCommands`; `ModuleTransactions`; `TransactionGuards`; `WrittenName`; `VariableNames`; `NameChange`; `NeededTables`;
 `ChangedName`; `UnreadScript`.

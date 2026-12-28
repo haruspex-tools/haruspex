@@ -210,7 +210,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         // Which body runs depends on the order the scripts run, so the results are withdrawn, as the parameters' types are (Typer.Parameters).
         if (procedure.Redefinition is { } redefinition)
             return new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(redefinition), redefinition.At);
-        return procedure.Body is SqlBody { Statements: var statements } && SharedSpelling.In(procedure.Parameters, statements, []) is { } shared
+        return procedure.Body is SqlBody { Statements: var statements } && SharedSpelling.In(procedure.Parameters, statements, [], []) is { } shared
             ? new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{shared.Why}, and the procedure's result sets cannot be listed.", procedure.Span.At(shared.At))
             : null;
     }
@@ -223,6 +223,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         // Only a procedure Unwalkable passes is run.
         var statements = procedure.Body is SqlBody body ? body.Statements : throw new ArgumentException($"{procedure.Name} has no T-SQL body to walk.", nameof(procedure));
 
+        summaries.Failing.Read(procedure);
         var frame = new Frame(procedure.Name, context);
         stack.Add(frame);
         try
@@ -252,6 +253,8 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
                     return Pass<Assumption>.To(new Assumption(frame.Widened ? null : walked.End?.Results, frame.Context));
                 });
 
+            if (walked.Blocker is not null || iteration.End == IterationEnd.Unsettled)
+                summaries.Failing.Stopped(procedure);
             if (iteration.End != IterationEnd.Unsettled)
             {
                 walked = NotCreated(procedure, statements, walked, summaries);
@@ -363,6 +366,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         {
             finder.Calls.Clear();
             next.Body.Statements.Accept(finder);
+            finder.Tables.UnionWith(OtherTemporaryUses.In(next.Body.Statements));
 
             // Only its EXECs are bound, which follow the caller's rule wherever they are written.
             var binder = new Binder(model, next.Span, SchemaSearch.Caller);

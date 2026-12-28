@@ -54,6 +54,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// <summary>The columns SQL Server can't find, wherever a walk binds them, which the warning HAR2110 reports (<see cref="NotFoundColumns"/>).</summary>
     public NotFoundColumns NotFound => field ??= new(model, () => procedures.Walking, Created, Bindings, OperandTypes, new WrittenColumns(this, OperandTypes));
 
+    /// <summary>The statements that fail whenever they run, which the warning HAR2113 reports.</summary>
+    public FailingStatements Failing => field ??= new(this);
+
     /// <summary>
     /// A module or a DDL trigger that runs as another user than its caller (<see cref="Module.RunsAsAnother"/>), of this database or
     /// another the source holds, by its name and where it is; null when none does. Its body, and whatever it calls, reads with that user's permissions, so the callers'
@@ -90,7 +93,7 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public bool AnyMask => MasksApply && maskedReaders.Any;
 
     /// <summary>Which functions, views, tables and synonyms may reach a CLR scalar function's call (<see cref="Inference.ClrCallers"/>).</summary>
-    public ClrCallers ClrCallers { get; } = new(model);
+    public ClrCallers ClrCallers => field ??= new(this, functions);
 
     /// <summary>The level each query is optimised at, which its hints may set apart from the database's.</summary>
     public QueryLevels Levels { get; } = new(model, queries);
@@ -159,6 +162,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
 
     /// <summary>The collations of expressions when a module is created, beside their types.</summary>
     public OperandCollations OperandCollations => field ??= new(this, OperandTypes);
+
+    /// <summary>The same, for what only asks whether strings have one collation: a column of the database's has it though nothing names it.</summary>
+    public OperandCollations AnyCollations => field ??= Model.DefaultCollation is null ? new(this, OperandTypes, takesAnyDatabase: true) : OperandCollations;
 
     private readonly Dictionary<SourceLocation, Diagnostic> jsonText = [];
 

@@ -265,6 +265,39 @@ public class AssumedScansTests
             Assert.Equal(IrCardinality.Many, Rows((predicate is null ? "" : $"GO\nCREATE FUNCTION dbo.sees (@i int) RETURNS TABLE WITH SCHEMABINDING AS RETURN {predicate};\n") + Policy)));
     }
 
+    /// <summary>Which database <c>far.dbo.f</c> names isn't known, so neither is what the function reads, and nothing that calls it comes back.</summary>
+    [Theory]
+    [InlineData("SELECT l.id, far.dbo.qty_of(l.ref) AS v FROM dbo.link AS l WHERE l.id = @id;")]
+    [InlineData("SELECT l.id FROM dbo.link AS l WHERE l.id = @id AND far.dbo.qty_of(l.ref) > 0;")]
+    [InlineData("SELECT l.id, far.dbo.qty_of(1) AS v FROM dbo.link AS l WHERE l.id = @id;")]
+    [InlineData("SELECT l.id, (SELECT MAX(s.qty) FROM dbo.stock AS s WHERE s.kind = far.dbo.qty_of(l.ref)) AS v FROM dbo.link AS l WHERE l.id = @id;")]
+    [InlineData("SELECT l.id, (SELECT s.qty FROM dbo.stock AS s WHERE s.code = far.dbo.qty_of(l.ref)) AS v FROM dbo.link AS l WHERE l.id = @id;")]
+    [InlineData("SELECT l.id, x.v FROM dbo.link AS l CROSS APPLY (SELECT far.dbo.qty_of(l.ref) AS v) AS x WHERE l.id = @id;")]
+    [InlineData("SELECT l.id, x.v FROM dbo.link AS l CROSS APPLY dbo.far_row(l.ref) AS x WHERE l.id = @id;")]
+    [InlineData("SELECT l.id, dbo.far_qty(l.ref) AS v FROM dbo.link AS l WHERE l.id = @id;")]
+    [InlineData("SELECT l.id, dbo.far_named(l.ref) AS v FROM dbo.link AS l WHERE l.id = @id;")]
+    [InlineData("SELECT v.id, v.qty FROM dbo.far_links AS v WHERE v.id = @id;")]
+    [InlineData("SELECT d.id, d.qty FROM (SELECT l.id, far.dbo.qty_of(l.ref) AS qty FROM dbo.link AS l) AS d WHERE d.id = @id;")]
+    [InlineData("WITH c AS (SELECT l.id, far.dbo.qty_of(l.ref) AS qty FROM dbo.link AS l) SELECT c.id, c.qty FROM c WHERE c.id = @id;")]
+    [InlineData("SELECT l.id, (SELECT v.qty FROM dbo.far_links AS v WHERE v.id = l.ref) AS v FROM dbo.link AS l WHERE l.id = @id;")]
+    [InlineData("SELECT l.id, (SELECT c.qty FROM dbo.far_computed AS c WHERE c.code = l.ref) AS v FROM dbo.link AS l WHERE l.id = @id;")]
+    public void What_calls_a_function_by_a_databases_name_stays_any_number(string body)
+    {
+        const string Far = """
+            CREATE FUNCTION dbo.far_qty (@c int) RETURNS int AS BEGIN RETURN far.dbo.qty_of(@c); END;
+            GO
+            CREATE FUNCTION dbo.far_row (@c int) RETURNS TABLE AS RETURN SELECT far.dbo.qty_of(@c) AS v;
+            GO
+            CREATE VIEW dbo.far_links AS SELECT l.id, far.dbo.qty_of(l.ref) AS qty FROM dbo.link AS l;
+            GO
+            CREATE SYNONYM dbo.far_named FOR far.dbo.qty_of;
+            GO
+            CREATE TABLE dbo.far_computed (id int NOT NULL PRIMARY KEY, code int NOT NULL CONSTRAINT uq_far UNIQUE, qty AS far.dbo.qty_of(id));
+            """;
+        Assert.All((Assumptions[])[Assumptions.None, Once], assumed => Assert.Equal(IrCardinality.Many, InferProcedure.Infer(
+            "dbo.p", assumed, ("tables.sql", Tables.Replace("{h}", "", StringComparison.Ordinal)), ("far.sql", Far), ("p.sql", $"CREATE PROCEDURE dbo.p @id int AS {body}")).Objects[0].Results![0].Cardinality));
+    }
+
     // Reads of a table of another database, by its full name or by a synonym, directly or in what a body here names.
     private static readonly string[] Elsewhere =
     [

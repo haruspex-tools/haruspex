@@ -4,9 +4,9 @@ using Haruspex.Ir;
 namespace Haruspex.Tests.Inference;
 
 /// <summary>
-/// A body's own table that one statement fills with one row at most is read as one object, so HAR2111 isn't given for it. Its cardinality
-/// stays what it was: the count serves the warning alone. What SQL Server keeps in such a table is observed in
-/// <c>SeveralObjectsObservationTests</c>.
+/// A body's own table that one statement fills with one row at most is read as one object, so HAR2111 isn't given for it. That
+/// holds of a lookup that a scan may meet twice too, whose rows aren't claimed as one (<see cref="OneRowTableTests"/>). What SQL Server keeps in such a
+/// table is observed in <c>SeveralObjectsObservationTests</c>.
 /// </summary>
 public class SeveralObjectsLocalTableTests
 {
@@ -158,10 +158,4 @@ public class SeveralObjectsLocalTableTests
         Assert.Empty(Warnings(body));
         Assert.Null(Assert.Single(Read(body).Expected().Objects).Results);
     }
-
-    [Theory]
-    [InlineData($"{Temporary} INSERT #t (n) VALUES (1); SELECT t.n FROM #t AS t;")]
-    [InlineData($"{Variable} INSERT @t (n) VALUES (1); SELECT t.n FROM @t AS t;")]
-    public void Its_rows_are_claimed_as_any_number_still(string body) =>
-        Assert.Equal(IrCardinality.Many, Assert.Single(Assert.Single(Read(body).Expected().Objects).Results!).Cardinality);
 }

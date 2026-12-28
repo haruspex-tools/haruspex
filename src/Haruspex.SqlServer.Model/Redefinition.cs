@@ -28,4 +28,7 @@ public sealed record Redefinition(ObjectName Name, RedefiningStatement Statement
     /// object is defined by, and the deployment gives the value.
     /// </summary>
     public bool IsThroughVariable { get; init; }
+
+    /// <summary>The name that some text writes as neither this object's nor another's, but which may be either's; null for any other change.</summary>
+    public Respelling? Respelling { get; init; }
 }

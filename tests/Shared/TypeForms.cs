@@ -34,6 +34,21 @@ public static class TypeForms
         new(42212, "CREATE TYPE dbo.t FROM vector(3)"),
         new(219, "CREATE TYPE dbo.money FROM int"),
         new(2760, "CREATE TYPE nos.t FROM int"),
+        new(2724, "CREATE TYPE dbo.t FROM nvarchar"),
+        new(2724, "CREATE TYPE dbo.t FROM varbinary"),
+        new(131, "CREATE TYPE dbo.t FROM nchar(8001)"),
+        new(2717, "CREATE TYPE dbo.t FROM nchar(4001)"),
+        new(131, "CREATE TYPE dbo.t FROM varbinary(8001)"),
+        new(131, "CREATE TYPE dbo.t FROM binary(8001)"),
+        new(2717, "CREATE TYPE dbo.t FROM decimal(39,0)"),
+        new(2717, "CREATE TYPE dbo.t FROM decimal(39,40)"),
+        new(2717, "CREATE TYPE dbo.t FROM numeric(39,0)"),
+        new(2750, "CREATE TYPE dbo.t FROM numeric(39)"),
+        new(2750, "CREATE TYPE dbo.t FROM decimal(1000)"),
+        new(131, "CREATE TYPE dbo.t FROM decimal(70000)"),
+        new(192, "CREATE TYPE dbo.t FROM decimal(5,6)"),
+        new(1001, "CREATE TYPE dbo.t FROM varchar(0)"),
+        new(2717, "CREATE TYPE dbo.t FROM vector(1999)"),
     ];
 
     /// <summary>Table types: what a table takes and a type doesn't, and the other way round.</summary>
@@ -107,6 +122,20 @@ public static class TypeForms
         new(11712, "CREATE SEQUENCE dbo.t START WITH 1 START WITH 2") { IsUnread = true },
         new(2714, "CREATE SEQUENCE dbo.t", "CREATE TABLE dbo.t (k int)") { IsUnread = true },
         new(2760, "CREATE SEQUENCE nos.t"),
+
+        // Of two faults: its type, a step of 0, a number its type doesn't hold, its bounds, its step and its start.
+        new(11702, "CREATE SEQUENCE dbo.t AS bit INCREMENT BY 0"),
+        new(11700, "CREATE SEQUENCE dbo.t AS tinyint START WITH 256 INCREMENT BY 0"),
+        new(11700, "CREATE SEQUENCE dbo.t INCREMENT BY 0 MINVALUE 5 MAXVALUE 5"),
+        new(11705, "CREATE SEQUENCE dbo.t AS tinyint START WITH 256 MINVALUE 5 MAXVALUE 5"),
+        new(11708, "CREATE SEQUENCE dbo.t AS tinyint MINVALUE 256 MAXVALUE 5"),
+        new(11708, "CREATE SEQUENCE dbo.t AS tinyint INCREMENT BY -1 MINVALUE 5 MAXVALUE 5"),
+        new(11701, "CREATE SEQUENCE dbo.t AS tinyint START WITH 300 INCREMENT BY 5 MINVALUE 1 MAXVALUE 3"),
+        new(11708, "CREATE SEQUENCE dbo.t AS tinyint START WITH 300 MINVALUE 1 MAXVALUE 100"),
+        new(11705, "CREATE SEQUENCE dbo.t START WITH 9 MINVALUE 7 MAXVALUE 5 INCREMENT BY 30"),
+        new(11701, "CREATE SEQUENCE dbo.t START WITH 4 MINVALUE 5 MAXVALUE 7 INCREMENT BY 3"),
+        new(null, "CREATE SEQUENCE dbo.t AS smallint INCREMENT BY -1"),
+        new(null, "CREATE SEQUENCE dbo.t MINVALUE 5 MAXVALUE 6 INCREMENT BY 1"),
     ];
 
     /// <summary>Every form.</summary>

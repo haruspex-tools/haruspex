@@ -11,10 +11,10 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="types">The types of expressions.</param>
 /// <param name="model">The project's model.</param>
 /// <param name="binder">The binder of the table's own text.</param>
-/// <param name="table">A table of the project, or a table type, whose expressions may draw from no sequence (11719).</param>
+/// <param name="table">A table of the project, or a table type, table variable or table a function returns, whose expressions may draw from no sequence (11719).</param>
 internal sealed class AcceptedDefinitions(OperandTypes types, DatabaseModel model, Binder binder, ITable table) : IExpressionPlace
 {
-    private readonly QueryScope row = QueryScope.OfRow(new BoundSource(null, table is Table permanent ? new TableTarget(permanent) : new RelationTarget(new TableVariable(((TableType)table).As("@type"))), null, new NamedTableReference()), NameEnvironment.Empty);
+    private readonly QueryScope row = QueryScope.OfRow(new BoundSource(null, table is Table permanent ? new TableTarget(permanent) : new RelationTarget(new TableVariable(table as DeclaredTable ?? ((TableType)table).As("@type"))), null, new NamedTableReference()), NameEnvironment.Empty);
 
     /// <summary>What may be read here: in a <c>CHECK</c> on a column that column alone, in a <c>DEFAULT</c> none, and elsewhere every column but a computed one.</summary>
     private Func<Column, bool> mayRead = _ => false;
@@ -22,24 +22,35 @@ internal sealed class AcceptedDefinitions(OperandTypes types, DatabaseModel mode
     private AcceptedExpressions Expressions => field ??= new(types, model, binder, row, this);
 
     /// <summary>What may be refused, in a few words; null where the server surely accepts every expression of the table.</summary>
-    public string? Doubt()
+    public string? Doubt() => Doubts().Select(d => d.Where).FirstOrDefault();
+
+    /// <summary>Each expression the server may refuse, and where it is in a few words.</summary>
+    /// <param name="alone">
+    /// Whether a <c>DEFAULT</c> of a column that takes none (1755, 1752) is asked only whether its own expression is accepted, so that the one refusal is told from the other.
+    /// </param>
+    public IEnumerable<(string Where, TSqlFragment? Expression)> Doubts(bool alone = false)
     {
         mayRead = c => !c.IsComputed;
         foreach (var column in table.Columns.Where(c => c.IsComputed))
         {
             if (column.ComputedExpression is not { } computed || !Expressions.IsAccepted(computed) || AcceptedExpressions.IsNull(computed) || !HasOneCollation(computed) || !AcceptedExpressions.NestsFewEnough(computed))
-                return $"the computed column {column.Name}";
+                yield return ($"the computed column {column.Name}", column.ComputedExpression);
         }
 
         foreach (var check in table.Checks)
         {
             mayRead = c => !c.IsComputed && (check.Column is null || model.Names.Compare(c.Name, check.Column) == NameMatch.Same) && IsChecked(c);
             if (!Expressions.IsAccepted(check.Expression) || !HasOneCollation(check.Expression) || !AcceptedExpressions.NestsFewEnough(check.Expression))
-                return "a CHECK";
+                yield return ("a CHECK", check.Expression);
         }
 
         mayRead = _ => false;
-        return Defaults.FirstOrDefault(d => !IsAcceptedDefault(d) || !AcceptedExpressions.NestsFewEnough(d.Expression)) is { } refused ? $"the DEFAULT of {refused.Column}" : null;
+        foreach (var given in Defaults)
+        {
+            var isAccepted = alone && types.Of(table, table.Column(given.Column)) is { Type.Family: TypeFamily.RowVersion or TypeFamily.Vector } ? Expressions.IsAccepted(given.Expression) : IsAcceptedDefault(given);
+            if (!isAccepted || !AcceptedExpressions.NestsFewEnough(given.Expression))
+                yield return ($"the DEFAULT of {given.Column}", given.Expression);
+        }
     }
 
     /// <inheritdoc/>
@@ -60,7 +71,12 @@ internal sealed class AcceptedDefinitions(OperandTypes types, DatabaseModel mode
     /// </summary>
     private bool MayName(Column column) => table is Table || types.Of(table, column) is { Type.Family: not TypeFamily.Clr };
 
-    private IReadOnlyList<ColumnDefault> Defaults => table is TableType type ? type.Defaults : ((Table)table).Defaults;
+    private IReadOnlyList<ColumnDefault> Defaults => table switch
+    {
+        Table permanent => permanent.Defaults,
+        TableType type => type.Defaults,
+        _ => [.. table.Columns.SelectMany(c => c.Default is { } value ? [new ColumnDefault(c.Name, value)] : Array.Empty<ColumnDefault>())],
+    };
 
     private bool IsAcceptedDefault(ColumnDefault given)
     {

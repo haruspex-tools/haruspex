@@ -9,7 +9,7 @@ is one value for the whole query (`Cardinality.IsOneValue`). Under `AUTO` the qu
 row on its own (`Cardinality.IsOneRow`): its key is fixed whatever the other sources are, or it is a relation of one row that no `APPLY` reads, and
 it isn't an outer join's optional side.
 
-Two more facts serve this count alone, so that neither can reach a claim:
+Two more facts come into this count. The first serves it alone, and a claim takes the second more strictly:
 
 - **Keys that pass out of a name** (`Row.CommittedKeys`, `Cardinality.KeysOut`), for a derived table, CTE, view or inline function that may return many rows. One kind is
   a key of one of its sources, when taking that source as one row leaves one row at most of every other. The other is the columns of a plain `GROUP BY`. Each column has to be selected
@@ -18,6 +18,7 @@ Two more facts serve this count alone, so that neither can reach a claim:
 - **How many rows a body's own table holds** (`HeldRows`), on `KnownTable` for a temporary table and in `FlowState.Inserted` for a table variable. It is none when the body creates it, one at
   most after one `INSERT` of one row, and any number after a second, a loop or a write that isn't counted. It never goes down, since a `ROLLBACK` brings deleted rows back
   (observed: `Rows_a_rollback_brings_back_are_beside_the_ones_inserted_after_it`). A trigger that the source doesn't have may insert into any `#table`.
+  One filled by a lookup that a scan may repeat is one row here and any number to a claim ([decision 0262](decisions/0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md)).
 
 In this count, what an `APPLY` reads fixes nothing until each source it names to its left is one row (`Cardinality.ReadBy`): its key, or the one row its query gives, holds for one row of theirs. A column it hands
 back would otherwise fix the source it came from (observed: `A_key_or_a_row_that_an_apply_reads_is_one_for_each_outer_row_only`). A source is

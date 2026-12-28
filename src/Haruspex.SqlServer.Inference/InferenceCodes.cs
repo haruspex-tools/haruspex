@@ -63,7 +63,7 @@ public static class InferenceCodes
     public static DiagnosticCode DeclaredJsonChanged { get; } = new(2108, DiagnosticSeverity.Warning, "A declared JSON parameter the procedure changes");
 
     /// <summary>
-    /// A view, function, procedure or trigger of the project that SQL Server surely refuses to create, with the error it gives and
+    /// A view, function, procedure, trigger, table, type or sequence of the project that SQL Server surely refuses to create, with the error it gives and
     /// what creates it instead (<see cref="RefusedObjects"/>). Reported whether or not anything reads it; what reads it is unknown.
     /// </summary>
     public static DiagnosticCode RefusedObject { get; } = new(2109, DiagnosticSeverity.Warning, "An object SQL Server refuses to create");
@@ -86,6 +86,12 @@ public static class InferenceCodes
     /// it is claimed as any number of rows. A note, since nothing in the SQL is wrong.
     /// </summary>
     public static DiagnosticCode RepeatedRow { get; } = new(2112, DiagnosticSeverity.Note, "A result whose row a scan may return twice");
+
+    /// <summary>
+    /// A statement that fails whenever it runs, in a module the server creates (<see cref="FailingStatements"/>), such as a temporary table made with a column twice. A path that meets it returns
+    /// nothing, so a procedure whose every path does lists no result set, and the message says why.
+    /// </summary>
+    public static DiagnosticCode FailingStatement { get; } = new(2113, DiagnosticSeverity.Warning, "A statement that fails whenever it runs");
 
     /// <summary>An unknown for <see cref="IrUnknownReason.UnsupportedStatement"/>.</summary>
     public static DiagnosticCode UnsupportedStatement { get; } = Unknown(2001, "A statement that isn't modelled yet");

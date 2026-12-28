@@ -77,9 +77,9 @@ public static class ModuleReader
         {
             Options = new(
                 definition.ViewOptions.Any(o => o.OptionKind == ViewOptionKind.SchemaBinding),
-                definition.WithCheckOption
-                    || definition.IsMaterialized // cspell:disable-line (ScriptDom's name)
-                    || definition.ViewOptions.Any(o => o.OptionKind != ViewOptionKind.SchemaBinding)),
+                definition.IsMaterialized // cspell:disable-line (ScriptDom's name)
+                    || definition.ViewOptions.Any(o => o.OptionKind != ViewOptionKind.SchemaBinding),
+                definition.WithCheckOption),
         };
     }
 

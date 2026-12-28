@@ -31,12 +31,14 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="collations">The check that is given each expression, set operation and <c>VALUES</c> list, for the collations that meet in it.</param>
 /// <param name="reads">What notes the columns read, for the checks of a whole clause.</param>
 /// <param name="collation">How the database compares names.</param>
+/// <param name="tables">What refuses a table for more than its expressions.</param>
 /// <param name="checks">The other checks.</param>
-internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, CollationRefusals collations, ColumnReads reads, NameComparison collation, IReadOnlyList<ICreateCheck> checks)
+internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, WrittenColumns stored, ConversionRefusals conversions, ComparedRefusals compared, ClauseRefusals clauses, GroupRefusals groups, DocumentRefusals documents, CollationRefusals collations, ColumnReads reads, NameComparison collation, DefinitionRefusals tables, IReadOnlyList<ICreateCheck> checks)
 {
     private readonly List<PlacedRefusal> found = [];
     private readonly HashSet<TSqlFragment> unread = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<TSqlFragment> skipped = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<TSqlFragment> outputs = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// The clauses of the <c>SET</c>s and the <c>OUTPUT INTO</c>s gone through that the server may not read, since their write is through what may not take it
@@ -49,6 +51,9 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     /// table or document the server refuses may still refuse the module or fail the call, so its results aren't claimed.
     /// </summary>
     public IReadOnlySet<TSqlFragment> Skipped => skipped;
+
+    /// <summary>The <c>OUTPUT</c>s, without <c>INTO</c>, that the server may not read, as it may not those of <see cref="Unread"/>.</summary>
+    public IReadOnlySet<TSqlFragment> UnreadOutputs => outputs;
 
     /// <summary>What the checks find in a view's or inline function's query.</summary>
     /// <param name="select">The query.</param>
@@ -66,15 +71,15 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     public IReadOnlyList<PlacedRefusal> Of(DeclaredTable returned, IReadOnlyList<Parameter> parameters)
     {
         var after = parameters.Select(p => p.Default is { } value ? value.StartOffset + value.FragmentLength : 0).DefaultIfEmpty(0).Max();
-        clauses.Declared($"the table {returned.Name} it returns", [.. returned.Columns.Select(c => c.Name)], collation, new StatementList(), after, found);
-        return Of(returned);
+        Definition(returned, new StatementList(), after);
+        return Ordered();
     }
 
     /// <summary>What the checks find in a table's computed columns, <c>CHECK</c>s and <c>DEFAULT</c>s.</summary>
     /// <param name="table">A table, or the one a function returns.</param>
     public IReadOnlyList<PlacedRefusal> Of(ITable table)
     {
-        Definition(table);
+        Definition(table, new StatementList(), 0);
         return Ordered();
     }
 
@@ -139,10 +144,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 Statement(select, names);
                 break;
             case DeclareTableVariableStatement declare:
-                if (StatementNames.TableVariable(declare) is var (variable, columns))
-                    clauses.Declared($"the table variable {variable}", columns, NameComparison.Server, declare, declare.StartOffset, found);
                 if (Binder.DeclaredBy(declare, names) is { } declared)
-                    Definition(declared);
+                    Definition(declared, declare, declare.StartOffset);
                 break;
             case PrintStatement or ReturnStatement:
                 Expressions(names, statement);
@@ -184,14 +187,18 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     }
 
     /// <summary>
-    /// The first refusal among the expressions a table's definition holds, read over the table's own row: the server checks its computed
-    /// columns before the rest (observed: <c>RefusedOperatorObservationTests</c>).
+    /// The first refusal of a table's definition (<see cref="RefusedTable"/>), whose expressions are read over the table's own row: the server checks its
+    /// computed columns before the rest (observed: <c>RefusedOperatorObservationTests</c>).
     /// </summary>
-    private void Definition(ITable table)
+    /// <param name="table">The table.</param>
+    /// <param name="at">Its declaration; for one that isn't in a body, a fragment that is nowhere in it.</param>
+    /// <param name="offset">Where it is checked for what its expressions don't say.</param>
+    private void Definition(ITable table, TSqlFragment at, int offset)
     {
         SourceTarget? target = table switch
         {
             Table permanent => new TableTarget(permanent),
+            TableType type => new RelationTarget(new TableVariable(type.As("@type"))),
             DeclaredTable declared => new RelationTarget(new TableVariable(declared)),
             _ => null,
         };
@@ -201,10 +208,11 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         var before = found.ToList();
         found.Clear();
         Expressions(row, [.. table.Columns.Select(c => c.ComputedExpression)]);
-        if (found.Count == 0)
+        var ofComputed = found.Count > 0;
+        if (!ofComputed)
         {
             // A body's own table has its columns' defaults on them, and a table of the schema has them beside.
-            List<ColumnDefault> defaults = [.. (table as Table)?.Defaults ?? []];
+            List<ColumnDefault> defaults = [.. (table as Table)?.Defaults ?? (table as TableType)?.Defaults ?? []];
             foreach (var column in table.Columns)
             {
                 if (column.Default is { } value)
@@ -217,10 +225,11 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         }
 
         var first = Ordered().FirstOrDefault();
+        var refused = found.Select(f => f.At.StartOffset).ToList();
         found.Clear();
         found.AddRange(before);
-        if (first is not null)
-            found.Add(first);
+        if (tables.First(table, at is DeclareTableVariableStatement, first, ofComputed, refused) is { } why)
+            found.Add(first is not null && why.Why == first.Why.Why ? first with { Why = why } : new PlacedRefusal(at, offset, why));
     }
 
     private void Insert(InsertSpecification insert, NameEnvironment names)
@@ -311,9 +320,10 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         Output(merge, null, null, names);
     }
 
-    private void Assignments(IList<SetClause> clauses, QueryScope bound, TableReference target, FromClause? from, DataModificationSpecification write, bool known = true)
+    private void Assignments(IList<SetClause> clauses, QueryScope bound, TableReference target, FromClause? from, DataModificationSpecification write, bool followed = true)
     {
-        var scope = new CreateScope(bound, binder, types, binder.WrittenTable(target, from, bound.Names));
+        var known = DmlTarget.KnownAs(write, collation);
+        var scope = new CreateScope(bound, binder, types, binder.WrittenTable(target, from, bound.Names), known, collation);
         var visitor = new Nodes(this, scope);
         foreach (var clause in clauses)
         {
@@ -323,8 +333,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 conversions.Variable(set, scope, write as MergeSpecification, found);
         }
 
-        if (known)
-            conversions.Stored(clauses, stored.Of(target, from, [.. ConversionRefusals.Setting(clauses).Select(c => c.Column)], bound.Names, binder), scope, write, found);
+        if (followed)
+            conversions.Stored(clauses, stored.Of(target, from, [.. ConversionRefusals.Setting(clauses).Select(c => c.Column)], bound.Names, binder, known), scope, write, found);
     }
 
     /// <summary>
@@ -350,6 +360,8 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         {
             if (write.OutputIntoClause is { } unheeded)
                 unread.Add(unheeded);
+            if (write.OutputClause is { } output)
+                outputs.Add(output);
             return;
         }
 
@@ -362,7 +374,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
                 var query = binder.BindOutput(write, clause, list, from, where, names, columns, columns, written).Query;
                 Expressions(query.Scope, [.. list]);
                 if (clause is OutputIntoClause into)
-                    conversions.Stored(into, types.Given(query, binder), WrittenColumns.OfOutput(into, names, binder), into.IntoTableColumns, "the OUTPUT's value", null, found);
+                    conversions.Stored(into, types.Given(query, binder), stored.OfOutput(into, names, binder), into.IntoTableColumns, "the OUTPUT's value", null, found);
             }
         }
     }
@@ -561,7 +573,7 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
         collations.Check(node, scope.Bound, found);
     }
 
-    private CreateScope At(QueryScope bound) => new(bound, binder, types, null);
+    private CreateScope At(QueryScope bound) => new(bound, binder, types, null, null, collation);
 
     /// <summary>Gives the checks each node in one scope; a subquery is bound in a scope of its own, inside this one.</summary>
     private sealed class Nodes(ExpressionsAtCreate pass, CreateScope scope) : TSqlFragmentVisitor

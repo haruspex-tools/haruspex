@@ -215,7 +215,8 @@ examples of what 0.1.0 does, not all of it:
   - **A `vector(n)` that `OPENJSON … WITH` read from a document of the type `json`,** kept in a variable, a temporary table or an `OUTPUT` parameter, was
     claimed to hold n numbers, and SQL Server may give an empty array, or one of another length. It is unknown now. So is a vector that came from anything haruspex doesn't
     follow, such as a column `SELECT … INTO` made or an `OUTPUT` parameter of a procedure outside the project, and an `OUTPUT` parameter whose own procedure isn't followed to
-    its end, or a multi-statement function's column where its body isn't, as an encrypted one's isn't. A procedure with such an `OUTPUT` parameter has no function, or leaves the parameter out where it has a default ([HAR5206](diagnostics/HAR5206.md)). Read the document
+    its end, or a multi-statement function's column where its body isn't, as an encrypted one's isn't. So is `inserted.v` in the `OUTPUT` of a
+    statement that stores such a vector in the column `v`. A procedure with such an `OUTPUT` parameter has no function, or leaves the parameter out where it has a default ([HAR5206](diagnostics/HAR5206.md)). Read the document
     as text, `OPENJSON(CAST(@p AS nvarchar(max)))`, or convert the vector's own JSON, `CAST(JSON_QUERY(@p, '$.x') AS vector(3))`: both are checked, and both are typed
     ([decision 0184](decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md)).
   - **A `json` parameter of an inline function,** put inside other JSON there, as in `SELECT @doc AS doc FOR JSON PATH`, was a string that holds JSON, and SQL Server writes
@@ -246,6 +247,8 @@ examples of what 0.1.0 does, not all of it:
     can't promise a caller without `UNMASK`: a `char(20)` parameter's fixed length, or JSON that holds it. They claim no more than the mask now, with the same
     exception, and so does the name column of an `UNPIVOT` that lists a masked column, which was one of the listed names.
   - **A number written to a temporary table's or a table variable's column whose `CHECK` gives a range.** The type claimed only the range of the other rows written there.
+  - **What a temporary table holds after `ALTER TABLE #a SWITCH TO #t`** in the procedure, one it calls or a trigger. The columns of `#t` were claimed to hold only what
+    was inserted there, such as always `1`, and not the rows that came from `#a`. They are unknown now. Write `INSERT #t SELECT … FROM #a` instead to have them typed.
   - **A view, a function, a procedure or a trigger that a script changes in a string it runs,** as `EXEC ('ALTER VIEW dbo.stock …')` does, **and a name that a script gives to an object of another
     kind,** by `DROP VIEW dbo.stock` and then `CREATE SYNONYM dbo.stock`. What reads it is unknown now. Keep one definition of each name in the folder.
   - **A name written without a schema that a script makes or drops in the procedure's own schema.** Where `arch.load` reads `stock`, a script's `DROP SYNONYM arch.stock` leaves the name to `dbo.stock`. What reads it is
@@ -267,6 +270,14 @@ examples of what 0.1.0 does, not all of it:
   - **A row an existence guard found, read again** `FOR SYSTEM_TIME AS OF`, with `TABLESAMPLE` or with `READPAST`, may not be there.
   - **The JSON in a column of a CTE that is read by its name with `FORCESCAN`, `NOLOCK` or another hint that scans or reads uncommitted.** A `FOR JSON` subquery there that looks a row up by a key may give it
     twice, and its array is no longer held to one item. Put the hint on the tables that need it to keep the claim for the others.
+  - **A scalar function called with its database's name**, `Ledger.dbo.f(p.code)`, may look a row up by a scan, so a query that calls one may have any
+    number of rows ([decision 0242](decisions/0242-a-scan-can-repeat-or-miss-a-row.md)). It may also be a CLR function or aggregate, so a filter may not
+    prove a value beside it to be never null.
+  - **A T-SQL function that calls a function the source doesn't hold**, or reads such a view or table, missing or in another database, may reach a CLR function, so a filter no longer proves its value never
+    null. The reason `computed-again` names what to add; adding a reference to its database is enough only for a table
+    ([decision 0150](decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md)).
+  - **A value computed from a view, table or function the source doesn't hold**, read straight from it, is no longer proved never null by a filter either, as in
+    `SELECT x.v FROM (SELECT CASE WHEN r.g = 1 THEN 1 END AS v FROM Ledger.dbo.rates AS r) AS x WHERE x.v IS NOT NULL`. `ISNULL(x.v, 0)` keeps its claim.
   - **`QUOTENAME` of a string column or parameter** may be null, for text that holds the character U+0000, **and so is `STR` with a length of 0.**
   - **A string literal over 8,000 bytes** (over 4,000 characters for `N'…'`) was as long as itself. The server makes it `max`, so what was built from it was
     refused as too long, or was held to the literal cut short. It has no most length now, and `LEN`, `DATALENGTH`, `CHARINDEX` and
@@ -340,6 +351,10 @@ examples of what 0.1.0 does, not all of it:
 - **A query over a CTE that gives one row at most**, such as one of a lookup by a whole key or of an aggregate, is known to, as the same query over a derived table was. The function still returns an
   array, and the Zod and Valibot modules refuse one of two rows, so a test double that gives more must give one. Where the CTE always has its row, a scalar subquery over it, a variable set from it or
   a `FOR JSON` result of it is no longer typed as null for want of a row.
+- **A read of a temporary table or a table variable that one statement filled with one row at most**, such as one row of `VALUES`, an aggregate or a lookup by a whole key, is known to give one row
+  at most. The function still returns an array, and the Zod and Valibot modules refuse one of two rows, so a test double that gives more must give one. `NOLOCK` and `READ UNCOMMITTED` no longer take a
+  temporary table's or a table variable's keys away either. A join from such a table by another table's key
+  gets the note [HAR2112](diagnostics/HAR2112.md), since a scan is all that keeps it from one row ([decision 0262](decisions/0262-a-body-s-own-table-filled-once-with-one-row-has-one-at-most.md)).
 - **A procedure is executed by its name with every part bracketed**, `request.execute('[sales].[get_order]')`, so a procedure whose name
   holds a space, a quote, a hyphen or a semicolon can be called, where the driver refused every call. A test double that matches the name
   it is given sees the brackets ([decision 0222](decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md)).
@@ -414,6 +429,9 @@ examples of what 0.1.0 does, not all of it:
   declared under the name it is given. Before, both were claimed from their `CREATE`, which was wrong once the script had run. Write the change into
   the `CREATE`. Where the old name is in a variable, everything in the project is unknown: write it as a literal
   ([decision 0255](decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
+- **An object that a script defines in a transaction** is unknown where nothing shows that the script commits it, as where the `COMMIT` is missing or is under a variable. Before, it was
+  claimed from the script, though SQL Server rolls back what is open when the script's connection ends. A mask that `DROP MASKED` takes away in such a transaction stays. End the
+  transaction with a `COMMIT` ([HAR2003](diagnostics/HAR2003.md), [decision 0264](decisions/0264-a-definition-counts-only-where-it-is-surely-committed.md)).
 - **The parameters of a procedure that a script renames, moves, drops or alters after its `CREATE`** have no type, as its results already had none
   where another script altered it. The schemas take any value for them, and the function sends one as the type the driver picks for it. Before, both
   had the type in the `CREATE`, so a longer string could be cut with no error. Where such a procedure has an `OUTPUT` parameter without a default, it has no
@@ -462,6 +480,18 @@ examples of what 0.1.0 does, not all of it:
   accented letter in a comment is enough. One run names every such file, and the error's page says how to convert many at once
   ([HAR1020](diagnostics/HAR1020.md), [decision 0244](decisions/0244-a-file-of-sql-is-decoded-strictly.md)). A file that holds a NUL character is refused
   too, and so is a DACPAC whose deployment script is in another encoding ([HAR1005](diagnostics/HAR1005.md)).
+- **A procedure whose `UPDATE` or `MERGE` sets a property of a column**, such as `SET g.STSrid = 1, h.STSrid = 2` on two `geometry` columns, was taken to set one column twice, which SQL Server
+  refuses. It listed no result sets, or had unknown ones, and now has the ones it returns. The other way round, one that does set a column twice, by its property (`SET g = NULL, g.STSrid = 2`) or by `.WRITE` or
+  `.modify` beside another write of it, had results though no call of it succeeds. Now they are unknown, or for a temporary table the paths
+  through that write list none. A list that also holds a name the server refuses for another reason, such as `SET a = 1, a = 2, n.b = 1` where `n` is no source, isn't checked any more, so its procedure has results
+  again, though SQL Server still refuses it. `check` reports each such procedure once, until `generate` is run, and keeps failing where the results are unknown until the `SET` is put right
+  ([decision 0227](decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)).
+- **A statement that fails whenever it runs**, such as `CREATE TABLE #d (a int, a int)` in a procedure, is warned of, with the error and which calls fail. Nothing generated changes, and neither does
+  an exit code ([HAR2113](diagnostics/HAR2113.md)).
+- **A variable set beside a column of a type that never fits it**, `UPDATE … SET @v = c = e` where one of the two is `json`, `vector`, `xml`, `sql_variant` or a CLR type and the other isn't, or where both are vectors
+  of different lengths, was not seen to be refused. For a table variable or a permanent table, SQL Server doesn't create the module, so its results are unknown now
+  ([HAR2109](diagnostics/HAR2109.md)). For a temporary table, a call that reaches the write fails, so what follows it isn't listed any more ([HAR2113](diagnostics/HAR2113.md)). Declare the variable with the column's
+  type ([decision 0227](decisions/0227-a-compound-assignment-to-a-column-is-its-operation-stored-in-the-column.md)).
 - **What follows `GO` on its line** must be a count, a comment or nothing. `GO x`, and in a folder `GO SELECT 1`, were accepted, a name after `GO` as a call of a procedure in the next batch, and are an error now, as
   both versions of `sqlcmd` report one. Move what follows to the next line. `GO;` is a separator as before, but in a folder's script it is an error in the few places where `sqlcmd` would have the server read `GO` as a name and
   deploy something else, such as after `SELECT 1` at the end of a procedure. Delete the `;`. `GO 0` is an error too, since one version runs the batch and the other doesn't. `GO 2`, which stopped the run, is read

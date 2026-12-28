@@ -456,13 +456,17 @@ to check it where a query can.
 - **Every script deploys without an error**
   ([decision 0080](docs/decisions/0080-the-last-definition-in-a-script-stands.md)). A statement the server refuses leaves the
   definition that stood before it, and haruspex describes the one in the script. The same goes for a `CREATE` that a script skips by a `RETURN` or a
-  `GOTO`, or rolls back. A database that already has a procedure or a trigger the script creates may run it before that `CREATE` fails, and it may
+  `GOTO`. A database that already has a procedure or a trigger the script creates may run it before that `CREATE` fails, and it may
   undo a key the script adds. A script's guard, a `SET NOEXEC ON` under an `IF` or in a `CATCH`, is
   assumed not to have stopped it: a database where it did wasn't deployed whole. A `RETURN`, `GOTO` or `THROW` under an `IF` counts all the same, and
   the keys the script adds after it in its batch are not claimed.
+- **Each script runs on a connection of its own**, as `sqlcmd` runs one file. A transaction that a script leaves open is then rolled back where the script ends, so what it defined
+  there is unknown ([decision 0264](docs/decisions/0264-a-definition-counts-only-where-it-is-surely-committed.md)). Where every script runs on one connection, a later script may commit it, and a script that leaves one open takes the
+  definitions of those after it with it. The same happens to what a script defines after it runs a procedure inside `TRY`, or fires a trigger, that leaves a transaction open: haruspex doesn't follow that.
 - **DDL built at run time keeps the project's definitions true.** What the project's code does to its definitions counts wherever it
   is written: a body, a query file, a script, and dynamic SQL written as literals, the commands of `sp_MSforeachtable` included. A
-  `DROP`, `CREATE`, `sp_rename` or `NOCHECK` in a string built when the procedure runs has no text to read, so haruspex assumes it changes nothing a claim rests on.
+  `DROP`, `CREATE`, `sp_rename` or `NOCHECK` in a string built when the procedure or the script runs has no text to read, so haruspex assumes it changes nothing a claim rests on. Nor does it look for a
+  `ROLLBACK` or a `BEGIN TRAN` in such a string, which may take back a key or a definition that the script made before it.
   It assumes the same of a string that is a SQLCMD variable alone, `EXEC ('$(Command)')`
   ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). The same goes for a body's
   `sp_rename` whose old name is in a variable ([decision 0255](docs/decisions/0255-what-a-script-renames-is-doubted-not-followed.md)). A test framework that fakes
@@ -540,6 +544,8 @@ to check it where a query can.
 - **No caller reads uncommitted data.** A `NOLOCK` hint, or a level the procedure sets itself, is seen, and drops the claims that
   rest on a key or a `CHECK`; the level a caller sets is not
   ([decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md)).
+- **No other batch on the same connection writes a query file's temporary table while the file runs.** With MARS (multiple active result sets) on, two batches can run at once
+  in one session and share its `#t`, so what is claimed of its columns and of how many rows it has could be untrue. The generated functions don't turn it on.
 - **The caller's session sends each result whole, and no other.** `SET TEXTSIZE 10` cuts a `varchar(max)` value, or JSON in a column,
   to 10 bytes without an error. `SET FMTONLY ON` sends every result with no rows, even one of exactly one row, and `SET NOEXEC ON`
   sends none at all. `SET STATISTICS XML ON` adds a result set, the plan, after each query's own.
@@ -571,7 +577,8 @@ to check it where a query can.
   `SELECT OBJECT_NAME(parent_id), name FROM sys.triggers WHERE is_instead_of_trigger = 1` lists each with its table.
 - **A stored `vector(n)` was written by something that checks its length.** Text, `json` and a parameter are checked on the way in. One read isn't:
   `OPENJSON(@p) WITH (x vector(2) '$.x')`, where `@p` is of the type `json`, may give an array of another length than 2, which SQL Server then
-  stores in a `vector(2)` column, and the generated schema refuses the row. That read itself is unknown, but nothing tells which stored rows came from it. To avoid it, read
+  stores in a `vector(2)` column, and the generated schema refuses the row. That read itself is unknown, and so is the `OUTPUT inserted` of the statement that stores
+  what it gave. But haruspex doesn't follow a stored value to a later read, even one in the same procedure. To avoid it, read
   the document as text, `OPENJSON(CAST(@p AS nvarchar(max)))`, which checks it
   ([decision 0184](docs/decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md)).
 - **No query reads 2^63 rows**, which is why a `SUM` of a decimal of at most 19 digits is claimed never to overflow

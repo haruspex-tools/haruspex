@@ -186,7 +186,7 @@ internal sealed partial class Cardinality
 
         /// <summary>What a scalar function's call looks up by: what it is given, where its body looks a row up by a parameter alone.</summary>
         private KeyedBy Repeats(FunctionCall call, Nested within) =>
-            cardinality.LookedUpBy(call, statement) is var by && by != KeyedBy.Variable
+            cardinality.LookedUpBy(call, statement, within.Scope) is var by && by != KeyedBy.Variable
                 ? by
                 : call.Parameters.Select(p => Level(p, within, of: null) ?? KeyedBy.Nothing).DefaultIfEmpty(KeyedBy.Nothing).Max();
 
@@ -551,7 +551,7 @@ internal sealed partial class Cardinality
 
         public override void Visit(FunctionCall node)
         {
-            if (current is { Reading: not Reading.One } within && cardinality.LookedUpBy(node, statement) != KeyedBy.Nothing)
+            if (current is { Reading: not Reading.One } within && cardinality.LookedUpBy(node, statement, within.Scope) != KeyedBy.Nothing)
                 calls.Add((node, within));
         }
 

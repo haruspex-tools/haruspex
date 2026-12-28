@@ -7,6 +7,9 @@ namespaces this record guards, names are compared as the collation compares them
 case finds only for ASCII names under a collation that doesn't compare them by more than case, and only once a name's trailing
 spaces are dropped.
 
+**Superseded in part** by [decision 0265](0265-a-name-that-may-be-another-s-in-another-case-is-unknown.md) (28 Dec 2026): a reference in
+another case than its name isn't always refused where names are compared by case. It may be another name of the namespace, one that differs from it by an accent too.
+
 **Decision.** Two names in one namespace that differ only in case are an error (HAR1022), which stops the run. The namespaces
 are a table's and a table type's columns, a schema's objects, and in each procedure, function, trigger and query file its
 parameters and variables, its temporary tables, and the columns of each table it declares or creates. Two objects of one kind

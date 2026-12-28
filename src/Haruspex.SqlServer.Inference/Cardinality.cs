@@ -252,10 +252,11 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder, Su
         foreach (var source in scope.Bound.Sources)
         {
             // For the warning alone, a lookup AS OF by a whole key is one row, though a race may repeat it: advice to compare a key would be no use.
-            if ((committed ? source.HasVersions || read.Versions : MayBeHistory(source)) || (!committed && (source.Uncommitted || readUncommitted)) || (claimed && IsScanned(source, scope)))
+            if ((committed ? source.HasVersions || read.Versions : MayBeHistory(source)) || (!committed && !source.IsTheSessionsOwn && (source.Uncommitted || readUncommitted)) || (claimed && IsScanned(source, scope)))
             {
                 // Read uncommitted (a NOLOCK or READUNCOMMITTED hint, or the procedure's isolation level), a scan can return a
-                // row twice, so no key holds either; the same rule as history.
+                // row twice, so no key holds either; the same rule as history. A body's own table isn't written by any other session, so
+                // it is read as at any level (observed: A_read_at_any_level_gives_the_one_row).
                 // History rows repeat every key, and AS OF may give a row twice by one too (MayBeHistory). A view was read as its
                 // reader reads it, so the rows it has under FOR SYSTEM_TIME stand: a TOP (1) bounds them and a key in its WHERE
                 // doesn't. Read uncommitted, only one of exactly one row (an ungrouped aggregate, no FROM) stays so.

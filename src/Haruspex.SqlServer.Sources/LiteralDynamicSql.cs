@@ -87,7 +87,7 @@ internal static partial class LiteralDynamicSql
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var token in new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(reader, out _))
         {
-            if (token.TokenType == TSqlTokenType.Identifier)
+            if (token.TokenType is TSqlTokenType.Identifier or TSqlTokenType.Variable)
             {
                 names.Add(token.Text);
             }

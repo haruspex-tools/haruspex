@@ -79,6 +79,7 @@ public partial class ColumnNotFoundTests
     [InlineData("procedure shop.p", "shop.wide", "CREATE PROCEDURE shop.p AS SELECT id FROM shop.orders WHERE missing = 1 AND CAST(id AS shop.wide) = '1';")]
     [InlineData("procedure shop.p", "shop.pairs", "CREATE PROCEDURE shop.p @t shop.pairs READONLY AS SELECT id FROM shop.orders WHERE missing = 1;")]
     [InlineData("function shop.f", "shop.wide", "CREATE FUNCTION shop.f (@w shop.wide) RETURNS TABLE AS RETURN SELECT id FROM shop.orders WHERE missing = 1;\nGO\nCREATE PROCEDURE shop.p AS SELECT id FROM shop.f('a');")]
+    [InlineData("function shop.f", "shop.wide", "CREATE FUNCTION shop.f () RETURNS @r TABLE (c shop.wide) AS BEGIN INSERT @r SELECT id FROM shop.orders WHERE missing = 1; RETURN; END;\nGO\nCREATE PROCEDURE shop.p AS SELECT c FROM shop.f();")]
     [InlineData("view shop.v", "shop.wide", "CREATE VIEW shop.v AS SELECT id FROM shop.orders WHERE missing = 1 AND CAST(id AS shop.wide) = '1';\nGO\nCREATE PROCEDURE shop.p AS SELECT id FROM shop.v;")]
     public void A_module_that_names_a_type_the_server_refuses_is_refused_for_the_column_or_for_that(string named, string type, string module) =>
         Assert.Equal(

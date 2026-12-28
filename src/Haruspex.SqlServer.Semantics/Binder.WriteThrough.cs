@@ -204,7 +204,7 @@ public sealed partial class Binder
             case DeleteSpecification:
                 return (null, "the server refuses a DELETE through a join (4405)");
             case UpdateSpecification update:
-                if (SetColumns(update.SetClauses, named) is { } set)
+                if (Names(update.SetClauses, named) is { } set)
                     return (null, set);
                 break;
             case InsertSpecification insert:
@@ -223,7 +223,7 @@ public sealed partial class Binder
                         case DeleteMergeAction:
                             return (null, "a MERGE's DELETE through a join removes the row of the join's first table, whatever its columns name, which is not modelled");
                         case UpdateMergeAction { SetClauses: var clauses }:
-                            if (SetColumns(clauses, named) is { } merged)
+                            if (Names(clauses, named) is { } merged)
                                 return (null, merged);
                             break;
                         case InsertMergeAction { Columns: { Count: > 0 } inserted }:
@@ -258,7 +258,7 @@ public sealed partial class Binder
         };
 
         // A SET's columns; a variable alone names none. A method's call on a column is not followed.
-        static string? SetColumns(IList<SetClause> clauses, List<Identifier> named)
+        string? Names(IList<SetClause> clauses, List<Identifier> named)
         {
             foreach (var clause in clauses)
             {
@@ -266,8 +266,8 @@ public sealed partial class Binder
                 {
                     case AssignmentSetClause { Column: null }:
                         break;
-                    case AssignmentSetClause { Column.MultiPartIdentifier.Identifiers: var parts }:
-                        named.Add(parts[^1]);
+                    case AssignmentSetClause { Column: { MultiPartIdentifier.Identifiers: var parts } column }:
+                        named.Add(SetColumns.OfProperty(column, DmlTarget.KnownAs(spec, Model.Names), [.. columns.Select(c => c.Name)], Model.Names) ?? parts[^1]);
                         break;
                     default:
                         return $"its SET has {FragmentText.OneLine(clause)}, which is not followed through a join";

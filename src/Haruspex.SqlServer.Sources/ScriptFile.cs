@@ -52,7 +52,8 @@ internal sealed record ScriptFile(string Path, string Relative, ScriptSettings S
     /// </summary>
     /// <param name="diagnostics">Where problems are added.</param>
     /// <param name="modules">Where the modules it may create are recorded when it doesn't parse, or can't be read.</param>
-    public ParsedScript? Parse(ICollection<Diagnostic> diagnostics, ModuleTransactions modules)
+    /// <param name="spellings">What the text is added to, as SQL Server receives it.</param>
+    public ParsedScript? Parse(ICollection<Diagnostic> diagnostics, ModuleTransactions modules, Spellings spellings)
     {
         if (!SourceText.TryRead(Path, out var text, out var fault))
         {
@@ -64,6 +65,7 @@ internal sealed record ScriptFile(string Path, string Relative, ScriptSettings S
         // What the server would receive from sqlcmd, which an install script written for it needs, parsed batch by batch with
         // QUOTED_IDENTIFIER as the script starts with it and as each SET in it leaves it, which decides whether "x" is a name.
         var received = SqlcmdVariables.Substitute(text);
+        spellings.Add(Relative, received);
         var script = ScriptParser.Parse(received, Relative, Settings.QuotedIdentifier, Use, diagnostics);
         if (script is null)
             modules.AddUnread(received);
