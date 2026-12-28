@@ -162,6 +162,7 @@ internal static class DeploymentScripts
     /// </summary>
     private static void Sent(string sent, string file, SchemaDeclarations into)
     {
+        into.Spellings.Add(file, sent);
         var parser = new TSql170Parser(initialQuotedIdentifiers: true);
         var refused = new List<Diagnostic>();
         IReadOnlyList<CountedBatch> counted = [];

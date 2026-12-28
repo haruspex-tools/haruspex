@@ -174,6 +174,7 @@ public sealed class DatabaseModel
             Sequences = Sequences,
             Schemas = Schemas,
             OtherNames = OtherNames,
+            NamesMade = NamesMade,
             Assemblies = Assemblies,
             DdlTriggers = DdlTriggers,
             NameChanges = NameChanges,
@@ -210,6 +211,12 @@ public sealed class DatabaseModel
     /// any other schema is created only where something else creates the schema first.
     /// </summary>
     public IReadOnlyList<CreatedSchema> Schemas { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = [];
+
+    /// <summary>
+    /// Every name that a statement of the source gives an object, a type or an XML schema collection, wherever the statement is, and where: a name the model holds nothing of may still be
+    /// one that another is taken for in another case (<see cref="NameComparison.MayMeet"/>). Empty where the collation ignores case.
+    /// </summary>
+    public IReadOnlyList<(NameSet Space, ObjectName Name, SourceLocation At)> NamesMade { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = [];
 
     /// <summary>
     /// The names the source takes for what the model doesn't hold: a constraint <c>ALTER TABLE</c> adds, in its table's schema, a rule, a queue or a
@@ -303,7 +310,36 @@ public sealed class DatabaseModel
     /// <param name="space">The set of names it is in.</param>
     /// <param name="name">The name, with its schema.</param>
     public NameChange? Replaced(NameSet space, ObjectName name) =>
-        NameChange.Replacing([.. NameChanges.Where(c => c.Space == space && c.MayName(name.Schema, name.Name, Names))]);
+        NameChange.Replacing([.. NameChanges.Where(c => c.Space == space && c.MayName(name.Schema, name.Name, Names))]) ?? Doubted(space, name);
+
+    /// <summary>
+    /// Why a name that isn't written as an object's is, but as one's in another case, may mean another object (<see cref="Respelling"/>): a text the source doesn't hold, as another
+    /// database's isn't, may write it. Null where only the one can be meant, as in every namespace without such a pair.
+    /// </summary>
+    private NameChange? Doubted(NameSet space, ObjectName name)
+    {
+        meeting ??= new[] { NameSet.Objects, NameSet.Types, NameSet.XmlSchemaCollections }
+            .SelectMany(s => Names.Meeting(Named(s), n => [n.Name.Schema, n.Name.Name]).SelectMany(p => new[] { (s, p.One, p.Other), (s, One: p.Other, Other: p.One) }))
+            .ToLookup(p => (p.s, p.One.Name), p => (One: p.One.Name, Other: p.Other.Name, p.Other.At));
+        return meeting[(space, name)].Where(p => !p.One.IsWritten(name)).Select(p => new NameChange(space, name.Schema, name.Name, true, "", p.At)
+        {
+            Respelling = new Respelling(name.ToString(), p.One.ToString(), p.Other.ToString(), Names.Describe, null),
+        }).FirstOrDefault();
+    }
+
+    private ILookup<(NameSet Space, ObjectName Name), (ObjectName One, ObjectName Other, SourceLocation At)>? meeting;
+
+    /// <summary>The names the model holds in a set of names, and those that a statement of the source gives an object (<see cref="NamesMade"/>).</summary>
+    private List<(ObjectName Name, SourceLocation At)> Named(NameSet space)
+    {
+        IEnumerable<SchemaObject> held = space switch
+        {
+            NameSet.Objects => [.. Tables, .. Readable, .. Procedures, .. Sequences],
+            NameSet.Types => UserTypes,
+            NameSet.XmlSchemaCollections => XmlSchemaCollections,
+        };
+        return [.. held.Select(o => (o.Name, o.Span.Start)).Concat(NamesMade.Where(m => m.Space == space).Select(m => (m.Name, m.At))).DistinctBy(n => n.Name)];
+    }
 
     /// <summary>
     /// The other databases the source refers to and holds the schema of, by the name a three-part name in a body writes the

@@ -12,7 +12,8 @@ An object that a statement other than its definition may change, in a way harusp
 - an `sp_rename`, an `sp_changeobjectowner` or an `ALTER SCHEMA … TRANSFER`, in any script, of the object or a part of it, or that may give its name
   to another object;
 - one of those in a script that takes the name from a variable, which may be the name of any object;
-- a deployment script that names the object and can't be read.
+- a deployment script that names the object and can't be read;
+- a name written as neither of two objects was created, which the collation may take for either: `[Cafe]` beside `[cafe]` and `[Café]`.
 
 A procedure or a view that one script creates and then alters is read as that script leaves it ([decision 0080](../decisions/0080-the-last-definition-in-a-script-stands.md)).
 
@@ -25,6 +26,9 @@ The reason names the statement and its place.
 
 If a script renames or moves something, write the new name or schema into the object's `CREATE` and take the statement out of the project. A
 rename isn't followed, because one may fail and the script go on ([decision 0255](../decisions/0255-what-a-script-renames-is-doubted-not-followed.md)).
+
+If the reason says that a name is neither of two as created, write each name exactly as its `CREATE` does
+([decision 0265](../decisions/0265-a-name-that-may-be-another-s-in-another-case-is-unknown.md)).
 
 If every object of the project has this reason and it says that the statement *takes a name that isn't written as a literal*, that one line is the
 cause. Write the name in it as a literal, `EXEC sp_rename 'dbo.plant', 'plant_old'` for `EXEC sp_rename @old, @new`, and only what it names is

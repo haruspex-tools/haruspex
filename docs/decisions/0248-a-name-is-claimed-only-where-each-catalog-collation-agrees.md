@@ -60,6 +60,9 @@ A source seldom says which it is (observed with `Microsoft.Build.Sql` 1.0.0 and 
 - A write that names two columns of a table variable or a temporary table is refused, or taken to fail, only where the two are written
   alike. Two that differ in case or by an accent may be one to the server, so what the module returns is unknown for a table variable's.
 
+- Two names that aren't one may still be one after a change of case, `cafe` and `Café` for example. A name written as neither leaves both unknown
+  ([decision 0265](0265-a-name-that-may-be-another-s-in-another-case-is-unknown.md)).
+
 **Alternatives.**
 
 - *Take the database's own collation where nothing says.* It is what most databases have, and nothing would change for anyone. But the

@@ -353,7 +353,7 @@ public sealed partial class Binder
     /// <c>OUTPUT … INTO t (a, b)</c>), by its last part, ignoring case and trailing spaces; -1 for one the target doesn't have. A table's columns
     /// differ by more than case (reading refuses a pair that differs only in case, HAR1022, decision 0119), so this finds the one
     /// the collation can take the name for; under a collation that compares by case a list that names it in another case is
-    /// refused at CREATE (207), and claims nothing.
+    /// refused at CREATE (207), and claims nothing. One that would mean another column there leaves the table unknown (decision 0265).
     /// </summary>
     /// <param name="listed">The column list.</param>
     /// <param name="columns">The target's columns, in order.</param>

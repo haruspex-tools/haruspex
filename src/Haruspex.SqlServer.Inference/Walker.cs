@@ -251,7 +251,7 @@ internal sealed partial class Walker
         var refused = NotCreated(statements);
 
         // A caller's temporary table, or in a query file any name, spelt another way that may be it.
-        if (SharedSpelling.In(parameters, statements, context.Temps.Select(t => t.Key)) is { } shared)
+        if (SharedSpelling.In(parameters, statements, context.Temps.Select(t => t.Key), context.Temps.Select(t => t.Value).OfType<KnownTable>().SelectMany(t => t.Columns.Select(c => c.Name))) is { } shared)
             return new Walked(null, [], new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{shared.Why}, and {ResultSets} cannot be listed.", At(shared.At)), declaredUsed) { NotCreated = refused };
 
         var walked = Walk(statements.Statements, initial);

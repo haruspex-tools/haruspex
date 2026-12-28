@@ -22,6 +22,9 @@ internal sealed class SchemaDeclarations
     /// </summary>
     public NameComparison Names { get; init; } = NameComparison.Of(null, null);
 
+    /// <summary>The texts read, for a name that may be either of two declared ones.</summary>
+    public Spellings Spellings => field ??= new Spellings(Names);
+
     /// <summary>Problems found while reading: parse errors and objects defined twice.</summary>
     public List<Diagnostic> Diagnostics { get; } = [];
 
@@ -443,7 +446,10 @@ internal sealed class SchemaDeclarations
     public void ReadQueries(IEnumerable<QueryFile>? queries)
     {
         foreach (var query in queries ?? [])
+        {
+            Spellings.Add(query.Path, query.Text);
             WeakeningStatements.ReadQuery(query, this);
+        }
     }
 
     /// <summary>The model: each object's definition in effect, as the passes settle it, in the model's own order.</summary>
@@ -483,7 +489,9 @@ internal sealed class SchemaDeclarations
                 changed.TryAdd(table, why);
         }
 
-        Redefinition? Left(Module module) => deployed(module.Name) ?? named(module) ?? replaced.Object(module.Name) ?? moved.Of(module.Name);
+        var namesMade = NamesMade();
+        var (doubted, doubts) = Doubted(changed, namesMade);
+        Redefinition? Left(Module module) => doubted.GetValueOrDefault(module.Name) ?? deployed(module.Name) ?? named(module) ?? replaced.Object(module.Name) ?? moved.Of(module.Name);
         Redefinition? Renamed(View view) => ColumnRenames.FirstOrDefault(r => r.May(view.Name, ColumnRename.Columns(view), meant))?.Of(view.Name);
         var taken = meant.ByName([.. TakenAway.Distinct(StringComparer.Ordinal)], t => t.Length == 0 ? null : new ObjectName("dbo", t));
         bool IsTaken(string name) => taken(name).Any(t => t.Length == 0 || MayBe(t, name));
@@ -515,10 +523,64 @@ internal sealed class SchemaDeclarations
             OtherNames = [.. AddedConstraints, .. OtherNames],
             Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Any(n => MayBe(n, a.Name)) || IsReplaced(a) ? a with { Definition = null } : a)],
             DdlTriggers = DdlTriggers,
-            NameChanges = [.. names, .. Mistaken(lacking, meant)],
+            NameChanges = [.. names, .. Mistaken(lacking, meant), .. doubts],
             TriggersThroughVariable = [.. VariableNames.On(Triggers, [.. Tables.Keys, .. Views.Keys, .. made], Names)],
+            NamesMade = namesMade,
             UnreadScripts = [.. UnreadDeployments.Select(u => u.Script)],
         };
+    }
+
+    /// <summary>
+    /// What isn't known because a name is written that may be either of two (<see cref="Sources.Spellings"/>): each table, added to <paramref name="changed"/>, each module, and the names
+    /// themselves. <paramref name="made"/> are looked at too (<see cref="NamesMade"/>). An object counts where its own name, or that of one of its columns or parameters, is one of the two.
+    /// </summary>
+    private (Dictionary<ObjectName, Redefinition> Modules, List<NameChange> Names) Doubted(Dictionary<ObjectName, Redefinition> changed, List<(NameSet Space, ObjectName Name, SourceLocation At)> made)
+    {
+        if (Names.IgnoresCase)
+            return ([], []);
+        var objects = Spellings.Objects([.. Declared().Select(o => o.Name).Concat(MadeIn(NameSet.Objects)).Distinct()]);
+        foreach (var declared in Tables.Values)
+            Add(objects, declared.Name, declared.Columns);
+        foreach (var (name, parameters) in Procedures.Values.Select(p => (p.Name, p.Parameters)).Concat(Functions.Values.Select(f => (f.Name, f.Parameters))))
+        {
+            if (Spellings.Parts(name, [.. parameters.Select(p => p.Name)]) is { } respelling)
+                objects.TryAdd(name, respelling);
+        }
+
+        var types = Spellings.Objects([.. UserTypes.Keys.Concat(MadeIn(NameSet.Types)).Distinct()]);
+        foreach (var type in UserTypes.Values.OfType<TableType>())
+            Add(types, type.Name, type.Columns);
+        var collections = Spellings.Objects([.. XmlSchemaCollections.Keys.Concat(MadeIn(NameSet.XmlSchemaCollections)).Distinct()]);
+        foreach (var (table, change) in objects.Where(o => Tables.ContainsKey(o.Key)))
+            changed[table] = change;
+        return (objects, [.. Changes(NameSet.Objects, objects), .. Changes(NameSet.Types, types), .. Changes(NameSet.XmlSchemaCollections, collections)]);
+
+        void Add(Dictionary<ObjectName, Redefinition> into, ObjectName owner, IEnumerable<Column> columns)
+        {
+            if (Spellings.Parts(owner, [.. columns.Select(c => c.Name)]) is { } respelling)
+                into.TryAdd(owner, respelling);
+        }
+
+        IEnumerable<ObjectName> MadeIn(NameSet space) => made.Where(m => m.Space == space).Select(m => m.Name);
+
+        static IEnumerable<NameChange> Changes(NameSet space, Dictionary<ObjectName, Redefinition> found) =>
+            found.Select(f => new NameChange(space, f.Key.Schema, f.Key.Name, true, "", f.Value.At) { Respelling = f.Value.Respelling });
+    }
+
+    /// <summary>
+    /// Every name a statement gives an object, wherever it is: under a condition, in a string that is run, by <c>SELECT … INTO</c>. One the source doesn't declare may be the other of two
+    /// that may meet all the same. Written without a schema in a body, it may be of any. None where the collation ignores case, since no two meet there.
+    /// </summary>
+    private List<(NameSet Space, ObjectName Name, SourceLocation At)> NamesMade()
+    {
+        if (Names.IgnoresCase)
+            return [];
+        List<string> schemas = [.. Declared().Concat(UserTypes.Values).Concat(XmlSchemaCollections.Values).Select(o => o.Name.Schema).Append("dbo").Distinct(StringComparer.Ordinal)];
+        return
+        [
+            .. NamesWritten.Where(c => c is { Appears: true, Name: not null })
+                .SelectMany(c => (c.Schema is { } schema ? [schema] : schemas).Select(s => (c.Space, new ObjectName(s, c.Name ?? ""), c.At))).DistinctBy(m => (m.Space, m.Item2)),
+        ];
     }
 
     /// <summary>The change, known to be in the script that defines <paramref name="defined"/> where it is.</summary>

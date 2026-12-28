@@ -153,6 +153,11 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         if (model.UnreadScripts.FirstOrDefault(u => u.MayGiveNames && u.MayName(name, model.Names)) is { } giving)
             return $"may write what {giving.What} at {giving.At}, which can't be read, makes of the name {name}, whose triggers aren't known";
 
+        // A name that may be either of two leaves their triggers and the keys to them in doubt too
+        // (observed: NameClaimObservationTests, "a trigger on a table named as neither of two").
+        if (model.Replaced(NameSet.Objects, name) is { Respelling: { } respelling })
+            return $"writes {name}, whose triggers aren't known: {respelling.Why.TrimEnd('.')}";
+
         // Where a statement may put another object in the name's place, the write may fire the triggers of the one a rename or a move brings, or of what a
         // synonym made again stands for (observed: A_synonym_made_again_through_a_variable_is_written_through_to_its_new_table).
         // A name the project gives nothing is what a statement makes of it.

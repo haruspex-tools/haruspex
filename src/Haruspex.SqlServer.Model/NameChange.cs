@@ -52,9 +52,16 @@ public sealed record NameChange(
     public static NameChange? Replacing(IReadOnlyCollection<NameChange> named)
     {
         ArgumentNullException.ThrowIfNull(named);
-        return named.FirstOrDefault(c => c is { Move: not null, Timing: not RedefinitionTiming.AnyTime })
+        return named.FirstOrDefault(c => c.Respelling is not null)
+            ?? named.FirstOrDefault(c => c is { Move: not null, Timing: not RedefinitionTiming.AnyTime })
             ?? named.FirstOrDefault(c => c.Appears && named.Any(t => !t.Appears && (c.Name is not null || t.At != c.At)));
     }
+
+    /// <summary>
+    /// Where no statement changes the name, but some text writes it as neither this object's nor another's: which it means isn't known, so neither is what this one is. It is about
+    /// this object alone, by its name in any case.
+    /// </summary>
+    public Respelling? Respelling { get; init; }
 
     /// <summary>Whether a name it gives isn't written as a literal, so that it may be of any object, or leave one anywhere.</summary>
     public bool IsOfAny => Name is null || this is { Appears: true, Schema: null, Move: RedefiningStatement.ChangeOwner };
@@ -65,7 +72,7 @@ public sealed record NameChange(
     public bool MayName(string name, NameComparison names)
     {
         ArgumentNullException.ThrowIfNull(names);
-        return Name is null || names.Compare(Name, name) != NameMatch.Different;
+        return Name is null || (Respelling is null ? names.Compare(Name, name) != NameMatch.Different : NameComparison.Folds(Name, name));
     }
 
     /// <summary>
@@ -93,6 +100,7 @@ public sealed record NameChange(
     public bool MayName(string schema, string name, NameComparison names)
     {
         ArgumentNullException.ThrowIfNull(names);
-        return MayName(name, names) && (Schema is null || names.Compare(Schema, schema) != NameMatch.Different);
+        return MayName(name, names)
+            && (Schema is null || (Respelling is null ? names.Compare(Schema, schema) != NameMatch.Different : NameComparison.Folds(Schema, schema)));
     }
 }

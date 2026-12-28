@@ -275,7 +275,7 @@ public partial class RefusedObjectTests
     [InlineData("INSERT INTO @u (r\u00e9sum\u00e9, k, R\u00e9sum\u00e9) VALUES (1, 2, 3)", "the INSERT", "R\u00e9sum\u00e9")]
     public void Two_names_the_collation_may_take_for_one_leave_the_module_unknown_without_a_warning(string write, string what, string second = "resume")
     {
-        var (outcome, _) = InKind("procedure", "", $"DECLARE @u TABLE (k int, r\u00e9sum\u00e9 int, resume int); {write}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170);
+        var (outcome, _) = InKind("procedure", "", $"DECLARE @u TABLE (k int, r\u00e9sum\u00e9 int{(second == "resume" ? ", resume int" : "")}); {write}; SELECT 5 AS z", "Latin1_General_100_CI_AS", 170);
         var doc = outcome.Expected();
 
         Assert.Empty(Refusals(outcome));

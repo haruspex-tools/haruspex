@@ -10,6 +10,8 @@ public static class Redefinitions
     public static string Why(Redefinition redefinition)
     {
         ArgumentNullException.ThrowIfNull(redefinition);
+        if (redefinition.Respelling is { } respelling)
+            return $"{redefinition.Name} isn't known: {respelling.Why}";
         return redefinition.Statement == RedefiningStatement.UnreadScript
             ? $"{redefinition.Name} is named in a deployment script at {redefinition.At} that haruspex can't read, so what it does to it isn't known."
             : redefinition.Statement == RedefiningStatement.UnreadString
@@ -37,6 +39,8 @@ public static class Redefinitions
     public static string Why(string written, NameChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
+        if (change.Respelling is { } respelling)
+            return $"{written} may mean another object: {respelling.Why}";
         if (change.IsNeeded)
             return $"{written} may mean another object: the {change.Statement} at {change.At} needs {change.Schema}.{change.Name}, which the project doesn't define.";
         var what = change.Name is null ? (change.Appears ? "an object of any name" : "any object") + (change.Schema is { } schema ? $" in {schema}" : "")
