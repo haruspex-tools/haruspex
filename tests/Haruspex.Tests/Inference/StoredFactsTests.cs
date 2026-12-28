@@ -384,7 +384,7 @@ public class StoredFactsTests
     public void An_omitted_column_stores_its_default_or_null_or_its_next_identity()
     {
         var doc = Procedure("""
-            DECLARE @t TABLE (id int IDENTITY(5, 1) NULL, a varchar(10) NULL DEFAULT 'dflt', b varchar(10) NULL, c datetime2 NULL DEFAULT SYSDATETIME(), k varchar(5) NULL);
+            DECLARE @t TABLE (id int IDENTITY(5, 1), a varchar(10) NULL DEFAULT 'dflt', b varchar(10) NULL, c datetime2 NULL DEFAULT SYSDATETIME(), k varchar(5) NULL);
             INSERT @t (k) VALUES ('x');
             SELECT t.id, t.a, t.b, t.c FROM @t AS t;
             """);

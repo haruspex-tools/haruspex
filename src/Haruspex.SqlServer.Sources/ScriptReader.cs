@@ -186,7 +186,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                 into.XmlSchemaAdditions.Add((SyntaxReader.Name(addition.Name), addition.Expression is StringLiteral { Value: var added } ? added : null, addition.Expression is StringLiteral { IsNational: true }));
                 break;
             case CreateTypeTableStatement table:
-                var tableType = SyntaxReader.TableType(SyntaxReader.Name(table.Name), table.Definition, SyntaxReader.Span(file, table)) with { Creation = TableCreationReader.Read(table), MayNotStand = creations?.Doubt(table), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(table) };
+                var tableType = SyntaxReader.TableType(SyntaxReader.Name(table.Name), table.Definition, SyntaxReader.Span(file, table)) with { Creation = TableCreationReader.Read(table, SyntaxReader.Span(file, table)), MayNotStand = creations?.Doubt(table), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(table) };
                 into.Define(into.UserTypes, tableType.Name, tableType, At(table));
                 break;
             case ProcedureStatementBody numbered when OtherNumber.Of(numbered, file) is { } other:
@@ -372,7 +372,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         var read = SyntaxReader.Table(name, statement.Definition ?? new TableDefinition(), SyntaxReader.Span(file, statement), statement.AsNode ? GraphKind.Node : statement.AsEdge ? GraphKind.Edge : GraphKind.None);
 
         // Its computed columns compare with NULL by the setting in force when it is created, as a module's body does.
-        var table = read with { AnsiNullsOff = ansiNullsOff, Creation = TableCreationReader.Read(statement), MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(statement) };
+        var table = read with { AnsiNullsOff = ansiNullsOff, Creation = TableCreationReader.Read(statement, read.Span), MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(statement) };
         into.Define(into.Tables, name, table, At(statement));
         into.CascadingKeys.AddRange(CascadingKeys.Of(statement, file, caller: false));
     }

@@ -359,7 +359,7 @@ public static class SyntaxReader
 
         // A body's own table keeps each column's DEFAULT, which an insert that leaves the column out stores.
         var columns = table.Columns.Select((c, i) => c with { Default = definition.ColumnDefinitions[i].DefaultConstraint?.Expression });
-        return new DeclaredTable(name, table.Span, [.. columns], table.PrimaryKey, table.Checks, table.UniqueKeys);
+        return new DeclaredTable(name, table.Span, [.. columns], table.PrimaryKey, table.Checks, table.UniqueKeys) { Creation = TableCreationReader.OfVariable(definition, span) };
     }
 
     private static CheckConstraint Check(CheckConstraintDefinition check, string? column, SourceSpan span) =>

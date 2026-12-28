@@ -884,7 +884,7 @@ runs. Two names the collation may take for one are unknown in the same way, with
 
 ## Objects the server refuses to create
 
-A view, function, procedure or trigger that SQL Server surely refuses to create gets a warning at its `CREATE`, HAR2109, whether
+A view, function, procedure, trigger, table, type or sequence that SQL Server surely refuses to create gets a warning at its `CREATE`, HAR2109, whether
 or not anything reads it ([decision 0225](../../docs/decisions/0225-an-object-sql-server-refuses-to-create-is-warned-of.md),
 `RefusedObjects`). The refusals are `ModuleRefusal`'s checks, in the order the server reports them where several apply: a `WITH`
 that names a CTE twice in any body (239); then, for a view or inline function, a column list of another length than the query
@@ -909,6 +909,17 @@ Types, sequences and a package's tables are held to the same
 a scalar or multi-statement function is always a doubt ([decision 0260](../../docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)). Columns are checked by name, against every source the definition reads
 and every name it gives, not scope by scope.
 
+A table, table type or table variable is refused for its own definition by `RefusedTable`, which goes through it in the server's stages and stops at the
+first that may hold a fault it doesn't model, and an alias type or sequence by `RefusedType` (observed: `RefusedTableObservationTests`, each fault alone and with
+each other one, and `RefusedTypeObservationTests`;
+[decision 0260](../../docs/decisions/0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md)). A table variable's fault, and that of the table a function returns,
+refuses the module even over a missing table.
+
+A module that names a type of the project refused in either way is refused too, for that type and with no warning of its own (`FoundRefusal.IsForAnother`): wherever it declares
+something of the type (2715, `Binder.RefusedForADeclaredType`), and in a `CAST` or `CONVERT` where everything else it names is surely there (243,
+`Binder.RefusedForACastsType`; observed: `A_module_that_names_a_refused_type_is_refused_where_haruspex_says_so`). A view or function so refused is still read, for a column in it that
+the server can't find (`Typer.IsReadAllTheSame`).
+
 A derived table, CTE or `VALUES` list whose columns aren't each named once, or whose column list doesn't fit, refuses its module
 in every kind, as does a construct the declared level refuses at `CREATE`
 ([decision 0232](../../docs/decisions/0232-a-derived-table-cte-or-construct-sql-server-refuses-refuses-its-module.md)): a column
@@ -920,7 +931,8 @@ after what its query holds and before its relation's columns; a statement's own 
 writes its document from (6801, 6809, 6810, 6829, 6851, 6852, 6864; `XmlPathElements` for `PATH`, `RefusedXmlDocumentObservationTests`). What the server refuses as it parses the text, a construct the level refuses, 10714, 10723, `FOR XML` or
 `FOR JSON` on a query of a set operation (1086, `SetOperationFor`), a `WITH` that defines a CTE for a `SELECT` of values alone (422, `ConstantSelect`), a minus before a string, binary or ODBC literal
 (403, `SignedLiteral`), `FOR XML` or `FOR JSON` on a cursor's query or a `SELECT INTO` (6819 and 13602, `DocumentForRows`) and a
-`FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`), comes first, in
+`FOR BROWSE` anywhere but on a `SELECT` that returns its rows (176, 198, 171, 16907 and 114, `BrowseClause`) and a call by a name in brackets or
+quotes without a schema (102, 4145, 156, 128, 325 and 10713, `BracketedCall`), comes first, in
 the text's order (`ModuleRefusals`;
 [decision 0234](../../docs/decisions/0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)); such a refusal is sure whatever the
 definition names. `Binder.Refused` gives a

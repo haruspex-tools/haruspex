@@ -899,7 +899,8 @@ internal sealed partial class Walker
     {
         ArgumentNullException.ThrowIfNull(function);
         var name = function.Name.ToString();
-        if (function.Body is SqlBody { Statements: var statements } && typer.NotCreated(function, statements, resolvedAtCreate: false) is { } refused)
+        var refused = function.Body is SqlBody { Statements: var statements } ? typer.NotCreated(function, statements, resolvedAtCreate: false) : null;
+        if (refused is not null && !typer.IsReadAllTheSame(function))
             return refused;
 
         var table = function.Returns;
@@ -911,6 +912,8 @@ internal sealed partial class Walker
         // the walk cannot follow, or that the source lacks, leaves them as declared, but for a vector(n) column, which the body may have given
         // a vector of another length.
         var walked = function.Body is SqlBody body ? Walk(function.Parameters, body.Statements, table) : null;
+        if (refused is not null)
+            return refused;
         if (walked is { Blocker: null, End: { } end })
         {
             var variable = new LocalName(table.Name);

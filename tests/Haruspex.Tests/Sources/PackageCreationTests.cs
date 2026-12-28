@@ -30,7 +30,10 @@ public class PackageCreationTests
 
             Assert.Equal(Keys(declared), Keys(built));
             Assert.Equal(declared.ForeignKeys.Select(k => (k.Name, string.Join(",", k.Columns), k.Referenced, k.OnDelete, k.OnUpdate)).Order(), built.ForeignKeys.Select(k => (k.Name, string.Join(",", k.Columns), k.Referenced, k.OnDelete, k.OnUpdate)).Order());
-            Assert.Equal(declared.ConstraintNames.Order(), built.ConstraintNames.Order());
+
+            // A package doesn't say where in a script a name is written.
+            Assert.Equal(declared.ConstraintNames.Select(n => n.Name).Order(), built.ConstraintNames.Select(n => n.Name).Order());
+            Assert.All(built.ConstraintNames, n => Assert.Null(n.At));
             Assert.Equal(declared.Identity, built.Identity);
         }
 

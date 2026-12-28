@@ -107,13 +107,13 @@ public partial class RefusedObjectTests
     [Fact]
     public void A_table_whose_computed_column_has_a_refused_argument_is_not_there_for_a_module_to_be_surely_refused_over()
     {
-        // The server refuses the first table (257), so the procedure's own refusal waits until it runs.
+        // The server refuses the first table (257), so that is warned of, and the procedure's own refusal waits until it runs.
         const string query = "SELECT ABS(CAST(q.d AS date)) AS z FROM dbo.q AS q";
         foreach (var (column, warned) in new[] { ("ABS(CAST(id AS datetime))", false), ("ABS(CAST(id AS float))", true) })
         {
             var (outcome, _) = InKind("procedure", "", query, "Latin1_General_100_CI_AS", 170, $"CREATE TABLE dbo.q (id int, d date, e AS {column});");
 
-            Assert.Equal(warned ? 1 : 0, Refusals(outcome).Count);
+            Assert.Equal(warned, !Assert.Single(Refusals(outcome)).Message.StartsWith("dbo.q: ", StringComparison.Ordinal));
             Assert.Null(outcome.Expected().Objects[0].Results);
         }
     }

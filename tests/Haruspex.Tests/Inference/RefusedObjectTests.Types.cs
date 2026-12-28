@@ -37,11 +37,25 @@ public partial class RefusedObjectTests
     [InlineData("CREATE FUNCTION dbo.r () RETURNS @t TABLE (z dbo.bad) AS BEGIN INSERT @t SELECT 5 AS z FROM (SELECT 1) AS d; RETURN; END;", false)]
     [InlineData("CREATE FUNCTION dbo.r () RETURNS dbo.bad AS BEGIN RETURN (SELECT 5 AS z FROM (SELECT 1) AS d); END;", false)]
     [InlineData("CREATE FUNCTION dbo.r () RETURNS dbo.a AS BEGIN RETURN (SELECT 5 AS z FROM (SELECT 1) AS d); END;", true)]
-    [InlineData("CREATE PROCEDURE dbo.r AS SELECT NEXT VALUE FOR dbo.none AS n, d.z FROM (SELECT 1) AS d;", false)]
+    [InlineData("CREATE PROCEDURE dbo.r AS SELECT NEXT VALUE FOR dbo.numbers AS n FROM (SELECT 1) AS d;", true)]
+    [InlineData("CREATE PROCEDURE dbo.r AS SELECT NEXT VALUE FOR dbo.none AS n FROM (SELECT 1) AS d;", false)]
     public void A_module_that_names_a_type_or_sequence_is_warned_of_only_where_that_is_surely_there(string module, bool warned)
     {
-        var (outcome, _) = InKind("procedure", "", "SELECT 1 AS one", "Latin1_General_100_CI_AS", 170, "CREATE TYPE dbo.a FROM int;\nGO\nCREATE TYPE dbo.bad FROM varchar;\nGO\nCREATE SEQUENCE dbo.none INCREMENT BY 0;\nGO\n" + module);
+        var (outcome, _) = InKind("procedure", "", "SELECT 1 AS one", "Latin1_General_100_CI_AS", 170, "CREATE TYPE dbo.a FROM int;\nGO\nCREATE TYPE dbo.bad FROM varchar;\nGO\nCREATE SEQUENCE dbo.numbers;\nGO\nCREATE SEQUENCE dbo.none INCREMENT BY 0;\nGO\n" + module);
 
         Assert.Equal(warned, Refusals(outcome).Any(w => w.Message.StartsWith("dbo.r: ", StringComparison.Ordinal)));
+    }
+
+    // No schema "elsewhere" is declared, so neither sequence is warned of. The procedure is in it too, and can only be there if the schema is.
+    [Theory]
+    [InlineData("INCREMENT BY 1", true)]
+    [InlineData("INCREMENT BY 0", false)]
+    public void A_procedure_that_draws_from_a_sequence_in_an_undeclared_schema_is_warned_of_only_where_the_sequence_has_no_fault(string clause, bool warned)
+    {
+        var (outcome, _) = InKind(
+            "procedure", "", "SELECT 1 AS one", "Latin1_General_100_CI_AS", 170,
+            $"CREATE SEQUENCE elsewhere.s {clause};\nGO\nCREATE PROCEDURE elsewhere.r AS SELECT NEXT VALUE FOR elsewhere.s AS n FROM (SELECT 1) AS d;");
+
+        Assert.Equal(warned, Refusals(outcome).Any(w => w.Message.StartsWith("elsewhere.r: ", StringComparison.Ordinal)));
     }
 }

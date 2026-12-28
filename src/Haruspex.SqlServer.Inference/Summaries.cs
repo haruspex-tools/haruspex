@@ -153,6 +153,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// <summary>The collations of expressions when a module is created, beside their types.</summary>
     public OperandCollations OperandCollations => field ??= new(this, OperandTypes);
 
+    /// <summary>The same, for what only asks whether strings have one collation: a column of the database's has it though nothing names it.</summary>
+    public OperandCollations AnyCollations => field ??= Model.DefaultCollation is null ? new(this, OperandTypes, takesAnyDatabase: true) : OperandCollations;
+
     private readonly Dictionary<SourceLocation, Diagnostic> jsonText = [];
 
     /// <summary>

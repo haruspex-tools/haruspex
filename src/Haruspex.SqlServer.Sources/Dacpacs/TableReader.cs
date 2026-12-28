@@ -133,7 +133,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         // A package doesn't say which of the two is written first when it is deployed.
         if (checks.Count > 0 && read.Defaults.Any(d => TableCreationReader.DrawsFromASequence(d.Expression)))
             creation = creation with { NotRead = creation.NotRead ?? TableCreationReader.CheckBeforeSequence };
-        read = read with { Creation = creation };
+        read = read with { Creation = creation, IsPackaged = true };
         var table = sqlServer ? read : TargetPlatform.WithoutKeys(read);
         return (table, cascading, PackageCreation.Added(element, [.. parts, .. defaults]));
     }
@@ -197,6 +197,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         {
             Defaults = [.. Defaults(parts.Where(p => ModelXml.TypeOf(p) == ModelXml.SqlTableTypeDefaultConstraint), At(1))],
             Creation = Creation(PackageCreation.OfType(element), unparsed),
+            IsPackaged = true,
         };
     }
 

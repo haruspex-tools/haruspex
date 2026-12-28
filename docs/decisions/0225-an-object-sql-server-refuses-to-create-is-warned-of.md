@@ -61,6 +61,8 @@ checks that statement's CTEs only when it runs: the server creates it, and it fa
   because the other doesn't exist, so it gets no warning of its own.
 - The warning can't be acknowledged in the config file: the fix is in the SQL.
 
+- A table, type or sequence of the project is warned of as well, from [decision 0260](0260-a-refusal-is-said-only-over-what-the-server-surely-creates.md).
+
 **Known gaps**, each refused by the server at `CREATE` and not warned of yet:
 
 - A DDL trigger whose `WITH` names a CTE twice.

@@ -325,11 +325,12 @@ internal sealed partial class Typer
                 : Unsupported(IrUnknownReason.UnsupportedSource, $"{view.Name} is a system view, whose columns master.dacpac lists without their types.", at));
         }
 
-        if (NotCreated(view, select, resolvedAtCreate: true) is { } refused)
+        var refused = NotCreated(view, select, resolvedAtCreate: true);
+        if (refused is not null && !IsReadAllTheSame(view))
             return refused;
 
         // Its stars are expanded, as SQL Server bound them when it created the view.
-        return WithCtes(
+        var read = WithCtes(
             select.WithCtesAndXmlNamespaces,
             ReadScope.Statement(NameEnvironment.Empty, FlowState.Start([])),
             scope =>
@@ -361,6 +362,7 @@ internal sealed partial class Typer
                     : Unlisted(view.Name.ToString(), row, at);
             },
             LocalRelationValues.Unknown);
+        return refused ?? read;
     }
 
     /// <summary>
@@ -386,6 +388,13 @@ internal sealed partial class Typer
             ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.Refused, repeated.Detail(name, $"the {kind} cannot be created", model.Names), At(repeated.At)))
             : null;
     }
+
+    /// <summary>
+    /// Whether a view or function that isn't created is read all the same, for a column in it that the server can't find: one refused only for a type
+    /// has no warning of its own, and correcting the type leaves the column missing.
+    /// </summary>
+    /// <param name="module">The view or function.</param>
+    internal bool IsReadAllTheSame(SchemaObject module) => ModuleRefusals.Of(summaries, module) is { IsForAnother: true };
 
     /// <summary>A set operation keeps no key (UNION ALL repeats one); a query specification's are <see cref="ViewKeys"/>.</summary>
     private EquatableArray<RelationKey> Keys(QueryExpression query, Row row, ReadScope scope, CountedAs counted) =>

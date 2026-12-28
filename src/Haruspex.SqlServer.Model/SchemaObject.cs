@@ -55,6 +55,12 @@ public abstract record SchemaObject
     /// </summary>
     public bool IsGuarded { get; init; }
 
+    /// <summary>
+    /// Whether it is a table, type or sequence of a package, which was built or extracted from one that a server takes, so that a fault
+    /// found in it would be of how the package is read.
+    /// </summary>
+    public bool IsPackaged { get; init; }
+
     /// <summary>The object's name.</summary>
     public sealed override string ToString() => Name.ToString();
 }

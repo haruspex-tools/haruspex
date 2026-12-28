@@ -190,7 +190,7 @@ public partial class DacpacReaderTests
 
         Assert.Equal(new SqlType(SqlTypeKind.Named, "code", [], "studio"), label.Type);
         Assert.Equal(DeclaredNullability.NotNull, label.Nullability);
-        Assert.Equal(new AliasType(Studio("code"), Atelier.Value.Model.FindUserType(Studio("code"))!.Span, new SqlType(SqlTypeKind.BuiltIn, "varchar", ["8"]), DeclaredNullability.NotNull), Atelier.Value.Model.FindUserType(Studio("code")));
+        Assert.Equal(new AliasType(Studio("code"), Atelier.Value.Model.FindUserType(Studio("code"))!.Span, new SqlType(SqlTypeKind.BuiltIn, "varchar", ["8"]), DeclaredNullability.NotNull) { IsPackaged = true }, Atelier.Value.Model.FindUserType(Studio("code")));
     }
 
     [Fact]

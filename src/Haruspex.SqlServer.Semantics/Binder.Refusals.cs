@@ -132,6 +132,55 @@ public sealed partial class Binder
         ];
     }
 
+    /// <summary>
+    /// Why SQL Server surely refuses a module or file for a type it declares something of that the server refuses to create (2715): a parameter, what a
+    /// function returns, a variable or a table variable's column. It looks for those before it resolves any other name, so a missing table doesn't make the module wait (observed:
+    /// <c>A_module_that_names_a_refused_type_is_refused_where_haruspex_says_so</c>). Null where none is.
+    /// </summary>
+    /// <param name="module">The module, or null for a query file.</param>
+    /// <param name="text">Its body, a view's or inline function's query, or the file's statements.</param>
+    /// <param name="refused">Whether SQL Server surely refuses to create a type of the project.</param>
+    public FoundRefusal? RefusedForADeclaredType(SchemaObject? module, TSqlFragment text, Func<UserType, bool> refused)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(refused);
+        var written = new TypesWritten();
+        text.Accept(written);
+        return (module is null ? [] : TypesOf(module)).Where(t => t is { Kind: SqlTypeKind.Named }).OfType<SqlType>().Select(t => SchemaRules.FindUserType(Model, t))
+            .Concat(written.Declared.Select(TypeNamed)).OfType<UserType>().FirstOrDefault(refused) is { } type
+            ? OfAType(type, 2715) : null;
+    }
+
+    /// <summary>
+    /// Why SQL Server surely refuses a module or file for a <c>CAST</c> or <c>CONVERT</c> to a type it refuses to create (243). In a statement over a missing
+    /// table the server creates the module, so this is only where everything else the text names is surely there. Null where none is.
+    /// </summary>
+    /// <param name="module">The module, or null for a query file.</param>
+    /// <param name="text">Its body, a view's or inline function's query, or the file's statements.</param>
+    /// <param name="created">Whether SQL Server surely creates what it names, before it.</param>
+    /// <param name="refused">Whether SQL Server surely refuses to create a type of the project.</param>
+    public FoundRefusal? RefusedForACastsType(SchemaObject? module, TSqlFragment text, Func<SchemaObject, bool> created, Func<UserType, bool> refused)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(created);
+        ArgumentNullException.ThrowIfNull(refused);
+        var written = new TypesWritten();
+        text.Accept(written);
+        return written.Cast.Select(TypeNamed).OfType<UserType>().FirstOrDefault(refused) is { } type
+            && NamesOnlyTheProject(text, module as Trigger, named => (named is UserType other && refused(other)) || created(named), rowsetsFound: module is View or InlineFunction,
+                given: module is TableFunction { Returns: var returns } ? [.. returns.Columns.Select(c => c.Name)] : null)
+            ? OfAType(type, 243) : null;
+    }
+
+    private static FoundRefusal OfAType(UserType type, int error) => new(
+        new ModuleRefusal($"it names the type {type.Name}, which SQL Server refuses to create, so it refuses this too (error {error})", $"correct {type.Name}"), Sure: true)
+    {
+        IsForAnother = true,
+    };
+
+    private UserType? TypeNamed(SchemaObjectName name) =>
+        name is { SchemaIdentifier.Value: var schema, BaseIdentifier.Value: var type } ? Model.FindUserType(new ObjectName(schema, type)) : OnePartType(name.BaseIdentifier.Value);
+
     /// <summary>The type of the project a name without a schema stands for here; null where there is none, or which isn't decided.</summary>
     private UserType? OnePartType(string name) =>
         SchemaNames.Resolve(Model.UserTypes, name, search, Model.NameChangesIn(NameSet.Types), Model.Names) is OneObject { Named: UserType one } ? one : null;
@@ -413,6 +462,8 @@ public sealed partial class Binder
     /// </summary>
     private sealed class NamesWritten : TSqlFragmentVisitor
     {
+        private readonly HashSet<ColumnReferenceExpression> ofKeys = new(ReferenceEqualityComparer.Instance);
+
         /// <summary>
         /// The types every database has, which an unqualified name in any case means: no schema can have another of one of these names (219;
         /// observed: <c>RefusedExpressionObservationTests.No_type_of_a_system_type_s_name_can_be_created</c>).
@@ -507,8 +558,15 @@ public sealed partial class Binder
 
         public override void Visit(ColumnDefinition node) => Given.Add(node.ColumnIdentifier.Value);
 
+        // A key a body's own table declares is over that table's columns, and one it lacks is a fault of the table (1911), not a name that may be missing.
+        public override void Visit(UniqueConstraintDefinition node) => ofKeys.UnionWith(node.Columns.Select(c => c.Column));
+
+        public override void Visit(IndexDefinition node) => ofKeys.UnionWith(node.Columns.Select(c => c.Column).Concat(node.IncludeColumns));
+
         public override void Visit(ColumnReferenceExpression node)
         {
+            if (ofKeys.Contains(node))
+                return;
             if (keywords.Contains(node))
                 return;
             if (node.ColumnType == ColumnType.Regular && node.MultiPartIdentifier is { Count: > 0 } identifier)
