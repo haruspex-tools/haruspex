@@ -45,7 +45,7 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public bool HoldsNullColumns { get; set; }
 
     /// <summary>The columns SQL Server can't find, wherever a walk binds them, which the warning HAR2110 reports (<see cref="NotFoundColumns"/>).</summary>
-    public NotFoundColumns NotFound => field ??= new(model, () => procedures.Walking, Created, Bindings, OperandTypes, new WrittenColumns(this, OperandTypes));
+    public NotFoundColumns NotFound => field ??= new(model, () => procedures.Walking, Created, Bindings, OperandTypes, new WrittenColumns(this, OperandTypes), Refusal);
 
     /// <summary>The statements that fail whenever they run, which the warning HAR2113 reports.</summary>
     public FailingStatements Failing => field ??= new(this);
@@ -130,6 +130,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// however many readers ask.
     /// </summary>
     public Dictionary<object, FoundRefusal?> Refusals { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The first refusal of a module, or of a query file already walked; null where nothing refuses it.</summary>
+    private FoundRefusal? Refusal(object text) => text is SchemaObject module ? ModuleRefusals.Of(this, module) : Refusals.GetValueOrDefault(text);
 
     /// <summary>
     /// The scalar function's body the typer is reading as the server inlines it (<c>Typer.InlinedFunctions.cs</c>); null while it reads
