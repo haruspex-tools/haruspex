@@ -44,11 +44,19 @@ internal sealed class ModuleTransactions
     /// <param name="place">Where a script surely creates it by a plain <c>CREATE</c>; null for any other.</param>
     public void Add(ModuleKind kind, TransactionEffects effects, ModulePlace? place = null)
     {
+        AddOwn(effects);
         if (modules.Count > 0 && modules[^1] is var last && last.Place == place && last.Kind == kind)
             modules[^1] = last with { Effects = last.Effects | effects };
         else
             modules.Add((place, kind, effects));
     }
+
+    /// <summary>Records what a statement does wherever it is, in a script's own batches too.</summary>
+    /// <param name="effects">What it does, of which only <see cref="TransactionEffects.SetsError"/> is asked of more than the script itself.</param>
+    public void AddOwn(TransactionEffects effects) => MaySetError |= effects.HasFlag(TransactionEffects.SetsError);
+
+    /// <summary>Whether anything of the project may set <c>@@ERROR</c> without an error, so that a transaction whose end rests on it may not have been committed.</summary>
+    private bool MaySetError { get; set; }
 
     /// <summary>Records what a script takes away, wherever it does: the table of a key that a script added before, or a module of its own.</summary>
     /// <param name="names">The names, as <see cref="RemovedNames"/> gives them.</param>
@@ -61,6 +69,7 @@ internal sealed class ModuleTransactions
     public void AddUnread(string? text, string? runner = null)
     {
         var run = text is null ? null : LiteralDynamicSql.WithoutComments(text);
+        AddOwn(Said(text is null ? null : run));
         unreadModules.AddRange(Created(text));
         unreadWithoutComments.AddRange(Created(run));
         AddRemoved(RemovedNames.InUnread(run), runner);
@@ -86,7 +95,8 @@ internal sealed class ModuleTransactions
         (May(text, "IMPLICIT_TRANSACTIONS") || May(text, "ANSI_DEFAULTS") ? TransactionEffects.SetsImplicit : TransactionEffects.None)
         | (May(text, "TRAN") ? TransactionEffects.Begins : TransactionEffects.None)
         | (May(text, "ROLLBACK") ? TransactionEffects.RollsBack : TransactionEffects.None)
-        | (May(text, "EXEC") ? TransactionEffects.RunsProcedure : TransactionEffects.None);
+        | (May(text, "EXEC") ? TransactionEffects.RunsProcedure : TransactionEffects.None)
+        | (May(text, "SETERROR") ? TransactionEffects.SetsError : TransactionEffects.None);
 
     /// <summary>Whether a text may say a word: a SQLCMD variable in it may stand for any.</summary>
     private static bool May(string? text, string word) =>
@@ -99,6 +109,7 @@ internal sealed class ModuleTransactions
         BeginTransactionStatement => TransactionEffects.Begins,
         RollbackTransactionStatement => TransactionEffects.RollsBack,
         PredicateSetStatement set when ScriptProgress.BeginsImplicitly(set) => TransactionEffects.SetsImplicit,
+        _ when TransactionGuards.SetsError(statement) => TransactionEffects.SetsError,
         _ when LiteralDynamicSql.Run(statement) is not null => TransactionEffects.RunsProcedure,
         _ => TransactionEffects.None,
     };
@@ -120,7 +131,9 @@ internal sealed class ModuleTransactions
     /// <param name="names">How the database compares names.</param>
     public bool MayUndo(AddedKey key, NameComparison names)
     {
-        var (before, uncommitted, added, until) = key.Runs;
+        var (before, uncommitted, added, until, restsOnError) = key.Runs;
+        if (restsOnError && MaySetError)
+            return true;
         if (!MayUndo(before, uncommitted))
             return false;
         var file = key.Key.At.File;

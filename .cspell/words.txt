@@ -182,6 +182,7 @@ semanticsimilaritydetailstable
 semanticsimilaritytable
 serverproperty
 sessionproperty
+SETERROR
 setuser
 showplan
 signbyasymkey

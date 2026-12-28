@@ -70,6 +70,12 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
     private int usedAt = -1;
     private int openForKeys;
 
+    // Which statements surely run, or surely don't, where the script raises no error; whether one that raises an error surely ran, after which that says nothing; and
+    // whether a transaction was taken to have ended because @@ERROR was 0.
+    private readonly TransactionGuards guarding = new(Batched(batches, own));
+    private bool hasRaised;
+    private bool restsOnError;
+
     // The keys that stand, by the statement that adds each, with what the script may have run around it; and those in a transaction still open.
     private readonly Dictionary<TSqlStatement, KeyRuns> keys = new(ReferenceEqualityComparer.Instance);
     private readonly List<TSqlStatement> uncommittedKeys = [];
@@ -127,7 +133,7 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
                     Commit();
                 break;
             case RollbackTransactionStatement:
-                RollBack();
+                RollBack(IsSkipped(statement));
                 break;
         }
     }
@@ -153,8 +159,18 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
     {
         var isRunning = stopping == SetOptions.None && !IsIn(statement, onlyParsed);
         var isCertain = own.Contains(statement) && count is not { MayNotRun: true } && !mayHaveExited;
+        var place = guarding.Of(statement);
+        var isSure = place.IsSure && count is not { MayNotRun: true } && !mayHaveExited && isRunning;
+        restsOnError |= place.RestsOnError && (isSure ? statement is CommitTransactionStatement : IsSkipped(statement) && statement is RollbackTransactionStatement);
+        RestOnError();
         switch (statement)
         {
+            // The transaction may be rolled back by it, and a COMMIT after it may not run.
+            case ThrowStatement or RaiseErrorStatement when isSure && !(statement is RaiseErrorStatement raise && TransactionGuards.IsMessage(raise)):
+                hasRaised = true;
+                mayHaveExited |= statement is ThrowStatement;
+                LoseUncommittedKeys();
+                break;
             case ReturnStatement or GoToStatement or ThrowStatement:
                 mayHaveExited = true;
                 break;
@@ -180,18 +196,33 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
             case BeginTransactionStatement:
                 openForKeys++;
                 break;
-            case CommitTransactionStatement when isCertain && isRunning && openForKeys > 0 && --openForKeys == 0:
+            case CommitTransactionStatement when isSure && !hasRaised && openForKeys > 0 && (openForKeys = place.EndsAll ? 0 : openForKeys - 1) == 0:
                 if (mayStayOpen)
                     LoseUncommittedKeys();
                 foreach (var key in uncommittedKeys)
                     keys[key] = keys[key] with { Until = statement.StartOffset };
                 uncommittedKeys.Clear();
                 break;
-            case RollbackTransactionStatement { Name: null } when isCertain && isRunning:
+            case RollbackTransactionStatement { Name: null } when isSure:
                 openForKeys = 0;
                 break;
         }
     }
+
+    /// <summary>Whether a statement surely doesn't run, in a script that raises no error. A string's own condition is asked of the script that runs it, which isn't known here.</summary>
+    private bool IsSkipped(TSqlStatement statement) => caller is null && !hasRaised && guarding.Of(statement).IsSkipped;
+
+    /// <summary>Says of each key not yet committed that it rests on <c>@@ERROR</c>, where the script's transactions do.</summary>
+    private void RestOnError()
+    {
+        if (!restsOnError)
+            return;
+        foreach (var key in uncommittedKeys)
+            keys[key] = keys[key] with { RestsOnError = true };
+    }
+
+    private static IEnumerable<IEnumerable<TSqlStatement>> Batched(IReadOnlyList<int> batches, IReadOnlySet<object> own) =>
+        own.OfType<TSqlStatement>().OrderBy(s => s.StartOffset).GroupBy(s => batches.Count(b => b <= s.StartOffset));
 
     /// <summary>Whether the statement gone past last surely runs, where it is the first of its batch, as a module's <c>CREATE</c> is.</summary>
     public bool IsRunning => stopping == SetOptions.None && count is not { MayNotRun: true } && !onlyParsed.Any(p => p.Start <= batches[batch] && batches[batch] < p.End);
@@ -215,7 +246,7 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
     {
         if (mayHaveExited || stopping != SetOptions.None || IsIn(statement, onlyParsed) || count is { MayNotRun: true } || mayStayOpen)
             return;
-        keys.Add(statement, new KeyRuns(ModuleRuns.Validation | runs, openForKeys == 0 ? ModuleRuns.None : ModuleRuns.Validation, statement.StartOffset, statement.StartOffset));
+        keys.Add(statement, new KeyRuns(ModuleRuns.Validation | runs, openForKeys == 0 ? ModuleRuns.None : ModuleRuns.Validation, statement.StartOffset, statement.StartOffset, restsOnError));
         if (openForKeys > 0)
             uncommittedKeys.Add(statement);
     }
@@ -329,10 +360,12 @@ internal sealed class ScriptProgress(SchemaDeclarations into, IReadOnlyList<int>
     }
 
     /// <summary>What the script, and any that runs it, validated before a <c>ROLLBACK</c>, which may undo it, restores nothing.</summary>
-    private void RollBack()
+    /// <param name="isSkipped">Whether it doesn't run in a script that raises no error, which is asked for the keys alone.</param>
+    private void RollBack(bool isSkipped = false)
     {
         caller?.RollBack();
-        LoseUncommittedKeys();
+        if (!isSkipped)
+            LoseUncommittedKeys();
         for (var i = first; i < into.Enforcement.Count; i++)
         {
             if (into.Enforcement[i].Validates)

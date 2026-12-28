@@ -189,6 +189,7 @@ public class NameComparisonTests
         ["Haruspex.SqlServer.Sources/ScriptParser.cs"] = (1, System),
         ["Haruspex.SqlServer.Sources/ScriptReader.cs"] = (1, System),
         ["Haruspex.SqlServer.Sources/SqlcmdVariables.cs"] = (2, Sqlcmd),
+        ["Haruspex.SqlServer.Sources/TransactionGuards.cs"] = (1, System),
         ["Haruspex.SqlServer.Sources/UnreadDeployment.cs"] = (2, System),
         ["Haruspex.SqlServer.Sources/WeakeningStatements.cs"] = (1, BesideMay),
         ["Haruspex.SqlServer.Syntax/BatchVariables.cs"] = (3, Guarded),

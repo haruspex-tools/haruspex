@@ -137,6 +137,8 @@ internal static class WeakeningStatements
             var around = holder is null ? module : Kind(holder);
             if (around is { } kind)
                 into.ModuleTransactions.Add(kind, ModuleTransactions.Of(statement), holder is not null && places.TryGetValue(holder, out var place) ? place : null);
+            else
+                into.ModuleTransactions.AddOwn(ModuleTransactions.Of(statement));
             if (holder is null)
                 progress.Pass(statement);
             if (Kind(statement) is { } created)

@@ -44,7 +44,6 @@ public class SkippedKeyTests
     [InlineData("BEGIN TRAN; +")]
     [InlineData("BEGIN TRAN; BEGIN TRAN; + COMMIT;")]
     [InlineData("BEGIN TRAN; + IF 1 = 1 RETURN; COMMIT;")]
-    [InlineData("BEGIN TRAN; + IF @@ERROR <> 0 ROLLBACK ELSE COMMIT;")]
     [InlineData("SET IMPLICIT_TRANSACTIONS ON; +")]
     [InlineData("SET NOEXEC ON; +")]
     [InlineData("SET NOEXEC ON;\nGO\n+")]
@@ -97,6 +96,89 @@ public class SkippedKeyTests
     [InlineData("USE master;\nGO\n+")]
     [InlineData("SET XACT_ABORT, NOCOUNT ON; +")]
     public void A_key_the_script_surely_leaves_is_the_tables(string script) => Assert.True(HasKey(script));
+
+    /// <summary>
+    /// A <c>COMMIT</c> or a <c>ROLLBACK</c> under a guard whose answer follows from an open transaction, or from a script that raises no error. What the server has after each
+    /// is observed in <c>GuardedCommitObservationTests</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("BEGIN TRAN; + IF @@ERROR = 0 COMMIT; ELSE ROLLBACK;")]
+    [InlineData("BEGIN TRAN; + IF @@ERROR <> 0 ROLLBACK; ELSE COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF NOT (@@ERROR <> 0) COMMIT; ELSE ROLLBACK;")]
+    [InlineData("BEGIN TRAN;\nGO\n+\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF @@TRANCOUNT >= 1 COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF @@TRANCOUNT <> 0 COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF 0 < @@TRANCOUNT COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF @@TRANCOUNT = 0 PRINT 'none'; ELSE COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF 1 <= @@TRANCOUNT COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF 1 > @@TRANCOUNT PRINT 'none'; ELSE COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF 0 >= @@TRANCOUNT PRINT 'none'; ELSE COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF @@TRANCOUNT > 0 BEGIN PRINT 'done'; COMMIT; END ELSE PRINT 'failed';")]
+    [InlineData("IF @@TRANCOUNT = 0 BEGIN TRAN;\nGO\n+\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF @@ERROR <> 0 AND @@TRANCOUNT > 0 ROLLBACK;\nGO\nCOMMIT;")]
+    [InlineData("BEGIN TRAN; + IF XACT_STATE() = 1 COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF XACT_STATE() <> 0 COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF XACT_STATE() = -1 ROLLBACK; IF XACT_STATE() = 1 COMMIT;")]
+    [InlineData("BEGIN TRAN; BEGIN TRAN; + IF @@TRANCOUNT > 0 COMMIT; IF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN; BEGIN TRAN; + WHILE @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN; BEGIN TRAN; + WHILE @@TRANCOUNT > 0 BEGIN PRINT 'one'; COMMIT; END")]
+    [InlineData("BEGIN TRAN; + BEGIN COMMIT; END")]
+    [InlineData("BEGIN TRAN; +\nGO\nBEGIN TRY COMMIT; END TRY BEGIN CATCH ROLLBACK; THROW; END CATCH;")]
+    [InlineData("BEGIN TRAN; +\nGO\nBEGIN TRY COMMIT; END TRY BEGIN CATCH ROLLBACK; RAISERROR ('failed', 16, 1); END CATCH;")]
+    [InlineData("BEGIN TRY BEGIN TRAN; COMMIT; END TRY BEGIN CATCH ROLLBACK; THROW; END CATCH;\nGO\n+")]
+    [InlineData("BEGIN TRAN; + RAISERROR ('done', 10, 1) WITH NOWAIT; IF @@ERROR <> 0 ROLLBACK; ELSE COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF 1 = 0 RAISERROR ('wrong', 16, 1); IF @@ERROR <> 0 ROLLBACK; ELSE COMMIT;")]
+    [InlineData("BEGIN TRAN; + EXEC dbo.load; IF @@ERROR <> 0 ROLLBACK; ELSE COMMIT;")]
+    [InlineData("BEGIN TRAN; ROLLBACK; + RAISERROR ('wrong', 16, 1);")]
+    public void A_key_committed_under_a_guard_that_surely_holds_is_the_tables(string script) => Assert.True(HasKey(script));
+
+    [Theory]
+    [InlineData("BEGIN TRAN; BEGIN TRAN; + IF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN; BEGIN TRAN; + ROLLBACK; IF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF @@TRANCOUNT > 1 COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF @@TRANCOUNT = 1 COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF @@TRANCOUNT > 0 ROLLBACK;")]
+    [InlineData("BEGIN TRAN; + IF @@ERROR = 0 ROLLBACK; ELSE COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF 1 = 1 COMMIT;")]
+    [InlineData("BEGIN TRAN; + DECLARE @ok bit = 0; IF @ok = 1 COMMIT; ELSE ROLLBACK;")]
+    [InlineData("BEGIN TRAN; + DECLARE @ok bit = 0; IF @@TRANCOUNT > 0 AND @ok = 1 COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF EXISTS (SELECT 1 FROM #failed) ROLLBACK;\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN; + IF 1 = 1 RETURN; IF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN; + RAISERROR ('wrong', 16, 1); IF @@ERROR <> 0 ROLLBACK; ELSE COMMIT;")]
+    [InlineData("BEGIN TRAN; + RAISERROR ('wrong', 16, 1); COMMIT;")]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN; + THROW 50000, 'wrong', 1;\nGO\nCOMMIT;")]
+    [InlineData("BEGIN TRAN; RAISERROR ('wrong', 16, 1); + COMMIT;")]
+    [InlineData("BEGIN TRAN; RAISERROR ('wrong', 16, 1);\nGO\n+\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("THROW 50000, 'wrong', 1; +")]
+    [InlineData("BEGIN TRAN; + RAISERROR ('said', 0, 1) WITH SETERROR; COMMIT;")]
+    [InlineData("BEGIN TRAN; + BEGIN RAISERROR ('wrong', 16, 1); END\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    [InlineData("BEGIN TRAN; + RAISERROR ('said', 0, 1) WITH SETERROR; IF @@ERROR <> 0 ROLLBACK; ELSE COMMIT;")]
+    [InlineData("BEGIN TRAN; + EXEC ('RAISERROR (''said'', 0, 1) WITH SETERROR'); IF @@ERROR <> 0 ROLLBACK; ELSE COMMIT;")]
+    [InlineData("BEGIN TRAN; +\nGO\nBEGIN TRY SELECT 1; COMMIT; END TRY BEGIN CATCH ROLLBACK; END CATCH;")]
+    [InlineData("BEGIN TRAN; +\nGO\nBEGIN TRY SELECT 1; COMMIT; END TRY BEGIN CATCH PRINT 'failed'; END CATCH;")]
+    [InlineData("BEGIN TRAN; +\nGO\nBEGIN TRY COMMIT; END TRY BEGIN CATCH ROLLBACK; IF 1 = 1 RETURN; THROW; END CATCH;")]
+    [InlineData("BEGIN TRAN; +\nGO\nBEGIN TRY COMMIT; END TRY BEGIN CATCH ROLLBACK; RAISERROR ('said', 10, 1); END CATCH;")]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN; +\nGO\nBEGIN TRY SELECT 1; END TRY BEGIN CATCH END CATCH; IF XACT_STATE() = 1 COMMIT; ELSE ROLLBACK;")]
+    [InlineData("SET XACT_ABORT ON; BEGIN TRAN; +\nGO\nEXEC dbo.load; IF XACT_STATE() = 1 COMMIT; ELSE ROLLBACK;")]
+    [InlineData("SET IMPLICIT_TRANSACTIONS ON;\nGO\n+\nGO\nCOMMIT;")]
+    [InlineData("BEGIN TRAN; + SAVE TRAN x; ROLLBACK TRAN x; COMMIT;")]
+    [InlineData("EXEC ('BEGIN TRAN');\nGO\n+\nGO\nCOMMIT;")]
+    [InlineData("BEGIN TRAN; + EXEC ('COMMIT');")]
+    [InlineData("WHILE @@TRANCOUNT < 2 BEGIN TRAN;\nGO\n+\nGO\nIF @@TRANCOUNT > 0 COMMIT;")]
+    public void A_key_whose_commit_no_guard_makes_sure_is_no_key(string script) => Assert.False(HasKey(script));
+
+    /// <summary>What a module does to <c>@@ERROR</c> without an error counts wherever it is, since a trigger that nothing names may fire.</summary>
+    [Theory]
+    [InlineData("CREATE PROCEDURE dbo.load AS RAISERROR ('said', 0, 1) WITH SETERROR;")]
+    [InlineData("CREATE TRIGGER dbo.fired ON dbo.tray AFTER INSERT AS RAISERROR ('said', 0, 1) WITH NOWAIT, SETERROR;")]
+    public void A_module_that_sets_the_error_leaves_a_commit_that_rests_on_it_in_doubt(string module)
+    {
+        Assert.False(HasKey("BEGIN TRAN; + IF @@ERROR = 0 COMMIT;", module));
+        Assert.False(HasKey("BEGIN TRAN; SELECT 1; IF @@ERROR = 0 COMMIT;\nGO\n+", module));
+        Assert.False(HasKey("BEGIN TRAN; + IF @@ERROR <> 0 ROLLBACK;\nGO\nCOMMIT;", module));
+        Assert.True(HasKey("BEGIN TRAN; + IF @@TRANCOUNT > 0 COMMIT;", module));
+        Assert.True(HasKey("BEGIN TRAN; + COMMIT;", module));
+    }
 
     /// <summary>A procedure or a trigger counts as it does for a check validated again (<c>UndoneValidationTests</c>).</summary>
     [Theory]

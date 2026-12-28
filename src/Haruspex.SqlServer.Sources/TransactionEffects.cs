@@ -19,6 +19,9 @@ internal enum TransactionEffects
     /// <summary>Runs a procedure, which may do any of these.</summary>
     RunsProcedure = 8,
 
+    /// <summary>Sets <c>@@ERROR</c> where it may raise no error, by <c>RAISERROR … WITH SETERROR</c> (<see cref="TransactionGuards"/>).</summary>
+    SetsError = 16,
+
     /// <summary>All of them, for a module whose text isn't known.</summary>
-    Any = SetsImplicit | Begins | RollsBack | RunsProcedure,
+    Any = SetsImplicit | Begins | RollsBack | RunsProcedure | SetsError,
 }
