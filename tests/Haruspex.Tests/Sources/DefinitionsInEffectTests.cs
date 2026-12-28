@@ -470,11 +470,34 @@ public class DefinitionsInEffectTests
     }
 
     [Theory]
-    [InlineData("if object_id('shop.item') is null exec('create procedure shop.item as return 0');\nGO\nalter procedure shop.Item as select 1 as v;")]
-    [InlineData("if object_id('shop.Item') is null exec('create procedure shop.Item as return 0');\nGO\ncreate or alter procedure shop.Item as select 1 as v;")]
-    public void A_stub_that_a_string_makes_leaves_the_definition_that_an_alter_shows_to_be_its_own(string script)
+    [InlineData("alter procedure shop.Item as select 1 as v;\nGO\nif object_id('shop.item') is null exec('create procedure shop.item as select ''a'' as v');")]
+    [InlineData("if object_id('shop.item') is null exec('create procedure shop.item as select ''a'' as v');\nGO\nalter procedure shop.Item as select 1 as v;")]
+    [InlineData("if object_id('shop.Item') is null exec('create procedure shop.Item as return 0');\nGO\nalter procedure shop.Item as select 1 as v;\nGO\nif object_id('shop.item') is null exec('create procedure shop.item as select ''a'' as v');")]
+    [InlineData("exec('create procedure shop.Item as return 0');\nGO\nexec('create procedure shop.item as return 0');\nGO\nalter procedure shop.Item as select 1 as v;\nGO\nalter procedure shop.item as select 'a' as v;")]
+    [InlineData("create procedure shop.Item as select 1 as v;\nGO\nif object_id('shop.item') is null exec('create procedure shop.item as return 0');\nGO\nalter procedure shop.item as select 'a' as v;")]
+    [InlineData("alter view shop.Item as select 1 as v;\nGO\nif object_id('shop.item') is null exec('create view shop.item as select ''a'' as v');")]
+    [InlineData("exec('create view shop.Item as select 0 as v');\nGO\nexec('create view shop.item as select 0 as v');\nGO\nalter view shop.Item as select 1 as v;\nGO\nalter view shop.item as select 'a' as v;")]
+    [InlineData("create view shop.Item as select 1 as v;\nGO\nif object_id('shop.item') is null exec('create view shop.item as select 0 as v');\nGO\nalter view shop.item as select 'a' as v;")]
+    [InlineData("create function shop.Item() returns int as begin return 1 end;\nGO\nif object_id('shop.item') is null exec('create function shop.item() returns int as begin return 0 end');\nGO\nalter function shop.item() returns varchar(5) as begin return 'a' end;")]
+    public void An_altered_object_beside_one_in_another_case_that_a_string_makes_is_doubted_unless_case_is_ignored(string script)
     {
-        foreach (var collation in new[] { Ignores, null })
+        // The altered object may stand before the script, which shows nothing of it, so an ALTER doesn't say that the string's object is its own.
+        foreach (var collation in new[] { Counts, null })
+        {
+            var read = ReadUnder(collation, script);
+            Assert.Empty(read.Diagnostics);
+            Assert.NotNull(Item(read).Redefinition?.InAnotherCaseThan);
+        }
+
+        Assert.Null(Item(ReadUnder(Ignores, script)).Redefinition);
+    }
+
+    [Theory]
+    [InlineData("if object_id('shop.Item') is null exec('create procedure shop.Item as return 0');\nGO\nalter procedure shop.Item as select 1 as v;")]
+    [InlineData("if object_id('shop.Item') is null exec('create procedure shop.Item as return 0');\nGO\ncreate or alter procedure shop.Item as select 1 as v;")]
+    public void A_stub_that_a_string_makes_in_the_definitions_own_case_leaves_the_definition(string script)
+    {
+        foreach (var collation in new[] { Counts, Ignores, null })
         {
             var read = ReadUnder(collation, script);
             Assert.Empty(read.Diagnostics);

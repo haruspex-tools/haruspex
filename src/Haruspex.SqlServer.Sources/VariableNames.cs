@@ -25,6 +25,7 @@ internal sealed class VariableNames
 {
     private readonly List<(Redefinition Change, bool IsString)> modules = [];
     private readonly List<NameChange> changes = [];
+    private readonly List<ObjectName> defined = [];
 
     /// <summary>Records a script's own statement that changes a procedure, function or view.</summary>
     /// <param name="change">The statement, by the name it writes.</param>
@@ -35,20 +36,36 @@ internal sealed class VariableNames
     /// </param>
     public void Add(Redefinition change, bool isString = false) => modules.Add((change, isString));
 
+    /// <summary>Records the name that a script's own <c>CREATE</c>, <c>ALTER</c> or <c>CREATE OR ALTER</c> of a procedure, function or view writes.</summary>
+    /// <param name="name">The name, as it is written.</param>
+    public void Define(ObjectName name) => defined.Add(name);
+
     /// <summary>
     /// For an object, the first string's statement that makes a procedure, function or view of its name in another case, unless the collation is known to ignore case; null when
     /// none does. Where case counts it is a second object, though every lookup here finds the first by its name
     /// (observed: A_string_run_where_no_object_of_a_name_is_found_makes_a_second_one_in_another_case_where_case_counts).
     /// </summary>
-    /// <param name="name">The object's name, as its definition writes it.</param>
-    /// <param name="isOnlyAltered">Whether the source has only an <c>ALTER</c> of it, which the server refuses unless a stub that a <c>CREATE</c> in a string makes is the object's.</param>
+    /// <remarks>
+    /// An object that the source only alters is no exception. The server refuses the <c>ALTER</c> where no object of its name stands, but one may have stood before the script,
+    /// which then shows nothing of it (observed:
+    /// An_altered_object_that_already_stands_is_a_second_one_beside_one_in_another_case_that_a_string_makes_where_case_counts).
+    /// Every definition's name is compared, since the model has the last one's alone: after a <c>CREATE</c> of one, an <c>ALTER</c> may be of the string's.
+    /// </remarks>
+    /// <param name="name">The object's name, as the definition that stands writes it.</param>
     /// <param name="names">How the database compares names.</param>
-    public Redefinition? InAnotherCase(ObjectName name, bool isOnlyAltered, NameComparison names)
+    public Redefinition? InAnotherCase(ObjectName name, NameComparison names)
     {
-        return modules.Where(m => m.IsString && (IsCreateOrAlter(m.Change.Statement) || (IsCreate(m.Change.Statement) && !isOnlyAltered))).Select(m => m.Change)
-            .FirstOrDefault(c => c.Name.Equals(name) && !(IsSame(c.Name.Schema, name.Schema) && IsSame(c.Name.Name, name.Name))) is { } change
-            ? change with { InAnotherCaseThan = name }
-            : null;
+        // Two names are equal here where they differ in case at most.
+        foreach (var (change, _) in modules.Where(m => m.IsString && (IsCreate(m.Change.Statement) || IsCreateOrAlter(m.Change.Statement)) && m.Change.Name.Equals(name)))
+        {
+            foreach (var other in defined.Where(d => d.Equals(name)).Prepend(name))
+            {
+                if (!IsSame(change.Name.Schema, other.Schema) || !IsSame(change.Name.Name, other.Name))
+                    return change with { InAnotherCaseThan = other };
+            }
+        }
+
+        return null;
 
         bool IsSame(string written, string own) => names.Compare(written, own) == NameMatch.Same;
     }

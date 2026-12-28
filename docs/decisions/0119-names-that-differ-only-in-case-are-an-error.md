@@ -56,8 +56,10 @@ about either object. An `ALTER`, or a `DROP` without `IF EXISTS`, is refused whe
 **Added 28 Dec 2026: a second object made in a string.** `IF OBJECT_ID('dbo.cafe') IS NULL EXEC ('CREATE PROCEDURE dbo.cafe …')` after `dbo.Cafe` makes a second object where case
 counts, and nothing where it doesn't (observed: the same class). A string defines nothing the model takes, so `EXEC dbo.cafe` was given the type of `dbo.Cafe`. Now a `CREATE` or a
 `CREATE OR ALTER` in a string leaves a procedure, function, view or table of the name in another case in doubt, before or after it, unless the collation is known to ignore case. It
-is a doubt and not HAR1002 where case counts too, since the string may not run. What a `CREATE SCHEMA` in a string makes counts as well. An object that the source only alters is left as it is: the `ALTER` would be refused if the stub
-made in the string weren't its own.
+is a doubt and not HAR1002 where case counts too, since the string may not run. What a `CREATE SCHEMA` in a string makes counts as well. An object that the source only alters is in
+doubt like any other: it may have stood before the script, so the `ALTER` doesn't show that the string's object is its own. Every name that the scripts' own definitions write is
+compared, since after `CREATE PROCEDURE dbo.Cafe` an `ALTER PROCEDURE dbo.cafe` may be of the string's object. The cost is that a stub in one case and an `ALTER` in
+another leave the object unknown unless the project's collation says that case is ignored.
 
 **In the code:** `CaseVariants`, `SchemaDeclarations.Twice`, `ScriptDefinitions`, `VariableNames.InAnotherCase`, `Walker.CaseVariantTemps`; tests in `CaseVariantsTests`,
 `SqlProjectTests`, `ConstructTests.CaseVariants.cs`, `BindingObservationTests` and `NameComparisonObservationTests`.

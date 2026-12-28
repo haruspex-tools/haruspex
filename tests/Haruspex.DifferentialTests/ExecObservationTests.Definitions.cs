@@ -91,6 +91,7 @@ public partial class ExecObservationTests
         { "CREATE VIEW dbo.obs_Item AS SELECT 1 AS v;", "IF OBJECT_ID('dbo.obs_item') IS NOT NULL DROP VIEW dbo.obs_item;\nGO\nCREATE VIEW dbo.obs_item AS SELECT 'a' AS v;", "SELECT v FROM dbo.obs_Item;" },
         { "CREATE PROCEDURE dbo.obs_Item AS SELECT 1 AS v;", "EXEC('CREATE OR ALTER PROCEDURE dbo.obs_item AS SELECT ''a'' AS v');", "EXEC dbo.obs_Item;" },
         { "EXEC('CREATE VIEW dbo.obs_Item AS SELECT 1 AS v');", "CREATE OR ALTER VIEW dbo.obs_item AS SELECT 'a' AS v;", "SELECT v FROM dbo.obs_Item;" },
+        { "CREATE PROCEDURE dbo.obs_Item AS SELECT 1 AS v;", "IF OBJECT_ID('dbo.obs_item') IS NULL EXEC('CREATE PROCEDURE dbo.obs_item AS RETURN 0');\nGO\nALTER PROCEDURE dbo.obs_item AS SELECT 'a' AS v;", "EXEC dbo.obs_Item;" },
         { "EXEC('CREATE SCHEMA obs_x CREATE VIEW Item AS SELECT 1 AS v');", "CREATE OR ALTER VIEW obs_x.item AS SELECT 'a' AS v;", "SELECT v FROM obs_x.Item;" },
     };
 
@@ -114,6 +115,22 @@ public partial class ExecObservationTests
         await using var connection = await scratch.OpenAsync(token);
         await using var command = new SqlCommand("EXEC dbo.obs_read;", connection);
         return Convert.ToString(await command.ExecuteScalarAsync(token), CultureInfo.InvariantCulture);
+    }
+
+    [Theory]
+    [InlineData("PROCEDURE", "EXEC dbo.obs_item;")]
+    [InlineData("VIEW", "SELECT v FROM dbo.obs_item;")]
+    public async Task An_altered_object_that_already_stands_is_a_second_one_beside_one_in_another_case_that_a_string_makes_where_case_counts(string kind, string read)
+    {
+        // The ALTER is of the object that stood before, so the server runs it whether the string made another or did nothing.
+        var stands = $"CREATE {kind} dbo.obs_Item AS SELECT 0 AS v;";
+        var altered = $"ALTER {kind} dbo.obs_Item AS SELECT 1 AS v;";
+        var made = $"IF OBJECT_ID('dbo.obs_item') IS NULL EXEC('CREATE {kind} dbo.obs_item AS SELECT ''a'' AS v');";
+        foreach (var script in new[] { $"{stands}\nGO\n{altered}\nGO\n{made}", $"{stands}\nGO\n{made}\nGO\n{altered}" })
+        {
+            Assert.Equal("1", await ReadUnder("Latin1_General_100_CI_AS", script, read));
+            Assert.Equal("a", await ReadUnder("Latin1_General_100_CS_AS", script, read));
+        }
     }
 
     [Theory]

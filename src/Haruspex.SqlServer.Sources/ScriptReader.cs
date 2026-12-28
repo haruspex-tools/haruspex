@@ -195,23 +195,27 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             case CreateProcedureStatement or CreateOrAlterProcedureStatement:
                 var procedure = ModuleReader.Procedure((ProcedureStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff };
                 var procedureOrAlter = statement is CreateOrAlterProcedureStatement ? Changed(procedure.Name, RedefiningStatement.CreateOrAlterProcedure, statement) : null;
+                into.VariableNames.Define(procedure.Name);
                 procedures.Create(procedure.Name, procedure, At(statement), procedureOrAlter);
                 if (procedureOrAlter is not null)
                     into.CreatedOrAltered.Add(procedureOrAlter);
                 break;
             case AlterProcedureStatement alter:
                 var altered = ModuleReader.Procedure(alter, file) with { AnsiNullsOff = ansiNullsOff };
+                into.VariableNames.Define(altered.Name);
                 procedures.Alter(altered.Name, altered, At(alter), Changed(altered.Name, RedefiningStatement.AlterProcedure, alter));
                 break;
             case CreateFunctionStatement or CreateOrAlterFunctionStatement:
                 var function = ModuleReader.Function((FunctionStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff, MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true };
                 var functionOrAlter = statement is CreateOrAlterFunctionStatement ? Changed(function.Name, RedefiningStatement.CreateOrAlterFunction, statement) : null;
+                into.VariableNames.Define(function.Name);
                 functions.Create(function.Name, function, At(statement), functionOrAlter);
                 if (functionOrAlter is not null)
                     into.CreatedOrAltered.Add(functionOrAlter);
                 break;
             case AlterFunctionStatement alter:
                 var alteredFunction = ModuleReader.Function(alter, file) with { AnsiNullsOff = ansiNullsOff, MayNotStand = creations?.Doubt(alter), IsGuarded = creations?.IsGuarded == true };
+                into.VariableNames.Define(alteredFunction.Name);
                 functions.Alter(alteredFunction.Name, alteredFunction, At(alter), Changed(alteredFunction.Name, RedefiningStatement.AlterFunction, alter));
                 break;
             case DropProcedureStatement or DropFunctionStatement or DropViewStatement or DropSynonymStatement:
@@ -393,6 +397,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             _ => RedefiningStatement.CreateView,
         };
         var definition = new ViewDefinition(view, kind);
+        into.VariableNames.Define(view.Name);
         if (kind == RedefiningStatement.AlterView)
             views.Alter(view.Name, definition, At(statement), Changed(view.Name, kind, statement));
         else

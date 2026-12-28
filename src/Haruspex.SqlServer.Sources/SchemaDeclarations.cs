@@ -485,14 +485,13 @@ internal sealed class SchemaDeclarations
         var moved = new Moves(names, Names);
         foreach (var table in Tables.Keys)
         {
-            if ((moved.Of(table) ?? VariableNames.InAnotherCase(table, isOnlyAltered: false, Names)) is { } why)
+            if ((moved.Of(table) ?? VariableNames.InAnotherCase(table, Names)) is { } why)
                 changed.TryAdd(table, why);
         }
 
         var namesMade = NamesMade();
         var (doubted, doubts) = Doubted(changed, namesMade);
-        bool IsOnlyAltered(Module module) => module is View ? Views[module.Name].All(d => d.Statement == RedefiningStatement.AlterView) : !Procedures.ContainsKey(module.Name) && !Functions.ContainsKey(module.Name);
-        Redefinition? Left(Module module) => doubted.GetValueOrDefault(module.Name) ?? deployed(module.Name) ?? VariableNames.InAnotherCase(module.Name, IsOnlyAltered(module), Names) ?? named(module) ?? replaced.Object(module.Name) ?? moved.Of(module.Name);
+        Redefinition? Left(Module module) => doubted.GetValueOrDefault(module.Name) ?? deployed(module.Name) ?? VariableNames.InAnotherCase(module.Name, Names) ?? named(module) ?? replaced.Object(module.Name) ?? moved.Of(module.Name);
         Redefinition? Renamed(View view) => ColumnRenames.FirstOrDefault(r => r.May(view.Name, ColumnRename.Columns(view), meant))?.Of(view.Name);
         var taken = meant.ByName([.. TakenAway.Distinct(StringComparer.Ordinal)], t => t.Length == 0 ? null : new ObjectName("dbo", t));
         bool IsTaken(string name) => taken(name).Any(t => t.Length == 0 || MayBe(t, name));
