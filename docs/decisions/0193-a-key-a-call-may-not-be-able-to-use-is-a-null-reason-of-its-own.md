@@ -10,7 +10,7 @@ authenticator its bytes need".
 - **The rule joins IR 0.49**, which no release has carried, as `callee`, `mayBeRequired`, `itemsMayBeNonNull` and `whole`
   ([decision 0190](0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)) did: a document that holds a reason of it is
   labelled 0.49, and one that holds none keeps its label. The reader refuses one in a document labelled before 0.49, by the path
-  of its `rule`, and the schema refuses it there too. It has no way out. The maintainer settles 0.49 at the merge.
+  of its `rule`, and the schema refuses it there too. It has no way out.
 - **Who takes it.** `ENCRYPTBYKEY` and `DECRYPTBYKEY`, for a symmetric key not open in the session; every decryption
   (`DECRYPTBYKEY`, `DECRYPTBYPASSPHRASE`, `DECRYPTBYCERT`, `DECRYPTBYASYMKEY`, `DECRYPTBYKEYAUTOCERT`, `DECRYPTBYKEYAUTOASYMKEY`),
   for bytes that aren't its key's ciphertext, a wrong passphrase, or an authenticator that is wrong, missing or not asked for; and
