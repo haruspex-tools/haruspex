@@ -50,7 +50,9 @@ public sealed partial class Binder
         NameEnvironment NamesAt(TSqlStatement? statement) =>
             statement is StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: { } with } ? BindWith(with, start).Names : start;
         ModuleRefusal Alone(PlacedRefusal placed) =>
-            placed.Why.OverMissingFunctions && (StatementOf(placed.At) is not { } own || CallsAFunction(own) || found.Statements.OfType<DeclareTableVariableStatement>().Any(CallsAFunction))
+            placed.Why.OverMissingFunctions && (StatementOf(placed.At) is not { } own || CallsAFunction(own)
+                || found.Statements.OfType<DeclareTableVariableStatement>().Any(CallsAFunction)
+                || found.WithClauses.Concat<TSqlFragment>(found.Statements.OfType<MergeStatement>()).Any(f => f.StartOffset < own.StartOffset && CallsAFunction(f)))
                 ? placed.Why with { OverMissingFunctions = false }
                 : placed.Why;
         ModuleRefusal? Placed(ModuleRefusal? refused, TSqlFragment at) =>

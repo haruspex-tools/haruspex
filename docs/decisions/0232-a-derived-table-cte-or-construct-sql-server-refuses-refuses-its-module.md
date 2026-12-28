@@ -106,7 +106,8 @@ unknown; this makes the view unknown and warned of, and ends a call at the state
   stands, so it isn't warned of. One kind of name is told apart: a scalar function that another statement calls. The server gives the error of a variable
   set beside a column it can't hold, or of a column named twice, whether the function is there, is missing or is called wrongly (observed:
   `A_refused_assignment_is_refused_whether_or_not_a_function_another_statement_calls_is_there`). So that is warned of
-  (`ModuleRefusal.OverMissingFunctions`), unless the write itself calls a function, or a table variable's declaration does.
+  (`ModuleRefusal.OverMissingFunctions`), unless the write itself calls a function, or a table variable's declaration does, or a CTE or a
+  `MERGE` before the write does: the server refuses a wrong call there (8144, 313, 206) and then gives no later error.
 - `Walker.RefusalsAtCreate` (Inference) finds what refuses a body among its writes and places each in that order
   (`PlacedRefusal`). A temporary table's refused `SET` is still a call that fails when it reaches it, with no warning.
   Nothing inside a `SET` the server doesn't read is checked ([decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)).

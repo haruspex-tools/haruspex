@@ -52,7 +52,8 @@ public sealed record ModuleRefusal(string Why, string Remedy)
 
     /// <summary>
     /// Whether SQL Server refuses the module for it though a scalar function another statement calls is missing, which has only that statement wait (observed:
-    /// <c>A_refused_assignment_is_refused_whether_or_not_a_function_another_statement_calls_is_there</c>). False where its own statement calls one, or a table variable's declaration does.
+    /// <c>A_refused_assignment_is_refused_whether_or_not_a_function_another_statement_calls_is_there</c>). False where its own statement calls one, or a table variable's declaration does,
+    /// or a CTE or a <c>MERGE</c> before it does, since one refused there for its arguments is the only error given (observed: <c>A_wrong_call_in_a_cte_or_a_merge_before_a_refused_assignment_is_the_only_error_given</c>).
     /// </summary>
     public bool OverMissingFunctions { get; init; }
 

@@ -1,3 +1,6 @@
+using System.Globalization;
+using Microsoft.Data.SqlClient;
+
 namespace Haruspex.DifferentialTests;
 
 // What SQL Server refuses at CREATE for a variable set beside a column it can't hold, a column set twice and a variable set beside a
@@ -112,4 +115,33 @@ public partial class RefusedObjectObservationTests
     [InlineData("DECLARE @u TABLE (a int DEFAULT dbo.gone(1)); UPDATE @u SET a = 1, a = 2", "! 4105")]
     public async Task A_missing_function_a_refused_assignment_or_its_table_calls_comes_first(string body, string outcome) =>
         Assert.Equal([$"{WrittenTo}{body}: {outcome}"], await EachBodyCreated(170, "procedure", [WrittenTo + body]));
+
+    /// <summary>Calls of <c>dbo.takes</c>, which takes one <c>int</c>, that the server refuses, and the error.</summary>
+    private static readonly (string Call, string Error)[] WrongCalls = [("dbo.takes(1, 2)", "8144"), ("dbo.takes()", "313"), ("dbo.takes(@x)", "206")];
+
+    [Fact]
+    public async Task A_wrong_call_in_a_cte_or_a_merge_before_a_refused_assignment_is_the_only_error_given()
+    {
+        await using var scratch = await Server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE TABLE dbo.kept (id int);", TestContext.Current.CancellationToken);
+        await scratch.ExecuteAsync("CREATE FUNCTION dbo.takes(@i int) RETURNS int AS BEGIN RETURN @i END", TestContext.Current.CancellationToken);
+        const string Write = "UPDATE @t SET a = 1, a = 2";
+        foreach (var (call, error) in WrongCalls)
+        {
+            foreach (var before in new[] { $"WITH e AS (SELECT {call} AS z) SELECT z FROM e", $"WITH e AS (SELECT {call} AS z) DELETE dbo.kept FROM e", $"MERGE dbo.kept AS t USING (SELECT {call} AS k) AS s ON s.k = t.id WHEN MATCHED THEN DELETE", $"MERGE dbo.kept AS t USING (SELECT 1 AS k) AS s ON s.k = t.id WHEN MATCHED THEN UPDATE SET id = {call}" })
+            {
+                Assert.Equal((before, error), (before, await Errors($"{before}; {Write};")));
+                Assert.Equal((before, $"264 {error}"), (before, await Errors($"{Write}; {before};")));
+            }
+
+            foreach (var before in new[] { $"SELECT {call} AS y", $"SET @r = {call}", $"IF {call} = 1 SET @r = 1", $"WITH e AS (SELECT 1 AS z) SELECT z, {call} AS y FROM e" })
+                Assert.Equal((before, $"{error} 264"), (before, await Errors($"{before}; {Write};")));
+        }
+
+        async Task<string> Errors(string body)
+        {
+            var refused = await Assert.ThrowsAsync<SqlException>(() => scratch.ExecuteAsync($"CREATE PROCEDURE dbo.writes AS DECLARE @r int, @x xml; DECLARE @t TABLE (a int); {body}", TestContext.Current.CancellationToken));
+            return string.Join(' ', refused.Errors.Cast<SqlError>().Where(e => e.Class > 10).Select(e => e.Number.ToString(CultureInfo.InvariantCulture)));
+        }
+    }
 }

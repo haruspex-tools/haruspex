@@ -138,7 +138,15 @@ public partial class RefusedObjectTests
     [MemberData(nameof(BesideAFunction))]
     public void A_refused_write_is_warned_of_though_another_statement_calls_a_function_that_may_not_be_there(string write, int error)
     {
-        foreach (var body in new[] { $"SELECT dbo.gone(1) AS y; {write}", $"{write}; SELECT dbo.gone(1) AS y", $"IF dbo.gone(1) = 1 {write}", $"SET @r = dbo.gone(1); {write}" })
+        var ended = write.TrimEnd(';');
+        foreach (var body in new[]
+        {
+            $"{ended}; WITH e AS (SELECT dbo.gone(1) AS z) SELECT z FROM e",
+            $"{ended}; MERGE dbo.item AS t USING (SELECT dbo.gone(1) AS k) AS s ON s.k = t.id WHEN MATCHED THEN DELETE;",
+            $"WITH e AS (SELECT 1 AS z) SELECT z, dbo.gone(1) AS y FROM e; {write}",
+            $"SELECT dbo.gone(1) AS y; {write}",
+            $"{write}; SELECT dbo.gone(1) AS y", $"IF dbo.gone(1) = 1 {write}", $"SET @r = dbo.gone(1); {write}",
+        })
         {
             var (outcome, reader) = BodyIn("procedure", WrittenTo + body);
             Assert.Contains($"(error {error}), so the procedure cannot be created", Assert.Single(Refusals(outcome)).Message, StringComparison.Ordinal);
@@ -153,6 +161,11 @@ public partial class RefusedObjectTests
     [InlineData("DECLARE @u TABLE (a int DEFAULT dbo.gone(1)); UPDATE @u SET a = 1, a = 2")]
     [InlineData("SELECT y FROM dbo.gone(1); UPDATE @t SET a = 1, a = 2")]
     [InlineData("SELECT dbo.gone(1) AS y FROM dbo.nowhere; UPDATE @t SET a = 1, a = 2")]
+    // A call in a CTE or a MERGE before the write may be refused for its arguments, and then for that alone.
+    [InlineData("WITH e AS (SELECT dbo.gone(1) AS z) SELECT z FROM e; UPDATE @t SET a = 1, a = 2")]
+    [InlineData("WITH e AS (SELECT dbo.gone(1) AS z) DELETE dbo.item FROM e; UPDATE @t SET @i = a = 5")]
+    [InlineData("MERGE dbo.item AS t USING (SELECT dbo.gone(1) AS k) AS s ON s.k = t.id WHEN MATCHED THEN DELETE; UPDATE @t SET a = 1, a = 2")]
+    [InlineData("MERGE dbo.item AS t USING (SELECT 1 AS k) AS s ON s.k = t.id WHEN MATCHED THEN UPDATE SET qty = dbo.gone(1); UPDATE dbo.item SET @i = qty = 5")]
     public void A_refused_write_is_not_warned_of_where_the_function_or_another_name_may_come_first(string body)
     {
         var (outcome, reader) = BodyIn("procedure", WrittenTo + body);
