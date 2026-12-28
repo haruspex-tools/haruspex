@@ -25,11 +25,12 @@ internal sealed class DocumentRefusals(OperandTypes types, Binder binder, Source
 
     /// <summary>Notes which queries of a module's text have a document the server checks at CREATE.</summary>
     /// <param name="definition">A module's statements, or a view's or inline function's query.</param>
-    public void Read(TSqlFragment definition)
+    /// <param name="own">Whether to note a statement's own document too, as in a query file.</param>
+    public void Read(TSqlFragment definition, bool own = false)
     {
         if (!ModuleRefusal.ObservedAt(level))
             return;
-        foreach (var document in ForQueries.Of(definition).Where(d => d.Clause is XmlForClause))
+        foreach (var document in ForQueries.Of(definition, own).Where(d => d.Clause is XmlForClause))
             documents[document.Syntax] = document;
     }
 

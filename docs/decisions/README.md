@@ -230,6 +230,7 @@ no record was deleted to make them.
 | [0263](0263-a-statement-that-always-fails-is-warned-of.md) | 27 Dec 2026 | A statement that always fails is warned of |
 | [0264](0264-a-definition-counts-only-where-it-is-surely-committed.md) | 28 Dec 2026 | A definition counts only where it is surely committed |
 | [0265](0265-a-name-that-may-be-another-s-in-another-case-is-unknown.md) | 28 Dec 2026 | A name that may be another's in another case is unknown |
+| [0266](0266-a-query-file-sql-server-refuses-to-run-is-warned-of.md) | 28 Dec 2026 | A query file SQL Server refuses to run is warned of |
 
 ## Writing a record
 

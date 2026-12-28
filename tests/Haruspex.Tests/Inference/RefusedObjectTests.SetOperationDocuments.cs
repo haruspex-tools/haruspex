@@ -39,8 +39,7 @@ public partial class RefusedObjectTests
                 // A group inside the operation is a query in it, where the clause is in the group.
                 var why = $"(?:{place}|a query in it) has {clause[..clause.IndexOf(' ', 5)]} (?:after|on one query of) a set operation, which SQL Server refuses \\(error 1086\\)";
                 Assert.Contains(said, d => System.Text.RegularExpressions.Regex.IsMatch(d, why));
-                if (kind != "file")
-                    Assert.Matches($"{why}, so the .* cannot be created; (?:put the set operation in a derived table of its own|select that query's document as a value instead)", Assert.Single(Refusals(outcome)).Message);
+                Assert.Matches($"{why}, so the .* cannot be (?:created|run); (?:put the set operation in a derived table of its own|select that query's document as a value instead)", Assert.Single(Refusals(outcome)).Message);
             }
         }
     }

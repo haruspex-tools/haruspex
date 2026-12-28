@@ -15,10 +15,13 @@ public static class ForQueries
 {
     /// <summary>Those queries, in the order they start. A set operation is one of them only as a statement's own: elsewhere a clause on one of its queries refuses the module as the text is parsed, or is that query's alone (<see cref="SetOperationFor"/>), which is then here.</summary>
     /// <param name="definition">A module's statements, a view's or inline function's query, or a query file's statements.</param>
-    public static IReadOnlyList<ForQuery> Of(TSqlFragment definition)
+    /// <param name="own">
+    /// Whether to give a statement's own document too, which the server checks as it compiles a query file and not as it creates a module (observed: <c>QueryFileRefusalObservationTests</c>).
+    /// </param>
+    public static IReadOnlyList<ForQuery> Of(TSqlFragment definition, bool own = false)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        var finder = new Finder(definition is StatementList);
+        var finder = new Finder(definition is StatementList, own);
         definition.Accept(finder);
         return finder.Found;
     }
@@ -67,7 +70,8 @@ public static class ForQueries
     };
 
     /// <param name="statements">Whether it reads statements; a view's or inline function's query is no statement of its own.</param>
-    private sealed class Finder(bool statements) : TSqlFragmentVisitor
+    /// <param name="own">Whether it gives a statement's own document.</param>
+    private sealed class Finder(bool statements, bool own) : TSqlFragmentVisitor
     {
         private readonly HashSet<QueryExpression> ofStatements = [];
 
@@ -89,7 +93,7 @@ public static class ForQueries
             if (!statements || node.QueryExpression is null)
                 return;
             var checkedAtCreate = node.Into is null && !ofCursors.Contains(node)
-                && node.QueryExpression.ForClause is XmlForClause xml && xml.Options.Any(o => o.OptionKind == XmlForClauseOptions.Type);
+                && (own || (node.QueryExpression.ForClause is XmlForClause xml && xml.Options.Any(o => o.OptionKind == XmlForClauseOptions.Type)));
             if (!checkedAtCreate)
                 ofStatements.Add(node.QueryExpression);
         }

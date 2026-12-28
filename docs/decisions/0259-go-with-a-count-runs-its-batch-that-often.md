@@ -63,6 +63,12 @@ nothing commits, so no later validation counts, even after a `SET` that turns it
 An error in one pass stops neither the next pass nor the next batch. A project's build refuses any count in a script it builds (SQL46010), and accepts one in a deployment script. What the server
 is left with is observed in `RepeatedBatchObservationTests`, which sends the batch twice, and in `JoinedBatchObservationTests`, which sends the joined text.
 
+**In a query file** (28 Dec 2026) no client reads `GO`: the file's function sends the text to the server, which refuses a `GO` or takes it for a name. A file that ended with one was typed, and every
+call of it failed (102). So a separator after the file's one batch, or before it, is left out of what is sent, by a project's rules for what a separator is, `GO;` included. After the batch, everything from the first
+`GO` on is left out, comments too; before it, the `GO` becomes spaces, so that a position in the text sent is the file's. What is sent is then what is typed. A `GO` with a count greater than 1 asks for
+more than one call does, so the file is refused, by [HAR1014](../diagnostics/HAR1014.md); the parser refused it before. After `FROM dbo.item` the server would take `GO` for the table's alias, and
+haruspex still leaves it out, as `sqlcmd` does. A `GO` with a procedure's name after it, first in a file, is a call of that procedure to the parser and an error to `sqlcmd`; the call is typed and sent. Observed in `QueryFileSeparatorObservationTests`.
+
 **Context.** ScriptDom knows no count. It refused `GO 2`, which scripts that load sample rows use, and it read `GO x` as a call of a procedure `x` in the next batch. But where `QUOTED_IDENTIFIER` changed at the same
 `GO`, haruspex split the text there itself and dropped the rest of the line without a word ([decision 0112](0112-a-script-is-parsed-as-the-server-parses-each-batch.md)). So `y AS "x"` in a batch run
 twice was a column where the server had made it a string.

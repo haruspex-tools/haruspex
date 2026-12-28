@@ -178,8 +178,8 @@ module, named from its file by the naming rules: `get_order_card.sql` is named G
 }
 ```
 
-A query file is one batch, run through `sp_executesql` as it is written, with no `GO`
-([HAR1014](diagnostics/HAR1014.md)). Its parameters are the variables it uses without declaring. Each is typed from its uses,
+A query file is one batch, run through `sp_executesql` as it is written. A `GO` between two statements or one with a count is an
+error ([HAR1014](diagnostics/HAR1014.md)); one at the end or the start of the file is left out of what is sent. Its parameters are the variables it uses without declaring. Each is typed from its uses,
 as SQL Server's own `sp_describe_undeclared_parameters` types it: compared with a column, `where o.order_id = @order_id`, it takes
 the column's type, `int`; passed to a procedure, the procedure's parameter's type; and so on
 ([the rules](../src/Haruspex.SqlServer.Inference/README.md#query-files)). Where nothing in the file decides a parameter's type,

@@ -19,6 +19,9 @@ internal static partial class RefusedModules
     /// </summary>
     private const string Asked = "dbo.asked_for_by_refused_modules";
 
+    /// <summary>The level at which <see cref="Compared"/> sends each statement as a query file too.</summary>
+    private const int AsFilesAt = 170;
+
     /// <summary>The error haruspex warns that each module is refused with, by its name.</summary>
     /// <param name="schema">The project's other SQL.</param>
     /// <param name="definitions">The modules, each of <c>dbo</c>.</param>
@@ -38,7 +41,7 @@ internal static partial class RefusedModules
             File.WriteAllText(Path.Join(dir.FullName, "schema.sql"), schema);
             File.WriteAllText(Path.Join(dir.FullName, "modules.sql"), string.Join("\nGO\n", definitions));
             File.WriteAllText(Path.Join(dir.FullName, "asked.sql"), $"CREATE PROCEDURE {Asked} AS SELECT 1 AS one;");
-            var project = SqlProject.Load(dir.FullName, "Latin1_General_100_CI_AS", compatibilityLevel: level);
+            var project = SqlProject.Load(dir.FullName, Collation, compatibilityLevel: level);
             var outcome = project.Infer(project.Select([ObjectPattern.Parse(Asked)]).Procedures);
             return [.. outcome.Diagnostics.Where(d => d.Code == InferenceCodes.RefusedObject).Select(d => d.Message)];
         }
@@ -128,7 +131,7 @@ internal static partial class RefusedModules
     public static async Task<IReadOnlyList<string?>> Compared(SqlServerFixture server, string schema, IReadOnlyList<string> statements, int level, int least, params string[] @unchecked)
     {
         var token = TestContext.Current.CancellationToken;
-        await using var scratch = await server.ScratchAsync("Latin1_General_100_CI_AS");
+        await using var scratch = await server.ScratchAsync(Collation);
         await scratch.ExecuteAsync(string.Create(CultureInfo.InvariantCulture, $"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};"), token);
         foreach (var batch in schema.Split("\nGO\n"))
             await scratch.ExecuteAsync(batch, token);
@@ -143,6 +146,10 @@ internal static partial class RefusedModules
             .Select(c => $"{c.Statement} haruspex {c.Said ?? "says nothing"}, SQL Server {c.Error ?? "takes it"}").ToList();
         Assert.True(differences.Count == 0, $"{differences.Count} of {statements.Count} differ at {level}:\n" + string.Join("\n", differences));
         Assert.True(errors.Count(e => e is null) >= least, "The server refused more statements than it should.");
+
+        // As query files too, whose warnings are of the same checks: at one level, since the order is the same at each. Of a file that writes through a view or CTE nothing is said, so the queries are counted.
+        if (level == AsFilesAt)
+            await ComparedAsFiles(session, schema, statements, level, least: statements.Where((s, i) => s.StartsWith("SELECT", StringComparison.Ordinal) && errors[i] is { } e && !@unchecked.Contains(e)).Count() / 2);
         return errors;
     }
 

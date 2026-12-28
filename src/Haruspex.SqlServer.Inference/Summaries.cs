@@ -131,6 +131,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// </summary>
     public Dictionary<object, FoundRefusal?> Refusals { get; } = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>The first error SQL Server surely refuses each query file with, for those it does (<see cref="RefusedFiles"/>).</summary>
+    public Dictionary<QueryFile, ModuleRefusal> RefusedFiles { get; } = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>
     /// The scalar function's body the typer is reading as the server inlines it (<c>Typer.InlinedFunctions.cs</c>); null while it reads
     /// none.

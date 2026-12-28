@@ -103,15 +103,13 @@ public partial class RefusedObjectTests
             {
                 var (outcome, reader) = InKind(kind, with, outer, "Latin1_General_100_CI_AS", 170);
                 var (_, noun) = Named(kind);
-                var details = kind == "file" ? outcome.Expected().Unknowns.Select(u => u.Detail) : Refusals(outcome).Select(d => d.Message);
+                var details = Refusals(outcome).Select(d => d.Message);
                 var detail = details.FirstOrDefault(d => d.Contains($"(error {error})", StringComparison.Ordinal));
                 Assert.True(detail is not null, $"{with} {outer}: {string.Join(" | ", details)}");
                 Assert.Contains($"of its {relation}", detail, StringComparison.Ordinal);
                 Assert.Contains(why, detail, StringComparison.Ordinal);
                 Assert.Contains(noun, detail, StringComparison.Ordinal);
-                if (kind == "file")
-                    Assert.Empty(Refusals(outcome));
-                else if (kind != "trigger")
+                if (kind != "trigger")
                     Assert.Contains(outcome.Expected().Unknowns, u => u.Object == reader && u.Detail == detail);
             }
         }

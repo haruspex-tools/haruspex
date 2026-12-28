@@ -86,10 +86,11 @@ internal sealed class ExpressionsAtCreate(OperandTypes types, Binder binder, Wri
     /// <summary>What the checks find in a body's statements.</summary>
     /// <param name="statements">The statements.</param>
     /// <param name="names">Its declarations, and a trigger's <c>inserted</c> and <c>deleted</c>.</param>
-    public IReadOnlyList<PlacedRefusal> Of(StatementList statements, NameEnvironment names)
+    /// <param name="own">Whether a statement's own document is checked too, as in a query file.</param>
+    public IReadOnlyList<PlacedRefusal> Of(StatementList statements, NameEnvironment names, bool own = false)
     {
         ArgumentNullException.ThrowIfNull(statements);
-        documents.Read(statements);
+        documents.Read(statements, own);
         foreach (var statement in statements.Statements)
             Statement(statement, names);
         return Ordered();
