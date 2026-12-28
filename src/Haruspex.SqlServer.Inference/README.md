@@ -816,7 +816,7 @@ of an unqualified call the catalogue lacks, is bound either: which is a keyword 
 A warning is given only where the binder says the server surely refuses the name (`Unresolved.Refusal`: 207 for a column no
 source has, 209 for one two sources of the nearest scope have), and only over sources whose columns are surely known: a table
 of the project not named through a synonym, a view, a CTE, a derived table, a table variable or a temporary table. A name the
-collation may or may not match, a qualifier that names no source (it may be a property of a CLR type's column), a table-valued
+collation may or may not match, a qualifier that names no source (it may be a property of a CLR type's column), or one that names a source and may be such a column as well (`Binder.FromNamed`), a table-valued
 function, `OUTPUT` with its `inserted` and `deleted`, `MERGE` and `APPLY` get none, and so does a name with no qualifier that a
 caller's temporary table may have beside another source. What an `UPDATE` sets gets none either, unless its target surely can take the
 write (`WrittenColumns.ReadsSet`): through a `DISTINCT` view, for example, the server never reads the `SET`, and creates the module
