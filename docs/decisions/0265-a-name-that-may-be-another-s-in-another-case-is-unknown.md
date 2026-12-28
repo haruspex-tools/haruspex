@@ -30,6 +30,7 @@ spelling (`Spellings`): the statements, the strings in them and a package's elem
 - Under a collation that ignores case there is never a pair, except in those that compare by more than case, as the Turkish ones do.
 - A pair may hold an object that the source declares nowhere, but that a statement makes: under a condition, in a string that is run, by `SELECT … INTO` or in a body
   (`SchemaDeclarations.NamesMade`). `CREATE TABLE dbo.cafe` beside `EXEC('CREATE TABLE dbo.[Café] …')` is such a pair. A name built at run time isn't followed, as elsewhere.
+- A table or a view that a `CREATE SCHEMA` makes in its own statement is in that schema, so `CREATE SCHEMA [Café] CREATE TABLE t (…)` makes `[Café].t` (`ServerReading`).
 - The search doesn't ask what the third spelling names. A column called `[Cafe]` in another table costs both objects their types too. That is
   coarse, and such names are rare.
 - A name of another database, or one that only the reading query writes, is asked for each time it is looked up (`DatabaseModel.Replaced`).

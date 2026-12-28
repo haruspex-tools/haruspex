@@ -80,6 +80,6 @@ public class TableCreationReaderTests
         using var reader = new StringReader(sql);
         var script = Assert.IsType<TSqlScript>(new TSql170Parser(true).Parse(reader, out var errors));
         Assert.Empty(errors);
-        return TableCreationReader.Read(Assert.IsType<CreateTableStatement>(Assert.Single(Assert.Single(script.Batches).Statements)));
+        return TableCreationReader.Read(Assert.IsType<CreateTableStatement>(Assert.Single(Assert.Single(script.Batches).Statements)), NameComparison.For(null));
     }
 }

@@ -19,7 +19,8 @@ internal static class NeededTables
     /// <summary>Each such name of this database.</summary>
     /// <param name="statement">The statement.</param>
     /// <param name="caller">Whether a name without a schema is the caller's, so that it doesn't say which schema has the table: such a name is left out.</param>
-    public static IEnumerable<ObjectName> Of(TSqlStatement statement, bool caller)
+    /// <param name="names">How the database compares names: a foreign key that may be to either of two tables doesn't say that it has either.</param>
+    public static IEnumerable<ObjectName> Of(TSqlStatement statement, bool caller, NameComparison names)
     {
         var written = statement switch
         {
@@ -33,7 +34,11 @@ internal static class NeededTables
             FunctionStatementBody { ReturnType: SelectFunctionReturnType { SelectStatement: var select } } => ReadBy(select),
             _ => [],
         };
-        return written.Where(n => n is { ServerIdentifier: null, DatabaseIdentifier: null } && !(caller && n.SchemaIdentifier is null)).Select(SyntaxReader.Name);
+        return from name in written
+               where name is { ServerIdentifier: null, DatabaseIdentifier: null }
+               let meant = ReferencedName.Meant(name, names)
+               where meant.Count == 1 && !(caller && name.SchemaIdentifier is null && meant[0] == SyntaxReader.Name(name))
+               select meant[0];
     }
 
     /// <summary>

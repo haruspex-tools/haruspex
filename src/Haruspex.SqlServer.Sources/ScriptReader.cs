@@ -372,9 +372,9 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         var read = SyntaxReader.Table(name, statement.Definition ?? new TableDefinition(), SyntaxReader.Span(file, statement), statement.AsNode ? GraphKind.Node : statement.AsEdge ? GraphKind.Edge : GraphKind.None);
 
         // Its computed columns compare with NULL by the setting in force when it is created, as a module's body does.
-        var table = read with { AnsiNullsOff = ansiNullsOff, Creation = TableCreationReader.Read(statement), MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(statement) };
+        var table = read with { AnsiNullsOff = ansiNullsOff, Creation = TableCreationReader.Read(statement, into.Names), MayNotStand = creations?.Doubt(statement), IsGuarded = creations?.IsGuarded == true, SharedBatch = SharedBatch(statement) };
         into.Define(into.Tables, name, table, At(statement));
-        into.CascadingKeys.AddRange(CascadingKeys.Of(statement, file, caller: false));
+        into.CascadingKeys.AddRange(CascadingKeys.Of(statement, file, caller: false, into.Names));
     }
 
     /// <summary>
@@ -417,7 +417,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
         var name = SyntaxReader.Name(statement.SchemaObjectName);
         if (statement is not AlterTableAddTableElementStatement add)
             return;
-        into.CascadingKeys.AddRange(CascadingKeys.Of(add, file, caller: false));
+        into.CascadingKeys.AddRange(CascadingKeys.Of(add, file, caller: false, into.Names));
         into.AddedConstraints.AddRange(TableCreationReader.ConstraintNames(add.Definition).Select(n => new ObjectName(name.Schema, n)));
         if (keys.TryGetValue(add, out var runs) && add.Definition.ColumnDefinitions.Count == 0 && NamesThisDatabasesTable(statement.SchemaObjectName))
         {
