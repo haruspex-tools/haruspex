@@ -47,6 +47,7 @@ public static partial class IrFit
         var findings = new List<IrFitFinding>();
         if (options.Content)
             DatabaseCollation(application, database, options, findings);
+        Assumed(application, database, findings);
         var met = database.Objects.ToDictionary(o => o.Id, StringComparer.Ordinal);
         foreach (var known in application.Objects.OrderBy(o => o.Id, StringComparer.Ordinal))
         {

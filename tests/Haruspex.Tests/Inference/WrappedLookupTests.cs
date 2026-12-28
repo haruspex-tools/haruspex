@@ -1,5 +1,6 @@
 using System.Text;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 
 namespace Haruspex.Tests.Inference;
 
@@ -132,6 +133,9 @@ public class WrappedLookupTests
     {
         var sql = new StringBuilder(Tables).Append("GO\n");
         var asked = new List<(string Id, string? WrittenOut, string Says)>();
+
+        // A statement that joins one of these has no bound whatever a scan does: a derived table, a CTE and a view or a function over another pass on no key.
+        var keyless = new HashSet<string>(StringComparer.Ordinal);
         string Ask(Part part, string statement, string given, string? writtenOut, string how)
         {
             var id = $"dbo.p_{asked.Count}";
@@ -154,7 +158,12 @@ public class WrappedLookupTests
             {
                 var bare = Ask(table, Reads(table, statement), given, null, "written out");
                 foreach (var (name, source, _) in sources)
-                    Ask(source, Reads(source, statement), given, bare, name);
+                {
+                    var id = Ask(source, Reads(source, statement), given, bare, name);
+                    var parts = name.Split(" of a ");
+                    if (parts.Any(p => p is "cte" or "derived table") || parts.Count(p => p != "synonym") > 1)
+                        keyless.Add(id);
+                }
             }
         }
 
@@ -203,5 +212,12 @@ public class WrappedLookupTests
         Assert.Contains(asked, a => a.WrittenOut is null && claims[a.Id] == IrCardinality.AtMostOne);
         var more = asked.Where(a => a.WrittenOut is { } written && claims[written] == IrCardinality.Many && claims[a.Id] is not (null or IrCardinality.Many)).Select(a => a.Says).ToList();
         Assert.True(more.Count == 0, $"{more.Count} of {asked.Count} claim a row bound that they don't have written out:\n{string.Join("\n", more)}");
+
+        // Where the project assumes that a scan finds each key once, a lookup that reads uncommitted claims what it did, whatever it is behind, and every other has its bound. The server
+        // refuses a synonym of a synonym, so that one names nothing haruspex can read.
+        var isUncommitted = hint.Contains("NOLOCK", StringComparison.Ordinal) || hint.Contains("UNCOMMITTED", StringComparison.Ordinal);
+        var assumed = InferProcedure.Infer("dbo.p_*", Assumptions.None with { ScansFindEachKeyOnce = true }, ("all.sql", sql.ToString())).Objects.ToDictionary(o => o.Id, o => o.Results?[^1].Cardinality);
+        var wrong = asked.Where(a => assumed[a.Id] != (isUncommitted || keyless.Contains(a.Id) || a.Says.Contains("synonym of a synonym", StringComparison.Ordinal) ? claims[a.Id] : IrCardinality.AtMostOne)).Select(a => $"{assumed[a.Id]}, {a.Says}").ToList();
+        Assert.True(wrong.Count == 0, $"{wrong.Count} of {asked.Count} claim another bound under the setting:\n{string.Join("\n", wrong)}");
     }
 }

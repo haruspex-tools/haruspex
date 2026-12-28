@@ -113,6 +113,12 @@ public sealed record HaruspexConfig
     public SessionOptions Session { get; init; } = SessionOptions.NotKnown;
 
     /// <summary>
+    /// What haruspex is to assume though SQL Server doesn't promise it (<c>assume</c>), nothing unless the file declares it.
+    /// Why: docs/decisions/0245-a-team-can-accept-a-rare-race-by-name.md.
+    /// </summary>
+    public Assumptions Assume { get; init; } = Assumptions.None;
+
+    /// <summary>
     /// The columns declared to hold JSON of a schema (<c>columns</c>), each translated into the IR, in the order written; empty when
     /// the file declares none.
     /// </summary>

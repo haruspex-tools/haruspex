@@ -1,4 +1,5 @@
 using Haruspex.SqlServer.Model;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Semantics;
 
@@ -24,6 +25,24 @@ public static class SystemViews
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(names);
         return names.Compare("sys", schema) == NameMatch.Same || names.Compare("INFORMATION_SCHEMA", schema) == NameMatch.Same;
+    }
+
+    /// <summary>Whether a table reference may name one of the system's views or functions by its schema, in any database.</summary>
+    /// <param name="reference">The reference, as written.</param>
+    /// <param name="model">The project's model.</param>
+    public static bool MayBeNamedBy(TableReference reference, DatabaseModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var name = reference switch
+        {
+            NamedTableReference named => named.SchemaObject,
+            SchemaObjectFunctionTableReference call => call.SchemaObject,
+            _ => null,
+        };
+        if (name?.SchemaIdentifier is not { Value: var schema })
+            return false;
+        var names = NamesIn(model, name.DatabaseIdentifier?.Value);
+        return names.Compare("sys", schema) != NameMatch.Different || names.Compare("INFORMATION_SCHEMA", schema) != NameMatch.Different;
     }
 
     /// <summary>

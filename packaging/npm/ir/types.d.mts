@@ -23,9 +23,9 @@ export type IrDocument = {
    * for a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a
    * step, a table type's column is JSON text, a value may be null for a key it can't use (key-unusable) or in a row
    * its table never checked (proposed-row), a value or a result is unknown because the database refuses its SQL
-   * (refused), or a source's compatibility level is declared, else 0.48 for one holding the definition of an xml
-   * schema collection, a CLR type or an assembly, else 0.47 for one in which a field's side says optional, else
-   * 0.46.
+   * (refused), or a source's compatibility level is declared, its collation is given or something is assumed of it,
+   * else 0.48 for one holding the definition of an xml schema collection, a CLR type or an assembly, else 0.47 for
+   * one in which a field's side says optional, else 0.46.
    */
   readonly "irVersion": "0.46" | "0.47" | "0.48" | "0.49";
   /**
@@ -88,6 +88,13 @@ export type IrDocument = {
      * Wider than the format: the reader also checks `minLength`.
      */
     readonly "collation"?: string;
+    /**
+     * What the config file has the tool assume of the database, though the server doesn't promise it, by the
+     * dialect's name for each, such as scansFindEachKeyOnce, sorted (0.49). The claims rest on each. Left out when
+     * nothing is assumed.
+     * Wider than the format: the reader also checks `minItems`, `uniqueItems`.
+     */
+    readonly "assumptions"?: ReadonlyArray<string>;
     /**
      * The options the callers' sessions are declared to set, by the dialect's name for each: true for on, false for
      * off. Left out when none is declared.
@@ -165,6 +172,13 @@ export type IrDocument = {
        * Wider than the format: the reader also checks `minLength`.
        */
       readonly "collation"?: string;
+      /**
+       * What the config file has the tool assume of the database, though the server doesn't promise it, by the
+       * dialect's name for each, such as scansFindEachKeyOnce, sorted (0.49). The claims rest on each. Left out when
+       * nothing is assumed.
+       * Wider than the format: the reader also checks `minItems`, `uniqueItems`.
+       */
+      readonly "assumptions"?: ReadonlyArray<string>;
       /**
        * The options the callers' sessions are declared to set, by the dialect's name for each: true for on, false for
        * off. Left out when none is declared.

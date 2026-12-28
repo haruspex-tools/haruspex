@@ -229,6 +229,9 @@ public static class ConfigReader
                     case "session":
                         config = config with { Session = Session(member.Value, path) };
                         break;
+                    case "assume":
+                        config = config with { Assume = Assume(member.Value, path) };
+                        break;
                     case "check":
                         config = config with { CheckUnknowns = Check(member.Value, path) };
                         break;
@@ -248,7 +251,7 @@ public static class ConfigReader
 
                         break;
                     default:
-                        Unknown(member, path, "$schema, source, baseline, references, builds, collation, catalogCollation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge");
+                        Unknown(member, path, "$schema, source, baseline, references, builds, collation, catalogCollation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, assume, check, acknowledge");
                         break;
                 }
             }
@@ -358,6 +361,31 @@ public static class ConfigReader
             }
 
             return session;
+        }
+
+        /// <summary>
+        /// What haruspex is to assume though SQL Server doesn't promise it, each true or false; false is as leaving it out. One decided on and not built is refused
+        /// by name, since a reader who finds it in the decision may try it (docs/decisions/0245-a-team-can-accept-a-rare-race-by-name.md).
+        /// </summary>
+        private Assumptions Assume(JsonValue value, string path)
+        {
+            var assumed = Assumptions.None;
+            if (Object(value, path) is not { } block)
+                return assumed;
+            foreach (var member in block.Members)
+            {
+                var memberPath = Child(path, member);
+                if (member.Name == "checksHoldUnderNolock")
+                    Problems.Add(ConfigCodes.UnknownSetting.At(new JsonLocation(file, memberPath, member.Line, member.Column), $"unknown setting \"{member.Name}\": this version of haruspex can't assume it. A row read with NOLOCK keeps no claim from a CHECK constraint. The settings here are {string.Join(", ", Assumptions.Names)}."));
+                else if (!Assumptions.Names.Contains(member.Name, StringComparer.Ordinal))
+                    Unknown(member, memberPath, string.Join(", ", Assumptions.Names));
+                else if (member.Value is JsonOtherValue { Kind: JsonTokenType.True or JsonTokenType.False } flag)
+                    assumed = assumed.With(member.Name, flag.Kind == JsonTokenType.True);
+                else
+                    Report(ConfigCodes.WrongKind, member.Value, memberPath, "must be true or false.");
+            }
+
+            return assumed;
         }
 
         /// <summary>

@@ -17,7 +17,9 @@ public class RepeatedLookupTests
     private static IrCardinality Rows(string body, params string[] others)
     {
         (string, string)[] files = [("tables.sql", Tables), .. others.Select((o, i) => ($"o{i}.sql", o)), ("p.sql", $"CREATE PROCEDURE dbo.p @id int AS BEGIN {body} END")];
-        return (InferProcedure.Infer("dbo.p", files).Objects[0].Results ?? throw new InvalidOperationException("Unknown results."))[^1].Cardinality;
+        var rows = (InferProcedure.Infer("dbo.p", files).Objects[0].Results ?? throw new InvalidOperationException("Unknown results."))[^1].Cardinality;
+        AssumedScans.ComesBack(rows, files);
+        return rows;
     }
 
     private static void Bounded(bool bounded, string body, params string[] others) => Assert.Equal(bounded ? IrCardinality.AtMostOne : IrCardinality.Many, Rows(body, others));

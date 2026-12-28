@@ -17,6 +17,8 @@ A `GROUP BY` in the outer query is no protection either, since the server drops 
 a key compared with a parameter counts as compared with a column, since the function may be called with one.
 So what a key still bounds is a lookup by a variable or a literal.
 
+A project that accepts the race can have these claims back, with `"assume": { "scansFindEachKeyOnce": true }` ([decision 0245](0245-a-team-can-accept-a-rare-race-by-name.md)). What follows is the rule without it.
+
 **Context.** [Decision 0016](0016-visible-read-uncommitted-drops-key-claims.md) took a repeated row to need read uncommitted. It doesn't. At `READ COMMITTED`, SQL Server's default, a
 scan of an index lets go of each row as it passes. When another session changes the column the index is ordered by, the row moves: ahead of the scan, and it is
 read again; behind it, and it is missed. When it gives the row's key to another row ahead of the scan, or deletes the row and inserts one there with its key, the scan returns two

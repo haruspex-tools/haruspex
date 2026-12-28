@@ -39,7 +39,7 @@ A view over an inline function gave the old row, the current one or both, by how
 
 - *Keep the primary key for `AS OF`.* It is one version of each row, but for that race. The claim is "at most one row" with no word of a race, and `TOP (1)` gives it for certain.
 - *Compare the constraint's age with the history.* No source shows either.
-- *Keep a `CHECK`'s facts under `NOLOCK`, and state it as an assumption.* The hint is in the source, and dropping what it breaks only claims less, as for keys.
+- *Keep a `CHECK`'s facts under `NOLOCK`, and state it as an assumption.* The hint is in the source, and dropping what it breaks only claims less, as for keys. A project is to be able to accept it by name (`checksHoldUnderNolock`), which isn't built ([decision 0245](0245-a-team-can-accept-a-rare-race-by-name.md)).
 - *Keep the facts of `inserted` and `deleted` at `READ UNCOMMITTED`.* They would hold, as above. It needs a rule for them alone, since a computed column of one may call a function that
   does read uncommitted, and few writes at that level return a column with a `CHECK`.
 - *Read a hint that overrides the level, such as `READCOMMITTED` in a statement at `READ UNCOMMITTED`.* It would keep facts that hold. It is rare, and the keys aren't kept for one either.

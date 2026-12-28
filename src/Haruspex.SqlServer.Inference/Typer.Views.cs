@@ -26,7 +26,7 @@ internal sealed partial class Typer
         {
             if (source.Target is RelationTarget { Relation: var relation })
             {
-                var holds = MaskedWhereUnknown(relation, Holding(relation, Cardinality.HintOn(source, scope), new RowsRead(source.Uncommitted, Cardinality.IsScanned(source, scope), source.History, source.HasVersions), scope));
+                var holds = MaskedWhereUnknown(relation, Holding(relation, cardinality.HintOn(source, scope), new RowsRead(source.Uncommitted, cardinality.IsScanned(source, scope), source.History, source.HasVersions), scope));
                 summaries.HoldsNullColumns |= holds.NullLiterals?.Contains(true) == true;
                 scope = scope.Attached(source, holds);
             }
@@ -415,14 +415,14 @@ internal sealed partial class Typer
             || BodyRead.History
             || (!sought && (MayRepeat(scope) || row.Repeated))
             || row.Sources is not [{ Target: TableTarget { Table: var table }, Optional: null, History: false, Uncommitted: false } source]
-            || (!sought && (Cardinality.IsScanned(source, scope) || (ReadInItsOwnOrder(query) && Cardinality.RowsMayMove(source, scope.State)))))
+            || (!sought && (cardinality.IsScanned(source, scope) || (ReadInItsOwnOrder(query) && cardinality.RowsMayMove(source, scope)))))
         {
             return [];
         }
 
         var keys = new List<RelationKey>();
-        foreach (var key in SchemaRules.EnforcedKeys(table).Where(k => sought || source.Scan?.Index is not { } index || !Cardinality.RowsMayMove(source, scope.State) || cardinality.IsNamed(k, index))
-            .Where(k => sought || !cardinality.MayBeScannedForAKey(source, k, counted == CountedAs.Plain, scope.State)))
+        foreach (var key in SchemaRules.EnforcedKeys(table).Where(k => sought || source.Scan?.Index is not { } index || !cardinality.RowsMayMove(source, scope) || cardinality.IsNamed(k, index))
+            .Where(k => sought || !cardinality.MayBeScannedForAKey(source, k, counted == CountedAs.Plain, scope)))
         {
             var ordinals = new List<int>();
             var types = new List<BuiltInType>();

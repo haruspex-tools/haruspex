@@ -47,6 +47,7 @@ public static class IrInference
     /// taken to hold; none when null. The document records each an object reads, and lists a claim on each object whose results may
     /// rest on one.
     /// </param>
+    /// <param name="assumed">What the config file has haruspex assume, though SQL Server doesn't promise it; nothing when null. The document records each.</param>
     /// <exception cref="ArgumentException">A name is not a procedure of the model: a fault of the caller, which selected it.</exception>
     public static Succeeded<IrDocument> Infer(
         DatabaseModel model,
@@ -57,7 +58,8 @@ public static class IrInference
         IReadOnlyList<DeclaredColumn>? columns = null,
         IReadOnlyList<DeclaredEndpoint>? endpoints = null,
         IReadOnlyList<DeclaredParameter>? parameters = null,
-        IReadOnlyList<DeclaredFunction>? functions = null)
+        IReadOnlyList<DeclaredFunction>? functions = null,
+        Assumptions? assumed = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(procedures);
@@ -68,8 +70,9 @@ public static class IrInference
         endpoints ??= [];
         parameters ??= [];
         functions ??= [];
+        assumed ??= Assumptions.None;
         var warnings = new List<Diagnostic>();
-        var summaries = new Summaries(model, declarations, warnings, session, columns, endpoints, parameters, functions, queries);
+        var summaries = new Summaries(model, declarations, warnings, session, columns, endpoints, parameters, functions, queries, assumed);
 
         // UNMASK declared, but a module runs as another user, whose permissions decide what it reads: every mask is kept.
         if (session.MasksAreLifted && summaries.RunsAsAnother is { } another)
@@ -86,7 +89,7 @@ public static class IrInference
             .ToList();
         var files = new QueryFiles(model, summaries);
         var queried = queries.Select(query => (query, files.Analyse(query))).ToList();
-        var document = new IrBuilder(summaries.Nodes, model.Descriptions, summaries.Assigned).Build(analysed, queried, session);
+        var document = new IrBuilder(summaries.Nodes, model.Descriptions, summaries.Assigned).Build(analysed, queried, session, assumed);
 
         // A caller's results that include a callee's declared results rest on that declaration, so the claim is listed.
         var claims = analysed.Select(a => (Object: a.procedure.Name.ToString(), Analysis: a.Item2))
@@ -156,7 +159,7 @@ public static class IrInference
         ArgumentNullException.ThrowIfNull(column);
         if (model.FindReadable(view) is not View found)
             return [];
-        var read = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], [], [], []).View(found, default, found.Span);
+        var read = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], [], [], [], Assumptions.None).View(found, default, found.Span);
         var index = read.Names?.ToList().FindIndex(n => NameComparison.Folds(n, column)) ?? -1;
         return index >= 0 && read.From is { } from && index < from.Count ? [.. from[index].Select(c => c.Column).Distinct(StringComparer.Ordinal)] : [];
     }

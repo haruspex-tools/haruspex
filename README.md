@@ -531,6 +531,7 @@ to check it where a query can.
   key ([decision 0242](docs/decisions/0242-a-scan-can-repeat-or-miss-a-row.md)). `READ_COMMITTED_SNAPSHOT` helps only a read that then takes no locks:
   with it on, each such read tried at `READ COMMITTED` returned its one row. A read with `READCOMMITTEDLOCK` or `UPDLOCK`, or at
   `REPEATABLE READ`, takes locks all the same, and still missed a row. To check, run `SELECT is_read_committed_snapshot_on FROM sys.databases WHERE name = DB_NAME()`.
+  A project can ask for the claims given up here by accepting the race, with [`"assume": { "scansFindEachKeyOnce": true }`](docs/configuration.md#what-you-accept-assume): this assumption then covers every scan but one that may read uncommitted data or history, and each generated file says so.
 - **SQL Server 2025.** The rules are observed on the version the tests run, and an earlier one may differ
   ([which versions and compatibility levels, and what differs](docs/sql-server-versions.md)).
 

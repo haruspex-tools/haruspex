@@ -37,4 +37,18 @@ public class IrSourceTextTests
     [InlineData(120, 130, "Its types assume that the database's compatibility level is 120 and the baseline's compatibility level is 130, as the config file declares.")]
     public void A_declared_compatibility_level_is_said_of_the_database_and_of_its_baseline(int? level, int? baseline, string? expected) =>
         Assert.Equal(expected, IrSourceText.CompatibilityLevel(new IrSource("tsql") { CompatibilityLevel = level, Baseline = new IrSource("tsql") { CompatibilityLevel = baseline } }));
+
+    [Fact]
+    public void Each_assumption_is_said_once_of_the_database_or_else_of_its_baseline()
+    {
+        const string Then = "as the config file declares. While another session changes a row, a result may have two rows for one key, or lack it.";
+        static IEnumerable<string> Said(string[] own, string[]? baseline) =>
+            IrSourceText.Assumptions(new IrSource("tsql") { Assumptions = [.. own], Baseline = baseline is null ? null : new IrSource("tsql") { Assumptions = [.. baseline] } });
+
+        Assert.Empty(Said([], null));
+        Assert.Empty(Said([], []));
+        Assert.Equal([$"Its types assume that a scan finds each key once, {Then}"], Said(["scansFindEachKeyOnce"], ["scansFindEachKeyOnce"]));
+        Assert.Equal([$"Its types assume that a scan of the baseline finds each key once, {Then}"], Said([], ["scansFindEachKeyOnce"]));
+        Assert.Equal(["Its types assume another of the database, as the config file declares.", "Its types assume more of the baseline, as the config file declares."], Said(["another"], ["more"]));
+    }
 }

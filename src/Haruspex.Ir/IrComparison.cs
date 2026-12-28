@@ -69,6 +69,7 @@ public static class IrComparison
             changes.Add(new IrChange(IrChangeKind.SessionChanged, "", "source.session", IrClaimText.Session(before.Source.Session), IrClaimText.Session(after.Source.Session)));
         Builds(before.Source, after.Source, "source.builds", changes);
         Level(before.Source, after.Source, "source.compatibilityLevel", changes);
+        Assumptions(before.Source, after.Source, "source.assumptions", changes);
         var needed = IrDatabaseCollation.IsNeeded(before) && IrDatabaseCollation.IsNeeded(after);
         Collation(before.Source, after.Source, needed, "source.collation", changes);
         Folders(before.Source, after.Source, "source.paths", changes);
@@ -76,6 +77,7 @@ public static class IrComparison
         {
             Builds(was, now, "source.baseline.builds", changes);
             Level(was, now, "source.baseline.compatibilityLevel", changes);
+            Assumptions(was, now, "source.baseline.assumptions", changes);
             Collation(was, now, needed, "source.baseline.collation", changes);
             Folders(was, now, "source.baseline.paths", changes);
         }
@@ -90,6 +92,17 @@ public static class IrComparison
     {
         if (before.CompatibilityLevel != after.CompatibilityLevel)
             changes.Add(new IrChange(IrChangeKind.CompatibilityLevelChanged, "", path, IrClaimText.Level(before.CompatibilityLevel), IrClaimText.Level(after.CompatibilityLevel)));
+    }
+
+    /// <summary>
+    /// What is assumed of one source and not of the other (0.49). A claim that rests on it isn't marked, so a change of it is reported even
+    /// where no claim the document shows changes.
+    /// Why: docs/decisions/0245-a-team-can-accept-a-rare-race-by-name.md.
+    /// </summary>
+    private static void Assumptions(IrSource before, IrSource after, string path, List<IrChange> changes)
+    {
+        if (before.Assumptions != after.Assumptions)
+            changes.Add(new IrChange(IrChangeKind.AssumptionsChanged, "", path, IrClaimText.Assumptions(before.Assumptions), IrClaimText.Assumptions(after.Assumptions)));
     }
 
     /// <summary>
