@@ -133,8 +133,8 @@ since how long the string is isn't modelled.
 
 A write through a view, a synonym, an inline function, a CTE or a derived table stores its values in the table underneath, whose columns the server checks them against
 (`WrittenColumns`; observed: `RefusedWriteObservationTests`). It does where every column the write names is a plain column of one table, whatever joins, `TOP` or
-expressions of its own the source has. Nothing is said of any other write: where it names an expression's column, or goes through a `DISTINCT`, a `GROUP BY` or a table's
-history, the server creates one through a view, an inline function or a CTE, which fails when it runs (4406, 4403), and refuses one through a derived table for that (4421, 4418).
+expressions of its own the source has. Nothing is said of any other write: where it names an expression's column, or goes through a `DISTINCT`, a `GROUP BY`, a table's
+history or a view `WITH CHECK OPTION` that has a `TOP` or an `OFFSET` in or under it, the server creates one through a view, an inline function or a CTE, which fails when it runs (4406, 4403, 4427), and refuses one through a derived table for that (4421, 4418).
 It refuses one that names columns of two tables too (4405, or 4420 through a derived table; observed: `What_can_not_be_written_through_fails_when_it_runs_and_through_a_derived_table_is_refused`). An `OUTPUT INTO` writes through
 a synonym for a table alone (330). A synonym counts as an object that may not be there ([decision 0225](0225-an-object-sql-server-refuses-to-create-is-warned-of.md)), so a write
 through one is left unknown without a warning.

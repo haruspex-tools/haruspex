@@ -53,7 +53,7 @@ itself, and a missing column isn't reported, so nothing is said there (observed:
 `Update_of_a_column_outside_a_triggers_table_refuses_the_module_for_itself`).
 
 **What an `UPDATE` sets** (27 Dec 2026). The server reads the `SET` only where the target can take the write. Through a view, an inline function or a CTE that
-can't, a `DISTINCT` one for example, it creates the module and each call fails for the target (4403, 4406, 4426). Through a derived table
+can't, a `DISTINCT` one for example, it creates the module and each call fails for the target (4403, 4406, 4426, 4427). Through a derived table
 that can't, or a table read `FOR SYSTEM_TIME`, it refuses the module for that (4418, 4421, 4417). A column it can't find in the `SET` has no
 part in either, so it is warned of only where the target surely can take the write, by the question HAR2109 asks (`WrittenColumns.ReadsSet`,
 [decision 0234](0234-what-else-sql-server-refuses-at-create-refuses-its-module.md)). The rest of the statement is read whatever the target is. A temporary table is one the write can be made to, as the statement

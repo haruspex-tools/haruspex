@@ -77,9 +77,9 @@ public static class ModuleReader
         {
             Options = new(
                 definition.ViewOptions.Any(o => o.OptionKind == ViewOptionKind.SchemaBinding),
-                // WITH CHECK OPTION isn't one: the server refuses no view for it, even one that can't be written to (observed: RefusedQueryObservationTests).
                 definition.IsMaterialized // cspell:disable-line (ScriptDom's name)
-                    || definition.ViewOptions.Any(o => o.OptionKind != ViewOptionKind.SchemaBinding)),
+                    || definition.ViewOptions.Any(o => o.OptionKind != ViewOptionKind.SchemaBinding),
+                definition.WithCheckOption),
         };
     }
 

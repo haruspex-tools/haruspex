@@ -57,6 +57,8 @@ warning those projects have today is taken away.
 **Amended** (27 Dec 2026). A query with `OFFSET` and a view `WITH CHECK OPTION` were left off the list at first, which took the warning from a write through such a view that SQL Server refuses.
 Both are on it now. The server was seen to create a view `WITH CHECK OPTION` over every query tried that it creates without, one with `TOP`, an aggregate or `UNION` too. `OFFSET` and `FETCH` count where each is
 a whole number that an `int` holds, written out: a `TOP` beside them (10741), a number below zero (10742) and a `FETCH` of no rows (10744) are refused. The counts above were made before this.
+But the server writes through no view `WITH CHECK OPTION` that has a `TOP` or an `OFFSET` in it, in a subquery or in a view or function it reads. It creates the module without reading what the write stores,
+and each call fails (4427), so no warning is given of that (`WrittenColumns`; observed: `RefusedWriteObservationTests`).
 
 **In the code:** `NotFoundColumns`, `CreatedModules` and `AcceptedQueries` in `Haruspex.SqlServer.Inference`, and `Binder.TypesInDoubt` in `Haruspex.SqlServer.Semantics`.
 Tested by `ColumnNotFoundTests` and `RefusedObjectTests`, and observed in `RefusedQueryObservationTests` and `tests/Haruspex.DifferentialTests/BindingObservationTests.ColumnsNotFound.cs`.

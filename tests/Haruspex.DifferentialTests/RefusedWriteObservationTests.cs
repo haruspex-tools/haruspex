@@ -39,6 +39,18 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         GO
         CREATE VIEW dbo.checked AS SELECT a, bb FROM dbo.k WHERE a > 0 WITH CHECK OPTION;
         GO
+        CREATE VIEW dbo.checked_top AS SELECT TOP (5) id, a, bb FROM dbo.k ORDER BY id WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.checked_page AS SELECT id, a, bb FROM dbo.k ORDER BY id OFFSET 0 ROWS WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.checked_over_top AS SELECT id, a, bb FROM dbo.topped WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.over_checked_top AS SELECT id, a, bb FROM dbo.checked_over_top;
+        GO
+        CREATE VIEW dbo.checked_beside_top AS SELECT id, a, bb FROM dbo.k WHERE id IN (SELECT t.id FROM dbo.topped AS t) WITH CHECK OPTION;
+        GO
+        CREATE VIEW dbo.top_over_checked AS SELECT TOP (5) a, bb FROM dbo.checked ORDER BY a;
+        GO
         CREATE VIEW dbo.instead AS SELECT a, bb FROM dbo.k;
         GO
         CREATE TRIGGER dbo.instead_write ON dbo.instead INSTEAD OF INSERT, UPDATE AS RETURN;
@@ -64,11 +76,12 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         CREATE FUNCTION dbo.of_n (@n int) RETURNS TABLE AS RETURN (SELECT a, bb FROM dbo.k WHERE n = @n);
         """;
 
-    /// <summary>What each write is through; the last five are created whatever is written, and fail when they run.</summary>
+    /// <summary>What each write is through; the last ten are created whatever is written, and fail when they run.</summary>
     private static readonly string[] Targets =
     [
-        "dbo.plain", "dbo.starred", "dbo.part", "dbo.nested", "dbo.named", "dbo.beside", "dbo.topped", "dbo.paged", "dbo.checked", "dbo.joined", "dbo.applied", "dbo.paired", "dbo.instead", "dbo.versioned",
+        "dbo.plain", "dbo.starred", "dbo.part", "dbo.nested", "dbo.named", "dbo.beside", "dbo.topped", "dbo.paged", "dbo.checked", "dbo.top_over_checked", "dbo.joined", "dbo.applied", "dbo.paired", "dbo.instead", "dbo.versioned",
         "dbo.history", "dbo.once", "dbo.grouped", "dbo.computed", "dbo.united",
+        "dbo.checked_top", "dbo.checked_page", "dbo.checked_over_top", "dbo.over_checked_top", "dbo.checked_beside_top",
     ];
 
     private const string Date = "CAST('2020-01-01' AS date)";
@@ -85,7 +98,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
         {
             $"UPDATE {t} SET a = {v}", $"INSERT {t} (a) VALUES ({v})", $"INSERT {t} (a) SELECT {v}", $"UPDATE q SET a = {v} FROM {t} AS q", $"DELETE dbo.k2 OUTPUT {v} INTO {t} (a)",
             $"MERGE {t} AS w USING dbo.k2 AS s ON s.id = w.a WHEN MATCHED THEN UPDATE SET a = {v} WHEN NOT MATCHED THEN INSERT (a) VALUES (1);", $"MERGE {t} AS w USING dbo.k2 AS s ON s.id = w.a WHEN NOT MATCHED THEN INSERT (a) VALUES ({v});",
-        }))], least: 124);
+        }))], least: 131);
 
     [Fact]
     public async Task Nothing_is_said_of_a_write_through_a_view_that_may_not_be_created()
@@ -180,7 +193,7 @@ public class RefusedWriteObservationTests(SqlServerFixture server)
             "SELECT k.a, k.bb FROM dbo.k AS k", "SELECT DISTINCT k.a FROM dbo.k AS k", "SELECT k.a FROM dbo.k AS k GROUP BY k.a", "SELECT k.a FROM dbo.k AS k GROUP BY k.a HAVING k.a > 1", "SELECT MAX(k.a) AS a FROM dbo.k AS k", "SELECT k.a FROM dbo.k AS k UNION ALL SELECT k2.z FROM dbo.k2 AS k2",
             "SELECT k.a + 0 AS a, k.bb FROM dbo.k AS k", "SELECT k.a, k2.z FROM dbo.k AS k JOIN dbo.k2 AS k2 ON k2.id = k.id", "SELECT i.a FROM (SELECT DISTINCT k.a FROM dbo.k AS k) AS i", "SELECT k.a, i.z FROM dbo.k AS k JOIN (SELECT DISTINCT k2.z FROM dbo.k2 AS k2) AS i ON i.z = k.id",
         ];
-        string[] sources = ["dbo.part", "dbo.once", "dbo.grouped", "dbo.united", "dbo.computed", "dbo.joined", "dbo.of_n(1)"];
+        string[] sources = ["dbo.part", "dbo.checked_top", "dbo.over_checked_top", "dbo.once", "dbo.grouped", "dbo.united", "dbo.computed", "dbo.joined", "dbo.of_n(1)"];
         const string Declared = "DECLARE @i int; DECLARE @t TABLE (a int);";
         await Compared(
             [
