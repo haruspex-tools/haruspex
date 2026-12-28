@@ -186,6 +186,8 @@ examples of what 0.1.0 does, not all of it:
   relied on the claim may no longer compile.
   - **A long aggregate that `HAVING` proves isn't null** proved every other whose first 77 characters were the same, such as one of the same `CASE` that differs in its last
     condition. Now it proves only itself, and the other may be null.
+  - **A query file's parameter compared with two long strings** of different types, whose first 77 characters were the same, took the type of the first. Now it is unknown, and
+    needs its type declared.
   - **An expression over a `json` column, or over a column of a type haruspex doesn't model** (`text`, `ntext`, `image`, `sql_variant`, `hierarchyid`,
     `geography`, `geometry` or a CLR type), took on what is known of the column: that it is JSON, or is never null. `DATALENGTH(doc)` was JSON text, and a
     `CASE` without an `ELSE` was never null. Now a function that reads such a column is unknown and may be null, but for the few whose
