@@ -73,6 +73,17 @@ internal sealed class ClrCallers(Summaries summaries, FunctionSummaries function
             : callee.ToString();
     }
 
+    /// <summary>
+    /// The first table, view or function that <paramref name="fragment"/> reads rows from and that the source doesn't hold (<see cref="DefinitionReads.UnprovenSource"/>), in words for
+    /// the reason, which are true of one missing, altered, of a name that several have, in another database, referenced or not, on a linked server or behind a synonym; null when it holds each.
+    /// </summary>
+    /// <param name="fragment">A query, a source of one or a body.</param>
+    /// <param name="schema">The schema a name without one is looked for in first.</param>
+    public Reached? UnreadSource(TSqlFragment fragment, string schema) =>
+        DefinitionReads.UnprovenSource(fragment, model, schema) is { } source
+            ? new Reached($"{source}, whose definition isn't surely known here and which may call a CLR function", IsUnread: true)
+            : null;
+
     /// <summary>The first function a definition calls, or table, view or function it reads, that the source doesn't hold, in words for the reason; null when there is none.</summary>
     private Reached? UnreadIn(SchemaObject definition)
     {
@@ -82,8 +93,8 @@ internal sealed class ClrCallers(Summaries summaries, FunctionSummaries function
             if (fragment is null)
                 return new Reached($"the body of {definition.Name}, which the source doesn't hold and which may call a CLR function", IsUnread: true);
 
-            if (DefinitionReads.UnprovenSource(fragment, model, definition.Name.Schema) is { } source)
-                return new Reached($"{source}, whose definition the source doesn't surely hold and which may call a CLR function", IsUnread: true);
+            if (UnreadSource(fragment, definition.Name.Schema) is { } source)
+                return source;
 
             // Only a call that may be a column's method needs its query bound.
             if ((calls ?? FunctionSummaries.Written(fragment)).FirstOrDefault(c => Unread(c) is not null) is not { } first)

@@ -34,7 +34,7 @@ public static class DefinitionReads
     }
 
     /// <summary>
-    /// The first table, view or function that <paramref name="fragment"/> reads rows from and that isn't proven to be here, itself or what a synonym of it stands for, as written;
+    /// The first table, view or function that <paramref name="fragment"/> reads rows from and that isn't proven to be here, itself or what a synonym of it stands for, as written, with what the synonym stands for;
     /// null when each is. What a write changes isn't read.
     /// </summary>
     /// <param name="fragment">A module's body or query, or a computed column's expression.</param>
@@ -45,7 +45,9 @@ public static class DefinitionReads
         ArgumentNullException.ThrowIfNull(fragment);
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(schema);
-        var finder = new Finder(model, SchemaSearch.Within(schema), []);
+        var variables = new VariableFinder();
+        fragment.Accept(variables);
+        var finder = new Finder(model, SchemaSearch.Within(schema), variables.Tables);
         fragment.Accept(finder);
         return finder.FirstSource;
     }
@@ -230,6 +232,15 @@ public static class DefinitionReads
                     break;
                 default:
                     Note(FragmentText.OneLine(node));
+
+                    // An object of another server, read by its name. A query sent there as text isn't one: its rows come back once (observed:
+                    // A_value_from_another_server_is_computed_again_unless_its_query_is_sent_as_text). The rest is left out, for it may hold a password.
+                    FirstSource ??= node switch
+                    {
+                        AdHocTableReference { Object.SchemaObjectName: { } far } => $"OPENDATASOURCE(…).{FragmentText.OneLine(far)}",
+                        OpenRowsetTableReference { Object: { } far } => $"OPENROWSET(…, {FragmentText.OneLine(far)})",
+                        _ => null,
+                    };
                     break;
             }
         }
@@ -287,8 +298,12 @@ public static class DefinitionReads
             };
             if (!here)
                 Note(FragmentText.OneLine(name));
-            if (!isTarget && (!here || Synonyms(name).Any(s => Unproven(s, model))))
-                FirstSource ??= FragmentText.OneLine(name);
+            if (isTarget || FirstSource is not null)
+                return;
+            if (!here)
+                FirstSource = FragmentText.OneLine(name);
+            else if (Synonyms(name).FirstOrDefault(s => Unproven(s, model)) is { } synonym)
+                FirstSource = $"{FragmentText.OneLine(name)}, which stands for {synonym.For}";
         }
 
         /// <summary>The synonyms a name of this database may mean, by its last part where it has no schema.</summary>

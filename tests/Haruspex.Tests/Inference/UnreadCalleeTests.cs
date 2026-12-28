@@ -69,9 +69,11 @@ public class UnreadCalleeTests
     [InlineData("RETURN (SELECT v.g FROM far.dbo.v AS v WHERE v.id = @a);", "far.dbo.v")]
     [InlineData("RETURN (SELECT r.g FROM far.dbo.i(@a) AS r);", "far.dbo.i")]
     [InlineData("RETURN (SELECT i.id FROM far.dbo.item AS i WHERE i.id = @a);", "far.dbo.item")]
-    [InlineData("RETURN (SELECT v.g FROM dbo.far_view_named AS v WHERE v.id = @a);", "dbo.far_view_named")]
-    [InlineData("RETURN (SELECT v.g FROM far_view_named AS v WHERE v.id = @a);", "far_view_named")]
-    [InlineData("RETURN (SELECT r.g FROM dbo.far_rows_named(@a) AS r);", "dbo.far_rows_named")]
+    [InlineData("RETURN (SELECT TOP (1) v.g FROM OPENROWSET('MSOLEDBSQL', 'Server=away', far.dbo.v) AS v);", "OPENROWSET(…, far.dbo.v)")]
+    [InlineData("RETURN (SELECT TOP (1) v.g FROM OPENDATASOURCE('MSOLEDBSQL', 'Server=away').far.dbo.v AS v);", "OPENDATASOURCE(…).far.dbo.v")]
+    [InlineData("RETURN (SELECT v.g FROM dbo.far_view_named AS v WHERE v.id = @a);", "dbo.far_view_named, which stands for far.dbo.v")]
+    [InlineData("RETURN (SELECT v.g FROM far_view_named AS v WHERE v.id = @a);", "far_view_named, which stands for far.dbo.v")]
+    [InlineData("RETURN (SELECT r.g FROM dbo.far_rows_named(@a) AS r);", "dbo.far_rows_named, which stands for far.dbo.i")]
     [InlineData("RETURN (SELECT v.g FROM dbo.gone_view AS v WHERE v.id = @a);", "dbo.gone_view")]
     [InlineData("RETURN (SELECT r.g FROM dbo.gone_rows(@a) AS r);", "dbo.gone_rows")]
     [InlineData("RETURN (SELECT o.id FROM dbo.over_far AS o WHERE o.id = @a);", "far.dbo.t")]
@@ -82,7 +84,7 @@ public class UnreadCalleeTests
 
         Assert.True(field.Nullable);
         Assert.Equal(
-            $"dbo.wrap(i.id) reaches {unread}, whose definition the source doesn't surely hold and which may call a CLR function. SQL Server may run one again after a filter or test of the value, so the test proves nothing of what is read.",
+            $"dbo.wrap(i.id) reaches {unread}, whose definition isn't surely known here and which may call a CLR function. SQL Server may run one again after a filter or test of the value, so the test proves nothing of what is read.",
             Why(field));
     }
 
@@ -115,6 +117,7 @@ public class UnreadCalleeTests
     [InlineData("DECLARE @r int; SELECT @r = i.doc.value('(/a)[1]', 'int') FROM dbo.item AS i WHERE i.id = @a; RETURN @r;")]
     [InlineData("DECLARE @r int; WITH c AS (SELECT i.doc, i.doc.value('(/b)[1]', 'int') AS b FROM dbo.item AS i WHERE i.id = @a) SELECT @r = c.doc.value('(/a)[1]', 'int') FROM c; RETURN @r;")]
     [InlineData("DECLARE @t TABLE (doc xml NOT NULL); INSERT @t SELECT i.doc FROM dbo.item AS i; RETURN (SELECT MAX(t.doc.value('(/a)[1]', 'int')) FROM @t AS t);")]
+    [InlineData("DECLARE @t TABLE (doc xml NOT NULL); INSERT @t SELECT i.doc FROM dbo.item AS i; RETURN (SELECT MAX(n.a.value('.', 'int')) FROM @t AS t CROSS APPLY t.doc.nodes('/a') AS n (a));")]
     [InlineData("IF EXISTS (SELECT 1 FROM dbo.item AS i WHERE i.doc.exist('/a') = 1) RETURN 1; RETURN 2;")]
     public void A_filter_still_proves_a_value_of_a_function_that_calls_none_of_those(string body) => Assert.False(Value(body).Nullable);
 

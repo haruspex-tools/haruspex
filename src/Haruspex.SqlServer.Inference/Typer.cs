@@ -733,14 +733,14 @@ internal sealed partial class Typer(
     {
         var (source, table, column) = bound;
         var computed = column.ComputedExpression is { } expression ? ComputedColumn(bound, expression, scope) : null;
+        var again = column.ComputedExpression is { } computedBy ? ComputedAgainOf(table, computedBy) : null;
         if (computed is { Shape: UnknownShape })
-            return computed;
+            return again is null ? computed : computed with { ComputedAgain = again, Digits = computed.Digits, Pieces = computed.Pieces };
 
         // A computed column may be null as its expression may, unless declared PERSISTED NOT NULL (or in a key), whose rows are
         // refused when they are written with NULL there, and whose stored value is read (observed:
         // A_persisted_not_null_computed_column_over_a_marked_clr_function_reads_what_was_stored). A filter proves it, unless the
         // server may compute it again after the filter, persisted or not (Typer.ComputedAgain.cs).
-        var again = column.ComputedExpression is { } computedBy ? ComputedAgainOf(table, computedBy) : null;
         var proof = scope.Facts.Proved(source, ColumnKey.Of(bound));
         var because = new List<IrNullReason>();
         var isHistory = cardinality.MayBeHistory(source);
